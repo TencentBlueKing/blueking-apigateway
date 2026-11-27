@@ -241,8 +241,8 @@
     <ApplyPermissionDialog
       v-if="curApi"
       v-model:is-show="isApplyDialogShow"
-      :gateway-name="curTargetName"
-      :resource-name="curApi.name"
+      :submit-permission="submitPermissionApply"
+      :get-success-message="getPermissionApplySuccessMessage"
     />
   </div>
 </template>
@@ -250,6 +250,7 @@
 <script lang="ts" setup>
 import { refDebounced } from '@vueuse/core';
 import {
+  applyDocsResourcePermission,
   getDocsGatewayDetail,
   getDocsResourceDoc,
   getDocsResourceList,
@@ -271,7 +272,7 @@ import { type DocTab, docTabKey } from '../utils/doc-context';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import DocDetailMainContent, { type IDocApi, type IDocContent } from '../components/DocDetailMainContent.vue';
 import DocDetailSideContent, { type IDocBasics } from '../components/DocDetailSideContent.vue';
-import ApplyPermissionDialog from '../components/ApplyPermissionDialog.vue';
+import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useEnv } from '@/stores';
@@ -324,6 +325,25 @@ const handleShowApplyPermission = () => {
   isGatewayDetailSliderShow.value = false;
   isApplyDialogShow.value = true;
 };
+
+// 提交当前 API 的资源权限申请，返回 ITSM 单据地址
+const submitPermissionApply = async (bkAppCode: string) => {
+  const res = await applyDocsResourcePermission(curTargetName.value, {
+    bk_app_code: bkAppCode,
+    reason: t('申请权限'),
+    resource_name: curApi.value?.name ?? '',
+  });
+  return res?.itsm_ticket_url ?? '';
+};
+
+// 申请成功提示文案
+const getPermissionApplySuccessMessage = (appName: string) => t(
+  '申请成功后，{name} 应用将拥有资源 {resource} 的访问权限。权限审批通过后即可正常使用。',
+  {
+    name: appName,
+    resource: curApi.value?.name ?? '',
+  },
+);
 
 watch(curApi, () => {
   isApplyDialogShow.value = false;
