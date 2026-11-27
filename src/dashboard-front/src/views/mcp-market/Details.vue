@@ -342,8 +342,8 @@
 
     <ApplyPermissionDialog
       v-model:is-show="isShowApplyPermissionDialog"
-      :mcp-id="Number(mcpId)"
-      :mcp-name="mcpDetails?.title ?? ''"
+      :submit-permission="handleSubmitPermissionApply"
+      :get-success-message="getPermissionApplySuccessMessage"
     />
   </div>
 </template>
@@ -358,15 +358,19 @@ import {
   type IMarketplaceConfig,
   getMcpAIConfigList,
   getMcpServerDetails,
+  marketplacePermissionApply,
 } from '@/services/source/mcp-market';
-import type { IMCPServerRetrieveOutput } from '@/services/types/responses/mcp-marketplace.ts';
+import type {
+  IMCPServerRetrieveOutput,
+  IMarketplacePermissionApplyOutput,
+} from '@/services/types/responses/mcp-marketplace.ts';
 import type { getServer } from '@/services/source/mcp-server';
 import ServerTools from '@/views/mcp-server/components/ServerTools.vue';
 import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
 import Guideline from './components/GuideLine.vue';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
 import DefaultMdGuideSlider from '@/views/mcp-market/components/DefaultMdGuideSlider.vue';
-import ApplyPermissionDialog from '@/views/mcp-market/components/ApplyPermissionDialog.vue';
+import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
 import TenantUserSelector from '@/components/tenant-user-selector/Index.vue';
 import AgMcpAgentConfig from '@/components/ag-mcp-agent-config/Index.vue';
 
@@ -460,6 +464,25 @@ const handleShowGuide = () => {
 const handleApplyPermission = () => {
   isShowApplyPermissionDialog.value = true;
 };
+
+// 提交 MCP 权限申请，返回 ITSM 单据地址
+const handleSubmitPermissionApply = async (bkAppCode: string) => {
+  const res = await marketplacePermissionApply(Number(mcpId.value), {
+    reason: t('申请权限'),
+    bk_app_code: bkAppCode,
+  });
+  const [applyResult] = res as unknown as IMarketplacePermissionApplyOutput[];
+  return applyResult?.itsm_ticket_url ?? '';
+};
+
+// 申请成功提示文案
+const getPermissionApplySuccessMessage = (appName: string) => t(
+  '申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。',
+  {
+    name: appName,
+    mcp: mcpDetails.value?.title ?? '',
+  },
+);
 
 const handleMouseenter = (e: MouseEvent, row?: IMarketplaceDetailsWithOverflow) => {
   const cell = (e.target as HTMLElement | null)?.closest('.truncate') as HTMLElement | null;
