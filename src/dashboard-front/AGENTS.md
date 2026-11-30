@@ -130,7 +130,7 @@ src/dashboard-front/
 │   ├── enums/                  # TypeScript 枚举
 │   ├── hooks/                  # 共享组合式函数
 │   ├── images/                 # Logo 和图片资源
-│   ├── layout/                 # 布局与头部组件（my-gateway、platform-tools、docs、mcp-market、personal-workbench、app-header）
+│   ├── layout/                 # 布局与头部组件（my-gateway、platform-tools、docs、agent、personal-workbench、app-header）
 │   ├── locales/                # 国际化翻译（cn.json、en.json）
 │   ├── router/                 # 路由定义与权限守卫
 │   ├── services/
@@ -182,11 +182,16 @@ src/dashboard-front/
 | `/:id/audit-log`           | 审计日志                             |
 | `/:id/monitor-alarm`       | 监控告警                             |
 | `/:id/mcp-server`          | MCP 服务器                          |
+| `/agent`                   | Agent 集成                          |
 | `/platform-tools`          | 平台工具                             |
-| `/mcp-market`              | MCP 市场                           |
 | `/docs`                    | API 文档                           |
 
 路由使用 `createWebHistory(window.BK_SITE_PATH)` 模式，支持自定义基础路径。
+
+`src/router/feature-flag-guard.ts` 按路由 `meta.featureFlags` 控制访问，开关关闭时按 `meta.featureFlagFallback` 降级：
+未声明降级目标时网关内路由回到 `GatewayNotFound`（保留左侧菜单），网关外路由回到 MCP 市场。
+Agent 相关页面统一在 `/agent` 下（`/agent/mcp-market`、`/agent/skill-market`、`/agent/bk-cli`），
+顶层 `/mcp-market`、`/mcp-market-details/:id`、`/bk-cli` 只是兼容后端下发链接与旧书签的重定向，必须注册在 `/:id` 之前。
 
 ### 状态管理 (`src/stores/`)
 

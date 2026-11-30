@@ -1,7 +1,7 @@
 /*
  * TencentBlueKing is pleased to support the open source community by making
  * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
- * Copyright (C) Tencent. All rights reserved.
+ * Copyright (C) 2026 Tencent. All rights reserved.
  * Licensed under the MIT License (the "License"); you may not use this file except
  * in compliance with the License. You may obtain a copy of the License at
  *
@@ -16,32 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { RouteRecordRaw } from 'vue-router';
-import { t } from '@/locales';
+import { type Ref, ref } from 'vue';
 
-const routes: RouteRecordRaw[] = [
-  {
-    path: '/mcp-market',
-    name: 'McpMarket',
-    component: () => import('@/layout/mcp-market/Index.vue'),
-    meta: {
-      title: t('MCP 市场'),
-      matchRoute: 'McpMarket',
-      topMenu: 'McpMarket',
-    },
-  },
-  {
-    path: '/mcp-market-details/:id',
-    name: 'McpMarketDetails',
-    component: () => import('@/views/mcp-market/Details.vue'),
-    meta: {
-      title: t('MCP 详情'),
-      matchRoute: 'McpMarket',
-      topMenu: 'McpMarket',
-    },
-  },
-];
-
-export default function getMcpMarketRoutes() {
-  return routes;
-}
+// 顶栏右侧操作区的 DOM 节点（同一时刻只有一个顶栏），页面通过 Teleport 注入自己的操作按钮
+export const headerActionsRef: Ref<HTMLElement | undefined> = ref();
