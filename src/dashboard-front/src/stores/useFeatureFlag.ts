@@ -36,6 +36,7 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
       ENABLE_BK_NOTICE: false,
       ENABLE_DISPLAY_NAME_RENDER: false,
       ENABLE_GATEWAY_OPERATION_STATUS: false,
+      ENABLE_GATEWAY_SDK: false,
       ENABLE_HEALTH_CHECK: false,
       ENABLE_MCP_SERVER_PROMPT: false,
       ENABLE_MONITOR: false,
@@ -64,6 +65,8 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     isEnabledNotice: state => state.showNoticeAlert,
     // 是否开启资源路由冲突检测
     isEnablePathConflictCheck: state => !!state.flags?.ENABLE_RESOURCE_PATH_CONFLICT_CHECK,
+    // 是否展示网关 SDK 相关功能
+    isEnableGatewaySdk: state => !!state.flags?.ENABLE_GATEWAY_SDK,
   },
   actions: {
     async fetchFlags() {

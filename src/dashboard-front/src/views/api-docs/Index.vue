@@ -468,26 +468,30 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
       </span>
     ),
   },
-  {
-    colKey: 'actions',
-    title: t('操作'),
-    width: 100,
-    fixed: 'right',
-    cell: (_h, { row }) => (
-      <bk-button
-        v-bk-tooltips={{
-          content: t('SDK未生成，可联系负责人生成SDK'),
-          disabled: row.sdks?.length,
-        }}
-        text
-        theme="primary"
-        disabled={!row.sdks?.length}
-        onClick={() => handleSdkDetailClick(row)}
-      >
-        {t('查看 SDK')}
-      </bk-button>
-    ),
-  },
+  ...(featureFlagStore.isEnableGatewaySdk
+    ? [
+      {
+        colKey: 'actions',
+        title: t('操作'),
+        width: 100,
+        fixed: 'right',
+        cell: (_h, { row }) => (
+          <bk-button
+            v-bk-tooltips={{
+              content: t('SDK未生成，可联系负责人生成SDK'),
+              disabled: row.sdks?.length,
+            }}
+            text
+            theme="primary"
+            disabled={!row.sdks?.length}
+            onClick={() => handleSdkDetailClick(row)}
+          >
+            {t('查看 SDK')}
+          </bk-button>
+        ),
+      },
+    ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
+    : []),
 ]);
 
 watch(

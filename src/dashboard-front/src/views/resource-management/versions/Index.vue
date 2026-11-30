@@ -20,7 +20,7 @@
   <div>
     <TopBar />
     <VersionList
-      v-if="resourceVersionStore.tabActive === 'edition'"
+      v-if="resourceVersionStore.tabActive === 'edition' || !featureFlagStore.isEnableGatewaySdk"
       :version="curQueryVersion"
     />
     <SDKList
@@ -31,11 +31,12 @@
 </template>
 
 <script setup lang="ts">
-import { useResourceVersion } from '@/stores';
+import { useFeatureFlag, useResourceVersion } from '@/stores';
 import TopBar from './components/TopBar.vue';
 import VersionList from './components/VersionList.vue';
 import SDKList from './components/SDKList.vue';
 
+const featureFlagStore = useFeatureFlag();
 const resourceVersionStore = useResourceVersion();
 
 const curQueryVersion = ref('');

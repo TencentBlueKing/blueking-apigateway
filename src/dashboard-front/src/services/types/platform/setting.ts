@@ -13,6 +13,7 @@ export interface IFeatureFlagsOutput {
   ENABLE_BK_NOTICE: boolean
   ENABLE_DISPLAY_NAME_RENDER: boolean
   ENABLE_GATEWAY_OPERATION_STATUS: boolean
+  ENABLE_GATEWAY_SDK: boolean
   ENABLE_HEALTH_CHECK: boolean
   ENABLE_MCP_SERVER_PROMPT: boolean
   ENABLE_MONITOR: boolean

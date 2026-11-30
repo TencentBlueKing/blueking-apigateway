@@ -283,7 +283,7 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
     cell: (_h, { row }) => (
       <div>
         {
-          row.sdk_count > 0
+          (row.sdk_count > 0 && featureFlagStore.isEnableGatewaySdk)
             ? (
               <bk-button
                 text
@@ -316,7 +316,7 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
     cell: (_h, { row }) => (
       <div class="flex gap-10px">
         {
-          featureFlagStore.flags.ALLOW_UPLOAD_SDK_TO_REPOSITORY
+          featureFlagStore.isEnableGatewaySdk
             ? (
               <bk-button
                 text
