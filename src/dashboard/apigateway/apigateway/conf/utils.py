@@ -193,6 +193,8 @@ def get_default_feature_flags(
         "ENABLE_SDK": env.bool("FEATURE_FLAG_ENABLE_SDK", False),
         # 隐藏 SDK 列表 相关功能
         "ALLOW_UPLOAD_SDK_TO_REPOSITORY": env.bool("FEATURE_FLAG_ALLOW_UPLOAD_SDK_TO_REPOSITORY", False),
+        # 是否展示网关 SDK 相关功能
+        "ENABLE_GATEWAY_SDK": env.bool("FEATURE_FLAG_ENABLE_GATEWAY_SDK", False),
         # 是否允许创建企业微信群，上云版一键拉群功能
         "ALLOW_CREATE_APPCHAT": env.bool("FEATURE_FLAG_ALLOW_CREATE_APPCHAT", False),
         # ----------------------------------------------------------------------------
