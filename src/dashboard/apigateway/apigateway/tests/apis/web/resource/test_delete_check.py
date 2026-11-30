@@ -55,11 +55,8 @@ def test_delete_check_single_resource(request_view, fake_gateway, fake_stage):
             "resource_id": resource.id,
             "resource_name": "get_user",
             "tool_name": "lookup_user",
-            "mcp_server_id": server.id,
-            "mcp_server_name": "demo-mcp",
-            "mcp_server_title": "Demo MCP Server",
-            "stage_id": fake_stage.id,
-            "stage_name": fake_stage.name,
+            "mcp_server": {"id": server.id, "name": "demo-mcp", "title": "Demo MCP Server"},
+            "stage": {"id": fake_stage.id, "name": fake_stage.name},
         }
     ]
     assert Resource.objects.filter(id=resource.id).exists()
@@ -74,7 +71,7 @@ def test_delete_check_batch_returns_all_exact_references(request_view, fake_gate
     first = create_server(fake_stage, "demo-mcp", ["get_user", "create_order"], ["get_user", "create_order"])
     another_stage = G(Stage, gateway=fake_gateway)
     second = create_server(
-        another_stage, "search-mcp", ["get_user"], ["lookup_user"], status=MCPServerStatusEnum.INACTIVE.value
+        another_stage, "search-mcp", ["get_user"], ["lookup_user"], status=MCPServerStatusEnum.INACTIVE.value, title=""
     )
     create_server(fake_stage, "unrelated-mcp", ["list_apps_extra", "search"], ["list_apps_extra", "list_apps"])
     foreign_stage = G(Stage, gateway=G(Gateway))
@@ -83,14 +80,15 @@ def test_delete_check_batch_returns_all_exact_references(request_view, fake_gate
     response = check(request_view, fake_gateway, {"ids": [resource.id, other.id, unreferenced.id, resource.id]})
 
     assert response.status_code == 200
+    references = response.json()["data"]
     assert [
-        (row["resource_id"], row["mcp_server_id"], row["stage_id"], row["tool_name"])
-        for row in response.json()["data"]
+        (row["resource_id"], row["mcp_server"]["id"], row["stage"]["id"], row["tool_name"]) for row in references
     ] == [
         (resource.id, first.id, fake_stage.id, "get_user"),
         (other.id, first.id, fake_stage.id, "create_order"),
         (resource.id, second.id, another_stage.id, "lookup_user"),
     ]
+    assert references[-1]["mcp_server"]["title"] == "search-mcp"
 
 
 def test_delete_check_returns_empty_list_without_references(request_view, fake_gateway, fake_stage):

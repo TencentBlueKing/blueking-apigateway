@@ -438,6 +438,7 @@ class ResourceBatchUpdateDestroyApi(ResourceQuerySetMixin, generics.UpdateAPIVie
 
 
 class ResourceDeleteCheckApi(ResourceQuerySetMixin, generics.GenericAPIView):
+    gateway_action = GatewayActionEnum.MANAGE_GATEWAY.value
     serializer_class = ResourceBatchDestroyInputSLZ
 
     @extend_schema(
@@ -467,11 +468,8 @@ class ResourceDeleteCheckApi(ResourceQuerySetMixin, generics.GenericAPIView):
                 "resource_id": resource_ids_by_name[resource_name],
                 "resource_name": resource_name,
                 "tool_name": tool_name,
-                "mcp_server_id": server.id,
-                "mcp_server_name": server.name,
-                "mcp_server_title": server.title or server.name,
-                "stage_id": server.stage_id,
-                "stage_name": server.stage.name,
+                "mcp_server": server,
+                "stage": server.stage,
             }
             for server in servers
             for resource_name, tool_name in server.gen_tool_name_map().items()

@@ -27,6 +27,8 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.apis.web.constants import ExportTypeEnum
+from apigateway.apis.web.mcp_server.serializers import MCPServerBaseSLZ
+from apigateway.apis.web.release.serializers import ReleaseStageSLZ
 from apigateway.apis.web.resource.validators import (
     BackendPathVarsValidator,
     LowerDashCaseNameDuplicationValidator,
@@ -657,11 +659,8 @@ class ResourceDeleteCheckOutputSLZ(serializers.Serializer):
     resource_id = serializers.IntegerField(read_only=True, help_text="资源 ID")
     resource_name = serializers.CharField(read_only=True, help_text="资源名称")
     tool_name = serializers.CharField(read_only=True, help_text="MCP 工具名称")
-    mcp_server_id = serializers.IntegerField(read_only=True, help_text="MCP Server ID")
-    mcp_server_name = serializers.CharField(read_only=True, help_text="MCP Server 名称")
-    mcp_server_title = serializers.CharField(read_only=True, help_text="MCP Server 显示名称")
-    stage_id = serializers.IntegerField(read_only=True, help_text="环境 ID")
-    stage_name = serializers.CharField(read_only=True, help_text="环境名称")
+    mcp_server = MCPServerBaseSLZ(read_only=True, help_text="MCP Server")
+    stage = ReleaseStageSLZ(read_only=True, help_text="环境")
 
 
 class ResourceDeprecationInputSLZ(serializers.Serializer):
