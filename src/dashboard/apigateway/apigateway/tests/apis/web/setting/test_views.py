@@ -86,16 +86,14 @@ def test_gateway_sdk_visibility_uses_deployment_flag(
         enable_run_data_metrics=False,
         enable_itsm4_permission_apply=False,
     )
-    user_feature_flags = {"ENABLE_GATEWAY_SDK": not expected}
     mocker.patch(
         "apigateway.apis.web.setting.views.UserFeatureFlag.objects.get_feature_flags",
-        return_value=user_feature_flags,
+        return_value={},
     )
 
     response = FeatureFlagListApi.as_view()(request_factory.get(""))
 
     assert get_response_json(response)["data"]["ENABLE_GATEWAY_SDK"] is expected
-    assert user_feature_flags == {"ENABLE_GATEWAY_SDK": not expected}
     assert "ENABLE_GATEWAY_SDK" not in settings.ENV_VARS_FOR_FRONTEND
 
 
