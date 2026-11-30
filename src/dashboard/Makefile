@@ -123,10 +123,10 @@ edition-modules: edition-reset
 _build_dir:
 	rm -rf ./build || true
 	mkdir build build/bin
+	cp uv.lock pyproject.toml ./build/
+	uv lock --check --project build
 	make clean
 	cp -r apigateway/* ./build/
-	cp uv.lock ./build/
-	cp pyproject.toml ./build/
 	cp -r bin/* ./build/bin/
 	rm -rf ./build/apigateway/editions
 	rm -rf ./build/apigateway/tests
