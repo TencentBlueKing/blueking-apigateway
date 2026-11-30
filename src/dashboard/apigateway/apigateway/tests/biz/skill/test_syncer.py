@@ -252,10 +252,10 @@ class TestSyncPlatformSkills:
         write_declaration({**job_plan_data, "name": "a-first"})
         write_declaration(job_plan_data)
 
-        def render(declaration, provider):
+        def render(declaration, resources):
             if declaration.name == "a-first":
                 raise RuntimeError("boom")
-            return render_skill_body(declaration, provider)
+            return render_skill_body(declaration, resources)
 
         mocker.patch("apigateway.biz.skill.syncer.render_skill_body", side_effect=render)
 

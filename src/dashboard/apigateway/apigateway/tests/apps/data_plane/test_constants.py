@@ -15,13 +15,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
-from unittest.mock import Mock
-
 import pytest
 
 from apigateway.apps.data_plane import constants
-from apigateway.core.models import ResourceVersion
 
 
 def test_data_plane_apisix_version_catalog_and_default():
@@ -71,34 +67,3 @@ def test_get_oauth2_resource_data_planes_compatibility_error():
         )
         is None
     )
-
-
-@pytest.mark.parametrize(
-    "auth_config, expected",
-    [
-        ({}, False),
-        ({"oauth2_public_client_enabled": False, "oauth2_personal_client_enabled": False}, False),
-        ({"oauth2_public_client_enabled": True}, True),
-        ({"oauth2_personal_client_enabled": True}, True),
-    ],
-)
-def test_resource_version_uses_oauth2(auth_config, expected):
-    resource_version = Mock(spec=ResourceVersion)
-    resource_version.data = [
-        {
-            "contexts": {
-                "resource_auth": {
-                    "config": json.dumps(auth_config),
-                }
-            }
-        }
-    ]
-
-    assert constants.resource_version_uses_oauth2(resource_version) is expected
-
-
-def test_resource_version_without_resource_auth_context_does_not_use_oauth2():
-    resource_version = Mock(spec=ResourceVersion)
-    resource_version.data = [{"id": 1}]
-
-    assert constants.resource_version_uses_oauth2(resource_version) is False

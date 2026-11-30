@@ -17,10 +17,15 @@
  */
 
 import { cloneDeep, uniqueId } from 'lodash-es';
+import {
+  getSchemaType,
+  isRecord,
+  normalizeSchema,
+  resetSchemaFieldForType,
+} from '../schema-fields';
 
 import {
   type BodyParameterType,
-  type IFlatRequestFieldRow,
   type IJsonSchemaObject,
   type IOpenApiOperationSchema,
   type IOpenApiParameter,
@@ -44,49 +49,9 @@ const STRUCTURAL_SCHEMA_KEYS = [
   'type',
 ];
 
-/** 判断输入是否为非数组的普通对象。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-};
-
-/** 将普通对象收窄为组件可处理的 JSON Schema 对象。 */
-const isJsonSchemaObject = (value: unknown): value is IJsonSchemaObject => {
-  return isRecord(value);
-};
-
 /** 判断输入是否为请求参数支持的 header、query 或 path 位置。 */
 const isParameterLocation = (value: unknown): value is ParameterLocation => {
   return PARAMETER_LOCATIONS.includes(value as ParameterLocation);
-};
-
-/** 解析 Schema 类型，并将 integer 统一映射为编辑器使用的 number。 */
-const getSchemaType = (schema: IJsonSchemaObject): BodyParameterType => {
-  const rawType = Array.isArray(schema.type)
-    ? schema.type.find(type => type !== 'null')
-    : schema.type;
-
-  if (rawType === 'integer' || rawType === 'number') {
-    return 'number';
-  }
-
-  if ([
-    'array',
-    'boolean',
-    'object',
-    'string',
-  ].includes(String(rawType))) {
-    return rawType as BodyParameterType;
-  }
-
-  if (isRecord(schema.properties)) {
-    return 'object';
-  }
-
-  if (schema.items) {
-    return 'array';
-  }
-
-  return 'string';
 };
 
 /** 提取非结构性的 Schema 配置，供字段设置浮窗继续编辑。 */
@@ -100,15 +65,6 @@ const getSchemaOptions = (schema: IJsonSchemaObject) => {
     options.type = 'integer';
   }
   return options;
-};
-
-/** 将未知输入规范化为可安全修改的 Schema 副本。 */
-const normalizeSchema = (schema: unknown): IJsonSchemaObject => {
-  if (isJsonSchemaObject(schema)) {
-    return cloneDeep(schema);
-  }
-
-  return {};
 };
 
 /** 将 Schema 限制为基础类型，并移除 header、query、path 不支持的嵌套结构。 */
@@ -387,7 +343,7 @@ export const requestParamsStateToValue = (state: IRequestParamsState): IRequestP
   // 根行展示请求体说明时，保留独立的 Schema 说明，避免导入后相互覆盖。
   if (bodySchema && state.body?.source?.description) {
     const sourceSchema = state.body.source.content['application/json']?.schema;
-    if (isJsonSchemaObject(sourceSchema) && typeof sourceSchema.description === 'string') {
+    if (isRecord(sourceSchema) && typeof sourceSchema.description === 'string') {
       bodySchema.description = sourceSchema.description;
     }
     else {
@@ -424,120 +380,10 @@ export const requestParamsStateToEditorJson = (state: IRequestParamsState) => {
   };
 };
 
-/** 按深度优先顺序展开 Body 参数树，并保留层级、父节点和 Schema 路径。 */
-export const flattenRequestFields = (root: IRequestFieldRow): IFlatRequestFieldRow[] => {
-  const result: IFlatRequestFieldRow[] = [];
+export { flattenSchemaFields as flattenRequestFields } from '../schema-fields';
 
-  /** 递归遍历字段树并记录表格渲染所需的上下文。 */
-  const visit = (
-    row: IRequestFieldRow,
-    depth: number,
-    parent?: IRequestFieldRow,
-    path = '#',
-  ) => {
-    result.push({
-      depth,
-      isArrayItem: parent?.type === 'array',
-      isRoot: !parent,
-      parent,
-      path,
-      row,
-    });
-    row.children?.forEach((child) => {
-      const childPath = row.type === 'array'
-        ? `${path}/items`
-        : `${path}/properties/${child.name}`;
-      visit(child, depth + 1, row, childPath);
-    });
-  };
-
-  visit(root, 0);
-  return result;
-};
-
-/** 切换字段类型，并清理新类型不兼容的子节点和 Schema 配置。 */
-export const resetFieldForType = (
-  row: IRequestFieldRow,
-  type: BodyParameterType,
-) => {
-  const previousType = row.type;
-  row.type = type;
-
-  if (type === 'object') {
-    row.children = previousType === 'object' ? row.children ?? [] : [];
-  }
-  else if (type === 'array') {
-    row.children = previousType === 'array' ? row.children?.slice(0, 1) ?? [] : [];
-  }
-  else {
-    delete row.children;
-  }
-
-  const nextOptions = cloneDeep(row.options);
-  delete nextOptions.type;
-  const incompatibleKeys: Record<BodyParameterType, string[]> = {
-    array: [
-      'format',
-      'maxLength',
-      'maximum',
-      'minLength',
-      'minimum',
-      'multipleOf',
-      'pattern',
-    ],
-    boolean: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maxProperties',
-      'maximum',
-      'minItems',
-      'minLength',
-      'minProperties',
-      'minimum',
-      'multipleOf',
-      'pattern',
-      'uniqueItems',
-    ],
-    number: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maxProperties',
-      'minItems',
-      'minLength',
-      'minProperties',
-      'pattern',
-      'uniqueItems',
-    ],
-    object: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maximum',
-      'minItems',
-      'minLength',
-      'minimum',
-      'multipleOf',
-      'pattern',
-      'uniqueItems',
-    ],
-    string: [
-      'maxItems',
-      'maxProperties',
-      'maximum',
-      'minItems',
-      'minProperties',
-      'minimum',
-      'multipleOf',
-      'uniqueItems',
-    ],
-  };
-  incompatibleKeys[type].forEach((key) => {
-    delete nextOptions[key];
-  });
-  delete nextOptions.default;
-  delete nextOptions.enum;
-  delete nextOptions.examples;
-  row.options = nextOptions;
+/** 切换字段类型时清除原始 integer 类型覆盖。 */
+export const resetFieldForType = (row: IRequestFieldRow, type: BodyParameterType) => {
+  resetSchemaFieldForType(row, type);
+  delete row.options.type;
 };

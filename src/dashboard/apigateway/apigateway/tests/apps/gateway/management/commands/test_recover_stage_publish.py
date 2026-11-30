@@ -30,12 +30,11 @@ from apigateway.utils.exception import LockTimeout
 
 pytestmark = pytest.mark.django_db
 COMMAND = "recover_stage_publish"
-MODULE = "apigateway.apps.gateway.management.commands.recover_stage_publish"
 
 
 @pytest.fixture
 def publish_lock(mocker):
-    return mocker.patch(f"{MODULE}.Lock")
+    return mocker.patch("apigateway.controller.publisher.publish.Lock")
 
 
 def test_preview_does_not_write(fake_gateway, fake_release_history):

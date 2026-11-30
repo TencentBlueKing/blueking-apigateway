@@ -28,7 +28,6 @@ from rest_framework.exceptions import ValidationError
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.data_plane.constants import (
     get_oauth2_resource_data_planes_compatibility_error,
-    resource_version_uses_oauth2,
 )
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.mcp_server.constants import ADD_STAGE_MCP_SERVER_PERMISSIONS_BEFORE_RELEASE_UPDATE_TASK_NAME
@@ -38,7 +37,7 @@ from apigateway.controller.distributor.connection import (
     DistributorConnectionError,
     check_gateway_distributor_connection,
 )
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks.release import (
     release_gateway_by_registry,
     update_release_data_after_success,
@@ -51,6 +50,7 @@ from apigateway.core.models import (
     ResourceVersion,
     Stage,
 )
+from apigateway.core.resource_snapshot import resource_version_uses_oauth2
 from apigateway.service.event import PublishEventReporter
 from apigateway.service.release import PublishValidator, ReleaseValidationError
 from apigateway.utils.django import get_model_dict

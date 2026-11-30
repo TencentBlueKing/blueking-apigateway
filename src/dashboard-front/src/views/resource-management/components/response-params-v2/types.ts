@@ -18,13 +18,14 @@
 
 import type {
   BodyParameterType,
+  IFlatSchemaFieldRow,
   IJsonSchemaObject,
   JsonSchema,
-} from '../request-params-v2/types';
+} from '../schema-fields';
 
 export {
   BODY_PARAMETER_TYPES,
-} from '../request-params-v2/types';
+} from '../schema-fields';
 
 export type {
   BodyParameterType,
@@ -67,13 +68,6 @@ export interface IResponseState {
   root: IResponseFieldRow
 }
 
-export interface IFlatResponseFieldRow {
-  depth: number
-  isArrayItem: boolean
-  isRoot: boolean
-  parent?: IResponseFieldRow
-  path: string
-  row: IResponseFieldRow
-}
+export type IFlatResponseFieldRow = IFlatSchemaFieldRow<IResponseFieldRow>;
 
 export type IResponseParamsValue = Record<string, IOpenApiResponse>;

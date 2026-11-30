@@ -116,7 +116,7 @@ class LogDataScrubber:
     def _safe_field(self, key: str, value: Any) -> Any:
         try:
             return self._field(key, value, 0, 0, [MAX_NODES, MAX_INPUT_LENGTH], record=True)
-        except UnsafeLogData, ValueError, TypeError, RecursionError:
+        except ValueError, TypeError, RecursionError:
             return self.hidden_body()
 
     def _field(
@@ -193,7 +193,7 @@ class LogDataScrubber:
                             record=record,
                             sdk_path=(*sdk_path, key) if sdk_path is not None else None,
                         )
-                except UnsafeLogData, ValueError, TypeError, RecursionError:
+                except ValueError, TypeError, RecursionError:
                     if not (
                         key.lower() in _BODY_FIELDS | _PARAMETER_FIELDS | {"__ext_json"}
                         or (record and key.lower() in _ENVELOPE_FIELDS | _STRUCTURE_FIELDS)

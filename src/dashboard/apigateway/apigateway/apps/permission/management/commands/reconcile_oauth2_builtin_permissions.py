@@ -18,7 +18,7 @@
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from apigateway.controller.tasks.oauth2_builtin import (
+from apigateway.controller.oauth2_builtin import (
     BuiltinPermission,
     OAuth2BuiltinPermissionReconciler,
 )

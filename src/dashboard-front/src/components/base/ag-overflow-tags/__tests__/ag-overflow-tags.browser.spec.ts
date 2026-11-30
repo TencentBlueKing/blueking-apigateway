@@ -16,11 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { nextTick } from 'vue';
 import { describe, expect, it } from 'vitest';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
-import { useFeatureFlag } from '@/stores/useFeatureFlag';
 
 describe('AgOverflowTags 标签溢出折叠与多租户展示名切换', () => {
   it('空数组或单个标签时不展示 +N 溢出标记', async () => {
@@ -43,17 +41,13 @@ describe('AgOverflowTags 标签溢出折叠与多租户展示名切换', () => {
     expect(screen.container.querySelector('bk-user-display-name')).toBeNull();
   });
 
-  it('同时开启 ENABLE_DISPLAY_NAME_RENDER 且 isMember=true 时渲染 bk-user-display-name 自定义元素', async () => {
+  it('按展示参数渲染 bk-user-display-name 自定义元素', async () => {
     const { screen } = await renderWithApp(AgOverflowTags, {
       props: {
         data: ['alice', 'bob'],
-        isMember: true,
+        isEnableDisplayName: true,
       },
     });
-    const flagStore = useFeatureFlag();
-    flagStore.flags.ENABLE_DISPLAY_NAME_RENDER = true;
-
-    await nextTick();
     const displayEl = screen.container.querySelector('bk-user-display-name');
     expect(displayEl).not.toBeNull();
     expect(displayEl?.getAttribute('user-id')).toBe('alice');

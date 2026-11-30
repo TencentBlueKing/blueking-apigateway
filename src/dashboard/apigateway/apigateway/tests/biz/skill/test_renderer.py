@@ -24,6 +24,7 @@ from openapi_spec_validator import validate
 
 from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.renderer import SkillRenderError, render_skill_body
+from apigateway.biz.skill.validator import validate_declaration
 from apigateway.tests.biz.skill.conftest import EXPECTED_DIR, GOLDEN_NAMES, load_declaration_data
 from apigateway.tests.biz.skill.static_provider import StaticResourceProvider
 
@@ -32,8 +33,14 @@ pytestmark = pytest.mark.no_meta_schema
 YAML_BLOCK_PATTERN = re.compile(r"^( *)```yaml\n(.*?)^\1```$", re.MULTILINE | re.DOTALL)
 
 
+def _render_with_provider(declaration, provider):
+    validation = validate_declaration(declaration, provider)
+    assert not validation.missing_resources
+    return render_skill_body(declaration, validation.resources)
+
+
 def _render(name: str, provider: StaticResourceProvider) -> str:
-    return render_skill_body(parse_declaration(load_declaration_data(name)), provider).body
+    return _render_with_provider(parse_declaration(load_declaration_data(name)), provider).body
 
 
 def _body_properties(body: str, index: int) -> dict:
@@ -61,7 +68,7 @@ def _validate_call(block: str) -> dict:
 class TestRenderSkillBody:
     @pytest.mark.parametrize("name", GOLDEN_NAMES)
     def test_golden(self, static_provider, name):
-        result = render_skill_body(parse_declaration(load_declaration_data(name)), static_provider)
+        result = _render_with_provider(parse_declaration(load_declaration_data(name)), static_provider)
 
         assert result.body == (EXPECTED_DIR / f"{name}.md").read_text(encoding="utf-8")
         assert result.warnings == []
@@ -106,7 +113,7 @@ class TestRenderSkillBody:
             elif resource["resource"] == "get_job_instance_status":
                 resource["params"][1]["description"] = "第二个接口的不同说明"
 
-        body = render_skill_body(
+        body = _render_with_provider(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
         ).body
@@ -182,25 +189,19 @@ class TestRenderSkillBody:
     def test_too_many_lines(self, mocker, static_provider):
         mocker.patch("apigateway.biz.skill.renderer.SKILL_BODY_MAX_LINES", 10)
 
-        result = render_skill_body(parse_declaration(load_declaration_data("job-plan-run-and-log")), static_provider)
+        result = _render_with_provider(
+            parse_declaration(load_declaration_data("job-plan-run-and-log")), static_provider
+        )
 
         assert len(result.warnings) == 1
         assert "超过 10 行" in result.warnings[0]
-
-    def test_missing_resource(self, resources_data):
-        resources_data["resources"] = [
-            item for item in resources_data["resources"] if item["resource"] != "get_job_instance_status"
-        ]
-
-        with pytest.raises(SkillRenderError, match="get_job_instance_status"):
-            _render("job-plan-run-and-log", StaticResourceProvider.from_dict(resources_data))
 
     def test_param_not_in_definition(self, static_provider):
         data = load_declaration_data("job-plan-run-and-log")
         data["orchestration"]["steps"][0]["with"]["unknown"] = "${{ inputs.bk_scope_id }}"
 
         with pytest.raises(SkillRenderError, match="没有参数 unknown"):
-            render_skill_body(parse_declaration(data), static_provider)
+            _render_with_provider(parse_declaration(data), static_provider)
 
     def test_step_description_and_ref_text(self, static_provider):
         body = _render("job-plan-run-and-log", static_provider)
@@ -231,7 +232,7 @@ class TestRenderSkillBody:
             if resource["resource"] == "batch_get_job_instance_ip_log":
                 resource["params"].append({"name": "step_ids", "in": "body", "type": "array<integer>"})
 
-        body = render_skill_body(parse_declaration(data), StaticResourceProvider.from_dict(resources_data)).body
+        body = _render_with_provider(parse_declaration(data), StaticResourceProvider.from_dict(resources_data)).body
 
         assert "x-each" not in _body_properties(body, 2)["step_ids"]
         assert "`[]` 是数组每个元素的该字段组成的数组" in body
@@ -255,7 +256,7 @@ class TestRenderSkillBody:
             }
         )
 
-        body = render_skill_body(
+        body = _render_with_provider(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
         ).body
@@ -278,7 +279,7 @@ class TestRenderSkillBody:
                     }
                 )
 
-        body = render_skill_body(
+        body = _render_with_provider(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
         ).body
@@ -374,7 +375,7 @@ class TestRenderSkillBody:
         scope_type.pop("default")
         scope_type.update(patch)
 
-        body = render_skill_body(parse_declaration(data), static_provider).body
+        body = _render_with_provider(parse_declaration(data), static_provider).body
         row = next(line for line in body.splitlines() if line.startswith("| `bk_scope_type` |"))
 
         assert row.endswith(f"| `biz` | {expected} |")

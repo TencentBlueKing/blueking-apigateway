@@ -24,6 +24,13 @@ from .constants import (
 )
 
 
+def _global_or_same_tenant_gateway(tenant_id: str, prefix: str = "") -> Q:
+    mode_field = f"{prefix}tenant_mode"
+    return Q(**{mode_field: TenantModeEnum.GLOBAL.value}) | Q(
+        **{mode_field: TenantModeEnum.SINGLE.value, f"{prefix}tenant_id": tenant_id}
+    )
+
+
 def gateway_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """网关管理员维度查看网关列表，运营租户能看到全租户网关 + 本租户网关，其他租户只能看到本租户网关
 
@@ -36,10 +43,7 @@ def gateway_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: s
     """
     # 运营租户可以看到 全租户网关 + 自己租户网关
     if user_tenant_id == TENANT_ID_OPERATION:
-        return queryset.filter(
-            Q(tenant_mode=TenantModeEnum.GLOBAL.value)
-            | Q(tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=user_tenant_id)
-        )
+        return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id))
     # only list the gateways under the tenant
     return queryset.filter(tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=user_tenant_id)
 
@@ -54,10 +58,7 @@ def gateway_filter_by_app_tenant_id(queryset: QuerySet, app_tenant_id: str) -> Q
     Returns:
         QuerySet: filtered queryset
     """
-    return queryset.filter(
-        Q(tenant_mode=TenantModeEnum.GLOBAL.value)
-        | Q(tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=app_tenant_id)
-    )
+    return queryset.filter(_global_or_same_tenant_gateway(app_tenant_id))
 
 
 def gateway_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
@@ -71,10 +72,7 @@ def gateway_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tena
         QuerySet: filtered queryset
     """
     if user_tenant_id == TENANT_ID_OPERATION:
-        return queryset.filter(
-            Q(gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-            | Q(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
-        )
+        return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id, "gateway__"))
     return queryset.filter(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
 
 
@@ -88,10 +86,7 @@ def gateway_related_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id:
     Returns:
         QuerySet: filtered queryset
     """
-    return queryset.filter(
-        Q(gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-        | Q(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
-    )
+    return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id, "gateway__"))
 
 
 def mcp_server_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
@@ -105,13 +100,7 @@ def mcp_server_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_t
         QuerySet: filtered queryset
     """
     if user_tenant_id == TENANT_ID_OPERATION:
-        return queryset.filter(
-            Q(mcp_server__gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-            | Q(
-                mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
-                mcp_server__gateway__tenant_id=user_tenant_id,
-            )
-        )
+        return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id, "mcp_server__gateway__"))
     return queryset.filter(
         mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
         mcp_server__gateway__tenant_id=user_tenant_id,
@@ -128,13 +117,7 @@ def mcp_server_related_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_
     Returns:
         QuerySet: filtered queryset
     """
-    return queryset.filter(
-        Q(mcp_server__gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-        | Q(
-            mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
-            mcp_server__gateway__tenant_id=user_tenant_id,
-        )
-    )
+    return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id, "mcp_server__gateway__"))
 
 
 def gateway_mcp_server_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
@@ -149,10 +132,7 @@ def gateway_mcp_server_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_
     Returns:
         QuerySet: filtered queryset
     """
-    return queryset.filter(
-        Q(gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-        | Q(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
-    )
+    return queryset.filter(_global_or_same_tenant_gateway(user_tenant_id, "gateway__"))
 
 
 def skill_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
@@ -167,8 +147,4 @@ def skill_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> Q
     Returns:
         QuerySet: filtered queryset
     """
-    return queryset.filter(
-        Q(gateway__isnull=True)
-        | Q(gateway__tenant_mode=TenantModeEnum.GLOBAL.value)
-        | Q(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
-    )
+    return queryset.filter(Q(gateway__isnull=True) | _global_or_same_tenant_gateway(user_tenant_id, "gateway__"))

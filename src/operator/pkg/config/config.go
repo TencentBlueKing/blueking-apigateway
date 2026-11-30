@@ -43,6 +43,12 @@ const ReleaseVersionResourceID = -1
 // DefaultGatewaySyncConcurrency is the default number of gateways that can sync concurrently.
 const DefaultGatewaySyncConcurrency = 5
 
+// DefaultAgentEventsWaitingTimeWindow is the idle window before publishing a batch.
+const DefaultAgentEventsWaitingTimeWindow = 5 * time.Second
+
+// DefaultAgentForceUpdateTimeWindow bounds how long a batch can wait.
+const DefaultAgentForceUpdateTimeWindow = 30 * time.Second
+
 // InstanceName ...
 var (
 	InstanceName string
@@ -240,8 +246,8 @@ func newDefaultConfig() *Config {
 			DefaultGateway: "-",
 			DefaultStage:   "global",
 
-			AgentEventsWaitingTimeWindow: 5 * time.Second,
-			AgentForceUpdateTimeWindow:   30 * time.Second,
+			AgentEventsWaitingTimeWindow: DefaultAgentEventsWaitingTimeWindow,
+			AgentForceUpdateTimeWindow:   DefaultAgentForceUpdateTimeWindow,
 			AgentCommitTimeWindow:        5 * time.Second,
 			AgentConcurrencyLimit:        4,
 			GatewaySyncConcurrency:       DefaultGatewaySyncConcurrency,

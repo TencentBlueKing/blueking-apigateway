@@ -214,7 +214,7 @@ class MCPServerHandler:
         for mcp_data in mcp_servers_data:
             invalid_resource_names = set(mcp_data.get("resource_names", [])) - valid_resource_names
             if invalid_resource_names:
-                invalid_resource_name = sorted(invalid_resource_names)[0]
+                invalid_resource_name = min(invalid_resource_names)
                 raise error_codes.INVALID_ARGUMENT.format(
                     _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在")
                     + f"resource_name={invalid_resource_name}",

@@ -207,7 +207,7 @@ def _batch(items):
 def chunked(items: list[_T], size: int = MAX_BATCH_SIZE) -> Iterator[list[_T]]:
     """按固定大小切分顺序列表，保持原顺序。"""
     for offset in range(0, len(items), size):
-        yield list(items[offset : offset + size])
+        yield items[offset : offset + size]
 
 
 def _validate_authorization_resources(authorizations) -> None:

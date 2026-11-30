@@ -75,6 +75,8 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
     /api/{gateway.name}/{stage.name}/{resource.path}/
     """
 
+    objects: ClassVar[managers.GatewayManager] = managers.GatewayManager()
+
     name = models.CharField(max_length=64, unique=True)
     display_name_i18n = I18nProperty(
         models.CharField(max_length=GATEWAY_DISPLAY_NAME_MAX_LENGTH, unique=True, blank=True)

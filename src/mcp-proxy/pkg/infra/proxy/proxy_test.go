@@ -26,7 +26,6 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -757,54 +756,21 @@ var _ = Describe("MCPProxy", func() {
 		})
 	})
 
-	Describe("handleUnexpectedSubmitResult", func() {
-		It("marks audit as failed and returns an MCP error result", func() {
-			auditStatus := "success"
-			auditLatency := time.Duration(0)
-			auditResponse := ""
-			auditResponseSize := int64(0)
-			auditUpstreamReqID := ""
+	Describe("toolCallOutcome", func() {
+		It("keeps the failure message when transport produced no response", func() {
+			outcome := toolCallOutcome{status: "success"}
+			outcome.fail(time.Now().Add(-time.Second), "decode arguments failed")
+			outcome.captureResponse(nil, "", "", config.LogTruncate{})
 
-			result := handleUnexpectedSubmitResult(
-				context.Background(),
-				struct{}{},
-				&ToolConfig{Name: "list_items"},
-				zap.NewNop(),
-				nil,
-				nil,
-				time.Now(),
-				&auditStatus,
-				&auditLatency,
-				&auditResponse,
-				&auditResponseSize,
-				&auditUpstreamReqID,
-				nil,
-				"",
-				"",
-				config.LogTruncate{},
-			)
-
-			Expect(auditStatus).To(Equal("failed"))
-			Expect(auditLatency).To(BeNumerically(">", 0))
-			Expect(auditResponse).To(ContainSubstring("unexpected submit result type"))
-			Expect(auditResponseSize).To(Equal(int64(0)))
-			Expect(auditUpstreamReqID).To(BeEmpty())
-			Expect(result).NotTo(BeNil())
-			Expect(result.IsError).To(BeTrue())
-			Expect(result.Content).To(HaveLen(1))
-			Expect(
-				result.Content[0].(*mcp.TextContent).Text,
-			).To(
-				ContainSubstring("unexpected submit result type"),
-			)
+			Expect(outcome.status).To(Equal("failed"))
+			Expect(outcome.latency).To(BeNumerically(">", 0))
+			Expect(outcome.response).To(Equal("decode arguments failed"))
+			Expect(outcome.responseSize).To(BeZero())
+			Expect(outcome.upstreamRequestID).To(BeEmpty())
 		})
 
-		It("rerenders audit response with error budget after final type assertion failure", func() {
-			auditStatus := "success"
-			auditLatency := time.Duration(0)
-			auditResponse := ""
-			auditResponseSize := int64(0)
-			auditUpstreamReqID := ""
+		It("includes the upstream envelope using the error audit budget", func() {
+			outcome := toolCallOutcome{status: "success"}
 			payload := newToolResponsePayload(
 				http.StatusOK,
 				"upstream-req-1",
@@ -812,63 +778,16 @@ var _ = Describe("MCPProxy", func() {
 				[]byte(`{"items":[`+strings.Repeat(`1,`, 90)+`0]}`),
 			)
 
-			result := handleUnexpectedSubmitResult(
-				context.Background(),
-				struct{}{},
-				&ToolConfig{Name: "list_items"},
-				zap.NewNop(),
-				nil,
-				nil,
-				time.Now(),
-				&auditStatus,
-				&auditLatency,
-				&auditResponse,
-				&auditResponseSize,
-				&auditUpstreamReqID,
-				payload,
-				"trace-1",
-				"x-req-1",
-				config.LogTruncate{
-					AuditLogMaxResponseSize:      50,
-					AuditLogMaxErrorResponseSize: 4096,
-				},
-			)
+			outcome.fail(time.Now(), "unexpected submit result type")
+			outcome.captureResponse(payload, "trace-1", "x-req-1", config.LogTruncate{
+				AuditLogMaxResponseSize:      50,
+				AuditLogMaxErrorResponseSize: 4096,
+			})
 
-			Expect(result).NotTo(BeNil())
-			Expect(auditStatus).To(Equal("failed"))
-			Expect(auditResponse).To(ContainSubstring(`"response_body":{"items":[1,1,`))
-			Expect(auditResponse).NotTo(ContainSubstring(truncatedSuffix))
-			Expect(auditResponseSize).To(Equal(int64(len(payload.rawBody))))
-			Expect(auditUpstreamReqID).To(Equal("upstream-req-1"))
-		})
-	})
-
-	Describe("audit state helpers", func() {
-		It("marks early failures as failed with latency and response details", func() {
-			status := "success"
-			latency := time.Duration(0)
-			response := ""
-			err := errors.New("decode arguments failed")
-
-			markAuditCallFailed(time.Now().Add(-time.Second), err, &status, &latency, &response)
-
-			Expect(status).To(Equal("failed"))
-			Expect(latency).To(BeNumerically(">", 0))
-			Expect(response).To(Equal("decode arguments failed"))
-		})
-
-		It("marks panic as failed and keeps the panic available for outer recovery", func() {
-			status := "success"
-
-			Expect(func() {
-				defer func() {
-					if panicValue := markAuditPanic(recover(), &status); panicValue != nil {
-						panic(panicValue)
-					}
-				}()
-				panic("boom")
-			}).To(PanicWith("boom"))
-			Expect(status).To(Equal("failed"))
+			Expect(outcome.response).To(ContainSubstring(`"response_body":{"items":[1,1,`))
+			Expect(outcome.response).NotTo(ContainSubstring(truncatedSuffix))
+			Expect(outcome.responseSize).To(Equal(int64(len(payload.rawBody))))
+			Expect(outcome.upstreamRequestID).To(Equal("upstream-req-1"))
 		})
 	})
 

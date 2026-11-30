@@ -639,10 +639,8 @@ class GatewayCheckDisplayNameAvailableApi(generics.GenericAPIView):
 
         slz = GatewayCheckDisplayNameAvailableInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
-        is_available = (
-            not Gateway.objects.exclude(pk=gateway_id)
-            .filter(display_name__iexact=slz.validated_data["display_name"])
-            .exists()
+        is_available = Gateway.objects.is_display_name_available(
+            slz.validated_data["display_name"], exclude_id=gateway_id
         )
         return OKJsonResponse(data={"is_available": is_available})
 

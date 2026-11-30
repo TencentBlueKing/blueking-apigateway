@@ -36,7 +36,6 @@ import redis_lock
 from django.conf import settings
 from django.db import transaction
 
-from apigateway.apps.data_plane.constants import get_resource_auth_config
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.permission.constants import (
     OAUTH2_BUILTIN_APP_CODES,
@@ -50,6 +49,7 @@ from apigateway.core.constants import (
     ReleaseHistoryStatusEnum,
 )
 from apigateway.core.models import Gateway, PublishEvent, Release, ReleaseHistory, ResourceVersion, Stage
+from apigateway.core.resource_snapshot import get_resource_auth_config
 from apigateway.utils.exception import LockTimeout
 from apigateway.utils.redis_utils import get_default_redis_client, get_redis_lock_name
 from apigateway.utils.time import NeverExpiresTime

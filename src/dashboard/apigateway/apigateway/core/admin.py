@@ -50,7 +50,7 @@ class GatewayAdminForm(forms.ModelForm):
 
     def clean_display_name(self):
         value = normalize_display_name(self.cleaned_data["display_name"], name=self.cleaned_data.get("name", ""))
-        if Gateway.objects.exclude(pk=self.instance.pk).filter(display_name__iexact=value).exists():
+        if not Gateway.objects.is_display_name_available(value, exclude_id=self.instance.pk):
             raise forms.ValidationError(_("This display name is already in use."), code="unique")
         return value
 

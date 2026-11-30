@@ -18,6 +18,8 @@ biz/release -> controller/tasks -> GatewayResourceDistributor
 - `distributor/` owns registry selection and synchronization.
 - `tasks/` and `publisher/` own asynchronous publication, revoke, and lifecycle
   entrypoints.
+- Web publishing, multi-stage publishing, and recovery acquire the same stage
+  mutex through `publisher.publish.stage_publish_lock`.
 
 Controller code consumes domain state and emits data-plane configuration. It
 does not own Web DTOs, API response compatibility, normalized persistence

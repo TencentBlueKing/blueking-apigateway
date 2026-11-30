@@ -417,7 +417,7 @@ const tableColumns = computed<ITableColumn<IPersonalWorkbenchUIState>[]>(() => {
           <div class="w-full">
             <AgOverflowTags
               data={row.approvers || (row.handled_by ? [row.handled_by] : [])}
-              is-member={!row.approvers}
+              is-enable-display-name={featureFlagStore.isEnableDisplayName && !row.approvers}
             />
           </div>
         );

@@ -162,7 +162,7 @@ def _sync(
         result.reasons += validation.errors
         return
 
-    rendered = render_skill_body(declaration, provider)
+    rendered = render_skill_body(declaration, validation.resources)
     result.warnings += rendered.warnings
 
     if dry_run:

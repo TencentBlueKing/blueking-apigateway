@@ -19,22 +19,24 @@ import logging
 from typing import TYPE_CHECKING, List, Optional
 
 from blue_krill.async_utils.django_utils import delay_on_commit
+from django.conf import settings
 
 from apigateway.apps.data_plane.constants import (
     get_oauth2_resource_data_planes_compatibility_error,
-    resource_version_uses_oauth2,
 )
 from apigateway.apps.data_plane.models import GatewayDataPlaneBinding
 from apigateway.controller.constants import DELETE_PUBLISH_ID, NO_NEED_REPORT_EVENT_PUBLISH_ID
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks import revoke_release, rolling_update_release
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.constants import (
     PublishSourceEnum,
     PublishSourceTriggerPublishTypeMapping,
     TriggerPublishTypeEnum,
 )
 from apigateway.core.models import Release, ReleaseHistory
+from apigateway.core.resource_snapshot import resource_version_uses_oauth2
 from apigateway.service.event import PublishEventReporter
+from apigateway.utils.redis_utils import Lock
 
 from .hooks import (
     _pre_publish_check_is_gateway_ready_for_releasing,
@@ -46,6 +48,15 @@ if TYPE_CHECKING:
     from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
+
+
+def stage_publish_lock(gateway_id: int, stage_id: int) -> Lock:
+    """Use the same mutex for stage publication and publish recovery."""
+    return Lock(
+        f"{gateway_id}_{stage_id}",
+        timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
+        try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,  # noqa: TID251 -- shared publish lock factory
+    )
 
 
 def _trigger_rolling_update(

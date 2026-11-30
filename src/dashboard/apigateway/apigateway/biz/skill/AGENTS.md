@@ -29,6 +29,10 @@ previews rebuild the package from the stored version (`package`).
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
 | `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
 
+Render from the resources returned by validation. Both steps must use the same
+resolved release snapshot, including when built-in injection and uploads use
+different providers.
+
 ## Where to change what
 
 - SKILL.md body wording or section order: `data/skill/templates/SKILL.md.j2`.

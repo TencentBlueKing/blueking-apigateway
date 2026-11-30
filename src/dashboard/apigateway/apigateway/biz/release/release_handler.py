@@ -20,9 +20,9 @@ import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from django.conf import settings
 from django.db.models import OuterRef, Q, Subquery
 
+from apigateway.controller.publisher.publish import stage_publish_lock
 from apigateway.core.constants import (
     EVENT_FAIL_INTERVAL_TIME,
     GatewayStatusEnum,
@@ -32,7 +32,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Gateway, PublishEvent, Release, ReleaseHistory
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import Lock
 
 from .gateway_releaser import ReleaseError, release_gateway
 
@@ -102,11 +101,7 @@ class ReleaseHandler:
     ) -> Tuple[bool, str]:
         try:
             for stage_id in stage_ids:
-                with Lock(
-                    f"{gateway.id}_{stage_id}",
-                    timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-                    try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
-                ):
+                with stage_publish_lock(gateway.id, stage_id):
                     release_gateway(
                         gateway=gateway,
                         stage_id=stage_id,

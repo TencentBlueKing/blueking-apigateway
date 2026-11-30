@@ -15,7 +15,7 @@ def validate_gateway_display_name(data, instance=None):
         value = normalize_display_name(data.get("display_name"), name=instance.name if instance else data["name"])
     except ValidationError as exc:
         raise ValidationError({"display_name": exc}) from exc
-    if Gateway.objects.exclude(pk=instance.pk if instance else None).filter(display_name__iexact=value).exists():
+    if not Gateway.objects.is_display_name_available(value, exclude_id=instance.pk if instance else None):
         raise ValidationError(
             {"display_name": ValidationError(_("This display name is already in use."), code="unique")}
         )

@@ -90,24 +90,28 @@ class BoundedLimitOffsetPagination(StandardLimitOffsetPagination):
 
     def get_limit(self, request):
         raw_limit = request.query_params.get(self.limit_query_param)
-        if raw_limit is not None:
-            try:
-                limit = int(raw_limit)
-            except TypeError, ValueError:
-                raise ValidationError({"limit": [_("limit 必须为整数。")]})
-            if not 1 <= limit <= self.max_limit:
-                raise ValidationError(
-                    {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": self.max_limit}]}
-                )
-        return super().get_limit(request)
+        if raw_limit is None:
+            return super().get_limit(request)
+        try:
+            limit = int(raw_limit)
+        except TypeError, ValueError:
+            raise ValidationError({"limit": [_("limit 必须为整数。")]})
+        if not 1 <= limit <= self.max_limit:
+            raise ValidationError(
+                {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": self.max_limit}]}
+            )
+        if self._is_legacy_api(request):
+            return super().get_limit(request)
+        return limit
 
     def get_offset(self, request):
         raw_offset = request.query_params.get(self.offset_query_param)
-        if raw_offset is not None:
-            try:
-                offset = int(raw_offset)
-            except TypeError, ValueError:
-                raise ValidationError({"offset": [_("offset 必须为整数。")]})
-            if offset < 0:
-                raise ValidationError({"offset": [_("offset 必须大于或等于 0。")]})
-        return super().get_offset(request)
+        if raw_offset is None:
+            return super().get_offset(request)
+        try:
+            offset = int(raw_offset)
+        except TypeError, ValueError:
+            raise ValidationError({"offset": [_("offset 必须为整数。")]})
+        if offset < 0:
+            raise ValidationError({"offset": [_("offset 必须大于或等于 0。")]})
+        return offset

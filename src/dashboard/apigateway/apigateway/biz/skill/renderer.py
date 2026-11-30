@@ -38,11 +38,11 @@ from .constants import (
     WRITE_METHODS,
 )
 from .refs import each_array, parse_ref
-from .validator import ResourceKey, input_bindings, load_resources
+from .validator import ResourceKey, input_bindings
 
 if TYPE_CHECKING:
     from .declaration import SkillDeclaration, SkillOrchestration, SkillStep
-    from .resource_loader import ResourceProvider, SkillResource
+    from .resource_loader import SkillResource
     from .schema_converter import ResourceParam
 
 PARAM_LOCATION_ORDER = {"path": 0, "query": 1, "header": 2, "body": 3}
@@ -58,18 +58,13 @@ class RenderResult:
     warnings: List[str] = field(default_factory=list)
 
 
-def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider) -> RenderResult:
-    """渲染正文；调用方需先完成校验，没有 error、编排引用的资源都存在时才能渲染
+def render_skill_body(declaration: SkillDeclaration, resources: Dict[ResourceKey, SkillResource]) -> RenderResult:
+    """用校验通过时解析出的资源渲染正文
 
     例如：syncer 校验通过后调用，返回的 body 写入 SkillVersion.artifact["SKILL.md"]；
     正文超过 SKILL_BODY_MAX_LINES 行时只加 warning，不报错
     """
-    resources, missing = load_resources(declaration.orchestration, provider)
-    if missing:
-        details = "; ".join(f"{item.gateway}.{item.resource}@{item.stage}: {item.reason}" for item in missing)
-        raise SkillRenderError(_("资源不可编排，不能渲染：{details}").format(details=details))
-
-    context = _SkillBodyContext(declaration, resources).build()  # type: ignore[arg-type]
+    context = _SkillBodyContext(declaration, resources).build()
     body = _get_template().render(**context)
 
     result = RenderResult(body=body)

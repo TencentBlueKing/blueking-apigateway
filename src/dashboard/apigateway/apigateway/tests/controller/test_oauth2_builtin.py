@@ -28,7 +28,7 @@ from django.utils import timezone
 from apigateway.apps.data_plane.constants import DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.permission.models import AppResourcePermission
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.constants import (
     GatewayStatusEnum,
     PublishEventNameTypeEnum,
@@ -115,14 +115,14 @@ def make_history_event(release, data_plane, status: str, *, resource_version=Non
 
 @pytest.fixture(autouse=True)
 def mock_permission_lock(mocker):
-    return mocker.patch("apigateway.controller.tasks.oauth2_builtin.redis_lock.Lock")
+    return mocker.patch("apigateway.controller.oauth2_builtin.redis_lock.Lock")
 
 
 def test_reconcile_uses_auto_renewing_owned_lock(fake_gateway, mock_permission_lock, mocker, settings):
     settings.REDIS_PUBLISH_LOCK_TIMEOUT = 5
     settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES = 3
     redis_client = mocker.patch(
-        "apigateway.controller.tasks.oauth2_builtin.get_default_redis_client",
+        "apigateway.controller.oauth2_builtin.get_default_redis_client",
         return_value=mocker.sentinel.redis_client,
     )
     lock = mock_permission_lock.return_value

@@ -68,31 +68,26 @@
 </template>
 
 <script setup lang="ts">
-import { useFeatureFlag } from '@/stores';
 import UserDisplayTag from './components/UserDisplayTag.vue';
 
 interface IProps {
   data: string[]
   popoverProps?: Record<string, any>
-  isMember?: boolean
+  isEnableDisplayName?: boolean
   popoverMaxHeight?: number
 }
 
 const {
   data,
   popoverProps = {},
-  isMember = false,
+  isEnableDisplayName = false,
   popoverMaxHeight = 300,
 } = defineProps<IProps>();
-
-const featureFlagStore = useFeatureFlag();
 
 // 只显示第一个
 const visibleData = computed(() => data?.length > 1 ? data.slice(0, 1) : data);
 // 溢出的数据
 const overflowData = computed(() => data?.length > 1 ? data.slice(1) : []);
-// 控制是否展示用户名称组件
-const isEnableDisplayName = computed(() => featureFlagStore.isEnableDisplayName && isMember);
 </script>
 
 <style lang="scss" scoped>

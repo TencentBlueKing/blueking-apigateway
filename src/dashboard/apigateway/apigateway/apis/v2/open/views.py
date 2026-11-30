@@ -53,7 +53,6 @@ from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.django.translation import get_current_language_code
-from apigateway.common.env import Env
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.query import (
@@ -324,29 +323,14 @@ class GatewayAppPermissionApplyAPI(generics.CreateAPIView):
         return OKJsonResponse(data=output_slz.data)
 
 
-@method_decorator(
-    name="get",
-    decorator=extend_schema(
-        description="获取当前应用的网关 API 权限列表",
-        parameters=[serializers.CurrentAppPermissionListInputSLZ],
-        responses={status.HTTP_200_OK: serializers.AppPermissionListOutputSLZ(many=True)},
-        tags=["OpenAPI.V2.Open"],
-    ),
-)
-class CurrentAppPermissionListApi(generics.ListAPIView):
+class _AppPermissionListApi(generics.ListAPIView):
     serializer_class = serializers.AppPermissionListOutputSLZ
     permission_classes = [OpenAPIV2Permission]
 
-    def list(self, request, *args, **kwargs):
-        """获取当前应用的网关 API 权限列表"""
-        slz = serializers.CurrentAppPermissionListInputSLZ(data=request.query_params)
-        slz.is_valid(raise_exception=True)
-        data = slz.validated_data
-
+    def _list_permissions(self, app_code, tenant_id, data):
         model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=request.app.app_code)
+        queryset = model.objects.filter(bk_app_code=app_code)
 
-        tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
 
@@ -367,6 +351,22 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
 
         output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
         return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="获取当前应用的网关 API 权限列表",
+        parameters=[serializers.CurrentAppPermissionListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.AppPermissionListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class CurrentAppPermissionListApi(_AppPermissionListApi):
+    def list(self, request, *args, **kwargs):
+        slz = serializers.CurrentAppPermissionListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        return self._list_permissions(request.app.app_code, get_request_tenant_id(request), slz.validated_data)
 
 
 @method_decorator(
@@ -378,40 +378,13 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
         tags=["OpenAPI.V2.Open"],
     ),
 )
-class GatewayAppPermissionListApi(generics.ListAPIView):
-    serializer_class = serializers.AppPermissionListOutputSLZ
-    permission_classes = [OpenAPIV2Permission]
-
+class GatewayAppPermissionListApi(_AppPermissionListApi):
     def list(self, request, *args, **kwargs):
-        """获取指定应用的网关 API 权限列表"""
         slz = serializers.GatewayAppPermissionListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
-        data = slz.validated_data
-
-        model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=data["target_app_code"])
-
-        tenant_id = get_request_tenant_id(request)
-        if tenant_id:
-            queryset = gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
-
-        if data.get("gateway_name"):
-            queryset = queryset.filter(gateway__name=data["gateway_name"])
-
-        if data.get("resource_name") and data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            queryset = queryset.filter(
-                Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
-            )
-
-        page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
-
-        resource_names = {}
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            resource_ids = [perm.resource_id for perm in page]
-            resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
-
-        output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
-        return self.get_paginated_response(output_slz.data)
+        return self._list_permissions(
+            slz.validated_data["target_app_code"], get_request_tenant_id(request), slz.validated_data
+        )
 
 
 @method_decorator(
@@ -611,9 +584,7 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
             queryset = queryset.filter(status=data["status"])
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
-        use_legacy_response = request.app.app_code == "bk_aidev" and Env().bool(
-            "ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False
-        )
+        use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
         page = queryset if use_legacy_response else self.paginate_queryset(queryset)
 
         # Build categories map

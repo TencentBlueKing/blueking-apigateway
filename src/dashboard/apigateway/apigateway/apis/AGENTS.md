@@ -18,6 +18,9 @@
   behavior.
 - Serializers own transport validation and input/output definitions. Views own
   request context, lower-layer calls and response assembly.
+- Register environment-backed switches in Dashboard settings and read them
+  through `django.conf.settings`. `api-settings-boundary` blocks direct imports
+  of environment parsers in API code.
 - Shape queries or batch lower-layer reads instead of per-row serializer lookups.
 - Validate identifier ownership alongside permission classes and tenant scope.
   An input gap alone does not establish an authorization bypass.

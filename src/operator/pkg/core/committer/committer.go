@@ -22,6 +22,7 @@ package committer
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 
 	"go.uber.org/zap"
@@ -96,27 +97,7 @@ func (c *Committer) Run(ctx context.Context) {
 				"releaseKeys", entity.ReleaseLogKeys(resourceList),
 			)
 			// 分批处理 resource，避免一次性处理过多 resource
-			segmentLength := 10
-			for offset := 0; offset < len(resourceList); offset += segmentLength {
-				if offset+segmentLength > len(resourceList) {
-					batch := resourceList[offset:]
-					rawResource, err := json.Marshal(batch)
-					if err != nil {
-						c.logger.Errorw("marshal resource list failed", "err", err)
-					}
-					c.commitGroup(ctx, batch)
-					c.logger.Infow(
-						"Commit resource group done",
-						"resourceCount",
-						len(batch),
-						"releaseKeys",
-						entity.ReleaseLogKeys(batch),
-						"resourceList",
-						string(rawResource),
-					)
-					break
-				}
-				batch := resourceList[offset : offset+segmentLength]
+			for batch := range slices.Chunk(resourceList, 10) {
 				rawResource, err := json.Marshal(batch)
 				if err != nil {
 					c.logger.Errorw("marshal resource list failed", "err", err)

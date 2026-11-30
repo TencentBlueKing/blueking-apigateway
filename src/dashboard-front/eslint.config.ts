@@ -33,6 +33,20 @@ export default defineConfigWithVueTs(
   stylistic.configs.recommended,
 
   {
+    files: ['src/components/base/**/*.{ts,tsx,vue}'],
+    ignores: ['**/__tests__/**', '**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error',
+        {
+          patterns: [{
+            group: ['@/stores', '@/stores/**'],
+            message: 'Pass feature flags and business state from the caller through props.',
+          }],
+        }],
+    },
+  },
+
+  {
     plugins: { '@stylistic': stylistic },
     rules: {
       // TypeScript

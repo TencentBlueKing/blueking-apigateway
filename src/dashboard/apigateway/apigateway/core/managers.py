@@ -38,6 +38,11 @@ from apigateway.utils.time import now_datetime
 RELEASED_RESOURCE_CREATE_BATCH_SIZE = 50
 
 
+class GatewayManager(models.Manager):
+    def is_display_name_available(self, display_name: str, *, exclude_id: int | None = None) -> bool:
+        return not self.exclude(pk=exclude_id).filter(display_name__iexact=display_name).exists()
+
+
 class StageManager(models.Manager):
     def get_names(self, gateway_id: int):
         return list(self.filter(gateway_id=gateway_id).values_list("name", flat=True))
@@ -232,7 +237,10 @@ def _load_released_resource_auth_config(resource: Dict[str, Any]) -> Optional[Di
 
 
 def get_released_resource_oauth2_flags(resource: Dict[str, Any]) -> tuple[bool, bool]:
-    config = _load_released_resource_auth_config(resource)
+    return _oauth2_user_client_flags(_load_released_resource_auth_config(resource))
+
+
+def _oauth2_user_client_flags(config: Dict[str, Any] | None) -> tuple[bool, bool]:
     if config is None:
         return False, False
 
@@ -264,7 +272,10 @@ def get_released_resource_oauth2_app_flags(resource: Dict[str, Any]) -> tuple[bo
     A resource bound with bk-access-token-source gets no app channel route, so both are false.
     Shared by the ReleasedResource projection columns and RouteConvertor's support_app.
     """
-    config = _load_released_resource_auth_config(resource)
+    return _oauth2_app_client_flags(resource, _load_released_resource_auth_config(resource))
+
+
+def _oauth2_app_client_flags(resource: Dict[str, Any], config: Dict[str, Any] | None) -> tuple[bool, bool]:
     if config is None:
         return False, False
 
@@ -301,8 +312,9 @@ class ReleasedResourceManager(models.Manager):
 
         resource_to_add = []
         for resource in resource_version.data:
-            oauth2_public_enabled, oauth2_personal_enabled = get_released_resource_oauth2_flags(resource)
-            oauth2_app_delegated_enabled, oauth2_app_only_enabled = get_released_resource_oauth2_app_flags(resource)
+            auth_config = _load_released_resource_auth_config(resource)
+            oauth2_public_enabled, oauth2_personal_enabled = _oauth2_user_client_flags(auth_config)
+            oauth2_app_delegated_enabled, oauth2_app_only_enabled = _oauth2_app_client_flags(resource, auth_config)
             resource_to_add.append(
                 self.model(
                     gateway_id=resource_version.gateway_id,
@@ -362,7 +374,7 @@ class ReleasedResourceManager(models.Manager):
         if DEFAULT_STAGE_NAME in available_stages:
             return DEFAULT_STAGE_NAME
 
-        return sorted(available_stages)[0]
+        return min(available_stages)
 
     def _parse_released_resource(self, released_resource):
         resource = released_resource.data

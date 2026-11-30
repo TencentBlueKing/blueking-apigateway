@@ -229,7 +229,7 @@ def _validate(
         return result
 
     # 按声明渲染 SKILL.md 正文
-    rendered = render_skill_body(declaration, provider)
+    rendered = render_skill_body(declaration, validation.resources)
     result.warnings += [ValidationMessage(skill_file, None, text) for text in rendered.warnings]
 
     result.declaration = declaration

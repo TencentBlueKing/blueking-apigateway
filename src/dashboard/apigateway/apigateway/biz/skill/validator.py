@@ -54,26 +54,24 @@ class ValidationResult:
     errors: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
     missing_resources: List[MissingResource] = field(default_factory=list)
+    resources: Dict[ResourceKey, SkillResource] = field(default_factory=dict)
 
 
-def load_resources(
+def _load_resources(
     orchestration: SkillOrchestration, provider: ResourceProvider
-) -> Tuple[Dict[ResourceKey, Optional[SkillResource]], List[MissingResource]]:
-    """按步骤顺序查询编排用到的资源，每个资源只查一次；不可编排的资源记为 None，原因放进 missing
+) -> Tuple[Dict[ResourceKey, SkillResource], List[MissingResource]]:
+    """按步骤顺序查询编排用到的资源，每个资源只查一次；不可编排的资源只记录原因
 
     例如：三步都用 bk-sops 的 prod，其中 get_task_status 用了两次 -> 查询两个资源；
-    prod 未发布 -> 两个资源都为 None，missing 里两条原因都是「环境 prod 未发布」
+    prod 未发布 -> resources 为空，missing 里两条原因都是「环境 prod 未发布」
     """
-    resources: Dict[ResourceKey, Optional[SkillResource]] = {}
+    resources: Dict[ResourceKey, SkillResource] = {}
     missing: List[MissingResource] = []
-    for step in orchestration.steps:
-        if step.key in resources:
-            continue
+    for key in dict.fromkeys(step.key for step in orchestration.steps):
         try:
-            resources[step.key] = provider.get_resource(*step.key)
+            resources[key] = provider.get_resource(*key)
         except SkillResourceUnavailableError as err:
-            resources[step.key] = None
-            missing.append(MissingResource(*step.key, reason=str(err)))
+            missing.append(MissingResource(*key, reason=str(err)))
     return resources, missing
 
 
@@ -84,12 +82,11 @@ def validate_declaration(declaration: SkillDeclaration, provider: ResourceProvid
         with 里的参数 foo 不在资源定义中 -> errors 有「<步骤 id>：参数 foo 不在资源定义中」
         资源未公开 -> warnings 有一条，errors 为空
     """
-    result = ValidationResult()
-    resources, result.missing_resources = load_resources(declaration.orchestration, provider)
+    resources, missing_resources = _load_resources(declaration.orchestration, provider)
+    result = ValidationResult(resources=resources, missing_resources=missing_resources)
     for resource in resources.values():
-        if resource is not None:
-            result.errors += resource.errors
-            result.warnings += resource.warnings
+        result.errors += resource.errors
+        result.warnings += resource.warnings
 
     _RefChecker(declaration.orchestration, resources, result).check()
     return result
@@ -101,7 +98,7 @@ class _RefChecker:
     def __init__(
         self,
         orchestration: SkillOrchestration,
-        resources: Dict[ResourceKey, Optional[SkillResource]],
+        resources: Dict[ResourceKey, SkillResource],
         result: ValidationResult,
     ):
         self.orchestration = orchestration
@@ -116,7 +113,7 @@ class _RefChecker:
         for step in self.orchestration.steps:
             for name, value in step.with_.items():
                 self._check_ref(value, f"{step.id}.with.{name}")
-            resource = self.resources[step.key]
+            resource = self.resources.get(step.key)
             if resource and not resource.errors:
                 self._check_params(step, resource)
             self.step_resources[step.id] = resource
@@ -277,7 +274,7 @@ class InputBinding:
 
 
 def input_bindings(
-    orchestration: SkillOrchestration, resources: Mapping[ResourceKey, Optional[SkillResource]]
+    orchestration: SkillOrchestration, resources: Mapping[ResourceKey, SkillResource]
 ) -> Dict[str, List[InputBinding]]:
     """每个输入按步骤顺序绑定到的资源参数；资源或参数不存在的绑定不算
 

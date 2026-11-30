@@ -49,7 +49,7 @@ class TestShippedDeclarations:
         assert result.missing_resources == []
         assert result.warnings == [], result.warnings
 
-        rendered = render_skill_body(declaration, shipped_provider)
+        rendered = render_skill_body(declaration, result.resources)
 
         assert rendered.body
         assert rendered.warnings == []

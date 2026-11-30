@@ -26,8 +26,8 @@ import (
 )
 
 var (
-	forceUpdateTimeWindow   = 30 * time.Second
-	eventsWaitingTimeWindow = 5 * time.Second
+	forceUpdateTimeWindow   = config.DefaultAgentForceUpdateTimeWindow
+	eventsWaitingTimeWindow = config.DefaultAgentEventsWaitingTimeWindow
 )
 
 // Init ...

@@ -436,6 +436,8 @@ class APIConsistencyChecker:
 
         # YAML 中的 API: operationId → info
         self.yaml_apis: dict[str, dict] = {}
+        # 用同一份 YAML 收集全部 ID，包括按 scope 排除的接口。
+        self.operation_ids: set[str] = set()
         # YAML path → operationId 的映射（用于从路径反查）
         self.yaml_path_method_to_opid: dict[str, str] = {}
         # 代码中的路由: 按 normalized_path 索引
@@ -480,6 +482,7 @@ class APIConsistencyChecker:
     # ── 收集 YAML ─────────────────────────────────────────────────────
 
     def collect_yaml(self, scope: str | None = None, target_api: str | None = None):
+        self.operation_ids.clear()
         if not self.resources_yaml.exists():
             print(c(f"错误: 未找到 {self.resources_yaml}", RED))
             return
@@ -501,6 +504,7 @@ class APIConsistencyChecker:
                 op_id = detail.get("operationId", "")
                 if not op_id:
                     continue
+                self.operation_ids.add(op_id)
                 # --api 过滤
                 if target_api and op_id != target_api:
                     continue
@@ -959,9 +963,8 @@ class APIConsistencyChecker:
 
         # 反向检查：文档存在但 YAML 没有
         # 使用完整的 operationId 集合（包含 v1 等被 scope 过滤掉的 API），避免误报
-        all_op_ids = self._collect_all_operation_ids()
         for op_id, doc in self.docs.items():
-            if op_id not in self.yaml_apis and op_id not in all_op_ids:
+            if op_id not in self.operation_ids:
                 self._log(
                     "warning",
                     "CHECK-1-REV",
@@ -969,22 +972,6 @@ class APIConsistencyChecker:
                     f"文档存在但 YAML 无定义: {doc['filepath']}",
                     "确认是否为废弃文档，或补充资源定义",
                 )
-
-    def _collect_all_operation_ids(self) -> set[str]:
-        """从完整的 resources YAML 中收集所有 operationId（不受 scope 过滤）"""
-        if not self.resources_yaml.exists():
-            return set()
-        with open(self.resources_yaml, "r", encoding="utf-8") as f:
-            data = yaml.safe_load(f)
-        all_ids = set()
-        for path_str, methods in data.get("paths", {}).items():
-            for method, detail in methods.items():
-                if method in ("parameters", "summary", "description"):
-                    continue
-                op_id = detail.get("operationId", "")
-                if op_id:
-                    all_ids.add(op_id)
-        return all_ids
 
     def check_definition(self):
         """检查 definition.yaml 的 grant_permissions 和 mcp_servers"""
@@ -996,13 +983,10 @@ class APIConsistencyChecker:
         raw = re.sub(r"\{\{.*?\}\}", "__TEMPLATE_VAR__", raw)
         definition = yaml.safe_load(raw)
 
-        # 使用完整的 operationId 集合（不受 scope 过滤），避免跨 scope 引用导致误报
-        all_op_ids = self._collect_all_operation_ids()
-
         # CHECK-7: grant_permissions
         for item in definition.get("grant_permissions", []):
             for res_name in item.get("resource_names", []):
-                if res_name not in all_op_ids:
+                if res_name not in self.operation_ids:
                     self._log(
                         "error",
                         "CHECK-7",
@@ -1021,7 +1005,7 @@ class APIConsistencyChecker:
                 res_names = srv_conf.get("resource_names", [])
                 tool_names = srv_conf.get("tool_names", [])
                 for rn in res_names:
-                    if rn not in all_op_ids:
+                    if rn not in self.operation_ids:
                         self._log(
                             "error",
                             "CHECK-8",

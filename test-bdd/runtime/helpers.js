@@ -126,13 +126,6 @@ function getGatewayId() {
   throw new Error('TEST_GATEWAY_ID not available — globalSetup may have failed');
 }
 
-function extractCsrfTokenFromCookieString(cookieString) {
-  const match = String(cookieString || '').match(
-    /(?:bkapigw_csrftoken_[^=]*|bk_apigw_dashboard_csrftoken|bk_csrftoken|csrftoken)=([^;]+)/
-  );
-  return match ? match[1] : '';
-}
-
 async function getCsrfToken(page) {
   return await page.evaluate(() => {
     const match = document.cookie.match(
@@ -321,10 +314,11 @@ function isFatalNetworkResponse(response) {
   return false;
 }
 
+const hardFailureStates = new WeakMap();
+
 function attachHardFailureGuard(page, options = {}) {
-  if (page.__bddHardFailureGuardAttached) {
-    return page.__bddHardFailureState;
-  }
+  const existingState = hardFailureStates.get(page);
+  if (existingState) return existingState;
 
   const state = {
     failures: [],
@@ -333,8 +327,7 @@ function attachHardFailureGuard(page, options = {}) {
     lastBackendActivity: Date.now(),
     options,
   };
-  page.__bddHardFailureGuardAttached = true;
-  page.__bddHardFailureState = state;
+  hardFailureStates.set(page, state);
 
   page.on('pageerror', (error) => {
     // Known validation is opt-in per scenario, with an exact message match.
@@ -386,12 +379,6 @@ async function waitForBackendRequests(page, timeout = 15000) {
   throw new Error(`BDD backend requests did not settle within ${timeout}ms:\n${pending.join('\n')}`);
 }
 
-function clearHardFailureGuard(page) {
-  if (page.__bddHardFailureState) {
-    page.__bddHardFailureState.failures = [];
-  }
-}
-
 async function getFatalPageText(page) {
   const bodyText = await page.locator('body').textContent({ timeout: 1000 }).catch(() => '');
   if (FATAL_PAGE_TEXT_PATTERN.test(bodyText || '')) {
@@ -411,9 +398,7 @@ async function getFatalPageText(page) {
 }
 
 async function assertNoHardFailure(page, context = '') {
-  attachHardFailureGuard(page);
-
-  const state = page.__bddHardFailureState || { failures: [] };
+  const state = attachHardFailureGuard(page);
   const fatalPageText = await getFatalPageText(page);
   if (fatalPageText) {
     state.failures.push(`fatal page content${context ? ` after ${context}` : ''}: ${fatalPageText}`);
@@ -729,10 +714,6 @@ function getPluginBindingItemByText(page, text) {
 
 function getPluginSelectionOptions(page) {
   return page.locator(PLUGIN_SELECTION_SELECTOR).filter({ visible: true });
-}
-
-function getPluginSelectionOptionByText(page, text) {
-  return getPluginSelectionOptions(page).filter({ has: page.locator('.plugin-name').filter({ hasText: text }) }).first();
 }
 
 function getAvailablePluginSelectionOption(page, preferredText = null) {
@@ -1230,14 +1211,6 @@ async function cleanupMcpServersByName(page, gatewayId, names) {
   }
 }
 
-const cleanupByName = {
-  stages: cleanupStagesByName,
-  resources: cleanupResourcesByName,
-  versions: cleanupVersionsByVersion,
-  alarmStrategies: cleanupAlarmStrategiesByName,
-  mcpServers: cleanupMcpServersByName,
-};
-
 module.exports = {
   RUNTIME_ENV_FILE,
   STORAGE_STATE_FILE,
@@ -1274,7 +1247,6 @@ module.exports = {
   getPluginBindingItems,
   getPluginBindingItemByText,
   getPluginSelectionOptions,
-  getPluginSelectionOptionByText,
   getAvailablePluginSelectionOption,
   clickConfirm,
   getTableRowCount,
@@ -1309,8 +1281,6 @@ module.exports = {
   cleanupPermissionsByAppCode,
   cleanupAlarmStrategiesByName,
   cleanupMcpServersByName,
-  cleanupByName,
-  extractCsrfTokenFromCookieString,
   getCsrfToken,
   hasAuthenticatedSession,
   waitForAuthenticatedSession,
@@ -1322,7 +1292,6 @@ module.exports = {
   createTestIdentifier,
   attachHardFailureGuard,
   waitForBackendRequests,
-  clearHardFailureGuard,
   assertNoHardFailure,
   waitForPageReadyAndAssert,
   BASE_URL,

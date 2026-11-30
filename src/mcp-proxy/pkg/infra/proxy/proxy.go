@@ -824,77 +824,36 @@ func handleToolCallError(
 	return result
 }
 
-func handleUnexpectedSubmitResult(
-	ctx context.Context,
-	submit any,
-	toolApiConfig *ToolConfig,
-	auditLog *zap.Logger,
-	headerInfo map[string]string,
-	span oteltrace.Span,
-	start time.Time,
-	auditStatus *string,
-	auditLatency *time.Duration,
-	auditResponse *string,
-	auditResponseSize *int64,
-	auditUpstreamReqID *string,
-	responsePayload *toolResponsePayload,
-	traceID string,
-	xRequestID string,
+type toolCallOutcome struct {
+	response          string
+	responseSize      int64
+	latency           time.Duration
+	status            string
+	upstreamRequestID string
+}
+
+func (o *toolCallOutcome) fail(start time.Time, message string) {
+	o.status = "failed"
+	o.latency = time.Since(start)
+	o.response = message
+}
+
+func (o *toolCallOutcome) captureResponse(
+	payload *toolResponsePayload,
+	traceID, xRequestID string,
 	logTruncate config.LogTruncate,
-) *mcp.CallToolResult {
-	err := fmt.Errorf("unexpected submit result type %T", submit)
-	markAuditCallFailed(start, err, auditStatus, auditLatency, auditResponse)
-	if auditResponseSize != nil {
-		*auditResponseSize = 0
-	}
-	if auditUpstreamReqID != nil {
-		*auditUpstreamReqID = ""
-	}
-	if responsePayload != nil {
-		limit := pickToolCallLogLimit(
-			true,
-			logTruncate.GetAuditLogMaxResponseSize(),
-			logTruncate.GetAuditLogMaxErrorResponseSize(),
-		)
-		if auditResponse != nil {
-			*auditResponse = responsePayload.EnvelopePreview(traceID, xRequestID, limit)
-		}
-		if auditResponseSize != nil {
-			*auditResponseSize = int64(len(responsePayload.rawBody))
-		}
-		if auditUpstreamReqID != nil {
-			*auditUpstreamReqID = responsePayload.upstreamRequestID
-		}
-	}
-	return handleToolCallError(ctx, err, toolApiConfig, auditLog, headerInfo, span, start)
-}
-
-func markAuditCallFailed(
-	start time.Time,
-	err error,
-	auditStatus *string,
-	auditLatency *time.Duration,
-	auditResponse *string,
 ) {
-	if auditStatus != nil {
-		*auditStatus = "failed"
+	if payload == nil {
+		return
 	}
-	if auditLatency != nil {
-		*auditLatency = time.Since(start)
-	}
-	if auditResponse != nil && err != nil {
-		*auditResponse = err.Error()
-	}
-}
-
-func markAuditPanic(recovered any, auditStatus *string) any {
-	if recovered == nil {
-		return nil
-	}
-	if auditStatus != nil {
-		*auditStatus = "failed"
-	}
-	return recovered
+	limit := pickToolCallLogLimit(
+		o.status == "failed",
+		logTruncate.GetAuditLogMaxResponseSize(),
+		logTruncate.GetAuditLogMaxErrorResponseSize(),
+	)
+	o.response = payload.EnvelopePreview(traceID, xRequestID, limit)
+	o.responseSize = int64(len(payload.rawBody))
+	o.upstreamRequestID = payload.upstreamRequestID
 }
 
 func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEnabledGetter func() bool) ToolHandler {
@@ -987,34 +946,30 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 		var requestBodySize int64
 
 		// 用于在 defer 中记录完整的调用信息（包含 response, latency 等）
+		outcome := toolCallOutcome{status: "success"}
 		var (
-			auditResponse      string
-			auditResponseSize  int64
-			auditLatency       time.Duration
-			auditStatus        = "success"
-			auditUpstreamReqID string
-			auditHeaderInfo    map[string]string
-			auditQueryParam    QueryParam
-			auditPathParam     StringParamMap
-			auditBodyParam     = "null"
+			auditHeaderInfo map[string]string
+			auditQueryParam QueryParam
+			auditPathParam  StringParamMap
+			auditBodyParam  = "null"
 		)
 
 		// 在函数返回时记录完整的 audit log，包含 response, latency 等字段
 		defer func() {
-			var recoveredPanic any
-			if r := recover(); r != nil {
-				recoveredPanic = markAuditPanic(r, &auditStatus)
+			recoveredPanic := recover()
+			if recoveredPanic != nil {
+				outcome.status = "failed"
 			}
 			// 记录完整的调用信息（合并了之前的 "call tool" 和 "call tool request params" 日志）
 			auditLog.Info(
 				"call tool complete",
 				zap.String("params", requestBody),
-				zap.String("response", auditResponse),
+				zap.String("response", outcome.response),
 				zap.Int64("request_body_size", requestBodySize),
-				zap.Int64("response_body_size", auditResponseSize),
-				zap.String("latency", auditLatency.String()),
-				zap.String("status", auditStatus),
-				zap.String("upstream_request_id", auditUpstreamReqID),
+				zap.Int64("response_body_size", outcome.responseSize),
+				zap.String("latency", outcome.latency.String()),
+				zap.String("status", outcome.status),
+				zap.String("upstream_request_id", outcome.upstreamRequestID),
 				zap.Any("header", util.MaskSensitiveHeaders(auditHeaderInfo)),
 				zap.Any("query", auditQueryParam),
 				zap.Any("path", auditPathParam),
@@ -1033,7 +988,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				zap.Any("arguments", req.Params.Arguments),
 				zap.Error(err),
 			)
-			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
+			outcome.fail(start, err.Error())
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
 		requestBody = requestPayload.auditPreview(logTruncate.GetAuditLogMaxBodySize())
@@ -1042,7 +997,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 		if err != nil {
 			auditLog.Error("unmarshal handler request err", zap.String("request",
 				string(requestPayload.rawArguments)), zap.Error(err))
-			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
+			outcome.fail(start, err.Error())
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
 		// Build HTTP client with shared transport
@@ -1181,72 +1136,27 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 
 		openAPIClient := cli.New(toolApiConfig.Host, toolApiConfig.BasePath, []string{toolApiConfig.Schema})
 		submit, err := openAPIClient.Submit(operation)
+		traceID := trace.GetTraceIDFromContext(ctx)
 		if err != nil {
-			duration := time.Since(start)
-			auditLatency = duration
-			auditStatus = "failed"
-			// When the reader populated responsePayload before APIError (typical non-2xx case),
-			// surface the upstream envelope in the audit log instead of the bare error message
-			// so failures retain full diagnostic context. Transport-level errors (DNS, dial,
-			// timeout) leave responsePayload nil and fall back to the error message.
-			if responsePayload != nil {
-				auditResponse = responsePayload.EnvelopePreview(
-					trace.GetTraceIDFromContext(ctx),
-					xRequestID,
-					pickToolCallLogLimit(
-						true,
-						logTruncate.GetAuditLogMaxResponseSize(),
-						logTruncate.GetAuditLogMaxErrorResponseSize(),
-					),
-				)
-				auditResponseSize = int64(len(responsePayload.rawBody))
-				auditUpstreamReqID = responsePayload.upstreamRequestID
-			} else {
-				auditResponse = fmt.Sprintf("call %s error:%s", toolApiConfig, err.Error())
-				auditResponseSize = 0
-			}
+			outcome.fail(start, fmt.Sprintf("call %s error:%s", toolApiConfig, err.Error()))
+			// Transport errors retain the message above. For upstream errors,
+			// the reader has a response we can include in the audit envelope.
+			outcome.captureResponse(responsePayload, traceID, xRequestID, logTruncate)
 			// nolint:nilerr
 			return handleToolCallError(ctx, err, toolApiConfig, auditLog, headerInfo, span, start), nil
 		}
-		duration := time.Since(start)
-		// 设置 audit log 变量，供 defer 中的 "call tool complete" 使用
-		// 注意：responsePayload 在 Reader 中已设置；Submit 成功路径必然非 nil。
-		auditResponse = responsePayload.EnvelopePreview(
-			trace.GetTraceIDFromContext(ctx),
-			xRequestID,
-			pickToolCallLogLimit(
-				false,
-				logTruncate.GetAuditLogMaxResponseSize(),
-				logTruncate.GetAuditLogMaxErrorResponseSize(),
-			),
-		)
-		auditResponseSize = int64(len(responsePayload.rawBody))
-		auditUpstreamReqID = responsePayload.upstreamRequestID
-		auditLatency = duration
-		// 注意：完整的调用结果会在 defer 中的 "call tool complete" 日志中记录
-		// Reader contract guarantees submit is json.RawMessage on success; see ClientResponseReaderFunc above.
+
+		// ClientResponseReaderFunc returns json.RawMessage on success.
 		responseBytes, ok := submit.(json.RawMessage)
 		if !ok {
-			return handleUnexpectedSubmitResult(
-				ctx,
-				submit,
-				toolApiConfig,
-				auditLog,
-				headerInfo,
-				span,
-				start,
-				&auditStatus,
-				&auditLatency,
-				&auditResponse,
-				&auditResponseSize,
-				&auditUpstreamReqID,
-				responsePayload,
-				trace.GetTraceIDFromContext(ctx),
-				xRequestID,
-				logTruncate,
-			), nil
+			err := fmt.Errorf("unexpected submit result type %T", submit)
+			outcome.fail(start, err.Error())
+			outcome.captureResponse(responsePayload, traceID, xRequestID, logTruncate)
+			return handleToolCallError(ctx, err, toolApiConfig, auditLog, headerInfo, span, start), nil
 		}
-		auditStatus = "success"
+
+		outcome.latency = time.Since(start)
+		outcome.captureResponse(responsePayload, traceID, xRequestID, logTruncate)
 		return buildToolResultFromJSONBytes(responseBytes), nil
 	}
 	return handler

@@ -30,10 +30,10 @@ Keep model-local behavior in `models.py` and reusable single-model queries in
   gateway switch: a `ReleasedResource` row is written once per resource version
   and shared by every stage that releases it. Consumers AND the switch at query
   time.
-- `get_released_resource_oauth2_app_flags` is shared by
-  `ReleasedResourceManager.save_released_resource`, the
+- `ReleasedResourceManager.save_released_resource` uses the same app flag
+  derivation as `get_released_resource_oauth2_app_flags`, which the
   `sync_released_resource --oauth2-app-flags` command and
-  `RouteConvertor._build_oauth2_plugins` (`support_app`). Migration `0059`
+  `RouteConvertor._build_oauth2_plugins` (`support_app`) call. Migration `0059`
   keeps its snapshot rules in the migration file.
 - The `db_default`s are what lets a rolled-back Dashboard keep `0059`; do not
   drop them.

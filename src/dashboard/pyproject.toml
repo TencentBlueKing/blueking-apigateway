@@ -210,6 +210,7 @@ select = [
     "Q",
     "TID",
     "TC",
+    "FURB192",
 ]
 
 # Disable E501 until this issue is fixed: https://github.com/astral-sh/ruff/issues/3825
@@ -280,6 +281,9 @@ known-first-party = ["apigateway"]
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel"]
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"django.conf.settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES".msg = "Use stage_publish_lock() for the shared publish mutex."
+
 # [tool.ruff.pep8-naming]
 
 # https://import-linter.readthedocs.io/en/stable/contract_types.html
@@ -316,10 +320,13 @@ ignore_imports = [
     "apigateway.apps.rbac.management.commands.add_global_gateway_administrators -> apigateway.biz.iam",
     "apigateway.apps.gateway.management.commands.revoke_gateways -> apigateway.controller.publisher.publish",
     "apigateway.apps.gateway.management.commands.revoke_stage -> apigateway.controller.publisher.publish",
+    "apigateway.apps.gateway.management.commands.recover_stage_publish -> apigateway.controller.publisher.publish",
     "apigateway.apps.data_plane.management.commands.* -> apigateway.controller.tasks.*",
+    "apigateway.apps.data_plane.management.commands.bind_gateways_to_data_plane -> apigateway.controller.oauth2_builtin",
+    "apigateway.apps.data_plane.management.commands.unbind_gateways_from_data_plane -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.data_plane.management.commands.* -> apigateway.controller.constants",
     "apigateway.apps.data_plane.management.commands.create_data_plane -> apigateway.controller.distributor.etcd",
-    "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.tasks.oauth2_builtin",
+    "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
     "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",
     # -- celery task
@@ -441,6 +448,14 @@ modules = [
     "apigateway.apis.v2.open",
 ]
 
+[[tool.importlinter.contracts]]
+id="api-settings-boundary"
+name="API surfaces read Django settings instead of environment parsers"
+type="forbidden"
+source_modules = ["apigateway.apis"]
+forbidden_modules = ["apigateway.common.env", "environ"]
+allow_indirect_imports = true
+
 
 [[tool.importlinter.contracts]]
 id="data-source-layer"
@@ -480,11 +495,15 @@ ignore_imports = [
     "apigateway.apps.gateway.management.commands.revoke_gateways -> apigateway.controller.publisher.publish",
     "apigateway.apps.gateway.management.commands.revoke_gateways -> apigateway.core.constants",
     "apigateway.apps.gateway.management.commands.revoke_stage -> apigateway.controller.publisher.publish",
+    "apigateway.apps.gateway.management.commands.recover_stage_publish -> apigateway.controller.publisher.publish",
     "apigateway.apps.gateway.management.commands.revoke_stage -> apigateway.core.constants",
     "apigateway.apps.gateway.management.commands.export_inactive_gateways_by_stage -> apigateway.core.constants",
+    "apigateway.apps.data_plane.management.commands.bind_gateways_to_data_plane -> apigateway.core.resource_snapshot",
     "apigateway.apps.data_plane.management.commands.* -> apigateway.controller.tasks.*",
+    "apigateway.apps.data_plane.management.commands.bind_gateways_to_data_plane -> apigateway.controller.oauth2_builtin",
+    "apigateway.apps.data_plane.management.commands.unbind_gateways_from_data_plane -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.data_plane.management.commands.create_data_plane -> apigateway.controller.distributor.etcd",
-    "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.tasks.oauth2_builtin",
+    "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.plugin.management.commands.export_plugin_binding_statistics -> apigateway.core.constants",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
     "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",

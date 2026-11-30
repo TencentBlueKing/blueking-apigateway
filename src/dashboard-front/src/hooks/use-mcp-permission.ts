@@ -34,25 +34,24 @@ import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 
 type ExportType = IMCPServerAppPermissionExportInput['export_type'];
 
-const exportType = ref<ExportType>('all');
-// 导出下拉
-const exportDropData = shallowRef<IDropList[]>([
-  {
-    value: 'all',
-    label: t('导出全部'),
-    tooltips: '',
-    disabled: false,
-  },
-  {
-    value: 'filtered',
-    label: t('导出筛选项'),
-    tooltips: t('请先选择筛选条件'),
-    disabled: true,
-  },
-]);
-
 // 处理Mcp权限管理和已授权应用公共部分
 export function useMcpPermission() {
+  // 导出下拉
+  const exportDropData = shallowRef<IDropList[]>([
+    {
+      value: 'all',
+      label: t('导出全部'),
+      tooltips: '',
+      disabled: false,
+    },
+    {
+      value: 'filtered',
+      label: t('导出筛选项'),
+      tooltips: t('请先选择筛选条件'),
+      disabled: true,
+    },
+  ]);
+
   // 删除应用
   const handleDelete = async (gatewayId: number, mcpServerId: number, id: number) => {
     await deleteMcpAppPermission(gatewayId, mcpServerId, id);
@@ -68,32 +67,21 @@ export function useMcpPermission() {
     exportData: IDropList,
     filterData: Ref<FilterValue | IPermissionApprovalFilterValue | IGatewaysMcpServersPermissionsListQuery>,
   ) => {
-    try {
-      const params = {
-        ...filterSimpleEmpty(omit(filterData.value, 'state')),
-        export_type: exportData.value as ExportType,
-      } satisfies IMCPServerAppPermissionExportInput;
-      exportType.value = params.export_type;
-      await exportMcpAppPermissions(gatewayId, params);
-      Message({
-        message: t('导出成功'),
-        theme: 'success',
-      });
-    }
-    finally {
-      exportType.value = 'all';
-    }
+    const params = {
+      ...filterSimpleEmpty(omit(filterData.value, 'state')),
+      export_type: exportData.value as ExportType,
+    } satisfies IMCPServerAppPermissionExportInput;
+    await exportMcpAppPermissions(gatewayId, params);
+    Message({
+      message: t('导出成功'),
+      theme: 'success',
+    });
   };
 
   // 是否存在筛选项
   const getExportDropData = (fields: string[], filterData: FilterValue | Record<string, string>) => {
-    // 只检查指定的筛选字段
-    const filterParamKeys = fields;
-
     // 判断这些字段里 是否存在 非空值
-    const isExistFilter = filterParamKeys.some((key) => {
-      return Boolean(filterData.value[key]);
-    });
+    const isExistFilter = fields.some(key => Boolean(filterData.value[key]));
 
     // 更新导出下拉选项状态
     exportDropData.value = exportDropData.value.map((item) => {
@@ -109,7 +97,6 @@ export function useMcpPermission() {
   };
 
   return {
-    exportType,
     exportDropData,
     getExportDropData,
     handleDelete,

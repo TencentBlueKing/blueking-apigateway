@@ -26,21 +26,13 @@ test-bdd-init:
 	fi
 
 # Run BDD tests — sync CLI/env credentials into test-bdd/runtime/.test-env.json first
+test-bdd: private export TEST_BDD_MAKE_URL := $(if $(filter command line,$(origin URL)),$(value URL))
+test-bdd: private export TEST_BDD_MAKE_USER := $(if $(filter command line,$(origin USER)),$(value USER))
+test-bdd: private export TEST_BDD_MAKE_PASSWORD := $(if $(filter command line,$(origin PASSWORD)),$(value PASSWORD))
+test-bdd: private export TEST_BDD_MAKE_COOKIE := $(if $(filter command line,$(origin COOKIE)),$(value COOKIE))
 test-bdd: test-bdd-init
 	@cd test-bdd/runtime && \
 		node prepare-env.js && \
-		node -e " \
-			var fs = require('fs'); \
-			var f = '.test-env.json'; \
-			if (!fs.existsSync(f)) { \
-				console.error('Error: ' + f + ' not found.'); \
-				console.error('Create it with: {\"url\": \"...\", \"user\": \"...\", \"password\": \"...\"}'); \
-				process.exit(1); \
-			} \
-			var c = JSON.parse(fs.readFileSync(f, 'utf-8')); \
-			if (!c.url) { console.error('Error: \"url\" is required in ' + f); process.exit(1); } \
-			if (!c.password && !c.cookie) { console.error('Error: \"password\" or \"cookie\" is required in ' + f); process.exit(1); } \
-		" && \
 		npx playwright test --config=playwright.config.js
 	@echo ""
 	@echo "Reports: test-bdd/runtime/reports/"

@@ -18,7 +18,6 @@
 #
 import logging
 
-from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -41,13 +40,13 @@ from apigateway.components.bkpaas import (
     get_paas_offline_result,
     get_pass_deploy_streams_history_events,
 )
+from apigateway.controller.publisher.publish import stage_publish_lock
 from apigateway.core.constants import PublishSourceEnum, ReleaseHistoryStatusEnum, ReleaseStatusEnum
 from apigateway.core.models import Backend, PublishEvent, Release, ReleaseHistory, ResourceVersion
 from apigateway.service.resource import get_resource_id_to_labels_by_label_ids
 from apigateway.service.resource_version import get_resource_schema
 from apigateway.utils import openapi as openapi_utils
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import Lock
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
 from .serializers import (
@@ -204,11 +203,7 @@ class ReleaseCreateApi(generics.CreateAPIView):
             self._check_resource_version_backend(resource_version_id)
 
         try:
-            with Lock(
-                f"{gateway_id}_{stage_id}",
-                timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-                try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
-            ):
+            with stage_publish_lock(gateway_id, stage_id):
                 stage_publish_status = release_biz.ReleaseHandler.batch_get_stage_release_status([stage_id]).get(
                     stage_id, {}
                 )

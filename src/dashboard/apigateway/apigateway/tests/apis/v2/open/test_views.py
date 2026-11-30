@@ -403,6 +403,27 @@ class TestMCPServerAppPermissionApplyCreateApi:
 
 
 class TestMCPServerAppPermissionRecordListApi:
+    @pytest.mark.parametrize(
+        ("app_code", "enabled", "expected"),
+        [
+            ("bk_aidev", True, []),
+            ("bk_aidev", False, {"count": 0, "results": []}),
+            ("another_app", True, {"count": 0, "results": []}),
+        ],
+    )
+    def test_legacy_response_requires_opt_in_and_aidev(self, request_view, settings, app_code, enabled, expected):
+        settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT = enabled
+
+        response = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.app.permissions.apply-records.list",
+            app=mock.MagicMock(app_code=app_code),
+            data={"bk_app_code": "test_app"},
+        )
+
+        assert response.status_code == 200
+        assert response.json()["data"] == expected
+
     def test_list_returns_approval_url(self, request_view, fake_gateway, settings):
         """测试获取 MCP Server 权限申请记录时返回 approval_url"""
         settings.BK_MCP_SERVER_PERMISSION_APPROVAL_URL_TMPL = (

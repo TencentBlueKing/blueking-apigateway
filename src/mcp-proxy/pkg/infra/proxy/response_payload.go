@@ -173,20 +173,7 @@ func (p *toolResponsePayload) previewBodyAsRawMessage(limit int) json.RawMessage
 //
 // Returns an empty string if envelope marshaling unexpectedly fails.
 func (p *toolResponsePayload) EnvelopePreview(traceID, xRequestID string, limit int) string {
-	envelope := struct {
-		StatusCode   int             `json:"status_code"`
-		RequestID    string          `json:"request_id"`
-		TraceID      string          `json:"trace_id"`
-		XRequestID   string          `json:"x_request_id"`
-		ResponseBody json.RawMessage `json:"response_body"`
-	}{
-		StatusCode:   p.statusCode,
-		RequestID:    p.upstreamRequestID,
-		TraceID:      traceID,
-		XRequestID:   xRequestID,
-		ResponseBody: p.previewBodyAsRawMessage(limit),
-	}
-	out, err := json.Marshal(envelope)
+	out, err := p.marshalEnvelopeBody(traceID, xRequestID, p.previewBodyAsRawMessage(limit))
 	if err != nil {
 		return ""
 	}
@@ -198,7 +185,18 @@ func (p *toolResponsePayload) marshalEnvelope(traceID, xRequestID string) ([]byt
 	if err != nil {
 		return nil, err
 	}
-	envelope := struct {
+	out, err := p.marshalEnvelopeBody(traceID, xRequestID, responseBody)
+	if err != nil {
+		if p != nil && len(p.rawBody) > 0 && p.isDeclaredJSON {
+			return nil, p.invalidDeclaredJSONBodyError(err)
+		}
+		return nil, err
+	}
+	return out, nil
+}
+
+func (p *toolResponsePayload) marshalEnvelopeBody(traceID, xRequestID string, body json.RawMessage) ([]byte, error) {
+	return json.Marshal(struct {
 		StatusCode   int             `json:"status_code"`
 		RequestID    string          `json:"request_id"`
 		TraceID      string          `json:"trace_id"`
@@ -209,16 +207,8 @@ func (p *toolResponsePayload) marshalEnvelope(traceID, xRequestID string) ([]byt
 		RequestID:    p.upstreamRequestID,
 		TraceID:      traceID,
 		XRequestID:   xRequestID,
-		ResponseBody: responseBody,
-	}
-	out, err := json.Marshal(envelope)
-	if err != nil {
-		if p != nil && len(p.rawBody) > 0 && p.isDeclaredJSON {
-			return nil, p.invalidDeclaredJSONBodyError(err)
-		}
-		return nil, err
-	}
-	return out, nil
+		ResponseBody: body,
+	})
 }
 
 // marshalRawResponse returns the complete MCP tool response for raw_response_enabled mode.
