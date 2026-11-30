@@ -75,20 +75,6 @@ python manage.py runserver
     }
 ```
 
-## 构建镜像时检查依赖锁文件
-
-在 `src/dashboard` 使用与 [Dockerfile](Dockerfile) 一致的 uv 版本。`make _build_dir`
-将 `pyproject.toml` 和 `uv.lock` 一起复制到 `build/`，并检查这两个文件是否匹配。
-自定义流水线如果自行准备 `build/`，请在构建镜像前对实际打包的文件执行以下检查。
-
-```shell
-cmp pyproject.toml build/pyproject.toml
-cmp uv.lock build/uv.lock
-uv lock --check --project build
-```
-
-如果源目录的锁文件也过期，在源目录执行 `uv lock`，提交更新后的 `uv.lock`，再重新准备构建目录。
-
 ## 如何维护插件类型
 
 1. 在本地环境中，执行 `make load_fixtures` 命令，保证数据库数据和线上一致；
