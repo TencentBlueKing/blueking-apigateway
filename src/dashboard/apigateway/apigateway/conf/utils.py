@@ -284,6 +284,8 @@ def get_frontend_env_vars(
         },
         "BK_SHARED_RES_URL": env.str("BK_SHARED_RES_URL", default=""),
         "BK_SDK_LANGUAGES": bk_sdk_languages,
+        # Gateway SDK visibility is a deployment setting shared by all users.
+        "ENABLE_GATEWAY_SDK": env.bool("FEATURE_FLAG_ENABLE_GATEWAY_SDK", default=False),
         "CLI": {
             "DETAIL_URL": BK_CLI_REPO_URL,
             "USER_KEY": env.str("CLI_USER_KEY", default="bk_token"),
