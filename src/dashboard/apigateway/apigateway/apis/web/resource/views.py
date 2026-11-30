@@ -33,6 +33,7 @@ from rest_framework import generics, serializers, status
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.label.models import ResourceLabel
+from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginBinding
 from apigateway.apps.rbac.constants import GatewayActionEnum
@@ -65,6 +66,7 @@ from .serializers import (
     BackendPathCheckOutputSLZ,
     ResourceBatchDestroyInputSLZ,
     ResourceBatchUpdateInputSLZ,
+    ResourceDeleteCheckOutputSLZ,
     ResourceDeprecationInputSLZ,
     ResourceExportInputSLZ,
     ResourceExportOutputSLZ,
@@ -433,6 +435,49 @@ class ResourceBatchUpdateDestroyApi(ResourceQuerySetMixin, generics.UpdateAPIVie
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
+
+
+class ResourceDeleteCheckApi(ResourceQuerySetMixin, generics.GenericAPIView):
+    serializer_class = ResourceBatchDestroyInputSLZ
+
+    @extend_schema(
+        description="查询待删除资源的 MCP 工具引用。单删传一个资源 ID，批量删除传多个 ID。无引用时返回空列表。",
+        request=ResourceBatchDestroyInputSLZ,
+        responses={status.HTTP_200_OK: ResourceDeleteCheckOutputSLZ(many=True)},
+        tags=["WebAPI.Resource"],
+    )
+    def post(self, request, *args, **kwargs):
+        slz = self.get_serializer(data=request.data, context={"gateway_id": request.gateway.id})
+        slz.is_valid(raise_exception=True)
+
+        resource_ids_by_name = dict(
+            self.get_queryset().filter(id__in=slz.validated_data["ids"]).values_list("name", "id")
+        )
+        if not resource_ids_by_name:
+            return OKJsonResponse(data=[])
+
+        servers = (
+            MCPServer.objects.filter(gateway=request.gateway, stage__gateway=request.gateway)
+            .select_related("stage")
+            .only("name", "title", "_resource_names", "stage__name")
+            .order_by("id")
+        )
+        references = [
+            {
+                "resource_id": resource_ids_by_name[resource_name],
+                "resource_name": resource_name,
+                "tool_name": tool_name,
+                "mcp_server_id": server.id,
+                "mcp_server_name": server.name,
+                "mcp_server_title": server.title or server.name,
+                "stage_id": server.stage_id,
+                "stage_name": server.stage.name,
+            }
+            for server in servers
+            for resource_name, tool_name in server.gen_tool_name_map().items()
+            if resource_name in resource_ids_by_name
+        ]
+        return OKJsonResponse(data=ResourceDeleteCheckOutputSLZ(references, many=True).data)
 
 
 class ResourceDeprecationUpdateApi(ResourceQuerySetMixin, generics.GenericAPIView):

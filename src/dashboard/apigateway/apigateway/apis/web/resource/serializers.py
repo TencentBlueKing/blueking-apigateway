@@ -653,6 +653,17 @@ class ResourceBatchDestroyInputSLZ(serializers.Serializer):
         return value
 
 
+class ResourceDeleteCheckOutputSLZ(serializers.Serializer):
+    resource_id = serializers.IntegerField(read_only=True, help_text="资源 ID")
+    resource_name = serializers.CharField(read_only=True, help_text="资源名称")
+    tool_name = serializers.CharField(read_only=True, help_text="MCP 工具名称")
+    mcp_server_id = serializers.IntegerField(read_only=True, help_text="MCP Server ID")
+    mcp_server_name = serializers.CharField(read_only=True, help_text="MCP Server 名称")
+    mcp_server_title = serializers.CharField(read_only=True, help_text="MCP Server 显示名称")
+    stage_id = serializers.IntegerField(read_only=True, help_text="环境 ID")
+    stage_name = serializers.CharField(read_only=True, help_text="环境名称")
+
+
 class ResourceDeprecationInputSLZ(serializers.Serializer):
     is_deprecated = serializers.BooleanField(help_text="是否弃用")
     deprecated_note = serializers.CharField(default="", allow_blank=True, max_length=2048, help_text="弃用说明")
