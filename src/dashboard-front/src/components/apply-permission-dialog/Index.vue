@@ -1,7 +1,7 @@
 /*
  * TencentBlueKing is pleased to support the open source community by making
  * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
- * Copyright (C) Tencent. All rights reserved.
+ * Copyright (C) 2026 Tencent. All rights reserved.
  * Licensed under the MIT License (the "License"); you may not use this file except
  * in compliance with the License. You may obtain a copy of the License at
  *
@@ -44,21 +44,22 @@
               size="16"
               color="#3A84FF"
               class="refresh-apps cursor-pointer ml-8px"
-              :class="{ 'is-loading': refreshingApps }"
+              :class="{ 'is-loading': isRefreshingApps }"
               @click.stop="handleRefreshApps"
             />
           </span>
         </template>
         <BkSelect
           v-model="formData.application"
-          :placeholder="t('请选择要申请权限的应用')"
+          clearable
           filterable
+          :placeholder="t('请选择要申请权限的应用')"
         >
           <BkOption
-            v-for="app in applicableApps"
+            v-for="app of applicableApps"
+            :id="app.bk_app_code"
             :key="app.bk_app_code"
-            :label="`${app.name} (${app.bk_app_code})`"
-            :value="app.bk_app_code"
+            :name="`${app.name} (${app.bk_app_code})`"
           />
         </BkSelect>
         <div
@@ -78,7 +79,8 @@
       <BkButton
         theme="primary"
         class="mr-8px"
-        :loading="submitting"
+        :loading="isSubmitting"
+        :disabled="!formData.application"
         @click="handleConfirm"
       >
         {{ t('确定') }}
@@ -91,33 +93,42 @@
 </template>
 
 <script lang="tsx" setup>
-import { type Form, InfoBox } from 'bkui-vue';
-import { applyDocsResourcePermission } from '@/services/source/docs/gateway';
+import {
+  type Form,
+  InfoBox,
+} from 'bkui-vue';
 import { getUserApplicationList } from '@/services/source/me/application';
 import type { IUserApplicationOutput } from '@/services/types/me/application.ts';
 import { useEnv } from '@/stores';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {
-  gatewayName: string
-  resourceName: string
+  /** 提交权限申请，返回 ITSM 单据地址（无审批单时返回空字符串） */
+  submitPermission: (bkAppCode: string) => Promise<string>
+  /** 申请成功提示文案，入参为所选应用名称 */
+  getSuccessMessage: (appName: string) => string
 }
 
 const isShow = defineModel<boolean>('isShow', { default: false });
 
 const {
-  gatewayName,
-  resourceName,
+  submitPermission,
+  getSuccessMessage,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const envStore = useEnv();
 
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
-const submitting = ref(false);
 const applicableApps = ref<IUserApplicationOutput[]>([]);
-const formData = ref({
+const isSubmitting = ref(false);
+const isRefreshingApps = ref(false);
+const formData = ref<{
+  application: string
+}>({
   application: '',
 });
+
 const rules = {
   application: [
     {
@@ -129,12 +140,24 @@ const rules = {
 };
 
 const selectedAppName = computed(() => {
-  return applicableApps.value.find(app => app.bk_app_code === formData.value.application)?.name ?? '';
+  const app = applicableApps.value.find(item => item.bk_app_code === formData.value.application);
+  return app?.name ?? '';
 });
 
-const loadApps = async () => {
+// 重复的 bk_app_code 会让 BkOption 以 id 为键的注册互相覆盖，未被注册的选项在搜索时不会被隐藏，导致搜索结果混入无关项
+const dedupedApps = (apps: IUserApplicationOutput[]) => {
+  const seen = new Set<string>();
+  return apps.filter((app) => {
+    if (seen.has(app.bk_app_code)) return false;
+    seen.add(app.bk_app_code);
+    return true;
+  });
+};
+
+const getApplicableAppList = async () => {
   try {
-    applicableApps.value = await getUserApplicationList() ?? [];
+    const res = await getUserApplicationList();
+    applicableApps.value = dedupedApps(res ?? []);
   }
   catch (error) {
     console.error(error);
@@ -142,17 +165,15 @@ const loadApps = async () => {
   }
 };
 
-const refreshingApps = ref(false);
-
 // 手动刷新应用列表：新建应用后无需关闭弹窗即可拉取最新列表
 const handleRefreshApps = async () => {
-  if (refreshingApps.value) return;
-  refreshingApps.value = true;
+  if (isRefreshingApps.value) return;
+  isRefreshingApps.value = true;
   try {
-    await loadApps();
+    await getApplicableAppList();
   }
   finally {
-    refreshingApps.value = false;
+    isRefreshingApps.value = false;
   }
 };
 
@@ -163,14 +184,10 @@ const handleCreateNewApp = () => {
   }
 };
 
-const resetForm = () => {
+const handleClose = () => {
+  isShow.value = false;
   formData.value.application = '';
   formRef.value?.clearValidate?.();
-};
-
-const handleClose = () => {
-  resetForm();
-  isShow.value = false;
 };
 
 const handleConfirm = async () => {
@@ -181,35 +198,28 @@ const handleConfirm = async () => {
     return;
   }
 
-  submitting.value = true;
+  isSubmitting.value = true;
   try {
-    const res = await applyDocsResourcePermission(gatewayName, {
-      bk_app_code: formData.value.application,
-      reason: t('申请权限'),
-      resource_name: resourceName,
-    });
-    const name = selectedAppName.value;
-    const ticketUrl = res?.itsm_ticket_url ?? '';
+    const appName = selectedAppName.value;
+    const ticketUrl = await submitPermission(formData.value.application);
     handleClose();
     InfoBox({
       type: 'success',
       title: t('权限申请已提交'),
       confirmText: t('完成'),
       content: () => (
-        <div>
+        <div class="permission-apply-result">
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
-            {t('申请成功后，{name} 应用将拥有资源 {resource} 的访问权限。权限审批通过后即可正常使用。', {
-              name,
-              resource: resourceName,
-            })}
+            {getSuccessMessage(appName)}
           </div>
           {
             ticketUrl && (
               <div
-                class="color-#3A84FF font-size-14px cursor-pointer"
+                class="color-#3a84ff font-size-14px cursor-pointer"
                 onClick={() => window.open(ticketUrl, '_blank')}
               >
                 {t('查看审批进度')}
+                <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />
               </div>
             )
           }
@@ -221,18 +231,18 @@ const handleConfirm = async () => {
     console.error(error);
   }
   finally {
-    submitting.value = false;
+    isSubmitting.value = false;
   }
 };
 
 watch(isShow, (visible) => {
   if (visible) {
-    loadApps();
+    getApplicableAppList();
   }
 });
 </script>
 
-<style scoped lang="scss">
+<style lang="scss" scoped>
 .refresh-apps {
   display: inline-flex;
   vertical-align: middle;
