@@ -64,6 +64,41 @@ def test_resource_path_conflict_flag_rendering(monkeypatch, settings, request_fa
     assert get_response_json(response)["data"]["ENABLE_RESOURCE_PATH_CONFLICT_CHECK"] is expected
 
 
+@pytest.mark.parametrize("env_value, expected", [(None, False), ("false", False), ("true", True)])
+def test_gateway_sdk_visibility_uses_deployment_flag(
+    monkeypatch, settings, request_factory, mocker, env_value, expected
+):
+    env_name = "FEATURE_FLAG_ENABLE_GATEWAY_SDK"
+    if env_value is None:
+        monkeypatch.delenv(env_name, raising=False)
+    else:
+        monkeypatch.setenv(env_name, env_value)
+
+    legacy_value = "false" if expected else "true"
+    monkeypatch.setenv("FEATURE_FLAG_ENABLE_SDK", legacy_value)
+    monkeypatch.setenv("FEATURE_FLAG_ALLOW_UPLOAD_SDK_TO_REPOSITORY", legacy_value)
+    settings.DEFAULT_FEATURE_FLAG = get_default_feature_flags(
+        Env(),
+        enable_bk_notice=False,
+        enable_multi_tenant_mode=False,
+        ai_open_api_base_url="",
+        enable_gateway_operation_status=False,
+        enable_run_data_metrics=False,
+        enable_itsm4_permission_apply=False,
+    )
+    user_feature_flags = {"ENABLE_GATEWAY_SDK": not expected}
+    mocker.patch(
+        "apigateway.apis.web.setting.views.UserFeatureFlag.objects.get_feature_flags",
+        return_value=user_feature_flags,
+    )
+
+    response = FeatureFlagListApi.as_view()(request_factory.get(""))
+
+    assert get_response_json(response)["data"]["ENABLE_GATEWAY_SDK"] is expected
+    assert user_feature_flags == {"ENABLE_GATEWAY_SDK": not expected}
+    assert "ENABLE_GATEWAY_SDK" not in settings.ENV_VARS_FOR_FRONTEND
+
+
 def test_env_var_list_adds_localized_cli_overview_without_mutating_settings(settings, request_factory, mocker):
     settings.ENV_VARS_FOR_FRONTEND = {"CLI": {"DETAIL_URL": "https://cli.example.com"}}
     settings.BK_APIGATEWAY_VERSION = "1.22.0"

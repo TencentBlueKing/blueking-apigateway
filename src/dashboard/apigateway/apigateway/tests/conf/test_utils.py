@@ -17,7 +17,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import pytest
 from environ import Env
 
 from apigateway.conf.utils import (
@@ -82,8 +81,10 @@ def test_get_default_feature_flags_skill(monkeypatch):
     assert flags["ENABLE_SKILL"] is True
 
 
-def _get_frontend_env_vars():
-    return get_frontend_env_vars(
+def test_get_frontend_env_vars_includes_paas_developer_center_link(monkeypatch):
+    monkeypatch.setenv("BK_USER_URL", "https://user.example.com")
+
+    env_vars = get_frontend_env_vars(
         env=Env(),
         edition="ce",
         bk_app_code="bk-apigateway",
@@ -101,30 +102,9 @@ def _get_frontend_env_vars():
         bk_paas3_url="https://paas.example.com/",
     )
 
-
-def test_get_frontend_env_vars_includes_paas_developer_center_link(monkeypatch):
-    monkeypatch.setenv("BK_USER_URL", "https://user.example.com")
-
-    env_vars = _get_frontend_env_vars()
-
     assert env_vars["PAAS_DEVELOPER_CENTER_LINK"] == "https://paas.example.com/developer-center"
     assert env_vars["PAAS_APP_CREATE_LINK"] == "https://paas.example.com/developer-center/app/create"
     assert env_vars["BK_USER_PERSONAL_CENTER_LINK"] == "https://user.example.com/personal-center"
-
-
-@pytest.mark.parametrize("value, expected", [(None, False), ("false", False), ("true", True)])
-def test_get_frontend_env_vars_controls_gateway_sdk_visibility(monkeypatch, value, expected):
-    env_name = "FEATURE_FLAG_ENABLE_GATEWAY_SDK"
-    if value is None:
-        monkeypatch.delenv(env_name, raising=False)
-    else:
-        monkeypatch.setenv(env_name, value)
-
-    legacy_value = "false" if expected else "true"
-    monkeypatch.setenv("FEATURE_FLAG_ENABLE_SDK", legacy_value)
-    monkeypatch.setenv("FEATURE_FLAG_ALLOW_UPLOAD_SDK_TO_REPOSITORY", legacy_value)
-
-    assert _get_frontend_env_vars()["ENABLE_GATEWAY_SDK"] is expected
 
 
 def test_get_cli_function_overview_includes_developer_center():

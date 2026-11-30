@@ -71,6 +71,9 @@ class FeatureFlagListApi(generics.ListAPIView):
         feature_flags = copy.copy(settings.DEFAULT_FEATURE_FLAG)
 
         user_feature_flags = UserFeatureFlag.objects.get_feature_flags(request.user.username)
-        feature_flags.update(user_feature_flags)
+        # 网关 SDK 展示由部署配置统一控制。
+        feature_flags.update(
+            {name: effect for name, effect in user_feature_flags.items() if name != "ENABLE_GATEWAY_SDK"}
+        )
 
         return OKJsonResponse(data=feature_flags)
