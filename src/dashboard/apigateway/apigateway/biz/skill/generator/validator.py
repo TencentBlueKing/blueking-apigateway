@@ -24,18 +24,19 @@
 结构和字段规则已在解析声明时检查，见 declaration.py。步骤 description 是自然语言，不校验。
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Set, Tuple
 
-from django.utils.translation import gettext as _
-
+from .i18n import gettext as _
 from .refs import each_array, parse_ref
-from .resource_loader import SkillResourceUnavailableError
+from .resource import SkillResourceUnavailableError
 from .schema_converter import SchemaType
 
 if TYPE_CHECKING:
     from .declaration import SkillDeclaration, SkillOrchestration, SkillStep
-    from .resource_loader import ResourceProvider, SkillResource
+    from .resource import ResourceProvider, SkillResource
     from .schema_converter import ResourceParam
 
 ResourceKey = Tuple[str, str, str]

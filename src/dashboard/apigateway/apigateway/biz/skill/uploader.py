@@ -35,8 +35,8 @@ from apigateway.apps.skill.constants import SkillStatusEnum, SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata
 
 from .archive import SkillArchiveError, SkillPackage, ValidationMessage, read_skill_package
-from .constants import SKILL_DECLARATION_FILE_NAME, SKILL_FILE_NAME
-from .declaration import (
+from .constants import SKILL_DECLARATION_FILE_NAME, SKILL_FILE_NAME, SKILL_TEMPLATES_DIR
+from .generator.declaration import (
     DeclarationFieldError,
     SkillDeclaration,
     SkillDeclarationError,
@@ -44,14 +44,17 @@ from .declaration import (
     normalize_tag_name,
     parse_declaration,
 )
-from .renderer import render_skill_body
-from .resource_loader import ReleasedResourceProvider, ResourceProvider
+from .generator.renderer import render_skill_body
+from .generator.rules import check_gateway_rules, validation_errors
+from .generator.validator import validate_declaration
+from .resource_loader import ReleasedResourceProvider
 from .skill import SkillHandler
-from .validator import ValidationResult, validate_declaration
 from .writer import SavedSkillVersion, save_skill_version
 
 if TYPE_CHECKING:
     from apigateway.core.models import Gateway
+
+    from .generator.resource import ResourceProvider
 
 # 不导入的文件在 warning 里最多列出的个数，其余只给总数
 _IGNORED_FILES_DISPLAY_LIMIT = 10
@@ -216,7 +219,10 @@ def _validate(
         return result
 
     # 只能调用当前网关，且所有步骤用同一个环境
-    result.errors += _check_gateway_rules(declaration, gateway, declaration_file)
+    result.errors += [
+        ValidationMessage(declaration_file, field_name, text)
+        for field_name, text in check_gateway_rules(declaration, gateway.name)
+    ]
     if result.errors:
         return result
 
@@ -224,12 +230,12 @@ def _validate(
     provider = provider or ReleasedResourceProvider()
     validation = validate_declaration(declaration, provider)
     result.warnings += [ValidationMessage(declaration_file, None, text) for text in validation.warnings]
-    result.errors += _validation_errors(validation, declaration_file)
+    result.errors += [ValidationMessage(declaration_file, None, text) for text in validation_errors(validation)]
     if result.errors:
         return result
 
     # 按声明渲染 SKILL.md 正文
-    rendered = render_skill_body(declaration, provider)
+    rendered = render_skill_body(declaration, provider, SKILL_TEMPLATES_DIR)
     result.warnings += [ValidationMessage(skill_file, None, text) for text in rendered.warnings]
 
     result.declaration = declaration
@@ -279,25 +285,6 @@ def _load_package(
     return package, data
 
 
-def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:
-    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源，否则报校验返回的其余 error
-
-    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义」；全部通过 -> []
-    """
-    if validation.missing_resources:
-        return [
-            ValidationMessage(
-                declaration_file,
-                None,
-                _(
-                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义"
-                ).format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason),
-            )
-            for item in validation.missing_resources
-        ]
-    return [ValidationMessage(declaration_file, None, text) for text in validation.errors]
-
-
 def _check_names(
     package: SkillPackage, data: Dict[str, Any], skill_name: Optional[str], declaration_file: str
 ) -> List[ValidationMessage]:
@@ -337,34 +324,6 @@ def _to_message(error: DeclarationFieldError, file: str, overridden: Tuple[str, 
     """
     top_level = error.loc[0] if error.loc else None
     return ValidationMessage(None if top_level in overridden else file, error.field, error.message)
-
-
-def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: str) -> List[ValidationMessage]:
-    """网关 Skill 只能调用当前网关的接口，所有步骤用同一个环境
-
-    例如：当前网关 demo，步骤用 demo/a@prod、demo/b@prod -> []；
-    有一步用 bk-sops/x@prod -> 一条 error；一步 prod、一步 test -> 一条 error
-    """
-    errors = []
-    for index, step in enumerate(declaration.orchestration.steps):
-        if step.gateway != gateway.name:
-            errors.append(
-                ValidationMessage(
-                    file,
-                    f"orchestration.steps[{index}].uses",
-                    _("只能调用当前网关 {gateway} 的接口：{uses}").format(gateway=gateway.name, uses=step.uses),
-                )
-            )
-    stages = sorted({step.stage for step in declaration.orchestration.steps})
-    if len(stages) > 1:
-        errors.append(
-            ValidationMessage(
-                file,
-                "orchestration.steps",
-                _("所有步骤应使用同一个环境：{stages}").format(stages=", ".join(stages)),
-            )
-        )
-    return errors
 
 
 def _package_info(declaration: SkillDeclaration) -> Dict[str, Any]:

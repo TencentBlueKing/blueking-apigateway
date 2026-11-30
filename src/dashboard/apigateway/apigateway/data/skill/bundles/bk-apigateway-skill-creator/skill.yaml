@@ -1,0 +1,16 @@
+name: bk-apigateway-skill-creator
+display_name: 网关 Skill 创建助手
+display_name_en: APIGateway Skill Creator
+description: 帮网关管理员把自己网关上已发布的接口编排成网关 Skill：问清场景、读取资源定义、写 declaration.yaml，本地校验并渲染 SKILL.md 自测，再打包成可以在「我的网关」→「MCP」→「Skill」上传的 ZIP。用户说“把 xx 场景做成网关 Skill”“给我的网关写个 Skill”“生成网关 Skill 的声明”“这个 Skill 上传报错了帮我改”时使用。只想调用某个网关接口、或使用已有的 Skill 时不要使用。
+tags:
+- skill-creator
+- apigateway
+version: 1.0.0
+changelog:
+  date: 2026-11-30 12:00:00
+  content: |-
+    首个版本：提问清单、两种资源定义来源（bk-cli、资源版本导出文件）、声明写法、validate.py 校验、render.py 自测、打包上传。
+include:
+  scripts/generator: biz/skill/generator
+  assets/templates/SKILL.md.j2: data/skill/templates/SKILL.md.j2
+  assets/references: data/skill/references

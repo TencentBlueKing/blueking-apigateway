@@ -15,7 +15,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""Skill 下载包：SKILL.md（frontmatter + 正文）和 references/ 下按部署环境填好的说明文件；
+"""Skill 下载包：SKILL.md（frontmatter + 正文）、版本冻结的其他文件，以及 references/ 下按部署环境填好的说明文件；
+references/ 只给有编排步骤的版本，目录型内置 Skill 没有。
 网关 Skill 管理页下载时另带按库里数据生成的 declaration.yaml，改声明后可以原样上传。
 
 同一版本、同一份基本信息每次打出的 ZIP 字节相同：frontmatter 的 datetime 取版本的 created_time，
@@ -36,6 +37,7 @@ from apigateway.biz.gateway import GatewayHandler
 
 from .constants import (
     PLATFORM_SKILL_AUTHOR,
+    SKILL_ASSETS_REFERENCES_PATH,
     SKILL_DECLARATION_FILE_NAME,
     SKILL_DECLARATION_PACKAGE_SUFFIX,
     SKILL_FILE_NAME,
@@ -45,8 +47,8 @@ from .constants import (
     SKILL_SOURCE,
     SkillReferencePlaceholderEnum,
 )
-from .declaration import SkillOrchestration
-from .frontmatter import render_frontmatter
+from .generator.declaration import SkillOrchestration
+from .generator.frontmatter import render_frontmatter
 
 if TYPE_CHECKING:
     from apigateway.apps.skill.models import SkillMetadata, SkillVersion
@@ -137,13 +139,13 @@ def load_references(url_tmpl: str) -> List[Tuple[str, str]]:
     例如：-> [("references/how-to-call-apis.md", "...http://bkapi.example.com/api/{gateway_name}/..."), ...]
     """
     values = get_reference_placeholder_values(url_tmpl)
-    references = []
+    filled = []
     for path, template in _load_reference_templates():
         text = template
         for name, value in values.items():
             text = text.replace(f"{{{{ {name} }}}}", value)
-        references.append((path, text))
-    return references
+        filled.append((path, text))
+    return filled
 
 
 def render_declaration_yaml(metadata: SkillMetadata, version: SkillVersion) -> str:
@@ -185,13 +187,16 @@ def build_skill_package_files(
     """生成下载包的文件：[(包内相对路径, 内容)]，路径相对 {name}/
 
     frontmatter 的名称、描述、展示名取 metadata 当前值，版本号、author、datetime 取打包的版本；
-    正文取版本冻结的正文，一级标题换成 metadata 当前的 display_name。
+    正文取版本冻结的正文，一级标题换成 metadata 当前的 display_name。版本冻结的其他文件按路径顺序原样输出，
+    assets/references/ 下的文件同 references 填占位符。编排里有步骤时才带通用 references。
     references 的网关访问地址：网关 Skill 只调本网关，取网关绑定的数据面模板；内置 Skill 跨网关，取全局模板。
     with_declaration 为 True 时（网关 Skill 管理页）另带 declaration.yaml，见 render_declaration_yaml。
 
     例如：网关 Skill 版本 1.2.0、由 admin 发布 ->
         [("SKILL.md", "---\\nname: ...\\n  author: \\"admin\\"..."), ("references/how-to-call-apis.md", ...),
          ("references/permissions.md", ...)]；with_declaration 时末尾多一项 ("declaration.yaml", ...)
+        目录型内置 Skill bk-apigateway-skill-creator -> [("SKILL.md", ...), ("assets/declaration.yaml", ...),
+         ("assets/references/how-to-call-apis.md", "...已填好的地址..."), ..., ("scripts/validate.py", ...)]
     """
     author = PLATFORM_SKILL_AUTHOR if metadata.type == SkillTypeEnum.PLATFORM.value else version.created_by
     frontmatter = render_frontmatter(
@@ -211,14 +216,26 @@ def build_skill_package_files(
         if metadata.type == SkillTypeEnum.GATEWAY.value
         else settings.BK_API_URL_TMPL
     )
-    files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}"), *load_references(url_tmpl)]
+    values = get_reference_placeholder_values(url_tmpl)
+    files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}")]
+    for path, content in sorted(version.artifact.items()):
+        if path == SKILL_FILE_NAME:
+            continue
+        # assets/references/ 是注入时复制的模板，占位符写成 {{ name }}，这里按当前部署环境填上
+        text = content
+        if path.startswith(f"{SKILL_ASSETS_REFERENCES_PATH}/"):
+            for name, value in values.items():
+                text = text.replace(f"{{{{ {name} }}}}", value)
+        files.append((path, text))
+    if version.orchestration.get("steps"):
+        files += load_references(url_tmpl)
     if with_declaration:
         files.append((SKILL_DECLARATION_FILE_NAME, render_declaration_yaml(metadata, version)))
     return files
 
 
 def build_skill_package_zip(metadata: SkillMetadata, version: SkillVersion, with_declaration: bool = False) -> bytes:
-    """生成下载包 ZIP 字节，解压为 {name}/SKILL.md、{name}/references/*.md，
+    """生成下载包 ZIP 字节，解压为 {name}/SKILL.md、{name}/references/*.md 和版本冻结的其他文件，
     with_declaration 时另有 {name}/declaration.yaml
 
     例如：同一版本、基本信息没改时打两次 -> 字节相同；只改了 display_name -> SKILL.md 变了，字节不同

@@ -24,9 +24,11 @@ from django.core.management.base import BaseCommand
 
 from apigateway.biz.skill import (
     DECLARATION_FILE_PATTERN,
+    SKILL_BUNDLES_DIR,
     SKILL_DECLARATIONS_DIR,
     SkillSyncStatusEnum,
-    sync_platform_skills,
+    sync_platform_bundles,
+    sync_platform_declarations,
 )
 
 # 内外版网关名不同：(内部名, 外部名)，te 用内部名，其他版本用外部名
@@ -47,9 +49,9 @@ def get_edition_gateway_names(edition: str) -> Dict[str, str]:
 
 
 class Command(BaseCommand):
-    """将内置 Skill 声明同步到数据库"""
+    """将内置 Skill 的声明和目录同步到数据库"""
 
-    help = "Sync platform skills from declaration files into the database."
+    help = "Sync platform skills from declaration files and skill bundles into the database."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -59,10 +61,16 @@ class Command(BaseCommand):
             help="Directory of skill declaration YAML files.",
         )
         parser.add_argument(
+            "--bundles-dir",
+            type=Path,
+            default=SKILL_BUNDLES_DIR,
+            help="Directory of skill bundles, one sub-directory per skill.",
+        )
+        parser.add_argument(
             "--name",
             type=str,
             default="",
-            help="Only sync the declaration whose file name (without extension) equals this skill name.",
+            help="Only sync the declaration file (without extension) or bundle directory named this skill name.",
         )
         parser.add_argument(
             "--dry-run",
@@ -72,19 +80,26 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         declarations_dir: Path = options["dir"]
-        if not declarations_dir.is_dir() or not any(declarations_dir.glob(DECLARATION_FILE_PATTERN)):
-            self.stdout.write(f"No skill declarations found in {declarations_dir}, skip.")
+        bundles_dir: Path = options["bundles_dir"]
+        has_declarations = declarations_dir.is_dir() and any(declarations_dir.glob(DECLARATION_FILE_PATTERN))
+        has_bundles = bundles_dir.is_dir() and any(path.is_dir() for path in bundles_dir.iterdir())
+        if not has_declarations and not has_bundles:
+            self.stdout.write(f"No platform skills found in {declarations_dir} or {bundles_dir}, skip.")
             return
 
-        name = options["name"]
-        results = sync_platform_skills(
-            declarations_dir,
-            name=name or None,
-            dry_run=options["dry_run"],
-            gateway_names=get_edition_gateway_names(settings.EDITION),
-        )
+        name = options["name"] or None
+        results = []
+        if has_declarations:
+            results += sync_platform_declarations(
+                declarations_dir,
+                name=name,
+                dry_run=options["dry_run"],
+                gateway_names=get_edition_gateway_names(settings.EDITION),
+            )
+        if has_bundles:
+            results += sync_platform_bundles(bundles_dir, name=name, dry_run=options["dry_run"])
         if name and not results:
-            self.stdout.write(f"No skill declaration named {name} in {declarations_dir}.")
+            self.stdout.write(f"No platform skill named {name} in {declarations_dir} or {bundles_dir}.")
             return
 
         labels = dict(SkillSyncStatusEnum.get_choices())

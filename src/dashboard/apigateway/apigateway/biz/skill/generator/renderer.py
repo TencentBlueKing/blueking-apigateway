@@ -21,28 +21,30 @@
 接口清单、输入输出、步骤，以及每一步的 YAML 调用说明。步骤 description 原样写出。
 """
 
+from __future__ import annotations
+
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Tuple
 
 import yaml
-from django.utils.translation import gettext as _
 from jinja2 import FileSystemLoader, StrictUndefined, Template
 from jinja2.sandbox import SandboxedEnvironment
 
 from .constants import (
     SKILL_BODY_MAX_LINES,
     SKILL_BODY_TEMPLATE_NAME,
-    SKILL_TEMPLATES_DIR,
     WRITE_METHODS,
 )
+from .i18n import gettext as _
 from .refs import each_array, parse_ref
 from .validator import ResourceKey, input_bindings, load_resources
 
 if TYPE_CHECKING:
     from .declaration import SkillDeclaration, SkillOrchestration, SkillStep
-    from .resource_loader import ResourceProvider, SkillResource
+    from .resource import ResourceProvider, SkillResource
     from .schema_converter import ResourceParam
 
 PARAM_LOCATION_ORDER = {"path": 0, "query": 1, "header": 2, "body": 3}
@@ -58,11 +60,11 @@ class RenderResult:
     warnings: List[str] = field(default_factory=list)
 
 
-def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider) -> RenderResult:
-    """渲染正文；调用方需先完成校验，没有 error、编排引用的资源都存在时才能渲染
+def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider, template_dir: Path) -> RenderResult:
+    """用 template_dir 下的 SKILL.md.j2 渲染正文；调用方需先完成校验，没有 error、编排引用的资源都存在时才能渲染
 
-    例如：syncer 校验通过后调用，返回的 body 写入 SkillVersion.artifact["SKILL.md"]；
-    正文超过 SKILL_BODY_MAX_LINES 行时只加 warning，不报错
+    例如：syncer 校验通过后传入 data/skill/templates，返回的 body 写入 SkillVersion.artifact["SKILL.md"]；
+    Skill Creator 的 render.py 传入包内的 scripts/templates；正文超过 SKILL_BODY_MAX_LINES 行时只加 warning，不报错
     """
     resources, missing = load_resources(declaration.orchestration, provider)
     if missing:
@@ -70,7 +72,7 @@ def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider)
         raise SkillRenderError(_("资源不可编排，不能渲染：{details}").format(details=details))
 
     context = _SkillBodyContext(declaration, resources).build()  # type: ignore[arg-type]
-    body = _get_template().render(**context)
+    body = _get_template(Path(template_dir)).render(**context)
 
     result = RenderResult(body=body)
     lines = len(body.splitlines())
@@ -81,12 +83,12 @@ def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider)
     return result
 
 
-@lru_cache(maxsize=1)
-def _get_template() -> Template:
-    """加载 SKILL.md.j2 并注册过滤器；进程内只加载一次"""
+@lru_cache(maxsize=4)
+def _get_template(template_dir: Path) -> Template:
+    """加载 template_dir 下的 SKILL.md.j2 并注册过滤器；同一目录进程内只加载一次"""
     # 输出是 Markdown，不能做 HTML 转义
     env = SandboxedEnvironment(  # noqa: S701
-        loader=FileSystemLoader(str(SKILL_TEMPLATES_DIR)),
+        loader=FileSystemLoader(str(template_dir)),
         autoescape=False,
         trim_blocks=True,
         lstrip_blocks=True,

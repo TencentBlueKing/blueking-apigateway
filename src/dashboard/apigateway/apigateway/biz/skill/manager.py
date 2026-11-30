@@ -30,7 +30,7 @@ from apigateway.apps.skill.constants import SkillStatusEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.common.error_codes import error_codes
 
-from .declaration import normalize_tag_name
+from .generator.declaration import normalize_tag_name
 from .writer import get_or_create_tags
 
 

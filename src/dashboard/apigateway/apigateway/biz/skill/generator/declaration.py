@@ -26,11 +26,9 @@
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Tuple, Union
+from typing import Annotated, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
 
 import yaml
-from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -44,31 +42,33 @@ from pydantic import (
     model_validator,
 )
 
-from apigateway.apps.skill.constants import (
+from .constants import (
+    GATEWAY_NAME_PATTERN,
+    RESOURCE_NAME_PATTERN,
     SKILL_DESCRIPTION_MAX_LENGTH,
     SKILL_DISPLAY_NAME_MAX_LENGTH,
     SKILL_NAME_MAX_LENGTH,
+    SKILL_NAME_PATTERN,
     SKILL_TAG_NAME_MAX_LENGTH,
     SKILL_TAGS_MAX_COUNT,
     SKILL_VERSION_MAX_LENGTH,
     SKILL_VERSION_PATTERN,
+    STAGE_NAME_PATTERN,
 )
-from apigateway.common.constants import GATEWAY_NAME_PATTERN
-from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
-
-from .constants import SKILL_NAME_PATTERN
+from .i18n import gettext as _
+from .i18n import gettext_noop
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
 
 _ERROR_MESSAGES = {
-    "extra_forbidden": gettext_lazy("未知字段"),
-    "missing": gettext_lazy("缺少必填字段"),
-    "string_type": gettext_lazy("应为字符串"),
-    "bool_type": gettext_lazy("应为布尔值"),
-    "list_type": gettext_lazy("应为数组"),
-    "dict_type": gettext_lazy("应为对象"),
-    "model_type": gettext_lazy("应为对象"),
-    "model_attributes_type": gettext_lazy("应为对象"),
+    "extra_forbidden": gettext_noop("未知字段"),
+    "missing": gettext_noop("缺少必填字段"),
+    "string_type": gettext_noop("应为字符串"),
+    "bool_type": gettext_noop("应为布尔值"),
+    "list_type": gettext_noop("应为数组"),
+    "dict_type": gettext_noop("应为对象"),
+    "model_type": gettext_noop("应为对象"),
+    "model_attributes_type": gettext_noop("应为对象"),
 }
 
 
@@ -268,6 +268,9 @@ DateText = Annotated[StrictStr, BeforeValidator(_date_to_text), AfterValidator(_
 DisplayNameText = Annotated[StrictStr, AfterValidator(check_skill_display_name)]
 DescriptionText = Annotated[StrictStr, AfterValidator(check_skill_description)]
 TagList = Annotated[List[StrictStr], AfterValidator(check_skill_tags)]
+
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 
 class _DeclarationModel(BaseModel):
@@ -528,7 +531,9 @@ class SkillChangelog(_DeclarationModel):
     content: Annotated[StrictStr, AfterValidator(_check_text_not_empty)]
 
 
-class SkillDeclaration(_DeclarationModel):
+class SkillBasicInfo(_DeclarationModel):
+    """基本信息、版本号和版本说明；声明和目录型内置 Skill 的 skill.yaml 共用"""
+
     name: StrictStr
     display_name: DisplayNameText
     display_name_en: Optional[DisplayNameText] = None
@@ -536,7 +541,6 @@ class SkillDeclaration(_DeclarationModel):
     tags: TagList
     version: VersionText
     changelog: SkillChangelog
-    orchestration: SkillOrchestration
 
     @field_validator("name")
     @classmethod
@@ -549,6 +553,11 @@ class SkillDeclaration(_DeclarationModel):
             raise ValueError(_("不合规：{value}").format(value=value))
         return value
 
+    @property
+    def normalized_tags(self) -> List[str]:
+        """规范化后的标签，见 normalize_tag_name"""
+        return [normalize_tag_name(tag) for tag in self.tags]
+
     def changelog_data(self) -> Dict[str, Any]:
         """写入 SkillVersion.changelog 的内容：当前版本号加上声明里的 date、content
 
@@ -557,10 +566,9 @@ class SkillDeclaration(_DeclarationModel):
         """
         return {"version": self.version, **self.changelog.model_dump(mode="json")}
 
-    @property
-    def normalized_tags(self) -> List[str]:
-        """规范化后的标签，见 normalize_tag_name"""
-        return [normalize_tag_name(tag) for tag in self.tags]
+
+class SkillDeclaration(SkillBasicInfo):
+    orchestration: SkillOrchestration
 
     def orchestration_data(self) -> Dict[str, Any]:
         """写入 skill_config / skill_version 的编排内容，与声明里的 orchestration 一致"""
@@ -601,8 +609,17 @@ def parse_declaration(data: Union[str, Dict[str, Any]]) -> SkillDeclaration:
     if isinstance(data, str):
         data = load_declaration_yaml(data)
 
+    return validate_model(SkillDeclaration, data)
+
+
+def validate_model(model: Type[ModelT], data: Dict[str, Any]) -> ModelT:
+    """dict -> model；不合规时抛 SkillDeclarationError，错误文案同声明
+
+    例如：validate_model(SkillDeclaration, {...}) 同 parse_declaration；
+    目录型内置 Skill 用它校验 skill.yaml，缺 version -> errors 为 ["version: 缺少必填字段"]
+    """
     try:
-        return SkillDeclaration.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as err:
         raise SkillDeclarationError([_to_field_error(item) for item in err.errors()]) from None
 
@@ -617,8 +634,10 @@ def _to_field_error(error: Dict[str, Any]) -> DeclarationFieldError:
     """
     if error["type"] == "value_error":
         message = str(error["ctx"]["error"])
+    elif error["type"] in _ERROR_MESSAGES:
+        message = _(_ERROR_MESSAGES[error["type"]])
     else:
-        message = str(_ERROR_MESSAGES.get(error["type"], error["msg"]))
+        message = error["msg"]
     return DeclarationFieldError(tuple(error["loc"]), message)
 
 

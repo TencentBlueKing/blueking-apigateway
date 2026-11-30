@@ -19,8 +19,9 @@ import pytest
 from ddf import G
 from django.utils.translation import override
 
-from apigateway.biz.skill.resource_loader import ReleasedResourceProvider, SkillResourceUnavailableError
-from apigateway.biz.skill.schema_converter import ResourceParam, ResponseField, SchemaType
+from apigateway.biz.skill.generator.resource import SkillResourceUnavailableError
+from apigateway.biz.skill.generator.schema_converter import ResourceParam, ResponseField, SchemaType
+from apigateway.biz.skill.resource_loader import ReleasedResourceProvider
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Stage
 from apigateway.tests.biz.skill.conftest import release_resources

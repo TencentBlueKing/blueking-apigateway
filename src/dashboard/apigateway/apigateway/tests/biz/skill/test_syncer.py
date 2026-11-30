@@ -22,8 +22,8 @@ import yaml
 
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion, SkillVersionRelation
-from apigateway.biz.skill import SkillSyncStatusEnum, sync_platform_skills
-from apigateway.biz.skill.renderer import render_skill_body
+from apigateway.biz.skill import SkillSyncStatusEnum, sync_platform_declarations
+from apigateway.biz.skill.generator.renderer import render_skill_body
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway, release_resources, set_version
 
 pytestmark = pytest.mark.django_db
@@ -79,7 +79,7 @@ def write_declaration(declarations_dir):
 
 
 def _sync(declarations_dir, **kwargs):
-    return sync_platform_skills(declarations_dir, **kwargs)
+    return sync_platform_declarations(declarations_dir, **kwargs)
 
 
 def _statuses(results):
@@ -252,10 +252,10 @@ class TestSyncPlatformSkills:
         write_declaration({**job_plan_data, "name": "a-first"})
         write_declaration(job_plan_data)
 
-        def render(declaration, provider):
+        def render(declaration, provider, template_dir):
             if declaration.name == "a-first":
                 raise RuntimeError("boom")
-            return render_skill_body(declaration, provider)
+            return render_skill_body(declaration, provider, template_dir)
 
         mocker.patch("apigateway.biz.skill.syncer.render_skill_body", side_effect=render)
 
@@ -314,7 +314,7 @@ class TestSyncPlatformSkills:
             yaml.safe_dump(job_plan_data, allow_unicode=True, sort_keys=False), encoding="utf-8"
         )
 
-        results = sync_platform_skills(declarations_dir, gateway_names=EE_GATEWAY_NAMES)
+        results = sync_platform_declarations(declarations_dir, gateway_names=EE_GATEWAY_NAMES)
 
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.CREATED.value)]
         assert _relation_gateways(results[0].metadata_id) == {"bk-job"}
@@ -339,7 +339,7 @@ class TestSyncPlatformSkills:
         (declarations_dir / f"{JOB_PLAN}.yaml").write_text(
             yaml.safe_dump(job_plan_data, allow_unicode=True, sort_keys=False), encoding="utf-8"
         )
-        results = sync_platform_skills(declarations_dir)
+        results = sync_platform_declarations(declarations_dir)
 
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.SKIPPED.value)]
         assert results[0].warnings == []

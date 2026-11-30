@@ -17,9 +17,9 @@
 #
 import pytest
 
-from apigateway.biz.skill.declaration import parse_declaration
-from apigateway.biz.skill.schema_converter import ResponseField, SchemaType
-from apigateway.biz.skill.validator import MissingResource, validate_declaration
+from apigateway.biz.skill.generator.declaration import parse_declaration
+from apigateway.biz.skill.generator.schema_converter import ResponseField, SchemaType
+from apigateway.biz.skill.generator.validator import MissingResource, validate_declaration
 from apigateway.tests.biz.skill.conftest import GOLDEN_NAMES, load_declaration_data
 from apigateway.tests.biz.skill.static_provider import StaticResourceProvider
 
