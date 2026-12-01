@@ -19,7 +19,7 @@
 
 import logging
 from dataclasses import dataclass
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from django.conf import settings
 from django.db import transaction
@@ -33,10 +33,13 @@ from apigateway.biz.iam import (
     apply_gateway_member_snapshots_to_iam,
     build_gateway_member_snapshot,
 )
+from apigateway.biz.rbac import is_configured_excluded_username
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.request import is_configured_excluded_username
 from apigateway.components.bkpaas import update_app_maintainers
 from apigateway.core.models import Gateway
+
+if TYPE_CHECKING:
+    from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +128,7 @@ def _sync_external_member_state(
     paas_synced = False
 
     if sync_paas and gateway.is_programmable and before_administrators != after_administrators:
-        _sync_programmable_gateway_administrators(gateway)
+        sync_paas_gateway_administrators(gateway.name, after_administrators)
         paas_synced = True
 
     try:
@@ -136,7 +139,7 @@ def _sync_external_member_state(
     except Exception:
         if paas_synced:
             try:
-                update_app_maintainers(gateway.name, before_administrators)
+                sync_paas_gateway_administrators(gateway.name, before_administrators)
             except Exception:
                 logger.critical(
                     "failed to compensate programmable gateway maintainers, gateway_id=%s",
@@ -262,11 +265,21 @@ def delete_gateway_members(gateway: Gateway, usernames: Iterable[str], operated_
     return result
 
 
-def _sync_programmable_gateway_administrators(gateway: Gateway) -> None:
-    update_app_maintainers(
-        gateway.name,
-        GatewayMember.objects.list_gateway_administrators(gateway.id),
-    )
+def sync_paas_gateway_administrators(
+    app_code: str,
+    administrators: list[str],
+    user_credentials: UserCredentials | None = None,
+) -> bool:
+    """Apply the member policy before synchronizing PaaS, including compensation."""
+    kept = [username for username in administrators if not is_configured_excluded_username(username)]
+    excluded = set(administrators) - set(kept)
+    if excluded:
+        logger.warning("skip excluded paas app maintainers, app_code=%s usernames=%s", app_code, sorted(excluded))
+    if not kept:
+        return True
+    if user_credentials is None:
+        return update_app_maintainers(app_code, kept)
+    return update_app_maintainers(app_code, kept, user_credentials=user_credentials)
 
 
 def build_gateway_doc_maintainers(gateway: Gateway, administrators: list[str]) -> dict:
