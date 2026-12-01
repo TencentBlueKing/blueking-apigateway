@@ -117,3 +117,26 @@ def test_env_var_list_adds_localized_cli_overview_without_mutating_settings(sett
         "title": "Create Application, Deploy Application, View Access Address",
     }
     assert settings.ENV_VARS_FOR_FRONTEND == {"CLI": {"DETAIL_URL": "https://cli.example.com"}}
+
+
+@pytest.mark.parametrize(
+    ("edition", "multi_tenant", "esb_enabled", "expected"),
+    [
+        ("ee", True, False, True),
+        ("ee", False, True, False),
+        ("ee", False, False, True),
+        ("te", False, True, False),
+        ("te", True, False, False),
+    ],
+)
+def test_env_var_list_exposes_bk_user_web_switch(
+    settings, request_factory, mocker, edition, multi_tenant, esb_enabled, expected
+):
+    settings.EDITION = edition
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    settings.ESB_ENABLED = esb_enabled
+    mocker.patch("apigateway.apis.web.setting.views.DataPlane.objects.get_active_data_planes", return_value=[])
+
+    response = EnvVarListApi.as_view()(request_factory.get(""))
+
+    assert get_response_json(response)["data"]["USE_BK_USER_WEB"] is expected

@@ -21,7 +21,6 @@ from unittest.mock import patch
 
 import pytest
 from ddf import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
@@ -36,6 +35,7 @@ from apigateway.biz.permission import (
     ResourcePermissionHandler,
     build_resource_permission_display,
 )
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
@@ -107,7 +107,7 @@ class TestResourcePermissionHandler:
             kwargs["resource_id"] = fake_resource.id
         permission = G(permission_model, **kwargs)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.validate_user_managed_permissions(
                 permission_model.objects.filter(id=permission.id)
             )
@@ -123,7 +123,7 @@ class TestResourcePermissionHandler:
             grant_type="oauth2_builtin",
         )
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.renew_resource_permissions_by_ids(fake_gateway, [permission.id], 180)
 
     def test_revoke_gateway_permissions(self, fake_gateway, fake_resource):
