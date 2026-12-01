@@ -24,7 +24,6 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
-from rest_framework import serializers
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -41,6 +40,7 @@ from apigateway.apps.permission.models import (
 )
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
@@ -57,9 +57,7 @@ class ResourcePermissionHandler:
     @staticmethod
     def validate_user_managed_app_code(bk_app_code: str):
         if bk_app_code in OAUTH2_BUILTIN_APP_CODES:
-            raise serializers.ValidationError(
-                _("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code)
-            )
+            raise RequestValidationError(_("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code))
 
     @staticmethod
     def validate_user_managed_permissions(queryset):
@@ -67,7 +65,7 @@ class ResourcePermissionHandler:
             set(queryset.filter(bk_app_code__in=OAUTH2_BUILTIN_APP_CODES).values_list("bk_app_code", flat=True))
         )
         if builtin_app_codes:
-            raise serializers.ValidationError(
+            raise RequestValidationError(
                 _("应用【{app_codes}】的 API 权限由系统管理。").format(app_codes=", ".join(builtin_app_codes))
             )
 
@@ -234,7 +232,7 @@ class ResourcePermissionHandler:
         resource_permissions = list(resource_queryset)
         gateway_permissions = list(gateway_queryset)
         if not resource_permissions and not gateway_permissions:
-            raise serializers.ValidationError(_("权限不存在。"))
+            raise RequestValidationError(_("权限不存在。"))
 
         # 两类授权全部校验通过后才能删除，防止混合提交时部分撤销。
         ResourcePermissionHandler.validate_user_managed_permissions(resource_queryset)

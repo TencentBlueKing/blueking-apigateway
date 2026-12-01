@@ -236,22 +236,22 @@ const handleGuideConfirm = () => {
 <style lang="scss" scoped>
 .guide-line-content {
   padding: 0 24px 40px 48px;
-  background-color: #ffffff;
+  background-color: #fff;
 
   .usage-guide-list {
     box-sizing: border-box;
 
     .usage-guide-item {
       position: relative;
-      color: #4d4f56;
-      font-size: 14px;
       padding: 0 16px;
+      font-size: 14px;
+      line-height: 32px;
+      color: #4d4f56;
+      text-align: center;
+      cursor: pointer;
       border: 1px solid #dcdee5;
       border-right: 0;
       border-radius: 0 2px 2px 0;
-      text-align: center;
-      line-height: 32px;
-      cursor: pointer;
 
       &:first-child {
         min-width: 116px;
@@ -261,6 +261,7 @@ const handleGuideConfirm = () => {
         border-right: 1px solid #dcdee5;
 
         &:hover {
+
           .edit-action,
           .delete-icon {
             display: block !important;
@@ -273,14 +274,14 @@ const handleGuideConfirm = () => {
         position: absolute;
         top: -8px;
         right: -8px;
-        background-color: #ffffff;
+        background-color: #fff;
         border-radius: 50%;
       }
 
       &.is-active {
+        color: #3a84ff;
         background-color: #e1ecff;
         border-color: #3a84ff;
-        color: #3a84ff;
         border-radius: 2px 0 0 2px;
 
         &.is-active + .usage-guide-item {
@@ -292,7 +293,9 @@ const handleGuideConfirm = () => {
 }
 
 :deep(.ag-markdown-view) {
+
   .pre-wrapper {
+
     .ag-copy-btn {
       background-color: transparent;
     }

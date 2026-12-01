@@ -128,7 +128,7 @@ class TestMCPServerCreateInputSLZ:
         assert not slz.is_valid()
         assert "模型代理 API 不能作为 MCP Tool" in str(slz.errors["resource_names"])
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_validate_resource_names_with_tool_name(self, mock_get_valid, fake_gateway, fake_stage):
         """测试带 tool_name 的资源名称列表"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -194,7 +194,7 @@ class TestMCPServerCreateInputSLZ:
         error_msg = str(slz.errors["tool_names"])
         assert "重复" in error_msg
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_validate_resource_names_empty_tool_names_not_duplicate(self, mock_get_valid, fake_gateway, fake_stage):
         """测试多个空 tool_name 不算重复"""
         mock_get_valid.return_value = {"resource1", "resource2", "resource3"}
@@ -430,7 +430,7 @@ class TestMCPServerListInputSLZ:
 class TestMCPServerCreateInputSLZOAuth2:
     """测试 MCPServerCreateInputSLZ 序列化器的 OAuth2 相关功能"""
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_personal_client_enabled(self, mock_get_valid, fake_gateway, fake_stage):
         mock_get_valid.return_value = {"resource1", "resource2"}
 
@@ -453,7 +453,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_personal_client_enabled"] is True
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_public_client_enabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时 oauth2_public_client_enabled=True"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -477,7 +477,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_public_client_enabled"] is True
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_disabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时 oauth2_public_client_enabled=False"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -501,7 +501,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_public_client_enabled"] is False
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_default_oauth2_disabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时不传 oauth2_public_client_enabled，默认为 False"""
         mock_get_valid.return_value = {"resource1", "resource2"}

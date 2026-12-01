@@ -21,7 +21,7 @@ from copy import deepcopy
 import pytest
 from django.utils.translation import override
 
-from apigateway.apis.backend_config import validate_ai_backend_config
+from apigateway.apis.validate import validate_ai_backend_config
 from apigateway.common.error_codes import APIError
 
 

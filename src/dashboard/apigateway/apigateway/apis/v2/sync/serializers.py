@@ -24,9 +24,20 @@ from django.utils.translation.trans_null import gettext_lazy
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
-from apigateway.apis.backend_config import validate_ai_backend_config
-from apigateway.apis.gateway_name import validate_gateway_display_name
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
+from apigateway.apis.validate import validate_ai_backend_config, validate_gateway_display_name
+from apigateway.apis.validators import (
+    BKAppCodeListValidator,
+    GatewayAPIDocMaintainerValidator,
+    MaxCountPerGatewayValidator,
+    MCPServerValidator,
+    ResourceVersionValidator,
+    SchemeHostInputValidator,
+    StageVarsValidator,
+    UpstreamValidator,
+    UserManagedBKAppCodeListValidator,
+    UserManagedBKAppCodeValidator,
+)
 from apigateway.apps.mcp_server.constants import (
     MCPServerProtocolTypeEnum,
     MCPServerStatusEnum,
@@ -41,18 +52,6 @@ from apigateway.apps.support.constants import DocLanguageEnum, ProgrammingLangua
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayHandler
 from apigateway.biz.stage import StageHandler, StageSyncHandler
-from apigateway.biz.validators import (
-    BKAppCodeListValidator,
-    GatewayAPIDocMaintainerValidator,
-    MaxCountPerGatewayValidator,
-    MCPServerValidator,
-    ResourceVersionValidator,
-    SchemeHostInputValidator,
-    StageVarsValidator,
-    UpstreamValidator,
-    UserManagedBKAppCodeListValidator,
-    UserManagedBKAppCodeValidator,
-)
 from apigateway.common.constants import (
     DOMAIN_PATTERN,
     GATEWAY_NAME_PATTERN,
@@ -68,7 +67,6 @@ from apigateway.core.constants import (
     DEFAULT_BACKEND_NAME,
     DEFAULT_LB_HOST_WEIGHT,
     STAGE_NAME_PATTERN,
-    BackendKindEnum,
     GatewayKindEnum,
     GatewayStatusEnum,
     GatewaySyncKindEnum,
@@ -561,16 +559,10 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. create backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 
@@ -595,16 +587,10 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 2. update backend configs
         username = request.user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 
@@ -877,8 +863,7 @@ class ReleaseInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ"
 
-    def to_internal_value(self, data):
-        data = super().to_internal_value(data)
+    def validate(self, data):
         data["resource_version_id"] = self._get_resource_version_id(
             data["gateway"],
             data.get("version"),

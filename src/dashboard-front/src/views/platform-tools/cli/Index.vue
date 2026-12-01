@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="platform-tools-cli-page-content"
-    :class="{ 'is-top-level': isTopLevel }"
-  >
+  <div class="platform-tools-cli-page-content">
     <!-- 顶部横幅 -->
     <div class="cli-banner">
       <div class="banner-left">
@@ -149,14 +146,11 @@ import mainLogo from '@/images/bk-cli/main-logo.png';
 import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
-const route = useRoute();
 const envStore = useEnv();
 
 const tabWrapperRef = useTemplateRef<HTMLElement>('tabWrapperRef');
 
 const activeTab = ref('overview');
-
-const isTopLevel = computed(() => route.name === 'BkCli');
 
 const openDetailUrl = () => {
   window.open(envStore.env.CLI.DETAIL_URL, '_blank');
@@ -203,13 +197,6 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
   width: 100%;
   padding: 24px;
   box-sizing: border-box;
-
-  &.is-top-level {
-    width: 80%;
-    min-width: 1200px;
-    padding: 16px 0 32px;
-    margin: 0 auto;
-  }
 
   .cli-banner {
     display: flex;

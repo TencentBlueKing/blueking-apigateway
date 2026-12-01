@@ -22,6 +22,7 @@ import pytest
 from ddf import G
 from django.utils.translation import override
 from openapi_spec_validator.versions import get_spec_version
+from ruamel.yaml.constructor import DuplicateKeyError
 
 from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.apps.plugin.constants import PluginTypeScopeEnum
@@ -1058,6 +1059,63 @@ paths:
         resources = manager.get_resource_list(raw=True)
         assert len(resources) == 1
         assert resources[0]["name"] == "yaml_test_get"
+
+    def test_resolve_yaml_import_without_redecoding_as_yaml(self, mocker):
+        content = """\
+swagger: '2.0'
+info: {title: Test, version: '1.0'}
+paths:
+  /test/:
+    get:
+      operationId: get_test
+      responses:
+        200:
+          description: OK
+          schema: {$ref: '#/definitions/Result'}
+definitions:
+  Result: {type: string, example: 网关}
+"""
+        manager = OpenAPIImportManager.load_from_content(self._make_gateway_with_backend(), content)
+        manager.version = get_spec_version(manager.data)
+        mocker.patch("prance.util.formats.parse_spec", side_effect=AssertionError("unexpected YAML re-decoding"))
+
+        manager.parse()
+
+        response = manager.get_resource_list(raw=True)[0]["openapi_schema"]["responses"]["200"]
+        assert response["content"]["application/json"]["schema"] == {"type": "string", "example": "网关"}
+
+    @staticmethod
+    def _swagger_with_response_example(example):
+        return {
+            "swagger": "2.0",
+            "info": {"title": "Test", "version": "1.0"},
+            "paths": {
+                "/test/": {
+                    "get": {
+                        "operationId": "get_test",
+                        "responses": {"200": {"description": "OK", "examples": {"application/json": example}}},
+                    }
+                }
+            },
+        }
+
+    @pytest.mark.parametrize(
+        ("example", "expected"),
+        [(float("nan"), "NaN"), (float("inf"), "Infinity"), (float("-inf"), "-Infinity"), ("😀", "\ud83d\ude00")],
+    )
+    def test_preserve_legacy_decoding_of_examples(self, example, expected):
+        manager = self._make_manager(self._swagger_with_response_example(example))
+
+        assert manager.validate() == []
+
+        response = manager.get_resource_list(raw=True)[0]["openapi_schema"]["responses"]["200"]
+        assert response["examples"]["application/json"] == expected
+
+    def test_json_key_collision_remains_rejected(self):
+        manager = self._make_manager(self._swagger_with_response_example({200: "first", "200": "second"}))
+
+        with pytest.raises(DuplicateKeyError):
+            manager.validate()
 
     def test_parse_dict_with_boolean_and_none_values(self):
         """Python True/False/None would break str() but work with json.dumps()."""
