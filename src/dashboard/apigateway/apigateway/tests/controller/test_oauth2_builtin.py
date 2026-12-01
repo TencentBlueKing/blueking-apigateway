@@ -17,6 +17,9 @@
 #
 
 import json
+import os
+import subprocess
+import sys
 from datetime import timedelta
 
 import pytest
@@ -28,7 +31,7 @@ from django.utils import timezone
 from apigateway.apps.data_plane.constants import DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.permission.models import AppResourcePermission
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.constants import (
     GatewayStatusEnum,
     PublishEventNameTypeEnum,
@@ -115,14 +118,47 @@ def make_history_event(release, data_plane, status: str, *, resource_version=Non
 
 @pytest.fixture(autouse=True)
 def mock_permission_lock(mocker):
-    return mocker.patch("apigateway.controller.tasks.oauth2_builtin.redis_lock.Lock")
+    return mocker.patch("apigateway.controller.oauth2_builtin.redis_lock.Lock")
+
+
+def test_reconciler_can_be_imported_without_loading_celery_tasks():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import importlib
+import sys
+
+import django
+
+django.setup()
+
+class RejectTaskImports:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "apigateway.controller.tasks" or fullname.startswith("apigateway.controller.tasks."):
+            raise AssertionError(f"Reconciler import loaded Celery tasks: {fullname}")
+
+sys.meta_path.insert(0, RejectTaskImports())
+importlib.import_module(sys.argv[1])
+""",
+            OAuth2BuiltinPermissionReconciler.__module__,
+        ],
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "apigateway.settings"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
 
 
 def test_reconcile_uses_auto_renewing_owned_lock(fake_gateway, mock_permission_lock, mocker, settings):
     settings.REDIS_PUBLISH_LOCK_TIMEOUT = 5
     settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES = 3
     redis_client = mocker.patch(
-        "apigateway.controller.tasks.oauth2_builtin.get_default_redis_client",
+        "apigateway.controller.oauth2_builtin.get_default_redis_client",
         return_value=mocker.sentinel.redis_client,
     )
     lock = mock_permission_lock.return_value

@@ -224,7 +224,7 @@ APISIX 默认识别 `^bk[oprs]_` 和 `^tai_pat_` 两种前缀，可通过配置�
 - AI 资源（`kind=ai`）与标准资源适用同一套规则。
 - 后端收到的网关 JWT 不区分用户委托 token 调用与旧认证头调用。
 
-personal、public 的现有校验和内置权限协调（[oauth2_builtin.py](../../src/dashboard/apigateway/apigateway/controller/tasks/oauth2_builtin.py)）不变。
+personal、public 的现有校验和内置权限协调（[oauth2_builtin.py](../../src/dashboard/apigateway/apigateway/controller/oauth2_builtin.py)）不变。
 
 ### 4.3 旧认证头
 

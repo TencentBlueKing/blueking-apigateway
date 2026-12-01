@@ -25,8 +25,8 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 
 from apigateway.common.constants import DEFAULT_BACKEND_HOST_FOR_MISSING, CallSourceTypeEnum
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.publisher.publish import trigger_gateway_publish
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES, StandardBackendConfig
 from apigateway.core.constants import (
     DEFAULT_BACKEND_NAME,
