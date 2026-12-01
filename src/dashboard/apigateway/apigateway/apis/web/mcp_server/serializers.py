@@ -38,7 +38,7 @@ from apigateway.apps.mcp_server.models import (
     MCPServerAppPermissionApply,
     MCPServerCategory,
 )
-from apigateway.biz.mcp_server import MCPServerPromptHandler
+from apigateway.biz.mcp_server import MCPServerCategoryHandler, MCPServerPromptHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.biz.validators import BKAppCodeValidator, MCPServerHandler, MCPServerValidator
 from apigateway.common.constants import LanguageCodeEnum
@@ -353,8 +353,7 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
 
         # 设置分类
         if category_ids:
-            categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-            instance.categories.set(categories)
+            MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 保存 prompts
         if prompts:
@@ -596,12 +595,7 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         instance.save()
 
         # 更新分类
-        if category_ids is not None:
-            if category_ids:
-                categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-                instance.categories.set(categories)
-            else:
-                instance.categories.clear()
+        MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 如果传入了 prompts，则更新
         if prompts is not None:

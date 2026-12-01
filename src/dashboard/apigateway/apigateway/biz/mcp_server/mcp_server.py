@@ -84,6 +84,7 @@ from .audit import (
     record_mcp_server_permission_sync_audits,
     record_mcp_server_sync_audits,
 )
+from .category import MCPServerCategoryHandler
 from .prompt import parse_prompts_content
 
 if TYPE_CHECKING:
@@ -304,21 +305,8 @@ class MCPServerHandler:
 
     @staticmethod
     def _sync_mcp_server_categories(instance: MCPServer, category_names: Optional[List[str]]):
-        """同步 MCP Server 分类，None 表示不操作，空列表表示清空
-
-        Official/Featured 仅官方网关可设置，非官方网关传入的特殊分类会被忽略
-        """
-        if category_names is None:
-            return
-
-        if not category_names:
-            instance.categories.clear()
-            return
-
-        categories = MCPServerCategory.objects.filter(name__in=category_names)
-        if not instance.gateway.is_official:
-            categories = [category for category in categories if not category.is_special_category]
-        instance.categories.set(categories)
+        """保留现有同步入口，委派分类选择和关系写入。"""
+        MCPServerCategoryHandler.set_categories_by_names(instance, category_names)
 
     @staticmethod
     def _virtual_app_code(mcp_server_id: int, app_code: str) -> str:

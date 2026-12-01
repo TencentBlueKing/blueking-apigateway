@@ -2368,6 +2368,44 @@ class TestMCPServerHandler:
         assert "ai-resource" in exc_info.value.code.message
         assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
 
+    @pytest.mark.parametrize("category_input", ["omitted", "empty", "selected"])
+    @pytest.mark.parametrize("is_official", [False, True])
+    def test_save_mcp_servers_category_update(self, fake_gateway, fake_stage, category_input, is_official):
+        fake_gateway.is_official = is_official
+        fake_gateway.save(update_fields=["is_official"])
+        instance = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            name=MCPServerHandler.get_mcp_server_name(fake_gateway.name, fake_stage.name, "server1"),
+        )
+        previous = G(MCPServerCategory, name="Previous", is_active=False)
+        instance.categories.add(previous)
+        for name in ["Official", "Featured", "DevOps"]:
+            MCPServerCategory.objects.get_or_create(name=name, defaults={"display_name": name})
+        data = {"name": "server1", "resource_names": ["res1"]}
+        if category_input != "omitted":
+            data["category_names"] = ["Official", "Featured", "DevOps"] if category_input == "selected" else []
+
+        with (
+            patch.object(MCPServerHandler, "get_valid_resource_names", return_value={"res1"}),
+            patch.object(MCPServerHandler, "sync_permissions"),
+        ):
+            MCPServerHandler.save_mcp_servers(
+                gateway_id=fake_gateway.id,
+                gateway_name=fake_gateway.name,
+                stage_id=fake_stage.id,
+                stage_name=fake_stage.name,
+                mcp_servers_data=[data],
+            )
+
+        expected = {
+            "omitted": {"Previous"},
+            "empty": set(),
+            "selected": {"Official", "Featured", "DevOps"} if is_official else {"DevOps"},
+        }[category_input]
+        assert set(instance.categories.values_list("name", flat=True)) == expected
+
     # ========== _sync_mcp_server_permissions 测试 ==========
 
     def test_sync_mcp_server_permissions(self, fake_gateway, fake_stage):
@@ -2404,9 +2442,10 @@ class TestMCPServerHandler:
     @pytest.mark.parametrize(
         "is_official, category_names, expected",
         [
-            (False, ["Official", "DevOps"], {"DevOps"}),
+            (False, ["Official", "Featured", "DevOps"], {"DevOps"}),
+            (False, ["Official", "Featured"], set()),
             (False, [], set()),
-            (True, ["Official", "DevOps"], {"Official", "DevOps"}),
+            (True, ["Official", "Featured", "DevOps"], {"Official", "Featured", "DevOps"}),
         ],
     )
     def test_sync_mcp_server_categories_special(self, fake_gateway, fake_stage, is_official, category_names, expected):
