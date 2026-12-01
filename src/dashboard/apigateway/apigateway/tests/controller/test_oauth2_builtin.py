@@ -21,6 +21,7 @@ import os
 import subprocess
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from ddf import G
@@ -121,7 +122,10 @@ def mock_permission_lock(mocker):
     return mocker.patch("apigateway.controller.oauth2_builtin.redis_lock.Lock")
 
 
-def test_reconciler_can_be_imported_without_loading_celery_tasks():
+@pytest.mark.parametrize("working_directory", [".", ".."])
+def test_reconciler_can_be_imported_without_loading_celery_tasks(monkeypatch, working_directory):
+    project_root = Path(__file__).resolve().parents[3]
+    monkeypatch.chdir(project_root / working_directory)
     result = subprocess.run(
         [
             sys.executable,
@@ -144,6 +148,7 @@ importlib.import_module(sys.argv[1])
 """,
             OAuth2BuiltinPermissionReconciler.__module__,
         ],
+        cwd=project_root,
         env={**os.environ, "DJANGO_SETTINGS_MODULE": "apigateway.settings"},
         capture_output=True,
         text=True,
