@@ -205,8 +205,14 @@ class TestGatewayMaintainerDeleteApi:
 
         assert response.status_code == 400
 
-    def test_delete_maintainers_rejects_last_administrator(self, request_to_view, request_factory, fake_gateway):
-        request = request_factory.delete("/?maintainers=admin")
+    @pytest.mark.parametrize("maintainers", ["admin", "admin,second-admin,admin,missing"])
+    def test_delete_maintainers_rejects_last_administrator(
+        self, request_to_view, request_factory, fake_gateway, maintainers
+    ):
+        if "second-admin" in maintainers:
+            GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+        administrators_before = GatewayMember.objects.list_gateway_administrators(fake_gateway.id)
+        request = request_factory.delete(f"/?maintainers={maintainers}")
         request.app = mock.MagicMock(app_code="test")
 
         response = request_to_view(
@@ -216,7 +222,11 @@ class TestGatewayMaintainerDeleteApi:
         )
 
         assert response.status_code == 400
-        assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+        result = get_response_json(response)
+        assert result["error"]["code"] == "FAILED_PRECONDITION"
+        assert result["error"]["message"] == "网关至少需要保留一个管理员。"
+        assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == administrators_before
+        assert not AuditEventLog.objects.filter(comment="移除网关维护人(test)").exists()
 
 
 class TestGatewayOutputSLZ:
