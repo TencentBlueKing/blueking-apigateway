@@ -15,13 +15,18 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from copy import deepcopy
+
 import pytest
 
-from apigateway.apps.support.constants import DocLanguageEnum
+from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
+from apigateway.biz.openapi import OpenAPIImportManager
 from apigateway.biz.resource_doc import NoResourceDocError
 from apigateway.biz.resource_doc.importer import ArchiveDoc, ArchiveParser, BaseParser, OpenAPIParser
+from apigateway.common.exceptions import SchemaValidationError
 from apigateway.core.models import Resource
-from apigateway.utils.yaml import yaml_loads
+from apigateway.service.resource_version import OpenAPIExportManager
+from apigateway.utils.yaml import yaml_export_dumps, yaml_loads
 
 
 class TestBaseParser:
@@ -183,6 +188,14 @@ class TestSwagger:
 
     def test_parse_resource_data(self, fake_resource, mocker):
         validate_openapi_import = mocker.patch("apigateway.biz.openapi.openapi.OpenAPIImportManager.validate")
+        load_openapi = mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIImportManager.load_from_content",
+            side_effect=AssertionError("validated resource data must not be serialized and imported again"),
+        )
+        export_openapi = mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIExportManager.export_openapi",
+            side_effect=AssertionError("validated resource data must be passed as structured OpenAPI"),
+        )
         mocker.patch(
             "apigateway.biz.resource_doc.importer.parsers.OpenAPIToMarkdownGenerator.generate_doc_content",
             return_value="doc content",
@@ -204,7 +217,106 @@ class TestSwagger:
         )
 
         validate_openapi_import.assert_not_called()
+        load_openapi.assert_not_called()
+        export_openapi.assert_not_called()
         assert len(docs) == 1
         assert docs[0].resource == fake_resource
         assert docs[0].content == "doc content"
         assert yaml_loads(docs[0].openapi)["swagger"] == "2.0"
+
+    @pytest.mark.parametrize("language", [DocLanguageEnum.ZH, DocLanguageEnum.EN])
+    @pytest.mark.parametrize("version_key, version", [("swagger", "2.0"), ("openapi", "3.0.1"), ("openapi", "3.1.0")])
+    def test_parse_resource_data_versions(
+        self, fake_gateway, fake_default_backend, mocker, language, version_key, version
+    ):
+        parameter = {"in": "query", "name": "username", "required": True, "description": "User name"}
+        response = {"description": "Success"}
+        response_schema = {"type": "object", "properties": {"result": {"type": "string"}}}
+        body_schema = {"type": "object", "properties": {"message": {"type": "string"}}}
+        operation = {"operationId": "create_user", "description": "Create user", "parameters": [parameter]}
+        if version_key == "swagger":
+            parameter["type"] = "string"
+            operation["parameters"].append({"in": "body", "name": "body", "required": True, "schema": body_schema})
+            response["schema"] = response_schema
+        else:
+            parameter["schema"] = {"type": "string"}
+            operation["requestBody"] = {"required": True, "content": {"application/json": {"schema": body_schema}}}
+            response["content"] = {"application/json": {"schema": response_schema}}
+        operation["responses"] = {"200": response}
+        raw_openapi = yaml_export_dumps(
+            {
+                version_key: version,
+                "info": {"title": "Users", "version": "1.0"},
+                "paths": {"/users": {"post": operation}},
+            }
+        )
+        parser = OpenAPIParser(fake_gateway.id)
+        manager = OpenAPIImportManager.load_from_content(fake_gateway, raw_openapi)
+        errors = manager.validate()
+        assert errors == [], [error.to_dict() for error in errors]
+        raw_docs = parser.parse(raw_openapi, language)
+        resource_data = manager.get_resource_list(raw=True)
+        # Capture the existing YAML handoff before blocking it in the DTO path.
+        exported = OpenAPIExportManager(include_bk_apigateway_resource=False).export_openapi(
+            deepcopy(resource_data), file_type=OpenAPIFormatEnum.YAML.value
+        )
+        expected_docs = parser._parse_paths(yaml_loads(exported)["paths"], language=language, is_openapi_v2=False)
+        mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIImportManager.load_from_content",
+            side_effect=AssertionError("validated DTOs must not be imported again"),
+        )
+        mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIExportManager.export_openapi",
+            side_effect=AssertionError("validated DTOs must not be serialized before parsing paths"),
+        )
+
+        docs = parser.parse_resource_data(resource_data, language)
+
+        assert docs == expected_docs
+        assert len(docs) == 1
+        assert docs[0].resource_name == "create_user"
+        assert docs[0].language == language
+        assert docs[0].content == raw_docs[0].content
+        for text in ("Create user", "username", "message", "result"):
+            assert text in docs[0].content
+        swagger = yaml_loads(docs[0].openapi)
+        assert swagger["swagger"] == "2.0"
+        result_operation = swagger["paths"]["/users"]["post"]
+        assert result_operation["operationId"] == "create_user"
+        query = next(item for item in result_operation["parameters"] if item["in"] == "query")
+        assert query["type"] == "string"
+        assert "schema" not in query
+        body = next(item for item in result_operation["parameters"] if item["in"] == "body")
+        assert body["schema"] == body_schema
+        assert result_operation["responses"]["200"]["schema"] == response_schema
+
+    def test_parse_resource_data_keeps_resources_separate(self, fake_gateway):
+        resources = [
+            {
+                "name": name,
+                "description": description,
+                "method": method,
+                "path": "/users",
+                "openapi_schema": {"version": version},
+            }
+            for name, description, method, version in [
+                ("create_user", "Create user", "POST", "OpenAPIV3.1"),
+                ("list_users", "List users", "GET", "OpenAPIV3.0"),
+            ]
+        ]
+        docs = OpenAPIParser(fake_gateway.id).parse_resource_data(resources, DocLanguageEnum.EN)
+
+        assert [doc.resource_name for doc in docs] == ["create_user", "list_users"]
+        for doc, resource in zip(docs, resources):
+            operations = yaml_loads(doc.openapi)["paths"]["/users"]
+            assert list(operations) == [resource["method"].lower()]
+            assert resource["description"] in doc.content
+            assert doc.language == DocLanguageEnum.EN
+
+    @pytest.mark.parametrize("version_key, version", [("swagger", "2.0"), ("openapi", "3.0.1"), ("openapi", "3.1.0")])
+    def test_parse_raw_openapi_still_validates(self, fake_gateway, version_key, version):
+        # A supported version with the required info object missing is invalid.
+        with pytest.raises(SchemaValidationError):
+            OpenAPIParser(fake_gateway.id).parse(
+                yaml_export_dumps({version_key: version, "paths": {}}), DocLanguageEnum.ZH
+            )
