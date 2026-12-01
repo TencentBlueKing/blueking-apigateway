@@ -24,7 +24,7 @@
     :fetcher="fetcher"
     item-key="skill_id"
     :categories="categorizeItems"
-    :all-count="allCategoryCount"
+    :all-count="skillTotal"
     category-searchable
     :empty-type="cardEmptyType"
     :empty-description="emptyDescription"
@@ -179,6 +179,7 @@ import McpServerToolbar, {
   type IMarketToolbarSortOption,
   type IMarketToolbarTab,
 } from '@/components/mcp/mcp-server-toolbar/Index.vue';
+import type { ICategorizeItem } from '@/views/agent/components/AgentMarketCategorize.vue';
 import AgentMarketHome from '@/views/agent/components/AgentMarketHome.vue';
 
 type SourceFilter = 'all' | SkillType;
@@ -197,36 +198,42 @@ const activeTag = ref('all');
 const keyword = ref('');
 const sort = ref<MarketSkillOrderBy>('-published_time');
 const source = ref<SourceFilter>('all');
-const categorizeItems = ref<{ id: string
-  label: string
-  count: number }[]>([]);
+// 左侧分类：标签接口给的集合与数量作为默认值
+const tagCategories = ref<ICategorizeItem[]>([]);
+// 带当前选中分类的统计，供顶部 tab 与「选中分类 + 关键词」的数量使用
 const counts = ref<ISkillCountsOutput>({
   platform: 0,
   gateway: 0,
 });
-// 左侧「全部」= 当前来源与关键词下去重后的 Skill 总数：
-// 不能累加各标签的 skill_count（一个 Skill 带多个标签会被重复计数），
-// 也不能受标签面板的搜索词影响，否则「全部」会随标签搜索波动
-const allCategoryCount = ref(0);
-let allCountSeq = 0;
-const loadAllCount = async () => {
-  const seq = ++allCountSeq;
-  try {
-    const { count = 0 } = await getSkillList({
-      type: source.value === 'all' ? undefined : source.value,
-      keyword: keyword.value.trim() || undefined,
-      offset: 0,
-      limit: 1,
-    });
-    if (seq === allCountSeq) {
-      allCategoryCount.value = count;
+// counts 对应的分类，切换分类后旧结果不再用于显示
+const countsTag = ref('all');
+// 不带 tag 的统计，供左侧「全部」使用
+const allCounts = ref<ISkillCountsOutput>({
+  platform: 0,
+  gateway: 0,
+});
+// 按当前类型取数量：全部为 platform + gateway，平台内置取 platform，网关取 gateway
+const pickCount = (value: ISkillCountsOutput) => (
+  source.value === 'all' ? value.platform + value.gateway : value[source.value] ?? 0
+);
+// 左侧「全部」= 不带 tag 的 Skill 数，不能累加各标签的 skill_count（多标签会重复计数）
+const skillTotal = computed(() => pickCount(allCounts.value));
+// 顶部关键词搜索命中当前选中分类的 Skill 数，仅用于覆盖这一条分类的数量
+const activeTagCount = computed(() => (activeTag.value === 'all' ? null : pickCount(counts.value)));
+const categorizeItems = computed<ICategorizeItem[]>(() => {
+  const currentTag = activeTag.value;
+  const currentCount = activeTagCount.value;
+  // 搜索只影响当前选中分类的数量，其余分类保持标签接口的默认统计
+  if (!keyword.value.trim() || currentTag === 'all' || currentCount === null || countsTag.value !== currentTag) {
+    return tagCategories.value;
+  }
+  return tagCategories.value.map(item => (item.id === currentTag
+    ? {
+      ...item,
+      count: currentCount,
     }
-  }
-  catch {
-    // 计数失败保留上一次结果，不影响列表展示
-  }
-};
-const reloadAllCount = debounce(loadAllCount, 300);
+    : item));
+});
 const downloadedIds = ref(new Set<string>());
 
 const sortOptions = computed<IMarketToolbarSortOption[]>(() => [
@@ -284,20 +291,33 @@ const fetcher = ({ offset, limit }: IFetcherParams): Promise<ICountAndResults<IM
     limit,
   });
 
+// 统计不带 tag 的一次（左侧「全部」用），选中分类时再带上 tag 拿一次（tab 与选中分类用）
+let countsSeq = 0;
 const loadCounts = async () => {
-  const result = await getSkillCounts({
-    tag: activeTag.value === 'all' ? undefined : activeTag.value,
-    keyword: keyword.value.trim() || undefined,
-  });
-  counts.value = result;
+  const currentTag = activeTag.value;
+  const searchKeyword = keyword.value.trim() || undefined;
+  const seq = ++countsSeq;
+  const requests = [getSkillCounts({ keyword: searchKeyword })];
+  if (currentTag !== 'all') {
+    requests.push(getSkillCounts({
+      tag: currentTag,
+      keyword: searchKeyword,
+    }));
+  }
+  const [allResult, tagResult] = await Promise.all(requests);
+  // 已被后续请求取代，丢弃本次结果
+  if (seq !== countsSeq) return;
+  allCounts.value = allResult;
+  counts.value = tagResult ?? allResult;
+  countsTag.value = currentTag;
 };
 
+// 默认分类：标签接口按来源统计，标签面板的搜索由左侧组件在本地过滤
 const loadTags = async () => {
   const result = await getSkillTags({
     type: source.value === 'all' ? undefined : source.value,
-    keyword: tagKeyword.value.trim() || undefined,
   });
-  categorizeItems.value = (result || []).map(tag => ({
+  tagCategories.value = (result || []).map(tag => ({
     id: tag.name,
     label: tag.name,
     count: tag.skill_count,
@@ -337,28 +357,23 @@ const handleDownloadSkill = async (skill: IMarketSkillListItem) => {
 
 const handleSourceChange = (value: string) => {
   source.value = value as SourceFilter;
-  loadTags();
 };
 
-const reloadSideData = debounce(() => {
-  loadCounts();
-  loadTags();
-}, 300);
+const reloadSideData = debounce(loadCounts, 300);
 
-watch([activeTag, keyword, source, tagKeyword], reloadSideData);
+// 选中分类、关键词影响 tab 数量与「选中分类 + 关键词」的数量；来源只影响取值口径，由 computed 处理
+watch([activeTag, keyword], reloadSideData);
 
-// 「全部」只受来源与关键词影响，标签面板搜索与标签选中都不参与
-watch([source, keyword], reloadAllCount);
+// 默认分类集合只跟来源 tab 有关；标签面板搜索在组件内本地过滤，不重新请求
+watch(source, loadTags);
 
 onMounted(() => {
   loadCounts();
   loadTags();
-  loadAllCount();
 });
 
 onUnmounted(() => {
   reloadSideData.cancel();
-  reloadAllCount.cancel();
 });
 </script>
 
