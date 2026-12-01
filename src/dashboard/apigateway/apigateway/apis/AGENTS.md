@@ -27,6 +27,17 @@
   through the existing logger without credential material.
 - Keep serializer schema names unique. Existing `Meta.ref_name` overrides are
   supported by drf-spectacular for compatibility.
+- Read runtime configuration through `django.conf.settings`. Parse environment
+  variables and define defaults in `apigateway/conf/` during settings
+  initialization. The `api-settings-only` import contract forbids API modules
+  from directly importing `apigateway.common.env` or `environ`; indirect imports
+  through lower layers remain allowed.
+
+The temporary `ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT` setting defaults to
+`False`. Only requests authenticated as `bk_aidev` with this setting enabled
+receive the unpaginated MCP permission application record array. Other requests
+retain `data: {count, results}`. Changing its environment variable requires
+restarting the Dashboard processes so settings are initialized again.
 
 Open and v2 Sync AI backend input uses normalized storage configuration; submitted
 secret values are literal. Web masked-secret restoration belongs only to

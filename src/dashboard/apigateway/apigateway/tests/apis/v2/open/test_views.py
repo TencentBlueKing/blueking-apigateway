@@ -403,6 +403,61 @@ class TestMCPServerAppPermissionApplyCreateApi:
 
 
 class TestMCPServerAppPermissionRecordListApi:
+    @pytest.mark.parametrize(
+        "app_code, compat_enabled, legacy_response",
+        [
+            ("bk_aidev", True, True),
+            ("bk_aidev", False, False),
+            ("test", True, False),
+            ("test", False, False),
+            ("bk_aidev_test", True, False),
+        ],
+    )
+    def test_list_response_contract(
+        self, request_view, fake_gateway, settings, monkeypatch, app_code, compat_enabled, legacy_response
+    ):
+        settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT = compat_enabled
+        # 请求阶段应使用已初始化的 settings，不重新读取环境变量。
+        monkeypatch.setenv("ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", str(not compat_enabled))
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        first_server = G(MCPServer, gateway=fake_gateway, stage=stage)
+        second_server = G(MCPServer, gateway=fake_gateway, stage=stage)
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=first_server,
+            applied_time=datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+        )
+        latest_first_record = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=first_server,
+            applied_time=datetime(2025, 1, 3, tzinfo=ZoneInfo("UTC")),
+        )
+        second_record = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=second_server,
+            applied_time=datetime(2025, 1, 2, tzinfo=ZoneInfo("UTC")),
+        )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.app.permissions.apply-records.list",
+            app=mock.MagicMock(app_code=app_code),
+            data={"bk_app_code": "bk_aidev", "limit": 1, "offset": 1},
+        )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        if legacy_response:
+            assert isinstance(data, list)
+            assert [item["id"] for item in data] == [latest_first_record.id, second_record.id]
+        else:
+            assert set(data) == {"count", "results"}
+            assert data["count"] == 2
+            assert [item["id"] for item in data["results"]] == [second_record.id]
+
     def test_list_returns_approval_url(self, request_view, fake_gateway, settings):
         """测试获取 MCP Server 权限申请记录时返回 approval_url"""
         settings.BK_MCP_SERVER_PERMISSION_APPROVAL_URL_TMPL = (

@@ -443,6 +443,19 @@ modules = [
 
 
 [[tool.importlinter.contracts]]
+id="api-settings-only"
+name="API modules read configuration from Django settings"
+type="forbidden"
+source_modules = [
+    "apigateway.apis",
+]
+forbidden_modules = [
+    "apigateway.common.env",
+    "environ",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 id="data-source-layer"
 name="data-source-layer"
 type="independence"
