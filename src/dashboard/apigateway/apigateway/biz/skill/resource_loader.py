@@ -76,7 +76,7 @@ class ReleasedResourceProvider(ResourceProvider):
         self._stages: Dict[Tuple[str, str], _StageResources] = {}
 
     def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        """从环境当前发布的版本取资源；网关、环境不可用，资源不在版本里或是 AI 资源时抛 SkillResourceUnavailableError
+        """从环境当前发布的版本取资源；网关、环境不可用，资源不在版本里或不是普通资源时抛 SkillResourceUnavailableError
 
         例如：bk-sops 的 prod 已发布且版本里有标准资源 get_task_status -> SkillResource；
         prod 未发布 -> SkillResourceUnavailableError("环境 prod 未发布")

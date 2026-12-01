@@ -36,7 +36,7 @@ from apigateway.core.constants import ResourceKindEnum
         (portable_constants.RESOURCE_NAME_PATTERN, core_constants.RESOURCE_NAME_PATTERN),
         (portable_constants.STAGE_NAME_PATTERN, core_constants.STAGE_NAME_PATTERN),
         (portable_constants.HTTP_METHOD_ANY, core_constants.HTTP_METHOD_ANY),
-        (portable_constants.RESOURCE_KIND_AI, ResourceKindEnum.AI.value),
+        (portable_constants.RESOURCE_KIND_STANDARD, ResourceKindEnum.STANDARD.value),
         (portable_constants.SKILL_NAME_MAX_LENGTH, skill_constants.SKILL_NAME_MAX_LENGTH),
         (portable_constants.SKILL_DISPLAY_NAME_MAX_LENGTH, skill_constants.SKILL_DISPLAY_NAME_MAX_LENGTH),
         (portable_constants.SKILL_DESCRIPTION_MAX_LENGTH, skill_constants.SKILL_DESCRIPTION_MAX_LENGTH),

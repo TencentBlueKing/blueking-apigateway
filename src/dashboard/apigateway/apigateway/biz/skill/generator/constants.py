@@ -17,7 +17,7 @@
 #
 """校验和渲染用到的常量。
 
-网关名、资源名、环境名的规则，HTTP_METHOD_ANY、RESOURCE_KIND_AI，以及名称、描述、标签、版本号的规则
+网关名、资源名、环境名的规则，HTTP_METHOD_ANY、RESOURCE_KIND_STANDARD，以及名称、描述、标签、版本号的规则
 是 apigateway.common、apigateway.core、apigateway.apps.skill 里同名常量的副本：generator 不能导入它们，
 两边是否一致由 tests/biz/skill/generator/test_constants.py 检查。
 """
@@ -36,7 +36,7 @@ SKILL_DATETIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 SKILL_BODY_TEMPLATE_NAME = "SKILL.md.j2"
 
 HTTP_METHOD_ANY = "ANY"
-RESOURCE_KIND_AI = "ai"
+RESOURCE_KIND_STANDARD = "standard"
 
 GATEWAY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9-]{2,29}$")
 RESOURCE_NAME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,255}$")

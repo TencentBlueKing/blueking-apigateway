@@ -102,7 +102,7 @@ bk-cli 失败时也会把输出写进 `resources/<资源名>.json`，先删掉�
 - 资源没有定义请求参数（OpenAPI schema 里没有 `parameters`、`requestBody`，也没有声明「无请求参数」）；
 - 第一个 2xx 响应没有 `application/json` 的响应字段；
 - 方法是 `ANY`，请求体不是 JSON 对象，或者路径里的 `{占位符}` 没有对应的 path 参数；
-- 资源是 AI 资源（`kind` 为 `ai`）；
+- 资源不是普通资源（`kind` 不是 `standard`，如模型代理资源的 `ai`）；
 - 请求参数里有认证凭据（如 query 里的 `bk_token`）：请网关管理员从资源的 OpenAPI schema 中去掉这些参数。凭据由调用方按网关的认证方式注入，不要写进 `inputs`，也不要在 `with` 里写成固定值。
 
 ### 拟定方案

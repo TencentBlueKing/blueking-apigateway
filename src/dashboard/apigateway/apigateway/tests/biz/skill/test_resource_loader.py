@@ -292,12 +292,11 @@ class TestReleasedResourceProvider:
 
         _assert_unavailable("bk-sops", "prod", "get_task_status", "环境 prod 未启用")
 
-    def test_ai_resource(self):
-        release_resources(
-            "bk-sops", "prod", [{**RESOURCE, "kind": ResourceKindEnum.AI.value}], schemas={"get_task_status": SCHEMA}
-        )
+    @pytest.mark.parametrize("kind", [ResourceKindEnum.AI.value, "unknown"])
+    def test_not_standard_resource(self, kind):
+        release_resources("bk-sops", "prod", [{**RESOURCE, "kind": kind}], schemas={"get_task_status": SCHEMA})
 
-        _assert_unavailable("bk-sops", "prod", "get_task_status", "资源是 AI 资源，不能编排")
+        _assert_unavailable("bk-sops", "prod", "get_task_status", f"资源类型为 {kind}，只有普通资源可以编排")
 
     def test_disabled_stage(self):
         release_resources(

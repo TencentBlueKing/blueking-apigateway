@@ -17,7 +17,7 @@
 #
 """Skill 校验和渲染用的资源：发布数据里用到的字段（ResourceMeta）加上该资源的 OpenAPI schema。
 
-方法、路径、说明、认证取 ResourceMeta，参数和响应只取 OpenAPI schema。资源是 AI 资源、在当前环境被禁用，
+方法、路径、说明、认证取 ResourceMeta，参数和响应只取 OpenAPI schema。资源不是普通资源、在当前环境被禁用，
 或 OpenAPI schema 没有同时定义请求参数和响应参数，都视为资源不可编排，抛 SkillResourceUnavailableError
 并带上具体原因。资源从哪里读由 ResourceProvider 的实现决定：网关读数据库，Skill Creator 脚本读本地文件。
 """
@@ -29,7 +29,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from .constants import HTTP_METHOD_ANY, RESOURCE_KIND_AI
+from .constants import HTTP_METHOD_ANY, RESOURCE_KIND_STANDARD
 from .i18n import gettext as _
 from .refs import norm_path
 from .schema_converter import (
@@ -197,7 +197,8 @@ def _undefined_definitions(schema: Dict[str, Any], responses: List[ResponseField
 def build_skill_resource(gateway: str, stage: str, data: ResourceMeta, schema: Dict[str, Any]) -> SkillResource:
     """ResourceMeta 加版本化 OpenAPI schema -> SkillResource
 
-    资源是 AI 资源、当前环境禁用该资源，或 schema 没有同时定义请求参数和响应字段时，抛 SkillResourceUnavailableError；
+    资源不是普通资源（kind 不是 standard）、当前环境禁用该资源，或 schema 没有同时定义请求参数和响应字段时，
+    抛 SkillResourceUnavailableError；
     其他问题不阻断读取，写进 errors（方法为 ANY、请求体不是 JSON 对象、路径占位符缺参数、同名参数跨位置）
     或 warnings（资源未公开）。
 
@@ -206,9 +207,10 @@ def build_skill_resource(gateway: str, stage: str, data: ResourceMeta, schema: D
         schema 只有响应、没有请求参数 -> SkillResourceUnavailableError("OpenAPI schema 未定义请求参数")
         200 响应只有 text/xml -> SkillResourceUnavailableError("OpenAPI schema 的 2xx 响应不是 application/json")
         method 为 ANY -> 正常返回，errors 里有一条「方法为 ANY」
+        kind 为 ai -> SkillResourceUnavailableError("资源类型为 ai，只有普通资源可以编排")
     """
-    if data.kind == RESOURCE_KIND_AI:
-        raise SkillResourceUnavailableError(_("资源是 AI 资源，不能编排"))
+    if data.kind != RESOURCE_KIND_STANDARD:
+        raise SkillResourceUnavailableError(_("资源类型为 {kind}，只有普通资源可以编排").format(kind=data.kind))
     if stage in data.disabled_stages:
         raise SkillResourceUnavailableError(_("资源在环境 {stage} 已禁用").format(stage=stage))
 
