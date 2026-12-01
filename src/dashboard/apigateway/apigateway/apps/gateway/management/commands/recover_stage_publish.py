@@ -17,14 +17,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apigateway.core.constants import PublishEventNameTypeEnum, PublishEventStatusEnum, ReleaseHistoryStatusEnum
 from apigateway.core.models import Gateway, PublishEvent, ReleaseHistory, Stage
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import Lock
+from apigateway.utils.stage_publish_lock import stage_publish_lock
 
 
 class Command(BaseCommand):
@@ -73,11 +72,7 @@ class Command(BaseCommand):
             elif options["apply"]:
                 try:
                     with (
-                        Lock(
-                            f"{gateway.id}_{stage.id}",
-                            timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-                            try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
-                        ),
+                        stage_publish_lock(gateway.id, stage.id),
                         transaction.atomic(),
                     ):
                         outcome = self._recover(history, operator, reason)

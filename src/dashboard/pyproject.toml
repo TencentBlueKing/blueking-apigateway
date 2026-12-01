@@ -253,6 +253,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# This module owns the shared stage publication lock settings.
+"apigateway/apigateway/utils/stage_publish_lock.py" = ["TID251"]
 # Exception logging is delegated from the caller's exception handler.
 "apigateway/apigateway/common/exception_handler.py" = ["LOG004"]
 "apigateway/apigateway/utils/procedure_logger.py" = ["LOG004"]
@@ -279,6 +281,9 @@ known-first-party = ["apigateway"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"django.conf.settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES" = { msg = "Use apigateway.utils.stage_publish_lock.stage_publish_lock() instead." }
 
 # [tool.ruff.pep8-naming]
 

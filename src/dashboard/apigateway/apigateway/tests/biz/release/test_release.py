@@ -318,7 +318,7 @@ class TestReleaseHandler:
     def test_release_to_stages_calls_release_once_per_stage(self, fake_gateway, mocker):
         stage_ids = [101, 102]
         resource_version_id = 201
-        mocker.patch("apigateway.biz.release.release_handler.Lock")
+        mocker.patch("apigateway.biz.release.release_handler.stage_publish_lock")
         mocked_release_gateway = mocker.patch("apigateway.biz.release.release_handler.release_gateway")
 
         ok, message = ReleaseHandler.release_to_stages(
@@ -351,7 +351,7 @@ class TestReleaseHandler:
         )
 
     def test_release_to_stages_returns_error_message(self, fake_gateway, mocker):
-        mocker.patch("apigateway.biz.release.release_handler.Lock")
+        mocker.patch("apigateway.biz.release.release_handler.stage_publish_lock")
         mocker.patch(
             "apigateway.biz.release.release_handler.release_gateway",
             side_effect=ReleaseError("release failed"),
@@ -369,7 +369,7 @@ class TestReleaseHandler:
         assert message == "release failed"
 
     def test_release_to_stages_returns_error_after_partial_success(self, fake_gateway, mocker):
-        mocker.patch("apigateway.biz.release.release_handler.Lock")
+        mocker.patch("apigateway.biz.release.release_handler.stage_publish_lock")
         mocked_release_gateway = mocker.patch(
             "apigateway.biz.release.release_handler.release_gateway",
             side_effect=[None, ReleaseError("release failed")],
