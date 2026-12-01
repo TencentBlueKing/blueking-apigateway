@@ -66,6 +66,10 @@ const PERMISSION_LABELS: Record<GatewayPermissionKey, IPermissionLabel> = {
     label: i18n.global.t('MCP Server'),
     tip: i18n.global.t('包含创建/编辑/删除、启用/停用和使用指南'),
   },
+  'mcp-skill': {
+    label: 'Skill',
+    tip: i18n.global.t('包含 Skill 列表、上传和查看详情'),
+  },
   'mcp-perm': {
     label: i18n.global.t('MCP 权限管理'),
     tip: i18n.global.t('包含 MCP 权限审批和 MCP 应用权限'),

@@ -24,7 +24,10 @@
       'is-checked': isChecked
     }]"
   >
-    <section @click.stop>
+    <section
+      v-if="showCheckbox"
+      @click.stop
+    >
       <BkCheckbox
         class="ag-mcp-card-checkbox"
         :checked="isChecked"
@@ -45,7 +48,9 @@
               :show-expand-icon="false"
             >
               <template #description>
-                {{ server?.title }}
+                <slot name="title">
+                  {{ server?.title }}
+                </slot>
               </template>
             </AgExpandableText>
             <div
@@ -202,12 +207,15 @@
         line-height="20px"
       >
         <template #description>
-          {{ server.name }}
+          <slot name="name">
+            {{ server.name }}
+          </slot>
         </template>
       </AgExpandableText>
 
       <div class="flex flex-wrap gap-8px items-baseline mt-12px">
         <BkOverflowTitle
+          v-if="server?.stage?.name"
           type="tips"
           class="max-w-full"
         >
@@ -251,9 +259,12 @@
           :font-size="12"
         >
           <template #description>
-            {{ server?.description }}
+            <slot name="description">
+              {{ server?.description }}
+            </slot>
           </template>
         </AgExpandableText>
+        <slot name="cardExtra" />
       </div>
 
       <div class="text-14px lh-20px color-#979ba5 absolute bottom-24px left-24px right-24px mcp-footer-content">
@@ -280,30 +291,32 @@
             class="flex items-center item-value"
           >
             <slot name="mcpCopyConfig" />
-            <div
-              v-bk-tooltips="{
-                content: `${t('工具数量')}: ${String(server?.tools_count)}`,
-              }"
-              class="flex items-baseline gap-4px"
-            >
-              <i class="apigateway-icon icon-ag-manual-shoudongchuli color-#979ba5 text-14px" />
-              <div class="truncate max-w-60px">
-                {{ server?.tools_count }}
+            <slot name="footerMeta">
+              <div
+                v-bk-tooltips="{
+                  content: `${t('工具数量')}: ${String(server?.tools_count)}`,
+                }"
+                class="flex items-baseline gap-4px"
+              >
+                <i class="apigateway-icon icon-ag-manual-shoudongchuli color-#979ba5 text-14px" />
+                <div class="truncate max-w-60px">
+                  {{ server?.tools_count }}
+                </div>
               </div>
-            </div>
-            <div
-              v-if="isEnablePrompt"
-              v-bk-tooltips="{
-                content: `${t('Prompt 数量')}: ${String(server?.prompts_count)}`,
-                disabled: !isEnablePrompt,
-              }"
-              class="flex items-baseline gap-4px ml-16px"
-            >
-              <i class="apigateway-icon icon-ag-tishici color-#979ba5 text-14px" />
-              <div class="truncate max-w-60px">
-                {{ server?.prompts_count }}
+              <div
+                v-if="isEnablePrompt"
+                v-bk-tooltips="{
+                  content: `${t('Prompt 数量')}: ${String(server?.prompts_count)}`,
+                  disabled: !isEnablePrompt,
+                }"
+                class="flex items-baseline gap-4px ml-16px"
+              >
+                <i class="apigateway-icon icon-ag-tishici color-#979ba5 text-14px" />
+                <div class="truncate max-w-60px">
+                  {{ server?.prompts_count }}
+                </div>
               </div>
-            </div>
+            </slot>
           </div>
         </div>
       </div>
@@ -322,6 +335,7 @@ interface IProps {
   server?: IMCPServerWithUIState
   showActions?: boolean
   showPublic?: boolean
+  showCheckbox?: boolean
   oauth2Tooltip?: string
   personalClientTooltip?: string
 }
@@ -339,6 +353,7 @@ const {
   server = {} as IMCPServer,
   showActions = true,
   showPublic = true,
+  showCheckbox = true,
   oauth2Tooltip = '',
   personalClientTooltip = t('可用个人令牌调用该 MCP Server'),
 } = defineProps<IProps>();

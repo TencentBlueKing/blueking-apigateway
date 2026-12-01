@@ -19,39 +19,47 @@ import { defineStore } from 'pinia';
 
 import { getFeatureFlags } from '@/services/source/platform/setting';
 
-type FlagType = Awaited<ReturnType<typeof getFeatureFlags>>;
+const DEFAULT_FLAGS = {
+  ALLOW_CREATE_APPCHAT: false,
+  ALLOW_UPLOAD_SDK_TO_REPOSITORY: false,
+  ENABLE_AI_COMPLETION: false,
+  ENABLE_BK_CLI: false,
+  ENABLE_BK_NOTICE: false,
+  ENABLE_DISPLAY_NAME_RENDER: false,
+  ENABLE_GATEWAY_OPERATION_STATUS: false,
+  ENABLE_GATEWAY_SDK: false,
+  ENABLE_HEALTH_CHECK: false,
+  ENABLE_MCP_SERVER_PROMPT: false,
+  ENABLE_MONITOR: false,
+  ENABLE_MULTI_TENANT_MODE: false,
+  ENABLE_RESOURCE_PATH_CONFLICT_CHECK: false,
+  ENABLE_RUN_DATA: false,
+  ENABLE_RUN_DATA_METRICS: false,
+  ENABLE_SDK: false,
+  ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT: false,
+  ENABLE_ITSM4_PERMISSION_APPLY: false,
+  ENABLE_MCP_SERVER_OBSERVABILITY: false,
+  ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT: false,
+  ENABLE_SKILL: false,
+  GATEWAY_APP_BINDING_ENABLED: false,
+};
+
+type FlagType = typeof DEFAULT_FLAGS;
 
 interface IState {
   flags: FlagType
   showNoticeAlert: boolean
+  flagsLoaded: boolean
 }
+
+// 进行中的请求：路由守卫与 App 首屏会并发调用，合并为同一次请求
+let pendingFetch: Promise<void> | null = null;
 
 export const useFeatureFlag = defineStore('useFeatureFlag', {
   state: (): IState => ({
-    flags: {
-      ALLOW_CREATE_APPCHAT: false,
-      ALLOW_UPLOAD_SDK_TO_REPOSITORY: false,
-      ENABLE_AI_COMPLETION: false,
-      ENABLE_BK_CLI: false,
-      ENABLE_BK_NOTICE: false,
-      ENABLE_DISPLAY_NAME_RENDER: false,
-      ENABLE_GATEWAY_OPERATION_STATUS: false,
-      ENABLE_GATEWAY_SDK: false,
-      ENABLE_HEALTH_CHECK: false,
-      ENABLE_MCP_SERVER_PROMPT: false,
-      ENABLE_MONITOR: false,
-      ENABLE_MULTI_TENANT_MODE: false,
-      ENABLE_RESOURCE_PATH_CONFLICT_CHECK: false,
-      ENABLE_RUN_DATA: false,
-      ENABLE_RUN_DATA_METRICS: false,
-      ENABLE_SDK: false,
-      ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT: false,
-      ENABLE_ITSM4_PERMISSION_APPLY: false,
-      ENABLE_MCP_SERVER_OBSERVABILITY: false,
-      ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT: false,
-      GATEWAY_APP_BINDING_ENABLED: false,
-    },
+    flags: { ...DEFAULT_FLAGS },
     showNoticeAlert: false,
+    flagsLoaded: false,
   }),
   getters: {
     apiBaseUrl: () => import.meta.env.VITE_BK_USER_WEB_API_URL || '',
@@ -69,11 +77,42 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     isEnableGatewaySdk: state => !!state.flags?.ENABLE_GATEWAY_SDK,
   },
   actions: {
+    // 每次都拉取最新开关（App 需要实时状态），但进行中的请求会被复用，避免首屏重复请求
     async fetchFlags() {
-      this.flags = await getFeatureFlags({
-        limit: 10000,
-        offset: 0,
-      });
+      if (pendingFetch) {
+        return pendingFetch;
+      }
+      pendingFetch = (async () => {
+        const res = await getFeatureFlags({
+          limit: 10000,
+          offset: 0,
+        });
+        // 合并而非整体替换：后端未下发的字段保留前端默认值（默认均为关闭）
+        this.flags = {
+          ...DEFAULT_FLAGS,
+          ...res,
+        };
+        this.flagsLoaded = true;
+      })();
+      try {
+        await pendingFetch;
+      }
+      finally {
+        pendingFetch = null;
+      }
+    },
+    // 路由守卫可能早于页面初始化执行，保证判断前开关已加载
+    async ensureLoaded() {
+      if (this.flagsLoaded) {
+        return;
+      }
+      try {
+        await this.fetchFlags();
+      }
+      catch {
+        // 获取失败时沿用默认值，并标记为已加载：避免每次导航都重试并阻塞路由
+        this.flagsLoaded = true;
+      }
     },
     setNoticeAlert(isShow: boolean) {
       this.showNoticeAlert = isShow;
