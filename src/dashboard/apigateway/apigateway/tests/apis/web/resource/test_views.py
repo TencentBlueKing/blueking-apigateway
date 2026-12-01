@@ -630,6 +630,42 @@ class TestResourceRetrieveUpdateDestroyApi:
         assert fake_resource.oauth2_public_client_enabled is False
         assert fake_resource.oauth2_personal_client_enabled is True
 
+    @pytest.mark.parametrize(
+        ("description_changed", "requested_websocket", "expected_websocket"),
+        [
+            pytest.param(False, None, True, id="auth-only"),
+            pytest.param(True, None, True, id="auth-and-description"),
+            pytest.param(False, False, False, id="explicitly-disabled"),
+        ],
+    )
+    def test_update_auth_config_with_optional_websocket(
+        self, request_view, fake_resource, description_changed, requested_websocket, expected_websocket
+    ):
+        self._prepare_update_target(fake_resource)
+        fake_resource.enable_websocket = True
+        fake_resource.save(update_fields=["enable_websocket"])
+        data = self._make_update_data(fake_resource, {"resource_perm_required": False})
+        if requested_websocket is None:
+            data.pop("enable_websocket")
+        else:
+            data["enable_websocket"] = requested_websocket
+        if description_changed:
+            data["description"] = "Updated description"
+
+        response = request_view(
+            method="PUT",
+            view_name="resource.retrieve_update_destroy",
+            path_params={"gateway_id": fake_resource.gateway_id, "id": fake_resource.id},
+            data=data,
+            format="json",
+        )
+
+        assert response.status_code == 204, response.json()
+        fake_resource.refresh_from_db()
+        assert fake_resource.enable_websocket is expected_websocket
+        assert fake_resource.description == data["description"]
+        assert ResourceAuthContext().get_config(fake_resource.id)["resource_perm_required"] is False
+
     def test_update_preserves_omitted_oauth2_client_switches_without_marking_changed(
         self,
         request_view,

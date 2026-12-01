@@ -425,6 +425,8 @@ class ResourceInputSLZ(serializers.ModelSerializer):
             self._validate_ai_resource(data, backend_input["config"])
             data["backend_config"] = None
         else:
+            if self.instance:
+                data.setdefault("enable_websocket", self.instance.enable_websocket)
             config_slz = HttpBackendConfigSLZ(data=backend_input["config"])
             config_slz.is_valid(raise_exception=True)
             backend_input["config"] = config_slz.validated_data
