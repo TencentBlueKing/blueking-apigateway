@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginBinding
 from apigateway.common.constants import STAGE_VAR_FOR_PATH_PATTERN
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core import constants as core_constants
 from apigateway.core.backend_config import AIBackendConfig
 from apigateway.core.constants import (
@@ -38,10 +39,6 @@ from apigateway.service.resource_version import get_used_stage_vars
 
 class ReleaseValidationError(Exception):
     """发布校验失败"""
-
-
-class StageVarsValidationError(ReleaseValidationError):
-    """A referenced stage variable is missing or has an invalid value."""
 
 
 class StageVarsValuesValidator:
@@ -61,7 +58,7 @@ class StageVarsValuesValidator:
                 resource_version_id；可选 allow_var_not_exist 表示是否允许资源引用的变量暂时不存在。
 
         Returns:
-            None: 校验通过时不返回值；校验失败时抛出 StageVarsValidationError。
+            None: 校验通过时不返回值；校验失败时抛出 RequestValidationError。
         """
         stage_name = attrs["stage_name"]
         stage_vars = attrs["vars"]
@@ -82,14 +79,14 @@ class StageVarsValuesValidator:
                 if allow_var_not_exist:
                     continue
 
-                raise StageVarsValidationError(
+                raise RequestValidationError(
                     _(
                         "环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作路径变量，必须存在。"
                     ).format(stage_name=stage_name, key=key),
                 )
 
             if not STAGE_VAR_FOR_PATH_PATTERN.match(stage_vars[key]):
-                raise StageVarsValidationError(
+                raise RequestValidationError(
                     _(
                         "环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作路径变量，变量值不是一个合法的 URL 路径片段。"
                     ).format(
@@ -104,14 +101,14 @@ class StageVarsValuesValidator:
                 if allow_var_not_exist:
                     continue
 
-                raise StageVarsValidationError(
+                raise RequestValidationError(
                     _(
                         "环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作 Host 变量，不能为空。"
                     ).format(stage_name=stage_name, key=key),
                 )
 
             if not HOST_WITHOUT_SCHEME_PATTERN.match(_value):
-                raise StageVarsValidationError(
+                raise RequestValidationError(
                     _(
                         '环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作 Host 变量，变量值不是一个合法的 Host（不包含"http(s)://"）。'
                     ).format(
@@ -244,14 +241,17 @@ class PublishValidator:
 
     def _validate_stage_vars(self, stage: Stage, resource_version_id: int):
         validator = StageVarsValuesValidator()
-        validator(
-            {
-                "gateway": self.gateway,
-                "stage_name": stage.name,
-                "vars": stage.vars,
-                "resource_version_id": resource_version_id,
-            }
-        )
+        try:
+            validator(
+                {
+                    "gateway": self.gateway,
+                    "stage_name": stage.name,
+                    "vars": stage.vars,
+                    "resource_version_id": resource_version_id,
+                }
+            )
+        except RequestValidationError as err:
+            raise ReleaseValidationError(err.messages[0]) from err
 
     def _validate_resource_version_schema(self):
         if not self.resource_version.is_schema_v2:

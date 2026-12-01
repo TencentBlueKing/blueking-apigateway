@@ -24,7 +24,6 @@ from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.apis.backend_config import validate_ai_backend_config
 from apigateway.apis.stage import upsert_stage_backend_configs
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apis.validators import (
     MaxCountPerGatewayValidator,
     ProgrammableGatewayStageNameValidator,
@@ -34,7 +33,7 @@ from apigateway.apis.validators import (
 )
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
-from apigateway.biz.stage import StagePluginConfigError, StageSyncHandler
+from apigateway.biz.stage import StageSyncHandler
 from apigateway.common.constants import DOMAIN_PATTERN, HEADER_KEY_PATTERN, CallSourceTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
@@ -363,8 +362,7 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         ]
 
     def validate(self, data):
-        with as_drf_validation_error(StagePluginConfigError):
-            StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
+        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
         if data.get("backends"):
             self._validate_scheme_host(data.get("backends"))
 

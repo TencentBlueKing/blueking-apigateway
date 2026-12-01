@@ -23,7 +23,6 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
 from apigateway.biz.constants import (
@@ -31,10 +30,10 @@ from apigateway.biz.constants import (
     PROGRAMMABLE_GATEWAY_ALLOWED_STAGE_NAMES,
     PROGRAMMABLE_GATEWAY_VERSION_PATTERN,
 )
-from apigateway.biz.mcp_server import MCPServerHandler, MCPServerResourceNotFoundError
+from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.released_resource import ReleasedResourceHandler
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
-from apigateway.biz.resource_version import ResourceVersionHandler, ResourceVersionValidationError
+from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.constants import STAGE_VAR_NAME_PATTERN, CallSourceTypeEnum, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.mixins.contexts import GetGatewayFromContextMixin
 from apigateway.core.constants import (
@@ -43,7 +42,7 @@ from apigateway.core.constants import (
     LoadBalanceTypeEnum,
 )
 from apigateway.core.models import Gateway, Resource, Stage
-from apigateway.service.release import StageVarsValidationError, StageVarsValuesValidator
+from apigateway.service.release import StageVarsValuesValidator
 
 
 class MaxCountPerGatewayValidator(GetGatewayFromContextMixin):
@@ -142,8 +141,7 @@ class ResourceVersionValidator:
 
         version = attrs.get("version", attrs.get("name"))  # 兼容一下open
 
-        with as_drf_validation_error(ResourceVersionValidationError):
-            ResourceVersionHandler.validate_create(gateway, version)
+        ResourceVersionHandler.validate_create(gateway, version)
 
 
 class ProgrammableGatewayVersionValidator(GetGatewayFromContextMixin):
@@ -279,16 +277,15 @@ class StageVarsValidator(GetGatewayFromContextMixin):
             return
 
         validator = StageVarsValuesValidator()
-        with as_drf_validation_error(StageVarsValidationError):
-            validator(
-                {
-                    "gateway": gateway,
-                    "stage_name": instance.name,
-                    "vars": _vars,
-                    "resource_version_id": stage_release["resource_version_id"],
-                    "allow_var_not_exist": allow_var_not_exist,
-                }
-            )
+        validator(
+            {
+                "gateway": gateway,
+                "stage_name": instance.name,
+                "vars": _vars,
+                "resource_version_id": stage_release["resource_version_id"],
+                "allow_var_not_exist": allow_var_not_exist,
+            }
+        )
 
 
 class GatewayAPIDocMaintainerValidator:
@@ -406,8 +403,7 @@ class MCPServerValidator(GetGatewayFromContextMixin):
         else:
             valid_names = self._get_valid_resource_names(gateway, stage)
 
-        with as_drf_validation_error(MCPServerResourceNotFoundError):
-            MCPServerHandler.validate_resource_names(resource_names, valid_names)
+        MCPServerHandler.validate_resource_names(resource_names, valid_names)
         if source == CallSourceTypeEnum.OpenAPI:
             self._check_resource_schemas_confirmed(context, resource_names)
 

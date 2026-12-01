@@ -5,10 +5,19 @@ from django.utils.translation import override
 from apigateway.apps.data_plane.models import GatewayDataPlaneBinding
 from apigateway.apps.permission.constants import OAUTH2_PUBLIC_CLIENT_APP_CODE
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.permission.permission import SystemManagedAppPermissionError
 from apigateway.common.exception_handler import custom_exception_handler
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import BackendKindEnum
-from apigateway.core.models import Backend, BackendConfig, Gateway, PublishEvent, Release, ReleaseHistory, Stage
+from apigateway.core.models import (
+    Backend,
+    BackendConfig,
+    Gateway,
+    PublishEvent,
+    Release,
+    ReleaseHistory,
+    ResourceVersion,
+    Stage,
+)
 
 
 @pytest.fixture
@@ -117,7 +126,7 @@ def test_stage_sync_backend_kind_conflict_rolls_back_writes(legacy, request_view
 def test_unwrapped_business_validation_preserves_bad_request(legacy, request_factory):
     request = request_factory.get("/backend/api/v1/example/" if legacy else "/backend/api/v2/example/")
     with override("zh-hans"):
-        with pytest.raises(SystemManagedAppPermissionError) as exc_info:
+        with pytest.raises(RequestValidationError) as exc_info:
             ResourcePermissionHandler.validate_user_managed_app_code(OAUTH2_PUBLIC_CLIENT_APP_CODE)
         response = custom_exception_handler(exc_info.value, {"request": request})
 
@@ -129,3 +138,32 @@ def test_unwrapped_business_validation_preserves_bad_request(legacy, request_fac
     )
     assert response.status_code == 400
     assert response.data == expected
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize(
+    ("requested_version", "detail"),
+    [("1.2.3", "stage_names: 环境【missing】不存在。"), ("2.3.4", "version: 版本【2.3.4】不存在。")],
+)
+def test_release_validation_keeps_fields_and_order(
+    legacy, requested_version, detail, request_view, allow_sync, fake_gateway
+):
+    G(ResourceVersion, gateway=fake_gateway, version="1.2.3")
+    message = f"校验失败: {detail}"
+    expected = (
+        {"result": False, "code": 40002, "message": message, "data": None}
+        if legacy
+        else {"error": {"code": "INVALID_ARGUMENT", "message": message, "data": None}}
+    )
+    with override("zh-hans"):
+        response = request_view(
+            method="POST",
+            view_name="openapi.resource_version.release" if legacy else "openapi.v2.sync.resource_version.release",
+            gateway=fake_gateway,
+            path_params={"gateway_name": fake_gateway.name},
+            data={"stage_names": ["missing"], "version": requested_version},
+        )
+
+    assert response.status_code == 400
+    assert response.json() == expected
+    assert not ReleaseHistory.objects.filter(gateway=fake_gateway).exists()

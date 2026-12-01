@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from .mcp_server import MCPServerHandler, MCPServerResourceNotFoundError
+from .mcp_server import MCPServerHandler
 from .permission import MCPServerPermissionHandler
 from .prompt import MCPServerPromptHandler
 
@@ -25,7 +25,6 @@ __all__ = [
     # Enum
     # class
     "MCPServerHandler",
-    "MCPServerResourceNotFoundError",
     "MCPServerPermissionHandler",
     "MCPServerPromptHandler",
     # functions

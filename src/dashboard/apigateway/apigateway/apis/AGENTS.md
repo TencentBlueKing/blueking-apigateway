@@ -18,10 +18,10 @@
   behavior.
 - Serializers own transport validation and input/output definitions. Views own
   request context, lower-layer calls and response assembly.
-- The global exception handler renders a client-safe `DomainValidationError` as
-  HTTP 400. Convert field errors to DRF validation errors at the API boundary
-  when the existing contract specifies a field key, and convert serializer
-  errors at the original validation stage.
+- Use `RequestValidationError` for business validation failures with client-safe
+  messages. Include the existing field keys when relevant. DRF handles it during
+  serializer validation, and the global exception handler preserves HTTP 400 for
+  errors raised during request handling or saving.
 - Shape queries or batch lower-layer reads instead of per-row serializer lookups.
 - Validate identifier ownership alongside permission classes and tenant scope.
   An input gap alone does not establish an authorization bypass.

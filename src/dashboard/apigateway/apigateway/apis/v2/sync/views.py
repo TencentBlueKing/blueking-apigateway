@@ -28,7 +28,6 @@ from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayRelatedAppPermission
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.tasks import sync_mcp_server_after_release
 from apigateway.apps.permission.constants import FormattedGrantDimensionEnum, GrantTypeEnum
@@ -37,7 +36,7 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.biz.audit import Auditor
-from apigateway.biz.data_plane import DataPlaneHandler, DataPlanesNotFoundError
+from apigateway.biz.data_plane import DataPlaneHandler
 from apigateway.biz.gateway import GatewayHandler, GatewayRelatedAppHandler
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
@@ -52,8 +51,6 @@ from apigateway.common.error_codes import error_codes
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
 from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
-from apigateway.service.data_plane import GatewayDataPlaneCompatibilityError
-from apigateway.service.gateway_name import GatewayNameKindError
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
@@ -120,24 +117,19 @@ class GatewaySyncApi(generics.CreateAPIView):
         # save gateway
         username = request.user.username or settings.GATEWAY_DEFAULT_CREATOR
 
-        with as_drf_validation_error(DataPlanesNotFoundError, "data_planes"):
-            data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(
-                gateway_name=gateway_name,
-                data_plane_names=slz.validated_data.get("data_planes"),
-            )
+        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(
+            gateway_name=gateway_name,
+            data_plane_names=slz.validated_data.get("data_planes"),
+        )
 
-        with (
-            as_drf_validation_error(GatewayNameKindError, "name"),
-            as_drf_validation_error(GatewayDataPlaneCompatibilityError, "data_planes"),
-        ):
-            gateway = GatewayHandler.sync_gateway(
-                gateway,
-                slz.validated_data,
-                request.app.app_code,
-                username,
-                None,
-                data_plane_ids,
-            )
+        gateway = GatewayHandler.sync_gateway(
+            gateway,
+            slz.validated_data,
+            request.app.app_code,
+            username,
+            None,
+            data_plane_ids,
+        )
 
         # record audit log
         Auditor.record_gateway_op_success(

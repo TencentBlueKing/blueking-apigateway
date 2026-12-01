@@ -35,7 +35,7 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.common.exceptions import DomainValidationError
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
@@ -47,17 +47,11 @@ from apigateway.components.bkuser import query_display_names_cached, query_displ
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
 
 
-class SystemManagedAppPermissionError(DomainValidationError):
-    """The application permissions are managed by the system."""
-
-
 class ResourcePermissionHandler:
     @staticmethod
     def validate_user_managed_app_code(bk_app_code: str):
         if bk_app_code in OAUTH2_BUILTIN_APP_CODES:
-            raise SystemManagedAppPermissionError(
-                _("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code)
-            )
+            raise RequestValidationError(_("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code))
 
     @staticmethod
     def validate_user_managed_permissions(queryset):
@@ -65,7 +59,7 @@ class ResourcePermissionHandler:
             set(queryset.filter(bk_app_code__in=OAUTH2_BUILTIN_APP_CODES).values_list("bk_app_code", flat=True))
         )
         if builtin_app_codes:
-            raise SystemManagedAppPermissionError(
+            raise RequestValidationError(
                 _("应用【{app_codes}】的 API 权限由系统管理。").format(app_codes=", ".join(builtin_app_codes))
             )
 

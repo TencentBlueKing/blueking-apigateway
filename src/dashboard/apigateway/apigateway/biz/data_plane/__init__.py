@@ -16,14 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from .data_plane import DataPlaneHandler, DataPlanesNotFoundError
+from .data_plane import DataPlaneHandler
 
 __all__ = [
     # constant
     # Enum
     # class
     "DataPlaneHandler",
-    "DataPlanesNotFoundError",
     # functions
     # others
 ]

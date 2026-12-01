@@ -65,6 +65,7 @@ from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.doc_link import get_doc_link
 from apigateway.common.error_codes import error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.components import bkaidev
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
@@ -90,10 +91,6 @@ if TYPE_CHECKING:
     from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
-
-
-class MCPServerResourceNotFoundError(Exception):
-    """An MCP Server tool refers to a resource outside its eligible resources."""
 
 
 class MCPServerHandler:
@@ -149,7 +146,7 @@ class MCPServerHandler:
         """检查资源是否全部有效"""
         for name in resource_names:
             if name not in valid_names:
-                raise MCPServerResourceNotFoundError(
+                raise RequestValidationError(
                     _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
                 )
 

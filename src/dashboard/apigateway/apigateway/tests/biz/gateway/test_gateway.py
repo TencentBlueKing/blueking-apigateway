@@ -34,6 +34,7 @@ from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.apps.support.models import ReleasedResourceDoc
 from apigateway.biz.gateway import OPERATION_STATUS_DELTA_DAYS, GatewayHandler
 from apigateway.biz.iam.constants import BK_IAM_V4_SYSTEM_ID
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import (
     ContextScopeTypeEnum,
     ContextTypeEnum,
@@ -52,7 +53,6 @@ from apigateway.core.models import (
     Resource,
     Stage,
 )
-from apigateway.service.data_plane import GatewayDataPlaneCompatibilityError
 from apigateway.tests.biz.skill.conftest import create_skill
 
 
@@ -660,7 +660,7 @@ class TestGatewayHandler:
         gateway = G(Gateway, kind=GatewayKindEnum.AI.value, tenant_mode="single", tenant_id="default")
         data_plane = G(DataPlane, name="apisix-3-13", apisix_version="3.13")
 
-        with pytest.raises(GatewayDataPlaneCompatibilityError, match="APISIX 3.16 or later"):
+        with pytest.raises(RequestValidationError, match="APISIX 3.16 or later"):
             GatewayHandler.bind_to_data_planes(gateway=gateway, data_plane_ids=[data_plane.id])
 
         assert not GatewayDataPlaneBinding.objects.filter(gateway=gateway).exists()

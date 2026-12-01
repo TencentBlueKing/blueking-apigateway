@@ -1,13 +1,10 @@
-"""网关 API 共用的名称校验。"""
+"""网关 API 共用的展示名校验。"""
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.core.gateway_name import normalize_display_name
 from apigateway.core.models import Gateway
-from apigateway.service.gateway_name import GatewayNameKindError
-from apigateway.service.gateway_name import validate_gateway_name_kind as validate_name_kind
 
 
 def validate_gateway_display_name(data, instance=None):
@@ -24,8 +21,3 @@ def validate_gateway_display_name(data, instance=None):
         )
     if "display_name" in data:
         data["display_name"] = value
-
-
-def validate_gateway_name_kind(name: str, kind: int) -> None:
-    with as_drf_validation_error(GatewayNameKindError, "name"):
-        validate_name_kind(name, kind)

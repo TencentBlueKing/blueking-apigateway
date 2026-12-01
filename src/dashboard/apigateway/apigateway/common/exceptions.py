@@ -18,6 +18,9 @@
 #
 
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+
+
 class SchemaNotExist(Exception):
     pass
 
@@ -26,5 +29,5 @@ class SchemaValidationError(Exception):
     pass
 
 
-class DomainValidationError(Exception):
+class RequestValidationError(DjangoValidationError):
     """A request validation failure whose message is safe to return to the caller."""

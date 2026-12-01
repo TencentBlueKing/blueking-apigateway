@@ -15,8 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from apigateway.service.gateway_name import GatewayNameKindError
-
 from .app_binding import GatewayAppBindingHandler
 from .gateway import OPERATION_STATUS_DELTA_DAYS, GatewayData, GatewayHandler, GatewaySaver
 from .label import GatewayLabelHandler
@@ -46,7 +44,6 @@ __all__ = [
     "GatewayMemberBatchCreateResult",
     "GatewayMemberInput",
     "GatewayMemberRoleUpdateResult",
-    "GatewayNameKindError",
     "GatewayRelatedAppHandler",
     "GatewaySaver",
     # functions

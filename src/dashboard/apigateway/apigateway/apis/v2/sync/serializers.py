@@ -25,10 +25,9 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.apis.backend_config import validate_ai_backend_config
-from apigateway.apis.gateway_name import validate_gateway_display_name, validate_gateway_name_kind
+from apigateway.apis.gateway_name import validate_gateway_display_name
 from apigateway.apis.stage import upsert_stage_backend_configs
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apis.validators import (
     BKAppCodeListValidator,
     GatewayAPIDocMaintainerValidator,
@@ -54,7 +53,7 @@ from apigateway.apps.permission.constants import (
 from apigateway.apps.support.constants import DocLanguageEnum, ProgrammingLanguageEnum
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayHandler
-from apigateway.biz.stage import StageHandler, StageNameNotFoundError, StagePluginConfigError, StageSyncHandler
+from apigateway.biz.stage import StageHandler, StageSyncHandler
 from apigateway.common.constants import (
     DOMAIN_PATTERN,
     GATEWAY_NAME_PATTERN,
@@ -81,6 +80,7 @@ from apigateway.core.constants import (
 )
 from apigateway.core.gateway_name import GATEWAY_DISPLAY_NAME_MAX_LENGTH, normalize_display_name_en
 from apigateway.core.models import Backend, Gateway, ResourceVersion, Stage
+from apigateway.service.gateway_name import validate_gateway_name_kind
 from apigateway.utils.time import NeverExpiresTime
 
 
@@ -535,8 +535,7 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         ]
 
     def validate(self, data):
-        with as_drf_validation_error(StagePluginConfigError):
-            StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
+        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
         self._validate_scheme_host(data.get("backends"))
         gateway = data["gateway"]
 
@@ -856,14 +855,12 @@ class ReleaseInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ"
 
-    def to_internal_value(self, data):
-        data = super().to_internal_value(data)
+    def validate(self, data):
         data["resource_version_id"] = self._get_resource_version_id(
             data["gateway"],
             data.get("version"),
         )
-        with as_drf_validation_error(StageNameNotFoundError, "stage_names"):
-            data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
+        data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
         return data
 
     def _get_resource_version_id(self, gateway, version: Optional[str]) -> int:

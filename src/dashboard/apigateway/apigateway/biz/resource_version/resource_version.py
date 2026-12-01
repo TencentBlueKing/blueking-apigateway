@@ -33,6 +33,7 @@ from apigateway.apps.plugin.models import PluginBinding
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc
 from apigateway.biz.audit import Auditor
 from apigateway.biz.context import ContextHandler
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import ContextScopeTypeEnum, ResourceKindEnum, ResourceVersionSchemaEnum
 from apigateway.core.models import Gateway, Proxy, Release, ReleasedResource, Resource, ResourceVersion, Stage
 from apigateway.service.resource import (
@@ -53,20 +54,16 @@ if TYPE_CHECKING:
     import datetime
 
 
-class ResourceVersionValidationError(Exception):
-    """The gateway resources cannot be saved as the requested version."""
-
-
 class ResourceVersionHandler:
     @staticmethod
     def validate_create(gateway: Gateway, version: str) -> None:
         # 校验网关下资源数量，网关下资源数量为0时，不允许创建网关版本
         if not Resource.objects.filter(gateway_id=gateway.id).exists():
-            raise ResourceVersionValidationError(_("请先创建资源，然后再生成版本。"))
+            raise RequestValidationError(_("请先创建资源，然后再生成版本。"))
 
         # 是否绑定backend
         if Proxy.objects.filter(resource__gateway=gateway, backend__isnull=True).exists():
-            raise ResourceVersionValidationError(_("存在资源未绑定后端服务. "))
+            raise RequestValidationError(_("存在资源未绑定后端服务. "))
 
         # 是否存在绑定多个backend
         if (
@@ -76,11 +73,11 @@ class ResourceVersionHandler:
             .filter(backend_count__gt=1)
             .exists()
         ):
-            raise ResourceVersionValidationError(_("存在同一资源绑定多个后端服务. "))
+            raise RequestValidationError(_("存在同一资源绑定多个后端服务. "))
 
         # ResourceVersion 中数据量较大，因此，不使用 UniqueTogetherValidator
         if ResourceVersion.objects.filter(gateway=gateway, version=version).exists():
-            raise ResourceVersionValidationError(_("版本 {version} 已存在。").format(version=version))
+            raise RequestValidationError(_("版本 {version} 已存在。").format(version=version))
 
     @staticmethod
     def make_version(gateway: Gateway):

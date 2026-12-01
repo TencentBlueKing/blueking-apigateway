@@ -27,7 +27,7 @@ from .diff import (
     ResourcePluginConfig,
 )
 from .resource_doc_version import ResourceDocVersionHandler
-from .resource_version import ResourceVersionHandler, ResourceVersionValidationError
+from .resource_version import ResourceVersionHandler
 
 __all__ = [
     # constant
@@ -43,7 +43,6 @@ __all__ = [
     "ResourcePluginConfig",
     "ResourceVersionArtifactHandler",
     "ResourceVersionHandler",
-    "ResourceVersionValidationError",
     # functions
     # others
 ]

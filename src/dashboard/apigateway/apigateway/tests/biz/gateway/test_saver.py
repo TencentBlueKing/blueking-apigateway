@@ -25,10 +25,10 @@ from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import GatewayData, GatewayHandler, GatewaySaver
 from apigateway.common.constants import CallSourceTypeEnum
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, GatewayTypeEnum
 from apigateway.core.models import Gateway, GatewayRelatedApp
 from apigateway.service.contexts import GatewayAuthContext
-from apigateway.service.data_plane import GatewayDataPlaneCompatibilityError
 
 
 class TestGatewayData:
@@ -384,7 +384,7 @@ class TestGatewaySaver:
             data_plane_ids=[data_plane.id],
         )
 
-        with pytest.raises(GatewayDataPlaneCompatibilityError, match="APISIX 3.16 or later"):
+        with pytest.raises(RequestValidationError, match="APISIX 3.16 or later"):
             saver.save()
 
         assert not Gateway.objects.filter(name=f"bkai-{unique_gateway_name}").exists()

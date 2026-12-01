@@ -27,7 +27,6 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.constants import GatewayActionEnum, GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
@@ -61,7 +60,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Gateway, Release, Stage
 from apigateway.service.contexts import GatewayAuthContext
-from apigateway.service.data_plane import GatewayDataPlaneCompatibilityError
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.git import check_git_credentials
 from apigateway.utils.local import local
@@ -274,12 +272,11 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
         # 3. bind to data plane(s)
         # from web page, we don't need to specify the data plane ids, so use the default data plane(the default data_plane_id maybe changed in the future)
         data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(gateway_name=slz.instance.name)
-        with as_drf_validation_error(GatewayDataPlaneCompatibilityError, "data_planes"):
-            GatewayHandler.bind_to_data_planes(
-                gateway=slz.instance,
-                data_plane_ids=data_plane_ids,
-                username=request.user.username,
-            )
+        GatewayHandler.bind_to_data_planes(
+            gateway=slz.instance,
+            data_plane_ids=data_plane_ids,
+            username=request.user.username,
+        )
 
         # 4. record audit log
         Auditor.record_gateway_op_success(
