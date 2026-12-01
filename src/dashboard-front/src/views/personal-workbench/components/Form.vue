@@ -71,7 +71,7 @@
           class="form-item"
         >
           <BkUserSelector
-            v-if="featureFlagStore.isTenantMode"
+            v-if="envStore.useBkUserWeb"
             v-model="formData.applied_by"
             :api-base-url="envStore.tenantUserDisplayAPI"
             :tenant-id="getTenantId"
@@ -99,11 +99,10 @@ import { t } from '@/locales';
 import {
   useAccessLog,
   useEnv,
-  useFeatureFlag,
   useUserInfo,
 } from '@/stores';
 import { useDatePicker } from '@/hooks';
-import { DEFAULT_FORM_DATA } from '@/views/personal-workbench/common/constants';
+import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import type { IPersonalWorkbenchListQuery, IPersonalWorkbenchUIState } from '@/services/types/query/personal-workbench.ts';
 import BkUserSelector from '@blueking/bk-user-selector';
 import MemberSelector from '@/components/member-selector';
@@ -120,7 +119,7 @@ interface IEmits {
 
 const formData = defineModel<FilterValue | IPersonalWorkbenchListQuery>('formData', {
   type: Object,
-  default: DEFAULT_FORM_DATA,
+  default: getDefaultFormData(),
 });
 
 const {
@@ -133,7 +132,6 @@ const emit = defineEmits<IEmits>();
 
 const envStore = useEnv();
 const userStore = useUserInfo();
-const featureFlagStore = useFeatureFlag();
 const accessLogStore = useAccessLog();
 const {
   dateValue,
@@ -148,7 +146,7 @@ const {
 const datePickerRef = ref<InstanceType<typeof DatePicker>>();
 const dateKey = ref('dateKey');
 
-const getTenantId = computed(() => userStore?.info?.tenant_id as string);
+const getTenantId = computed(() => (userStore?.info?.tenant_id || 'default') as string);
 
 const formatDatetime = (timeRange: (number | string | Date)[]) => {
   return [+new Date(`${timeRange[0]}`) / 1000, +new Date(`${timeRange[1]}`) / 1000];

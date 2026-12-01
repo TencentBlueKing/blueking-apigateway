@@ -52,7 +52,7 @@
           </BkSelect>
         </BkFormItem>
         <BkFormItem
-          v-if="!featureFlagStore.isTenantMode"
+          v-if="!envStore.useBkUserWeb"
           :label="t('申请人')"
         >
           <BkInput
@@ -65,11 +65,10 @@
           v-else
           :label="t('申请人')"
         >
-          <!-- @vue-expect-error BkUserSelector emits string | null -->
           <BkUserSelector
             v-model="filterData.applied_by"
             :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="userStore.info.tenant_id"
+            :tenant-id="userStore.info.tenant_id || 'default'"
             :placeholder="t('请输入用户')"
           />
         </BkFormItem>

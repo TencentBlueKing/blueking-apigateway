@@ -39,7 +39,7 @@
           :error-display-type="'normal'"
         >
           <MemberSelector
-            v-if="!featureFlagStore.isTenantMode"
+            v-if="!envStore.useBkUserWeb"
             v-model="formData.usernames"
             :placeholder="t('请输入人员名称搜索')"
             has-delete-icon
@@ -50,7 +50,7 @@
             v-model="formData.usernames"
             :api-base-url="envStore.tenantUserDisplayAPI"
             multiple
-            :tenant-id="userStore.info.tenant_id || ''"
+            :tenant-id="userStore.info.tenant_id || 'default'"
             @change="handleTenantUserChange"
           />
         </BkFormItem>
@@ -112,7 +112,7 @@ import { useSidebar } from '@/hooks';
 import MemberSelector from '@/components/member-selector';
 import BkUserSelector from '@blueking/bk-user-selector';
 import { createGatewayMembers } from '@/services/source/gateway-member.ts';
-import { useEnv, useFeatureFlag, useGateway, useUserInfo } from '@/stores';
+import { useEnv, useGateway, useUserInfo } from '@/stores';
 import PermissionModel from './PermissionModel.vue';
 import {
   getRoleLabel,
@@ -131,7 +131,6 @@ const route = useRoute();
 const gatewayStore = useGateway();
 const userStore = useUserInfo();
 const envStore = useEnv();
-const featureFlagStore = useFeatureFlag();
 const { initSidebarFormData, isSidebarClosed } = useSidebar();
 
 const submitting = ref(false);

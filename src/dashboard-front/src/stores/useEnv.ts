@@ -45,6 +45,7 @@ export const useEnv = defineStore('useEnv', {
       BK_USER_WEB_API_URL: '',
       CREATE_CHAT_API: '',
       EDITION: '',
+      USE_BK_USER_WEB: false,
       BK_SDK_LANGUAGES: [],
       SEND_CHAT_API: '',
       BK_USER_PERSONAL_CENTER_LINK: '',
@@ -138,6 +139,8 @@ export const useEnv = defineStore('useEnv', {
   getters: {
     userSelectorAPI: state => `${state.env.BK_COMPONENT_API_URL}/api/c/compapi/v2/usermanage/fs_list_users/`,
     tenantUserDisplayAPI: state => state.env.BK_USER_WEB_API_URL,
+    // 是否使用 bk-user-web 查询/展示用户；由后端按版本、多租户、ESB 部署状态综合下发
+    useBkUserWeb: state => !!state.env.USE_BK_USER_WEB,
   },
   actions: {
     /**

@@ -17,7 +17,10 @@
  */
 
 <template>
-  <div :class="`p-16px personal-workbench-table ${applyStatus}`">
+  <div
+    class="p-16px personal-workbench-table"
+    :class="applyStatus"
+  >
     <BasicForm
       ref="basicFormRef"
       v-model:form-data="filterData"
@@ -141,7 +144,7 @@ import { useFeatureFlag } from '@/stores';
 import { usePersonalWorkbench, usePopInfoBox } from '@/hooks';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
-import { DEFAULT_FORM_DATA } from '@/views/personal-workbench/common/constants';
+import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import BatchApproval from '@/views/permission/apply/components/BatchApproval.vue';
 import ApprovalDialog from '@/views/permission/apply/components/ApprovalDialog.vue';
@@ -188,7 +191,7 @@ const approvalSliderConf = ref({
   title: '',
 });
 const approvalSliderDetail = ref<Partial<IPersonalWorkbenchListResponse> | null>(null);
-const filterData = ref<FilterValue | IPersonalWorkbenchListQuery>(cloneDeep(DEFAULT_FORM_DATA));
+const filterData = ref<FilterValue | IPersonalWorkbenchListQuery>(cloneDeep(getDefaultFormData()));
 const expandableConfig = ref({
   expandColumn: false,
   expandedRowKeys: [] as number[],
@@ -1081,7 +1084,7 @@ const handleClearSelection = () => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = cloneDeep(DEFAULT_FORM_DATA);
+  filterData.value = cloneDeep(getDefaultFormData());
   basicFormRef.value?.handleResetFormData();
   handleClearSelection();
 };

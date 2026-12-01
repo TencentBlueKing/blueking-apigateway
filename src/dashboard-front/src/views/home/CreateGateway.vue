@@ -200,7 +200,7 @@
           :class="[{ 'is-error': isShowMemberError}]"
         >
           <MemberSelector
-            v-if="!featureFlagStore.isTenantMode"
+            v-if="!envStore.useBkUserWeb"
             v-model="formData.maintainers"
             @change="handleMemberChange"
           />
@@ -209,7 +209,7 @@
             v-model="formData.maintainers"
             :api-base-url="envStore.tenantUserDisplayAPI"
             multiple
-            :tenant-id="userStore.info.tenant_id"
+            :tenant-id="userStore.info.tenant_id || 'default'"
             @change="handleTenantUserChange"
           />
           <div

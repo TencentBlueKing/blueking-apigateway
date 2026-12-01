@@ -44,7 +44,7 @@
         </BkFormItem>
         <BkFormItem class="ag-form-item-search">
           <BkSearchSelect
-            v-if="!featureFlagStore.isTenantMode"
+            v-if="!envStore.useBkUserWeb"
             v-model="searchValue"
             style="width: 100%"
             unique-select
@@ -103,6 +103,7 @@ import { useDatePicker } from '@/hooks';
 import {
   useAccessLog,
   useAuditLog,
+  useEnv,
   useFeatureFlag,
   useGateway,
   useUserInfo,
@@ -120,6 +121,7 @@ const { t, locale } = useI18n();
 const accessLogStore = useAccessLog();
 const auditLogStore = useAuditLog();
 const userInfoStore = useUserInfo();
+const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();
 const { handleTableFilterChange } = useTableFilterChange();
@@ -172,13 +174,13 @@ const OperateRecordStatus = ref(
 const apigwId = computed(() => gatewayStore.apigwId);
 
 const searchData = computed(() => {
-  const isTenantMode = featureFlagStore.flags?.ENABLE_MULTI_TENANT_MODE || false;
+  const useBkUserWeb = envStore.useBkUserWeb;
   return [
     {
       name: t('模糊查询'),
       id: 'keyword',
       placeholder: t('请输入实例，操作人'),
-      children: isTenantMode ? [] : undefined,
+      children: useBkUserWeb ? [] : undefined,
     },
     {
       name: t('操作对象'),
@@ -205,14 +207,14 @@ const searchData = computed(() => {
       name: t('实例'),
       id: 'op_object',
       placeholder: t('请输入实例'),
-      children: isTenantMode ? [] : undefined,
+      children: useBkUserWeb ? [] : undefined,
     },
     {
       name: t('操作人'),
       id: 'username',
       placeholder: t('请输入操作人'),
-      async: isTenantMode,
-      children: isTenantMode ? [] : undefined,
+      async: useBkUserWeb,
+      children: useBkUserWeb ? [] : undefined,
     },
   ];
 });
@@ -391,15 +393,15 @@ const handlePickClear = () => {
 };
 
 const getMenuList = async (item: { id: string }, keyword: string) => {
-  if (!featureFlagStore.isTenantMode) {
+  if (!envStore.useBkUserWeb) {
     return undefined;
   }
 
-  if (item.id === 'username' && keyword && featureFlagStore.isEnableDisplayName) {
-    const list = await getTenantUsers({ keyword }, userInfoStore.info.tenant_id);
+  if (item.id === 'username' && keyword) {
+    const list = await getTenantUsers({ keyword }, userInfoStore.info.tenant_id || 'default');
     return list.map(user => ({
       id: user.bk_username,
-      name: user.display_name,
+      name: featureFlagStore.isEnableDisplayName ? user.display_name : user.bk_username,
       value: user.bk_username,
     }));
   }

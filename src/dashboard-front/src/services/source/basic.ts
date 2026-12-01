@@ -96,6 +96,7 @@ export function getEnv() {
     BK_USER_WEB_API_URL: string
     CREATE_CHAT_API: string
     EDITION: string
+    USE_BK_USER_WEB: boolean
     SEND_CHAT_API: string
     BK_USER_PERSONAL_CENTER_LINK: string
     CLI: {
