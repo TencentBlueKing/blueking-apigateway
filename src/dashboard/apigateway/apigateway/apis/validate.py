@@ -1,8 +1,13 @@
-"""Web 和 Sync 共用的 display_name 校验。"""
+"""Shared validation functions for Dashboard API inputs."""
+
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
+from pydantic import ValidationError as PydanticValidationError
+from rest_framework import serializers
 
+from apigateway.core.backend_config import AIBackendConfig
 from apigateway.core.gateway_name import normalize_display_name
 from apigateway.core.models import Gateway
 
@@ -21,3 +26,19 @@ def validate_gateway_display_name(data, instance=None):
         )
     if "display_name" in data:
         data["display_name"] = value
+
+
+def validate_ai_backend_config(data: Any) -> dict[str, Any]:
+    try:
+        return AIBackendConfig.normalize_for_write(data)
+    except PydanticValidationError as err:
+        raise pydantic_to_drf_validation_error(err) from err
+
+
+def pydantic_to_drf_validation_error(err: PydanticValidationError) -> serializers.ValidationError:
+    errors: dict[str, list[str]] = {}
+    for error in err.errors():
+        location = error["loc"]
+        field = str(location[0]) if location else "non_field_errors"
+        errors.setdefault(field, []).append(error["msg"])
+    return serializers.ValidationError(errors)

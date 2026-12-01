@@ -21,7 +21,6 @@ import pytest
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 from django_dynamic_fixture import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.data_plane.constants import DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
@@ -35,6 +34,7 @@ from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.apps.support.models import ReleasedResourceDoc
 from apigateway.biz.gateway import OPERATION_STATUS_DELTA_DAYS, GatewayHandler
 from apigateway.biz.iam.constants import BK_IAM_V4_SYSTEM_ID
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import (
     ContextScopeTypeEnum,
     ContextTypeEnum,
@@ -660,7 +660,7 @@ class TestGatewayHandler:
         gateway = G(Gateway, kind=GatewayKindEnum.AI.value, tenant_mode="single", tenant_id="default")
         data_plane = G(DataPlane, name="apisix-3-13", apisix_version="3.13")
 
-        with pytest.raises(ValidationError, match="APISIX 3.16 or later"):
+        with pytest.raises(RequestValidationError, match="APISIX 3.16 or later"):
             GatewayHandler.bind_to_data_planes(gateway=gateway, data_plane_ids=[data_plane.id])
 
         assert not GatewayDataPlaneBinding.objects.filter(gateway=gateway).exists()

@@ -20,7 +20,7 @@ from copy import deepcopy
 
 import pytest
 
-from apigateway.apis.backend_config import validate_ai_backend_config
+from apigateway.apis.validate import validate_ai_backend_config
 from apigateway.common.error_codes import APIError
 from apigateway.core.backend_config import AIBackendConfig, get_ai_pool_routing_error
 

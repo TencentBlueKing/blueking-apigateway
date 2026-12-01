@@ -581,7 +581,7 @@ class TestMCPServerListCreateApi:
     def test_create_with_categories(self, mocker, request_view, fake_gateway, fake_stage, fake_categories):
         """测试创建 MCPServer 时设置分类"""
         mocker.patch(
-            "apigateway.biz.validators.MCPServerHandler.get_valid_resource_names",
+            "apigateway.apis.validators.MCPServerHandler.get_valid_resource_names",
             return_value=["resource1", "resource2"],
         )
 
