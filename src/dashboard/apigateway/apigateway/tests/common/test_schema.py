@@ -24,14 +24,14 @@ from django.urls import NoReverseMatch, clear_url_caches, reverse, set_urlconf
 from drf_spectacular.validation import validate_schema
 
 import apigateway.urls
-from apigateway.apis.v2.inner import serializers, views
+from apigateway.apis.v2.inner import monitor_views, serializers
 
 
 class TestUrls:
     def test_inner_monitor_apis_own_pagination_parameters_once(self):
         assert "offset" not in serializers.AppAlarmRecordListInputSLZ().fields
         assert "limit" not in serializers.AppAlarmRecordListInputSLZ().fields
-        assert views.AppRequestLogListApi.pagination_class is None
+        assert monitor_views.AppRequestLogListApi.pagination_class is None
 
     def test_schema_generation_succeeds_with_explicit_query_parameters(self, caplog, client):
         try:
