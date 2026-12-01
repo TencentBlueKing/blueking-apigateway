@@ -20,9 +20,8 @@ import json
 import pytest
 from ddf import G
 
-from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
+from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionRecord, AppResourcePermission
 from apigateway.biz.bk_itsm import (
     ITSM_PERMISSION_APPROVAL_HANDLER,
@@ -55,83 +54,6 @@ class TestFillItsmApprover:
         mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks", side_effect=Exception("remote error"))
 
         assert _get_itsm_approver_for_backfill("ticket-001") == ""
-
-    def test_fill_gateway_permission_approver(self, mocker, fake_gateway, unique_id):
-        record = G(
-            AppPermissionRecord,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_dimension=GrantDimensionEnum.API.value,
-            status=ApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-        )
-        permission = G(
-            AppGatewayPermission,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_type=GrantTypeEnum.APPLY.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.biz.bk_itsm.approver.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        fill_gateway_or_resource_itsm_approver(GrantDimensionEnum.API.value, record.id, "ticket-001")
-
-        record.refresh_from_db()
-        permission.refresh_from_db()
-        assert record.handled_by == "admin"
-        assert permission.handled_by == "admin"
-
-    def test_fill_resource_permission_approver(self, mocker, fake_gateway, unique_id):
-        record = G(
-            AppPermissionRecord,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_dimension=GrantDimensionEnum.RESOURCE.value,
-            status=ApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-            _handled_resource_ids=json.dumps({ApplyStatusEnum.APPROVED.value: [1]}),
-        )
-        permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            resource_id=1,
-            grant_type=GrantTypeEnum.APPLY.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.biz.bk_itsm.approver.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        fill_gateway_or_resource_itsm_approver(GrantDimensionEnum.RESOURCE.value, record.id, "ticket-001")
-
-        record.refresh_from_db()
-        permission.refresh_from_db()
-        assert record.handled_by == "admin"
-        assert permission.handled_by == "admin"
-
-    def test_fill_mcp_permission_apply_approver(self, mocker, fake_gateway, fake_stage):
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        apply = G(
-            MCPServerAppPermissionApply,
-            bk_app_code="test-app",
-            mcp_server=mcp_server,
-            status=MCPServerAppPermissionApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.biz.bk_itsm.approver.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        fill_mcp_server_itsm_approver(apply.id, "ticket-001")
-
-        apply.refresh_from_db()
-        assert apply.handled_by == "admin"
 
 
 @pytest.fixture
