@@ -1378,6 +1378,9 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
             context={
                 "categories": categories_map,
                 "least_privileges": least_privileges,
+                "permission_display_names": ResourcePermissionHandler.build_permission_display_names(
+                    [item["record"] for item in mcp_server_permission_records]
+                ),
             },
         )
 
@@ -1439,6 +1442,7 @@ class MCPServerAppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
             "mcp_server": instance.mcp_server,
             "record": {
                 "id": instance.id,
+                "bk_app_code": instance.bk_app_code,
                 "applied_by": instance.applied_by,
                 "applied_time": instance.applied_time,
                 "handled_by": [instance.handled_by]
@@ -1468,6 +1472,9 @@ class MCPServerAppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
             **self.get_serializer_context(),
             "categories": categories_map,
             "least_privileges": least_privileges,
+            "permission_display_names": ResourcePermissionHandler.build_permission_display_names(
+                [mcp_server_permission_record["record"]]
+            ),
         }
         slz = self.get_serializer(mcp_server_permission_record, context=context)
         return OKJsonResponse(data=slz.data)

@@ -1412,15 +1412,18 @@ class TestMCPServerAppPermissionListApi:
 
 class TestMCPServerAppPermissionRecordListApi:
     @patch("apigateway.biz.permission.permission.settings.ENABLE_MULTI_TENANT_MODE", True)
-    @patch("apigateway.biz.permission.permission.query_display_names_for_readonly")
+    @patch("apigateway.biz.permission.permission.query_display_names")
     def test_list_converts_handled_by_to_display_names(
         self,
-        mock_query_display_names_for_readonly,
+        mock_query_display_names,
         request_view,
         fake_gateway,
         fake_stage,
     ):
-        mock_query_display_names_for_readonly.return_value = ["张三", "李四"]
+        mock_query_display_names.return_value = [
+            {"bk_username": "7idwx3b7nzk6xigs", "display_name": "张三"},
+            {"bk_username": "bbb", "display_name": "李四"},
+        ]
         fake_gateway.tenant_mode = "global"
         fake_gateway.tenant_id = ""
         fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
@@ -1460,7 +1463,7 @@ class TestMCPServerAppPermissionRecordListApi:
 
         assert resp.status_code == 200
         assert result["data"][0]["record"]["handled_by"] == ["张三", "李四"]
-        mock_query_display_names_for_readonly.assert_called_once_with("system", ["7idwx3b7nzk6xigs", "bbb"])
+        mock_query_display_names.assert_called_once_with("system", ["7idwx3b7nzk6xigs", "bbb"])
 
     def test_list_with_approval_url(self, request_view, fake_gateway, fake_stage, settings):
         """测试申请记录列表包含审批 URL"""
@@ -1589,15 +1592,15 @@ class TestMCPServerAppPermissionRecordListApi:
 
 class TestMCPServerAppPermissionRecordRetrieveDestroyApi:
     @patch("apigateway.biz.permission.permission.settings.ENABLE_MULTI_TENANT_MODE", True)
-    @patch("apigateway.biz.permission.permission.query_display_names_for_readonly")
+    @patch("apigateway.biz.permission.permission.query_display_names")
     def test_retrieve_converts_handled_by_to_display_name(
         self,
-        mock_query_display_names_for_readonly,
+        mock_query_display_names,
         request_view,
         fake_gateway,
         fake_stage,
     ):
-        mock_query_display_names_for_readonly.return_value = ["张三"]
+        mock_query_display_names.return_value = [{"bk_username": "7idwx3b7nzk6xigs", "display_name": "张三"}]
         fake_gateway.tenant_mode = "single"
         fake_gateway.tenant_id = "tenant-1"
         fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
@@ -1631,7 +1634,7 @@ class TestMCPServerAppPermissionRecordRetrieveDestroyApi:
 
         assert resp.status_code == 200
         assert result["data"]["record"]["handled_by"] == ["张三"]
-        mock_query_display_names_for_readonly.assert_called_once_with("tenant-1", ["7idwx3b7nzk6xigs"])
+        mock_query_display_names.assert_called_once_with("tenant-1", ["7idwx3b7nzk6xigs"])
 
     def test_retrieve_with_approval_url(self, request_view, fake_gateway, fake_stage, settings):
         """测试申请记录详情包含审批 URL"""
