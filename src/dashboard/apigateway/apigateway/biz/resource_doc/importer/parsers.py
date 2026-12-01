@@ -188,7 +188,8 @@ class OpenAPIParser(BaseParser):
                 self._parse_paths(
                     paths=content["paths"],
                     language=language,
-                    is_openapi_v2="swagger" in content,
+                    # The exporter always produces OpenAPI 3.x, including normalized Swagger uploads.
+                    is_openapi_v2=False,
                 )
             )
 
