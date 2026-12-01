@@ -17,10 +17,9 @@
 #
 
 import pytest
-from rest_framework.exceptions import ValidationError
 
 from apigateway.core.constants import GatewayKindEnum
-from apigateway.service.gateway_name import validate_gateway_name_kind
+from apigateway.service.gateway_name import GatewayNameKindError, validate_gateway_name_kind
 
 
 @pytest.mark.parametrize(
@@ -68,7 +67,7 @@ def test_validate_gateway_name_kind_accepts_valid_names(name, kind):
     ],
 )
 def test_validate_gateway_name_kind_rejects_invalid_names(name, kind, expected_error):
-    with pytest.raises(ValidationError) as exc_info:
+    with pytest.raises(GatewayNameKindError) as exc_info:
         validate_gateway_name_kind(name, kind)
 
-    assert str(exc_info.value.detail["name"]) == expected_error
+    assert str(exc_info.value) == expected_error

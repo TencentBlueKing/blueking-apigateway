@@ -31,6 +31,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 
+from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -48,7 +49,11 @@ from apigateway.apps.permission.models import (
 from apigateway.apps.permission.tasks import send_mail_for_perm_handle
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
-from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
+from apigateway.biz.permission import (
+    PermissionDimensionManager,
+    ResourcePermissionHandler,
+    SystemManagedAppPermissionError,
+)
 from apigateway.biz.resource import ResourceHandler
 from apigateway.core.models import Resource
 from apigateway.utils.csv import sanitize_csv_cell
@@ -213,14 +218,15 @@ class AppPermissionRenewApi(generics.CreateAPIView):
         expire_days = data["expire_days"]
 
         if resource_dimension_ids:
-            resource_data_before, resource_data_after, resource_bk_app_codes = (
-                ResourcePermissionHandler.renew_resource_permissions_by_ids(
-                    gateway=request.gateway,
-                    ids=resource_dimension_ids,
-                    expire_days=expire_days,
-                    handled_by=request.user.username,
+            with as_drf_validation_error(SystemManagedAppPermissionError):
+                resource_data_before, resource_data_after, resource_bk_app_codes = (
+                    ResourcePermissionHandler.renew_resource_permissions_by_ids(
+                        gateway=request.gateway,
+                        ids=resource_dimension_ids,
+                        expire_days=expire_days,
+                        handled_by=request.user.username,
+                    )
                 )
-            )
             Auditor.record_permission_op_success(
                 op_type=OpTypeEnum.MODIFY,
                 username=request.user.username,
@@ -233,14 +239,15 @@ class AppPermissionRenewApi(generics.CreateAPIView):
             )
 
         if gateway_dimension_ids:
-            gateway_data_before, gateway_data_after, gateway_bk_app_codes = (
-                ResourcePermissionHandler.renew_gateway_permissions_by_ids(
-                    gateway=request.gateway,
-                    ids=gateway_dimension_ids,
-                    expire_days=expire_days,
-                    handled_by=request.user.username,
+            with as_drf_validation_error(SystemManagedAppPermissionError):
+                gateway_data_before, gateway_data_after, gateway_bk_app_codes = (
+                    ResourcePermissionHandler.renew_gateway_permissions_by_ids(
+                        gateway=request.gateway,
+                        ids=gateway_dimension_ids,
+                        expire_days=expire_days,
+                        handled_by=request.user.username,
+                    )
                 )
-            )
             Auditor.record_permission_op_success(
                 op_type=OpTypeEnum.MODIFY,
                 username=request.user.username,
@@ -420,9 +427,11 @@ class AppPermissionDeleteApi(AppPermissionQuerySetMixin, generics.DestroyAPIView
             raise serializers.ValidationError(_("权限不存在。"))
 
         if resource_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(resource_query_set)
+            with as_drf_validation_error(SystemManagedAppPermissionError):
+                ResourcePermissionHandler.validate_user_managed_permissions(resource_query_set)
         if gateway_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(gateway_query_set)
+            with as_drf_validation_error(SystemManagedAppPermissionError):
+                ResourcePermissionHandler.validate_user_managed_permissions(gateway_query_set)
 
         if resource_permissions:
             audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in resource_permissions]
@@ -533,12 +542,13 @@ class AppResourcePermissionRenewApi(generics.CreateAPIView):
 
         data = slz.validated_data
 
-        data_before, data_after, bk_app_codes = ResourcePermissionHandler.renew_resource_permissions_by_ids(
-            gateway=request.gateway,
-            ids=data["ids"],
-            expire_days=data["expire_days"],
-            handled_by=request.user.username,
-        )
+        with as_drf_validation_error(SystemManagedAppPermissionError):
+            data_before, data_after, bk_app_codes = ResourcePermissionHandler.renew_resource_permissions_by_ids(
+                gateway=request.gateway,
+                ids=data["ids"],
+                expire_days=data["expire_days"],
+                handled_by=request.user.username,
+            )
         Auditor.record_permission_op_success(
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
@@ -576,7 +586,8 @@ class AppResourcePermissionDeleteApi(AppResourcePermissionQuerySetMixin, generic
         if not queryset.exists():
             raise Http404
 
-        ResourcePermissionHandler.validate_user_managed_permissions(queryset)
+        with as_drf_validation_error(SystemManagedAppPermissionError):
+            ResourcePermissionHandler.validate_user_managed_permissions(queryset)
         instance = queryset[0]
         instance_id = instance.id
         bk_app_code = instance.bk_app_code
@@ -662,12 +673,13 @@ class AppGatewayPermissionRenewApi(generics.CreateAPIView):
 
         data = slz.validated_data
 
-        data_before, data_after, bk_app_codes = ResourcePermissionHandler.renew_gateway_permissions_by_ids(
-            gateway=request.gateway,
-            ids=data["ids"],
-            expire_days=data["expire_days"],
-            handled_by=request.user.username,
-        )
+        with as_drf_validation_error(SystemManagedAppPermissionError):
+            data_before, data_after, bk_app_codes = ResourcePermissionHandler.renew_gateway_permissions_by_ids(
+                gateway=request.gateway,
+                ids=data["ids"],
+                expire_days=data["expire_days"],
+                handled_by=request.user.username,
+            )
         Auditor.record_permission_op_success(
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
@@ -705,7 +717,8 @@ class AppGatewayPermissionDeleteApi(AppGatewayPermissionQuerySetMixin, generics.
         if not queryset.exists():
             raise Http404
 
-        ResourcePermissionHandler.validate_user_managed_permissions(queryset)
+        with as_drf_validation_error(SystemManagedAppPermissionError):
+            ResourcePermissionHandler.validate_user_managed_permissions(queryset)
         instance = queryset[0]
         instance_id = instance.id
         bk_app_code = instance.bk_app_code
@@ -876,14 +889,15 @@ class AppPermissionApplyApprovalApi(AppPermissionApplyQuerySetMixin, generics.Cr
 
         for apply in queryset:
             manager = PermissionDimensionManager.get_manager(apply.grant_dimension)
-            record = manager.handle_permission_apply(
-                gateway=request.gateway,
-                apply=apply,
-                status=data["status"],
-                comment=data["comment"],
-                handled_by=request.user.username,
-                part_resource_ids=part_resource_ids.get(f"{apply.id}"),
-            )
+            with as_drf_validation_error(SystemManagedAppPermissionError):
+                record = manager.handle_permission_apply(
+                    gateway=request.gateway,
+                    apply=apply,
+                    status=data["status"],
+                    comment=data["comment"],
+                    handled_by=request.user.username,
+                    part_resource_ids=part_resource_ids.get(f"{apply.id}"),
+                )
             Auditor.record_permission_op_success(
                 op_type=OpTypeEnum.MODIFY,
                 username=request.user.username,

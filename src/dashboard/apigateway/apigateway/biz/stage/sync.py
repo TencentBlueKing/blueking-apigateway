@@ -20,7 +20,6 @@ from typing import Any, Dict, List, Optional
 
 from django.utils.translation import gettext as _
 from pydantic import TypeAdapter
-from rest_framework import serializers
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
@@ -33,10 +32,17 @@ from apigateway.core.models import Backend, BackendConfig
 from apigateway.service.plugin import PluginConfigYamlValidator
 
 
+class StageBackendConfigError(Exception):
+    """A backend or its configuration cannot be synced to the stage."""
+
+
+class StagePluginConfigError(Exception):
+    """The supplied stage plugin configurations are invalid."""
+
+
 class StageSyncHandler:
     @staticmethod
     def upsert_backend_configs(*, stage, backend_items, kind: str, username: str) -> None:
-        field_name = "ai_backends" if kind == BackendKindEnum.AI.value else "backends"
         for item in backend_items:
             backend, _created = Backend.objects.get_or_create(
                 gateway=stage.gateway,
@@ -49,9 +55,7 @@ class StageSyncHandler:
                 },
             )
             if backend.kind != kind:
-                raise serializers.ValidationError(
-                    {field_name: _("后端服务 {name} 已存在且 kind 不一致。").format(name=backend.name)}
-                )
+                raise StageBackendConfigError(_("后端服务 {name} 已存在且 kind 不一致。").format(name=backend.name))
 
             config = (
                 item["config"] if kind == BackendKindEnum.AI.value else StageSyncHandler.build_backend_config(item)
@@ -66,7 +70,7 @@ class StageSyncHandler:
             try:
                 stored_config = BACKEND_CONFIG_TYPES[kind].model_validate(config).to_config()
             except ValueError as err:
-                raise serializers.ValidationError({field_name: str(err)}) from err
+                raise StageBackendConfigError(str(err)) from err
 
             if backend_config is None:
                 backend_config = BackendConfig(
@@ -148,14 +152,14 @@ class StageSyncHandler:
         for plugin_config in plugin_configs:
             plugin_type = plugin_config["type"]
             if plugin_type in types:
-                raise serializers.ValidationError(_("插件类型重复：{plugin_type}。").format(plugin_type=plugin_type))
+                raise StagePluginConfigError(_("插件类型重复：{plugin_type}。").format(plugin_type=plugin_type))
             types.add(plugin_type)
 
         all_plugin_type = PluginType.objects.all()
         exist_plugin_types = set(all_plugin_type.values_list("code", flat=True))
         not_exist_types = types - exist_plugin_types
         if not_exist_types:
-            raise serializers.ValidationError(
+            raise StagePluginConfigError(
                 _("插件类型 {not_exist_types} 不存在。").format(not_exist_types=", ".join(not_exist_types))
             )
 
@@ -171,7 +175,7 @@ class StageSyncHandler:
                     plugin_type.schema and plugin_type.schema.schema,
                 )
             except Exception as err:  # pylint: disable=broad-except
-                raise serializers.ValidationError(
+                raise StagePluginConfigError(
                     _("插件配置校验失败，插件类型：{plugin_type_code}，错误信息：{err}。").format(
                         plugin_type_code=plugin_type.code,
                         err=err,

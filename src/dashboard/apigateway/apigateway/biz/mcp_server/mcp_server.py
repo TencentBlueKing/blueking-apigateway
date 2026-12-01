@@ -92,6 +92,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class MCPServerResourceNotFoundError(Exception):
+    """An MCP Server tool refers to a resource outside its eligible resources."""
+
+
 class MCPServerHandler:
     @staticmethod
     def get_tools_resources_and_labels(
@@ -139,6 +143,15 @@ class MCPServerHandler:
                 _("环境已下架或者未发布，请先发布资源到该环境，再更新 MCPServer。"), replace=True
             )
         return get_standard_resource_names_set(release.resource_version.id)
+
+    @staticmethod
+    def validate_resource_names(resource_names: list[str], valid_names: set[str]) -> None:
+        """检查资源是否全部有效"""
+        for name in resource_names:
+            if name not in valid_names:
+                raise MCPServerResourceNotFoundError(
+                    _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
+                )
 
     @staticmethod
     def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:

@@ -22,9 +22,9 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
-from apigateway.apis.gateway_name import validate_gateway_display_name
+from apigateway.apis.gateway_name import validate_gateway_display_name, validate_gateway_name_kind
+from apigateway.apis.validators import BKAppCodeListValidator, GatewayAPIDocMaintainerValidator
 from apigateway.biz.gateway import GatewayHandler, build_gateway_doc_maintainers
-from apigateway.biz.validators import BKAppCodeListValidator, GatewayAPIDocMaintainerValidator
 from apigateway.common.constants import GATEWAY_NAME_PATTERN, GatewayAPIDocMaintainerTypeEnum, UserAuthTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
@@ -39,7 +39,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.gateway_name import GATEWAY_DISPLAY_NAME_MAX_LENGTH, normalize_display_name_en
 from apigateway.core.models import Gateway
-from apigateway.service.gateway_name import validate_gateway_name_kind
 
 
 class GatewayListV1InputSLZ(serializers.Serializer):

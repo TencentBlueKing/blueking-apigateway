@@ -16,15 +16,19 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from .stage import StageHandler
-from .sync import StageSyncHandler
+from .stage import StageHandler, StageNameNotFoundError, StageUnpublishError
+from .sync import StageBackendConfigError, StagePluginConfigError, StageSyncHandler
 
 __all__ = [
     # constant
     # Enum
     # class
+    "StageBackendConfigError",
     "StageHandler",
+    "StageNameNotFoundError",
+    "StagePluginConfigError",
     "StageSyncHandler",
+    "StageUnpublishError",
     # functions
     # others
 ]

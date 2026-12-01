@@ -21,8 +21,9 @@ from typing import Optional
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
-from apigateway.biz.stage import StageHandler
-from apigateway.biz.validators import ProgrammableGatewayVersionValidator, ResourceVersionValidator
+from apigateway.apis.validation import as_drf_validation_error
+from apigateway.apis.validators import ProgrammableGatewayVersionValidator, ResourceVersionValidator
+from apigateway.biz.stage import StageHandler, StageNameNotFoundError
 from apigateway.common.constants import SEMVER_PATTERN
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.core.models import ResourceVersion
@@ -42,7 +43,8 @@ class ReleaseV1InputSLZ(serializers.Serializer):
             data["gateway"],
             data.get("version"),
         )
-        data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
+        with as_drf_validation_error(StageNameNotFoundError, "stage_names"):
+            data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
         return data
 
     def _get_resource_version_id(self, gateway, version: Optional[str]) -> int:

@@ -20,7 +20,6 @@ from unittest import mock
 
 import pytest
 from ddf import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
@@ -36,6 +35,7 @@ from apigateway.biz.permission import (
     GatewayPermissionDimensionManager,
     PermissionDimensionManager,
     ResourcePermissionDimensionManager,
+    SystemManagedAppPermissionError,
 )
 from apigateway.common.error_codes import APIError
 from apigateway.core.models import Resource
@@ -179,7 +179,7 @@ class TestGatewayPermissionDimensionManager:
         apply.save(update_fields=["bk_app_code"])
         self._make_fake_apply_status(apply)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(SystemManagedAppPermissionError):
             GatewayPermissionDimensionManager().handle_permission_apply(
                 gateway=fake_gateway,
                 apply=apply,
@@ -389,7 +389,7 @@ class TestResourcePermissionDimensionManager:
         apply.save(update_fields=["bk_app_code"])
         self._make_fake_apply_status(apply)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(SystemManagedAppPermissionError):
             ResourcePermissionDimensionManager().handle_permission_apply(
                 gateway=fake_gateway,
                 apply=apply,

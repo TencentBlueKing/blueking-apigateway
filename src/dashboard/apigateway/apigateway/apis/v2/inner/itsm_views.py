@@ -25,7 +25,9 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 
 from apigateway.apis.v2.permissions import OpenAPIV2Permission
+from apigateway.apis.validation import as_drf_validation_error
 from apigateway.biz.bk_itsm import ItsmCallbackResultHandler
+from apigateway.biz.permission import SystemManagedAppPermissionError
 from apigateway.common.error_codes import error_codes
 
 from . import serializers
@@ -58,10 +60,11 @@ class ItsmCallbackApi(generics.CreateAPIView):
 
         self._validate_callback_request_context(request)
 
-        ItsmCallbackResultHandler().handle(
-            ticket=slz.validated_data["ticket"],
-            callback_token=slz.validated_data["callback_token"],
-        )
+        with as_drf_validation_error(SystemManagedAppPermissionError):
+            ItsmCallbackResultHandler().handle(
+                ticket=slz.validated_data["ticket"],
+                callback_token=slz.validated_data["callback_token"],
+            )
 
         return JsonResponse({"result": True, "message": "success"})
 

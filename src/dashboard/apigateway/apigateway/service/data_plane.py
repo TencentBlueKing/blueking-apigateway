@@ -18,8 +18,6 @@
 
 from typing import TYPE_CHECKING
 
-from rest_framework.exceptions import ValidationError
-
 from apigateway.apps.data_plane.constants import get_ai_gateway_data_planes_compatibility_error
 
 if TYPE_CHECKING:
@@ -27,6 +25,10 @@ if TYPE_CHECKING:
 
     from apigateway.apps.data_plane.models import DataPlane
     from apigateway.core.models import Gateway
+
+
+class GatewayDataPlaneCompatibilityError(Exception):
+    """The selected data planes cannot serve this gateway kind."""
 
 
 def validate_gateway_data_plane_compatibility(gateway: Gateway, data_planes: Iterable[DataPlane]) -> None:
@@ -37,4 +39,4 @@ def validate_gateway_data_plane_compatibility(gateway: Gateway, data_planes: Ite
         (data_plane.name, data_plane.apisix_version) for data_plane in data_planes
     )
     if compatibility_error:
-        raise ValidationError({"data_planes": compatibility_error})
+        raise GatewayDataPlaneCompatibilityError(compatibility_error)

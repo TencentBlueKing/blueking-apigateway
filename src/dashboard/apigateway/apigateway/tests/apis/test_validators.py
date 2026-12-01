@@ -22,9 +22,7 @@ from ddf import G
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from apigateway.apps.plugin.constants import PluginBindingScopeEnum
-from apigateway.apps.plugin.models import PluginBinding, PluginConfig
-from apigateway.biz.validators import (
+from apigateway.apis.validators import (
     BKAppCodeListValidator,
     BKAppCodeValidator,
     MaxCountPerGatewayValidator,
@@ -38,6 +36,8 @@ from apigateway.biz.validators import (
     UserManagedBKAppCodeListValidator,
     UserManagedBKAppCodeValidator,
 )
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.apps.plugin.models import PluginBinding, PluginConfig
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.core.constants import BackendTypeEnum, GatewayKindEnum, GatewayStatusEnum

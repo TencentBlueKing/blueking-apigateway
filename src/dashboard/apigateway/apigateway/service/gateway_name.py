@@ -16,19 +16,21 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from rest_framework.exceptions import ValidationError
-
 from apigateway.core.constants import GatewayKindEnum
+
+
+class GatewayNameKindError(Exception):
+    """The gateway name and kind are incompatible."""
 
 
 def validate_gateway_name_kind(name: str, kind: int) -> None:
     is_ai_gateway = kind == GatewayKindEnum.AI.value
     if not is_ai_gateway:
         if name.startswith("bkai-"):
-            raise ValidationError({"name": "前缀【bkai-】仅供 AI 网关使用。"})
+            raise GatewayNameKindError("前缀【bkai-】仅供 AI 网关使用。")
         return
 
     if name == "bkaidev" or name.startswith(("bkai-", "bkaidev-")):
         return
 
-    raise ValidationError({"name": "AI 网关名称必须以【bkai-】开头。"})
+    raise GatewayNameKindError("AI 网关名称必须以【bkai-】开头。")

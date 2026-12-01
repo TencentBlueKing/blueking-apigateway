@@ -22,10 +22,10 @@ from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
-from apigateway.apis.gateway_name import validate_gateway_display_name
+from apigateway.apis.gateway_name import validate_gateway_display_name, validate_gateway_name_kind
+from apigateway.apis.validators import GatewayAPIDocMaintainerValidator
 from apigateway.biz.constants import APP_CODE_PATTERN
 from apigateway.biz.gateway import GatewayHandler, build_gateway_doc_maintainers, replace_gateway_administrators
-from apigateway.biz.validators import GatewayAPIDocMaintainerValidator
 from apigateway.common.constants import GATEWAY_NAME_PATTERN, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
@@ -36,7 +36,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.gateway_name import GATEWAY_DISPLAY_NAME_MAX_LENGTH
 from apigateway.core.models import Gateway
-from apigateway.service.gateway_name import validate_gateway_name_kind
 from apigateway.service.paas import gen_programmable_gateway_links
 from apigateway.utils.crypto import calculate_fingerprint
 

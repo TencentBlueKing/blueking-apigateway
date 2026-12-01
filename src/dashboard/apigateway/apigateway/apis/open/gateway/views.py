@@ -32,10 +32,11 @@ from apigateway.apis.open.permissions import (
     OpenAPIGatewayRelatedAppPermission,
     OpenAPIPermission,
 )
+from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
-from apigateway.biz.data_plane import DataPlaneHandler
+from apigateway.biz.data_plane import DataPlaneHandler, DataPlanesNotFoundError
 from apigateway.biz.gateway import GatewayHandler, GatewayRelatedAppHandler, replace_gateway_administrators
 from apigateway.common.cache import cache_on_arguments
 from apigateway.common.constants import (
@@ -51,6 +52,8 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import JWT, Gateway
 from apigateway.service.contexts import GatewayAuthContext
+from apigateway.service.data_plane import GatewayDataPlaneCompatibilityError
+from apigateway.service.gateway_name import GatewayNameKindError
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.responses import V1OKJsonResponse
 
@@ -243,19 +246,24 @@ class GatewaySyncApi(generics.CreateAPIView):
         # save gateway
         username = request.user.username or settings.GATEWAY_DEFAULT_CREATOR
 
-        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(
-            gateway_name=gateway_name,
-            data_plane_names=data.get("data_planes"),
-        )
+        with as_drf_validation_error(DataPlanesNotFoundError, "data_planes"):
+            data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(
+                gateway_name=gateway_name,
+                data_plane_names=data.get("data_planes"),
+            )
 
-        gateway = GatewayHandler.sync_gateway(
-            gateway,
-            data,
-            request.app.app_code,
-            username,
-            CallSourceTypeEnum.OpenAPI,
-            data_plane_ids,
-        )
+        with (
+            as_drf_validation_error(GatewayNameKindError, "name"),
+            as_drf_validation_error(GatewayDataPlaneCompatibilityError, "data_planes"),
+        ):
+            gateway = GatewayHandler.sync_gateway(
+                gateway,
+                data,
+                request.app.app_code,
+                username,
+                CallSourceTypeEnum.OpenAPI,
+                data_plane_ids,
+            )
 
         # record audit log
         Auditor.record_gateway_op_success(

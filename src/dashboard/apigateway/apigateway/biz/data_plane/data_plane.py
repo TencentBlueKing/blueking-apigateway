@@ -19,11 +19,14 @@
 from typing import List, Optional
 
 from django.conf import settings
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.data_plane.constants import BkPluginsDataPlaneGrayStageEnum
 from apigateway.apps.data_plane.models import DataPlane
 from apigateway.core.constants import PLUGIN_GATEWAY_PREFIX
+
+
+class DataPlanesNotFoundError(Exception):
+    """One or more requested data planes do not exist."""
 
 
 class DataPlaneHandler:
@@ -40,7 +43,7 @@ class DataPlaneHandler:
 
         missing_names = [name for name in data_plane_names if name not in name_to_id]
         if missing_names:
-            raise ValidationError({"data_planes": f"data planes not found: {', '.join(sorted(set(missing_names)))}"})
+            raise DataPlanesNotFoundError(f"data planes not found: {', '.join(sorted(set(missing_names)))}")
 
         data_plane_ids = [name_to_id[name] for name in data_plane_names]
         return list(set(data_plane_ids))

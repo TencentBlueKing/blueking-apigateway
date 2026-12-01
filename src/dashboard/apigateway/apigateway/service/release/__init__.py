@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from .validation import PublishValidator, ReleaseValidationError, StageVarsValuesValidator
+from .validation import PublishValidator, ReleaseValidationError, StageVarsValidationError, StageVarsValuesValidator
 from .wait import DEFAULT_WAIT_RELEASE_TIMEOUT, wait_release_done, wait_release_ready
 
 __all__ = [
@@ -25,6 +25,7 @@ __all__ = [
     # class
     "PublishValidator",
     "ReleaseValidationError",
+    "StageVarsValidationError",
     "StageVarsValuesValidator",
     # functions
     "wait_release_done",

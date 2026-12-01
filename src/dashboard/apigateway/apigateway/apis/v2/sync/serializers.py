@@ -25,8 +25,22 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.apis.backend_config import validate_ai_backend_config
-from apigateway.apis.gateway_name import validate_gateway_display_name
+from apigateway.apis.gateway_name import validate_gateway_display_name, validate_gateway_name_kind
+from apigateway.apis.stage import upsert_stage_backend_configs
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
+from apigateway.apis.validation import as_drf_validation_error
+from apigateway.apis.validators import (
+    BKAppCodeListValidator,
+    GatewayAPIDocMaintainerValidator,
+    MaxCountPerGatewayValidator,
+    MCPServerValidator,
+    ResourceVersionValidator,
+    SchemeHostInputValidator,
+    StageVarsValidator,
+    UpstreamValidator,
+    UserManagedBKAppCodeListValidator,
+    UserManagedBKAppCodeValidator,
+)
 from apigateway.apps.mcp_server.constants import (
     MCPServerProtocolTypeEnum,
     MCPServerStatusEnum,
@@ -40,19 +54,7 @@ from apigateway.apps.permission.constants import (
 from apigateway.apps.support.constants import DocLanguageEnum, ProgrammingLanguageEnum
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayHandler
-from apigateway.biz.stage import StageHandler, StageSyncHandler
-from apigateway.biz.validators import (
-    BKAppCodeListValidator,
-    GatewayAPIDocMaintainerValidator,
-    MaxCountPerGatewayValidator,
-    MCPServerValidator,
-    ResourceVersionValidator,
-    SchemeHostInputValidator,
-    StageVarsValidator,
-    UpstreamValidator,
-    UserManagedBKAppCodeListValidator,
-    UserManagedBKAppCodeValidator,
-)
+from apigateway.biz.stage import StageHandler, StageNameNotFoundError, StagePluginConfigError, StageSyncHandler
 from apigateway.common.constants import (
     DOMAIN_PATTERN,
     GATEWAY_NAME_PATTERN,
@@ -68,7 +70,6 @@ from apigateway.core.constants import (
     DEFAULT_BACKEND_NAME,
     DEFAULT_LB_HOST_WEIGHT,
     STAGE_NAME_PATTERN,
-    BackendKindEnum,
     GatewayKindEnum,
     GatewayStatusEnum,
     GatewaySyncKindEnum,
@@ -80,7 +81,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.gateway_name import GATEWAY_DISPLAY_NAME_MAX_LENGTH, normalize_display_name_en
 from apigateway.core.models import Backend, Gateway, ResourceVersion, Stage
-from apigateway.service.gateway_name import validate_gateway_name_kind
 from apigateway.utils.time import NeverExpiresTime
 
 
@@ -535,7 +535,8 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         ]
 
     def validate(self, data):
-        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
+        with as_drf_validation_error(StagePluginConfigError):
+            StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
         self._validate_scheme_host(data.get("backends"))
         gateway = data["gateway"]
 
@@ -561,18 +562,7 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. create backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
-            username=username,
-        )
+        upsert_stage_backend_configs(instance, validated_data, username)
 
         # 4. sync stage plugin
         StageSyncHandler.sync_plugin_configs(
@@ -595,18 +585,7 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 2. update backend configs
         username = request.user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
-            username=username,
-        )
+        upsert_stage_backend_configs(instance, validated_data, username)
 
         # 4. sync stage plugin
         StageSyncHandler.sync_plugin_configs(
@@ -883,7 +862,8 @@ class ReleaseInputSLZ(serializers.Serializer):
             data["gateway"],
             data.get("version"),
         )
-        data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
+        with as_drf_validation_error(StageNameNotFoundError, "stage_names"):
+            data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
         return data
 
     def _get_resource_version_id(self, gateway, version: Optional[str]) -> int:
