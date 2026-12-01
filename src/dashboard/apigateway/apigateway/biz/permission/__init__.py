@@ -27,9 +27,7 @@ from .manager import (
     PermissionDimensionManager,
     ResourcePermissionDimensionManager,
 )
-from .permission import (
-    ResourcePermissionHandler,
-)
+from .permission import ResourcePermissionHandler
 
 __all__ = [
     # constant

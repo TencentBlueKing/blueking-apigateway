@@ -22,9 +22,7 @@ from ddf import G
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from apigateway.apps.plugin.constants import PluginBindingScopeEnum
-from apigateway.apps.plugin.models import PluginBinding, PluginConfig
-from apigateway.biz.validators import (
+from apigateway.apis.validators import (
     BKAppCodeListValidator,
     BKAppCodeValidator,
     MaxCountPerGatewayValidator,
@@ -38,7 +36,10 @@ from apigateway.biz.validators import (
     UserManagedBKAppCodeListValidator,
     UserManagedBKAppCodeValidator,
 )
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.apps.plugin.models import PluginBinding, PluginConfig
 from apigateway.common.constants import CallSourceTypeEnum
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.core.constants import BackendTypeEnum, GatewayKindEnum, GatewayStatusEnum
 from apigateway.core.models import Backend, BackendConfig, Gateway, Release, Resource, ResourceVersion, Stage
@@ -181,7 +182,7 @@ class TestResourceVersionValidator:
     def test_validate(self, faker, fake_stage, fake_gateway, fake_resource):
         resource_version = G(ResourceVersion, gateway=fake_gateway, version="1.0.0")
         validator = ResourceVersionValidator()
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             validator(
                 {
                     "gateway": fake_gateway,
@@ -231,7 +232,7 @@ class TestResourceVersionValidator:
         #     ),
         #     schema=SchemaFactory().get_proxy_schema(ProxyTypeEnum.HTTP.value),
         # )
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             validator(
                 {
                     "gateway": fake_gateway,

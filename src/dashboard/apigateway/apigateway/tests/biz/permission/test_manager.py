@@ -20,7 +20,6 @@ from unittest import mock
 
 import pytest
 from ddf import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
@@ -38,6 +37,7 @@ from apigateway.biz.permission import (
     ResourcePermissionDimensionManager,
 )
 from apigateway.common.error_codes import APIError
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.models import Resource
 
 pytestmark = pytest.mark.django_db
@@ -179,7 +179,7 @@ class TestGatewayPermissionDimensionManager:
         apply.save(update_fields=["bk_app_code"])
         self._make_fake_apply_status(apply)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             GatewayPermissionDimensionManager().handle_permission_apply(
                 gateway=fake_gateway,
                 apply=apply,
@@ -389,7 +389,7 @@ class TestResourcePermissionDimensionManager:
         apply.save(update_fields=["bk_app_code"])
         self._make_fake_apply_status(apply)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             ResourcePermissionDimensionManager().handle_permission_apply(
                 gateway=fake_gateway,
                 apply=apply,

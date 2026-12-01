@@ -41,6 +41,9 @@ from apigateway.utils.responses import OKJsonResponse
 class EnvVarListApi(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         env_vars = copy.copy(settings.ENV_VARS_FOR_FRONTEND)
+        env_vars["USE_BK_USER_WEB"] = settings.EDITION == "ee" and (
+            settings.ENABLE_MULTI_TENANT_MODE or not settings.ESB_ENABLED
+        )
 
         language_code = get_current_language_code()
         lang = "EN" if language_code == "en" else "ZH"

@@ -291,6 +291,15 @@ root_package = "apigateway"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
+id="biz-service-no-drf"
+name="biz and service must not import Django REST Framework directly"
+type="forbidden"
+source_modules = ["apigateway.biz", "apigateway.service"]
+forbidden_modules = ["rest_framework"]
+allow_indirect_imports = true
+as_packages = true
+
+[[tool.importlinter.contracts]]
 id="global-layers"
 name="global-layers"
 type="layers"

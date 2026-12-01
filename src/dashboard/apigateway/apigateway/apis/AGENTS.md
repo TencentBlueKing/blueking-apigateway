@@ -18,6 +18,16 @@
   behavior.
 - Serializers own transport validation and input/output definitions. Views own
   request context, lower-layer calls and response assembly.
+- Keep shared validator classes in `apis/validators.py` and shared validation
+  functions in `apis/validate.py`. Keep serializer-specific checks on the
+  owning serializer.
+- Use other top-level API modules for non-validation logic that belongs at the
+  API boundary, such as request or response handling. Keep business workflow
+  sequencing in `biz`.
+- Use `RequestValidationError` for business validation failures with client-safe
+  messages. Include the existing field keys when relevant. DRF handles it during
+  serializer validation, and the global exception handler preserves HTTP 400 for
+  errors raised during request handling or saving.
 - Shape queries or batch lower-layer reads instead of per-row serializer lookups.
 - Validate identifier ownership alongside permission classes and tenant scope.
   An input gap alone does not establish an authorization bypass.

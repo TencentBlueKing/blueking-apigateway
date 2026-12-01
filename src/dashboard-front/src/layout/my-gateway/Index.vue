@@ -201,19 +201,14 @@
           </template>
         </BkMenu>
       </template>
-      <div class="content-view pt-0!">
-        <!-- 默认头部 -->
-        <div
+      <div class="content-view">
+        <ContentHeader
           v-if="!route.meta.customHeader"
-          class="content-header"
+          :title="headerTitle"
+          :show-back-icon="!!route.meta.showBackIcon"
+          back-icon-size="32"
+          @back="handleBack"
         >
-          <AgIcon
-            v-if="route.meta.showBackIcon"
-            name="return-small"
-            size="32"
-            @click="handleBack"
-          />
-          {{ headerTitle }}
           <div
             v-if="route.meta.showPageName && pageName"
             class="title-name"
@@ -223,7 +218,7 @@
               {{ pageName }}
             </div>
           </div>
-        </div>
+        </ContentHeader>
         <div :class="routerViewWrapperClass">
           <RouterView
             :key="(route.params.id as string)"
@@ -251,6 +246,7 @@ import { getStageList } from '@/services/source/gateway/stage';
 import { getPermissionApplyList } from '@/services/source/gateway/permission';
 import { getMcpAppPermissionApplyPendingCount } from '@/services/source/gateway/mcp-server/permission';
 import type { IExtractListApiResults } from '@/services/types/utils';
+import ContentHeader from '@/layout/components/content-header/Index.vue';
 import type { IMenu } from '@/types/common';
 import V113ReleaseNoteDialog from './components/V113ReleaseNoteDialog.vue';
 import { useGatewayRole } from '@/hooks';
@@ -460,6 +456,12 @@ const menuList = computed<IMenu[]>(() => [
         enabled: featureFlagStore.flags.ENABLE_MCP_SERVER_OBSERVABILITY,
         permission: 'mcp-obs',
       },
+      {
+        name: 'McpSkill',
+        title: 'Skill',
+        enabled: featureFlagStore.flags.ENABLE_SKILL,
+        permission: 'mcp-skill',
+      },
     ],
   },
   {
@@ -512,6 +514,7 @@ const needBkuiTablePage = computed(() => {
   return [
     'BackendService',
     'ModelService',
+    'McpSkill',
     'PermissionApply',
     'PermissionRecord',
     'PermissionApp',
@@ -905,8 +908,10 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/navigation-layout' as nav;
+
 .navigation-main {
-  height: calc(100vh - 52px);
+  @include nav.navigation-main-base(false);
 
   .navigation-main-radio {
     margin: 10px 0 20px;
@@ -915,57 +920,27 @@ onMounted(() => {
   :deep(.navigation-nav) {
 
     .nav-slider {
-      background: #fff !important;
-      border-right: 1px solid #dcdee5 !important;
 
       .bk-navigation-title {
         flex-basis: 51px !important;
         padding: 0 8px;
       }
-
-      .nav-slider-list {
-        border-top: 1px solid #f0f1f5;
-      }
-    }
-
-    .footer-icon {
-
-      &.is-left {
-        color: #63656e;
-
-        &:hover {
-          color: #63656e;
-          cursor: pointer;
-          background: linear-gradient(270deg, #dee0ea, #eaecf2);
-        }
-      }
     }
 
     .bk-menu {
-      background: #fff !important;
 
       .bk-menu-item {
-        margin: 0;
-        color: #4d4f56;
 
         .item-icon {
-          color: #979ba5;
 
           .default-icon {
             background-color: #c5c7cd;
           }
         }
 
-        &:hover {
-          background: #f0f1f5;
-        }
-
         &.is-active {
-          color: #3a84ff;
-          background: #e1ecff;
 
           .item-icon {
-            color: inherit;
 
             .default-icon {
               background-color: #3a84ff;
@@ -1003,6 +978,7 @@ onMounted(() => {
         .item-content {
           position: relative;
           display: flex;
+          align-items: center;
           min-width: 0;
           overflow: hidden;
           align-items: center;
@@ -1010,8 +986,8 @@ onMounted(() => {
           .bk-badge-main {
             position: relative;
             top: -6px;
-            margin-left: 4px;
             flex-shrink: 0;
+            margin-left: 4px;
 
             .bk-badge {
               height: 18px;
@@ -1039,10 +1015,6 @@ onMounted(() => {
       font-size: 22px;
     }
 
-    .bk-menu-submenu.is-opened {
-      background: #fff !important;
-    }
-
     .bk-menu-submenu .submenu-header.is-collapse {
       color: #3a84ff;
       background: rgb(225 236 255);
@@ -1053,59 +1025,29 @@ onMounted(() => {
     }
   }
 
-  :deep(.navigation-container) {
-
-    .container-header {
-      height: 0 !important;
-      flex-basis: 0 !important;
-      border-bottom: 0;
-    }
-  }
-
   .navigation-main-content {
+    @include nav.navigation-content-view;
+
     border: 1px solid #ddd;
 
     .content-view {
-      height: 100%;
-      overflow: hidden;
-      font-size: 14px;
+      padding-top: 0;
 
-      .content-header {
+      .title-name {
         display: flex;
         align-items: center;
-        height: 52px;
-        padding: 0 24px;
-        margin-right: auto;
-        font-size: 16px;
-        color: #313238;
-        background: #fff;
-        flex-basis: 52px;
-        border-bottom: 1px solid #dcdee5;
-        box-shadow: 0 3px 4px 0 #0000000a;
-        box-sizing: border-box;
+        margin-left: 8px;
 
-        .icon-ag-return-small {
-          font-size: 32px;
-          color: #3a84ff;
-          cursor: pointer;
+        span {
+          width: 1px;
+          height: 14px;
+          margin-right: 8px;
+          background: #dcdee5;
         }
 
-        .title-name {
-          display: flex;
-          align-items: center;
-          margin-left: 8px;
-
-          span {
-            width: 1px;
-            height: 14px;
-            margin-right: 8px;
-            background: #dcdee5;
-          }
-
-          .name {
-            font-size: 14px;
-            color: #979ba5;
-          }
+        .name {
+          font-size: 14px;
+          color: #979ba5;
         }
       }
 

@@ -176,7 +176,7 @@ const failedLogoUrl = shallowRef('');
 // 是否配置了bk用户名配置，配置了才能渲染 bk-user-name 组件
 const isBkUserNameConfigured = ref(false);
 
-const menuList = ref<IHeaderNav[]>([
+const menuList = computed<IHeaderNav[]>(() => [
   {
     name: t('我的网关'),
     id: 1,
@@ -192,29 +192,22 @@ const menuList = ref<IHeaderNav[]>([
     link: '',
   },
   {
-    name: t('MCP 市场'),
+    name: t('Agent 集成'),
     id: 3,
-    url: 'McpMarket',
+    url: 'Agent',
     enabled: true,
     link: '',
   },
   {
-    name: 'BK-CLI',
-    id: 4,
-    url: 'BkCli',
-    enabled: false,
-    link: '',
-  },
-  {
     name: t('平台工具'),
-    id: 5,
+    id: 4,
     url: 'PlatformTools',
     enabled: true,
     link: '',
   },
   {
     name: t('个人工作台'),
-    id: 6,
+    id: 5,
     url: 'PersonalWorkbench',
     enabled: true,
     link: '',
@@ -297,15 +290,6 @@ async function getFlagList() {
     await featureFlagStore.fetchFlags();
     enableShowNotice.value = featureFlagStore.flags.ENABLE_BK_NOTICE;
     featureFlagStore.setNoticeAlert(enableShowNotice.value && showNoticeAlert.value);
-
-    // 如果开启了bk-cli菜单，则需要将bk-cli菜单显示出来
-    const isBkCliEnabled = featureFlagStore.flags?.ENABLE_BK_CLI;
-    if (isBkCliEnabled) {
-      const menuItem = menuList.value.find(menu => menu.url === 'BkCli');
-      if (menuItem) {
-        menuItem.enabled = true;
-      }
-    }
   }
   finally {
     userLoaded.value = true;

@@ -24,6 +24,8 @@ export * from './use-pop-info-box';
 export * from './use-bk-user-display-name';
 // 获关列表接收搜索参数通用hooks
 export * from './use-gate-way-data';
+// 左侧导航布局状态与跳转
+export * from './use-navigation-layout';
 // 抽屉数据是否变更
 export * from './use-sidebar';
 // 通用表格列表数据

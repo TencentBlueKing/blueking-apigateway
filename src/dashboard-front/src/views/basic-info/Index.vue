@@ -805,6 +805,7 @@ import { useGatewayReleasingStatus } from '@/hooks/use-gateway-releasing-status'
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import { downloadBlob } from '@/utils/downloadFile';
 
 interface IBasicInfoType extends IExtractApiReturn<typeof getGatewayDetail> {
   programmable_gateway_git_info?: {
@@ -1253,12 +1254,7 @@ const handleOpenNav = (url?: string) => {
 
 const handleDownload = () => {
   const { name, public_key } = basicInfoData.value;
-  const element = document.createElement('a');
-  const blob: any = new Blob([public_key], { type: 'text/plain' });
-  element.download = `bk_apigw_public_key_${name}.pub`;
-  element.href = URL.createObjectURL(blob);
-  element.click();
-  URL.revokeObjectURL(blob);
+  downloadBlob(new Blob([public_key], { type: 'text/plain' }), `bk_apigw_public_key_${name}.pub`);
 };
 
 const handleInfoChange = async (payload: Record<string, string>) => {

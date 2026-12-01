@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
+from apigateway.apis.validators import SchemeHostInputValidator
 from apigateway.apis.web.ai_backend import (
     AIBackendWebConfigAdapter,
     AIBackendWebConnectivityInputSLZ,
@@ -30,7 +31,6 @@ from apigateway.apis.web.ai_backend import (
 )
 from apigateway.apis.web.constants import BACKEND_CONFIG_SCHEME_MAP
 from apigateway.apis.web.serializers import BaseBackendConfigSLZ
-from apigateway.biz.validators import SchemeHostInputValidator
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES
