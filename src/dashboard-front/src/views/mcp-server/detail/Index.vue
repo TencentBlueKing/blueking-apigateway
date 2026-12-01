@@ -321,7 +321,7 @@ import router from '@/router';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
 import AuthApplications from '@/views/mcp-server/components/AuthApplications.vue';
 import CustomTop from '@/views/mcp-server/components/CustomTop.vue';
-import Guideline from '@/views/mcp-market/components/GuideLine.vue';
+import Guideline from '@/views/agent/mcp-market/components/GuideLine.vue';
 import ServerTools from '@/views/mcp-server/components/ServerTools.vue';
 import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
 import McpAccessConfig from '@/components/mcp/mcp-access-config/Index.vue';

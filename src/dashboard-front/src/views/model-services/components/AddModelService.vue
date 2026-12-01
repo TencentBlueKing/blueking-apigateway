@@ -248,6 +248,9 @@ interface IEmits {
 
 type IStage = IExtractApiReturn<typeof getStageList>[number];
 
+// 关闭前比对用的表单快照，类型直接由 getSnapshot 推导，避免用宽泛的 object 弱化类型
+type IModelServiceSnapshot = ReturnType<typeof getSnapshot>;
+
 const emit = defineEmits<IEmits>();
 
 const { t } = useI18n();
@@ -261,7 +264,7 @@ const baseInfo = ref({
 });
 const stageConfigs = ref<IModelStageConfig[]>([]);
 const stageFormRefs = ref<Array<IAIBackendConfigFormMethod | null>>([]);
-const initData = ref<object>();
+const initData = ref<IModelServiceSnapshot>();
 const isSaveLoading = ref(false);
 const currentServiceId = ref(0);
 const publishDialog = ref({
@@ -409,7 +412,7 @@ const handleCancel = () => {
   baseInfoEl.value?.clearValidate();
 };
 
-const handleCompare = (callback: (data: object) => void) => {
+const handleCompare = (callback: (data: IModelServiceSnapshot) => void) => {
   callback(cloneDeep(getSnapshot()));
 };
 
