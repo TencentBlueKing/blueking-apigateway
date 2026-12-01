@@ -34,7 +34,6 @@ from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
@@ -63,7 +62,6 @@ from apigateway.biz.permission import (
 from apigateway.biz.personal_workbench import WorkbenchPermissionHandler
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
-from apigateway.biz.stage import StageUnpublishError
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import BoundedLimitOffsetPagination
 from apigateway.common.tenant.constants import TenantModeEnum
@@ -479,8 +477,7 @@ class GatewayRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
             )
 
         # 删除网关及相关数据
-        with as_drf_validation_error(StageUnpublishError):
-            GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
+        GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 

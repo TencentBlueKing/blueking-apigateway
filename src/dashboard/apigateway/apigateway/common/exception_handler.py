@@ -35,6 +35,7 @@ from rest_framework.utils.serializer_helpers import ReturnList
 from rest_framework.views import exception_handler, set_rollback
 
 from apigateway.common.error_codes import APIError, error_codes
+from apigateway.common.exceptions import DomainValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,9 @@ def custom_exception_handler(exc, context):  # noqa: PLR0911
             }
         )
         return Response(error.code.as_json(is_legacy), status=error.code.status_code, headers={})
+
+    if isinstance(exc, DomainValidationError):
+        exc = ValidationError(str(exc))
 
     if isinstance(exc, ValidationError):
         set_rollback()

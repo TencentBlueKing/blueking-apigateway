@@ -35,6 +35,7 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.common.exceptions import DomainValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
@@ -46,7 +47,7 @@ from apigateway.components.bkuser import query_display_names_cached, query_displ
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
 
 
-class SystemManagedAppPermissionError(Exception):
+class SystemManagedAppPermissionError(DomainValidationError):
     """The application permissions are managed by the system."""
 
 

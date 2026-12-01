@@ -21,7 +21,6 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.validation import as_drf_validation_error
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.apps.rbac.constants import GatewayActionEnum
@@ -31,7 +30,7 @@ from apigateway.biz.programmable import ProgrammableGatewayReleaser
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.released_resource import ReleasedResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
-from apigateway.biz.stage import StageHandler, StageUnpublishError
+from apigateway.biz.stage import StageHandler
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.components.bkpaas import get_paas_repo_branch_info
@@ -229,8 +228,7 @@ class StageRetrieveUpdateDestroyApi(StageQuerySetMixin, generics.RetrieveUpdateD
 
         stage_id = instance.id
         stage_name = instance.name
-        with as_drf_validation_error(StageUnpublishError):
-            StageHandler.delete(instance)
+        StageHandler.delete(instance)
 
         Auditor.record_stage_op_success(
             op_type=OpTypeEnum.DELETE,

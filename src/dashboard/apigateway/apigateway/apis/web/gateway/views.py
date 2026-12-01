@@ -36,7 +36,6 @@ from apigateway.biz.data_plane import DataPlaneHandler
 from apigateway.biz.gateway import GatewayAppBindingHandler, GatewayHandler, GatewayRelatedAppHandler
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.release import ReleaseHandler
-from apigateway.biz.stage import StageUnpublishError
 from apigateway.common.constants import UserAuthTypeEnum
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
@@ -407,8 +406,7 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
                 user_credentials=None,
             )
 
-        with as_drf_validation_error(StageUnpublishError):
-            GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
+        GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
 
         Auditor.record_gateway_op_success(
             op_type=OpTypeEnum.DELETE,

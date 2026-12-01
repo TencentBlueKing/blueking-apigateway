@@ -3,6 +3,10 @@ from ddf import G
 from django.utils.translation import override
 
 from apigateway.apps.data_plane.models import GatewayDataPlaneBinding
+from apigateway.apps.permission.constants import OAUTH2_PUBLIC_CLIENT_APP_CODE
+from apigateway.biz.permission import ResourcePermissionHandler
+from apigateway.biz.permission.permission import SystemManagedAppPermissionError
+from apigateway.common.exception_handler import custom_exception_handler
 from apigateway.core.constants import BackendKindEnum
 from apigateway.core.models import Backend, BackendConfig, Gateway, PublishEvent, Release, ReleaseHistory, Stage
 
@@ -107,3 +111,21 @@ def test_stage_sync_backend_kind_conflict_rolls_back_writes(legacy, request_view
     assert not Stage.objects.filter(gateway=fake_gateway, name="prod").exists()
     assert not Backend.objects.filter(gateway=fake_gateway, name="new-backend").exists()
     assert not BackendConfig.objects.filter(gateway=fake_gateway).exists()
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_unwrapped_business_validation_preserves_bad_request(legacy, request_factory):
+    request = request_factory.get("/backend/api/v1/example/" if legacy else "/backend/api/v2/example/")
+    with override("zh-hans"):
+        with pytest.raises(SystemManagedAppPermissionError) as exc_info:
+            ResourcePermissionHandler.validate_user_managed_app_code(OAUTH2_PUBLIC_CLIENT_APP_CODE)
+        response = custom_exception_handler(exc_info.value, {"request": request})
+
+    message = f"校验失败: index=0, 应用【{OAUTH2_PUBLIC_CLIENT_APP_CODE}】的 API 权限由系统管理。"
+    expected = (
+        {"result": False, "code": 40002, "message": message, "data": None}
+        if legacy
+        else {"error": {"code": "INVALID_ARGUMENT", "message": message, "data": None}}
+    )
+    assert response.status_code == 400
+    assert response.data == expected

@@ -27,7 +27,7 @@ from .manager import (
     PermissionDimensionManager,
     ResourcePermissionDimensionManager,
 )
-from .permission import ResourcePermissionHandler, SystemManagedAppPermissionError
+from .permission import ResourcePermissionHandler
 
 __all__ = [
     # constant
@@ -37,7 +37,6 @@ __all__ = [
     "PermissionDimensionManager",
     "ResourcePermissionDimensionManager",
     "ResourcePermissionHandler",
-    "SystemManagedAppPermissionError",
     "AppPermissionBuilder",
     "ResourcePermission",
     "ResourcePermissionBuilder",

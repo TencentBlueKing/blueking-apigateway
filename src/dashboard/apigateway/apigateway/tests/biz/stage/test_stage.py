@@ -23,7 +23,8 @@ import pytest
 from django_dynamic_fixture import G
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
-from apigateway.biz.stage import StageHandler, StagePluginConfigError, StageSyncHandler, StageUnpublishError
+from apigateway.biz.stage import StageHandler, StagePluginConfigError, StageSyncHandler
+from apigateway.biz.stage.stage import StageUnpublishError
 from apigateway.core.models import Gateway
 
 

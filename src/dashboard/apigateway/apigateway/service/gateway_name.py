@@ -16,10 +16,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from apigateway.common.exceptions import DomainValidationError
 from apigateway.core.constants import GatewayKindEnum
 
 
-class GatewayNameKindError(Exception):
+class GatewayNameKindError(DomainValidationError):
     """The gateway name and kind are incompatible."""
 
 

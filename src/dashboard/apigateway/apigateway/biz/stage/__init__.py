@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from .stage import StageHandler, StageNameNotFoundError, StageUnpublishError
+from .stage import StageHandler, StageNameNotFoundError
 from .sync import StageBackendConfigError, StagePluginConfigError, StageSyncHandler
 
 __all__ = [
@@ -28,7 +28,6 @@ __all__ = [
     "StageNameNotFoundError",
     "StagePluginConfigError",
     "StageSyncHandler",
-    "StageUnpublishError",
     # functions
     # others
 ]

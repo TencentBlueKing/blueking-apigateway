@@ -33,9 +33,9 @@ from apigateway.biz.permission import (
     AppPermissionBuilder,
     ResourcePermissionBuilder,
     ResourcePermissionHandler,
-    SystemManagedAppPermissionError,
     build_resource_permission_display,
 )
+from apigateway.biz.permission.permission import SystemManagedAppPermissionError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,

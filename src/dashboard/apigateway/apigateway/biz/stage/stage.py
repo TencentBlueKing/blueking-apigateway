@@ -24,6 +24,7 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apigateway.common.constants import DEFAULT_BACKEND_HOST_FOR_MISSING, CallSourceTypeEnum
+from apigateway.common.exceptions import DomainValidationError
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES, StandardBackendConfig
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class StageUnpublishError(Exception):
+class StageUnpublishError(DomainValidationError):
     """The stage could not be unpublished before deletion."""
 
 

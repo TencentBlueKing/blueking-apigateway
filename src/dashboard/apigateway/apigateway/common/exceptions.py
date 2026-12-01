@@ -24,3 +24,7 @@ class SchemaNotExist(Exception):
 
 class SchemaValidationError(Exception):
     pass
+
+
+class DomainValidationError(Exception):
+    """A request validation failure whose message is safe to return to the caller."""

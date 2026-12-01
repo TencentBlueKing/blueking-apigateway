@@ -19,6 +19,7 @@
 from typing import TYPE_CHECKING
 
 from apigateway.apps.data_plane.constants import get_ai_gateway_data_planes_compatibility_error
+from apigateway.common.exceptions import DomainValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -27,7 +28,7 @@ if TYPE_CHECKING:
     from apigateway.core.models import Gateway
 
 
-class GatewayDataPlaneCompatibilityError(Exception):
+class GatewayDataPlaneCompatibilityError(DomainValidationError):
     """The selected data planes cannot serve this gateway kind."""
 
 

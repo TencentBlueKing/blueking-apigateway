@@ -35,8 +35,8 @@ from apigateway.biz.permission import (
     GatewayPermissionDimensionManager,
     PermissionDimensionManager,
     ResourcePermissionDimensionManager,
-    SystemManagedAppPermissionError,
 )
+from apigateway.biz.permission.permission import SystemManagedAppPermissionError
 from apigateway.common.error_codes import APIError
 from apigateway.core.models import Resource
 

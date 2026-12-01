@@ -22,10 +22,11 @@ from django.conf import settings
 
 from apigateway.apps.data_plane.constants import BkPluginsDataPlaneGrayStageEnum
 from apigateway.apps.data_plane.models import DataPlane
+from apigateway.common.exceptions import DomainValidationError
 from apigateway.core.constants import PLUGIN_GATEWAY_PREFIX
 
 
-class DataPlanesNotFoundError(Exception):
+class DataPlanesNotFoundError(DomainValidationError):
     """One or more requested data planes do not exist."""
 
 
