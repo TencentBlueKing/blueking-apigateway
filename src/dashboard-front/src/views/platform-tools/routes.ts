@@ -48,6 +48,9 @@ const routes: RouteRecordRaw[] = [
       title: t('CLI 工具'),
       matchRoute: 'PlatformToolsCLI',
       topMenu: 'PlatformTools',
+      featureFlags: ['ENABLE_BK_CLI'],
+      // 平台工具的 CLI 保持原有行为：开关关闭时按不存在处理，不跳到 MCP 市场
+      featureFlagFallback: 'NotFound',
     },
   },
   {

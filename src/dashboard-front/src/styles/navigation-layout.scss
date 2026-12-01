@@ -1,0 +1,103 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+ * Copyright (C) Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+// 左侧导航 + 内容区各布局的公共样式，在 .navigation-main 内引入
+@mixin navigation-main-base($hide-navigation-title: true) {
+  height: calc(100vh - 52px);
+
+  :deep(.navigation-nav) {
+
+    .nav-slider {
+      background: #fff !important;
+      border-right: 1px solid #dcdee5 !important;
+
+      @if $hide-navigation-title {
+
+        .bk-navigation-title {
+          display: none !important;
+        }
+      }
+
+      .nav-slider-list {
+        border-top: 1px solid #f0f1f5;
+      }
+    }
+
+    .footer-icon {
+
+      &.is-left {
+        color: #63656e;
+
+        &:hover {
+          color: #63656e;
+          cursor: pointer;
+          background: linear-gradient(270deg, #dee0ea, #eaecf2);
+        }
+      }
+    }
+
+    .bk-menu {
+      background: #fff !important;
+
+      .bk-menu-item {
+        margin: 0;
+        color: #4d4f56;
+
+        .item-icon {
+          color: #979ba5;
+        }
+
+        &:hover {
+          background: #f0f1f5;
+        }
+
+        &.is-active {
+          color: #3a84ff;
+          background: #e1ecff;
+
+          .item-icon {
+            color: inherit;
+          }
+        }
+      }
+    }
+
+    .bk-menu-submenu.is-opened {
+      background: #fff !important;
+    }
+  }
+
+  :deep(.navigation-container) {
+
+    .container-header {
+      height: 0 !important;
+      flex-basis: 0 !important;
+      border-bottom: 0;
+    }
+  }
+}
+
+// 内容区外层的公共样式，在 .navigation-main-content 内引入
+@mixin navigation-content-view {
+
+  .content-view {
+    height: 100%;
+    overflow: hidden;
+    font-size: 14px;
+  }
+}
