@@ -22,8 +22,7 @@ from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
-from apigateway.apis.backend_config import validate_ai_backend_config
-from apigateway.apis.stage import upsert_stage_backend_configs
+from apigateway.apis.validate import validate_ai_backend_config
 from apigateway.apis.validators import (
     MaxCountPerGatewayValidator,
     ProgrammableGatewayStageNameValidator,
@@ -415,7 +414,12 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. create backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        upsert_stage_backend_configs(instance, validated_data, username)
+        StageSyncHandler.sync_backend_configs(
+            stage=instance,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
+            username=username,
+        )
 
         # 4. sync stage plugin
         StageSyncHandler.sync_plugin_configs(
@@ -469,7 +473,12 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. update backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        upsert_stage_backend_configs(instance, validated_data, username)
+        StageSyncHandler.sync_backend_configs(
+            stage=instance,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
+            username=username,
+        )
 
         # 4. sync stage plugin
         StageSyncHandler.sync_plugin_configs(

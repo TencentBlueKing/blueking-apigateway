@@ -16,7 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from django.utils.translation import gettext as _
 from pydantic import TypeAdapter
@@ -32,8 +32,27 @@ from apigateway.core.constants import BackendKindEnum, BackendTypeEnum, LoadBala
 from apigateway.core.models import Backend, BackendConfig
 from apigateway.service.plugin import PluginConfigYamlValidator
 
+if TYPE_CHECKING:
+    from apigateway.core.models import Stage
+
 
 class StageSyncHandler:
+    @staticmethod
+    def sync_backend_configs(
+        *,
+        stage: Stage,
+        backends: list[dict[str, Any]],
+        ai_backends: list[dict[str, Any]],
+        username: str,
+    ) -> None:
+        for items, kind in ((backends, BackendKindEnum.STANDARD.value), (ai_backends, BackendKindEnum.AI.value)):
+            StageSyncHandler.upsert_backend_configs(
+                stage=stage,
+                backend_items=items,
+                kind=kind,
+                username=username,
+            )
+
     @staticmethod
     def upsert_backend_configs(*, stage, backend_items, kind: str, username: str) -> None:
         field = "ai_backends" if kind == BackendKindEnum.AI.value else "backends"
