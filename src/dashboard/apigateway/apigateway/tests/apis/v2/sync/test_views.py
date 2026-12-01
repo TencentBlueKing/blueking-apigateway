@@ -1236,7 +1236,7 @@ class TestSyncApi:
         release_to_stages = mocker.patch("apigateway.apis.v2.sync.views.ReleaseHandler.release_to_stages")
         release_to_stages.return_value = (True, "")
         mocker.patch(
-            "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ.to_internal_value",
+            "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ.validate",
             return_value={
                 "gateway": fake_gateway,
                 "stage_ids": [stage_2.id, stage_1.id],

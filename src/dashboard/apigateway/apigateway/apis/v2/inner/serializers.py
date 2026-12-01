@@ -31,6 +31,7 @@ from apigateway.apis.v2.validators import (
     validate_comma_separated_names,
     validate_output_fields,
 )
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     OFFICIAL_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
@@ -50,7 +51,6 @@ from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, GatewayStatusEnum, convert_gateway_kind_to_name

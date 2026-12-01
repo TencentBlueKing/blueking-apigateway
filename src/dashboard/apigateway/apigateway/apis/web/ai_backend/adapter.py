@@ -5,7 +5,7 @@ from django.utils.translation import gettext as _
 from pydantic import ValidationError as PydanticValidationError
 from rest_framework import serializers
 
-from apigateway.apis.backend_config import pydantic_to_drf_validation_error, validate_ai_backend_config
+from apigateway.apis.validate import pydantic_to_drf_validation_error, validate_ai_backend_config
 from apigateway.core.ai_backend import get_ai_backend_provider_config
 from apigateway.core.backend_config import (
     AI_BACKUP_PRIORITY,

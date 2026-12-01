@@ -339,3 +339,35 @@ export const RESOURCE_TYPE_LIST = [
     description: t('固定 POST，引用一个模型服务，暴露 OpenAI 兼容的 chat/completions'),
   },
 ];
+
+// MCP市场 来源选项卡
+export const MCP_MARKET_SOURCE_TAB_LIST = [
+  {
+    label: t('全部'),
+    id: 'all',
+  },
+  {
+    label: t('官方'),
+    id: 'Official',
+  },
+  {
+    label: t('精选'),
+    id: 'Featured',
+  },
+];
+
+// Skill市场 来源选项卡
+export const SKILL_MARKET_SOURCE_TAB_LIST = [
+  {
+    id: 'all' as const,
+    label: t('全部'),
+  },
+  {
+    id: 'platform' as const,
+    label: t('平台内置'),
+  },
+  {
+    id: 'gateway' as const,
+    label: t('网关'),
+  },
+];
