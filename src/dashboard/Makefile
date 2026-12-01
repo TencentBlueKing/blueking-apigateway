@@ -20,9 +20,16 @@ lint:
 .PHONY: lint-check
 lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
+	$(MAKE) lint-mcp-permission-display-names
 	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT) || (echo "openapi check fail"; exit 1)
+
+.PHONY: lint-mcp-permission-display-names
+lint-mcp-permission-display-names:
+	ruff check --config=ruff-mcp-permission-display-names.toml --force-exclude \
+		apigateway/apigateway/apis/v2/inner/mcp_permission_serializers.py \
+		apigateway/apigateway/apis/web/mcp_server/permission_export_serializers.py
 
 
 

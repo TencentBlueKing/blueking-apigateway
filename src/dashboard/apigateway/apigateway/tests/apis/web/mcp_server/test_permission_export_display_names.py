@@ -4,7 +4,7 @@ from io import StringIO
 import pytest
 from django_dynamic_fixture import G
 
-from apigateway.apis.web.mcp_server.serializers import GatewayMCPServerAppPermissionExportOutputSLZ
+from apigateway.apis.web.mcp_server.permission_export_serializers import GatewayMCPServerAppPermissionExportOutputSLZ
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 
 
@@ -135,6 +135,9 @@ def test_export_output_only_consumes_prepared_data(fake_mcp_server, mocker, prep
     display_names = {permission.id: {"applied_by": "Updater", "handled_by": ["Creator"]}} if prepared else {}
     serializer = GatewayMCPServerAppPermissionExportOutputSLZ(
         permission, context={"permission_display_names": display_names}
+    )
+    assert serializer.Meta.ref_name == (
+        "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
     )
     assert serializer.data["applied_by"] == ("Updater" if prepared else "updater")
     assert serializer.data["handled_by"] == ("Creator" if prepared else "creator")

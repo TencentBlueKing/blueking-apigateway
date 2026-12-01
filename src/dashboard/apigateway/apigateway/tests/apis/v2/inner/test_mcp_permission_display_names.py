@@ -129,6 +129,9 @@ def test_nested_output_only_consumes_prepared_data(fake_mcp_server, mocker, prep
         {"mcp_server": fake_mcp_server, "record": {"id": 1, "applied_by": "applicant", "handled_by": ["b", "a", "b"]}},
         context={"permission_display_names": display_names},
     )
+    assert serializer.fields["record"].Meta.ref_name == (
+        "apigateway.apis.v2.inner.serializers.MCPServerAppPermissionRecordBaseSLZ"
+    )
     assert serializer.data["record"]["applied_by"] == ("Applicant" if prepared else "applicant")
     assert serializer.data["record"]["handled_by"] == (["B", "A", "B"] if prepared else ["b", "a", "b"])
     tenant_query.assert_not_called()
