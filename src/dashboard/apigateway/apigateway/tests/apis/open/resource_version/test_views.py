@@ -131,7 +131,7 @@ class TestResourceVersionReleaseApi:
         )
         release_to_stages.return_value = (True, "")
         mocker.patch(
-            "apigateway.apis.open.resource_version.serializers.ReleaseV1InputSLZ.to_internal_value",
+            "apigateway.apis.open.resource_version.serializers.ReleaseV1InputSLZ.validate",
             return_value={
                 "gateway": fake_gateway,
                 "stage_ids": [stage_2.id, stage_1.id],

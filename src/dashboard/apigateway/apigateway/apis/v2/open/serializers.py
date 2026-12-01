@@ -23,6 +23,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
@@ -41,7 +42,6 @@ from apigateway.biz.constants import BK_USERNAME_PATTERN
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
 from apigateway.core.models import Resource

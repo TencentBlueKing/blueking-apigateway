@@ -65,6 +65,7 @@ from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.doc_link import get_doc_link
 from apigateway.common.error_codes import error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.components import bkaidev
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
@@ -140,6 +141,15 @@ class MCPServerHandler:
                 _("环境已下架或者未发布，请先发布资源到该环境，再更新 MCPServer。"), replace=True
             )
         return get_standard_resource_names_set(release.resource_version.id)
+
+    @staticmethod
+    def validate_resource_names(resource_names: list[str], valid_names: set[str]) -> None:
+        """检查资源是否全部有效"""
+        for name in resource_names:
+            if name not in valid_names:
+                raise RequestValidationError(
+                    _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
+                )
 
     @staticmethod
     def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:

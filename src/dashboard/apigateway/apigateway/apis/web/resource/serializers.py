@@ -26,6 +26,7 @@ from pydantic import ValidationError as PydanticValidationError
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
+from apigateway.apis.validators import MaxCountPerGatewayValidator
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apis.web.mcp_server.serializers import MCPServerBaseSLZ
 from apigateway.apis.web.release.serializers import ReleaseStageSLZ
@@ -39,7 +40,6 @@ from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayLabelHandler
 from apigateway.biz.openapi import ResourceImportChangeTypeEnum
 from apigateway.biz.resource import ResourceAuthConfig, ResourceAuthFilterType, ResourceHandler
-from apigateway.biz.validators import MaxCountPerGatewayValidator
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.common.gateway_limits import get_max_resource_count
