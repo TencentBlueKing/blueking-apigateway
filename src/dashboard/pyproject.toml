@@ -253,8 +253,6 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# This module owns the shared stage publication lock settings.
-"apigateway/apigateway/utils/stage_publish_lock.py" = ["TID251"]
 # Exception logging is delegated from the caller's exception handler.
 "apigateway/apigateway/common/exception_handler.py" = ["LOG004"]
 "apigateway/apigateway/utils/procedure_logger.py" = ["LOG004"]

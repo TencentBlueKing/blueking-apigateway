@@ -25,5 +25,6 @@ def stage_publish_lock(gateway_id: int, stage_id: int) -> Lock:
     return Lock(
         f"{gateway_id}_{stage_id}",
         timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-        try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
+        # Only the shared factory may read the publish-lock retry setting directly.
+        try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,  # noqa: TID251
     )
