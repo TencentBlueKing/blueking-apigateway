@@ -31,7 +31,10 @@
   variables and define defaults in `apigateway/conf/` during settings
   initialization. The `api-settings-only` import contract forbids API modules
   from directly importing `apigateway.common.env` or `environ`; indirect imports
-  through lower layers remain allowed.
+  through lower layers remain allowed. Ruff `TID251` also forbids `os.getenv`
+  and `os.environ` in API Python files, including aliased imports and access.
+  Both checks run through `uv run make lint-check` using `pyproject.toml`;
+  configuration files remain outside the Ruff environment ban.
 
 The temporary `ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT` setting defaults to
 `False`. Only requests authenticated as `bk_aidev` with this setting enabled
