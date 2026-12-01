@@ -232,7 +232,7 @@
           placement="right"
           :border="false"
           :initial-divide="isShowConfig ? divideRatio : 0"
-          :class="isShowConfig ? 'gap-16px' : ''"
+          :class="isShowConfig ? 'w-full gap-16px' : ''"
         >
           <template
             v-if="isShowConfig"
@@ -342,8 +342,8 @@
 
     <ApplyPermissionDialog
       v-model:is-show="isShowApplyPermissionDialog"
-      :submit-permission="submitPermissionApply"
-      :get-success-message="getPermissionApplySuccessMessage"
+      :mcp-id="Number(mcpId)"
+      :mcp-name="mcpDetails?.title ?? ''"
     />
   </div>
 </template>
@@ -353,24 +353,17 @@ import { copy } from '@/utils';
 import { useMcpConfigDivideRatio } from '@/hooks';
 import { useFeatureFlag } from '@/stores';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import {
-  getMarketplaceServerConfigs,
-  getMcpServerDetails,
-  marketplacePermissionApply,
-} from '@/services/source/mcp-marketplace';
+import { getMarketplaceServerConfigs, getMcpServerDetails } from '@/services/source/mcp-marketplace';
 import type { IMCPMarketCategory } from '@/types/mcp-marketplace';
 import type { IMCPAIConfig } from '@/types/mcp-server';
 import type { getServer } from '@/services/source/gateway/mcp-server/server';
-import type {
-  IMCPServerRetrieveOutput,
-  IMarketplacePermissionApplyOutput,
-} from '@/services/types/mcp-marketplace.ts';
+import type { IMCPServerRetrieveOutput } from '@/services/types/mcp-marketplace.ts';
 import ServerTools from '@/views/mcp-server/components/ServerTools.vue';
 import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
-import Guideline from './components/GuideLine.vue';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
-import DefaultMdGuideSlider from '@/views/mcp-market/components/DefaultMdGuideSlider.vue';
-import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
+import DefaultMdGuideSlider from '@/views/agent/mcp-market/components/DefaultMdGuideSlider.vue';
+import ApplyPermissionDialog from '@/views/agent/mcp-market/components/ApplyPermissionDialog.vue';
+import Guideline from '@/views/agent/mcp-market/components/GuideLine.vue';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import McpAccessConfig from '@/components/mcp/mcp-access-config/Index.vue';
 
@@ -388,21 +381,7 @@ const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
 const featureFlagStore = useFeatureFlag();
-const { divideRatio } = useMcpConfigDivideRatio([
-  {
-    maxWidth: 1440,
-    divide: '40%',
-  },
-  {
-    minWidth: 1440,
-    maxWidth: 1919,
-    divide: '34%',
-  },
-  {
-    minWidth: 1920,
-    divide: '30%',
-  },
-]);
+const { divideRatio } = useMcpConfigDivideRatio();
 
 const active = ref('tools');
 const toolsCount = ref(0);
@@ -465,25 +444,6 @@ const handleApplyPermission = () => {
   isShowApplyPermissionDialog.value = true;
 };
 
-// 提交 MCP 权限申请，返回 ITSM 单据地址
-const submitPermissionApply = async (bkAppCode: string) => {
-  const res = await marketplacePermissionApply(Number(mcpId.value), {
-    reason: t('申请权限'),
-    bk_app_code: bkAppCode,
-  });
-  const [applyResult] = res as unknown as IMarketplacePermissionApplyOutput[];
-  return applyResult?.itsm_ticket_url ?? '';
-};
-
-// 申请成功提示文案
-const getPermissionApplySuccessMessage = (appName: string) => t(
-  '申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。',
-  {
-    name: appName,
-    mcp: mcpDetails.value?.title ?? '',
-  },
-);
-
 const handleMouseenter = (e: MouseEvent, row?: IMarketplaceDetailsWithOverflow) => {
   const cell = (e.target as HTMLElement | null)?.closest('.truncate') as HTMLElement | null;
   if (cell && row) {
@@ -532,14 +492,13 @@ watch(
   }
 
   .main {
-    max-width: 1920px;
-    padding: 0 80px;
+    padding: 0 24px;
     margin: 24px auto;
     background-color: #f5f7fa;
     box-sizing: border-box;
 
     .base-info {
-      padding: 16px 16px 7px 16px;
+      padding: 16px 16px 7px;
       margin-bottom: 16px;
       background-color: #fff;
       border-radius: 2px;
@@ -587,9 +546,9 @@ watch(
           }
 
           .value {
+            min-width: 0;
             padding: 9px 0;
             line-height: 22px;
-            min-width: 0;
 
             .icon {
               color: #3a84ff;
@@ -643,7 +602,7 @@ watch(
 
       :deep(.bk-tab-content) {
         padding: 0;
-        background-color: #ffffff;
+        background-color: #fff;
 
         .panel-content {
           height: 100%;
@@ -678,7 +637,6 @@ watch(
         }
 
         :deep(>.bk-resize-layout-main) {
-          width: 62.5% !important;
           box-shadow: 0 2px 4px 0 #1919290d;
         }
       }
@@ -686,19 +644,19 @@ watch(
   }
 
   :deep(.external-oauth-tag) {
+    position: relative;
     width: 18px;
     height: 18px;
-    position: relative;
     font-size: 0;
     line-height: 1;
-    flex-shrink: 0;
     border-radius: 2px;
     box-sizing: border-box;
+    flex-shrink: 0;
 
     .apigateway-icon {
       position: absolute;
-      left: 50%;
       top: 50%;
+      left: 50%;
       transform: translate(-50%, -50%);
     }
   }

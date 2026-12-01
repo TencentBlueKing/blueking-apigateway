@@ -872,3 +872,6 @@ url("fonts/iconcool.eot?#iefix") format("embedded-opentype");
 .icon-ag-plugin-response-rewrite:before {
 	content: "\e27b";
 }
+.icon-ag-skill-shichang:before {
+	content: "\e289";
+}
