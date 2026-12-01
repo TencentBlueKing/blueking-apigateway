@@ -56,10 +56,15 @@ class TestParseOpenApiDetail:
     @pytest.mark.parametrize(
         "payload",
         [
-            DETAIL,
             {"data": DETAIL},
             {"ok": True, "status": 200, "data": {"data": DETAIL}},
-            {"result": True, "data": DETAIL},
+            {
+                "status_code": 200,
+                "request_id": "r",
+                "trace_id": "t",
+                "x_request_id": "x",
+                "response_body": {"data": DETAIL},
+            },
         ],
     )
     def test_unwrap(self, payload):
@@ -69,20 +74,25 @@ class TestParseOpenApiDetail:
         assert schema == SCHEMA
         assert schema is not SCHEMA
 
-    def test_empty_description_and_schema(self):
-        meta, schema = parse_open_api_detail({**DETAIL, "description": None, "schema": None})
+    def test_null_description(self):
+        meta, _ = parse_open_api_detail({"data": {**DETAIL, "description": None}})
 
         assert meta.description == ""
-        assert schema == {}
 
     @pytest.mark.parametrize(
         "payload, message",
         [
             ({"ok": False, "status": 404, "data": {"error": {"message": "资源【x】不存在"}}}, "资源【x】不存在"),
-            ({"ok": True, "data": {"result": False, "message": "无权限"}}, "无权限"),
-            ({"ok": False, "data": "Bad Gateway"}, "接口返回失败"),
-            ({"ok": True, "data": {"data": {"name": "x"}}}, "不是资源详情接口的返回：缺少 name、method"),
-            ({"data": {"data": {"data": {"data": DETAIL}}}}, "不是资源详情接口的返回：缺少 name、method"),
+            (
+                {
+                    "ok": False,
+                    "status": 403,
+                    "data": {"code": 1640301, "data": None, "message": "App has no permission"},
+                },
+                "App has no permission",
+            ),
+            ({"status_code": 404, "response_body": {"error": {"message": "资源【x】不存在"}}}, "资源【x】不存在"),
+            ({"error": {"code": "NOT_FOUND", "message": "资源【x】不存在"}}, "资源【x】不存在"),
         ],
     )
     def test_errors(self, payload, message):
@@ -92,14 +102,26 @@ class TestParseOpenApiDetail:
         assert str(err.value) == message
 
 
-def _operation(name, **extension):
+def _operation(name, is_public=True, app_verified=True, **extension):
     return {
         "operationId": name,
         "description": f"{name} 描述",
         "tags": ["label"],
         **SCHEMA,
         "responses": {"default": {"description": ""}},
-        "x-bk-apigateway-resource": {"isPublic": True, "backend": {"name": "default"}, **extension},
+        "x-bk-apigateway-resource": {
+            "isPublic": is_public,
+            "allowApplyPermission": True,
+            "backend": {"name": "default"},
+            "authConfig": {
+                "userVerifiedRequired": False,
+                "appVerifiedRequired": app_verified,
+                "resourcePermissionRequired": app_verified,
+                "oauth2PublicClientEnabled": False,
+                "oauth2PersonalClientEnabled": False,
+            },
+            **extension,
+        },
     }
 
 
@@ -109,17 +131,9 @@ class TestParseOpenapiDocument:
             "openapi": "3.0.1",
             "paths": {
                 "/tasks/": {
-                    "parameters": [],
-                    "get": _operation(
-                        "list_tasks",
-                        authConfig={"appVerifiedRequired": True, "userVerifiedRequired": False},
-                    ),
+                    "get": _operation("list_tasks"),
                     "x-bk-apigateway-method-any": _operation(
-                        "any_tasks",
-                        isPublic=False,
-                        kind="ai",
-                        noneSchema=True,
-                        authConfig={"appVerifiedRequired": False, "resourcePermissionRequired": True},
+                        "any_tasks", is_public=False, app_verified=False, kind="ai", noneSchema=True
                     ),
                 },
             },
@@ -142,22 +156,5 @@ class TestParseOpenapiDocument:
 
         meta, schema = definitions["any_tasks"]
         assert (meta.method, meta.is_public, meta.kind) == ("ANY", False, "ai")
-        assert (meta.verified_app_required, meta.verified_user_required, meta.resource_perm_required) == (
-            False,
-            True,
-            False,
-        )
+        assert (meta.verified_app_required, meta.resource_perm_required) == (False, False)
         assert schema["none_schema"] is True
-
-    @pytest.mark.parametrize(
-        "document, message",
-        [
-            ({"openapi": "3.0.1"}, "不是 OpenAPI 文档：缺少 paths"),
-            ({"paths": {"/a/": {"post": {"description": "x"}}}}, "POST /a/ 没有 operationId，不是网关导出的资源版本"),
-        ],
-    )
-    def test_errors(self, document, message):
-        with pytest.raises(ResourceSourceError) as err:
-            parse_openapi_document(document)
-
-        assert str(err.value) == message

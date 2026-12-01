@@ -32,13 +32,18 @@ from apigateway.biz.skill.package import build_skill_package_files
 from apigateway.biz.skill.uploader import check_skill_package
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import DECLARATIONS_DIR, EXPECTED_DIR, release_fixture_gateway
-from apigateway.tests.biz.skill.resource_sources import export_released_openapi, open_api_detail_output
+from apigateway.tests.biz.skill.resource_sources import (
+    export_released_openapi,
+    mcp_detail_output,
+    open_api_detail_output,
+)
 
 pytestmark = pytest.mark.django_db
 
 CREATOR_NAME = "bk-apigateway-skill-creator"
 SHIPPED_NAMES = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))
-SOURCES = ["detail", "export"]
+SOURCES = ["detail", "mcp", "export"]
+DETAIL_OUTPUTS = {"detail": open_api_detail_output, "mcp": mcp_detail_output}
 
 
 @pytest.fixture
@@ -57,19 +62,20 @@ def creator_dir(tmp_path, settings):
 
 @pytest.fixture
 def resource_files(resources_data, tmp_path, request_factory, request_to_view):
-    """发布 fixture 的网关，按两种来源写资源定义：{(来源, 网关): 路径}"""
+    """发布 fixture 的网关，按三种来源写资源定义：{(来源, 网关): 路径}"""
     files = {}
     for gateway in sorted({item["gateway"] for item in resources_data["resources"]}):
         resources = release_fixture_gateway(resources_data, gateway)
-        detail_dir = tmp_path / "resources" / "detail" / gateway
-        detail_dir.mkdir(parents=True)
-        for item in resources:
-            output = open_api_detail_output(request_factory, request_to_view, gateway, item["stage"], item["resource"])
-            (detail_dir / f"{item['resource']}.json").write_text(json.dumps(output, ensure_ascii=False))
+        for source, detail_output in DETAIL_OUTPUTS.items():
+            detail_dir = tmp_path / "resources" / source / gateway
+            detail_dir.mkdir(parents=True)
+            for item in resources:
+                output = detail_output(request_factory, request_to_view, gateway, item["stage"], item["resource"])
+                (detail_dir / f"{item['resource']}.json").write_text(json.dumps(output, ensure_ascii=False))
+            files[(source, gateway)] = detail_dir
         export_file = tmp_path / "resources" / "export" / f"{gateway}.yaml"
         export_file.parent.mkdir(parents=True, exist_ok=True)
         export_file.write_text(export_released_openapi(gateway, "yaml"), encoding="utf-8")
-        files[("detail", gateway)] = detail_dir
         files[("export", gateway)] = export_file
     return files
 
@@ -145,8 +151,8 @@ def test_render_golden_and_upload(creator_dir, resource_files, work_dir, source)
     )
 
     assert process.returncode == 0, process.stdout + process.stderr
-    preview = work_dir / f"{name}-preview"
-    _, frontmatter_text, body = (preview / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
+    skill_dir = work_dir / name
+    _, frontmatter_text, body = (skill_dir / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)
     frontmatter = yaml.safe_load(frontmatter_text)
     assert frontmatter["name"] == name
     assert frontmatter["metadata"]["author"] == "tester"
@@ -154,22 +160,26 @@ def test_render_golden_and_upload(creator_dir, resource_files, work_dir, source)
     # 同下载的包：frontmatter 和正文之间空一行
     assert body == "\n" + (EXPECTED_DIR / f"{name}.md").read_text(encoding="utf-8")
     for reference in ("how-to-call-apis.md", "permissions.md"):
-        assert (preview / "references" / reference).read_text(encoding="utf-8") == (
+        assert (skill_dir / "references" / reference).read_text(encoding="utf-8") == (
             creator_dir / "assets" / "references" / reference
         ).read_text(encoding="utf-8")
 
+    package = f"g_{gateway}_{name}-{data['version']}-with-declaration.zip"
     zip_process = subprocess.run(
-        [sys.executable, "-m", "zipfile", "-c", f"{name}.zip", f"{name}/"],
+        [sys.executable, "-m", "zipfile", "-c", package, f"{name}/"],
         cwd=work_dir,
         capture_output=True,
         text=True,
         check=False,
     )
     assert zip_process.returncode == 0, zip_process.stderr
-    with (work_dir / f"{name}.zip").open("rb") as fileobj:
+    with (work_dir / package).open("rb") as fileobj:
         result = check_skill_package(Gateway.objects.get(name=gateway), fileobj)
     assert result.errors == []
-    assert result.warnings == []
+    assert [item.message for item in result.warnings] == [
+        f"只导入 declaration.yaml，以下文件不导入：{name}/SKILL.md、"
+        f"{name}/references/how-to-call-apis.md、{name}/references/permissions.md"
+    ]
 
 
 @pytest.mark.parametrize("source", SOURCES)
@@ -211,21 +221,3 @@ def test_bad_resource_file(creator_dir, work_dir):
 
         assert process.returncode == 2
         assert f"error: {bad}: 资源【x】不存在" in process.stderr
-
-
-def test_render_refuses_skill_dir(creator_dir, resource_files, work_dir):
-    declaration, data = _put_declaration(work_dir, DECLARATIONS_DIR / "job-plan-run-and-log.yaml")
-
-    process = _run(
-        creator_dir,
-        "render.py",
-        declaration,
-        "--resources",
-        resource_files[("export", _first_gateway(data))],
-        "--out",
-        declaration.parent,
-        cwd=work_dir,
-    )
-
-    assert process.returncode == 2
-    assert not (declaration.parent / "SKILL.md").exists()

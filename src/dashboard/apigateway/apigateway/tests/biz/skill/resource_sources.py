@@ -30,19 +30,42 @@ from apigateway.tests.utils.testing import get_response_json
 OPEN_API_DETAIL_VIEW = "openapi.v2.open.gateway.resources.detail"
 
 
-def open_api_detail_output(
+def _call_open_api_detail(
     request_factory, request_to_view: Callable, gateway_name: str, stage_name: str, resource_name: str
-) -> Dict[str, Any]:
-    """调开放接口「获取网关资源详情」，按 bk-cli api 的输出包一层：{"ok", "status", "data": 网关响应}"""
+):
+    """调开放接口「获取网关资源详情」，返回 HTTP 响应"""
     request = request_factory.get("", data={"stage_name": stage_name})
     request.gateway = Gateway.objects.get(name=gateway_name)
     request.app = mock.MagicMock(app_code="test")
-    response = request_to_view(
+    return request_to_view(
         request,
         view_name=OPEN_API_DETAIL_VIEW,
         path_params={"gateway_name": gateway_name, "resource_name": resource_name},
     )
+
+
+def open_api_detail_output(
+    request_factory, request_to_view: Callable, gateway_name: str, stage_name: str, resource_name: str
+) -> Dict[str, Any]:
+    """调开放接口「获取网关资源详情」，按 bk-cli api 的输出包一层：{"ok", "status", "data": 网关响应}"""
+    response = _call_open_api_detail(request_factory, request_to_view, gateway_name, stage_name, resource_name)
     return {"ok": response.status_code == 200, "status": response.status_code, "data": get_response_json(response)}
+
+
+def mcp_detail_output(
+    request_factory, request_to_view: Callable, gateway_name: str, stage_name: str, resource_name: str
+) -> Dict[str, Any]:
+    """调开放接口「获取网关资源详情」，按 mcp-proxy 工具结果的外层包一层：
+    {"status_code", "request_id", "trace_id", "x_request_id", "response_body": 网关响应}
+    """
+    response = _call_open_api_detail(request_factory, request_to_view, gateway_name, stage_name, resource_name)
+    return {
+        "status_code": response.status_code,
+        "request_id": "request-id",
+        "trace_id": "trace-id",
+        "x_request_id": "x-request-id",
+        "response_body": get_response_json(response),
+    }
 
 
 def export_released_openapi(gateway_name: str, file_type: str) -> str:

@@ -19,14 +19,14 @@
 # requires-python = ">=3.14"
 # dependencies = ["pyyaml>=6", "pydantic>=2", "jinja2>=3"]
 # ///
-"""校验通过后渲染网关 Skill 的 SKILL.md，连同 references/ 输出到预览目录，用于本地自测。
+"""校验通过后渲染网关 Skill 的 SKILL.md，连同 references/ 写到声明所在目录，用于自测，也可以直接使用。
 
 用法：
     uv run scripts/render.py <name>/declaration.yaml --resources <资源定义文件或目录> [...]
-        [--out <预览目录>] [--author <作者>] [--gateway <网关名>]
+        [--out <输出目录>] [--author <作者>] [--gateway <网关名>]
 
-预览目录默认是声明所在目录旁边的 <name>-preview/，里面是 SKILL.md 和 references/，结构同网关下载的包。
-上传时网关会按声明重新渲染，预览只用于自测，不要放进上传的 ZIP。
+写完后 <name>/ 下是 declaration.yaml、SKILL.md 和 references/，结构同网关下载的带声明的包，整个目录打成上传的 ZIP。
+上传时网关只导入 declaration.yaml，按声明重新渲染 SKILL.md；其他文件不导入，页面给一条 warning。
 """
 
 import argparse
@@ -49,7 +49,7 @@ REFERENCES_DIR = SKILL_ROOT / "assets" / "references"
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="渲染网关 Skill 的 SKILL.md 到预览目录")
+    parser = argparse.ArgumentParser(description="渲染网关 Skill 的 SKILL.md 到声明所在目录")
     parser.add_argument("declaration", type=Path, help="<name>/declaration.yaml")
     parser.add_argument(
         "--resources",
@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="资源定义：bk-cli 读到的资源详情 JSON，或资源版本导出的 OpenAPI 文件；可以是目录",
     )
-    parser.add_argument("--out", type=Path, help="预览目录，默认为声明所在目录旁边的 <name>-preview/")
+    parser.add_argument("--out", type=Path, help="输出目录，默认为声明所在目录 <name>/")
     parser.add_argument("--author", help="frontmatter 的 metadata.author，默认取本机用户名")
     parser.add_argument("--gateway", help="要上传到的网关名，默认取第一个步骤的网关")
     return parser
@@ -67,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _default_author() -> str:
     try:
         return getpass.getuser()
-    except Exception:  # noqa: BLE001
+    except OSError:
         return "local"
 
 
@@ -89,11 +89,7 @@ def main(argv=None) -> int:
         print(f"{len(result.errors)} error(s), not rendered")
         return 1
 
-    skill_dir = args.declaration.resolve().parent
-    out = args.out or skill_dir.parent / f"{declaration.name}-preview"
-    if out.resolve() == skill_dir:
-        print("error: --out 不能是声明所在目录，预览文件不能进上传的 ZIP", file=sys.stderr)
-        return 2
+    out = args.out or args.declaration.resolve().parent
     frontmatter = render_frontmatter(
         name=declaration.name,
         description=declaration.description,

@@ -30,10 +30,40 @@ from apigateway.tests.biz.skill.static_provider import fixture_resource_schema, 
 
 
 def _detail(name, description=""):
-    return {
-        "ok": True,
-        "data": {"data": {"name": name, "method": "GET", "path": f"/{name}/", "description": description}},
+    auth_config = {
+        "user_verified_required": False,
+        "app_verified_required": True,
+        "resource_perm_required": True,
+        "oauth2_public_client_enabled": False,
+        "oauth2_personal_client_enabled": False,
     }
+    detail = {
+        "name": name,
+        "kind": "standard",
+        "description": description,
+        "method": "GET",
+        "path": f"/{name}/",
+        "is_public": True,
+        "schema": {},
+        "auth_config": auth_config,
+    }
+    return {"ok": True, "status": 200, "data": {"data": detail}}
+
+
+def _export(name):
+    auth_config = {
+        "userVerifiedRequired": False,
+        "appVerifiedRequired": True,
+        "resourcePermissionRequired": True,
+        "oauth2PublicClientEnabled": False,
+        "oauth2PersonalClientEnabled": False,
+    }
+    operation = {
+        "operationId": name,
+        "description": "",
+        "x-bk-apigateway-resource": {"isPublic": True, "authConfig": auth_config},
+    }
+    return {"openapi": "3.0.1", "paths": {"/x/": {"post": operation}}}
 
 
 @pytest.fixture
@@ -73,10 +103,7 @@ class TestLoadResourceDefinitions:
         (resources / "a.yaml").write_text(yaml.safe_dump(_detail("get_task", "a")), encoding="utf-8")
         (resources / "notes.txt").write_text("ignored", encoding="utf-8")
         export = tmp_path / "export.json"
-        export.write_text(
-            json.dumps({"paths": {"/x/": {"post": {"operationId": "create_task"}}}}),
-            encoding="utf-8",
-        )
+        export.write_text(json.dumps(_export("create_task")), encoding="utf-8")
 
         definitions = load_resource_definitions([resources, export])
 
@@ -87,7 +114,16 @@ class TestLoadResourceDefinitions:
     @pytest.mark.parametrize(
         "file_name, content, message",
         [
-            ("list.json", "[]", "顶层应为对象"),
+            (
+                "other.json",
+                json.dumps({"name": "get_task"}),
+                "不是资源详情接口的输出，也不是资源版本导出文件：缺少字段 'data'",
+            ),
+            (
+                "operation.json",
+                json.dumps({"paths": {"/x/": {"post": {"operationId": "create_task"}}}}),
+                "缺少字段 'x-bk-apigateway-resource'",
+            ),
             ("bad.json", "{", "JSONDecodeError: "),
             ("bad.yaml", "a: [", "Error: "),
             (

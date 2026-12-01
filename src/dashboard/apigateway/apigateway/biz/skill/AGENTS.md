@@ -26,7 +26,7 @@ the same checks and rendering as upload.
 | `generator/rules.py` | gateway Skill rules (one gateway, one Stage) and the missing-resource error text, shared by upload and the creator scripts |
 | `generator/frontmatter.py` | SKILL.md frontmatter rendering for download packages and the creator preview |
 | `generator/constants.py`, `generator/i18n.py` | pure constants (some are copies, see Constraints); `gettext` that falls back to the original text without configured Django |
-| `generator/sources.py` | the creator's two resource sources parsed into `(ResourceMeta, schema)`: the open API resource detail and the resource version OpenAPI export |
+| `generator/sources.py` | the creator's two resource sources parsed into `(ResourceMeta, schema)`: the open API resource detail (bk-cli output, or the Context MCP tool result in the mcp-proxy envelope) and the resource version OpenAPI export |
 | `generator/local_check.py` | the creator's local check of `{name}/declaration.yaml` in upload precheck order |
 | `resource_loader.py` | `ReleasedResourceProvider`: resources from the Stage's current release in the database |
 | `bundle.py` | directory-type built-in Skill: `skill.yaml` manifest, `include`, collected files, file checks |
@@ -257,8 +257,8 @@ the diff; the rendered snippet must stay valid OpenAPI 3.1. Command output is
 covered by `tests/apps/skill/management/commands/test_sync_platform_skills.py`.
 
 Skill Creator: `test_resource_sources.py` checks that the open API resource
-detail and the resource version export (YAML and JSON) give the same
-`SkillResource` as the database. `test_skill_creator.py` installs the creator
+detail (as bk-cli and MCP output) and the resource version export (YAML and
+JSON) give the same `SkillResource` as the database. `test_skill_creator.py` installs the creator
 from its download package into a temp directory and runs its scripts in
 subprocesses: the shipped declarations, the golden, and a `python -m zipfile`
 package checked by `check_skill_package`. `generator/test_standalone.py` imports

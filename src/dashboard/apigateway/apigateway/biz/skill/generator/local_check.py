@@ -73,7 +73,7 @@ class CheckResult:
 def load_resource_definitions(paths: Iterable[Path]) -> Dict[str, ResourceDefinition]:
     """读资源定义文件，返回 {资源名: (ResourceMeta, schema)}；目录读其下的 .json、.yaml、.yml，按文件名顺序，同名资源后读的为准
 
-    每个文件是开放接口资源详情的返回（bk-cli retrieve_gateway_api_details 的输出），或「资源版本」页导出的 OpenAPI 文件。
+    每个文件是开放接口资源详情的返回（bk-cli 或 MCP 工具 retrieve_gateway_api_details 的输出），或「资源版本」页导出的 OpenAPI 文件。
 
     例如：[resources/]，其下 get_task.json、execute_task.json -> {"execute_task": ..., "get_task": ...}；
     [export.yaml] -> 文件里全部资源；文件不是两种格式之一 -> ResourceSourceError
@@ -98,15 +98,17 @@ def _load_resource_file(path: Path) -> Dict[str, ResourceDefinition]:
     try:
         text = path.read_text(encoding="utf-8")
         data: Any = json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
-        if not isinstance(data, dict):
-            raise ResourceSourceError(_("顶层应为对象"))
         if "paths" in data:
             return parse_openapi_document(data)
         meta, schema = parse_open_api_detail(data)
         return {meta.name: (meta, schema)}
-    except (OSError, ValueError, yaml.YAMLError, KeyError, ResourceSourceError) as err:
-        message = str(err) if isinstance(err, ResourceSourceError) else f"{type(err).__name__}: {err}"
+    except ResourceSourceError as err:
+        raise ResourceSourceError(f"{path}: {err}") from None
+    except KeyError as err:
+        message = _("不是资源详情接口的输出，也不是资源版本导出文件：缺少字段 {key}").format(key=err)
         raise ResourceSourceError(f"{path}: {message}") from None
+    except (OSError, ValueError, yaml.YAMLError) as err:
+        raise ResourceSourceError(f"{path}: {type(err).__name__}: {err}") from None
 
 
 def check_declaration(

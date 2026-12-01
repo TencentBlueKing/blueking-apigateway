@@ -18,11 +18,12 @@
 """Skill Creator 本地读到的资源定义 -> (ResourceMeta, OpenAPI schema)，交给 MappingResourceProvider。
 
 两种来源：
-- 开放接口「获取网关资源详情」（bk-cli retrieve_gateway_api_details）的返回：只有公开资源，
-  认证取网关实际生效的值，schema 和网关上传时读到的相同。
+- 开放接口「获取网关资源详情」的返回，由 bk-cli 或蓝鲸网关-Context MCP 的 retrieve_gateway_api_details 读取：
+  只有公开资源，认证取网关实际生效的值，schema 和网关上传时读到的相同。
 - 「资源版本」页导出的 OpenAPI 文件（YAML 或 JSON）：含非公开资源；认证取资源配置的原值，
   没写的项按导出的默认值（用户认证、资源权限默认开启），不考虑 skip_auth_verification。
 两者都不带环境是否禁用该资源，网关、环境是否启用也要以网关上传时的校验为准。
+两种格式都由网关的代码生成，字段按生成方的约定直接读取；缺字段说明文件不是这两种格式，抛 KeyError。
 """
 
 from __future__ import annotations
@@ -31,14 +32,12 @@ import copy
 from typing import Any, Dict, Mapping, Tuple
 
 from .constants import HTTP_METHOD_ANY
-from .i18n import gettext as _
 from .resource import ResourceMeta
 
 ResourceDefinition = Tuple[ResourceMeta, Dict[str, Any]]
 
 OPENAPI_METHOD_ANY_EXTENSION = "x-bk-apigateway-method-any"
 OPENAPI_RESOURCE_EXTENSION = "x-bk-apigateway-resource"
-_OPENAPI_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace", OPENAPI_METHOD_ANY_EXTENSION)
 # 导出时并进 operation 的 schema 键；其余键（operationId、tags、扩展字段等）不属于资源的 OpenAPI schema
 _OPENAPI_SCHEMA_KEYS = ("parameters", "requestBody", "responses")
 
@@ -48,7 +47,7 @@ class ResourceSourceError(Exception):
 
 
 def parse_open_api_detail(payload: Mapping[str, Any]) -> ResourceDefinition:
-    """开放接口资源详情的返回 -> (ResourceMeta, schema)；接受 bk-cli 的完整输出，或其中 data.data 这一层
+    """开放接口资源详情的返回 -> (ResourceMeta, schema)；接受 bk-cli 或 MCP 工具的完整输出，格式见 _unwrap_open_api_detail
 
     例如：
         {"ok": true, "data": {"data": {"name": "get_task", "method": "GET", ..., "auth_config": {...}}}}
@@ -56,52 +55,49 @@ def parse_open_api_detail(payload: Mapping[str, Any]) -> ResourceDefinition:
         {"ok": false, "data": {"error": {"message": "资源【x】不存在"}}} -> ResourceSourceError("资源【x】不存在")
     """
     detail = _unwrap_open_api_detail(payload)
-    auth = detail.get("auth_config") or {}
+    auth = detail["auth_config"]
     meta = ResourceMeta(
         name=detail["name"],
         method=detail["method"],
         path=detail["path"],
-        description=detail.get("description") or "",
-        is_public=bool(detail.get("is_public", True)),
-        kind=detail.get("kind") or "standard",
-        verified_app_required=bool(auth.get("app_verified_required", True)),
-        verified_user_required=bool(auth.get("user_verified_required", False)),
-        resource_perm_required=bool(auth.get("resource_perm_required", False)),
-        oauth2_public_client_enabled=bool(auth.get("oauth2_public_client_enabled", False)),
-        oauth2_personal_client_enabled=bool(auth.get("oauth2_personal_client_enabled", False)),
+        # 开放接口返回的 description 可能是 null
+        description=detail["description"] or "",
+        is_public=detail["is_public"],
+        kind=detail["kind"],
+        verified_app_required=auth["app_verified_required"],
+        verified_user_required=auth["user_verified_required"],
+        resource_perm_required=auth["resource_perm_required"],
+        oauth2_public_client_enabled=auth["oauth2_public_client_enabled"],
+        oauth2_personal_client_enabled=auth["oauth2_personal_client_enabled"],
     )
-    return meta, copy.deepcopy(detail.get("schema") or {})
+    return meta, copy.deepcopy(detail["schema"])
 
 
 def _unwrap_open_api_detail(payload: Mapping[str, Any]) -> Mapping[str, Any]:
-    """剥掉 bk-cli 输出和网关响应的外层，返回资源详情；返回的是失败结果时抛 ResourceSourceError
+    """剥掉工具输出和网关响应的外层，返回资源详情；返回的是失败结果时抛 ResourceSourceError
 
-    例如：{"ok": true, "data": {"data": {"name": ...}}} -> {"name": ...}；{"name": ...} -> 原样
+    三种格式：bk-cli 的 {"ok", "status", "data": 网关响应}；MCP 的 {"status_code", "request_id", ...,
+    "response_body": 网关响应}；网关响应本身 {"data": 详情}（MCP raw 模式）。
+    失败的网关响应：接口报错是 {"error": {"message", ...}}，网关自身报错（如没有接口权限）是 {"code", "message", ...}。
+
+    例如：
+        {"ok": true, "data": {"data": {"name": ...}}} -> {"name": ...}
+        {"status_code": 200, "response_body": {"data": {"name": ...}}} -> {"name": ...}
+        {"status_code": 404, "response_body": {"error": {"message": "资源【x】不存在"}}}
+            -> ResourceSourceError("资源【x】不存在")
+        {"ok": false, "status": 403, "data": {"code": 1640301, "message": "App has no permission ..."}}
+            -> ResourceSourceError("App has no permission ...")
     """
-    current: Any = payload
-    for _level in range(3):
-        if not isinstance(current, Mapping):
-            break
-        if current.get("ok") is False or current.get("result") is False:
-            raise ResourceSourceError(_error_message(current))
-        if "name" in current and "method" in current:
-            return current
-        current = current.get("data")
-    raise ResourceSourceError(_("不是资源详情接口的返回：缺少 name、method"))
+    if "ok" in payload:
+        succeeded, response = payload["ok"], payload["data"]
+    elif "status_code" in payload:
+        succeeded, response = 200 <= payload["status_code"] < 300, payload["response_body"]
+    else:
+        succeeded, response = "error" not in payload, payload
 
-
-def _error_message(payload: Mapping[str, Any]) -> str:
-    """失败结果里的错误信息
-
-    例如：{"ok": false, "data": {"error": {"code": "NOT_FOUND", "message": "资源【x】不存在"}}} -> "资源【x】不存在"
-    """
-    data = payload.get("data")
-    error = data.get("error") if isinstance(data, Mapping) else payload.get("error")
-    if isinstance(error, Mapping) and error.get("message"):
-        return str(error["message"])
-    if payload.get("message"):
-        return str(payload["message"])
-    return _("接口返回失败")
+    if not succeeded:
+        raise ResourceSourceError(response.get("error", response)["message"])
+    return response["data"]
 
 
 def parse_openapi_document(document: Mapping[str, Any]) -> Dict[str, ResourceDefinition]:
@@ -110,27 +106,13 @@ def parse_openapi_document(document: Mapping[str, Any]) -> Dict[str, ResourceDef
     导出时去掉的 none_schema 按扩展字段 noneSchema 还原；方法键 x-bk-apigateway-method-any 还原为 ANY。
 
     例如：paths["/tasks/{id}/"]["get"] 的 operationId 为 get_task -> {"get_task": (ResourceMeta(method="GET",
-        path="/tasks/{id}/", ...), {"parameters": [...], "responses": {...}})}；没有 paths -> ResourceSourceError
+        path="/tasks/{id}/", ...), {"parameters": [...], "responses": {...}})}
     """
-    paths = document.get("paths")
-    if not isinstance(paths, Mapping):
-        raise ResourceSourceError(_("不是 OpenAPI 文档：缺少 paths"))
-    definitions: Dict[str, ResourceDefinition] = {}
-    for path, operations in paths.items():
-        if not isinstance(operations, Mapping):
-            continue
-        for method_key, operation in operations.items():
-            if method_key not in _OPENAPI_METHODS or not isinstance(operation, Mapping):
-                continue
-            name = operation.get("operationId")
-            if not name:
-                raise ResourceSourceError(
-                    _("{method} {path} 没有 operationId，不是网关导出的资源版本").format(
-                        method=method_key.upper(), path=path
-                    )
-                )
-            definitions[name] = _operation_definition(str(path), method_key, operation)
-    return definitions
+    return {
+        operation["operationId"]: _operation_definition(path, method_key, operation)
+        for path, operations in document["paths"].items()
+        for method_key, operation in operations.items()
+    }
 
 
 def _operation_definition(path: str, method_key: str, operation: Mapping[str, Any]) -> ResourceDefinition:
@@ -138,21 +120,21 @@ def _operation_definition(path: str, method_key: str, operation: Mapping[str, An
 
     例如：("/tasks/", "x-bk-apigateway-method-any", {...}) -> ResourceMeta(method="ANY", path="/tasks/", ...)
     """
-    extension = operation.get(OPENAPI_RESOURCE_EXTENSION) or {}
-    auth = extension.get("authConfig") or {}
-    app_verified = bool(auth.get("appVerifiedRequired", True))
+    extension = operation[OPENAPI_RESOURCE_EXTENSION]
+    auth = extension["authConfig"]
     meta = ResourceMeta(
-        name=str(operation["operationId"]),
+        name=operation["operationId"],
         method=HTTP_METHOD_ANY if method_key == OPENAPI_METHOD_ANY_EXTENSION else method_key.upper(),
         path=path,
-        description=operation.get("description") or "",
-        is_public=bool(extension.get("isPublic", True)),
-        kind=extension.get("kind") or "standard",
-        verified_app_required=app_verified,
-        verified_user_required=bool(auth.get("userVerifiedRequired", True)),
-        resource_perm_required=app_verified and bool(auth.get("resourcePermissionRequired", True)),
-        oauth2_public_client_enabled=bool(auth.get("oauth2PublicClientEnabled", False)),
-        oauth2_personal_client_enabled=bool(auth.get("oauth2PersonalClientEnabled", False)),
+        description=operation["description"],
+        is_public=extension["isPublic"],
+        # 导出只给 AI 资源写 kind
+        kind=extension.get("kind", "standard"),
+        verified_app_required=auth["appVerifiedRequired"],
+        verified_user_required=auth["userVerifiedRequired"],
+        resource_perm_required=auth["resourcePermissionRequired"],
+        oauth2_public_client_enabled=auth["oauth2PublicClientEnabled"],
+        oauth2_personal_client_enabled=auth["oauth2PersonalClientEnabled"],
     )
     schema = {key: copy.deepcopy(operation[key]) for key in _OPENAPI_SCHEMA_KEYS if key in operation}
     if extension.get("noneSchema"):

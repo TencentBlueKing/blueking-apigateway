@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""Skill Creator 读到的两种资源定义，和网关上传时从数据库读到的资源一致"""
+"""Skill Creator 读到的资源定义（bk-cli 或 MCP 读的资源详情、资源版本导出文件），和网关上传时从数据库读到的资源一致"""
 
 import dataclasses
 
@@ -23,12 +23,18 @@ import pytest
 import yaml
 
 from apigateway.biz.skill.generator.resource import build_skill_resource
-from apigateway.biz.skill.generator.sources import parse_open_api_detail, parse_openapi_document
+from apigateway.biz.skill.generator.sources import ResourceSourceError, parse_open_api_detail, parse_openapi_document
 from apigateway.biz.skill.resource_loader import ReleasedResourceProvider
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway
-from apigateway.tests.biz.skill.resource_sources import export_released_openapi, open_api_detail_output
+from apigateway.tests.biz.skill.resource_sources import (
+    export_released_openapi,
+    mcp_detail_output,
+    open_api_detail_output,
+)
 
 pytestmark = pytest.mark.django_db
+
+DETAIL_OUTPUTS = [open_api_detail_output, mcp_detail_output]
 
 
 @pytest.fixture
@@ -42,11 +48,10 @@ def _db_resource(item):
     return ReleasedResourceProvider().get_resource(item["gateway"], item["stage"], item["resource"])
 
 
-def test_open_api_detail(released, request_factory, request_to_view):
+@pytest.mark.parametrize("detail_output", DETAIL_OUTPUTS)
+def test_open_api_detail(released, request_factory, request_to_view, detail_output):
     for item in released:
-        output = open_api_detail_output(
-            request_factory, request_to_view, item["gateway"], item["stage"], item["resource"]
-        )
+        output = detail_output(request_factory, request_to_view, item["gateway"], item["stage"], item["resource"])
         meta, schema = parse_open_api_detail(output)
         # 开放接口资源详情的 description 目前恒为 null（序列化器读字典里没有的 description_i18n），不比较
         meta = dataclasses.replace(meta, description=_db_resource(item).data.description)
@@ -70,11 +75,13 @@ def test_openapi_export(released, file_type):
             assert build_skill_resource(item["gateway"], item["stage"], meta, schema) == expected, item["resource"]
 
 
-def test_open_api_detail_not_public(resources_data, request_factory, request_to_view):
+@pytest.mark.parametrize("detail_output", DETAIL_OUTPUTS)
+def test_open_api_detail_not_public(resources_data, request_factory, request_to_view, detail_output):
     item = {**resources_data["resources"][0], "is_public": False}
     release_fixture_gateway({"resources": [item]}, item["gateway"])
 
-    output = open_api_detail_output(request_factory, request_to_view, item["gateway"], item["stage"], item["resource"])
+    output = detail_output(request_factory, request_to_view, item["gateway"], item["stage"], item["resource"])
 
-    assert output["ok"] is False
-    assert output["status"] == 404
+    with pytest.raises(ResourceSourceError) as err:
+        parse_open_api_detail(output)
+    assert str(err.value) == f"资源【{item['resource']}】不存在"
