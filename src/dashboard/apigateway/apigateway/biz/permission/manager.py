@@ -21,6 +21,7 @@ from abc import ABCMeta, abstractmethod
 from typing import List, Optional, Tuple
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
+from celery import signature
 from django.conf import settings
 from django.db import transaction
 from django.utils.translation import gettext as _
@@ -171,9 +172,8 @@ class PermissionDimensionManager(metaclass=ABCMeta):
         # ITSM 单据创建成功后，不再发送邮件通知
         if not record.itsm_ticket_id:
             try:
-                # 延迟导入以避免 permission.tasks 与 biz.permission 的循环依赖
-                from apigateway.apps.permission.tasks import send_mail_for_perm_apply  # noqa: PLC0415
-
+                # 按已注册名称调度，避免导入 task 模块间接依赖其他业务域。
+                send_mail_for_perm_apply = signature("apigateway.apps.permission.tasks.send_mail_for_perm_apply")
                 apply_async_on_commit(send_mail_for_perm_apply, args=[record.id])
             except Exception:  # pylint: disable=broad-except
                 logger.exception("send mail to gateway manager fail. apply_record_id=%s", record.id)

@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from .approver import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
 from .bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
 
 __all__ = [
@@ -25,5 +26,7 @@ __all__ = [
     # class
     "ItsmCallbackResultHandler",
     # functions
+    "fill_gateway_or_resource_itsm_approver",
+    "fill_mcp_server_itsm_approver",
     # others
 ]
