@@ -23,7 +23,6 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from apigateway.biz.skill import (
-    DECLARATION_FILE_PATTERN,
     SKILL_BUNDLES_DIR,
     SKILL_DECLARATIONS_DIR,
     SkillSyncStatusEnum,
@@ -81,25 +80,18 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         declarations_dir: Path = options["dir"]
         bundles_dir: Path = options["bundles_dir"]
-        has_declarations = declarations_dir.is_dir() and any(declarations_dir.glob(DECLARATION_FILE_PATTERN))
-        has_bundles = bundles_dir.is_dir() and any(path.is_dir() for path in bundles_dir.iterdir())
-        if not has_declarations and not has_bundles:
-            self.stdout.write(f"No platform skills found in {declarations_dir} or {bundles_dir}, skip.")
-            return
-
         name = options["name"] or None
-        results = []
-        if has_declarations:
-            results += sync_platform_declarations(
-                declarations_dir,
-                name=name,
-                dry_run=options["dry_run"],
-                gateway_names=get_edition_gateway_names(settings.EDITION),
-            )
-        if has_bundles:
-            results += sync_platform_bundles(bundles_dir, name=name, dry_run=options["dry_run"])
-        if name and not results:
-            self.stdout.write(f"No platform skill named {name} in {declarations_dir} or {bundles_dir}.")
+        results = sync_platform_declarations(
+            declarations_dir,
+            name=name,
+            dry_run=options["dry_run"],
+            gateway_names=get_edition_gateway_names(settings.EDITION),
+        ) + sync_platform_bundles(bundles_dir, name=name, dry_run=options["dry_run"])
+        if not results:
+            if name:
+                self.stdout.write(f"No platform skill named {name} in {declarations_dir} or {bundles_dir}.")
+            else:
+                self.stdout.write(f"No platform skills found in {declarations_dir} or {bundles_dir}, skip.")
             return
 
         labels = dict(SkillSyncStatusEnum.get_choices())

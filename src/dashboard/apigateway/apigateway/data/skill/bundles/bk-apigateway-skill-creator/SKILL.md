@@ -273,7 +273,7 @@ uv run <skill-dir>/scripts/validate.py <name>/declaration.yaml --resources resou
 
 warning 逐条看：资源未公开时，调用方无法申请这个资源的权限，问用户是否接受；`SKILL.md` 超过 500 行时，精简 `description` 和 `guide`。
 
-退出码 2 表示资源定义文件读不出来，按提示检查第 2 步存的文件。
+退出码 2 表示资源定义文件读不出来，这时所有资源都没有校验，按提示检查第 2 步存的文件。提示 `resources/<资源名>.json: 资源【x】不存在` 时，是 bk-cli 失败（`ok: false`）的输出被存了下来：按第 2 步确认原因，删掉这个文件，资源没公开时改用导出文件。
 
 ## 第 5 步：渲染并自测
 

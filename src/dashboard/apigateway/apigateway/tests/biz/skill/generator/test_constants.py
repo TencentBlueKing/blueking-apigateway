@@ -15,18 +15,21 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""generator 里的常量副本和网关代码里的原值一致"""
+"""generator 里的常量、函数副本和网关代码里的原值一致"""
 
 import pytest
 
 from apigateway.apps.skill import constants as skill_constants
 from apigateway.biz.openapi.constants import OpenAPIExtensionEnum
+from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.skill import constants as biz_constants
 from apigateway.biz.skill.generator import constants as portable_constants
 from apigateway.biz.skill.generator import local_check, sources
+from apigateway.biz.skill.generator.resource import has_openapi_schema
 from apigateway.common import constants as common_constants
 from apigateway.core import constants as core_constants
 from apigateway.core.constants import ResourceKindEnum
+from apigateway.service.resource_version import has_openapi_schema as service_has_openapi_schema
 
 
 @pytest.mark.parametrize(
@@ -54,3 +57,21 @@ from apigateway.core.constants import ResourceKindEnum
 )
 def test_same_as_original(copy, original):
     assert copy == original
+
+
+@pytest.mark.parametrize(
+    "schema, expected",
+    [
+        ({"none_schema": True}, True),
+        ({"none_schema": False}, False),
+        ({"none_schema": False, "parameters": [{"name": "id", "in": "query"}]}, True),
+        ({"parameters": []}, True),
+        ({"requestBody": {}}, True),
+        ({"responses": {"200": {"description": "ok"}}}, False),
+        ({}, False),
+    ],
+)
+def test_has_openapi_schema_same_as_original(schema, expected):
+    assert has_openapi_schema(schema) is expected
+    assert service_has_openapi_schema(schema) is expected
+    assert ResourceOpenAPISchemaHandler.has_openapi_schema(schema) is expected

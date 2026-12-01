@@ -33,7 +33,6 @@ from apigateway.biz.skill.package import (
     build_skill_package_files,
     build_skill_package_zip,
     get_skill_package_filename,
-    load_references,
     render_declaration_yaml,
     replace_title,
 )
@@ -86,32 +85,34 @@ class TestReplaceTitle:
         assert replace_title(body, "新名") == expected
 
 
-class TestLoadReferences:
-    def test_placeholders_filled(self, settings):
+def _references_text(files) -> str:
+    return "".join(content for path, content in files if path.startswith("references/"))
+
+
+@pytest.mark.django_db
+class TestBuildSkillPackageFiles:
+    def test_references_placeholders_filled(self, settings, platform_metadata):
+        settings.BK_API_URL_TMPL = "http://bkapi.example.com/api/{api_name}"
         settings.BK_PAAS3_URL = "http://paas.example.com"
 
-        references = dict(load_references("http://bkapi.example.com/api/{api_name}"))
+        text = _references_text(build_skill_package_files(platform_metadata, platform_metadata.current_version))
 
-        assert sorted(references) == ["references/how-to-call-apis.md", "references/permissions.md"]
-        text = "".join(references.values())
         for name in SkillReferencePlaceholderEnum.get_values():
             assert f"{{{{ {name} }}}}" not in text
         assert "http://bkapi.example.com/api/{gateway_name}/<stage><path>" in text
         assert "http://bkapi.example.com/api/bk-sops/prod/get_task_list/2/?limit=5" in text
         assert "http://paas.example.com/developer-center" in text
 
-    def test_settings_not_configured(self, settings):
+    def test_references_settings_not_configured(self, settings, platform_metadata):
+        settings.BK_API_URL_TMPL = ""
         settings.BK_PAAS3_URL = ""
 
-        text = "".join(content for _, content in load_references(""))
+        text = _references_text(build_skill_package_files(platform_metadata, platform_metadata.current_version))
 
         assert "{{ gateway_url_template }}" not in text
         assert "网关访问地址" in text
         assert "蓝鲸开发者中心地址" in text
 
-
-@pytest.mark.django_db
-class TestBuildSkillPackageFiles:
     def test_platform(self, platform_metadata):
         version = platform_metadata.current_version
         files = build_skill_package_files(platform_metadata, version)

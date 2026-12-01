@@ -113,6 +113,14 @@ class TestSyncPlatformSkillsCommand:
         )
         assert _call("--dir", str(missing), "--bundles-dir", str(tmp_path)).startswith("No platform skills found")
 
+    def test_only_hidden_bundle_dir(self, tmp_path):
+        bundles_dir = tmp_path / "bundles"
+        (bundles_dir / ".cache").mkdir(parents=True)
+
+        assert _call("--dir", str(tmp_path), "--bundles-dir", str(bundles_dir)) == (
+            f"No platform skills found in {tmp_path} or {bundles_dir}, skip.\n"
+        )
+
     def test_default_dir(self):
         """默认目录：声明在没有已发布资源时全部跳过，目录型 Skill 不依赖资源，直接新建"""
         names = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))

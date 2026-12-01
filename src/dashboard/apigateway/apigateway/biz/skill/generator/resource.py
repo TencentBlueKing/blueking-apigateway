@@ -166,7 +166,8 @@ class MappingResourceProvider(ResourceProvider):
 
 def has_openapi_schema(schema: Dict[str, Any]) -> bool:
     """schema 是否定义了请求参数：显式声明无请求参数（none_schema 为 true），或写了 parameters、requestBody；
-    同 apigateway.service.resource_version.has_openapi_schema
+    同 apigateway.service.resource_version.has_openapi_schema 和 ResourceOpenAPISchemaHandler.has_openapi_schema
+    （资源列表的 has_openapi_schema 字段），三者是否一致由 tests/biz/skill/generator/test_constants.py 检查
 
     例如：{"none_schema": True} -> True；{"parameters": []} -> True；{"responses": {...}} -> False
     """

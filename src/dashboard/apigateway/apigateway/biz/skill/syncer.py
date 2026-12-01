@@ -228,7 +228,6 @@ def _sync_bundle(path: Path, dry_run: bool, result: SkillSyncResult) -> None:
         result.reasons += err.errors
         return
     manifest = bundle.manifest
-    result.name = manifest.name
     writable, metadata = _precheck_version(manifest.name, manifest.version, result)
     if not writable:
         return

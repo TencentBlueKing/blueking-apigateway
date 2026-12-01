@@ -97,11 +97,6 @@ class TestLoadSkillBundle:
             ({"name": "other"}, None, "目录名 demo-bundle 与 skill.yaml 的 name other 不一致"),
             ({}, {"README.md": "x"}, "缺少 SKILL.md"),
             ({}, {"SKILL.md": "---\nname: x\n---\n# 示例\n"}, "SKILL.md 第一行应为一级标题，不能带 frontmatter"),
-            (
-                {},
-                {"SKILL.md": "# 示例\n", "references/permissions.md": "x"},
-                "references/permissions.md：和通用 references 同路径",
-            ),
             ({}, {"SKILL.md": "# 示例\n", "logo.png": b"\x89PNG\xff"}, "logo.png：不是 UTF-8 文本"),
             (
                 {"include": {"conf.py": "conf/default.py"}},

@@ -64,7 +64,7 @@ def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider,
     """用 template_dir 下的 SKILL.md.j2 渲染正文；调用方需先完成校验，没有 error、编排引用的资源都存在时才能渲染
 
     例如：syncer 校验通过后传入 data/skill/templates，返回的 body 写入 SkillVersion.artifact["SKILL.md"]；
-    Skill Creator 的 render.py 传入包内的 scripts/templates；正文超过 SKILL_BODY_MAX_LINES 行时只加 warning，不报错
+    Skill Creator 的 render.py 传入包内的 assets/templates；正文超过 SKILL_BODY_MAX_LINES 行时只加 warning，不报错
     """
     resources, missing = load_resources(declaration.orchestration, provider)
     if missing:

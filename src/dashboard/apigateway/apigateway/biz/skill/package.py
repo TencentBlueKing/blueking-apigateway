@@ -133,19 +133,16 @@ def get_reference_placeholder_values(url_tmpl: str) -> Dict[str, str]:
     }
 
 
-def load_references(url_tmpl: str) -> List[Tuple[str, str]]:
-    """references 两个文件按网关访问地址模板和部署环境填好占位符；模板原文缓存，填充每次都做，设置变化时跟着变
+def _fill_placeholders(text: str, values: Dict[str, str]) -> str:
+    """把 text 里的 {{ name }} 换成 values[name]；values 里没有的占位符原样保留
 
-    例如：-> [("references/how-to-call-apis.md", "...http://bkapi.example.com/api/{gateway_name}/..."), ...]
+    例如：
+        ("地址：{{ example_url }}", {"example_url": "http://x"}) -> "地址：http://x"
+        ("{{ other }}", {"example_url": "http://x"}) -> "{{ other }}"
     """
-    values = get_reference_placeholder_values(url_tmpl)
-    filled = []
-    for path, template in _load_reference_templates():
-        text = template
-        for name, value in values.items():
-            text = text.replace(f"{{{{ {name} }}}}", value)
-        filled.append((path, text))
-    return filled
+    for name, value in values.items():
+        text = text.replace(f"{{{{ {name} }}}}", value)
+    return text
 
 
 def render_declaration_yaml(metadata: SkillMetadata, version: SkillVersion) -> str:
@@ -222,13 +219,10 @@ def build_skill_package_files(
         if path == SKILL_FILE_NAME:
             continue
         # assets/references/ 是注入时复制的模板，占位符写成 {{ name }}，这里按当前部署环境填上
-        text = content
-        if path.startswith(f"{SKILL_ASSETS_REFERENCES_PATH}/"):
-            for name, value in values.items():
-                text = text.replace(f"{{{{ {name} }}}}", value)
-        files.append((path, text))
+        is_template = path.startswith(f"{SKILL_ASSETS_REFERENCES_PATH}/")
+        files.append((path, _fill_placeholders(content, values) if is_template else content))
     if version.orchestration.get("steps"):
-        files += load_references(url_tmpl)
+        files += [(path, _fill_placeholders(template, values)) for path, template in _load_reference_templates()]
     if with_declaration:
         files.append((SKILL_DECLARATION_FILE_NAME, render_declaration_yaml(metadata, version)))
     return files

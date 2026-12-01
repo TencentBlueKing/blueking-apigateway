@@ -77,7 +77,9 @@ together with the code.
   block); change both together. Third-party dependencies are
   limited to PyYAML, pydantic v2 and Jinja2, which the creator scripts declare
   with PEP 723. Values copied from `common`, `core` and `apps.skill` into
-  `generator/constants.py` are checked by `tests/biz/skill/generator/test_constants.py`.
+  `generator/constants.py` are checked by `tests/biz/skill/generator/test_constants.py`;
+  so is `generator/resource.has_openapi_schema`, a copy of the service and
+  `ResourceOpenAPISchemaHandler` predicates.
   Rule changes here reach installed creators with the next deploy.
 - A directory-type built-in Skill has no orchestration and no relations; its
   detail `apis` is `[]` and it gets no general `references/`. `skill.yaml`

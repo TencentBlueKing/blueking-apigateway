@@ -270,9 +270,6 @@ DescriptionText = Annotated[StrictStr, AfterValidator(check_skill_description)]
 TagList = Annotated[List[StrictStr], AfterValidator(check_skill_tags)]
 
 
-ModelT = TypeVar("ModelT", bound=BaseModel)
-
-
 class _DeclarationModel(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
@@ -609,14 +606,17 @@ def parse_declaration(data: Union[str, Dict[str, Any]]) -> SkillDeclaration:
     if isinstance(data, str):
         data = load_declaration_yaml(data)
 
-    return validate_model(SkillDeclaration, data)
+    return parse_model(SkillDeclaration, data)
 
 
-def validate_model(model: Type[ModelT], data: Dict[str, Any]) -> ModelT:
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def parse_model(model: Type[ModelT], data: Dict[str, Any]) -> ModelT:
     """dict -> model；不合规时抛 SkillDeclarationError，错误文案同声明
 
-    例如：validate_model(SkillDeclaration, {...}) 同 parse_declaration；
-    目录型内置 Skill 用它校验 skill.yaml，缺 version -> errors 为 ["version: 缺少必填字段"]
+    例如：parse_model(SkillDeclaration, {...}) 同 parse_declaration；
+    目录型内置 Skill 用它解析 skill.yaml，缺 version -> errors 为 ["version: 缺少必填字段"]
     """
     try:
         return model.model_validate(data)

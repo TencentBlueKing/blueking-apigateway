@@ -35,11 +35,9 @@ from .constants import (
     SKILL_BUNDLE_INCLUDE_ROOTS,
     SKILL_BUNDLE_MANIFEST_FILE_NAME,
     SKILL_FILE_NAME,
-    SKILL_REFERENCE_FILE_NAMES,
-    SKILL_REFERENCES_PATH,
     SKILL_SOURCE_ROOT,
 )
-from .generator.declaration import SkillBasicInfo, SkillDeclarationError, load_declaration_yaml, validate_model
+from .generator.declaration import SkillBasicInfo, SkillDeclarationError, load_declaration_yaml, parse_model
 from .package import TITLE_PREFIX
 from .writer import SkillVersionContent
 
@@ -98,9 +96,7 @@ def load_skill_bundle(bundle_dir: Path) -> SkillBundle:
     if not manifest_path.is_file():
         raise SkillBundleError([_("缺少 {file}").format(file=SKILL_BUNDLE_MANIFEST_FILE_NAME)])
     try:
-        manifest = validate_model(
-            SkillBundleManifest, load_declaration_yaml(manifest_path.read_text(encoding="utf-8"))
-        )
+        manifest = parse_model(SkillBundleManifest, load_declaration_yaml(manifest_path.read_text(encoding="utf-8")))
     except SkillDeclarationError as err:
         raise SkillBundleError([f"{SKILL_BUNDLE_MANIFEST_FILE_NAME}: {error}" for error in err.errors]) from None
     except UnicodeDecodeError:
@@ -116,7 +112,7 @@ def load_skill_bundle(bundle_dir: Path) -> SkillBundle:
     collector.add_dir(bundle_dir, "", skipped={SKILL_BUNDLE_MANIFEST_FILE_NAME})
     for package_path, source in manifest.include.items():
         collector.add_include(package_path, source)
-    collector.errors += _check_files(collector.files)
+    collector.errors += _check_skill_md(collector.files)
     if collector.errors:
         raise SkillBundleError(collector.errors)
     return SkillBundle(manifest=manifest, files=dict(sorted(collector.files.items())))
@@ -210,19 +206,14 @@ def _is_safe_relative_path(path: str) -> bool:
     return all(part not in ("", ".", "..") for part in path.split("/"))
 
 
-def _check_files(files: Dict[str, str]) -> List[str]:
-    """SKILL.md 必须有、不带 frontmatter、第一行是一级标题；不能有和通用 references 同路径的文件
+def _check_skill_md(files: Dict[str, str]) -> List[str]:
+    """SKILL.md 必须有、不带 frontmatter、第一行是一级标题
 
     例如：{"SKILL.md": "# 网关 Skill 创建助手\\n..."} -> []；没有 SKILL.md -> ["缺少 SKILL.md"]
     """
-    errors = []
     body = files.get(SKILL_FILE_NAME)
     if body is None:
-        errors.append(_("缺少 {file}").format(file=SKILL_FILE_NAME))
-    elif not body.startswith(TITLE_PREFIX):
-        errors.append(_("{file} 第一行应为一级标题，不能带 frontmatter").format(file=SKILL_FILE_NAME))
-    reserved = {f"{SKILL_REFERENCES_PATH}/{name}" for name in SKILL_REFERENCE_FILE_NAMES}
-    errors += [
-        _("{path}：和通用 references 同路径").format(path=path) for path in sorted(reserved.intersection(files))
-    ]
-    return errors
+        return [_("缺少 {file}").format(file=SKILL_FILE_NAME)]
+    if not body.startswith(TITLE_PREFIX):
+        return [_("{file} 第一行应为一级标题，不能带 frontmatter").format(file=SKILL_FILE_NAME)]
+    return []
