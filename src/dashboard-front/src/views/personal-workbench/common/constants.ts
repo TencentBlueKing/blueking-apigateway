@@ -16,17 +16,18 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores';
 
-const featureFlagStore = useFeatureFlag();
+const envStore = useEnv();
 
-export const DEFAULT_FORM_DATA = {
+// 以工厂函数惰性求值：路由模块加载早于 env-vars 返回，顶层常量会把开关默认值固化为旧方案类型
+export const getDefaultFormData = () => ({
   time_start: '',
   time_end: '',
   keyword: '',
   bk_app_code: '',
-  applied_by: featureFlagStore.isTenantMode ? '' : [],
+  applied_by: envStore.useBkUserWeb ? '' : [],
   gateway_id: '',
   mcp_server_id: '',
   grant_dimension: '',
-};
+});

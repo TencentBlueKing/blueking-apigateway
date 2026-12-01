@@ -71,7 +71,7 @@
           class="form-item"
         >
           <BkUserSelector
-            v-if="featureFlagStore.isTenantMode"
+            v-if="envStore.useBkUserWeb"
             v-model="formData.applied_by"
             :api-base-url="envStore.tenantUserDisplayAPI"
             :tenant-id="getTenantId"
@@ -99,11 +99,10 @@ import type { FilterValue } from '@blueking/tdesign-ui';
 import { t } from '@/locales';
 import {
   useEnv,
-  useFeatureFlag,
   useUserInfo,
 } from '@/stores';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import { DEFAULT_FORM_DATA } from '@/views/personal-workbench/common/constants';
+import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import type { IPersonalWorkbenchFilter, IPersonalWorkbenchUIState } from '@/types/personal-workbench.ts';
 import BkUserSelector from '@blueking/bk-user-selector';
 import StaffSelector from '@/components/user/staff-selector';
@@ -120,8 +119,8 @@ interface IEmits {
 
 const formData = defineModel<FilterValue | IPersonalWorkbenchFilter>('formData', {
   type: Object,
-  // 对象默认值需用工厂函数，避免各实例共享并修改同一个常量
-  default: () => cloneDeep(DEFAULT_FORM_DATA),
+  // 对象默认值需用工厂函数，避免各实例共享并修改同一个常量；求值推迟到 setup 时，此时 env-vars 已就绪
+  default: () => cloneDeep(getDefaultFormData()),
 });
 
 const {
@@ -134,7 +133,6 @@ const emit = defineEmits<IEmits>();
 
 const envStore = useEnv();
 const userStore = useUserInfo();
-const featureFlagStore = useFeatureFlag();
 const {
   dateValue,
   shortcutsRange,
@@ -150,7 +148,7 @@ const {
 
 const dateKey = ref('dateKey');
 
-const getTenantId = computed(() => userStore?.info?.tenant_id as string);
+const getTenantId = computed(() => (userStore?.info?.tenant_id || 'default') as string);
 
 /**
  * 设置日期选择：计算本次查询的秒级区间并写入查询参数
