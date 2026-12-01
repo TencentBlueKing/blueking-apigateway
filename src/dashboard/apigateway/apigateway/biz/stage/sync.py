@@ -16,27 +16,46 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from django.utils.translation import gettext as _
 from pydantic import TypeAdapter
-from rest_framework import serializers
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
 from apigateway.biz.audit import Auditor
 from apigateway.biz.plugin import PluginConfigData, PluginSynchronizer
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES
 from apigateway.core.constants import BackendKindEnum, BackendTypeEnum, LoadBalanceTypeEnum
 from apigateway.core.models import Backend, BackendConfig
 from apigateway.service.plugin import PluginConfigYamlValidator
 
+if TYPE_CHECKING:
+    from apigateway.core.models import Stage
+
 
 class StageSyncHandler:
     @staticmethod
+    def sync_backend_configs(
+        *,
+        stage: Stage,
+        backends: list[dict[str, Any]],
+        ai_backends: list[dict[str, Any]],
+        username: str,
+    ) -> None:
+        for items, kind in ((backends, BackendKindEnum.STANDARD.value), (ai_backends, BackendKindEnum.AI.value)):
+            StageSyncHandler.upsert_backend_configs(
+                stage=stage,
+                backend_items=items,
+                kind=kind,
+                username=username,
+            )
+
+    @staticmethod
     def upsert_backend_configs(*, stage, backend_items, kind: str, username: str) -> None:
-        field_name = "ai_backends" if kind == BackendKindEnum.AI.value else "backends"
+        field = "ai_backends" if kind == BackendKindEnum.AI.value else "backends"
         for item in backend_items:
             backend, _created = Backend.objects.get_or_create(
                 gateway=stage.gateway,
@@ -49,8 +68,8 @@ class StageSyncHandler:
                 },
             )
             if backend.kind != kind:
-                raise serializers.ValidationError(
-                    {field_name: _("后端服务 {name} 已存在且 kind 不一致。").format(name=backend.name)}
+                raise RequestValidationError(
+                    {field: _("后端服务 {name} 已存在且 kind 不一致。").format(name=backend.name)}
                 )
 
             config = (
@@ -66,7 +85,7 @@ class StageSyncHandler:
             try:
                 stored_config = BACKEND_CONFIG_TYPES[kind].model_validate(config).to_config()
             except ValueError as err:
-                raise serializers.ValidationError({field_name: str(err)}) from err
+                raise RequestValidationError({field: str(err)}) from err
 
             if backend_config is None:
                 backend_config = BackendConfig(
@@ -148,14 +167,14 @@ class StageSyncHandler:
         for plugin_config in plugin_configs:
             plugin_type = plugin_config["type"]
             if plugin_type in types:
-                raise serializers.ValidationError(_("插件类型重复：{plugin_type}。").format(plugin_type=plugin_type))
+                raise RequestValidationError(_("插件类型重复：{plugin_type}。").format(plugin_type=plugin_type))
             types.add(plugin_type)
 
         all_plugin_type = PluginType.objects.all()
         exist_plugin_types = set(all_plugin_type.values_list("code", flat=True))
         not_exist_types = types - exist_plugin_types
         if not_exist_types:
-            raise serializers.ValidationError(
+            raise RequestValidationError(
                 _("插件类型 {not_exist_types} 不存在。").format(not_exist_types=", ".join(not_exist_types))
             )
 
@@ -171,7 +190,7 @@ class StageSyncHandler:
                     plugin_type.schema and plugin_type.schema.schema,
                 )
             except Exception as err:  # pylint: disable=broad-except
-                raise serializers.ValidationError(
+                raise RequestValidationError(
                     _("插件配置校验失败，插件类型：{plugin_type_code}，错误信息：{err}。").format(
                         plugin_type_code=plugin_type.code,
                         err=err,

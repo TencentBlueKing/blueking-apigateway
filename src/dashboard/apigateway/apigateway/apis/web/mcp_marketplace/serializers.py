@@ -20,6 +20,7 @@ from typing import Any, Dict, List
 
 from rest_framework import serializers
 
+from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
     MCP_AGENT_CLIENT_CHOICES_WITHOUT_AIDEV,
@@ -28,7 +29,6 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerStatusEnum,
 )
 from apigateway.biz.mcp_server import MCPServerHandler
-from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.constants import LanguageCodeEnum
 from apigateway.common.django.translation import get_current_language_code
 

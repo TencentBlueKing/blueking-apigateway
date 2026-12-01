@@ -18,8 +18,8 @@
 #
 from rest_framework import serializers
 
+from apigateway.apis.validators import UpstreamValidator
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
-from apigateway.biz.validators import UpstreamValidator
 from apigateway.common.security import is_forbidden_host
 from apigateway.core.constants import HOST_WITHOUT_SCHEME_PATTERN, HashOnTypeEnum, LoadBalanceTypeEnum
 

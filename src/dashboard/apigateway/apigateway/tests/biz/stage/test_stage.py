@@ -21,10 +21,10 @@ from unittest.mock import Mock
 
 import pytest
 from django_dynamic_fixture import G
-from rest_framework import serializers
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.biz.stage import StageHandler, StageSyncHandler
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.models import Gateway
 
 
@@ -81,7 +81,7 @@ class TestStageHandler:
             "apigateway.biz.stage.stage.OAuth2BuiltinPermissionReconciler"
         ).return_value.reconcile_gateway
 
-        with pytest.raises(serializers.ValidationError, match="环境下架失败"):
+        with pytest.raises(RequestValidationError, match="环境下架失败"):
             StageHandler.delete(stage)
 
         backend_configs.assert_not_called()
@@ -147,7 +147,7 @@ def test_build_backend_config_with_chash_and_checks():
 
 
 def test_validate_stage_plugin_configs_rejects_duplicate_types():
-    with pytest.raises(serializers.ValidationError, match="插件类型重复"):
+    with pytest.raises(RequestValidationError, match="插件类型重复"):
         StageSyncHandler.validate_plugin_configs(
             [
                 {"type": "bk-test", "yaml": "enabled: true"},
@@ -162,7 +162,7 @@ def test_validate_stage_plugin_configs_rejects_not_exist_types(mocker):
     mock_queryset.__iter__.return_value = iter([])
     mocker.patch("apigateway.biz.stage.sync.PluginType.objects.all", return_value=mock_queryset)
 
-    with pytest.raises(serializers.ValidationError, match="不存在"):
+    with pytest.raises(RequestValidationError, match="不存在"):
         StageSyncHandler.validate_plugin_configs([{"type": "bk-test", "yaml": "enabled: true"}])
 
 
@@ -181,7 +181,7 @@ def test_validate_stage_plugin_configs_raises_on_yaml_error(mocker):
         side_effect=Exception("invalid yaml"),
     )
 
-    with pytest.raises(serializers.ValidationError, match="插件配置校验失败"):
+    with pytest.raises(RequestValidationError, match="插件配置校验失败"):
         StageSyncHandler.validate_plugin_configs([{"type": "bk-test", "yaml": "enabled: true"}])
 
 
