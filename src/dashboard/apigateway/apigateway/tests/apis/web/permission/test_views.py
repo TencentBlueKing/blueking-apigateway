@@ -341,6 +341,49 @@ class TestAppPermissionDeleteApi:
             assert json.loads(audit.data_before)["id"] == int(audit.op_object_id)
             assert json.loads(audit.data_after) == {}
 
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
+    def test_audit_database_failure_rolls_back_and_returns_error(
+        self, dimension, fake_gateway, fake_resource, request_view, mocker
+    ):
+        resource_permission = G(
+            models.AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="selected-app",
+        )
+        gateway_permission = G(models.AppGatewayPermission, gateway=fake_gateway, bk_app_code="selected-app")
+        data = {}
+        if dimension in ["resource", "mixed"]:
+            data["resource_dimension_ids"] = [resource_permission.id]
+        if dimension in ["gateway", "mixed"]:
+            data["gateway_dimension_ids"] = [gateway_permission.id]
+
+        create_audit = AuditEventLog.objects.create
+        last_comment = "授权维度：资源" if dimension == "resource" else "授权维度：网关"
+
+        def fail_last_audit_insert(**kwargs):
+            if kwargs["comment"] == last_comment:
+                # 真实 INSERT 违反 NOT NULL 约束，经过现有吞错接收器并标记事务回滚。
+                kwargs["username"] = None
+            return create_audit(**kwargs)
+
+        mocker.patch.object(AuditEventLog.objects, "create", side_effect=fail_last_audit_insert)
+
+        response = request_view(
+            "DELETE",
+            "permissions.app-permissions.batch_destroy",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data=data,
+        )
+
+        resource_permission.refresh_from_db()
+        gateway_permission.refresh_from_db()
+        assert not AuditEventLog.objects.exists()
+        assert response.status_code == 500
+        assert "audit_event_log" not in str(response.data)
+
     @pytest.mark.parametrize("data", [{}, {"resource_dimension_ids": [], "gateway_dimension_ids": []}])
     def test_rejects_empty_selection(self, data, fake_gateway, request_view, mocker):
         revoke = mocker.patch.object(views.ResourcePermissionHandler, "revoke_permissions_by_ids")

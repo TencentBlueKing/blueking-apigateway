@@ -260,6 +260,9 @@ class ResourcePermissionHandler:
                     data_after={},
                     comment=comment,
                 )
+                # 审计接收器可能吞掉数据库异常；禁止在事务已标记回滚时返回成功。
+                if transaction.get_rollback():
+                    raise transaction.TransactionManagementError(_("权限撤销失败，请重试。"))
 
     @staticmethod
     def revoke_permissions(
