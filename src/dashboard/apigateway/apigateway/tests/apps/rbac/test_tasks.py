@@ -23,11 +23,7 @@ from django_dynamic_fixture import G
 
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.apps.rbac.tasks import (
-    _renew_gateway_member_iam_authorizations,
-    renew_gateway_member_iam_authorizations,
-)
-from apigateway.biz.iam.constants import BK_IAM_V4_SYSTEM_ID
+from apigateway.apps.rbac.tasks import renew_gateway_member_iam_authorizations
 from apigateway.conf.celery_conf import CELERY_BEAT_SCHEDULE, CELERY_IMPORTS
 from apigateway.core.models import Gateway
 
@@ -67,113 +63,20 @@ def _gateway_members(gateway, count, *, expires):
 def test_disabled_task_makes_no_external_or_lock_calls(settings, renewal_lock, mocker):
     settings.BK_IAM_V4_ENABLED = False
     lock, constructor = renewal_lock
-    grant_authorizations = mocker.patch("apigateway.apps.rbac.tasks.grant_gateway_authorizations")
+    renew_gateway = mocker.patch("apigateway.apps.rbac.tasks.renew_gateway_member_authorizations")
 
     renew_gateway_member_iam_authorizations()
 
     constructor.assert_not_called()
     lock.acquire.assert_not_called()
-    grant_authorizations.assert_not_called()
-
-
-def test_renews_due_and_null_expiry_only_after_iam_success(mocker):
-    gateway = G(Gateway)
-    due = G(
-        GatewayMember,
-        gateway=gateway,
-        username="due",
-        role=GatewayRoleEnum.ADMINISTRATOR.value,
-        expires=NOW + timedelta(days=30),
-    )
-    no_expiry = G(
-        GatewayMember,
-        gateway=gateway,
-        username="no-expiry",
-        role=GatewayRoleEnum.OPERATOR.value,
-        expires=None,
-    )
-    not_due = G(
-        GatewayMember,
-        gateway=gateway,
-        username="not-due",
-        role=GatewayRoleEnum.OPERATOR.value,
-        expires=NOW + timedelta(days=30, seconds=1),
-    )
-    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
-
-    def assert_local_expiry_not_updated(called_gateway, _authorizations, operator, *, skip_missing_users):
-        assert called_gateway == gateway
-        assert operator == BK_IAM_V4_SYSTEM_ID
-        assert skip_missing_users is True
-        due.refresh_from_db()
-        no_expiry.refresh_from_db()
-        assert due.expires == NOW + timedelta(days=30)
-        assert no_expiry.expires is None
-
-    grant_authorizations = mocker.patch(
-        "apigateway.apps.rbac.tasks.grant_gateway_authorizations",
-        side_effect=assert_local_expiry_not_updated,
-    )
-
-    renew_gateway_member_iam_authorizations()
-
-    grant_authorizations.assert_called_once()
-    called_gateway, authorizations, operator = grant_authorizations.call_args.args
-    assert called_gateway == gateway
-    assert [authorization["subject"]["id"] for authorization in authorizations] == ["due", "no-expiry"]
-    assert {authorization["expired_at"] for authorization in authorizations} == {
-        int((NOW + timedelta(days=365)).timestamp())
-    }
-    assert operator == BK_IAM_V4_SYSTEM_ID
-
-    due.refresh_from_db()
-    no_expiry.refresh_from_db()
-    not_due.refresh_from_db()
-    assert due.expires == NOW + timedelta(days=365)
-    assert no_expiry.expires == NOW + timedelta(days=365)
-    assert not_due.expires == NOW + timedelta(days=30, seconds=1)
-
-
-def test_batches_authorizations_at_twenty(mocker):
-    gateway = G(Gateway)
-    _gateway_members(gateway, 21, expires=NOW)
-    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
-    grant_authorizations = mocker.patch("apigateway.apps.rbac.tasks.grant_gateway_authorizations")
-
-    renew_gateway_member_iam_authorizations()
-
-    assert [len(item.args[1]) for item in grant_authorizations.call_args_list] == [20, 1]
-    assert all(item.args[0] == gateway for item in grant_authorizations.call_args_list)
-    assert all(item.args[2] == BK_IAM_V4_SYSTEM_ID for item in grant_authorizations.call_args_list)
-
-
-def test_failed_batch_is_unchanged_and_later_batch_continues(mocker):
-    gateway = G(Gateway)
-    _gateway_members(gateway, 41, expires=NOW)
-    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
-    grant_authorizations = mocker.patch(
-        "apigateway.apps.rbac.tasks.grant_gateway_authorizations",
-        side_effect=[None, RuntimeError("IAM unavailable"), None],
-    )
-
-    with pytest.raises(RuntimeError, match="failed to renew 1"):
-        renew_gateway_member_iam_authorizations()
-
-    assert len(grant_authorizations.call_args_list) == 3
-    expiries = dict(
-        GatewayMember.objects.filter(gateway=gateway).order_by("username").values_list("username", "expires")
-    )
-    renewed_expires = NOW + timedelta(days=365)
-    assert all(expiries[f"user-{index:03d}"] == renewed_expires for index in range(20))
-    assert all(expiries[f"user-{index:03d}"] == NOW for index in range(20, 40))
-    assert expiries["user-040"] == renewed_expires
+    renew_gateway.assert_not_called()
 
 
 def test_lock_held_skips_cleanly(renewal_lock, mocker):
     lock, constructor = renewal_lock
     lock.acquire.return_value = False
     member_filter = mocker.patch("apigateway.apps.rbac.tasks.GatewayMember.objects.filter")
-    grant_authorizations = mocker.patch("apigateway.apps.rbac.tasks.grant_gateway_authorizations")
+    renew_gateway = mocker.patch("apigateway.apps.rbac.tasks.renew_gateway_member_authorizations")
 
     renew_gateway_member_iam_authorizations()
 
@@ -181,61 +84,91 @@ def test_lock_held_skips_cleanly(renewal_lock, mocker):
     lock.acquire.assert_called_once_with(blocking=False)
     lock.release.assert_not_called()
     member_filter.assert_not_called()
-    grant_authorizations.assert_not_called()
-
-
-def test_gateway_row_is_locked_before_members_are_read_and_iam_is_written(mocker):
-    gateway = G(Gateway)
-    member = G(
-        GatewayMember,
-        gateway=gateway,
-        username="operator",
-        role=GatewayRoleEnum.OPERATOR.value,
-        expires=NOW,
-    )
-    events = []
-    original_select_for_update = Gateway.objects.select_for_update
-    original_filter = GatewayMember.objects.filter
-
-    def select_for_update(*args, **kwargs):
-        events.append("gateway-lock")
-        return original_select_for_update(*args, **kwargs)
-
-    def member_filter(*args, **kwargs):
-        if kwargs.get("gateway_id") == gateway.id:
-            events.append("member-read")
-        return original_filter(*args, **kwargs)
-
-    def grant_authorizations(called_gateway, _authorizations, operator, *, skip_missing_users):
-        assert called_gateway == gateway
-        assert operator == BK_IAM_V4_SYSTEM_ID
-        assert skip_missing_users is True
-        events.append("iam-write")
-
-    mocker.patch.object(Gateway.objects, "select_for_update", side_effect=select_for_update)
-    mocker.patch.object(GatewayMember.objects, "filter", side_effect=member_filter)
-    mocker.patch(
-        "apigateway.apps.rbac.tasks.grant_gateway_authorizations",
-        side_effect=grant_authorizations,
-    )
-
-    failed_batches = _renew_gateway_member_iam_authorizations(
-        gateway.id,
-        NOW + timedelta(days=30),
-        NOW + timedelta(days=365),
-    )
-
-    assert failed_batches == 0
-    assert events[:3] == ["gateway-lock", "member-read", "iam-write"]
-    member.refresh_from_db()
-    assert member.expires == NOW + timedelta(days=365)
+    renew_gateway.assert_not_called()
 
 
 def test_task_registration_and_daily_schedule():
     task_name = "apigateway.apps.rbac.tasks.renew_gateway_member_iam_authorizations"
 
+    assert renew_gateway_member_iam_authorizations.name == task_name
+    assert renew_gateway_member_iam_authorizations.ignore_result is True
     assert "apigateway.apps.rbac.tasks" in CELERY_IMPORTS
     assert CELERY_BEAT_SCHEDULE[task_name] == {
         "task": task_name,
         "schedule": crontab(day_of_week="*", hour=2, minute=10),
     }
+
+
+def test_task_delegates_each_due_gateway_with_the_same_renewal_window(mocker, renewal_lock):
+    first_gateway = G(Gateway)
+    second_gateway = G(Gateway)
+    not_due_gateway = G(Gateway)
+    _gateway_members(first_gateway, 2, expires=NOW)
+    _gateway_members(second_gateway, 1, expires=None)
+    _gateway_members(not_due_gateway, 1, expires=NOW + timedelta(days=30, seconds=1))
+    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
+    renew_gateway = mocker.patch("apigateway.apps.rbac.tasks.renew_gateway_member_authorizations", return_value=0)
+
+    renew_gateway_member_iam_authorizations()
+
+    assert renew_gateway.call_args_list == [
+        mocker.call(first_gateway.id, NOW + timedelta(days=30), NOW + timedelta(days=365)),
+        mocker.call(second_gateway.id, NOW + timedelta(days=30), NOW + timedelta(days=365)),
+    ]
+    renewal_lock[0].release.assert_called_once()
+
+
+def test_task_summarizes_batch_and_gateway_failures_and_continues(mocker, renewal_lock):
+    gateways = [G(Gateway) for _ in range(3)]
+    for gateway in gateways:
+        _gateway_members(gateway, 1, expires=NOW)
+    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
+    renew_gateway = mocker.patch(
+        "apigateway.apps.rbac.tasks.renew_gateway_member_authorizations",
+        side_effect=[2, RuntimeError("gateway processing failed"), 0],
+    )
+
+    with pytest.raises(RuntimeError, match="^failed to renew 3 gateway member IAM authorization batches$"):
+        renew_gateway_member_iam_authorizations()
+
+    assert [call.args[0] for call in renew_gateway.call_args_list] == [gateway.id for gateway in gateways]
+    renewal_lock[0].release.assert_called_once()
+
+
+def test_failed_batch_keeps_expiry_and_later_batch_and_gateway_succeed(mocker, renewal_lock):
+    first_gateway = G(Gateway)
+    second_gateway = G(Gateway)
+    _gateway_members(first_gateway, 21, expires=NOW)
+    _gateway_members(second_gateway, 1, expires=NOW)
+    mocker.patch("apigateway.apps.rbac.tasks.timezone.now", return_value=NOW)
+    grant = mocker.patch(
+        "apigateway.biz.iam.renewal.grant_gateway_authorizations",
+        side_effect=[RuntimeError("IAM unavailable"), None, None],
+    )
+
+    with pytest.raises(RuntimeError, match="^failed to renew 1 gateway member IAM authorization batches$"):
+        renew_gateway_member_iam_authorizations()
+
+    assert [call.args[0] for call in grant.call_args_list] == [first_gateway, first_gateway, second_gateway]
+    assert GatewayMember.objects.filter(gateway=first_gateway, expires=NOW).count() == 20
+    assert GatewayMember.objects.get(gateway=first_gateway, username="user-020").expires == NOW + timedelta(days=365)
+    assert GatewayMember.objects.get(gateway=second_gateway).expires == NOW + timedelta(days=365)
+    renewal_lock[0].release.assert_called_once()
+
+
+def test_candidate_query_failure_still_releases_lock(mocker, renewal_lock):
+    mocker.patch("apigateway.apps.rbac.tasks.GatewayMember.objects.filter", side_effect=RuntimeError("query failed"))
+
+    with pytest.raises(RuntimeError, match="query failed"):
+        renew_gateway_member_iam_authorizations()
+
+    renewal_lock[0].release.assert_called_once()
+
+
+def test_lock_release_failure_is_logged(renewal_lock, caplog):
+    renewal_lock[0].release.side_effect = RuntimeError("lock release failed")
+
+    renew_gateway_member_iam_authorizations()
+
+    renewal_lock[0].release.assert_called_once()
+    assert "failed to release gateway member IAM authorization renewal lock" in caplog.text

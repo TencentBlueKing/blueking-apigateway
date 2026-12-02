@@ -16,12 +16,34 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from importlib import import_module
 from unittest.mock import Mock
 
 import pytest
+from celery import current_app
 
 from apigateway.controller.tasks.release import _release_gateway, update_release_data_after_success
 from apigateway.core.constants import ReleaseHistoryStatusEnum
+
+
+@pytest.mark.parametrize(
+    "module_name, task_name",
+    [
+        ("release", "release_gateway_by_registry"),
+        ("release", "update_release_data_after_success"),
+        ("syncing", "rolling_update_release"),
+        ("syncing", "revoke_release"),
+    ],
+)
+def test_publish_lifecycle_tasks_keep_registered_names(module_name, task_name):
+    module_path = f"apigateway.controller.tasks.{module_name}"
+    task = getattr(import_module(module_path), task_name)
+    registered_name = f"{module_path}.{task_name}"
+
+    assert task.name == registered_name
+    assert current_app.tasks[registered_name] is task._get_current_object()
+    assert task.signature().task == registered_name
+    assert task.ignore_result is True
 
 
 def test_update_release_success_reconciles_without_reversing_publish_on_failure(mocker):

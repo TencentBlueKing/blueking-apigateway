@@ -170,7 +170,7 @@ MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其
 [RBAC 模型](../src/dashboard/apigateway/apigateway/apps/rbac/models.py)、
 [角色动作](../src/dashboard/apigateway/apigateway/apps/rbac/constants.py)、
 [core-api 权限查询](../src/core-api/pkg/service/app_permission.go)、
-[OAuth2 权限协调](../src/dashboard/apigateway/apigateway/controller/tasks/oauth2_builtin.py)、
+[OAuth2 权限协调](../src/dashboard/apigateway/apigateway/controller/oauth2_builtin.py)、
 [资源认证推导](../src/dashboard/apigateway/apigateway/service/contexts/resource_auth.py)、
 [OAuth2 scope 查询](../src/dashboard/apigateway/apigateway/service/oauth2_client_scope.py)、
 [OAuth2 插件下发](../src/dashboard/apigateway/apigateway/controller/convertor/route.py)。

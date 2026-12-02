@@ -23,8 +23,8 @@
     v-model:category-keyword="tagKeyword"
     :fetcher="fetcher"
     item-key="skill_id"
-    :categories="categorizeItems"
-    :all-count="skillTotal"
+    :categories="visibleCategories"
+    :all-count="allCategoryCount"
     category-searchable
     :empty-type="cardEmptyType"
     :empty-description="emptyDescription"
@@ -207,17 +207,10 @@ const counts = ref<ISkillCountsOutput>({
 });
 // counts 对应的分类，切换分类后旧结果不再用于显示
 const countsTag = ref('all');
-// 不带 tag 的统计，供左侧「全部」使用
-const allCounts = ref<ISkillCountsOutput>({
-  platform: 0,
-  gateway: 0,
-});
 // 按当前类型取数量：全部为 platform + gateway，平台内置取 platform，网关取 gateway
 const pickCount = (value: ISkillCountsOutput) => (
   source.value === 'all' ? value.platform + value.gateway : value[source.value] ?? 0
 );
-// 左侧「全部」= 不带 tag 的 Skill 数，不能累加各标签的 skill_count（多标签会重复计数）
-const skillTotal = computed(() => pickCount(allCounts.value));
 // 顶部关键词搜索命中当前选中分类的 Skill 数，仅用于覆盖这一条分类的数量
 const activeTagCount = computed(() => (activeTag.value === 'all' ? null : pickCount(counts.value)));
 const categorizeItems = computed<ICategorizeItem[]>(() => {
@@ -234,6 +227,15 @@ const categorizeItems = computed<ICategorizeItem[]>(() => {
     }
     : item));
 });
+// 标签面板搜索在本地过滤分类
+const visibleCategories = computed<ICategorizeItem[]>(() => {
+  const word = tagKeyword.value.trim().toLowerCase();
+  if (!word) return categorizeItems.value;
+  return categorizeItems.value.filter(item => item.label.toLowerCase().includes(word));
+});
+// 左侧「全部」= 各分类数量之和，取全量分类而不是标签搜索过滤后的结果：
+// 「全部」代表整个分类集合，搜到「全部」本身时仍应显示总数
+const allCategoryCount = computed(() => categorizeItems.value.reduce((sum, item) => sum + item.count, 0));
 const downloadedIds = ref(new Set<string>());
 
 const sortOptions = computed<IMarketToolbarSortOption[]>(() => [
@@ -291,24 +293,18 @@ const fetcher = ({ offset, limit }: IFetcherParams): Promise<ICountAndResults<IM
     limit,
   });
 
-// 统计不带 tag 的一次（左侧「全部」用），选中分类时再带上 tag 拿一次（tab 与选中分类用）
+// 顶部 tab 与「选中分类 + 关键词」的数量共用一次统计：带当前选中分类
 let countsSeq = 0;
 const loadCounts = async () => {
   const currentTag = activeTag.value;
-  const searchKeyword = keyword.value.trim() || undefined;
   const seq = ++countsSeq;
-  const requests = [getSkillCounts({ keyword: searchKeyword })];
-  if (currentTag !== 'all') {
-    requests.push(getSkillCounts({
-      tag: currentTag,
-      keyword: searchKeyword,
-    }));
-  }
-  const [allResult, tagResult] = await Promise.all(requests);
+  const result = await getSkillCounts({
+    tag: currentTag === 'all' ? undefined : currentTag,
+    keyword: keyword.value.trim() || undefined,
+  });
   // 已被后续请求取代，丢弃本次结果
   if (seq !== countsSeq) return;
-  allCounts.value = allResult;
-  counts.value = tagResult ?? allResult;
+  counts.value = result;
   countsTag.value = currentTag;
 };
 

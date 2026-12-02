@@ -20,9 +20,11 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { envState, featureFlagState, userInfoState } = vi.hoisted(() => ({
-  envState: { tenantUserDisplayAPI: 'https://user-api.example.com' },
-  featureFlagState: { isTenantMode: false },
+const { envState, userInfoState } = vi.hoisted(() => ({
+  envState: {
+    tenantUserDisplayAPI: 'https://user-api.example.com',
+    useBkUserWeb: false,
+  },
   userInfoState: { info: { tenant_id: 'default-tenant' } },
 }));
 
@@ -82,7 +84,6 @@ vi.mock('@/components/user/staff-selector', () => ({
 
 vi.mock('@/stores', () => ({
   useEnv: () => envState,
-  useFeatureFlag: () => featureFlagState,
   useUserInfo: () => userInfoState,
 }));
 
@@ -91,12 +92,12 @@ import UserSelector from '@/components/user/user-selector/Index.vue';
 describe('components/user/user-selector', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    featureFlagState.isTenantMode = false;
+    envState.useBkUserWeb = false;
     userInfoState.info.tenant_id = 'default-tenant';
     envState.tenantUserDisplayAPI = 'https://user-api.example.com';
   });
 
-  it('非多租户模式下渲染 StaffSelector，透传 hasDeleteIcon 并将 change 结果同步到 v-model', () => {
+  it('USE_BK_USER_WEB 关闭时渲染 StaffSelector，透传 hasDeleteIcon 并将 change 结果同步到 v-model', () => {
     const wrapper = mount(UserSelector, {
       props: {
         modelValue: ['alice'],
@@ -125,8 +126,8 @@ describe('components/user/user-selector', () => {
     expect(wrapper.emitted('change')?.[1]).toEqual([[]]);
   });
 
-  it('多租户模式下切换 BkUserSelector，支持单选字符串绑定与用户对象到用户名数组的统一归一化', () => {
-    featureFlagState.isTenantMode = true;
+  it('USE_BK_USER_WEB 开启时切换 BkUserSelector，支持单选字符串绑定与用户对象到用户名数组的统一归一化', () => {
+    envState.useBkUserWeb = true;
 
     // 多选模式
     const multi = mount(UserSelector, {

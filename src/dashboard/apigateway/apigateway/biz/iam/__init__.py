@@ -31,6 +31,7 @@ from .authorization import (
 )
 from .constants import BK_IAM_V4_SYSTEM_ID
 from .model import GatewayIAMModelSyncer, GatewayIAMModelSyncResult
+from .renewal import renew_gateway_member_authorizations
 from .sync import (
     GatewayIAMAuthorization,
     GatewayIAMAuthorizationSynchronizer,
@@ -59,6 +60,7 @@ __all__ = [
     "grant_gateway_authorizations",
     "is_iam_auth_active",
     "is_iam_gateway_action_allowed",
+    "renew_gateway_member_authorizations",
     # others
     "GatewayMemberSnapshot",
 ]
