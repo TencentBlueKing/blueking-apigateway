@@ -64,10 +64,12 @@ class AppRequestAppCodeRequiredFilter(AlertHandler):
 class AppRequestAlerter(Alerter):
     def get_receivers(self, event: MonitorEvent) -> List[str]:
         dimension = AppRequestDimension.model_validate(event.event_dimensions)
+        assert dimension.app_code  # AppRequestAppCodeRequiredFilter requires an application code.
         return get_app_maintainers(dimension.app_code)
 
     def get_tenant_id(self, event: MonitorEvent) -> str:
         dimension = AppRequestDimension.model_validate(event.event_dimensions)
+        assert dimension.app_code
         return get_tenant_id_for_app_developers(dimension.app_code)
 
     def get_message(self, event: MonitorEvent) -> str:

@@ -181,6 +181,8 @@ class ServiceConvertor(GatewayResourceConvertor):
                     f"scheme {url_info.scheme!r} of host {node['host']!r} is not a valid UpstreamSchemeEnum"
                 )
 
+            if url_info.port is None:
+                raise ValueError(f"scheme {url_info.scheme!r} requires an explicit port")
             upstream.nodes.append(Node(host=url_info.domain, port=url_info.port, weight=node.get("weight", 1)))
 
         # Convert checks if present
