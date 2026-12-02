@@ -232,7 +232,7 @@ class ResourceRetrieveUpdateDestroyApi(ResourceQuerySetMixin, generics.RetrieveU
             return True
 
         proxy = Proxy.objects.get(resource_id=instance.id)
-        current_backend = {"id": proxy.backend.id, "config": proxy.config}
+        current_backend = {"id": proxy.backend_id, "config": proxy.config}
         input_backend = {
             "id": input_data["backend"].id,
             "config": dict(input_data["backend_config"]) if input_data["backend_config"] else {},

@@ -426,6 +426,21 @@ class TestResourceRetrieveUpdateDestroyApi:
             "auth_config": auth_config,
         }
 
+    def test_update_recovers_a_proxy_without_a_backend(self, request_view, fake_resource):
+        self._prepare_update_target(fake_resource)
+        data = self._make_update_data(fake_resource, ResourceAuthContext().get_config_for_resource(fake_resource))
+        Proxy.objects.filter(resource=fake_resource).update(backend=None)
+
+        response = request_view(
+            method="PUT",
+            view_name="resource.retrieve_update_destroy",
+            path_params={"gateway_id": fake_resource.gateway_id, "id": fake_resource.id},
+            data=data,
+        )
+
+        assert response.status_code == 204, response.data
+        assert Proxy.objects.get(resource=fake_resource).backend_id == data["backend"]["id"]
+
     def test_create_and_update_ai_resource_without_standard_transport_fields(self, request_view, fake_gateway):
         fake_gateway.kind = GatewayKindEnum.AI.value
         fake_gateway.save()
