@@ -128,7 +128,7 @@ class GatewayReleaser:
                 gateway_id=self.gateway.id, stage_id=self.stage.id, version=self.resource_version.version
             ).first()
             # 如果通过网关点击的部署按钮，则使用部署人作为发布人
-            if deploy_history:
+            if deploy_history and deploy_history.created_by:
                 self.username = deploy_history.created_by
 
         # Create release instance once (independent of data plane)
