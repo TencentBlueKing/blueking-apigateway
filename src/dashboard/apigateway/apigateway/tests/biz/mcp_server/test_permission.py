@@ -29,7 +29,7 @@ from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.mcp_server import MCPServerPermissionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.utils.time import now_datetime
+from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 pytestmark = pytest.mark.django_db
 
@@ -373,6 +373,27 @@ class TestMCPServerPermissionHandlerItsm:
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == ""
         assert apply.itsm_callback_token == "cb-token-mcp-001"
+
+    @pytest.mark.parametrize("expire_days", [7, 0, None])
+    def test_save_permission_expiration(self, fake_gateway, fake_stage, expire_days):
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        start = now_datetime()
+
+        MCPServerAppPermission.objects.save_permission(
+            mcp_server_id=mcp_server.id,
+            bk_app_code="test-app",
+            grant_type=GrantTypeEnum.APPLY.value,
+            expire_days=expire_days,
+        )
+
+        permission = MCPServerAppPermission.objects.get(mcp_server_id=mcp_server.id, bk_app_code="test-app")
+        expires = permission.expires
+        if expire_days:
+            assert expires is not None
+            duration = datetime.timedelta(days=expire_days)
+            assert start + duration <= expires <= now_datetime() + duration
+        else:
+            assert expires == NeverExpiresTime.time
 
     def test_save_permission_updates_grant_type_for_existing_record(self, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
