@@ -38,8 +38,8 @@ def test_existing_resources_default_to_not_deprecated():
         executor.migrate([*after])
         resource_model = executor.loader.project_state(after).apps.get_model("core", "Resource")
         migrated = resource_model.objects.get(pk=resource.pk)
-        assert migrated.is_deprecated is False
-        assert migrated.deprecated_note == ""
-        assert (migrated.name, migrated.path) == ("get_users", "/users")
+        assert getattr(migrated, "is_deprecated", None) is False
+        assert getattr(migrated, "deprecated_note", None) == ""
+        assert (getattr(migrated, "name", None), getattr(migrated, "path", None)) == ("get_users", "/users")
     finally:
         MigrationExecutor(connection).migrate(latest)

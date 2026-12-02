@@ -147,7 +147,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
         new_gateway_model = new_apps.get_model("core", "Gateway")
         new_released_resource_model = new_apps.get_model("core", "ReleasedResource")
 
-        assert new_gateway_model.objects.get(id=gateway.pk).oauth2_app_enabled is True
+        assert getattr(new_gateway_model.objects.get(id=gateway.pk), "oauth2_app_enabled", None) is True
         assert list(
             new_released_resource_model.objects.order_by("resource_id").values_list(
                 "oauth2_app_delegated_enabled", "oauth2_app_only_enabled"
@@ -168,9 +168,12 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
             resource_path="/old",
             data=_resource_data(100, _auth_config(True, True)),
         )
-        assert new_gateway_model.objects.get(id=old_gateway.pk).oauth2_app_enabled is True
+        assert getattr(new_gateway_model.objects.get(id=old_gateway.pk), "oauth2_app_enabled", None) is True
         old_code_row = new_released_resource_model.objects.get(resource_version_id=100)
-        assert (old_code_row.oauth2_app_delegated_enabled, old_code_row.oauth2_app_only_enabled) == (False, False)
+        assert (
+            getattr(old_code_row, "oauth2_app_delegated_enabled", None),
+            getattr(old_code_row, "oauth2_app_only_enabled", None),
+        ) == (False, False)
 
         executor = MigrationExecutor(connection)
         executor.migrate([*MIGRATE_FROM])

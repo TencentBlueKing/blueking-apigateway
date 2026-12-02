@@ -42,9 +42,9 @@ def test_ai_gateway_model_kinds_migration_backfills_existing_rows():
         migrated_backend = new_apps.get_model("core", "Backend")
         migrated_resource = new_apps.get_model("core", "Resource")
 
-        assert migrated_gateway.objects.get(id=gateway.pk).kind == 0
-        assert migrated_backend.objects.get(id=backend.pk).kind == "standard"
-        assert migrated_resource.objects.get(id=resource.pk).kind == "standard"
+        assert getattr(migrated_gateway.objects.get(id=gateway.pk), "kind", None) == 0
+        assert getattr(migrated_backend.objects.get(id=backend.pk), "kind", None) == "standard"
+        assert getattr(migrated_resource.objects.get(id=resource.pk), "kind", None) == "standard"
     finally:
         executor = MigrationExecutor(connection)
         executor.migrate(latest_migrations)

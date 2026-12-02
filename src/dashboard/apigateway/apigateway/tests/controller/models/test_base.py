@@ -54,20 +54,20 @@ class TestLabels:
     def test_labels_creation(self):
         """Test creating labels"""
         labels = Labels(gateway="test-gateway", stage="prod")
-        assert labels.gateway == "test-gateway"
-        assert labels.stage == "prod"
+        assert getattr(labels, "gateway", None) == "test-gateway"
+        assert getattr(labels, "stage", None) == "prod"
 
     def test_labels_converts_to_string(self):
         """Test that labels convert all values to strings"""
         labels = Labels(id=123, count=456)
-        assert labels.id == "123"
-        assert labels.count == "456"
+        assert getattr(labels, "id", None) == "123"
+        assert getattr(labels, "count", None) == "456"
 
     def test_labels_add_label(self):
         """Test adding a label dynamically"""
         labels = Labels(gateway="test-gateway")
         labels.add_label("version", "v1")
-        assert labels.version == "v1"
+        assert getattr(labels, "version", None) == "v1"
 
     def test_labels_get_label_with_default(self):
         """Test getting a label with default value"""
@@ -153,8 +153,8 @@ class TestPlugin:
     def test_plugin_with_data(self):
         """Test creating a plugin with data"""
         plugin = Plugin(key="value", count=123)
-        assert plugin.key == "value"
-        assert plugin.count == 123
+        assert getattr(plugin, "key", None) == "value"
+        assert getattr(plugin, "count", None) == 123
 
 
 class TestHealthyModels:
@@ -451,7 +451,7 @@ class TestPluginMetadata:
 
         assert metadata.id == "plugin-metadata-1"
         assert metadata.kind == "plugin_metadata"
-        assert metadata.config == {"key": "value"}
+        assert getattr(metadata, "config", None) == {"key": "value"}
         assert metadata.labels == Labels(gateway="test")
 
 
