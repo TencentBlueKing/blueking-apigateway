@@ -27,9 +27,7 @@ lint-check:
 
 .PHONY: lint-mcp-permission-display-names
 lint-mcp-permission-display-names:
-	ruff check --config=ruff-mcp-permission-display-names.toml --force-exclude \
-		apigateway/apigateway/apis/v2/inner/mcp_permission_serializers.py \
-		apigateway/apigateway/apis/web/mcp_server/permission_export_serializers.py
+	python3 scripts/check_mcp_permission_display_names.py
 
 
 

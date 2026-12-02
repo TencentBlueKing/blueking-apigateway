@@ -1,4 +1,4 @@
-# Used only for the batch-prepared MCP serializers by lint-mcp-permission-display-names.
+# Applied to the batch-prepared MCP classes in the existing serializers.py modules.
 extend = "pyproject.toml"
 
 [lint]

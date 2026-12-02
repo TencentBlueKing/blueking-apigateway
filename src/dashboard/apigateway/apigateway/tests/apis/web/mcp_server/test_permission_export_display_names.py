@@ -4,7 +4,7 @@ from io import StringIO
 import pytest
 from django_dynamic_fixture import G
 
-from apigateway.apis.web.mcp_server.permission_export_serializers import GatewayMCPServerAppPermissionExportOutputSLZ
+from apigateway.apis.web.mcp_server.serializers import GatewayMCPServerAppPermissionExportOutputSLZ
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 
 
