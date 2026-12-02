@@ -22,6 +22,13 @@ permission and client-configuration workflows.
 - Permission apply/revoke/delete flows retain their status, soft-delete and ITSM
   contracts; follow the owning handlers and managers rather than deriving state
   transitions from UI wording.
+- Inner permission lists use `permission.py`'s `get_permissions()` for batch
+  aggregation by target app and MCP Server ID. Callers own visibility filtering
+  and preload `gateway`; serializers own display names and approval URLs.
+- Preserve the Inner list's legacy selection: status and ticket come from the
+  latest non-deleted application, while older applications overwrite `handled_by`.
+  An empty final handler falls back to gateway approvers. Equal application times
+  have no additional tie-breaker; changing these rules needs a separate decision.
 
 Cover `tests/biz/mcp_server/` and affected API/app task callers, including servers
 sharing a Stage with different tools, version changes and permission cleanup.

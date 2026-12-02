@@ -459,6 +459,173 @@ class TestGatewayPermissionResourceListApi:
 
 
 class TestMCPServerPermissionListApi:
+    @pytest.mark.parametrize(
+        ("keyword", "expected_names"),
+        [
+            (None, {"global-server", "local-server"}),
+            ("local", {"local-server"}),
+            ("description-match", {"global-server"}),
+            ("missing", set()),
+        ],
+    )
+    def test_list_preserves_visibility_and_target_app(self, request_view, settings, keyword, expected_names):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        for name, tenant_mode, tenant_id, is_public, server_status in [
+            ("global-server", "global", "", True, 1),
+            ("local-server", "single", "tenant-a", True, 1),
+            ("other-tenant-server", "single", "tenant-b", True, 1),
+            ("private-server", "single", "tenant-a", False, 1),
+            ("inactive-server", "single", "tenant-a", True, 0),
+        ]:
+            gateway = G(Gateway, tenant_mode=tenant_mode, tenant_id=tenant_id)
+            stage = G(Stage, gateway=gateway)
+            server = G(
+                MCPServer,
+                gateway=gateway,
+                stage=stage,
+                name=name,
+                description="description-match" if name == "global-server" else "",
+                is_public=is_public,
+                status=server_status,
+            )
+            G(MCPServerAppPermission, bk_app_code="internal-caller", mcp_server=server)
+            if name == "local-server":
+                G(MCPServerAppPermission, bk_app_code="target-app", mcp_server=server)
+
+        data = {"target_app_code": "target-app"}
+        if keyword:
+            data["keyword"] = keyword
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data=data,
+            app=mock.MagicMock(app_code="internal-caller"),
+            HTTP_X_BK_TENANT_ID="tenant-a",
+        )
+
+        assert resp.status_code == 200
+        assert isinstance(resp.json()["data"], list)
+        rows = {row["mcp_server"]["name"]: row["permission"] for row in resp.json()["data"]}
+        assert set(rows) == expected_names
+        if "global-server" in rows:
+            assert rows["global-server"]["status"] == "need_apply"
+            assert rows["global-server"]["action"] == "apply"
+        if "local-server" in rows:
+            assert rows["local-server"]["status"] == "owned"
+            assert rows["local-server"]["action"] == ""
+
+    def test_list_requires_tenant_header(self, request_view, settings):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data={"target_app_code": "target-app"},
+            app=mock.MagicMock(app_code="internal-caller"),
+        )
+        assert resp.status_code == 400
+
+    def test_list_requires_gateway_application(self, request_view):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data={"target_app_code": "target-app"},
+        )
+        assert resp.status_code == 403
+
+    @pytest.mark.parametrize(
+        ("tenant_mode", "tenant_id", "display_tenant"), [("global", "", "system"), ("single", "tenant-a", "tenant-a")]
+    )
+    def test_list_converts_fallback_approvers_at_output_boundary(
+        self, request_view, fake_gateway, fake_stage, settings, mocker, tenant_mode, tenant_id, display_tenant
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        display_names = mocker.patch(
+            "apigateway.biz.permission.permission.query_display_names_for_readonly", return_value=["网关审批人"]
+        )
+        fake_gateway.tenant_mode = tenant_mode
+        fake_gateway.tenant_id = tenant_id
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="approver-id", role=GatewayRoleEnum.OPERATOR.value)
+        G(MCPServer, gateway=fake_gateway, stage=fake_stage, is_public=True, status=MCPServerStatusEnum.ACTIVE.value)
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data={"target_app_code": "target-app"},
+            app=mock.MagicMock(app_code="internal-caller"),
+            HTTP_X_BK_TENANT_ID="tenant-a",
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["data"][0]["permission"]["handled_by"] == ["网关审批人"]
+        display_names.assert_called_once_with(display_tenant, ["approver-id"])
+
+    @pytest.mark.parametrize("data", [{}, {"target_app_code": "invalid!"}])
+    def test_list_validates_target_app(self, request_view, data):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data=data,
+            app=mock.MagicMock(app_code="internal-caller"),
+        )
+        assert resp.status_code == 400
+
+    @pytest.mark.parametrize(
+        ("newest_handler", "oldest_handler", "expected_handlers"),
+        [
+            ("recent-reviewer", "historical-reviewer", ["historical-reviewer"]),
+            ("recent-reviewer", "", ["gateway-reviewer"]),
+            ("", "historical-reviewer", ["historical-reviewer"]),
+            ("", "", ["gateway-reviewer"]),
+        ],
+    )
+    def test_list_preserves_historical_handler_selection(
+        self, request_view, fake_gateway, fake_stage, settings, newest_handler, oldest_handler, expected_handlers
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = False
+        settings.BK_ITSM4_TICKET_URL_TEMPLATE = "http://itsm.example.com/ticket/{ticket_id}"
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="gateway-reviewer", role=GatewayRoleEnum.OPERATOR.value)
+        mcp_server = G(
+            MCPServer, gateway=fake_gateway, stage=fake_stage, is_public=True, status=MCPServerStatusEnum.ACTIVE.value
+        )
+        now = timezone.now()
+        for applied_time, apply_status, handled_by, ticket_id, is_deleted in [
+            (now, "rejected", "deleted-reviewer", "deleted-ticket", True),
+            (now - datetime.timedelta(days=1), "pending", newest_handler, "latest-ticket", False),
+            (now - datetime.timedelta(days=2), "rejected", oldest_handler, "old-ticket", False),
+        ]:
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                applied_time=applied_time,
+                status=apply_status,
+                handled_by=handled_by,
+                itsm_ticket_id=ticket_id,
+                is_deleted=is_deleted,
+            )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.inner.mcp_server.permission.list",
+            data={"target_app_code": "target-app"},
+            app=mock.MagicMock(app_code="internal-caller"),
+        )
+
+        assert resp.status_code == 200
+        assert isinstance(resp.json()["data"], list)
+        assert len(resp.json()["data"]) == 1
+        assert set(resp.json()["data"][0]) == {"mcp_server", "permission"}
+        assert resp.json()["data"][0]["permission"] == {
+            "status": "pending",
+            "action": "",
+            "expires_in": None,
+            "handled_by": expected_handlers,
+            "approval_url": "http://itsm.example.com/ticket/latest-ticket",
+        }
+
     @patch("apigateway.biz.permission.permission.settings.ENABLE_MULTI_TENANT_MODE", True)
     @patch("apigateway.biz.permission.permission.query_display_names_for_readonly")
     def test_list_converts_handled_by_to_display_names(

@@ -17,12 +17,16 @@
 #
 
 
+import datetime
+
 import pytest
 from ddf import G
 
 from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum, MCPServerStatusEnum
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantTypeEnum
+from apigateway.apps.rbac.constants import GatewayRoleEnum
+from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.mcp_server import MCPServerPermissionHandler
 from apigateway.common.error_codes import error_codes
 from apigateway.utils.time import now_datetime
@@ -31,6 +35,182 @@ pytestmark = pytest.mark.django_db
 
 
 class TestMCPServerPermissionHandler:
+    @pytest.mark.parametrize(
+        ("apply_status", "is_deleted", "grant_type", "handled_by", "expected_status", "expected_action"),
+        [
+            (None, False, None, "", "need_apply", "apply"),
+            ("pending", False, None, "reviewer", "pending", ""),
+            ("pending", False, None, "", "pending", ""),
+            ("rejected", False, None, "reviewer", "rejected", "apply"),
+            ("canceled", False, None, "reviewer", "need_apply", "apply"),
+            ("approved", False, None, "reviewer", "approved", ""),
+            ("pending", True, None, "deleted-reviewer", "need_apply", "apply"),
+            ("approved", True, None, "deleted-reviewer", "need_apply", "apply"),
+            (None, False, "grant", "", "owned", ""),
+            ("pending", False, "grant", "reviewer", "owned", ""),
+            ("rejected", False, "grant", "reviewer", "owned", ""),
+            ("canceled", False, "grant", "reviewer", "owned", ""),
+            ("approved", False, "apply", "reviewer", "owned", ""),
+            ("approved", True, "apply", "deleted-reviewer", "owned", ""),
+        ],
+    )
+    def test_get_permissions_decisions(
+        self,
+        fake_gateway,
+        fake_stage,
+        apply_status,
+        is_deleted,
+        grant_type,
+        handled_by,
+        expected_status,
+        expected_action,
+    ):
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="admin", role=GatewayRoleEnum.ADMINISTRATOR.value)
+        G(GatewayMember, gateway=fake_gateway, username="operator", role=GatewayRoleEnum.OPERATOR.value)
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        if apply_status:
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                status=apply_status,
+                handled_by=handled_by,
+                itsm_ticket_id="selected-ticket",
+                is_deleted=is_deleted,
+            )
+        if grant_type:
+            G(MCPServerAppPermission, bk_app_code="target-app", mcp_server=mcp_server, grant_type=grant_type)
+
+        permissions = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])
+
+        selected_apply = apply_status is not None and not is_deleted
+        assert permissions == {
+            mcp_server.id: {
+                "status": expected_status,
+                "action": expected_action,
+                "expires_in": None,
+                "handled_by": [handled_by] if selected_apply and handled_by else ["admin", "operator"],
+                "itsm_ticket_id": "selected-ticket" if selected_apply else "",
+                "mcp_server_id": mcp_server.id,
+                "gateway_id": fake_gateway.id,
+                "tenant_mode": fake_gateway.tenant_mode,
+                "tenant_id": fake_gateway.tenant_id,
+            }
+        }
+
+    @pytest.mark.parametrize(("newest_handler", "oldest_handler"), [("recent", "old"), ("recent", ""), ("", "old")])
+    def test_get_permissions_keeps_latest_ticket_and_historical_handler(
+        self, fake_gateway, fake_stage, newest_handler, oldest_handler
+    ):
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="fallback", role=GatewayRoleEnum.OPERATOR.value)
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        now = now_datetime()
+        for days, status, handler, ticket, deleted in [
+            (0, "approved", "deleted", "deleted-ticket", True),
+            (1, "pending", newest_handler, "latest-ticket", False),
+            (2, "rejected", oldest_handler, "historical-ticket", False),
+        ]:
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                applied_time=now - datetime.timedelta(days=days),
+                status=status,
+                handled_by=handler,
+                itsm_ticket_id=ticket,
+                is_deleted=deleted,
+            )
+        # 更早的其他应用申请不能覆写目标应用的处理人。
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="other-app",
+            mcp_server=mcp_server,
+            applied_time=now - datetime.timedelta(days=3),
+            status="approved",
+            handled_by="other-reviewer",
+            itsm_ticket_id="other-ticket",
+        )
+        G(MCPServerAppPermission, bk_app_code="other-app", mcp_server=mcp_server)
+
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
+
+        assert permission["status"] == "pending"
+        assert permission["action"] == ""
+        assert permission["itsm_ticket_id"] == "latest-ticket"
+        assert permission["handled_by"] == ([oldest_handler] if oldest_handler else ["fallback"])
+
+    @pytest.mark.parametrize("server_count", [1, 8])
+    def test_get_permissions_batches_queries(self, fake_gateway, fake_stage, django_assert_num_queries, server_count):
+        for index in range(server_count):
+            mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                status="pending",
+                handled_by=f"reviewer-{index}",
+                itsm_ticket_id=f"ticket-{index}",
+            )
+        servers = list(MCPServer.objects.filter(gateway=fake_gateway).select_related("gateway"))
+        excluded_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        G(MCPServerAppPermission, bk_app_code="target-app", mcp_server=excluded_server)
+
+        with django_assert_num_queries(3):
+            permissions = MCPServerPermissionHandler.get_permissions("target-app", servers)
+
+        assert set(permissions) == {server.id for server in servers}
+        assert all(permission["status"] == "pending" for permission in permissions.values())
+        assert all(permission["action"] == "" for permission in permissions.values())
+        assert {permission["handled_by"][0] for permission in permissions.values()} == {
+            f"reviewer-{index}" for index in range(server_count)
+        }
+        assert {permission["itsm_ticket_id"] for permission in permissions.values()} == {
+            f"ticket-{index}" for index in range(server_count)
+        }
+
+    def test_get_permissions_without_approvers(self, fake_gateway, fake_stage):
+        fake_gateway.members.all().delete()
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
+
+        assert permission["handled_by"] == []
+        assert permission["status"] == "need_apply"
+        assert permission["action"] == "apply"
+        assert permission["itsm_ticket_id"] == ""
+
+    def test_get_permissions_does_not_use_a_historical_ticket(self, fake_gateway, fake_stage):
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        now = now_datetime()
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="target-app",
+            mcp_server=mcp_server,
+            applied_time=now - datetime.timedelta(days=1),
+            status="approved",
+            itsm_ticket_id="historical-ticket",
+        )
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="target-app",
+            mcp_server=mcp_server,
+            applied_time=now,
+            status="pending",
+            itsm_ticket_id="",
+        )
+
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
+
+        assert permission["status"] == "pending"
+        assert permission["action"] == ""
+        assert permission["itsm_ticket_id"] == ""
+
+    def test_get_permissions_empty(self, django_assert_num_queries):
+        with django_assert_num_queries(0):
+            assert MCPServerPermissionHandler.get_permissions("target-app", []) == {}
+
     def test_create_apply_should_only_dispatch_newly_created_applies(self, mocker, fake_gateway, fake_stage):
         mcp_server_1 = G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)
         mcp_server_2 = G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)

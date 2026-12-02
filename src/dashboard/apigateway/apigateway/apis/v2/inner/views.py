@@ -36,7 +36,6 @@ from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
-    MCPServerPermissionActionEnum,
     MCPServerPermissionStatusEnum,
     MCPServerStatusEnum,
 )
@@ -892,82 +891,12 @@ class MCPServerPermissionListApi(generics.ListAPIView):
 
         mcp_servers = list(queryset)
         mcp_server_ids = [mcp_server.id for mcp_server in mcp_servers]
-        gateway_approvers_map = GatewayMember.objects.build_gateway_approvers_map(
-            {mcp_server.gateway_id for mcp_server in mcp_servers}
-        )
-        target_app_code = data["target_app_code"]
-
-        # 1. 查询 MCPServerAppPermission（实际权限表），覆盖主动授权（grant）和申请通过（apply）两种场景
-        granted_mcp_server_ids: set = set(
-            MCPServerAppPermission.objects.filter(
-                bk_app_code=target_app_code,
-                mcp_server_id__in=mcp_server_ids,
-            ).values_list("mcp_server_id", flat=True)
-        )
-
-        # 2. 查询 MCPServerAppPermissionApply（申请记录表），用于展示申请状态和处理人
-        mcp_server_permission_status: Dict[int, str] = {}
-        mcp_server_permission_apply_status = MCPServerAppPermissionApply.objects.filter(
-            bk_app_code=target_app_code,
-            mcp_server_id__in=mcp_server_ids,
-            is_deleted=False,
-        )
-        mcp_server_permission_apply_status = mcp_server_permission_apply_status.order_by("-applied_time").values(
-            "mcp_server_id", "status", "handled_by", "itsm_ticket_id"
-        )
-
-        mcp_server_permission_handled_by: Dict[int, str] = {}
-        mcp_server_permission_itsm_ticket_id: Dict[int, str] = {}
-        for obj in mcp_server_permission_apply_status:
-            mcp_server_permission_handled_by[obj["mcp_server_id"]] = obj["handled_by"]
-            if not mcp_server_permission_status.get(obj["mcp_server_id"]):
-                mcp_server_permission_status[obj["mcp_server_id"]] = obj["status"]
-                mcp_server_permission_itsm_ticket_id[obj["mcp_server_id"]] = obj.get("itsm_ticket_id") or ""
-
-        # 3. 已有实际权限的 mcp_server，状态覆盖为 OWNED
-        for mcp_server_id in granted_mcp_server_ids:
-            mcp_server_permission_status[mcp_server_id] = MCPServerPermissionStatusEnum.OWNED.value
-
-        mcp_server_permissions = []
-        # Build categories map for queryset
+        permissions = MCPServerPermissionHandler.get_permissions(data["target_app_code"], mcp_servers)
+        mcp_server_permissions = [
+            {"mcp_server": mcp_server, "permission": permissions[mcp_server.id]} for mcp_server in mcp_servers
+        ]
         categories_map = MCPServerHandler.build_categories_map(mcp_server_ids)
-
-        # 计算最低权限级别，用于判断是否展示应用态 URL
         least_privileges = MCPServerHandler.get_least_privileges_by_server(mcp_servers)
-
-        for obj in mcp_servers:
-            permission_status = mcp_server_permission_status.get(
-                obj.id, MCPServerPermissionStatusEnum.NEED_APPLY.value
-            )
-            if permission_status == MCPServerAppPermissionApplyStatusEnum.CANCELED.value:
-                permission_status = MCPServerPermissionStatusEnum.NEED_APPLY.value
-            handled_by = mcp_server_permission_handled_by.get(obj.id)
-            itsm_ticket_id = mcp_server_permission_itsm_ticket_id.get(obj.id, "")
-
-            if permission_status in [
-                MCPServerPermissionStatusEnum.REJECTED.value,
-                MCPServerPermissionStatusEnum.NEED_APPLY.value,
-            ]:
-                action = MCPServerPermissionActionEnum.APPLY.value
-            else:
-                action = ""
-
-            mcp_server_permissions.append(
-                {
-                    "mcp_server": obj,
-                    "permission": {
-                        "status": permission_status,
-                        "action": action,
-                        "expires_in": None,
-                        "handled_by": [handled_by] if handled_by else gateway_approvers_map.get(obj.gateway_id, []),
-                        "mcp_server_id": obj.id,
-                        "gateway_id": obj.gateway_id,
-                        "itsm_ticket_id": itsm_ticket_id,
-                        "tenant_mode": obj.gateway.tenant_mode,
-                        "tenant_id": obj.gateway.tenant_id,
-                    },
-                }
-            )
 
         slz = serializers.MCPServerPermissionListOutputSLZ(
             mcp_server_permissions,
