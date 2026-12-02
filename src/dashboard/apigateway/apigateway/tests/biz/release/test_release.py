@@ -17,6 +17,7 @@
 #
 import datetime
 import json
+from typing import TypedDict
 from unittest.mock import call
 
 import pytest
@@ -218,6 +219,19 @@ class TestGatewayReleaser:
         assert permission_sync.immutable is True
 
 
+class _ReleaseHistoryQuery(TypedDict, total=False):
+    query: str
+    stage_id: int
+    created_by: str
+    time_start: datetime.datetime
+    time_end: datetime.datetime
+
+
+class _ReleaseHistoryCase(TypedDict):
+    params: _ReleaseHistoryQuery
+    expected: dict[str, int]
+
+
 class TestReleaseHandler:
     def test_package_release_gateway_export_is_callable(self):
         assert release_biz.release_gateway is release_gateway
@@ -241,7 +255,7 @@ class TestReleaseHandler:
         )
         G(ReleaseHistory, gateway=gateway, stage=stage_test, resource_version=resource_version_2)
 
-        data = [
+        data: list[_ReleaseHistoryCase] = [
             {
                 "params": {
                     "query": "prod",

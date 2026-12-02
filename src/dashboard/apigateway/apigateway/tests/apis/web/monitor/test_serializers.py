@@ -17,6 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
+from types import SimpleNamespace
+from typing import TypedDict
 
 from django.test import TestCase
 from django_dynamic_fixture import G
@@ -25,7 +27,7 @@ from apigateway.apis.web.monitor import serializers
 from apigateway.apps.label.models import APILabel
 from apigateway.apps.monitor.models import AlarmRecord, AlarmStrategy
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.testing import create_request, dummy_time
+from apigateway.tests.utils.testing import dummy_time
 
 
 class TestDetectConfigSLZ(TestCase):
@@ -139,12 +141,17 @@ class TestFilterConfigSLZ(TestCase):
                 self.assertEqual(slz.validated_data, test)
 
 
+class _AlarmStrategyRepresentationCase(TypedDict):
+    instance: AlarmStrategy
+    gateway_label_ids: list[int]
+    expected: dict[str, object]
+
+
 class TestAlarmStrategyInputSLZ(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.gateway = G(Gateway)
-        cls.request = create_request
-        cls.request.gateway = cls.gateway
+        cls.request = SimpleNamespace(gateway=cls.gateway)
 
     def test_to_internal_value(self):
         label_1 = G(APILabel, gateway=self.gateway)
@@ -264,7 +271,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
         label_1 = G(APILabel, gateway=self.gateway)
         label_2 = G(APILabel, gateway=self.gateway)
 
-        data = [
+        data: list[_AlarmStrategyRepresentationCase] = [
             {
                 "instance": G(
                     AlarmStrategy,

@@ -24,7 +24,7 @@ from django_dynamic_fixture import G
 from apigateway.apps.monitor.models import AlarmStrategy
 from apigateway.core.models import Gateway
 from apigateway.service.alarm_strategy import create_default_alarm_strategy
-from apigateway.tests.utils.testing import create_gateway
+from apigateway.tests.utils.testing import create_gateway, require_value
 
 
 class TestAlarmStrategy(TestCase):
@@ -34,22 +34,12 @@ class TestAlarmStrategy(TestCase):
 
     def test_create_default_alarm_strategy(self):
         gateway = G(Gateway)
-        data = [
-            {
-                "gateway": gateway,
-                "created_by": "admin",
-            },
-        ]
-        for test in data:
-            create_default_alarm_strategy(
-                test["gateway"],
-                created_by=test["created_by"],
-            )
+        create_default_alarm_strategy(gateway, created_by="admin")
 
-            strategy_queryset = AlarmStrategy.objects.filter(gateway=gateway)
-            self.assertEqual(strategy_queryset.count(), 3)
+        strategies = AlarmStrategy.objects.filter(gateway=gateway)
+        self.assertEqual(strategies.count(), 3)
 
-            strategy = strategy_queryset.first()
-            self.assertEqual(strategy.gateway, test["gateway"])
-            self.assertEqual(strategy.enabled, True)
-            self.assertEqual(strategy.created_by, "admin")
+        strategy = require_value(strategies.first())
+        self.assertEqual(strategy.gateway, gateway)
+        self.assertEqual(strategy.enabled, True)
+        self.assertEqual(strategy.created_by, "admin")
