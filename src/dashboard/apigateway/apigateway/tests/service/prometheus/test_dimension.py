@@ -690,9 +690,14 @@ class TestLLMMetrics:
         assert "service_id" not in result
 
 
+class _MetricsFactoryCase(TypedDict):
+    metrics: str
+    expected: type[dimension.BaseMetrics]
+
+
 class TestMetricsRangeFactory:
     def test_create_metrics(self):
-        data = [
+        data: list[_MetricsFactoryCase] = [
             {
                 "metrics": "requests",
                 "expected": dimension.RequestsMetrics,
@@ -751,7 +756,7 @@ class TestMetricsRangeFactory:
 
 class TestMetricsInstantFactory:
     def test_create_metrics(self):
-        data = [
+        data: list[_MetricsFactoryCase] = [
             {
                 "metrics": "requests_total",
                 "expected": dimension.RequestsTotalMetrics,

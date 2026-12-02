@@ -22,6 +22,7 @@ import pytest
 
 from apigateway.apps.data_plane.constants import DataPlaneApisixVersionEnum
 from apigateway.controller.convertor.constants import LABEL_KEY_APISIX_VERSION, LABEL_KEY_BACKEND_ID
+from apigateway.controller.models.base import Route, Service
 from apigateway.controller.release_data import StageBackendConfig
 from apigateway.controller.transformer import (
     BaseTransformer,
@@ -216,8 +217,8 @@ class TestGatewayApisixResourceConvertor:
         transformer = GatewayApisixResourceTransformer(mock_release, APISIX_VERSION_3_16, publish_id=123)
         transformer.transform()
         resources = list(transformer.get_transformed_resources())
-        service = next(resource for resource in resources if resource.kind == "service")
-        route = next(resource for resource in resources if resource.kind == "route" and resource.service_id)
+        service = next(resource for resource in resources if isinstance(resource, Service))
+        route = next(resource for resource in resources if isinstance(resource, Route) and resource.service_id)
         service_payload = service.model_dump(mode="json", exclude_none=True)
         route_payload = route.model_dump(mode="json", exclude_none=True)
 

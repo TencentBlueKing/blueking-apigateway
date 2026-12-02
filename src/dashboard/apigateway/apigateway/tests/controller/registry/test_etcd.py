@@ -16,12 +16,16 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 
 from apigateway.controller.models import BaseUpstream, Labels, Service
 from apigateway.controller.registry.base import Registry
 from apigateway.controller.registry.etcd import EtcdRegistry
+
+if TYPE_CHECKING:
+    from apigateway.controller.models.base import ApisixModel
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -165,7 +169,7 @@ def test_sync_mixed_results_preserves_desired_keys(mocker, caplog, delete_succee
     ]
     client.delete.return_value = delete_succeeds
     registry = EtcdRegistry("/test/", etcd_client=client)
-    resources = [
+    resources: list[ApisixModel] = [
         Service(id=name, name=name, labels=Labels(gateway="g", stage="prod"), upstream=BaseUpstream())
         for name in ("ok", "failed")
     ]

@@ -66,11 +66,13 @@ def test_backend_config_admin_form_saves_through_encrypted_config_property(fake_
     assert set(backend_config._config) == {"encrypted"}
 
 
-def test_gateway_admin_english_is_readonly():
+def test_gateway_admin_english_is_readonly(rf, admin_user):
 
     gateway_admin = GatewayAdmin(Gateway, admin.site)
-    assert "display_name_en" in gateway_admin.get_readonly_fields(None)
-    assert "display_name_en" not in gateway_admin.get_form(None).base_fields
+    request = rf.get("/")
+    request.user = admin_user
+    assert "display_name_en" in gateway_admin.get_readonly_fields(request)
+    assert "display_name_en" not in gateway_admin.get_form(request)().fields
 
 
 def _gateway_form(gateway, **changes):

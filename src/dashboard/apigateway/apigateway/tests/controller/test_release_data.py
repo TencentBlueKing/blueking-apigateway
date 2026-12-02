@@ -158,11 +158,12 @@ class TestReleaseData:
     def test_resource_configs_reuses_parsed_resource_version_data(self, mock_release, mocker):
         """Large releases should parse resource_version.data once per release publish."""
 
+        data_property = mocker.PropertyMock(return_value=[{"id": 1, "plugins": []}])
+
         class ResourceVersionStub:
             pk = 101
+            data = data_property
 
-        data_property = mocker.PropertyMock(return_value=[{"id": 1, "plugins": []}])
-        ResourceVersionStub.data = data_property
         mock_release.resource_version = ResourceVersionStub()
 
         release_data = ReleaseData(mock_release)

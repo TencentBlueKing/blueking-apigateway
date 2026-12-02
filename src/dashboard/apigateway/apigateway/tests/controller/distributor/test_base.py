@@ -33,7 +33,7 @@ class TestBaseDistributor:
         """Test that distribute method must be implemented"""
 
         class IncompleteDistributor(BaseDistributor):
-            def revoke(self, release, release_task_id=None, publish_id=None):
+            def revoke(self, release_task_id: str, publish_id: int):
                 return True, "revoked"
 
         # Should not be able to instantiate without implementing distribute
@@ -44,7 +44,7 @@ class TestBaseDistributor:
         """Test that revoke method must be implemented"""
 
         class IncompleteDistributor(BaseDistributor):
-            def distribute(self, release, release_task_id=None, publish_id=None):
+            def distribute(self, release_task_id: str, publish_id: int):
                 return True, "distributed"
 
         # Should not be able to instantiate without implementing revoke
