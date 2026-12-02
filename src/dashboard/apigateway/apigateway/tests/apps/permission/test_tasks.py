@@ -20,13 +20,17 @@ import inspect
 
 import pytest
 from ddf import G
+from django.db import connection
+from django.test import override_settings
 from django.utils import timezone
 
+from apigateway.apps.permission.constants import GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.apps.permission.tasks import (
     AppPermissionExpiringSoonAlerter,
     async_fill_gateway_or_resource_itsm_approver,
     async_fill_mcp_server_itsm_approver,
+    delete_old_app_resource_permission_records,
     renew_app_resource_permission,
 )
 from apigateway.utils.time import NeverExpiresTime, now_datetime, to_datetime_from_now
@@ -351,3 +355,171 @@ def test_itsm_backfill_task_contract(task, business_function, kwargs, mocker):
     assert list(inspect.signature(task.run).parameters) == list(kwargs)
     task(**kwargs)
     backfill.assert_called_once_with(**kwargs)
+
+
+class TestDeleteOldAppResourcePermissionRecords:
+    @pytest.mark.parametrize(
+        "now, test_cutoff, all_cutoff",
+        [
+            (
+                datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2026, 10, 31, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2023, 11, 30, 12, tzinfo=datetime.timezone.utc),
+            ),
+            (
+                datetime.datetime(2024, 2, 29, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2024, 1, 29, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2021, 2, 27, 12, tzinfo=datetime.timezone.utc),
+            ),
+        ],
+    )
+    @override_settings(DEFAULT_TEST_APP={"bk_app_code": "default-test-app"})
+    def test_retention_boundaries(self, mocker, fake_gateway, now, test_cutoff, all_cutoff):
+        mocker.patch("django.utils.timezone.now", return_value=now)
+        tick = datetime.timedelta(microseconds=1)
+        retained_ids = set()
+        for bk_app_code in ["default-test-app", "other-app"]:
+            cutoff = test_cutoff if bk_app_code == "default-test-app" else all_cutoff
+            expirations = [
+                all_cutoff - tick,
+                all_cutoff,
+                all_cutoff + tick,
+                test_cutoff - tick,
+                test_cutoff,
+                test_cutoff + tick,
+                now - datetime.timedelta(days=30),
+                now,
+                now + tick,
+                NeverExpiresTime.time,
+                None,
+            ]
+            for resource_id, expires in enumerate(expirations, start=1):
+                permission = G(
+                    AppResourcePermission,
+                    gateway=fake_gateway,
+                    bk_app_code=bk_app_code,
+                    resource_id=resource_id,
+                    expires=expires,
+                )
+                if expires is None:
+                    # Model writes normalize None; preserve an actual legacy SQL NULL.
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            "UPDATE permission_app_resource SET expires = NULL WHERE id = %s", [permission.id]
+                        )
+                    assert AppResourcePermission.objects.filter(id=permission.id, expires__isnull=True).exists()
+                if expires is None or expires >= cutoff:
+                    retained_ids.add(permission.id)
+
+        for _ in range(2):
+            delete_old_app_resource_permission_records()
+            assert set(AppResourcePermission.objects.values_list("id", flat=True)) == retained_ids
+
+    @override_settings(DEFAULT_TEST_APP={"bk_app_code": "default-test-app"})
+    def test_batches_run_in_order_and_can_be_repeated(self, mocker, fake_gateway, caplog):
+        now = datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.timezone.utc)
+        mocker.patch("django.utils.timezone.now", return_value=now)
+        retained = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="default-test-app",
+            resource_id=0,
+            expires=now,
+        )
+        groups = {}
+        for bk_app_code, size in [("default-test-app", 2001), ("other-app", 2002)]:
+            permissions = AppResourcePermission.objects.bulk_create(
+                [
+                    AppResourcePermission(
+                        gateway=fake_gateway,
+                        bk_app_code=bk_app_code,
+                        resource_id=resource_id,
+                        grant_type=GrantTypeEnum.APPLY.value,
+                        # Later IDs expire earlier: deletion must follow ID, not expiry.
+                        expires=now - datetime.timedelta(days=1500 + resource_id),
+                    )
+                    for resource_id in range(1, size + 1)
+                ]
+            )
+            groups[bk_app_code] = [permission.id for permission in permissions]
+
+        with caplog.at_level("INFO", logger=delete_old_app_resource_permission_records.run.__module__):
+            delete_old_app_resource_permission_records()
+            # The first batch removes 2,000 test-app rows. The second removes the
+            # last test-app row and 1,999 other-app rows, in ascending ID order.
+            assert set(AppResourcePermission.objects.values_list("id", flat=True)) == {
+                retained.id,
+                *groups["other-app"][1999:],
+            }
+            assert [record.args[0] for record in caplog.records if record.msg.startswith("deleted %s")] == [
+                2000,
+                2000,
+            ]
+            assert [record.msg for record in caplog.records if record.msg.startswith("deleted %s")] == [
+                "deleted %s default test app resource permission records older than %s",
+                "deleted %s app resource permission records older than %s",
+            ]
+
+            caplog.clear()
+            delete_old_app_resource_permission_records()
+            assert set(AppResourcePermission.objects.values_list("id", flat=True)) == {retained.id}
+            assert [record.args[0] for record in caplog.records if record.msg.startswith("deleted %s")] == [0, 3]
+
+            caplog.clear()
+            delete_old_app_resource_permission_records()
+            assert set(AppResourcePermission.objects.values_list("id", flat=True)) == {retained.id}
+            assert [record.args[0] for record in caplog.records if record.msg.startswith("deleted %s")] == [0, 0]
+
+    @override_settings(DEFAULT_TEST_APP={"bk_app_code": "default-test-app"})
+    def test_delete_expired_records(self, fake_gateway):
+        default_test_app_old_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="default-test-app",
+            resource_id=1,
+            expires=to_datetime_from_now(days=-31),
+        )
+        default_test_app_recent_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="default-test-app",
+            resource_id=2,
+            expires=to_datetime_from_now(days=-29),
+        )
+        other_app_old_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="other-app",
+            resource_id=3,
+            expires=to_datetime_from_now(days=-(365 * 4)),
+        )
+        other_app_recent_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="other-app",
+            resource_id=4,
+            expires=to_datetime_from_now(days=-31),
+        )
+        not_expired_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="default-test-app",
+            resource_id=5,
+            expires=to_datetime_from_now(days=1),
+        )
+        permanent_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            bk_app_code="default-test-app",
+            resource_id=6,
+            expires=None,
+        )
+
+        delete_old_app_resource_permission_records()
+
+        assert not AppResourcePermission.objects.filter(id=default_test_app_old_permission.id).exists()
+        assert not AppResourcePermission.objects.filter(id=other_app_old_permission.id).exists()
+        assert AppResourcePermission.objects.filter(id=default_test_app_recent_permission.id).exists()
+        assert AppResourcePermission.objects.filter(id=other_app_recent_permission.id).exists()
+        assert AppResourcePermission.objects.filter(id=not_expired_permission.id).exists()
+        assert AppResourcePermission.objects.filter(id=permanent_permission.id).exists()

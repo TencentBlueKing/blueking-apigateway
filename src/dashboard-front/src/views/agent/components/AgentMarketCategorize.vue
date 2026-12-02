@@ -34,6 +34,7 @@
       />
     </div>
     <div
+      v-if="allVisible"
       class="categorize-item categorize-all"
       :class="{ active: activeId === 'all' }"
       @click="emit('change', 'all')"
@@ -42,7 +43,7 @@
         <svg class="icon svg-icon all-icon">
           <use xlink:href="#icon-ag-quanbu" />
         </svg>
-        <span class="categorize-text">{{ t('全部') }}</span>
+        <span class="categorize-text">{{ allLabel }}</span>
       </div>
       <span class="categorize-count">{{ allCount }}</span>
     </div>
@@ -71,7 +72,7 @@
       <span class="categorize-count">{{ item.count }}</span>
     </div>
     <div
-      v-if="searchable && keyword.trim() && !filteredItems.length"
+      v-if="showEmpty"
       class="categorize-empty"
     >
       <AgTableEmpty
@@ -115,12 +116,25 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
+const allLabel = computed(() => t('全部'));
+
 const filteredItems = computed(() => {
   const word = keyword.value.trim().toLowerCase();
   return word
     ? items.filter(item => item.label.toLowerCase().includes(word))
     : items;
 });
+
+// 「全部」也参与标签搜索：关键词不匹配「全部」时一起隐藏
+const allVisible = computed(() => {
+  const word = keyword.value.trim().toLowerCase();
+  return !word || allLabel.value.toLowerCase().includes(word);
+});
+
+// 空态判断要把「全部」算进去：只要还有一项可见就不算搜索为空
+const hasVisibleItem = computed(() => allVisible.value || filteredItems.value.length > 0);
+
+const showEmpty = computed(() => searchable && keyword.value.trim() && !hasVisibleItem.value);
 
 const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
   const cell = (e.target as HTMLElement)?.closest<HTMLElement>('.categorize-text');

@@ -53,7 +53,6 @@ from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.django.translation import get_current_language_code
-from apigateway.common.env import Env
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.query import (
@@ -611,9 +610,7 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
             queryset = queryset.filter(status=data["status"])
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
-        use_legacy_response = request.app.app_code == "bk_aidev" and Env().bool(
-            "ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False
-        )
+        use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
         page = queryset if use_legacy_response else self.paginate_queryset(queryset)
 
         # Build categories map

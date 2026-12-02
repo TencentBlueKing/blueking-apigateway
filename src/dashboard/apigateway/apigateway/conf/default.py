@@ -635,6 +635,8 @@ BK_IAM_V4_EXCLUDED_USERNAMES = frozenset(
 BK_MCP_SERVER_PERMISSION_APPROVAL_URL_TMPL = (
     env.str("DASHBOARD_FE_URL", "").rstrip("/") + "/{gateway_id}/mcp/permission?serverId={mcp_server_id}"
 )
+# TODO: bk_aidev 切换分页协议后，删除此临时开关及 API 中的旧版响应分支。
+ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT = env.bool("ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False)
 
 # ==============================================================================
 # AI Open API 配置
