@@ -41,10 +41,7 @@ class _FrontmatterDumper(yaml.SafeDumper):
 
 
 def _represent_quoted(dumper: yaml.SafeDumper, data: _QuotedStr) -> yaml.ScalarNode:
-    """_QuotedStr 输出成双引号字符串
-
-    例如：_QuotedStr("1.0") -> "\\"1.0\\""；_QuotedStr("") -> "\\"\\""
-    """
+    """把 _QuotedStr 表示为带双引号的 YAML 字符串节点"""
     return dumper.represent_scalar("tag:yaml.org,2002:str", data, style='"')
 
 
@@ -73,9 +70,8 @@ def render_frontmatter(
 ) -> str:
     """生成以 --- 开头和结尾的 frontmatter，末尾带换行；metadata 的值都写成带引号的字符串
 
-    例如：name="demo"、display_name_en=None、published_at 为北京时间 18:00 ->
-        "---\\nname: demo\\n...\\ndisplay_name_en: \\"\\"\\nmetadata:\\n  type: \\"gateway\\"\\n...
-        \\n  datetime: \\"2026-10-29T10:00:00Z\\"\\n...\\n---\\n"
+    例如：display_name_en=None 时输出 display_name_en: ""；
+    published_at 为 2026-10-29 18:00:00+08:00 时，metadata.datetime 为 "2026-10-29T10:00:00Z"。
     """
     data = {
         "name": name,

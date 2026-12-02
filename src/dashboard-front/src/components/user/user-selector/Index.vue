@@ -17,13 +17,13 @@
  */
 
 <!--
-  人员选择器：多租户模式使用 BkUserSelector（当前租户的用户接口），否则使用 StaffSelector。
+  人员选择器：USE_BK_USER_WEB 开启时使用 BkUserSelector（bk-user-web 用户接口），否则使用 StaffSelector。
   v-model 与 change 事件统一为用户名数组；单选时数组至多一个元素。
   未声明的属性（class、copyable 等）透传给实际渲染的选择器。
 -->
 <template>
   <component
-    :is="featureFlagStore.isTenantMode ? BkUserSelector : StaffSelector"
+    :is="envStore.useBkUserWeb ? BkUserSelector : StaffSelector"
     v-bind="selectorProps"
     @change="handleChange"
   />
@@ -32,7 +32,7 @@
 <script lang="ts" setup>
 import BkUserSelector from '@blueking/bk-user-selector';
 import StaffSelector from '@/components/user/staff-selector';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import { useEnv, useUserInfo } from '@/stores';
 
 interface IProps {
   multiple?: boolean
@@ -58,15 +58,14 @@ const emit = defineEmits<IEmits>();
 
 const envStore = useEnv();
 const userStore = useUserInfo();
-const featureFlagStore = useFeatureFlag();
 
 const selectorProps = computed(() => {
-  if (featureFlagStore.isTenantMode) {
+  if (envStore.useBkUserWeb) {
     return {
       // BkUserSelector 单选绑定字符串，多选绑定数组
       modelValue: multiple ? modelValue.value : (modelValue.value[0] ?? ''),
       apiBaseUrl: envStore.tenantUserDisplayAPI,
-      tenantId: userStore.info.tenant_id || '',
+      tenantId: userStore.info.tenant_id || 'default',
       multiple,
       placeholder,
     };
@@ -82,7 +81,7 @@ const selectorProps = computed(() => {
 // StaffSelector 的 change 返回用户名数组；BkUserSelector 返回用户对象（单选为对象，可能为 null）
 const handleChange = (value: string[] | ISelectedUser | ISelectedUser[] | null) => {
   let usernames: string[] = [];
-  if (featureFlagStore.isTenantMode) {
+  if (envStore.useBkUserWeb) {
     const users = value ? (Array.isArray(value) ? value : [value]) : [];
     usernames = (users as ISelectedUser[]).map(user => user.id);
   }

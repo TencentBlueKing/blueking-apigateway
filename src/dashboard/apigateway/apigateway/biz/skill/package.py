@@ -64,10 +64,7 @@ class _DeclarationDumper(yaml.SafeDumper):
     """声明 YAML 的输出格式：不输出锚点和别名（上传时会拒绝），多行字符串用 | 块"""
 
     def ignore_aliases(self, data: Any) -> bool:
-        """所有节点都不生成锚点和别名
-
-        例如：两个步骤引用同一个 dict -> 各自完整输出，不出现 &id001 / *id001
-        """
+        """始终返回 True，使所有节点完整输出，不生成上传校验会拒绝的 YAML 锚点和别名"""
         return True
 
 
@@ -98,10 +95,7 @@ def replace_title(body: str, title: str) -> str:
 
 @lru_cache(maxsize=1)
 def _load_reference_templates() -> Tuple[Tuple[str, str], ...]:
-    """读取 references 模板原文，进程内只读一次；返回 (包内路径, 原文)
-
-    例如：-> (("references/how-to-call-apis.md", "..."), ("references/permissions.md", "..."))
-    """
+    """读取并缓存 references 模板，返回由 (包内路径, 末尾带换行的原文) 组成的元组"""
     templates = []
     for name in SKILL_REFERENCE_FILE_NAMES:
         text = (SKILL_REFERENCES_DIR / name).read_text(encoding="utf-8")

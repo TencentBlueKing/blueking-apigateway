@@ -112,10 +112,7 @@ class SchemaType:
 
     @classmethod
     def array_of(cls, item: "SchemaType") -> "SchemaType":
-        """以 item 为元素的数组
-
-        例如：integer -> array<integer>
-        """
+        """返回以 item 为元素类型的数组类型"""
         return cls(frozenset(["array"]), item)
 
     @property
@@ -264,7 +261,7 @@ def convert_schema_responses(schema: Dict[str, Any]) -> List[ResponseField]:
 
 
 def _param_serialization(param: Dict[str, Any]) -> Dict[str, Any]:
-    """取参数上写了的 PARAM_SERIALIZATION_KEYS
+    """返回参数上已有的 PARAM_SERIALIZATION_KEYS，去掉 Swagger 2.0 导入给 query 参数写入的非法 style: simple
 
     例如：{"in": "query", "style": "form", "explode": False} -> {"style": "form", "explode": False}
         {"in": "query", "style": "simple", "explode": False} -> {"explode": False}

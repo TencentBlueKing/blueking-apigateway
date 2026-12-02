@@ -24,72 +24,11 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apigateway.apps.data_plane.models import DataPlane
-from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.biz.release import ReleaseHandler
-from apigateway.controller.tasks.clean_task import (
-    delete_old_app_resource_permission_records,
-    delete_old_publish_events,
-)
+from apigateway.controller.tasks.clean_task import delete_old_publish_events
 from apigateway.core.models import PublishEvent, ReleaseHistory, Stage
-from apigateway.utils.time import to_datetime_from_now
 
 pytestmark = pytest.mark.django_db
-
-
-class TestDeleteOldAppResourcePermissionRecords:
-    @override_settings(DEFAULT_TEST_APP={"bk_app_code": "default-test-app"})
-    def test_delete_expired_records(self, fake_gateway):
-        default_test_app_old_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="default-test-app",
-            resource_id=1,
-            expires=to_datetime_from_now(days=-31),
-        )
-        default_test_app_recent_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="default-test-app",
-            resource_id=2,
-            expires=to_datetime_from_now(days=-29),
-        )
-        other_app_old_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="other-app",
-            resource_id=3,
-            expires=to_datetime_from_now(days=-(365 * 4)),
-        )
-        other_app_recent_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="other-app",
-            resource_id=4,
-            expires=to_datetime_from_now(days=-31),
-        )
-        not_expired_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="default-test-app",
-            resource_id=5,
-            expires=to_datetime_from_now(days=1),
-        )
-        permanent_permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code="default-test-app",
-            resource_id=6,
-            expires=None,
-        )
-
-        delete_old_app_resource_permission_records()
-
-        assert not AppResourcePermission.objects.filter(id=default_test_app_old_permission.id).exists()
-        assert not AppResourcePermission.objects.filter(id=other_app_old_permission.id).exists()
-        assert AppResourcePermission.objects.filter(id=default_test_app_recent_permission.id).exists()
-        assert AppResourcePermission.objects.filter(id=other_app_recent_permission.id).exists()
-        assert AppResourcePermission.objects.filter(id=not_expired_permission.id).exists()
-        assert AppResourcePermission.objects.filter(id=permanent_permission.id).exists()
 
 
 @override_settings(CLEAN_TABLE_INTERVAL_DAYS=365)

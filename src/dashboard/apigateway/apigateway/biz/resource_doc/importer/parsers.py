@@ -181,16 +181,15 @@ class OpenAPIParser(BaseParser):
     def parse_resource_data(self, resources: List[Dict[str, Any]], language: DocLanguageEnum) -> List[OpenAPIDoc]:
         """根据已校验的资源导入 DTO 生成文档，避免再次走 OpenAPI 资源导入校验。"""
         docs = []
-        gateway = Gateway.objects.get(id=self.gateway_id)
         exporter = OpenAPIExportManager(include_bk_apigateway_resource=False)
         for resource in resources:
-            content = exporter.export_openapi([resource], file_type=OpenAPIFormatEnum.YAML.value)
-            openapi_manager = OpenAPIImportManager.load_from_content(gateway, content)
+            content = exporter.get_openapi_content([resource])
             docs.extend(
                 self._parse_paths(
-                    paths=openapi_manager.data["paths"],
+                    paths=content["paths"],
                     language=language,
-                    is_openapi_v2="swagger" in openapi_manager.data,
+                    # The exporter always produces OpenAPI 3.x, including normalized Swagger uploads.
+                    is_openapi_v2=False,
                 )
             )
 

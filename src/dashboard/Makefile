@@ -13,6 +13,7 @@ init:
 lint:
 	ruff format --config=pyproject.toml --force-exclude .
 	ruff check --config=pyproject.toml --force-exclude --fix .
+	ruff check --config=ruff-stage-publish-lock.toml --force-exclude .
 	mypy --config-file=pyproject.toml .
 	cd apigateway && lint-imports --config=../pyproject.toml && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT)
@@ -20,6 +21,7 @@ lint:
 .PHONY: lint-check
 lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
+	ruff check --config=ruff-stage-publish-lock.toml --force-exclude . || (echo "publish lock check fail"; exit 1)
 	$(MAKE) lint-mcp-permission-display-names
 	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..

@@ -84,10 +84,7 @@ def parse_ref(value: Any) -> ParsedRef:
 
 
 def is_ref(value: Any) -> bool:
-    """取值是否引用了输入或步骤响应；固定值返回 False
-
-    例如："${{ inputs.bk_biz_id }}" -> True；2 -> False
-    """
+    """取值引用了输入或步骤响应时返回 True，固定值返回 False；引用写法不合规时由 parse_ref 抛 ValueError"""
     return parse_ref(value).kind != "value"
 
 

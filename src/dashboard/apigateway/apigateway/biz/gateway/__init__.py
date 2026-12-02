@@ -28,6 +28,7 @@ from .members import (
     delete_gateway_member,
     delete_gateway_members,
     replace_gateway_administrators,
+    sync_paas_gateway_administrators,
     update_gateway_member_role,
 )
 from .related_app import GatewayRelatedAppHandler
@@ -53,6 +54,7 @@ __all__ = [
     "delete_gateway_member",
     "delete_gateway_members",
     "replace_gateway_administrators",
+    "sync_paas_gateway_administrators",
     "update_gateway_member_role",
     # others
 ]

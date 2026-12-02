@@ -24,6 +24,7 @@ from collections import defaultdict
 from typing import Any, Dict, List
 
 from celery import shared_task
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
@@ -59,6 +60,51 @@ logger = logging.getLogger(__name__)
 APIGW_LOGO_PATH = os.path.join(settings.BASE_DIR, "static/img/api_gateway.png")
 
 ONE_DAY_SECONDS = 86400
+
+
+# Keep the wire name stable for existing Beat entries and queued messages.
+@shared_task(
+    name="apigateway.controller.tasks.clean_task.delete_old_app_resource_permission_records",
+    ignore_result=True,
+)
+def delete_old_app_resource_permission_records():
+    """Clean expired app resource permission records."""
+    logger.info("begin clean app resource permission old records")
+
+    now = timezone.now()
+
+    # 1. delete the test_app expired records
+    default_test_app_delete_end_time = now - datetime.timedelta(days=30) - relativedelta(days=1)
+    default_test_app_permission_ids_to_delete = list(
+        AppResourcePermission.objects.filter(
+            bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"],
+            expires__lt=default_test_app_delete_end_time,
+        )
+        .order_by("id")
+        .values_list("id", flat=True)[:2000]
+    )
+
+    count, _ = AppResourcePermission.objects.filter(id__in=default_test_app_permission_ids_to_delete).delete()
+    logger.info(
+        "deleted %s default test app resource permission records older than %s",
+        count,
+        default_test_app_delete_end_time,
+    )
+
+    # 2. delete the expired 3 years before records
+    all_app_delete_end_time = now - relativedelta(years=3) - relativedelta(days=1)
+    app_resource_permission_ids_to_delete = list(
+        AppResourcePermission.objects.filter(expires__lt=all_app_delete_end_time)
+        .order_by("id")
+        .values_list("id", flat=True)[:2000]
+    )
+
+    count, _ = AppResourcePermission.objects.filter(id__in=app_resource_permission_ids_to_delete).delete()
+    logger.info(
+        "deleted %s app resource permission records older than %s",
+        count,
+        all_app_delete_end_time,
+    )
 
 
 @shared_task(name="apigateway.apps.permission.tasks.send_mail_for_perm_apply", ignore_result=True)

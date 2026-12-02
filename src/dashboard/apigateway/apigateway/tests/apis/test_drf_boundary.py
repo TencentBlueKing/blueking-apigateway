@@ -58,7 +58,7 @@ def test_gateway_sync_unknown_data_plane_response(
 def test_release_missing_path_variable_preserves_failure(
     legacy, request_view, allow_sync, fake_gateway, fake_stage, fake_resource_version_v2, default_data_plane, mocker
 ):
-    mocker.patch("apigateway.biz.release.release_handler.Lock")
+    mocker.patch("apigateway.biz.release.release_handler.stage_publish_lock")
     stage = fake_stage
     version = fake_resource_version_v2
     version.version = "1.2.3"

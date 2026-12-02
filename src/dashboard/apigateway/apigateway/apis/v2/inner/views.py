@@ -18,7 +18,6 @@
 #
 import logging
 import operator
-import re
 from typing import Any, Dict
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
@@ -34,7 +33,6 @@ from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
-from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
@@ -43,13 +41,10 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerStatusEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
-from apigateway.apps.monitor.constants import AlarmStatusEnum, AlarmTypeEnum
-from apigateway.apps.monitor.models import AlarmRecord
 from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionApplyExpireDaysEnum
 from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.apps.permission.tasks import send_mail_for_perm_apply
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.biz.access_log import LogSearchClient
 from apigateway.biz.audit import Auditor
 from apigateway.biz.gateway import GatewayHandler, delete_gateway_members
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
@@ -58,19 +53,18 @@ from apigateway.biz.permission import (
     PermissionDimensionManager,
     ResourcePermissionBuilder,
     ResourcePermissionHandler,
+    check_app_can_apply_gateway_permission,
 )
 from apigateway.biz.personal_workbench import WorkbenchPermissionHandler
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import BoundedLimitOffsetPagination
-from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
     mcp_server_related_filter_by_user_tenant_id,
 )
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.core.constants import (
     GatewayKindNameEnum,
@@ -78,7 +72,7 @@ from apigateway.core.constants import (
     PublishSourceEnum,
     convert_gateway_kind_name_to_value,
 )
-from apigateway.core.models import Gateway, Release, Resource
+from apigateway.core.models import Gateway, Release
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.gateway_released_resource import get_gateway_released_resources
 from apigateway.service.oauth2_client_scope import (
@@ -87,7 +81,6 @@ from apigateway.service.oauth2_client_scope import (
     get_oauth2_resource_scope_gateways,
     get_oauth2_resource_scope_map,
 )
-from apigateway.utils import time as time_utils
 from apigateway.utils.responses import OKJsonResponse
 
 from . import serializers
@@ -634,15 +627,9 @@ class GatewayAppPermissionApplyCreateApi(generics.CreateAPIView):
         data = slz.validated_data
 
         app_code = data["target_app_code"]
-        # 全租户网关，谁都可以申请，单租户网关，只能本租户应用/全租户应用申请
-        if settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            gateway_tenant_id = request.gateway.tenant_id
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway_tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    f"app_code={app_code} is belongs to tenant {app_tenant_id}, should not apply the gateway of tenant {gateway_tenant_id}",
-                    replace=True,
-                )
+        allowed, reason = check_app_can_apply_gateway_permission(app_code, request.gateway)
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(reason, replace=True)
 
         resource_ids = data.get("resource_ids") or []
         if resource_ids:
@@ -871,196 +858,6 @@ class AppPermissionRecordCancelApi(generics.CreateAPIView):
             tenant_id=get_request_tenant_id(request),
         )
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
-
-
-@method_decorator(
-    name="get",
-    decorator=extend_schema(
-        description="查询应用维度告警记录列表",
-        parameters=[serializers.AppAlarmRecordListInputSLZ],
-        responses={status.HTTP_200_OK: serializers.AppAlarmRecordListOutputSLZ(many=True)},
-        tags=["OpenAPI.V2.Inner"],
-    ),
-)
-class AppAlarmRecordListApi(generics.ListAPIView):
-    permission_classes = [OpenAPIV2Permission]
-    serializer_class = serializers.AppAlarmRecordListInputSLZ
-
-    def list(self, request, *args, **kwargs):
-        app_code = kwargs["app_code"]
-        BKAppCodeValidator()(app_code)
-
-        slz = self.get_serializer(data=request.query_params)
-        slz.is_valid(raise_exception=True)
-        data = slz.validated_data
-
-        queryset = AlarmRecord.objects.filter(
-            app_code=app_code,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-        ).select_related("gateway")
-
-        if data.get("status"):
-            queryset = queryset.filter(status=data["status"])
-
-        if data.get("gateway_name"):
-            queryset = queryset.filter(gateway__name=data["gateway_name"])
-
-        if data.get("resource_name"):
-            queryset = self._filter_by_resource_name(
-                queryset,
-                resource_name=data["resource_name"],
-                gateway_name=data.get("gateway_name"),
-            )
-
-        if data.get("time_start") and data.get("time_end"):
-            queryset = queryset.filter(created_time__range=(data["time_start"], data["time_end"]))
-
-        queryset = queryset.order_by("-id")
-
-        page = self.paginate_queryset(queryset)
-
-        output_data = self._build_output_data(page)
-        output_slz = serializers.AppAlarmRecordListOutputSLZ(output_data, many=True)
-        return self.get_paginated_response(output_slz.data)
-
-    def _build_output_data(self, records):
-        resource_ids = set()
-        for record in records:
-            resource_id = record.resource_id
-            if isinstance(resource_id, int):
-                resource_ids.add(resource_id)
-
-        resource_name_map = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
-
-        output_data = []
-        for record in records:
-            resource_id = record.resource_id
-            if not isinstance(resource_id, int):
-                resource_id = None
-
-            output_data.append(
-                {
-                    "id": record.id,
-                    "alarm_id": record.alarm_id,
-                    "status": record.status,
-                    "status_display": AlarmStatusEnum.get_choice_label(record.status),
-                    "created_time": record.created_time,
-                    "gateway_name": record.gateway.name if record.gateway else "",
-                    "stage": record.stage,
-                    "resource_id": resource_id,
-                    "resource_name": resource_name_map.get(resource_id, ""),
-                    "request_id": self._extract_request_id(record.message),
-                    "message": record.message,
-                }
-            )
-        return output_data
-
-    def _filter_by_resource_name(self, queryset, resource_name: str, gateway_name: str = ""):
-        resource_id = (
-            Resource.objects.filter(gateway__name=gateway_name, name=resource_name)
-            .values_list("id", flat=True)
-            .first()
-        )
-        if not resource_id:
-            return queryset.none()
-
-        return queryset.filter(resource_id=resource_id)
-
-    def _extract_request_id(self, message: str) -> str:
-        if not message:
-            return ""
-
-        request_id_pattern = re.compile(r"请求\s*ID[:：]\s*([^\s]+)")
-        matched = request_id_pattern.search(message)
-        if not matched:
-            return ""
-
-        return matched.group(1)
-
-
-@method_decorator(
-    name="get",
-    decorator=extend_schema(
-        description="查询应用维度调用流水日志列表（开发者视角）",
-        parameters=[serializers.AppRequestLogListInputSLZ],
-        responses={status.HTTP_200_OK: serializers.AppRequestLogPaginatedOutputSLZ()},
-        tags=["OpenAPI.V2.Inner"],
-    ),
-)
-class AppRequestLogListApi(generics.ListAPIView):
-    permission_classes = [OpenAPIV2Permission]
-    serializer_class = serializers.AppRequestLogListInputSLZ
-    pagination_class = None
-
-    _output_fields = [
-        "request_id",
-        "timestamp",
-        "gateway_name",
-        "stage",
-        "resource_id",
-        "resource_name",
-        "method",
-        "http_host",
-        "http_path",
-        "status",
-        "request_duration",
-        "llm_summary",
-        "code_name",
-        "error",
-        "response_desc",
-    ]
-
-    def list(self, request, *args, **kwargs):
-        app_code = kwargs["app_code"]
-        BKAppCodeValidator()(app_code)
-
-        slz = self.get_serializer(data=request.query_params)
-        slz.is_valid(raise_exception=True)
-        data = slz.validated_data
-
-        include_conditions = [("app_code", app_code)]
-        if data.get("gateway_name"):
-            include_conditions.append(("gateway_name", data["gateway_name"]))
-        if data.get("resource_name"):
-            include_conditions.append(("resource_name", data["resource_name"]))
-        if data.get("request_id"):
-            include_conditions.append(("request_id", data["request_id"]))
-        if data.get("status"):
-            include_conditions.append(("status", str(data["status"])))
-
-        client = LogSearchClient(
-            include_conditions=include_conditions,
-            time_start=time_utils.timestamp(data["time_start"]),
-            time_end=time_utils.timestamp(data["time_end"]),
-            output_fields=self._output_fields,
-        )
-        total_count, logs = client.search_logs(offset=data["offset"], limit=data["limit"])
-        output_data = self._build_output_data(logs)
-
-        output_slz = serializers.AppRequestLogListOutputSLZ(output_data, many=True)
-        return OKJsonResponse(data={"count": total_count, "results": output_slz.data})
-
-    def _build_output_data(self, logs):
-        return [
-            {
-                "request_id": log.get("request_id", ""),
-                "timestamp": log.get("timestamp"),
-                "gateway_name": log.get("gateway_name", ""),
-                "stage": log.get("stage", ""),
-                "resource_id": log.get("resource_id"),
-                "resource_name": log.get("resource_name", ""),
-                "method": log.get("method", ""),
-                "http_host": log.get("http_host", ""),
-                "http_path": log.get("http_path", ""),
-                "status": log.get("status"),
-                "request_duration": log.get("request_duration"),
-                "llm_summary": log.get("llm_summary"),
-                "code_name": log.get("code_name", ""),
-                "error": log.get("error", ""),
-                "response_desc": log.get("response_desc", ""),
-            }
-            for log in logs
-        ]
 
 
 @method_decorator(
