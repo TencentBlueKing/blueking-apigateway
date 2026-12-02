@@ -809,7 +809,7 @@ class TestMCPServerHandler:
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
 
         with pytest.raises(TypeError, match="prompt item must be a dict"):
-            MCPServerHandler.save_prompts(mcp_server.id, ["invalid-item"], "admin")
+            MCPServerHandler.save_prompts(mcp_server.id, ["invalid-item"], "admin")  # ty: ignore[invalid-argument-type]
 
     def test_delete_prompts(self, fake_gateway, fake_stage):
         """测试删除 prompts"""

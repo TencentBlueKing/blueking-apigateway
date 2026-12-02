@@ -139,7 +139,7 @@ class TestRouteConvertor:
     def test_init_requires_apisix_version(self, mock_release_data, backend_service_mapping):
         """Test RouteConvertor requires apisix_version."""
         with pytest.raises(TypeError):
-            RouteConvertor(
+            RouteConvertor(  # ty: ignore[missing-argument]
                 release_data=mock_release_data,
                 backend_service_mapping=backend_service_mapping,
                 publish_id=123,

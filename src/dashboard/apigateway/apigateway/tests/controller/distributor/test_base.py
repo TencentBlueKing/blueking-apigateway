@@ -26,7 +26,7 @@ class TestBaseDistributor:
     def test_base_distributor_is_abstract(self):
         """Test that BaseDistributor cannot be instantiated directly"""
         with pytest.raises(TypeError) as exc_info:
-            BaseDistributor()
+            BaseDistributor()  # ty: ignore[abstract-class-instantiation]
         assert "abstract" in str(exc_info.value).lower()
 
     def test_distribute_must_be_implemented(self, mocker):
@@ -38,7 +38,7 @@ class TestBaseDistributor:
 
         # Should not be able to instantiate without implementing distribute
         with pytest.raises(TypeError):
-            IncompleteDistributor()
+            IncompleteDistributor()  # ty: ignore[abstract-class-instantiation]
 
     def test_revoke_must_be_implemented(self, mocker):
         """Test that revoke method must be implemented"""
@@ -49,4 +49,4 @@ class TestBaseDistributor:
 
         # Should not be able to instantiate without implementing revoke
         with pytest.raises(TypeError):
-            IncompleteDistributor()
+            IncompleteDistributor()  # ty: ignore[abstract-class-instantiation]

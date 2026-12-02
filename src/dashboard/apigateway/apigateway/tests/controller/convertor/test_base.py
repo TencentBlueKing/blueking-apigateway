@@ -140,7 +140,7 @@ class TestGatewayResourceConvertor:
                 return []
 
         with pytest.raises(TypeError):
-            TestConvertor(mock_release_data, publish_id=123)
+            TestConvertor(mock_release_data, publish_id=123)  # ty: ignore[missing-argument]
 
     def test_convertor_initialization_with_custom_version(self, mock_release_data):
         """Test convertor initialization with custom version"""
@@ -161,6 +161,6 @@ class TestGatewayResourceConvertor:
             class IncompleteConvertor(GatewayResourceConvertor):
                 pass
 
-            convertor = IncompleteConvertor(mock_release_data, publish_id=123)
+            IncompleteConvertor(mock_release_data, publish_id=123, apisix_version=APISIX_VERSION_3_16)  # ty: ignore[abstract-class-instantiation]
 
         assert "abstract" in str(exc_info.value).lower() or "convert" in str(exc_info.value).lower()

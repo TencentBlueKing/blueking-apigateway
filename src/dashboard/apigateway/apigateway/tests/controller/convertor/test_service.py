@@ -108,7 +108,7 @@ class TestServiceConvertor:
     def test_service_convertor_requires_apisix_version(self, mock_release_data):
         """Test ServiceConvertor requires apisix_version."""
         with pytest.raises(TypeError):
-            ServiceConvertor(mock_release_data, publish_id=123)
+            ServiceConvertor(mock_release_data, publish_id=123)  # ty: ignore[missing-argument]
 
     def test_service_convertor_is_gateway_resource_convertor(self, mock_release_data):
         """Test that ServiceConvertor is a GatewayResourceConvertor"""

@@ -41,7 +41,7 @@ class TestBaseTransformer:
     def test_base_transformer_is_abstract(self):
         """Test that BaseTransformer cannot be instantiated directly"""
         with pytest.raises(TypeError):
-            BaseTransformer()
+            BaseTransformer()  # ty: ignore[abstract-class-instantiation]
 
 
 class TestGlobalApisixResourceConvertor:
@@ -50,7 +50,7 @@ class TestGlobalApisixResourceConvertor:
     def test_initialization_requires_apisix_version(self):
         """Global transformer should get apisix_version from data_plane callers."""
         with pytest.raises(TypeError):
-            GlobalApisixResourceTransformer()
+            GlobalApisixResourceTransformer()  # ty: ignore[missing-argument]
 
     def test_initialization(self):
         """Test GlobalApisixResourceConvertor initialization"""
@@ -238,7 +238,7 @@ class TestGatewayApisixResourceConvertor:
     def test_initialization_requires_apisix_version(self, mock_release):
         """Gateway transformer should get apisix_version from data_plane callers."""
         with pytest.raises(TypeError):
-            GatewayApisixResourceTransformer(mock_release)
+            GatewayApisixResourceTransformer(mock_release)  # ty: ignore[missing-argument]
 
     def test_initialization(self, mock_release):
         """Test GatewayApisixResourceTransformer initialization with various parameters"""

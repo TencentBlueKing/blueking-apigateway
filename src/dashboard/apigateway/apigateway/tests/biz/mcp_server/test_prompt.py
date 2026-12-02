@@ -240,7 +240,7 @@ class TestMCPServerPromptHandler:
         with pytest.raises(TypeError, match="prompt item must be a dict"):
             MCPServerPromptHandler.update_prompts_content(
                 mcp_server_id=fake_mcp_server.id,
-                prompts=["invalid-item"],
+                prompts=["invalid-item"],  # ty: ignore[invalid-argument-type]
             )
 
     def test_update_prompts_content_not_exists(self, fake_mcp_server, sample_prompts):
