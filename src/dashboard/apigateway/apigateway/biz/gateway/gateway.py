@@ -594,10 +594,11 @@ class GatewaySaver:
     @transaction.atomic
     def save(self) -> Gateway:
         # 网关为 None，则新建网关；非 None，则更新网关
-        if not self._gateway:
+        gateway = self._gateway
+        if gateway is None:
             self._create_gateway()
         else:
-            self._update_gateway()
+            self._update_gateway(gateway)
 
         assert self._gateway
 
@@ -690,8 +691,7 @@ class GatewaySaver:
                 data_plane.name,
             )
 
-    def _update_gateway(self):
-        gateway = self._gateway
+    def _update_gateway(self, gateway: Gateway):
         update_fields = ["display_name_en", "description", "description_en", "is_public", "updated_by", "updated_time"]
 
         if "display_name" in self._gateway_data.model_fields_set:

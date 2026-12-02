@@ -228,11 +228,10 @@ class TestGatewaySaver:
             ),
             bk_app_code="app1",
         )
-        saver._update_gateway()
-        assert saver._gateway.id
+        saved_gateway = saver.save()
 
         gateway = Gateway.objects.get(name=fake_gateway.name)
-        assert gateway.id == saver._gateway.id
+        assert gateway.id == saved_gateway.id
         assert gateway.description == "desc"
         assert gateway.description_en == "desc en"
         assert GatewayMember.objects.list_gateway_administrators(gateway.id) == ["admin", "admin2"]
@@ -282,7 +281,7 @@ class TestGatewaySaver:
                 tenant_id="default",
             ),
         )
-        saver._update_gateway()
+        saver.save()
 
         mocked_add_gateway_administrators.assert_not_called()
 
