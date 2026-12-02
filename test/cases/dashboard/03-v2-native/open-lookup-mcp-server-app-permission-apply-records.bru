@@ -1,0 +1,44 @@
+meta {
+  name: open-lookup-mcp-server-app-permission-apply-records
+  type: http
+  seq: 62
+  tags: [
+    v2-native
+  ]
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/mcp-servers/permissions/apply-records/-/lookup/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
+    bru.runner.skipRequest();
+  } else if (bru.getEnvVar('v2_request_body')) {
+    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "MCP lookup returns the selected application state": ({ foreign, state, server }, assert, data, v) => {
+        assert(data.map(row => [row.id, row.status, row.mcp_server.id])).to.eql(foreign ? [] : [[v.mcpApply, state, server(v).id]]);
+      },
+    });
+  } else {
+    test('Expected HTTP status', function () {
+      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
+    });
+  }
+}

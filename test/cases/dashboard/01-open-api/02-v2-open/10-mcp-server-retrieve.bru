@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-mcp-server-retrieve
   type: http
   seq: 10
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,20 +17,40 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}", "access_token": "{{access_token}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.id: isDefined
-  res.body.data.name: isDefined
-  res.body.data.title: isDefined
-  res.body.data.description: isDefined
-  res.body.data.is_public: isDefined
-  res.body.data.status: isDefined
-  res.body.data.protocol_type: isDefined
-  res.body.data.oauth2_public_client_enabled: isDefined
-  res.body.data.url: isDefined
-  res.body.data.guideline: isDefined
-  res.body.data.tools: isDefined
-  res.body.data.maintainers: isDefined
-  res.body.data.updated_time: isDefined
-  res.body.data.created_time: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "MCP detail includes public alias and v1 schema": ({ server }, assert, data, v) => {
+        assert([data.id, data.name, data.protocol_type]).to.eql([server(v).id, server(v).name, 'streamable_http']);
+        assert(data.tools.map(tool => [tool.name, tool.tool_name])).to.eql([['echo', 'echo_alias']]);
+        assert(data.tools[0].schema.parameters[0].name).to.equal('value_v1');
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data.id, "res.body.data.id").to.not.be.undefined;
+      expect(res.getBody().data.name, "res.body.data.name").to.not.be.undefined;
+      expect(res.getBody().data.title, "res.body.data.title").to.not.be.undefined;
+      expect(res.getBody().data.description, "res.body.data.description").to.not.be.undefined;
+      expect(res.getBody().data.is_public, "res.body.data.is_public").to.not.be.undefined;
+      expect(res.getBody().data.status, "res.body.data.status").to.not.be.undefined;
+      expect(res.getBody().data.protocol_type, "res.body.data.protocol_type").to.not.be.undefined;
+      expect(res.getBody().data.oauth2_public_client_enabled, "res.body.data.oauth2_public_client_enabled").to.not.be.undefined;
+      expect(res.getBody().data.url, "res.body.data.url").to.not.be.undefined;
+      expect(res.getBody().data.guideline, "res.body.data.guideline").to.not.be.undefined;
+      expect(res.getBody().data.tools, "res.body.data.tools").to.not.be.undefined;
+      expect(res.getBody().data.maintainers, "res.body.data.maintainers").to.not.be.undefined;
+      expect(res.getBody().data.updated_time, "res.body.data.updated_time").to.not.be.undefined;
+      expect(res.getBody().data.created_time, "res.body.data.created_time").to.not.be.undefined;
+    });
+  }
 }

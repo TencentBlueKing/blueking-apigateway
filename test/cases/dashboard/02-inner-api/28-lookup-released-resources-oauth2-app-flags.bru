@@ -2,10 +2,13 @@ meta {
   name: v2-inner-lookup-released-resources-oauth2-app-flags
   type: http
   seq: 28
+  tags: [
+    v2-native
+  ]
 }
 
 get {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/oauth2-app/released-resources/-/lookup/?names=ua_p1,app_p1,u_personal,ua_personal,ats_apikey,ats_bearer
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/{{gateway_name}}/released-resources/-/lookup/?names=ua_p1,app_p1,u_personal,ua_personal,ats_apikey,ats_bearer
   body: none
   auth: none
 }
@@ -14,37 +17,65 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isArray
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else {
+    req.setUrl(req.getUrl().replace("/api/v2/inner/gateways/{{gateway_name}}/released-resources/-/lookup/", "/api/v2/inner/gateways/oauth2-app/released-resources/-/lookup/"));
+  }
 }
 
 tests {
-  // [oauth2_app_delegated_enabled, oauth2_app_only_enabled, oauth2_personal_client_enabled]
-  function flags(name) {
-    var item = res.getBody().data.find(function(r) { return r.name === name; });
-    expect(item, "resource " + name + " is returned").to.exist;
-    return [item.oauth2_app_delegated_enabled, item.oauth2_app_only_enabled, item.oauth2_personal_client_enabled];
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Released lookups reflect OAuth2 app switch=true": ({ namesOf, enabled, byName }, assert, data) => {
+        assert(namesOf(data)).to.have.members(['echo', 'public', 'personal']);
+        if (enabled) {
+          assert(byName(data, 'echo')).to.include({
+            oauth2_app_only_enabled: true,
+            oauth2_app_delegated_enabled: false
+          });
+          assert(byName(data, 'public').oauth2_public_client_enabled).to.equal(true);
+        } else {
+          assert(data.every(row => !row.oauth2_app_delegated_enabled && !row.oauth2_app_only_enabled)).to.equal(true);
+        }
+        assert(byName(data, 'personal').oauth2_personal_client_enabled).to.equal(true);
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data, "res.body.data").to.be.an('array');
+    });
+
+    // [oauth2_app_delegated_enabled, oauth2_app_only_enabled, oauth2_personal_client_enabled]
+    function flags(name) {
+      var item = res.getBody().data.find(function(r) { return r.name === name; });
+      expect(item, "resource " + name + " is returned").to.exist;
+      return [item.oauth2_app_delegated_enabled, item.oauth2_app_only_enabled, item.oauth2_personal_client_enabled];
+    }
+
+    test("user and app verified resource accepts delegated tokens", function() {
+      expect(flags("ua_p1")).to.eql([true, false, false]);
+    });
+
+    test("app-only resource accepts app tokens", function() {
+      expect(flags("app_p1")).to.eql([false, true, false]);
+    });
+
+    test("user-only resource keeps only the personal client", function() {
+      expect(flags("u_personal")).to.eql([false, false, true]);
+    });
+
+    test("user and app verified personal resource accepts delegated tokens and the personal client", function() {
+      expect(flags("ua_personal")).to.eql([true, false, true]);
+    });
+
+    test("bk-access-token-source blocks the app channel", function() {
+      expect(flags("ats_apikey")).to.eql([false, false, false]);
+      expect(flags("ats_bearer")).to.eql([false, false, false]);
+    });
   }
-
-  test("user and app verified resource accepts delegated tokens", function() {
-    expect(flags("ua_p1")).to.eql([true, false, false]);
-  });
-
-  test("app-only resource accepts app tokens", function() {
-    expect(flags("app_p1")).to.eql([false, true, false]);
-  });
-
-  test("user-only resource keeps only the personal client", function() {
-    expect(flags("u_personal")).to.eql([false, false, true]);
-  });
-
-  test("user and app verified personal resource accepts delegated tokens and the personal client", function() {
-    expect(flags("ua_personal")).to.eql([true, false, true]);
-  });
-
-  test("bk-access-token-source blocks the app channel", function() {
-    expect(flags("ats_apikey")).to.eql([false, false, false]);
-    expect(flags("ats_bearer")).to.eql([false, false, false]);
-  });
 }

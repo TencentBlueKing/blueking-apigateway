@@ -1,0 +1,62 @@
+meta {
+  name: inner-list-app-request-logs
+  type: http
+  seq: 2
+  tags: [
+    v2-native
+  ]
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/apps/{{app_code}}/monitor/request-logs/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
+    bru.runner.skipRequest();
+  } else if (bru.getEnvVar('v2_request_body')) {
+    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Application log query isolates the two ordinary application requests": ({ g }, assert, data, v) => {
+        const ids = v.logCalls.slice(0, 2).map(row => row.requestId);
+        assert(data.count).to.equal(2);
+        assert(data.results.map(row => row.request_id)).to.have.members(ids);
+        for (const row of data.results) {
+          assert([row.gateway_name, row.stage, row.resource_name, row.status]).to.eql([g(v, 'logs'), 'prod', 'echo', 200]);
+          assert(Number.isInteger(row.timestamp)).to.equal(true);
+        }
+      },
+      "Application log pagination offset 0": (_context, assert, data) => {
+        assert(data.count).to.equal(2);
+        assert(data.results).to.have.lengthOf(1);
+      },
+      "Application log request ID lookup matches a single call": (_context, assert, data, v) => {
+        assert(v.logPages).to.have.members(v.logCalls.slice(0, 2).map(row => row.requestId));
+        assert([data.count, data.results[0].request_id]).to.eql([1, v.logCalls[0].requestId]);
+      },
+      "Application log filters exclude other records": (_context, assert, data) => assert(data).to.eql({
+        count: 0,
+        results: []
+      }),
+    });
+  } else {
+    test('Expected HTTP status', function () {
+      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
+    });
+  }
+}

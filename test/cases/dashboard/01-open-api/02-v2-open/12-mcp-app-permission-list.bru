@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-mcp-app-permission-list
   type: http
   seq: 12
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,8 +17,33 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.count: isDefined
-  res.body.data.results: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "ITSM MCP grant outcome": ({ key, granted }, assert, data, v) => {
+        const rows = data.results.filter(row => row.mcp_server.id === v.itsm[key].serverId);
+        assert(rows).to.have.lengthOf(granted ? 1 : 0);
+        if (granted) assert(rows[0].grant_type).to.equal('apply');
+      },
+      "MCP app grants show the approval source": ({ server }, assert, data, v) => {
+        const own = data.results.filter(row => row.mcp_server.id === server(v).id);
+        assert(own).to.have.length(1);
+        assert(own[0].grant_type).to.equal('apply');
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data.count, "res.body.data.count").to.not.be.undefined;
+      expect(res.getBody().data.results, "res.body.data.results").to.not.be.undefined;
+    });
+  }
 }

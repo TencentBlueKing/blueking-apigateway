@@ -1,0 +1,47 @@
+meta {
+  name: native-data-plane-call
+  type: http
+  seq: 87
+  tags: [
+    v2-native
+  ]
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/{{gateway_name}}/{{stage_name}}/{{resource_name}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
+    bru.runner.skipRequest();
+  } else if (bru.getEnvVar('v2_request_body')) {
+    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Echo the requested resource version": ({ status, expectedRoute }, assert, data) => {
+        if (status === 200) {
+          assert(data.method).to.equal('GET');
+          assert(expectedRoute(data)).to.equal(true);
+        }
+      },
+    });
+  } else {
+    test('Expected HTTP status', function () {
+      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
+    });
+  }
+}

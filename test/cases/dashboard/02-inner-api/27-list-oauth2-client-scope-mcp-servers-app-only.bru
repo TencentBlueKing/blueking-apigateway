@@ -2,6 +2,9 @@ meta {
   name: v2-inner-list-oauth2-client-scope-mcp-servers-app-only
   type: http
   seq: 27
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,8 +17,32 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 400
-  res.body.error.code: eq INVALID_ARGUMENT
-  res.body.error.message: contains oauth_client_type
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "OAuth2 scope filters the published resources": ({ byName, g, surface, want, serverName, namesOf }, assert, data, v) => {
+        assert(data.count).to.equal(data.results.length);
+        const found = byName(data.results, g(v, 'oauth'));
+        const field = surface === 'resources' ? 'resources' : 'mcp_servers';
+        const count = surface === 'resources' ? 'resource_count' : 'mcp_server_count';
+        const desired = surface === 'resources' ? want : want.map(short => serverName(v, 'oauth', short));
+        assert(namesOf(found?.[field] || [])).to.have.members(desired);
+        if (desired.length) assert(found[count]).to.equal(desired.length);
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(400);
+      expect(res.getBody().error.code, "res.body.error.code").to.deep.equal("INVALID_ARGUMENT");
+      expect(res.getBody().error.message, "res.body.error.message").to.include("oauth_client_type");
+    });
+  }
 }

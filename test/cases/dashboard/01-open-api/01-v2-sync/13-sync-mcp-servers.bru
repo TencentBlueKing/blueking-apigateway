@@ -2,10 +2,13 @@ meta {
   name: sync-mcp-servers
   type: http
   seq: 13
+  tags: [
+    v2-native
+  ]
 }
 
 post {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/stages/prod/mcp-servers/
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/stages/{{stage_name}}/mcp-servers/
   body: json
   auth: none
 }
@@ -33,6 +36,30 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else {
+    req.setUrl(req.getUrl().replace("/api/v2/sync/gateways/{{gateway_name}}/stages/{{stage_name}}/mcp-servers/", "/api/v2/sync/gateways/{{gateway_name}}/stages/prod/mcp-servers/"));
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "MCP sync result and identity": ({ serverName, group, short, active, server }, assert, data, v) => {
+        assert(data).to.have.length(1);
+        assert(data[0].name).to.equal(serverName(v, group, short));
+        if (!data[0].id) assert(data[0].action).to.equal('pending');
+        if (!active) assert(data[0].id).to.be.greaterThan(0);
+        if (data[0].id && server(v, group, short)) assert(data[0].id).to.equal(server(v, group, short).id);
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+    });
+  }
 }

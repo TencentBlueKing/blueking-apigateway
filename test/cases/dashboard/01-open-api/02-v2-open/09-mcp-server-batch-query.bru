@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-mcp-server-batch-query
   type: http
   seq: 9
+  tags: [
+    v2-native
+  ]
 }
 
 post {
@@ -22,7 +25,27 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Batch query projects the same MCP service": ({ server }, assert, data, v) => assert(data).to.eql([{
+        id: server(v).id,
+        name: server(v).name,
+        title: 'E2E http'
+      }]),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
+    });
+  }
 }

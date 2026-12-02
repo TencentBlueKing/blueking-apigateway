@@ -2,6 +2,9 @@ meta {
   name: v2-inner-delete-gateway
   type: http
   seq: 24
+  tags: [
+    v2-native
+  ]
 }
 
 delete {
@@ -14,12 +17,24 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 204
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 tests {
-  test("status is 204 (gateway deleted successfully)", function() {
-    expect(res.getStatus()).to.equal(204);
-  });
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect);
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(204);
+    });
+
+    test("status is 204 (gateway deleted successfully)", function() {
+      expect(res.getStatus()).to.equal(204);
+    });
+  }
 }

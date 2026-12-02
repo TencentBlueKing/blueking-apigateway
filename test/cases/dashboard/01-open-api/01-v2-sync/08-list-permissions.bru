@@ -2,6 +2,9 @@ meta {
   name: list-permissions
   type: http
   seq: 8
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,8 +17,37 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.count: isDefined
-  res.body.data.results: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Sync lists both owned resource grants": (_context, assert, data) => {
+        assert(data.results.map(row => row.resource_name)).to.have.members(['echo', 'second']);
+      },
+      "Selective revoke leaves only second": (_context, assert, data) => {
+        assert(data.results.map(row => row.resource_name)).to.eql(['second']);
+      },
+      "Invalid revoke leaves the other grant": (_context, assert, data) => {
+        assert(data.results.map(row => row.resource_name)).to.eql(['second']);
+      },
+      "Sync returns the gateway-level grant": (_context, assert, data) => {
+        assert(data.results.map(row => row.grant_dimension)).to.eql(['gateway']);
+      },
+      "No gateway grants after revocation": (_context, assert, data) => assert(data.results).to.eql([]),
+      "Canceled application leaves no resource grant": (_context, assert, data) => assert(data.results).to.eql([]),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data.count, "res.body.data.count").to.not.be.undefined;
+      expect(res.getBody().data.results, "res.body.data.results").to.not.be.undefined;
+    });
+  }
 }

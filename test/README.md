@@ -94,44 +94,34 @@ bru run . -r --env-file environments/e2e.bru
 
 ## API v2 业务回归
 
-回归用例位于现有 Bruno collection 的 `cases/dashboard/03-v2-regression/`。每个文件可独立运行，跨请求断言验证发布后的真实路由、申请处理后的授权结果和查询读回。网关用例创建本轮唯一的 `bp-e2e-` 网关，结束后清理自有数据。
+原有 API v2 请求在现有 Bruno 文件中执行，补充的 29 个注册方法位于 `cases/dashboard/03-v2-native/`。各请求的响应业务断言位于对应 `.bru` 的 `tests` 块。完整回归通过 `v2-native` 标签选择请求，使用 Bruno 运行时变量传递本轮网关、版本、资源和申请记录 ID。发布、回滚、权限和 MCP 的每个 HTTP 步骤均由 Bruno 作为原生请求发出并记录。等待发布传播、权限生效和异步读回时使用有界轮询。
 
-从仓库的 `test/cases` 目录运行。复制本地 Bruno 环境文件，在私有副本中设定 `v2_regression_enabled: true` 并配置下列数据。
+从仓库的 `test/cases` 目录执行。复制现有 Bruno 环境为私有文件并增加下列配置。
 
 ```bash
-bru run dashboard/03-v2-regression -r --sandbox developer --env-file /path/to/e2e-private.bru
-bru run dashboard/03-v2-regression/01-release.bru --env-file /path/to/e2e-private.bru
+bru run dashboard -r --tags v2-native --sandbox developer --disable-cookies --bail \
+  --env-file /path/to/e2e-private.bru
 ```
 
-SDK 用例使用 Bruno developer sandbox 调用 Node 自带的压缩模块，验证归档导入和生成包内容。其余用例也可单独用默认 sandbox 运行。常规 collection 执行由该环境开关控制。
-
-| 用例 | 业务断言 |
-| --- | --- |
-| `01-release` | 同步重放、两环境发布隔离、版本与草稿、资源移除、分页和回滚 |
-| `02-discovery`、`03-gateway-administration` | Open 与 Inner 可见性、精确查询、成员审计、网关和 MCP 启停、删除 |
-| `04-tools` | 公钥兼容地址和精确时间转换 |
-| `05-mcp` | 同步、发现、应用授权、工具别名与 schema、用户态和应用态 Streamable HTTP、申请记录 |
-| `06-permissions` | 审批、续期和回收后的真实调用，申请记录归属、取消和删除 |
-| `07-oauth-scopes` | 资源与 MCP scope、环境并集、开关和 OAuth 元数据 |
-| `08-esb-permissions` | 系统与组件、申请归属、授权列表和续期 |
-| `09-artifacts` | 资源文档导入与发布、SDK 生成、下载和包内容 |
-| `00-itsm`、`11-observability` | 真实回调、重复和错误凭据、请求日志的应用隔离和分页、Celery 异步告警 |
+在环境文件中开启 `v2_native_enabled: true`。developer sandbox 用于 SDK 的归档压缩和下载内容检查。`--disable-cookies` 使管理请求始终使用显式提供的测试 Cookie，避免 Bruno 自动保存并复用响应中的 Cookie。日常按原命令运行时继续使用原用例参数。单独调试新增请求时，提供路径变量并设置 `v2_native_standalone: true`。可用 `v2_request_body` 和 `v2_expected_status` 设置 JSON 请求体和预期状态。
 
 | 环境变量 | 测试数据 |
 | --- | --- |
 | `scheme`、`host`、`dashboard_host` | 已部署的 API 和 Dashboard 管理域名 |
 | `bk_app_code`、`bk_app_secret` | 能创建独立网关、调用 Inner 和 Sync 的测试管理应用 |
-| `test_bk_app_code`、`test_bk_app_secret` | 独立普通测试应用，应用编码须与管理应用及 Dashboard 的 `DEFAULT_TEST_APP_CODE` 不同 |
-| `access_token`、`v2_dashboard_cookie` | 有效 MCP 用户 access token 和测试网关管理员 Cookie |
+| `test_bk_app_code`、`test_bk_app_secret` | 独立普通测试应用，编码须与管理应用及 Dashboard 的 `DEFAULT_TEST_APP_CODE` 不同 |
+| `access_token`、`v2_dashboard_cookie` | MCP 用户令牌和测试网关管理员 Cookie |
 | `v2_backend_url` | APISIX 可访问的 httpbin 兼容后端 |
-| `v2_maintainer`、`v2_second_maintainer` | 管理员默认为 `admin`。成员删除用例需要配置第二位用户 |
-| `v2_poll_timeout_ms` | 异步等待上限，默认 240000 毫秒 |
-| `v2_time_fixture_timestamp` | 测试时间在服务端时区下的 Unix 时间戳，默认使用 Asia/Shanghai |
+| `v2_maintainer`、`v2_second_maintainer` | 管理员默认为 `admin`，成员删除用例需要第二位用户 |
+| `v2_poll_timeout_ms` | 每次异步等待上限，默认 240000 毫秒 |
+| `v2_time_fixture_timestamp` | 测试时间在服务端时区下的 Unix 秒数，默认使用 Asia/Shanghai |
 | `v2_auth_server_url` | 预期授权服务器地址 |
 | `v2_esb_system_id`、`v2_esb_component_id`、`v2_esb_granted_component_id`、`v2_esb_other_component_id`、`v2_esb_app_code` | 隔离 ESB 系统、申请组件、持有短期授权的续期组件、另一系统组件、测试应用 |
-| `v2_itsm_ticket_fixtures` | API 与 MCP 各三条待审批记录及工单凭据，参见用例内说明 |
+| `v2_itsm_ticket_fixtures` | API 和 MCP 各三条待审批记录，分别对应拒绝、取消、批准。详见下方 |
 | `v2_monitor_token` | 隔离 Dashboard 的监控回调凭据 |
 
-完整运行需要可用的 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。管理应用需要足够的测试网关配额，MCP 需要一个启用的分类，SDK 需要测试上传与下载仓库，日志检索需要接入本轮真实 APISIX 访问日志。告警用例需要 Celery 配置应用请求的日志索引，并验证无匹配日志时的 `skipped` 状态。ESB 复跑前恢复短期授权，ITSM 复跑前准备新的待审批记录。外部测试数据的准备和清理由测试环境负责。
+ITSM 环境变量为包含六条记录的 JSON 数组。每条包含 `kind`（`resource` 或 `mcp_server`）、`record_id`、`ticket_id`、`callback_token`、`gateway_name`、`app_code` 和 `expected_status`（`rejected`、`canceled` 或 `approved`）。各记录使用独立的测试资源或 MCP 服务。复跑前重新创建待审批记录，并确保取消标记在本轮 ITSM 检查期间有效。ESB 复跑前恢复续期组件的短期授权。
 
-MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址共六个 HTTP 注册暂缓。Streamable HTTP 的两种身份、POST 工具调用和 GET 返回 `405` 均包含在本套用例。
+完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
+
+API v2 的 86 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。

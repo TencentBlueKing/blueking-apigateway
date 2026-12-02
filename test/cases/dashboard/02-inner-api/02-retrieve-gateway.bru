@@ -2,6 +2,9 @@ meta {
   name: v2-inner-retrieve-gateway
   type: http
   seq: 2
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,27 +17,43 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 tests {
-  var data = res.getBody();
-  var item = data.data;
-  test("field id exists", function() {
-    expect(item).to.have.property('id');
-  });
-  test("field name exists", function() {
-    expect(item).to.have.property('name');
-  });
-  test("field description exists", function() {
-    expect(item).to.have.property('description');
-  });
-  test("field maintainers exists", function() {
-    expect(item).to.have.property('maintainers');
-  });
-  test("field doc_maintainers exists", function() {
-    expect(item).to.have.property('doc_maintainers');
-  });
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "open gateway matches the created ID": ({ g }, assert, data, v) => assert([data.id, data.name]).to.eql([v.gateways.release, g(v, 'release')]),
+      "Gateway retains the original administrator": (_context, assert, data, v, e) => assert(data.maintainers).to.eql([e('v2_maintainer', 'admin')]),
+      "Protected fixture still exists": (_context, assert, data, v) => assert(data.id).to.equal(v.protectedId),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
+    });
+
+    var data = res.getBody();
+    var item = data.data;
+    test("field id exists", function() {
+      expect(item).to.have.property('id');
+    });
+    test("field name exists", function() {
+      expect(item).to.have.property('name');
+    });
+    test("field description exists", function() {
+      expect(item).to.have.property('description');
+    });
+    test("field maintainers exists", function() {
+      expect(item).to.have.property('maintainers');
+    });
+    test("field doc_maintainers exists", function() {
+      expect(item).to.have.property('doc_maintainers');
+    });
+  }
 }

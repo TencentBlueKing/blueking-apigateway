@@ -2,6 +2,9 @@ meta {
   name: create-resource-version
   type: http
   seq: 5
+  tags: [
+    v2-native
+  ]
 }
 
 post {
@@ -15,12 +18,6 @@ headers {
   Content-Type: application/json
 }
 
-script:pre-request {
-  // 生成唯一 resource_version，避免重复执行导致同版本多条记录。
-  const resourceVersion = `1.0.${Date.now()}`;
-  bru.setVar("resource_version", resourceVersion);
-}
-
 body:json {
   {
     "version": "{{resource_version}}",
@@ -28,6 +25,29 @@ body:json {
   }
 }
 
-assert {
-  res.status: lte 201
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else {
+    // 生成唯一 resource_version，避免重复执行导致同版本多条记录。
+    const resourceVersion = `1.0.${Date.now()}`;
+    bru.setVar("resource_version", resourceVersion);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Resource version identity": ({ value }, assert, data) => {
+        assert(data.version).to.equal(value);
+        assert(data.id).to.be.a('number').greaterThan(0);
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.be.at.most(201);
+    });
+  }
 }

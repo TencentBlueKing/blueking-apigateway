@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-mcp-server-list
   type: http
   seq: 7
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,17 +17,36 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.count: isDefined
-  res.body.data.results: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 script:post-response {
-  const results = res.body.data.results;
-  if (Array.isArray(results) && results.length > 0) {
-    bru.setVar('mcp_server_id', results[0].id);
+  if (String(bru.getEnvVar('v2_native_enabled')) !== 'true') {
+    const results = res.body.data.results;
+    if (Array.isArray(results) && results.length > 0) {
+      bru.setVar('mcp_server_id', results[0].id);
+    } else {
+      throw new Error('No MCP servers found, cannot set mcp_server_id for downstream tests');
+    }
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "inner MCP list pagination": ({ server }, assert, data, v) => assert([data.count, data.results[0].id]).to.eql([1, server(v).id]),
+      "Filter MCP by its synced category": ({ server }, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([server(v).id]),
+    });
   } else {
-    throw new Error('No MCP servers found, cannot set mcp_server_id for downstream tests');
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data.count, "res.body.data.count").to.not.be.undefined;
+      expect(res.getBody().data.results, "res.body.data.results").to.not.be.undefined;
+    });
   }
 }

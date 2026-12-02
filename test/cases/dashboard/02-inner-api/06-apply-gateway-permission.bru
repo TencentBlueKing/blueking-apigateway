@@ -2,6 +2,9 @@ meta {
   name: v2-inner-apply-gateway-permission
   type: http
   seq: 6
+  tags: [
+    v2-native
+  ]
 }
 
 post {
@@ -24,18 +27,32 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 201
-  res.body.data: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 tests {
-  var data = res.getBody();
-  test("status is 201", function() {
-    expect(res.getStatus()).to.equal(201);
-  });
-  test("response has data with record_id", function() {
-    expect(data.data).to.have.property('record_id');
-  });
-  bru.setVar("app_permission_record_id", String(data.data.record_id));
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Submit Inner echo record": (_context, assert, data) => assert(data.record_id).to.be.a('number').greaterThan(0),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(201);
+      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
+    });
+
+    var data = res.getBody();
+    test("status is 201", function() {
+      expect(res.getStatus()).to.equal(201);
+    });
+    test("response has data with record_id", function() {
+      expect(data.data).to.have.property('record_id');
+    });
+    bru.setVar("app_permission_record_id", String(data.data.record_id));
+  }
 }

@@ -1,0 +1,59 @@
+meta {
+  name: open-list-current-app-permissions
+  type: http
+  seq: 45
+  tags: [
+    v2-native
+  ]
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/app/permissions/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
+    bru.runner.skipRequest();
+  } else if (bru.getEnvVar('v2_request_body')) {
+    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Open reports the selected app and resource": ({ requiredApp, g }, assert, data, v, e) => {
+        assert(data.count).to.equal(1);
+        assert(data.results[0]).to.include({
+          bk_app_code: requiredApp(e),
+          gateway_name: g(v, 'perm'),
+          resource_name: 'echo'
+        });
+      },
+      "Current app query isolates grants": (_context, assert, data) => assert(data.count).to.equal(0),
+      "Persist echo renewal 360": ({ days, expiry }, assert, data, v) => {
+        const item = data.results[0];
+        if (days) {
+          assert(expiry(item.expires)).to.be.greaterThan(expiry(v.initialExpiry));
+          assert(item.grant_type).to.equal('renew');
+        } else {
+          assert(expiry(item.expires)).to.equal(Date.UTC(2100, 0, 1));
+        }
+      },
+    });
+  } else {
+    test('Expected HTTP status', function () {
+      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
+    });
+  }
+}

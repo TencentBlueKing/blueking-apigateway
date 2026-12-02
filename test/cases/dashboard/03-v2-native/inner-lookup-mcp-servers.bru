@@ -1,0 +1,54 @@
+meta {
+  name: inner-lookup-mcp-servers
+  type: http
+  seq: 36
+  tags: [
+    v2-native
+  ]
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/mcp-servers/-/lookup/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
+    bru.runner.skipRequest();
+  } else if (bru.getEnvVar('v2_request_body')) {
+    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "MCP lookup visibility and identity": ({ active, serverName, group, short, server }, assert, data, v) => {
+        if (!active) assert(data).to.eql([]);else {
+          assert(data).to.have.length(1);
+          assert(data[0].id).to.be.a('number').greaterThan(0);
+          assert(data[0].name).to.equal(serverName(v, group, short));
+          if (server(v, group, short).id) assert(data[0].id).to.equal(server(v, group, short).id);
+        }
+      },
+      "MCP lookup projects ID and name": ({ server }, assert, data, v) => assert(data).to.eql([{
+        id: server(v).id,
+        name: server(v).name
+      }]),
+      "Missing MCP lookup returns no result": (_context, assert, data) => assert(data).to.eql([]),
+    });
+  } else {
+    test('Expected HTTP status', function () {
+      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
+    });
+  }
+}

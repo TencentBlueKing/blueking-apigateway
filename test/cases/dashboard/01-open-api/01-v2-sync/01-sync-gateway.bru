@@ -2,6 +2,9 @@ meta {
   name: sync-gateway
   type: http
   seq: 1
+  tags: [
+    v2-native
+  ]
 }
 
 post {
@@ -23,8 +26,29 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.id: isDefined
-  res.body.data.name: eq {{gateway_name}}
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Synced gateway identity": ({ g, group }, assert, data, v) => {
+        assert(data.name).to.equal(g(v, group));
+        assert(data.id).to.be.a('number').greaterThan(0);
+        if (v.gateways[group]) assert(data.id).to.equal(v.gateways[group]);
+      },
+      "Create fixture with protected prefix": ({ protectedPath }, assert, data, v) => assert(data.name).to.equal(protectedPath(v).gateway_name),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data.id, "res.body.data.id").to.not.be.undefined;
+      expect(res.getBody().data.name, "res.body.data.name").to.deep.equal(bru.interpolate("{{gateway_name}}"));
+    });
+  }
 }

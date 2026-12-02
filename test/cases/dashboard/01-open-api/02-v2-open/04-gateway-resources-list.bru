@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-gateway-resources-list
   type: http
   seq: 4
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,20 +17,44 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 script:post-response {
-  const data = res.body.data;
-  if (Array.isArray(data) && data.length > 0) {
-    // Set a stable resource_name for 05-gateway-resource-detail.
-    const stableResource = data.find(
-      item => item && item.method === 'GET' && item.path === '/api/v2/sync/test/'
-    );
-    bru.setVar('resource_name', (stableResource || data[0]).name);
+  if (String(bru.getEnvVar('v2_native_enabled')) !== 'true') {
+    const data = res.body.data;
+    if (Array.isArray(data) && data.length > 0) {
+      // Set a stable resource_name for 05-gateway-resource-detail.
+      const stableResource = data.find(
+        item => item && item.method === 'GET' && item.path === '/api/v2/sync/test/'
+      );
+      bru.setVar('resource_name', (stableResource || data[0]).name);
+    } else {
+      throw new Error('No gateway resources found, cannot set resource_name for downstream tests');
+    }
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Editing resource field projection": ({ namesOf, keys }, assert, data) => {
+        assert(namesOf(data)).to.have.members(['echo', 'removed']);
+        for (const item of data) assert(keys(item)).to.have.members(['id', 'name', 'method', 'path']);
+      },
+      "Read resource IDs for perm": ({ namesOf, wanted }, assert, data) => assert(namesOf(data)).to.have.members(wanted),
+      "Capture the resource identity for real log assertions": (_context, assert, data) => assert(data.map(row => row.name)).to.eql(['echo']),
+      "Capture the monitor fixture identity": (_context, assert, data) => assert(data.map(row => row.name)).to.eql(['echo']),
+    });
   } else {
-    throw new Error('No gateway resources found, cannot set resource_name for downstream tests');
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
+    });
   }
 }

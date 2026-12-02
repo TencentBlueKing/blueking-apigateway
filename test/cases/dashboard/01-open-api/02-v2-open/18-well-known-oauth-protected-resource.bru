@@ -2,6 +2,9 @@ meta {
   name: openapi-v2-well-known-oauth-protected-resource
   type: http
   seq: 18
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -10,9 +13,29 @@ get {
   auth: none
 }
 
-assert {
-  res.status: eq 200
-  res.body.resource: isDefined
-  res.body.authorization_servers: isDefined
-  res.body.bearer_methods_supported: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
+}
+
+tests {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "OAuth protected-resource metadata describes the configured issuer": ({ resourceUrl }, assert, data, v, e) => {
+        assert(data.resource).to.equal(resourceUrl(e));
+        assert(data.bearer_methods_supported).to.eql(['header']);
+        assert(data.authorization_servers).to.eql([e('v2_auth_server_url')]);
+      },
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().resource, "res.body.resource").to.not.be.undefined;
+      expect(res.getBody().authorization_servers, "res.body.authorization_servers").to.not.be.undefined;
+      expect(res.getBody().bearer_methods_supported, "res.body.bearer_methods_supported").to.not.be.undefined;
+    });
+  }
 }

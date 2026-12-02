@@ -2,6 +2,9 @@ meta {
   name: v2-inner-check-allow-apply-by-gateway
   type: http
   seq: 4
+  tags: [
+    v2-native
+  ]
 }
 
 get {
@@ -14,18 +17,32 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.prepare(bru, req);
+  }
 }
 
 tests {
-  var data = res.getBody();
-  var item = data.data;
-  test("field allow_apply_by_gateway exists", function() {
-    expect(item).to.have.property('allow_apply_by_gateway');
-  });
-  test("field reason exists", function() {
-    expect(item).to.have.property('reason');
-  });
+  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    await flow.validate(bru, req, res, test, expect, {
+      "Gateway permits gateway-level application": (_context, assert, data) => assert(data.allow_apply_by_gateway).to.equal(true),
+    });
+  } else {
+    test('Legacy response contract', function () {
+      expect(res.getStatus(), "res.status").to.deep.equal(200);
+      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
+    });
+
+    var data = res.getBody();
+    var item = data.data;
+    test("field allow_apply_by_gateway exists", function() {
+      expect(item).to.have.property('allow_apply_by_gateway');
+    });
+    test("field reason exists", function() {
+      expect(item).to.have.property('reason');
+    });
+  }
 }
