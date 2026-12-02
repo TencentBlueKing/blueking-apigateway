@@ -17,7 +17,7 @@
  */
 
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   bkMessageMock,
@@ -106,6 +106,12 @@ const setupInterceptors = async () => {
 
 describe('services/http/middleware/response', () => {
   const originalLocation = window.location;
+
+  // 首个用例要完成 middleware 依赖树的首次编译与加载，全量并行执行时可能超过用例默认的 5s 超时；
+  // 这里在 beforeAll（hookTimeout 默认 10s）里预热一次，用例内只剩模块实例化
+  beforeAll(async () => {
+    await setupInterceptors();
+  });
 
   beforeEach(() => {
     vi.resetModules();
