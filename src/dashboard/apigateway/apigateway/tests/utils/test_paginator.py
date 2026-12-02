@@ -79,22 +79,9 @@ class TestLimitOffsetPaginator(TestCase):
             self.assertEqual(paginator.has_previous(), test["expected"])
 
     def test_get_paginated_data(self):
-        data = [
-            {
-                "count": 32,
-                "offset": 10,
-                "limit": 10,
-                "expected": {
-                    "count": 32,
-                    "has_next": True,
-                    "has_previous": True,
-                },
-            },
-        ]
-        for test in data:
-            paginator = LimitOffsetPaginator(test["count"], test["offset"], test["limit"])
-            paginated_data = paginator.get_paginated_data(["test"])
-            self.assertEqual(paginated_data["count"], test["expected"]["count"])
-            self.assertEqual(paginated_data["has_next"], test["expected"]["has_next"])
-            self.assertEqual(paginated_data["has_previous"], test["expected"]["has_previous"])
-            self.assertEqual(paginated_data["results"], ["test"])
+        paginator = LimitOffsetPaginator(count=32, offset=10, limit=10)
+        paginated_data = paginator.get_paginated_data(["test"])
+        self.assertEqual(
+            paginated_data,
+            {"count": 32, "has_next": True, "has_previous": True, "results": ["test"]},
+        )

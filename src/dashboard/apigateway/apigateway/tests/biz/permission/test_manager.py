@@ -40,6 +40,7 @@ from apigateway.biz.permission import (
 from apigateway.common.error_codes import APIError
 from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.models import Resource
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -500,7 +501,7 @@ class TestResourcePermissionDimensionManager:
         )
         result, reason = manager.allow_apply_permission(fake_gateway.id, target_app_code, [resource.id])
         assert result is False
-        assert resource.name in reason
+        assert resource.name in require_value(reason)
 
         AppPermissionApplyStatus.objects.filter(gateway=fake_gateway, bk_app_code=target_app_code).delete()
 
@@ -518,7 +519,7 @@ class TestResourcePermissionDimensionManager:
         )
         result, reason = manager.allow_apply_permission(fake_gateway.id, target_app_code, [resource.id])
         assert result is False
-        assert resource.name in reason
+        assert resource.name in require_value(reason)
 
         # 已拥有权限，权限将过期
         mocker.patch(

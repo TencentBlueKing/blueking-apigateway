@@ -1922,8 +1922,8 @@ class TestSyncOpenAPIResourcesFromContent:
         exported = exporter.get_openapi_content(resources)["paths"][path]
         assert {method: operation["parameters"] for method, operation in exported.items()} == expected
         doc = ResourceDoc.objects.get(resource_id=existing.id, language="en")
-        assert "Order identifier" in doc.content
-        assert "JSON filter options" in doc.content
+        assert "Order identifier" in require_value(doc.content)
+        assert "JSON filter options" in require_value(doc.content)
 
     @pytest.mark.parametrize("operation_fields", [{}, {"parameters": []}])
     def test_no_shared_parameters_preserve_legacy_schema(self, fake_gateway, fake_default_backend, operation_fields):

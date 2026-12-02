@@ -30,7 +30,7 @@ from apigateway.apis.web.release.serializers import ReleaseHistoryEventRetrieveO
 from apigateway.biz.release import ReleaseHandler
 from apigateway.core.constants import PublishEventNameTypeEnum, PublishEventStatusEnum, PublishEventStatusTypeEnum
 from apigateway.core.models import Gateway, PublishEvent, ReleaseHistory, ResourceVersion, Stage
-from apigateway.tests.utils.testing import create_gateway, create_request, dummy_time
+from apigateway.tests.utils.testing import create_gateway, create_request, dummy_time, require_value
 
 
 class TestReleaseInputSLZ:
@@ -188,7 +188,9 @@ class TestReleaseHistoryOutputSLZ:
             "resource_version_display": "1.0.0",
             "status": f"{event_1.status}",
             "source": release_history.source,
-            "duration": (event_1.created_time - release_history.created_time).total_seconds(),
+            "duration": (
+                require_value(event_1.created_time) - require_value(release_history.created_time)
+            ).total_seconds(),
             "data_plane": None,
         }
 

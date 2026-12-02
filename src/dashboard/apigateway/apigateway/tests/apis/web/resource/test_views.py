@@ -1646,7 +1646,7 @@ class TestResourceImportApi:
         saved_doc = ResourceDoc.objects.get(gateway=fake_gateway, resource_id=resource.id, language=language)
         assert saved_doc.content == preview.json()["data"]["doc"]
         for text in ("List users", "username", "result"):
-            assert text in saved_doc.content
+            assert text in require_value(saved_doc.content)
 
     def test_post_ai_resource(self, request_view, fake_gateway, mocker):
         fake_gateway.kind = GatewayKindEnum.AI.value

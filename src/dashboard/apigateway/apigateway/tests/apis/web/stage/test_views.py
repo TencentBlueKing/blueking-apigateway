@@ -465,10 +465,10 @@ class TestStageBackendApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             op_object_id=backend_config.id,
         )
-        assert "Be****et" in audit_log.data_before
-        assert "Be****et" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer secret" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "Be****et" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer secret" not in require_value(audit_log.data_after)
 
     def test_list(self, request_view, fake_stage, fake_backend):
         response = request_view(

@@ -54,7 +54,7 @@ from apigateway.core.models import (
 )
 from apigateway.service.gateway_jwt import GatewayJWTHandler
 from apigateway.service.resource_version import make_resource_schema_version
-from apigateway.tests.utils.testing import load_required_json
+from apigateway.tests.utils.testing import load_required_json, require_value
 from apigateway.utils.yaml import yaml_loads
 
 
@@ -554,10 +554,10 @@ class TestSyncApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             comment="OpenAPI 同步更新环境后端配置",
         )
-        assert "Be****et" in audit_log.data_before
-        assert "xx****yy" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer secret" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "xx****yy" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer secret" not in require_value(audit_log.data_after)
 
     def test_stage_sync_ai_backend_records_secret_change_with_same_mask(
         self, request_view, fake_gateway, fake_admin_user, disable_app_permission
@@ -590,10 +590,10 @@ class TestSyncApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             comment="OpenAPI 同步更新环境后端配置",
         )
-        assert "Be****et" in audit_log.data_before
-        assert "Be****et" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer closet" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "Be****et" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer closet" not in require_value(audit_log.data_after)
 
     def test_stage_sync_ai_gateway_rejects_empty_ai_backends(self, request_view, fake_gateway, disable_app_permission):
         fake_gateway.kind = GatewayKindEnum.AI.value
