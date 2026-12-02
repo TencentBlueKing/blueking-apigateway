@@ -253,6 +253,9 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# TID251 environment bans apply only to API source files. Configuration and
+# other layers retain their existing environment access.
+"!apigateway/apigateway/apis/**/*.py" = ["TID251"]
 # Exception logging is delegated from the caller's exception handler.
 "apigateway/apigateway/common/exception_handler.py" = ["LOG004"]
 "apigateway/apigateway/utils/procedure_logger.py" = ["LOG004"]
@@ -279,6 +282,10 @@ known-first-party = ["apigateway"]
 
 [tool.ruff.lint.flake8-type-checking]
 runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.getenv".msg = "Read runtime configuration through django.conf.settings; parse environment variables in apigateway/conf/."
+"os.environ".msg = "Read runtime configuration through django.conf.settings; parse environment variables in apigateway/conf/."
 
 # [tool.ruff.pep8-naming]
 
@@ -449,6 +456,19 @@ modules = [
     "apigateway.apis.v2.open",
 ]
 
+
+[[tool.importlinter.contracts]]
+id="api-settings-only"
+name="API modules read configuration from Django settings"
+type="forbidden"
+source_modules = [
+    "apigateway.apis",
+]
+forbidden_modules = [
+    "apigateway.common.env",
+    "environ",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 id="data-source-layer"
