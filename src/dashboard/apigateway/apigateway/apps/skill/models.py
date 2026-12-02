@@ -16,6 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from typing import TYPE_CHECKING
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -51,6 +53,9 @@ class SkillTag(models.Model):
 
 class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
     """Skill 元数据，对外 ID 由 code 属性读取时拼出，不入库"""
+
+    if TYPE_CHECKING:
+        versions: models.Manager["SkillVersion"]
 
     type = models.CharField(max_length=16, choices=SkillTypeEnum.get_choices(), help_text=_("Skill 来源类型"))
     gateway = models.ForeignKey(
@@ -136,6 +141,9 @@ class SkillVersion(TimestampedModelMixin, OperatorModelMixin):
     changelog: {"version": "1.0.0", "date": "2026-11-11 11:00:00", "content": "<说明>"}，声明的 version 加上声明 changelog 的 date、content
     artifact: {"SKILL.md": "<正文>"}，键为包内相对路径，值为正文（含一级标题，不含 frontmatter）
     """
+
+    if TYPE_CHECKING:
+        relations: models.Manager["SkillVersionRelation"]
 
     metadata = models.ForeignKey(SkillMetadata, on_delete=models.CASCADE, related_name="versions")
     version = models.CharField(max_length=SKILL_VERSION_MAX_LENGTH, help_text=_("版本号"))

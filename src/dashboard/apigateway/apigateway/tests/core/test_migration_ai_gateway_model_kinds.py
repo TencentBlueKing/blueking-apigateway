@@ -26,9 +26,9 @@ def test_ai_gateway_model_kinds_migration_backfills_existing_rows():
             tenant_mode="single",
             tenant_id="",
         )
-        backend = Backend.objects.create(gateway_id=gateway.id, name="legacy-backend")
+        backend = Backend.objects.create(gateway_id=gateway.pk, name="legacy-backend")
         resource = Resource.objects.create(
-            gateway_id=gateway.id,
+            gateway_id=gateway.pk,
             method="GET",
             path="/legacy",
             proxy_id=1,
@@ -42,9 +42,9 @@ def test_ai_gateway_model_kinds_migration_backfills_existing_rows():
         migrated_backend = new_apps.get_model("core", "Backend")
         migrated_resource = new_apps.get_model("core", "Resource")
 
-        assert migrated_gateway.objects.get(id=gateway.id).kind == 0
-        assert migrated_backend.objects.get(id=backend.id).kind == "standard"
-        assert migrated_resource.objects.get(id=resource.id).kind == "standard"
+        assert migrated_gateway.objects.get(id=gateway.pk).kind == 0
+        assert migrated_backend.objects.get(id=backend.pk).kind == "standard"
+        assert migrated_resource.objects.get(id=resource.pk).kind == "standard"
     finally:
         executor = MigrationExecutor(connection)
         executor.migrate(latest_migrations)

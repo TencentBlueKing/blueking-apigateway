@@ -166,7 +166,7 @@ def test_released_resource_oauth2_scope_fields_are_backfilled_and_reversible():
         ]
         for resource_version_id, resource_id, data in rows:
             ReleasedResource.objects.create(
-                gateway_id=gateway.id,
+                gateway_id=gateway.pk,
                 resource_version_id=resource_version_id,
                 resource_id=resource_id,
                 resource_name=data["name"],

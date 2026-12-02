@@ -28,7 +28,7 @@ def test_existing_resources_default_to_not_deprecated():
             name="migration-deprecation", status=1, tenant_mode="single", tenant_id=""
         )
         resource = apps.get_model("core", "Resource").objects.create(
-            gateway_id=gateway.id,
+            gateway_id=gateway.pk,
             name="get_users",
             method="GET",
             path="/users",

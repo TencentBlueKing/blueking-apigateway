@@ -132,7 +132,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
             if resource_id == 5:
                 data["plugins"] = [{"type": "bk-access-token-source", "config": {"source": "bearer"}}]
             old_released_resource_model.objects.create(
-                gateway_id=gateway.id,
+                gateway_id=gateway.pk,
                 resource_version_id=resource_id,
                 resource_id=resource_id,
                 resource_name=data["name"],
@@ -147,7 +147,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
         new_gateway_model = new_apps.get_model("core", "Gateway")
         new_released_resource_model = new_apps.get_model("core", "ReleasedResource")
 
-        assert new_gateway_model.objects.get(id=gateway.id).oauth2_app_enabled is True
+        assert new_gateway_model.objects.get(id=gateway.pk).oauth2_app_enabled is True
         assert list(
             new_released_resource_model.objects.order_by("resource_id").values_list(
                 "oauth2_app_delegated_enabled", "oauth2_app_only_enabled"
@@ -160,7 +160,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
             name="old-code-gateway", tenant_mode="global", tenant_id="", status=1
         )
         old_released_resource_model.objects.create(
-            gateway_id=old_gateway.id,
+            gateway_id=old_gateway.pk,
             resource_version_id=100,
             resource_id=100,
             resource_name="old_code",
@@ -168,7 +168,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
             resource_path="/old",
             data=_resource_data(100, _auth_config(True, True)),
         )
-        assert new_gateway_model.objects.get(id=old_gateway.id).oauth2_app_enabled is True
+        assert new_gateway_model.objects.get(id=old_gateway.pk).oauth2_app_enabled is True
         old_code_row = new_released_resource_model.objects.get(resource_version_id=100)
         assert (old_code_row.oauth2_app_delegated_enabled, old_code_row.oauth2_app_only_enabled) == (False, False)
 
