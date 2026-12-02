@@ -59,6 +59,44 @@ def test_ruff_api_environment_reads(path, source, expected_codes):
 
 
 @pytest.mark.parametrize(
+    "path",
+    [
+        f"{API_ROOT}/web/release/views.py",
+        "apigateway/apigateway/biz/release/release_handler.py",
+        "apigateway/apigateway/apps/gateway/management/commands/recover_stage_publish.py",
+        "apigateway/apigateway/utils/stage_publish_lock.py",
+    ],
+)
+@pytest.mark.parametrize("suppressed", [False, True])
+def test_ruff_publish_lock_guard_applies_to_every_layer(path, suppressed):
+    source = "from django.conf import settings\n\nVALUE = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES"
+    if suppressed:
+        source += "  # noqa: TID251"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--config=ruff-stage-publish-lock.toml",
+            "--force-exclude",
+            "--output-format=json",
+            "--stdin-filename",
+            path,
+            "-",
+        ],
+        input=source + "\n",
+        cwd=DASHBOARD_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == (0 if suppressed else 1), result.stderr
+    assert [error["code"] for error in json.loads(result.stdout)] == ([] if suppressed else ["TID251"])
+
+
+@pytest.mark.parametrize(
     "module, source, allowed",
     [
         ("apis", "from django.conf import settings\n\nVALUE = settings.DEBUG\n", True),
@@ -100,7 +138,7 @@ def test_import_linter_api_settings_contract(tmp_path, module, source, allowed):
 
 
 def test_make_lint_check_rejects_api_environment_reads(tmp_path):
-    for filename in ("Makefile", "pyproject.toml"):
+    for filename in ("Makefile", "pyproject.toml", "ruff-stage-publish-lock.toml"):
         shutil.copyfile(DASHBOARD_ROOT / filename, tmp_path / filename)
     api_path = tmp_path / API_ROOT / "v2/open/views.py"
     api_path.parent.mkdir(parents=True)
@@ -118,3 +156,24 @@ def test_make_lint_check_rejects_api_environment_reads(tmp_path):
     assert "TID251" in result.stdout
     assert "os.getenv" in result.stdout
     assert "ruff check fail" in result.stdout
+
+
+def test_make_lint_check_rejects_business_publish_lock_setting_reads(tmp_path):
+    for filename in ("Makefile", "pyproject.toml", "ruff-stage-publish-lock.toml"):
+        shutil.copyfile(DASHBOARD_ROOT / filename, tmp_path / filename)
+    source_path = tmp_path / "apigateway/apigateway/biz/release/release_handler.py"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text("from django.conf import settings\n\nVALUE = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES\n")
+    result = subprocess.run(
+        ["make", "lint-check"],
+        cwd=tmp_path,
+        env={**os.environ, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert "TID251" in result.stdout
+    assert "REDIS_PUBLISH_LOCK_RETRY_GET_TIMES" in result.stdout
+    assert "publish lock check fail" in result.stdout

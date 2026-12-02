@@ -35,15 +35,16 @@ MODULE = "apigateway.apps.gateway.management.commands.recover_stage_publish"
 
 @pytest.fixture
 def publish_lock(mocker):
-    return mocker.patch(f"{MODULE}.Lock")
+    return mocker.patch(f"{MODULE}.stage_publish_lock")
 
 
-def test_preview_does_not_write(fake_gateway, fake_release_history):
+def test_preview_does_not_write(fake_gateway, fake_release_history, publish_lock):
     output = StringIO()
     call_command(COMMAND, gateway_id=fake_gateway.id, stdout=output)
     assert not PublishEvent.objects.exists()
     assert str(fake_release_history.id) in output.getvalue()
     assert "would_recover" in output.getvalue()
+    publish_lock.assert_not_called()
 
 
 def test_apply_is_scoped_and_idempotent(fake_gateway, fake_stage, fake_release_history, publish_lock):
@@ -75,7 +76,7 @@ def test_apply_is_scoped_and_idempotent(fake_gateway, fake_stage, fake_release_h
         assert event.detail["reason"] == "missing events"
         assert "unknown" in event.detail["err_msg"].lower()
     assert not PublishEvent.objects.filter(publish_id__in=[ignored.id, other_gateway_history.id]).exists()
-    assert publish_lock.call_args.args == (f"{fake_gateway.id}_{fake_stage.id}",)
+    assert publish_lock.call_args.args == (fake_gateway.id, fake_stage.id)
 
 
 @pytest.mark.parametrize("existing_status", ["success", "doing", "pending", "failure", None])
@@ -108,6 +109,35 @@ def test_lock_failure_does_not_write(fake_gateway, fake_release_history, publish
     publish_lock.return_value.__enter__.side_effect = LockTimeout("busy")
     with pytest.raises(CommandError, match="lock"):
         call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+    assert not PublishEvent.objects.exists()
+
+
+def test_recovery_acquires_lock_before_starting_transaction(fake_gateway, fake_release_history, publish_lock, mocker):
+    atomic = mocker.patch(f"{MODULE}.transaction.atomic")
+    recover = mocker.patch(f"{MODULE}.Command._recover", return_value="recovered")
+    calls = mocker.Mock()
+    calls.attach_mock(publish_lock.return_value.__enter__, "lock_enter")
+    calls.attach_mock(atomic, "atomic")
+    calls.attach_mock(recover, "recover")
+
+    call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+
+    assert calls.mock_calls[:4] == [
+        mocker.call.lock_enter(),
+        mocker.call.atomic(),
+        mocker.call.atomic().__enter__(),
+        mocker.call.recover(fake_release_history, "operator", "repair"),
+    ]
+
+
+def test_lock_failure_does_not_start_transaction(fake_gateway, fake_release_history, publish_lock, mocker):
+    atomic = mocker.patch(f"{MODULE}.transaction.atomic")
+    publish_lock.return_value.__enter__.side_effect = LockTimeout("busy")
+
+    with pytest.raises(CommandError, match="Could not acquire publish lock"):
+        call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+
+    atomic.assert_not_called()
     assert not PublishEvent.objects.exists()
 
 
