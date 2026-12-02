@@ -114,6 +114,7 @@ class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
         """对外 ID：内置 Skill 为 p_{name}，网关 Skill 为 g_{网关名}_{name}"""
         prefix = SKILL_CODE_PREFIXES[self.type]
         if self.type == SkillTypeEnum.GATEWAY.value:
+            assert self.gateway is not None
             return f"{prefix}{self.gateway.name}_{self.name}"
         return f"{prefix}{self.name}"
 

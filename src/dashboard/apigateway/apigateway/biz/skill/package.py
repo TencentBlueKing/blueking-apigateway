@@ -188,6 +188,8 @@ def build_skill_package_files(
          ("references/permissions.md", ...)]；with_declaration 时末尾多一项 ("declaration.yaml", ...)
     """
     author = PLATFORM_SKILL_AUTHOR if metadata.type == SkillTypeEnum.PLATFORM.value else version.created_by
+    if version.created_time is None:
+        raise ValueError("Skill version is missing its publication time")
     frontmatter = render_frontmatter(
         name=metadata.name,
         description=metadata.description,
@@ -200,11 +202,11 @@ def build_skill_package_files(
         published_at=version.created_time,
     )
     body = replace_title(version.artifact[SKILL_FILE_NAME], metadata.display_name)
-    url_tmpl = (
-        GatewayHandler.get_bk_api_url_tmpl(metadata.gateway_id)
-        if metadata.type == SkillTypeEnum.GATEWAY.value
-        else settings.BK_API_URL_TMPL
-    )
+    if metadata.type == SkillTypeEnum.GATEWAY.value:
+        assert metadata.gateway_id is not None
+        url_tmpl = GatewayHandler.get_bk_api_url_tmpl(metadata.gateway_id)
+    else:
+        url_tmpl = settings.BK_API_URL_TMPL
     files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}"), *load_references(url_tmpl)]
     if with_declaration:
         files.append((SKILL_DECLARATION_FILE_NAME, render_declaration_yaml(metadata, version)))
