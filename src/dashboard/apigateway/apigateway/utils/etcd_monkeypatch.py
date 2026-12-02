@@ -23,6 +23,7 @@
 # reference: https://github.com/kragniz/python-etcd3/issues/2713
 
 import random
+from collections.abc import Sequence
 
 import grpc
 from etcd3 import etcdrpc
@@ -30,8 +31,17 @@ from etcd3.client import Endpoint, EtcdTokenCallCredentials, MultiEndpointEtcd3C
 
 
 def patched_multiendpointetcd3client__init__(
-    self, endpoints=None, timeout=None, user=None, password=None, failover=False, uses_secure_channel=False
+    self,
+    endpoints: Sequence[Endpoint] | None = None,
+    timeout=None,
+    user=None,
+    password=None,
+    failover=False,
+    uses_secure_channel=False,
 ):
+    if not endpoints:
+        raise ValueError("at least one etcd endpoint is required")
+
     self.metadata = None
     self.failover = failover
 
@@ -123,7 +133,11 @@ class Etcd3Client(MultiEndpointEtcd3Client):
         # Step 2: create Endpoint
         ep = Endpoint(host, port, secure=self.uses_secure_channel, creds=credentials, opts=grpc_options)
 
-        # NOTE: here we pass one more parameter to the super class: uses_secure_channel
-        super(Etcd3Client, self).__init__(
-            endpoints=[ep], timeout=timeout, user=user, password=password, uses_secure_channel=self.uses_secure_channel
+        patched_multiendpointetcd3client__init__(
+            self,
+            endpoints=[ep],
+            timeout=timeout,
+            user=user,
+            password=password,
+            uses_secure_channel=self.uses_secure_channel,
         )
