@@ -183,10 +183,7 @@ class MCPServerHandler:
             .first()
         )
         # 查询哪些资源有配置对应的 schema
-        schema = get_resource_schema(
-            resource_version_id,
-            resource_data.id,
-        )
+        schema = get_resource_schema(resource_version_id, resource_data.id) if resource_version_id is not None else {}
         data["schema"] = schema
 
         return data

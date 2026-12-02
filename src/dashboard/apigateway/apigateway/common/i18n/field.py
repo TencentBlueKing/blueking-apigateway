@@ -113,15 +113,17 @@ class SerializerTranslatedField(CharField):
 
     def get_attribute(self, instance):
         getter = self._item_getter if isinstance(instance, Mapping) else getattr
+        default_field = self.default_field
+        assert default_field is not None  # Set by bind() before serialization.
 
         if self.translated_fields:
             # 尝试根据语言获取属性值
             language = get_language()
-            field = self.translated_fields.get(language, self.default_field)
+            field = self.translated_fields.get(language, default_field)
             value = getter(instance, field, None)
             # 当具体的语言属性值为 None 时，倾向于认为当前对象没有提供多语言方案，除非明确允许值为空
             if value is not None or self.allow_none:
                 return value
 
         # 返回默认属性值
-        return getter(instance, self.default_field)
+        return getter(instance, default_field)

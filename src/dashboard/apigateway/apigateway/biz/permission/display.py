@@ -39,7 +39,8 @@ from apigateway.core.models import Gateway, ReleasedResource, Resource
 def _itsm_ticket_id(apply_status: Optional[AppPermissionApplyStatus]) -> str:
     if apply_status is None or not apply_status.apply_id:
         return ""
-    return apply_status.apply.itsm_ticket_id or ""
+    apply = apply_status.apply
+    return (apply.itsm_ticket_id or "") if apply else ""
 
 
 def build_resource_permission_display(

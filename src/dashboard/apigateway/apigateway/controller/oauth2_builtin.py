@@ -265,6 +265,7 @@ class OAuth2BuiltinPermissionReconciler:
             data_plane_id__in=data_plane_ids,
         ).order_by("stage_id", "data_plane_id", "-id")
         for history in histories:
+            assert history.data_plane_id is not None  # Filtered by data_plane_id__in above.
             latest_history_map.setdefault(
                 (history.stage_id, history.data_plane_id),
                 history,
