@@ -30,6 +30,7 @@ from apigateway.apis.web.resource.views import (
     ResourceRetrieveUpdateDestroyApi,
 )
 from apigateway.apps.label.models import APILabel, ResourceLabel
+from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.resource import ResourceHandler, ResourcesSaver
 from apigateway.core import constants
@@ -1535,6 +1536,81 @@ class TestResourceImportCheckApi:
 
 
 class TestResourceImportApi:
+    @pytest.mark.parametrize("language", ["zh", "en"])
+    @pytest.mark.parametrize("version_key, version", [("swagger", "2.0"), ("openapi", "3.0.1"), ("openapi", "3.1.0")])
+    def test_preview_matches_saved_doc_from_checked_resource(
+        self, request_view, fake_gateway, fake_default_backend, mocker, language, version_key, version
+    ):
+        parameter = {"in": "query", "name": "username", "required": True, "description": "User name"}
+        response = {"description": "Success"}
+        response_schema = {"type": "object", "properties": {"result": {"type": "string"}}}
+        if version_key == "swagger":
+            parameter["type"] = "string"
+            response["schema"] = response_schema
+        else:
+            parameter["schema"] = {"type": "string"}
+            response["content"] = {"application/json": {"schema": response_schema}}
+        raw_openapi = {
+            version_key: version,
+            "info": {"title": "Users", "version": "1.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "list_users",
+                        "description": "List users",
+                        "parameters": [parameter],
+                        "responses": {"200": response},
+                    }
+                }
+            },
+        }
+        checked = request_view(
+            method="POST",
+            view_name="resource.import.check",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={"content": json.dumps(raw_openapi)},
+        )
+        assert checked.status_code == 200, checked.json()
+        resource_data = checked.json()["data"][0]
+        backend = resource_data.pop("backend")
+        resource_data["backend_name"] = backend["name"]
+        resource_data["backend_config"] = backend["config"]
+        mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIImportManager.load_from_content",
+            side_effect=AssertionError("checked resource DTOs must not be imported again"),
+        )
+        mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.OpenAPIExportManager.export_openapi",
+            side_effect=AssertionError("checked resource DTOs must be passed as structured OpenAPI"),
+        )
+
+        preview = request_view(
+            method="POST",
+            view_name="resource.doc.preview",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={"review_resource": resource_data, "doc_language": language},
+        )
+        assert preview.status_code == 200, preview.json()
+        assert not Resource.objects.filter(gateway=fake_gateway, name="list_users").exists()
+        imported = request_view(
+            method="POST",
+            view_name="resource.import",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={"import_resources": [resource_data], "doc_language": language},
+        )
+
+        assert imported.status_code == 204, imported.json()
+        resource = Resource.objects.get(gateway=fake_gateway, name="list_users")
+        assert (resource.method, resource.path) == ("GET", "/users")
+        assert OpenAPIResourceSchema.objects.get(resource=resource).schema == resource_data["openapi_schema"]
+        saved_doc = ResourceDoc.objects.get(gateway=fake_gateway, resource_id=resource.id, language=language)
+        assert saved_doc.content == preview.json()["data"]["doc"]
+        for text in ("List users", "username", "result"):
+            assert text in saved_doc.content
+
     def test_post_ai_resource(self, request_view, fake_gateway, mocker):
         fake_gateway.kind = GatewayKindEnum.AI.value
         fake_gateway.save()
