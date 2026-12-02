@@ -21,10 +21,13 @@ from unittest.mock import patch
 
 import pytest
 from ddf import G
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import translation
 
+from apigateway.apps.audit.constants import OpObjectTypeEnum, OpStatusEnum, OpTypeEnum
+from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.mcp_server.constants import (
     OFFICIAL_MCP_CATEGORY_NAME,
     UNCATEGORIZED_MCP_CATEGORY_NAME,
@@ -44,10 +47,17 @@ from apigateway.apps.mcp_server.models import (
 from apigateway.apps.permission.constants import OAUTH2_PERSONAL_CLIENT_APP_CODE, GrantTypeEnum
 from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.biz.mcp_server import MCPServerHandler
+from apigateway.biz.mcp_server.audit import (
+    get_mcp_server_permission_sync_data_before_map,
+    get_mcp_server_sync_data_before_map,
+    record_mcp_server_permission_sync_audits,
+    record_mcp_server_sync_audits,
+)
 from apigateway.common.error_codes import APIError
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, ResourceVersion, Stage
 from apigateway.tests.utils.testing import create_gateway
+from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 
@@ -2207,6 +2217,167 @@ class TestMCPServerHandler:
             MCPServerHandler.build_retrieve_context(mcp_server)
 
     # ========== save_mcp_servers 测试 ==========
+
+    @staticmethod
+    def _assert_sync_audit(log, gateway_id, op_type, instance_id, instance_name, before, after):
+        assert log.op_type == op_type.value
+        assert log.op_status == OpStatusEnum.SUCCESS.value
+        assert log.username == "sync-user"
+        assert log.op_object_group == str(gateway_id)
+        assert log.op_object_id == str(instance_id)
+        assert log.op_object == instance_name
+        assert log.comment == "sync comment"
+        assert json.loads(log.data_before) == json.loads(json.dumps(before, cls=DjangoJSONEncoder))
+        assert json.loads(log.data_after) == json.loads(json.dumps(after, cls=DjangoJSONEncoder))
+
+    @pytest.mark.parametrize("action", ["created", "updated"])
+    @pytest.mark.parametrize("target_app_codes", [None, [], ["existing-app", "new-app"]])
+    def test_save_mcp_servers_shares_resolved_names_with_audits(
+        self, fake_gateway, fake_stage, action, target_app_codes
+    ):
+        resolved_name = "resolved-server"
+        service_before = {}
+        permission_before = {}
+        if action == "updated":
+            existing = G(
+                MCPServer,
+                gateway=fake_gateway,
+                stage=fake_stage,
+                name=resolved_name,
+                description="old description",
+                status=MCPServerStatusEnum.INACTIVE.value,
+            )
+            service_before = get_model_dict(existing)
+            permission = G(MCPServerAppPermission, mcp_server=existing, bk_app_code="existing-app")
+            permission_before = get_model_dict(permission)
+            unrelated_permission = G(MCPServerAppPermission, mcp_server=existing, bk_app_code="unrelated-app")
+            unrelated_before = get_model_dict(unrelated_permission)
+
+        other_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            name="resolved-without-targets",
+            description="other old description",
+        )
+        other_before = get_model_dict(other_server)
+        other_permission = G(MCPServerAppPermission, mcp_server=other_server, bk_app_code="other-app")
+        other_permission_before = get_model_dict(other_permission)
+        mcp_data = {
+            "name": "server",
+            "description": "new description",
+            "resource_names": ["res1"],
+            "status": MCPServerStatusEnum.ACTIVE.value,
+        }
+        if target_app_codes is not None:
+            mcp_data["target_app_codes"] = target_app_codes
+
+        with (
+            patch.object(MCPServerHandler, "get_valid_resource_names", return_value={"res1"}),
+            patch.object(MCPServerHandler, "sync_permissions"),
+            patch.object(
+                MCPServerHandler, "get_mcp_server_name", side_effect=[resolved_name, other_server.name]
+            ) as resolve_name,
+            patch(
+                "apigateway.biz.mcp_server.mcp_server.record_mcp_server_sync_audits",
+                wraps=record_mcp_server_sync_audits,
+            ) as service_audits,
+            patch(
+                "apigateway.biz.mcp_server.mcp_server.record_mcp_server_permission_sync_audits",
+                wraps=record_mcp_server_permission_sync_audits,
+            ) as permission_audits,
+        ):
+            results = MCPServerHandler.save_mcp_servers(
+                gateway_id=fake_gateway.id,
+                gateway_name=fake_gateway.name,
+                stage_id=fake_stage.id,
+                stage_name=fake_stage.name,
+                mcp_servers_data=[
+                    mcp_data,
+                    {"name": "without-targets", "description": "other new description", "resource_names": ["res1"]},
+                ],
+                username="sync-user",
+                comment="sync comment",
+            )
+
+        assert resolve_name.call_count == 2
+        assert results[0]["name"] == resolved_name
+        assert results[0]["action"] == action
+        assert results[1] == {"name": other_server.name, "action": "updated", "id": other_server.id}
+        server = MCPServer.objects.get(id=results[0]["id"])
+        assert server.name == resolved_name
+        expected_service_before_map = {other_server.name: other_before}
+        if action == "updated":
+            assert server.id == existing.id
+            expected_service_before_map[resolved_name] = service_before
+            unrelated_permission.refresh_from_db()
+            assert get_model_dict(unrelated_permission) == unrelated_before
+        assert service_audits.call_args.kwargs["data_before_map"] == expected_service_before_map
+        expected_permission_before_map = {}
+        if action == "updated" and target_app_codes:
+            expected_permission_before_map[resolved_name] = {
+                "existing-app": permission_before,
+                "unrelated-app": unrelated_before,
+            }
+        assert permission_audits.call_args.kwargs["data_before_map"] == expected_permission_before_map
+        other_permission.refresh_from_db()
+        assert get_model_dict(other_permission) == other_permission_before
+
+        logs = AuditEventLog.objects.filter(op_object_group=fake_gateway.id, comment="sync comment")
+        service_logs = logs.filter(op_object_type=OpObjectTypeEnum.MCP_SERVER.value)
+        assert service_logs.count() == 2
+        self._assert_sync_audit(
+            service_logs.get(op_object_id=server.id),
+            fake_gateway.id,
+            OpTypeEnum.CREATE if action == "created" else OpTypeEnum.MODIFY,
+            server.id,
+            resolved_name,
+            service_before,
+            get_model_dict(server),
+        )
+        other_server.refresh_from_db()
+        self._assert_sync_audit(
+            service_logs.get(op_object_id=other_server.id),
+            fake_gateway.id,
+            OpTypeEnum.MODIFY,
+            other_server.id,
+            other_server.name,
+            other_before,
+            get_model_dict(other_server),
+        )
+        permission_logs = logs.filter(op_object_type=OpObjectTypeEnum.MCP_SERVER_PERMISSION.value)
+        assert set(permission_logs.values_list("op_object", flat=True)) == set(target_app_codes or [])
+        assert permission_logs.count() == len(target_app_codes or [])
+        for app_code in target_app_codes or []:
+            permission = MCPServerAppPermission.objects.get(mcp_server=server, bk_app_code=app_code)
+            before = permission_before if app_code == "existing-app" else {}
+            self._assert_sync_audit(
+                permission_logs.get(op_object=app_code),
+                fake_gateway.id,
+                OpTypeEnum.MODIFY if before else OpTypeEnum.CREATE,
+                permission.id,
+                app_code,
+                before,
+                get_model_dict(permission),
+            )
+
+    def test_sync_snapshots_use_resolved_names_within_gateway(self, fake_gateway, fake_stage):
+        server = G(MCPServer, gateway=fake_gateway, stage=fake_stage, name="resolved-server")
+        permission = G(MCPServerAppPermission, mcp_server=server, bk_app_code="app")
+        foreign_server = G(MCPServer, gateway=self.gateway, name="foreign-resolved-server")
+        G(MCPServerAppPermission, mcp_server=foreign_server, bk_app_code="app")
+        full_names = [server.name, foreign_server.name, "missing-server"]
+
+        assert get_mcp_server_sync_data_before_map(fake_gateway.id, full_names) == {
+            server.name: get_model_dict(server)
+        }
+        assert get_mcp_server_permission_sync_data_before_map(fake_gateway.id, full_names) == {
+            server.name: {"app": get_model_dict(permission)}
+        }
+        with CaptureQueriesContext(connection) as queries:
+            assert get_mcp_server_sync_data_before_map(fake_gateway.id, []) == {}
+            assert get_mcp_server_permission_sync_data_before_map(fake_gateway.id, []) == {}
+        assert len(queries) == 0
 
     def test_save_mcp_servers_create(self, fake_gateway, fake_stage):
         """创建新的 MCP Server"""

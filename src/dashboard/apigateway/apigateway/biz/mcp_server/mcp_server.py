@@ -232,29 +232,30 @@ class MCPServerHandler:
                 )
 
         mcp_servers_data_for_audit = copy.deepcopy(mcp_servers_data)
-        permission_data_before_map: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        full_names = [
+            MCPServerHandler.get_mcp_server_name(
+                gateway_name=gateway_name, stage_name=stage_name, name=mcp_data["name"]
+            )
+            for mcp_data in mcp_servers_data
+        ]
         data_before_map = get_mcp_server_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=full_names,
         )
         permission_data_before_map = get_mcp_server_permission_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=[
+                full_name
+                for full_name, mcp_data in zip(full_names, mcp_servers_data_for_audit)
+                if mcp_data.get("target_app_codes")
+            ],
         )
 
         results = []
-        for mcp_data in mcp_servers_data:
+        for full_name, mcp_data in zip(full_names, mcp_servers_data):
             mcp_data["gateway_id"] = gateway_id
             mcp_data["stage_id"] = stage_id
 
-            name = mcp_data["name"]
-            full_name = MCPServerHandler.get_mcp_server_name(
-                gateway_name=gateway_name, stage_name=stage_name, name=name
-            )
             mcp_data["name"] = full_name
 
             resource_names = mcp_data.pop("resource_names", [])
