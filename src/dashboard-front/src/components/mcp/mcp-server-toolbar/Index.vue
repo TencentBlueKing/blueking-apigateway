@@ -53,7 +53,7 @@
         >
           <span>{{ tab.label }}</span>
           <span
-            v-if="tab.count"
+            v-if="Boolean(tab.count) && showCount"
             class="seg-count"
           >
             {{ tab.count }}
@@ -142,6 +142,8 @@ interface IProps {
   searchData?: ISearchItem[]
   selections?: Map<string | number, IMCPServerWithUIState | IMarketplaceItemWithUIState>
   showBatchCopy?: boolean
+  // 是否显展示tab数量
+  showCount?: boolean
   // 内置 tab：传入后自动渲染，无需再用 #mcpServerTab 插槽
   tabs?: IMarketToolbarTab[]
   activeTab?: string
@@ -170,6 +172,8 @@ const {
   isShowPublishTime = true,
   searchData = [],
   showBatchCopy = true,
+  // 是否显示tab数量
+  showCount = false,
   selections = undefined,
   tabs = undefined,
   activeTab = undefined,
