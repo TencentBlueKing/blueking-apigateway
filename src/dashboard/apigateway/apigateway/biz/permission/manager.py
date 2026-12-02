@@ -149,7 +149,7 @@ class PermissionDimensionManager(metaclass=ABCMeta):
         reason: str,
         expire_days: int,
         username: str,
-    ) -> AppPermissionRecord:
+    ) -> AppPermissionApply:
         """校验并创建权限申请，按 ITSM 建单结果触发邮件通知。"""
         allow, conflict_reason = self.allow_apply_permission(
             gateway.id,

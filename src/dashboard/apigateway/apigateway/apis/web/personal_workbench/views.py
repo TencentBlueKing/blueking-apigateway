@@ -64,6 +64,7 @@ from .serializers import (
 )
 
 if TYPE_CHECKING:
+    import builtins
     from collections.abc import Iterable
 
 
@@ -157,7 +158,7 @@ class WorkbenchGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.Lis
     """
 
     serializer_class = WorkbenchGatewayFilterOptionSLZ
-    filter_backends: list[type] = []
+    filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
         slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
@@ -209,7 +210,7 @@ class WorkbenchMCPServerFilterOptionListApi(WorkbenchPermissionMixin, generics.L
     """
 
     serializer_class = WorkbenchMCPServerFilterOptionSLZ
-    filter_backends: list[type] = []
+    filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
         slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
@@ -266,7 +267,7 @@ class WorkbenchMCPGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.
     """
 
     serializer_class = WorkbenchGatewayFilterOptionSLZ
-    filter_backends: list[type] = []
+    filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
         slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)

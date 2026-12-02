@@ -39,7 +39,7 @@ from .base import BasePrometheusMetrics
 
 
 class BaseMetrics(BasePrometheusMetrics):
-    metrics: ClassVar[str]
+    metrics: ClassVar[MetricsRangeEnum | MetricsInstantEnum]
 
     @abstractmethod
     def _get_query_promql(

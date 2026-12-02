@@ -124,7 +124,7 @@ class ResourceHTTPProxy(BaseModel, DiffMixin):
     config: Json[ResourceProxyHTTPConfig]
     backend_id: Optional[int] = 0
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceHTTPProxy") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
@@ -132,7 +132,7 @@ class ResourceMockProxy(BaseModel, DiffMixin):
     type: Literal["mock"]
     config: Json[ResourceProxyMockConfig]
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceMockProxy") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
@@ -156,14 +156,14 @@ class ResourceAuthConfig(BaseModel, DiffMixin):
 class ResourceAuth(BaseModel, DiffMixin):
     config: Json[ResourceAuthConfig]
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceAuth") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
 class ResourceContexts(BaseModel, DiffMixin):
     resource_auth: ResourceAuth
 
-    def diff_resource_auth(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_resource_auth(self, target: "ResourceContexts") -> Tuple[Optional[dict], Optional[dict]]:
         return self.resource_auth.diff(target.resource_auth)
 
 
@@ -227,16 +227,16 @@ class ResourceDifferHandler(_ResourceBasicDiffer):
             return ResourceHTTPProxy.model_validate(value)
         return ResourceMockProxy.model_validate(value)
 
-    def diff_proxy(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_proxy(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         if not isinstance(self.proxy, type(target.proxy)):
             return self.proxy.model_dump(), target.proxy.model_dump()
 
         return self.proxy.diff(target.proxy)
 
-    def diff_contexts(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_contexts(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         return self.contexts.diff(target.contexts)
 
-    def diff_plugins(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_plugins(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         source_plugins = {plugin.type: plugin for plugin in self.plugins}
         target_plugins = {plugin.type: plugin for plugin in target.plugins}
 
@@ -256,7 +256,7 @@ class ResourceDifferHandler(_ResourceBasicDiffer):
 
         return source_plugins_config, target_plugins_config
 
-    def diff_doc_updated_time(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_doc_updated_time(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         """Only include keys that actually differ in doc_updated_time."""
         source_doc_updated_time = self.doc_updated_time or {}
         target_doc_updated_time = target.doc_updated_time or {}

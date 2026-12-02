@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, Sequence
 
 from apigateway.controller.models import ApisixModel, Labels
 
@@ -84,7 +84,7 @@ class GatewayResourceConvertor(BaseResourceConvertor):
         return self._release_data.stage.pk
 
     @abstractmethod
-    def convert(self) -> List[ApisixModel]:
+    def convert(self) -> Sequence[ApisixModel]:
         raise NotImplementedError()
 
     def get_labels(self) -> Labels:

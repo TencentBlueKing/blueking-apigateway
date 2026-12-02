@@ -32,7 +32,7 @@ from apigateway.controller.convertor.plugin_metadata import PluginMetadataConver
 from apigateway.controller.release_data import ReleaseData
 
 if TYPE_CHECKING:
-    from apigateway.controller.models import ApisixModel, GatewayApisixModel
+    from apigateway.controller.models import ApisixModel, GatewayApisixModel, GlobalApisixModel
     from apigateway.core.models import Release
 
 logger = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ class GlobalApisixResourceTransformer(BaseTransformer):
 
     def __init__(self, apisix_version: str):
         self.apisix_version = apisix_version
-        self._converted_plugin_metadata: List[ApisixModel] = []
+        self._converted_plugin_metadata: List[GlobalApisixModel] = []
 
     def transform(self):
         plugin_metadata_convertor = PluginMetadataConvertor(self.apisix_version)

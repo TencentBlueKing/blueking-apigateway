@@ -42,7 +42,7 @@ class BaseMCPServerMetrics(BasePrometheusMetrics):
     - {prefix}mcp_proxy_mcp_errors_total (counter)
     """
 
-    metrics: ClassVar[str]
+    metrics: ClassVar[MCPServerMetricsRangeEnum | MCPServerMetricsInstantEnum]
 
     def _get_mcp_labels_expression(
         self,
