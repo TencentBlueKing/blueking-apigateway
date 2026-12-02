@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import TYPE_CHECKING, ClassVar, Dict, List, Protocol
+from typing import TYPE_CHECKING, ClassVar, Dict, List, Protocol, Sequence
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -87,6 +87,12 @@ class MCPServerCategory(TimestampedModelMixin, OperatorModelMixin):
 
 
 class MCPServer(TimestampedModelMixin, OperatorModelMixin):
+    if TYPE_CHECKING:
+        # Populated for the retrieve serializers by MCPServerHandler.build_retrieve_context().
+        guideline: str
+        tools: Sequence[object]
+        maintainers: list[str]
+
     name = models.CharField(max_length=64, unique=True)
     title = models.CharField(max_length=128, blank=True, default="", help_text="MCPServer 中文名/显示名称")
     description = models.TextField(blank=True, null=True)

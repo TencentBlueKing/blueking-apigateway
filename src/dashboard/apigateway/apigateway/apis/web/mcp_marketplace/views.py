@@ -313,7 +313,11 @@ class MCPMarketplaceCategoryListApi(generics.ListAPIView):
         )
 
         # 构建统计数据字典
-        category_stats = {cat.id: cat.mcp_server_count for cat in queryset}
+        category_stats = {}
+        for category in queryset:
+            count = getattr(category, "mcp_server_count", None)
+            assert isinstance(count, int)  # Populated by the Count annotation above.
+            category_stats[category.id] = count
 
         # 未分类按语义统计（没有任何启用的常规分类），与按未分类筛选列表的结果保持一致
         for cat in queryset:
