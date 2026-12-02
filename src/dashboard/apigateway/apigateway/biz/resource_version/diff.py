@@ -245,7 +245,7 @@ class ResourceDifferHandler(_ResourceBasicDiffer):
         for plugin_type, source_plugin_config in source_plugins.items():
             if plugin_type not in target_plugins:
                 continue
-            source_diff_value, target_diff_value = source_plugin_config.diff(target_plugins.get(plugin_type))
+            source_diff_value, target_diff_value = source_plugin_config.diff(target_plugins[plugin_type])
 
             if source_diff_value is None or target_diff_value is None:
                 continue

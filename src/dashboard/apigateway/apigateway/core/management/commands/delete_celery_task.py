@@ -34,7 +34,9 @@ class Command(BaseCommand):
         # 查询任务是否存在
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM django_celery_beat_periodictask WHERE name=%s", [task_name])
-            task_exists = cursor.fetchone()[0]
+            row = cursor.fetchone()
+            assert row is not None
+            task_exists = row[0]
 
         if not task_exists:
             logger.info("Task %s doesn't exist ", task_name)

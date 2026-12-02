@@ -131,7 +131,7 @@ def reconcile_stage_mcp_server_permissions_after_release(
         with _stage_mcp_server_permission_sync_lock(stage_id):
             release = Release.objects.filter(stage_id=stage_id).select_related("resource_version").first()
             current_resource_version_id = release.resource_version_id if release else None
-            if current_resource_version_id != expected_resource_version_id:
+            if release is None or current_resource_version_id != expected_resource_version_id:
                 logger.info(
                     "skip stale mcp server permission reconciliation, stage_id=%d, "
                     "expected_resource_version_id=%d, current_resource_version_id=%s",

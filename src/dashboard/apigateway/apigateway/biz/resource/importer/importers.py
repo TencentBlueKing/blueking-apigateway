@@ -157,12 +157,10 @@ class ResourcesImporter:
     def _sync_plugins(self):
         scope_id_to_plugin_configs: Dict[int, List[PluginConfigData]] = {}
         for resource_data in self.resource_data_list:
-            if resource_data.plugin_configs is None:
-                # 没有配置，既也要移除对应的插件配置
-                scope_id_to_plugin_configs[resource_data.resource.id] = []
-                continue
-
-            scope_id_to_plugin_configs[resource_data.resource.id] = resource_data.plugin_configs
+            resource = resource_data.resource
+            assert resource is not None
+            # 没有配置时，移除对应的插件配置。
+            scope_id_to_plugin_configs[resource.id] = resource_data.plugin_configs or []
 
         synchronizer = PluginSynchronizer()
         synchronizer.sync(

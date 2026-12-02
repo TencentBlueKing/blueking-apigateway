@@ -98,7 +98,7 @@ class ResourceVersionHandler:
 
         gateway_label_map = {
             resource_id: [label["id"] for label in labels]
-            for resource_id, labels in get_gateway_resource_id_to_labels(gateway).items()
+            for resource_id, labels in get_gateway_resource_id_to_labels(gateway.id).items()
         }
 
         # plugin

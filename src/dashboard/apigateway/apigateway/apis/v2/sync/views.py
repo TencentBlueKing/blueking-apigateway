@@ -407,8 +407,9 @@ class GatewayPermissionListApi(generics.ListAPIView):
             resources = Resource.objects.filter(id__in=resource_ids)
             resource_map = {resource.id: resource for resource in resources}
             for item in data:
-                if item.get("resource_id") and resource_map.get(item["resource_id"]):
-                    item["resource_name"] = resource_map.get(item["resource_id"]).name
+                resource = resource_map.get(item["resource_id"]) if item.get("resource_id") else None
+                if resource is not None:
+                    item["resource_name"] = resource.name
 
         return self.get_paginated_response(data)
 

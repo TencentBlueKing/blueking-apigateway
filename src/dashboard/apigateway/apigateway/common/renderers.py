@@ -37,6 +37,7 @@ class BkStandardApiJSONRenderer(JSONRenderer):
 
     def render(self, data, accepted_media_type=None, renderer_context=None):
         # Wrap response data on demand
+        assert renderer_context is not None
         resp = renderer_context["response"]
         # NOTE: 204 no content should not wrap with a content, the request would be pending forever
         if status.is_success(resp.status_code) and resp.status_code != 204:

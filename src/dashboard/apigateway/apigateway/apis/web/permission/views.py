@@ -316,14 +316,12 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
             gateway_queryset = self.get_gateway_queryset()
             resource_queryset = self.get_resource_queryset()
         elif data["export_type"] == ExportTypeEnum.FILTERED.value:
-            gateway_queryset = AppGatewayPermissionFilter(self.request.data, queryset=self.get_gateway_queryset()).qs
+            gateway_queryset = AppGatewayPermissionFilter(request.data, queryset=self.get_gateway_queryset()).qs
             # 查询维度为资源或查询某个资源时，忽略网关维度权限
             if data.get("grant_dimension") == GrantDimensionEnum.RESOURCE.value or data.get("resource_id"):
                 gateway_queryset = []
 
-            resource_queryset = AppResourcePermissionFilter(
-                self.request.data, queryset=self.get_resource_queryset()
-            ).qs
+            resource_queryset = AppResourcePermissionFilter(request.data, queryset=self.get_resource_queryset()).qs
             if data.get("grant_dimension") == GrantDimensionEnum.API.value:
                 resource_queryset = []
 
