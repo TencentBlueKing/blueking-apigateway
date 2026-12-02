@@ -27,6 +27,7 @@ from apigateway.biz.skill.schema_converter import (
     has_non_json_object_body,
     has_non_json_response,
 )
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -370,4 +371,4 @@ class TestSchemaType:
         ],
     )
     def test_matches(self, schema, value, expected):
-        assert T(schema).matches(value) is expected
+        assert require_value(T(schema)).matches(value) is expected

@@ -39,6 +39,7 @@ from apigateway.apps.mcp_server.models import (
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Stage
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -934,7 +935,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 2
+        assert require_value(official_category)["mcp_server_count"] == 2
 
         # 带关键字筛选，只匹配 other_unique_name
         resp = request_view(
@@ -948,7 +949,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
         # 带不匹配的关键字，应该统计 0 个
         resp = request_view(
@@ -962,7 +963,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 0
+        assert require_value(official_category)["mcp_server_count"] == 0
 
     def test_list_categories_with_keyword_filter_by_title(self, request_view, fake_categories, fake_public_mcp_server):
         """测试分类列表关键字筛选 - 按 title 筛选"""
@@ -982,7 +983,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
     def test_list_categories_with_keyword_filter_by_description(
         self, request_view, fake_categories, fake_public_mcp_server
@@ -1004,7 +1005,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
     def test_list_categories_with_keyword_filter_by_labels(
         self, request_view, fake_categories, fake_public_mcp_server
@@ -1026,7 +1027,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == OFFICIAL_MCP_CATEGORY_NAME),
             None,
         )
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
     def test_list_categories_excludes_inactive_mcp_servers(
         self, request_view, fake_categories, fake_public_mcp_server
@@ -1056,7 +1057,7 @@ class TestMCPMarketplaceCategoryListApi:
             None,
         )
         # 只统计启用的
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
     def test_list_categories_excludes_non_public_mcp_servers(
         self, request_view, fake_categories, fake_public_mcp_server
@@ -1086,7 +1087,7 @@ class TestMCPMarketplaceCategoryListApi:
             None,
         )
         # 只统计公开的
-        assert official_category["mcp_server_count"] == 1
+        assert require_value(official_category)["mcp_server_count"] == 1
 
     def test_list_categories_uncategorized_count(self, request_view, fake_categories, fake_public_mcp_server):
         """测试未分类统计没有任何启用常规分类的 MCPServer，并与按未分类筛选的列表数量一致"""
@@ -1173,7 +1174,7 @@ class TestMCPMarketplaceCategoryListApi:
             (cat for cat in result["data"] if cat["name"] == "DevOps"),
             None,
         )
-        assert devops_category["mcp_server_count"] == 1
+        assert require_value(devops_category)["mcp_server_count"] == 1
 
 
 class TestMCPServerCategoryModel:

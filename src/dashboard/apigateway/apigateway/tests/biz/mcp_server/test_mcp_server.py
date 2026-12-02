@@ -56,7 +56,7 @@ from apigateway.biz.mcp_server.audit import (
 from apigateway.common.error_codes import APIError
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, ResourceVersion, Stage
-from apigateway.tests.utils.testing import create_gateway
+from apigateway.tests.utils.testing import create_gateway, require_value
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
@@ -570,8 +570,8 @@ class TestMCPServerHandler:
         assert permissions.count() == 1
 
         permission = permissions.first()
-        assert permission.bk_app_code == f"v_mcp_{mcp_server.id}_app1"
-        assert permission.resource_id == resource1.id
+        assert require_value(permission).bk_app_code == f"v_mcp_{mcp_server.id}_app1"
+        assert require_value(permission).resource_id == resource1.id
 
     def test_sync_permissions_add_and_delete_permissions(self, fake_gateway, fake_stage):
         """Test sync_permissions when both adding and deleting permissions"""

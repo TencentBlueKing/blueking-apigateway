@@ -29,6 +29,7 @@ from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, GatewayTypeEnum
 from apigateway.core.models import Gateway, GatewayRelatedApp
 from apigateway.service.contexts import GatewayAuthContext
+from apigateway.tests.utils.testing import require_value
 
 
 class TestGatewayData:
@@ -185,10 +186,10 @@ class TestGatewaySaver:
             bk_app_code="app1",
         )
         saver._create_gateway()
-        assert saver._gateway.id
+        assert require_value(saver._gateway).id
 
         gateway = Gateway.objects.get(name=unique_gateway_name)
-        assert gateway.id == saver._gateway.id
+        assert gateway.id == require_value(saver._gateway).id
         assert gateway.description == "desc"
         assert gateway.description_en == "desc en"
         assert GatewayMember.objects.list_gateway_administrators(gateway.id) == ["admin"]

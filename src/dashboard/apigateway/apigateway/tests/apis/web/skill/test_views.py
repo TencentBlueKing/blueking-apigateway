@@ -45,7 +45,7 @@ from apigateway.tests.biz.skill.conftest import (
     set_version,
 )
 from apigateway.tests.conftest import FAKE_USERNAME
-from apigateway.tests.utils.testing import load_required_json
+from apigateway.tests.utils.testing import load_required_json, require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -129,7 +129,7 @@ class TestSkillListCreateApi:
         metadata = SkillMetadata.objects.get(gateway__name="jobv3-cloud", name=NAME)
         assert metadata.display_name == "发布核对"
         assert sorted(metadata.tags.values_list("name", flat=True)) == ["作业", "日志"]
-        assert metadata.current_version.version == "1.0.0"
+        assert require_value(metadata.current_version).version == "1.0.0"
         assert _audit_comments(metadata.id) == [(OpTypeEnum.CREATE.value, "创建 Skill")]
 
     def test_upload_new_version_and_overwrite(self, upload, skill, data):

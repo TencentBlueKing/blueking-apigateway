@@ -25,6 +25,7 @@ from apigateway.apps.skill.models import SkillMetadata, SkillVersion, SkillVersi
 from apigateway.biz.skill import SkillSyncStatusEnum, sync_platform_skills
 from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway, release_resources, set_version
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -118,7 +119,7 @@ class TestSyncPlatformSkills:
         assert metadata.display_name == "改过的名字"
         assert metadata.current_version_id == version_id
         assert metadata.versions.count() == 1
-        assert metadata.current_version.artifact["SKILL.md"].startswith("# 改过的名字")
+        assert require_value(metadata.current_version).artifact["SKILL.md"].startswith("# 改过的名字")
 
         write_declaration(set_version(job_plan_data, "1.1.0"))
         results = _sync(declarations_dir)
@@ -140,7 +141,7 @@ class TestSyncPlatformSkills:
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.SKIPPED.value)]
         metadata = SkillMetadata.objects.get(name=JOB_PLAN)
         assert metadata.display_name == "执行作业方案并收集日志"
-        assert metadata.current_version.artifact["SKILL.md"].startswith("# 执行作业方案并收集日志")
+        assert require_value(metadata.current_version).artifact["SKILL.md"].startswith("# 执行作业方案并收集日志")
 
     def test_older_existing_version_still_skipped(self, declarations_dir, write_declaration, job_plan_data):
         write_declaration(job_plan_data)
@@ -154,7 +155,7 @@ class TestSyncPlatformSkills:
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.SKIPPED.value)]
         assert results[0].reasons == ["版本 1.0.0 已存在"]
         metadata = SkillMetadata.objects.get(name=JOB_PLAN)
-        assert metadata.current_version.version == "1.1.0"
+        assert require_value(metadata.current_version).version == "1.1.0"
         assert metadata.versions.count() == 2
         assert metadata.versions.get(version="1.0.0").artifact["SKILL.md"].startswith("# 执行作业方案并收集日志")
 
@@ -168,7 +169,7 @@ class TestSyncPlatformSkills:
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.SKIPPED.value)]
         assert results[0].reasons == [f"{JOB_PLAN} 的版本 1.0.1 不高于当前版本 1.1.0"]
         metadata = SkillMetadata.objects.get(name=JOB_PLAN)
-        assert metadata.current_version.version == "1.1.0"
+        assert require_value(metadata.current_version).version == "1.1.0"
         assert metadata.versions.count() == 1
 
     def test_param_not_in_definition_rejected(self, declarations_dir, write_declaration, job_plan_data):

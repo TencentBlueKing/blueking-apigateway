@@ -35,6 +35,7 @@ from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.constants import DEFAULT_BACKEND_NAME
 from apigateway.core.models import Backend, Gateway, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.yaml import yaml_loads
 
 
@@ -1906,7 +1907,7 @@ class TestSyncOpenAPIResourcesFromContent:
         saved_schemas = OpenAPIResourceSchema.objects.filter(resource__gateway=fake_gateway).select_related("resource")
         for saved in saved_schemas:
             resource = saved.resource
-            assert saved.schema.get("parameters") == expected[resource.method.lower()]
+            assert require_value(saved.schema).get("parameters") == expected[resource.method.lower()]
             resources.append(
                 {
                     "path": resource.path,

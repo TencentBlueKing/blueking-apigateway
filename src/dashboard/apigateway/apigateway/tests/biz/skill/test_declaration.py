@@ -29,6 +29,7 @@ from apigateway.biz.skill.declaration import (
     parse_declaration,
 )
 from apigateway.tests.biz.skill.conftest import DECLARATIONS_DIR, GOLDEN_NAMES
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -111,8 +112,8 @@ class TestParseDeclaration:
     def test_has_default(self, job_plan_data):
         orchestration = parse_declaration(job_plan_data).orchestration
 
-        assert orchestration.get_input("bk_scope_type").has_default
-        assert not orchestration.get_input("global_var_list").has_default
+        assert require_value(orchestration.get_input("bk_scope_type")).has_default
+        assert not require_value(orchestration.get_input("global_var_list")).has_default
         assert orchestration.is_omittable_input_ref("${{ inputs.global_var_list }}")
         assert not orchestration.is_omittable_input_ref("${{ inputs.bk_scope_id }}")
         assert not orchestration.is_omittable_input_ref("inputs.global_var_list")
@@ -467,12 +468,14 @@ class TestOrchestrationRules:
         item = job_plan_data["orchestration"]["inputs"]["job_plan_id"]
         item.update(type=type_text, example=example)
 
-        assert parse_declaration(job_plan_data).orchestration.get_input("job_plan_id").example == example
+        assert (
+            require_value(parse_declaration(job_plan_data).orchestration.get_input("job_plan_id")).example == example
+        )
 
     def test_input_description_optional(self, job_plan_data):
         assert "description" not in job_plan_data["orchestration"]["inputs"]["bk_scope_id"]
 
-        assert parse_declaration(job_plan_data).orchestration.get_input("bk_scope_id").description == ""
+        assert require_value(parse_declaration(job_plan_data).orchestration.get_input("bk_scope_id")).description == ""
 
     def test_input_must_be_bound(self, job_plan_data):
         job_plan_data["orchestration"]["inputs"]["unused"] = {"type": "integer", "required": False, "example": 1}

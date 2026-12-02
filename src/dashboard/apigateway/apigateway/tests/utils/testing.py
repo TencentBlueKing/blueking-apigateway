@@ -61,6 +61,12 @@ def create_gateway(*, maintainers=None, **defaults):
     return gateway
 
 
+def require_value[T](value: T | None) -> T:
+    """Assert that this test produced a value before inspecting it."""
+    assert value is not None
+    return value
+
+
 def load_required_json(value: object):
     """Require a populated JSON field or request body before decoding it."""
     assert isinstance(value, (str, bytes, bytearray)), f"Expected serialized JSON, got {type(value).__name__}"

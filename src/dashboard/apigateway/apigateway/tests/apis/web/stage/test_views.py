@@ -33,7 +33,7 @@ from apigateway.core.constants import (
     StageStatusEnum,
 )
 from apigateway.core.models import Backend, BackendConfig, Stage
-from apigateway.tests.utils.testing import load_required_json
+from apigateway.tests.utils.testing import load_required_json, require_value
 
 
 def _ai_config():
@@ -536,7 +536,7 @@ class TestStageStatusUpdateApi:
         assert stage.status == StageStatusEnum.INACTIVE.value
 
         audit_log = AuditEventLog.objects.filter(op_object_id=str(fake_stage.id)).order_by("-id").first()
-        assert audit_log.comment == "下架环境"
+        assert require_value(audit_log).comment == "下架环境"
         mcp_server.refresh_from_db()
         assert mcp_server.status == MCPServerStatusEnum.INACTIVE.value
         mcp_server_audit_log = AuditEventLog.objects.get(

@@ -48,6 +48,7 @@ from apigateway.core.models import (
     Stage,
 )
 from apigateway.service.contexts import ResourceAuthContext
+from apigateway.tests.utils.testing import require_value
 
 
 class TestResourceListCreateApi:
@@ -618,7 +619,7 @@ class TestResourceRetrieveUpdateDestroyApi:
         assert resp.status_code == 204
 
         proxy = Proxy.objects.get(resource=fake_resource)
-        assert proxy.backend_id == backend.id
+        assert proxy.backend_id == require_value(backend).id
 
         auth_config = ResourceAuthContext().get_config(fake_resource.id)
         assert auth_config == {

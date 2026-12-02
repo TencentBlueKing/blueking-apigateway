@@ -32,6 +32,7 @@ from apigateway.biz.resource_version import (
     ResourceMockProxy,
     ResourcePluginConfig,
 )
+from apigateway.tests.utils.testing import require_value
 
 
 class Group(BaseModel, DiffMixin):
@@ -568,8 +569,8 @@ def test_resource_auth_diff_includes_oauth2_client_switches(field):
         ResourceDifferHandler.model_validate(target_data)
     )
 
-    assert source_diff["contexts"]["resource_auth"]["config"][field] is False
-    assert target_diff["contexts"]["resource_auth"]["config"][field] is True
+    assert require_value(source_diff)["contexts"]["resource_auth"]["config"][field] is False
+    assert require_value(target_diff)["contexts"]["resource_auth"]["config"][field] is True
 
 
 def test_resource_auth_diff_only_includes_changed_auth_fields():
@@ -598,10 +599,10 @@ def test_resource_auth_diff_only_includes_changed_auth_fields():
         ResourceDifferHandler.model_validate(make_resource(False))
     )
 
-    assert source_diff["contexts"]["resource_auth"]["config"] == {
+    assert require_value(source_diff)["contexts"]["resource_auth"]["config"] == {
         "auth_verified_required": True,
     }
-    assert target_diff["contexts"]["resource_auth"]["config"] == {
+    assert require_value(target_diff)["contexts"]["resource_auth"]["config"] == {
         "auth_verified_required": False,
     }
 

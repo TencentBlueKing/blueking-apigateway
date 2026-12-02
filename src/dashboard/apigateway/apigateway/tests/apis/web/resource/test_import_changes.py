@@ -20,6 +20,7 @@ from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginBindi
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
 from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, ResourceKindEnum
 from apigateway.core.models import Backend, Proxy
+from apigateway.tests.utils.testing import require_value
 
 
 @pytest.fixture
@@ -334,7 +335,7 @@ def test_schema_version_only_change_is_excluded(
     assert response.json()["data"][0]["change_type"] == "unchanged"
     assert response.json()["data"][0]["openapi_schema"]["version"] == expected_version
     stored.refresh_from_db()
-    assert stored.schema["version"] == stored_version
+    assert require_value(stored.schema)["version"] == stored_version
 
 
 @pytest.mark.parametrize(
