@@ -166,6 +166,7 @@ class BKAppInstrumentor(BaseInstrumentor):
 
     def _instrument(self, **kwargs):
         with ExitStack() as cleanup:
+
             def instrument(instrumentor: BaseInstrumentor, **options):
                 if instrumentor.is_instrumented_by_opentelemetry:
                     return
@@ -178,17 +179,17 @@ class BKAppInstrumentor(BaseInstrumentor):
             instrument(DjangoInstrumentor(), request_hook=django_request_hook, response_hook=django_response_hook)
 
             if getattr(settings, "OTEL_INSTRUMENT_REDIS", False):
-                from opentelemetry.instrumentation.redis import RedisInstrumentor
+                from opentelemetry.instrumentation.redis import RedisInstrumentor  # noqa: PLC0415
 
                 instrument(RedisInstrumentor())
 
             if getattr(settings, "OTEL_INSTRUMENT_CELERY", False):
-                from opentelemetry.instrumentation.celery import CeleryInstrumentor
+                from opentelemetry.instrumentation.celery import CeleryInstrumentor  # noqa: PLC0415
 
                 instrument(CeleryInstrumentor())
 
             if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
-                import pymysql
+                import pymysql  # noqa: PLC0415
 
                 # DB-API instrumentation takes the module that owns the connect function.
                 connect_module = cast("Callable[..., Any]", pymysql)

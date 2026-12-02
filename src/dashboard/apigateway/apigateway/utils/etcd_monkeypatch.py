@@ -23,11 +23,14 @@
 # reference: https://github.com/kragniz/python-etcd3/issues/2713
 
 import random
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import grpc
 from etcd3 import etcdrpc
 from etcd3.client import Endpoint, EtcdTokenCallCredentials, MultiEndpointEtcd3Client, Transactions
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def patched_multiendpointetcd3client__init__(
