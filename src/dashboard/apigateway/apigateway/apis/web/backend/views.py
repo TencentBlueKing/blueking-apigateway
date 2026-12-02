@@ -22,6 +22,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
@@ -49,10 +50,10 @@ from .serializers import (
 )
 
 
-class BackendQuerySetMixin:
+class BackendQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         queryset = super().get_queryset()
-        return queryset.filter(gateway=self.request.gateway)
+        return queryset.filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(

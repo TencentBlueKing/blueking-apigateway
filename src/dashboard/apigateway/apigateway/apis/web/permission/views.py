@@ -31,7 +31,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway, get_request_query_params
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -79,21 +79,23 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class AppGatewayPermissionQuerySetMixin:
+class AppGatewayPermissionQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         return (
-            AppGatewayPermission.objects.filter(gateway=self.request.gateway)
+            AppGatewayPermission.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
             .order_by("-id")
         )
 
 
-class AppResourcePermissionQuerySetMixin:
+class AppResourcePermissionQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         # 仅展示资源存在的权限
-        resource_ids = Resource.objects.filter(gateway=self.request.gateway).values_list("id", flat=True)
+        resource_ids = Resource.objects.filter(gateway=get_request_gateway(self.request)).values_list("id", flat=True)
         return (
-            AppResourcePermission.objects.filter(gateway=self.request.gateway, resource_id__in=resource_ids)
+            AppResourcePermission.objects.filter(
+                gateway=get_request_gateway(self.request), resource_id__in=resource_ids
+            )
             .exclude(
                 Q(bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"])
                 | Q(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
@@ -681,10 +683,10 @@ class AppGatewayPermissionDeleteApi(AppGatewayPermissionQuerySetMixin, generics.
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
 
-class AppPermissionApplyQuerySetMixin:
+class AppPermissionApplyQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         return (
-            AppPermissionApply.objects.filter(gateway=self.request.gateway)
+            AppPermissionApply.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(status=ApplyStatusEnum.CANCELED.value)
             .order_by("-id")
         )

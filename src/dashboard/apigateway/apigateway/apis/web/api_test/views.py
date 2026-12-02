@@ -30,6 +30,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
 from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
@@ -214,10 +215,10 @@ class APITestApi(generics.CreateAPIView):
         }
 
 
-class APIDebugHistoriesQuerySetMixin:
+class APIDebugHistoriesQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         queryset = super().get_queryset()
-        return queryset.filter(gateway=self.request.gateway)
+        return queryset.filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(

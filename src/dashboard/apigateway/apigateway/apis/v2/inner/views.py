@@ -31,7 +31,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
-from apigateway.apis.request_context import get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway, get_request_query_params
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -254,7 +254,7 @@ class GatewayReleasedResourcePagination(BoundedLimitOffsetPagination):
     max_limit = INNER_BOUNDED_LIST_MAX_LIMIT
 
 
-class _GatewayReleasedResourceApiMixin:
+class _GatewayReleasedResourceApiMixin(GenericAPIViewMixinHost):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
     permission_classes = [OpenAPIV2GatewayNamePermission]
 
@@ -274,7 +274,7 @@ class _GatewayReleasedResourceApiMixin:
         )
 
     def serialize_released_resources(self, resources, fields):
-        oauth2_app_enabled = self.request.gateway.oauth2_app_enabled
+        oauth2_app_enabled = get_request_gateway(self.request).oauth2_app_enabled
         items = [
             {
                 "id": resource.resource_id,

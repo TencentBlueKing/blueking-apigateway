@@ -27,6 +27,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.constants import GatewayActionEnum, GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
@@ -90,7 +91,7 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class RequestGatewayObjectMixin:
+class RequestGatewayObjectMixin(GenericAPIViewMixinHost):
     """复用 GatewayActionPermission 已加载的 request.gateway，避免按 pk 再查一次。
 
     覆盖 get_object() 会跳过 DRF 的 check_object_permissions()。当前这些 View
@@ -98,7 +99,7 @@ class RequestGatewayObjectMixin:
     """
 
     def get_object(self):
-        return self.request.gateway
+        return get_request_gateway(self.request)
 
 
 @method_decorator(

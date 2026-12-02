@@ -29,7 +29,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import get_request_gateway
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
@@ -240,9 +240,9 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": mcp_server.id})
 
 
-class MCPServerQuerySetMixin:
+class MCPServerQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
-        return super().get_queryset().filter(gateway=self.request.gateway)
+        return super().get_queryset().filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(
@@ -736,18 +736,18 @@ class MCPServerStageReleaseCheckApi(generics.RetrieveAPIView):
         return OKJsonResponse(data=output_slz.data)
 
 
-class MCPServerAppPermissionQuerySetMixin:
+class MCPServerAppPermissionQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         return MCPServerAppPermission.objects.filter(
             mcp_server_id=self.kwargs["mcp_server_id"],
-            mcp_server__gateway=self.request.gateway,
+            mcp_server__gateway=get_request_gateway(self.request),
         )
 
 
-class MCPServerAppPermissionApplyQuerySetMixin:
+class MCPServerAppPermissionApplyQuerySetMixin(GenericAPIViewMixinHost):
     def get_queryset(self):
         queryset = MCPServerAppPermissionApply.objects.filter(
-            mcp_server__gateway=self.request.gateway,
+            mcp_server__gateway=get_request_gateway(self.request),
         ).exclude(status=MCPServerAppPermissionApplyStatusEnum.CANCELED.value)
         mcp_server_id = self.kwargs.get("mcp_server_id")
         if mcp_server_id is not None:

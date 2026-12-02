@@ -23,7 +23,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 
-from apigateway.apis.request_context import get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_query_params
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantDimensionEnum
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
@@ -69,7 +69,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
-class WorkbenchPermissionMixin:
+class WorkbenchPermissionMixin(GenericAPIViewMixinHost):
     """个人工作台权限接口 Mixin
 
     个人工作台接口无需网关级别权限校验（URL 不含 gateway_id），
@@ -105,7 +105,7 @@ class WorkbenchPermissionMixin:
         )
 
 
-class ResourcePrefetchMixin:
+class ResourcePrefetchMixin(GenericAPIViewMixinHost):
     """批量预取资源详情 Mixin
 
     解决列表接口中 N 条资源维度记录各自触发 DB 查询的 N+1 问题。
