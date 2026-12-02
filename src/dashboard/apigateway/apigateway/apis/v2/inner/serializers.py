@@ -18,7 +18,7 @@
 #
 import logging
 import math
-from typing import Dict, List
+from typing import TYPE_CHECKING, ClassVar, Dict, List
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -64,6 +64,9 @@ from apigateway.service.oauth2_client_scope import OAUTH2_MCP_SERVER_CLIENT_TYPE
 from apigateway.utils import time
 
 from .helpers import build_gateway_permission_approval_url
+
+if TYPE_CHECKING:
+    from collections.abc import Set
 
 logger = logging.getLogger(__name__)
 RELEASED_RESOURCE_FIELDS = frozenset(
@@ -211,7 +214,7 @@ class GatewayReleasedResourceLookupInputSLZ(serializers.Serializer):
 
 
 class _SelectableFieldsOutputSLZMixin(SerializerMixinHost):
-    def __init__(self, *args, fields: set[str] | None = None, **kwargs):
+    def __init__(self, *args, fields: Set[str] | None = None, **kwargs):
         self._output_fields = fields
         super().__init__(*args, **kwargs)
 
@@ -223,6 +226,9 @@ class _SelectableFieldsOutputSLZMixin(SerializerMixinHost):
 
 
 class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputSLZ):
+    if TYPE_CHECKING:
+        _declared_fields: ClassVar[dict[str, serializers.Field]]
+
     is_official = serializers.BooleanField(read_only=True)
 
     # DRF reads a separate Meta class from each serializer.

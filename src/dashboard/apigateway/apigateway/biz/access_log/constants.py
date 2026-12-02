@@ -15,10 +15,30 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING, TypedDict
+
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-ES_LOG_FIELDS = [
+if TYPE_CHECKING:
+    from django.utils.functional import Promise
+
+
+class _LogDisplayField(TypedDict):
+    label: str | Promise
+    field: str
+    is_filter: bool
+
+
+class _ToolboxLogFieldMapping(TypedDict):
+    es_field: str
+    output_field: str
+    label: str | Promise
+    is_filter: bool
+    insert_at: int
+
+
+ES_LOG_FIELDS: list[_LogDisplayField] = [
     {
         "label": _("请求ID"),
         "field": "request_id",
@@ -184,7 +204,7 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
 # 工具箱 access-log 字段映射（ES 字段 -> 接口返回字段）
-TOOLBOX_LOG_FIELD_MAPPINGS = [
+TOOLBOX_LOG_FIELD_MAPPINGS: list[_ToolboxLogFieldMapping] = [
     {
         "es_field": "api_name",
         "output_field": "gateway_name",
