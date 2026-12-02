@@ -132,18 +132,12 @@ def code_cell(value: Any) -> str:
 
 
 def yn(flag: bool) -> str:
-    """布尔值写成「是」「否」，用于接口清单的认证、权限列
-
-    例如：True -> "是"；False -> "否"
-    """
+    """布尔值转成「是」或「否」，用于接口清单的认证、权限列"""
     return "是" if flag else "否"
 
 
 def backtick(value: str) -> str:
-    """包成行内代码
-
-    例如："bk_biz_id" -> "`bk_biz_id`"
-    """
+    """给字符串两端加反引号，返回 Markdown 行内代码"""
     return f"`{value}`"
 
 
@@ -320,10 +314,7 @@ def _binding_fields(orchestration: SkillOrchestration, value: Any, param: Resour
 
 
 def _get_param(resource: SkillResource, name: str) -> ResourceParam:
-    """按名字取资源定义中的参数，位置和类型以定义为准；不在定义中时抛 SkillRenderError，校验阶段已报 error
-
-    例如：get_task_status 定义了 path 参数 task_id -> 返回该参数；取 foo -> SkillRenderError
-    """
+    """按名字返回资源定义中的参数，位置和类型以定义为准；参数不存在时抛 SkillRenderError"""
     param = resource.get_param(name)
     if param is None:
         raise SkillRenderError(

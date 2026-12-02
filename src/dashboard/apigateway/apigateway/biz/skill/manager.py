@@ -35,10 +35,7 @@ from .writer import get_or_create_tags
 
 
 def _ensure_not_archived(metadata: SkillMetadata) -> None:
-    """已归档时抛 FAILED_PRECONDITION：已归档的 Skill 不能改基本信息、切换版本
-
-    例如：status 为 published -> 通过；status 为 archived -> FAILED_PRECONDITION「请先恢复」
-    """
+    """已归档时抛 FAILED_PRECONDITION，阻止修改基本信息或切换版本；其他状态通过，不写库"""
     if metadata.status == SkillStatusEnum.ARCHIVED.value:
         raise error_codes.FAILED_PRECONDITION.format(
             _("Skill {name} 已归档，请先恢复").format(name=metadata.name), replace=True
@@ -69,7 +66,7 @@ def update_skill_basic_info(
 
 
 def set_current_version(metadata: SkillMetadata, version: SkillVersion, operator: str) -> None:
-    """切换线上版本：只改 current_version，各版本的发布时间都不变
+    """切换线上版本，刷新 metadata 的更新人和更新时间；已归档时拒绝，各版本的发布时间保持不变
 
     例如：线上 1.2.0 切回 1.1.0 -> 市场的「发布于」变成 1.1.0 的发布时间，Skill 的 updated_time 是这次
     """
@@ -80,7 +77,7 @@ def set_current_version(metadata: SkillMetadata, version: SkillVersion, operator
 
 
 def set_skill_status(metadata: SkillMetadata, status: str, operator: str) -> None:
-    """归档（archived）或恢复（published）：只改 status
+    """归档（archived）或恢复（published），写入 status 并刷新 metadata 的更新人和更新时间
 
     例如：归档后 Skill 市场和免登录下载（web 接口，给 npx 临时使用）都看不到它，网关页仍能查看、下载；恢复后重新可见
     """

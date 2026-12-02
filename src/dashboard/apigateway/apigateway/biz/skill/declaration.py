@@ -134,10 +134,7 @@ def parse_version(version: str) -> Tuple[int, ...]:
 
 
 def _check_ref(value: Any) -> Any:
-    """with 的取值须是合规的引用或固定值，见 refs.parse_ref
-
-    例如：合规 "${{ inputs.bk_biz_id }}"、2；不合规 "id-${{ inputs.bk_biz_id }}"（引用和文字拼接）
-    """
+    """按 refs.parse_ref 校验 with 的引用或固定值；不合规时抛 ValueError，通过后原样返回"""
     parse_ref(value)
     return value
 
@@ -205,10 +202,7 @@ def _check_date(value: str) -> str:
 
 
 def _check_text_not_empty(value: str) -> str:
-    """去掉空白后不能为空
-
-    例如：合规 "发布 1.0.0"；不合规 ""、"  "
-    """
+    """拒绝空串和纯空白文本，抛 ValueError；通过后原样返回，不去掉首尾空白"""
     if not value.strip():
         raise ValueError(_("为空"))
     return value
@@ -231,10 +225,7 @@ def check_skill_display_name(value: str) -> str:
 
 
 def check_skill_description(value: str) -> str:
-    """描述长度为 1 到 SKILL_DESCRIPTION_MAX_LENGTH；声明和基本信息表单共用
-
-    例如：不合规 ""、超过 1024 个字符的文本
-    """
+    """校验描述长度为 1 到 SKILL_DESCRIPTION_MAX_LENGTH，否则抛 ValueError；通过后原样返回，声明和表单共用"""
     if not 1 <= len(value) <= SKILL_DESCRIPTION_MAX_LENGTH:
         raise ValueError(_("长度应为 1–{max_length}").format(max_length=SKILL_DESCRIPTION_MAX_LENGTH))
     return value
@@ -242,6 +233,8 @@ def check_skill_description(value: str) -> str:
 
 def check_skill_tags(value: List[str]) -> List[str]:
     """1 到 SKILL_TAGS_MAX_COUNT 个标签；规范化（去首尾空白、转小写）后长度不超限、不重复；声明和基本信息表单共用
+
+    不合规时抛 ValueError；通过后返回原列表，规范化只用于检查，入库时再规范化。
 
     例如：合规 ["job", "写操作"]；不合规 []、11 个标签、["JOB", " job "]（规范化后重复）
     """
@@ -381,20 +374,14 @@ class SkillStep(_DeclarationModel):
     @field_validator("uses")
     @classmethod
     def _check_uses(cls, value: str) -> str:
-        """uses 须为 `<网关>/<资源>@<环境>`，见 split_uses
-
-        例如：合规 "bk-sops/get_task_status@prod"；不合规 "bk-sops/get_task_status"
-        """
+        """按 split_uses 校验 <网关>/<资源>@<环境>，不合规时抛 ValueError，通过后返回原字符串"""
         split_uses(value)
         return value
 
     @field_validator("name", "description")
     @classmethod
     def _check_not_empty(cls, value: Optional[str]) -> Optional[str]:
-        """name 可以不写，description 必写；写了就不能只有空白
-
-        例如：合规 不写 name；不合规 description: "  "
-        """
+        """拒绝空串和纯空白文本，抛 ValueError；None 原样返回，name 可为空，description 的必填约束由字段类型保证"""
         if value is not None and not value.strip():
             raise ValueError(_("为空"))
         return value
@@ -429,10 +416,7 @@ class SkillGuide(_DeclarationModel):
     @field_validator("not_for", "constraints", "errors", "example")
     @classmethod
     def _check_not_empty(cls, value: str) -> str:
-        """四项都必须有内容；没有可写的写「无」
-
-        例如：合规 not_for: "无"；不合规 not_for: ""
-        """
+        """guide 的四项不能是空串，否则抛 ValueError；通过后原样返回，没有可写的写「无」"""
         if not value:
             raise ValueError(_("为空（没有内容写「无」）"))
         return value
@@ -460,10 +444,7 @@ class SkillOrchestration(_DeclarationModel):
     @field_validator("outputs")
     @classmethod
     def _check_outputs_not_empty(cls, value: Dict[str, SkillOutput]) -> Dict[str, SkillOutput]:
-        """至少一个输出；可编排的资源都有响应字段，总有可汇报的结果
-
-        例如：不合规 outputs: {}
-        """
+        """outputs 至少有一项，否则抛 ValueError；通过后返回原字典，可编排的资源总有响应字段可汇报"""
         if not value:
             raise ValueError(_("至少需要一个，写用户最终需要的结果"))
         return value
@@ -471,10 +452,7 @@ class SkillOrchestration(_DeclarationModel):
     @field_validator("steps")
     @classmethod
     def _check_step_ids(cls, value: List[SkillStep]) -> List[SkillStep]:
-        """步骤 id 不能重复
-
-        例如：不合规 两个步骤的 id 都是 "list-tasks"
-        """
+        """步骤 id 重复时抛 ValueError 并列出重复项，否则返回原步骤列表"""
         ids = [step.id for step in value]
         duplicated = sorted({step_id for step_id in ids if ids.count(step_id) > 1})
         if duplicated:
@@ -550,11 +528,7 @@ class SkillDeclaration(_DeclarationModel):
         return value
 
     def changelog_data(self) -> Dict[str, Any]:
-        """写入 SkillVersion.changelog 的内容：当前版本号加上声明里的 date、content
-
-        例如：version 1.0.0，changelog {date: 2026-11-11, content: 首个版本} ->
-            {"version": "1.0.0", "date": "2026-11-11", "content": "首个版本"}
-        """
+        """返回写入 SkillVersion.changelog 的字典：当前 version 加上声明中的 date、content"""
         return {"version": self.version, **self.changelog.model_dump(mode="json")}
 
     @property
@@ -568,10 +542,7 @@ class SkillDeclaration(_DeclarationModel):
 
 
 def normalize_tag_name(name: str) -> str:
-    """标签名去首尾空白并转小写，用于去重和入库
-
-    例如：" Job " -> "job"
-    """
+    """返回去首尾空白并转小写的标签名，用于去重和入库"""
     return name.strip().lower()
 
 

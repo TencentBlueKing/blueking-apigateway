@@ -49,7 +49,7 @@ _ORDER_FIELDS = {
 def _market_visible_condition() -> Q:
     """Skill 市场和免登录下载的可见范围：使用中，网关 Skill 另外要求所属网关启用中
 
-    例如：内置 Skill 都可见；已归档的、网关停用的网关 Skill 不可见
+    例如：使用中的内置 Skill 可见；已归档的 Skill、网关停用的网关 Skill 不可见
     """
     return Q(status=SkillStatusEnum.PUBLISHED.value) & (
         Q(type=SkillTypeEnum.PLATFORM.value) | Q(gateway__status=GatewayStatusEnum.ACTIVE.value)
@@ -79,10 +79,7 @@ def _skill_not_found(skill_id: str):
 
 
 def _tag_condition(tag: str) -> Exists:
-    """带某个标签：按规范化后的标签名精确匹配
-
-    例如：tag="JOB"、" job " -> 带标签 job 的 Skill
-    """
+    """返回按规范化标签名精确匹配的 Exists 条件，用于筛选带该标签的 Skill"""
     return Exists(SkillTag.objects.filter(metadata_set=OuterRef("pk"), name=normalize_tag_name(tag)))
 
 
@@ -312,10 +309,7 @@ class SkillHandler:
 
     @staticmethod
     def get_version(metadata: SkillMetadata, version: Optional[str] = None) -> SkillVersion:
-        """取 Skill 的某个版本；version 为空时取线上版本；不存在抛 NOT_FOUND
-
-        例如：version=None -> 线上版本；version="9.9.9" 不存在 -> 404
-        """
+        """返回 Skill 的指定版本，version 为空时取当前版本；指定版本或当前版本不存在时抛 NOT_FOUND"""
         if not version:
             if metadata.current_version is None:
                 raise error_codes.NOT_FOUND.format(
@@ -424,8 +418,5 @@ class SkillHandler:
 
     @staticmethod
     def increase_download_count(metadata_id: int) -> None:
-        """下载数原子加一；不经过 save()，不改 updated_time、updated_by，并发下载不会丢计数
-
-        例如：ZIP 生成成功后调用；同时下载 10 次 -> download_count 正好加 10
-        """
+        """ZIP 生成成功后调用，原子增加 download_count，避免并发丢计数；不经过 save()，不改 updated_time、updated_by"""
         SkillMetadata.objects.filter(id=metadata_id).update(download_count=F("download_count") + 1)
