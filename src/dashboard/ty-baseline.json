@@ -623,45 +623,9 @@
     ],
     "apigateway/apigateway/tests/apis/web/monitor/test_serializers.py": [
       {
-        "rule": "missing-attribute",
-        "startColumn": 8,
-        "endColumn": 27,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 12,
-        "endColumn": 39,
-        "lineCount": 1
-      },
-      {
         "rule": "invalid-argument-type",
         "startColumn": 44,
         "endColumn": 69,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 12,
-        "endColumn": 34,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 12,
-        "endColumn": 56,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 12,
-        "endColumn": 56,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 37,
-        "endColumn": 56,
         "lineCount": 1
       }
     ],
@@ -835,32 +799,6 @@
         "lineCount": 1
       }
     ],
-    "apigateway/apigateway/tests/apps/esb/test_validators.py": [
-      {
-        "rule": "not-callable",
-        "startColumn": 18,
-        "endColumn": 13,
-        "lineCount": 6
-      },
-      {
-        "rule": "not-callable",
-        "startColumn": 18,
-        "endColumn": 13,
-        "lineCount": 6
-      },
-      {
-        "rule": "not-callable",
-        "startColumn": 18,
-        "endColumn": 13,
-        "lineCount": 6
-      },
-      {
-        "rule": "not-callable",
-        "startColumn": 18,
-        "endColumn": 13,
-        "lineCount": 6
-      }
-    ],
     "apigateway/apigateway/tests/apps/permission/test_expiration_writes.py": [
       {
         "rule": "missing-attribute",
@@ -994,32 +932,6 @@
         "rule": "not-subscriptable",
         "startColumn": 37,
         "endColumn": 62,
-        "lineCount": 1
-      }
-    ],
-    "apigateway/apigateway/tests/biz/release/test_release.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 80,
-        "endColumn": 96,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 80,
-        "endColumn": 96,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 80,
-        "endColumn": 96,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 80,
-        "endColumn": 96,
         "lineCount": 1
       }
     ],
@@ -1248,26 +1160,6 @@
         "rule": "missing-union-attribute",
         "startColumn": 15,
         "endColumn": 48,
-        "lineCount": 1
-      }
-    ],
-    "apigateway/apigateway/tests/biz/skill/test_uploader.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 55,
-        "endColumn": 72,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 55,
-        "endColumn": 72,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 69,
-        "endColumn": 86,
         "lineCount": 1
       }
     ],
@@ -1542,38 +1434,6 @@
         "rule": "invalid-argument-type",
         "startColumn": 38,
         "endColumn": 54,
-        "lineCount": 1
-      }
-    ],
-    "apigateway/apigateway/tests/service/test_alarm_strategy.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 16,
-        "endColumn": 31,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 16,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 29,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 29,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 29,
-        "endColumn": 48,
         "lineCount": 1
       }
     ],
