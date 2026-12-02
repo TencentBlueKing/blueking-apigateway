@@ -1,0 +1,108 @@
+meta {
+  name: Resource document import and generated SDK
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/tools/time/get_current_unix_timestamp/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { gatewayScenario, resourceDocument } = require('./dashboard/03-v2-regression/support.js');
+
+  function archive(entries, gzipSync) {
+    const blocks = [];
+    for (const [name, text] of Object.entries(entries)) {
+      const data = Buffer.from(text);
+      const header = Buffer.alloc(512);
+      header.write(name);
+      header.write('0000644\0', 100);
+      header.write('0000000\0', 108);
+      header.write('0000000\0', 116);
+      header.write(data.length.toString(8).padStart(11, '0') + '\0', 124);
+      header.write('00000000000\0', 136);
+      header.fill(32, 148, 156);
+      header.write('0', 156);
+      header.write('ustar\0', 257);
+      header.write('00', 263);
+      const sum = header.reduce((total, byte) => total + byte, 0);
+      header.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
+      blocks.push(header, data, Buffer.alloc((512 - data.length % 512) % 512));
+    }
+    return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+  }
+
+  function pythonFiles(tar) {
+    const contents = [];
+    for (let offset = 0; offset + 512 <= tar.length && tar[offset] !== 0;) {
+      const name = tar.toString('utf8', offset, offset + 100).split('\0')[0];
+      const size = parseInt(tar.toString('ascii', offset + 124, offset + 136).split('\0')[0].trim(), 8);
+      if (!Number.isInteger(size) || size < 0 || offset + 512 + size > tar.length) {
+        throw new Error('Invalid SDK tar member size');
+      }
+      if (name.endsWith('.py')) contents.push(tar.toString('utf8', offset + 512, offset + 512 + size));
+      offset += 512 + Math.ceil(size / 512) * 512;
+    }
+    return contents.join('\n');
+  }
+
+  test('import and publish a new resource document, then download and inspect the SDK', async function () {
+    expect(res.getStatus()).to.equal(200);
+    const { gzipSync, gunzipSync } = require('node:zlib');
+    const axios = require('axios');
+    await gatewayScenario(bru, expect, 'docs', async f => {
+      await f.stage('prod');
+      await f.resources(resourceDocument(f.name, 'artifact'));
+      const marker = 'Bruno documentation ' + f.name;
+      const boundary = 'bruno-' + f.name;
+      function upload(entries) {
+        const body = Buffer.concat([
+          Buffer.from('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="docs.tgz"\r\nContent-Type: application/gzip\r\n\r\n'),
+          archive(entries, gzipSync),
+          Buffer.from('\r\n--' + boundary + '--\r\n'),
+        ]);
+        return { body, headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary } };
+      }
+      const importPath = f.sync + 'resource-docs/';
+      await f.expect('POST', importPath, {
+        status: 201, ...upload({ 'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker }),
+      });
+      await f.version('1.0.0');
+      await f.publish('1.0.0', ['prod']);
+      const options = { query: { stage_name: 'prod' }, headers: { 'Accept-Language': 'en' } };
+      const details = f.open + 'resources/echo/';
+      await f.poll(
+        () => f.request('GET', details, options),
+        reply => reply.status === 200 && reply.body.data.doc?.content?.includes(marker),
+        'published imported resource document',
+      );
+      await f.reject('POST', importPath, 400, 'INVALID_ARGUMENT', upload({ 'readme.txt': 'No resource docs' }));
+      expect((await f.expect('GET', details, options)).doc.content).to.include(marker);
+      const sdkPath = f.sync + 'sdks/';
+      const body = { resource_version: '1.0.0', languages: ['python'], version: '1.0.0' };
+      const result = await f.expect('POST', sdkPath, { status: 201, body });
+      expect(result).to.have.length(1);
+      const sdk = result[0];
+      expect(sdk).to.include({ name: 'bkapi-' + f.name, version: '1.0.0' });
+      const download = new URL(sdk.url);
+      expect(download.protocol).to.be.oneOf(['http:', 'https:']);
+      let file;
+      try {
+        file = await axios.get(download.href, { responseType: 'arraybuffer', maxContentLength: 16777216, maxRedirects: 0, timeout: 30000, proxy: false });
+      } catch (error) {
+        throw new Error('SDK download failed (HTTP ' + (error.response?.status || 'unavailable') + ')');
+      }
+      expect(file.status).to.equal(200);
+      const generated = pythonFiles(gunzipSync(Buffer.from(file.data), { maxOutputLength: 16777216 }));
+      for (const resource of ['echo', 'hidden', 'removed']) expect(generated).to.include(resource);
+      await f.reject('POST', sdkPath, 404, undefined, { body: { ...body, resource_version: '9.9.9' } });
+    });
+  });
+}

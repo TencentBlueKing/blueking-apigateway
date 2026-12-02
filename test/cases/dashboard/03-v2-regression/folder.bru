@@ -1,0 +1,14 @@
+meta {
+  name: API v2 business regression
+  seq: 3
+}
+
+auth {
+  mode: inherit
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar('v2_regression_enabled')) !== 'true') {
+    bru.runner.skipRequest();
+  }
+}

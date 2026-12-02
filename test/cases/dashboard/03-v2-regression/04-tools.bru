@@ -1,0 +1,55 @@
+meta {
+  name: Public key aliases and time tools
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/tools/time/get_current_unix_timestamp/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { client, gatewayScenario } = require('./dashboard/03-v2-regression/support.js');
+
+  test('server clock and exact UTC and configured timezone conversions', async function () {
+    expect(res.getStatus()).to.equal(200);
+    const now = Math.floor(Date.now() / 1000);
+    expect(res.getBody().data.unix_timestamp).to.be.closeTo(now, 5);
+    const f = client(bru, expect);
+    const prefix = '/open/tools/time/';
+    const utc = await f.expect('GET', prefix + 'get_datetime/', { query: { tz_name: 'UTC' } });
+    expect(Date.parse(utc.datetime.replace(' ', 'T') + 'Z') / 1000).to.be.closeTo(now, 5);
+    const converted = await f.expect('POST', prefix + 'parse_datetime_str_to_timestamp/', {
+      body: { datetime: '2024-01-02 03:04:05' },
+    });
+    expect(converted.timestamp).to.equal(Number(f.optional('v2_time_fixture_timestamp') || 1704135845));
+    await f.reject('GET', prefix + 'get_datetime/', 400, 'INVALID_ARGUMENT', { query: { tz_name: 'E2E/Invalid' } });
+    await f.reject('POST', prefix + 'parse_datetime_str_to_timestamp/', 400, 'INVALID_ARGUMENT', {
+      body: { datetime: 'invalid-date' },
+    });
+  });
+
+  test('the two Open aliases return the Sync public key and issuer', async function () {
+    await gatewayScenario(bru, expect, 'keys', async f => {
+      const { public_key: key } = await f.expect('GET', f.sync + 'public_key/');
+      expect(key).to.match(/^-----BEGIN PUBLIC KEY-----[\s\S]+-----END PUBLIC KEY-----\s*$/);
+      const der = atob(key.split('\n').filter(line => !line.startsWith('-----')).join(''));
+      expect(der.charCodeAt(0)).to.equal(0x30);
+      expect(der.length).to.be.greaterThan(128);
+      for (const group of ['gateway', 'gateways']) {
+        const reply = await f.request('GET', '/open/' + group + '/' + f.name + '/public_key/');
+        expect(reply.status).to.equal(200);
+        expect([reply.body.code, reply.body.result, reply.body.data.public_key, reply.body.data.issuer])
+          .to.eql([0, true, key, 'APIGW']);
+      }
+      const missing = await f.reject('GET', '/open/gateways/' + f.name + '-missing/public_key/', 404);
+      expect(missing.body.result).to.equal(false);
+    });
+  });
+}

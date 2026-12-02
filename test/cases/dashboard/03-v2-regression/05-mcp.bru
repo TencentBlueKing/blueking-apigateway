@@ -1,0 +1,340 @@
+meta {
+  name: MCP discovery permissions and Streamable HTTP regression
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/mcp-servers/categories/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data: isArray
+}
+
+tests {
+  const { gatewayScenario, resourceDocument, startGateway } = require('./dashboard/03-v2-regression/support.js');
+
+  function document(name, marker) {
+    const result = resourceDocument(name, marker, false);
+    delete result.paths['/hidden'];
+    result.paths['/ready'] = JSON.parse(JSON.stringify(result.paths['/echo']));
+    result.paths['/ready'].get.operationId = 'ready';
+    result.paths['/echo'].get['x-bk-apigateway-resource'].authConfig = {
+      appVerifiedRequired: true,
+      userVerifiedRequired: false,
+      resourcePermissionRequired: true,
+    };
+    return result;
+  }
+
+  async function prepare(f) {
+    await startGateway(f, document(f.name, 'v1'));
+    await f.poll(
+      () => f.request('GET', `/api/${f.name}/prod/ready`, { caller: 'none' }),
+      response => response.status === 200 && response.body?.url?.endsWith('/anything/v1/echo'),
+      'MCP resource publication',
+    );
+  }
+
+  async function syncServer(f, shortName, changes = {}) {
+    const definition = {
+      name: shortName,
+      description: `MCP E2E ${f.name}`,
+      title: `E2E ${shortName}`,
+      resource_names: ['echo'],
+      tool_names: ['echo_alias'],
+      is_public: true,
+      status: 1,
+      protocol_type: 'streamable_http',
+      target_app_codes: [f.appCode],
+      raw_response_enabled: true,
+      ...changes,
+    };
+    const synced = await f.expect('POST', f.sync + 'stages/prod/mcp-servers/', {
+      body: { mcp_servers: [definition] },
+    });
+    const name = `${f.name}-prod-${shortName}`;
+    expect(synced).to.have.lengthOf(1);
+    expect(synced[0].name).to.equal(name);
+    if (definition.status === 0) {
+      expect(synced[0].id).to.be.greaterThan(0);
+      expect(await f.expect('GET', '/inner/mcp-servers/-/lookup/', { query: { names: name } })).to.eql([]);
+      return synced[0];
+    }
+    const ready = await f.poll(
+      () => f.request('GET', '/inner/mcp-servers/-/lookup/', { query: { names: name } }),
+      response => response.status === 200 && response.body?.data?.length === 1,
+      'synced MCP Server lookup',
+    );
+    const server = ready.body.data[0];
+    expect(server.name).to.equal(name);
+    expect(Number.isInteger(server.id)).to.equal(true);
+    if (synced[0].id) expect(synced[0].id).to.equal(server.id);
+    return server;
+  }
+
+  function path(server, application = true) {
+    return `/mcp-servers/${server.name}${application ? '/application' : ''}/mcp`;
+  }
+
+  function envelope(response, id) {
+    expect(response.status, 'MCP HTTP status').to.equal(200);
+    let body = response.body;
+    if (typeof body === 'string') {
+      const messages = body.split(/\r?\n/)
+        .filter(line => line.startsWith('data:'))
+        .map(line => JSON.parse(line.slice(5).trim()));
+      body = messages.find(message => message.id === id);
+    }
+    expect(body, 'MCP JSON-RPC envelope').to.be.an('object');
+    expect([body.jsonrpc, body.id]).to.eql(['2.0', id]);
+    return body;
+  }
+
+  function rpc(f, server, caller = 'admin') {
+    const endpoint = path(server, caller !== 'user');
+    const headers = { Accept: 'application/json, text/event-stream' };
+    let id = 0;
+    async function raw(method, params) {
+      const message = { jsonrpc: '2.0', id: ++id, method };
+      if (params !== undefined) message.params = params;
+      const response = await f.request('POST', endpoint, { body: message, headers, caller });
+      return { response, id: message.id };
+    }
+    async function call(method, params) {
+      const { response, id: requestId } = await raw(method, params);
+      const body = envelope(response, requestId);
+      expect(body.error, 'JSON-RPC result error').to.be.undefined;
+      expect(body).to.have.property('result');
+      return body.result;
+    }
+    async function initialize() {
+      const params = {
+        protocolVersion: '2024-11-05', capabilities: {},
+        clientInfo: { name: 'gateway-bruno-e2e', version: '1.0.0' },
+      };
+      const ready = await f.poll(
+        () => raw('initialize', params),
+        result => result.response.status === 200,
+        'MCP Proxy configuration and permission refresh',
+      );
+      const body = envelope(ready.response, ready.id);
+      expect(body.error).to.be.undefined;
+      expect(body.result.capabilities).to.have.property('tools');
+    }
+    return { call, raw, initialize, endpoint };
+  }
+
+  async function assertTool(f, transport, marker) {
+    const tools = (await transport.call('tools/list')).tools;
+    expect(tools.map(tool => tool.name)).to.eql(['echo_alias']);
+    expect(tools[0].inputSchema.properties.query_param.properties).to.have.property(`value_${marker}`);
+    const output = await transport.call('tools/call', {
+      name: 'echo_alias', arguments: { query_param: { [`value_${marker}`]: [f.name] } },
+    });
+    expect(output.isError === true).to.equal(false);
+    expect(output.content).to.have.lengthOf(1);
+    expect(output.content[0].type).to.equal('text');
+    const echo = JSON.parse(output.content[0].text);
+    expect(echo.method).to.equal('GET');
+    expect(echo.url.split('?')[0].endsWith(`/anything/${marker}/echo`)).to.equal(true);
+    expect(echo.args[`value_${marker}`]).to.equal(f.name);
+  }
+
+  test('MCP discovery approval and versioned tool execution', async function () {
+    await gatewayScenario(bru, expect, 'mcp', async f => {
+      await prepare(f);
+      const server = await syncServer(f, 'http');
+      expect((await syncServer(f, 'http')).id).to.equal(server.id);
+      const lookup = '/inner/mcp-servers/-/lookup/';
+      expect(await f.expect('GET', lookup, { query: { ids: server.id, fields: 'id,name' } }))
+        .to.eql([{ id: server.id, name: server.name }]);
+      expect(await f.expect('GET', lookup, { query: { names: `${f.name}-missing` } })).to.eql([]);
+      const inner = await f.expect('GET', '/inner/mcp-servers/', {
+        query: { keyword: f.name, limit: 1, order_by: 'id' },
+      });
+      expect([inner.count, inner.results[0].id]).to.eql([1, server.id]);
+      const listed = await f.expect('GET', '/open/mcp-servers/', { query: { keyword: f.name, limit: 1 } });
+      expect([listed.count, listed.results[0].id]).to.eql([1, server.id]);
+      expect(await f.expect('POST', '/open/mcp-servers/batch-query/', {
+        body: { names: [server.name], fields: 'id,name,title' },
+      })).to.eql([{ id: server.id, name: server.name, title: 'E2E http' }]);
+      const categories = await f.expect('GET', '/open/mcp-servers/categories/');
+      const categoryNames = categories.map(category => category.name);
+      expect(categoryNames).to.eql([...new Set(categoryNames)].sort());
+      expect(categories, 'MCP fixture requires an active category').to.not.be.empty;
+      await syncServer(f, 'http', { category_names: [categoryNames[0]] });
+      const categorized = await f.expect('GET', '/open/mcp-servers/', {
+        query: { keyword: f.name, category: categoryNames[0] },
+      });
+      expect(categorized.results.map(row => row.id)).to.eql([server.id]);
+      const detail = await f.expect('GET', `/open/mcp-servers/${server.id}/`, { caller: 'user' });
+      expect([detail.id, detail.name, detail.protocol_type]).to.eql([server.id, server.name, 'streamable_http']);
+      expect(detail.tools.map(tool => [tool.name, tool.tool_name])).to.eql([['echo', 'echo_alias']]);
+      expect(detail.tools[0].schema.parameters[0].name).to.equal('value_v1');
+      const userServers = await f.expect('GET', '/open/user/mcp-servers/', {
+        query: { keyword: f.name }, caller: 'user',
+      });
+      expect(userServers.results.map(row => row.id)).to.eql([server.id]);
+      const admin = rpc(f, server);
+      await admin.initialize();
+      await assertTool(f, admin, 'v1');
+      await f.reject('POST', path(server), 403, 'Forbidden', {
+        caller: 'test', headers: { Accept: 'application/json, text/event-stream' },
+        body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+          protocolVersion: '2024-11-05', capabilities: {},
+          clientInfo: { name: 'gateway-bruno-e2e', version: '1.0.0' },
+        } },
+      });
+      const applicationBody = {
+        bk_app_code: f.required('test_bk_app_code'), mcp_server_ids: [server.id],
+        applied_by: f.maintainer, reason: f.name,
+      };
+      const stopped = await syncServer(f, 'stopped', { status: 0 });
+      await f.reject('POST', '/open/mcp-servers/permissions/apply/', 404, 'NOT_FOUND', {
+        body: { ...applicationBody, mcp_server_ids: [stopped.id] },
+      });
+      const application = await f.expect('POST', '/open/mcp-servers/permissions/apply/', { body: applicationBody });
+      expect(application).to.have.lengthOf(1);
+      expect([application[0].bk_app_code, application[0].mcp_server_id])
+        .to.eql([f.testAppCode, server.id]);
+      const recordId = application[0].record_id;
+      const recordsLookup = '/open/mcp-servers/permissions/apply-records/-/lookup/';
+      const pending = await f.expect('GET', recordsLookup, { query: { bk_app_code: f.testAppCode, ids: recordId } });
+      expect(pending.map(row => [row.id, row.status, row.mcp_server.id])).to.eql([[recordId, 'pending', server.id]]);
+      expect(await f.expect('GET', recordsLookup, { query: { bk_app_code: f.appCode, ids: recordId } })).to.eql([]);
+      const records = await f.expect('GET', '/open/mcp-servers/permissions/apply-records/', {
+        query: { bk_app_code: f.testAppCode, mcp_server_id: server.id },
+      });
+      expect(records.results.map(row => row.id)).to.eql([recordId]);
+      await f.reject('POST', '/open/mcp-servers/permissions/apply/', 409, 'CONFLICT', { body: applicationBody });
+      await f.expect('PUT', `/backend/gateways/${f.id}/mcp-servers/${server.id}/permissions/app-permission-apply/${recordId}/status/`, {
+        status: 204, body: { status: 'approved', comment: 'MCP Bruno E2E approval' },
+      });
+      const approved = await f.expect('GET', recordsLookup, { query: { bk_app_code: f.testAppCode, ids: recordId } });
+      expect(approved[0].status).to.equal('approved');
+      const permissions = await f.expect('GET', '/open/mcp-servers/permissions/', {
+        query: { bk_app_code: f.testAppCode, limit: 100 },
+      });
+      const own = permissions.results.filter(row => row.mcp_server.id === server.id);
+      expect(own).to.have.lengthOf(1);
+      expect(own[0].grant_type).to.equal('apply');
+      const serverPermissions = await f.expect('GET', `/open/mcp-servers/${server.id}/permissions/`, { query: { limit: 100 } });
+      expect(serverPermissions.results.map(row => row.bk_app_code)).to.include(f.testAppCode);
+      for (const permissionsPath of ['/inner/mcp-server/permissions/', '/inner/mcp-server/permissions/app-permissions/']) {
+        const rows = await f.expect('GET', permissionsPath, {
+          query: { target_app_code: f.testAppCode, keyword: f.name },
+        });
+        const selected = rows.filter(row => row.mcp_server.id === server.id);
+        expect(selected).to.have.lengthOf(1);
+        expect(selected[0].permission.status).to.equal('owned');
+      }
+      const ordinary = rpc(f, server, 'test');
+      await ordinary.initialize();
+      await assertTool(f, ordinary, 'v1');
+      await f.resources(document(f.name, 'v2'));
+      await f.version('1.1.0');
+      await f.publish('1.1.0', ['prod']);
+      await f.poll(
+        () => admin.call('tools/list'),
+        result => Boolean(result.tools?.[0]?.inputSchema?.properties?.query_param?.properties?.value_v2),
+        'MCP tool schema refresh after publication',
+      );
+      await assertTool(f, admin, 'v2');
+      const invalid = await admin.raw('tools/call', { name: 'missing_tool', arguments: {} });
+      const error = envelope(invalid.response, invalid.id).error;
+      expect(error.code).to.equal(-32602);
+      expect(error.message).to.include('missing_tool');
+    });
+  });
+
+  test('Streamable HTTP application and user methods return their protocol results', async function () {
+    await gatewayScenario(bru, expect, 'mcpp', async f => {
+      await prepare(f);
+      const server = await syncServer(f, 'http');
+      for (const caller of ['admin', 'user']) {
+        const transport = rpc(f, server, caller);
+        await transport.initialize();
+        await assertTool(f, transport, 'v1');
+        const response = await f.reject('GET', transport.endpoint, 405, undefined, {
+          caller, headers: { Accept: 'text/event-stream' },
+        });
+        expect(response.headers.allow).to.equal('POST');
+        expect(response.headers['content-type']).to.match(/^text\/plain/);
+      }
+      const invalidAccept = await f.reject('POST', path(server), 400, undefined, {
+        headers: { Accept: 'text/event-stream' },
+        body: { jsonrpc: '2.0', id: 1, method: 'initialize', params: {
+          protocolVersion: '2024-11-05', capabilities: {},
+          clientInfo: { name: 'gateway-bruno-e2e', version: '1.0.0' },
+        } },
+      });
+      expect(invalidAccept.body).to.be.a('string').and.include('Accept');
+    });
+  });
+
+  test('MCP application record ownership cancellation and deletion preserve a control record', async function () {
+    await gatewayScenario(bru, expect, 'mcpr', async f => {
+      await prepare(f);
+      const server = await syncServer(f, 'records');
+      const applyBody = {
+        target_app_code: f.required('test_bk_app_code'), mcp_server_ids: [server.id],
+        applied_by: f.maintainer, reason: f.name,
+      };
+      const created = await f.expect('POST', '/inner/mcp-server/permissions/apply/', { body: applyBody });
+      expect(created).to.have.lengthOf(1);
+      expect([created[0].bk_app_code, created[0].mcp_server_id]).to.eql([f.testAppCode, server.id]);
+      const recordId = created[0].record_id;
+      const control = await f.expect('POST', '/inner/mcp-server/permissions/apply/', {
+        body: { ...applyBody, target_app_code: f.appCode },
+      });
+      expect(control).to.have.lengthOf(1);
+      const recordPath = `/inner/mcp-server/permissions/apply-records/${recordId}/`;
+      const params = { target_app_code: f.testAppCode, operated_by: f.maintainer };
+      const wrongApp = { ...params, target_app_code: f.appCode };
+      async function checkRecord(status) {
+        const result = await f.expect('GET', recordPath, { query: { target_app_code: f.testAppCode } });
+        expect([result.mcp_server.id, result.record.id, result.record.apply_status])
+          .to.eql([server.id, recordId, status]);
+        const rows = await f.expect('GET', '/inner/mcp-server/permissions/apply-records/', {
+          query: { target_app_code: f.testAppCode, query: f.name },
+        });
+        expect(rows.filter(row => row.record.id === recordId).map(row => [row.mcp_server.id, row.record.apply_status]))
+          .to.eql([[server.id, status]]);
+        return result.record;
+      }
+      await checkRecord('pending');
+      await f.reject('POST', recordPath + 'cancel/', 404, 'NOT_FOUND', { body: wrongApp });
+      await f.reject('DELETE', recordPath, 404, 'NOT_FOUND', { query: wrongApp });
+      await f.reject('GET', recordPath, 404, 'NOT_FOUND', { query: { target_app_code: f.appCode } });
+      await f.reject('DELETE', recordPath, 400, 'FAILED_PRECONDITION', { query: params });
+      await checkRecord('pending');
+      await f.expect('POST', recordPath + 'cancel/', { status: 204, body: params });
+      const canceled = await checkRecord('canceled');
+      expect(canceled.handled_time).to.be.ok;
+      expect(canceled.handled_by).to.not.be.empty;
+      await f.reject('POST', recordPath + 'cancel/', 400, 'FAILED_PRECONDITION', { body: params });
+      await checkRecord('canceled');
+      await f.expect('DELETE', recordPath, { status: 204, query: params });
+      await f.reject('GET', recordPath, 404, 'NOT_FOUND', { query: { target_app_code: f.testAppCode } });
+      await f.reject('DELETE', recordPath, 404, 'NOT_FOUND', { query: params });
+      const remaining = await f.expect('GET', '/inner/mcp-server/permissions/apply-records/', {
+        query: { target_app_code: f.testAppCode, query: f.name },
+      });
+      expect(remaining.map(row => row.record.id)).to.not.include(recordId);
+      const controlRecord = await f.expect('GET', `/inner/mcp-server/permissions/apply-records/${control[0].record_id}/`, {
+        query: { target_app_code: f.appCode },
+      });
+      expect([controlRecord.mcp_server.id, controlRecord.record.id, controlRecord.record.apply_status])
+        .to.eql([server.id, control[0].record_id, 'pending']);
+    });
+  });
+}

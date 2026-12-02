@@ -1,0 +1,61 @@
+meta {
+  name: Gateway discovery and isolation
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/?limit=1
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { gatewayScenario, resourceDocument } = require('./dashboard/03-v2-regression/support.js');
+
+  test('public lookup requires publication and visibility; Inner reads owned fixtures', async function () {
+    expect(res.getStatus()).to.equal(200);
+    await gatewayScenario(bru, expect, 'find', async f => {
+      const hidden = f.name + '-p';
+      const unpublished = f.name + '-u';
+      await f.createGateway(hidden);
+      await f.createGateway(unpublished);
+      for (const gateway of [f.name, hidden]) {
+        await f.stage('prod', gateway);
+        await f.resources(resourceDocument(gateway, 'discovery'), gateway);
+        await f.version('1.0.0', gateway);
+        await f.publish('1.0.0', ['prod'], gateway);
+      }
+      await f.expect('POST', '/sync/gateways/' + hidden + '/', { body: { is_public: false } });
+      const names = [f.name, hidden, unpublished, f.name + '-missing'].join(',');
+      const lookup = '/open/gateways/-/lookup/';
+      await f.poll(
+        () => f.expect('GET', lookup, { query: { names } }),
+        rows => rows.length === 1 && rows[0].id === f.id,
+        'public gateway discovery',
+      );
+      const byId = await f.expect('GET', lookup, { query: { ids: f.id } });
+      expect(byId.map(row => row.name)).to.eql([f.name]);
+      expect(await f.expect('GET', lookup, { query: { ids: f.id, names: hidden } })).to.eql([]);
+      const inner = '/inner/gateways/-/lookup/';
+      const internal = await f.expect('GET', inner, { query: { gateway_names: names, fields: 'id,name' } });
+      expect(internal.map(row => row.name)).to.have.members([f.name, hidden, unpublished]);
+      for (const row of internal) expect(row).to.have.all.keys('id', 'name');
+      for (const surface of ['open', 'inner']) {
+        const root = '/' + surface + '/gateways/';
+        const rows = await f.expect('GET', root, { query: { name: f.name, fuzzy: false } });
+        expect(rows.map(row => row.name)).to.eql([f.name]);
+        const detail = await f.expect('GET', root + f.name + '/');
+        expect([detail.id, detail.name]).to.eql([f.id, f.name]);
+      }
+      await f.reject('GET', lookup, 400, 'INVALID_ARGUMENT');
+      await f.reject('GET', inner, 400, 'INVALID_ARGUMENT', {
+        query: { gateway_names: names, fields: 'invalid_field' },
+      });
+    });
+  });
+}

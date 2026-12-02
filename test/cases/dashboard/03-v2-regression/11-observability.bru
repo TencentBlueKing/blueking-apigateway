@@ -1,0 +1,158 @@
+meta {
+  name: Real request logs and monitoring callback regression
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/tools/time/get_current_unix_timestamp/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  const { gatewayScenario, resourceDocument, startGateway } = require('./dashboard/03-v2-regression/support.js');
+
+  async function prepare(f) {
+    const document = resourceDocument(f.name, 'observe', false);
+    delete document.paths['/hidden'];
+    document.paths['/echo'].get['x-bk-apigateway-resource'].authConfig = {
+      appVerifiedRequired: true, userVerifiedRequired: false, resourcePermissionRequired: false,
+    };
+    await startGateway(f, document);
+    await f.waitRoute('prod', 'observe', 'echo', 'admin');
+    const resources = await f.expect('GET', f.open + 'resources/', { query: { fields: 'id,name' } });
+    expect(resources.map(row => row.name)).to.eql(['echo']);
+    return { resourceId: resources[0].id, route: `/api/${f.name}/prod/echo` };
+  }
+
+  test('real APISIX request IDs match Open and application log queries', async function () {
+    await gatewayScenario(bru, expect, 'logs', async f => {
+      const { resourceId, route } = await prepare(f);
+      const started = Math.floor(Date.now() / 1000);
+      const generated = [];
+      for (const caller of ['test', 'test', 'admin']) {
+        const response = await f.poll(
+          () => f.request('GET', route, { caller }),
+          result => result.status !== 404,
+          'published observability route on the selected APISIX worker',
+        );
+        expect([response.status, response.body.method]).to.eql([200, 'GET']);
+        const requestId = response.headers['x-bkapi-request-id'];
+        expect(typeof requestId === 'string' && requestId.length > 0, 'APISIX request ID header').to.equal(true);
+        generated.push({ app: caller === 'test' ? f.required('test_bk_app_code') : f.appCode, requestId });
+      }
+      expect(new Set(generated.map(row => row.requestId)).size).to.equal(3);
+      const lookup = '/open/tools/log/query_by_request_id/';
+      for (const { app, requestId } of generated) {
+        const found = await f.poll(
+          () => f.request('GET', lookup, { query: { request_id: requestId } }),
+          response => response.status === 200 && response.body?.data?.length === 1,
+          'real APISIX log ingestion',
+        );
+        const row = found.body.data[0];
+        expect([row.request_id, row.app_code, row.resource_id, row.resource_name, row.stage, row.status])
+          .to.eql([requestId, app, resourceId, 'echo', 'prod', 200]);
+      }
+      const unknownRequestId = '00000000-0000-4000-8000-' + Math.random().toString(16).slice(2, 14).padEnd(12, '0');
+      expect(await f.expect('GET', lookup, { query: { request_id: unknownRequestId } })).to.eql([]);
+      const requestIds = generated.filter(row => row.app === f.required('test_bk_app_code')).map(row => row.requestId);
+      const path = `/inner/apps/${f.required('test_bk_app_code')}/monitor/request-logs/`;
+      const query = {
+        gateway_name: f.name, resource_name: 'echo', status: 200,
+        time_start: started - 60, time_end: Math.floor(Date.now() / 1000), limit: 100,
+      };
+      const visible = await f.poll(
+        () => f.request('GET', path, { query }),
+        response => response.status === 200 && response.body?.data?.count === 2,
+        'application log query to include this run calls',
+      );
+      const page = visible.body.data;
+      expect(page.results.map(row => row.request_id)).to.have.members(requestIds);
+      for (const row of page.results) {
+        expect([row.gateway_name, row.stage, row.resource_name, row.status]).to.eql([f.name, 'prod', 'echo', 200]);
+        expect(Number.isInteger(row.timestamp)).to.equal(true);
+      }
+      const paged = [];
+      for (const offset of [0, 1]) {
+        const result = await f.expect('GET', path, { query: { ...query, limit: 1, offset } });
+        expect(result.count).to.equal(2);
+        expect(result.results).to.have.lengthOf(1);
+        paged.push(result.results[0].request_id);
+      }
+      expect(paged).to.have.members(requestIds);
+      const exact = await f.expect('GET', path, { query: { ...query, request_id: requestIds[0] } });
+      expect([exact.count, exact.results[0].request_id]).to.eql([1, requestIds[0]]);
+      const empty = { count: 0, results: [] };
+      expect(await f.expect('GET', path, { query: { ...query, request_id: generated[2].requestId } })).to.eql(empty);
+      expect(await f.expect('GET', path, { query: { ...query, status: 503 } })).to.eql(empty);
+      expect(await f.expect('GET', path, { query: { ...query, time_start: started - 120, time_end: started - 1 } })).to.eql(empty);
+      await f.reject('GET', path, 400, 'INVALID_ARGUMENT', { query: { ...query, limit: 101 } });
+      await f.reject('GET', path, 400, 'INVALID_ARGUMENT', { query: { ...query, time_end: started - 61 } });
+    });
+  });
+
+  test('monitor callbacks run through Celery and validate token type and application scope', async function () {
+    await gatewayScenario(bru, expect, 'alarm', async f => {
+      const { resourceId } = await prepare(f);
+      const token = f.required('v2_monitor_token');
+      const now = Math.floor(Date.now() / 1000);
+      const alarmIds = [0, 1, 2].map(index => `e2e-alarm-${Date.now().toString(36)}${index}${Math.random().toString(36).slice(2, 8)}`);
+      expect(alarmIds.every(value => value.length <= 32)).to.equal(true);
+      const event = {
+        type: 'ANOMALY_NOTICE', strategy: { id: 29 },
+        event: {
+          id: alarmIds[0], begin_time: now, create_time: now,
+          dimensions: {
+            api_id: f.id, resource_id: resourceId, stage: 'prod',
+            app_code: f.required('test_bk_app_code'), code_name: 'E2E_NO_NOTIFICATION',
+          },
+        },
+      };
+      const callback = '/inner/monitor/alarm-types/app_request/callback/';
+      const accepted = await f.request('POST', callback, { query: { token }, body: event, caller: 'none' });
+      expect(accepted.status).to.equal(200);
+      expect(accepted.body).to.eql({ code: 0, result: true, message: 'OK', data: null });
+      const path = `/inner/apps/${f.required('test_bk_app_code')}/monitor/alarm-records/`;
+      const query = { gateway_name: f.name, time_start: now - 60, time_end: now + 60, limit: 100 };
+      const ready = await f.poll(
+        () => f.request('GET', path, { query }),
+        response => response.status === 200 && response.body?.data?.results?.some(row => row.alarm_id === alarmIds[0] && row.status === 'skipped'),
+        'monitor callback queue completion without a matching error log',
+      );
+      const records = ready.body.data.results.filter(row => row.alarm_id === alarmIds[0]);
+      expect(records).to.have.lengthOf(1);
+      expect([records[0].gateway_name, records[0].stage, records[0].resource_name]).to.eql([f.name, 'prod', 'echo']);
+      expect((await f.expect('GET', path, { query: { ...query, status: 'skipped', resource_name: 'echo' } })).count).to.equal(1);
+      expect((await f.expect('GET', path, { query: { ...query, status: 'received' } })).count).to.equal(0);
+      expect((await f.expect('GET', `/inner/apps/${f.appCode}/monitor/alarm-records/`, { query })).count).to.equal(0);
+      expect((await f.expect('GET', path, { query: { ...query, time_end: now - 1 } })).count).to.equal(0);
+      await f.reject('POST', callback, 400, 'INVALID_ARGUMENT', {
+        query: { token: 'invalid-e2e-token' },
+        body: { ...event, event: { ...event.event, id: alarmIds[1] } }, caller: 'none',
+      });
+      await f.reject('POST', '/inner/monitor/alarm-types/e2e-unknown/callback/', 400, 'INVALID_ARGUMENT', {
+        query: { token }, body: { ...event, event: { ...event.event, id: alarmIds[2] } }, caller: 'none',
+      });
+      const unchanged = await f.expect('GET', path, { query });
+      expect(unchanged.results.map(row => row.alarm_id)).to.eql([alarmIds[0]]);
+    });
+  });
+}
+
+docs {
+  v2_monitor_token must match the isolated Dashboard callback token. The application
+  request alarm index must be configured in Celery. Real APISIX access logs must
+  reach the test log-search provider. A controlled provider can ingest the real
+  current-run log records and implement the same term, range and paging queries.
+  The synthetic E2E_NO_NOTIFICATION alarm has no matching error log, so its terminal
+  state is skipped. Gateway fixture cleanup also removes its associated alarm rows.
+}

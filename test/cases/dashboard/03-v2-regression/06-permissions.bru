@@ -1,0 +1,212 @@
+meta {
+  name: API permission and application records
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/?limit=1
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { gatewayScenario, resourceDocument, startGateway } = require('./dashboard/03-v2-regression/support.js');
+
+  function document(f) {
+    const doc = resourceDocument(f.name, 'permission', false);
+    const ready = JSON.parse(JSON.stringify(doc.paths['/echo']));
+    ready.get.operationId = 'ready';
+    delete doc.paths['/hidden'];
+    const echo = doc.paths['/echo'].get['x-bk-apigateway-resource'];
+    echo.allowApplyPermission = true;
+    Object.assign(echo.authConfig, { appVerifiedRequired: true, resourcePermissionRequired: true });
+    const second = JSON.parse(JSON.stringify(doc.paths['/echo']));
+    second.get.operationId = 'second';
+    second.get['x-bk-apigateway-resource'].backend.path = '/anything/permission/second';
+    Object.assign(doc.paths, { '/ready': ready, '/second': second });
+    return doc;
+  }
+
+  async function resources(f) {
+    await startGateway(f, document(f));
+    const list = await f.expect('GET', f.open + 'resources/', { query: { fields: 'id,name' } });
+    expect(list.map(row => row.name)).to.have.members(['echo', 'second', 'ready']);
+    return Object.fromEntries(list.map(row => [row.name, row.id]));
+  }
+
+  async function reach(f, resource, caller, allowed) {
+    const path = '/api/' + f.name + '/prod/' + resource;
+    const response = await f.poll(
+      () => f.request('GET', path, { caller }),
+      reply => reply.status === (allowed ? 200 : 403),
+      resource + ' permission to converge for ' + caller,
+    );
+    if (allowed) {
+      expect(response.body.method).to.equal('GET');
+      expect(response.body.url).to.match(new RegExp('/anything/permission/' + resource + '$'));
+    } else {
+      expect(response.body.error?.code || response.body.code_name).to.equal('APP_NO_PERMISSION');
+    }
+  }
+
+  async function approve(f, dimension) {
+    const path = '/backend/gateways/' + f.id + '/permissions/app-permission-apply/';
+    const page = await f.expect('GET', path, { query: { bk_app_code: f.testAppCode, grant_dimension: dimension } });
+    expect(page.count).to.equal(1);
+    expect([page.results[0].status, page.results[0].bk_app_code]).to.eql(['pending', f.testAppCode]);
+    await f.expect('POST', path + 'approval/', {
+      status: 201, body: { ids: [page.results[0].id], status: 'approved', comment: 'Bruno API v2 approval' },
+    });
+  }
+
+  test('apply, approve, renew, grant and revoke with live authorization and app isolation', async function () {
+    expect(res.getStatus()).to.equal(200);
+    await gatewayScenario(bru, expect, 'perm', async f => {
+      f.required('v2_dashboard_cookie');
+      expect(f.required('test_bk_app_code')).to.not.equal(f.appCode);
+      const ids = await resources(f);
+      await reach(f, 'echo', 'test', false);
+      await reach(f, 'second', 'test', false);
+      const grantPath = f.sync + 'permissions/grant/';
+      const revokePath = f.sync + 'permissions/revoke/';
+      const grant = (app, dimension, names) => f.expect('POST', grantPath, {
+        status: 201,
+        body: { target_app_code: app, grant_dimension: dimension, expire_days: 1, ...(names ? { resource_names: names } : {}) },
+      });
+      const revoke = (app, dimension, names) => f.expect('DELETE', revokePath, {
+        body: { target_app_codes: [app], grant_dimension: dimension, ...(names ? { resource_names: names } : {}) },
+      });
+      const rows = async dimension => (await f.expect('GET', f.sync + 'permissions/', {
+        query: { grant_dimension: dimension, bk_app_code: f.testAppCode, limit: 100 },
+      })).results;
+      await f.reject('POST', grantPath, 403, 'NO_PERMISSION', {
+        caller: 'test', body: { target_app_code: f.testAppCode, grant_dimension: 'gateway', expire_days: 1 },
+      });
+      const control = { query: { target_app_code: f.testAppCode } };
+      expect((await f.expect('GET', f.inner + 'permissions/app-permissions/allow-apply-by-gateway/', control))
+        .allow_apply_by_gateway).to.equal(true);
+      const available = await f.expect('GET', f.inner + 'permissions/resources/', control);
+      expect(available.find(item => item.name === 'echo')).to.include({ id: ids.echo, permission_level: 'normal' });
+      expect(available.find(item => item.name === 'ready').permission_level).to.equal('unlimited');
+      const apply = f.open + 'permissions/apply/';
+      const body = {
+        target_app_code: f.testAppCode, grant_dimension: 'resource', resource_names: ['echo'],
+        expire_days: 180, applicant: f.maintainer, reason: f.name,
+      };
+      await f.reject('POST', apply, 400, 'INVALID_ARGUMENT', {
+        caller: 'test', body: { ...body, target_app_code: f.appCode },
+      });
+      const application = await f.expect('POST', apply, { caller: 'test', body });
+      await f.reject('POST', apply, 400, 'INVALID_ARGUMENT', { caller: 'test', body });
+      const records = '/inner/gateways/permissions/apply-records/';
+      await approve(f, 'resource');
+      expect(await f.expect('GET', records + application.record_id + '/', control))
+        .to.include({ id: application.record_id, apply_status: 'approved' });
+      await reach(f, 'echo', 'test', true);
+      await reach(f, 'second', 'test', false);
+
+      const current = '/open/app/permissions/';
+      const query = { gateway_name: f.name, grant_dimension: 'resource', limit: 100 };
+      const permissions = () => f.expect('GET', current, { query, caller: 'test' });
+      const selected = await permissions();
+      expect(selected.count).to.equal(1);
+      expect(selected.results[0]).to.include({ bk_app_code: f.testAppCode, gateway_name: f.name, resource_name: 'echo' });
+      expect(await f.expect('GET', '/open/gateways/-/permissions/', {
+        query: { ...query, target_app_code: f.testAppCode },
+      })).to.eql(selected);
+      expect((await f.expect('GET', current, { query })).count).to.equal(0);
+      const before = selected.results[0].expires;
+      const renew = expire_days => f.expect('POST', '/inner/gateways/permissions/renew/', {
+        status: 204, body: { target_app_code: f.testAppCode, resource_ids: [ids.echo], expire_days },
+      });
+      const expiry = value => Date.parse(value.replace(' ', 'T').replace(/ ([+-][0-9]{2})([0-9]{2})$/, '$1:$2'));
+      await renew(360);
+      const after = (await permissions()).results[0];
+      expect(expiry(after.expires)).to.be.greaterThan(expiry(before));
+      expect(after.grant_type).to.equal('renew');
+      await renew(0);
+      expect(expiry((await permissions()).results[0].expires)).to.equal(Date.UTC(2100, 0, 1));
+      const inner = await f.expect('GET', '/inner/gateways/permissions/app-permissions/', control);
+      expect(inner.filter(row => row.gateway_name === f.name).map(row => row.id)).to.include(ids.echo);
+
+      await grant(f.testAppCode, 'resource', ['second']);
+      await grant(f.appCode, 'resource', ['echo']);
+      expect((await rows('resource')).map(row => row.resource_name)).to.have.members(['echo', 'second']);
+      await reach(f, 'second', 'test', true);
+      await reach(f, 'echo', 'admin', true);
+      await revoke(f.testAppCode, 'resource', ['echo']);
+      expect((await rows('resource')).map(row => row.resource_name)).to.eql(['second']);
+      await reach(f, 'echo', 'test', false);
+      await reach(f, 'second', 'test', true);
+      await reach(f, 'echo', 'admin', true);
+      await f.reject('DELETE', revokePath, 400, 'INVALID_ARGUMENT', {
+        body: { target_app_codes: [f.testAppCode], grant_dimension: 'resource' },
+      });
+      expect((await rows('resource')).map(row => row.resource_name)).to.eql(['second']);
+
+      await grant(f.testAppCode, 'gateway');
+      expect((await rows('gateway')).map(row => row.grant_dimension)).to.eql(['gateway']);
+      await reach(f, 'echo', 'test', true);
+      await revoke(f.testAppCode, 'gateway');
+      expect(await rows('gateway')).to.eql([]);
+      await reach(f, 'echo', 'test', false);
+      await reach(f, 'echo', 'admin', true);
+      const { resource_names, ...gatewayBody } = body;
+      const whole = await f.expect('POST', apply, { caller: 'test', body: { ...gatewayBody, grant_dimension: 'gateway' } });
+      await approve(f, 'api');
+      const path = records + whole.record_id + '/';
+      expect(await f.expect('GET', path, control)).to.include({ apply_status: 'approved', grant_dimension: 'api' });
+      await reach(f, 'echo', 'test', true);
+      await f.reject('POST', path + 'cancel/', 404, 'NOT_FOUND', {
+        body: { target_app_code: f.testAppCode, operated_by: f.maintainer },
+      });
+      expect((await f.expect('GET', path, control)).apply_status).to.equal('approved');
+    });
+  });
+
+  test('application ownership, cancel and delete preserve the unrelated record', async function () {
+    await gatewayScenario(bru, expect, 'records', async f => {
+      f.required('test_bk_app_code');
+      const ids = await resources(f);
+      const apply = resource => f.expect('POST', f.inner + 'permissions/app-permissions/apply/', {
+        status: 201, body: {
+          target_app_code: f.testAppCode, grant_dimension: 'resource', resource_ids: [resource],
+          expire_days: 180, reason: f.name,
+        },
+      });
+      const main = (await apply(ids.echo)).record_id;
+      const other = (await apply(ids.second)).record_id;
+      const records = '/inner/gateways/permissions/apply-records/';
+      const owned = { target_app_code: f.testAppCode, operated_by: f.maintainer };
+      const foreign = { ...owned, target_app_code: f.appCode };
+      const path = records + main + '/';
+      const read = id => f.expect('GET', records + id + '/', { query: { target_app_code: f.testAppCode } });
+      const list = async () => (await f.expect('GET', records, {
+        query: { target_app_code: f.testAppCode, query: f.name, limit: 100 },
+      })).results;
+      expect(await read(main)).to.include({ id: main, bk_app_code: f.testAppCode, gateway_name: f.name, apply_status: 'pending' });
+      expect((await read(other)).apply_status).to.equal('pending');
+      for (const method of ['GET', 'DELETE']) {
+        await f.reject(method, path, 404, 'NOT_FOUND', { query: foreign });
+      }
+      await f.reject('POST', path + 'cancel/', 404, 'NOT_FOUND', { body: foreign });
+      await f.reject('DELETE', path, 400, 'FAILED_PRECONDITION', { query: owned });
+      await f.expect('POST', path + 'cancel/', { status: 204, body: owned });
+      expect(await read(main)).to.include({ id: main, apply_status: 'canceled' });
+      expect((await read(main)).handled_time).to.be.ok;
+      expect((await read(main)).handled_by).to.be.ok;
+      expect((await list()).find(row => row.id === main).apply_status).to.equal('canceled');
+      await f.reject('POST', path + 'cancel/', 400, 'FAILED_PRECONDITION', { body: owned });
+      await f.expect('DELETE', path, { status: 204, query: owned });
+      await f.reject('GET', path, 404, 'NOT_FOUND', { query: owned });
+      await f.reject('DELETE', path, 404, 'NOT_FOUND', { query: owned });
+      expect((await list()).map(row => row.id)).to.not.include(main);
+      expect((await read(other)).apply_status).to.equal('pending');
+    });
+  });
+}

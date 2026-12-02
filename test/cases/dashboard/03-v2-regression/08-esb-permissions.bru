@@ -1,0 +1,65 @@
+meta {
+  name: ESB permission fixture lifecycle
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/esb/systems/?user_auth_type=default
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { client } = require('./dashboard/03-v2-regression/support.js');
+
+  test('ESB record ownership and renewal through isolated component fixtures', async function () {
+    expect(res.getStatus()).to.equal(200);
+    const f = client(bru, expect);
+    const systemId = Number(f.required('v2_esb_system_id'));
+    const target = Number(f.required('v2_esb_component_id'));
+    const granted = Number(f.required('v2_esb_granted_component_id'));
+    const foreign = Number(f.required('v2_esb_other_component_id'));
+    expect(new Set([target, granted, foreign]).size).to.equal(3);
+    const system = res.getBody().data.find(row => row.id === systemId);
+    expect(system?.name, 'owned ESB fixture').to.be.a('string');
+    const target_app_code = f.required('v2_esb_app_code');
+    expect(target_app_code).to.not.equal(f.appCode);
+    const query = { target_app_code };
+    const base = '/inner/esb/systems/';
+    const path = base + systemId + '/permissions/';
+    const components = await f.expect('GET', path + 'components/', { query });
+    expect(components.find(row => row.id === target).system_name).to.equal(system.name);
+    expect(components.find(row => row.id === granted).permission_status).to.equal('owned');
+    const reason = 'api-v2-e2e-' + Date.now().toString(36);
+    const apply = { ...query, component_ids: [target], expire_days: 180, reason };
+    const record = await f.expect('POST', path + 'apply/', { status: 201, body: apply });
+    const records = base + 'permissions/apply-records/';
+    const detailPath = records + record.record_id + '/';
+    const detail = await f.expect('GET', detailPath, { query });
+    expect(detail).to.include({ id: record.record_id, bk_app_code: target_app_code, reason, apply_status: 'pending' });
+    expect(detail.components.map(component => component.id)).to.eql([target]);
+    const page = await f.expect('GET', records, { query: { ...query, limit: 1, offset: 0 } });
+    expect(page.count).to.be.greaterThan(0);
+    expect(page.results[0].id).to.equal(record.record_id);
+    await f.reject('GET', detailPath, 404, 'NOT_FOUND', { query: { target_app_code: f.appCode } });
+    const listPath = base + 'permissions/app-permissions/';
+    const list = async () => (await f.expect('GET', listPath, { query })).find(row => row.id === granted);
+    const before = await list();
+    expect(before.permission_status).to.equal('owned');
+    await f.expect('POST', base + 'permissions/renew/', {
+      status: 204, body: { ...query, component_ids: [granted], expire_days: 360 },
+    });
+    const after = await list();
+    expect(after.permission_status).to.equal('owned');
+    expect(after.expires_in).to.be.greaterThan(before.expires_in);
+    await f.reject('POST', path + 'apply/', 400, 'INVALID_ARGUMENT', {
+      body: { ...apply, component_ids: [foreign] },
+    });
+    expect((await f.expect('GET', detailPath, { query })).apply_status).to.equal('pending');
+  });
+}

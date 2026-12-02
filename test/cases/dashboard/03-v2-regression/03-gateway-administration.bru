@@ -1,0 +1,94 @@
+meta {
+  name: Gateway administration and audit
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/?limit=1
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { gatewayScenario, resourceDocument, startGateway } = require('./dashboard/03-v2-regression/support.js');
+
+  test('member audit, linked MCP status and APISIX route follow gateway lifecycle', async function () {
+    expect(res.getStatus()).to.equal(200);
+    await gatewayScenario(bru, expect, 'admin', async f => {
+      const second = f.required('v2_second_maintainer');
+      expect(second).to.not.equal(f.maintainer);
+      await f.expect('POST', f.sync, { body: { maintainers: [f.maintainer, second] } });
+      const remove = { query: { maintainers: second } };
+      const removed = await f.expect('DELETE', f.inner + 'maintainers/', remove);
+      expect(removed.deleted).to.eql([second]);
+      const detail = await f.expect('GET', f.inner);
+      expect(detail.maintainers).to.eql([f.maintainer]);
+      const web = '/backend/gateways/' + f.id + '/';
+      const audit = await f.expect('GET', web + 'audits/logs/', { query: { op_type: 'delete' } });
+      expect(audit.results.some(event =>
+        event.data_before?.maintainers?.some(row => row.username === second)
+        && event.data_after?.maintainers?.map(row => row.username).join() === f.maintainer
+      )).to.equal(true);
+      expect((await f.expect('DELETE', f.inner + 'maintainers/', remove)).deleted).to.eql([]);
+
+      await startGateway(f, resourceDocument(f.name, 'admin'));
+      await f.waitRoute('prod', 'admin');
+      const serverName = f.name + '-prod-lifecycle';
+      await f.expect('POST', f.sync + 'stages/prod/mcp-servers/', {
+        body: { mcp_servers: [{
+          name: 'lifecycle', description: 'Gateway lifecycle fixture', resource_names: ['echo'],
+          tool_names: ['echo'], status: 1, is_public: true, protocol_type: 'streamable_http',
+        }] },
+      });
+      const servers = await f.poll(
+        () => f.expect('GET', '/inner/mcp-servers/-/lookup/', { query: { names: serverName } }),
+        rows => rows.length === 1 && rows[0].name === serverName,
+        'linked MCP server',
+      );
+      const webMcp = web + 'mcp-servers/' + servers[0].id + '/';
+      expect((await f.expect('GET', webMcp)).status).to.equal(1);
+      await f.reject('DELETE', f.inner, 400, 'FAILED_PRECONDITION');
+      await f.expect('PUT', f.inner + 'status/', { status: 204, body: { status: 0 } });
+      expect((await f.expect('GET', web)).status).to.equal(0);
+      expect((await f.expect('GET', webMcp)).status).to.equal(0);
+      await f.poll(
+        () => f.request('GET', '/api/' + f.name + '/prod/echo', { caller: 'none' }),
+        response => response.status === 404,
+        'disabled gateway route removal',
+      );
+      await f.expect('PUT', f.inner + 'status/', { status: 204, body: { status: 1 } });
+      await f.waitRoute('prod', 'admin');
+      await f.removeGateway();
+      await f.reject('GET', f.inner, 404);
+      expect(await f.expect('GET', '/inner/gateways/-/lookup/', {
+        query: { gateway_names: f.name },
+      })).to.eql([]);
+    });
+  });
+
+  test('the Inner lifecycle endpoints protect gateways without the bp prefix', async function () {
+    const { client } = require('./dashboard/03-v2-regression/support.js');
+    const f = client(bru, expect);
+    // Require the cleanup credential before creating a fixture unavailable to Inner delete.
+    f.required('v2_dashboard_cookie');
+    const name = 'e2e-protected-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const created = await f.expect('POST', '/sync/gateways/' + name + '/', {
+      body: { description: 'Protected prefix fixture', maintainers: [f.maintainer] },
+    });
+    const inner = '/inner/gateways/' + name + '/';
+    const web = '/backend/gateways/' + created.id + '/';
+    try {
+      await f.reject('PUT', inner + 'status/', 400, 'INVALID_ARGUMENT', { body: { status: 0 } });
+      await f.reject('DELETE', inner, 400, 'INVALID_ARGUMENT');
+      expect((await f.expect('GET', inner)).id).to.equal(created.id);
+    } finally {
+      await f.expect('PUT', web + 'status/', { status: 204, body: { status: 0 } });
+      await f.expect('DELETE', web, { status: 204 });
+    }
+  });
+}

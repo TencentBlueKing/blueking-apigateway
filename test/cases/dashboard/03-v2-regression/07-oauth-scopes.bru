@@ -1,0 +1,110 @@
+meta {
+  name: OAuth2 resource and MCP scope projections
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/oauth2/client-scopes/resources/?oauth_client_type=app_delegated&limit=1
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+tests {
+  const { gatewayScenario, resourceDocument } = require('./dashboard/03-v2-regression/support.js');
+
+  test('stage union, gateway switch and client types drive published scope projections', async function () {
+    expect(res.getStatus()).to.equal(200);
+    await gatewayScenario(bru, expect, 'oauth', async f => {
+      const resourcePath = '/inner/oauth2/client-scopes/resources/';
+      const mcpPath = '/inner/oauth2/client-scopes/mcp-servers/';
+      async function scope(mode, path = resourcePath) {
+        const list = await f.expect('GET', path, {
+          query: { oauth_client_type: mode, gateway_name: f.name, limit: 100 },
+        });
+        expect(list.count).to.equal(list.results.length);
+        return list.results.find(row => row.name === f.name);
+      }
+      const names = row => row?.resources?.map(resource => resource.name) || [];
+      function document(appOnly) {
+        const doc = resourceDocument(f.name, 'oauth', false);
+        delete doc.paths['/hidden'];
+        const echo = doc.paths['/echo'].get;
+        Object.assign(echo['x-bk-apigateway-resource'].authConfig, {
+          appVerifiedRequired: true, userVerifiedRequired: !appOnly, resourcePermissionRequired: true,
+        });
+        for (const [name, flag] of [['public', 'oauth2PublicClientEnabled'], ['personal', 'oauth2PersonalClientEnabled']]) {
+          const operation = JSON.parse(JSON.stringify(echo));
+          operation.operationId = name;
+          Object.assign(operation['x-bk-apigateway-resource'].authConfig, { userVerifiedRequired: true, [flag]: true });
+          doc.paths['/' + name] = { get: operation };
+        }
+        return doc;
+      }
+      const toggle = oauth2_app_enabled => f.expect('POST', f.sync, { body: { is_public: true, oauth2_app_enabled } });
+      await toggle(true);
+      await f.stage('test');
+      await f.stage('prod');
+      await f.resources(document(false));
+      await f.version('1.0.0');
+      await f.publish('1.0.0', ['test', 'prod']);
+      await f.poll(() => scope('app_delegated'), Boolean, 'OAuth2 projection');
+      for (const [mode, resources] of Object.entries({
+        public: ['public'], personal: ['personal'], app_delegated: ['echo', 'public', 'personal'],
+      })) {
+        const found = await scope(mode);
+        expect(found.resource_count).to.equal(resources.length);
+        expect(names(found)).to.have.members(resources);
+      }
+      expect(await scope('app_only')).to.be.undefined;
+      await f.resources(document(true));
+      await f.version('1.1.0');
+      await f.publish('1.1.0', ['test']);
+      const only = await f.poll(() => scope('app_only'), Boolean, 'second stage app-only projection');
+      expect(names(only)).to.eql(['echo']);
+      expect(names(await scope('app_delegated'))).to.include('echo');
+
+      const lookup = () => f.expect('GET', f.inner + 'released-resources/-/lookup/', {
+        query: { names: 'echo,personal,public,missing' },
+      });
+      const byName = Object.fromEntries((await lookup()).map(row => [row.name, row]));
+      expect(Object.keys(byName)).to.have.members(['echo', 'public', 'personal']);
+      expect(byName.echo).to.include({ oauth2_app_only_enabled: true, oauth2_app_delegated_enabled: false });
+      expect(byName.public.oauth2_public_client_enabled).to.equal(true);
+      expect(byName.personal.oauth2_personal_client_enabled).to.equal(true);
+      await f.expect('POST', f.sync + 'stages/prod/mcp-servers/', { body: { mcp_servers: [{
+        name: 'scope', description: 'OAuth scope fixture', resource_names: ['echo'], tool_names: ['echo'],
+        status: 1, is_public: true, protocol_type: 'streamable_http',
+        oauth2_public_client_enabled: true, oauth2_personal_client_enabled: true,
+      }] } });
+      await f.poll(() => scope('app_delegated', mcpPath), Boolean, 'MCP scope projection');
+      const server = f.name + '-prod-scope';
+      for (const mode of ['public', 'personal', 'app_delegated']) {
+        const found = await scope(mode, mcpPath);
+        expect(found.mcp_server_count).to.equal(1);
+        expect(found.mcp_servers.map(row => row.name)).to.eql([server]);
+      }
+      await f.reject('GET', mcpPath, 400, 'INVALID_ARGUMENT', { query: { oauth_client_type: 'app_only' } });
+      await toggle(false);
+      expect(await scope('app_delegated')).to.be.undefined;
+      expect(await scope('app_only')).to.be.undefined;
+      expect(names(await scope('personal'))).to.eql(['personal']);
+      expect((await scope('app_delegated', mcpPath)).mcp_servers.map(row => row.name)).to.eql([server]);
+      const switched = await lookup();
+      expect(switched.every(row => !row.oauth2_app_delegated_enabled && !row.oauth2_app_only_enabled)).to.equal(true);
+      expect(switched.find(row => row.name === 'personal').oauth2_personal_client_enabled).to.equal(true);
+
+      const metadata = '/open/.well-known/oauth-protected-resource';
+      const resource = f.origin + '/api/bk-apigateway/prod/api/v2/open/gateways/';
+      const metadataDocument = await f.expect('GET', metadata, { query: { resource }, caller: 'none' });
+      expect(metadataDocument.resource).to.equal(resource);
+      expect(metadataDocument.bearer_methods_supported).to.eql(['header']);
+      expect(metadataDocument.authorization_servers).to.eql([f.required('v2_auth_server_url')]);
+      await f.reject('GET', metadata, 400, undefined, { query: { resource: 'invalid' }, caller: 'none' });
+    });
+  });
+}
