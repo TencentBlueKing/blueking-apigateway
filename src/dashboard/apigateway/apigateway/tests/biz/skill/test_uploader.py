@@ -198,6 +198,20 @@ class TestCheckSkillPackage:
         }
         assert result.basic_info_diffs == ["description", "tags"]
 
+    def test_existing_skill_without_current_version(self, gateway, data):
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        SkillMetadata.objects.filter(id=saved.metadata.id).update(current_version=None)
+
+        result = _check(gateway, build_skill_zip(data), skill_name=NAME)
+
+        assert result.errors == []
+        assert result.existing_skill == {
+            "skill_id": f"g_jobv3-cloud_{NAME}",
+            "current_version": "",
+            "latest_version": saved.version.version,
+            "status": SkillStatusEnum.PUBLISHED.value,
+        }
+
     def test_existing_skill_archived(self, gateway, data):
         saved = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
         SkillMetadata.objects.filter(id=saved.metadata.id).update(status=SkillStatusEnum.ARCHIVED.value)

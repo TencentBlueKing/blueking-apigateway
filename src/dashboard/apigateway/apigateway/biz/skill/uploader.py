@@ -136,9 +136,10 @@ def check_skill_package(
         .first()
     )
     if metadata is not None:
+        current_version = metadata.current_version
         result.existing_skill = {
             "skill_id": metadata.code,
-            "current_version": metadata.current_version.version,
+            "current_version": current_version.version if current_version is not None else "",
             "latest_version": SkillHandler.get_latest_version(metadata),
             "status": metadata.status,
         }
