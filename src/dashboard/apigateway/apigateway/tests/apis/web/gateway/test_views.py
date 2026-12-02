@@ -33,6 +33,7 @@ from apigateway.biz.gateway import GatewayHandler
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import JWT, Gateway, GatewayRelatedApp, Release, ResourceVersion, Stage
 from apigateway.service.gateway_jwt import GatewayJWTHandler
+from apigateway.tests.utils.testing import create_user
 
 
 class TestGatewayListCreateApi:
@@ -329,18 +330,25 @@ class TestGatewayListCreateApi:
         assert not Gateway.objects.filter(name=name).exists()
         mock_create_paas_app.assert_not_called()
 
+    @pytest.mark.parametrize("multi_tenant", [False, True])
     def test_create_programmable_gateway_skip_repo_authorization_in_te(
         self,
         request_view,
         faker,
         mocker,
         default_data_plane,
+        settings,
+        multi_tenant,
     ):
+        settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+        settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+        user = create_user()
+        user.tenant_id = "default"
         name = f"pgw-{faker.pyint(min_value=10000, max_value=99999)}"
         data = {
             "name": name,
             "description": faker.pystr(),
-            "maintainers": ["admin"],
+            "maintainers": ["admin", "alice", "bk_admin"],
             "is_public": False,
             "tenant_mode": "single",
             "tenant_id": "default",
@@ -362,12 +370,13 @@ class TestGatewayListCreateApi:
             },
         )
         mock_create_paas_app = mocker.patch("apigateway.apis.web.gateway.views.create_paas_app", return_value=True)
-        mock_update_app_maintainers = mocker.patch("apigateway.apis.web.gateway.views.update_app_maintainers")
+        mock_update_app_maintainers = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
 
         resp = request_view(
             method="POST",
             view_name="gateways.list_create",
             data=data,
+            user=user,
         )
         result = resp.json()
 
@@ -383,7 +392,9 @@ class TestGatewayListCreateApi:
             git_info=None,
             user_credentials=ANY,
         )
-        mock_update_app_maintainers.assert_called_once_with(name, ["admin"], user_credentials=ANY)
+        expected = ["alice"] if multi_tenant else ["admin", "alice", "bk_admin"]
+        mock_update_app_maintainers.assert_called_once_with(name, expected, user_credentials=ANY)
+        assert GatewayMember.objects.list_gateway_administrators(gateway.id) == expected
 
     @pytest.mark.parametrize(
         "data, expected_status_code, expected_error",
@@ -534,6 +545,45 @@ class TestGatewayRetrieveUpdateDestroyApi:
         assert resp.status_code == 204
         fake_gateway.refresh_from_db()
         assert fake_gateway.oauth2_app_enabled is False
+
+    @pytest.mark.parametrize(
+        ("multi_tenant", "maintainers", "expected"),
+        [
+            (True, ["admin", "alice", "bk_admin"], ["alice"]),
+            (False, ["admin", "alice", "bk_admin"], ["admin", "alice", "bk_admin"]),
+            (True, None, []),
+        ],
+    )
+    def test_update_programmable_gateway_uses_member_policy(
+        self, settings, request_view, fake_gateway, mocker, multi_tenant, maintainers, expected
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+        settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+        fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+        fake_gateway.save(update_fields=["kind"])
+        paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+        user = create_user()
+        user.is_superuser = True
+        user.tenant_id = "default"
+        data = {"description": "updated"}
+        if maintainers is not None:
+            data["maintainers"] = maintainers
+
+        resp = request_view(
+            method="PATCH",
+            view_name="gateways.retrieve_update_destroy",
+            path_params={"gateway_id": fake_gateway.id},
+            data=data,
+            user=user,
+        )
+
+        assert resp.status_code == 204
+        if expected:
+            paas.assert_called_once_with(fake_gateway.name, expected, user_credentials=ANY)
+            assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == expected
+        else:
+            paas.assert_not_called()
+            assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
 
     def test_destroy(self, request_view, fake_gateway):
         fake_gateway.status = GatewayStatusEnum.INACTIVE.value

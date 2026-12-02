@@ -33,6 +33,7 @@ from apigateway.biz.gateway import (
     delete_gateway_member,
     delete_gateway_members,
     replace_gateway_administrators,
+    sync_paas_gateway_administrators,
     update_gateway_member_role,
 )
 from apigateway.biz.gateway import members as gateway_members
@@ -639,3 +640,79 @@ def test_iam_failure_does_not_sync_paas_when_administrator_set_is_unchanged(
         )
 
     update_app_maintainers.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("multi_tenant", "excluded", "expected_calls"),
+    [
+        (True, {"admin", "bk_admin"}, [["alice", "new-admin"], ["alice"]]),
+        (True, {"admin", "alice"}, [["new-admin"]]),
+        (False, {"admin", "bk_admin"}, [["admin", "alice", "new-admin"], ["admin", "alice"]]),
+    ],
+)
+def test_paas_forward_and_compensation_use_member_exclusions(
+    settings, fake_gateway, mocker, multi_tenant, excluded, expected_calls
+):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset(excluded)
+    settings.BK_IAM_V4_ENABLED = True
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["alice"], "operator-user")
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    mocker.patch(
+        "apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam",
+        side_effect=RuntimeError("iam failed"),
+    )
+
+    with pytest.raises(RuntimeError, match="iam failed"):
+        add_gateway_members(
+            fake_gateway,
+            [GatewayMemberInput(username="new-admin", role=GatewayRoleEnum.ADMINISTRATOR)],
+            "operator-user",
+        )
+
+    assert paas.call_args_list == [mocker.call(fake_gateway.name, usernames) for usernames in expected_calls]
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin", "alice"]
+
+
+def test_paas_sync_skips_empty_filtered_administrators(settings, fake_gateway, mocker):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "alice"})
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["alice"], "operator-user")
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="alice")
+
+    delete_gateway_member(fake_gateway, member.id, "operator-user")
+
+    paas.assert_not_called()
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+
+
+@pytest.mark.parametrize(
+    ("multi_tenant", "usernames", "expected"),
+    [
+        (True, ["admin", "alice", "bk_admin", "alice"], ["alice", "alice"]),
+        (False, ["admin", "alice", "bk_admin", "alice"], ["admin", "alice", "bk_admin", "alice"]),
+        (True, ["admin", "bk_admin"], []),
+        (False, [], []),
+    ],
+)
+def test_sync_paas_gateway_administrators_filters_without_mutating_input(
+    settings, mocker, multi_tenant, usernames, expected
+):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+    original = usernames.copy()
+    credentials = mocker.sentinel.credentials
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers", return_value=True)
+
+    assert sync_paas_gateway_administrators("demo", usernames, user_credentials=credentials) is True
+
+    assert usernames == original
+    if expected:
+        paas.assert_called_once_with("demo", expected, user_credentials=credentials)
+    else:
+        paas.assert_not_called()

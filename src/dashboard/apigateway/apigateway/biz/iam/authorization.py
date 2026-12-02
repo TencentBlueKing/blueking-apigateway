@@ -23,10 +23,8 @@ from typing import TYPE_CHECKING, Iterator, Mapping, TypeVar
 from django.utils import timezone
 
 from apigateway.apps.rbac.constants import GatewayResourceTypeEnum
-from apigateway.common.tenant.request import (
-    get_tenant_id_for_gateway_maintainers,
-    is_configured_excluded_username,
-)
+from apigateway.biz.rbac import is_configured_excluded_username
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkiam import (
     AuthorizationPayload,
     AuthorizationSubjectItem,
