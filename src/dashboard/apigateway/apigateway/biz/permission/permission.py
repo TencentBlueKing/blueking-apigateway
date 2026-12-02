@@ -18,7 +18,8 @@
 
 import itertools
 import operator
-from typing import List, Optional, Tuple
+from collections import defaultdict
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from django.conf import settings
 from django.db import transaction
@@ -48,7 +49,11 @@ from apigateway.common.tenant.constants import (
 from apigateway.common.tenant.query import gateway_filter_by_maintainer_tenant_id
 from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkauth import get_app_tenant_info_cached
-from apigateway.components.bkuser import query_display_names_cached, query_display_names_for_readonly
+from apigateway.components.bkuser import (
+    query_display_names,
+    query_display_names_cached,
+    query_display_names_for_readonly,
+)
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
 from apigateway.utils.django import get_model_dict
 
@@ -303,6 +308,83 @@ class ResourcePermissionHandler:
         AppResourcePermission.objects.filter(id__in=[perm.id for perm in resource_permissions]).delete()
 
         return gateway_permissions, resource_permissions
+
+    @staticmethod
+    def build_permission_display_names(
+        records: Sequence[Mapping[str, Any]], force_convert: bool = False
+    ) -> Dict[int, Dict[str, Any]]:
+        """预取权限记录人员展示名；无应用的申请人按网关租户转换。
+
+        保留同租户申请人的原用户名，导出可强制转换。应用租户与查询失败
+        仅在本次准备中复用；BK User 按实际查询租户去重，每批最多 100 人。
+        """
+        result = {
+            record["id"]: {"applied_by": record.get("applied_by", ""), "handled_by": record.get("handled_by") or []}
+            for record in records
+        }
+        if not settings.ENABLE_MULTI_TENANT_MODE:
+            return result
+
+        app_tenants: Dict[str, Optional[Tuple[str, str]]] = {}
+        applied_tenants: Dict[int, Optional[str]] = {}
+        gateway_tenants: Dict[int, str] = {}
+        usernames_by_tenant: Dict[str, Dict[str, None]] = defaultdict(dict)
+        for record in records:
+            record_id = record["id"]
+            gateway_mode = record.get("tenant_mode", "")
+            gateway_id = record.get("tenant_id", "")
+            gateway_tenant = get_tenant_id_for_gateway_maintainers(gateway_mode, gateway_id)
+            gateway_tenants[record_id] = gateway_tenant
+            applied_tenant: Optional[str] = gateway_tenant
+            app_code = record.get("bk_app_code", "")
+            if app_code and result[record_id]["applied_by"]:
+                if app_code not in app_tenants:
+                    try:
+                        app_tenants[app_code] = get_app_tenant_info_cached(app_code)
+                    except Exception:  # pylint: disable=broad-except
+                        app_tenants[app_code] = None
+                app_tenant = app_tenants[app_code]
+                applied_tenant = None
+                if app_tenant and (force_convert or app_tenant != (gateway_mode, gateway_id)):
+                    app_mode, app_id = app_tenant
+                    applied_tenant = TENANT_ID_OPERATION if app_mode == TenantModeEnum.GLOBAL.value else app_id
+            applied_tenants[record_id] = applied_tenant
+            applied_by = result[record_id]["applied_by"]
+            if applied_by and applied_tenant is not None:
+                usernames_by_tenant[applied_tenant][applied_by] = None
+            for username in result[record_id]["handled_by"]:
+                if username:
+                    usernames_by_tenant[gateway_tenant][username] = None
+
+        display_names = ResourcePermissionHandler._query_permission_display_names(usernames_by_tenant)
+        for record_id, values in result.items():
+            tenant = applied_tenants[record_id]
+            if tenant is not None:
+                values["applied_by"] = display_names.get((tenant, values["applied_by"]), values["applied_by"])
+            values["handled_by"] = [
+                display_names.get((gateway_tenants[record_id], username), username)
+                for username in values["handled_by"]
+            ]
+        return result
+
+    @staticmethod
+    def _query_permission_display_names(
+        usernames_by_tenant: Mapping[str, Mapping[str, None]],
+    ) -> Dict[Tuple[str, str], str]:
+        display_names: Dict[Tuple[str, str], str] = {}
+        for tenant_id, usernames in usernames_by_tenant.items():
+            names = list(usernames)
+            for start in range(0, len(names), 100):
+                try:
+                    users = query_display_names(tenant_id, names[start : start + 100])
+                    batch_names = {
+                        (tenant_id, user["bk_username"]): user.get("display_name", user["bk_username"])
+                        for user in users
+                    }
+                except Exception:  # pylint: disable=broad-except
+                    continue
+                display_names.update(batch_names)
+        return display_names
 
     @staticmethod
     def convert_applied_by_to_display_name(

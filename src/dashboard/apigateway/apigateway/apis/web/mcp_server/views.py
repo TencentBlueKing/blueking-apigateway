@@ -51,6 +51,7 @@ from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPromptHandler
+from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.request import get_user_tenant_id
@@ -1350,13 +1351,41 @@ class GatewayMCPServerAppPermissionExportApi(generics.CreateAPIView):
             queryset = queryset.filter(id__in=data["selected_ids"])
 
         permissions = list(queryset.order_by("mcp_server__name", "bk_app_code"))
+        apply_record_map = MCPServerHandler.get_app_permission_apply_record_map(permissions)
+        records = []
+        for permission in permissions:
+            apply_record = (
+                apply_record_map.get((permission.mcp_server_id, permission.bk_app_code))
+                if permission.grant_type == MCPServerAppPermissionGrantTypeEnum.APPLY.value
+                else None
+            )
+            records.append(
+                {
+                    "id": permission.id,
+                    "bk_app_code": permission.bk_app_code if apply_record else "",
+                    "applied_by": apply_record.applied_by
+                    if apply_record
+                    else permission.updated_by or permission.created_by or "",
+                    "handled_by": [
+                        apply_record.handled_by
+                        if apply_record
+                        else permission.created_by or permission.updated_by or ""
+                    ],
+                    "tenant_mode": self.request.gateway.tenant_mode,
+                    "tenant_id": self.request.gateway.tenant_id,
+                }
+            )
+        permission_display_names = ResourcePermissionHandler.build_permission_display_names(
+            records, force_convert=True
+        )
         slz = GatewayMCPServerAppPermissionExportOutputSLZ(
             permissions,
             many=True,
             context={
                 "gateway_tenant_mode": self.request.gateway.tenant_mode,
                 "gateway_tenant_id": self.request.gateway.tenant_id,
-                "apply_record_map": MCPServerHandler.get_app_permission_apply_record_map(permissions),
+                "apply_record_map": apply_record_map,
+                "permission_display_names": permission_display_names,
             },
         )
 
