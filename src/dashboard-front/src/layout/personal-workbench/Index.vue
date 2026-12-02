@@ -63,18 +63,13 @@
       </template>
 
       <div class="content-view">
-        <!-- 默认头部 -->
-        <div
+        <ContentHeader
           v-if="!route.meta.customHeader"
-          class="flex items-center border-none! content-header"
-        >
-          <AgIcon
-            v-if="route.meta.showBackIcon"
-            name="return-small"
-            @click="handleBack"
-          />
-          {{ headerTitle }}
-        </div>
+          class="border-none! content-header-compact"
+          :title="headerTitle"
+          :show-back-icon="!!route.meta.showBackIcon"
+          @back="handleBack"
+        />
         <div :class="routerViewWrapperClass">
           <RouterView />
         </div>
@@ -86,12 +81,12 @@
 <script setup lang="ts">
 import { t } from '@/locales';
 import { useFeatureFlag } from '@/stores';
+import { useNavigationLayout, usePersonalWorkbench } from '@/hooks';
 import type { IMenu } from '@/types/common';
-import { usePersonalWorkbench } from '@/hooks';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
+import ContentHeader from '@/layout/components/content-header/Index.vue';
 
 const route = useRoute();
-const router = useRouter();
 const featureFlagStore = useFeatureFlag();
 const {
   pendingCount,
@@ -100,9 +95,22 @@ const {
   resetPersonalWorkbenchTab,
 } = usePersonalWorkbench();
 
-const collapse = ref(true);
-const activeMenuKey = ref('');
-const headerTitle = ref('');
+const {
+  collapse,
+  activeMenuKey,
+  headerTitle,
+  handleCollapse,
+  handleGoPage,
+  handleBack,
+} = useNavigationLayout({
+  onRouteMetaChange: () => {
+    resetPersonalWorkbenchTab();
+    // 更新了个人工作台内的审批，查询网关和mcp是否还存在待办的审批
+    if (isExistPending.value) {
+      getMyPendingData();
+    }
+  },
+});
 
 const personalWorkbenchMenu = computed<IMenu[]>(() => [
   {
@@ -153,51 +161,17 @@ const routerViewWrapperClass = computed(() => {
   }
   return `${initClass}`;
 });
-
-const handleCollapse = (value: boolean) => {
-  collapse.value = !value;
-};
-
-const handleGoPage = (routeName: string) => {
-  router.push({ name: routeName });
-};
-
-const handleBack = () => {
-  router.back();
-};
-
-watch(
-  () => route.meta,
-  (meta: typeof route.meta) => {
-    const { matchRoute, title } = meta ?? {};
-    activeMenuKey.value = matchRoute as string;
-    headerTitle.value = title as string;
-    resetPersonalWorkbenchTab();
-    // 更新了个人工作台内的审批，查询网关和mcp是否还存在待办的审批
-    if (isExistPending.value) {
-      getMyPendingData();
-    }
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-);
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/navigation-layout' as nav;
+
 .navigation-main {
-  height: calc(100vh - 52px);
+  @include nav.navigation-main-base;
 
   :deep(.navigation-nav) {
 
     .nav-slider {
-      background-color: #ffffff;
-      border-right: 1px solid #dcdee5 !important;
-
-      .bk-navigation-title {
-        display: none !important;
-      }
 
       .nav-slider-list {
         padding-top: 4px;
@@ -207,36 +181,22 @@ watch(
           vertical-align: middle;
 
           .bk-badge.bk-danger {
-            min-width: 16px;
             height: 16px;
+            min-width: 16px;
             padding: 0 6px;
-            line-height: 16px;
             font-size: 12px;
-            color: #ffffff;
+            line-height: 16px;
+            color: #fff;
+            text-align: center;
             background-color: #ff5656;
             border: none;
             border-radius: 8px;
-            text-align: center;
           }
         }
       }
     }
 
-    .footer-icon {
-
-      &.is-left {
-        color: #63656e;
-
-        &:hover {
-          color: #63656e;
-          cursor: pointer;
-          background: linear-gradient(270deg, #dee0ea, #eaecf2);
-        }
-      }
-    }
-
     .bk-menu {
-      background-color: #ffffff !important;
 
       .bk-menu-group {
 
@@ -246,11 +206,8 @@ watch(
         }
 
         .bk-menu-item {
-          margin: 0;
-          color: #4d4f56;
 
           .item-icon {
-            color: #979ba5;
 
             .default-icon {
               background-color: #c5c7cd;
@@ -266,16 +223,9 @@ watch(
             }
           }
 
-          &:hover {
-            background: #f0f1f5;
-          }
-
           &.is-active {
-            color: #3a84ff;
-            background: #e1ecff;
 
             .item-icon {
-              color: inherit;
 
               .default-icon {
                 background-color: #3a84ff;
@@ -285,46 +235,19 @@ watch(
         }
       }
     }
-
-    .bk-menu-submenu.is-opened {
-      background-color: #ffffff !important;
-    }
-  }
-
-  :deep(.navigation-container) {
-
-    .container-header {
-      height: 0 !important;
-      flex-basis: 0 !important;
-    }
   }
 
   .navigation-main-content {
-    border: 1px solid #dddddd;
+    @include nav.navigation-content-view;
+
+    border: 1px solid #ddd;
 
     .content-view {
-      height: 100%;
-      overflow: hidden;
-      font-size: 14px;
 
-      .content-header {
-        display: flex;
+      .content-header.content-header-compact {
         height: 51px;
-        padding: 0 24px;
-        margin-right: auto;
-        font-size: 16px;
-        color: #313238;
-        background-color: #ffffff;
-        border-bottom: 1px solid #dcdee5;
-        box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
-        align-items: center;
         flex-basis: 51px;
-
-        .icon-ag-return-small {
-          font-size: 32px;
-          color: #3a84ff;
-          cursor: pointer;
-        }
+        box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
       }
 
       .default-header-view {

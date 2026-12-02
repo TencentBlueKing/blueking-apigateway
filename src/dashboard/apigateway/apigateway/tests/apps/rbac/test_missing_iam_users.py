@@ -27,12 +27,12 @@ from django_dynamic_fixture import G
 
 from apigateway.apps.rbac.iam_context import GatewayIAMSyncContext
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.apps.rbac.tasks import _renew_gateway_member_iam_authorizations
 from apigateway.biz.gateway import GatewayHandler, GatewayMemberInput, add_gateway_members
 from apigateway.biz.iam import (
     GatewayIAMAuthorizationSynchronizer,
     build_gateway_authorization,
     grant_gateway_authorizations,
+    renew_gateway_member_authorizations,
 )
 from apigateway.common.error_codes import APIError
 from apigateway.core.models import Gateway
@@ -90,7 +90,7 @@ def test_renewal_skips_missing_iam_users(fake_gateway, missing_iam, with_valid_m
         G(GatewayMember, gateway=fake_gateway, username="alice", role="operator", expires=now)
     renewed_expires = now + timedelta(days=365)
 
-    failed = _renew_gateway_member_iam_authorizations(fake_gateway.id, now + timedelta(days=30), renewed_expires)
+    failed = renew_gateway_member_authorizations(fake_gateway.id, now + timedelta(days=30), renewed_expires)
 
     member.refresh_from_db()
     assert failed == 0

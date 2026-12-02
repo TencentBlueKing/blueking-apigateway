@@ -22,17 +22,17 @@ from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
-from apigateway.apis.backend_config import validate_ai_backend_config
-from apigateway.apps.plugin.constants import PluginBindingScopeEnum
-from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
-from apigateway.biz.stage import StageSyncHandler
-from apigateway.biz.validators import (
+from apigateway.apis.validate import validate_ai_backend_config
+from apigateway.apis.validators import (
     MaxCountPerGatewayValidator,
     ProgrammableGatewayStageNameValidator,
     SchemeHostInputValidator,
     StageVarsValidator,
     UpstreamValidator,
 )
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
+from apigateway.biz.stage import StageSyncHandler
 from apigateway.common.constants import DOMAIN_PATTERN, HEADER_KEY_PATTERN, CallSourceTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
@@ -42,7 +42,6 @@ from apigateway.core.constants import (
     DEFAULT_BACKEND_NAME,
     DEFAULT_LB_HOST_WEIGHT,
     STAGE_NAME_PATTERN,
-    BackendKindEnum,
     HashOnTypeEnum,
     LoadBalanceTypeEnum,
 )
@@ -415,16 +414,10 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. create backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 
@@ -480,16 +473,10 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. update backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 

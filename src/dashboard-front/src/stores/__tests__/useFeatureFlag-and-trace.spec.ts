@@ -67,6 +67,55 @@ describe('stores/useFeatureFlag', () => {
     store.setNoticeAlert(true);
     expect(store.isEnabledNotice).toBe(true);
   });
+
+  it('ENABLE_SKILL 以后端下发为准，不再被前端强制开启', async () => {
+    const store = useFeatureFlag();
+    expect(store.flags.ENABLE_SKILL).toBe(false);
+
+    getFeatureFlagsMock.mockResolvedValueOnce({
+      ...store.flags,
+      ENABLE_SKILL: true,
+    });
+    await store.fetchFlags();
+    expect(store.flags.ENABLE_SKILL).toBe(true);
+
+    getFeatureFlagsMock.mockResolvedValueOnce({
+      ...store.flags,
+      ENABLE_SKILL: false,
+    });
+    await store.fetchFlags();
+    expect(store.flags.ENABLE_SKILL).toBe(false);
+  });
+
+  it('ensureLoaded 合并并发请求，只向服务端拉取一次', async () => {
+    const store = useFeatureFlag();
+    getFeatureFlagsMock.mockImplementationOnce(() => new Promise((resolve) => {
+      setTimeout(() => resolve({
+        ...store.flags,
+        ENABLE_SKILL: true,
+      }), 10);
+    }));
+
+    await Promise.all([store.ensureLoaded(), store.ensureLoaded()]);
+
+    expect(getFeatureFlagsMock).toHaveBeenCalledTimes(1);
+    expect(store.flagsLoaded).toBe(true);
+    expect(store.flags.ENABLE_SKILL).toBe(true);
+  });
+
+  it('ensureLoaded 失败时沿用默认值并标记已加载，避免每次导航重复重试', async () => {
+    const store = useFeatureFlag();
+    getFeatureFlagsMock.mockRejectedValueOnce(new Error('network error'));
+
+    await store.ensureLoaded();
+
+    expect(store.flagsLoaded).toBe(true);
+    expect(store.flags.ENABLE_SKILL).toBe(false);
+
+    // 已标记加载完成，再次调用不会再发请求
+    await store.ensureLoaded();
+    expect(getFeatureFlagsMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('stores/useStage', () => {

@@ -49,19 +49,12 @@
       </template>
 
       <div class="content-view">
-        <!-- 默认头部 -->
-        <div
+        <ContentHeader
           v-if="!route.meta.customHeader"
-          class="flex items-center content-header"
-        >
-          <AgIcon
-            v-if="route.meta.showBackIcon"
-            name="return-small"
-            @click="handleBack"
-          />
-          {{ headerTitle }}
-        </div>
-        <!-- <div  :class="route.meta.customHeader ? 'custom-header-view' : 'default-header-view'"> -->
+          :title="headerTitle"
+          :show-back-icon="!!route.meta.showBackIcon"
+          @back="handleBack"
+        />
         <div :class="routerViewWrapperClass">
           <RouterView />
         </div>
@@ -71,19 +64,24 @@
 </template>
 
 <script setup lang="ts">
+import { useNavigationLayout } from '@/hooks';
+import ContentHeader from '@/layout/components/content-header/Index.vue';
 import { useEnv, useFeatureFlag } from '@/stores';
 import type { IMenu } from '@/types/common';
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
-const collapse = ref(true);
-const activeMenuKey = ref('');
-// 页面header名
-const headerTitle = ref('');
+const {
+  collapse,
+  activeMenuKey,
+  headerTitle,
+  handleCollapse,
+  handleGoPage,
+  handleBack,
+} = useNavigationLayout();
 
 const platformToolsMenu = computed<IMenu[]>(() => [
   {
@@ -132,36 +130,13 @@ const routerViewWrapperClass = computed(() => {
   }
   return `${initClass}`;
 });
-
-// 监听当前路由
-watch(
-  () => route.meta,
-  (meta: typeof route.meta) => {
-    activeMenuKey.value = meta.matchRoute as string;
-    headerTitle.value = meta.title as string;
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-);
-
-const handleCollapse = (value: boolean) => {
-  collapse.value = !value;
-};
-
-const handleGoPage = (routeName: string) => {
-  router.push({ name: routeName });
-};
-
-const handleBack = () => {
-  router.back();
-};
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/navigation-layout' as nav;
+
 .navigation-main {
-  height: calc(100vh - 52px);
+  @include nav.navigation-main-base;
 
   .navigation-main-radio {
     margin: 10px 0 20px;
@@ -169,44 +144,20 @@ const handleBack = () => {
 
   :deep(.navigation-nav) {
 
-    .nav-slider {
-      background: #fff !important;
-      border-right: 1px solid #dcdee5 !important;
-
-      .bk-navigation-title {
-        display: none !important;
-      }
-
-      .nav-slider-list {
-        border-top: 1px solid #f0f1f5;
-      }
-    }
-
     .bk-menu {
-      background: #fff !important;
 
       .bk-menu-item {
-        margin: 0;
-        color: #4d4f56;
 
         .item-icon {
-          color: #979ba5;
 
           .default-icon {
             background-color: #c5c7cd;
           }
         }
 
-        &:hover {
-          background: #f0f1f5;
-        }
-
         &.is-active {
-          color: #3a84ff;
-          background: #e1ecff;
 
           .item-icon {
-            color: inherit;
 
             .default-icon {
               background-color: #3a84ff;
@@ -265,48 +216,17 @@ const handleBack = () => {
     .submenu-header-content {
       color: rgb(99 101 110);
     }
-
-    .bk-menu-submenu.is-opened {
-      background: #fff !important;
-    }
   }
 
   :deep(.navigation-container) {
     background-color: #f5f7fa;
-
-    .container-header {
-      height: 0 !important;
-      flex-basis: 0 !important;
-      border-bottom: 0;
-    }
   }
 
   .navigation-main-content {
+    @include nav.navigation-content-view;
 
     .content-view {
-      height: 100%;
-      overflow: hidden;
-      font-size: 14px;
       background-color: #f5f7fa;
-
-      .content-header {
-        display: flex;
-        align-items: center;
-        flex-basis: 52px;
-        height: 52px;
-        padding: 0 24px;
-        margin-right: auto;
-        font-size: 16px;
-        color: #313238;
-        background-color: #fff;
-        border-bottom: 1px solid #dcdee5;
-
-        .icon-ag-return-small {
-          font-size: 32px;
-          color: #3a84ff;
-          cursor: pointer;
-        }
-      }
 
       .default-header-view {
         height: calc(100vh - 104px);

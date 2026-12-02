@@ -288,6 +288,15 @@ root_package = "apigateway"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
+id="biz-service-no-drf"
+name="biz and service must not import Django REST Framework directly"
+type="forbidden"
+source_modules = ["apigateway.biz", "apigateway.service"]
+forbidden_modules = ["rest_framework"]
+allow_indirect_imports = true
+as_packages = true
+
+[[tool.importlinter.contracts]]
 id="global-layers"
 name="global-layers"
 type="layers"
@@ -328,7 +337,6 @@ ignore_imports = [
     "apigateway.apps.gateway.tasks -> apigateway.components.*",
     "apigateway.apps.gateway.tasks -> apigateway.biz.gateway",
     "apigateway.apps.rbac.tasks -> apigateway.biz.iam",
-    "apigateway.apps.rbac.tasks -> apigateway.components.bkiam",
     "apigateway.apps.monitor.tasks -> apigateway.service.alert_flow",
     "apigateway.apps.metrics.tasks -> apigateway.service.statistics",
     "apigateway.apps.support.task -> apigateway.biz.ai",
@@ -461,7 +469,6 @@ ignore_imports = [
     "apigateway.apps.gateway.tasks -> apigateway.components.*",
     "apigateway.apps.gateway.tasks -> apigateway.biz.gateway",
     "apigateway.apps.rbac.tasks -> apigateway.biz.iam",
-    "apigateway.apps.rbac.tasks -> apigateway.components.bkiam",
     "apigateway.apps.monitor.tasks -> apigateway.service.alert_flow",
     "apigateway.apps.metrics.tasks -> apigateway.service.statistics",
     "apigateway.apps.support.task -> apigateway.biz.ai",

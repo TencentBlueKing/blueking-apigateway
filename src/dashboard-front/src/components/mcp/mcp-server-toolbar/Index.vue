@@ -21,13 +21,14 @@
     <!-- 新建按钮模板 -->
     <slot name="mcpServerBtn" />
     <BkPopover
+      v-if="showBatchCopy"
       placement="top"
       :content="t('请先在下方卡片左上角 勾选 至少1个 MCP Server, 然后即可点击此按钮进行批量复制。')"
       :popover-delay="0"
-      :disabled="selections?.size > 0"
+      :disabled="Boolean(selections?.size)"
     >
       <BkButton
-        :disabled="selections?.size < 1"
+        :disabled="!selections?.size"
         @click="handleBatchCopy"
       >
         <AgIcon
@@ -37,8 +38,29 @@
         {{ t("批量复制") }}
       </BkButton>
     </BkPopover>
-    <!-- tab选项模板 -->
-    <slot name="mcpServerTab" />
+    <!-- tab选项模板：默认用 tabs prop 渲染，也可通过插槽完全自定义 -->
+    <slot name="mcpServerTab">
+      <div
+        v-if="tabs?.length"
+        class="mcp-server-tab"
+      >
+        <div
+          v-for="tab of tabs"
+          :key="tab.id"
+          class="mcp-server-tab-item"
+          :class="{ 'is-active': tab.id === activeTab }"
+          @click.stop="emit('tab-change', tab.id)"
+        >
+          <span>{{ tab.label }}</span>
+          <span
+            v-if="Boolean(tab.count) && showCount"
+            class="seg-count"
+          >
+            {{ tab.count }}
+          </span>
+        </div>
+      </div>
+    </slot>
     <!-- 搜索组件 -->
     <div class="flex-1">
       <slot name="customSearch" />
@@ -103,16 +125,36 @@ import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import type { IMCPServerWithUIState } from '@/types/mcp-server';
 import type { IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
 
+export interface IMarketToolbarTab {
+  id: string
+  label: string
+  count?: number | string
+}
+
+export interface IMarketToolbarSortOption {
+  label: string
+  value: string
+}
+
 interface IProps {
   placeholder?: string
   isShowPublishTime?: boolean
   searchData?: ISearchItem[]
-  selections: Map<string | number, IMCPServerWithUIState | IMarketplaceItemWithUIState>
+  selections?: Map<string | number, IMCPServerWithUIState | IMarketplaceItemWithUIState>
+  showBatchCopy?: boolean
+  // 是否显展示tab数量
+  showCount?: boolean
+  // 内置 tab：传入后自动渲染，无需再用 #mcpServerTab 插槽
+  tabs?: IMarketToolbarTab[]
+  activeTab?: string
+  // 排序选项，不传时使用 MCP 市场的默认选项
+  sortOptions?: IMarketToolbarSortOption[]
 }
 
 interface IEmits {
   'sort-change': [sort: string]
   'batch-copy': [void]
+  'tab-change': [id: string]
 }
 
 const searchValue = defineModel('searchValue', {
@@ -121,7 +163,6 @@ const searchValue = defineModel('searchValue', {
 });
 
 const publishTime = defineModel('publishTime', {
-  required: true,
   type: String,
   default: '-updated_time',
 });
@@ -130,6 +171,13 @@ const {
   placeholder = '',
   isShowPublishTime = true,
   searchData = [],
+  showBatchCopy = true,
+  // 是否显示tab数量
+  showCount = false,
+  selections = undefined,
+  tabs = undefined,
+  activeTab = undefined,
+  sortOptions = undefined,
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
@@ -139,16 +187,20 @@ const slots = useSlots();
 const isOpen = ref(false);
 
 // 发布时间选项
-const publishTimeDropData = ref([
-  {
-    label: t('发布时间'),
-    value: '-updated_time',
-  },
-  {
-    label: t('字母 A-Z'),
-    value: 'name',
-  },
-]);
+const publishTimeDropData = ref<IMarketToolbarSortOption[]>(
+  sortOptions?.length
+    ? sortOptions
+    : [
+      {
+        label: t('发布时间'),
+        value: '-updated_time',
+      },
+      {
+        label: t('字母 A-Z'),
+        value: 'name',
+      },
+    ],
+);
 
 const handlePublishToggle = (isVisible: boolean) => {
   isOpen.value = isVisible;
@@ -172,26 +224,30 @@ const handleBatchCopy = () => {
 
   :deep(.mcp-server-tab) {
     display: flex;
-    align-items: center;
     height: 32px;
     padding: 4px;
-    border-radius: 2px;
     background-color: #eaebf0;
+    border-radius: 2px;
+    align-items: center;
 
     .mcp-server-tab-item {
       position: relative;
-      min-width: 24px;
       height: 24px;
-      padding: 0 12px;
-      font-size: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 0 12px;
+      font-size: 12px;
       color: #4d4f56;
       cursor: pointer;
 
+      .seg-count {
+        margin-left: 4px;
+        font-size: 11px;
+        color: #979ba5;
+      }
+
       &:not(:first-of-type) {
-        min-width: 78px;
 
         &::before {
           position: absolute;
@@ -207,9 +263,9 @@ const handleBatchCopy = () => {
       }
 
       &.is-active {
-        border-radius: 2px;
         color: #3a84ff;
-        background-color: #ffffff;
+        background-color: #fff;
+        border-radius: 2px;
         box-shadow: 1px 1px 4px 0 #0000001a;
 
         &::before,

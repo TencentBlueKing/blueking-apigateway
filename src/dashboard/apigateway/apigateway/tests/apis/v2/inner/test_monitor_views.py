@@ -55,6 +55,32 @@ def test_app_monitor_query_routes_require_gateway_request(request_factory, view_
     assert response.status_code == 403
 
 
+@pytest.mark.parametrize(
+    "view_name",
+    [
+        "openapi.v2.inner.monitor.app_alarm_records",
+        "openapi.v2.inner.monitor.app_request_logs",
+    ],
+)
+@pytest.mark.parametrize("app_code", ["BK-test-app", "a" * 33])
+def test_app_monitor_queries_reject_invalid_app_code(request_view, mocker, view_name, app_code):
+    search_logs = mocker.patch("apigateway.apis.v2.inner.monitor_views.LogSearchClient.search_logs")
+    alarm_records = mocker.patch("apigateway.apis.v2.inner.monitor_views.AlarmRecord.objects.filter")
+    now = int(time.time())
+
+    response = request_view(
+        method="GET",
+        view_name=view_name,
+        path_params={"app_code": app_code},
+        data={"time_start": now - 3600, "time_end": now + 60},
+        app=mock.MagicMock(app_code="bk-test-app"),
+    )
+
+    assert response.status_code == 400
+    search_logs.assert_not_called()
+    alarm_records.assert_not_called()
+
+
 class TestMonitorCallbackInputSLZ:
     """参考 V1 的 TestMonitorCallbackSLZ，测试 V2 的序列化器 token 校验"""
 

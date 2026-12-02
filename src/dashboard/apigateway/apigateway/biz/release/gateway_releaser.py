@@ -23,7 +23,6 @@ from typing import List
 from blue_krill.async_utils.django_utils import delay_on_commit
 from celery import signature
 from django.conf import settings
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.data_plane.constants import (
@@ -189,8 +188,8 @@ class GatewayReleaser:
                 )
                 if compatibility_error:
                     raise ReleaseValidationError(compatibility_error)
-        except (ValidationError, ReleaseValidationError) as err:
-            message = err.detail[0] if isinstance(err, ValidationError) else str(err)
+        except ReleaseValidationError as err:
+            message = str(err)
             if data_planes:
                 history = self._save_release_history(data_plane=data_planes[0])
                 PublishEventReporter.report_config_validate_failure(history, message)

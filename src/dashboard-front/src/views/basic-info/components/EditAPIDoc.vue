@@ -51,7 +51,7 @@
           required
         >
           <EditMember
-            v-if="!featureFlagStore.isTenantMode"
+            v-if="!envStore.useBkUserWeb"
             ref="selectorRef"
             mode="edit"
             width="600px"
@@ -179,7 +179,7 @@
               <div class="value">
                 <div class="mt--8px">
                   <EditMember
-                    v-if="!featureFlagStore.isTenantMode"
+                    v-if="!envStore.useBkUserWeb"
                     mode="detail"
                     width="600px"
                     field="maintainers"
@@ -206,7 +206,7 @@
                   class="mt--8px"
                 >
                   <EditMember
-                    v-if="!featureFlagStore.isTenantMode"
+                    v-if="!envStore.useBkUserWeb"
                     mode="detail"
                     width="600px"
                     field="contacts"

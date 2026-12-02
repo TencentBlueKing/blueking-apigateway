@@ -22,9 +22,9 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from django.db import transaction
 from django.utils.translation import gettext as _
-from rest_framework import serializers
 
 from apigateway.common.constants import DEFAULT_BACKEND_HOST_FOR_MISSING, CallSourceTypeEnum
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES, StandardBackendConfig
@@ -118,7 +118,7 @@ class StageHandler:
             stage.id,
             is_sync=True,
         ):
-            raise serializers.ValidationError(_("环境下架失败，不能删除环境。"))
+            raise RequestValidationError(_("环境下架失败，不能删除环境。"))
 
         with transaction.atomic():
             BackendConfig.objects.filter(gateway=stage.gateway, stage=stage).delete()
@@ -243,7 +243,7 @@ class StageHandler:
         stage_ids = set()
         for stage_name in stage_names:
             if stage_name not in name_to_id_map:
-                raise serializers.ValidationError(
+                raise RequestValidationError(
                     {"stage_names": _("环境【{stage_name}】不存在。").format(stage_name=stage_name)}
                 )
             stage_ids.add(name_to_id_map[stage_name])

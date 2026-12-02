@@ -24,11 +24,11 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.v2.permissions import OpenAPIV2Permission
+from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.monitor.constants import AlarmStatusEnum, AlarmTypeEnum
 from apigateway.apps.monitor.models import AlarmRecord
 from apigateway.apps.monitor.tasks import monitor_app_request, monitor_nginx_error, monitor_resource_backend
 from apigateway.biz.access_log import LogSearchClient
-from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.error_codes import error_codes
 from apigateway.core.models import Resource
 from apigateway.utils import time as time_utils

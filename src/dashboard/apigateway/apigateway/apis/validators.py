@@ -20,12 +20,20 @@ import re
 from urllib.parse import urlparse
 
 from django.conf import settings
-from django.db.models import Count
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
 from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
+from apigateway.biz.constants import (
+    APP_CODE_PATTERN,
+    PROGRAMMABLE_GATEWAY_ALLOWED_STAGE_NAMES,
+    PROGRAMMABLE_GATEWAY_VERSION_PATTERN,
+)
+from apigateway.biz.mcp_server import MCPServerHandler
+from apigateway.biz.released_resource import ReleasedResourceHandler
+from apigateway.biz.resource import ResourceOpenAPISchemaHandler
+from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.constants import STAGE_VAR_NAME_PATTERN, CallSourceTypeEnum, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.mixins.contexts import GetGatewayFromContextMixin
 from apigateway.core.constants import (
@@ -33,17 +41,8 @@ from apigateway.core.constants import (
     HashOnTypeEnum,
     LoadBalanceTypeEnum,
 )
-from apigateway.core.models import Gateway, Proxy, Resource, ResourceVersion, Stage
+from apigateway.core.models import Gateway, Resource, Stage
 from apigateway.service.release import StageVarsValuesValidator
-
-from .constants import (
-    APP_CODE_PATTERN,
-    PROGRAMMABLE_GATEWAY_ALLOWED_STAGE_NAMES,
-    PROGRAMMABLE_GATEWAY_VERSION_PATTERN,
-)
-from .mcp_server import MCPServerHandler
-from .released_resource import ReleasedResourceHandler
-from .resource import ResourceOpenAPISchemaHandler
 
 
 class MaxCountPerGatewayValidator(GetGatewayFromContextMixin):
@@ -142,27 +141,7 @@ class ResourceVersionValidator:
 
         version = attrs.get("version", attrs.get("name"))  # 兼容一下open
 
-        # 校验网关下资源数量，网关下资源数量为0时，不允许创建网关版本
-        if not Resource.objects.filter(gateway_id=gateway.id).exists():
-            raise serializers.ValidationError(_("请先创建资源，然后再生成版本。"))
-
-        # 是否绑定backend
-        if Proxy.objects.filter(resource__gateway=gateway, backend__isnull=True).exists():
-            raise serializers.ValidationError(_("存在资源未绑定后端服务. "))
-
-        # 是否存在绑定多个backend
-        if (
-            Proxy.objects.filter(resource__gateway=gateway)
-            .values("resource")
-            .annotate(backend_count=Count("backend"))
-            .filter(backend_count__gt=1)
-            .exists()
-        ):
-            raise serializers.ValidationError(_("存在同一资源绑定多个后端服务. "))
-
-        # ResourceVersion 中数据量较大，因此，不使用 UniqueTogetherValidator
-        if ResourceVersion.objects.filter(gateway=gateway, version=version).exists():
-            raise serializers.ValidationError(_("版本 {version} 已存在。").format(version=version))
+        ResourceVersionHandler.validate_create(gateway, version)
 
 
 class ProgrammableGatewayVersionValidator(GetGatewayFromContextMixin):
@@ -424,7 +403,7 @@ class MCPServerValidator(GetGatewayFromContextMixin):
         else:
             valid_names = self._get_valid_resource_names(gateway, stage)
 
-        self._check_all_resources_valid(resource_names, valid_names)
+        MCPServerHandler.validate_resource_names(resource_names, valid_names)
         if source == CallSourceTypeEnum.OpenAPI:
             self._check_resource_schemas_confirmed(context, resource_names)
 
@@ -436,14 +415,6 @@ class MCPServerValidator(GetGatewayFromContextMixin):
     def _get_valid_resource_names(self, gateway: Gateway, stage: Stage) -> set[str]:
         """获取有效的资源名称列表"""
         return MCPServerHandler().get_valid_resource_names(gateway_id=gateway.id, stage_id=stage.id)
-
-    def _check_all_resources_valid(self, resource_names: list, valid_names: set[str]):
-        """检查资源是否全部有效"""
-        for name in resource_names:
-            if name not in valid_names:
-                raise serializers.ValidationError(
-                    _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
-                )
 
     def _check_resource_schemas_confirmed(self, context: dict, resource_names: list):
         """检查资源 Schema 是否确认 (仅 OpenAPI 来源需要)"""

@@ -1,0 +1,33 @@
+// Skill 详情相关组件共享的主题变量与 mixin
+
+// 主题色与文字色
+$color-primary: #3a84ff;
+$color-primary-hover: #1768ef;
+$color-primary-light: #e1ecff;
+$color-primary-lighter: #cce0ff;
+$color-text-primary: #313238;
+$color-text-regular: #4d4f56;
+$color-text-secondary: #63656e;
+$color-text-placeholder: #979ba5;
+
+// 边框与背景
+$color-border-light: #dcdee5;
+$color-border-lighter: #eaebf0;
+$color-bg-page: #f5f7fb;
+$color-bg-block: #f5f7fa;
+$color-bg-subtle: #fafbfd;
+$color-bg-hover: #f0f1f5;
+$color-bg-tag: #f0f5ff;
+$color-bg-white: #ffffff;
+
+// 字体与阴影
+$font-mono: menlo, monaco, consolas, monospace;
+$shadow-card: 0 2px 4px 0 #1919290d;
+$shadow-header: 0 3px 4px 0 #0000000a;
+
+// 卡片容器：白色底、圆角、统一投影
+@mixin surface-card($radius: 2px) {
+  background: #fff;
+  border-radius: $radius;
+  box-shadow: $shadow-card;
+}

@@ -18,11 +18,15 @@
 
 import pytest
 from django_dynamic_fixture import G
-from rest_framework import serializers
 
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import BackendKindEnum, GatewayStatusEnum, ResourceKindEnum
 from apigateway.core.models import Backend, BackendConfig, ResourceVersion
-from apigateway.service.release import PublishValidator, ReleaseValidationError, StageVarsValuesValidator
+from apigateway.service.release import (
+    PublishValidator,
+    ReleaseValidationError,
+    StageVarsValuesValidator,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -113,7 +117,7 @@ def test_stage_vars_values_validator_rejects_invalid_path_var(mocker, fake_gatew
 
     validator = StageVarsValuesValidator()
 
-    with pytest.raises(serializers.ValidationError):
+    with pytest.raises(RequestValidationError):
         validator(
             {
                 "gateway": fake_gateway,
