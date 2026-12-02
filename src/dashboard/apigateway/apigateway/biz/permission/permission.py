@@ -22,10 +22,14 @@ from collections import defaultdict
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
+from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
     OAUTH2_BUILTIN_APP_CODES,
+    VIRTUAL_APP_CODE_PREFIX,
     ApplyStatusEnum,
     GrantDimensionEnum,
     GrantTypeEnum,
@@ -36,6 +40,7 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.biz.audit import Auditor
 from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
@@ -50,6 +55,7 @@ from apigateway.components.bkuser import (
     query_display_names_for_readonly,
 )
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
+from apigateway.utils.django import get_model_dict
 
 
 class ResourcePermissionHandler:
@@ -202,6 +208,64 @@ class ResourcePermissionHandler:
         bk_app_codes = [perm.bk_app_code for perm in data_before]
 
         return data_before, data_after, bk_app_codes
+
+    @staticmethod
+    @transaction.atomic
+    def revoke_permissions_by_ids(
+        gateway: Gateway,
+        resource_dimension_ids: List[int],
+        gateway_dimension_ids: List[int],
+        username: str,
+    ) -> None:
+        """按 Web 管理范围撤销所选授权 ID，不联动回收未选中的派生资源授权。"""
+        resource_ids = Resource.objects.filter(gateway=gateway).values_list("id", flat=True)
+        resource_queryset = (
+            AppResourcePermission.objects.select_for_update()
+            .filter(gateway=gateway, id__in=resource_dimension_ids, resource_id__in=resource_ids)
+            .exclude(
+                Q(bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"])
+                | Q(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
+            )
+            .order_by("-id")
+        )
+        gateway_queryset = (
+            AppGatewayPermission.objects.select_for_update()
+            .filter(gateway=gateway, id__in=gateway_dimension_ids)
+            .exclude(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
+            .order_by("-id")
+        )
+        resource_permissions = list(resource_queryset)
+        gateway_permissions = list(gateway_queryset)
+        if not resource_permissions and not gateway_permissions:
+            raise RequestValidationError(_("权限不存在。"))
+
+        # 两类授权全部校验通过后才能删除，防止混合提交时部分撤销。
+        ResourcePermissionHandler.validate_user_managed_permissions(resource_queryset)
+        ResourcePermissionHandler.validate_user_managed_permissions(gateway_queryset)
+
+        for permission_model, permissions, comment in [
+            (AppResourcePermission, resource_permissions, "授权维度：资源"),
+            (AppGatewayPermission, gateway_permissions, "授权维度：网关"),
+        ]:
+            if not permissions:
+                continue
+            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in permissions]
+            # 固定为已读取快照的授权主键，避免重新查询时扩大删除范围。
+            permission_model.objects.filter(gateway=gateway, id__in=[instance.id for instance in permissions]).delete()
+            for instance_id, instance_name, data_before in audit_data:
+                Auditor.record_permission_op_success(
+                    op_type=OpTypeEnum.DELETE,
+                    username=username,
+                    gateway_id=gateway.id,
+                    instance_id=instance_id,
+                    instance_name=instance_name,
+                    data_before=data_before,
+                    data_after={},
+                    comment=comment,
+                )
+                # 审计接收器可能吞掉数据库异常；禁止在事务已标记回滚时返回成功。
+                if transaction.get_rollback():
+                    raise transaction.TransactionManagementError(_("权限撤销失败，请重试。"))
 
     @staticmethod
     def revoke_permissions(
