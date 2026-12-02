@@ -17,6 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from typing import TypedDict
+
 import pytest
 from django_dynamic_fixture import G
 
@@ -24,6 +26,13 @@ from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.biz.resource import ResourceHandler
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.contexts import ResourceAuthContext
+
+
+class _AuthConfigCase(TypedDict):
+    config: dict[str, bool]
+    expected: dict[str, bool]
+    expected_public: bool
+    expected_personal: bool
 
 
 class TestResourceHandler:
@@ -92,7 +101,7 @@ class TestResourceHandler:
 
     def test_save_auth_config(self):
         resource = G(Resource)
-        data = [
+        data: list[_AuthConfigCase] = [
             {
                 "config": {
                     "auth_verified_required": True,
@@ -144,7 +153,7 @@ class TestResourceHandler:
                 "resource_perm_required": False,
             },
         )
-        data = [
+        data: list[_AuthConfigCase] = [
             {
                 "config": {
                     "auth_verified_required": True,

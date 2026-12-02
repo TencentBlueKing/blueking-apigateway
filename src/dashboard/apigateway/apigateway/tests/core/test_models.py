@@ -133,7 +133,7 @@ class TestResource:
 
         assert field.get_internal_type() == "BooleanField"
         assert field.default is False
-        assert field.db_index is False
+        assert getattr(field, "db_index", None) is False
 
     def test_kind_default_and_is_ai(self, fake_gateway):
         standard_resource = G(models.Resource, gateway=fake_gateway)

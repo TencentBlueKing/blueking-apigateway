@@ -243,14 +243,20 @@ class TestSwagger:
     def test_parse_resource_data_versions(
         self, fake_gateway, fake_default_backend, mocker, language, version_key, version
     ):
-        parameter = {"in": "query", "name": "username", "required": True, "description": "User name"}
+        parameter: dict[str, object] = {
+            "in": "query",
+            "name": "username",
+            "required": True,
+            "description": "User name",
+        }
         response = {"description": "Success"}
         response_schema = {"type": "object", "properties": {"result": {"type": "string"}}}
         body_schema = {"type": "object", "properties": {"message": {"type": "string"}}}
-        operation = {"operationId": "create_user", "description": "Create user", "parameters": [parameter]}
+        parameters = [parameter]
+        operation = {"operationId": "create_user", "description": "Create user", "parameters": parameters}
         if version_key == "swagger":
             parameter["type"] = "string"
-            operation["parameters"].append({"in": "body", "name": "body", "required": True, "schema": body_schema})
+            parameters.append({"in": "body", "name": "body", "required": True, "schema": body_schema})
             response["schema"] = response_schema
         else:
             parameter["schema"] = {"type": "string"}
@@ -305,6 +311,10 @@ class TestSwagger:
         assert result_operation["responses"]["200"]["schema"] == response_schema
 
     def test_parse_resource_data_keeps_resources_separate(self, fake_gateway):
+        examples = [
+            ("create_user", "Create user", "POST", "OpenAPIV3.1"),
+            ("list_users", "List users", "GET", "OpenAPIV3.0"),
+        ]
         resources = [
             {
                 "name": name,
@@ -313,18 +323,15 @@ class TestSwagger:
                 "path": "/users",
                 "openapi_schema": {"version": version},
             }
-            for name, description, method, version in [
-                ("create_user", "Create user", "POST", "OpenAPIV3.1"),
-                ("list_users", "List users", "GET", "OpenAPIV3.0"),
-            ]
+            for name, description, method, version in examples
         ]
         docs = OpenAPIParser(fake_gateway.id).parse_resource_data(resources, DocLanguageEnum.EN)
 
         assert [doc.resource_name for doc in docs] == ["create_user", "list_users"]
-        for doc, resource in zip(docs, resources):
+        for doc, (_, description, method, _) in zip(docs, examples, strict=True):
             operations = yaml_loads(doc.openapi)["paths"]["/users"]
-            assert list(operations) == [resource["method"].lower()]
-            assert resource["description"] in require_value(doc.content)
+            assert list(operations) == [method.lower()]
+            assert description in require_value(doc.content)
             assert doc.language == DocLanguageEnum.EN
 
     @pytest.mark.parametrize("version_key, version", [("swagger", "2.0"), ("openapi", "3.0.1"), ("openapi", "3.1.0")])

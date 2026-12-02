@@ -17,14 +17,13 @@
 #
 
 import json
-from types import SimpleNamespace
 
 import pytest
 
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
 from apigateway.biz.permission import apply_web_document_resource_permission, check_app_can_apply_gateway_permission
 from apigateway.common.error_codes import APIError
-from apigateway.core.models import Release
+from apigateway.core.models import Gateway, Release
 
 
 @pytest.mark.no_meta_schema
@@ -36,7 +35,7 @@ def test_tenant_lookup_failure_prevents_eligibility(mocker, settings):
     )
 
     with pytest.raises(RuntimeError, match="app lookup failed"):
-        check_app_can_apply_gateway_permission("test-app", SimpleNamespace(tenant_mode="single", tenant_id="a"))
+        check_app_can_apply_gateway_permission("test-app", Gateway(tenant_mode="single", tenant_id="a"))
 
 
 @pytest.mark.django_db

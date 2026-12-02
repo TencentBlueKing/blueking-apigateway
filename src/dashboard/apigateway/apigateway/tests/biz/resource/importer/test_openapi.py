@@ -1465,7 +1465,7 @@ class TestOpenAPIExporter:
         )
         exporter = BaseExporter()
         paths = exporter._gen_swagger_paths([resource])
-        operation = paths[resource["path"]][resource["method"].lower()]
+        operation = paths[fake_resource_dict["path"]][fake_resource_dict["method"].lower()]
 
         plugin_configs = operation["x-bk-apigateway-resource"]["pluginConfigs"]
         assert len(plugin_configs) == 1

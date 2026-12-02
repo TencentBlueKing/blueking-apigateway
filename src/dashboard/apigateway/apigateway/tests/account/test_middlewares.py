@@ -20,6 +20,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from django.http import HttpResponse
 from django.utils import timezone
 
 from apigateway.account.middlewares import SelfAppCodeAppSecretLoginMiddleware, UserTimezoneMiddleware
@@ -87,17 +88,18 @@ class TestUserTimezoneMiddleware:
         "user_zone, expected_zone",
         [("Europe/Paris", "Europe/Paris"), ("Invalid/Timezone", "UTC"), ("", "UTC"), (None, "UTC"), (123, "UTC")],
     )
-    def test_activates_user_or_default_zone_and_cleans_up(self, settings, user_zone, expected_zone):
+    def test_activates_user_or_default_zone_and_cleans_up(self, settings, rf, mocker, user_zone, expected_zone):
         settings.TIME_ZONE = "UTC"
         seen = []
-        response = object()
+        response = HttpResponse()
 
         def get_response(request):
             seen.append(timezone.get_current_timezone_name())
             return response
 
         middleware = UserTimezoneMiddleware(get_response)
-        request = SimpleNamespace(user=SimpleNamespace(is_authenticated=True, time_zone=user_zone, username="user"))
+        request = rf.get("/")
+        request.user = mocker.Mock(is_authenticated=True, time_zone=user_zone, username="user")
         try:
             assert middleware(request) is response
             assert seen == [expected_zone]
@@ -105,7 +107,7 @@ class TestUserTimezoneMiddleware:
         finally:
             timezone.deactivate()
 
-    def test_next_anonymous_request_does_not_inherit_previous_user_timezone(self, settings):
+    def test_next_anonymous_request_does_not_inherit_previous_user_timezone(self, settings, rf, mocker):
         settings.TIME_ZONE = "UTC"
         seen = []
 
@@ -115,10 +117,13 @@ class TestUserTimezoneMiddleware:
 
         middleware = UserTimezoneMiddleware(get_response)
         try:
-            middleware(
-                SimpleNamespace(user=SimpleNamespace(is_authenticated=True, time_zone="Asia/Tokyo", username="user"))
-            )
-            middleware(SimpleNamespace(user=SimpleNamespace(is_authenticated=False)))
+            request = rf.get("/")
+            request.user = mocker.Mock(is_authenticated=True, time_zone="Asia/Tokyo", username="user")
+            middleware(request)
+
+            anonymous_request = rf.get("/")
+            anonymous_request.user = mocker.Mock(is_authenticated=False)
+            middleware(anonymous_request)
             assert seen == ["Asia/Tokyo", "UTC"]
             assert timezone.get_current_timezone_name() == "UTC"
         finally:

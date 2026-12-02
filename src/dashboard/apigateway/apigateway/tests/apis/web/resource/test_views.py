@@ -362,7 +362,7 @@ class TestResourceListCreateApi:
         assert resource.oauth2_personal_client_enabled is False
 
         proxy = Proxy.objects.get(resource=resource)
-        assert proxy.backend_id == backend.id
+        assert proxy.backend_id == require_value(backend).id
 
         context = Context.objects.get(
             scope_type=constants.ContextScopeTypeEnum.RESOURCE.value,
@@ -619,7 +619,7 @@ class TestResourceRetrieveUpdateDestroyApi:
         assert resp.status_code == 204
 
         proxy = Proxy.objects.get(resource=fake_resource)
-        assert proxy.backend_id == backend.id
+        assert proxy.backend_id == require_value(backend).id
 
         auth_config = ResourceAuthContext().get_config(fake_resource.id)
         assert auth_config == {

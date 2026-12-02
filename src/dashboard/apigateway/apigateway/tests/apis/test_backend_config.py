@@ -41,29 +41,28 @@ from apigateway.common.error_codes import APIError
     ],
 )
 def test_ai_pool_rule_errors_use_standard_error_code(change, message):
-    config = {
-        "instances": [
-            {"name": "primary", "provider": "openai", "auth": {"header": {"Authorization": "Bearer key"}}},
-            {
-                "name": "backup",
-                "priority": 0,
-                "provider": "openai",
-                "auth": {"header": {"Authorization": "Bearer other-key"}},
-            },
-        ]
-    }
+    instances: list[dict[str, object]] = [
+        {"name": "primary", "provider": "openai", "auth": {"header": {"Authorization": "Bearer key"}}},
+        {
+            "name": "backup",
+            "priority": 0,
+            "provider": "openai",
+            "auth": {"header": {"Authorization": "Bearer other-key"}},
+        },
+    ]
+    config: dict[str, object] = {"instances": instances}
     if change == "duplicate_name":
-        config["instances"][1]["name"] = "primary"
+        instances[1]["name"] = "primary"
     elif change == "priority":
-        config["instances"][0]["priority"] = 5
+        instances[0]["priority"] = 5
     elif change == "no_primary":
-        config["instances"][0]["priority"] = 0
+        instances[0]["priority"] = 0
     elif change == "two_backups":
-        extra = deepcopy(config["instances"][1])
+        extra = deepcopy(instances[1])
         extra["name"] = "other-backup"
-        config["instances"].append(extra)
+        instances.append(extra)
     elif change == "weight":
-        config["instances"][0]["weight"] = 2
+        instances[0]["weight"] = 2
     elif change == "null_strategy":
         config["fallback_strategy"] = None
     elif change == "empty_strategy":
