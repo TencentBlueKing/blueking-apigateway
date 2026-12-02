@@ -42,23 +42,19 @@ def _display_ai_config():
 
 class TestRecordAuditLog(TestCase):
     def test_record_audit_log(self):
-        data = [
-            {
-                "username": "admin",
-                "op_type": OpTypeEnum.CREATE,
-                "gateway_id": "1",
-                "instance_id": 123,
-                "instance_name": "gateway: test",
-                "data_before": '{"name": "test"}',
-                "data_after": '{"name": "test"}',
-                "comment": "test",
-            }
-        ]
-        for test in data:
-            Auditor.record_gateway_op_success(**test)
-            logs = AuditEventLog.objects.filter(op_object_id="123")
-            self.assertTrue(logs.exists())
-            self.assertEqual(logs.count(), 1)
+        Auditor.record_gateway_op_success(
+            username="admin",
+            op_type=OpTypeEnum.CREATE,
+            gateway_id=1,
+            instance_id=123,
+            instance_name="gateway: test",
+            data_before='{"name": "test"}',
+            data_after='{"name": "test"}',
+            comment="test",
+        )
+        logs = AuditEventLog.objects.filter(op_object_id="123")
+        self.assertTrue(logs.exists())
+        self.assertEqual(logs.count(), 1)
 
     def test_record_stage_backend_op_records_display_data(self):
         display_config = _display_ai_config()

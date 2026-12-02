@@ -16,17 +16,34 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TypedDict
+
 import pytest
 
 import apigateway.service.prometheus as dimension
 from apigateway.apps.metrics.constants import MetricsInstantEnum, MetricsRangeEnum
 
 
+class _PromQLParams(TypedDict):
+    gateway_name: str
+    stage_name: str
+    backend_name: str | None
+    stage_id: int | None
+    resource_id: int | None
+    resource_name: str | None
+    step: str
+
+
+class _PromQLCase(TypedDict):
+    params: _PromQLParams
+    expected: str
+
+
 class TestRequestsMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -67,7 +84,7 @@ class TestNon20XStatusMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -110,7 +127,7 @@ class TestAppRequestsMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -152,7 +169,7 @@ class TestResourceRequestsMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -194,7 +211,7 @@ class TestResponseTime90thMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -238,7 +255,7 @@ class TestResponseTime50thMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -282,7 +299,7 @@ class TestResponseTime95thMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -326,7 +343,7 @@ class TestResponseTime99thMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -371,7 +388,7 @@ class TestIngressMetrics:
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", new=[])
         backend_filter = mocker.patch("apigateway.core.models.Backend.objects.filter")
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -417,7 +434,7 @@ class TestEgressMetrics:
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", new=[])
         backend_filter = mocker.patch("apigateway.core.models.Backend.objects.filter")
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -462,7 +479,7 @@ class TestRequestTotalMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
@@ -501,7 +518,7 @@ class TestHealthRateMetrics:
     def test_get_query_promql(self, mocker):
         mocker.patch("apigateway.service.prometheus.BaseMetrics.default_labels", return_value=[])
 
-        data = [
+        data: list[_PromQLCase] = [
             {
                 "params": {
                     "gateway_name": "foo",
