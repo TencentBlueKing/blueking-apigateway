@@ -28,7 +28,13 @@ from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.permission import models
 from apigateway.apps.permission.constants import ApplyStatusEnum
 from apigateway.core.models import Gateway, Resource
-from apigateway.tests.utils.testing import APIRequestFactory, create_gateway, dummy_time, get_response_json
+from apigateway.tests.utils.testing import (
+    APIRequestFactory,
+    create_gateway,
+    dummy_time,
+    get_response_json,
+    load_required_json,
+)
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -165,8 +171,8 @@ class TestAppPermissionRenewViewSet(TestCase):
 
             audit_log = AuditEventLog.objects.get(op_object_id=str(resource_p1.id), comment="批量续期资源")
             assert audit_log.username == "admin"
-            assert json.loads(audit_log.data_before)[0]["handled_by"] == "old-admin"
-            assert json.loads(audit_log.data_after)[0]["handled_by"] == "admin"
+            assert load_required_json(audit_log.data_before)[0]["handled_by"] == "old-admin"
+            assert load_required_json(audit_log.data_after)[0]["handled_by"] == "admin"
 
     def test_renew_rejects_oauth2_builtin_permissions(self):
         resource = G(Resource, gateway=self.gateway)
@@ -337,9 +343,9 @@ class TestAppPermissionDeleteApi:
         for audit in audit_logs:
             assert audit.username == "admin"
             assert audit.op_object_group == str(fake_gateway.id)
-            assert json.loads(audit.data_before)["bk_app_code"] == "selected-app"
-            assert json.loads(audit.data_before)["id"] == int(audit.op_object_id)
-            assert json.loads(audit.data_after) == {}
+            assert load_required_json(audit.data_before)["bk_app_code"] == "selected-app"
+            assert load_required_json(audit.data_before)["id"] == int(audit.op_object_id)
+            assert load_required_json(audit.data_after) == {}
 
     @pytest.mark.django_db(transaction=True)
     @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
@@ -550,8 +556,8 @@ class TestAppResourcePermissionBatchViewSet(TestCase):
 
             audit_log = AuditEventLog.objects.get(op_object_id=str(perm_2.id), comment="资源权限续期")
             self.assertEqual(audit_log.username, "admin")
-            self.assertEqual(json.loads(audit_log.data_before)[0]["handled_by"], "old-admin")
-            self.assertEqual(json.loads(audit_log.data_after)[0]["handled_by"], "admin")
+            self.assertEqual(load_required_json(audit_log.data_before)[0]["handled_by"], "old-admin")
+            self.assertEqual(load_required_json(audit_log.data_after)[0]["handled_by"], "admin")
 
     def test_destroy(self):
         resource = G(Resource, gateway=self.gateway)
@@ -638,8 +644,8 @@ class TestAppGatewayPermissionBatchViewSet(TestCase):
 
             audit_log = AuditEventLog.objects.get(op_object_id=str(perm_1.id), comment="网关权限续期")
             self.assertEqual(audit_log.username, "admin")
-            self.assertEqual(json.loads(audit_log.data_before)[0]["handled_by"], "old-admin")
-            self.assertEqual(json.loads(audit_log.data_after)[0]["handled_by"], "admin")
+            self.assertEqual(load_required_json(audit_log.data_before)[0]["handled_by"], "old-admin")
+            self.assertEqual(load_required_json(audit_log.data_after)[0]["handled_by"], "admin")
 
     def test_destroy(self):
         perm_1 = G(
@@ -804,8 +810,8 @@ class TestAppPermissionApplyBatchViewSet:
         assert AuditEventLog.objects.filter(comment="权限申请审批").count() == 2
         audit_log = AuditEventLog.objects.get(op_object_id=str(record_1.id), comment="权限申请审批")
         assert audit_log.username == "admin"
-        assert json.loads(audit_log.data_after)["handled_by"] == "admin"
-        assert json.loads(audit_log.data_after)["bk_app_code"] == "test-api"
+        assert load_required_json(audit_log.data_after)["handled_by"] == "admin"
+        assert load_required_json(audit_log.data_after)["bk_app_code"] == "test-api"
 
     def test_post_skips_non_pending_apply(self, mocker, fake_gateway, request_factory):
         record = G(

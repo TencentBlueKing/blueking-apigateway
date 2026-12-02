@@ -16,7 +16,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
 
 import pytest
 from django_dynamic_fixture import G
@@ -34,6 +33,7 @@ from apigateway.core.constants import (
     StageStatusEnum,
 )
 from apigateway.core.models import Backend, BackendConfig, Stage
+from apigateway.tests.utils.testing import load_required_json
 
 
 def _ai_config():
@@ -316,8 +316,8 @@ class TestStageApi:
             op_object_id=str(fake_stage.id),
         )
         assert audit.op_type == OpTypeEnum.MODIFY.value
-        assert json.loads(audit.data_before) == {"description": old_description}
-        assert json.loads(audit.data_after) == data
+        assert load_required_json(audit.data_before) == {"description": old_description}
+        assert load_required_json(audit.data_after) == data
 
     @pytest.mark.parametrize("data", [{}, {"description": "x" * 513}], ids=["missing", "too-long"])
     def test_partial_update_rejects_invalid_description(self, request_view, fake_stage, data):

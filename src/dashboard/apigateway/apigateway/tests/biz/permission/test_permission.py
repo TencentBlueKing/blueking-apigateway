@@ -46,6 +46,7 @@ from apigateway.common.tenant.constants import (
 )
 from apigateway.core.constants import StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource, ResourceVersion, Stage
+from apigateway.tests.utils.testing import load_required_json
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
 
@@ -250,8 +251,8 @@ class TestRevokePermissionsByIds:
             assert audit.op_status == "success"
             assert audit.op_object_type == "permission"
             assert audit.op_object == name
-            assert json.loads(audit.data_before) == json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
-            assert json.loads(audit.data_after) == {}
+            assert load_required_json(audit.data_before) == json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
+            assert load_required_json(audit.data_after) == {}
         for permission in retained:
             permission.refresh_from_db()
 

@@ -16,13 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import json
 
 from django.test import TestCase
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.biz.audit import Auditor
+from apigateway.tests.utils.testing import load_required_json
 
 
 def _display_ai_config():
@@ -77,5 +77,9 @@ class TestRecordAuditLog(TestCase):
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             op_object_id="123",
         )
-        assert json.loads(log.data_before)["config"]["instances"][0]["auth"]["header"]["Authorization"] == ("Be****et")
-        assert json.loads(log.data_after)["config"]["instances"][0]["auth"]["header"]["Authorization"] == ("Be****et")
+        assert load_required_json(log.data_before)["config"]["instances"][0]["auth"]["header"]["Authorization"] == (
+            "Be****et"
+        )
+        assert load_required_json(log.data_after)["config"]["instances"][0]["auth"]["header"]["Authorization"] == (
+            "Be****et"
+        )

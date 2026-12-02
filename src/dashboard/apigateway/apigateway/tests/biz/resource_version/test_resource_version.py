@@ -28,6 +28,7 @@ from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionArtifactHandler, ResourceVersionHandler
 from apigateway.core.constants import ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleasedResource, ResourceVersion, Stage
+from apigateway.tests.utils.testing import load_required_json
 from apigateway.utils.time import now_datetime
 
 
@@ -86,7 +87,7 @@ class TestResourceVersionHandler:
         assert result.gateway_id == fake_gateway.id
         assert result.version == "20260526120000"
         assert ResourceDocVersion.objects.filter(gateway=fake_gateway, resource_version=result).exists()
-        assert json.loads(
+        assert load_required_json(
             OpenAPIFileResourceSchemaVersion.objects.get(gateway=fake_gateway, resource_version=result).schema
         ) == {"openapi": "3.0.0"}
 
@@ -110,7 +111,7 @@ class TestResourceVersionHandler:
         # ResourceDocVersion should NOT be created when no ResourceDoc exists
         assert not ResourceDocVersion.objects.filter(gateway=fake_gateway, resource_version=result).exists()
         # OpenAPIFileResourceSchemaVersion should still be created
-        assert json.loads(
+        assert load_required_json(
             OpenAPIFileResourceSchemaVersion.objects.get(gateway=fake_gateway, resource_version=result).schema
         ) == {"openapi": "3.0.0"}
 

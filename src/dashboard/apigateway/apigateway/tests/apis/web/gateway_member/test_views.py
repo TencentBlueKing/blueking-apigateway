@@ -15,7 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
 
 import pytest
 from ddf import G
@@ -24,6 +23,7 @@ from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.core.models import Gateway
+from apigateway.tests.utils.testing import load_required_json
 
 pytestmark = pytest.mark.django_db
 
@@ -140,10 +140,10 @@ class TestGatewayMemberUpdateDestroyApi:
         assert result["data"]["role"] == GatewayRoleEnum.OPERATOR.value
         assert set(result["data"]) == {"id", "username", "role"}
         audit_log = AuditEventLog.objects.get(comment="变更网关成员角色")
-        assert json.loads(audit_log.data_before) == {
+        assert load_required_json(audit_log.data_before) == {
             "member": {"id": member.id, "username": "admin", "role": GatewayRoleEnum.ADMINISTRATOR.value}
         }
-        assert json.loads(audit_log.data_after) == {"member": result["data"]}
+        assert load_required_json(audit_log.data_after) == {"member": result["data"]}
 
     def test_update_same_role_does_not_record_audit(self, request_view, fake_gateway):
         member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
@@ -194,10 +194,10 @@ class TestGatewayMemberUpdateDestroyApi:
         assert response.status_code == 204
         assert not GatewayMember.objects.filter(id=member.id).exists()
         audit_log = AuditEventLog.objects.get(comment="移除网关成员")
-        assert json.loads(audit_log.data_before) == {
+        assert load_required_json(audit_log.data_before) == {
             "member": {"id": member.id, "username": "operator", "role": GatewayRoleEnum.OPERATOR.value}
         }
-        assert json.loads(audit_log.data_after) == {}
+        assert load_required_json(audit_log.data_after) == {}
 
     def test_delete_rejects_last_administrator(self, request_view, fake_gateway):
         member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")

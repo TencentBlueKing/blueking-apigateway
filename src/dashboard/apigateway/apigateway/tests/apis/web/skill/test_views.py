@@ -45,6 +45,7 @@ from apigateway.tests.biz.skill.conftest import (
     set_version,
 )
 from apigateway.tests.conftest import FAKE_USERNAME
+from apigateway.tests.utils.testing import load_required_json
 
 pytestmark = pytest.mark.django_db
 
@@ -139,8 +140,8 @@ class TestSkillListCreateApi:
         log = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.SKILL.value, op_object_id=str(skill.id)
         ).latest("id")
-        assert json.loads(log.data_before)["display_name"] == data["display_name"]
-        assert json.loads(log.data_after)["display_name"] == "新版本名称"
+        assert load_required_json(log.data_before)["display_name"] == data["display_name"]
+        assert load_required_json(log.data_after)["display_name"] == "新版本名称"
 
         resp = upload(version="1.0.0")
         assert resp.status_code == 409
@@ -378,8 +379,8 @@ class TestSkillRetrieveUpdateDestroyApi:
         log = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.SKILL.value, op_object_id=str(skill.id)
         ).latest("id")
-        assert json.loads(log.data_before)["tags"] == tags_before
-        assert json.loads(log.data_after)["tags"] == ["新标签"]
+        assert load_required_json(log.data_before)["tags"] == tags_before
+        assert load_required_json(log.data_after)["tags"] == ["新标签"]
 
     def test_update_archived(self, request_view, gateway, skill):
         SkillMetadata.objects.filter(id=skill.id).update(status=SkillStatusEnum.ARCHIVED.value)
