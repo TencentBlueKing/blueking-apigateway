@@ -32,7 +32,7 @@ def test_fixture_and_localization():
 
 @pytest.mark.parametrize("field", ["display_name", "display_name_en"])
 def test_length_boundaries(field):
-    gateway = G(Gateway, **{field: "A" * 64})
+    gateway = G(Gateway, n=1, **{field: "A" * 64})
     setattr(gateway, field, "A" * 65)
     with pytest.raises(ValidationError) as exc:
         if field == "display_name":
@@ -95,7 +95,7 @@ def test_self_name_reuse_and_duplicate_english_fallback_are_allowed():
 
 @pytest.mark.parametrize("field", ["display_name", "display_name_en"])
 def test_database_column_uniqueness(field):
-    first = G(Gateway, **{field: "Unique Name"})
+    first = G(Gateway, n=1, **{field: "Unique Name"})
     second = G(Gateway)
     with pytest.raises(IntegrityError), transaction.atomic():
         Gateway.objects.filter(pk=second.pk).update(**{field: getattr(first, field)})

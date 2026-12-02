@@ -55,7 +55,7 @@ def create_gateway(*, maintainers=None, **defaults):
         "is_public": True,
     }
     data.update(defaults)
-    gateway = G(Gateway, **data)
+    gateway = G(Gateway, n=1, **data)
     if maintainers:
         replace_gateway_administrators(gateway, maintainers, user.username)
     return gateway

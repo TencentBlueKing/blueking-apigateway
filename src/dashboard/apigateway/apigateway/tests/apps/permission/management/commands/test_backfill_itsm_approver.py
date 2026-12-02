@@ -244,9 +244,9 @@ def test_force_limit_and_explicit_id_filters(record_type, fake_gateway, fake_sta
         fields = {"mcp_server": G(MCPServer, gateway=fake_gateway, stage=fake_stage)}
         id_option = "mcp_apply_id"
         output_id = "apply_id"
-    completed = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-done", handled_by="admin")
-    candidate = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-pending", handled_by="itsm")
-    empty_ticket = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="", handled_by="itsm")
+    completed = G(model, n=1, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-done", handled_by="admin")
+    candidate = G(model, n=1, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-pending", handled_by="itsm")
+    empty_ticket = G(model, n=1, **fields, bk_app_code=unique_id, itsm_ticket_id="", handled_by="itsm")
     query = mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks")
 
     output = StringIO()

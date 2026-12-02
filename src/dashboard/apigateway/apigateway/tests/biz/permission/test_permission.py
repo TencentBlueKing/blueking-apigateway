@@ -426,7 +426,7 @@ class TestResourcePermissionHandler:
         }
         if permission_model is AppResourcePermission:
             kwargs["resource_id"] = fake_resource.id
-        permission = G(permission_model, **kwargs)
+        permission = G(permission_model, n=1, **kwargs)
 
         with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.validate_user_managed_permissions(

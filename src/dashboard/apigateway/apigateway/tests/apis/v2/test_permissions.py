@@ -17,11 +17,15 @@ from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.models import Gateway, GatewayRelatedApp
 
 
+class _PermissionRequest(Request):
+    app: SimpleNamespace | mock.MagicMock
+
+
 @pytest.mark.parametrize("permission_class", [OpenAPIV2Permission, OpenAPIV2GatewayNamePermission])
 def test_openapi_permission_sets_tenant_id_in_multi_tenant_mode(settings, permission_class):
     settings.ENABLE_MULTI_TENANT_MODE = True
     gateway = G(Gateway, name="tenant-gateway", tenant_mode=TenantModeEnum.GLOBAL.value, tenant_id="")
-    request = Request(
+    request = _PermissionRequest(
         APIRequestFactory().get(
             "/",
             HTTP_X_BK_TENANT_ID="tenant-a",
@@ -36,7 +40,7 @@ def test_openapi_permission_sets_tenant_id_in_multi_tenant_mode(settings, permis
 
 def test_openapi_gateway_name_permission_sets_tenant_id_before_gateway_lookup(settings):
     settings.ENABLE_MULTI_TENANT_MODE = True
-    request = Request(
+    request = _PermissionRequest(
         APIRequestFactory().get(
             "/",
             HTTP_X_BK_TENANT_ID="tenant-b",
@@ -71,7 +75,7 @@ def test_openapi_gateway_name_permission_allows_visible_gateway(
         tenant_mode=gateway_tenant_mode,
         tenant_id=gateway_tenant_id,
     )
-    request = Request(APIRequestFactory().get("/", HTTP_X_BK_TENANT_ID="tenant-a"))
+    request = _PermissionRequest(APIRequestFactory().get("/", HTTP_X_BK_TENANT_ID="tenant-a"))
     request.app = mock.MagicMock(app_code="bk_auth")
     view = mock.MagicMock(kwargs={"gateway_name": gateway.name})
 
@@ -87,7 +91,7 @@ def test_openapi_gateway_name_permission_hides_cross_tenant_gateway(settings):
         tenant_mode=TenantModeEnum.SINGLE.value,
         tenant_id="tenant-b",
     )
-    request = Request(APIRequestFactory().get("/", HTTP_X_BK_TENANT_ID="tenant-a"))
+    request = _PermissionRequest(APIRequestFactory().get("/", HTTP_X_BK_TENANT_ID="tenant-a"))
     request.app = mock.MagicMock(app_code="bk_auth")
     view = mock.MagicMock(kwargs={"gateway_name": gateway.name})
 
@@ -98,7 +102,7 @@ def test_openapi_gateway_name_permission_hides_cross_tenant_gateway(settings):
 def test_openapi_gateway_name_permission_requires_tenant_header(settings):
     settings.ENABLE_MULTI_TENANT_MODE = True
     gateway = G(Gateway, name="tenant-gateway", tenant_mode=TenantModeEnum.GLOBAL.value, tenant_id="")
-    request = Request(APIRequestFactory().get("/"))
+    request = _PermissionRequest(APIRequestFactory().get("/"))
     request.app = mock.MagicMock(app_code="bk_auth")
     view = mock.MagicMock(kwargs={"gateway_name": gateway.name})
 
@@ -114,7 +118,7 @@ def test_openapi_gateway_name_permission_keeps_single_tenant_mode_behavior(setti
         tenant_mode=TenantModeEnum.SINGLE.value,
         tenant_id="another-tenant",
     )
-    request = Request(APIRequestFactory().get("/"))
+    request = _PermissionRequest(APIRequestFactory().get("/"))
     request.app = mock.MagicMock(app_code="bk_auth")
     view = mock.MagicMock(kwargs={"gateway_name": gateway.name})
 
@@ -126,7 +130,7 @@ def test_openapi_gateway_name_permission_keeps_single_tenant_mode_behavior(setti
     "binding, expected", [("none", False), ("other-app", False), ("other-gateway", False), ("matching", True)]
 )
 def test_related_app_permission_uses_gateway_and_app(fake_gateway, binding, expected):
-    request = Request(APIRequestFactory().get("/"))
+    request = _PermissionRequest(APIRequestFactory().get("/"))
     request.app = SimpleNamespace(app_code="caller")
     if binding != "none":
         G(
@@ -139,14 +143,14 @@ def test_related_app_permission_uses_gateway_and_app(fake_gateway, binding, expe
 
 
 def test_related_app_permission_requires_app(fake_gateway):
-    request = Request(APIRequestFactory().get("/"))
+    request = _PermissionRequest(APIRequestFactory().get("/"))
     view = SimpleNamespace(kwargs={"gateway_name": fake_gateway.name}, allow_gateway_not_exist=True)
     assert OpenAPIV2GatewayRelatedAppPermission().has_permission(request, view) is False
 
 
 @pytest.mark.parametrize("allow_create", [False, True])
 def test_related_app_permission_missing_gateway(allow_create):
-    request = Request(APIRequestFactory().get("/"))
+    request = _PermissionRequest(APIRequestFactory().get("/"))
     request.app = SimpleNamespace(app_code="caller")
     view = SimpleNamespace(kwargs={"gateway_name": "not-created"}, allow_gateway_not_exist=allow_create)
     permission = OpenAPIV2GatewayRelatedAppPermission()

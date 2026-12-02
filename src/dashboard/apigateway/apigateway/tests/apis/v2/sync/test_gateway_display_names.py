@@ -165,7 +165,7 @@ def test_queryset_conflict_uses_active_translation(monkeypatch, column, serializ
     catalog = trans_real.DjangoTranslation("zh-cn")
     catalog._catalog["This display name is already in use."] = "展示名已被使用。"
     monkeypatch.setitem(trans_real._translations, "zh-cn", catalog)
-    G(Gateway, **{column: "Taken"})
+    G(Gateway, n=1, **{column: "Taken"})
     slz = serializer(data={"name": "candidate", column: "Taken"})
     with override("zh-cn"):
         assert not slz.is_valid()
@@ -201,7 +201,7 @@ def test_sync_fallback_conflict_requires_explicit_available_display_name(request
 @pytest.mark.parametrize("field", ["display_name", "display_name_en"])
 def test_sync_queryset_conflict_precedes_save(request_view, sync_view, default_data_plane, mocker, field):
     gateway = G(Gateway, name="sync-gateway", display_name="Original")
-    G(Gateway, **{field: "Taken"})
+    G(Gateway, n=1, **{field: "Taken"})
     save = mocker.patch("apigateway.biz.gateway.gateway.GatewaySaver.save")
     response = call_sync(request_view, sync_view, gateway.name, {field: "Taken"}, gateway)
     assert response.status_code == 400, response.json()
@@ -233,7 +233,7 @@ def test_sync_english_update_only_queries_english(django_assert_num_queries, ser
 @pytest.mark.parametrize("serializer", [V1GatewaySyncInputSLZ, V2GatewaySyncInputSLZ])
 @pytest.mark.parametrize("field", ["display_name", "display_name_en"])
 def test_same_field_conflicts_are_global(serializer, field):
-    G(Gateway, tenant_id="other-tenant", status=0, is_public=False, is_deprecated=True, **{field: "Asset Hub"})
+    G(Gateway, n=1, tenant_id="other-tenant", status=0, is_public=False, is_deprecated=True, **{field: "Asset Hub"})
     slz = serializer(data={"name": "candidate", field: " ASSET HUB "})
     assert not slz.is_valid()
     assert slz.errors[field][0].code == "unique"
