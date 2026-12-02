@@ -187,23 +187,29 @@ class SkillHandler:
     def list_market_tags(
         user_tenant_id: Optional[str], skill_type: Optional[str] = None, keyword: Optional[str] = None
     ) -> List[Dict[str, Any]]:
-        """Skill 市场可见的 Skill 用到的标签和各自的 Skill 数，按数量降序、名字升序；keyword 搜标签名
+        """Skill 市场可见 Skill 用到的标签和各自的 Skill 数，按数量降序、名字升序；keyword 搜标签名
 
-        例如：两条可见 Skill 都带「日志」，一条带「只读」 ->
-            [{"name": "日志", "skill_count": 2}, {"name": "只读", "skill_count": 1}]
+        标签范围不随类型收窄。传入 skill_type 时只按该类型计数，只被另一类型使用的标签仍返回，数量为 0。
+
+        例如：两条内置带「日志」、一条带「只读」，一条网关 Skill 带「网关」，skill_type="platform" ->
+            [{"name": "日志", "skill_count": 2}, {"name": "只读", "skill_count": 1}, {"name": "网关", "skill_count": 0}]
         """
         metadata_queryset = SkillMetadata.objects.filter(_market_visible_condition())
         if user_tenant_id:
             metadata_queryset = skill_filter_by_user_tenant_id(metadata_queryset, user_tenant_id)
-        if skill_type:
-            metadata_queryset = metadata_queryset.filter(type=skill_type)
 
         relations = SkillMetadata.tags.through.objects.filter(skillmetadata__in=metadata_queryset.values("id"))
         if keyword:
             relations = relations.filter(skilltag__name__icontains=keyword)
         rows = (
             relations.values("skilltag__name")
-            .annotate(skill_count=Count("skillmetadata", distinct=True))
+            .annotate(
+                skill_count=Count(
+                    "skillmetadata",
+                    filter=Q(skillmetadata__type=skill_type) if skill_type else None,
+                    distinct=True,
+                )
+            )
             .order_by("-skill_count", "skilltag__name")
         )
         return [{"name": row["skilltag__name"], "skill_count": row["skill_count"]} for row in rows]

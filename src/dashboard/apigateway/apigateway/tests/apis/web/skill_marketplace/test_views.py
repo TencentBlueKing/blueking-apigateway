@@ -123,7 +123,7 @@ class TestSkillMarketplaceTagListApi:
         assert resp.json()["data"] == [{"name": "日志", "skill_count": 2}, {"name": "只读", "skill_count": 1}]
 
         resp = request_view("GET", "skill_marketplace.tag.list", data={"type": "platform"})
-        assert resp.json()["data"] == [{"name": "日志", "skill_count": 1}]
+        assert resp.json()["data"] == [{"name": "日志", "skill_count": 1}, {"name": "只读", "skill_count": 0}]
 
 
 class TestSkillMarketplaceSkillRetrieveApi:

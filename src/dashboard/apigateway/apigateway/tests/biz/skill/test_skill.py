@@ -176,9 +176,17 @@ class TestCountsAndTags:
         assert SkillHandler.list_market_tags(None, skill_type="platform") == [
             {"name": "日志", "skill_count": 2},
             {"name": "只读", "skill_count": 1},
+            {"name": "网关", "skill_count": 0},
         ]
         assert SkillHandler.list_market_tags(None, keyword="只") == [{"name": "只读", "skill_count": 1}]
-        assert SkillHandler.list_market_tags(None, skill_type="gateway") == [{"name": "网关", "skill_count": 1}]
+        assert SkillHandler.list_market_tags(None, skill_type="gateway", keyword="只") == [
+            {"name": "只读", "skill_count": 0},
+        ]
+        assert SkillHandler.list_market_tags(None, skill_type="gateway") == [
+            {"name": "网关", "skill_count": 1},
+            {"name": "只读", "skill_count": 0},
+            {"name": "日志", "skill_count": 0},
+        ]
 
 
 class TestGetSkill:

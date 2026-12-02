@@ -54,7 +54,11 @@ class SkillMarketplaceCountOutputSLZ(serializers.Serializer):
 
 
 class SkillMarketplaceTagListInputSLZ(serializers.Serializer):
-    type = serializers.ChoiceField(choices=SkillTypeEnum.get_choices(), required=False, help_text="类型")
+    type = serializers.ChoiceField(
+        choices=SkillTypeEnum.get_choices(),
+        required=False,
+        help_text="类型；数量按该类型统计，其余可见标签仍返回且数量为 0",
+    )
     keyword = serializers.CharField(allow_blank=True, required=False, help_text="搜索标签名")
 
     class Meta:
