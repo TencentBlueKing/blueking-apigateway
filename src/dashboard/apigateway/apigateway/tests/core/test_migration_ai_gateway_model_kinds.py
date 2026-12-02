@@ -13,7 +13,7 @@ def test_ai_gateway_model_kinds_migration_backfills_existing_rows():
     latest_migrations = executor.loader.graph.leaf_nodes()
 
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
 
         Gateway = old_apps.get_model("core", "Gateway")
@@ -35,7 +35,7 @@ def test_ai_gateway_model_kinds_migration_backfills_existing_rows():
         )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         new_apps = executor.loader.project_state(MIGRATE_TO).apps
 
         migrated_gateway = new_apps.get_model("core", "Gateway")

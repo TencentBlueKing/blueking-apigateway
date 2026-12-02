@@ -146,7 +146,7 @@ def test_released_resource_oauth2_scope_fields_are_backfilled_and_reversible():
     latest_migrations = executor.loader.graph.leaf_nodes()
 
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
         Gateway = old_apps.get_model("core", "Gateway")
         ReleasedResource = old_apps.get_model("core", "ReleasedResource")
@@ -176,7 +176,7 @@ def test_released_resource_oauth2_scope_fields_are_backfilled_and_reversible():
             )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         new_apps = executor.loader.project_state(MIGRATE_TO).apps
         migrated_released_resource = new_apps.get_model("core", "ReleasedResource")
         values = list(
@@ -197,7 +197,7 @@ def test_released_resource_oauth2_scope_fields_are_backfilled_and_reversible():
         assert _constraint_names(connection, migrated_released_resource._meta.db_table) >= INDEX_NAMES
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         assert PROJECTED_FIELDS.isdisjoint(_column_names(connection, migrated_released_resource._meta.db_table))
     finally:
         executor = MigrationExecutor(connection)
@@ -211,7 +211,7 @@ def test_released_resource_scope_migration_accepts_schema_created_by_release_bac
     recorder = MigrationRecorder(connection)
 
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
         ReleasedResource = old_apps.get_model("core", "ReleasedResource")
         _add_release_backport_schema(connection, ReleasedResource)
@@ -228,20 +228,20 @@ def test_released_resource_scope_migration_accepts_schema_created_by_release_bac
         with monkeypatch.context() as patch:
             patch.setattr(schema_editor_class, "add_field", reject_duplicate_columns)
             executor = MigrationExecutor(connection)
-            executor.migrate(MIGRATE_TO)
+            executor.migrate([*MIGRATE_TO])
 
         assert _column_names(connection, ReleasedResource._meta.db_table) >= PROJECTED_FIELDS
         assert _constraint_names(connection, ReleasedResource._meta.db_table) >= INDEX_NAMES
         assert _index_columns(connection, ReleasedResource._meta.db_table) == EXPECTED_INDEX_COLUMNS
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         assert _column_names(connection, ReleasedResource._meta.db_table) >= PROJECTED_FIELDS
         assert _constraint_names(connection, ReleasedResource._meta.db_table) >= INDEX_NAMES
         assert _index_columns(connection, ReleasedResource._meta.db_table) == EXPECTED_INDEX_COLUMNS
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
     finally:
         recorder.record_unapplied(*RELEASE_BACKPORT_MIGRATION)
         executor = MigrationExecutor(connection)

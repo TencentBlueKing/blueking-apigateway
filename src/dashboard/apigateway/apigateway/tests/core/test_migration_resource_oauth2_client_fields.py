@@ -43,7 +43,7 @@ def test_oauth2_fields_migration_accepts_columns_created_by_release_backport(mon
     recorder = MigrationRecorder(connection)
 
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
         Resource = old_apps.get_model("core", "Resource")
 
@@ -65,17 +65,17 @@ def test_oauth2_fields_migration_accepts_columns_created_by_release_backport(mon
         with monkeypatch.context() as patch:
             patch.setattr(schema_editor_class, "add_field", reject_duplicate_columns)
             executor = MigrationExecutor(connection)
-            executor.migrate(MIGRATE_TO)
+            executor.migrate([*MIGRATE_TO])
 
         assert added_fields == []
         assert set(OAUTH2_FIELD_NAMES) <= _column_names(connection, Resource._meta.db_table)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         assert set(OAUTH2_FIELD_NAMES) <= _column_names(connection, Resource._meta.db_table)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
     finally:
         recorder.record_unapplied(*RELEASE_BACKPORT_MIGRATION)
         executor = MigrationExecutor(connection)
@@ -90,17 +90,17 @@ def test_oauth2_fields_migration_adds_and_removes_columns_without_release_backpo
 
     try:
         recorder.record_unapplied(*RELEASE_BACKPORT_MIGRATION)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
         Resource = old_apps.get_model("core", "Resource")
         assert set(OAUTH2_FIELD_NAMES).isdisjoint(_column_names(connection, Resource._meta.db_table))
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         assert set(OAUTH2_FIELD_NAMES) <= _column_names(connection, Resource._meta.db_table)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         remaining_columns = set(OAUTH2_FIELD_NAMES) & _column_names(connection, Resource._meta.db_table)
         assert remaining_columns == set()
     finally:

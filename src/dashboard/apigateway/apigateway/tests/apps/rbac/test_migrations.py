@@ -11,7 +11,7 @@ pytestmark = [pytest.mark.migration, pytest.mark.django_db(transaction=True)]
 
 # Keep the physical Gateway table aligned with the historical model used below.
 CORE_SCHEMA = ("core", "0056_releasedresource_oauth2_scope_fields")
-MIGRATE_ZERO = [("rbac", None), CORE_SCHEMA]
+MIGRATE_ZERO: list[tuple[str, str | None]] = [("rbac", None), CORE_SCHEMA]
 MIGRATE_SCHEMA = [("rbac", "0001_initial"), CORE_SCHEMA]
 MIGRATE_TO = [("rbac", "0002_backfill_gateway_members"), CORE_SCHEMA]
 MIGRATION_MODULE = import_module("apigateway.apps.rbac.migrations.0002_backfill_gateway_members")
@@ -119,7 +119,7 @@ def test_gateway_member_migration_backfills_members_and_is_reversible(monkeypatc
     try:
         executor.migrate(MIGRATE_ZERO)
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_SCHEMA)
+        executor.migrate([*MIGRATE_SCHEMA])
         schema_apps = executor.loader.project_state(MIGRATE_SCHEMA).apps
         Gateway = schema_apps.get_model("core", "Gateway")
         normal_gateway = _create_gateway(Gateway, "member-normal", "admin;guest;;,,")
@@ -141,7 +141,7 @@ def test_gateway_member_migration_backfills_members_and_is_reversible(monkeypatc
 
         monkeypatch.setattr(MIGRATION_MODULE, "BATCH_SIZE", 2)
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         migration_finished_at = timezone.now()
 
         migrated_apps = executor.loader.project_state(MIGRATE_TO).apps
@@ -175,7 +175,7 @@ def test_gateway_member_migration_backfills_members_and_is_reversible(monkeypatc
         _assert_idempotent_rerun(connection, migrated_apps, GatewayMember, normal_gateway.id, capsys)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_SCHEMA)
+        executor.migrate([*MIGRATE_SCHEMA])
         schema_apps = executor.loader.project_state(MIGRATE_SCHEMA).apps
         assert schema_apps.get_model("rbac", "GatewayMember").objects.count() == 18
 
@@ -195,7 +195,7 @@ def test_gateway_member_migration_skips_invalid_username_without_failing(capsys)
     try:
         executor.migrate(MIGRATE_ZERO)
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_SCHEMA)
+        executor.migrate([*MIGRATE_SCHEMA])
         schema_apps = executor.loader.project_state(MIGRATE_SCHEMA).apps
         Gateway = schema_apps.get_model("core", "Gateway")
         GatewayMember = schema_apps.get_model("rbac", "GatewayMember")
@@ -203,7 +203,7 @@ def test_gateway_member_migration_skips_invalid_username_without_failing(capsys)
         invalid_gateway = _create_gateway(Gateway, "member-invalid", "x" * 65)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
 
         assert GatewayMember.objects.filter(gateway_id=valid_gateway.id, username="valid").count() == 1
         assert not GatewayMember.objects.filter(gateway_id=invalid_gateway.id).exists()

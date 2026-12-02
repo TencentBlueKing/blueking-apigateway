@@ -22,7 +22,7 @@ def test_existing_resources_default_to_not_deprecated():
     before = [("core", "0057_gateway_display_names")]
     after = [("core", "0058_resource_deprecation")]
     try:
-        executor.migrate(before)
+        executor.migrate([*before])
         apps = executor.loader.project_state(before).apps
         gateway = apps.get_model("core", "Gateway").objects.create(
             name="migration-deprecation", status=1, tenant_mode="single", tenant_id=""
@@ -35,7 +35,7 @@ def test_existing_resources_default_to_not_deprecated():
             proxy_id=0,
         )
         executor = MigrationExecutor(connection)
-        executor.migrate(after)
+        executor.migrate([*after])
         resource_model = executor.loader.project_state(after).apps.get_model("core", "Resource")
         migrated = resource_model.objects.get(pk=resource.pk)
         assert migrated.is_deprecated is False

@@ -113,7 +113,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
     latest_migrations = executor.loader.graph.leaf_nodes()
 
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_apps = executor.loader.project_state(MIGRATE_FROM).apps
         old_gateway_model = old_apps.get_model("core", "Gateway")
         old_released_resource_model = old_apps.get_model("core", "ReleasedResource")
@@ -142,7 +142,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
             )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         new_apps = executor.loader.project_state(MIGRATE_TO).apps
         new_gateway_model = new_apps.get_model("core", "Gateway")
         new_released_resource_model = new_apps.get_model("core", "ReleasedResource")
@@ -173,7 +173,7 @@ def test_oauth2_app_access_fields_backfill_db_defaults_and_reverse():
         assert (old_code_row.oauth2_app_delegated_enabled, old_code_row.oauth2_app_only_enabled) == (False, False)
 
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         assert APP_FLAG_FIELDS.isdisjoint(_column_names(connection, new_released_resource_model._meta.db_table))
         assert "oauth2_app_enabled" not in _column_names(connection, new_gateway_model._meta.db_table)
     finally:
