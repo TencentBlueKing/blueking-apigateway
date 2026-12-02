@@ -79,7 +79,7 @@
           :class="[{ [isErrorClass]: isShowError }]"
           multiple
           :placeholder="placeholder"
-          :tenant-id="userStore.info.tenant_id || ''"
+          :tenant-id="userStore.info.tenant_id || 'default'"
           required
           @change="handleChange"
         />
