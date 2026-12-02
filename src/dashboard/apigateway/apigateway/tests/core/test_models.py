@@ -174,3 +174,15 @@ class TestPublishEvent:
     def test_is_running(self, name, status, expected):
         gateway = G(models.PublishEvent, name=name, status=status)
         assert gateway.is_running == expected
+
+
+class TestProxySnapshot:
+    @pytest.mark.parametrize("schemas", [None, {}])
+    def test_proxy_without_optional_schema_can_be_snapshotted(self, fake_resource, schemas):
+        models.Proxy.objects.filter(resource=fake_resource).update(schema=None)
+        proxy = models.Proxy.objects.get(resource=fake_resource)
+
+        snapshot = proxy.snapshot(as_dict=True, schemas=schemas)
+
+        assert snapshot["id"] == proxy.pk
+        assert snapshot["schema"] == {}

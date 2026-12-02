@@ -352,10 +352,14 @@ class Proxy(ConfigModelMixin):
             # "updated_time": time.format(self.updated_time),
         }
 
-        if schemas is None:
-            data["schema"] = self.schema.snapshot(as_dict=True)
-        else:
+        if self.schema_id is None:
+            data["schema"] = {}
+        elif schemas is not None:
             data["schema"] = schemas[self.schema_id]
+        else:
+            schema = self.schema
+            assert schema is not None
+            data["schema"] = schema.snapshot(as_dict=True)
 
         if as_dict:
             return data
