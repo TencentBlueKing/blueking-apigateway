@@ -254,7 +254,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
             related_app_code = app_code
 
         # 1. save gateway
-        slz.save(
+        gateway: Gateway = slz.save(
             status=GatewayStatusEnum.ACTIVE.value,
             created_by=request.user.username,
             updated_by=request.user.username,
@@ -262,7 +262,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         # 2. save related data
         GatewayHandler.save_related_data(
-            gateway=slz.instance,
+            gateway=gateway,
             user_auth_type=UserAuthTypeEnum(settings.DEFAULT_USER_AUTH_TYPE).value,
             # 通过管理端新创建的网关，要求必须使用请求头提供蓝鲸认证数据
             allow_auth_from_params=False,
@@ -276,9 +276,9 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         # 3. bind to data plane(s)
         # from web page, we don't need to specify the data plane ids, so use the default data plane(the default data_plane_id maybe changed in the future)
-        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(gateway_name=slz.instance.name)
+        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(gateway_name=gateway.name)
         GatewayHandler.bind_to_data_planes(
-            gateway=slz.instance,
+            gateway=gateway,
             data_plane_ids=data_plane_ids,
             username=request.user.username,
         )
@@ -287,14 +287,14 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
         Auditor.record_gateway_op_success(
             op_type=OpTypeEnum.CREATE,
             username=request.user.username,
-            gateway_id=slz.instance.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            gateway_id=gateway.id,
+            instance_id=gateway.id,
+            instance_name=gateway.name,
             data_before={},
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(gateway),
         )
 
-        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": slz.instance.id})
+        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": gateway.id})
 
 
 @method_decorator(
@@ -360,7 +360,7 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
         bk_app_codes = slz.validated_data.pop("bk_app_codes", None)
         related_app_codes = slz.validated_data.pop("related_app_codes", None)
 
-        slz.save(updated_by=request.user.username)
+        updated_gateway: Gateway = slz.save(updated_by=request.user.username)
 
         if bk_app_codes is not None:
             GatewayAppBindingHandler.update_gateway_app_bindings(instance, bk_app_codes)
@@ -370,8 +370,8 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
 
         if request.gateway.is_programmable:
             sync_paas_gateway_administrators(
-                slz.instance.name,
-                GatewayMember.objects.list_gateway_administrators(slz.instance.id),
+                updated_gateway.name,
+                GatewayMember.objects.list_gateway_administrators(updated_gateway.id),
                 user_credentials=get_user_credentials_from_request(request),
             )
 
@@ -382,7 +382,7 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
             instance_id=instance.id,
             instance_name=instance.name,
             data_before=data_before,
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(updated_gateway),
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)

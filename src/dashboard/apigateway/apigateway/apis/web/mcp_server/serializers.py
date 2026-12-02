@@ -17,7 +17,7 @@
 #
 
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, cast
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -526,11 +526,12 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         if len(resource_names) != len(set(resource_names)):
             raise serializers.ValidationError(_("资源名称列表中不能存在重复的资源名称"))
 
+        instance = cast("MCPServer", self.instance)
         _validate_mcp_tool_resource_names(
             resource_names,
             valid_resource_names,
-            gateway_id=self.instance.gateway_id,
-            stage_id=self.instance.stage_id,
+            gateway_id=instance.gateway_id,
+            stage_id=instance.stage_id,
         )
         return resource_names
 
@@ -618,9 +619,10 @@ class MCPServerUpdateStatusInputSLZ(serializers.ModelSerializer):
 
     def validate_status(self, status):
         if status == MCPServerStatusEnum.ACTIVE.value:
-            if self.instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
+            instance = cast("MCPServer", self.instance)
+            if instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先启用网关，然后再启用 MCPServer。"))
-            if self.instance.stage.status == StageStatusEnum.INACTIVE.value:
+            if instance.stage.status == StageStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先发布资源版本到对应环境，然后再启用 MCPServer。"))
 
         return status

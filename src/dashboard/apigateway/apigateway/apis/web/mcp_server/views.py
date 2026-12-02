@@ -221,23 +221,23 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         slz = MCPServerCreateInputSLZ(data=request.data, context=ctx)
         slz.is_valid(raise_exception=True)
 
-        slz.save()
+        mcp_server: MCPServer = slz.save()
 
         # sync permissions (including OAuth2 built-in client permissions)
-        MCPServerHandler.sync_permissions(slz.instance.id)
+        MCPServerHandler.sync_permissions(mcp_server.id)
 
         # record audit log
         Auditor.record_mcp_server_op_success(
             op_type=OpTypeEnum.CREATE,
             username=request.user.username,
             gateway_id=get_request_gateway(self.request).id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            instance_id=mcp_server.id,
+            instance_name=mcp_server.name,
             data_before={},
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(mcp_server),
         )
 
-        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": slz.instance.id})
+        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": mcp_server.id})
 
 
 class MCPServerQuerySetMixin:
@@ -1005,12 +1005,14 @@ class MCPServerAppPermissionApplyUpdateStatusApi(MCPServerAppPermissionApplyQuer
 
         slz = MCPServerAppPermissionApplyUpdateInputSLZ(instance, data=request.data)
         slz.is_valid(raise_exception=True)
-        slz.save(handled_by=request.user.username, handled_time=now_datetime())
+        updated_apply: MCPServerAppPermissionApply = slz.save(
+            handled_by=request.user.username, handled_time=now_datetime()
+        )
 
-        if slz.instance.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value:
+        if updated_apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value:
             MCPServerAppPermission.objects.save_permission(
-                mcp_server_id=slz.instance.mcp_server.id,
-                bk_app_code=slz.instance.bk_app_code,
+                mcp_server_id=updated_apply.mcp_server.id,
+                bk_app_code=updated_apply.bk_app_code,
                 grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
                 expire_days=None,
                 operator=request.user.username,
@@ -1022,10 +1024,10 @@ class MCPServerAppPermissionApplyUpdateStatusApi(MCPServerAppPermissionApplyQuer
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
             gateway_id=request.gateway.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.bk_app_code,
+            instance_id=updated_apply.id,
+            instance_name=updated_apply.bk_app_code,
             data_before=data_before,
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(updated_apply),
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)

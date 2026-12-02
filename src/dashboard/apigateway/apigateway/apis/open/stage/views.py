@@ -120,7 +120,7 @@ class StageSyncViewSet(viewsets.ViewSet):
         return V1OKJsonResponse(
             "OK",
             data={
-                "id": slz.instance.id,
-                "name": slz.instance.name,
+                "id": stage.id,
+                "name": stage.name,
             },
         )
