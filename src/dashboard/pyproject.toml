@@ -124,6 +124,12 @@ default = true
 etcd3 = { git = "https://github.com/kragniz/python-etcd3.git", rev = "e58a899579ba416449c4e225b61f039457c8072a" }
 
 
+[tool.ty.environment]
+extra-paths = ["apigateway", "typings"]
+
+[tool.ty.src]
+exclude = ["**/editions/**", "**/migrations/**", "**/conf/**"]
+
 [tool.mypy]
 ignore_missing_imports = true
 follow_imports="skip"
