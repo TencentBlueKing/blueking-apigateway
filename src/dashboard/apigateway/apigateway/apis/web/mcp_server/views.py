@@ -517,7 +517,7 @@ class MCPServerToolDocRetrieveApi(MCPServerQuerySetMixin, generics.RetrieveAPIVi
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        resource_name = kwargs.get("tool_name")
+        resource_name = kwargs["tool_name"]
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=request.gateway.id,

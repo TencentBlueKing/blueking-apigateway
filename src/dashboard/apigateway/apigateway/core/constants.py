@@ -52,7 +52,9 @@ def convert_gateway_kind_name_to_value(kind: str) -> int:
     return _GATEWAY_KIND_NAME_TO_VALUE[kind]
 
 
-def convert_gateway_kind_to_name(kind: int) -> str:
+def convert_gateway_kind_to_name(kind: int | None) -> str:
+    if kind is None:
+        return GatewayKindNameEnum.NORMAL.value
     return _GATEWAY_KIND_VALUE_TO_NAME.get(kind, GatewayKindNameEnum.NORMAL.value)
 
 

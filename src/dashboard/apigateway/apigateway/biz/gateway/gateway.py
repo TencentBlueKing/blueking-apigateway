@@ -300,7 +300,7 @@ class GatewayHandler:
     ) -> Gateway:
         """Create or update a gateway through the shared sync entrypoint."""
         saver = GatewaySaver(
-            id=gateway and gateway.id,
+            id=gateway.id if gateway is not None else None,
             data=TypeAdapter(GatewayData).validate_python(data),
             bk_app_code=bk_app_code,
             username=username,

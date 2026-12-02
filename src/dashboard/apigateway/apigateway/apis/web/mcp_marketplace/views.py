@@ -235,7 +235,7 @@ class MCPMarketplaceServerToolDocRetrieveApi(generics.RetrieveAPIView):
         user_tenant_id = get_user_tenant_id(request)
         check_user_can_access_gateway(instance.gateway.tenant_mode, instance.gateway.tenant_id, user_tenant_id)
 
-        resource_name = kwargs.get("tool_name")
+        resource_name = kwargs["tool_name"]
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=instance.gateway.id,
