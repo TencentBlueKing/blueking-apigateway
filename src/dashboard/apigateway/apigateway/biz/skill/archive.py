@@ -55,10 +55,7 @@ class SkillPackage:
     ignored: List[str] = field(default_factory=list)
 
     def path_of(self, relative_path: str) -> str:
-        """包内完整路径，用作 ValidationMessage.file
-
-        例如：root 为 release-check，"SKILL.md" -> "release-check/SKILL.md"
-        """
+        """给相对路径加上包的顶层目录，返回用于 ValidationMessage.file 的包内完整路径"""
         return f"{self.root}/{relative_path}"
 
 
@@ -69,9 +66,10 @@ class SkillArchiveError(Exception):
 
 
 def read_skill_package(fileobj: IO[bytes]) -> SkillPackage:
-    """读取上传的 zip；结构、路径、大小、编码不合规或文件损坏时抛 SkillArchiveError，errors 列出全部问题
+    """读取上传的 zip；结构、路径、声明大小、编码不合规或文件损坏时抛 SkillArchiveError
 
-    declaration.yaml 解压后也不超过 SKILL_PACKAGE_MAX_SIZE。
+    分阶段检查，errors 列出当前阶段发现的问题；读取的 declaration.yaml 解压后不超过 SKILL_PACKAGE_MAX_SIZE。
+    压缩包本身的大小由 uploader._load_package 检查。
 
     例如：
         release-check/ 下有 SKILL.md、declaration.yaml 和 references/permissions.md
