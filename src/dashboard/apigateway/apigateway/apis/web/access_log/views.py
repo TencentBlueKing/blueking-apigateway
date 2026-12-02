@@ -245,12 +245,11 @@ class LogExportApi(generics.RetrieveAPIView):
         content = output.getvalue()
         output.close()
 
-        response = DownloadableResponse(
-            content, filename=f"{gateway.name}-{formatted_time_start}-{formatted_time_end}-logs.csv"
-        )
         # use utf-8-sig for windows
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(
+            content, filename=f"{gateway.name}-{formatted_time_start}-{formatted_time_end}-logs.csv", charset=charset
+        )
 
 
 @method_decorator(

@@ -349,12 +349,12 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         )
         content = self._get_csv_content(slz.data)
 
-        response = DownloadableResponse(content, filename=f"{get_request_gateway(self.request).name}-permissions.csv")
         # FIXME: change to export excel directly, while the exported csv file copy from mac to windows is not ok now!
         # use utf-8-sig for windows
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(
+            content, filename=f"{get_request_gateway(self.request).name}-permissions.csv", charset=charset
+        )
 
     def _get_csv_content(self, data: List[Any]) -> str:
         """

@@ -34,8 +34,7 @@ class TestDownloadableResponse:
         ],
     )
     def test_str_content_encoded_once(self, charset, expected):
-        response = DownloadableResponse("a,中文\r\n1,2\r\n", filename="test.csv")
-        response.charset = charset
+        response = DownloadableResponse("a,中文\r\n1,2\r\n", filename="test.csv", charset=charset)
 
         assert b"".join(response.streaming_content) == expected
 

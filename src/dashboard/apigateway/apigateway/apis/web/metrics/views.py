@@ -280,16 +280,15 @@ class QuerySummaryExportApi(generics.CreateAPIView):
         ).export_list()
 
         content = self._get_csv_content(request.gateway.name, data["time_start"], data["time_end"], results)
-        response = DownloadableResponse(
+        # use utf-8-sig for windows
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(
             content,
             filename=self._get_export_filename(
                 get_request_gateway(self.request).name, data["time_start"], data["time_end"]
             ),
+            charset=charset,
         )
-        # use utf-8-sig for windows
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-
-        return response
 
     def _get_csv_content(self, gateway_name: str, time_start: int, time_end: int, data: List[Any]) -> str:
         headers = [

@@ -1395,9 +1395,8 @@ class GatewayMCPServerAppPermissionExportApi(generics.CreateAPIView):
         content = self._get_csv_content(slz.data)
         filename = f"{get_request_gateway(self.request).name}-mcp_server_app_permissions.csv"
 
-        response = DownloadableResponse(content, filename=filename)
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(content, filename=filename, charset=charset)
 
     def _get_export_grant_type_display(self, grant_type: str) -> str:
         if grant_type == MCPServerAppPermissionGrantTypeEnum.GRANT.value:
