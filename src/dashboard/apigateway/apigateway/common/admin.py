@@ -15,11 +15,18 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING
+
 from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import FieldDoesNotExist
 
+if TYPE_CHECKING:
+    from django.contrib.admin import ModelAdmin as ModelAdminMixinHost
+else:
+    ModelAdminMixinHost = object
 
-class AuditFieldsDisplayAdminMixin:
+
+class AuditFieldsDisplayAdminMixin(ModelAdminMixinHost):
     audit_fields = ("created_by", "updated_by", "created_time", "updated_time")
     readonly_audit_fields = ("created_time", "updated_time")
 

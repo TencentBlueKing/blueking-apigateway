@@ -16,6 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from typing import TYPE_CHECKING
+
 from django.db.models import Q
 from django_filters import rest_framework as filters
 from rest_framework.exceptions import ValidationError
@@ -26,8 +28,13 @@ from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimension
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
 from apigateway.utils.time import utctime
 
+if TYPE_CHECKING:
+    from django_filters.rest_framework import FilterSet as FilterSetMixinHost
+else:
+    FilterSetMixinHost = object
 
-class TimeRangeFilterMixin:
+
+class TimeRangeFilterMixin(FilterSetMixinHost):
     def filter_queryset(self, queryset):
         time_start = self.form.cleaned_data.get("time_start")
         time_end = self.form.cleaned_data.get("time_end")

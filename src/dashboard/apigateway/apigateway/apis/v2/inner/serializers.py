@@ -53,6 +53,7 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
+from apigateway.common.mixins.serializers import SerializerMixinHost
 from apigateway.core.constants import GatewayKindNameEnum, GatewayStatusEnum, convert_gateway_kind_to_name
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.mcp import (
@@ -208,7 +209,7 @@ class GatewayReleasedResourceLookupInputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayReleasedResourceLookupInputSLZ"
 
 
-class _SelectableFieldsOutputSLZMixin:
+class _SelectableFieldsOutputSLZMixin(SerializerMixinHost):
     def __init__(self, *args, fields: set[str] | None = None, **kwargs):
         self._output_fields = fields
         super().__init__(*args, **kwargs)

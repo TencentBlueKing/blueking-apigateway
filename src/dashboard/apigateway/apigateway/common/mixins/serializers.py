@@ -17,9 +17,17 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import copy
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ModelSerializer as ModelSerializerMixinHost
+    from rest_framework.serializers import Serializer as SerializerMixinHost
+else:
+    ModelSerializerMixinHost = object
+    SerializerMixinHost = object
 
 
-class ExtensibleFieldMixin:
+class ExtensibleFieldMixin(ModelSerializerMixinHost):
     """
     如果 Serializer 包含无法写入到自身模型的字段，保存时，去除这些字段
     """
