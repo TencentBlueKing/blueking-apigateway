@@ -100,6 +100,10 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         self._converted_bk_releases: List[BkRelease] = []
 
     def transform(self):
+        publish_id = self.publish_id
+        if publish_id is None:
+            raise ValueError("publish_id is required to transform gateway resources")
+
         # FIXME:
         # 1. should check the proto_id of route plugins are all exists
         # 2. should check the ssl_id of service.upstream are all exists
@@ -107,7 +111,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         service_convertor = ServiceConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -126,7 +130,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         route_convertor = RouteConvertor(
             self._release_data,
             backend_service_mapping,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -144,7 +148,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         bk_release_convertor = BkReleaseConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
         )
         self._converted_bk_releases = bk_release_convertor.convert()

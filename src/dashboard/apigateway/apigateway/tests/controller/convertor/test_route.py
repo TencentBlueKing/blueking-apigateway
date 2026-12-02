@@ -21,6 +21,7 @@ import json
 import pytest
 
 from apigateway.apps.data_plane.constants import DataPlaneApisixVersionEnum
+from apigateway.controller.constants import DELETE_PUBLISH_ID
 from apigateway.controller.convertor import RouteConvertor
 from apigateway.controller.convertor.constants import (
     LABEL_KEY_APISIX_VERSION,
@@ -164,7 +165,7 @@ class TestRouteConvertor:
         convertor = RouteConvertor(
             release_data=mock_release_data,
             backend_service_mapping=backend_service_mapping,
-            publish_id=None,
+            publish_id=DELETE_PUBLISH_ID,
             apisix_version=APISIX_VERSION_3_13,
             revoke_flag=True,
         )

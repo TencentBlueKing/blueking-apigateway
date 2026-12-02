@@ -235,6 +235,15 @@ class TestGatewayApisixResourceConvertor:
         assert route_payload["methods"] == ["POST"]
         assert "bk-proxy-rewrite" not in route_payload["plugins"]
 
+    def test_transform_requires_publish_id_before_converting_resources(self, mock_release, mocker):
+        transform = GatewayApisixResourceTransformer(mock_release, APISIX_VERSION_3_13)
+        convert = mocker.patch("apigateway.controller.transformer.ServiceConvertor")
+
+        with pytest.raises(ValueError, match="publish_id is required"):
+            transform.transform()
+
+        convert.assert_not_called()
+
     def test_initialization_requires_apisix_version(self, mock_release):
         """Gateway transformer should get apisix_version from data_plane callers."""
         with pytest.raises(TypeError):
