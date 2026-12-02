@@ -46,7 +46,7 @@ def get_resource_schema(resource_version_id: int, resource_id: int) -> dict:
     resources_version_schema = OpenAPIResourceSchemaVersion.objects.filter(
         resource_version_id=resource_version_id
     ).first()
-    if resources_version_schema is None:
+    if resources_version_schema is None or resources_version_schema.schema is None:
         return {}
 
     # 筛选资源数据
@@ -71,7 +71,7 @@ def get_resource_id_to_schema_by_resource_version(resource_version_id: int) -> d
     resources_version_schema = OpenAPIResourceSchemaVersion.objects.filter(
         resource_version_id=resource_version_id
     ).first()
-    if resources_version_schema is None:
+    if resources_version_schema is None or resources_version_schema.schema is None:
         return {}
 
     return {schema_info["resource_id"]: schema_info["schema"] for schema_info in resources_version_schema.schema}

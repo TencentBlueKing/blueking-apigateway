@@ -251,6 +251,13 @@ class TestResourceVersionHandler:
         result = ResourceVersionHandler.get_latest_version_by_gateway(fake_gateway.id)
         assert result == resource_version_3.version
 
+    def test_standard_resource_name_to_schema_ignores_null_schema(self, fake_resource_version):
+        G(OpenAPIResourceSchemaVersion, resource_version=fake_resource_version, schema=None)
+        assert (
+            ResourceVersionHandler.get_standard_resource_name_to_schema_by_resource_version(fake_resource_version.id)
+            == {}
+        )
+
     def test_get_standard_resource_name_to_schema_by_resource_version(self, fake_resource_version):
         fake_resource_version.data = [
             {"id": 1, "name": "legacy-resource"},

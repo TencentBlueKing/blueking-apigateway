@@ -33,7 +33,10 @@ from apigateway.service.resource_version import (
 )
 
 
-def test_get_resource_schema_returns_empty_without_schema(fake_resource_version):
+@pytest.mark.parametrize("has_row", [False, True])
+def test_get_resource_schema_returns_empty_without_schema(fake_resource_version, has_row):
+    if has_row:
+        G(OpenAPIResourceSchemaVersion, resource_version=fake_resource_version, schema=None)
     assert get_resource_schema(fake_resource_version.id, resource_id=1) == {}
 
 
@@ -58,7 +61,10 @@ def test_get_resource_schema_returns_matching_schema(fake_resource_version):
     }
 
 
-def test_get_resource_id_to_schema_by_resource_version_returns_empty_without_schema(fake_resource_version):
+@pytest.mark.parametrize("has_row", [False, True])
+def test_get_resource_id_to_schema_by_resource_version_returns_empty_without_schema(fake_resource_version, has_row):
+    if has_row:
+        G(OpenAPIResourceSchemaVersion, resource_version=fake_resource_version, schema=None)
     assert get_resource_id_to_schema_by_resource_version(fake_resource_version.id) == {}
 
 
