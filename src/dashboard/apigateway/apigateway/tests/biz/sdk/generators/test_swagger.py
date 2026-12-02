@@ -18,7 +18,9 @@
 import ast
 
 import pytest
+from bkapi_client_generator import GenerateFailed
 
+from apigateway.biz.sdk.exceptions import GenerateError
 from apigateway.biz.sdk.generators import PythonTemplateGenerator
 
 
@@ -52,3 +54,13 @@ def test_python_generator_uses_safe_setup_py_description(
     description_arg = next(keyword for keyword in setup_call.keywords if keyword.arg == "description")
     assert isinstance(description_arg.value, ast.Constant)
     assert description_arg.value.value == "an SDK for demo-gateway on bk-apigateway"
+
+
+def test_python_generator_preserves_dependency_error(public_api_resources, output_dir, python_generator, mocker):
+    failure = GenerateFailed("template does not exist")
+    mocker.patch("apigateway.biz.sdk.generators.openapi.generate_client", side_effect=failure)
+
+    with pytest.raises(GenerateError, match="template does not exist") as exc_info:
+        python_generator.generate(output_dir, public_api_resources)
+
+    assert exc_info.value.__cause__ is failure
