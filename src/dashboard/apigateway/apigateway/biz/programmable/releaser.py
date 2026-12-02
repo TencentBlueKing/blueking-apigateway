@@ -159,19 +159,23 @@ class ProgrammableGatewayReleaser:
         gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials | None
     ) -> Dict[str, Any]:
         """查询 paas 的 deploy 结果"""
+        deploy_id = deploy_history.deploy_id
+        if not deploy_id:
+            return {}
+
         # 查询 paas 部署结果
         is_offline = deploy_history.source != PublishSourceEnum.VERSION_PUBLISH.value
         if not is_offline:
             return get_paas_deployment_result(
                 app_code=gateway.name,
                 module="default",
-                deploy_id=deploy_history.deploy_id,
+                deploy_id=deploy_id,
                 user_credentials=user_credentials,
             )
         return get_paas_offline_result(
             app_code=gateway.name,
             module="default",
-            deploy_id=deploy_history.deploy_id,
+            deploy_id=deploy_id,
             user_credentials=user_credentials,
         )
 
