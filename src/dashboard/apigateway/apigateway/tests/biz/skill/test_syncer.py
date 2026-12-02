@@ -101,7 +101,7 @@ class TestSyncPlatformSkills:
         assert results[0].warnings == []
         metadata = SkillMetadata.objects.get(type=SkillTypeEnum.PLATFORM.value, gateway=None, name=JOB_PLAN)
         assert results[0].metadata_id == metadata.id
-        body = metadata.current_version.artifact["SKILL.md"]
+        body = require_value(metadata.current_version).artifact["SKILL.md"]
         assert body.startswith("# 执行作业方案并收集日志")
         assert "execute_job_plan" in body
 

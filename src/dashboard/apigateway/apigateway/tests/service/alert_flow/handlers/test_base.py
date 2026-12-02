@@ -31,8 +31,8 @@ pytestmark = [pytest.mark.django_db]
 class TestAlarmRecordCreator:
     def test_do(self, mocker, faker, mock_event):
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
-        assert require_value(result).alarm_record_id != 0
+        result = require_value(record_creator._do(mock_event))
+        assert result.alarm_record_id != 0
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == mock_event.event_dimensions["app_code"]
         assert record.resource_id == mock_event.event_dimensions["resource_id"]
@@ -43,7 +43,7 @@ class TestAlarmRecordCreator:
         mock_event.event_dimensions["app_code"] = None
 
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
+        result = require_value(record_creator._do(mock_event))
 
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == ""

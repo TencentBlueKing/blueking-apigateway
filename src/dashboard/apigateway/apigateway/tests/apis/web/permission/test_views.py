@@ -34,6 +34,7 @@ from apigateway.tests.utils.testing import (
     dummy_time,
     get_response_json,
     load_required_json,
+    require_value,
 )
 from apigateway.utils.time import now_datetime
 
@@ -344,7 +345,7 @@ class TestAppPermissionDeleteApi:
             assert audit.username == "admin"
             assert audit.op_object_group == str(fake_gateway.id)
             assert load_required_json(audit.data_before)["bk_app_code"] == "selected-app"
-            assert load_required_json(audit.data_before)["id"] == int(audit.op_object_id)
+            assert load_required_json(audit.data_before)["id"] == int(require_value(audit.op_object_id))
             assert load_required_json(audit.data_after) == {}
 
     @pytest.mark.django_db(transaction=True)
@@ -543,13 +544,13 @@ class TestAppResourcePermissionBatchViewSet(TestCase):
             result = get_response_json(response)
             self.assertEqual(response.status_code, 201, result)
 
-            perm_record = models.AppResourcePermission.objects.filter(
+            perm_record = models.AppResourcePermission.objects.get(
                 gateway=self.gateway,
                 id=test["params"]["ids"][0],
-            ).first()
+            )
             self.assertTrue(
                 (180 + 180) * 24 * 3600 - 10
-                < (perm_record.expires - now_datetime()).total_seconds()
+                < (require_value(perm_record.expires) - now_datetime()).total_seconds()
                 < (180 + 180) * 24 * 3600
             )
             self.assertEqual(perm_record.handled_by, "admin")
@@ -631,13 +632,13 @@ class TestAppGatewayPermissionBatchViewSet(TestCase):
             self.assertEqual(response.status_code, 201, result)
 
             permission_model = models.AppGatewayPermission
-            perm_record = permission_model.objects.filter(
+            perm_record = permission_model.objects.get(
                 gateway=self.gateway,
                 id=test["params"]["ids"][0],
-            ).first()
+            )
             self.assertTrue(
                 (180 + 180) * 24 * 3600 - 10
-                < (perm_record.expires - now_datetime()).total_seconds()
+                < (require_value(perm_record.expires) - now_datetime()).total_seconds()
                 < (180 + 180) * 24 * 3600
             )
             self.assertEqual(perm_record.handled_by, "admin")

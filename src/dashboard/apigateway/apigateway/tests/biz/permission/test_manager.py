@@ -501,7 +501,7 @@ class TestResourcePermissionDimensionManager:
         )
         result, reason = manager.allow_apply_permission(fake_gateway.id, target_app_code, [resource.id])
         assert result is False
-        assert resource.name in require_value(reason)
+        assert require_value(resource.name) in require_value(reason)
 
         AppPermissionApplyStatus.objects.filter(gateway=fake_gateway, bk_app_code=target_app_code).delete()
 
@@ -519,7 +519,7 @@ class TestResourcePermissionDimensionManager:
         )
         result, reason = manager.allow_apply_permission(fake_gateway.id, target_app_code, [resource.id])
         assert result is False
-        assert resource.name in require_value(reason)
+        assert require_value(resource.name) in require_value(reason)
 
         # 已拥有权限，权限将过期
         mocker.patch(

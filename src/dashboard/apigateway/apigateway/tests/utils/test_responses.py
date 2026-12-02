@@ -36,15 +36,15 @@ class TestDownloadableResponse:
     def test_str_content_encoded_once(self, charset, expected):
         response = DownloadableResponse("a,中文\r\n1,2\r\n", filename="test.csv", charset=charset)
 
-        assert b"".join(response.streaming_content) == expected
+        assert b"".join(response) == expected
 
     def test_bytes_content(self):
         response = DownloadableResponse(b"a,b\n", filename="test.yaml")
 
-        assert b"".join(response.streaming_content) == b"a,b\n"
+        assert b"".join(response) == b"a,b\n"
 
     def test_file_content(self):
         response = DownloadableResponse(io.BytesIO(b"zip-data"), filename="test.zip")
 
-        assert b"".join(response.streaming_content) == b"zip-data"
+        assert b"".join(response) == b"zip-data"
         assert response["Content-Disposition"] == 'attachment;filename="test.zip"'

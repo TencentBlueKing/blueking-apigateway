@@ -593,7 +593,7 @@ class TestResourceRetrieveUpdateDestroyApi:
             "path": "/echo/",
             "label_ids": [],
             "backend": {
-                "id": backend.id,
+                "id": require_value(backend).id,
                 "config": {
                     "method": "GET",
                     "path": "/echo/",
@@ -619,7 +619,7 @@ class TestResourceRetrieveUpdateDestroyApi:
         assert resp.status_code == 204
 
         proxy = Proxy.objects.get(resource=fake_resource)
-        assert proxy.backend_id == require_value(backend).id
+        assert proxy.backend_id == backend.id
 
         auth_config = ResourceAuthContext().get_config(fake_resource.id)
         assert auth_config == {

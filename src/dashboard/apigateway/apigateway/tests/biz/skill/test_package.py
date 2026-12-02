@@ -40,6 +40,7 @@ from apigateway.biz.skill.package import (
 from apigateway.biz.skill.writer import save_skill_version
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import set_version
+from apigateway.tests.utils.testing import require_value
 
 BODY = "# 执行作业方案\n\n## 输入\n\n正文\n"
 
@@ -248,7 +249,7 @@ class TestRenderDeclarationYaml:
         first = render_declaration_yaml(gateway_metadata, gateway_metadata.current_version)
         metadata = SkillMetadata.objects.get(id=gateway_metadata.id)
 
-        assert render_declaration_yaml(metadata, metadata.current_version) == first
+        assert render_declaration_yaml(metadata, require_value(metadata.current_version)) == first
 
 
 @pytest.mark.django_db
@@ -280,7 +281,9 @@ class TestBuildSkillPackageZip:
             gateway_metadata, gateway_metadata.current_version, with_declaration=with_declaration
         )
         metadata = SkillMetadata.objects.get(id=gateway_metadata.id)
-        second = build_skill_package_zip(metadata, metadata.current_version, with_declaration=with_declaration)
+        second = build_skill_package_zip(
+            metadata, require_value(metadata.current_version), with_declaration=with_declaration
+        )
 
         assert hashlib.sha256(first).hexdigest() == hashlib.sha256(second).hexdigest()
 
