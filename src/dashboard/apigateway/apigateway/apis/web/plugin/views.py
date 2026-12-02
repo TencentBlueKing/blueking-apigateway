@@ -355,7 +355,7 @@ class PluginConfigRetrieveUpdateDestroyApi(
         except Exception:  # pylint: disable=broad-except
             return True
 
-        return input_yaml != current_yaml or input_data["type_id"].id != instance.type.id
+        return input_yaml != current_yaml or input_data["type_id"].id != instance.type_id
 
     def get_queryset(self):
         return PluginConfig.objects.prefetch_related("type").filter(

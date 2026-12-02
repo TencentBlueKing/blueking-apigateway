@@ -43,7 +43,7 @@ class PluginSynchronizer:
 
         remaining_key_to_binding: Dict[str, PluginBinding] = {
             # key 中添加 scope_type，为方便定位问题，scope_id + type_code 本身为唯一
-            f"{scope_type.value}:{binding.scope_id}:{binding.config.type.code}": binding
+            f"{scope_type.value}:{binding.scope_id}:{binding.get_type()}": binding
             for binding in PluginBinding.objects.filter(
                 gateway_id=gateway_id,
                 scope_type=scope_type.value,
@@ -63,7 +63,7 @@ class PluginSynchronizer:
                     # remaining_bindings 中去除已绑定的插件，剩余的即为待删除的插件绑定
                     existing_binding = remaining_key_to_binding.pop(key)
 
-                    plugin_config_obj = existing_binding.config
+                    plugin_config_obj = existing_binding.require_config()
                     plugin_config_obj.config = plugin_config_data.yaml.encode().decode("unicode_escape")
                     plugin_config_obj.updated_by = username
                     plugin_config_obj.updated_time = now

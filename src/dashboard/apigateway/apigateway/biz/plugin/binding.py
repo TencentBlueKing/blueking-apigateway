@@ -27,7 +27,7 @@ class PluginBindingHandler:
     @staticmethod
     def delete_by_bindings(gateway_id: int, bindings: List[PluginBinding]):
         plugin_binding_ids = [binding.id for binding in bindings]
-        plugin_config_ids = [binding.config.id for binding in bindings]
+        plugin_config_ids = [binding.config_id for binding in bindings if binding.config_id is not None]
 
         PluginBinding.objects.filter(gateway_id=gateway_id, id__in=plugin_binding_ids).delete()
         PluginConfig.objects.filter(gateway_id=gateway_id, id__in=plugin_config_ids).delete()

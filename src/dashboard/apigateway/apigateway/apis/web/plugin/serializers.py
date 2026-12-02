@@ -138,8 +138,9 @@ class PluginConfigBaseSLZ(serializers.ModelSerializer):
 
         validator = PluginConfigYamlValidator()
         try:
-            schema = plugin.type and plugin.type.schema and plugin.type.schema.schema
-            validator.validate(plugin.type.code, validated_data["yaml"], schema)
+            plugin_type = plugin.require_type()
+            schema = plugin_type.schema.schema if plugin_type.schema is not None else None
+            validator.validate(plugin_type.code, validated_data["yaml"], schema)
         except Exception as err:  # pylint: disable=broad-except
             raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: f"{err}"})
 
