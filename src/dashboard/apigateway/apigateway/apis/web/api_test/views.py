@@ -19,7 +19,7 @@
 import json
 import logging
 from html import escape as html_escape
-from typing import Any, Dict
+from typing import Dict
 
 import requests
 from django.conf import settings
@@ -188,7 +188,7 @@ class APITestApi(generics.CreateAPIView):
             data=response_data_dict,
         )
 
-    def _get_response_data(self, response, headers_without_sensitive=Dict[str, Any], verify=False):
+    def _get_response_data(self, response, headers_without_sensitive, verify=False):
         # 去掉 curl 字符串的换行
         original_curl = to_curl(
             response.request,
