@@ -69,7 +69,8 @@ def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider)
         details = "; ".join(f"{item.gateway}.{item.resource}@{item.stage}: {item.reason}" for item in missing)
         raise SkillRenderError(_("资源不可编排，不能渲染：{details}").format(details=details))
 
-    context = _SkillBodyContext(declaration, resources).build()  # type: ignore[arg-type]
+    available_resources = {key: resource for key, resource in resources.items() if resource is not None}
+    context = _SkillBodyContext(declaration, available_resources).build()
     body = _get_template().render(**context)
 
     result = RenderResult(body=body)

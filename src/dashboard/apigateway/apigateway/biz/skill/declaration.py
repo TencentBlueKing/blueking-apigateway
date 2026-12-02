@@ -26,7 +26,7 @@
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Annotated, Any, Dict, List, Optional, Tuple, Union
 
 import yaml
 from django.utils.translation import gettext as _
@@ -59,6 +59,9 @@ from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
 from .constants import SKILL_NAME_PATTERN
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
+
+if TYPE_CHECKING:
+    from pydantic_core import ErrorDetails
 
 _ERROR_MESSAGES = {
     "extra_forbidden": gettext_lazy("未知字段"),
@@ -578,7 +581,7 @@ def parse_declaration(data: Union[str, Dict[str, Any]]) -> SkillDeclaration:
         raise SkillDeclarationError([_to_field_error(item) for item in err.errors()]) from None
 
 
-def _to_field_error(error: Dict[str, Any]) -> DeclarationFieldError:
+def _to_field_error(error: ErrorDetails) -> DeclarationFieldError:
     """pydantic 的一条错误 -> DeclarationFieldError；自定义校验取 ValueError 原文，内置错误按 _ERROR_MESSAGES 翻译
 
     例如：

@@ -173,8 +173,9 @@ def publish_gateway_skill(
     validation = _validate(gateway, fileobj, form=form, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
+    assert validation.declaration is not None
     return save_skill_version(
-        validation.declaration,  # type: ignore[arg-type]
+        validation.declaration,
         validation.body,
         skill_type=SkillTypeEnum.GATEWAY.value,
         gateway=gateway,
