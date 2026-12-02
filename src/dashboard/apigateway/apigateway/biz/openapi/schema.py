@@ -20,7 +20,7 @@ from functools import partial
 from html import escape as html_escape
 from importlib.resources import as_file, files
 from os import path
-from typing import TYPE_CHECKING, Any, Dict, Hashable, Iterator, List, Mapping, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple, cast
 
 from jsonschema.validators import Draft4Validator, Draft202012Validator
 from jsonschema_path.readers import FilePathReader
@@ -37,9 +37,10 @@ from openapi_spec_validator.validation.exceptions import DuplicateOperationIDErr
 from openapi_spec_validator.validation.keywords import OperationValidator
 
 if TYPE_CHECKING:
+    from jsonschema.exceptions import ValidationError
     from jsonschema_path import SchemaPath
+    from openapi_spec_validator.validation.keywords import KeywordValidator
     from openapi_spec_validator.versions.datatypes import SpecVersion
-    from prance import ValidationError
 
 openapi_validator_mapping: Mapping[SpecVersion, SpecValidatorProxy] = {
     versions.OPENAPIV2: openapi_v2_spec_validator,
@@ -63,9 +64,10 @@ class ApigwOperationValidator(OperationValidator):
         assert self.operation_ids_registry is not None
 
         operation_id = (operation / "operationId").read_value() if "operationId" in operation else None
-        if operation_id is not None and operation_id in self.operation_ids_registry:
-            yield DuplicateOperationIDError(f"Operation ID '{operation_id}' for '{name}' in '{url}' is not unique")
-        self.operation_ids_registry.append(operation_id)
+        if operation_id is not None:
+            if operation_id in self.operation_ids_registry:
+                yield DuplicateOperationIDError(f"Operation ID '{operation_id}' for '{name}' in '{url}' is not unique")
+            self.operation_ids_registry.append(operation_id)
 
         if "responses" in operation:
             responses = operation / "responses"
@@ -78,7 +80,7 @@ class ApigwOperationValidator(OperationValidator):
         return
 
 
-def _load_open_schema_for_apigw(version: str) -> Tuple[Mapping[Hashable, Any], str]:
+def _load_open_schema_for_apigw(version: str) -> Tuple[Mapping[str, Any], str]:
     """
     根据不同版本加载不同版本的 schema
     """
@@ -89,7 +91,7 @@ def _load_open_schema_for_apigw(version: str) -> Tuple[Mapping[Hashable, Any], s
     return FilePathReader(schema_path_full).read()
 
 
-def _get_apigw_schema_content(spec_version: SpecVersion) -> Mapping[Hashable, Any]:
+def _get_apigw_schema_content(spec_version: SpecVersion) -> Mapping[str, Any]:
     """
     加载不同版本 schema 内容
     """
@@ -110,7 +112,8 @@ def init_validator_schema():
             )
         else:
             SPEC2VALIDATOR[spec_version].schema_validator = Proxy(partial(Draft4Validator, get_apigw_schema_content))
-        SPEC2VALIDATOR[spec_version].keyword_validators["operation"] = ApigwOperationValidator
+        keyword_validators = cast("dict[str, type[KeywordValidator]]", SPEC2VALIDATOR[spec_version].keyword_validators)
+        keyword_validators["operation"] = ApigwOperationValidator
 
 
 def convert_openapi2_formdata_to_openapi(
@@ -350,13 +353,13 @@ def convert_responses(v3_responses):
 class SchemaValidateErr:
     """验证schema错误的类"""
 
-    def __init__(self, message: str, json_path: str, absolute_path: List[str]):
+    def __init__(self, message: str, json_path: str, absolute_path: Sequence[str | int]):
         """初始化新的SchemaValidationError对象。
 
         参数:
             message (str): 错误描述。
             json_path (str): 指示错误位置的JSON路径表达式。
-            absolute_path (List[str]): 错误的绝对路径列表。
+            absolute_path (Sequence[str | int]): 错误的绝对路径列表。
         """
         self.message = html_escape(message)
         self.json_path = html_escape(json_path)

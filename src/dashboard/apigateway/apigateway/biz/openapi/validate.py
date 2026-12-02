@@ -358,7 +358,7 @@ class ResourceImportValidator:
         for name in conflict_names:
             validate_err = SchemaValidateErr(
                 _("当前配置数据的标签存在大小写冲突：【{import_label_names}】，请使用统一的命名格式。").format(
-                    import_label_names="，".join(label_name_map.get(name))
+                    import_label_names="，".join(label_name_map[name])
                 ),
                 "$.paths.*.tags",
                 absolute_path=[],
