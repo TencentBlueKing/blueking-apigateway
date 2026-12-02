@@ -26,6 +26,7 @@ from apigateway.core.constants import (
     GatewayStatusEnum,
     PublishEventNameTypeEnum,
     PublishEventStatusEnum,
+    ReleaseHistoryStatusEnum,
     ResourceKindEnum,
 )
 
@@ -174,6 +175,15 @@ class TestPublishEvent:
     def test_is_running(self, name, status, expected):
         gateway = G(models.PublishEvent, name=name, status=status)
         assert gateway.is_running == expected
+
+
+    @pytest.mark.parametrize("status", [PublishEventStatusEnum.DOING.value, PublishEventStatusEnum.SUCCESS.value])
+    def test_running_event_without_creation_time_remains_running(self, status):
+        event = models.PublishEvent(
+            name=PublishEventNameTypeEnum.VALIDATE_CONFIGURATION.value, status=status, created_time=None
+        )
+
+        assert event.get_release_history_status() == ReleaseHistoryStatusEnum.DOING.value
 
 
 class TestProxySnapshot:

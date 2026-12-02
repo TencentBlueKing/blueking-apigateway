@@ -27,8 +27,14 @@ from django_dynamic_fixture import G
 
 from apigateway.apis.web.release import serializers
 from apigateway.apis.web.release.serializers import ReleaseHistoryEventRetrieveOutputSLZ, ReleaseHistoryOutputSLZ
+from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.biz.release import ReleaseHandler
-from apigateway.core.constants import PublishEventNameTypeEnum, PublishEventStatusEnum, PublishEventStatusTypeEnum
+from apigateway.core.constants import (
+    PublishEventNameTypeEnum,
+    PublishEventStatusEnum,
+    PublishEventStatusTypeEnum,
+    ReleaseHistoryStatusEnum,
+)
 from apigateway.core.models import Gateway, PublishEvent, ReleaseHistory, ResourceVersion, Stage
 from apigateway.tests.utils.testing import create_gateway, create_request, dummy_time, require_value
 
@@ -264,3 +270,10 @@ def test_history_without_events_expires(fake_release_history, mocker, age_second
     fake_release_history.created_time = now - datetime.timedelta(seconds=age_seconds)
     slz = ReleaseHistoryOutputSLZ(fake_release_history, context={"release_history_events_map": {}})
     assert slz.data["status"] == expected
+
+
+def test_deploy_history_without_creation_time_is_not_timed_out():
+    deploy = ProgrammableGatewayDeployHistory(created_time=None)
+    serializer = serializers.DeployHistoryOutputSLZ(context={"release_history_events_map": {}})
+
+    assert serializer.get_status(deploy) == ReleaseHistoryStatusEnum.DOING.value

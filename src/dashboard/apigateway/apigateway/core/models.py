@@ -807,15 +807,17 @@ class PublishEvent(TimestampedModelMixin, OperatorModelMixin):
     def get_release_history_status(self):
         """通过 end event 来返回 release_history 状态"""
         # 如果状态是 Doing 并且该状态已经过去了 10min，这种也认失败
-        now = datetime.now().timestamp()
-        if self.status == PublishEventStatusEnum.DOING.value and now - self.created_time.timestamp() > 600:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+        if self.created_time is not None:
+            age = datetime.now().timestamp() - self.created_time.timestamp()
+            if self.status == PublishEventStatusEnum.DOING.value and age > 600:
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
-        # 如果是成功但不是最后一个节点并且该状态已经过去了 10min，这种也认失败
-        if (
-            self.status == PublishEventStatusEnum.SUCCESS.value and not self.is_last
-        ) and now - self.created_time.timestamp() > EVENT_FAIL_INTERVAL_TIME:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+            if (
+                self.status == PublishEventStatusEnum.SUCCESS.value
+                and not self.is_last
+                and age > EVENT_FAIL_INTERVAL_TIME
+            ):
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
         # 如果还在执行中
         if self.is_running:

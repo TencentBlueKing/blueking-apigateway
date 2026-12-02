@@ -230,7 +230,7 @@ class DeployHistoryOutputSLZ(serializers.Serializer):
         # 还在paas那边还没到网关发布阶段
         now = datetime.now().timestamp()
         # todo: 这里最好是返回paas状态
-        if now - obj.created_time.timestamp() > 300:
+        if obj.created_time is not None and now - obj.created_time.timestamp() > 300:
             return ReleaseHistoryStatusEnum.FAILURE.value
 
         return ReleaseHistoryStatusEnum.DOING.value
