@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import NotRequired, TypedDict
 from unittest import mock
 
 import pytest
@@ -53,9 +54,21 @@ class TestUtilsTime:
         assert result == expected
 
 
+class _TimeRangeArgs(TypedDict, total=False):
+    time_start: int
+    time_end: int
+    time_range: int
+
+
+class _TimeRangeCase(TypedDict):
+    data: _TimeRangeArgs
+    expected: tuple[int, int]
+    mock_now_timestamp: NotRequired[int]
+
+
 class TestSmartTimeRange(TestCase):
     def test_get_head_and_tail(self):
-        data = [
+        data: list[_TimeRangeCase] = [
             {
                 "data": {
                     "time_start": 1572960000,
@@ -86,18 +99,8 @@ class TestSmartTimeRange(TestCase):
                 self.assertEqual(smart_time_range.get_head_and_tail(), test["expected"])
 
     def test_get_interval(self):
-        data = [
-            {
-                "data": {
-                    "time_start": 1572960000,
-                    "time_end": 1572990000,
-                },
-                "expected": "10m",
-            },
-        ]
-        for test in data:
-            smart_time_range = time.SmartTimeRange(**test["data"])
-            self.assertEqual(smart_time_range.get_interval(), test["expected"])
+        smart_time_range = time.SmartTimeRange(time_start=1572960000, time_end=1572990000)
+        self.assertEqual(smart_time_range.get_interval(), "10m")
 
 
 class TestMetricsSmartTimeRange:

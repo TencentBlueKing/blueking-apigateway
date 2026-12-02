@@ -53,5 +53,7 @@ def test_different_gateways_or_stages_do_not_contend(other_gateway_id, other_sta
     client = fakeredis.FakeRedis()
     mocker.patch("apigateway.utils.redis_utils.get_default_redis_client", return_value=client)
     with stage_publish_lock(12, 34), stage_publish_lock(other_gateway_id, other_stage_id):
-        assert len(client.keys("lock_*")) == 2
+        keys = client.keys("lock_*")
+        assert isinstance(keys, list)
+        assert len(keys) == 2
     assert not client.keys("lock_*")

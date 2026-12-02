@@ -60,35 +60,35 @@ class TestMCPServerPromptHandler:
 
     def test_fetch_remote_prompts_by_ids(self):
         mock_prompts = [
-            {"id": "prompt_001", "name": "Prompt 1"},
-            {"id": "prompt_002", "name": "Prompt 2"},
+            {"id": 1, "name": "Prompt 1"},
+            {"id": 2, "name": "Prompt 2"},
         ]
 
         with patch("apigateway.components.bkaidev.fetch_prompts_by_ids", return_value=mock_prompts) as mock_fetch:
-            result = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids=["prompt_001", "prompt_002"])
+            result = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids=[1, 2])
 
-            mock_fetch.assert_called_once_with(prompt_ids=["prompt_001", "prompt_002"])
+            mock_fetch.assert_called_once_with(prompt_ids=[1, 2])
             assert result == mock_prompts
 
     def test_fetch_remote_prompts_by_ids_empty(self):
         with patch("apigateway.components.bkaidev.fetch_prompts_by_ids", return_value=[]) as mock_fetch:
-            result = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids=["prompt_001"])
+            result = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids=[1])
 
-            mock_fetch.assert_called_once_with(prompt_ids=["prompt_001"])
+            mock_fetch.assert_called_once_with(prompt_ids=[1])
             assert result == []
 
     # ========== fetch_remote_prompts_updated_time 测试 ==========
 
     def test_fetch_remote_prompts_updated_time(self):
         mock_result = {
-            "prompt_001": "2025-12-15T10:00:00Z",
-            "prompt_002": "2025-12-14T15:30:00Z",
+            1: "2025-12-15T10:00:00Z",
+            2: "2025-12-14T15:30:00Z",
         }
 
         with patch("apigateway.components.bkaidev.fetch_prompts_updated_time", return_value=mock_result) as mock_fetch:
-            result = MCPServerPromptHandler.fetch_remote_prompts_updated_time(prompt_ids=["prompt_001", "prompt_002"])
+            result = MCPServerPromptHandler.fetch_remote_prompts_updated_time(prompt_ids=[1, 2])
 
-            mock_fetch.assert_called_once_with(prompt_ids=["prompt_001", "prompt_002"])
+            mock_fetch.assert_called_once_with(prompt_ids=[1, 2])
             assert result == mock_result
 
     # ========== get_all_mcp_servers_with_prompts 测试 ==========

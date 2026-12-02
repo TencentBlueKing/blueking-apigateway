@@ -17,7 +17,7 @@
 #
 
 from ddf import G
-from django.utils.encoding import smart_bytes
+from django.utils.encoding import force_bytes
 
 from apigateway.core.models import JWT, Gateway
 from apigateway.service.gateway_jwt import GatewayJWTHandler
@@ -38,7 +38,7 @@ class TestGatewayJWTHandler:
         gateway = G(Gateway)
         jwt = G(JWT, gateway=gateway, private_key=faker.pystr(), public_key=faker.pystr())
 
-        GatewayJWTHandler.update_jwt_key(gateway, "test", "test")
+        GatewayJWTHandler.update_jwt_key(gateway, b"test", b"test")
         jwt = JWT.objects.get(gateway=gateway)
 
         crypto = get_crypto()
@@ -48,7 +48,7 @@ class TestGatewayJWTHandler:
     def test_get_private_key(self):
         gateway = G(Gateway)
         G(JWT, gateway=gateway)
-        GatewayJWTHandler.update_jwt_key(gateway, "test", "test")
+        GatewayJWTHandler.update_jwt_key(gateway, b"test", b"test")
         assert GatewayJWTHandler.get_private_key(gateway.id) == "test"
 
     def test_is_jwt_key_changed(self, faker):
@@ -57,13 +57,13 @@ class TestGatewayJWTHandler:
 
         assert GatewayJWTHandler.is_jwt_key_changed(
             gateway,
-            smart_bytes(faker.pystr()),
-            smart_bytes(faker.pystr()),
+            force_bytes(faker.pystr()),
+            force_bytes(faker.pystr()),
         )
 
         crypto = get_crypto()
         assert not GatewayJWTHandler.is_jwt_key_changed(
             gateway,
             crypto.decrypt(jwt.encrypted_private_key),
-            smart_bytes(jwt.public_key),
+            force_bytes(jwt.public_key),
         )

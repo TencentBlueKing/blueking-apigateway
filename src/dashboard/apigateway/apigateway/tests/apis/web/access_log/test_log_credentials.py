@@ -42,6 +42,7 @@ pytestmark = pytest.mark.django_db
 )
 def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_stage, mocker):
     gateway = fake_stage.gateway
+    extended_json: dict[str, str | dict[str, str]] = {"body": '{"bk_token":"fixture-credential"}'}
     source = {
         "request_id": "req",
         "mcp_method": "tools/call",
@@ -55,7 +56,7 @@ def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_
         "response": '{"status_code":200,"response_body":"fixture-credential"}',
         "header": {"AUTHORIZATION": "fixture-credential"},
         "status": 200,
-        "__ext_json": {"body": '{"bk_token":"fixture-credential"}'},
+        "__ext_json": extended_json,
     }
     embedded = json.dumps({"bk_token": "fixture-credential", "id": 1})
     source["body"] = {
@@ -75,7 +76,7 @@ def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_
         source["response_body"] = source["body"]
         source["response"] = json.dumps({"status_code": 200, "request_id": "req", "response_body": source["body"]})
     if entry.startswith("mcp"):
-        source["__ext_json"]["header"] = {"X-API-KEY": "fixture-credential"}
+        extended_json["header"] = {"X-API-KEY": "fixture-credential"}
         source["error"] = 'call tool err (status 400): {"response_body":{"access_token":"fixture-credential"}}'
 
     def execute_search(query):

@@ -17,7 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
-from django.utils.encoding import smart_bytes, smart_str
+from django.utils.encoding import force_bytes, smart_str
 
 from apigateway.utils.crypto import (
     KeyGenerator,
@@ -29,7 +29,7 @@ from apigateway.utils.crypto import (
 
 def test_get_public_key_from_private_key(fake_rsa_private_key, fake_rsa_public_key):
     result = get_public_key_from_private_key(fake_rsa_private_key)
-    assert result.strip() == smart_bytes(fake_rsa_public_key.strip())
+    assert result.strip() == force_bytes(fake_rsa_public_key.strip())
 
 
 def test_get_public_key_from_private_key_error():
@@ -47,11 +47,11 @@ class TestKeyGenerator:
 
 class TestKeyValidator:
     def test_validate_rsa_key(self, fake_rsa_private_key, fake_rsa_public_key):
-        KeyValidator().validate_rsa_key(smart_bytes(fake_rsa_private_key), smart_bytes(fake_rsa_public_key))
+        KeyValidator().validate_rsa_key(force_bytes(fake_rsa_private_key), force_bytes(fake_rsa_public_key))
 
     def test_validate_rsa_key_error(self, fake_rsa_private_key):
         with pytest.raises(RSAKeyValidationError):
-            KeyValidator().validate_rsa_key(smart_bytes(fake_rsa_private_key), smart_bytes("invalid-public-key"))
+            KeyValidator().validate_rsa_key(force_bytes(fake_rsa_private_key), force_bytes("invalid-public-key"))
 
         with pytest.raises(RSAKeyValidationError):
-            KeyValidator().validate_rsa_key(smart_bytes("invalid-private-key"), smart_bytes("invalid-public-key"))
+            KeyValidator().validate_rsa_key(force_bytes("invalid-private-key"), force_bytes("invalid-public-key"))

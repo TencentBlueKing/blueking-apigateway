@@ -143,7 +143,7 @@ class TestFilterConfigSLZ(TestCase):
 
 class _AlarmStrategyRepresentationCase(TypedDict):
     instance: AlarmStrategy
-    gateway_label_ids: list[int]
+    labels: list[APILabel]
     expected: dict[str, object]
 
 
@@ -298,7 +298,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
                     ),
                     _effective_stages="prod,test",
                 ),
-                "gateway_label_ids": [label_1.id, label_2.id],
+                "labels": [label_1, label_2],
                 "expected": {
                     "id": None,
                     "name": "test",
@@ -326,7 +326,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
             }
         ]
         for test in data:
-            test["instance"].api_labels.set(test["gateway_label_ids"])
+            test["instance"].api_labels.set(test["labels"])
             test["expected"]["id"] = test["instance"].id
 
             slz = serializers.AlarmStrategyInputSLZ(instance=test["instance"])
