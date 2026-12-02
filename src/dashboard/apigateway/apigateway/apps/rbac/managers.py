@@ -195,13 +195,10 @@ class GatewayMemberManager(models.Manager):
         role: GatewayRoleEnum,
         operated_by: str,
     ) -> tuple[GatewayMember, str, bool]:
-        member = self._lock_gateway_member(gateway_id, member_id)
+        member = self.lock_gateway_member(gateway_id, member_id)
         previous_role = member.role
         if previous_role == role.value:
             return member, previous_role, False
-
-        if self._is_last_administrator(gateway_id, member):
-            raise error_codes.FAILED_PRECONDITION.format(_("网关至少需要保留一个管理员。"), replace=True)
 
         now = timezone.now()
         member.role = role.value
@@ -213,9 +210,7 @@ class GatewayMemberManager(models.Manager):
 
     @transaction.atomic
     def delete_gateway_member(self, gateway_id: int, member_id: int) -> GatewayMember:
-        member = self._lock_gateway_member(gateway_id, member_id)
-        if self._is_last_administrator(gateway_id, member):
-            raise error_codes.FAILED_PRECONDITION.format(_("网关至少需要保留一个管理员。"), replace=True)
+        member = self.lock_gateway_member(gateway_id, member_id)
 
         self.filter(id=member.id).delete()
         return member
@@ -228,45 +223,21 @@ class GatewayMemberManager(models.Manager):
     ) -> list[GatewayMember]:
         """Delete existing members by username.
 
-        Usernames that are not current members are ignored. The deletion fails when it would
-        leave the gateway without an administrator.
+        Usernames that are not current members are ignored. The caller owns
+        gateway-level constraints and the transaction's gateway lock.
         """
         target_usernames = set(usernames)
         members = self._lock_gateway_members(gateway_id)
         members_to_delete = [member for username, member in members.items() if username in target_usernames]
-
-        deleting_administrator = any(
-            member.role == GatewayRoleEnum.ADMINISTRATOR.value for member in members_to_delete
-        )
-        remaining_administrator = any(
-            member.role == GatewayRoleEnum.ADMINISTRATOR.value and member.username not in target_usernames
-            for member in members.values()
-        )
-        if deleting_administrator and not remaining_administrator:
-            raise error_codes.FAILED_PRECONDITION.format(_("网关至少需要保留一个管理员。"), replace=True)
 
         if members_to_delete:
             self.filter(id__in=[member.id for member in members_to_delete]).delete()
 
         return sorted(members_to_delete, key=lambda member: member.username)
 
-    def _lock_gateway_member(self, gateway_id: int, member_id: int) -> GatewayMember:
-        try:
-            return self.select_for_update().get(gateway_id=gateway_id, id=member_id)
-        except self.model.DoesNotExist:
-            raise error_codes.NOT_FOUND.format(_("网关成员不存在。"), replace=True)
-
-    def _is_last_administrator(self, gateway_id: int, member: GatewayMember) -> bool:
-        if member.role != GatewayRoleEnum.ADMINISTRATOR.value:
-            return False
-        return (
-            not self.filter(
-                gateway_id=gateway_id,
-                role=GatewayRoleEnum.ADMINISTRATOR.value,
-            )
-            .exclude(id=member.id)
-            .exists()
-        )
+    def lock_gateway_member(self, gateway_id: int, member_id: int) -> GatewayMember:
+        """Read one member for writing inside the caller's transaction."""
+        return self.select_for_update().get(gateway_id=gateway_id, id=member_id)
 
     def _lock_gateway_members(self, gateway_id: int) -> dict[str, GatewayMember]:
         # Lock all member rows of the target gateway for write operations.

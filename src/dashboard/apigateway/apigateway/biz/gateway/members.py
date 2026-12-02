@@ -79,6 +79,20 @@ def _administrator_usernames(snapshot: GatewayMemberSnapshot) -> list[str]:
     )
 
 
+def _ensure_administrator_remains(before: GatewayMemberSnapshot, removing_usernames: Iterable[str]) -> None:
+    administrators = set(_administrator_usernames(before))
+    removing = set(removing_usernames)
+    if administrators & removing and not administrators - removing:
+        raise error_codes.FAILED_PRECONDITION.format(_("网关至少需要保留一个管理员。"), replace=True)
+
+
+def _get_locked_gateway_member(gateway_id: int, member_id: int) -> GatewayMember:
+    try:
+        return GatewayMember.objects.lock_gateway_member(gateway_id, member_id)
+    except GatewayMember.DoesNotExist:
+        raise error_codes.NOT_FOUND.format(_("网关成员不存在。"), replace=True)
+
+
 def _remove_excluded_usernames(gateway_id: int, usernames: Iterable[str]) -> list[str]:
     username_list = list(usernames)
     kept = [username for username in username_list if not is_configured_excluded_username(username)]
@@ -232,6 +246,9 @@ def update_gateway_member_role(
     """Update one member role while preserving at least one administrator."""
     locked_gateway = _lock_gateway(gateway)
     before = _get_gateway_member_snapshot(locked_gateway.id)
+    member = _get_locked_gateway_member(locked_gateway.id, member_id)
+    if member.role != role.value and role != GatewayRoleEnum.ADMINISTRATOR:
+        _ensure_administrator_remains(before, [member.username])
     member, previous_role, changed = GatewayMember.objects.update_gateway_member_role(
         locked_gateway.id,
         member_id,
@@ -247,6 +264,8 @@ def delete_gateway_member(gateway: Gateway, member_id: int, operated_by: str) ->
     """Delete one member while preserving at least one administrator."""
     locked_gateway = _lock_gateway(gateway)
     before = _get_gateway_member_snapshot(locked_gateway.id)
+    member = _get_locked_gateway_member(locked_gateway.id, member_id)
+    _ensure_administrator_remains(before, [member.username])
     result = GatewayMember.objects.delete_gateway_member(locked_gateway.id, member_id)
     _sync_external_member_state(locked_gateway, before, operated_by, sync_paas=True)
     return result
@@ -257,7 +276,9 @@ def delete_gateway_members(gateway: Gateway, usernames: Iterable[str], operated_
     """Delete members by username without syncing the result back to PaaS."""
     locked_gateway = _lock_gateway(gateway)
     before = _get_gateway_member_snapshot(locked_gateway.id)
-    result = GatewayMember.objects.delete_gateway_members_by_usernames(locked_gateway.id, usernames)
+    target_usernames = set(usernames)
+    _ensure_administrator_remains(before, target_usernames)
+    result = GatewayMember.objects.delete_gateway_members_by_usernames(locked_gateway.id, target_usernames)
     _sync_external_member_state(locked_gateway, before, operated_by, sync_paas=False)
     return result
 
