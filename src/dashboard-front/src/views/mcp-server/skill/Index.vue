@@ -34,7 +34,7 @@
         unique-select
         value-behavior="need-key"
         :data="searchData"
-        :placeholder="t('搜索 Skill 名称、描述、标签、接口名')"
+        :placeholder="t('搜索 Skill 名称、描述、标签')"
       />
     </div>
     <div class="gateway-skill-content">
@@ -147,7 +147,7 @@ const searchData = computed<ISearchItem[]>(() => [
   {
     name: t('模糊搜索'),
     id: 'keyword',
-    placeholder: t('搜索 Skill 名称、描述、标签、接口名'),
+    placeholder: t('搜索 Skill 名称、描述、标签'),
     children: [],
   },
   {
@@ -322,7 +322,7 @@ const columns = computed<ITableColumn<IGatewaySkillListItem>[]>(() => [
               {{
                 default: () => (
                   <ag-icon
-                    class="flex items-center justify-center w-20px h-20px cursor-pointer rounded-2px hover:bg-#EAEBF0"
+                    class="flex items-center justify-center w-20px h-20px cursor-pointer"
                     name="more-fill"
                     size="16"
                   />

@@ -50,6 +50,73 @@ from apigateway.core.models import Release
 pytestmark = pytest.mark.django_db
 
 
+class TestMCPServerCategoryWrites:
+    @pytest.mark.parametrize("category_input", ["omitted", "empty", "selected"])
+    def test_create_categories(self, fake_gateway, fake_stage, category_input):
+        category = G(MCPServerCategory, is_active=True)
+        data = {
+            "name": "category-create",
+            "description": "Category write test",
+            "stage_id": fake_stage.id,
+            "resource_names": ["resource1"],
+            "tool_names": ["resource1"],
+        }
+        if category_input != "omitted":
+            data["category_ids"] = [category.id] if category_input == "selected" else []
+        slz = MCPServerCreateInputSLZ(
+            data=data,
+            context={
+                "gateway": fake_gateway,
+                "source": CallSourceTypeEnum.Web,
+                "valid_resource_names": {"resource1"},
+                "resource_name_to_schema": {"resource1": {}},
+                "created_by": "admin",
+                "status": MCPServerStatusEnum.ACTIVE.value,
+            },
+        )
+        assert slz.is_valid(), slz.errors
+
+        instance = slz.save()
+
+        expected = {category.id} if category_input == "selected" else set()
+        assert set(instance.categories.values_list("id", flat=True)) == expected
+
+    @pytest.mark.parametrize("category_input", ["omitted", "empty", "selected"])
+    def test_update_categories(self, fake_gateway, fake_stage, category_input):
+        instance = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        previous = G(MCPServerCategory, is_active=False)
+        selected = G(MCPServerCategory, is_active=True)
+        instance.categories.add(previous)
+        data = {"description": "Updated description"}
+        if category_input != "omitted":
+            data["category_ids"] = [selected.id] if category_input == "selected" else []
+        slz = MCPServerUpdateInputSLZ(instance=instance, data=data, partial=True)
+        assert slz.is_valid(), slz.errors
+
+        slz.save()
+
+        expected = {
+            "omitted": {previous.id},
+            "empty": set(),
+            "selected": {selected.id},
+        }[category_input]
+        assert set(instance.categories.values_list("id", flat=True)) == expected
+
+    @pytest.mark.parametrize("slz_class", [MCPServerCreateInputSLZ, MCPServerUpdateInputSLZ])
+    @pytest.mark.parametrize("invalid_category", ["inactive", "missing"])
+    def test_rejects_invalid_category_ids(self, fake_gateway, fake_stage, slz_class, invalid_category):
+        category = G(MCPServerCategory, is_active=False)
+        category_id = category.id
+        if invalid_category == "missing":
+            category.delete()
+        instance = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        slz = slz_class(instance=instance, data={"category_ids": [category_id]}, partial=True)
+
+        assert not slz.is_valid()
+        assert "category_ids" in slz.errors
+        assert not instance.categories.exists()
+
+
 class TestMCPServerCategoryOutputSLZ:
     """测试 MCPServerCategoryOutputSLZ 序列化器的国际化功能"""
 

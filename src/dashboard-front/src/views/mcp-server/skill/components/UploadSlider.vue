@@ -210,14 +210,13 @@
 
         <BkFormItem
           property="version"
-          :required="hasFile"
+          required
         >
           <template #label>
             {{ t('发布版本') }}（{{ t('线上版本') }}：{{ currentVersion || '--' }}）
           </template>
           <BkInput
             v-model="formData.version"
-            :readonly="isEditing && !hasFile"
             :placeholder="t('请输入发布版本号')"
           />
           <div
@@ -225,6 +224,12 @@
             class="skill-form-help"
           >
             {{ t('需大于已有的最高版本 {version}，或与已有版本相同（覆盖）', { version: latestVersion }) }}
+          </div>
+          <div
+            v-else-if="isEditing && !hasFile"
+            class="skill-form-help"
+          >
+            {{ t('未选择文件时仅更新基本信息，版本号不会生效') }}
           </div>
         </BkFormItem>
 
@@ -362,6 +367,8 @@ const fileError = ref('');
 const uploadKey = ref(0);
 const selectedFile = ref<File | null>(null);
 const checkResult = ref<ISkillCheckOutput | null>(null);
+// 预检回填后的表单快照，用于判断用户在回填结果上是否又手动改过基本信息
+const uploadedSnapshot = ref<ISkillForm | null>(null);
 // 提交时后端返回的 errors（如包校验不通过），与预检的 errors 合并展示
 const submitIssues = ref<ISkillValidationMessage[]>([]);
 const formData = ref<ISkillForm>(createEmptyForm());
@@ -452,8 +459,8 @@ const formRules = computed(() => ({
     {
       // required: true 用于覆盖 BkFormItem 内置的「不能为空」提示
       required: true,
-      // 只改基本信息时不产生新版本，版本号被忽略
-      validator: (value: string) => !hasFile.value || !!value?.trim(),
+      // 发布版本默认必填；更新态未选文件时版本号可编辑但不提交，不参与校验（避免阻断只改基本信息）
+      validator: (value: string) => !!value?.trim() || (isEditing.value && !hasFile.value),
       message: t('请输入发布版本号'),
       trigger: 'blur',
     },
@@ -525,6 +532,8 @@ const applyPackage = (pkg: ISkillCheckOutput['package']) => {
     tags: [...(pkg?.tags || [])],
     version: pkg?.version || '',
   };
+  // 快照与响应式表单隔离，避免后续编辑同步修改比对基线
+  uploadedSnapshot.value = cloneDeep(formData.value);
 };
 
 const getMaxVersion = (versions: ISkillVersionItem[]) => versions
@@ -563,6 +572,7 @@ const resetForm = () => {
   checkResult.value = null;
   submitIssues.value = [];
   uploadKey.value += 1;
+  uploadedSnapshot.value = null;
   isEditing.value = false;
   editingSkillId.value = '';
   currentVersion.value = '';
@@ -592,7 +602,7 @@ const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
       display_name_en: skill.display_name_en || '',
       description: skill.description || '',
       tags: [...(skill.tags || [])],
-      // 没选文件时版本号只读，展示线上版本
+      // 没选文件时版本号可编辑但不参与提交，默认回显线上版本
       version,
     };
     loadVersions(skill.skill_id);
@@ -650,8 +660,20 @@ const handleFileUpload = async ({ file }: UploadRequestOptions) => {
       };
     }
     checkResult.value = result;
-    currentVersion.value = result?.existing_skill?.current_version || '';
-    latestVersion.value = result?.existing_skill?.latest_version || '';
+    if (isEditing.value) {
+      // 预检未返回线上信息时保留 loadVersions 的结果，避免把「线上版本」清空
+      if (result?.existing_skill?.current_version) {
+        currentVersion.value = result.existing_skill.current_version;
+      }
+      if (result?.existing_skill?.latest_version) {
+        latestVersion.value = result.existing_skill.latest_version;
+      }
+    }
+    else {
+      // 新建态的版本状态跟随本次预检，避免残留上一个上传包的线上版本
+      currentVersion.value = result?.existing_skill?.current_version || '';
+      latestVersion.value = result?.existing_skill?.latest_version || '';
+    }
     if (result?.package) {
       applyPackage(result.package);
     }
@@ -673,9 +695,8 @@ const handleFileUpload = async ({ file }: UploadRequestOptions) => {
   };
 };
 
-const handleRemoveFile = () => {
-  // 删除文件同样作废在途预检，避免响应回填已被删除的文件信息
-  invalidatePendingRequests();
+// 删除文件只清文件相关状态，基本信息由调用方按场景决定清空还是回退
+const clearFileState = () => {
   selectedFile.value = null;
   fileName.value = '';
   fileSize.value = 0;
@@ -684,9 +705,79 @@ const handleRemoveFile = () => {
   submitIssues.value = [];
   checking.value = false;
   uploadKey.value += 1;
-  if (isEditing.value) {
-    formData.value.version = currentVersion.value;
+  uploadedSnapshot.value = null;
+};
+
+// 只比对上传包回填的基础字段，版本号是新填的，不算「手改基本信息」；口径与 getBasicInfo 提交保持一致
+const pickBasicInfo = (form: ISkillForm) => ({
+  name: form.name.trim(),
+  display_name: form.display_name.trim(),
+  display_name_en: form.display_name_en.trim(),
+  // 描述提交时不做 trim，这里保持一致，避免「只改了尾部空格」被误判成未修改
+  description: form.description,
+  tags: form.tags.map(tag => tag.trim()).filter(Boolean),
+});
+
+// 用户在预检回填之后是否又手动改过基本信息
+const hasManualBasicInfoChanges = () => {
+  if (!uploadedSnapshot.value) {
+    return false;
   }
+  const current = pickBasicInfo(formData.value);
+  const base = pickBasicInfo(uploadedSnapshot.value);
+  return current.name !== base.name
+    || current.display_name !== base.display_name
+    || current.display_name_en !== base.display_name_en
+    || current.description !== base.description
+    || current.tags.length !== base.tags.length
+    || current.tags.some((tag, index) => tag !== base.tags[index]);
+};
+
+const removeFile = () => {
+  // 删除文件同样作废在途预检，避免响应回填已被删除的文件信息
+  invalidatePendingRequests();
+  // 没回填过上传包时，表单里是用户自己填的内容，没有「自动填入」可撤销，只清文件态
+  const hasAppliedPackage = !!uploadedSnapshot.value;
+  clearFileState();
+  if (!hasAppliedPackage) {
+    nextTick(() => formRef.value?.clearValidate?.());
+    return;
+  }
+  if (isEditing.value) {
+    // 更新态：撤销本次上传自动填入的内容，回到打开侧滑时的线上信息
+    const snapshot = initData.value?.formData;
+    formData.value = snapshot ? cloneDeep(snapshot) : createEmptyForm();
+    formData.value.version = currentVersion.value || formData.value.version;
+  }
+  else {
+    // 新建态：基本信息全部来自上传包，文件删除后一并清空
+    formData.value = createEmptyForm();
+  }
+  // 新建态的线上/最高版本也来自上传包，随文件一起清掉，避免残留上一个包的版本信息
+  if (!isEditing.value) {
+    currentVersion.value = '';
+    latestVersion.value = '';
+  }
+  nextTick(() => formRef.value?.clearValidate?.());
+};
+
+const handleRemoveFile = () => {
+  if (!hasManualBasicInfoChanges()) {
+    removeFile();
+    return;
+  }
+  usePopInfoBox({
+    isShow: true,
+    type: 'warning',
+    title: t('确认删除文件？'),
+    subTitle: isEditing.value
+      ? t('删除后，本次上传自动填入的信息及你在其基础上的修改，都会还原为打开侧滑时的内容。')
+      : t('删除后，已从上传包填入的基本信息会被清空。'),
+    confirmText: t('删除'),
+    cancelText: t('取消'),
+    confirmButtonTheme: 'danger',
+    onConfirm: removeFile,
+  });
 };
 
 const getBasicInfo = () => ({

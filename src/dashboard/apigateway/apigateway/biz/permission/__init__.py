@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from .application import apply_web_document_resource_permission, check_app_can_apply_gateway_permission
 from .display import (
     AppPermissionBuilder,
     ResourcePermission,
@@ -41,6 +42,8 @@ __all__ = [
     "ResourcePermission",
     "ResourcePermissionBuilder",
     # functions
+    "apply_web_document_resource_permission",
+    "check_app_can_apply_gateway_permission",
     "build_resource_permission_display",
     # others
 ]

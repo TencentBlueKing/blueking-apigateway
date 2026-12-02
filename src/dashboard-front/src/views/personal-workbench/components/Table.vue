@@ -145,7 +145,7 @@ import { useFeatureFlag } from '@/stores';
 import { usePersonalWorkbench, usePopInfoBox } from '@/hooks';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
-import { DEFAULT_FORM_DATA } from '@/views/personal-workbench/common/constants';
+import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import { getGatewayDisplayName, getGatewayFullName } from '@/utils/gateway-name';
@@ -204,7 +204,7 @@ const approvalSliderConf = ref({
   title: '',
 });
 const approvalSliderDetail = ref<Partial<IPersonalWorkbenchListResponse> | null>(null);
-const filterData = ref<FilterValue | IPersonalWorkbenchFilter>(cloneDeep(DEFAULT_FORM_DATA));
+const filterData = ref<FilterValue | IPersonalWorkbenchFilter>(cloneDeep(getDefaultFormData()));
 const expandableConfig = ref({
   expandColumn: false,
   expandedRowKeys: [] as number[],
@@ -1149,7 +1149,7 @@ const handleClearSelection = () => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = cloneDeep(DEFAULT_FORM_DATA);
+  filterData.value = cloneDeep(getDefaultFormData());
   basicFormRef.value?.handleResetFormData();
   handleClearSelection();
 };

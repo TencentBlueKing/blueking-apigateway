@@ -15,8 +15,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from datetime import timedelta
+
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
+from django.utils import timezone
+from django_dynamic_fixture import G
 from pydantic import ValidationError
 
 from apigateway.apps.rbac.constants import GatewayRoleEnum
@@ -29,11 +33,13 @@ from apigateway.biz.gateway import (
     delete_gateway_member,
     delete_gateway_members,
     replace_gateway_administrators,
+    sync_paas_gateway_administrators,
     update_gateway_member_role,
 )
 from apigateway.biz.gateway import members as gateway_members
 from apigateway.common.error_codes import APIError
 from apigateway.core.constants import GatewayKindEnum
+from apigateway.core.models import Gateway
 
 pytestmark = pytest.mark.django_db
 
@@ -149,6 +155,216 @@ def test_add_gateway_members_rejects_duplicate_usernames(fake_gateway):
 def test_gateway_member_input_rejects_invalid_role():
     with pytest.raises(ValidationError):
         GatewayMemberInput(username="operator", role="invalid")
+
+
+@pytest.mark.parametrize("operation", ["demote", "delete", "batch_delete"])
+def test_member_removal_rejects_last_administrator_before_persistence(settings, fake_gateway, mocker, operation):
+    settings.BK_IAM_V4_ENABLED = True
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
+    GatewayMember.objects.filter(id=member.id).update(expires=timezone.now() - timedelta(days=1))
+    member.refresh_from_db()
+    original_state = (member.role, member.expires, member.updated_by, member.updated_time)
+    apply_iam = mocker.patch("apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam")
+    update_paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    manager_method = {
+        "demote": "update_gateway_member_role",
+        "delete": "delete_gateway_member",
+        "batch_delete": "delete_gateway_members_by_usernames",
+    }[operation]
+    persist = mocker.spy(GatewayMember.objects, manager_method)
+
+    with pytest.raises(APIError) as exc_info:
+        if operation == "demote":
+            update_gateway_member_role(fake_gateway, member.id, GatewayRoleEnum.OPERATOR, "operator-user")
+        elif operation == "delete":
+            delete_gateway_member(fake_gateway, member.id, "operator-user")
+        else:
+            delete_gateway_members(fake_gateway, ["admin", "admin", "missing"], "operator-user")
+
+    assert exc_info.value.code.code_name == "FAILED_PRECONDITION"
+    assert exc_info.value.code.status_code == 400
+    assert str(exc_info.value.code.message) == "网关至少需要保留一个管理员。"
+    persist.assert_not_called()
+    apply_iam.assert_not_called()
+    update_paas.assert_not_called()
+    member.refresh_from_db()
+    assert (member.role, member.expires, member.updated_by, member.updated_time) == original_state
+
+
+def test_batch_delete_rejects_all_administrators_without_deleting_operators(fake_gateway):
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+    operator = G(GatewayMember, gateway=fake_gateway, username="operator", role=GatewayRoleEnum.OPERATOR.value)
+
+    with pytest.raises(APIError) as exc_info:
+        delete_gateway_members(
+            fake_gateway,
+            (username for username in ["admin", "second-admin", "operator", "missing", "admin"]),
+            "operator-user",
+        )
+
+    assert exc_info.value.code.code_name == "FAILED_PRECONDITION"
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin", "second-admin"]
+    assert GatewayMember.objects.filter(id=operator.id).exists()
+
+
+def test_batch_delete_partial_administrators_and_operators_preserves_sorted_result(fake_gateway):
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+    G(GatewayMember, gateway=fake_gateway, username="operator", role=GatewayRoleEnum.OPERATOR.value)
+
+    deleted = delete_gateway_members(
+        fake_gateway,
+        (username for username in ["second-admin", "operator", "missing", "operator"]),
+        "operator-user",
+    )
+
+    assert [member.username for member in deleted] == ["operator", "second-admin"]
+    assert list(GatewayMember.objects.filter(gateway=fake_gateway).values_list("username", flat=True)) == ["admin"]
+
+
+@pytest.mark.parametrize("role", list(GatewayRoleEnum))
+def test_same_role_preserves_member_metadata_and_skips_sync(settings, fake_gateway, mocker, role):
+    settings.BK_IAM_V4_ENABLED = True
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
+    GatewayMember.objects.filter(id=member.id).update(role=role.value, expires=timezone.now())
+    member.refresh_from_db()
+    original_state = (member.expires, member.updated_by, member.updated_time)
+    apply_iam = mocker.patch("apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam")
+    update_paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+
+    result = update_gateway_member_role(fake_gateway, member.id, role, "operator-user")
+
+    assert not result.changed
+    assert result.previous_role == role.value
+    member.refresh_from_db()
+    assert (member.expires, member.updated_by, member.updated_time) == original_state
+    apply_iam.assert_not_called()
+    update_paas.assert_not_called()
+
+
+@pytest.mark.parametrize("operation", ["demote", "delete"])
+@pytest.mark.parametrize("missing", [True, False], ids=["missing_id", "other_gateway"])
+def test_member_operation_rejects_missing_or_foreign_member(fake_gateway, mocker, operation, missing):
+    other_member = G(GatewayMember, gateway=G(Gateway), role=GatewayRoleEnum.ADMINISTRATOR.value)
+    member_id = other_member.id + 1 if missing else other_member.id
+    sync = mocker.patch("apigateway.biz.gateway.members._sync_external_member_state")
+
+    with pytest.raises(APIError) as exc_info:
+        if operation == "demote":
+            update_gateway_member_role(fake_gateway, member_id, GatewayRoleEnum.OPERATOR, "operator-user")
+        else:
+            delete_gateway_member(fake_gateway, member_id, "operator-user")
+
+    assert exc_info.value.code.code_name == "NOT_FOUND"
+    assert exc_info.value.code.status_code == 404
+    assert str(exc_info.value.code.message) == "网关成员不存在。"
+    assert GatewayMember.objects.filter(id=other_member.id).exists()
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+    sync.assert_not_called()
+
+
+@pytest.mark.parametrize("usernames", [[], ["missing", "missing"]])
+def test_batch_delete_missing_members_is_noop(settings, fake_gateway, mocker, usernames):
+    settings.BK_IAM_V4_ENABLED = True
+    apply_iam = mocker.patch("apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam")
+
+    assert delete_gateway_members(fake_gateway, usernames, "operator-user") == []
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+    apply_iam.assert_not_called()
+
+
+@pytest.mark.parametrize("operation", ["demote", "delete", "batch_delete"])
+@pytest.mark.django_db(transaction=True)
+def test_member_removal_checks_and_persists_in_locked_transaction(settings, fake_gateway, mocker, operation):
+    assert not connection.in_atomic_block
+    settings.BK_IAM_V4_ENABLED = True
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
+    events = []
+
+    def record(name, original):
+        def wrapped(*args, **kwargs):
+            assert connection.in_atomic_block
+            result = original(*args, **kwargs)
+            events.append(name)
+            return result
+
+        return wrapped
+
+    for name in ["_lock_gateway", "_get_gateway_member_snapshot", "_ensure_administrator_remains"]:
+        mocker.patch.object(gateway_members, name, side_effect=record(name, getattr(gateway_members, name)))
+    manager_method = {
+        "demote": "update_gateway_member_role",
+        "delete": "delete_gateway_member",
+        "batch_delete": "delete_gateway_members_by_usernames",
+    }[operation]
+    mocker.patch.object(
+        GatewayMember.objects,
+        manager_method,
+        side_effect=record("persist", getattr(GatewayMember.objects, manager_method)),
+    )
+    mocker.patch.object(gateway_members, "update_app_maintainers", side_effect=lambda *args: events.append("paas"))
+    mocker.patch.object(
+        gateway_members,
+        "apply_gateway_member_snapshots_to_iam",
+        side_effect=lambda *args, **kwargs: events.append("iam"),
+    )
+
+    if operation == "demote":
+        result = update_gateway_member_role(fake_gateway, member.id, GatewayRoleEnum.OPERATOR, "operator-user")
+        assert result.changed
+        assert result.previous_role == GatewayRoleEnum.ADMINISTRATOR.value
+    elif operation == "delete":
+        assert delete_gateway_member(fake_gateway, member.id, "operator-user").id == member.id
+    else:
+        assert [item.username for item in delete_gateway_members(fake_gateway, ["admin"], "operator-user")] == [
+            "admin"
+        ]
+
+    assert events[:4] == ["_lock_gateway", "_get_gateway_member_snapshot", "_ensure_administrator_remains", "persist"]
+    assert events[4:] == (
+        ["_get_gateway_member_snapshot", "iam"]
+        if operation == "batch_delete"
+        else ["_get_gateway_member_snapshot", "paas", "iam"]
+    )
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["second-admin"]
+    assert not connection.in_atomic_block
+
+
+@pytest.mark.parametrize("operation", ["demote", "delete", "batch_delete"])
+def test_member_removal_rolls_back_and_compensates_on_iam_failure(settings, fake_gateway, mocker, operation):
+    settings.BK_IAM_V4_ENABLED = True
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
+    original_state = (member.role, member.expires, member.updated_by, member.updated_time)
+    update_paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    mocker.patch(
+        "apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam",
+        side_effect=RuntimeError("iam failed"),
+    )
+
+    with pytest.raises(RuntimeError, match="iam failed"):
+        if operation == "demote":
+            update_gateway_member_role(fake_gateway, member.id, GatewayRoleEnum.OPERATOR, "operator-user")
+        elif operation == "delete":
+            delete_gateway_member(fake_gateway, member.id, "operator-user")
+        else:
+            delete_gateway_members(fake_gateway, ["admin"], "operator-user")
+
+    member.refresh_from_db()
+    assert (member.role, member.expires, member.updated_by, member.updated_time) == original_state
+    if operation == "batch_delete":
+        update_paas.assert_not_called()
+    else:
+        assert update_paas.call_args_list == [
+            mocker.call(fake_gateway.name, ["second-admin"]),
+            mocker.call(fake_gateway.name, ["admin", "second-admin"]),
+        ]
 
 
 def test_update_gateway_member_role_rolls_back_when_paas_sync_fails(fake_gateway, mocker):
@@ -424,3 +640,79 @@ def test_iam_failure_does_not_sync_paas_when_administrator_set_is_unchanged(
         )
 
     update_app_maintainers.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("multi_tenant", "excluded", "expected_calls"),
+    [
+        (True, {"admin", "bk_admin"}, [["alice", "new-admin"], ["alice"]]),
+        (True, {"admin", "alice"}, [["new-admin"]]),
+        (False, {"admin", "bk_admin"}, [["admin", "alice", "new-admin"], ["admin", "alice"]]),
+    ],
+)
+def test_paas_forward_and_compensation_use_member_exclusions(
+    settings, fake_gateway, mocker, multi_tenant, excluded, expected_calls
+):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset(excluded)
+    settings.BK_IAM_V4_ENABLED = True
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["alice"], "operator-user")
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    mocker.patch(
+        "apigateway.biz.gateway.members.apply_gateway_member_snapshots_to_iam",
+        side_effect=RuntimeError("iam failed"),
+    )
+
+    with pytest.raises(RuntimeError, match="iam failed"):
+        add_gateway_members(
+            fake_gateway,
+            [GatewayMemberInput(username="new-admin", role=GatewayRoleEnum.ADMINISTRATOR)],
+            "operator-user",
+        )
+
+    assert paas.call_args_list == [mocker.call(fake_gateway.name, usernames) for usernames in expected_calls]
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin", "alice"]
+
+
+def test_paas_sync_skips_empty_filtered_administrators(settings, fake_gateway, mocker):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "alice"})
+    fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+    fake_gateway.save(update_fields=["kind"])
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["alice"], "operator-user")
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers")
+    member = GatewayMember.objects.get(gateway=fake_gateway, username="alice")
+
+    delete_gateway_member(fake_gateway, member.id, "operator-user")
+
+    paas.assert_not_called()
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+
+
+@pytest.mark.parametrize(
+    ("multi_tenant", "usernames", "expected"),
+    [
+        (True, ["admin", "alice", "bk_admin", "alice"], ["alice", "alice"]),
+        (False, ["admin", "alice", "bk_admin", "alice"], ["admin", "alice", "bk_admin", "alice"]),
+        (True, ["admin", "bk_admin"], []),
+        (False, [], []),
+    ],
+)
+def test_sync_paas_gateway_administrators_filters_without_mutating_input(
+    settings, mocker, multi_tenant, usernames, expected
+):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+    original = usernames.copy()
+    credentials = mocker.sentinel.credentials
+    paas = mocker.patch("apigateway.biz.gateway.members.update_app_maintainers", return_value=True)
+
+    assert sync_paas_gateway_administrators("demo", usernames, user_credentials=credentials) is True
+
+    assert usernames == original
+    if expected:
+        paas.assert_called_once_with("demo", expected, user_credentials=credentials)
+    else:
+        paas.assert_not_called()

@@ -61,7 +61,7 @@ class TestReleaseCreateApi:
     ):
         fake_publish_event.created_time = now_datetime()
         fake_publish_event.save(update_fields=["created_time"])
-        mocker.patch("apigateway.apis.web.release.views.Lock", return_value=MagicMock())
+        mocker.patch("apigateway.apis.web.release.views.stage_publish_lock", return_value=MagicMock())
         mocker.patch(
             "apigateway.apis.web.release.views.release_biz.release_gateway",
             return_value=fake_release_history,
@@ -96,7 +96,7 @@ class TestReleaseCreateApi:
             resource_version=fake_resource_version,
             created_time=dummy_time.time,
         )
-        mocker.patch("apigateway.apis.web.release.views.Lock", return_value=MagicMock())
+        mocker.patch("apigateway.apis.web.release.views.stage_publish_lock", return_value=MagicMock())
         mocker.patch(
             "apigateway.apis.web.release.views.release_biz.ReleaseHandler.batch_get_stage_release_status",
             return_value={},
@@ -381,7 +381,7 @@ def test_release_entry_after_missing_events_timeout(
     ReleaseHistory.objects.filter(pk=fake_release_history.pk).update(
         created_time=now_datetime() - timedelta(seconds=age_seconds)
     )
-    mocker.patch("apigateway.apis.web.release.views.Lock", return_value=MagicMock())
+    mocker.patch("apigateway.apis.web.release.views.stage_publish_lock", return_value=MagicMock())
     # Only the actual distribution is replaced; the status query and API gate are real.
     release = mocker.patch(
         "apigateway.apis.web.release.views.release_biz.release_gateway", return_value=fake_release_history

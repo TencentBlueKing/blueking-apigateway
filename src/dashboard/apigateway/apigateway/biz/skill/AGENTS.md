@@ -41,17 +41,27 @@ previews rebuild the package from the stored version (`package`).
 
 ## Docstrings
 
-Every function and method in this package has a docstring that says what it
-does, followed by a `例如：` block of typical cases:
+Every function and method in this package has a docstring that accurately
+describes its behavior, relevant input/output contracts, validation rules and
+side effects. Trivial properties and lookups can use one line; `__init__`
+needs none.
 
-- Conversions and predicates: 2–4 `输入 -> 输出` lines.
-- Validators (`_check_*`): the rule, then an accepted and a rejected value.
-- Functions with side effects or that drive a flow: what they do, when they
-  run, and a typical scenario in words.
-- Trivial properties and lookups: one line, no example. `__init__` needs none.
+Choose examples according to complexity and what the reader needs to understand;
+a `例如：` block is not required for every conversion, predicate, validator or
+workflow. Use examples where they clarify:
 
-pytest runs with `-p no:doctest`, so examples are not executed; update them
-together with the code.
+- Complex declaration or reference syntax, such as nested types and array paths.
+- Input/output boundaries or non-obvious validation rules: show representative
+  `输入 -> 输出` cases, or accepted and rejected values, as needed.
+- Business side effects or lifecycle decisions, such as transactional writes,
+  version overwrite/skip rules and when a workflow runs.
+
+Simple lookups, field conversions and routine flows need no example when the
+description is sufficient. Keep existing useful comments and examples; this
+rule does not call for removing them.
+
+pytest runs with `-p no:doctest`, so examples are not executed; keep any examples
+accurate and update them together with the code.
 
 ## Constraints
 

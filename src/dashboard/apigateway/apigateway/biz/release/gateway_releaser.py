@@ -37,7 +37,7 @@ from apigateway.controller.distributor.connection import (
     DistributorConnectionError,
     check_gateway_distributor_connection,
 )
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks.release import (
     release_gateway_by_registry,
     update_release_data_after_success,

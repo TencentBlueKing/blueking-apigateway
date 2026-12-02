@@ -46,15 +46,13 @@ from apigateway.apps.mcp_server.models import (
     MCPServerAppPermissionApply,
     MCPServerCategory,
 )
-from apigateway.apps.monitor.constants import AlarmStatusEnum, AlarmTypeEnum
-from apigateway.apps.monitor.models import AlarmRecord
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionApplyStatus, AppPermissionRecord
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, PublishSourceEnum, StageStatusEnum
-from apigateway.core.models import Gateway, Release, Resource, Stage
+from apigateway.core.models import Gateway, Release, Stage
 from apigateway.tests.utils.testing import get_response_json
 
 
@@ -205,8 +203,14 @@ class TestGatewayMaintainerDeleteApi:
 
         assert response.status_code == 400
 
-    def test_delete_maintainers_rejects_last_administrator(self, request_to_view, request_factory, fake_gateway):
-        request = request_factory.delete("/?maintainers=admin")
+    @pytest.mark.parametrize("maintainers", ["admin", "admin,second-admin,admin,missing"])
+    def test_delete_maintainers_rejects_last_administrator(
+        self, request_to_view, request_factory, fake_gateway, maintainers
+    ):
+        if "second-admin" in maintainers:
+            GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+        administrators_before = GatewayMember.objects.list_gateway_administrators(fake_gateway.id)
+        request = request_factory.delete(f"/?maintainers={maintainers}")
         request.app = mock.MagicMock(app_code="test")
 
         response = request_to_view(
@@ -216,7 +220,11 @@ class TestGatewayMaintainerDeleteApi:
         )
 
         assert response.status_code == 400
-        assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+        result = get_response_json(response)
+        assert result["error"]["code"] == "FAILED_PRECONDITION"
+        assert result["error"]["message"] == "网关至少需要保留一个管理员。"
+        assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == administrators_before
+        assert not AuditEventLog.objects.filter(comment="移除网关维护人(test)").exists()
 
 
 class TestGatewayOutputSLZ:
@@ -2040,368 +2048,6 @@ class TestAppPermissionRecordListApi:
         assert resp.status_code == 200
         assert result["data"]["results"][0]["handled_by"] == ["管理员"]
         mock_query_display_names_for_readonly.assert_called_once_with("system", ["7idwx3b7nzk6xigs"])
-
-
-class TestAppAlarmRecordListApi:
-    def _get_time_range_params(self):
-        now = int(time.time())
-        return {
-            "time_start": now - 3600,
-            "time_end": now + 60,
-        }
-
-    def test_list(self, request_view, fake_gateway):
-        app_code = "bk-test-app"
-        resource = G(Resource, gateway=fake_gateway, name="test-resource")
-
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=resource.id,
-            stage="prod",
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-1",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-            message="请求 ID: req-001",
-        )
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code="other-app",
-            resource_id=resource.id,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-2",
-            status=AlarmStatusEnum.FAILURE.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": resource.id,
-                    "stage": "prod",
-                    "app_code": "other-app",
-                }
-            ),
-            message="请求 ID: req-002",
-        )
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=resource.id,
-            alarm_type=AlarmTypeEnum.RESOURCE_BACKEND.value,
-            alarm_id="alarm-resource-backend",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_alarm_records",
-            path_params={"app_code": app_code},
-            data=self._get_time_range_params(),
-            app=mock.MagicMock(app_code=app_code),
-        )
-        result = resp.json()
-
-        assert resp.status_code == 200
-        assert result["data"]["count"] == 1
-        record = result["data"]["results"][0]
-        assert record["alarm_id"] == "alarm-1"
-        assert record["request_id"] == "req-001"
-        assert record["resource_name"] == "test-resource"
-        assert record["gateway_name"] == fake_gateway.name
-        assert record["stage"] == "prod"
-
-    def test_reject_missing_time_range(self, request_view):
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_alarm_records",
-            path_params={"app_code": "current-app"},
-            app=mock.MagicMock(app_code="current-app"),
-        )
-        assert resp.status_code == 400
-
-    def test_filter_by_resource_name(self, request_view, fake_gateway):
-        app_code = "bk-test-app"
-        target_resource = G(Resource, gateway=fake_gateway, name="target-resource")
-        other_resource = G(Resource, gateway=fake_gateway, name="other-resource")
-
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=target_resource.id,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-target",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": target_resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-        )
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=other_resource.id,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-other",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": other_resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_alarm_records",
-            path_params={"app_code": app_code},
-            data={
-                "gateway_name": fake_gateway.name,
-                "resource_name": "target-resource",
-                **self._get_time_range_params(),
-            },
-            app=mock.MagicMock(app_code=app_code),
-        )
-        result = resp.json()
-
-        assert resp.status_code == 200
-        assert result["data"]["count"] == 1
-        assert result["data"]["results"][0]["alarm_id"] == "alarm-target"
-        assert result["data"]["results"][0]["resource_name"] == "target-resource"
-
-    def test_filter_by_resource_name_with_resource_id_prefix(self, request_view, fake_gateway):
-        app_code = "bk-test-app"
-        target_resource = G(Resource, id=120001, gateway=fake_gateway, name="target-resource-prefix")
-        other_resource = G(Resource, id=1200019, gateway=fake_gateway, name="other-resource-prefix")
-
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=target_resource.id,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-target-prefix",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": target_resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-        )
-        _ = G(
-            AlarmRecord,
-            gateway=fake_gateway,
-            app_code=app_code,
-            resource_id=other_resource.id,
-            alarm_type=AlarmTypeEnum.APP_REQUEST.value,
-            alarm_id="alarm-other-prefix",
-            status=AlarmStatusEnum.SUCCESS.value,
-            match_dimension=json.dumps(
-                {
-                    "api_id": fake_gateway.id,
-                    "resource_id": other_resource.id,
-                    "stage": "prod",
-                    "app_code": app_code,
-                }
-            ),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_alarm_records",
-            path_params={"app_code": app_code},
-            data={
-                "gateway_name": fake_gateway.name,
-                "resource_name": "target-resource-prefix",
-                **self._get_time_range_params(),
-            },
-            app=mock.MagicMock(app_code=app_code),
-        )
-        result = resp.json()
-
-        assert resp.status_code == 200
-        assert result["data"]["count"] == 1
-        assert result["data"]["results"][0]["alarm_id"] == "alarm-target-prefix"
-        assert result["data"]["results"][0]["resource_id"] == target_resource.id
-
-    def test_reject_resource_name_without_gateway_name(self, request_view):
-        app_code = "bk-test-app"
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_alarm_records",
-            path_params={"app_code": app_code},
-            data={
-                "resource_name": "target-resource",
-                **self._get_time_range_params(),
-            },
-            app=mock.MagicMock(app_code=app_code),
-        )
-
-        assert resp.status_code == 400
-
-
-class TestAppRequestLogListApi:
-    def _get_time_range_params(self):
-        now = int(time.time())
-        return {
-            "time_start": now - 3600,
-            "time_end": now - 60,
-        }
-
-    def test_list(self, request_view, mocker):
-        mock_search_logs = mocker.patch(
-            "apigateway.apis.v2.inner.views.LogSearchClient.search_logs",
-            return_value=(
-                1,
-                [
-                    {
-                        "request_id": "req-001",
-                        "timestamp": 1751366500,
-                        "gateway_name": "bk-user-api",
-                        "stage": "prod",
-                        "resource_id": 12,
-                        "resource_name": "list_users",
-                        "method": "GET",
-                        "http_host": "bk-user-api.example.com",
-                        "http_path": "/prod/users",
-                        "status": 200,
-                        "request_duration": 32,
-                        "llm_summary": {
-                            "request_model": "",
-                            "prompt_tokens": 107,
-                            "completion_tokens": 1718,
-                            "upstream_response_time": 11662,
-                            "model": "deepseek-v4-flash",
-                            "duration": 11662,
-                        },
-                        "code_name": "",
-                        "error": "",
-                        "response_desc": "OK",
-                        "backend_host": "private-backend.example.com",
-                    }
-                ],
-            ),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_request_logs",
-            path_params={"app_code": "bk-test-app"},
-            data=self._get_time_range_params(),
-            app=mock.MagicMock(app_code="bk-test-app"),
-        )
-        result = resp.json()
-
-        assert resp.status_code == 200
-        assert set(result["data"]) == {"count", "results"}
-        assert result["data"]["count"] == 1
-        record = result["data"]["results"][0]
-        assert record["request_id"] == "req-001"
-        assert record["gateway_name"] == "bk-user-api"
-        assert record["llm_summary"] == mock_search_logs.return_value[1][0]["llm_summary"]
-        assert "backend_host" not in record
-        assert "llm_summary" in inner_views.AppRequestLogListApi._output_fields
-        mock_search_logs.assert_called_once()
-
-    def test_list_returns_null_llm_summary_for_standard_log(self, request_view, mocker):
-        mocker.patch(
-            "apigateway.apis.v2.inner.views.LogSearchClient.search_logs",
-            return_value=(1, [{"request_id": "req-001"}]),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_request_logs",
-            path_params={"app_code": "bk-test-app"},
-            data=self._get_time_range_params(),
-            app=mock.MagicMock(app_code="bk-test-app"),
-        )
-
-        assert resp.status_code == 200
-        assert resp.json()["data"]["results"][0]["llm_summary"] is None
-
-    def test_allow_path_app_code_different_from_request_app(self, request_view, mocker):
-        mock_search_logs = mocker.patch(
-            "apigateway.apis.v2.inner.views.LogSearchClient.search_logs",
-            return_value=(0, []),
-        )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_request_logs",
-            path_params={"app_code": "another-app"},
-            data=self._get_time_range_params(),
-            app=mock.MagicMock(app_code="current-app"),
-        )
-
-        assert resp.status_code == 200
-        mock_search_logs.assert_called_once()
-
-    @pytest.mark.parametrize(
-        "case",
-        [
-            "missing_time_range",
-            "time_start_too_old",
-            "time_end_not_greater",
-            "time_end_in_future",
-        ],
-    )
-    def test_reject_invalid_time_range(self, request_view, case):
-        now = int(time.time())
-        data = {
-            "missing_time_range": {},
-            "time_start_too_old": {"time_start": now - 181 * 24 * 3600, "time_end": now - 60},
-            "time_end_not_greater": {"time_start": now - 3600, "time_end": now - 3600},
-            "time_end_in_future": {"time_start": now - 3600, "time_end": now + 60},
-        }[case]
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_request_logs",
-            path_params={"app_code": "current-app"},
-            data=data,
-            app=mock.MagicMock(app_code="current-app"),
-        )
-        assert resp.status_code == 400
-
-    def test_reject_limit_greater_than_100(self, request_view):
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.inner.monitor.app_request_logs",
-            path_params={"app_code": "current-app"},
-            data={**self._get_time_range_params(), "limit": 101},
-            app=mock.MagicMock(app_code="current-app"),
-        )
-        assert resp.status_code == 400
 
 
 class TestMCPServerListApi:

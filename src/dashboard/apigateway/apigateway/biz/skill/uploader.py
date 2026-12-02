@@ -75,10 +75,7 @@ class SkillUploadForm:
     version: str
 
     def as_declaration_fields(self) -> Dict[str, Any]:
-        """覆盖到声明 dict 上的字段
-
-        例如：display_name_en 为 None -> {"display_name": ..., "display_name_en": None, ..., "version": "1.2.0"}
-        """
+        """返回表单的展示名、英文名、描述、标签和版本字典，用于覆盖声明中的同名字段"""
         return {
             "display_name": self.display_name,
             "display_name_en": self.display_name_en,
@@ -117,7 +114,8 @@ def check_skill_package(
 ) -> SkillPackageCheckResult:
     """上传预检：只校验、不写库；skill_name 为更新侧滑的 Skill 的 name，包里的 name 和它不一致时报 error
 
-    不叠加表单值，包里的基本信息也须合法；不检查版本号，只在 existing_skill 里返回已有的最高版本，供页面提示。
+    不叠加表单值，包里的基本信息和版本格式须合法；不比较版本新旧或检查重复，
+    在 existing_skill 里返回当前版本和已有的最高版本，供页面提示。
     本网关已有的同名 Skill 已归档时报 error，提交时也会被拒绝。
 
     例如：包里是 1.2.0、本网关已有这个 Skill、线上 1.1.0 -> errors 为空，
@@ -164,7 +162,8 @@ def publish_gateway_skill(
     """上传或发布新版本：校验通过后写库并设为线上版本；本网关没有包里的 name 就新建
 
     基本信息和版本号取表单，包里的原值不校验；changelog 只取包里声明的 date、content。
-    包有 error 时抛 SkillPackageInvalidError，不检查版本号；版本号在写库时、锁住这条 Skill 后判断，
+    包或叠加表单后的声明有 error 时抛 SkillPackageInvalidError；版本格式在声明解析时校验，
+    重复版本和版本新旧在写库时、锁住已有 Skill 后判断，
     已存在且没带 overwrite 抛 SkillVersionExistsError，不大于最高版本抛 SkillVersionNotNewerError，
     同名 Skill 已归档抛 SkillArchivedError。
 
@@ -191,7 +190,9 @@ def _validate(
     skill_name: Optional[str],
     provider: Optional[ResourceProvider],
 ) -> _Validation:
-    """按顺序执行版本号以外的校验，前一步有 error 就停止；全部通过时 declaration、body 为要入库的声明和正文
+    """按顺序校验包、声明字段（含版本格式）、网关规则和资源定义，再渲染正文；不比较版本新旧或检查重复
+
+    前一步有 error 就停止；全部通过时 declaration、body 为要入库的声明和正文。
 
     例如：包结构不合规 -> 只有包结构的 error；资源未发布 -> 包、声明都通过，error 列出资源和原因
     """
