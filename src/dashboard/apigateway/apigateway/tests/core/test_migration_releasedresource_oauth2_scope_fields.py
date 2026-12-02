@@ -217,7 +217,7 @@ def test_released_resource_scope_migration_accepts_schema_created_by_release_bac
         _add_release_backport_schema(connection, ReleasedResource)
         recorder.record_applied(*RELEASE_BACKPORT_MIGRATION)
 
-        schema_editor_class = connection.SchemaEditorClass
+        schema_editor_class = type(connection.schema_editor())
         original_add_field = schema_editor_class.add_field
 
         def reject_duplicate_columns(schema_editor, model, field):

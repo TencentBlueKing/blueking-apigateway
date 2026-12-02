@@ -52,7 +52,7 @@ def test_oauth2_fields_migration_accepts_columns_created_by_release_backport(mon
         assert MIGRATE_TO[0] not in recorder.applied_migrations()
         assert set(OAUTH2_FIELD_NAMES) <= _column_names(connection, Resource._meta.db_table)
 
-        schema_editor_class = connection.SchemaEditorClass
+        schema_editor_class = type(connection.schema_editor())
         original_add_field = schema_editor_class.add_field
         added_fields = []
 
