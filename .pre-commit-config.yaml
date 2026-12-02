@@ -14,11 +14,11 @@ repos:
         types: [python]
         entry: bash -c 'cd src/dashboard && uv run --locked ruff check --config=pyproject.toml --force-exclude --fix "${@#src/dashboard/}" && uv run --locked ruff check --config=ruff-stage-publish-lock.toml --force-exclude "${@#src/dashboard/}"' --
         files: src/dashboard/
-      - id: mypy
-        name: mypy
+      - id: ty
+        name: ty
         language: system
         types: [python]
-        entry: bash -c 'cd src/dashboard && uv run --locked mypy --config-file=pyproject.toml .'
+        entry: bash -c 'cd src/dashboard && uv run --locked make type-check'
         files: src/dashboard/
         pass_filenames: false
       - id: import-linter

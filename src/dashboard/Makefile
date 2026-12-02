@@ -7,14 +7,13 @@ init:
 	uv sync
 	pip install pre-commit
 	pre-commit install
-	mypy --install-types
 
 .PHONY: lint
 lint:
 	ruff format --config=pyproject.toml --force-exclude .
 	ruff check --config=pyproject.toml --force-exclude --fix .
 	ruff check --config=ruff-stage-publish-lock.toml --force-exclude .
-	mypy --config-file=pyproject.toml .
+	$(MAKE) type-check
 	cd apigateway && lint-imports --config=../pyproject.toml && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT)
 
@@ -23,9 +22,13 @@ lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
 	ruff check --config=ruff-stage-publish-lock.toml --force-exclude . || (echo "publish lock check fail"; exit 1)
 	$(MAKE) lint-mcp-permission-display-names
-	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
+	$(MAKE) type-check
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT) || (echo "openapi check fail"; exit 1)
+
+.PHONY: type-check
+type-check:
+	ty check --python "$$(command -v python)" --baseline ty-baseline.json
 
 .PHONY: lint-mcp-permission-display-names
 lint-mcp-permission-display-names:
@@ -118,11 +121,6 @@ edition-develop:
 .PHONY: edition-reset
 edition-reset:
 	editionctl reset
-
-# 为 editions 下所有的模块增加 __init__.pyi 以绕过 mypy 的 duplicate module 报错
-.PHONY: edition-modules
-edition-modules: edition-reset
-	find apigateway/apigateway/editions -type d -exec touch {}/__init__.pyi \;
 
 # ====== image ======
 #

@@ -97,7 +97,8 @@ dev = [
     "Faker==40.39.0",
     "responses==0.26.3",
     "pre-commit==4.6.2",
-    "mypy==2.3.1",
+    "ty==1.0.0",
+    "django-types==0.24.0",
     "rope==1.14.0",
     "watchdog==6.0.0",
     "ipython==9.17.1",
@@ -128,25 +129,6 @@ extra-paths = ["apigateway", "typings"]
 
 [tool.ty.src]
 exclude = ["**/editions/**", "**/migrations/**", "**/conf/**"]
-
-[tool.mypy]
-ignore_missing_imports = true
-follow_imports="skip"
-no_implicit_optional = true
-show_error_codes = true
-strict_optional=true
-pretty=true
-exclude = '''(?x)(
-    editions.*\.py$
-)'''
-
-[[tool.mypy.overrides]]
-module = [
-    "*.migrations.*",
-    "*.conf.*",
-    "*.editions.*",
-]
-ignore_errors = true
 
 [tool.pytest.ini_options]
 addopts = "-p no:pastebin -p no:doctest -p no:warnings"
