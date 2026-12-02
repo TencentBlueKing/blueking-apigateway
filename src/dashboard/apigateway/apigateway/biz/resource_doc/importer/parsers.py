@@ -56,7 +56,10 @@ class BaseParser:
                 doc.resource_doc = resource_docs.get(f"{doc.language.value}:{doc.resource.id}")
 
             if doc.resource_doc:
-                doc.content_changed = self._generate_md5(doc.content) != self._generate_md5(doc.resource_doc.content)
+                previous_content = doc.resource_doc.content
+                doc.content_changed = previous_content is None or self._generate_md5(
+                    doc.content
+                ) != self._generate_md5(previous_content)
 
     def _generate_md5(self, content: str) -> str:
         return hashlib.md5(content.encode("utf-8")).hexdigest()

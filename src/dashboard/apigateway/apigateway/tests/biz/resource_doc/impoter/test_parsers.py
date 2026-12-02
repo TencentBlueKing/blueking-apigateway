@@ -70,6 +70,19 @@ class TestBaseParser:
         parser._enrich_docs(docs)
         assert docs[0].content_changed is False
 
+    def test_enrich_docs_with_existing_null_content(self, fake_resource_doc):
+        resource = Resource.objects.get(id=fake_resource_doc.resource_id)
+        fake_resource_doc.content = None
+        fake_resource_doc.save(update_fields=["content"])
+
+        doc = ArchiveDoc(
+            resource_name=require_value(resource.name), language=DocLanguageEnum.ZH, content="new content"
+        )
+        parser = BaseParser(resource.gateway_id)
+        parser._enrich_docs([doc])
+        assert doc.resource_doc == fake_resource_doc
+        assert doc.content_changed is True
+
 
 class TestArchiveParser:
     @pytest.mark.parametrize(
