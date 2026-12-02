@@ -54,7 +54,8 @@ def _get_app_info_http_get(app_code: str):
         if not ok:
             response_data = resp_data.get("response_data") or {}
             try:
-                code = int(response_data.get("code"))
+                raw_code = response_data.get("code")
+                code = int(raw_code) if raw_code is not None else None
             except TypeError, ValueError:
                 code = None
 
