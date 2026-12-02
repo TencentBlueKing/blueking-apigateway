@@ -156,7 +156,7 @@ class ProgrammableGatewayReleaser:
 
     @staticmethod
     def _get_paas_deploy_result(
-        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials
+        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials | None
     ) -> Dict[str, Any]:
         """查询 paas 的 deploy 结果"""
         # 查询 paas 部署结果
@@ -177,7 +177,7 @@ class ProgrammableGatewayReleaser:
 
     @staticmethod
     def _get_paas_deploy_status(
-        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials
+        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials | None
     ) -> str:
         """查询 paas 的 deploy 状态，只缓存已结束的状态"""
         tenant_id = user_credentials.tenant_id if user_credentials else ""
@@ -190,7 +190,9 @@ class ProgrammableGatewayReleaser:
         )
 
     @staticmethod
-    def get_stage_deploy_status(gateway: Gateway, stage_id: int, user_credentials: UserCredentials) -> Dict[str, Any]:
+    def get_stage_deploy_status(
+        gateway: Gateway, stage_id: int, user_credentials: UserCredentials | None
+    ) -> Dict[str, Any]:
         """查询 stage 的 deploy 状态"""
         # 当前生效版本的部署记录，首次发布失败时为该次部署
         current_deploy_history = ProgrammableGatewayDeployHistory()
@@ -269,7 +271,7 @@ class ProgrammableGatewayReleaser:
 
     @staticmethod
     def batch_get_stage_deploy_status(
-        gateway: Gateway, stage_ids: List[int], user_credentials: UserCredentials
+        gateway: Gateway, stage_ids: List[int], user_credentials: UserCredentials | None
     ) -> dict[int, dict[str, Any]]:
         """批量查询 stage 的 deploy 状态"""
         return {

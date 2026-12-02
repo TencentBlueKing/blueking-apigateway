@@ -1008,7 +1008,7 @@ class MCPServerHandler:
     # ========== Prompts 相关方法 ==========
 
     @staticmethod
-    def fetch_remote_prompts(user_credentials: UserCredentials) -> List[Dict[str, Any]]:
+    def fetch_remote_prompts(user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
         """从 BKAIDev 平台获取 prompts 列表
 
         Args:
