@@ -19,6 +19,7 @@ import pytest
 from ddf import G
 
 from apigateway.apps.label.models import APILabel, ResourceLabel
+from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.biz.resource import ResourceAuthConfig, ResourceData, ResourcesSaver
 from apigateway.biz.resource.savers import ResourceProxyDuplicateError
 from apigateway.core.constants import BackendKindEnum, ContextScopeTypeEnum, ContextTypeEnum, ResourceKindEnum
@@ -80,6 +81,21 @@ class TestResourceSavers:
             ).count()
             == 2
         )
+
+    def test_save_records_openapi_schema_updater(self, fake_resource, fake_resource_data):
+        schema = OpenAPIResourceSchema.objects.create(
+            resource=fake_resource, schema={"deprecated": False}, created_by="creator", updated_by="creator"
+        )
+        resource_data = fake_resource_data.model_copy(
+            update={"resource": fake_resource, "openapi_schema": {"deprecated": True}}
+        )
+
+        ResourcesSaver(fake_resource.gateway, [resource_data], "editor").save()
+
+        schema.refresh_from_db()
+        assert schema.schema == {"deprecated": True}
+        assert schema.created_by == "creator"
+        assert schema.updated_by == "editor"
 
     def test_save_oauth2_client_switches_on_resource_only(self, fake_resource, fake_resource_data):
         resource_data = fake_resource_data.model_copy(
