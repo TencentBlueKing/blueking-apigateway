@@ -28,12 +28,14 @@ class RequestIDMiddleware(MiddlewareMixin):
     """
 
     def __call__(self, request):
+        get_response = self.get_response
+        assert get_response is not None
+
         local.request = request
-        request.request_id = generate_unique_id()
-
-        response = self.get_response(request)
-        response["X-Request-Id"] = request.request_id
-
-        local.release()
-
-        return response
+        try:
+            request.request_id = generate_unique_id()
+            response = get_response(request)
+            response["X-Request-Id"] = request.request_id
+            return response
+        finally:
+            local.release()
