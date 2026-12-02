@@ -31,7 +31,6 @@ from apigateway.controller.models import (
     ActiveUnhealthy,
     BaseUpstream,
     Check,
-    GatewayApisixModel,
     Node,
     PassiveCheck,
     PassiveHealthy,
@@ -110,7 +109,7 @@ class ServiceConvertor(GatewayResourceConvertor):
         super().__init__(release_data=release_data, publish_id=publish_id, apisix_version=apisix_version)
         self._revoke_flag = revoke_flag
 
-    def convert(self) -> List[GatewayApisixModel]:
+    def convert(self) -> List[Service]:
         # if revoke, we should not generate service, will delete the service from etcd
         if self._revoke_flag:
             return []
@@ -120,7 +119,7 @@ class ServiceConvertor(GatewayResourceConvertor):
         if not backend_configs:
             return []
 
-        services: List[GatewayApisixModel] = []
+        services: List[Service] = []
 
         for stage_backend_config in backend_configs.values():
             if stage_backend_config.backend_kind == BackendKindEnum.AI.value:

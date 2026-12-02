@@ -32,7 +32,7 @@ from apigateway.controller.convertor.plugin_metadata import PluginMetadataConver
 from apigateway.controller.release_data import ReleaseData
 
 if TYPE_CHECKING:
-    from apigateway.controller.models import ApisixModel, GatewayApisixModel, GlobalApisixModel
+    from apigateway.controller.models import ApisixModel, BkRelease, GatewayApisixModel, PluginMetadata, Route, Service
     from apigateway.core.models import Release
 
 logger = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ class GlobalApisixResourceTransformer(BaseTransformer):
 
     def __init__(self, apisix_version: str):
         self.apisix_version = apisix_version
-        self._converted_plugin_metadata: List[GlobalApisixModel] = []
+        self._converted_plugin_metadata: List[PluginMetadata] = []
 
     def transform(self):
         plugin_metadata_convertor = PluginMetadataConvertor(self.apisix_version)
@@ -93,11 +93,11 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         self.apisix_version = apisix_version
 
         # 转换后的资源
-        self._converted_services: List[GatewayApisixModel] = []
-        self._converted_routes: List[GatewayApisixModel] = []
+        self._converted_services: List[Service] = []
+        self._converted_routes: List[Route] = []
         self._converted_ssls: List[GatewayApisixModel] = []
         self._converted_protos: List[GatewayApisixModel] = []
-        self._converted_bk_releases: List[GatewayApisixModel] = []
+        self._converted_bk_releases: List[BkRelease] = []
 
     def transform(self):
         # FIXME:

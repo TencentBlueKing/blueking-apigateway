@@ -164,14 +164,17 @@ class TestServiceConvertor:
         assert service.name == "test-gateway.prod.backend-service"
         assert "kind" not in service.model_dump(mode="json", exclude_none=True)
         assert service.labels.get_label(LABEL_KEY_BACKEND_ID) == "1"
-        assert service.plugins["bk-backend-context"].bk_backend_id == 1
-        assert service.plugins["bk-backend-context"].bk_backend_name == "backend-service"
+        assert service.plugins["bk-backend-context"].model_dump()["bk_backend_id"] == 1
+        assert service.plugins["bk-backend-context"].model_dump()["bk_backend_name"] == "backend-service"
         assert (
             service.plugins["bk-backend-context"].model_dump(mode="json", exclude_none=True)["bk_backend_kind"]
             == BackendKindEnum.STANDARD.value
         )
+        assert service.upstream is not None
         assert service.upstream.type.value == "roundrobin"
+        assert service.upstream.scheme is not None
         assert service.upstream.scheme.value == "https"
+        assert service.upstream.timeout is not None
         assert service.upstream.timeout.model_dump() == {"connect": 30, "send": 30, "read": 30}
         assert service.upstream.nodes[0].model_dump() == {"host": "example.com", "port": 8443, "weight": 100}
 
@@ -201,7 +204,9 @@ class TestServiceConvertor:
 
         service = convertor._build_standard_service(backend_config)
 
+        assert service.upstream is not None
         assert service.upstream.type.value == expected_type
+        assert service.upstream.timeout is not None
         assert service.upstream.timeout.model_dump() == {"connect": 60, "send": 60, "read": 60}
         assert service.upstream.nodes[0].model_dump() == {"host": "example.com", "port": 80, "weight": 1}
 
@@ -220,7 +225,9 @@ class TestServiceConvertor:
 
         service = convertor._build_standard_service(backend_config)
 
+        assert service.upstream is not None
         assert service.upstream.type.value == "chash"
+        assert service.upstream.hash_on is not None
         assert service.upstream.hash_on.value == "header"
         assert service.upstream.key == "content-type"
 
@@ -234,6 +241,7 @@ class TestServiceConvertor:
 
         service = convertor._build_standard_service(backend_config)
 
+        assert service.upstream is not None
         assert service.upstream.nodes[0].host == DEFAULT_BACKEND_HOST_FOR_MISSING
 
     def test_build_standard_service_rejects_unsupported_scheme(self, mock_release_data):
@@ -276,7 +284,7 @@ class TestServiceConvertor:
             "ssl_verify": True,
             "logging": {"summaries": True, "payloads": False},
         }
-        assert service.plugins["bk-backend-context"].bk_backend_id == 10
+        assert service.plugins["bk-backend-context"].model_dump()["bk_backend_id"] == 10
         assert (
             service.plugins["bk-backend-context"].model_dump(mode="json", exclude_none=True)["bk_backend_kind"]
             == BackendKindEnum.AI.value
@@ -350,7 +358,7 @@ class TestServiceConvertor:
             apisix_version=APISIX_VERSION_3_16,
         ).convert()[0]
 
-        assert service.plugins["ai-proxy"].auth == {}
+        assert service.plugins["ai-proxy"].model_dump()["auth"] == {}
 
     def test_ai_service_uses_ai_proxy_multi_for_multiple_instances(self, mock_release_data):
         instances = [
@@ -591,7 +599,7 @@ class TestServiceConvertor:
             apisix_version=APISIX_VERSION_3_16,
         ).convert()[0]
 
-        assert service.plugins["ai-proxy"].provider == "openai-compatible"
+        assert service.plugins["ai-proxy"].model_dump()["provider"] == "openai-compatible"
 
     def test_ai_service_uses_default_file_logger_without_log_format(self, mock_release_data):
         mock_release_data.stage_backend_configs = {10: _ai_backend_config()}
@@ -695,14 +703,14 @@ class TestServiceConvertor:
 
         # Check bk-stage-context plugin configuration
         stage_context_plugin = result["bk-stage-context"]
-        assert stage_context_plugin.bk_gateway_name == "test-gateway"
-        assert stage_context_plugin.bk_gateway_id == 123
-        assert stage_context_plugin.bk_stage_name == "prod"
-        assert stage_context_plugin.bk_api_auth == {"auth": "config"}
+        assert stage_context_plugin.model_dump()["bk_gateway_name"] == "test-gateway"
+        assert stage_context_plugin.model_dump()["bk_gateway_id"] == 123
+        assert stage_context_plugin.model_dump()["bk_stage_name"] == "prod"
+        assert stage_context_plugin.model_dump()["bk_api_auth"] == {"auth": "config"}
 
         # Check JWT private key is base64 encoded
         expected_jwt_key = force_str(base64.b64encode(force_bytes("test-jwt-key")))
-        assert stage_context_plugin.jwt_private_key == expected_jwt_key
+        assert stage_context_plugin.model_dump()["jwt_private_key"] == expected_jwt_key
 
     def test_get_common_default_plugins_with_concurrency_limit(self, mock_release_data, mocker):
         """Test common default plugins with concurrency limit enabled"""
@@ -739,8 +747,8 @@ class TestServiceConvertor:
 
         # Check tenant-validate plugin configuration
         tenant_validate_plugin = result["bk-tenant-validate"]
-        assert tenant_validate_plugin.tenant_mode == "shared"
-        assert tenant_validate_plugin.tenant_id == "tenant-123"
+        assert tenant_validate_plugin.model_dump()["tenant_mode"] == "shared"
+        assert tenant_validate_plugin.model_dump()["tenant_id"] == "tenant-123"
 
     def test_get_stage_binding_plugins_empty(self, mock_release_data):
         """Test _get_stage_binding_plugins with no stage plugins"""
@@ -774,11 +782,11 @@ class TestServiceConvertor:
         assert "test-plugin-2" in result
 
         plugin1 = result["test-plugin-1"]
-        assert plugin1.key1 == "value1"
-        assert plugin1.key2 == "value2"
+        assert plugin1.model_dump()["key1"] == "value1"
+        assert plugin1.model_dump()["key2"] == "value2"
 
         plugin2 = result["test-plugin-2"]
-        assert plugin2.key3 == "value3"
+        assert plugin2.model_dump()["key3"] == "value3"
 
     def test_get_stage_extra_plugins_not_legacy_gateway(self, mock_release_data, mocker):
         """Test _get_stage_extra_plugins with non-legacy gateway"""

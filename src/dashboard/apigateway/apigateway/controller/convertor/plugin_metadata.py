@@ -20,13 +20,13 @@ from typing import List
 
 from django.conf import settings
 
-from apigateway.controller.models import GlobalApisixModel, PluginMetadata
+from apigateway.controller.models import PluginMetadata
 
 from .base import GlobalResourceConvertor
 
 
 class PluginMetadataConvertor(GlobalResourceConvertor):
-    def convert(self) -> List[GlobalApisixModel]:
+    def convert(self) -> List[PluginMetadata]:
         """convert plugin metadata config to apisix plugin metadata model
         example:
         {
