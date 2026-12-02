@@ -26,6 +26,7 @@ from apigateway.biz.resource_doc.importer import ArchiveDoc, ArchiveParser, Base
 from apigateway.common.exceptions import SchemaValidationError
 from apigateway.core.models import Resource
 from apigateway.service.resource_version import OpenAPIExportManager
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.yaml import yaml_export_dumps, yaml_loads
 
 
@@ -49,7 +50,7 @@ class TestBaseParser:
 
         docs = [
             ArchiveDoc(
-                resource_name=fake_resource.name,
+                resource_name=require_value(fake_resource.name),
                 language=DocLanguageEnum.ZH,
                 content="new content",
             )
@@ -61,7 +62,7 @@ class TestBaseParser:
 
         docs = [
             ArchiveDoc(
-                resource_name=fake_resource.name,
+                resource_name=require_value(fake_resource.name),
                 language=DocLanguageEnum.ZH,
                 content=fake_resource_doc.content,
             )
@@ -310,7 +311,7 @@ class TestSwagger:
         for doc, resource in zip(docs, resources):
             operations = yaml_loads(doc.openapi)["paths"]["/users"]
             assert list(operations) == [resource["method"].lower()]
-            assert resource["description"] in doc.content
+            assert resource["description"] in require_value(doc.content)
             assert doc.language == DocLanguageEnum.EN
 
     @pytest.mark.parametrize("version_key, version", [("swagger", "2.0"), ("openapi", "3.0.1"), ("openapi", "3.1.0")])

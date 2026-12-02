@@ -48,7 +48,7 @@ class DocImporter:
         """
         return [doc for doc in docs if doc.resource]
 
-    def _filter_selected_docs(self, docs: List[BaseDoc]) -> List[BaseDoc]:
+    def _filter_selected_docs(self, docs: Iterable[BaseDoc]) -> List[BaseDoc]:
         selected_docs = []
         selected_resource_doc_keys = self._get_selected_resource_doc_keys()
         for doc in docs:
@@ -60,7 +60,7 @@ class DocImporter:
 
         return selected_docs
 
-    def _save_docs(self, docs: List[BaseDoc]):
+    def _save_docs(self, docs: Iterable[BaseDoc]):
         add_resource_docs = []
         update_resource_docs = []
         now = now_datetime()
