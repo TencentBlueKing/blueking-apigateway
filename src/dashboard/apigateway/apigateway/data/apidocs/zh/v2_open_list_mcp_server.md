@@ -1,6 +1,8 @@
 ### 描述
 
-查询 mcp_server 列表
+查询或按关键字搜索公开的 mcp_server 列表
+
+只返回公开、已启用，且所属网关和环境均已启用的 mcp_server，按更新时间倒序排列。keyword 非空时不区分大小写，模糊匹配 mcp_server 名称、标题、描述、标签或工具名，任意一项命中即返回。
 
 
 ### 输入参数
@@ -9,7 +11,7 @@
 
 | 参数名称 | 参数类型 | 必选 | 描述                           |
 | -------- | -------- | ---- |------------------------------|
-| keyword  | string   | 否   | 筛选条件，支持模糊匹配 MCPServer 名称或描述  |
+| keyword  | string   | 否   | 搜索关键字，模糊匹配 MCPServer 名称、标题、描述、标签或工具名；为空时返回全部 |
 | category | string   | 否   | 分类名称，精确过滤 MCPServer 所属分类      |
 | limit    | int      | 否   | 最大返回条目数量，默认为 10              |
 | offset   | int      | 否   | 相对于完整未分页数据的起始位置，默认为 0        |
@@ -30,6 +32,7 @@
         "is_public": true,
         "labels": [],
         "resource_names": [],
+        "tool_names": [],
         "status": 1,
         "protocol_type": "sse",
         "oauth2_public_client_enabled": false,
@@ -82,6 +85,7 @@
 | is_public        | boolean | mcp_server 是否公开                                        |
 | labels           | array   | mcp_server 标签                                          |
 | resource_names   | array   | mcp_server 资源名称                                        |
+| tool_names       | array   | mcp_server 工具名称，与 resource_names 一一对应              |
 | status           | int     | mcp_server 状态（0：已停用，1：启用中）                             |
 | protocol_type    | string  | MCP 协议类型（sse：SSE 协议，streamable_http：Streamable HTTP 协议） |
 | oauth2_public_client_enabled   | boolean | 是否开启 OAuth2 公开客户端模式，开启后将会对 bk_app_code=public 的应用进行授权                                         |
