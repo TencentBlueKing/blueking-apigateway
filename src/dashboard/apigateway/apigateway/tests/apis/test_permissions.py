@@ -273,7 +273,9 @@ def test_operator_page_dependency_permissions(fake_request, fake_gateway, endpoi
         GatewayMember.objects.create(gateway=G(Gateway), username=identity, role=GatewayRoleEnum.OPERATOR.value)
 
     match = resolve(f"/backend/gateways/{fake_gateway.id}/{endpoint}")
-    view = match.func.cls(**match.func.initkwargs)
+    view_class = getattr(match.func, "cls", None)
+    assert view_class is not None
+    view = view_class(**getattr(match.func, "initkwargs", {}))
     view.kwargs = match.kwargs
     fake_request.user = mock.MagicMock(username=identity)
     fake_request.method = method

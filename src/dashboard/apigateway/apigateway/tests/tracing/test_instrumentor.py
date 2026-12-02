@@ -56,7 +56,7 @@ def traced_request(mocker, settings):
         response.headers.clear()
         response.headers.update(headers or {})
         response._content = body if body is not None else json.dumps(payload).encode()
-        response._content_consumed = False
+        response.__dict__["_content_consumed"] = False
         with requests.Session() as session:
             result = session.get("https://component.example.test/api/", stream=stream)
         assert result is response

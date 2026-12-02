@@ -104,7 +104,9 @@ def test_admin_can_save_blank_expiration(permission_input, rf, django_user_model
     model, fields = permission_input
     request = rf.post("/")
     request.user = django_user_model(is_superuser=True, is_staff=True)
-    model_admin = admin.site.get_model_admin(model)
+    get_model_admin = getattr(admin.site, "get_model_admin", None)
+    assert get_model_admin is not None
+    model_admin = get_model_admin(model)
     form = model_admin.get_form(request)(
         data={**fields, "gateway": fields["gateway"].pk, "expires_0": "", "expires_1": ""}
     )

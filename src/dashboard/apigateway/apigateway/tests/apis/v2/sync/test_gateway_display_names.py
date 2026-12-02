@@ -163,8 +163,12 @@ def test_sync_serializer_preserves_default_omission(serializer):
 @pytest.mark.parametrize("column", ["display_name", "display_name_en"])
 def test_queryset_conflict_uses_active_translation(monkeypatch, column, serializer):
     catalog = trans_real.DjangoTranslation("zh-cn")
-    catalog._catalog["This display name is already in use."] = "展示名已被使用。"
-    monkeypatch.setitem(trans_real._translations, "zh-cn", catalog)
+    catalog_data = getattr(catalog, "_catalog", None)
+    assert catalog_data is not None
+    catalog_data["This display name is already in use."] = "展示名已被使用。"
+    translations = getattr(trans_real, "_translations", None)
+    assert translations is not None
+    monkeypatch.setitem(translations, "zh-cn", catalog)
     G(Gateway, n=1, **{column: "Taken"})
     slz = serializer(data={"name": "candidate", column: "Taken"})
     with override("zh-cn"):

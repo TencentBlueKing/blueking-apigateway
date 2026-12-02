@@ -419,7 +419,7 @@ class TestPublishValidator:
         )
 
         # 模拟存量非法配置，确认发布校验不会读取其他环境的数据。
-        BackendConfig._base_manager.bulk_create(
+        BackendConfig._meta.base_manager.bulk_create(
             [
                 BackendConfig(
                     gateway=fake_gateway,

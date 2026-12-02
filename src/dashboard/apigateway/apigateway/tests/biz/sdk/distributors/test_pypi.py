@@ -17,6 +17,7 @@
 #
 import os
 import subprocess
+import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -89,7 +90,7 @@ setup(
     current_dir = os.getcwd()
     os.chdir(tmpdir)
     try:
-        subprocess.check_call([os.sys.executable, "setup.py", "sdist"])
+        subprocess.check_call([sys.executable, "setup.py", "sdist"])
     finally:
         os.chdir(current_dir)
     return dist.join(f"{sdk_context.name}-1.0.0.tar.gz")

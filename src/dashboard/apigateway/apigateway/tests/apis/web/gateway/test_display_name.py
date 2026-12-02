@@ -18,7 +18,7 @@ from apigateway.service.gateway_jwt import GatewayJWTHandler
 
 def _user(username="ordinary", tenant_id="default"):
     user = get_user_model()(username=username, is_superuser=False, is_active=True)
-    user.tenant_id = tenant_id
+    user.__dict__["tenant_id"] = tenant_id
     return user
 
 

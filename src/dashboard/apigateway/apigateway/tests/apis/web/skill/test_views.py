@@ -566,7 +566,9 @@ def test_get_requires_manage_gateway(fake_gateway, fake_request, mocker, view_na
     fake_request.user = SimpleNamespace(username=username)
     fake_request.method = "GET"
     match = resolve(reverse(view_name, kwargs={"gateway_id": fake_gateway.id, **extra_params}))
-    view = match.func.view_class()
+    view_class = getattr(match.func, "view_class", None)
+    assert view_class is not None
+    view = view_class()
     view.kwargs = match.kwargs
 
     assert GatewayActionPermission().has_permission(fake_request, view) is allowed
