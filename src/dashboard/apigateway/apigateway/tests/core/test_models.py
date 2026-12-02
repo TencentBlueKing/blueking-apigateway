@@ -176,7 +176,6 @@ class TestPublishEvent:
         gateway = G(models.PublishEvent, name=name, status=status)
         assert gateway.is_running == expected
 
-
     @pytest.mark.parametrize("status", [PublishEventStatusEnum.DOING.value, PublishEventStatusEnum.SUCCESS.value])
     def test_running_event_without_creation_time_remains_running(self, status):
         event = models.PublishEvent(
