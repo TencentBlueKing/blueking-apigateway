@@ -159,6 +159,8 @@ class ResourceImportValidator:
         resource_names = set()
 
         for obj in Resource.objects.filter(gateway=self.gateway):
+            if obj.name is None:
+                continue
             lower_obj_name = shortcuts.to_lower_dash_case(obj.name)
             lower_resource_names[lower_obj_name].append(obj.id)
 

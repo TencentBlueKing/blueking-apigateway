@@ -92,6 +92,19 @@ class TestOpenAPIManger:
         existing.refresh_from_db()
         assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", "/foo")
 
+    def test_name_validation_ignores_legacy_nameless_resources(self, fake_gateway, fake_default_backend):
+        G(Resource, gateway=fake_gateway, name=None, method="GET", path="/old")
+        manager = OpenAPIImportManager(
+            fake_gateway,
+            {
+                "openapi": "3.0.0",
+                "info": {"title": "Resource import", "version": "1.0.0"},
+                "paths": {"/new": {"get": {"operationId": "get_new", "responses": {"200": {"description": "OK"}}}}},
+            },
+        )
+
+        assert manager.validate() == []
+
     @pytest.mark.parametrize("language", ["zh-hans", "en"])
     def test_same_name_and_method_path_import_updates_existing_resource(
         self, fake_gateway, fake_default_backend, language
