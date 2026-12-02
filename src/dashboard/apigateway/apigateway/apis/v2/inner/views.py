@@ -31,6 +31,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import get_request_gateway, get_request_query_params
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -555,7 +556,7 @@ class GatewayPermissionResourceListApi(generics.ListAPIView):
         resources = [resource for resource in resources if _is_listed_permission_resource(resource)]
 
         resource_permissions = ResourcePermissionBuilder(
-            self.request.gateway,
+            get_request_gateway(self.request),
             slz.validated_data["target_app_code"],
         ).build(resources)
 
@@ -794,7 +795,7 @@ class AppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.AppPermissionRecordRetrieveInputSLZ(data=self.request.query_params)
+        slz = serializers.AppPermissionRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 
@@ -1140,7 +1141,7 @@ class MCPServerAppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.MCPServerAppPermissionRecordRetrieveInputSLZ(data=self.request.query_params)
+        slz = serializers.MCPServerAppPermissionRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 

@@ -24,6 +24,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_query_params
 from apigateway.apis.v2.permissions import OpenAPIV2Permission
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem, ESBChannel
 from apigateway.biz.esb import ComponentPermissionManager
@@ -268,7 +269,7 @@ class EsbAppPermissionApplyRecordRetrieveApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.EsbAppPermissionApplyRecordRetrieveInputSLZ(data=self.request.query_params)
+        slz = serializers.EsbAppPermissionApplyRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 

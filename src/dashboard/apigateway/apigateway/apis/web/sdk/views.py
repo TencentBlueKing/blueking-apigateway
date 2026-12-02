@@ -26,6 +26,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.web.sdk import serializers
 from apigateway.apps.support.models import GatewaySDK
 from apigateway.biz.sdk import SDKFactory, SDKHelper, exceptions
@@ -61,7 +62,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = self._filter_sdk(
-            gateway=self.request.gateway,
+            gateway=get_request_gateway(self.request),
             language=slz.validated_data.get("language"),
             version_number=slz.validated_data.get("version_number"),
             resource_version_id=slz.validated_data.get("resource_version_id"),

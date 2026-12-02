@@ -39,6 +39,7 @@ from apigateway.apis.open.permissions import (
     OpenAPIGatewayRelatedAppPermission,
     OpenAPIPermission,
 )
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.permission.constants import (
     GrantDimensionEnum,
     GrantTypeEnum,
@@ -96,7 +97,7 @@ class ResourceViewSet(viewsets.ViewSet):
         resources = list(filter(lambda x: x["allow_apply_permission"], resources))
 
         resource_permissions = ResourcePermissionBuilder(
-            self.request.gateway,
+            get_request_gateway(self.request),
             slz.validated_data["target_app_code"],
         ).build(resources)
 

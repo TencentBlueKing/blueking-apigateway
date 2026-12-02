@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, serializers, status
 
+from apigateway.apis.request_context import get_request_gateway, get_request_query_params
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
@@ -87,7 +88,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
     serializer_class = ResourceVersionCreateInputSLZ
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway).order_by("-id")
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request)).order_by("-id")
 
     def list(self, request, *args, **kwargs):
         slz = ResourceVersionListInputSLZ(data=request.query_params)
@@ -133,7 +134,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @method_decorator(
         name="get",
@@ -171,7 +172,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
         }
 
         # 如果传入了stage,返回对应stage的backend_config以及合并资源插件
-        stage_id = self.request.query_params.get("stage_id")
+        stage_id = get_request_query_params(self.request).get("stage_id")
 
         if stage_id:
             backend_configs = BackendHandler.get_backend_configs_by_stage(request.gateway.id, stage_id)
@@ -190,7 +191,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
 
         data = slz.data
         # some specific logical
-        source = self.request.query_params.get("source")
+        source = get_request_query_params(self.request).get("source")
         # sort the resources by has_openapi_schema, for mcp server to show the options of tools
         if source == "mcp_server":
             resources = [
@@ -233,7 +234,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
 
 class ResourceVersionNeedNewVersionRetrieveApi(generics.RetrieveAPIView):
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway).order_by("-id")
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request)).order_by("-id")
 
     @method_decorator(
         name="get",
@@ -264,7 +265,7 @@ class ResourceVersionNeedNewVersionRetrieveApi(generics.RetrieveAPIView):
 
 class ResourceVersionDiffRetrieveApi(generics.RetrieveAPIView):
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @method_decorator(
         name="get",
@@ -373,7 +374,7 @@ class ResourceVersionExportApi(generics.CreateAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="导出资源版本",
@@ -392,7 +393,7 @@ class ResourceVersionExportApi(generics.CreateAPIView):
         )
         content = exporter.export_resource_version_openapi(instance, file_type=file_type)
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{self.request.gateway.name}_{instance.version}.{file_type}"
+        export_filename = f"bk_apigw_resources_{get_request_gateway(self.request).name}_{instance.version}.{file_type}"
         return DownloadableResponse(content, filename=export_filename)
 
 
@@ -400,7 +401,7 @@ class ResourceVersionDocExportApi(generics.CreateAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="导出资源版本对应的文档",
@@ -433,7 +434,7 @@ class ResourceVersionBatchDeleteApi(generics.DestroyAPIView):
     schema_delete_request_body = True
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="批量删除资源版本",

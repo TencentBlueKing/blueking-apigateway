@@ -24,6 +24,7 @@ from rest_framework import generics, serializers, status
 from apigateway.apis.open.permissions import (
     OpenAPIGatewayRelatedAppPermission,
 )
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.models import Resource
 from apigateway.utils.responses import V1OKJsonResponse
@@ -35,7 +36,7 @@ class ResourceSyncApi(generics.CreateAPIView):
     permission_classes = [OpenAPIGatewayRelatedAppPermission]
 
     def get_queryset(self):
-        return Resource.objects.filter(gateway=self.request.gateway)
+        return Resource.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         request=ResourceImportInputSLZ,

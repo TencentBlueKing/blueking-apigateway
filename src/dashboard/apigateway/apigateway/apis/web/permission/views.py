@@ -31,6 +31,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway, get_request_query_params
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -148,7 +149,7 @@ class AppPermissionListApi(AppPermissionQuerySetMixin, generics.ListAPIView):
     gateway_action = GatewayActionEnum.APPROVE_GATEWAY_PERMISSION.value
 
     def get_queryset(self):
-        query_params = self.request.query_params
+        query_params = get_request_query_params(self.request)
         app_gateway_permissions = AppGatewayPermissionFilter(self.request.GET, queryset=self.get_gateway_queryset()).qs
         # 查询维度为资源或查询某个资源时，忽略网关维度权限
         if query_params.get("grant_dimension") == GrantDimensionEnum.RESOURCE.value or query_params.get("resource_id"):
@@ -346,7 +347,7 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         )
         content = self._get_csv_content(slz.data)
 
-        response = DownloadableResponse(content, filename=f"{self.request.gateway.name}-permissions.csv")
+        response = DownloadableResponse(content, filename=f"{get_request_gateway(self.request).name}-permissions.csv")
         # FIXME: change to export excel directly, while the exported csv file copy from mac to windows is not ok now!
         # use utf-8-sig for windows
         response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
@@ -755,7 +756,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
 
     def get_queryset(self):
         return (
-            AppPermissionRecord.objects.filter(gateway=self.request.gateway)
+            AppPermissionRecord.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(status__in=[ApplyStatusEnum.PENDING.value, ApplyStatusEnum.CANCELED.value])
             .order_by("-handled_time")
         )
@@ -788,7 +789,7 @@ class AppPermissionRecordRetrieveApi(generics.RetrieveAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return AppPermissionRecord.objects.filter(gateway=self.request.gateway).order_by("-handled_time")
+        return AppPermissionRecord.objects.filter(gateway=get_request_gateway(self.request)).order_by("-handled_time")
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()

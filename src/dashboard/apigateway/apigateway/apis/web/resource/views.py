@@ -30,6 +30,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.label.models import ResourceLabel
@@ -728,7 +729,7 @@ class ResourceExportApi(generics.CreateAPIView):
         content = exporter.export_openapi(output_slz.data, file_type=file_type)
 
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{self.request.gateway.name}.{file_type}"
+        export_filename = f"bk_apigw_resources_{get_request_gateway(self.request).name}.{file_type}"
 
         return DownloadableResponse(content, filename=export_filename)
 
@@ -796,7 +797,9 @@ class BackendPathCheckApi(ResourceQuerySetMixin, generics.RetrieveAPIView):
         if not backend_id:
             return {}
 
-        backend_configs = BackendConfig.objects.filter(gateway=self.request.gateway, backend_id=backend_id)
+        backend_configs = BackendConfig.objects.filter(
+            gateway=get_request_gateway(self.request), backend_id=backend_id
+        )
         backend_hosts = {}
         for backend_config in backend_configs:
             hosts = []

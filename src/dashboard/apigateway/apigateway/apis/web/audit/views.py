@@ -21,6 +21,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.models import AuditEventLog
 
 from .serializers import AuditEventLogOutputSLZ, AuditEventLogQueryInputSLZ
@@ -41,7 +42,7 @@ class AuditEventLogListApi(generics.ListAPIView):
 
     def get_queryset(self):
         # 过滤网关数据
-        return AuditEventLog.objects.filter(op_object_group=str(self.request.gateway.id)).order_by("-id")
+        return AuditEventLog.objects.filter(op_object_group=str(get_request_gateway(self.request).id)).order_by("-id")
 
     def list(self, request, gateway_id, *args, **kwargs):
         slz = AuditEventLogQueryInputSLZ(data=request.query_params)

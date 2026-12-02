@@ -28,6 +28,7 @@ from apigateway.apis.open.permissions import (
 )
 from apigateway.apis.open.stage import serializers
 from apigateway.apis.open.stage.serializers import StageSLZ
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.biz.audit import Auditor
 from apigateway.biz.released_resource import ReleasedResourceHandler
@@ -44,7 +45,7 @@ class StageListViewSet(viewsets.ModelViewSet):
     # lookup_field = "id"
 
     def get_queryset(self):
-        return Stage.objects.filter(gateway=self.request.gateway)
+        return Stage.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         responses={status.HTTP_200_OK: serializers.StageV1SLZ(many=True)},
@@ -72,7 +73,7 @@ class StageV1ViewSet(viewsets.ViewSet):
         tags=["OpenAPI.V1"],
     )
     def list_stages_with_resource_version(self, request, gateway_name: str, *args, **kwargs):
-        queryset = Stage.objects.filter(gateway=self.request.gateway)
+        queryset = Stage.objects.filter(gateway=get_request_gateway(self.request))
         slz = serializers.StageWithResourceVersionV1SLZ(
             queryset,
             many=True,

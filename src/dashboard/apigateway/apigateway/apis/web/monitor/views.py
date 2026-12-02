@@ -22,6 +22,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.monitor.models import AlarmRecord, AlarmStrategy
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.common.factories import SchemaFactory
@@ -63,7 +64,7 @@ class AlarmStrategyListCreateApi(generics.ListCreateAPIView):
     serializer_class = AlarmStrategyInputSLZ
 
     def get_queryset(self):
-        return AlarmStrategy.objects.filter(gateway=self.request.gateway)
+        return AlarmStrategy.objects.filter(gateway=get_request_gateway(self.request))
 
     def create(self, request, *args, **kwargs):
         slz = self.get_serializer(data=request.data)
@@ -129,7 +130,7 @@ class AlarmStrategyRetrieveUpdateDestroyApi(generics.RetrieveUpdateDestroyAPIVie
     lookup_field = "id"
 
     def get_queryset(self):
-        return AlarmStrategy.objects.filter(gateway=self.request.gateway)
+        return AlarmStrategy.objects.filter(gateway=get_request_gateway(self.request))
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
@@ -182,7 +183,7 @@ class AlarmStrategyUpdateStatusApi(generics.UpdateAPIView):
     serializer_class = AlarmStrategyUpdateStatusInputSLZ
 
     def get_queryset(self):
-        return AlarmStrategy.objects.filter(gateway=self.request.gateway)
+        return AlarmStrategy.objects.filter(gateway=get_request_gateway(self.request))
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()

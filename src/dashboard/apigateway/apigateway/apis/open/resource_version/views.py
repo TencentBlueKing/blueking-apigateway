@@ -24,6 +24,7 @@ from rest_framework import generics, status
 from apigateway.apis.open.permissions import (
     OpenAPIGatewayRelatedAppPermission,
 )
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.resource_version import ResourceVersionArtifactHandler
 from apigateway.core.models import ResourceVersion, Stage
@@ -60,7 +61,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         versions = ResourceVersion.objects.filter_objects_fields(
-            gateway_id=self.request.gateway.id,
+            gateway_id=get_request_gateway(self.request).id,
             version=slz.validated_data.get("version"),
         )
         page = self.paginate_queryset(versions)

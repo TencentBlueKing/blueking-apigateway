@@ -32,6 +32,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
@@ -989,18 +990,20 @@ class GatewayReleasedResourceRetrieveApi(generics.RetrieveAPIView):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
 
     def get_object(self):
-        if not self.request.gateway.is_active_and_public:
+        if not get_request_gateway(self.request).is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(self.request.gateway.id, stage_name)
+        resource_version_id = Release.objects.get_released_resource_version_id(
+            get_request_gateway(self.request).id, stage_name
+        )
         if not resource_version_id:
             raise Http404
 
         resource = ReleasedResource.objects.get_released_resource(
-            self.request.gateway.id, resource_version_id, resource_name
+            get_request_gateway(self.request).id, resource_version_id, resource_name
         )
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:

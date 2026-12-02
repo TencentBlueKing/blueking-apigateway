@@ -27,6 +27,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayRelatedAppPermission
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.tasks import sync_mcp_server_after_release
@@ -227,7 +228,7 @@ class GatewayResourceSyncApi(generics.CreateAPIView):
     permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
 
     def get_queryset(self):
-        return Resource.objects.filter(gateway=self.request.gateway)
+        return Resource.objects.filter(gateway=get_request_gateway(self.request))
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
@@ -532,7 +533,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         versions = ResourceVersion.objects.filter_objects_fields(
-            gateway_id=self.request.gateway.id,
+            gateway_id=get_request_gateway(self.request).id,
             version=slz.validated_data.get("version"),
         ).order_by("id")
         page = self.paginate_queryset(versions)

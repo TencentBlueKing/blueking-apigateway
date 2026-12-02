@@ -26,6 +26,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.metrics.constants import (
     MetricsInstantEnum,
     MetricsRangeEnum,
@@ -281,7 +282,9 @@ class QuerySummaryExportApi(generics.CreateAPIView):
         content = self._get_csv_content(request.gateway.name, data["time_start"], data["time_end"], results)
         response = DownloadableResponse(
             content,
-            filename=self._get_export_filename(self.request.gateway.name, data["time_start"], data["time_end"]),
+            filename=self._get_export_filename(
+                get_request_gateway(self.request).name, data["time_start"], data["time_end"]
+            ),
         )
         # use utf-8-sig for windows
         response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"

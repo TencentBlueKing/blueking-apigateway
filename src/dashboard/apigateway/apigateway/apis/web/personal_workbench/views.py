@@ -23,6 +23,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 
+from apigateway.apis.request_context import get_request_query_params
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantDimensionEnum
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
@@ -161,7 +162,7 @@ class WorkbenchGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.Lis
     filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
         username = self.request.user.username
@@ -213,7 +214,7 @@ class WorkbenchMCPServerFilterOptionListApi(WorkbenchPermissionMixin, generics.L
     filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
         username = self.request.user.username
@@ -270,7 +271,7 @@ class WorkbenchMCPGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.
     filter_backends: builtins.list[type] = []
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
         username = self.request.user.username

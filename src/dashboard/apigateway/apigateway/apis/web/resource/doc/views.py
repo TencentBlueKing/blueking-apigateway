@@ -22,6 +22,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.support.constants import DocLanguageEnum, DocSourceEnum, DocTypeEnum
 from apigateway.apps.support.models import ResourceDoc
@@ -54,10 +55,10 @@ class DocListCreateApi(generics.ListCreateAPIView):
     serializer_class = DocInputSLZ
 
     def get_queryset(self):
-        return ResourceDoc.objects.filter(gateway=self.request.gateway)
+        return ResourceDoc.objects.filter(gateway=get_request_gateway(self.request))
 
     def _get_resource(self):
-        return get_object_or_404(Resource, gateway=self.request.gateway, id=self.kwargs["resource_id"])
+        return get_object_or_404(Resource, gateway=get_request_gateway(self.request), id=self.kwargs["resource_id"])
 
     def list(self, request, gateway_id: int, resource_id: int, *args, **kwargs):
         """获取指定资源的资源文档"""
@@ -137,10 +138,12 @@ class DocUpdateDestroyApi(generics.UpdateAPIView, generics.DestroyAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceDoc.objects.filter(gateway=self.request.gateway, resource_id=self.kwargs["resource_id"])
+        return ResourceDoc.objects.filter(
+            gateway=get_request_gateway(self.request), resource_id=self.kwargs["resource_id"]
+        )
 
     def _get_resource(self):
-        return get_object_or_404(Resource, gateway=self.request.gateway, id=self.kwargs["resource_id"])
+        return get_object_or_404(Resource, gateway=get_request_gateway(self.request), id=self.kwargs["resource_id"])
 
     def _generate_md5(self, content: str) -> str:
         return hashlib.md5(content.encode("utf-8")).hexdigest()

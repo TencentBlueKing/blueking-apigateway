@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway, get_request_query_params
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import (
     PLUGIN_TYPE_TAGS,
@@ -83,13 +84,13 @@ class PluginTypeListApi(generics.ListAPIView):
 
     def get_serializer_context(self):
         # 需要返回每个 pluginType 是否已经被当前资源绑定
-        current_scope_type = self.request.query_params.get("scope_type")
-        current_scope_id = self.request.query_params.get("scope_id")
+        current_scope_type = get_request_query_params(self.request).get("scope_type")
+        current_scope_id = get_request_query_params(self.request).get("scope_id")
         type_is_bound_to_current_scope: Dict[int, bool] = {}
 
         # 需要返回每个 pluginType 对应绑定的环境数量/资源数量
         type_related_scope_count = {}
-        gateway = self.request.gateway
+        gateway = get_request_gateway(self.request)
         for binding in PluginBinding.objects.filter(gateway=gateway).prefetch_related("config", "config__type").all():
             key = binding.config.type.id
             if key not in type_related_scope_count:
@@ -115,7 +116,7 @@ class PluginTypeListApi(generics.ListAPIView):
     def get_queryset(self):
         """默认展示所有公开插件；不展示非公开插件"""
 
-        slz = PluginTypeQueryInputSLZ(data=self.request.query_params)
+        slz = PluginTypeQueryInputSLZ(data=get_request_query_params(self.request))
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 
@@ -132,7 +133,7 @@ class PluginTypeListApi(generics.ListAPIView):
         )
         if scope_type == PluginBindingScopeEnum.RESOURCE.value:
             resource_kind = (
-                Resource.objects.filter(gateway=self.request.gateway, id=data["scope_id"])
+                Resource.objects.filter(gateway=get_request_gateway(self.request), id=data["scope_id"])
                 .values_list("kind", flat=True)
                 .first()
             )
@@ -267,7 +268,7 @@ class PluginConfigCreateApi(
     renderer_classes = [BkStandardApiJSONRenderer]
 
     def get_queryset(self):
-        return PluginConfig.objects.prefetch_related("type").filter(gateway=self.request.gateway)
+        return PluginConfig.objects.prefetch_related("type").filter(gateway=get_request_gateway(self.request))
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -278,7 +279,7 @@ class PluginConfigCreateApi(
         scope_id = self.kwargs["scope_id"]
 
         duplicated = PluginBinding.objects.filter(
-            gateway=self.request.gateway,
+            gateway=get_request_gateway(self.request),
             scope_type=scope_type,
             scope_id=scope_id,
             config__type__code=self.kwargs["code"],
@@ -292,7 +293,7 @@ class PluginConfigCreateApi(
 
         # binding
         PluginBinding(
-            gateway=self.request.gateway,
+            gateway=get_request_gateway(self.request),
             scope_type=scope_type,
             scope_id=scope_id,
             source=PluginBindingSourceEnum.USER_CREATE.value,
@@ -358,9 +359,9 @@ class PluginConfigRetrieveUpdateDestroyApi(
 
     def get_queryset(self):
         return PluginConfig.objects.prefetch_related("type").filter(
-            gateway=self.request.gateway,
+            gateway=get_request_gateway(self.request),
             type__code=self.kwargs["code"],
-            pluginbinding__gateway=self.request.gateway,
+            pluginbinding__gateway=get_request_gateway(self.request),
             pluginbinding__scope_type=self.kwargs["scope_type"],
             pluginbinding__scope_id=self.kwargs["scope_id"],
         )
@@ -384,7 +385,10 @@ class PluginConfigRetrieveUpdateDestroyApi(
             scope_id = self.kwargs["scope_id"]
             # update source
             PluginBinding.objects.filter(
-                gateway=self.request.gateway, scope_type=scope_type, scope_id=scope_id, config=serializer.instance
+                gateway=get_request_gateway(self.request),
+                scope_type=scope_type,
+                scope_id=scope_id,
+                config=serializer.instance,
             ).update(source=PluginBindingSourceEnum.USER_UPDATE.value)
 
             # if scope_type is stage, should publish
@@ -407,7 +411,7 @@ class PluginConfigRetrieveUpdateDestroyApi(
         scope_type = self.kwargs["scope_type"]
         scope_id = self.kwargs["scope_id"]
         PluginBinding.objects.filter(
-            gateway=self.request.gateway, scope_type=scope_type, scope_id=scope_id, config=instance
+            gateway=get_request_gateway(self.request), scope_type=scope_type, scope_id=scope_id, config=instance
         ).delete()
 
         instance_id = instance.id
@@ -471,7 +475,7 @@ class ScopePluginConfigListApi(generics.ListAPIView, ScopeValidationMixin):
     def get_serializer_context(self):
         # 需要返回每个 pluginType 对应绑定的环境数量/资源数量
         type_related_scope_count = {}
-        gateway = self.request.gateway
+        gateway = get_request_gateway(self.request)
         for binding in PluginBinding.objects.filter(gateway=gateway).prefetch_related("config", "config__type").all():
             key = binding.config.type.code
             if key not in type_related_scope_count:

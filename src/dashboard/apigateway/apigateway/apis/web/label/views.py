@@ -21,6 +21,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.label.models import APILabel
 from apigateway.biz.audit import Auditor
@@ -51,7 +52,7 @@ class GatewayLabelListCreateApi(generics.ListCreateAPIView):
     serializer_class = GatewayLabelInputSLZ
 
     def get_queryset(self):
-        return APILabel.objects.filter(gateway=self.request.gateway)
+        return APILabel.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
@@ -110,7 +111,7 @@ class GatewayLabelRetrieveUpdateDestroyApi(generics.RetrieveUpdateDestroyAPIView
     lookup_field = "id"
 
     def get_queryset(self):
-        return APILabel.objects.filter(gateway=self.request.gateway)
+        return APILabel.objects.filter(gateway=get_request_gateway(self.request))
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()

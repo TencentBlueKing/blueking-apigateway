@@ -26,6 +26,7 @@ from apigateway.apis.open.permissions import (
     OpenAPIGatewayNamePermission,
 )
 from apigateway.apis.open.released import serializers
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.core.models import Release, ReleasedResource
 from apigateway.service.resource import get_resource_url_tmpl
@@ -48,21 +49,23 @@ class ReleasedResourceRetrieveApi(generics.RetrieveAPIView):
     lookup_field = "name"
 
     def get_queryset(self):
-        return ReleasedResource.objects.filter(gateway=self.request.gateway)
+        return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def get_object(self):
-        if not self.request.gateway.is_active_and_public:
+        if not get_request_gateway(self.request).is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(self.request.gateway.id, stage_name)
+        resource_version_id = Release.objects.get_released_resource_version_id(
+            get_request_gateway(self.request).id, stage_name
+        )
         if not resource_version_id:
             raise Http404
 
         resource = ReleasedResource.objects.get_released_resource(
-            self.request.gateway.id, resource_version_id, resource_name
+            get_request_gateway(self.request).id, resource_version_id, resource_name
         )
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:
@@ -91,7 +94,7 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ReleasedResource.objects.filter(gateway=self.request.gateway)
+        return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, gateway_name, stage_name, *args, **kwargs):
         if not request.gateway.is_active_and_public:
@@ -105,7 +108,7 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
             many=True,
             context={
                 "resource_url_tmpl": get_resource_url_tmpl(),
-                "api_name": self.request.gateway.name,
+                "api_name": get_request_gateway(self.request).name,
                 "stage_name": stage_name,
             },
         )
