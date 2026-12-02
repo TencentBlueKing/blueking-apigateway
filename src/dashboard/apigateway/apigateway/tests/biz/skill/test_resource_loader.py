@@ -33,21 +33,22 @@ NO_REQUEST = "OpenAPI schema 未定义请求参数"
 NO_RESPONSE = "OpenAPI schema 的响应未定义字段"
 NON_JSON_RESPONSE = "OpenAPI schema 的 2xx 响应不是 application/json"
 
+RESOURCE_AUTH = {"app_verified_required": True, "user_verified_required": True, "resource_perm_required": True}
 RESOURCE = {
     "resource": "get_task_status",
     "method": "GET",
     "path": "/get_task_status/{task_id}/",
     "description": "查询任务状态",
-    "auth": {"app_verified_required": True, "user_verified_required": True, "resource_perm_required": True},
+    "auth": RESOURCE_AUTH,
 }
+RESPONSE_SCHEMA = {"type": "object", "properties": {"result": {"type": "boolean"}}}
+PARAMETERS = [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]
 SCHEMA = {
-    "parameters": [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}],
+    "parameters": PARAMETERS,
     "responses": {
         "200": {
             "description": "ok",
-            "content": {
-                "application/json": {"schema": {"type": "object", "properties": {"result": {"type": "boolean"}}}}
-            },
+            "content": {"application/json": {"schema": RESPONSE_SCHEMA}},
         }
     },
 }
@@ -81,7 +82,7 @@ class TestReleasedResourceProvider:
             ResourceParam(name="task_id", location="path", required=True, schema={"type": "integer"})
         ]
         assert definition.responses == [ResponseField(field="result", type=T({"type": "boolean"}))]
-        assert definition.response_schema == SCHEMA["responses"]["200"]["content"]["application/json"]["schema"]
+        assert definition.response_schema == RESPONSE_SCHEMA
         assert definition.warnings == []
         assert definition.errors == []
 
@@ -114,16 +115,16 @@ class TestReleasedResourceProvider:
         [
             pytest.param({}, f"{NO_REQUEST}; {NO_RESPONSE}", id="empty"),
             pytest.param({"none_schema": True}, NO_RESPONSE, id="no-request-params-no-response"),
-            pytest.param({"parameters": SCHEMA["parameters"]}, NO_RESPONSE, id="request-only"),
+            pytest.param({"parameters": PARAMETERS}, NO_RESPONSE, id="request-only"),
             pytest.param({"responses": SCHEMA["responses"]}, NO_REQUEST, id="response-only"),
             pytest.param(
-                {"parameters": SCHEMA["parameters"], "responses": {"204": {"description": "ok"}}},
+                {"parameters": PARAMETERS, "responses": {"204": {"description": "ok"}}},
                 NO_RESPONSE,
                 id="response-without-fields",
             ),
             pytest.param(
                 {
-                    "parameters": SCHEMA["parameters"],
+                    "parameters": PARAMETERS,
                     "responses": {
                         "200": {
                             "description": "ok",
@@ -161,7 +162,7 @@ class TestReleasedResourceProvider:
     def test_oauth2_clients_from_auth_config(self):
         resource = {
             **RESOURCE,
-            "auth": {**RESOURCE["auth"], "oauth2_public_client_enabled": True, "oauth2_personal_client_enabled": True},
+            "auth": {**RESOURCE_AUTH, "oauth2_public_client_enabled": True, "oauth2_personal_client_enabled": True},
         }
         release_resources("bk-sops", "prod", [resource], schemas={"get_task_status": SCHEMA})
 
@@ -234,10 +235,7 @@ class TestReleasedResourceProvider:
         ],
     )
     def test_same_name_in_different_locations_is_error(self, extra, locations):
-        if "requestBody" in extra:
-            schema = {**SCHEMA, **extra}
-        else:
-            schema = {**SCHEMA, "parameters": SCHEMA["parameters"] + [extra]}
+        schema = {**SCHEMA, **extra} if "requestBody" in extra else {**SCHEMA, "parameters": [*PARAMETERS, extra]}
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")

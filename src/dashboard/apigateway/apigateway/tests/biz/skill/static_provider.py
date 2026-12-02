@@ -170,6 +170,7 @@ def _add_fixture_response_field(root: Dict[str, Any], field: Dict[str, Any]) -> 
                 existing_items = existing.get("items")
                 if isinstance(existing_items, dict) and existing_items.get("properties"):
                     items = value_schema.setdefault("items", {})
+                    assert isinstance(items, dict)
                     items.setdefault("properties", existing_items["properties"])
                     items.setdefault("type", existing_items.get("type", "object"))
                     value_schema["type"] = "array"
