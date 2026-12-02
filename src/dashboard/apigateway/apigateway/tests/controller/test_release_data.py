@@ -278,7 +278,7 @@ class TestReleaseData:
         )
 
         with pytest.raises(dataclasses.FrozenInstanceError):
-            configs[ai_backend.id].backend_name = "changed"
+            configs[ai_backend.id].backend_name = "changed"  # ty: ignore[invalid-assignment]
 
     def test_get_resource_plugins_empty(self, mock_release):
         """Test get_resource_plugins with no plugins"""

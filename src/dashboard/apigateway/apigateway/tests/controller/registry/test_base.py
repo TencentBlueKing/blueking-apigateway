@@ -84,7 +84,7 @@ class TestRegistry:
                 def delete_resources_by_key_prefix(self):
                     pass
 
-            IncompleteRegistry1("/test")
+            IncompleteRegistry1("/test")  # ty: ignore[abstract-class-instantiation]
 
         # Missing sync_resources_by_key_prefix
         with pytest.raises(TypeError):
@@ -98,7 +98,7 @@ class TestRegistry:
                 def delete_resources_by_key_prefix(self):
                     pass
 
-            IncompleteRegistry2("/test")
+            IncompleteRegistry2("/test")  # ty: ignore[abstract-class-instantiation]
 
     def test_complete_implementation(self):
         """Test a complete implementation of Registry"""
