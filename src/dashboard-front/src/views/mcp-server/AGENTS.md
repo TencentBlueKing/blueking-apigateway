@@ -39,11 +39,18 @@
   `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；`errors` 非空或包解析失败时禁止提交；
   包信息与线上不一致时提示「已按上传包填入，可手动修改」；`existing_skill.status` 为归档时提示先恢复。
   ID 前缀 `g_{网关名}_` 只读、创建后不可改，总长 ≤ 64。
+- 删除已选文件（`handleRemoveFile`）时基本信息不能原样残留：新建态清空整张表单并清掉 `currentVersion`/`latestVersion`
+  （值全部派生自上传包，无文件也无法提交）；更新态回退到打开侧滑时的快照（基本信息可独立提交，清空反而会误伤）。
+  若用户在 `applyPackage` 回填后又手动改过名称/英文名/描述/标签（与 `uploadedSnapshot` 比对，口径与 `getBasicInfo`
+  一致，版本号不计入），删除前先弹确认；`uploadedSnapshot` 为空（预检失败/未返回包/预检中）说明没有自动填入可撤销，
+  只清文件态、保留用户手填的内容。
 - 表单长度：名称 64、英文名 64、描述 1024（均按 trim 后的字符数计）、标签最多 10 个且每个 1-64、trim + lowercase 去重。
   名称与英文名是两个独立常量（`SKILL_NAME_MAX_LENGTH` / `SKILL_DISPLAY_NAME_MAX_LENGTH`），不要共用。
   「是否公开」字段已移除，Skill 默认公开。
 - 版本规则：必须是 `major.minor.patch` 三段数字，用 `VERSION_PATTERN` 校验（不带 v、无前导零、无后缀），
-  不能用 `semverValid`——它会放行 `v1.2.0`、`1.2.0-beta.1`、`1.2.0+build`。默认值为空，包内版本为空时必须手动补。
+  不能用 `semverValid`——它会放行 `v1.2.0`、`1.2.0-beta.1`、`1.2.0+build`。默认值为空，包内版本为空时必须手动补；
+  发布版本字段常驻必填（`:required` 不再依赖 `hasFile`）；版本输入框不再 `readonly`，更新态未选文件时也可编辑，
+  但该值不随 `PUT {skill_id}/` 提交、不参与校验（表单内提示「版本号不会生效」）。
   提示「需大于 `existing_skill.latest_version`，或与已有版本相同（覆盖）」；版本已存在时不预判，提交后按
   409 `CONFLICT` 的 `error.data`（SkillVersion）弹覆盖确认，确认后带 `overwrite: true` 重提。
   版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。
