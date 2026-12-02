@@ -147,7 +147,8 @@ class TestGatewayHandler:
         assert unreleased.id not in gateway_ids
         assert inactive.id not in gateway_ids
 
-    def test_get_operation_statuses_checks_recent_start_time_only(self):
+    @pytest.mark.parametrize("has_created_time", [True, False])
+    def test_get_operation_statuses_checks_recent_start_time_only(self, has_created_time):
         now = timezone.now()
         gateway = G(
             Gateway,
@@ -162,6 +163,10 @@ class TestGatewayHandler:
             stage_name="prod",
             resource_id=1,
         )
+
+        if not has_created_time:
+            Gateway.objects.filter(pk=gateway.pk).update(created_time=None)
+            gateway.refresh_from_db()
 
         result = GatewayHandler.get_operation_statuses([gateway])
 

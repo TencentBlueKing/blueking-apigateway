@@ -518,7 +518,7 @@ class GatewayHandler:
                 continue
 
             # if created time is after start_time, set the status to active
-            if gateway.created_time > start_time:
+            if gateway.created_time is not None and gateway.created_time > start_time:
                 operation_statuses[gateway.id] = {
                     "status": GatewayOperationStatusEnum.ACTIVE.value,
                     "link": link,
