@@ -266,8 +266,6 @@ def trigger_gateway_publish(
     effect for all data_planes bound to the gateway
     """
     trigger_publish_type = PublishSourceTriggerPublishTypeMapping[source]
-    if not trigger_publish_type:
-        raise ValueError(f"source[{source}] is illegal")
 
     qs = Release.objects.filter(gateway_id=gateway_id)
 

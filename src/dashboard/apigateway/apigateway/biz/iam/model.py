@@ -262,7 +262,7 @@ class GatewayIAMModelSyncer:
         for addition_batch in bkiam.chunked(additions):
             bkiam.batch_create_role_action(
                 desired["id"],
-                cast("list[bkiam.RoleActionPayload]", addition_batch),
+                addition_batch,
             )
 
 

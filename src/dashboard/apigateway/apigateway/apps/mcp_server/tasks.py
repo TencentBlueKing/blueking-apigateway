@@ -19,7 +19,7 @@
 import logging
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
 import redis_lock
 from celery import shared_task
@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Iterator[None]:
+def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Generator[None]:
     lock = redis_lock.Lock(
         get_default_redis_client(),
         get_redis_lock_name(f"bk_apigw:mcp_server_permission_sync:{stage_id}"),

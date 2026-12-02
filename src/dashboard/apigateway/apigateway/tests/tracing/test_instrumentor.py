@@ -24,6 +24,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
+from requests.adapters import HTTPAdapter
 
 from apigateway.tracing.instrumentor import BKAppInstrumentor, requests_callback
 
@@ -46,7 +47,7 @@ def traced_request(mocker, settings):
     response = requests.Response()
     response.status_code = 200
     response._content = b"{}"
-    mocker.patch.object(requests.adapters.HTTPAdapter, "send", return_value=response)
+    mocker.patch.object(HTTPAdapter, "send", return_value=response)
     BKAppInstrumentor()._instrument()
 
     def send(payload=None, *, body=None, status_code=200, headers=None, stream=False):
