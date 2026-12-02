@@ -495,7 +495,7 @@ class ResourcePermissionDimensionManager(PermissionDimensionManager):
         gateway: Gateway,
         apply: AppPermissionApply,
         status: str,
-        resources=None,
+        resources: List[Resource],
     ):
         for resource in resources:
             AppPermissionApplyStatus.objects.update_or_create(

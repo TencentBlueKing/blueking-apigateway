@@ -337,7 +337,9 @@ class ResourcePermissionHandler:
             gateway_tenants[record_id] = gateway_tenant
             applied_tenant: Optional[str] = gateway_tenant
             app_code = record.get("bk_app_code", "")
-            if app_code and result[record_id]["applied_by"]:
+            applied_by = result[record_id]["applied_by"]
+            has_applicant = isinstance(applied_by, str) and bool(applied_by)
+            if app_code and has_applicant:
                 if app_code not in app_tenants:
                     try:
                         app_tenants[app_code] = get_app_tenant_info_cached(app_code)
@@ -349,8 +351,7 @@ class ResourcePermissionHandler:
                     app_mode, app_id = app_tenant
                     applied_tenant = TENANT_ID_OPERATION if app_mode == TenantModeEnum.GLOBAL.value else app_id
             applied_tenants[record_id] = applied_tenant
-            applied_by = result[record_id]["applied_by"]
-            if applied_by and applied_tenant is not None:
+            if isinstance(applied_by, str) and applied_by and applied_tenant is not None:
                 usernames_by_tenant[applied_tenant][applied_by] = None
             for username in result[record_id]["handled_by"]:
                 if username:
@@ -359,7 +360,7 @@ class ResourcePermissionHandler:
         display_names = ResourcePermissionHandler._query_permission_display_names(usernames_by_tenant)
         for record_id, values in result.items():
             tenant = applied_tenants[record_id]
-            if tenant is not None:
+            if tenant is not None and isinstance(values["applied_by"], str) and values["applied_by"]:
                 values["applied_by"] = display_names.get((tenant, values["applied_by"]), values["applied_by"])
             values["handled_by"] = [
                 display_names.get((gateway_tenants[record_id], username), username)
