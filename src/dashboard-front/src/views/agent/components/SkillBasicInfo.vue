@@ -17,13 +17,12 @@
  */
 
 <template>
-  <section class="base-info">
+  <section class="skill-base-info">
     <div class="header">
       <div class="flex items-center gap-8px min-w-0">
         <div class="title truncate">
           {{ skill.title }}
         </div>
-        <span class="code">({{ skill.skillId }})</span>
         <BkTag
           v-if="showKind"
           :theme="skill.kind === 'gateway' ? 'info' : 'success'"
@@ -58,14 +57,6 @@
               class="icon-btn"
               @click="copy(skill.skillId)"
             />
-          </div>
-        </div>
-        <div class="info-item">
-          <div class="label">
-            {{ t('英文名') }}:
-          </div>
-          <div class="value">
-            {{ skill.englishName || '--' }}
           </div>
         </div>
         <div class="info-item">
@@ -119,7 +110,28 @@
             <span
               v-else
               class="muted"
-            >--</span>
+            >
+              --
+            </span>
+          </div>
+        </div>
+        <div class="info-item">
+          <div class="label">
+            {{ t('描述') }}:
+          </div>
+          <div class="value">
+            <span
+              v-bk-tooltips="{
+                content: skill.description || '--',
+                placement: 'top',
+                disabled: !descriptionOverflow,
+              }"
+              class="truncate description"
+              @mouseenter="handleDescriptionMouseEnter"
+              @mouseleave="handleDescriptionMouseLeave"
+            >
+              {{ skill.description || '--' }}
+            </span>
           </div>
         </div>
       </div>
@@ -140,26 +152,8 @@
             <span
               v-else
               class="muted"
-            >--</span>
-          </div>
-        </div>
-        <div class="info-item">
-          <div class="label">
-            {{ t('描述') }}:
-          </div>
-          <div class="value">
-            <span
-              v-bk-tooltips="{
-                content: skill.description || '--',
-                placement: 'top',
-                disabled: !descriptionOverflow,
-                extCls: 'max-w-480px',
-              }"
-              class="truncate description"
-              @mouseenter="handleDescriptionMouseEnter"
-              @mouseleave="handleDescriptionMouseLeave"
             >
-              {{ skill.description || '--' }}
+              --
             </span>
           </div>
         </div>
@@ -211,7 +205,7 @@ const handleDescriptionMouseLeave = () => {
 <style lang="scss" scoped>
 @use '@/styles/skill-detail' as *;
 
-.base-info {
+.skill-base-info {
   @include surface-card;
 
   padding: 16px;
@@ -228,127 +222,119 @@ const handleDescriptionMouseLeave = () => {
       font-weight: 700;
       color: $color-text-primary;
     }
+  }
 
-    .code {
-      font-size: 14px;
-      font-weight: 400;
+  .info-content {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 2fr) max-content minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    align-items: baseline;
+    padding: 9px 0 0 24px;
+
+    .info-column {
+      display: contents;
+
+      &:first-child {
+
+        .label {
+          grid-column: 1;
+        }
+
+        .value {
+          grid-column: 2;
+        }
+      }
+
+      &:last-child {
+
+        .label {
+          grid-column: 3;
+          padding-left: 24px;
+        }
+
+        .value {
+          grid-column: 4;
+        }
+      }
+    }
+
+    .info-item {
+      display: contents;
+      font-size: 12px;
+      line-height: 32px;
+
+      .label {
+        margin-right: 8px;
+        color: $color-text-regular;
+        text-align: right;
+      }
+
+      .value {
+        display: flex;
+        min-width: 0;
+        min-height: 32px;
+        color: $color-text-primary;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      // 描述固定单行，超出部分省略并配合 tooltip 展示完整内容
+
+      .description {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    .gateway-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      row-gap: 4px;
+    }
+
+    .gateway-more {
+      padding: 0 4px;
+      font-size: 12px;
+      line-height: 20px;
+      color: $color-primary;
+      cursor: pointer;
+      border-radius: 2px;
+    }
+
+    .gateway-pair {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+
+      & + &::before {
+        margin-right: 4px;
+        margin-left: 4px;
+        content: ',';
+      }
+
+      .gateway-id {
+        font-size: 12px;
+        line-height: 20px;
+        color: $color-text-placeholder;
+      }
+
+      &.gateway-popover-item {
+        display: flex;
+        line-height: 24px;
+      }
+    }
+
+    .icon-btn {
+      color: $color-primary;
+      cursor: pointer;
+    }
+
+    .muted {
       color: $color-text-placeholder;
     }
   }
 }
 
-.info-content {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 2fr) max-content minmax(0, 1fr);
-  grid-auto-flow: row dense;
-  align-items: baseline;
-  padding: 9px 0 0 24px;
-
-  .info-column {
-    display: contents;
-  }
-
-  .info-column:first-child {
-
-    .label {
-      grid-column: 1;
-    }
-
-    .value {
-      grid-column: 2;
-    }
-  }
-
-  .info-column:last-child {
-
-    .label {
-      grid-column: 3;
-      padding-left: 24px;
-    }
-
-    .value {
-      grid-column: 4;
-    }
-  }
-}
-
-.info-item {
-  display: contents;
-  font-size: 12px;
-  line-height: 32px;
-
-  .label {
-    margin-right: 8px;
-    color: $color-text-regular;
-    text-align: right;
-  }
-
-  .value {
-    display: flex;
-    min-width: 0;
-    min-height: 32px;
-    color: $color-text-primary;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
-  // 描述固定单行，超出部分省略并配合 tooltip 展示完整内容
-  .description {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-.gateway-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  row-gap: 4px;
-
-  .gateway-pair + .gateway-pair::before {
-    margin-right: 4px;
-    margin-left: 4px;
-    content: ',';
-  }
-}
-
-.gateway-more {
-  padding: 0 4px;
-  font-size: 12px;
-  line-height: 20px;
-  color: $color-primary;
-  border-radius: 2px;
-  cursor: pointer;
-}
-
-.gateway-pair {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-
-  .gateway-id {
-    font-size: 12px;
-    line-height: 20px;
-    color: $color-text-placeholder;
-  }
-
-  &.gateway-popover-item {
-    display: flex;
-    line-height: 24px;
-  }
-}
-
-.icon-btn {
-  color: $color-primary;
-  cursor: pointer;
-}
-
-.muted {
-  color: $color-text-placeholder;
-}
-
-.mono {
-  font-family: $font-mono;
-}
 </style>
