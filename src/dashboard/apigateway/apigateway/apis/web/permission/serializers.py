@@ -220,7 +220,8 @@ class AppPermissionExportOutputSLZ(AppPermissionOutputSLZ):
     grant_type = serializers.SerializerMethodField(help_text="过期时间")
     grant_dimension = serializers.SerializerMethodField(help_text="过期时间")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionExportOutputSLZ"
 
     def get_grant_type(self, obj):

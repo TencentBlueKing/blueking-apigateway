@@ -191,7 +191,8 @@ class ReleaseHistoryEventRetrieveOutputSLZ(ReleaseHistoryOutputSLZ):
     events = serializers.ListField(child=ReleaseHistoryEventInfoSLZ(), allow_empty=True, help_text="发布事件列表")
     events_template = serializers.SerializerMethodField(read_only=True, help_text="发布事件模板")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.release.serializers.ReleaseHistoryEventRetrieveOutputSLZ"
 
     def to_representation(self, instance):
@@ -270,5 +271,6 @@ class ProgrammableDeployEventGetOutputSLZ(ReleaseHistoryEventRetrieveOutputSLZ):
             "events_framework": self.context["events_framework"],
         }
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.deploy.ProgrammableDeployEventGetOutputSLZ"

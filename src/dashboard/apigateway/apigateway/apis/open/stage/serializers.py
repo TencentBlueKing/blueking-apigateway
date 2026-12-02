@@ -320,7 +320,8 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         default_field="description_i18n", allow_blank=True, allow_null=True, max_length=512, required=False
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apps.stage.StageSLZ"
         model = Stage
         fields = (

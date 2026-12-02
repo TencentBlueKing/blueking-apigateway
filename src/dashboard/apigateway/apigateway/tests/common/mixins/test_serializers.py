@@ -42,7 +42,8 @@ class TestExtensibleFieldMixin:
         name = serializers.CharField()
         title = serializers.CharField()
 
-        class Meta:
+        # DRF reads a separate Meta class from each serializer.
+        class Meta:  # ty: ignore[incompatible-attribute-override]
             non_model_fields = ["title"]
 
     @pytest.mark.parametrize(

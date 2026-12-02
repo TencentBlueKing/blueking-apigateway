@@ -430,7 +430,8 @@ class BackendConfigSLZ(UpstreamsSLZ):
     timeout = serializers.IntegerField(max_value=MAX_BACKEND_TIMEOUT_IN_SECOND, min_value=1)
     checks = CheckSLZ(required=False, allow_null=True, help_text="健康检查配置")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.sync.serializers.BackendConfigSLZ"
 
 
@@ -494,7 +495,8 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         default_field="description_i18n", allow_blank=True, allow_null=True, max_length=512, required=False
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.sync.serializers.StageSyncInputSLZ"
         model = Stage
         fields = (
@@ -937,7 +939,8 @@ class MCPServerSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         help_text="MCPServer 分类名称列表，不传则保持原分类不变",
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         model = MCPServer
         fields = (
             "name",

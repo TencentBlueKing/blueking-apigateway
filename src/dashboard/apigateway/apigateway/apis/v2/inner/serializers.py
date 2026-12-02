@@ -157,7 +157,8 @@ class GatewayBaseOutputSLZ(serializers.Serializer):
 
 
 class GatewayListOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayListOutputSLZ"
 
 
@@ -224,7 +225,8 @@ class _SelectableFieldsOutputSLZMixin(SerializerMixinHost):
 class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputSLZ):
     is_official = serializers.BooleanField(read_only=True)
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayLookupOutputSLZ"
 
 
@@ -258,7 +260,8 @@ class GatewayReleasedResourceOutputSLZ(_SelectableFieldsOutputSLZMixin, serializ
 
 
 class GatewayRetrieveOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayRetrieveOutputSLZ"
 
 
@@ -372,14 +375,16 @@ class AppResourcePermissionListOutputBaseSLZ(serializers.Serializer):
 
 
 class AppResourcePermissionListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputSLZ"
 
 
 class GatewayPermissionResourceListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
     approval_url = serializers.SerializerMethodField(help_text="权限审批 URL")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayPermissionResourceListOutputSLZ"
 
     def get_approval_url(self, obj) -> str:

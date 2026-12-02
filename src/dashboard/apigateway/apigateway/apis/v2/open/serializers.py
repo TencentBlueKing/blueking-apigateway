@@ -269,7 +269,8 @@ class CurrentAppPermissionListInputSLZ(serializers.Serializer):
 class GatewayAppPermissionListInputSLZ(CurrentAppPermissionListInputSLZ):
     target_app_code = serializers.CharField(required=True, validators=[BKAppCodeValidator()], help_text="蓝鲸应用 ID")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.GatewayAppPermissionListInputSLZ"
 
 
@@ -404,7 +405,8 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 
 
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListOutputSLZ"
 
 
@@ -418,14 +420,16 @@ class MCPServerAppPermissionListInputSLZ(serializers.Serializer):
 class MCPServerAppPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerAppPermissionListOutputSLZ"
 
 
 class MCPServerPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerPermissionListOutputSLZ"
 
 
@@ -555,7 +559,8 @@ class UserMCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
     def get_least_privilege(self, obj) -> str:
         return self.context["least_privileges"].get(obj.id, "")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.UserMCPServerListOutputSLZ"
 
 

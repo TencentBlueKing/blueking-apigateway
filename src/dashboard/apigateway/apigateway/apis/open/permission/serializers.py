@@ -293,7 +293,8 @@ class AppPermissionRecordSLZ(serializers.ModelSerializer):
 class AppPermissionRecordOutputSLZ(AppPermissionRecordSLZ):
     resources = serializers.SerializerMethodField()
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         model = AppPermissionRecord
         fields = [
             "id",

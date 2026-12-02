@@ -215,7 +215,8 @@ class SkillPublishInputSLZ(SkillBasicInfoInputSLZ):
     version = serializers.CharField(help_text="版本号，major.minor.patch")
     overwrite = serializers.BooleanField(default=False, help_text="版本号已存在时是否覆盖")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillPublishInputSLZ"
 
 
@@ -264,7 +265,8 @@ class SkillBaseOutputSLZ(serializers.Serializer):
 class SkillListOutputSLZ(SkillBaseOutputSLZ):
     version = serializers.CharField(source="current_version.version", read_only=True, help_text="线上版本号")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillListOutputSLZ"
 
 
@@ -280,7 +282,8 @@ class SkillRetrieveOutputSLZ(SkillBaseOutputSLZ):
     created_by = serializers.CharField(read_only=True, help_text="第一次上传的人")
     created_time = serializers.DateTimeField(read_only=True, help_text="第一次上传的时间")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillRetrieveOutputSLZ"
 
     def get_stage(self, obj) -> Optional[str]:

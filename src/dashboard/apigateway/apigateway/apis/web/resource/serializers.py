@@ -102,7 +102,8 @@ class ResourceListQueryInputSLZ(ResourceQueryInputSLZ):
         "public：公开客户端，oauth：OAuth 授权",
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourceListQueryInputSLZ"
 
     def validate_auth_type(self, value: str) -> set[ResourceAuthFilterType]:
@@ -1127,10 +1128,12 @@ class ResourcePathConflictBaseSLZ(serializers.Serializer):
 
 
 class ResourcePathConflictListOutputSLZ(ResourcePathConflictBaseSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictListOutputSLZ"
 
 
 class ResourcePathConflictCheckOutputSLZ(ResourcePathConflictBaseSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictCheckOutputSLZ"

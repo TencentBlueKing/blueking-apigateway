@@ -197,7 +197,8 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 
 
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerListOutputSLZ"
 
 
@@ -254,7 +255,8 @@ class MCPServerRetrieveOutputSLZ(MCPServerBaseOutputSLZ):
     maintainers = serializers.ListField(child=serializers.CharField(), help_text="MCPServer 维护者")
     user_custom_doc = serializers.SerializerMethodField(help_text="用户自定义文档")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerRetrieveOutputSLZ"
 
     def get_user_custom_doc(self, obj) -> str:

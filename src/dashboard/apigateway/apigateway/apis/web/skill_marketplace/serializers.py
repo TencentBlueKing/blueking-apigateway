@@ -100,7 +100,8 @@ class SkillMarketplaceListOutputSLZ(SkillMarketplaceBaseOutputSLZ):
         source="current_version.created_time", read_only=True, help_text="线上版本的发布时间"
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill_marketplace.serializers.SkillMarketplaceListOutputSLZ"
 
     def get_related_gateways(self, obj) -> List[dict]:
@@ -115,7 +116,8 @@ class SkillMarketplaceRetrieveOutputSLZ(SkillMarketplaceBaseOutputSLZ):
     download_url = serializers.SerializerMethodField(help_text="页面下载地址，需登录")
     public_download_url = serializers.SerializerMethodField(help_text="免登录下载地址，给 npx 临时使用")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill_marketplace.serializers.SkillMarketplaceRetrieveOutputSLZ"
 
     def get_stage(self, obj) -> Optional[str]:
