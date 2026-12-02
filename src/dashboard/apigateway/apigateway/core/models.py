@@ -161,9 +161,9 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
         return self._extra_info
 
     @extra_info.setter
-    def extra_info(self, data: Dict):
+    def extra_info(self, data: Dict | None):
         if self.is_programmable:
-            if data.get("language") not in ProgrammableGatewayLanguageEnum.get_values():
+            if data is None or data.get("language") not in ProgrammableGatewayLanguageEnum.get_values():
                 raise ValueError("language should be one of [python, go]")
 
             if not data.get("repository"):
