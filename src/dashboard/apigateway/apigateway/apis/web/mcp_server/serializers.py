@@ -1087,10 +1087,10 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
     class Meta:
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportInputSLZ"
 
-    def validate(self, data):
-        if data["export_type"] == ExportTypeEnum.SELECTED.value and not data.get("selected_ids"):
+    def validate(self, attrs):
+        if attrs["export_type"] == ExportTypeEnum.SELECTED.value and not attrs.get("selected_ids"):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
-        return data
+        return attrs
 
 
 class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):

@@ -194,9 +194,9 @@ class ReleaseHistoryEventRetrieveOutputSLZ(ReleaseHistoryOutputSLZ):
     class Meta:
         ref_name = "apigateway.apis.web.release.serializers.ReleaseHistoryEventRetrieveOutputSLZ"
 
-    def to_representation(self, obj):
-        obj.events = self.context["release_history_events"]
-        return super().to_representation(obj)
+    def to_representation(self, instance):
+        instance.events = self.context["release_history_events"]
+        return super().to_representation(instance)
 
     def get_events_template(self, obj):
         events_template = []
@@ -246,17 +246,17 @@ class ProgrammableDeployCreateInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.release.serializers.ProgrammableDeployCreateInputSLZ"
 
-    def validate(self, data):
+    def validate(self, attrs):
         gateway = self.context["gateway"]
         # 判断该版本是否已经发布过
         if ProgrammableGatewayDeployHistory.objects.filter(
             gateway=gateway,
-            stage_id=data["stage_id"],
+            stage_id=attrs["stage_id"],
             source=PublishSourceEnum.VERSION_PUBLISH.value,
-            version=data["version"],
+            version=attrs["version"],
         ).exists():
             raise serializers.ValidationError(_("编程网关每个版本只允许发布一次，请修改版本号后再发布"))
-        return data
+        return attrs
 
 
 class ProgrammableDeployEventGetOutputSLZ(ReleaseHistoryEventRetrieveOutputSLZ):

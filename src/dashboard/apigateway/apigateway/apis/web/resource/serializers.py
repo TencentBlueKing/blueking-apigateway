@@ -269,23 +269,23 @@ class OpenapiSchemaSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.OpenapiSchemaSLZ"
 
-    def validate(self, value):
+    def validate(self, attrs):
         # 如果 none_schema 为 True，则不需要校验其他参数
-        if value.get("none_schema"):
-            return value
+        if attrs.get("none_schema"):
+            return attrs
         # 校验 request_body
-        version = value.get("version", str(OPENAPIV30))
+        version = attrs.get("version", str(OPENAPIV30))
         validator = OAS31Validator if version == str(OPENAPIV31) else OAS30Validator
         # 暂时只校验 request_body
-        if value.get("request_body"):
-            if "content" not in value:
+        if attrs.get("request_body"):
+            if "content" not in attrs:
                 raise serializers.ValidationError(_("request_body 必须包含 content"))
             # 校验 content
-            for content_type, schema in value["request_body"]["content"].items():
+            for content_type, schema in attrs["request_body"]["content"].items():
                 if content_type not in ["application/json"]:
                     raise serializers.ValidationError(_("content_type 目前只支持： application/json"))
                 validator.check_schema(schema=schema)
-        return value
+        return attrs
 
 
 class ResourceInputSLZ(serializers.ModelSerializer):
@@ -387,56 +387,56 @@ class ResourceInputSLZ(serializers.ModelSerializer):
         # 因此，前端未传入有效 description_en 时，将其设置为 None
         return value or None
 
-    def validate(self, data):
+    def validate(self, attrs):
         if self.instance:
             # 更新时，未传的认证与公开配置保留当前存储值，而不是取创建时的缺省值
             current_auth_config = ResourceAuthContext().get_config_for_resource(self.instance)
-            auth_config = data["auth_config"]
+            auth_config = attrs["auth_config"]
             for field_name in RESOURCE_AUTH_REQUIREMENT_FIELDS:
                 if field_name in current_auth_config:
                     auth_config.setdefault(field_name, current_auth_config[field_name])
             for field_name in RESOURCE_OAUTH2_CLIENT_FIELDS:
                 auth_config.setdefault(field_name, getattr(self.instance, field_name))
             for field_name in ("is_public", "allow_apply_permission"):
-                data.setdefault(field_name, getattr(self.instance, field_name))
+                attrs.setdefault(field_name, getattr(self.instance, field_name))
             ResourceAuthConfigSLZ._validate_auth_config(auth_config)
 
-        self._validate_method(data["gateway"], data["path"], data["method"])
-        self._validate_openapi_schema(data)
+        self._validate_method(attrs["gateway"], attrs["path"], attrs["method"])
+        self._validate_openapi_schema(attrs)
 
-        kind = data.get(
+        kind = attrs.get(
             "kind",
             self.instance.kind if self.instance else ResourceKindEnum.STANDARD.value,
         )
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError({"kind": _("资源类型创建后不能修改。")})
 
-        data["resource"] = self.instance
-        data["kind"] = kind
+        attrs["resource"] = self.instance
+        attrs["kind"] = kind
 
-        backend_input = data["backend"]
-        backend = self._validate_backend_id(data["gateway"], backend_input["id"])
+        backend_input = attrs["backend"]
+        backend = self._validate_backend_id(attrs["gateway"], backend_input["id"])
         if backend.kind != kind:
             raise serializers.ValidationError({"backend": _("资源类型与后端服务类型不匹配。")})
 
         if kind == ResourceKindEnum.AI.value:
-            data.setdefault("match_subpath", False)
-            data.setdefault("enable_websocket", False)
-            self._validate_ai_resource(data, backend_input["config"])
-            data["backend_config"] = None
+            attrs.setdefault("match_subpath", False)
+            attrs.setdefault("enable_websocket", False)
+            self._validate_ai_resource(attrs, backend_input["config"])
+            attrs["backend_config"] = None
         else:
             if self.instance:
-                data.setdefault("enable_websocket", self.instance.enable_websocket)
+                attrs.setdefault("enable_websocket", self.instance.enable_websocket)
             config_slz = HttpBackendConfigSLZ(data=backend_input["config"])
             config_slz.is_valid(raise_exception=True)
             backend_input["config"] = config_slz.validated_data
-            self._validate_match_subpath(data)
-            data["backend_config"] = config_slz.validated_data
+            self._validate_match_subpath(attrs)
+            attrs["backend_config"] = config_slz.validated_data
 
         # NOTE: 使用 backend 对象覆盖了原有的 backend 输入数据
-        data["backend"] = backend
+        attrs["backend"] = backend
 
-        return data
+        return attrs
 
     def _validate_ai_resource(self, data, backend_config):
         if not data["gateway"].is_ai_gateway:
@@ -801,26 +801,26 @@ class ResourceDataImportSLZ(serializers.ModelSerializer):
         # 因此，前端未传入有效 description_en 时，将其设置为 None
         return value or None
 
-    def validate(self, data):
-        if data["kind"] == ResourceKindEnum.AI.value:
-            if data["method"] != "POST" or data.get("match_subpath", False) or data.get("enable_websocket", False):
+    def validate(self, attrs):
+        if attrs["kind"] == ResourceKindEnum.AI.value:
+            if attrs["method"] != "POST" or attrs.get("match_subpath", False) or attrs.get("enable_websocket", False):
                 raise serializers.ValidationError({"kind": _("模型代理 API 配置不合法。")})
-            if data.get("backend_config"):
+            if attrs.get("backend_config"):
                 raise serializers.ValidationError({"backend_config": _("模型代理 API 不支持普通后端配置。")})
-        elif data.get("backend_config") is None:
+        elif attrs.get("backend_config") is None:
             raise serializers.ValidationError({"backend_config": _("普通 API 必须配置后端请求信息。")})
 
         gateway = self.context.get("gateway")
         if gateway:
-            if data["kind"] == ResourceKindEnum.AI.value and not gateway.is_ai_gateway:
+            if attrs["kind"] == ResourceKindEnum.AI.value and not gateway.is_ai_gateway:
                 raise serializers.ValidationError({"kind": _("普通网关不支持模型代理 API。")})
             try:
-                backend = Backend.objects.get(gateway=gateway, name=data["backend_name"])
+                backend = Backend.objects.get(gateway=gateway, name=attrs["backend_name"])
             except Backend.DoesNotExist:
                 raise serializers.ValidationError({"backend_name": _("后端服务不存在。")}) from None
-            if backend.kind != data["kind"]:
+            if backend.kind != attrs["kind"]:
                 raise serializers.ValidationError({"backend_name": _("资源类型与后端服务类型不匹配。")})
-        return data
+        return attrs
 
 
 class ResourceImportInputSLZ(serializers.Serializer):

@@ -116,14 +116,14 @@ class AppPermissionRenewInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionRenewInputSLZ"
 
-    def validate(self, data):
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
+    def validate(self, attrs):
+        gateway_dimension_ids = attrs.get("gateway_dimension_ids", [])
+        resource_dimension_ids = attrs.get("resource_dimension_ids", [])
 
         if not gateway_dimension_ids and not resource_dimension_ids:
             raise serializers.ValidationError("must select one permission")
 
-        return data
+        return attrs
 
 
 class AppPermissionDeleteInputSLZ(serializers.Serializer):
@@ -137,14 +137,14 @@ class AppPermissionDeleteInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionDeleteInputSLZ"
 
-    def validate(self, data):
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
+    def validate(self, attrs):
+        gateway_dimension_ids = attrs.get("gateway_dimension_ids", [])
+        resource_dimension_ids = attrs.get("resource_dimension_ids", [])
 
         if not gateway_dimension_ids and not resource_dimension_ids:
             raise serializers.ValidationError("must select one permission")
 
-        return data
+        return attrs
 
 
 class AppPermissionInputSLZ(serializers.Serializer):
@@ -208,12 +208,12 @@ class AppPermissionExportInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionExportInputSLZ"
 
-    def validate(self, data):
-        if data["export_type"] == ExportTypeEnum.SELECTED.value and (
-            not data.get("gateway_permission_ids") and not data.get("resource_permission_ids")
+    def validate(self, attrs):
+        if attrs["export_type"] == ExportTypeEnum.SELECTED.value and (
+            not attrs.get("gateway_permission_ids") and not attrs.get("resource_permission_ids")
         ):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
-        return data
+        return attrs
 
 
 class AppPermissionExportOutputSLZ(AppPermissionOutputSLZ):

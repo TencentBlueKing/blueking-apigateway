@@ -36,8 +36,8 @@ class AuthorizationSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.api_test.serializers.AuthorizationSLZ"
 
-    def validate(self, data: Dict[str, str]) -> Dict[str, str]:
-        return {k: v for k, v in data.items() if v}
+    def validate(self, attrs: Dict[str, str]) -> Dict[str, str]:
+        return {k: v for k, v in attrs.items() if v}
 
 
 class APITestInputSLZ(serializers.Serializer):
@@ -65,12 +65,12 @@ class APITestInputSLZ(serializers.Serializer):
             raise serializers.ValidationError(str(err))
         return headers
 
-    def validate(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        data["authorization"] = data.get("authorization") or {}
-        if data.get("use_test_app"):
-            data["authorization"].update(settings.DEFAULT_TEST_APP)
+    def validate(self, attrs: Dict[str, Any]) -> Dict[str, Any]:
+        attrs["authorization"] = attrs.get("authorization") or {}
+        if attrs.get("use_test_app"):
+            attrs["authorization"].update(settings.DEFAULT_TEST_APP)
 
-        return data
+        return attrs
 
 
 class APITestOutputSLZ(serializers.Serializer):

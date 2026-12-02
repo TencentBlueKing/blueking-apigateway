@@ -122,15 +122,15 @@ class PaaSAppPermissionApplyInputSLZ(serializers.Serializer):
     )
     grant_dimension = serializers.ChoiceField(choices=GrantDimensionEnum.get_choices())
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_ids"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_ids"):
             raise serializers.ValidationError(
                 _("申请权限类型为 {grant_dimension} 时，参数 resource_ids 不能为空。").format(
-                    grant_dimension=data["grant_dimension"]
+                    grant_dimension=attrs["grant_dimension"]
                 )
             )
 
-        return data
+        return attrs
 
 
 class AppPermissionApplyV1InputSLZ(serializers.Serializer):
@@ -161,9 +161,9 @@ class AppPermissionApplyV1InputSLZ(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
-        self._validate_allow_apply(data["target_app_code"], data["grant_dimension"])
-        return data
+    def validate(self, attrs):
+        self._validate_allow_apply(attrs["target_app_code"], attrs["grant_dimension"])
+        return attrs
 
     def _validate_allow_apply(self, bk_app_code: str, grant_dimension: str):
         """

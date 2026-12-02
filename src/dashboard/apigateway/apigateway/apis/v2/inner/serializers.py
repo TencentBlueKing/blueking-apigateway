@@ -306,15 +306,15 @@ class GatewayAppPermissionApplyCreateInputSLZ(serializers.Serializer):
     )
     grant_dimension = serializers.ChoiceField(choices=GrantDimensionEnum.get_choices())
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_ids"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_ids"):
             raise serializers.ValidationError(
                 _("申请权限类型为 {grant_dimension} 时，参数 resource_ids 不能为空。").format(
-                    grant_dimension=data["grant_dimension"]
+                    grant_dimension=attrs["grant_dimension"]
                 )
             )
 
-        return data
+        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayAppPermissionApplyCreateInputSLZ"

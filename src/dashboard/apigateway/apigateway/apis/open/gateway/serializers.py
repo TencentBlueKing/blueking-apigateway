@@ -195,30 +195,30 @@ class GatewaySyncInputSLZ(serializers.ModelSerializer):
             raise serializers.ValidationError(_("This display name is already in use."), code="unique")
         return value
 
-    def validate(self, data):
-        kind = convert_gateway_kind_name_to_value(data["kind"])
+    def validate(self, attrs):
+        kind = convert_gateway_kind_name_to_value(attrs["kind"])
         effective_kind = self.instance.kind if self.instance else kind
-        is_official = data.pop("is_official", None)
-        api_type = data.pop("api_type", None)
+        is_official = attrs.pop("is_official", None)
+        api_type = attrs.pop("api_type", None)
         if is_official is not None:
             api_type = GatewayTypeEnum.OFFICIAL_API.value if is_official else GatewayTypeEnum.CLOUDS_API.value
             if self.instance and GatewayHandler.get_gateway_auth_config(self.instance.id).get("api_type") == (
                 GatewayTypeEnum.SUPER_OFFICIAL_API.value
             ):
                 api_type = GatewayTypeEnum.SUPER_OFFICIAL_API.value
-        self._validate_name(data["name"], api_type, effective_kind)
-        if "maintainers" in data and not data["maintainers"]:
+        self._validate_name(attrs["name"], api_type, effective_kind)
+        if "maintainers" in attrs and not attrs["maintainers"]:
             raise serializers.ValidationError({"maintainers": _("网关至少需要保留一个管理员。")})
 
         if self.instance is None:
-            validate_gateway_name_kind(data["name"], kind)
+            validate_gateway_name_kind(attrs["name"], kind)
 
-        validate_gateway_display_name(data, self.instance)
+        validate_gateway_display_name(attrs, self.instance)
 
-        data["gateway_type"] = api_type
-        data["kind"] = kind
+        attrs["gateway_type"] = api_type
+        attrs["kind"] = kind
 
-        return data
+        return attrs
 
     def _validate_name(self, name: str, api_type: Optional[int], kind: int = GatewayKindEnum.NORMAL.value):
         if api_type is None or api_type == GatewayTypeEnum.CLOUDS_API.value:

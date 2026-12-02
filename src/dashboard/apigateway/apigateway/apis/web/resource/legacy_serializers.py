@@ -45,11 +45,11 @@ class LegacyUpstreamsSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.resource.legacy_serializers.LegacyUpstreamsSLZ"
 
-    def validate(self, data):
-        if "hosts" in data and not data.get("loadbalance"):
+    def validate(self, attrs):
+        if "hosts" in attrs and not attrs.get("loadbalance"):
             raise serializers.ValidationError(_("hosts 存在时，需要指定 loadbalance 类型。"))
 
-        return data
+        return attrs
 
 
 class LegacyTransformHeadersSLZ(serializers.Serializer):

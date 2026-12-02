@@ -194,13 +194,13 @@ class GatewayAppPermissionApplyInputSLZ(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
-        data["resource_ids"] = []
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            data["resource_ids"] = self._validate_resource_names(data.get("resource_names"))
+    def validate(self, attrs):
+        attrs["resource_ids"] = []
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            attrs["resource_ids"] = self._validate_resource_names(attrs.get("resource_names"))
 
-        self._validate_allow_apply(data["target_app_code"], data["grant_dimension"], data["resource_ids"])
-        return data
+        self._validate_allow_apply(attrs["target_app_code"], attrs["grant_dimension"], attrs["resource_ids"])
+        return attrs
 
     def _validate_resource_names(self, resource_names) -> List[int]:
         """
@@ -973,10 +973,10 @@ class MCPServerBatchQueryInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerBatchQueryInputSLZ"
 
-    def validate(self, data):
-        if not data.get("ids") and not data.get("names"):
+    def validate(self, attrs):
+        if not attrs.get("ids") and not attrs.get("names"):
             raise serializers.ValidationError("ids 和 names 至少提供一个")
-        return data
+        return attrs
 
 
 class MCPServerBatchQueryOutputSLZ(serializers.Serializer):

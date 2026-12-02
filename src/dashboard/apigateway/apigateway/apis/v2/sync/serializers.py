@@ -195,28 +195,28 @@ class GatewaySyncInputSLZ(serializers.ModelSerializer):
             raise serializers.ValidationError(_("This display name is already in use."), code="unique")
         return value
 
-    def validate(self, data):
-        kind = convert_gateway_kind_name_to_value(data["kind"])
+    def validate(self, attrs):
+        kind = convert_gateway_kind_name_to_value(attrs["kind"])
         effective_kind = self.instance.kind if self.instance else kind
-        is_official = data.pop("is_official", None)
-        api_type = data.pop("api_type", None)
+        is_official = attrs.pop("is_official", None)
+        api_type = attrs.pop("api_type", None)
         if is_official is not None:
             api_type = GatewayTypeEnum.OFFICIAL_API.value if is_official else GatewayTypeEnum.CLOUDS_API.value
             if self.instance and GatewayHandler.get_gateway_auth_config(self.instance.id).get("api_type") == (
                 GatewayTypeEnum.SUPER_OFFICIAL_API.value
             ):
                 api_type = GatewayTypeEnum.SUPER_OFFICIAL_API.value
-        self._validate_name(data["name"], api_type, effective_kind)
+        self._validate_name(attrs["name"], api_type, effective_kind)
 
         if self.instance is None:
-            validate_gateway_name_kind(data["name"], kind)
+            validate_gateway_name_kind(attrs["name"], kind)
 
-        validate_gateway_display_name(data, self.instance)
+        validate_gateway_display_name(attrs, self.instance)
 
-        data["gateway_type"] = api_type
-        data["kind"] = kind
+        attrs["gateway_type"] = api_type
+        attrs["kind"] = kind
 
-        return data
+        return attrs
 
     def _validate_name(self, name: str, api_type: Optional[int], kind: int = GatewayKindEnum.NORMAL.value):
         if api_type is None or api_type == GatewayTypeEnum.CLOUDS_API.value:
@@ -532,20 +532,20 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
             StageVarsValidator(),
         ]
 
-    def validate(self, data):
-        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
-        self._validate_scheme_host(data.get("backends"))
-        gateway = data["gateway"]
+    def validate(self, attrs):
+        StageSyncHandler.validate_plugin_configs(attrs.get("plugin_configs"))
+        self._validate_scheme_host(attrs.get("backends"))
+        gateway = attrs["gateway"]
 
         if not gateway.is_ai_gateway:
-            if data.get("backends") is None:
+            if attrs.get("backends") is None:
                 raise serializers.ValidationError(_("backends 必须配置"))
-            if data.get("ai_backends") is not None:
+            if attrs.get("ai_backends") is not None:
                 raise serializers.ValidationError({"ai_backends": _("普通网关不支持模型服务。")})
-        elif self.instance is None and data.get("backends") is None and data.get("ai_backends") is None:
+        elif self.instance is None and attrs.get("backends") is None and attrs.get("ai_backends") is None:
             raise serializers.ValidationError(_("backends 和 ai_backends 必须至少配置一项"))
 
-        return data
+        return attrs
 
     def create(self, validated_data):
         # 1. save stage
@@ -771,12 +771,12 @@ class GatewayAppPermissionRevokeInputSLZ(serializers.Serializer):
         """将 gateway 映射为 api（PermissionDimensionManager 使用 GrantDimensionEnum 值）"""
         return FORMATTED_TO_DB_GRANT_DIMENSION.get(value, value)
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_names"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_names"):
             raise serializers.ValidationError(
                 {"resource_names": _("按资源回收权限时，参数 resource_names 不能为空。")}
             )
-        return data
+        return attrs
 
 
 class ResourceVersionCreateInputSLZ(serializers.Serializer):
@@ -863,13 +863,13 @@ class ReleaseInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ"
 
-    def validate(self, data):
-        data["resource_version_id"] = self._get_resource_version_id(
-            data["gateway"],
-            data.get("version"),
+    def validate(self, attrs):
+        attrs["resource_version_id"] = self._get_resource_version_id(
+            attrs["gateway"],
+            attrs.get("version"),
         )
-        data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
-        return data
+        attrs["stage_ids"] = StageHandler.get_stage_ids(attrs["gateway"], attrs["stage_names"])
+        return attrs
 
     def _get_resource_version_id(self, gateway, version: Optional[str]) -> int:
         if version:
@@ -990,15 +990,15 @@ class MCPServerSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         return category_names
 
-    def validate(self, data):
+    def validate(self, attrs):
         """验证 tool_names 和 resource_names 的长度一致性"""
-        tool_names = data.get("tool_names")
-        resource_names = data.get("resource_names")
+        tool_names = attrs.get("tool_names")
+        resource_names = attrs.get("resource_names")
 
         if tool_names and len(tool_names) != len(resource_names):
             raise serializers.ValidationError("工具名称列表长度与资源名称列表长度不一致")
 
-        return data
+        return attrs
 
 
 class StageMcpServersSyncInputSLZ(serializers.Serializer):

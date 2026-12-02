@@ -360,25 +360,25 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
             ProgrammableGatewayStageNameValidator(),
         ]
 
-    def validate(self, data):
-        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
-        if data.get("backends"):
-            self._validate_scheme_host(data.get("backends"))
+    def validate(self, attrs):
+        StageSyncHandler.validate_plugin_configs(attrs.get("plugin_configs"))
+        if attrs.get("backends"):
+            self._validate_scheme_host(attrs.get("backends"))
 
-        gateway = data["gateway"]
+        gateway = attrs["gateway"]
         if not gateway.is_ai_gateway:
-            if data.get("proxy_http") is None and data.get("backends") is None:
+            if attrs.get("proxy_http") is None and attrs.get("backends") is None:
                 raise serializers.ValidationError(_("proxy_http or backends 必须要选择一种方式配置后端服务"))
-            if data.get("ai_backends") is not None:
+            if attrs.get("ai_backends") is not None:
                 raise serializers.ValidationError({"ai_backends": _("普通网关不支持模型服务。")})
         elif (
             self.instance is None
-            and data.get("proxy_http") is None
-            and data.get("backends") is None
-            and data.get("ai_backends") is None
+            and attrs.get("proxy_http") is None
+            and attrs.get("backends") is None
+            and attrs.get("ai_backends") is None
         ):
             raise serializers.ValidationError(_("proxy_http、backends 和 ai_backends 必须至少配置一项"))
-        return data
+        return attrs
 
     def create(self, validated_data):
         # 1. save stage

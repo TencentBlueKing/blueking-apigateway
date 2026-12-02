@@ -36,13 +36,13 @@ class ReleaseV1InputSLZ(serializers.Serializer):
     stage_names = serializers.ListField(child=serializers.CharField(max_length=64), allow_empty=True, default=list)
     comment = serializers.CharField(max_length=512, allow_blank=True, default="")
 
-    def validate(self, data):
-        data["resource_version_id"] = self._get_resource_version_id(
-            data["gateway"],
-            data.get("version"),
+    def validate(self, attrs):
+        attrs["resource_version_id"] = self._get_resource_version_id(
+            attrs["gateway"],
+            attrs.get("version"),
         )
-        data["stage_ids"] = StageHandler.get_stage_ids(data["gateway"], data["stage_names"])
-        return data
+        attrs["stage_ids"] = StageHandler.get_stage_ids(attrs["gateway"], attrs["stage_names"])
+        return attrs
 
     def _get_resource_version_id(self, gateway, version: Optional[str]) -> int:
         if version:
