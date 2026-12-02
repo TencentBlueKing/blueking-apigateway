@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from datetime import timedelta
+from typing import TypedDict
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
@@ -54,6 +55,11 @@ from apigateway.core.models import (
     Stage,
 )
 from apigateway.tests.biz.skill.conftest import create_skill
+
+
+class _ResourceCountCase(TypedDict):
+    gateway_ids: list[int]
+    expected: dict[int, int]
 
 
 class TestGatewayHandler:
@@ -599,7 +605,7 @@ class TestGatewayHandler:
         G(Resource, gateway=gateway_1)
         G(Resource, gateway=gateway_2)
 
-        data = [
+        data: list[_ResourceCountCase] = [
             {
                 "gateway_ids": [gateway_1.id, gateway_2.id, gateway_3.id],
                 "expected": {

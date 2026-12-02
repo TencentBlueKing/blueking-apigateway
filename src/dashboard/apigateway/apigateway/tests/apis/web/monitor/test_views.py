@@ -335,34 +335,30 @@ class TestAlarmRecordListApi(TestCase):
         record.alarm_strategies.set([strategy_2])
 
         data = [
-            {
-                "expected": {
-                    "count": 3,
+            ({}, 3),
+            (
+                {
+                    "alarm_strategy_id": strategy_1.id,
                 },
-            },
-            {
-                "alarm_strategy_id": strategy_1.id,
-                "expected": {
-                    "count": 2,
+                2,
+            ),
+            (
+                {
+                    "status": "skipped",
                 },
-            },
-            {
-                "status": "skipped",
-                "expected": {
-                    "count": 1,
-                },
-            },
+                1,
+            ),
         ]
 
-        for test in data:
-            request = self.factory.get(f"/apis/{self.gateway.id}/monitors/alarm/records/", data=test)
+        for params, expected_count in data:
+            request = self.factory.get(f"/apis/{self.gateway.id}/monitors/alarm/records/", data=params)
 
             view = AlarmRecordListApi.as_view()
             response = view(request, gateway_id=self.gateway.id)
 
             result = get_response_json(response)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(len(result["data"]["results"]), test["expected"]["count"])
+            self.assertEqual(len(result["data"]["results"]), expected_count)
 
     def test_list_prefetches_alarm_strategy_names(self):
         strategies = [G(AlarmStrategy, gateway=self.gateway, name=f"strategy-{index}") for index in range(6)]

@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
+from typing import NotRequired, TypedDict
 
 import pytest
 from ddf import G
@@ -28,6 +29,20 @@ from apigateway.core.models import Gateway, Release, ReleaseHistory, ResourceVer
 from apigateway.tests.utils.testing import dummy_time
 
 pytestmark = pytest.mark.django_db
+
+
+class _DeployHistoryFilters(TypedDict, total=False):
+    query: str
+    stage_id: int
+    created_by: str
+    time_start: datetime.datetime
+    time_end: datetime.datetime
+
+
+class _DeployHistoryCase(TypedDict):
+    params: _DeployHistoryFilters
+    expected: dict[str, int]
+    fuzzy: NotRequired[bool]
 
 
 class TestProgrammableGatewayReleaser:
@@ -53,7 +68,7 @@ class TestProgrammableGatewayReleaser:
         )
         G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage_test, version="2.0.0")
 
-        data = [
+        data: list[_DeployHistoryCase] = [
             {
                 "params": {
                     "query": "prod",

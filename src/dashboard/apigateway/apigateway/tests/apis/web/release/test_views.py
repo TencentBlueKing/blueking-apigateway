@@ -252,35 +252,35 @@ class TestReleaseHistoryListApi:
         )
 
         data = [
-            {
-                "keyword": "test",
-                "expected": {
-                    "count": 1,
+            (
+                {
+                    "keyword": "test",
                 },
-            },
-            {
-                "stage_id": stage_1.id,
-                "expected": {
-                    "count": 1,
+                1,
+            ),
+            (
+                {
+                    "stage_id": stage_1.id,
                 },
-            },
-            {
-                "created_by": "admin",
-                "expected": {
-                    "count": 1,
+                1,
+            ),
+            (
+                {
+                    "created_by": "admin",
                 },
-            },
+                1,
+            ),
         ]
-        for test in data:
+        for params, expected_count in data:
             resp = request_view(
                 method="GET",
                 view_name="gateway.release_histories.list",
                 path_params={"gateway_id": fake_gateway.id},
-                data=test,
+                data=params,
             )
 
             result = resp.json()
-            assert result["data"]["count"] == test["expected"]["count"]
+            assert result["data"]["count"] == expected_count
 
     def test_list_selects_stage_and_resource_version(self, request_view, django_assert_num_queries, fake_gateway):
         for index in range(3):
