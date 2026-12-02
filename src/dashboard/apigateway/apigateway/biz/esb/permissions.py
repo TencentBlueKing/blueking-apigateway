@@ -58,7 +58,7 @@ class ComponentPermissionManager:
     @classmethod
     def get_manager(cls) -> "ComponentPermissionManager":
         # NOTE: ComponentResourceBinding is None in te
-        if settings.USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS and ComponentResourceBinding:  # type: ignore
+        if settings.USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS and ComponentResourceBinding:
             return ComponentPermissionByGatewayManager()
 
         return ComponentPermissionByEsbManager()

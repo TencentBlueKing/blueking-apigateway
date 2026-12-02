@@ -197,8 +197,8 @@ class SkillMarketplaceSkillDownloadApi(generics.RetrieveAPIView):
     ),
 )
 class SkillMarketplaceSkillPublicDownloadApi(generics.RetrieveAPIView):
-    authentication_classes = []  # type: ignore
-    permission_classes = []  # type: ignore
+    authentication_classes = []
+    permission_classes = []
 
     def retrieve(self, request, *args, **kwargs):
         metadata = SkillHandler.get_public_skill(kwargs["skill_id"])

@@ -23,12 +23,12 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Collection
 
 from django.conf import settings
-from opentelemetry.instrumentation import dbapi  # type: ignore
-from opentelemetry.instrumentation.django import DjangoInstrumentor  # type: ignore
-from opentelemetry.instrumentation.instrumentor import BaseInstrumentor  # type: ignore
-from opentelemetry.instrumentation.logging import LoggingInstrumentor  # type: ignore
-from opentelemetry.instrumentation.requests import RequestsInstrumentor  # type: ignore
-from opentelemetry.trace import Span, Status, StatusCode, format_trace_id  # type: ignore
+from opentelemetry.instrumentation import dbapi
+from opentelemetry.instrumentation.django import DjangoInstrumentor
+from opentelemetry.instrumentation.instrumentor import BaseInstrumentor
+from opentelemetry.instrumentation.logging import LoggingInstrumentor
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
+from opentelemetry.trace import Span, Status, StatusCode, format_trace_id
 
 if TYPE_CHECKING:
     from requests import PreparedRequest, Response

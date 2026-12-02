@@ -1236,7 +1236,7 @@ class OAuthProtectedResourceApi(generics.RetrieveAPIView):
 
     schema_response_envelope = False
 
-    permission_classes = []  # type: ignore  # No permission check required
+    permission_classes = []  # No permission check required
 
     def retrieve(self, request, *args, **kwargs):
         slz = OAuthProtectedResourceInputSLZ(data=request.query_params)

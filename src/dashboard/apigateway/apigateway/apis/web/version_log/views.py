@@ -35,8 +35,8 @@ from .utils import get_version_list
     ),
 )
 class VersionLogListApi(generics.ListAPIView):
-    authentication_classes = []  # type: ignore
-    permission_classes = []  # type: ignore
+    authentication_classes = []
+    permission_classes = []
     pagination_class = None  # 去掉 swagger 中的 limit offset 参数
 
     def get(self, request, *args, **kwargs):
