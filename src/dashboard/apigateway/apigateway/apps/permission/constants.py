@@ -108,6 +108,10 @@ RENEWABLE_EXPIRE_DAYS = 360
 # 虚拟应用前缀
 VIRTUAL_APP_CODE_PREFIX = "v_mcp_"
 
+# 保留完整任务名，兼容已经入队的 ITSM 审批人回填消息。
+GATEWAY_BACKFILL_TASK_NAME = "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+MCP_BACKFILL_TASK_NAME = "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
+
 # OAuth2 public/personal 内置应用，其 API 权限由系统管理
 OAUTH2_PUBLIC_CLIENT_APP_CODE = "public"
 OAUTH2_PERSONAL_CLIENT_APP_CODE = "personal"

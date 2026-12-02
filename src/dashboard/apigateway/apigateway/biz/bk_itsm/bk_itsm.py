@@ -19,6 +19,7 @@
 import logging
 from typing import Any, Dict
 
+from celery import signature
 from django.db import transaction
 
 from apigateway.apps.mcp_server.constants import (
@@ -26,7 +27,12 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionGrantTypeEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServerAppPermission, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import ApplyStatusEnum, FormattedGrantDimensionEnum
+from apigateway.apps.permission.constants import (
+    GATEWAY_BACKFILL_TASK_NAME,
+    MCP_BACKFILL_TASK_NAME,
+    ApplyStatusEnum,
+    FormattedGrantDimensionEnum,
+)
 from apigateway.apps.permission.models import AppPermissionApply
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.biz.permission import PermissionDimensionManager
@@ -192,11 +198,8 @@ class ItsmCallbackResultHandler:
                 part_resource_ids=None,
             )
 
-            # 延迟导入，避免 task 调用业务函数时形成循环依赖。
-            from apigateway.apps.permission.tasks import async_fill_gateway_or_resource_itsm_approver  # noqa: PLC0415
-
             self._enqueue_approver_backfill_task(
-                async_fill_gateway_or_resource_itsm_approver,
+                signature(GATEWAY_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "grant_dimension": apply.grant_dimension,
                     "record_id": apply.apply_record_id,
@@ -269,11 +272,8 @@ class ItsmCallbackResultHandler:
                 )
                 MCPServerHandler.sync_permissions(apply.mcp_server_id)
 
-            # 延迟导入，避免 task 调用业务函数时形成循环依赖。
-            from apigateway.apps.permission.tasks import async_fill_mcp_server_itsm_approver  # noqa: PLC0415
-
             self._enqueue_approver_backfill_task(
-                async_fill_mcp_server_itsm_approver,
+                signature(MCP_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "apply_id": apply.id,
                     "ticket_id": ticket_id,

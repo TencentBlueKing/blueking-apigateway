@@ -19,13 +19,15 @@ import datetime
 import inspect
 
 import pytest
+from celery import current_app, signature
 from ddf import G
 from django.db import connection
 from django.test import override_settings
 from django.utils import timezone
 
+from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantTypeEnum
-from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
+from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionRecord, AppResourcePermission
 from apigateway.apps.permission.tasks import (
     AppPermissionExpiringSoonAlerter,
     async_fill_gateway_or_resource_itsm_approver,
@@ -33,6 +35,7 @@ from apigateway.apps.permission.tasks import (
     delete_old_app_resource_permission_records,
     renew_app_resource_permission,
 )
+from apigateway.biz.bk_itsm import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
 from apigateway.utils.time import NeverExpiresTime, now_datetime, to_datetime_from_now
 
 
@@ -333,28 +336,54 @@ class TestAppPermissionExpiringSoonAlerter:
 
 
 @pytest.mark.parametrize(
-    ("task", "business_function", "kwargs"),
+    ("task", "business_function", "legacy_name", "kwargs"),
     [
         (
             async_fill_gateway_or_resource_itsm_approver,
-            "fill_gateway_or_resource_itsm_approver",
+            fill_gateway_or_resource_itsm_approver,
+            "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver",
             {"grant_dimension": "api", "record_id": 1, "ticket_id": "ticket-001"},
         ),
         (
             async_fill_mcp_server_itsm_approver,
-            "fill_mcp_server_itsm_approver",
+            fill_mcp_server_itsm_approver,
+            "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver",
             {"apply_id": 1, "ticket_id": "ticket-001"},
         ),
     ],
 )
-def test_itsm_backfill_task_contract(task, business_function, kwargs, mocker):
-    backfill = mocker.patch(f"apigateway.apps.permission.tasks.{business_function}")
-
-    assert task.name == f"apigateway.apps.permission.tasks.async_{business_function}"
+def test_itsm_backfill_task_contract(task, business_function, legacy_name, kwargs):
+    assert task.name == legacy_name
     assert task.ignore_result is True
     assert list(inspect.signature(task.run).parameters) == list(kwargs)
-    task(**kwargs)
-    backfill.assert_called_once_with(**kwargs)
+    assert current_app.tasks[legacy_name].run is business_function
+
+
+@pytest.mark.parametrize("dimension", ["gateway", "resource", "mcp_server"])
+@pytest.mark.parametrize("use_positional_args", [False, True])
+def test_itsm_backfill_legacy_message_updates_approver(dimension, use_positional_args, fake_gateway, mocker):
+    approval_tasks = mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks")
+    approval_tasks.return_value.get_actual_approver.return_value = "actual-approver"
+    if dimension != "mcp_server":
+        record = G(AppPermissionRecord, gateway=fake_gateway, status="rejected", handled_by="itsm")
+        legacy_name = "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+        kwargs = {
+            "grant_dimension": "api" if dimension == "gateway" else "resource",
+            "record_id": record.id,
+            "ticket_id": "ticket-001",
+        }
+    else:
+        record = G(MCPServerAppPermissionApply, handled_by="itsm")
+        legacy_name = "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
+        kwargs = {"apply_id": record.id, "ticket_id": "ticket-001"}
+
+    task = signature(legacy_name)
+    result = task.apply(args=list(kwargs.values())) if use_positional_args else task.apply(kwargs=kwargs)
+    assert result.get(propagate=True) is None
+
+    record.refresh_from_db()
+    assert record.handled_by == "actual-approver"
+    approval_tasks.assert_called_once_with("ticket-001")
 
 
 class TestDeleteOldAppResourcePermissionRecords:

@@ -32,6 +32,8 @@ from django.utils import timezone
 
 from apigateway.apps.permission.constants import (
     DEFAULT_PERMISSION_EXPIRE_DAYS,
+    GATEWAY_BACKFILL_TASK_NAME,
+    MCP_BACKFILL_TASK_NAME,
     ApplyStatusEnum,
     GrantDimensionEnum,
     GrantTypeEnum,
@@ -239,14 +241,12 @@ def renew_app_resource_permission():
     )
 
 
-@shared_task(name="apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver", ignore_result=True)
-def async_fill_gateway_or_resource_itsm_approver(grant_dimension: str, record_id: int, ticket_id: str) -> None:
-    fill_gateway_or_resource_itsm_approver(grant_dimension=grant_dimension, record_id=record_id, ticket_id=ticket_id)
-
-
-@shared_task(name="apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver", ignore_result=True)
-def async_fill_mcp_server_itsm_approver(apply_id: int, ticket_id: str) -> None:
-    fill_mcp_server_itsm_approver(apply_id=apply_id, ticket_id=ticket_id)
+async_fill_gateway_or_resource_itsm_approver = shared_task(name=GATEWAY_BACKFILL_TASK_NAME, ignore_result=True)(
+    fill_gateway_or_resource_itsm_approver
+)
+async_fill_mcp_server_itsm_approver = shared_task(name=MCP_BACKFILL_TASK_NAME, ignore_result=True)(
+    fill_mcp_server_itsm_approver
+)
 
 
 class AppPermissionExpiringSoonAlerter:
