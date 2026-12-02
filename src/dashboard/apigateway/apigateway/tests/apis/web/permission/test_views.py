@@ -27,7 +27,7 @@ from apigateway.apis.web.permission import views
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.permission import models
 from apigateway.apps.permission.constants import ApplyStatusEnum
-from apigateway.core.models import Resource
+from apigateway.core.models import Gateway, Resource
 from apigateway.tests.utils.testing import APIRequestFactory, create_gateway, dummy_time, get_response_json
 from apigateway.utils.time import now_datetime
 
@@ -288,6 +288,117 @@ class TestAppPermissionDeleteViewSet(TestCase):
             self.assertEqual(response.status_code, 400)
             self.assertTrue(models.AppResourcePermission.objects.filter(id=builtin_permission.id).exists())
             self.assertTrue(models.AppGatewayPermission.objects.filter(id=normal_permission.id).exists())
+
+
+class TestAppPermissionDeleteApi:
+    @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
+    def test_delete_selected_permissions(self, dimension, fake_gateway, fake_resource, request_view):
+        resource_permission = G(
+            models.AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="selected-app",
+            grant_type="sync",
+        )
+        gateway_permission = G(models.AppGatewayPermission, gateway=fake_gateway, bk_app_code="selected-app")
+        other_gateway = G(Gateway)
+        foreign_resource_permission = G(
+            models.AppResourcePermission,
+            gateway=other_gateway,
+            resource_id=G(Resource, gateway=other_gateway).id,
+            bk_app_code="selected-app",
+        )
+        foreign_gateway_permission = G(models.AppGatewayPermission, gateway=other_gateway, bk_app_code="selected-app")
+        data = {}
+        if dimension in ["resource", "mixed"]:
+            data["resource_dimension_ids"] = [resource_permission.id, foreign_resource_permission.id, -1]
+        if dimension in ["gateway", "mixed"]:
+            data["gateway_dimension_ids"] = [gateway_permission.id, foreign_gateway_permission.id, -1]
+
+        response = request_view(
+            "DELETE",
+            "permissions.app-permissions.batch_destroy",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data=data,
+        )
+
+        assert response.status_code == 204
+        assert models.AppResourcePermission.objects.filter(id=resource_permission.id).exists() == (
+            dimension == "gateway"
+        )
+        assert models.AppGatewayPermission.objects.filter(id=gateway_permission.id).exists() == (
+            dimension == "resource"
+        )
+        foreign_resource_permission.refresh_from_db()
+        foreign_gateway_permission.refresh_from_db()
+        audit_logs = AuditEventLog.objects.filter(op_type="delete", op_object_type="permission")
+        assert audit_logs.count() == (2 if dimension == "mixed" else 1)
+        for audit in audit_logs:
+            assert audit.username == "admin"
+            assert audit.op_object_group == str(fake_gateway.id)
+            assert json.loads(audit.data_before)["bk_app_code"] == "selected-app"
+            assert json.loads(audit.data_before)["id"] == int(audit.op_object_id)
+            assert json.loads(audit.data_after) == {}
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
+    def test_audit_database_failure_rolls_back_and_returns_error(
+        self, dimension, fake_gateway, fake_resource, request_view, mocker
+    ):
+        resource_permission = G(
+            models.AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="selected-app",
+        )
+        gateway_permission = G(models.AppGatewayPermission, gateway=fake_gateway, bk_app_code="selected-app")
+        data = {}
+        if dimension in ["resource", "mixed"]:
+            data["resource_dimension_ids"] = [resource_permission.id]
+        if dimension in ["gateway", "mixed"]:
+            data["gateway_dimension_ids"] = [gateway_permission.id]
+
+        create_audit = AuditEventLog.objects.create
+        last_comment = "授权维度：资源" if dimension == "resource" else "授权维度：网关"
+
+        def fail_last_audit_insert(**kwargs):
+            if kwargs["comment"] == last_comment:
+                # 真实 INSERT 违反 NOT NULL 约束，经过现有吞错接收器并标记事务回滚。
+                kwargs["username"] = None
+            return create_audit(**kwargs)
+
+        mocker.patch.object(AuditEventLog.objects, "create", side_effect=fail_last_audit_insert)
+
+        response = request_view(
+            "DELETE",
+            "permissions.app-permissions.batch_destroy",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data=data,
+        )
+
+        resource_permission.refresh_from_db()
+        gateway_permission.refresh_from_db()
+        assert not AuditEventLog.objects.exists()
+        assert response.status_code == 500
+        assert "audit_event_log" not in str(response.data)
+
+    @pytest.mark.parametrize("data", [{}, {"resource_dimension_ids": [], "gateway_dimension_ids": []}])
+    def test_rejects_empty_selection(self, data, fake_gateway, request_view, mocker):
+        revoke = mocker.patch.object(views.ResourcePermissionHandler, "revoke_permissions_by_ids")
+
+        response = request_view(
+            "DELETE",
+            "permissions.app-permissions.batch_destroy",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data=data,
+        )
+
+        assert response.status_code == 400
+        assert "must select one permission" in str(response.data)
+        revoke.assert_not_called()
 
 
 class TestAppResourcePermissionViewSet:
