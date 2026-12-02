@@ -30,7 +30,7 @@ from apigateway.components.bkauth import get_app_tenant_info
 from .manager import PermissionDimensionManager
 
 if TYPE_CHECKING:
-    from apigateway.apps.permission.models import AppPermissionRecord
+    from apigateway.apps.permission.models import AppPermissionApply
     from apigateway.core.models import Gateway
 
 
@@ -60,7 +60,7 @@ def apply_web_document_resource_permission(
     resource_name: str,
     reason: str,
     username: str,
-) -> AppPermissionRecord:
+) -> AppPermissionApply:
     """Apply for a published public resource selected from Web documentation.
 
     The caller first checks the user's application selection and tenant

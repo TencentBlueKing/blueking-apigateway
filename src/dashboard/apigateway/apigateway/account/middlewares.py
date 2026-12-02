@@ -45,7 +45,7 @@ class ApiGatewayJWTAppMiddleware(BaseApiGatewayJWTAppMiddleware):
 class ApiGatewayJWTUserMiddleware(BaseApiGatewayJWTUserMiddleware):
     User = namedtuple("User", ["username", "is_active", "is_authenticated"])
 
-    def get_user(self, request, api_name=None, bk_username=None, verified=False, **credentials):
+    def get_user(self, request, gateway_name=None, bk_username=None, tenant_id=None, verified=False, **credentials):
         return self.User(username=bk_username or "", is_active=True, is_authenticated=True)
 
 
