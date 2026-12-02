@@ -347,10 +347,12 @@ ignore_imports = [
     "apigateway.apps.data_plane.management.commands.create_data_plane -> apigateway.controller.distributor.etcd",
     "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
+    "apigateway.apps.permission.management.commands.backfill_itsm_approver -> apigateway.biz.bk_itsm",
     "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",
     # -- celery task
     "apigateway.apps.permission.tasks -> apigateway.components.*",
     "apigateway.apps.permission.tasks -> apigateway.biz.permission",
+    "apigateway.apps.permission.tasks -> apigateway.biz.bk_itsm",
     "apigateway.apps.gateway.tasks -> apigateway.components.*",
     "apigateway.apps.gateway.tasks -> apigateway.biz.gateway",
     "apigateway.apps.rbac.tasks -> apigateway.biz.iam",
@@ -497,6 +499,7 @@ ignore_imports = [
     # -- celery task
     "apigateway.apps.permission.tasks -> apigateway.components.*",
     "apigateway.apps.permission.tasks -> apigateway.biz.permission",
+    "apigateway.apps.permission.tasks -> apigateway.biz.bk_itsm",
     "apigateway.apps.gateway.tasks -> apigateway.components.*",
     "apigateway.apps.gateway.tasks -> apigateway.biz.gateway",
     "apigateway.apps.rbac.tasks -> apigateway.biz.iam",
@@ -530,6 +533,7 @@ ignore_imports = [
     "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.plugin.management.commands.export_plugin_binding_statistics -> apigateway.core.constants",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
+    "apigateway.apps.permission.management.commands.backfill_itsm_approver -> apigateway.biz.bk_itsm",
     "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",
     # -- esb legacy
     "apigateway.apps.esb.*.* -> apigateway.core.models",

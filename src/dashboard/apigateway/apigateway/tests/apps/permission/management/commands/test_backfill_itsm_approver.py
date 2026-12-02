@@ -24,12 +24,50 @@ from django.core.management import call_command
 
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantDimensionEnum
-from apigateway.apps.permission.management.commands.backfill_itsm_approver import ITSM_HANDLED_BY_PLACEHOLDER
 from apigateway.apps.permission.models import AppPermissionRecord
+from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER
 
 pytestmark = pytest.mark.django_db
 
 COMMAND_NAME = "backfill_itsm_approver"
+
+
+@pytest.mark.parametrize("record_type", ["gateway", "mcp"])
+def test_backfill_runs_without_celery_task_body(record_type, fake_gateway, fake_stage, unique_id, mocker):
+    if record_type == "gateway":
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code=unique_id,
+            grant_dimension=GrantDimensionEnum.API.value,
+            handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
+            itsm_ticket_id="ticket-001",
+        )
+        task_name = "async_fill_gateway_or_resource_itsm_approver"
+    else:
+        record = G(
+            MCPServerAppPermissionApply,
+            mcp_server=G(MCPServer, gateway=fake_gateway, stage=fake_stage),
+            bk_app_code=unique_id,
+            handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
+            itsm_ticket_id="ticket-001",
+        )
+        task_name = "async_fill_mcp_server_itsm_approver"
+    task_body = mocker.patch(
+        f"apigateway.apps.permission.tasks.{task_name}.run", side_effect=RuntimeError("Celery entrypoint called")
+    )
+    mocker.patch(
+        "apigateway.biz.bk_itsm.approver.list_approval_tasks",
+        return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
+    )
+
+    output = StringIO()
+    call_command(COMMAND_NAME, type=record_type, stdout=output, stderr=StringIO())
+
+    record.refresh_from_db()
+    assert record.handled_by == "admin"
+    task_body.assert_not_called()
+    assert f"{record_type}_success=1" in output.getvalue()
 
 
 def test_dry_run_does_not_backfill(fake_gateway, unique_id, mocker):
@@ -38,12 +76,11 @@ def test_dry_run_does_not_backfill(fake_gateway, unique_id, mocker):
         gateway=fake_gateway,
         bk_app_code=unique_id,
         grant_dimension=GrantDimensionEnum.API.value,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-001",
     )
     backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver."
-        "async_fill_gateway_or_resource_itsm_approver"
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_gateway_or_resource_itsm_approver"
     )
 
     output = StringIO()
@@ -63,7 +100,7 @@ def test_default_backfills_gateway_and_mcp(fake_gateway, fake_stage, unique_id, 
         gateway=fake_gateway,
         bk_app_code=unique_id,
         grant_dimension=GrantDimensionEnum.RESOURCE.value,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-gateway",
     )
     mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
@@ -71,7 +108,7 @@ def test_default_backfills_gateway_and_mcp(fake_gateway, fake_stage, unique_id, 
         MCPServerAppPermissionApply,
         mcp_server=mcp_server,
         bk_app_code=unique_id,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-mcp",
     )
     # already backfilled, should be skipped without --force
@@ -91,12 +128,11 @@ def test_default_backfills_gateway_and_mcp(fake_gateway, fake_stage, unique_id, 
         MCPServerAppPermissionApply.objects.filter(id=apply_id).update(handled_by="admin")
 
     gateway_backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver."
-        "async_fill_gateway_or_resource_itsm_approver",
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_gateway_or_resource_itsm_approver",
         side_effect=_fill_gateway,
     )
     mcp_backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver.async_fill_mcp_server_itsm_approver",
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_mcp_server_itsm_approver",
         side_effect=_fill_mcp,
     )
 
@@ -121,7 +157,7 @@ def test_mcp_apply_id_only_backfills_mcp(fake_gateway, fake_stage, unique_id, mo
         gateway=fake_gateway,
         bk_app_code=unique_id,
         grant_dimension=GrantDimensionEnum.API.value,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-gateway",
     )
     mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
@@ -129,16 +165,15 @@ def test_mcp_apply_id_only_backfills_mcp(fake_gateway, fake_stage, unique_id, mo
         MCPServerAppPermissionApply,
         mcp_server=mcp_server,
         bk_app_code=unique_id,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-mcp",
     )
 
     gateway_backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver."
-        "async_fill_gateway_or_resource_itsm_approver"
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_gateway_or_resource_itsm_approver"
     )
     mcp_backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver.async_fill_mcp_server_itsm_approver",
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_mcp_server_itsm_approver",
         side_effect=lambda apply_id, ticket_id: MCPServerAppPermissionApply.objects.filter(id=apply_id).update(
             handled_by="admin"
         ),
@@ -161,7 +196,7 @@ def test_backfill_failure_is_counted_and_continues(fake_gateway, unique_id, mock
         gateway=fake_gateway,
         bk_app_code=f"{unique_id}-1",
         grant_dimension=GrantDimensionEnum.API.value,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-1",
     )
     record2 = G(
@@ -169,7 +204,7 @@ def test_backfill_failure_is_counted_and_continues(fake_gateway, unique_id, mock
         gateway=fake_gateway,
         bk_app_code=f"{unique_id}-2",
         grant_dimension=GrantDimensionEnum.API.value,
-        handled_by=ITSM_HANDLED_BY_PLACEHOLDER,
+        handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
         itsm_ticket_id="ticket-2",
     )
 
@@ -179,8 +214,7 @@ def test_backfill_failure_is_counted_and_continues(fake_gateway, unique_id, mock
         AppPermissionRecord.objects.filter(id=record_id).update(handled_by="admin")
 
     backfill = mocker.patch(
-        "apigateway.apps.permission.management.commands.backfill_itsm_approver."
-        "async_fill_gateway_or_resource_itsm_approver",
+        "apigateway.apps.permission.management.commands.backfill_itsm_approver.fill_gateway_or_resource_itsm_approver",
         side_effect=_side_effect,
     )
 
@@ -196,3 +230,79 @@ def test_backfill_failure_is_counted_and_continues(fake_gateway, unique_id, mock
     assert backfill.call_count == 2
     record2.refresh_from_db()
     assert record2.handled_by == "admin"
+
+
+@pytest.mark.parametrize("record_type", ["gateway", "mcp"])
+def test_force_limit_and_explicit_id_filters(record_type, fake_gateway, fake_stage, unique_id, mocker):
+    if record_type == "gateway":
+        model = AppPermissionRecord
+        fields = {"gateway": fake_gateway, "grant_dimension": "api"}
+        id_option = "record_id"
+        output_id = "record_id"
+    else:
+        model = MCPServerAppPermissionApply
+        fields = {"mcp_server": G(MCPServer, gateway=fake_gateway, stage=fake_stage)}
+        id_option = "mcp_apply_id"
+        output_id = "apply_id"
+    completed = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-done", handled_by="admin")
+    candidate = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="ticket-pending", handled_by="itsm")
+    empty_ticket = G(model, **fields, bk_app_code=unique_id, itsm_ticket_id="", handled_by="itsm")
+    query = mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks")
+
+    output = StringIO()
+    call_command(COMMAND_NAME, type=record_type, dry_run=True, limit=1, stdout=output)
+    assert f"{output_id}={candidate.id}" in output.getvalue()
+    assert f"{output_id}={completed.id}" not in output.getvalue()
+    assert f"{output_id}={empty_ticket.id}" not in output.getvalue()
+
+    output = StringIO()
+    call_command(COMMAND_NAME, type=record_type, dry_run=True, force=True, limit=1, stdout=output)
+    assert f"{output_id}={completed.id}" in output.getvalue()
+    assert f"{output_id}={candidate.id}" not in output.getvalue()
+    assert f"{record_type}_total=1" in output.getvalue()
+
+    output = StringIO()
+    call_command(COMMAND_NAME, dry_run=True, stdout=output, **{id_option: completed.id})
+    assert f"{output_id}={completed.id}" in output.getvalue()
+    assert f"{record_type}_total=1" in output.getvalue()
+
+    output = StringIO()
+    call_command(COMMAND_NAME, dry_run=True, stdout=output, **{id_option: empty_ticket.id})
+    assert f"{record_type}_total=0" in output.getvalue()
+    query.assert_not_called()
+
+
+@pytest.mark.parametrize("query_failed", [False, True])
+def test_unavailable_approver_is_counted_and_scan_continues(query_failed, fake_gateway, fake_stage, mocker):
+    gateway_records = [
+        G(AppPermissionRecord, gateway=fake_gateway, grant_dimension="api", handled_by="itsm", itsm_ticket_id=ticket)
+        for ticket in ("ticket-unavailable", "ticket-ok")
+    ]
+    server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+    mcp_records = [
+        G(MCPServerAppPermissionApply, mcp_server=server, handled_by="itsm", itsm_ticket_id=ticket)
+        for ticket in ("ticket-unavailable", "ticket-ok")
+    ]
+
+    def query(ticket_id):
+        if ticket_id == "ticket-unavailable":
+            if query_failed:
+                raise RuntimeError("ITSM unavailable")
+            return mocker.Mock(get_actual_approver=mocker.Mock(return_value=""))
+        return mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin"))
+
+    mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks", side_effect=query)
+    output = StringIO()
+    errors = StringIO()
+    call_command(COMMAND_NAME, stdout=output, stderr=errors)
+
+    assert (
+        "mode=backfill gateway_total=2 gateway_success=1 gateway_failed=1 "
+        "mcp_total=2 mcp_success=1 mcp_failed=1" in output.getvalue()
+    )
+    assert "approver empty" in errors.getvalue()
+    for records in (gateway_records, mcp_records):
+        for record in records:
+            record.refresh_from_db()
+        assert records[0].handled_by == "itsm"
+        assert records[1].handled_by == "admin"

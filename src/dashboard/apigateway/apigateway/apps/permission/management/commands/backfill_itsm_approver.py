@@ -23,9 +23,10 @@ from pydantic import BaseModel, Field
 
 from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
 from apigateway.apps.permission.models import AppPermissionRecord
-from apigateway.apps.permission.tasks import (
-    async_fill_gateway_or_resource_itsm_approver,
-    async_fill_mcp_server_itsm_approver,
+from apigateway.biz.bk_itsm import (
+    ITSM_PERMISSION_APPROVAL_HANDLER,
+    fill_gateway_or_resource_itsm_approver,
+    fill_mcp_server_itsm_approver,
 )
 
 logger = logging.getLogger(__name__)
@@ -33,8 +34,6 @@ logger = logging.getLogger(__name__)
 TYPE_GATEWAY = "gateway"
 TYPE_MCP = "mcp"
 TYPE_ALL = "all"
-# Keep aligned with apigateway.biz.bk_itsm.bk_itsm.ITSM_PERMISSION_APPROVAL_HANDLER
-ITSM_HANDLED_BY_PLACEHOLDER = "itsm"
 
 
 class BackfillStats(BaseModel):
@@ -55,7 +54,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--force",
             action="store_true",
-            help=f'Include records whose handled_by is not "{ITSM_HANDLED_BY_PLACEHOLDER}"',
+            help=f'Include records whose handled_by is not "{ITSM_PERMISSION_APPROVAL_HANDLER}"',
         )
         parser.add_argument(
             "--type",
@@ -116,12 +115,12 @@ class Command(BaseCommand):
         if pk is not None:
             qs = qs.filter(id=pk)
         elif not force:
-            qs = qs.filter(handled_by=ITSM_HANDLED_BY_PLACEHOLDER)
+            qs = qs.filter(handled_by=ITSM_PERMISSION_APPROVAL_HANDLER)
         return qs.order_by("id")
 
     @staticmethod
     def _is_backfilled(handled_by: str) -> bool:
-        return bool(handled_by) and handled_by != ITSM_HANDLED_BY_PLACEHOLDER
+        return bool(handled_by) and handled_by != ITSM_PERMISSION_APPROVAL_HANDLER
 
     def _backfill_gateway_or_resource(
         self, dry_run: bool, force: bool, limit: int, record_id: int | None
@@ -140,8 +139,7 @@ class Command(BaseCommand):
             if dry_run:
                 continue
             try:
-                # Call the shared task body synchronously; no Celery worker required.
-                async_fill_gateway_or_resource_itsm_approver(
+                fill_gateway_or_resource_itsm_approver(
                     record.grant_dimension,
                     record.id,
                     record.itsm_ticket_id,
@@ -188,7 +186,7 @@ class Command(BaseCommand):
             if dry_run:
                 continue
             try:
-                async_fill_mcp_server_itsm_approver(apply_obj.id, apply_obj.itsm_ticket_id)
+                fill_mcp_server_itsm_approver(apply_obj.id, apply_obj.itsm_ticket_id)
             except Exception as err:  # pylint: disable=broad-except
                 stats.failed += 1
                 logger.exception(

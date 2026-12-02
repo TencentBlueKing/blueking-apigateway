@@ -16,26 +16,26 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
-import json
+import inspect
 
 import pytest
+from celery import current_app, signature
 from ddf import G
 from django.db import connection
 from django.test import override_settings
 from django.utils import timezone
 
-from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
+from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
+from apigateway.apps.permission.constants import GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionRecord, AppResourcePermission
 from apigateway.apps.permission.tasks import (
     AppPermissionExpiringSoonAlerter,
-    _get_itsm_approver_for_backfill,
     async_fill_gateway_or_resource_itsm_approver,
     async_fill_mcp_server_itsm_approver,
     delete_old_app_resource_permission_records,
     renew_app_resource_permission,
 )
+from apigateway.biz.bk_itsm import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
 from apigateway.utils.time import NeverExpiresTime, now_datetime, to_datetime_from_now
 
 
@@ -99,106 +99,6 @@ class TestRenewAppResourcePermission:
         assert AppResourcePermission.objects.get(
             gateway_id=fake_gateway.id, bk_app_code=bk_app_code, resource_id=5
         ).expires > to_datetime_from_now(days=179)
-
-
-class TestAsyncFillItsmApprover:
-    def test_get_itsm_approver_returns_structured_result(self, mocker):
-        mocker.patch(
-            "apigateway.apps.permission.tasks.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        assert _get_itsm_approver_for_backfill("ticket-001") == "admin"
-
-    def test_get_itsm_approver_returns_empty_when_ticket_has_no_approver(self, mocker):
-        mocker.patch(
-            "apigateway.apps.permission.tasks.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="")),
-        )
-
-        assert _get_itsm_approver_for_backfill("ticket-001") == ""
-
-    def test_get_itsm_approver_returns_empty_when_query_failed(self, mocker):
-        mocker.patch("apigateway.apps.permission.tasks.list_approval_tasks", side_effect=Exception("remote error"))
-
-        assert _get_itsm_approver_for_backfill("ticket-001") == ""
-
-    def test_fill_gateway_permission_approver(self, mocker, fake_gateway, unique_id):
-        record = G(
-            AppPermissionRecord,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_dimension=GrantDimensionEnum.API.value,
-            status=ApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-        )
-        permission = G(
-            AppGatewayPermission,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_type=GrantTypeEnum.APPLY.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.apps.permission.tasks.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        async_fill_gateway_or_resource_itsm_approver(GrantDimensionEnum.API.value, record.id, "ticket-001")
-
-        record.refresh_from_db()
-        permission.refresh_from_db()
-        assert record.handled_by == "admin"
-        assert permission.handled_by == "admin"
-
-    def test_fill_resource_permission_approver(self, mocker, fake_gateway, unique_id):
-        record = G(
-            AppPermissionRecord,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            grant_dimension=GrantDimensionEnum.RESOURCE.value,
-            status=ApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-            _handled_resource_ids=json.dumps({ApplyStatusEnum.APPROVED.value: [1]}),
-        )
-        permission = G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=unique_id,
-            resource_id=1,
-            grant_type=GrantTypeEnum.APPLY.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.apps.permission.tasks.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        async_fill_gateway_or_resource_itsm_approver(GrantDimensionEnum.RESOURCE.value, record.id, "ticket-001")
-
-        record.refresh_from_db()
-        permission.refresh_from_db()
-        assert record.handled_by == "admin"
-        assert permission.handled_by == "admin"
-
-    def test_fill_mcp_permission_apply_approver(self, mocker, fake_gateway, fake_stage):
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        apply = G(
-            MCPServerAppPermissionApply,
-            bk_app_code="test-app",
-            mcp_server=mcp_server,
-            status=MCPServerAppPermissionApplyStatusEnum.APPROVED.value,
-            handled_by="itsm",
-        )
-        mocker.patch(
-            "apigateway.apps.permission.tasks.list_approval_tasks",
-            return_value=mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin")),
-        )
-
-        async_fill_mcp_server_itsm_approver(apply.id, "ticket-001")
-
-        apply.refresh_from_db()
-        assert apply.handled_by == "admin"
 
 
 class TestAppPermissionExpiringSoonAlerter:
@@ -433,6 +333,57 @@ class TestAppPermissionExpiringSoonAlerter:
         log_exception.assert_not_called()
         get_tenant_id.assert_called_once_with("valid-app")
         send_mail.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("task", "business_function", "legacy_name", "kwargs"),
+    [
+        (
+            async_fill_gateway_or_resource_itsm_approver,
+            fill_gateway_or_resource_itsm_approver,
+            "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver",
+            {"grant_dimension": "api", "record_id": 1, "ticket_id": "ticket-001"},
+        ),
+        (
+            async_fill_mcp_server_itsm_approver,
+            fill_mcp_server_itsm_approver,
+            "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver",
+            {"apply_id": 1, "ticket_id": "ticket-001"},
+        ),
+    ],
+)
+def test_itsm_backfill_task_contract(task, business_function, legacy_name, kwargs):
+    assert task.name == legacy_name
+    assert task.ignore_result is True
+    assert list(inspect.signature(task.run).parameters) == list(kwargs)
+    assert current_app.tasks[legacy_name].run is business_function
+
+
+@pytest.mark.parametrize("dimension", ["gateway", "resource", "mcp_server"])
+@pytest.mark.parametrize("use_positional_args", [False, True])
+def test_itsm_backfill_legacy_message_updates_approver(dimension, use_positional_args, fake_gateway, mocker):
+    approval_tasks = mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks")
+    approval_tasks.return_value.get_actual_approver.return_value = "actual-approver"
+    if dimension != "mcp_server":
+        record = G(AppPermissionRecord, gateway=fake_gateway, status="rejected", handled_by="itsm")
+        legacy_name = "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+        kwargs = {
+            "grant_dimension": "api" if dimension == "gateway" else "resource",
+            "record_id": record.id,
+            "ticket_id": "ticket-001",
+        }
+    else:
+        record = G(MCPServerAppPermissionApply, handled_by="itsm")
+        legacy_name = "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
+        kwargs = {"apply_id": record.id, "ticket_id": "ticket-001"}
+
+    task = signature(legacy_name)
+    result = task.apply(args=list(kwargs.values())) if use_positional_args else task.apply(kwargs=kwargs)
+    assert result.get(propagate=True) is None
+
+    record.refresh_from_db()
+    assert record.handled_by == "actual-approver"
+    approval_tasks.assert_called_once_with("ticket-001")
 
 
 class TestDeleteOldAppResourcePermissionRecords:

@@ -19,6 +19,7 @@
 import logging
 from typing import Any, Dict
 
+from celery import signature
 from django.db import transaction
 
 from apigateway.apps.mcp_server.constants import (
@@ -26,12 +27,13 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionGrantTypeEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServerAppPermission, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import ApplyStatusEnum, FormattedGrantDimensionEnum
-from apigateway.apps.permission.models import AppPermissionApply
-from apigateway.apps.permission.tasks import (
-    async_fill_gateway_or_resource_itsm_approver,
-    async_fill_mcp_server_itsm_approver,
+from apigateway.apps.permission.constants import (
+    GATEWAY_BACKFILL_TASK_NAME,
+    MCP_BACKFILL_TASK_NAME,
+    ApplyStatusEnum,
+    FormattedGrantDimensionEnum,
 )
+from apigateway.apps.permission.models import AppPermissionApply
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.common.error_codes import error_codes
@@ -197,7 +199,7 @@ class ItsmCallbackResultHandler:
             )
 
             self._enqueue_approver_backfill_task(
-                async_fill_gateway_or_resource_itsm_approver,
+                signature(GATEWAY_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "grant_dimension": apply.grant_dimension,
                     "record_id": apply.apply_record_id,
@@ -271,7 +273,7 @@ class ItsmCallbackResultHandler:
                 MCPServerHandler.sync_permissions(apply.mcp_server_id)
 
             self._enqueue_approver_backfill_task(
-                async_fill_mcp_server_itsm_approver,
+                signature(MCP_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "apply_id": apply.id,
                     "ticket_id": ticket_id,

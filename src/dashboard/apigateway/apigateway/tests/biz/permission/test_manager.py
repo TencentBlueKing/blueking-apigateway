@@ -20,6 +20,7 @@ from unittest import mock
 
 import pytest
 from ddf import G
+from django.db import transaction
 
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
@@ -75,6 +76,9 @@ class TestPermissionDimensionManager:
         assert result is record
         create_apply_record.assert_called_once()
         apply_async_on_commit.assert_called_once()
+        mail_task = apply_async_on_commit.call_args.args[0]
+        assert mail_task.task == "apigateway.apps.permission.tasks.send_mail_for_perm_apply"
+        assert apply_async_on_commit.call_args.kwargs == {"args": [record.id]}
 
     def test_apply_permission_does_not_send_mail_when_itsm_ticket_exists(self, mocker, fake_gateway):
         manager = ResourcePermissionDimensionManager()
@@ -697,3 +701,35 @@ class TestPermissionDimensionManagerItsmIntegration:
         assert apply.itsm_callback_token == "cb-token-001"
         assert f"record_id={record.id}, gateway_id={fake_gateway.id}, bk_app_code=test-app" in caplog.text
         assert "cb-token-001" not in caplog.text
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("rollback", [False, True])
+def test_permission_mail_signature_preserves_commit_scheduling(rollback, fake_gateway, mocker):
+    manager = ResourcePermissionDimensionManager()
+    mocker.patch.object(manager, "allow_apply_permission", return_value=(True, ""))
+    record = mock.Mock(id=1, itsm_ticket_id="")
+    mocker.patch.object(manager, "create_apply_record", return_value=record)
+    enqueue = mocker.patch("apigateway.apps.permission.tasks.send_mail_for_perm_apply.apply_async")
+
+    with transaction.atomic():
+        assert (
+            manager.apply_permission(
+                bk_app_code="test-app",
+                gateway=fake_gateway,
+                resource_ids=[1],
+                grant_dimension=GrantDimensionEnum.RESOURCE.value,
+                reason="reason",
+                expire_days=180,
+                username="admin",
+            )
+            is record
+        )
+        enqueue.assert_not_called()
+        if rollback:
+            transaction.set_rollback(True)
+
+    if rollback:
+        enqueue.assert_not_called()
+    else:
+        enqueue.assert_called_once_with((record.id,), {}, ignore_result=True)
