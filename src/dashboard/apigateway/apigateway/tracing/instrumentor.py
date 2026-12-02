@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import ExitStack
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Collection
+from typing import TYPE_CHECKING, Any, Collection, cast
 
 from django.conf import settings
 from opentelemetry.instrumentation import dbapi
@@ -31,6 +32,8 @@ from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.trace import Span, Status, StatusCode, format_trace_id
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from requests import PreparedRequest, Response
 
 
@@ -162,40 +165,45 @@ class BKAppInstrumentor(BaseInstrumentor):
         return []
 
     def _instrument(self, **kwargs):
-        LoggingInstrumentor().instrument()
-        # print("otel instructment: logging")
+        with ExitStack() as cleanup:
+            def instrument(instrumentor: BaseInstrumentor, **options):
+                if instrumentor.is_instrumented_by_opentelemetry:
+                    return
+                instrumentor.instrument(**options)
+                if instrumentor.is_instrumented_by_opentelemetry:
+                    cleanup.callback(instrumentor.uninstrument)
 
-        RequestsInstrumentor().instrument(response_hook=requests_callback)
-        # print("otel instructment: requests")
+            instrument(LoggingInstrumentor())
+            instrument(RequestsInstrumentor(), response_hook=requests_callback)
+            instrument(DjangoInstrumentor(), request_hook=django_request_hook, response_hook=django_response_hook)
 
-        DjangoInstrumentor().instrument(request_hook=django_request_hook, response_hook=django_response_hook)
-        # print("otel instructment: django")
+            if getattr(settings, "OTEL_INSTRUMENT_REDIS", False):
+                from opentelemetry.instrumentation.redis import RedisInstrumentor
 
-        if getattr(settings, "OTEL_INSTRUMENT_REDIS", False):
-            from opentelemetry.instrumentation.redis import RedisInstrumentor  # noqa
+                instrument(RedisInstrumentor())
 
-            RedisInstrumentor().instrument()
-            print("otel instructment: redis")
+            if getattr(settings, "OTEL_INSTRUMENT_CELERY", False):
+                from opentelemetry.instrumentation.celery import CeleryInstrumentor
 
-        if getattr(settings, "OTEL_INSTRUMENT_CELERY", False):
-            from opentelemetry.instrumentation.celery import CeleryInstrumentor  # noqa
+                instrument(CeleryInstrumentor())
 
-            CeleryInstrumentor().instrument()
-            print("otel instructment: celery")
+            if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
+                import pymysql
 
-        if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
-            import pymysql  # noqa
+                # DB-API instrumentation takes the module that owns the connect function.
+                connect_module = cast("Callable[..., Any]", pymysql)
+                original_connect = pymysql.connect
+                dbapi.wrap_connect(
+                    __name__,
+                    connect_module,
+                    "connect",
+                    "mysql",
+                    {"database": "db", "port": "port", "host": "host", "user": "user"},
+                )
+                if pymysql.connect is not original_connect:
+                    cleanup.callback(dbapi.unwrap_connect, connect_module, "connect")
 
-            dbapi.wrap_connect(
-                __name__,
-                pymysql.connect,
-                "connect",
-                "mysql",
-                {"database": "db", "port": "port", "host": "host", "user": "user"},
-            )
-            print("otel instructment: database api")
+            self._cleanup = cleanup.pop_all()
 
     def _uninstrument(self, **kwargs):
-        for instrumentor in self.instrumentors:
-            print("otel uninstrument", instrumentor)
-            instrumentor.uninstrument()
+        self._cleanup.close()
