@@ -3430,7 +3430,7 @@ paths:
   /api/v2/open/mcp-servers/:
     get:
       operationId: v2_open_list_mcp_server
-      description: 获取公开的 mcp_server 列表
+      description: 获取或按关键字搜索蓝鲸网关上公开的 MCP Server（MCP Server 将某个网关环境下已发布的资源作为工具对外提供）。查找 MCP Server 时请传入 keyword，为单个关键字，不区分大小写，模糊匹配 MCP Server 名称、标题、描述、标签或工具名。请使用蓝鲸系统名、网关名或业务核心词，如“作业平台”、“bk-job”、“配置平台”、“cmdb”、“标准运维”、“告警”，不要传入“帮我在主机上执行脚本”这样的整句；无结果时换用中英文或同义词重试，如“作业平台”换“job”，“告警”换“alarm”或“监控”。结果按更新时间倒序分页返回，按 count 判断是否需要翻页。接入时使用返回的 url，oauth2_public_client_enabled 为 true 时客户端通过 OAuth2 授权即可使用，否则需在请求头配置 X-Bkapi-Authorization，完整配置和权限申请见 detail_url；可根据返回的 gateway.name 继续查询该网关的 API
       tags:
         - v2_open
       parameters:
@@ -3438,8 +3438,8 @@ paths:
           in: query
           schema:
             type: string
-          description: 筛选条件，支持模糊匹配 MCPServer 名称或描述
-          example: test
+          description: 搜索关键字，不区分大小写，模糊匹配 MCP Server 名称、标题、描述、标签或工具名；为空时返回全部公开 MCP Server
+          example: bk-job
         - name: category
           in: query
           schema:
@@ -3500,6 +3500,21 @@ paths:
                               type: boolean
                               description: mcp_server 是否公开
                               example: true
+                            labels:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 标签
+                            resource_names:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 工具对应的网关资源名称列表
+                            tool_names:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 工具名称列表，与 resource_names 一一对应
                             status:
                               type: integer
                               description: mcp_server 状态（0：已停用，1：启用中）
@@ -3508,17 +3523,35 @@ paths:
                               type: string
                               description: MCP 协议类型（sse：SSE 协议，streamable_http：Streamable HTTP 协议）
                               example: sse
+                            oauth2_public_client_enabled:
+                              type: boolean
+                              description: 是否开启 OAuth2 公开客户端模式；开启后客户端通过 OAuth2 授权即可使用，无需配置 X-Bkapi-Authorization
+                            oauth2_personal_client_enabled:
+                              type: boolean
+                              description: 是否开启 OAuth2 个人客户端模式；开启后可使用个人令牌（Authorization Bearer）调用
+                            categories:
+                              type: array
+                              description: mcp_server 分类列表
+                              items:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                    description: 分类名称（英文标识）
+                                  display_name:
+                                    type: string
+                                    description: 分类显示名称
                             tools_count:
                               type: integer
                               description: mcp_server 工具数量
                               example: 0
                             url:
                               type: string
-                              description: mcp_server 访问地址
+                              description: mcp_server 访问地址，根据最低权限级别自适应返回普通 URL 或应用态 URL
                               example: ""
                             detail_url:
                               type: string
-                              description: mcp_server 网关站点详情地址
+                              description: mcp_server 网关站点详情地址，包含各客户端的接入配置和权限申请入口
                               example: ""
                             gateway:
                               type: object
@@ -3567,7 +3600,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: None
+        descriptionEn: List or search public MCP servers on BlueKing API Gateway (an MCP server exposes released resources of a gateway stage as tools). To find an MCP server, pass keyword, a single case-insensitive substring matched against the MCP server name, title, description, labels or tool names. Use a BlueKing system name, gateway name or business term such as "bk-job", "cmdb", "sops" or "alarm" instead of a full sentence like "run a script on my hosts"; when nothing matches, retry with a synonym or the Chinese name, e.g. "job" -> "作业平台", "alarm" -> "monitor". Results are paginated in descending update time, use count to decide whether to fetch more. Connect with the returned url; when oauth2_public_client_enabled is true the client only needs OAuth2 authorization, otherwise configure the X-Bkapi-Authorization header; see detail_url for full client configuration and permission application. Use the returned gateway.name to look up that gateway's APIs
   /api/v2/open/mcp-servers/categories/:
     get:
       operationId: v2_open_list_mcp_server_categories
