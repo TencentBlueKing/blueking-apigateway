@@ -119,7 +119,7 @@
         :resizable="false"
       >
         <template #default="{ data }">
-          <AIInstanceNameList :config="getAIBackendConfigView(data)" />
+          <AIInstanceNameList :config="data" />
         </template>
       </BkTableColumn>
       <BkTableColumn
@@ -296,10 +296,7 @@ import { t } from '@/locales';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { backendsPathCheck } from '@/services/source/gateway/resource';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
-import {
-  getAIBackendConfigView,
-  isAIBackendConfigChash,
-} from '@/views/model-services/utils/ai-backend-config.ts';
+import { isAIBackendConfigChash } from '@/views/model-services/utils/ai-backend-config.ts';
 import AddBackendService from '@/views/backend-services/components/AddBackendService.vue';
 import { HTTP_METHODS } from '@/constants';
 import type {

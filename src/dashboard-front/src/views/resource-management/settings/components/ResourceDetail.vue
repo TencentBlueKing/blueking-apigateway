@@ -533,7 +533,7 @@
                       :show-overflow-tooltip="false"
                     >
                       <template #default="{ data }">
-                        <AIInstanceNameList :config="getAIBackendConfigView(data)" />
+                        <AIInstanceNameList :config="data" />
                       </template>
                     </BkTableColumn>
                     <BkTableColumn
@@ -915,7 +915,6 @@ import {
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getLabelList } from '@/services/source/gateway/label';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
-import { getAIBackendConfigView } from '@/views/model-services/utils/ai-backend-config.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IBackendListOutput, IGatewaysBackendsListQuery } from '@/services/types/gateway/backend.ts';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
