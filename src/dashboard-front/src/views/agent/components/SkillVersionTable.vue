@@ -88,7 +88,7 @@ const compareVersion = (left: string, right: string) => {
 
 const isNewer = (row: ISkillVersion) => compareVersion(row.version, currentVersion.value) > 0;
 
-const getRowClass = ({ row }: { row: TableRowData }) => ((row as ISkillVersion).is_current ? 'is-current-row' : '');
+const getRowClass = ({ row }: { row: TableRowData }) => ((row).is_current ? 'is-current-row' : '');
 
 const renderChangelog = (row: ISkillVersion) => row.changelog?.content || '--';
 
@@ -153,20 +153,20 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     colKey: 'version',
     title: t('版本'),
     minWidth: 150,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderVersion(row as ISkillVersion),
+    cell: (_, { row }) => renderVersion(row),
   },
   {
     colKey: 'changelog',
     title: t('更新内容'),
-    minWidth: 200,
+    minWidth: 400,
     ellipsis: true,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderChangelog(row as ISkillVersion),
+    cell: (_, { row }) => renderChangelog(row),
   },
   {
     colKey: 'published_by',
     title: t('发布者'),
     width: 110,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderPublisher(row as ISkillVersion),
+    cell: (_, { row }) => renderPublisher(row),
   },
   {
     colKey: 'published_time',
@@ -179,7 +179,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     // 可切换版本时同时展示「回滚/切换」与「下载」两个按钮，列宽需要更宽
     width: canRollback ? 150 : 100,
     fixed: 'right' as const,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderActions(row as ISkillVersion),
+    cell: (_, { row }) => renderActions(row),
   },
 ]);
 </script>

@@ -391,7 +391,18 @@ const handleResize = debounce(() => {
 const reloadOnFilterChange = debounce(() => reload({ clearItems: true }), 300);
 watch(
   () => filterKey,
-  () => reloadOnFilterChange(),
+  () => {
+    // 筛选条件已变、请求还没发出（防抖窗口内），列表内容和空态却已经是新条件对应的结果：
+    // 继续展示旧结果会像「没刷新」，而「空列表 + 非 loading」会先闪一下空态。
+    // 这里立即作废在途请求、清空结果并进入 loading，让一次筛选切换只看到 loading
+    requestSeq += 1;
+    items.value = [];
+    loadError.value = false;
+    loadFailed.value = false;
+    isLoadMore.value = false;
+    isLoading.value = true;
+    reloadOnFilterChange();
+  },
 );
 
 // banner 高度变化（图片加载完成 / 关闭 banner / 窗口缩放）后重算分页

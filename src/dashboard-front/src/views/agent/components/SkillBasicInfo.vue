@@ -123,8 +123,9 @@
             <span
               v-bk-tooltips="{
                 content: skill.description || '--',
-                placement: 'top',
+                placement: 'top-start',
                 disabled: !descriptionOverflow,
+                extCls: 'max-w-[calc(100%-450px)] break-all'
               }"
               class="truncate description"
               @mouseenter="handleDescriptionMouseEnter"

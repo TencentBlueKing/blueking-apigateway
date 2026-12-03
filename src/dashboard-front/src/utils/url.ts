@@ -15,7 +15,9 @@
  * We undertake not to change the open source license (MIT license) applicable
  * to the current version of the project delivered to anyone in the future.
  */
-import { isArray, isDate, isObject } from 'lodash-es';
+import isArray from 'lodash-es/isArray';
+import isDate from 'lodash-es/isDate';
+import isObject from 'lodash-es/isObject';
 
 export const parseURL = (url: string) => {
   const a = document.createElement('a');

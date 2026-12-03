@@ -142,7 +142,7 @@
                 v-bk-tooltips="{
                   content: mcpDetails?.description ?? '',
                   disabled: !mcpDetails?.isOverflow,
-                  extCls: 'max-w-[calc(100%-100px)] break-all'
+                  extCls: 'max-w-[calc(100%-450px)] break-all'
                 }"
                 class="truncate value"
                 @mouseenter="(e: MouseEvent) => handleMouseenter(e, mcpDetails)"
