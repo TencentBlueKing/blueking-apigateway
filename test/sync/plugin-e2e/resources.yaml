@@ -1,0 +1,341 @@
+swagger: '2.0'
+info:
+  version: '1.0.0'
+  title: Configured plugin E2E
+paths:
+  /breaker/{run}:
+    parameters:
+      - name: run
+        in: path
+        required: true
+        type: string
+    get:
+      operationId: plugin_breaker
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /status/500
+          matchSubpath: false
+        pluginConfigs:
+          - type: api-breaker
+            yaml: |-
+              break_response_code: 503
+              break_response_body: e2e circuit open
+              break_response_headers:
+                - key: X-E2E-Circuit
+                  value: open
+              max_breaker_sec: 3
+              unhealthy:
+                http_statuses: [500]
+                failures: 1
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /validate:
+    post:
+      operationId: plugin_validate
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /anything
+          matchSubpath: false
+        pluginConfigs:
+          - type: request-validation
+            yaml: |-
+              header_schema: '{"type":"object","required":["x-e2e-validation"],"properties":{"x-e2e-validation":{"type":"string","enum":["present"]}}}'
+              body_schema: '{"type":"object","required":["count"],"properties":{"count":{"type":"integer"}}}'
+              rejected_code: 422
+              rejected_msg: e2e schema rejected
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /fault:
+    get:
+      operationId: plugin_fault
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: fault-injection
+            yaml: |-
+              abort:
+                http_status: 418
+                body: e2e injected fault
+                vars: '[[["arg_fault", "==", "on"]]]'
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /rewrite-response:
+    get:
+      operationId: plugin_rewrite_response
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /response-headers
+          matchSubpath: false
+        pluginConfigs:
+          - type: response-rewrite
+            yaml: |-
+              status_code: 202
+              body: e2e rewritten response
+              headers:
+                set:
+                  - key: X-E2E-Rewritten
+                    value: gateway
+                  - key: Content-Type
+                    value: text/plain
+                remove:
+                  - key: X-E2E-Remove
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /redirect:
+    get:
+      operationId: plugin_redirect
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: redirect
+            yaml: |-
+              uri: /api/plugin-e2e/prod/rewrite-query
+              ret_code: 307
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /body-size:
+    post:
+      operationId: plugin_body_size
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: post
+          path: /anything
+          matchSubpath: false
+        pluginConfigs:
+          - type: bk-request-body-limit
+            yaml: |-
+              max_body_size: 16
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /cache:
+    get:
+      operationId: plugin_cache
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: proxy-cache
+            yaml: |-
+              cache_method:
+                - key: GET
+              cache_ttl: 30
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /traffic-label:
+    get:
+      operationId: plugin_traffic_label
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: bk-traffic-label
+            yaml: |-
+              rules:
+                - match:
+                    - [arg_track, "==", canary]
+                  actions:
+                    - set_headers:
+                        X-E2E-Track: canary
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /block-uri/{segment}:
+    parameters:
+      - name: segment
+        in: path
+        required: true
+        type: string
+    get:
+      operationId: plugin_block_uri
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: uri-blocker
+            yaml: |-
+              block_rules:
+                - /block-uri/blocked$
+              case_insensitive: true
+              rejected_code: 403
+              rejected_msg: e2e URI blocked
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /rewrite-query:
+    get:
+      operationId: plugin_rewrite_query
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: bk-query-string-rewrite
+            yaml: |-
+              add:
+                version: v2
+              set:
+                source: gateway
+              remove:
+                - debug
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /user-quota:
+    get:
+      operationId: plugin_user_quota
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: bk-resource-user-rate-limit
+            yaml: |-
+              rates:
+                __default:
+                  - period: 10
+                    tokens: 1
+              allow_degradation: false
+              show_limit_quota_header: true
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: false
+          resourcePermissionRequired: false
+  /user-quota-other:
+    get:
+      operationId: plugin_user_quota_other
+      responses:
+        default:
+          description: Plugin E2E response
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        backend:
+          name: default
+          method: get
+          path: /get
+          matchSubpath: false
+        pluginConfigs:
+          - type: bk-resource-user-rate-limit
+            yaml: |-
+              rates:
+                __default:
+                  - period: 10
+                    tokens: 1
+              allow_degradation: false
+              show_limit_quota_header: true
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: false
+          resourcePermissionRequired: false

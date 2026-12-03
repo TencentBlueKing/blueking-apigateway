@@ -1,0 +1,18 @@
+meta {
+  name: uri-blocker-match
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/block-uri/BLOCKED
+  body: none
+  auth: none
+}
+
+tests {
+  test("the blocker matches the URI case-insensitively", () => {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error_msg).to.equal("e2e URI blocked");
+  });
+}

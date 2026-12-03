@@ -1,0 +1,22 @@
+meta {
+  name: body-limit-at-boundary
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/body-size
+  body: text
+  auth: none
+}
+
+body:text {
+  0123456789abcdef
+}
+
+tests {
+  test("a 16-byte request reaches the upstream", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().data).to.equal("0123456789abcdef");
+  });
+}

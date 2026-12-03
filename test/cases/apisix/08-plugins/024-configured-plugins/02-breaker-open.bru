@@ -1,0 +1,19 @@
+meta {
+  name: breaker-open
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/breaker/{{breakerRun}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("the next request receives the configured circuit-open response", () => {
+    expect(res.getStatus()).to.equal(503);
+    expect(res.getHeader("x-e2e-circuit")).to.equal("open");
+    expect(res.getBody()).to.equal("e2e circuit open");
+  });
+}

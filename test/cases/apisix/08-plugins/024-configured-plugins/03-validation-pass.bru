@@ -1,0 +1,26 @@
+meta {
+  name: validation-pass
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/validate
+  body: json
+  auth: none
+}
+
+headers {
+  X-E2E-Validation: present
+}
+
+body:json {
+  {"count": 7}
+}
+
+tests {
+  test("a valid header and JSON body reach httpbin", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().json).to.deep.equal({ count: 7 });
+  });
+}
