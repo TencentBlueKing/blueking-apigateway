@@ -20,17 +20,11 @@
 将 settings 中的 APIGW_MANAGERS 同步到 django user 表，并将其设置为超级用户
 """
 
-from typing import Protocol, cast
-
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from apigateway.utils.string import random_string
-
-
-class _ActiveUser(Protocol):
-    is_active: bool
 
 
 class Command(BaseCommand):
@@ -55,7 +49,7 @@ class Command(BaseCommand):
 
             if not (created or user.is_superuser):
                 # The concrete auth model's BooleanField supports assignment.
-                cast("_ActiveUser", user).is_active = True
+                user.is_active = True  # ty: ignore[invalid-assignment]
                 user.is_staff = True
                 user.is_superuser = True
                 user.save()
