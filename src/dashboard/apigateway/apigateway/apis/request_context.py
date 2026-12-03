@@ -17,8 +17,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
