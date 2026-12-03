@@ -1,5 +1,5 @@
 # Applied to the batch-prepared MCP classes in the existing serializers.py modules.
-extend = "pyproject.toml"
+extend = "../../../pyproject.toml"
 
 [lint]
 select = ["TID251"]

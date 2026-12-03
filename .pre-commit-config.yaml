@@ -12,7 +12,7 @@ repos:
         name: ruff
         language: system
         types: [python]
-        entry: bash -c 'cd src/dashboard && uv run --locked ruff check --config=pyproject.toml --force-exclude --fix "${@#src/dashboard/}" && uv run --locked ruff check --config=ruff-stage-publish-lock.toml --force-exclude "${@#src/dashboard/}"' --
+        entry: bash -c 'cd src/dashboard && uv run --locked ruff check --config=pyproject.toml --force-exclude --fix "${@#src/dashboard/}" && uv run --locked sh lint/ruff/check_global.sh "${@#src/dashboard/}"' --
         files: src/dashboard/
       - id: mypy
         name: mypy

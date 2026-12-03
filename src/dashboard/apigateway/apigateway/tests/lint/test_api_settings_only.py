@@ -11,6 +11,9 @@ pytestmark = pytest.mark.no_meta_schema
 
 DASHBOARD_ROOT = Path(__file__).resolve().parents[4]
 API_ROOT = "apigateway/apigateway/apis"
+GLOBAL_RULES = Path("lint/ruff/global")
+PUBLISH_LOCK_RULE = GLOBAL_RULES / "stage-publish-lock.toml"
+GLOBAL_RUNNER = GLOBAL_RULES.parent / "check_global.sh"
 
 
 @pytest.mark.parametrize(
@@ -78,7 +81,7 @@ def test_ruff_publish_lock_guard_applies_to_every_layer(path, suppressed):
             "-m",
             "ruff",
             "check",
-            "--config=ruff-stage-publish-lock.toml",
+            f"--config={PUBLISH_LOCK_RULE}",
             "--force-exclude",
             "--output-format=json",
             "--stdin-filename",
@@ -138,7 +141,7 @@ def test_import_linter_api_settings_contract(tmp_path, module, source, allowed):
 
 
 def test_make_lint_check_rejects_api_environment_reads(tmp_path):
-    for filename in ("Makefile", "pyproject.toml", "ruff-stage-publish-lock.toml"):
+    for filename in ("Makefile", "pyproject.toml"):
         shutil.copyfile(DASHBOARD_ROOT / filename, tmp_path / filename)
     api_path = tmp_path / API_ROOT / "v2/open/views.py"
     api_path.parent.mkdir(parents=True)
@@ -158,9 +161,17 @@ def test_make_lint_check_rejects_api_environment_reads(tmp_path):
     assert "ruff check fail" in result.stdout
 
 
-def test_make_lint_check_rejects_business_publish_lock_setting_reads(tmp_path):
-    for filename in ("Makefile", "pyproject.toml", "ruff-stage-publish-lock.toml"):
-        shutil.copyfile(DASHBOARD_ROOT / filename, tmp_path / filename)
+@pytest.fixture
+def global_ruff_workspace(tmp_path):
+    for filename in ("Makefile", "pyproject.toml", GLOBAL_RUNNER, PUBLISH_LOCK_RULE):
+        target = tmp_path / filename
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DASHBOARD_ROOT / filename, target)
+    return tmp_path
+
+
+def test_make_lint_check_rejects_business_publish_lock_setting_reads(global_ruff_workspace):
+    tmp_path = global_ruff_workspace
     source_path = tmp_path / "apigateway/apigateway/biz/release/release_handler.py"
     source_path.parent.mkdir(parents=True)
     source_path.write_text("from django.conf import settings\n\nVALUE = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES\n")
@@ -176,4 +187,44 @@ def test_make_lint_check_rejects_business_publish_lock_setting_reads(tmp_path):
     assert result.returncode != 0, result.stdout + result.stderr
     assert "TID251" in result.stdout
     assert "REDIS_PUBLISH_LOCK_RETRY_GET_TIMES" in result.stdout
-    assert "publish lock check fail" in result.stdout
+    assert str(PUBLISH_LOCK_RULE) in result.stdout
+
+
+@pytest.mark.parametrize(
+    "target, expected_exit",
+    [
+        (".", 1),
+        ("changed.py", 1),
+        ("clean.py", 0),
+    ],
+)
+def test_global_ruff_runner_discovers_new_rules_and_respects_targets(global_ruff_workspace, target, expected_exit):
+    tmp_path = global_ruff_workspace
+    new_rule = GLOBAL_RULES / "zz-no-sleep.toml"
+    (tmp_path / new_rule).write_text(
+        """
+extend = "../../../pyproject.toml"
+
+[lint]
+select = ["TID251"]
+per-file-ignores = {}
+
+[lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "Use the project scheduler."
+""".lstrip()
+    )
+    (tmp_path / "changed.py").write_text("import time\n\ntime.sleep(1)\n")
+    (tmp_path / "clean.py").write_text("VALUE = 1\n")
+
+    result = subprocess.run(
+        ["sh", GLOBAL_RUNNER, target],
+        cwd=tmp_path,
+        env={**os.environ, "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == expected_exit, result.stdout + result.stderr
+    assert str(new_rule) in result.stdout
+    assert ("Use the project scheduler." in result.stdout) is bool(expected_exit)

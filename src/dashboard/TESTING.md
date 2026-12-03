@@ -71,6 +71,10 @@ CI 继续运行 `make test`，覆盖普通测试与迁移测试。
 命令中继续存在；每次运行仍会初始化数据库。若以后配置持久测试库，模型或迁移变化后
 需要重建数据库，并保证不同工作树、edition 和 worker 不共享可变测试数据。
 
+## 自定义检查
+
+Ruff 专项规则、OpenAPI 一致性检查和执行入口见 [lint/AGENTS.md](lint/AGENTS.md)。
+
 ## 发布锁约束
 
 Web 发布、业务发布和恢复命令共用
@@ -80,9 +84,8 @@ Web 发布、业务发布和恢复命令共用
 
 `pyproject.toml` 中的 Ruff `TID251` 规则在 API 文件中限制直接读取
 `settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES`，唯一例外是工厂内带理由注释的读取行。
-`ruff-stage-publish-lock.toml` 继承基础配置，单独在所有层检查这个锁配置规则，
+`lint/ruff/global/stage-publish-lock.toml` 继承基础配置，单独在所有层检查这个锁配置规则，
 避免 API 环境变量规则对其他层的豁免同时屏蔽锁配置检查。
-`make lint`、`make lint-check` 和 Ruff pre-commit hook 都运行这两次检查。
 不要为工厂添加整文件豁免，以免屏蔽未来新增的同类规则。
 该静态规则不能识别用字面量参数手工构造的 `Lock`；这类偏离由共用入口约定和互斥测试约束。
 

@@ -10,7 +10,7 @@ from typing import Any
 
 
 def _load_checker_module() -> Any:
-    module_path = Path(__file__).resolve().parents[4] / "scripts" / "check_api_consistency.py"
+    module_path = Path(__file__).resolve().parents[4] / "lint/openapi/check_api_consistency.py"
     module_spec = importlib.util.spec_from_file_location("dashboard_check_api_consistency", module_path)
     if module_spec is None or module_spec.loader is None:
         raise RuntimeError(f"unable to load checker module: {module_path}")
@@ -521,7 +521,7 @@ class TestFindProjectDir:
 
     def test_fallback_to_script_location(self, tmp_path, monkeypatch):
         (tmp_path / "src" / "dashboard" / "apigateway").mkdir(parents=True)
-        script_path = tmp_path / "src" / "dashboard" / "scripts" / "check_api_consistency.py"
+        script_path = tmp_path / "src/dashboard/lint/openapi/check_api_consistency.py"
         script_path.parent.mkdir(parents=True)
         script_path.write_text("", encoding="utf-8")
         outside_dir = tmp_path.parent / f"{tmp_path.name}_outside"
