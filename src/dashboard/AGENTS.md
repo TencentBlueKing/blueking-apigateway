@@ -21,13 +21,9 @@ lint and tests; use other edition/reset targets only when the task requires them
 
 ```bash
 uv run make edition-ee
-uv run make lint-check
 ```
 
-`lint-check` runs Ruff checks, mypy, import-linter, and API consistency checks.
-It does not check Ruff formatting; use `uv run ruff format --check` on affected
-Python paths when formatting evidence is needed. `uv run make lint` formats and
-auto-fixes files, so use it only when those changes are intended.
+See [lint/AGENTS.md](lint/AGENTS.md) when running lint or changing a check.
 
 ## Test selection
 
@@ -38,7 +34,7 @@ migration changes and broad/shared changes. Test-fixture contracts are in
 
 ## Architecture and source map
 
-`pyproject.toml` defines import contracts and their explicit exceptions:
+The Dashboard layers follow this import direction.
 
 ```text
 apis -> biz -> controller -> service -> components -> apps -> core -> common -> utils
@@ -66,7 +62,6 @@ Useful paths:
 - `apigateway/apigateway/tests/`: tests mirroring source ownership.
 - `apigateway/apigateway/data/apigw-definitions/` and `data/apidocs/zh/`:
   gateway resource YAML and OpenAPI Markdown.
-- `lint/openapi/check_api_consistency.py`, `lint/openapi/config.yaml`: API contract checks.
 - Repository-root `docs/design/`: resource
   authentication policy and OAuth2 app channel (derivation, publishing,
   scope/lookup, rollout and rollback). Local rules are in `controller/`,
