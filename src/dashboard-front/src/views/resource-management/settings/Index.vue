@@ -316,7 +316,16 @@
         </template>
       </BkResizeLayout>
     </div>
-    <!-- 批量删除dialog -->
+    <!-- 资源删除确认 -->
+    <DeleteResourceConfirmDialog
+      v-model:is-show="deleteConfirm.isShow"
+      :mode="deleteConfirm.mode"
+      :resources="deleteConfirm.resources"
+      :gateway-id="gatewayId"
+      :confirm-loading="deleteLoading"
+      @confirm="handleDeleteConfirm"
+    />
+    <!-- 批量编辑dialog -->
     <BkDialog
       :is-loading="dialogData.loading"
       :is-show="dialogData.isShow"
@@ -327,24 +336,7 @@
       @closed="handleBatchCancel"
       @confirm="handleBatchConfirm"
     >
-      <div
-        v-if="isBatchDelete"
-        class="delete-content"
-      >
-        <BkTable
-          :columns="deleteTableColumns"
-          :data="selectedRows"
-          max-height="280"
-          row-hover="auto"
-          show-overflow-tooltip
-        />
-        <BkAlert
-          :title="t('删除资源后，需要生成新的版本，并发布到目标环境才能生效')"
-          class="my-10px"
-          theme="warning"
-        />
-      </div>
-      <div v-else>
+      <div>
         <BkForm>
           <BkFormItem :label="t('基本信息')">
             <BkCheckbox
@@ -522,6 +514,7 @@ import {
 } from '@/services/source/gateway/resource';
 import { checkNeedNewVersion, getVersionList } from '@/services/source/gateway/resource-version';
 import ResourceDetail from '@/views/resource-management/settings/components/ResourceDetail.vue';
+import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import SelectCheckBox from '@/views/resource-management/settings/components/SelectCheckBox.vue';
 import ResourceDocViewer from '@/views/resource-management/settings/components/ResourceDocViewer.vue';
 import TopBar from '@/views/resource-management/components/TopBar.vue';
@@ -627,9 +620,6 @@ const exportParams: IExportParams = reactive({
   file_type: 'yaml',
 });
 
-// 是否批量
-const isBatchDelete = ref(false);
-
 // 是否展示详情
 const isCollapsed = ref(true);
 
@@ -662,7 +652,24 @@ const docSliderConf = reactive({
   isShowDocSide: false,
 });
 
-// 批量删除dialog
+// 资源删除确认（单删 / 批量删）
+interface IDeleteResourceItem {
+  id: number
+  name: string
+  path?: string
+}
+
+const deleteConfirm = reactive<{
+  isShow: boolean
+  mode: 'single' | 'batch'
+  resources: IDeleteResourceItem[]
+}>({
+  isShow: false,
+  mode: 'single',
+  resources: [],
+});
+
+// 批量编辑dialog
 const dialogData = reactive<IDialog>({
   isShow: false,
   title: '',
@@ -721,17 +728,6 @@ const panels = [
     name: 'resourcesDoc',
     label: t('资源文档'),
     component: ResourceDocViewer,
-  },
-];
-
-const deleteTableColumns = [
-  {
-    label: t('请求路径'),
-    field: 'path',
-  },
-  {
-    label: t('请求方法'),
-    field: 'method',
   },
 ];
 
@@ -1284,32 +1280,43 @@ const handleEditResource = (id: number, kind: string, type: string) => {
   });
 };
 
-// 删除资源
+// 单删
 const handleConfirmDelete = (row: IResourceRow) => {
-  usePopInfoBox({
+  Object.assign(deleteConfirm, {
     isShow: true,
-    title: t('确认删除资源{resourceName}？', { resourceName: row.name || '' }),
-    type: 'warning',
-    subTitle: t('删除操作无法撤回，请谨慎操作'),
-    confirmText: t('删除'),
-    cancelText: t('取消'),
-    confirmButtonTheme: 'danger',
-    onConfirm: async () => {
-      try {
-        deleteLoading.value = true;
-        await deleteResources(gatewayId, row.id);
-        Message({
-          message: t('删除成功'),
-          theme: 'success',
-          width: 'auto',
-        });
-        handleSuccess();
-      }
-      finally {
-        deleteLoading.value = false;
-      }
-    },
+    mode: 'single',
+    resources: [{
+      id: row.id,
+      name: row.name,
+      path: row.path,
+    }],
   });
+};
+
+// 删除确认
+const handleDeleteConfirm = async () => {
+  const { mode, resources } = deleteConfirm;
+  try {
+    deleteLoading.value = true;
+    if (mode === 'single') {
+      await deleteResources(gatewayId, resources[0].id);
+      handleSuccess();
+    }
+    else {
+      await batchDeleteResources(gatewayId, { ids: resources.map(item => item.id) });
+      handleClearSelection();
+      tableRef.value!.fetchData(apiQuery.value);
+    }
+    deleteConfirm.isShow = false;
+    Message({
+      message: t('删除成功'),
+      theme: 'success',
+      width: 'auto',
+    });
+  }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 
 // 标记为弃用 / 取消弃用标记
@@ -1470,18 +1477,23 @@ const handleShowDiff = async () => {
 };
 
 // 处理批量编辑或删除
-const handleBatchOperate = async (type: string) => {
-  dialogData.isShow = true;
+const handleBatchOperate = (type: string) => {
   // 批量删除
   if (type === 'delete') {
-    isBatchDelete.value = true;
-    dialogData.title = t('确定要删除以下{count}个资源', { count: selectedRowKeys.value.length });
+    Object.assign(deleteConfirm, {
+      isShow: true,
+      mode: 'batch',
+      resources: selectedRows.value.map(row => ({
+        id: row.id,
+        name: row.name,
+        path: row.path,
+      })),
+    });
+    return;
   }
-  else {
-    // 批量编辑
-    isBatchDelete.value = false;
-    dialogData.title = t('批量编辑资源（共{count}个）', { count: selectedRowKeys.value.length });
-  }
+  // 批量编辑
+  dialogData.isShow = true;
+  dialogData.title = t('批量编辑资源（共{count}个）', { count: selectedRowKeys.value.length });
 };
 
 // 处理导出弹窗显示
@@ -1549,26 +1561,19 @@ const handleExportDownload = async () => {
 // 批量编辑确认
 const handleBatchConfirm = async () => {
   const ids = [...selectedRowKeys.value];
-  if (isBatchDelete.value) {
-    // 批量删除
-    await batchDeleteResources(gatewayId, { ids });
-  }
-  else {
-    const params = {
-      ids,
-      is_public: batchEditData.value.isPublic,
-      allow_apply_permission: batchEditData.value.allowApply,
-      is_update_labels: batchEditData.value.isUpdateLabels,
-      label_ids: batchEditData.value.labelIds,
-    };
-    // 批量编辑
-    await batchEditResources(gatewayId, params);
-  }
+  const params = {
+    ids,
+    is_public: batchEditData.value.isPublic,
+    allow_apply_permission: batchEditData.value.allowApply,
+    is_update_labels: batchEditData.value.isUpdateLabels,
+    label_ids: batchEditData.value.labelIds,
+  };
+  await batchEditResources(gatewayId, params);
   dialogData.isShow = false;
   batchEditData.value.isUpdateLabels = false;
   batchEditData.value.labelIds = [];
   Message({
-    message: t(`${isBatchDelete.value ? '删除' : '编辑'}成功`),
+    message: t('编辑成功'),
     theme: 'success',
     width: 'auto',
   });

@@ -277,6 +277,24 @@ export interface IResourcePathConflictOutput {
 }
 
 /**
+ * POST /gateways/{gateway_id}/resources/batch/delete-check/
+ */
+export interface IResourceDeleteCheckOutput {
+  resource_id: number
+  resource_name: string
+  tool_name: string
+  mcp_server: {
+    id: number
+    name: string
+    title: string
+  }
+  stage: {
+    id: number
+    name: string
+  }
+}
+
+/**
  * GET /gateways/{gateway_id}/resources/backend-path/check/
  */
 export interface IBackendPathCheckOutput {
