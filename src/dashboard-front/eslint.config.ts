@@ -32,6 +32,28 @@ export default defineConfigWithVueTs(
   ...pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json'),
   stylistic.configs.recommended,
 
+  // 禁止基础通用组件（src/components/base）直接导入 Pinia Store，
+  // 避免基础组件隐式耦合业务状态与特性开关，所需状态统一由调用方通过 props 传入（测试文件豁免）。
+  {
+    name: 'app/base-components-no-store-imports',
+    files: ['src/components/base/**/*.{ts,mts,tsx,vue}'],
+    ignores: ['**/__tests__/**', '**/*.{test,spec}.{ts,mts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error',
+        {
+          patterns: [{
+            group: [
+              '@/stores',
+              '@/stores/**',
+              '../**/stores',
+              '../**/stores/**',
+            ],
+            message: 'Pass feature flags and business state from the caller through props.',
+          }],
+        }],
+    },
+  },
+
   {
     plugins: { '@stylistic': stylistic },
     rules: {

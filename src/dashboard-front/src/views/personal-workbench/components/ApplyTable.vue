@@ -146,6 +146,7 @@ import { usePersonalWorkbench, usePopInfoBox } from '@/hooks';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
 import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
+import { resolveApproverTagsProps } from '@/views/personal-workbench/common/approver-display';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import { getGatewayDisplayName, getGatewayFullName } from '@/utils/gateway-name';
@@ -411,13 +412,14 @@ const tableColumns = computed<ITableColumn<IPersonalWorkbenchUIState>[]>(() => {
       ellipsis: true,
       width: 160,
       cell: (_h, { row }) => {
-        if (!row?.approvers?.length && !row?.handled_by) return '--';
+        const approverProps = resolveApproverTagsProps(row, featureFlagStore.isEnableDisplayName);
+        if (!approverProps) return '--';
 
         return (
           <div class="w-full">
             <AgOverflowTags
-              data={row.approvers || (row.handled_by ? [row.handled_by] : [])}
-              is-member={!row.approvers}
+              data={approverProps.data}
+              is-enable-display-name={approverProps.isEnableDisplayName}
             />
           </div>
         );

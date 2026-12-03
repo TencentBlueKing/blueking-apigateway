@@ -33,7 +33,7 @@ import type { ITabKey } from '@/types/personal-workbench.ts';
 import { getGatewayPendingList, getMcpPendingList } from '@/services/source/me/workbench';
 import { usePersonalWorkbench, usePersonalWorkbenchListRefresh } from '@/hooks';
 import TopBar from '@/views/personal-workbench/components/TopBar.vue';
-import ApplyTable from '@/views/personal-workbench/components/Table.vue';
+import ApplyTable from '@/views/personal-workbench/components/ApplyTable.vue';
 
 const tabItem: Record<ITabKey, (
   params: IPersonalWorkbenchListQuery,
