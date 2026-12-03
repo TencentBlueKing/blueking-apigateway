@@ -91,9 +91,10 @@ capped at 100).
   the current tool set. With those other inputs unchanged, removing tools or
   swapping aliases within the same tool-name set skips reload and only refreshes
   the description and prompts. Deselection alone does not remove an already loaded tool.
-- A nonempty MCP Server description is returned as `serverInfo.description` in
-  `initialize`. After a poll applies a description change, the next handshake
-  reads the new value without recreating the SDK server.
+- `initialize` returns up to the first 2048 Unicode code points of a nonempty
+  MCP Server description in `serverInfo.description`. The limit applies to the
+  response. After a poll applies a description change, the next handshake reads
+  the new value without recreating the SDK server.
 - Protocol changes recreate the SDK server. Empty stored protocol defaults to
   SSE; Streamable HTTP uses a stateless handler. Keep cross-protocol rejection
   tests in `tests/integration/protocol_cross_test.go` aligned.

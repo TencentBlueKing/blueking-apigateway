@@ -24,6 +24,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/gopkg/cache"
@@ -451,19 +452,33 @@ var _ = Describe("MCP Load Functions", func() {
 		}
 
 		Expect(initialize()).To(HaveKeyWithValue("description", "Initial description"))
-		for _, description := range []string{"更新后的描述", ""} {
-			definition.Description = description
+		atLimit := strings.Repeat("网", 2047) + "关"
+		asciiAtLimit := strings.Repeat("a", 2048)
+		for _, example := range []struct {
+			name        string
+			description string
+			want        string
+		}{
+			{name: "short Chinese description", description: "更新后的描述", want: "更新后的描述"},
+			{name: "exactly 2048 Chinese characters", description: atLimit, want: atLimit},
+			{name: "overlong Chinese description", description: atLimit + "工具", want: atLimit},
+			{name: "very long ASCII description", description: strings.Repeat(asciiAtLimit, 32), want: asciiAtLimit},
+			{name: "cleared description"},
+		} {
+			By(example.name)
+			definition.Description = example.description
 			Expect(mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)).To(BeFalse())
 			refresh := mcppkg.NewServerLoadResult(definition, release, nil, nil, true, false, false)
 			mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{refresh})
 			Expect(mcpProxy.GetMCPServer(definition.Name)).To(BeIdenticalTo(server))
 
 			info := initialize()
-			if description == "" {
+			if example.want == "" {
 				Expect(info).NotTo(HaveKey("description"))
 			} else {
-				Expect(info).To(HaveKeyWithValue("description", description))
+				Expect(info["description"]).To(Equal(example.want))
 			}
+			Expect(definition.Description).To(Equal(example.description))
 		}
 	},
 		Entry("SSE", constant.MCPServerProtocolTypeSSE),

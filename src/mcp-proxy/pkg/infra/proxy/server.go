@@ -99,6 +99,9 @@ func (s *MCPServer) SetDescription(description string) {
 	s.description = description
 }
 
+// Match the Dashboard MCP Server description limit in ServerBasicForm.vue.
+const maxServerDescriptionChars = 2048
+
 // go-sdk v1.4.1 has no description field on mcp.Implementation. The embedded
 // SDK types rely on default JSON encoding. A MarshalJSON method on either
 // embedded type may override the extra fields through method promotion.
@@ -127,6 +130,16 @@ func (s *MCPServer) withServerDescription(next mcp.MethodHandler) mcp.MethodHand
 		s.rwLock.RUnlock()
 		if description == "" {
 			return result, nil
+		}
+		if len(description) > maxServerDescriptionChars {
+			remaining := maxServerDescriptionChars
+			for offset := range description {
+				if remaining == 0 {
+					description = description[:offset]
+					break
+				}
+				remaining--
+			}
 		}
 		return &struct {
 			*mcp.InitializeResult
