@@ -14,6 +14,12 @@ repos:
         types: [python]
         entry: bash -c 'cd src/dashboard && uv run --locked ruff check --config=pyproject.toml --force-exclude --fix "${@#src/dashboard/}" && uv run --locked sh lint/ruff/check_global.sh "${@#src/dashboard/}"' --
         files: src/dashboard/
+      - id: dashboard-api-boundaries
+        name: Dashboard API boundaries
+        language: system
+        entry: bash -c 'cd src/dashboard && uv run --locked make lint-api-boundaries'
+        files: ^src/dashboard/
+        pass_filenames: false
       - id: mypy
         name: mypy
         language: system

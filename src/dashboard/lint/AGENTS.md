@@ -17,6 +17,15 @@ Dashboard image build contexts.
   and the scripts that select it. The MCP display-name check runs on the
   designated serializer classes through `make lint-mcp-permission-display-names`
   and `make lint-check`.
+- [`no-legacy-response.toml`](ruff/scoped/no-legacy-response.toml) prohibits
+  V1 response classes in Web/v2 APIs, including edition sources on disk.
+  Legacy Open APIs keep their V1 response contract.
+- [`check_gateway_not_exist.py`](check_gateway_not_exist.py) checks the
+  explicit permission exception in Dashboard Python sources. Only the
+  `GatewaySyncApi` class bodies in `apis/open/gateway/views.py` and
+  `apis/v2/sync/views.py` may enable it. The check covers explicit
+  `True` assignments, `setattr` and `as_view` calls. Inherited state,
+  computed values and indirect calls require separate review.
 - Ruff TOMLs in both directories inherit the base config via
   `extend = "../../../pyproject.toml"`. Set rule-specific options and
   exemptions for the intended scope. The [stage publish-lock notes](../TESTING.md#发布锁约束)
@@ -34,6 +43,9 @@ Dashboard image build contexts.
   use `uv run ruff format --check` with the affected Python paths.
 - `uv run make lint` formats and auto-fixes files. Use it when those edits
   are intended.
+- `uv run make lint-api-boundaries` runs both API rules. Lint, CI and pre-commit
+  also run this target. It includes Git-ignored edition sources present on
+  disk and excludes tests and migrations.
 - `uv run make lint-openapi` runs the OpenAPI check alone.
   `uv run make lint-openapi-help` lists the available options.
 - For changes to custom checks, run
