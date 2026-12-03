@@ -1,0 +1,35 @@
+meta {
+  name: inner-itsm-callback
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/itsm/callback/
+  body: json
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ITSM callback rejects invalid request": ({ phrase }, assert, data) => assert(data.error.message).to.include(phrase),
+    "ITSM callback acknowledgement": (_context, assert, data) => assert(data).to.eql({
+      result: true,
+      message: 'success'
+    }),
+  });
+}

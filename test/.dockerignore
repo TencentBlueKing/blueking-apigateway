@@ -1,0 +1,2 @@
+cases/environments/*
+!cases/environments/dev.bru

@@ -1,0 +1,32 @@
+meta {
+  name: open-get-released-resources
+  type: http
+  seq: 53
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/gateways/{{gateway_name}}/released/stages/{{stage_name}}/resources/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Published resource names": ({ namesOf, published }, assert, data) => assert(namesOf(data.results)).to.have.members(published),
+    "Released resources pagination": ({ published, offset }, assert, data, v) => {
+      assert(data.count).to.equal(published.length);
+      assert(data.results).to.have.length(offset < published.length ? 1 : 0);
+      if (offset && data.results.length) assert(data.results[0].id).to.not.equal(v.previousPage);
+    },
+  });
+}

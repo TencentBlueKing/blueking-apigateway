@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/stages/prod/mcp-servers/
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/stages/{{stage_name}}/mcp-servers/
   body: json
   auth: none
 }
@@ -33,6 +33,20 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP sync result and identity": ({ serverName, group, short, active, server }, assert, data, v) => {
+      assert(data).to.have.length(1);
+      assert(data[0].name).to.equal(serverName(v, group, short));
+      if (!data[0].id) assert(data[0].action).to.equal('pending');
+      if (!active) assert(data[0].id).to.be.greaterThan(0);
+      if (data[0].id && server(v, group, short)) assert(data[0].id).to.equal(server(v, group, short).id);
+    },
+  });
 }

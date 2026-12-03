@@ -23,6 +23,12 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 201
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect);
 }

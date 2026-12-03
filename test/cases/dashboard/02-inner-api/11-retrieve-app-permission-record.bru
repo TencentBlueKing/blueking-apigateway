@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/permissions/apply-records/{{app_permission_record_id}}?target_app_code={{test_bk_app_code}}
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/permissions/apply-records/{{record_id}}/?target_app_code={{test_bk_app_code}}
   body: none
   auth: none
 }
@@ -14,27 +14,43 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  test("status is 200", function() {
-    expect(res.getStatus()).to.equal(200);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ITSM application identity and status": ({ ticket, key, kind, expected }, assert, data, v) => {
+      const item = ticket(v, key);
+      if (kind === 'resource') {
+        assert([data.id, data.bk_app_code, data.gateway_name, data.apply_status]).to.eql([item.record_id, item.app_code, item.gateway_name, expected]);
+      } else {
+        assert([data.record.id, data.record.apply_status]).to.eql([item.record_id, expected]);
+        assert(data.mcp_server.name.startsWith(item.gateway_name + '-')).to.equal(true);
+      }
+    },
+    "API application identity and status": ({ key, requiredApp, state, check }, assert, data, v, e) => {
+      assert([data.id, data.bk_app_code, data.apply_status]).to.eql([v[key], requiredApp(e), state]);
+      check?.(assert, data, v, e);
+    },
+    "API application whole is approved details": (_context, assert, data) => assert(data.grant_dimension).to.equal('api'),
+    "API application mainRecord is pending details": ({ g }, assert, data, v) => assert(data.gateway_name).to.equal(g(v, 'records')),
+    "API application mainRecord is canceled details": (_context, assert, data) => {
+      assert(data.handled_time).to.be.ok;
+      assert(data.handled_by).to.be.ok;
+    },
   });
-  test("response has data", function() {
-    expect(data).to.have.property('data');
-  });
-  var r = data.data;
-  test("field id exists", function() { expect(r).to.have.property('id'); });
-  test("field bk_app_code exists", function() { expect(r).to.have.property('bk_app_code'); });
-  test("field applied_by exists", function() { expect(r).to.have.property('applied_by'); });
-  test("field applied_time exists", function() { expect(r).to.have.property('applied_time'); });
-  test("field handled_by exists", function() { expect(r).to.have.property('handled_by'); });
-  test("field apply_status exists", function() { expect(r).to.have.property('apply_status'); });
-  test("field grant_dimension exists", function() { expect(r).to.have.property('grant_dimension'); });
-  test("field expire_days exists", function() { expect(r).to.have.property('expire_days'); });
-  test("field gateway_name exists", function() { expect(r).to.have.property('gateway_name'); });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys(
+        'id', 'bk_app_code', 'applied_by', 'applied_time', 'handled_by', 'apply_status',
+        'grant_dimension', 'expire_days', 'gateway_name'
+      );
+    });
+  }
 }

@@ -14,6 +14,11 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.initialize(bru);
+}
+
 assert {
   res.status: eq 200
   res.body.code: eq 0

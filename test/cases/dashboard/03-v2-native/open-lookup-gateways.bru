@@ -1,0 +1,29 @@
+meta {
+  name: open-lookup-gateways
+  type: http
+  seq: 48
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/gateways/-/lookup/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Public lookup excludes private, draft and missing gateways": ({ namesOf, g }, assert, data, v) => assert(namesOf(data)).to.eql([g(v, 'release')]),
+    "Public gateway lookup by ID": ({ namesOf, g }, assert, data, v) => assert(namesOf(data)).to.eql([g(v, 'release')]),
+    "Conflicting IDs and names select no public gateway": (_context, assert, data) => assert(data).to.eql([]),
+  });
+}
