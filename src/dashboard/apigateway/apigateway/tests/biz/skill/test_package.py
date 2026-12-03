@@ -158,6 +158,15 @@ class TestBuildSkillPackageFiles:
             in platform_files["references/how-to-call-apis.md"]
         )
 
+    def test_gateway_skill_without_gateway_uses_default_url(self, settings, gateway_metadata):
+        settings.BK_API_URL_TMPL = "http://default.example.com/api/{api_name}"
+        gateway_metadata.gateway = None
+        gateway_metadata.save(update_fields=["gateway"])
+
+        files = dict(build_skill_package_files(gateway_metadata, gateway_metadata.current_version))
+
+        assert "http://default.example.com/api/{gateway_name}/<stage><path>" in files["references/how-to-call-apis.md"]
+
     def test_basic_info_changes(self, platform_metadata):
         platform_metadata.display_name = "新名称"
         platform_metadata.display_name_en = None
