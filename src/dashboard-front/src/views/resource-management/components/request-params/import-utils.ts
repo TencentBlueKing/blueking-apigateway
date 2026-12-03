@@ -8,6 +8,7 @@
  */
 
 import { inferJsonSchema } from '@/utils/inferJsonSchema';
+import { isRecord } from '../schema-fields';
 import { openApiSchemaToState, schemaToFieldRow } from './utils';
 import {
   type IJsonSchemaObject,
@@ -25,10 +26,6 @@ export class RequestParamsImportError extends Error {
     super(code);
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-};
 
 const fail = (code: ImportErrorCode, path: string): never => {
   throw new RequestParamsImportError(code, path);

@@ -17,11 +17,11 @@
 -->
 
 <template>
-  <div class="request-params-v2">
+  <div class="request-params">
     <!-- 两种导入入口分别处理 OpenAPI 请求定义和 Body 示例。 -->
     <div
       v-if="!readonly"
-      class="request-params-v2__toolbar"
+      class="request-params__toolbar"
     >
       <BkCheckbox
         v-model="disabled"
@@ -45,14 +45,14 @@
     -->
     <div
       v-if="readonly && isEmpty"
-      class="request-params-v2__empty"
+      class="request-params__empty"
     >
       {{ t('该资源无请求参数') }}
     </div>
 
     <div
       v-else-if="readonly"
-      class="request-params-v2__readonly"
+      class="request-params__readonly"
     >
       <!-- Header、Query、Path 仅在存在参数时分栏展示。 -->
       <template
@@ -99,7 +99,7 @@
 
     <div
       v-else-if="!disabled"
-      class="request-params-v2__editor"
+      class="request-params__editor"
     >
       <!-- 编辑态通过页签隔离 Header、Query、Path、Body 四类参数。 -->
       <BkTab
@@ -193,7 +193,7 @@
 
     <div
       v-else
-      class="request-params-v2__disabled"
+      class="request-params__disabled"
     >
       <!-- 用户勾选“该资源无请求参数”后的编辑空态。 -->
       {{ t('该资源无请求参数') }}
@@ -506,7 +506,7 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.request-params-v2 {
+.request-params {
   padding-bottom: 22px;
 
   &__toolbar {

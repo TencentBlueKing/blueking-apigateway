@@ -18,10 +18,16 @@
 
 import { cloneDeep, uniqueId } from 'lodash-es';
 import { inferJsonSchema } from '@/utils/inferJsonSchema';
+import {
+  JSON_SCHEMA_TYPES,
+  getSchemaOptions,
+  getSchemaType,
+  isRecord,
+  normalizeSchema,
+} from '../schema-fields';
 
 import {
   type BodyParameterType,
-  type IFlatResponseFieldRow,
   type IJsonSchemaObject,
   type IOpenApiOperationSchema,
   type IOpenApiResponse,
@@ -30,14 +36,6 @@ import {
   type IResponseState,
   type JsonSchema,
 } from './types';
-
-const STRUCTURAL_SCHEMA_KEYS = [
-  'description',
-  'items',
-  'properties',
-  'required',
-  'type',
-];
 
 const SCHEMA_HINT_KEYS = [
   '$ref',
@@ -51,68 +49,9 @@ const SCHEMA_HINT_KEYS = [
   'type',
 ];
 
-const JSON_SCHEMA_TYPE_NAMES = [
-  'array',
-  'boolean',
-  'integer',
-  'null',
-  'number',
-  'object',
-  'string',
-];
-
-/** 判断输入是否为非数组的普通对象。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-};
-
 /** 判断输入是否为 JSON Schema 支持的布尔值或对象形式。 */
 const isJsonSchema = (value: unknown): value is JsonSchema => {
   return typeof value === 'boolean' || isRecord(value);
-};
-
-/** 将未知输入规范化为可安全修改的 Schema 副本。 */
-const normalizeSchema = (schema: unknown): IJsonSchemaObject => {
-  return isRecord(schema) ? cloneDeep(schema) : {};
-};
-
-/** 解析 Schema 类型，并将 integer 统一映射为编辑器使用的 number。 */
-const getSchemaType = (schema: IJsonSchemaObject): BodyParameterType => {
-  const rawType = Array.isArray(schema.type)
-    ? schema.type.find(type => type !== 'null')
-    : schema.type;
-
-  if (rawType === 'integer' || rawType === 'number') {
-    return 'number';
-  }
-
-  if ([
-    'array',
-    'boolean',
-    'object',
-    'string',
-  ].includes(String(rawType))) {
-    return rawType as BodyParameterType;
-  }
-
-  if (isRecord(schema.properties)) {
-    return 'object';
-  }
-
-  if (schema.items) {
-    return 'array';
-  }
-
-  return 'string';
-};
-
-/** 提取非结构性的 Schema 配置，供字段设置浮窗继续编辑。 */
-const getSchemaOptions = (schema: IJsonSchemaObject) => {
-  const options = cloneDeep(schema);
-  STRUCTURAL_SCHEMA_KEYS.forEach((key) => {
-    delete options[key];
-  });
-  return options;
 };
 
 /** 判断对象是否包含足以识别为 JSON Schema 的关键字。 */
@@ -124,7 +63,7 @@ const isSchemaLike = (value: unknown): value is IJsonSchemaObject => {
   if ('type' in value) {
     const types = Array.isArray(value.type) ? value.type : [value.type];
     const hasValidType = types.length > 0 && types.every((type) => {
-      return JSON_SCHEMA_TYPE_NAMES.includes(String(type));
+      return typeof type === 'string' && (JSON_SCHEMA_TYPES as readonly string[]).includes(type);
     });
 
     if (hasValidType) {
@@ -351,124 +290,10 @@ export const responseStatesToValue = (
   );
 };
 
-/** 按深度优先顺序展开响应字段树，并保留层级、父节点和 Schema 路径。 */
-export const flattenResponseFields = (
-  root: IResponseFieldRow,
-): IFlatResponseFieldRow[] => {
-  const result: IFlatResponseFieldRow[] = [];
-
-  /** 递归遍历字段树并记录表格渲染所需的上下文。 */
-  const visit = (
-    row: IResponseFieldRow,
-    depth: number,
-    parent?: IResponseFieldRow,
-    path = '#',
-  ) => {
-    result.push({
-      depth,
-      isArrayItem: parent?.type === 'array',
-      isRoot: !parent,
-      parent,
-      path,
-      row,
-    });
-    row.children?.forEach((child) => {
-      const childPath = row.type === 'array'
-        ? path + '/items'
-        : path + '/properties/' + child.name;
-      visit(child, depth + 1, row, childPath);
-    });
-  };
-
-  visit(root, 0);
-  return result;
-};
-
-/** 切换字段类型，并清理新类型不兼容的子节点和 Schema 配置。 */
-export const resetResponseFieldForType = (
-  row: IResponseFieldRow,
-  type: BodyParameterType,
-) => {
-  const previousType = row.type;
-  row.type = type;
-
-  if (type === 'object') {
-    row.children = previousType === 'object' ? row.children ?? [] : [];
-  }
-  else if (type === 'array') {
-    row.children = previousType === 'array' ? row.children?.slice(0, 1) ?? [] : [];
-  }
-  else {
-    delete row.children;
-  }
-
-  const nextOptions = cloneDeep(row.options);
-  const incompatibleKeys: Record<BodyParameterType, string[]> = {
-    array: [
-      'format',
-      'maxLength',
-      'maximum',
-      'minLength',
-      'minimum',
-      'multipleOf',
-      'pattern',
-    ],
-    boolean: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maxProperties',
-      'maximum',
-      'minItems',
-      'minLength',
-      'minProperties',
-      'minimum',
-      'multipleOf',
-      'pattern',
-      'uniqueItems',
-    ],
-    number: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maxProperties',
-      'minItems',
-      'minLength',
-      'minProperties',
-      'pattern',
-      'uniqueItems',
-    ],
-    object: [
-      'format',
-      'maxItems',
-      'maxLength',
-      'maximum',
-      'minItems',
-      'minLength',
-      'minimum',
-      'multipleOf',
-      'pattern',
-      'uniqueItems',
-    ],
-    string: [
-      'maxItems',
-      'maxProperties',
-      'maximum',
-      'minItems',
-      'minProperties',
-      'minimum',
-      'multipleOf',
-      'uniqueItems',
-    ],
-  };
-  incompatibleKeys[type].forEach((key) => {
-    delete nextOptions[key];
-  });
-  delete nextOptions.default;
-  delete nextOptions.enum;
-  delete nextOptions.examples;
-  row.options = nextOptions;
-};
+export {
+  flattenSchemaFields as flattenResponseFields,
+  resetSchemaFieldForType as resetResponseFieldForType,
+} from '../schema-fields';
 
 /** 从包含 responses 的包装对象中选取当前状态码或首个可用响应。 */
 const getWrappedResponse = (
