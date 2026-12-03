@@ -1,6 +1,6 @@
 # 常用代码片段
 
-> 已按本仓 ESLint、`vue-code-style.md`、`ts-style.md`、`AgTable` 与 UnoCSS 规范编写，可直接参考复用。
+> 已按本仓 ESLint、[编码规范](../../../../docs/coding-style.md)、`AgTable` 与 UnoCSS 规范编写，可直接参考复用。
 
 ---
 
