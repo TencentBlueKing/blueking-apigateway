@@ -267,8 +267,8 @@ import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/s
 import { copy } from '@/utils';
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js/lib/common';
-import ResponseParams from '@/views/resource-management/components/response-params-v2/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params-v2/Index.vue';
+import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
+import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 

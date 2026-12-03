@@ -211,7 +211,7 @@
 </template>
 
 <script lang="ts" setup>
-import FieldSettingsPopover from '../../request-params-v2/components/FieldSettingsPopover.vue';
+import FieldSettingsPopover from '../../request-params/components/FieldSettingsPopover.vue';
 import {
   createResponseField,
   flattenResponseFields,

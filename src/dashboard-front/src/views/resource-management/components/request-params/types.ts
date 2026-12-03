@@ -16,32 +16,32 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export const JSON_SCHEMA_TYPES = [
-  'string',
-  'number',
-  'integer',
-  'boolean',
-  'object',
-  'array',
-  'null',
-] as const;
+import type {
+  BodyParameterType,
+  IFlatSchemaFieldRow,
+  IJsonSchemaObject,
+  JsonSchema,
+  ScalarParameterType,
+} from '../schema-fields';
+
+export {
+  BODY_PARAMETER_TYPES,
+  JSON_SCHEMA_TYPES,
+  SCALAR_PARAMETER_TYPES,
+} from '../schema-fields';
+
+export type {
+  BodyParameterType,
+  IJsonSchemaObject,
+  JsonSchema,
+  JsonSchemaType,
+  ScalarParameterType,
+} from '../schema-fields';
 
 export const PARAMETER_LOCATIONS = [
   'header',
   'query',
   'path',
-] as const;
-
-export const SCALAR_PARAMETER_TYPES = [
-  'string',
-  'number',
-  'boolean',
-] as const;
-
-export const BODY_PARAMETER_TYPES = [
-  ...SCALAR_PARAMETER_TYPES,
-  'array',
-  'object',
 ] as const;
 
 export const JSON_SCHEMA_STRING_FORMATS = [
@@ -57,47 +57,7 @@ export const JSON_SCHEMA_STRING_FORMATS = [
   'binary',
 ] as const;
 
-export interface IJsonSchemaObject {
-  [key: string]: unknown
-  $id?: string
-  $ref?: string
-  $schema?: string
-  additionalProperties?: boolean | JsonSchema
-  const?: unknown
-  default?: unknown
-  deprecated?: boolean
-  description?: string
-  enum?: unknown[]
-  examples?: unknown[]
-  exclusiveMaximum?: boolean | number
-  exclusiveMinimum?: boolean | number
-  format?: string
-  items?: JsonSchema | JsonSchema[]
-  maxItems?: number
-  maxLength?: number
-  maxProperties?: number
-  maximum?: number
-  minItems?: number
-  minLength?: number
-  minProperties?: number
-  minimum?: number
-  multipleOf?: number
-  pattern?: string
-  properties?: Record<string, JsonSchema>
-  readOnly?: boolean
-  required?: string[]
-  title?: string
-  type?: JsonSchemaType | JsonSchemaType[]
-  uniqueItems?: boolean
-  writeOnly?: boolean
-}
-
-export type JsonSchema = boolean | IJsonSchemaObject;
-
-export type JsonSchemaType = typeof JSON_SCHEMA_TYPES[number];
 export type ParameterLocation = typeof PARAMETER_LOCATIONS[number];
-export type ScalarParameterType = typeof SCALAR_PARAMETER_TYPES[number];
-export type BodyParameterType = typeof BODY_PARAMETER_TYPES[number];
 export type RequestParamsImportMode = 'openapi' | 'json-example';
 
 export interface IRequestFieldRow {
@@ -166,11 +126,4 @@ export interface IRequestParamsValue {
   requestBody: IOpenApiRequestBody | null
 }
 
-export interface IFlatRequestFieldRow {
-  depth: number
-  isArrayItem: boolean
-  isRoot: boolean
-  parent?: IRequestFieldRow
-  path: string
-  row: IRequestFieldRow
-}
+export type IFlatRequestFieldRow = IFlatSchemaFieldRow<IRequestFieldRow>;

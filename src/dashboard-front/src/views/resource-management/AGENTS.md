@@ -2,7 +2,7 @@
 
 - `settings/edit/Index.vue` 组装提交请求，`Standard.vue` / `ModelProxy.vue` 分别处理普通和
   AI 资源表单。创建、编辑、克隆共用入口；修改时同时检查路由参数和 `kind`，不能只看网关类别。
-- 请求/响应参数编辑器位于 `components/request-params-v2/`、`components/response-params-v2/`，
+- 请求/响应参数编辑器位于 `components/request-params/`、`components/response-params/`，
   各自 `utils.ts` 负责表格、JSON 与协议数据转换。变更需检查嵌套对象/数组、空值、媒体类型和
   编辑后回显，不能只验证表格外观。
 - 编辑页将请求体写为 API 字段 `openapi_schema.request_body`，编辑器内部使用 `requestBody`；

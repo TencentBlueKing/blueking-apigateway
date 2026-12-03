@@ -930,8 +930,8 @@ import {
 import { METHOD_THEMES } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
 import { cloneDeep } from 'lodash-es';
-import RequestParams from '../../components/request-params-v2/Index.vue';
-import ResponseParams from '../../components/response-params-v2/Index.vue';
+import RequestParams from '../../components/request-params/Index.vue';
+import ResponseParams from '../../components/response-params/Index.vue';
 import { useGateway } from '@/stores';
 import SelectCheckBox from './SelectCheckBox.vue';
 

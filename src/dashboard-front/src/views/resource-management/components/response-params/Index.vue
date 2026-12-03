@@ -17,18 +17,18 @@
 -->
 
 <template>
-  <div class="response-params-v2">
+  <div class="response-params">
     <!-- 只读且没有响应定义时展示统一空态，否则展示响应卡片列表。 -->
     <div
       v-if="readonly && !responseList.length"
-      class="response-params-v2__empty"
+      class="response-params__empty"
     >
       {{ t('暂无数据') }}
     </div>
 
     <div
       v-else
-      class="response-params-v2__list"
+      class="response-params__list"
     >
       <!-- 每个状态码对应一张可折叠卡片，内部维护各自的响应字段树。 -->
       <section
@@ -478,7 +478,7 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.response-params-v2 {
+.response-params {
   padding-bottom: 24px;
 
   &__list {
