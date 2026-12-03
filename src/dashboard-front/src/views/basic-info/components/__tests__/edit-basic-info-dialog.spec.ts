@@ -22,12 +22,17 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
+import { useEnv } from '@/stores';
 
 const {
   checkDisplayNameMock,
+  checkRepoAuthorizationMock,
+  getEnvVarsMock,
   patchGatewayMock,
 } = vi.hoisted(() => ({
   checkDisplayNameMock: vi.fn().mockResolvedValue(true),
+  checkRepoAuthorizationMock: vi.fn(),
+  getEnvVarsMock: vi.fn().mockResolvedValue({}),
   patchGatewayMock: vi.fn().mockResolvedValue({}),
 }));
 
@@ -40,12 +45,12 @@ vi.mock('bkui-vue', async (importOriginal) => {
 });
 
 vi.mock('@/services/source/gateway/gateway', () => ({
-  checkRepoAuthorization: vi.fn(),
+  checkRepoAuthorization: checkRepoAuthorizationMock,
   patchGateway: patchGatewayMock,
 }));
 
 vi.mock('@/services/source/platform/setting', () => ({
-  getEnvVars: vi.fn().mockResolvedValue({}),
+  getEnvVars: getEnvVarsMock,
 }));
 
 vi.mock('@/hooks', () => ({
@@ -70,9 +75,21 @@ const BkFormStub = defineComponent({
   },
 });
 
-const mountEditDialog = (oauth2AppEnabled: boolean) => {
+const mountEditDialog = (
+  oauth2AppEnabled: boolean,
+  options: {
+    edition?: string
+    kind?: number
+    repository?: string
+  } = {},
+) => {
   const pinia = createPinia();
   setActivePinia(pinia);
+
+  if (options.edition) {
+    const envStore = useEnv();
+    envStore.env.EDITION = options.edition;
+  }
 
   return mount(EditBasicInfoDialog, {
     props: {
@@ -85,7 +102,13 @@ const mountEditDialog = (oauth2AppEnabled: boolean) => {
         maintainers: ['admin'],
         developers: ['dev'],
         is_public: true,
-        kind: 0,
+        kind: options.kind ?? 0,
+        extra_info: options.kind === 1
+          ? {
+            language: 'python',
+            repository: options.repository ?? 'https://git.example.com/demo-gw.git',
+          }
+          : {},
         oauth2_app_enabled: oauth2AppEnabled,
         bk_app_codes: [],
         related_app_codes: ['app-1'],
@@ -131,6 +154,8 @@ const mountEditDialog = (oauth2AppEnabled: boolean) => {
 
 describe('basic-info/EditBasicInfoDialog 认证协议集成', () => {
   beforeEach(() => {
+    checkRepoAuthorizationMock.mockClear();
+    getEnvVarsMock.mockClear();
     patchGatewayMock.mockClear();
   });
 
@@ -188,5 +213,24 @@ describe('basic-info/EditBasicInfoDialog 认证协议集成', () => {
     const [gatewayId, payload] = patchGatewayMock.mock.calls[0];
     expect(gatewayId).toBe(12);
     expect('oauth2_app_enabled' in payload).toBe(false);
+  });
+
+  it('TE 版可编程网关编辑弹窗仅只读展示仓库地址，不触发仓库授权校验或环境变量请求', async () => {
+    const repoUrl = 'https://git.example.com/team/demo-gw.git';
+    const wrapper = mountEditDialog(false, {
+      edition: 'te',
+      kind: 1,
+      repository: repoUrl,
+    });
+    await flushPromises();
+
+    expect(checkRepoAuthorizationMock).not.toHaveBeenCalled();
+    expect(getEnvVarsMock).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('代码仓库未授权');
+    expect(wrapper.text()).not.toContain('去授权');
+
+    const repoInput = wrapper.findAll('input').find(input => (input.element as HTMLInputElement).value === repoUrl);
+    expect(repoInput).toBeDefined();
+    expect((repoInput!.element as HTMLInputElement).disabled).toBe(true);
   });
 });
