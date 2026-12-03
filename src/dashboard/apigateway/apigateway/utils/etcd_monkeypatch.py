@@ -136,11 +136,11 @@ class Etcd3Client(MultiEndpointEtcd3Client):
         # Step 2: create Endpoint
         ep = Endpoint(host, port, secure=self.uses_secure_channel, creds=credentials, opts=grpc_options)
 
-        patched_multiendpointetcd3client__init__(
-            self,
+        super().__init__(
             endpoints=[ep],
             timeout=timeout,
             user=user,
             password=password,
-            uses_secure_channel=self.uses_secure_channel,
+            # The patched constructor above accepts this keyword.
+            uses_secure_channel=self.uses_secure_channel,  # ty: ignore[unknown-argument]
         )
