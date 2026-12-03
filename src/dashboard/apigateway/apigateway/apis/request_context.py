@@ -17,6 +17,23 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+"""Type adapters for request context in Dashboard views.
+
+With ty 1.0.0 and django-types, the type checker can see a DRF view's
+`self.request` as Django's `HttpRequest`. The query-parameter helper types
+DRF's `query_params` as `QueryDict`. The typing-only view base describes
+the methods that concrete DRF views supply to their mixins.
+
+Once a ty release supports django-stubs, replace django-types with
+djangorestframework-stubs in the development dependencies. Verify that ty
+infers the DRF request and its query parameters before restoring direct
+`self.request.query_params` access and removing the helper. Recheck the
+typing-only view base against the new stubs.
+
+The gateway helper describes the project-specific attribute that Dashboard
+permission classes attach to the request.
+"""
+
 from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
