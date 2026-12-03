@@ -19,7 +19,7 @@
 import itertools
 import operator
 from collections import defaultdict
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, TypedDict
 
 from django.conf import settings
 from django.db import transaction
@@ -56,6 +56,11 @@ from apigateway.components.bkuser import (
 )
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
 from apigateway.utils.django import get_model_dict
+
+
+class _PermissionDisplayNames(TypedDict):
+    applied_by: str
+    handled_by: list[str]
 
 
 class ResourcePermissionHandler:
@@ -312,13 +317,13 @@ class ResourcePermissionHandler:
     @staticmethod
     def build_permission_display_names(
         records: Sequence[Mapping[str, Any]], force_convert: bool = False
-    ) -> Dict[int, Dict[str, Any]]:
+    ) -> dict[int, _PermissionDisplayNames]:
         """预取权限记录人员展示名；无应用的申请人按网关租户转换。
 
         保留同租户申请人的原用户名，导出可强制转换。应用租户与查询失败
         仅在本次准备中复用；BK User 按实际查询租户去重，每批最多 100 人。
         """
-        result = {
+        result: dict[int, _PermissionDisplayNames] = {
             record["id"]: {"applied_by": record.get("applied_by", ""), "handled_by": record.get("handled_by") or []}
             for record in records
         }
@@ -338,8 +343,7 @@ class ResourcePermissionHandler:
             applied_tenant: Optional[str] = gateway_tenant
             app_code = record.get("bk_app_code", "")
             applied_by = result[record_id]["applied_by"]
-            has_applicant = isinstance(applied_by, str) and bool(applied_by)
-            if app_code and has_applicant:
+            if app_code and applied_by:
                 if app_code not in app_tenants:
                     try:
                         app_tenants[app_code] = get_app_tenant_info_cached(app_code)
@@ -351,7 +355,7 @@ class ResourcePermissionHandler:
                     app_mode, app_id = app_tenant
                     applied_tenant = TENANT_ID_OPERATION if app_mode == TenantModeEnum.GLOBAL.value else app_id
             applied_tenants[record_id] = applied_tenant
-            if isinstance(applied_by, str) and applied_by and applied_tenant is not None:
+            if applied_by and applied_tenant is not None:
                 usernames_by_tenant[applied_tenant][applied_by] = None
             for username in result[record_id]["handled_by"]:
                 if username:
@@ -360,7 +364,7 @@ class ResourcePermissionHandler:
         display_names = ResourcePermissionHandler._query_permission_display_names(usernames_by_tenant)
         for record_id, values in result.items():
             tenant = applied_tenants[record_id]
-            if tenant is not None and isinstance(values["applied_by"], str) and values["applied_by"]:
+            if tenant is not None and values["applied_by"]:
                 values["applied_by"] = display_names.get((tenant, values["applied_by"]), values["applied_by"])
             values["handled_by"] = [
                 display_names.get((gateway_tenants[record_id], username), username)
