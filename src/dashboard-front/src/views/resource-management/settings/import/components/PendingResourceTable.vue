@@ -18,7 +18,6 @@
 
 <template>
   <AgTable
-    ref="tableRef"
     :table-data="tableData"
     :columns="columns"
     table-row-key="name"
@@ -43,8 +42,7 @@ import {
   type IPublicConfig,
   type IResourceAuthFormConfig,
 } from '@/types/resource';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
-import { useTextGetter } from '@/hooks';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import { useGateway } from '@/stores';
 import { DEFAULT_AUTH_CONFIG, applyAuthKind } from '@/utils/auth-config';
 import ResourceAuthSelector from '@/views/resource-management/components/ResourceAuthSelector.vue';
@@ -85,13 +83,6 @@ const emit = defineEmits<{
   'clear-filter': [action: ActionType]
 }>();
 
-const {
-  getAuthConfigText,
-  getPermRequiredText,
-  getPublicSettingText,
-  getAllowApplyPermissionText,
-} = useTextGetter();
-
 const { t } = useI18n();
 const gatewayStore = useGateway();
 const allowNoAuth = computed(() => !!gatewayStore.currentGateway?.allow_update_gateway_auth);
@@ -106,56 +97,22 @@ const tempAuthConfig = ref(defaultBulkAuthConfig());
 const authSelectorKey = shallowRef(0);
 const localDocConfig = ref({ ...docConfig });
 
-const tableRef = useTemplateRef<IAgTableInstance<ILocalImportedResource>>('tableRef');
-
-const sharedColumns = useResourcePreviewColumns(() => isAiGateway, 160);
+const sharedColumns = useResourcePreviewColumns({
+  isAiGateway: () => isAiGateway,
+  pathWidth: 160,
+  authConfig: {
+    title: () => renderAuthConfigColLabel(),
+    width: 100,
+    ellipsis: false,
+  },
+  isPublic: {
+    title: () => renderIsPublicColLabel(),
+    width: 100,
+  },
+});
 
 const columns = computed<ITableColumn<ILocalImportedResource>[]>(() => [
-  ...sharedColumns.value.identity,
-  {
-    title: () => renderAuthConfigColLabel(),
-    colKey: 'auth_config',
-    width: 100,
-    cell: (_h, { row }) => (
-      <span v-bk-tooltips={{ content: `${getAuthConfigText(row?.auth_config)}`,
-        placement: 'top' }}
-      >
-        {getAuthConfigText(row?.auth_config)}
-      </span>
-    ),
-  },
-  {
-    title: t('校验应用权限'),
-    colKey: 'resource_perm_required',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getPermRequiredText(row?.auth_config) === t('是') }}>
-        {getPermRequiredText(row?.auth_config)}
-      </span>
-    ),
-  },
-  {
-    title: () => renderIsPublicColLabel(),
-    colKey: 'is_public',
-    width: 100,
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getPublicSettingText(row.is_public) === t('是') }}>
-        {getPublicSettingText(row.is_public)}
-      </span>
-    ),
-  },
-  {
-    title: t('允许申请权限'),
-    colKey: 'allow_apply_permission',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getAllowApplyPermissionText(row.allow_apply_permission) === t('是') }}>
-        {getAllowApplyPermissionText(row.allow_apply_permission)}
-      </span>
-    ),
-  },
-  ...sharedColumns.value.requestAndBackend,
+  ...sharedColumns.value,
   {
     title: () => action === 'add' ? renderDocColLabel() : t('资源文档'),
     colKey: 'doc',
@@ -178,7 +135,7 @@ const columns = computed<ITableColumn<ILocalImportedResource>[]>(() => [
     ellipsis: true,
     cell: (_h, { row }) => (
       <bk-button class="text-12px!" text theme="primary" onClick={() => handleShowPluginsSlider(row)}>
-        <span v-bk-tooltips={{ content: `${row.plugin_configs?.map(c => c.name || c.type).join('，') || '无插件'}` }}>
+        <span v-bk-tooltips={{ content: `${row.plugin_configs?.map(c => c.name || c.type).join('，') || t('无插件')}` }}>
           {row.plugin_configs?.length ?? 0}
         </span>
       </bk-button>
@@ -201,17 +158,6 @@ const columns = computed<ITableColumn<ILocalImportedResource>[]>(() => [
     ),
   },
 ]);
-
-// 筛选或取消导入后，保持原表格在页码越界时回到第一页的行为。
-watch(() => tableData.length, (count) => {
-  const { current = 1, pageSize = 10 } = tableRef.value?.getPagination() ?? {};
-  if (current > Math.max(Math.ceil(count / pageSize), 1)) {
-    tableRef.value?.setPagination({
-      current: 1,
-      pageSize,
-    });
-  }
-});
 
 const handleShowResourceDoc = (row: ILocalImportedResource) => {
   emit('show-row-doc', row);
