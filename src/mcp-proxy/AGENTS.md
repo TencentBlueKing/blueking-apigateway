@@ -76,8 +76,8 @@ routes are registered separately in `pkg/server/router.go`.
 2. Concurrently prefetch each Release and evaluate `checkNeedLoad`; fetch and
    parse its version's OpenAPI spec only when loading is needed. Render the
    gateway/stage endpoint from `BK_API_URL_TMPL` plus `/{stage}`.
-3. Apply server additions/updates serially; skipped servers refresh prompts
-   without fetching the spec or rebuilding tools.
+3. Apply server additions/updates serially. Servers whose tools are unchanged
+   refresh descriptions and prompts without rebuilding tools or fetching the spec.
 4. Clean up stale servers and their sessions/cache entries.
 5. Call `mcpProxy.Run`.
 
@@ -90,7 +90,10 @@ capped at 100).
   protocol, or raw response mode changes, or a desired tool name is absent from
   the current tool set. With those other inputs unchanged, removing tools or
   swapping aliases within the same tool-name set skips reload and only refreshes
-  prompts; deselection alone does not remove an already loaded tool.
+  the description and prompts. Deselection alone does not remove an already loaded tool.
+- A nonempty MCP Server description is returned as `serverInfo.description` in
+  `initialize`. After a poll applies a description change, the next handshake
+  reads the new value without recreating the SDK server.
 - Protocol changes recreate the SDK server. Empty stored protocol defaults to
   SSE; Streamable HTTP uses a stateless handler. Keep cross-protocol rejection
   tests in `tests/integration/protocol_cross_test.go` aligned.

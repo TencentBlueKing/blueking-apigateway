@@ -41,6 +41,7 @@ type MCPServer struct {
 	StreamableHTTPHandler *mcp.StreamableHTTPHandler // Streamable HTTP 协议 Handler
 	protocolType          string                     // 协议类型: sse 或 streamable_http
 	name                  string
+	description           string
 	// 生效的资源版本号
 	resourceVersionID  int
 	rawResponseEnabled bool // 是否返回原始响应，开启后直接返回 API 响应结果，不添加 request_id 等额外信息
@@ -88,6 +89,46 @@ func NewStreamableHTTPMCPServer(
 		name:                  name,
 		resourceVersionID:     resourceVersion,
 		rawResponseEnabled:    rawResponseEnabled,
+	}
+}
+
+// SetDescription updates the description returned by subsequent handshakes.
+func (s *MCPServer) SetDescription(description string) {
+	s.rwLock.Lock()
+	defer s.rwLock.Unlock()
+	s.description = description
+}
+
+// go-sdk v1.4.1 has no description field on mcp.Implementation. Extend only
+// the wire result, preserving the SDK's handshake and shared server info.
+type serverInfoWithDescription struct {
+	*mcp.Implementation
+	Description string `json:"description"`
+}
+
+func (s *MCPServer) withServerDescription(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		result, err := next(ctx, method, req)
+		initResult, ok := result.(*mcp.InitializeResult)
+		if err != nil || !ok {
+			return result, err
+		}
+		s.rwLock.RLock()
+		description := s.description
+		s.rwLock.RUnlock()
+		if description == "" {
+			return result, nil
+		}
+		return &struct {
+			*mcp.InitializeResult
+			ServerInfo serverInfoWithDescription `json:"serverInfo"`
+		}{
+			InitializeResult: initResult,
+			ServerInfo: serverInfoWithDescription{
+				Implementation: initResult.ServerInfo,
+				Description:    description,
+			},
+		}, nil
 	}
 }
 
