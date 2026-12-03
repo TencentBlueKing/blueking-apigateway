@@ -174,6 +174,10 @@ together with the code.
   confirms `overwrite`, and that version becomes current; a new version must
   be higher than the highest existing version. Writing to an archived Skill
   raises `SkillArchivedError`.
+- `SkillConfig` is the orchestration draft reserved for page editing (save
+  writes only the draft, publish copies it into a version). Until that entry
+  exists nothing reads it: every injection or upload overwrites it with the
+  published orchestration, and switching the current version leaves it alone.
 - Injection skips and upload rejects. Built-in injection records a reason and
   leaves the declaration for the next deploy; a gateway upload returns every
   error to the uploader and writes nothing. Upload warnings do not block; the

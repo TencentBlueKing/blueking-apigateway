@@ -29,7 +29,6 @@ from .skill import SkillHandler
 from .syncer import DECLARATION_FILE_PATTERN, sync_platform_bundles, sync_platform_declarations
 from .uploader import (
     SkillPackageInvalidError,
-    SkillUploadForm,
     check_declaration_yaml,
     check_skill_package,
     publish_gateway_skill,
@@ -48,7 +47,6 @@ __all__ = [
     "SkillArchivedError",
     "SkillHandler",
     "SkillPackageInvalidError",
-    "SkillUploadForm",
     "SkillVersionExistsError",
     "SkillVersionNotNewerError",
     # functions

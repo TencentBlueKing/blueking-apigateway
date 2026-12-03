@@ -261,9 +261,10 @@ def get_skill_audit_data(metadata: SkillMetadata) -> Dict[str, Any]:
 
 
 def _save_config(metadata: SkillMetadata, orchestration: dict, operator: str) -> None:
-    """写入或更新 Skill 当前的编排；每个 Skill 只有一条 SkillConfig
+    """用这次发版的编排覆盖 Skill 的编排草稿；每个 Skill 只有一条 SkillConfig
 
-    例如：首次注入时新建，created_by、updated_by 都是 operator；之后发版只更新 orchestration 和 updated_by
+    例如：首次注入时新建，created_by、updated_by 都是 operator；之后发版只更新 orchestration 和 updated_by；
+        上传覆盖已有的 1.0.0 时，草稿也变成 1.0.0 这次的编排
     """
     SkillConfig.objects.update_or_create(
         metadata=metadata,

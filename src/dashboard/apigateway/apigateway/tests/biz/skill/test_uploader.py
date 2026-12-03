@@ -22,7 +22,6 @@ from apigateway.apps.skill.constants import SkillStatusEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.biz.skill.uploader import (
     SkillPackageInvalidError,
-    SkillUploadForm,
     check_declaration_yaml,
     check_skill_package,
     publish_gateway_skill,
@@ -55,7 +54,7 @@ def data(job_plan_data):
     return gateway_skill_data(job_plan_data)
 
 
-def _form(data, **kwargs) -> SkillUploadForm:
+def _form(data, **kwargs):
     params = {
         "display_name": data["display_name"],
         "display_name_en": data.get("display_name_en"),
@@ -64,7 +63,7 @@ def _form(data, **kwargs) -> SkillUploadForm:
         "version": data["version"],
     }
     params.update(kwargs)
-    return SkillUploadForm(**params)
+    return params
 
 
 def _check(gateway, fileobj, **kwargs):
@@ -156,6 +155,7 @@ class TestCheckSkillPackage:
         result = _check(gateway, build_skill_zip(data, root="other"))
         assert [item.field for item in result.errors] == ["name"]
         assert "顶层目录名 other" in result.errors[0].message
+        assert result.package["name"] == NAME
 
         result = _check(gateway, build_skill_zip(data), skill_name="release-check")
         assert [item.message for item in result.errors] == [

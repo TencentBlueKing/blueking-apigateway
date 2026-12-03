@@ -114,7 +114,11 @@ class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
 
 
 class SkillConfig(TimestampedModelMixin, OperatorModelMixin):
-    """Skill 编排草稿，与 metadata 一对一，发版时复制到 SkillVersion"""
+    """Skill 编排草稿，与 metadata 一对一，发版时复制到 SkillVersion
+
+    预留给页面编辑编排：保存只写草稿、不产生版本，发版再从草稿复制；编辑入口上线前没有读方。
+    目前编排只来自声明注入和上传，每次发版都用这次的编排覆盖草稿；切换线上版本不改草稿，草稿可以和线上版本不同。
+    """
 
     metadata = models.OneToOneField(SkillMetadata, on_delete=models.CASCADE, related_name="config")
     orchestration = models.JSONField(default=dict, help_text=_("编排内容"))

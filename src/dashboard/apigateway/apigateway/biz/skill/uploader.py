@@ -17,7 +17,7 @@
 #
 """网关 Skill 上传：预检和提交共用一套校验，提交在校验通过后写库。
 
-校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加表单值 -> 声明字段 -> 网关规则 -> 资源读取
+校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加表单值 -> 声明字段 -> 目录名和网关规则 -> 资源读取
 -> 完整校验 -> 渲染 -> 入库大小 -> 版本号。版本号只在提交时、前面都没有 error 时检查。
 两者的校验输入不同：预检没有表单，按包里的声明原样校验，包里的基本信息（display_name、display_name_en、
 description、tags、version）不合规也是 error；提交时这些字段取表单值、覆盖包里的值后再校验，包里的原值不再校验。
@@ -56,6 +56,8 @@ if TYPE_CHECKING:
 
 # 不导入的文件在 warning 里最多列出的个数，其余只给总数
 _IGNORED_FILES_DISPLAY_LIMIT = 10
+# 提交时取表单值覆盖声明的字段；name、changelog、orchestration 只取声明
+_FORM_FIELDS = ("display_name", "display_name_en", "description", "tags", "version")
 
 
 class SkillPackageInvalidError(Exception):
@@ -63,30 +65,6 @@ class SkillPackageInvalidError(Exception):
         super().__init__("; ".join(error.message for error in errors))
         self.errors = errors
         self.warnings = warnings
-
-
-@dataclass
-class SkillUploadForm:
-    """上传、发布新版本时表单提交的值，覆盖声明里的同名字段；name、changelog 只取声明"""
-
-    display_name: str
-    display_name_en: Optional[str]
-    description: str
-    tags: List[str]
-    version: str
-
-    def as_declaration_fields(self) -> Dict[str, Any]:
-        """覆盖到声明 dict 上的字段
-
-        例如：display_name_en 为 None -> {"display_name": ..., "display_name_en": None, ..., "version": "1.2.0"}
-        """
-        return {
-            "display_name": self.display_name,
-            "display_name_en": self.display_name_en,
-            "description": self.description,
-            "tags": self.tags,
-            "version": self.version,
-        }
 
 
 @dataclass
@@ -104,8 +82,7 @@ class SkillPackageCheckResult:
 class _Validation:
     errors: List[ValidationMessage] = field(default_factory=list)
     warnings: List[ValidationMessage] = field(default_factory=list)
-    # 包里原样的声明（未叠加表单值），用于预检预填
-    package_declaration: Optional[SkillDeclaration] = None
+    # 通过字段校验的声明：预检时是包里原样的声明，用于预填；提交时叠加了表单值，没有 error 时入库
     declaration: Optional[SkillDeclaration] = None
     body: str = ""
 
@@ -144,7 +121,7 @@ def check_skill_package(
     validation = _validate(gateway, fileobj, form=None, skill_name=skill_name, provider=provider)
     result = SkillPackageCheckResult(errors=validation.errors, warnings=validation.warnings)
 
-    declaration = validation.package_declaration
+    declaration = validation.declaration
     if declaration is None:
         return result
     result.package = _package_info(declaration)
@@ -172,7 +149,7 @@ def check_skill_package(
 def publish_gateway_skill(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: SkillUploadForm,
+    form: Dict[str, Any],
     operator: str,
     overwrite: bool = False,
     skill_name: Optional[str] = None,
@@ -180,7 +157,8 @@ def publish_gateway_skill(
 ) -> SavedSkillVersion:
     """上传或发布新版本：校验通过后写库并设为线上版本；本网关没有包里的 name 就新建
 
-    基本信息和版本号取表单，包里的原值不校验；changelog 只取包里声明的 date、content。
+    form 为校验后的表单数据，基本信息和版本号（_FORM_FIELDS）取表单，包里的原值不校验；
+    changelog 只取包里声明的 date、content。
     包有 error 时抛 SkillPackageInvalidError，不检查版本号；版本号在写库时、锁住这条 Skill 后判断，
     已存在且没带 overwrite 抛 SkillVersionExistsError，不大于最高版本抛 SkillVersionNotNewerError，
     同名 Skill 已归档抛 SkillArchivedError。
@@ -204,35 +182,36 @@ def publish_gateway_skill(
 def _validate(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: Optional[SkillUploadForm],
+    form: Optional[Dict[str, Any]],
     skill_name: Optional[str],
     provider: Optional[ResourceProvider],
 ) -> _Validation:
     """按顺序执行版本号以外的校验，前一步有 error 就停止；全部通过时 declaration、body 为要入库的声明和正文
 
-    例如：包结构不合规 -> 只有包结构的 error；资源未发布 -> 包、声明都通过，error 列出资源和原因
+    例如：包结构不合规 -> 只有包结构的 error；资源未发布 -> 包、声明都通过，error 列出资源和原因；
+        目录名与声明的 name 不同 -> 一条 error，declaration 仍是解析出的声明
     """
     result = _Validation()
-    loaded = _load_package(result, fileobj, skill_name)
+    loaded = _load_package(result, fileobj)
     if loaded is None:
         return result
     package, data = loaded
     declaration_file = package.path_of(SKILL_DECLARATION_FILE_NAME)
     skill_file = package.path_of(SKILL_FILE_NAME)
 
-    # 发布时用表单值覆盖声明，再校验声明字段
+    # 提交时用表单值覆盖声明，再校验声明字段
     overridden: Tuple[str, ...] = ()
     if form is not None:
-        form_fields = form.as_declaration_fields()
-        data = {**data, **form_fields}
-        overridden = tuple(form_fields)
+        data = {**data, **{key: form[key] for key in _FORM_FIELDS}}
+        overridden = _FORM_FIELDS
     try:
-        declaration = parse_declaration(data)
+        result.declaration = declaration = parse_declaration(data)
     except SkillDeclarationError as err:
         result.errors += [_to_message(item, declaration_file, overridden) for item in err.items]
         return result
 
-    # 只能调用当前网关，且所有步骤用同一个环境
+    # 目录名等于声明的 name，更新时还要等于当前 Skill 的 name；只能调用当前网关，且所有步骤用同一个环境
+    result.errors += _check_names(package, declaration.name, skill_name, declaration_file)
     result.errors += _check_gateway_rules(declaration, gateway, declaration_file)
     if result.errors:
         return result
@@ -249,20 +228,16 @@ def _validate(
     rendered = render_skill_body(declaration, provider)
     result.warnings += [ValidationMessage(skill_file, None, text) for text in rendered.warnings]
 
-    result.declaration = declaration
     result.body = rendered.body
     return result
 
 
-def _load_package(
-    result: _Validation, fileobj: IO[bytes], skill_name: Optional[str]
-) -> Optional[Tuple[SkillPackage, Dict[str, Any]]]:
-    """读包、解析声明 YAML，并检查目录名；有 error 时写进 result 并返回 None
+def _load_package(result: _Validation, fileobj: IO[bytes]) -> Optional[Tuple[SkillPackage, Dict[str, Any]]]:
+    """读包、解析声明 YAML；有 error 时写进 result 并返回 None
 
-    包里有不导入的文件时加一条 warning，最多列出 _IGNORED_FILES_DISPLAY_LIMIT 个；
-    包里的声明能单独通过字段校验时写入 result.package_declaration，供预检返回包信息。
+    包里有不导入的文件时加一条 warning，最多列出 _IGNORED_FILES_DISPLAY_LIMIT 个。
 
-    例如：合规的包 -> (包, 声明 dict)；目录名与声明的 name 不同 -> None，带一条 error；
+    例如：合规的包 -> (包, 声明 dict)；YAML 缩进错误 -> None，带一条 error；
     包里另有 SKILL.md -> 多一条 warning「只导入 declaration.yaml，以下文件不导入：release-check/SKILL.md」
     """
     try:
@@ -283,15 +258,6 @@ def _load_package(
         data = load_declaration_yaml(package.declaration)
     except SkillDeclarationError as err:
         result.errors += [_to_message(item, declaration_file) for item in err.items]
-        return None
-    try:
-        result.package_declaration = parse_declaration(data)
-    except SkillDeclarationError:
-        pass
-
-    # 目录名等于声明的 name；更新时还要等于当前 Skill 的 name
-    result.errors += _check_names(package, data, skill_name, declaration_file)
-    if result.errors:
         return None
     return package, data
 
@@ -316,14 +282,13 @@ def _validation_errors(validation: ValidationResult, declaration_file: str) -> L
 
 
 def _check_names(
-    package: SkillPackage, data: Dict[str, Any], skill_name: Optional[str], declaration_file: str
+    package: SkillPackage, name: str, skill_name: Optional[str], declaration_file: str
 ) -> List[ValidationMessage]:
     """顶层目录名等于声明的 name；更新侧滑传了 skill_name 时声明的 name 还要等于它
 
     例如：目录 release-check、声明 name release-check -> []；
     更新 g_demo_release-check 却传了 name 为 other 的包 -> 一条 error
     """
-    name = data.get("name")
     errors = []
     if name != package.root:
         errors.append(
