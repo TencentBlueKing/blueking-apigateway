@@ -54,7 +54,7 @@ def data(job_plan_data):
     return gateway_skill_data(job_plan_data)
 
 
-def _form(data, **kwargs):
+def _overrides(data, **kwargs):
     params = {
         "display_name": data["display_name"],
         "display_name_en": data.get("display_name_en"),
@@ -74,9 +74,9 @@ def _errors(result):
     return [(item.file, item.field, item.message) for item in result.errors]
 
 
-def _publish_errors(gateway, fileobj, form, **kwargs):
+def _publish_errors(gateway, fileobj, overrides, **kwargs):
     with pytest.raises(SkillPackageInvalidError) as err:
-        publish_gateway_skill(gateway, fileobj, form, operator="admin", **kwargs)
+        publish_gateway_skill(gateway, fileobj, overrides, operator="admin", **kwargs)
     return [(item.file, item.field, item.message) for item in err.value.errors]
 
 
@@ -229,9 +229,9 @@ class TestCheckSkillPackage:
         assert ignored == [f"{IGNORED_HINT}{listed} 等 12 个文件"]
 
     def test_existing_skill(self, gateway, data):
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         set_version(data, "1.1.0")
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         metadata = SkillMetadata.objects.get(name=NAME)
         metadata.current_version = metadata.versions.get(version="1.0.0")
         metadata.save(update_fields=["current_version"])
@@ -250,7 +250,7 @@ class TestCheckSkillPackage:
         assert result.basic_info_diffs == ["description", "tags"]
 
     def test_existing_skill_archived(self, gateway, data):
-        saved = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         SkillMetadata.objects.filter(id=saved.metadata.id).update(status=SkillStatusEnum.ARCHIVED.value)
 
         result = _check(gateway, build_skill_zip(data), skill_name=NAME)
@@ -261,8 +261,8 @@ class TestCheckSkillPackage:
 
 class TestPublishGatewaySkill:
     def test_create_with_form_values(self, gateway, data):
-        form = _form(data, display_name="发布核对", display_name_en=None, tags=["只读"], version="1.2.0")
-        saved = publish_gateway_skill(gateway, build_skill_zip(data), form, operator="alice")
+        overrides = _overrides(data, display_name="发布核对", display_name_en=None, tags=["只读"], version="1.2.0")
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), overrides, operator="alice")
 
         metadata = saved.metadata
         assert saved.created is True
@@ -282,44 +282,46 @@ class TestPublishGatewaySkill:
 
     def test_stale_skill_md_ignored(self, gateway, data):
         extra = {"SKILL.md": "# 手改的正文\n"}
-        saved = publish_gateway_skill(gateway, build_skill_zip(data, extra_files=extra), _form(data), operator="admin")
+        saved = publish_gateway_skill(
+            gateway, build_skill_zip(data, extra_files=extra), _overrides(data), operator="admin"
+        )
 
         body = saved.version.artifact["SKILL.md"]
         assert body.startswith(f"# {data['display_name']}\n")
         assert "手改的正文" not in body
 
     def test_invalid_form_value(self, gateway, data):
-        errors = _publish_errors(gateway, build_skill_zip(data), _form(data, version="v1"))
+        errors = _publish_errors(gateway, build_skill_zip(data), _overrides(data, version="v1"))
         assert [(file, field) for file, field, _ in errors] == [(None, "version")]
 
     def test_skill_name_mismatch(self, gateway, data):
-        errors = _publish_errors(gateway, build_skill_zip(data), _form(data), skill_name="release-check")
+        errors = _publish_errors(gateway, build_skill_zip(data), _overrides(data), skill_name="release-check")
         assert [field for _, field, _ in errors] == ["name"]
 
     def test_version_rules(self, gateway, data):
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data, version="1.2.0"), operator="admin")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data, version="1.2.0"), operator="admin")
 
         with pytest.raises(SkillVersionNotNewerError):
-            publish_gateway_skill(gateway, build_skill_zip(data), _form(data, version="1.1.0"), operator="admin")
+            publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data, version="1.1.0"), operator="admin")
         with pytest.raises(SkillVersionExistsError) as err:
-            publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+            publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         assert err.value.version.version == "1.0.0"
 
     def test_package_error_wins_over_existing_version(self, gateway, data):
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         errors = _publish_errors(
             gateway,
             build_skill_zip(data, extra_files={"SKILL.md": "# 标题\n"}, exclude=("declaration.yaml",)),
-            _form(data),
+            _overrides(data),
         )
         assert errors == [(DECLARATION_FILE, None, "缺少文件，网关按 declaration.yaml 校验并生成 SKILL.md")]
 
     def test_overwrite(self, gateway, data):
-        first = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="alice")
-        publish_gateway_skill(gateway, build_skill_zip(data), _form(data, version="1.1.0"), operator="alice")
+        first = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="alice")
+        publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data, version="1.1.0"), operator="alice")
 
-        saved = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="bob", overwrite=True)
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="bob", overwrite=True)
 
         version = SkillVersion.objects.get(id=first.version.id)
         assert saved.created is False
@@ -332,8 +334,8 @@ class TestPublishGatewaySkill:
         assert metadata.updated_by == "bob"
 
     def test_archived(self, gateway, data):
-        saved = publish_gateway_skill(gateway, build_skill_zip(data), _form(data), operator="admin")
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
         SkillMetadata.objects.filter(id=saved.metadata.id).update(status=SkillStatusEnum.ARCHIVED.value)
 
         with pytest.raises(SkillArchivedError):
-            publish_gateway_skill(gateway, build_skill_zip(data), _form(data, version="2.0.0"), operator="admin")
+            publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data, version="2.0.0"), operator="admin")

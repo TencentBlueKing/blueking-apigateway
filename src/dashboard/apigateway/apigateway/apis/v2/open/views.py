@@ -29,7 +29,7 @@ from django.db.models import Exists, OuterRef, Q, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
@@ -75,7 +75,7 @@ from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.contexts import ResourceAuthContext
 from apigateway.service.resource import get_resource_id_to_labels, get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
-from apigateway.utils.responses import OKJsonResponse
+from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
 from . import serializers
 from .permissions import GatewayAppPermissionApplyPermission
@@ -1173,10 +1173,16 @@ class LogSearchByRequestIdApi(generics.RetrieveAPIView):
 @method_decorator(
     name="post",
     decorator=extend_schema(
-        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；声明不通过时仍返回 200，"
-        "errors 列出全部错误",
+        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；通过返回 200，"
+        "不通过返回 400，error.details 列出全部错误",
         request=serializers.SkillDeclarationCheckInputSLZ,
-        responses={status.HTTP_200_OK: serializers.SkillDeclarationCheckOutputSLZ()},
+        responses={
+            status.HTTP_200_OK: None,
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=serializers.SkillDeclarationErrorDetailOutputSLZ(many=True),
+                description="error.details：声明的全部错误",
+            ),
+        },
         tags=["OpenAPI.V2.Open"],
     ),
 )
@@ -1188,9 +1194,15 @@ class SkillDeclarationCheckApi(generics.CreateAPIView):
         slz.is_valid(raise_exception=True)
 
         errors = check_declaration_yaml(slz.validated_data["declaration"])
+        if errors:
+            return FailJsonResponse(
+                status=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_ARGUMENT",
+                message=_("Skill 声明校验不通过"),
+                details=serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True).data,
+            )
 
-        output_slz = serializers.SkillDeclarationCheckOutputSLZ({"errors": errors})
-        return OKJsonResponse(data=output_slz.data)
+        return OKJsonResponse(data={})
 
 
 @method_decorator(

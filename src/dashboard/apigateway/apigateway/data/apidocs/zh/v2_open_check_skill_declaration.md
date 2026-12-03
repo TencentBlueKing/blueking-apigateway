@@ -10,9 +10,10 @@
 不校验网关、环境、资源是否存在和可编排，也不校验版本号是否高于线上版本；这些仍以上传预检为准。
 
 注意：
-- 声明不通过时也返回 HTTP 200，`data.errors` 一次列出全部字段错误；`errors` 为空表示通过。
-- YAML 解析失败时只有一条错误，`field` 为 `null`，`message` 中带有出错的行号和列号。
-- 只有请求本身不合法（缺少 `declaration`、为空、是数组或对象、超过 2097152 个字符）时返回 HTTP 400。
+- 校验通过返回 HTTP 200，`data` 为空对象。
+- 声明不通过返回 HTTP 400，`error.details` 一次列出全部字段错误。
+- YAML 解析失败时 `error.details` 只有一条，`field` 为 `null`，`message` 中带有出错的行号和列号。
+- 请求本身不合法（缺少 `declaration`、为空、是数组或对象、超过 2097152 个字符）时也返回 HTTP 400，但没有 `error.details`；可按 `error.details` 是否非空区分。
 
 ### 输入参数
 
@@ -39,74 +40,94 @@ jq -Rs '{declaration: .}' < demo-check/declaration.yaml \
 
 ### 响应示例
 
-声明有多个字段错误：
+校验通过（HTTP 200）：
 
 ```json
 {
-    "data": {
-        "errors": [
+    "data": {}
+}
+```
+
+声明有多个字段错误（HTTP 400）：
+
+```json
+{
+    "error": {
+        "code": "INVALID_ARGUMENT",
+        "message": "Skill 声明校验不通过",
+        "details": [
             {
+                "code": "INVALID_DECLARATION",
+                "message": "版本号应为 major.minor.patch，如 1.0.0：1.0",
                 "file": "declaration.yaml",
-                "field": "version",
-                "message": "版本号应为 major.minor.patch，如 1.0.0：1.0"
+                "field": "version"
             },
             {
+                "code": "INVALID_DECLARATION",
+                "message": "未知字段",
                 "file": "declaration.yaml",
-                "field": "orchestration.steps[0].if",
-                "message": "未知字段"
+                "field": "orchestration.steps[0].if"
             },
             {
+                "code": "INVALID_DECLARATION",
+                "message": "应为 <网关>/<资源>@<环境>：bk-sops-get_task_status",
                 "file": "declaration.yaml",
-                "field": "orchestration.steps[1].uses",
-                "message": "应为 <网关>/<资源>@<环境>：bk-sops-get_task_status"
+                "field": "orchestration.steps[1].uses"
             }
-        ]
+        ],
+        "data": {}
     }
 }
 ```
 
-YAML 解析失败：
+YAML 解析失败（HTTP 400）：
 
 ```json
 {
-    "data": {
-        "errors": [
+    "error": {
+        "code": "INVALID_ARGUMENT",
+        "message": "Skill 声明校验不通过",
+        "details": [
             {
+                "code": "INVALID_DECLARATION",
+                "message": "YAML 解析失败：mapping values are not allowed here in \"<unicode string>\", line 2, column 4: b: [1 ^",
                 "file": "declaration.yaml",
-                "field": null,
-                "message": "YAML 解析失败：mapping values are not allowed here in \"<unicode string>\", line 2, column 4: b: [1 ^"
+                "field": null
             }
-        ]
-    }
-}
-```
-
-校验通过：
-
-```json
-{
-    "data": {
-        "errors": []
+        ],
+        "data": {}
     }
 }
 ```
 
 ### 响应参数说明
 
-| 字段 | 类型   | 描述                           |
-|------|--------|--------------------------------|
-| data | object | 结果数据，详细信息请见下面说明 |
+校验通过时：
 
-#### data
+| 字段 | 类型   | 描述     |
+|------|--------|----------|
+| data | object | 空对象 |
 
-| 名称   | 类型  | 说明                   |
-|--------|-------|------------------------|
-| errors | array | 全部错误，为空表示通过 |
+校验不通过时：
 
-#### data.errors[]
+| 字段  | 类型   | 描述                           |
+|-------|--------|--------------------------------|
+| error | object | 错误信息，详细信息请见下面说明 |
+
+#### error
+
+| 名称    | 类型   | 说明                         |
+|---------|--------|------------------------------|
+| code    | string | 错误码，固定为 `INVALID_ARGUMENT` |
+| message | string | 错误说明                     |
+| details | array  | 声明的全部错误               |
+| data    | object | 空对象                       |
+
+#### error.details[]
 
 | 名称    | 类型   | 说明                                                                                     |
 |---------|--------|------------------------------------------------------------------------------------------|
+| code    | string | 错误码，固定为 `INVALID_DECLARATION`                                                     |
+| message | string | 错误说明；自定义规则会带上错误的值                                                       |
 | file    | string | 文件名，固定为 `declaration.yaml`                                                        |
 | field   | string | 字段路径，数组下标写成 `[n]`，如 `orchestration.steps[1].uses`；不对应字段的错误为 `null` |
-| message | string | 错误说明；自定义规则会带上错误的值                                                       |

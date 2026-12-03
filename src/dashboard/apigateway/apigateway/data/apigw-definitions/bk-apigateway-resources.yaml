@@ -4523,22 +4523,7 @@ paths:
                 properties:
                   data:
                     type: object
-                    properties:
-                      errors:
-                        type: array
-                        description: 全部错误，为空表示通过
-                        items:
-                          type: object
-                          properties:
-                            file:
-                              type: string
-                              description: 固定为 declaration.yaml
-                            field:
-                              type: string
-                              nullable: true
-                              description: 字段路径，如 orchestration.steps[1].uses；不对应字段时为 null
-                            message:
-                              type: string
+                    description: 校验通过时为空对象；不通过时返回 HTTP 400，error.details 列出全部错误
           description: ''
       requestBody:
         content:

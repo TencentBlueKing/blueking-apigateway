@@ -884,22 +884,19 @@ class SkillDeclarationCheckInputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckInputSLZ"
 
 
-class SkillValidationMessageOutputSLZ(serializers.Serializer):
+class SkillDeclarationErrorDetailOutputSLZ(serializers.Serializer):
+    code = serializers.SerializerMethodField(help_text="错误码，固定为 INVALID_DECLARATION")
+    message = serializers.CharField(read_only=True, help_text="说明")
     file = serializers.CharField(read_only=True, allow_null=True, help_text="文件名，固定为 declaration.yaml")
     field = serializers.CharField(
         read_only=True, allow_null=True, help_text="字段路径，如 orchestration.steps[1].uses；不对应字段时为 null"
     )
-    message = serializers.CharField(read_only=True, help_text="说明")
 
     class Meta:
-        ref_name = "apigateway.apis.v2.open.serializers.SkillValidationMessageOutputSLZ"
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationErrorDetailOutputSLZ"
 
-
-class SkillDeclarationCheckOutputSLZ(serializers.Serializer):
-    errors = SkillValidationMessageOutputSLZ(many=True, read_only=True, help_text="全部错误，为空表示通过")
-
-    class Meta:
-        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckOutputSLZ"
+    def get_code(self, obj) -> str:
+        return "INVALID_DECLARATION"
 
 
 class GatewayResourceListInputSLZ(serializers.Serializer):

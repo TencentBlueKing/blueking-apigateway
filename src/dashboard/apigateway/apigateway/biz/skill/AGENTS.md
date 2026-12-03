@@ -31,7 +31,7 @@ the light check, with no gateway, resource or version checks and no database rea
 | `syncer.py` | built-in injection: `sync_platform_declarations` and `sync_platform_bundles`, one status per Skill |
 | `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files as stored, filled `references/`; optionally a `declaration.yaml` regenerated from the database |
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
-| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, form overlay, gateway-only `uses`; `check_declaration_yaml` for the light check |
+| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, caller-supplied overrides of top-level fields, gateway-only `uses`; `check_declaration_yaml` for the light check |
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
 | `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
 
@@ -189,9 +189,11 @@ together with the code.
   pass the path checks but are never read or stored, and one warning lists
   them (the first few, then the total). A top-level `__MACOSX/` is ignored.
   `references/` always comes from `data/skill/references/`. The directory name must equal the package
-  declaration's `name` before the form overrides `display_name`,
-  `display_name_en`, `description`, `tags` and `version`; `name` and
-  `changelog` come only from the declaration.
+  declaration's `name`. `publish_gateway_skill` replaces the top-level fields
+  given in `overrides` and does not know which page fields those are; the Web
+  upload view (`apis/web/skill/views._FORM_FIELDS`) passes `display_name`,
+  `display_name_en`, `description`, `tags` and `version` from the form, so
+  `name`, `changelog` and `orchestration` come only from the declaration.
 - `changelog` is one `{date, content}` mapping describing the declaration
   `version`; history lives in git. `date` is `YYYY-MM-DD` or
   `YYYY-MM-DD HH:MM:SS` without a time zone or fractional seconds; unquoted

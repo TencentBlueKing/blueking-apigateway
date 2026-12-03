@@ -262,11 +262,11 @@ python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], e
   | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
 ```
 
-没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。结果在输出的 `data.data.errors`，bk-cli 输出里的 `data` 是接口的响应体：
+没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。按 bk-cli 输出里的 `status` 判断，输出里的 `data` 是接口的响应体：
 
-- 为空：通过。
-- 有错误：`field` 是字段路径，下标从 0 开始，如 `orchestration.steps[1].uses`；`message` 说明问题。`field` 为 `null` 时是 YAML 解析失败，按 `message` 里的行号、列号找。一次改完全部错误，再重新校验。
-- HTTP 400：`declaration` 为空或超过 2097152 个字符。
+- `status` 为 200：通过。
+- `status` 为 400、`data.error.details` 不为空：声明有错误，逐条看。`field` 是字段路径，下标从 0 开始，如 `orchestration.steps[1].uses`；`message` 说明问题。`field` 为 `null` 时是 YAML 解析失败，按 `message` 里的行号、列号找。一次改完全部错误，再重新校验。
+- `status` 为 400、没有 `data.error.details`：请求本身不合法，`declaration` 为空或超过 2097152 个字符。
 - 没有 bk-cli，或返回 403、404：跳过这一步，告诉用户没做轻校验。
 
 每次改了声明，都重新做第 4、5 步。

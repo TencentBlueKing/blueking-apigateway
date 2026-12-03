@@ -2406,16 +2406,18 @@ class TestSkillDeclarationCheckApi:
     def test_all_errors(self, request_view):
         resp = self._post(request_view, {"declaration": SKILL_DECLARATION})
 
-        assert resp.status_code == 200
-        result = resp.json()["data"]
-        assert set(result) == {"errors"}
-        assert [(item["file"], item["field"]) for item in result["errors"]] == [
-            ("declaration.yaml", "version"),
-            ("declaration.yaml", "orchestration.steps[0].if"),
-            ("declaration.yaml", "orchestration.steps[1].uses"),
+        assert resp.status_code == 400
+        error = resp.json()["error"]
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "Skill 声明校验不通过"
+        details = error["details"]
+        assert [(item["code"], item["file"], item["field"]) for item in details] == [
+            ("INVALID_DECLARATION", "declaration.yaml", "version"),
+            ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[0].if"),
+            ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[1].uses"),
         ]
-        assert result["errors"][0]["message"] == "版本号应为 major.minor.patch，如 1.0.0：1.0"
-        assert result["errors"][2]["message"].endswith("：bk-sops-get_task_status")
+        assert details[0]["message"] == "版本号应为 major.minor.patch，如 1.0.0：1.0"
+        assert details[2]["message"].endswith("：bk-sops-get_task_status")
 
     def test_ok(self, request_view):
         text = (
@@ -2427,13 +2429,14 @@ class TestSkillDeclarationCheckApi:
         resp = self._post(request_view, {"declaration": text})
 
         assert resp.status_code == 200
-        assert resp.json()["data"] == {"errors": []}
+        assert resp.json() == {"data": {}}
 
     def test_yaml_error(self, request_view):
         resp = self._post(request_view, {"declaration": "name: a\n  b: [1\n"})
 
-        assert resp.status_code == 200
-        [error] = resp.json()["data"]["errors"]
+        assert resp.status_code == 400
+        [error] = resp.json()["error"]["details"]
+        assert error["code"] == "INVALID_DECLARATION"
         assert error["file"] == "declaration.yaml"
         assert error["field"] is None
         assert "YAML 解析失败" in error["message"]
@@ -2453,6 +2456,7 @@ class TestSkillDeclarationCheckApi:
         resp = self._post(request_view, data)
 
         assert resp.status_code == 400
+        assert not resp.json()["error"].get("details")
 
     @pytest.mark.parametrize("authenticated_user", [False, True], ids=["anonymous", "superuser"])
     def test_require_app(self, request_view, mocker, authenticated_user):

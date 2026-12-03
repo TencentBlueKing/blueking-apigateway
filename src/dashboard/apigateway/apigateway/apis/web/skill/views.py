@@ -71,6 +71,9 @@ _STATUS_COMMENTS = {
     SkillStatusEnum.PUBLISHED.value: "恢复 Skill",
 }
 
+# 上传时取表单值覆盖包里声明的字段；name、changelog、orchestration 只取包里的声明
+_FORM_FIELDS = ("display_name", "display_name_en", "description", "tags", "version")
+
 
 class SkillQuerySetMixin(generics.GenericAPIView):
     def get_skill(self) -> SkillMetadata:
@@ -82,7 +85,7 @@ def _publish(request, data: Dict[str, Any], skill_name: Optional[str] = None):
         saved = publish_gateway_skill(
             request.gateway,
             data["file"],
-            data,
+            {key: data[key] for key in _FORM_FIELDS},
             operator=request.user.username,
             overwrite=data["overwrite"],
             skill_name=skill_name,

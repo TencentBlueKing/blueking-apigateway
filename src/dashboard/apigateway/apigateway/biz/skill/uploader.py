@@ -17,11 +17,10 @@
 #
 """网关 Skill 上传：预检和提交共用一套校验，提交在校验通过后写库。
 
-校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加表单值 -> 声明字段 -> 目录名和网关规则 -> 资源读取
+校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加覆盖值 -> 声明字段 -> 目录名和网关规则 -> 资源读取
 -> 完整校验 -> 渲染 -> 入库大小 -> 版本号。版本号只在提交时、前面都没有 error 时检查。
-两者的校验输入不同：预检没有表单，按包里的声明原样校验，包里的基本信息（display_name、display_name_en、
-description、tags、version）不合规也是 error；提交时这些字段取表单值、覆盖包里的值后再校验，包里的原值不再校验。
-name、changelog、orchestration 始终取包里的声明。
+两者的校验输入不同：预检没有覆盖值，按包里的声明原样校验，包里的基本信息不合规也是 error；
+提交时调用方传入的覆盖值替换包里同名的顶层字段后再校验，被覆盖的原值不再校验。覆盖哪些字段由调用方决定。
 声明是来源：包里只导入 declaration.yaml，入库的正文是网关按声明和本网关当前发布的资源渲染的结果；
 包里的 SKILL.md、references/ 等其他文件不读取，给一条 warning 列出。
 YAML 和声明字段这一步由 check_declaration_yaml 对外提供，开放接口的轻校验只做这一步，error 和预检相同。
@@ -56,8 +55,6 @@ if TYPE_CHECKING:
 
 # 不导入的文件在 warning 里最多列出的个数，其余只给总数
 _IGNORED_FILES_DISPLAY_LIMIT = 10
-# 提交时取表单值覆盖声明的字段；name、changelog、orchestration 只取声明
-_FORM_FIELDS = ("display_name", "display_name_en", "description", "tags", "version")
 
 
 class SkillPackageInvalidError(Exception):
@@ -82,7 +79,7 @@ class SkillPackageCheckResult:
 class _Validation:
     errors: List[ValidationMessage] = field(default_factory=list)
     warnings: List[ValidationMessage] = field(default_factory=list)
-    # 通过字段校验的声明：预检时是包里原样的声明，用于预填；提交时叠加了表单值，没有 error 时入库
+    # 通过字段校验的声明：预检时是包里原样的声明，用于预填；提交时叠加了覆盖值，没有 error 时入库
     declaration: Optional[SkillDeclaration] = None
     body: str = ""
 
@@ -111,14 +108,14 @@ def check_skill_package(
 ) -> SkillPackageCheckResult:
     """上传预检：只校验、不写库；skill_name 为更新侧滑的 Skill 的 name，包里的 name 和它不一致时报 error
 
-    不叠加表单值，包里的基本信息也须合法；不检查版本号，只在 existing_skill 里返回已有的最高版本，供页面提示。
+    不叠加覆盖值，包里的基本信息也须合法；不检查版本号，只在 existing_skill 里返回已有的最高版本，供页面提示。
     本网关已有的同名 Skill 已归档时报 error，提交时也会被拒绝。
 
     例如：包里是 1.2.0、本网关已有这个 Skill、线上 1.1.0 -> errors 为空，
         existing_skill 为 {"skill_id": "g_demo_release-check", "current_version": "1.1.0", ...}；
         同名 Skill 已归档 -> errors 多一条「Skill release-check 已归档，请先恢复」
     """
-    validation = _validate(gateway, fileobj, form=None, skill_name=skill_name, provider=provider)
+    validation = _validate(gateway, fileobj, overrides=None, skill_name=skill_name, provider=provider)
     result = SkillPackageCheckResult(errors=validation.errors, warnings=validation.warnings)
 
     declaration = validation.declaration
@@ -149,7 +146,7 @@ def check_skill_package(
 def publish_gateway_skill(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: Dict[str, Any],
+    overrides: Dict[str, Any],
     operator: str,
     overwrite: bool = False,
     skill_name: Optional[str] = None,
@@ -157,16 +154,15 @@ def publish_gateway_skill(
 ) -> SavedSkillVersion:
     """上传或发布新版本：校验通过后写库并设为线上版本；本网关没有包里的 name 就新建
 
-    form 为校验后的表单数据，基本信息和版本号（_FORM_FIELDS）取表单，包里的原值不校验；
-    changelog 只取包里声明的 date、content。
+    overrides 为覆盖声明顶层字段的值，替换包里的同名字段后再校验，被覆盖的原值不校验；其余字段取包里的声明。
     包有 error 时抛 SkillPackageInvalidError，不检查版本号；版本号在写库时、锁住这条 Skill 后判断，
     已存在且没带 overwrite 抛 SkillVersionExistsError，不大于最高版本抛 SkillVersionNotNewerError，
     同名 Skill 已归档抛 SkillArchivedError。
 
-    例如：表单 display_name 改成「发布核对」、version 1.2.0 -> 入库的展示名和版本号取表单，
+    例如：overrides 为 {"display_name": "发布核对", "version": "1.2.0"} -> 入库的展示名和版本号取覆盖值，
         正文为网关渲染结果，一级标题是「发布核对」
     """
-    validation = _validate(gateway, fileobj, form=form, skill_name=skill_name, provider=provider)
+    validation = _validate(gateway, fileobj, overrides=overrides, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
     return save_skill_version(
@@ -182,7 +178,7 @@ def publish_gateway_skill(
 def _validate(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: Optional[Dict[str, Any]],
+    overrides: Optional[Dict[str, Any]],
     skill_name: Optional[str],
     provider: Optional[ResourceProvider],
 ) -> _Validation:
@@ -199,11 +195,11 @@ def _validate(
     declaration_file = package.path_of(SKILL_DECLARATION_FILE_NAME)
     skill_file = package.path_of(SKILL_FILE_NAME)
 
-    # 提交时用表单值覆盖声明，再校验声明字段
+    # 提交时用覆盖值替换声明的顶层字段，再校验声明字段
     overridden: Tuple[str, ...] = ()
-    if form is not None:
-        data = {**data, **{key: form[key] for key in _FORM_FIELDS}}
-        overridden = _FORM_FIELDS
+    if overrides is not None:
+        data = {**data, **overrides}
+        overridden = tuple(overrides)
     try:
         result.declaration = declaration = parse_declaration(data)
     except SkillDeclarationError as err:
@@ -310,7 +306,7 @@ def _check_names(
 
 
 def _to_message(error: DeclarationFieldError, file: str, overridden: Tuple[str, ...] = ()) -> ValidationMessage:
-    """声明的一条错误 -> ValidationMessage；顶层字段被表单覆盖时 file 为空，错误归到表单字段
+    """声明的一条错误 -> ValidationMessage；顶层字段被覆盖时 file 为空，错误归到覆盖值的字段
 
     例如：
         loc ("version",)，overridden 含 version -> ValidationMessage(None, "version", ...)
