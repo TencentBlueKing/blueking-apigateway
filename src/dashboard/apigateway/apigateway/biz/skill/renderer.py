@@ -24,7 +24,7 @@
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Tuple, cast
 
 import yaml
 from django.utils.translation import gettext as _
@@ -69,7 +69,8 @@ def render_skill_body(declaration: SkillDeclaration, provider: ResourceProvider)
         details = "; ".join(f"{item.gateway}.{item.resource}@{item.stage}: {item.reason}" for item in missing)
         raise SkillRenderError(_("资源不可编排，不能渲染：{details}").format(details=details))
 
-    available_resources = {key: resource for key, resource in resources.items() if resource is not None}
+    # load_resources records a missing entry for every None value.
+    available_resources = cast("Dict[ResourceKey, SkillResource]", resources)
     context = _SkillBodyContext(declaration, available_resources).build()
     body = _get_template().render(**context)
 
