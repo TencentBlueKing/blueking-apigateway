@@ -392,11 +392,13 @@ var _ = Describe("MCP Load Functions", func() {
 		))
 		DeferCleanup(func() { cacheimpls.SetMCPServerPromptCache(previousPromptCache) })
 
+		atLimit := strings.Repeat("网", 2047) + "关"
+		initialDescription := atLimit + "工具"
 		release := &model.Release{ResourceVersionID: 42}
 		definition := &model.MCPServer{
 			ID:            1,
 			Name:          "server-with-description",
-			Description:   "Initial description",
+			Description:   initialDescription,
 			ResourceNames: model.ArrayString{"getUsers"},
 			ProtocolType:  protocol,
 		}
@@ -451,8 +453,9 @@ var _ = Describe("MCP Load Functions", func() {
 			return result.ServerInfo
 		}
 
-		Expect(initialize()).To(HaveKeyWithValue("description", "Initial description"))
-		atLimit := strings.Repeat("网", 2047) + "关"
+		Expect(initialize()).To(HaveKeyWithValue("description", atLimit))
+		Expect(definition.Description).To(Equal(initialDescription))
+
 		asciiAtLimit := strings.Repeat("a", 2048)
 		for _, example := range []struct {
 			name        string

@@ -21,6 +21,7 @@ package proxy
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -92,15 +93,27 @@ func NewStreamableHTTPMCPServer(
 	}
 }
 
-// SetDescription updates the description returned by subsequent handshakes.
+// Match the Dashboard MCP Server description limit in ServerBasicForm.vue.
+const maxServerDescriptionChars = 2048
+
+// SetDescription prepares the description returned by subsequent handshakes.
 func (s *MCPServer) SetDescription(description string) {
+	if len(description) > maxServerDescriptionChars {
+		remaining := maxServerDescriptionChars
+		for offset := range description {
+			if remaining == 0 {
+				// Copy the prefix so the server does not retain the full string.
+				description = strings.Clone(description[:offset])
+				break
+			}
+			remaining--
+		}
+	}
+
 	s.rwLock.Lock()
 	defer s.rwLock.Unlock()
 	s.description = description
 }
-
-// Match the Dashboard MCP Server description limit in ServerBasicForm.vue.
-const maxServerDescriptionChars = 2048
 
 // go-sdk v1.4.1 has no description field on mcp.Implementation. The embedded
 // SDK types rely on default JSON encoding. A MarshalJSON method on either
@@ -130,16 +143,6 @@ func (s *MCPServer) withServerDescription(next mcp.MethodHandler) mcp.MethodHand
 		s.rwLock.RUnlock()
 		if description == "" {
 			return result, nil
-		}
-		if len(description) > maxServerDescriptionChars {
-			remaining := maxServerDescriptionChars
-			for offset := range description {
-				if remaining == 0 {
-					description = description[:offset]
-					break
-				}
-				remaining--
-			}
 		}
 		return &struct {
 			*mcp.InitializeResult

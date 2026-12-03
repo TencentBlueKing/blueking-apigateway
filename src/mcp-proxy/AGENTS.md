@@ -91,10 +91,10 @@ capped at 100).
   the current tool set. With those other inputs unchanged, removing tools or
   swapping aliases within the same tool-name set skips reload and only refreshes
   the description and prompts. Deselection alone does not remove an already loaded tool.
-- `initialize` returns up to the first 2048 Unicode code points of a nonempty
-  MCP Server description in `serverInfo.description`. The limit applies to the
-  response. After a poll applies a description change, the next handshake reads
-  the new value without recreating the SDK server.
+- `initialize` returns the in-memory MCP Server description in
+  `serverInfo.description` when it is nonempty. Proxy keeps up to the first
+  2048 Unicode code points when loading or refreshing the value in memory.
+  The next handshake reads that value without recreating the SDK server.
 - Protocol changes recreate the SDK server. Empty stored protocol defaults to
   SSE; Streamable HTTP uses a stateless handler. Keep cross-protocol rejection
   tests in `tests/integration/protocol_cross_test.go` aligned.
