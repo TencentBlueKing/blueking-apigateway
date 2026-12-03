@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
 
 def _pre_publish_check_is_gateway_ready_for_releasing(
-    release: Release | None, source: PublishSourceEnum
+    release: Release, source: PublishSourceEnum
 ) -> Tuple[bool, str]:
     """网关发布校验"""
     if not release:
