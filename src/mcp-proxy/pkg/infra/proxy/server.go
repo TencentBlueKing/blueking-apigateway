@@ -99,13 +99,22 @@ func (s *MCPServer) SetDescription(description string) {
 	s.description = description
 }
 
-// go-sdk v1.4.1 has no description field on mcp.Implementation. Extend only
-// the wire result, preserving the SDK's handshake and shared server info.
+// go-sdk v1.4.1 has no description field on mcp.Implementation. The embedded
+// SDK types rely on default JSON encoding. A MarshalJSON method on either
+// embedded type may override the extra fields through method promotion.
+//
+// TODO: When upgrading to an SDK with Implementation.Description, use the
+// native field on a per-handshake copy of ServerInfo. Setting it only at server
+// creation would miss description updates, and mutating the shared SDK value
+// would race with handshakes. Keep the SSE and Streamable HTTP regression tests.
 type serverInfoWithDescription struct {
 	*mcp.Implementation
 	Description string `json:"description"`
 }
 
+// withServerDescription returns a wrapper implementing mcp.Result for a
+// nonempty description. Outer middleware must handle that wrapper through the
+// interface instead of assuming a *mcp.InitializeResult.
 func (s *MCPServer) withServerDescription(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 		result, err := next(ctx, method, req)

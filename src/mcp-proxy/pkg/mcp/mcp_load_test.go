@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http/httptest"
+	"reflect"
 	"time"
 
 	"github.com/TencentBlueKing/gopkg/cache"
@@ -371,6 +372,14 @@ var _ = Describe("MCP Load Functions", func() {
 			Expect(results).To(HaveLen(1))
 			Expect(mcppkg.GetServerLoadResultError(results[0])).To(HaveOccurred())
 		})
+	})
+
+	It("should flag native SDK support for server descriptions", func() {
+		_, supported := reflect.TypeFor[sdkmcp.Implementation]().FieldByName("Description")
+		Expect(supported).To(
+			BeFalse(),
+			"go-sdk now has Implementation.Description; revisit withServerDescription and preserve description refresh",
+		)
 	})
 
 	DescribeTable("publishes the current server description on initialize", func(protocol string) {
