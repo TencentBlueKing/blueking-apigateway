@@ -391,6 +391,8 @@ func applyServerChange(
 		existingServer := mcpProxy.GetMCPServer(svr.Name)
 		if existingServer.GetProtocolType() != svr.GetProtocolType() {
 			mcpProxy.DeleteMCPServer(svr.Name)
+		} else {
+			existingServer.SetDescription(svr.Description)
 		}
 	}
 
@@ -436,7 +438,7 @@ func addMCPServer(
 	resourceNames := svr.GetResourceNames()
 
 	err := mcpProxy.AddMCPServerFromOpenAPISpec(
-		svr.Name, conf.resourceVersion, conf.openapiFileData,
+		svr.Name, svr.Description, conf.resourceVersion, conf.openapiFileData,
 		resourceNames, svr.GetToolNameMap(), svr.GetProtocolType(), svr.RawResponseEnabled,
 	)
 	if err != nil {

@@ -21,6 +21,7 @@ package proxy
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -41,6 +42,7 @@ type MCPServer struct {
 	StreamableHTTPHandler *mcp.StreamableHTTPHandler // Streamable HTTP 协议 Handler
 	protocolType          string                     // 协议类型: sse 或 streamable_http
 	name                  string
+	description           string
 	// 生效的资源版本号
 	resourceVersionID  int
 	rawResponseEnabled bool // 是否返回原始响应，开启后直接返回 API 响应结果，不添加 request_id 等额外信息
@@ -88,6 +90,70 @@ func NewStreamableHTTPMCPServer(
 		name:                  name,
 		resourceVersionID:     resourceVersion,
 		rawResponseEnabled:    rawResponseEnabled,
+	}
+}
+
+// Match the Dashboard MCP Server description limit in ServerBasicForm.vue.
+const maxServerDescriptionChars = 2048
+
+// SetDescription prepares the description returned by subsequent handshakes.
+func (s *MCPServer) SetDescription(description string) {
+	if len(description) > maxServerDescriptionChars {
+		remaining := maxServerDescriptionChars
+		for offset := range description {
+			if remaining == 0 {
+				// Copy the prefix so the server does not retain the full string.
+				description = strings.Clone(description[:offset])
+				break
+			}
+			remaining--
+		}
+	}
+
+	s.rwLock.Lock()
+	defer s.rwLock.Unlock()
+	s.description = description
+}
+
+// go-sdk v1.4.1 has no description field on mcp.Implementation. The embedded
+// SDK types rely on default JSON encoding. A MarshalJSON method on either
+// embedded type may override the extra fields through method promotion.
+//
+// TODO: When upgrading to an SDK with Implementation.Description, use the
+// native field on a per-handshake copy of ServerInfo. Setting it only at server
+// creation would miss description updates, and mutating the shared SDK value
+// would race with handshakes. Keep the SSE and Streamable HTTP regression tests.
+type serverInfoWithDescription struct {
+	*mcp.Implementation
+	Description string `json:"description"`
+}
+
+// withServerDescription returns a wrapper implementing mcp.Result for a
+// nonempty description. Outer middleware must handle that wrapper through the
+// interface instead of assuming a *mcp.InitializeResult.
+func (s *MCPServer) withServerDescription(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		result, err := next(ctx, method, req)
+		initResult, ok := result.(*mcp.InitializeResult)
+		if err != nil || !ok {
+			return result, err
+		}
+		s.rwLock.RLock()
+		description := s.description
+		s.rwLock.RUnlock()
+		if description == "" {
+			return result, nil
+		}
+		return &struct {
+			*mcp.InitializeResult
+			ServerInfo serverInfoWithDescription `json:"serverInfo"`
+		}{
+			InitializeResult: initResult,
+			ServerInfo: serverInfoWithDescription{
+				Implementation: initResult.ServerInfo,
+				Description:    description,
+			},
+		}, nil
 	}
 }
 

@@ -222,6 +222,9 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 			)
 		}
 
+		mcpServer.SetDescription(config.Description)
+		server.AddReceivingMiddleware(mcpServer.withServerDescription)
+
 		// register tool
 		for _, toolConfig := range config.Tools {
 			toolHandler := genToolHandler(toolConfig, config.Name, mcpServer.RawResponseEnabled)
@@ -235,7 +238,7 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 // AddMCPServerFromOpenAPISpec nolint:gofmt
 // operationIDList: 需要注册的 operationID 列表（即纯资源名列表）
 // toolNameMap: 资源名到工具名的映射，如果为 nil 则使用资源名作为工具名
-func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name string,
+func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name, description string,
 	resourceVersionID int, openAPISpec *openapi3.T, operationIDList []string,
 	toolNameMap map[string]string, protocolType string, rawResponseEnabled bool,
 ) error {
@@ -245,6 +248,7 @@ func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name string,
 	}
 	mcpServerConfig := &MCPServerConfig{
 		Name:               name,
+		Description:        description,
 		Tools:              OpenapiToMcpToolConfig(openAPISpec, operationIDMap, toolNameMap),
 		ResourceVersionID:  resourceVersionID,
 		ProtocolType:       protocolType,
