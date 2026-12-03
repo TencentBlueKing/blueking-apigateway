@@ -21,7 +21,7 @@ import json
 import re
 from contextlib import ExitStack
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Collection, cast
+from typing import TYPE_CHECKING, Collection
 
 from django.conf import settings
 from opentelemetry.instrumentation import dbapi
@@ -32,8 +32,6 @@ from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.trace import Span, Status, StatusCode, format_trace_id
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from requests import PreparedRequest, Response
 
 
@@ -192,17 +190,16 @@ class BKAppInstrumentor(BaseInstrumentor):
                 import pymysql  # noqa: PLC0415
 
                 # DB-API instrumentation takes the module that owns the connect function.
-                connect_module = cast("Callable[..., Any]", pymysql)
                 original_connect = pymysql.connect
                 dbapi.wrap_connect(
                     __name__,
-                    connect_module,
+                    pymysql,  # ty: ignore[invalid-argument-type]
                     "connect",
                     "mysql",
                     {"database": "db", "port": "port", "host": "host", "user": "user"},
                 )
                 if pymysql.connect is not original_connect:
-                    cleanup.callback(dbapi.unwrap_connect, connect_module, "connect")
+                    cleanup.callback(dbapi.unwrap_connect, pymysql, "connect")
 
             self._cleanup = cleanup.pop_all()
 
