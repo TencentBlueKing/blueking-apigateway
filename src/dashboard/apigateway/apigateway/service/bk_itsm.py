@@ -48,7 +48,7 @@ class ItsmPermissionApplyHelper:
     """
 
     @staticmethod
-    def build_ticket_url(ticket_id: str | None) -> str:
+    def build_ticket_url(ticket_id: str) -> str:
         ticket_id = str(ticket_id or "").strip()
         if not ticket_id:
             return ""
@@ -120,7 +120,7 @@ class ItsmPermissionApplyHelper:
         apply_resource_names: List[str],
         applied_by: str = "",
         apply_record_id: int = 0,
-        apply_reason: str | None = "",
+        apply_reason: str = "",
         approvers: Optional[List[str]] = None,
         callback_token: str = "",
     ) -> Dict[str, Any]:
