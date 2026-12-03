@@ -1,0 +1,22 @@
+meta {
+  name: redirect
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/redirect
+  body: none
+  auth: none
+}
+
+settings {
+  followRedirects: false
+}
+
+tests {
+  test("the gateway sends the configured redirect", () => {
+    expect(res.getStatus()).to.equal(307);
+    expect(res.getHeader("location")).to.equal("/api/plugin-e2e/prod/rewrite-query");
+  });
+}

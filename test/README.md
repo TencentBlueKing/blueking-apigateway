@@ -86,9 +86,39 @@ docker run --rm apigateway_test:latest
 bru run . -r --env-file environments/e2e.bru
 ```
 
+## 可配置插件 E2E
+
+`sync/run.sh` 使用 apigw-manager 5.x 导入并发布 `plugin-e2e` 测试网关。
+用例通过 APISIX 调用发布后的资源，使用集群内的 `httpbin` 回显上游请求。
+
+| 插件 | 数据面断言 |
+| --- | --- |
+| `api-breaker` | 上游返回 500 后，下一次请求收到配置的熔断状态码、响应体和响应头 |
+| `request-validation` | 合法请求到达上游，非法 JSON 字段和缺少必填请求头各自触发配置的拒绝响应 |
+| `fault-injection` | 命中条件时返回注入的故障响应，未命中时请求到达上游 |
+| `response-rewrite` | 改写上游状态码和响应体，设置新响应头并移除指定上游响应头 |
+| `redirect` | 返回配置的 307 和 Location |
+| `bk-request-body-limit` | 16 字节请求到达上游，17 字节请求得到网关的 413 错误 |
+| `proxy-cache` | 首次请求 MISS，第二次请求 HIT 并复用首次上游响应 |
+| `bk-traffic-label` | 只有命中条件的请求向上游发送染色请求头 |
+| `uri-blocker` | 大小写不敏感地拦截匹配的 URI，放行同一路由上的其他 URI |
+| `bk-query-string-rewrite` | 增加、覆盖、删除 Query 参数，并保留调用方已有的 add 同名参数 |
+| `bk-resource-user-rate-limit` | 已认证用户获得首次配额，再次请求被拒绝，同一用户在另一资源上仍有独立配额 |
+
+确保 Dashboard 已初始化这些插件类型，APISIX 已启用对应插件、配置了代理缓存区和限流依赖。
+准备好私有 Bruno 环境文件中的 `scheme`、`host` 和有效的用户 `access_token`。
+确认发布到数据面后，在 `test/cases` 下用 Bruno CLI 4.3.0 执行：
+
+```bash
+bru run apisix/08-plugins/024-configured-plugins --disable-cookies --bail \
+  --env-file /path/to/e2e-private.bru
+```
+
+按目录顺序串行运行，请求应落到同一个 APISIX 实例，熔断和代理缓存状态由实例维护。
+同一用户连续跑多轮时，间隔至少 10 秒以便限流窗口重置。
+
 ## 规范
 
 - 默认：不勾选任何认证方式，并且不需要校验应用权限
 - 一个case只测试一项内容
 - 测试目录和文件名以`-`分隔，避免用空格
-

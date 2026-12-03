@@ -1,0 +1,23 @@
+meta {
+  name: cache-hit
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/cache?run={{cacheRun}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-E2E-Cache: second
+}
+
+tests {
+  test("the same cache key serves the first upstream response", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("apisix-cache-status")).to.equal("HIT");
+    expect(res.getBody().headers["X-E2E-Cache"]).to.equal("first");
+  });
+}
