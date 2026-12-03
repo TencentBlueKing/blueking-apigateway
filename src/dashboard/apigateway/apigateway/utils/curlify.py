@@ -42,8 +42,8 @@ class WrappedRequest:
     ):
         self.__request = request
 
-        values = (request.headers if isinstance(headers, _Unset) else headers) or {}
-        keys = values.keys() if isinstance(header_keys, _Unset) else header_keys or ()
+        values = (request.headers if headers is UNSET else headers) or {}
+        keys = values.keys() if header_keys is UNSET else header_keys or ()
         self.headers = CaseInsensitiveDict({key: values.get(key) for key in keys})
 
     def __getattr__(self, name):
