@@ -3051,5 +3051,8 @@
   "安装指定版本": "Install a specific version",
   "默认装到当前线上版本": "Installs the current live version by default",
   "指定版本和安装目录": "Specify the version and install directory",
-  "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内": "Only letters, digits, spaces and -_() are allowed, starting with a letter or digit, up to 64 characters"
+  "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内": "Only letters, digits, spaces and -_() are allowed, starting with a letter or digit, up to 64 characters",
+  "代码仓库授权状态检测失败": "Failed to check repo authorization status",
+  "重新检测": "Recheck",
+  "获取代码仓库授权地址失败，请稍后重试": "Failed to get repo authorization URL, please try again later"
 }

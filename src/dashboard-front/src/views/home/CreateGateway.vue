@@ -261,8 +261,16 @@
           >
             <template #title>
               <div class="flex items-center justify-between">
-                <span>{{ t('代码仓库未授权') }}</span>
+                <span>{{ isRepoAuthError ? t('代码仓库授权状态检测失败') : t('代码仓库未授权') }}</span>
                 <span
+                  v-if="isRepoAuthError"
+                  class="color-#3A84FF cursor-pointer"
+                  @click="handleRetryAuthCheck"
+                >
+                  {{ t('重新检测') }}
+                </span>
+                <span
+                  v-else
                   class="color-#3A84FF cursor-pointer"
                   @click="handleGoToAuth"
                 >
@@ -491,6 +499,9 @@ import aiIcon from '@/images/ai.png';
 import programmableIcon from '@/images/programmable.png';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
+// 代码仓库授权状态：idle=未检测，authorized=已授权，unauthorized=未授权，error=检测失败
+type RepoAuthStatus = 'idle' | 'authorized' | 'unauthorized' | 'error';
+
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -517,14 +528,18 @@ const gatewayKindLabelMap: Record<number, string> = {
   2: 'AI 网关发布流程',
 };
 const gatewayKindLabel = computed(() => t(gatewayKindLabelMap[formData.value.kind] ?? '普通网关发布流程'));
+const AUTH_POLLING_INTERVAL = 3000;
 const submitLoading = ref(false);
 const isShowMemberError = ref(false);
-const repositoryUrl = ref('');
-// 代码仓库授权状态：null=未检测，true=已授权，false=未授权
-const isRepoAuthorized = ref<boolean | null>(null);
-const authUrl = ref('');
-// 授权状态轮询定时器
-let authPollingTimer: ReturnType<typeof setInterval> | null = null;
+const repositoryUrl = shallowRef('');
+const repoAuthStatus = shallowRef<RepoAuthStatus>('idle');
+const authUrl = shallowRef('');
+// 授权状态串行轮询定时器与请求代际控制
+let authPollingTimer: ReturnType<typeof setTimeout> | null = null;
+let authPollingVersion = 0;
+let authRequestVersion = 0;
+let pendingAuthCheck: Promise<RepoAuthStatus | null> | null = null;
+let isUnmounted = false;
 
 const defaultFormData = ref(cloneDeep(formData.value));
 
@@ -644,11 +659,21 @@ const languageList = [
   },
 ];
 
-const isShowRepoAuthAlert = computed(() => isRepoAuthorized.value === false);
-
 const isEdit = computed(() => {
   return !!formData.value?.id;
 });
+
+// 仅 TE 版新建可编程网关需要检查代码仓库授权状态
+const isTeProgrammableCreate = computed(
+  () => envStore.env.EDITION === 'te' && formData.value.kind === 1 && !isEdit.value,
+);
+
+const isShowRepoAuthAlert = computed(
+  () => isTeProgrammableCreate.value
+    && (repoAuthStatus.value === 'unauthorized' || repoAuthStatus.value === 'error'),
+);
+
+const isRepoAuthError = computed(() => repoAuthStatus.value === 'error');
 
 const nameInputPlaceholder = computed(() =>
   formData.value.kind !== 1
@@ -808,27 +833,83 @@ onMounted(() => {
   }
 });
 
-// 检查代码仓库授权状态
-const checkAuthorization = async () => {
-  if (envStore.env.EDITION !== 'te' || formData.value.kind !== 1) return;
-  try {
-    const res = await checkRepoAuthorization();
-    isRepoAuthorized.value = res?.authorized ?? false;
-    authUrl.value = res?.address ?? '';
-  }
-  catch {
-    isRepoAuthorized.value = false;
+// 清除授权状态轮询（递增轮询代际，使在途轮询回调不再继续调度）
+const clearAuthPolling = () => {
+  authPollingVersion += 1;
+  if (authPollingTimer !== null) {
+    clearTimeout(authPollingTimer);
+    authPollingTimer = null;
   }
 };
 
+// 重置仓库授权状态并使在途检测请求失效
+const resetRepoAuthorization = () => {
+  clearAuthPolling();
+  authRequestVersion += 1;
+  pendingAuthCheck = null;
+  repoAuthStatus.value = 'idle';
+  authUrl.value = '';
+};
+
+// 检查代码仓库授权状态（同一周期内复用在途请求，过期响应不回写）
+const checkAuthorization = (): Promise<RepoAuthStatus | null> => {
+  if (isUnmounted || !isTeProgrammableCreate.value) {
+    return Promise.resolve(null);
+  }
+  if (pendingAuthCheck) {
+    return pendingAuthCheck;
+  }
+
+  const requestVersion = authRequestVersion;
+  const request = checkRepoAuthorization()
+    .then<RepoAuthStatus | null>((res) => {
+      if (isUnmounted || requestVersion !== authRequestVersion || !isTeProgrammableCreate.value) {
+        return null;
+      }
+      const authorized = res?.authorized ?? false;
+      const status: RepoAuthStatus = authorized ? 'authorized' : 'unauthorized';
+      repoAuthStatus.value = status;
+      authUrl.value = res?.address ?? '';
+      if (authorized) {
+        clearAuthPolling();
+      }
+      return status;
+    })
+    .catch<RepoAuthStatus | null>(() => {
+      if (isUnmounted || requestVersion !== authRequestVersion || !isTeProgrammableCreate.value) {
+        return null;
+      }
+      repoAuthStatus.value = 'error';
+      return 'error';
+    })
+    .finally(() => {
+      if (pendingAuthCheck === request) {
+        pendingAuthCheck = null;
+      }
+    });
+
+  pendingAuthCheck = request;
+  return request;
+};
+
 const setRepositoryAddress = () => {
-  if (envStore.env.EDITION === 'te' && formData.value.kind === 1) {
-    formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', formData.value.name);
-    // 代码仓库地址变更后清除旧轮询并重新检测授权状态
-    clearAuthPolling();
-    if (formData.value.name) {
-      checkAuthorization();
-    }
+  // 离开 TE 可编程网关新建态（含切换为普通/AI 网关或进入编辑态）时停止轮询并重置授权状态
+  if (!isTeProgrammableCreate.value) {
+    resetRepoAuthorization();
+    return;
+  }
+
+  const gatewayName = formData.value.name.trim();
+  formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', gatewayName);
+
+  if (!gatewayName) {
+    resetRepoAuthorization();
+    return;
+  }
+
+  // 仓库授权属于当前用户维度，与具体网关名无关：仅在尚未检测时发起请求，避免逐字符输入重复请求
+  if (repoAuthStatus.value === 'idle') {
+    void checkAuthorization();
   }
 };
 
@@ -845,38 +926,72 @@ const handleMemberChange = (members: string[]) => {
 
 const getUrlPrefix = async () => {
   const res = await getEnvVars();
-  repositoryUrl.value = res.BK_PAAS_APP_REPO_URL_TMPL;
-};
-
-if (envStore.env.EDITION === 'te') {
-  getUrlPrefix();
-}
-
-// 清除授权状态轮询
-const clearAuthPolling = () => {
-  if (authPollingTimer !== null) {
-    clearInterval(authPollingTimer);
-    authPollingTimer = null;
+  if (isUnmounted) return;
+  repositoryUrl.value = res?.BK_PAAS_APP_REPO_URL_TMPL ?? '';
+  if (isTeProgrammableCreate.value) {
+    formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', formData.value.name.trim());
   }
 };
 
-// 启动授权状态轮询
+if (envStore.env.EDITION === 'te') {
+  void getUrlPrefix();
+}
+
+// 启动授权状态串行轮询，待上次请求完成后再调度下一次，避免慢请求重叠
 const startAuthPolling = () => {
   clearAuthPolling();
-  authPollingTimer = setInterval(async () => {
-    await checkAuthorization();
-    // 已授权则停止轮询
-    if (isRepoAuthorized.value) {
-      clearAuthPolling();
-    }
-  }, 3000);
+  if (isUnmounted || !isTeProgrammableCreate.value) {
+    return;
+  }
+
+  const pollingVersion = authPollingVersion;
+  const scheduleNext = () => {
+    authPollingTimer = setTimeout(async () => {
+      authPollingTimer = null;
+      if (isUnmounted || pollingVersion !== authPollingVersion || !isTeProgrammableCreate.value) {
+        return;
+      }
+      const authStatus = await checkAuthorization();
+      if (
+        isUnmounted
+        || pollingVersion !== authPollingVersion
+        || !isTeProgrammableCreate.value
+        || authStatus === 'authorized'
+      ) {
+        return;
+      }
+      scheduleNext();
+    }, AUTH_POLLING_INTERVAL);
+  };
+
+  scheduleNext();
 };
 
-// 跳转到代码仓库授权页面
-const handleGoToAuth = () => {
+// 重新检测代码仓库授权状态
+const handleRetryAuthCheck = () => {
+  void checkAuthorization();
+};
+
+// 跳转到代码仓库授权页面；授权地址缺失时重新检测并在仍无地址时提示错误
+const handleGoToAuth = async () => {
   if (authUrl.value) {
     startAuthPolling();
     window.open(authUrl.value);
+    return;
+  }
+
+  const authStatus = await checkAuthorization();
+  if (authStatus === 'unauthorized') {
+    if (authUrl.value) {
+      startAuthPolling();
+      window.open(authUrl.value);
+    }
+    else {
+      Message({
+        message: t('获取代码仓库授权地址失败，请稍后重试'),
+        theme: 'error',
+      });
+    }
   }
 };
 
@@ -890,6 +1005,10 @@ const handleTenantModeChange = (tenant_mode: string) => {
 };
 
 const handleConfirmCreate = async () => {
+  if (submitLoading.value) {
+    return;
+  }
+
   try {
     await formRef.value?.validate();
 
@@ -901,23 +1020,32 @@ const handleConfirmCreate = async () => {
       return;
     }
 
-    // 可编程网关在 te 版中需要检测代码仓库授权状态
-    if (formData.value.kind === 1 && envStore.env.EDITION === 'te' && !isEdit.value && isRepoAuthorized.value === false) {
-      usePopInfoBox({
-        isShow: true,
-        type: 'warning',
-        title: t('代码仓库未授权'),
-        subTitle: t('请先完成代码仓库授权后再提交'),
-        confirmText: t('去授权'),
-        cancelText: t('取消'),
-        onConfirm: () => {
-          handleGoToAuth();
-        },
-        onCancel: () => {
-          clearAuthPolling();
-        },
-      });
-      return;
+    // 可编程网关在 te 版中提交前确保代码仓库已授权（复用在途检测，避免检测中/失败/外部已授权导致状态滞后）
+    if (isTeProgrammableCreate.value && repoAuthStatus.value !== 'authorized') {
+      submitLoading.value = true;
+      const authStatus = await checkAuthorization();
+
+      if (authStatus === 'unauthorized') {
+        usePopInfoBox({
+          isShow: true,
+          type: 'warning',
+          title: t('代码仓库未授权'),
+          subTitle: t('请先完成代码仓库授权后再提交'),
+          confirmText: t('去授权'),
+          cancelText: t('取消'),
+          onConfirm: () => {
+            void handleGoToAuth();
+          },
+          onCancel: () => {
+            clearAuthPolling();
+          },
+        });
+        return;
+      }
+
+      if (authStatus !== 'authorized') {
+        return;
+      }
     }
 
     submitLoading.value = true;
@@ -993,7 +1121,7 @@ const handleConfirmCreate = async () => {
 };
 
 const reset = () => {
-  clearAuthPolling();
+  resetRepoAuthorization();
   formRef?.value?.clearValidate();
   formData.value = cloneDeep(defaultFormData.value);
   isShowMemberError.value = false;
@@ -1004,9 +1132,10 @@ const handleCancel = () => {
   router.back();
 };
 
-// 未取消就离开页面时也要停止授权状态轮询
+// 未取消就离开页面时也要停止授权状态轮询并丢弃在途结果
 onBeforeUnmount(() => {
-  clearAuthPolling();
+  isUnmounted = true;
+  resetRepoAuthorization();
 });
 
 </script>
