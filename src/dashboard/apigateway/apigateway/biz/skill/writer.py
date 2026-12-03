@@ -33,7 +33,7 @@ from .declaration import parse_version
 if TYPE_CHECKING:
     from apigateway.core.models import Gateway
 
-    from .declaration import SkillDeclaration
+    from .declaration import SkillBasicInfo, SkillDeclaration
 
 
 class SkillVersionExistsError(Exception):
@@ -122,14 +122,8 @@ class SavedSkillVersion:
 class SkillVersionContent:
     """一个版本要写库的内容：声明型取声明和渲染出的正文，目录型取 skill.yaml 和目录里的文件（编排为空、没有关联资源）"""
 
-    name: str
-    display_name: str
-    display_name_en: Optional[str]
-    description: str
-    # 规范化后的标签名，见 normalize_tag_name
-    tags: List[str]
-    version: str
-    changelog: Dict[str, Any]
+    # 基本信息、版本号和 changelog；声明型就是声明本身
+    basic_info: SkillBasicInfo
     orchestration: Dict[str, Any]
     # 包内相对路径 -> 文本内容，SKILL.md 是正文（含一级标题，不含 frontmatter）
     artifact: Dict[str, str]
@@ -150,13 +144,7 @@ def save_skill_version(
     例如：首次写入 1.0.0 -> created 为真，artifact 只有 SKILL.md，关联资源按步骤顺序去重
     """
     content = SkillVersionContent(
-        name=declaration.name,
-        display_name=declaration.display_name,
-        display_name_en=declaration.display_name_en,
-        description=declaration.description,
-        tags=declaration.normalized_tags,
-        version=declaration.version,
-        changelog=declaration.changelog_data(),
+        basic_info=declaration,
         orchestration=declaration.orchestration_data(),
         artifact={SKILL_FILE_NAME: body},
         relations=_get_relation_pairs(declaration),
@@ -185,39 +173,41 @@ def save_skill_version_content(
         再写入 1.1.0 -> 新增版本行并设为当前版本，download_count 等统计不变，data_before 是 1.0.0 时的 metadata
         overwrite_existing 为真时再写入 1.1.0 -> 版本行和 created_time 不变
     """
+    info = content.basic_info
     # 锁住 metadata 行，同一 Skill 的写入在这里串行，版本规则的结论在事务内不会变
     metadata = (
-        SkillMetadata.objects.select_for_update().filter(type=skill_type, gateway=gateway, name=content.name).first()
+        SkillMetadata.objects.select_for_update().filter(type=skill_type, gateway=gateway, name=info.name).first()
     )
     created = metadata is None
     data_before = {} if metadata is None else get_skill_audit_data(metadata)
     existing_version: Optional[SkillVersion] = None
     if metadata is None:
-        metadata = SkillMetadata(type=skill_type, gateway=gateway, name=content.name, created_by=operator)
+        metadata = SkillMetadata(type=skill_type, gateway=gateway, name=info.name, created_by=operator)
     elif skill_type == SkillTypeEnum.GATEWAY.value:
         if metadata.status == SkillStatusEnum.ARCHIVED.value:
             raise SkillArchivedError(_("Skill {name} 已归档，请先恢复").format(name=metadata.name))
-        existing_version = check_gateway_version(metadata, content.version, overwrite_existing)
+        existing_version = check_gateway_version(metadata, info.version, overwrite_existing)
     else:
-        existing_version = check_version(metadata, content.version, overwrite_existing)
+        existing_version = check_version(metadata, info.version, overwrite_existing)
 
-    metadata.display_name = content.display_name
-    metadata.display_name_en = content.display_name_en
-    metadata.description = content.description
+    metadata.display_name = info.display_name
+    metadata.display_name_en = info.display_name_en
+    metadata.description = info.description
     metadata.updated_by = operator
     if created:
         metadata.save()
     else:
         metadata.save(update_fields=["display_name", "display_name_en", "description", "updated_by", "updated_time"])
-    metadata.tags.set(get_or_create_tags(content.tags))
+    metadata.tags.set(get_or_create_tags(info.normalized_tags))
 
     _save_config(metadata, content.orchestration, operator)
 
+    changelog = info.changelog_data()
     if existing_version is None:
         version = SkillVersion.objects.create(
             metadata=metadata,
-            version=content.version,
-            changelog=content.changelog,
+            version=info.version,
+            changelog=changelog,
             orchestration=content.orchestration,
             artifact=content.artifact,
             created_by=operator,
@@ -225,7 +215,7 @@ def save_skill_version_content(
         )
     else:
         version = existing_version
-        version.changelog = content.changelog
+        version.changelog = changelog
         version.orchestration = content.orchestration
         version.artifact = content.artifact
         version.updated_by = operator

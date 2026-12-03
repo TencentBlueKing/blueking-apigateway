@@ -43,7 +43,7 @@ from apigateway.apps.permission.models import AppGatewayPermission, AppResourceP
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.released_resource import ReleasedResourceData
-from apigateway.biz.skill import SKILL_DECLARATION_CHECK_MAX_SIZE
+from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
 from apigateway.tests.utils.testing import get_response_json
@@ -2408,7 +2408,7 @@ class TestSkillDeclarationCheckApi:
 
         assert resp.status_code == 200
         result = resp.json()["data"]
-        assert result["warnings"] == []
+        assert set(result) == {"errors"}
         assert [(item["file"], item["field"]) for item in result["errors"]] == [
             ("declaration.yaml", "version"),
             ("declaration.yaml", "orchestration.steps[0].if"),
@@ -2427,7 +2427,7 @@ class TestSkillDeclarationCheckApi:
         resp = self._post(request_view, {"declaration": text})
 
         assert resp.status_code == 200
-        assert resp.json()["data"] == {"errors": [], "warnings": []}
+        assert resp.json()["data"] == {"errors": []}
 
     def test_yaml_error(self, request_view):
         resp = self._post(request_view, {"declaration": "name: a\n  b: [1\n"})
@@ -2445,7 +2445,7 @@ class TestSkillDeclarationCheckApi:
             {},
             {"declaration": ""},
             {"declaration": ["name: a"]},
-            {"declaration": "a" * (SKILL_DECLARATION_CHECK_MAX_SIZE + 1)},
+            {"declaration": "a" * (SKILL_PACKAGE_MAX_SIZE + 1)},
         ],
         ids=["missing", "blank", "list", "too-long"],
     )

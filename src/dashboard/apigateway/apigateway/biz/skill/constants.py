@@ -44,21 +44,14 @@ SKILL_DECLARATIONS_DIR = SKILL_DATA_DIR / "declarations"
 SKILL_REFERENCES_DIR = SKILL_DATA_DIR / SKILL_REFERENCES_PATH
 SKILL_BODY_TEMPLATE_NAME = "SKILL.md.j2"
 
-# 目录型内置 Skill：bundles/<name>/ 下是 skill.yaml 清单和原样进包的文件
+# 目录型内置 Skill：bundles/<name>/ 下是 skill.yaml（基本信息）和原样进包的文件
 SKILL_BUNDLES_DIR = SKILL_DATA_DIR / "bundles"
 SKILL_BUNDLE_MANIFEST_FILE_NAME = "skill.yaml"
-# 清单 include 的源路径相对这个目录（apigateway/apigateway/），只能取 SKILL_BUNDLE_INCLUDE_ROOTS 下的文件
-SKILL_SOURCE_ROOT = Path(settings.BASE_DIR)
-SKILL_BUNDLE_INCLUDE_ROOTS = ("data/skill",)
-# 目录型 Skill 包里这个目录下的文件，下载时同 references 一样填占位符
-SKILL_ASSETS_REFERENCES_PATH = "assets/references"
 
 # 上传的 zip 包大小上限，单位字节
 SKILL_PACKAGE_MAX_SIZE = 2 * 1024 * 1024
 # 上传的 zip 包条目数上限，目录也算一条
 SKILL_PACKAGE_MAX_ENTRIES = 1000
-# 开放接口轻校验的声明 YAML 长度上限，单位字符
-SKILL_DECLARATION_CHECK_MAX_SIZE = 256 * 1024
 
 # 网关 Skill 管理页下载的包带 declaration.yaml，包名加这个后缀
 SKILL_DECLARATION_PACKAGE_SUFFIX = "-with-declaration"

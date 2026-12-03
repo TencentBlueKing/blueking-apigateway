@@ -4539,18 +4539,6 @@ paths:
                               description: 字段路径，如 orchestration.steps[1].uses；不对应字段时为 null
                             message:
                               type: string
-                      warnings:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            file:
-                              type: string
-                            field:
-                              type: string
-                              nullable: true
-                            message:
-                              type: string
           description: ''
       requestBody:
         content:
@@ -4562,7 +4550,7 @@ paths:
               properties:
                 declaration:
                   type: string
-                  description: declaration.yaml 的原文，不超过 262144 个字符
+                  description: declaration.yaml 的原文，不超过 2097152 个字符
         required: true
         description: ''
       x-bk-apigateway-resource:

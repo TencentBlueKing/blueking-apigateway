@@ -26,10 +26,10 @@ the light check, with no gateway, resource or version checks and no database rea
 | `validator.py` | cross-checks between the orchestration and resource definitions |
 | `renderer.py` | template context and the per-step OpenAPI snippet |
 | `frontmatter.py` | SKILL.md frontmatter rendering for download packages |
-| `bundle.py` | directory-type built-in Skill: `skill.yaml` manifest, `include`, collected files, file checks |
+| `bundle.py` | directory-type built-in Skill: `skill.yaml` basic info, collected files, file checks |
 | `writer.py` | one transactional publish: metadata, tags, config, version, relations; version rules for both Skill types |
 | `syncer.py` | built-in injection: `sync_platform_declarations` and `sync_platform_bundles`, one status per Skill |
-| `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files (placeholders filled under `assets/references/`), filled `references/` for versions with `steps`; optionally a `declaration.yaml` regenerated from the database |
+| `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files as stored, filled `references/`; optionally a `declaration.yaml` regenerated from the database |
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
 | `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, form overlay, gateway-only `uses`; `check_declaration_yaml` for the light check |
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
@@ -51,10 +51,10 @@ the light check, with no gateway, resource or version checks and no database rea
   agent reads resource definitions through bk-cli, the Context MCP or a resource
   version export, self-checks against them, calls the light check only through
   bk-cli (the Context MCP has no such tool), and packages only `declaration.yaml`;
-  upload precheck is authoritative. Its `skill.yaml` includes `references/`; do not
-  copy them into the bundle. `SKILL.md` is not placeholder-filled, so its Context
-  MCP client config tells the agent to build the URL from the gateway URL template
-  in the included `how-to-call-apis.md`.
+  upload precheck is authoritative. Its download package gets the filled
+  `references/` like every Skill; do not copy them into the bundle. `SKILL.md` is
+  not placeholder-filled, so its Context MCP client config tells the agent to build
+  the URL from the gateway URL template in `references/how-to-call-apis.md`.
   Bump the bundle `version` when a guidance change should reach installed creators as a new version;
   otherwise the next deploy overwrites the current version.
 
@@ -75,12 +75,15 @@ together with the code.
 ## Constraints
 
 - A directory-type built-in Skill has no orchestration and no relations; its
-  detail `apis` is `[]` and it gets no general `references/`. `skill.yaml`
-  follows the declaration rules for basic info, `version` and `changelog`;
-  `include` sources must stay under `constants.SKILL_BUNDLE_INCLUDE_ROOTS`
-  (also after resolving symlinks). Only UTF-8 text is packaged; `SKILL.md` has
-  no frontmatter and starts with an H1. When an included file changes without a
-  version bump, injection overwrites the current version like a declaration.
+  detail `apis` is `[]`. `skill.yaml` is `declaration.SkillBasicInfo`: basic
+  info, `version` and `changelog` with the declaration rules, nothing else; a
+  sub-directory without it is not a bundle. Every other file in the directory is
+  stored as is and must be UTF-8 text; do not put `references/` in a bundle, the
+  download adds it. `SKILL.md` has no frontmatter and starts with an H1. These
+  are repository files: the loader checks only these rules, and an unexpected
+  error skips that Skill through the syncer's per-Skill exception handling. When
+  a file changes without a version bump, injection overwrites the current version
+  like a declaration.
 - Built-in injection must not break deployment: one bad declaration only affects
   its own result, and the command exits 0. Missing resources skip the declaration
   until the next deploy; do not partially write it. A resource is unavailable

@@ -4026,43 +4026,8 @@ msgstr "missing {file}"
 
 #: apigateway/biz/skill/bundle.py
 #, python-brace-format
-msgid "{file} 不是 UTF-8 文本"
-msgstr "{file} is not UTF-8 text"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
 msgid "目录名 {dir_name} 与 skill.yaml 的 name {name} 不一致"
 msgstr "directory name {dir_name} does not match the name {name} in skill.yaml"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{prefix}：包内路径不合法，不能是绝对路径或包含 .."
-msgstr "{prefix}: invalid package path, it must not be absolute or contain .."
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{prefix}：源路径 {source} 不存在"
-msgstr "{prefix}: source path {source} does not exist"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{path}：不能是符号链接"
-msgstr "{path}: must not be a symbolic link"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{path}：包内路径重复"
-msgstr "{path}: duplicate package path"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{path}：不是 UTF-8 文本"
-msgstr "{path}: not UTF-8 text"
-
-#: apigateway/biz/skill/bundle.py
-#, python-brace-format
-msgid "{prefix}：源路径 {source} 不在 {roots} 下"
-msgstr "{prefix}: source path {source} is not under {roots}"
 
 #: apigateway/biz/skill/bundle.py
 #, python-brace-format

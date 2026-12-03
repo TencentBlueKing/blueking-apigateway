@@ -29,7 +29,7 @@ from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata
 
 from .bundle import SkillBundleError, load_skill_bundle
-from .constants import SkillSyncStatusEnum
+from .constants import SKILL_BUNDLE_MANIFEST_FILE_NAME, SkillSyncStatusEnum
 from .declaration import SkillDeclaration, SkillDeclarationError, parse_declaration
 from .renderer import render_skill_body
 from .resource_loader import ReleasedResourceProvider
@@ -104,13 +104,11 @@ def sync_platform_declaration(
 def sync_platform_bundles(
     bundles_dir: Path, name: Optional[str] = None, dry_run: bool = False
 ) -> List[SkillSyncResult]:
-    """逐个处理 bundles_dir 下的目录型 Skill；name 按目录名只处理一个
+    """逐个处理 bundles_dir 下带 skill.yaml 的子目录；name 按目录名只处理一个
 
     例如：sync_platform_skill_bundles 命令部署时调用，bundles/ 下只有 bk-apigateway-skill-creator -> 返回 1 条结果
     """
-    if not Path(bundles_dir).is_dir():
-        return []
-    paths = sorted(path for path in Path(bundles_dir).iterdir() if path.is_dir() and not path.name.startswith("."))
+    paths = sorted(path.parent for path in Path(bundles_dir).glob(f"*/{SKILL_BUNDLE_MANIFEST_FILE_NAME}"))
     if name:
         paths = [path for path in paths if path.name == name]
     return [sync_platform_bundle(path, dry_run) for path in paths]
@@ -119,7 +117,7 @@ def sync_platform_bundles(
 def sync_platform_bundle(path: Path, dry_run: bool = False) -> SkillSyncResult:
     """注入一个目录型 Skill 并返回结果；规则同 sync_platform_declaration，异常只记进本条结果
 
-    例如：include 的源文件不存在 -> status 为 skipped，reasons 列出缺的文件；
+    例如：缺少 SKILL.md -> status 为 skipped，reasons 为「缺少 SKILL.md」；
     版本号没变、文件变了 -> 覆盖当前版本，status 为 released
     """
     result = SkillSyncResult(name=path.name, status=SkillSyncStatusEnum.SKIPPED.value)
@@ -223,12 +221,11 @@ def _sync_bundle(path: Path, dry_run: bool, result: SkillSyncResult) -> None:
     例如：dry_run 为真 -> 只读取和校验，reasons 为「dry-run，未写库」
     """
     try:
-        bundle = load_skill_bundle(path)
+        content = load_skill_bundle(path)
     except SkillBundleError as err:
         result.reasons += err.errors
         return
-    manifest = bundle.manifest
-    writable, metadata = _precheck_version(manifest.name, manifest.version, result)
+    writable, metadata = _precheck_version(content.basic_info.name, content.basic_info.version, result)
     if not writable:
         return
 
@@ -237,7 +234,7 @@ def _sync_bundle(path: Path, dry_run: bool, result: SkillSyncResult) -> None:
         result.reasons.append(_("dry-run，未写库"))
         return
     saved = save_skill_version_content(
-        bundle.to_content(),
+        content,
         skill_type=SkillTypeEnum.PLATFORM.value,
         gateway=None,
         operator=settings.GATEWAY_DEFAULT_CREATOR,

@@ -41,7 +41,7 @@ from apigateway.biz.constants import BK_USERNAME_PATTERN
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
-from apigateway.biz.skill import SKILL_DECLARATION_CHECK_MAX_SIZE
+from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
 from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
@@ -875,7 +875,7 @@ class LogSearchByRequestIdOutputSLZ(serializers.Serializer):
 
 class SkillDeclarationCheckInputSLZ(serializers.Serializer):
     declaration = serializers.CharField(
-        max_length=SKILL_DECLARATION_CHECK_MAX_SIZE,
+        max_length=SKILL_PACKAGE_MAX_SIZE,
         trim_whitespace=False,
         help_text="declaration.yaml 的原文",
     )
@@ -897,7 +897,6 @@ class SkillValidationMessageOutputSLZ(serializers.Serializer):
 
 class SkillDeclarationCheckOutputSLZ(serializers.Serializer):
     errors = SkillValidationMessageOutputSLZ(many=True, read_only=True, help_text="全部错误，为空表示通过")
-    warnings = SkillValidationMessageOutputSLZ(many=True, read_only=True)
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckOutputSLZ"

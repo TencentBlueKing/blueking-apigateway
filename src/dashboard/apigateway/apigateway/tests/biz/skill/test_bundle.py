@@ -22,7 +22,7 @@ from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersionRelation
 from apigateway.biz.skill import SKILL_BUNDLES_DIR, SkillHandler, SkillSyncStatusEnum, sync_platform_bundles
 from apigateway.biz.skill.bundle import SkillBundleError, load_skill_bundle
-from apigateway.biz.skill.constants import SKILL_SOURCE_ROOT, SkillReferencePlaceholderEnum
+from apigateway.biz.skill.constants import SkillReferencePlaceholderEnum
 from apigateway.biz.skill.package import build_skill_package_files, build_skill_package_zip
 
 CREATOR_NAME = "bk-apigateway-skill-creator"
@@ -64,66 +64,31 @@ def make_bundle(bundles_dir):
 
 
 class TestLoadSkillBundle:
-    def test_files_and_include(self, make_bundle):
+    def test_files(self, make_bundle):
         directory = make_bundle(
-            {
-                "include": {
-                    "assets/templates/SKILL.md.j2": "data/skill/templates/SKILL.md.j2",
-                    "assets/references": "data/skill/references",
-                }
-            },
-            {"SKILL.md": "# 示例\n", "scripts/run.py": "print(1)\n", "scripts/__pycache__/run.cpython-314.pyc": b"\0"},
+            files={"SKILL.md": "# 示例\n", "scripts/run.py": "print(1)\n", "assets/skill.yaml": "nested: true\n"},
         )
 
-        bundle = load_skill_bundle(directory)
+        content = load_skill_bundle(directory)
 
-        assert list(bundle.files) == sorted(bundle.files)
-        assert "skill.yaml" not in bundle.files
-        assert bundle.files["scripts/run.py"] == "print(1)\n"
-        assert not any("__pycache__" in path or path.endswith(".pyc") for path in bundle.files)
-        template = (SKILL_SOURCE_ROOT / "data/skill/templates/SKILL.md.j2").read_text(encoding="utf-8")
-        assert bundle.files["assets/templates/SKILL.md.j2"] == template
-        assert "assets/references/how-to-call-apis.md" in bundle.files
-        content = bundle.to_content()
+        assert content.artifact == {
+            "SKILL.md": "# 示例\n",
+            "assets/skill.yaml": "nested: true\n",
+            "scripts/run.py": "print(1)\n",
+        }
+        assert (content.basic_info.name, content.basic_info.version) == ("demo-bundle", "1.0.0")
         assert content.orchestration == {}
         assert content.relations == []
-        assert content.changelog == {"version": "1.0.0", "date": "2026-11-30", "content": "首个版本"}
 
     @pytest.mark.parametrize(
         "manifest, files, expected",
         [
             ({"version": "1.0"}, None, "skill.yaml: version: 版本号应为 major.minor.patch，如 1.0.0：1.0"),
             ({"orchestration": {}}, None, "skill.yaml: orchestration: 未知字段"),
+            ({"include": {"x": "data/skill/references"}}, None, "skill.yaml: include: 未知字段"),
             ({"name": "other"}, None, "目录名 demo-bundle 与 skill.yaml 的 name other 不一致"),
             ({}, {"README.md": "x"}, "缺少 SKILL.md"),
             ({}, {"SKILL.md": "---\nname: x\n---\n# 示例\n"}, "SKILL.md 第一行应为一级标题，不能带 frontmatter"),
-            ({}, {"SKILL.md": "# 示例\n", "logo.png": b"\x89PNG\xff"}, "logo.png：不是 UTF-8 文本"),
-            (
-                {"include": {"conf.py": "conf/default.py"}},
-                None,
-                "include conf.py：源路径 conf/default.py 不在 data/skill 下",
-            ),
-            (
-                {"include": {"lib": "biz/skill"}},
-                None,
-                "include lib：源路径 biz/skill 不在 data/skill 下",
-            ),
-            (
-                {"include": {"x": "data/skill/../../conf/default.py"}},
-                None,
-                "include x：源路径 data/skill/../../conf/default.py 不在 data/skill 下",
-            ),
-            ({"include": {"x": "data/skill/missing.md"}}, None, "include x：源路径 data/skill/missing.md 不存在"),
-            (
-                {"include": {"../x": "data/skill/templates"}},
-                None,
-                "include ../x：包内路径不合法，不能是绝对路径或包含 ..",
-            ),
-            (
-                {"include": {"SKILL.md": "data/skill/templates/SKILL.md.j2"}},
-                None,
-                "SKILL.md：包内路径重复",
-            ),
         ],
     )
     def test_errors(self, make_bundle, manifest, files, expected):
@@ -134,27 +99,14 @@ class TestLoadSkillBundle:
 
         assert expected in err.value.errors
 
-    def test_missing_manifest(self, bundles_dir):
-        (bundles_dir / "demo-bundle").mkdir()
-
-        with pytest.raises(SkillBundleError) as err:
-            load_skill_bundle(bundles_dir / "demo-bundle")
-
-        assert err.value.errors == ["缺少 skill.yaml"]
-
     def test_creator(self):
-        bundle = load_skill_bundle(SKILL_BUNDLES_DIR / CREATOR_NAME)
+        content = load_skill_bundle(SKILL_BUNDLES_DIR / CREATOR_NAME)
 
-        manifest = bundle.manifest
-        assert (manifest.display_name, manifest.display_name_en) == ("网关 Skill 创建助手", "APIGateway Skill Creator")
-        assert manifest.tags == ["skill-creator", "apigateway"]
-        assert set(bundle.files) == {
-            "SKILL.md",
-            "assets/declaration.yaml",
-            "assets/references/how-to-call-apis.md",
-            "assets/references/permissions.md",
-        }
-        assert len(bundle.files["SKILL.md"].splitlines()) <= 500
+        info = content.basic_info
+        assert (info.display_name, info.display_name_en) == ("网关 Skill 创建助手", "APIGateway Skill Creator")
+        assert info.normalized_tags == ["skill-creator", "apigateway"]
+        assert set(content.artifact) == {"SKILL.md", "assets/declaration.yaml"}
+        assert len(content.artifact["SKILL.md"].splitlines()) <= 500
 
 
 @pytest.mark.django_db
@@ -172,7 +124,7 @@ class TestSyncPlatformBundles:
         assert not SkillVersionRelation.objects.filter(metadata=metadata).exists()
         assert SkillHandler.build_detail_context(metadata)["apis"] == []
 
-        # include 的源文件变了、版本号没变：同版本覆盖
+        # 文件变了、版本号没变：同版本覆盖
         (directory / "scripts/run.py").write_text("v2\n", encoding="utf-8")
         [released] = sync_platform_bundles(bundles_dir)
 
@@ -199,15 +151,18 @@ class TestSyncPlatformBundles:
         assert not SkillMetadata.objects.exists()
 
     def test_invalid_bundle_skipped(self, make_bundle, bundles_dir):
-        make_bundle({"include": {"x": "data/skill/missing.md"}})
+        make_bundle(files={"README.md": "x"})
 
         [result] = sync_platform_bundles(bundles_dir)
 
         assert result.status == SkillSyncStatusEnum.SKIPPED.value
-        assert result.reasons == ["include x：源路径 data/skill/missing.md 不存在"]
+        assert result.reasons == ["缺少 SKILL.md"]
         assert not SkillMetadata.objects.exists()
 
-    def test_missing_dir(self, tmp_path):
+    def test_only_dirs_with_manifest(self, tmp_path):
+        (tmp_path / "no-manifest").mkdir()
+
+        assert sync_platform_bundles(tmp_path) == []
         assert sync_platform_bundles(tmp_path / "missing") == []
 
 
@@ -227,15 +182,15 @@ class TestCreatorPackage:
         files = dict(build_skill_package_files(creator, version))
 
         artifact = version.artifact
-        assert set(files) == set(artifact)
+        assert set(files) == {*artifact, "references/how-to-call-apis.md", "references/permissions.md"}
         assert files["SKILL.md"].startswith("---\nname: bk-apigateway-skill-creator\n")
         assert files["SKILL.md"].endswith(artifact["SKILL.md"])
         assert files["assets/declaration.yaml"] == artifact["assets/declaration.yaml"]
-        references = files["assets/references/how-to-call-apis.md"] + files["assets/references/permissions.md"]
+        references = files["references/how-to-call-apis.md"] + files["references/permissions.md"]
         for name in SkillReferencePlaceholderEnum.get_values():
             assert f"{{{{ {name} }}}}" not in references
+        assert "http://bkapi.example.com/api/{gateway_name}/<stage><path>" in references
         assert "http://paas.example.com/developer-center" in references
-        assert "{{ gateway_url_template }}" in artifact["assets/references/how-to-call-apis.md"]
 
     def test_zip_deterministic(self, creator):
         version = creator.current_version

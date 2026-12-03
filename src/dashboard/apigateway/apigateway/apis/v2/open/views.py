@@ -1189,7 +1189,7 @@ class SkillDeclarationCheckApi(generics.CreateAPIView):
 
         errors = check_declaration_yaml(slz.validated_data["declaration"])
 
-        output_slz = serializers.SkillDeclarationCheckOutputSLZ({"errors": errors, "warnings": []})
+        output_slz = serializers.SkillDeclarationCheckOutputSLZ({"errors": errors})
         return OKJsonResponse(data=output_slz.data)
 
 

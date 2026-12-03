@@ -119,10 +119,11 @@ def check_declaration_yaml(text: str, file: str = SKILL_DECLARATION_FILE_NAME) -
         version 写成 1.0、步骤多了 if -> [version 的 error, orchestration.steps[0].if 的 error]；
         缩进错误 -> [ValidationMessage("declaration.yaml", None, "YAML 解析失败：... line 3, column 5 ...")]
     """
-    data, errors = _load_declaration_data(text, file)
-    if data is None:
-        return errors
-    return _parse_declaration_data(data, file)[1]
+    try:
+        parse_declaration(text)
+    except SkillDeclarationError as err:
+        return [_to_message(item, file) for item in err.items]
+    return []
 
 
 def check_skill_package(
@@ -225,9 +226,10 @@ def _validate(
         form_fields = form.as_declaration_fields()
         data = {**data, **form_fields}
         overridden = tuple(form_fields)
-    declaration, errors = _parse_declaration_data(data, declaration_file, overridden)
-    if declaration is None:
-        result.errors += errors
+    try:
+        declaration = parse_declaration(data)
+    except SkillDeclarationError as err:
+        result.errors += [_to_message(item, declaration_file, overridden) for item in err.items]
         return result
 
     # 只能调用当前网关，且所有步骤用同一个环境
@@ -277,41 +279,21 @@ def _load_package(
             ValidationMessage(None, None, _("只导入 declaration.yaml，以下文件不导入：{files}").format(files=files))
         )
 
-    data, errors = _load_declaration_data(package.declaration, declaration_file)
-    if data is None:
-        result.errors += errors
+    try:
+        data = load_declaration_yaml(package.declaration)
+    except SkillDeclarationError as err:
+        result.errors += [_to_message(item, declaration_file) for item in err.items]
         return None
-    result.package_declaration, _errors = _parse_declaration_data(data, declaration_file)
+    try:
+        result.package_declaration = parse_declaration(data)
+    except SkillDeclarationError:
+        pass
 
     # 目录名等于声明的 name；更新时还要等于当前 Skill 的 name
     result.errors += _check_names(package, data, skill_name, declaration_file)
     if result.errors:
         return None
     return package, data
-
-
-def _load_declaration_data(text: str, file: str) -> Tuple[Optional[Dict[str, Any]], List[ValidationMessage]]:
-    """声明 YAML 文本 -> (dict, error)；不是合法 YAML、用了锚点或别名、顶层不是对象时 dict 为 None，带一条 error
-
-    例如："name: demo" -> ({"name": "demo"}, [])；"- 1" -> (None, [ValidationMessage(file, None, "声明应为键值对")])
-    """
-    try:
-        return load_declaration_yaml(text), []
-    except SkillDeclarationError as err:
-        return None, [_to_message(item, file) for item in err.items]
-
-
-def _parse_declaration_data(
-    data: Dict[str, Any], file: str, overridden: Tuple[str, ...] = ()
-) -> Tuple[Optional[SkillDeclaration], List[ValidationMessage]]:
-    """声明 dict -> (声明, error)；字段不合规时声明为 None，error 列出全部字段；被表单覆盖的顶层字段归到表单
-
-    例如：合规 -> (SkillDeclaration, [])；缺 version、tags 为空 -> (None, [version 的 error, tags 的 error])
-    """
-    try:
-        return parse_declaration(data), []
-    except SkillDeclarationError as err:
-        return None, [_to_message(item, file, overridden) for item in err.items]
 
 
 def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:

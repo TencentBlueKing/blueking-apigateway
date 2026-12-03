@@ -18,7 +18,6 @@
 
 from .constants import (
     SKILL_BUNDLES_DIR,
-    SKILL_DECLARATION_CHECK_MAX_SIZE,
     SKILL_DECLARATIONS_DIR,
     SKILL_PACKAGE_MAX_SIZE,
     SkillSyncStatusEnum,
@@ -41,7 +40,6 @@ __all__ = [
     # constant
     "DECLARATION_FILE_PATTERN",
     "SKILL_BUNDLES_DIR",
-    "SKILL_DECLARATION_CHECK_MAX_SIZE",
     "SKILL_DECLARATIONS_DIR",
     "SKILL_PACKAGE_MAX_SIZE",
     # Enum

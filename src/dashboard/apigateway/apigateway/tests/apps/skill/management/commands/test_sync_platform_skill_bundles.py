@@ -32,7 +32,7 @@ def _call(*args) -> str:
     return out.getvalue()
 
 
-def _make_bundle(bundles_dir, name, **manifest):
+def _make_bundle(bundles_dir, name, skill_md=True, **manifest):
     directory = bundles_dir / name
     directory.mkdir(parents=True)
     data = {
@@ -45,14 +45,15 @@ def _make_bundle(bundles_dir, name, **manifest):
         **manifest,
     }
     (directory / "skill.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    (directory / "SKILL.md").write_text("# 示例目录型 Skill\n", encoding="utf-8")
+    if skill_md:
+        (directory / "SKILL.md").write_text("# 示例目录型 Skill\n", encoding="utf-8")
 
 
 @pytest.fixture
 def bundles_dir(tmp_path):
     directory = tmp_path / "bundles"
     _make_bundle(directory, "demo-bundle")
-    _make_bundle(directory, "broken-bundle", include={"x": "data/skill/missing.md"})
+    _make_bundle(directory, "broken-bundle", skill_md=False)
     return directory
 
 
@@ -61,7 +62,7 @@ class TestSyncPlatformSkillBundlesCommand:
         output = _call("--dir", str(bundles_dir))
 
         assert output.splitlines() == [
-            "[跳过] broken-bundle: include x：源路径 data/skill/missing.md 不存在",
+            "[跳过] broken-bundle: 缺少 SKILL.md",
             "[新建] demo-bundle",
             "total 2: 新建 1, 跳过 1",
         ]

@@ -38,7 +38,7 @@ bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻�
    }
    ```
 
-   - `<地址>`：取 `<skill-dir>/assets/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板，网关名填 `bk-apigateway`、环境填 `prod`、路径填 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，地址是 `https://bk-apigateway.example.com/prod/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。模板处只写着「网关访问地址」时，请用户在「MCP 市场」打开「蓝鲸网关-Context」复制配置。
+   - `<地址>`：取 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板，网关名填 `bk-apigateway`、环境填 `prod`、路径填 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，地址是 `https://bk-apigateway.example.com/prod/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。模板处只写着「网关访问地址」时，请用户在「MCP 市场」打开「蓝鲸网关-Context」复制配置。
    - 上面是 CodeBuddy 的写法；Cursor 只写 `url`，Claude Code 和 VS Code 用 `"type": "http"`（VS Code 的顶层键是 `servers`）。不用填应用凭据，首次调用按提示授权。多租户部署另加 `headers`：`X-Bk-Tenant-Id` 填租户 ID（问用户），`X-Bkapi-Allowed-Headers` 填 `X-Bk-Tenant-Id`。加完可能要重新加载 Agent 才能看到工具。
 3. **都没有**：第 2 步改用资源版本导出文件，第 5 步跳过。
 
@@ -56,7 +56,7 @@ bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻�
 
 按调用方式推出网关、环境、方法和路径：
 
-- **HTTP 请求**（curl、代码里的 URL）：按 `<skill-dir>/assets/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板拆。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，`https://bk-sops.example.com/prod/get_task_list/2/` 是网关 `bk-sops`、环境 `prod`、路径 `/get_task_list/2/`。对不上模板时问用户。
+- **HTTP 请求**（curl、代码里的 URL）：按 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板拆。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，`https://bk-sops.example.com/prod/get_task_list/2/` 是网关 `bk-sops`、环境 `prod`、路径 `/get_task_list/2/`。对不上模板时问用户。
 - **`bk-cli api <网关> <方法> '<路径>'`**：直接取自命令；环境取 `--stage`，没写是 `prod`。
 - **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：同样的参数加 `--dry-run` 再跑一次，只预览、不发请求；按 HTTP 请求拆输出里的 `request.method`、`request.url`。
 - **网关 MCP Server 的工具**：MCP Server 名从 Agent 的 MCP 配置地址 `.../mcp-servers/<MCP Server 名>/mcp/` 里取；网关名可能带连字符，不要按连字符拆。用 bk-cli 查：
@@ -266,7 +266,7 @@ python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], e
 
 - 为空：通过。
 - 有错误：`field` 是字段路径，下标从 0 开始，如 `orchestration.steps[1].uses`；`message` 说明问题。`field` 为 `null` 时是 YAML 解析失败，按 `message` 里的行号、列号找。一次改完全部错误，再重新校验。
-- HTTP 400：`declaration` 为空或超过 262144 个字符。
+- HTTP 400：`declaration` 为空或超过 2097152 个字符。
 - 没有 bk-cli，或返回 403、404：跳过这一步，告诉用户没做轻校验。
 
 每次改了声明，都重新做第 4、5 步。

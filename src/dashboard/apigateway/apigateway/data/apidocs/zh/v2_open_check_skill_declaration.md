@@ -12,7 +12,7 @@
 注意：
 - 声明不通过时也返回 HTTP 200，`data.errors` 一次列出全部字段错误；`errors` 为空表示通过。
 - YAML 解析失败时只有一条错误，`field` 为 `null`，`message` 中带有出错的行号和列号。
-- 只有请求本身不合法（缺少 `declaration`、为空、是数组或对象、超过 262144 个字符）时返回 HTTP 400。
+- 只有请求本身不合法（缺少 `declaration`、为空、是数组或对象、超过 2097152 个字符）时返回 HTTP 400。
 
 ### 输入参数
 
@@ -20,7 +20,7 @@
 
 | 参数名称    | 参数类型 | 必选 | 描述                                           |
 |-------------|----------|------|------------------------------------------------|
-| declaration | string   | 是   | `declaration.yaml` 的原文，不超过 262144 个字符 |
+| declaration | string   | 是   | `declaration.yaml` 的原文，不超过 2097152 个字符 |
 
 ### 请求参数示例
 
@@ -60,8 +60,7 @@ jq -Rs '{declaration: .}' < demo-check/declaration.yaml \
                 "field": "orchestration.steps[1].uses",
                 "message": "应为 <网关>/<资源>@<环境>：bk-sops-get_task_status"
             }
-        ],
-        "warnings": []
+        ]
     }
 }
 ```
@@ -77,8 +76,7 @@ YAML 解析失败：
                 "field": null,
                 "message": "YAML 解析失败：mapping values are not allowed here in \"<unicode string>\", line 2, column 4: b: [1 ^"
             }
-        ],
-        "warnings": []
+        ]
     }
 }
 ```
@@ -88,8 +86,7 @@ YAML 解析失败：
 ```json
 {
     "data": {
-        "errors": [],
-        "warnings": []
+        "errors": []
     }
 }
 ```
@@ -102,10 +99,9 @@ YAML 解析失败：
 
 #### data
 
-| 名称     | 类型   | 说明                                   |
-|----------|--------|----------------------------------------|
-| errors   | array  | 全部错误，为空表示通过                 |
-| warnings | array  | 提醒，当前固定为空数组                 |
+| 名称   | 类型  | 说明                   |
+|--------|-------|------------------------|
+| errors | array | 全部错误，为空表示通过 |
 
 #### data.errors[]
 
