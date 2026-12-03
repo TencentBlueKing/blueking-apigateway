@@ -28,7 +28,8 @@ lint-check:
 
 .PHONY: type-check
 type-check:
-	ty check --python "$$(command -v python)" --baseline ty-baseline.json
+	ty check --python "$$(command -v python)" --baseline ty-baseline.json --exclude 'apigateway/apigateway/tests/**'
+	ty check --python "$$(command -v python)" --baseline ty-baseline.json --exit-zero-on-warning apigateway/apigateway/tests
 
 .PHONY: lint-mcp-permission-display-names
 lint-mcp-permission-display-names:

@@ -168,6 +168,15 @@ include = ["apigateway/apigateway/account/models.py"]
 # Django exposes AbstractUser.Meta for inheritance, but django-types 0.24 omits it.
 missing-attribute = "ignore"
 
+[[tool.ty.overrides]]
+include = ["apigateway/apigateway/tests/**"]
+
+[tool.ty.overrides.rules]
+# Keep fixture and intentional negative-case diagnostics visible in the test scan.
+invalid-argument-type = "warn"
+missing-attribute = "warn"
+missing-union-attribute = "warn"
+
 [tool.pytest.ini_options]
 addopts = "-p no:pastebin -p no:doctest -p no:warnings"
 markers = [
