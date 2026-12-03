@@ -269,12 +269,13 @@ const rules = {
 
 const gatewayId = computed(() => gatewayStore.currentGateway?.id ?? 0);
 
+const buildFilterParams = (): IGatewaysMcpServersPermissionsListQuery => ({
+  ...filterData.value,
+  mcp_server_id: mcpServerId,
+});
+
 const getList = () => {
-  const params = {
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
-  };
-  return tableRef.value?.fetchData(filterSimpleEmpty(params), { resetPage: true });
+  return tableRef.value?.fetchData(filterSimpleEmpty(buildFilterParams()), { resetPage: true });
 };
 
 const getTableData = async (params: {
@@ -283,8 +284,7 @@ const getTableData = async (params: {
 }) => {
   const queryParams: IGatewaysMcpServersPermissionsListQuery = {
     ...params,
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
+    ...buildFilterParams(),
   };
   const res = await getMcpAppPermissionList(gatewayId.value, filterSimpleEmpty(queryParams));
   return res ?? {
@@ -300,7 +300,7 @@ const renderDisplayNameColumn = (value: string) => {
 };
 
 const handleExportApp = (payload: IDropList) => {
-  handleExport(gatewayId.value, payload, filterData);
+  handleExport(gatewayId.value, payload, buildFilterParams);
 };
 
 const isDisabledDel = (row: IMCPServerAppPermissionListOutput) => {

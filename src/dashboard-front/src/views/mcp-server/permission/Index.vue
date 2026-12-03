@@ -727,6 +727,7 @@ const handleClearFilter = () => {
     ...filterData.value,
     bk_app_code: '',
     applied_by: '',
+    grant_type: '',
     order_by: '',
     mcp_server_id: '',
   };
@@ -799,7 +800,11 @@ watch(
 );
 
 watch(
-  () => [filterData.value.bk_app_code, filterData.value.applied_by],
+  () => [
+    filterData.value.bk_app_code,
+    filterData.value.applied_by,
+    filterData.value.grant_type,
+  ],
   () => {
     getExportDropData(filterFields, filterData);
     getList();

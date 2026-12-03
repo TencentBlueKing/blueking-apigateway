@@ -338,6 +338,7 @@ export interface IPermissionApprovalFilterValue {
   bk_app_code: string
   applied_by: string
   mcp_server_id: string | number
+  grant_type?: string
   state?: string
   order_by?: string
 }
