@@ -8,7 +8,7 @@ tags: [vue3, bkui-vue, ag-table, rules, template]
 
 # 蓝鲸 MagicBox 3.0 页面搭建与设计稿还原规则
 
-面向 `src/dashboard-front/` 的 UI 开发规则，已对齐本仓 [AGENTS.md](../../../AGENTS.md)、[vue-code-style.md](../../rules/vue-code-style.md)、[ts-style.md](../../rules/ts-style.md) 与 [AgTable 指南](../../../src/components/base/ag-table/README.md)。
+面向 `src/dashboard-front/` 的 UI 开发规则，已对齐本仓 [AGENTS.md](../../../AGENTS.md)、[编码规范](../../../docs/coding-style.md) 与 [AgTable 指南](../../../src/components/base/ag-table/README.md)。
 
 ## 核心约束
 
