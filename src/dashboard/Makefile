@@ -204,7 +204,7 @@ load_fixtures:
 #   make lint-openapi-help                # Show detailed help
 #   make check-openapi                    # Backward-compatible alias
 
-OPENAPI_LINT_SCRIPT := scripts/check_api_consistency.py
+OPENAPI_LINT_SCRIPT := lint/openapi/check_api_consistency.py
 SCOPE ?= all
 
 .PHONY: lint-openapi lint-openapi-help check-openapi check-openapi-help

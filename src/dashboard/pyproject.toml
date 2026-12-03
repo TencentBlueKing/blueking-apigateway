@@ -259,7 +259,7 @@ ignore = [
 # Exception logging is delegated from the caller's exception handler.
 "apigateway/apigateway/common/exception_handler.py" = ["LOG004"]
 "apigateway/apigateway/utils/procedure_logger.py" = ["LOG004"]
-"scripts/check_api_consistency.py" = [
+"lint/openapi/check_api_consistency.py" = [
     "B007",
     "C401",
     "C416",

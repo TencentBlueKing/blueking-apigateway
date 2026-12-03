@@ -66,7 +66,7 @@ Useful paths:
 - `apigateway/apigateway/tests/`: tests mirroring source ownership.
 - `apigateway/apigateway/data/apigw-definitions/` and `data/apidocs/zh/`:
   gateway resource YAML and OpenAPI Markdown.
-- `scripts/check_api_consistency.py`, `scripts/config.yaml`: API contract checks.
+- `lint/openapi/check_api_consistency.py`, `lint/openapi/config.yaml`: API contract checks.
 - Repository-root `docs/design/`: resource
   authentication policy and OAuth2 app channel (derivation, publishing,
   scope/lookup, rollout and rollback). Local rules are in `controller/`,

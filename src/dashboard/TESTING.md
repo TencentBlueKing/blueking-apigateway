@@ -71,7 +71,9 @@ CI 继续运行 `make test`，覆盖普通测试与迁移测试。
 命令中继续存在；每次运行仍会初始化数据库。若以后配置持久测试库，模型或迁移变化后
 需要重建数据库，并保证不同工作树、edition 和 worker 不共享可变测试数据。
 
-## 专项 Ruff 检查
+## 自定义检查
+
+### Ruff 专项规则
 
 Dashboard 在 `lint/ruff/` 中按规则存放配置。全项目规则放在 `lint/ruff/global/*.toml`，
 由 `make lint`、`make lint-check` 和 Ruff pre-commit hook 自动发现并逐份运行。
@@ -81,6 +83,11 @@ Dashboard 在 `lint/ruff/` 中按规则存放配置。全项目规则放在 `lin
 限定到类的规则和对应脚本放在 `lint/ruff/scoped/`。MCP 权限展示名规则由
 `make lint-mcp-permission-display-names` 执行，并接入 `make lint-check`。
 `.dockerignore` 将整个 `lint/` 目录排除出 Dashboard 镜像构建上下文。
+
+### OpenAPI 一致性检查
+
+`lint/openapi/` 存放检查脚本及其规则配置。用 `uv run make lint-openapi` 单独运行，
+也可通过 `uv run make lint-check` 与其他 Dashboard 检查一起运行。
 
 ## 发布锁约束
 
