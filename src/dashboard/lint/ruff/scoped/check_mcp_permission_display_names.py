@@ -5,8 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-DASHBOARD_ROOT = Path(__file__).resolve().parents[1]
-CONFIG = DASHBOARD_ROOT / "ruff-mcp-permission-display-names.toml"
+RULE_DIR = Path(__file__).resolve().parent
+DASHBOARD_ROOT = RULE_DIR.parents[2]
+CONFIG = RULE_DIR / "mcp-permission-display-names.toml"
 SERIALIZERS = {
     "apigateway/apigateway/apis/v2/inner/serializers.py": "MCPServerAppPermissionRecordBaseSLZ",
     "apigateway/apigateway/apis/web/mcp_server/serializers.py": "GatewayMCPServerAppPermissionExportOutputSLZ",

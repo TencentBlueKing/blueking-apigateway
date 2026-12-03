@@ -1,5 +1,5 @@
 # Check every layer without applying the API-only environment bans.
-extend = "pyproject.toml"
+extend = "../../../pyproject.toml"
 
 [lint]
 select = ["TID251"]

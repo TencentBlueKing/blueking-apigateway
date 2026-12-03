@@ -254,7 +254,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # This pass applies TID251 only to API source files. The separate
-# ruff-stage-publish-lock.toml pass enforces the lock-setting ban in all layers.
+# lint/ruff/global/stage-publish-lock.toml pass enforces the lock-setting ban in all layers.
 "!apigateway/apigateway/apis/**/*.py" = ["TID251"]
 # Exception logging is delegated from the caller's exception handler.
 "apigateway/apigateway/common/exception_handler.py" = ["LOG004"]
