@@ -545,18 +545,19 @@ class GatewayPermissionResourceListApi(generics.ListAPIView):
     permission_classes = [OpenAPIV2GatewayNamePermission]
 
     def list(self, request, *args, **kwargs):
-        if not request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             return OKJsonResponse(data=[])
 
         slz = serializers.AppResourcePermissionListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        resources = ResourceVersionHandler.get_released_public_resources(request.gateway.id)
+        resources = ResourceVersionHandler.get_released_public_resources(gateway.id)
 
         resources = [resource for resource in resources if _is_listed_permission_resource(resource)]
 
         resource_permissions = ResourcePermissionBuilder(
-            get_request_gateway(self.request),
+            gateway,
             slz.validated_data["target_app_code"],
         ).build(resources)
 

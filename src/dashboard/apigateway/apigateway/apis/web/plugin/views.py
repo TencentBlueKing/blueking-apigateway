@@ -278,8 +278,9 @@ class PluginConfigCreateApi(
         scope_type = self.kwargs["scope_type"]
         scope_id = self.kwargs["scope_id"]
 
+        gateway = get_request_gateway(self.request)
         duplicated = PluginBinding.objects.filter(
-            gateway=get_request_gateway(self.request),
+            gateway=gateway,
             scope_type=scope_type,
             scope_id=scope_id,
             config__type__code=self.kwargs["code"],
@@ -293,7 +294,7 @@ class PluginConfigCreateApi(
 
         # binding
         PluginBinding(
-            gateway=get_request_gateway(self.request),
+            gateway=gateway,
             scope_type=scope_type,
             scope_id=scope_id,
             source=PluginBindingSourceEnum.USER_CREATE.value,
@@ -358,10 +359,11 @@ class PluginConfigRetrieveUpdateDestroyApi(
         return input_yaml != current_yaml or input_data["type_id"].id != instance.type_id
 
     def get_queryset(self):
+        gateway = get_request_gateway(self.request)
         return PluginConfig.objects.prefetch_related("type").filter(
-            gateway=get_request_gateway(self.request),
+            gateway=gateway,
             type__code=self.kwargs["code"],
-            pluginbinding__gateway=get_request_gateway(self.request),
+            pluginbinding__gateway=gateway,
             pluginbinding__scope_type=self.kwargs["scope_type"],
             pluginbinding__scope_id=self.kwargs["scope_id"],
         )

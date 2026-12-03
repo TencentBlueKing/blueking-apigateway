@@ -91,11 +91,10 @@ class AppGatewayPermissionQuerySetMixin(GenericAPIViewBaseForTyping):
 class AppResourcePermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         # 仅展示资源存在的权限
-        resource_ids = Resource.objects.filter(gateway=get_request_gateway(self.request)).values_list("id", flat=True)
+        gateway = get_request_gateway(self.request)
+        resource_ids = Resource.objects.filter(gateway=gateway).values_list("id", flat=True)
         return (
-            AppResourcePermission.objects.filter(
-                gateway=get_request_gateway(self.request), resource_id__in=resource_ids
-            )
+            AppResourcePermission.objects.filter(gateway=gateway, resource_id__in=resource_ids)
             .exclude(
                 Q(bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"])
                 | Q(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)

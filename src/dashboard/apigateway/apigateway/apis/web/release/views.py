@@ -447,17 +447,18 @@ class BaseProgrammableDeployEventsRetrieveApi(generics.RetrieveAPIView):
 
         # 获取发布历史事件
         release_history = ReleaseHistory.objects.filter(id=instance.publish_id).first()
+        gateway = get_request_gateway(self.request)
         if not is_offline:
             # 获取部署阶段框架数据
             events_framework = get_paas_deploy_phases_framework(
-                app_code=get_request_gateway(self.request).name,
+                app_code=gateway.name,
                 module="default",
                 env=instance.stage.name,
                 user_credentials=user_credentials,
             )
             # 获取部署实例阶段数据
             events_instance = get_paas_deploy_phases_instance(
-                app_code=get_request_gateway(self.request).name,
+                app_code=gateway.name,
                 env=instance.stage.name,
                 module="default",
                 deploy_id=instance.deploy_id,
@@ -471,14 +472,14 @@ class BaseProgrammableDeployEventsRetrieveApi(generics.RetrieveAPIView):
             if len(events) == 0:
                 # 如果 paas event 没有了，补充返回 result
                 deploy_result = get_paas_deployment_result(
-                    app_code=get_request_gateway(self.request).name,
+                    app_code=gateway.name,
                     module="default",
                     deploy_id=instance.deploy_id,
                     user_credentials=user_credentials,
                 )
         else:
             deploy_result = get_paas_offline_result(
-                app_code=get_request_gateway(self.request).name,
+                app_code=gateway.name,
                 module="default",
                 deploy_id=instance.deploy_id,
                 user_credentials=user_credentials,

@@ -73,11 +73,12 @@ class StageV1ViewSet(viewsets.ViewSet):
         tags=["OpenAPI.V1"],
     )
     def list_stages_with_resource_version(self, request, gateway_name: str, *args, **kwargs):
-        queryset = Stage.objects.filter(gateway=get_request_gateway(self.request))
+        gateway = get_request_gateway(self.request)
+        queryset = Stage.objects.filter(gateway=gateway)
         slz = serializers.StageWithResourceVersionV1SLZ(
             queryset,
             many=True,
-            context={"stage_release": ReleasedResourceHandler.get_stage_release(gateway=request.gateway)},
+            context={"stage_release": ReleasedResourceHandler.get_stage_release(gateway=gateway)},
         )
         return V1OKJsonResponse(data=slz.data)
 

@@ -697,9 +697,10 @@ class ResourceExportApi(generics.CreateAPIView):
         slz = ResourceExportInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
 
+        gateway = get_request_gateway(self.request)
         selected_resource_queryset = self._filter_selected_resources(
             export_type=slz.validated_data["export_type"],
-            gateway_id=request.gateway.id,
+            gateway_id=gateway.id,
             resource_filter_condition=slz.validated_data.get("resource_filter_condition", {}),
             resource_ids=slz.validated_data.get("resource_ids", []),
         )
@@ -709,13 +710,13 @@ class ResourceExportApi(generics.CreateAPIView):
             selected_resource_queryset,
             many=True,
             context={
-                "labels": get_gateway_resource_id_to_labels(request.gateway.id),
-                "backends": get_backend_id_to_instance(gateway_id=request.gateway.id),
+                "labels": get_gateway_resource_id_to_labels(gateway.id),
+                "backends": get_backend_id_to_instance(gateway_id=gateway.id),
                 "proxies": {
                     proxy.resource_id: proxy for proxy in Proxy.objects.filter(resource_id__in=selected_resource_ids)
                 },
                 "resource_id_to_plugin_bindings": PluginBinding.objects.query_scope_id_to_bindings(
-                    gateway_id=request.gateway.id,
+                    gateway_id=gateway.id,
                     scope_type=PluginBindingScopeEnum.RESOURCE,
                     scope_ids=selected_resource_ids,
                 ),
@@ -729,7 +730,7 @@ class ResourceExportApi(generics.CreateAPIView):
         content = exporter.export_openapi(output_slz.data, file_type=file_type)
 
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{get_request_gateway(self.request).name}.{file_type}"
+        export_filename = f"bk_apigw_resources_{gateway.name}.{file_type}"
 
         return DownloadableResponse(content, filename=export_filename)
 

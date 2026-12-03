@@ -83,13 +83,14 @@ class ResourceViewSet(viewsets.ViewSet):
         tags=["OpenAPI.V1"],
     )
     def list(self, request, *args, **kwargs):
-        if not request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             return V1OKJsonResponse("OK", data=[])
 
         slz = serializers.AppResourcePermissionInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        resources = ResourceVersionHandler.get_released_public_resources(request.gateway.id)
+        resources = ResourceVersionHandler.get_released_public_resources(gateway.id)
 
         # 只按 allow_apply_permission 过滤，与 v2 inner 可申请资源列表不同（v2 同时按应用认证、应用权限校验筛选，
         # 并列出不校验应用权限的资源）；PaaS 已不依赖本接口，保留原口径。存量 P=0 资源经层级归一化并重新发布后
@@ -97,7 +98,7 @@ class ResourceViewSet(viewsets.ViewSet):
         resources = list(filter(lambda x: x["allow_apply_permission"], resources))
 
         resource_permissions = ResourcePermissionBuilder(
-            get_request_gateway(self.request),
+            gateway,
             slz.validated_data["target_app_code"],
         ).build(resources)
 

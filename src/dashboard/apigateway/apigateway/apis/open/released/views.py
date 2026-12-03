@@ -52,21 +52,18 @@ class ReleasedResourceRetrieveApi(generics.RetrieveAPIView):
         return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def get_object(self):
-        if not get_request_gateway(self.request).is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(
-            get_request_gateway(self.request).id, stage_name
-        )
+        resource_version_id = Release.objects.get_released_resource_version_id(gateway.id, stage_name)
         if not resource_version_id:
             raise Http404
 
-        resource = ReleasedResource.objects.get_released_resource(
-            get_request_gateway(self.request).id, resource_version_id, resource_name
-        )
+        resource = ReleasedResource.objects.get_released_resource(gateway.id, resource_version_id, resource_name)
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:
             raise Http404
@@ -97,10 +94,11 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
         return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, gateway_name, stage_name, *args, **kwargs):
-        if not request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
-        resources = ResourceVersionHandler.get_released_public_resources(request.gateway.id, stage_name=stage_name)
+        resources = ResourceVersionHandler.get_released_public_resources(gateway.id, stage_name=stage_name)
         paginator = LimitOffsetPaginator(count=len(resources), offset=0, limit=len(resources))
 
         slz = serializers.ReleasedResourceListV1InputSLZ(
@@ -108,7 +106,7 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
             many=True,
             context={
                 "resource_url_tmpl": get_resource_url_tmpl(),
-                "api_name": get_request_gateway(self.request).name,
+                "api_name": gateway.name,
                 "stage_name": stage_name,
             },
         )

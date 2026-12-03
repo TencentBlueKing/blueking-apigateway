@@ -387,13 +387,14 @@ class ResourceVersionExportApi(generics.CreateAPIView):
         slz = ResourceVersionExportInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
         file_type = slz.validated_data["file_type"]
+        gateway = get_request_gateway(self.request)
         exporter = OpenAPIExportManager(
             api_version=instance.version,
-            title=f"the openapi of {request.gateway.name}",
+            title=f"the openapi of {gateway.name}",
         )
         content = exporter.export_resource_version_openapi(instance, file_type=file_type)
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{get_request_gateway(self.request).name}_{instance.version}.{file_type}"
+        export_filename = f"bk_apigw_resources_{gateway.name}_{instance.version}.{file_type}"
         return DownloadableResponse(content, filename=export_filename)
 
 

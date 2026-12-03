@@ -30,8 +30,9 @@ infers the DRF request and its query parameters before restoring direct
 `self.request.query_params` access and removing the helper. Recheck the
 typing-only view base against the new stubs.
 
-The gateway helper describes the project-specific attribute that Dashboard
-permission classes attach to the request.
+The gateway helper represents a Dashboard request contract. Permission classes
+attach a Gateway to gateway-scoped requests. Views that need it more than once
+can read it into a local variable and reuse that typed value.
 """
 
 from typing import TYPE_CHECKING, Protocol, cast
