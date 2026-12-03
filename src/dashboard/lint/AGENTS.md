@@ -9,23 +9,18 @@ Dashboard image build contexts.
 
 ## Rule layout
 
-- [`ruff/global/`](ruff/global/) holds one TOML file per project-wide Ruff
-  rule. The [shared runner](ruff/check_global.sh) discovers each TOML and runs
-  it separately. `make lint` and `make lint-check` pass the project root.
-  The Ruff pre-commit hook passes only changed Dashboard Python paths.
-- [`ruff/scoped/`](ruff/scoped/) holds rules that need a narrower scope
-  and the scripts that select it. The MCP display-name check runs on the
+- [`ruff/global/`](ruff/global/) holds one TOML per project-wide Ruff rule.
+  The [global Ruff runner](ruff/check_global.sh) discovers them and checks
+  the project root in Make or changed Dashboard Python paths in pre-commit.
+- [`ruff/scoped/`](ruff/scoped/) holds rules with a narrower scope and scripts
+  that select it. [`no-legacy-response.toml`](ruff/scoped/no-legacy-response.toml)
+  enforces the Web/v2 response contract, and the MCP display-name check runs on
   designated serializer classes through `make lint-mcp-permission-display-names`
   and `make lint-check`.
-- [`no-legacy-response.toml`](ruff/scoped/no-legacy-response.toml) prohibits
-  V1 response classes in Web/v2 APIs, including edition sources on disk.
-  Legacy Open APIs keep their V1 response contract.
-- [`check_gateway_not_exist.py`](check_gateway_not_exist.py) checks the
-  explicit permission exception in Dashboard Python sources. Only the
-  `GatewaySyncApi` class bodies in `apis/open/gateway/views.py` and
-  `apis/v2/sync/views.py` may enable it. The check covers explicit
-  `True` assignments, `setattr` and `as_view` calls. Inherited state,
-  computed values and indirect calls require separate review.
+- [`check_gateway_not_exist.py`](check_gateway_not_exist.py) restricts explicit
+  use of the gateway-existence exception to the two approved `GatewaySyncApi`
+  classes. Both API checks scan edition sources on disk, including Git-ignored
+  TE sources, and exclude tests and migrations.
 - Ruff TOMLs in both directories inherit the base config via
   `extend = "../../../pyproject.toml"`. Set rule-specific options and
   exemptions for the intended scope. The [stage publish-lock notes](../TESTING.md#发布锁约束)
@@ -38,14 +33,14 @@ Dashboard image build contexts.
 
 ## Run checks
 
+`make lint`, `make lint-check`, and the Ruff pre-commit hook all call
+[`lint/check.sh`](check.sh) for the global Ruff rules and both API checks.
+
 - `uv run make lint-check` runs Ruff, mypy, import-linter, and OpenAPI
   consistency checks without modifying source files. For formatting evidence,
   use `uv run ruff format --check` with the affected Python paths.
 - `uv run make lint` formats and auto-fixes files. Use it when those edits
   are intended.
-- `uv run make lint-api-boundaries` runs both API rules. Lint, CI and pre-commit
-  also run this target. It includes Git-ignored edition sources present on
-  disk and excludes tests and migrations.
 - `uv run make lint-openapi` runs the OpenAPI check alone.
   `uv run make lint-openapi-help` lists the available options.
 - For changes to custom checks, run

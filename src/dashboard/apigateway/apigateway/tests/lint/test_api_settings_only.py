@@ -172,6 +172,7 @@ def global_ruff_workspace(tmp_path):
 
 def test_make_lint_check_rejects_business_publish_lock_setting_reads(global_ruff_workspace):
     tmp_path = global_ruff_workspace
+    shutil.copyfile(DASHBOARD_ROOT / "lint/check.sh", tmp_path / "lint/check.sh")
     source_path = tmp_path / "apigateway/apigateway/biz/release/release_handler.py"
     source_path.parent.mkdir(parents=True)
     source_path.write_text("from django.conf import settings\n\nVALUE = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES\n")

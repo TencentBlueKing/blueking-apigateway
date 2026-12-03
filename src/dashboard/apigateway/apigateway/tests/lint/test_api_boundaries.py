@@ -21,7 +21,9 @@ def dashboard(tmp_path):
     dashboard.mkdir(parents=True)
     shutil.copyfile(DASHBOARD_ROOT / "pyproject.toml", dashboard / "pyproject.toml")
     shutil.copytree(DASHBOARD_ROOT / "lint/ruff", dashboard / "lint/ruff")
-    shutil.copyfile(DASHBOARD_ROOT / "lint/check_gateway_not_exist.py", dashboard / "lint/check_gateway_not_exist.py")
+    for filename in ("check.sh", "check_gateway_not_exist.py"):
+        path = Path("lint") / filename
+        shutil.copyfile(DASHBOARD_ROOT / path, dashboard / path)
     return dashboard
 
 
@@ -34,7 +36,7 @@ def run_guard(dashboard, path, source):
         parent = parent.parent
     file.write_text(source)
     return subprocess.run(
-        ["make", "-f", str(DASHBOARD_ROOT / "Makefile"), "lint-api-boundaries"],
+        ["sh", "lint/check.sh", "."],
         cwd=dashboard,
         capture_output=True,
         text=True,
@@ -100,13 +102,14 @@ def test_valid_and_out_of_scope_code_passes(dashboard, path, source):
     assert result.returncode == 0, result.stderr or result.stdout
 
 
-def test_lint_check_runs_api_boundaries():
+@pytest.mark.parametrize("target", ["lint", "lint-check"])
+def test_make_runs_shared_checks(target):
     result = subprocess.run(
-        ["make", "--dry-run", "lint-check"],
+        ["make", "--dry-run", target],
         cwd=DASHBOARD_ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == 0, result.stderr or result.stdout
-    assert "lint-api-boundaries" in result.stdout
+    assert "sh lint/check.sh ." in result.stdout

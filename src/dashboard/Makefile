@@ -13,8 +13,7 @@ init:
 lint:
 	ruff format --config=pyproject.toml --force-exclude .
 	ruff check --config=pyproject.toml --force-exclude --fix .
-	sh lint/ruff/check_global.sh .
-	$(MAKE) lint-api-boundaries
+	sh lint/check.sh .
 	mypy --config-file=pyproject.toml .
 	cd apigateway && lint-imports --config=../pyproject.toml && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT)
@@ -22,17 +21,11 @@ lint:
 .PHONY: lint-check
 lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
-	sh lint/ruff/check_global.sh .
-	$(MAKE) lint-api-boundaries
+	sh lint/check.sh .
 	$(MAKE) lint-mcp-permission-display-names
 	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT) || (echo "openapi check fail"; exit 1)
-
-.PHONY: lint-api-boundaries
-lint-api-boundaries:
-	ruff check --config=lint/ruff/scoped/no-legacy-response.toml --force-exclude --ignore-noqa apigateway/apigateway
-	python3 lint/check_gateway_not_exist.py
 
 .PHONY: lint-mcp-permission-display-names
 lint-mcp-permission-display-names:
