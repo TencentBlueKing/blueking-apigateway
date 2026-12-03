@@ -22,8 +22,8 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "ITSM application identity and status": ({ ticket, key, kind, expected }, assert, data, v, env) => {
-      const item = ticket(v, env, key);
+    "ITSM application identity and status": ({ ticket, key, kind, expected }, assert, data, v) => {
+      const item = ticket(v, key);
       if (kind === 'resource') {
         assert([data.id, data.bk_app_code, data.gateway_name, data.apply_status]).to.eql([item.record_id, item.app_code, item.gateway_name, expected]);
       } else {

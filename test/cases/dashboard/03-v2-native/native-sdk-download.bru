@@ -10,10 +10,6 @@ get {
   auth: none
 }
 
-headers {
-  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
-}
-
 script:pre-request {
   const flow = require('./dashboard/03-v2-native/chain.js');
   flow.prepare(bru, req);
@@ -30,7 +26,8 @@ tests {
       const generated = pythonFiles(gunzipSync(binary, {
         maxOutputLength: 16777216
       }));
-      for (const resource of ['echo', 'hidden', 'removed']) assert(generated).to.include(resource);
+      for (const resource of ['echo', 'hidden', 'removed', 'snapshot_only']) assert(generated).to.include(resource);
+      assert(generated).to.not.include('draft_only');
     },
   });
 }

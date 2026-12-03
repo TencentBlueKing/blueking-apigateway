@@ -1,5 +1,6 @@
 // Keep request inputs, retry deadlines, and captured results in Bruno runtime variables.
 const { steps } = require('./plan.js');
+const { readItsmFixtures } = require('./integrations.js');
 
 function environment(bru, key, fallback) {
   const value = bru.getEnvVar(key);
@@ -8,14 +9,30 @@ function environment(bru, key, fallback) {
   throw new Error('Set ' + key + ' in the local Bruno environment');
 }
 
+function clearState(bru) {
+  for (const key of ['v2_values', 'v2_step', 'v2_retry_deadline']) bru.deleteVar(key);
+}
+
+function initialize(bru) {
+  clearState(bru);
+  const env = key => environment(bru, key);
+  for (const key of [
+    'scheme', 'host', 'bk_app_code', 'bk_app_secret', 'test_bk_app_code', 'test_bk_app_secret',
+    'access_token', 'v2_dashboard_cookie', 'v2_backend_url', 'v2_second_maintainer', 'v2_auth_server_url',
+    'v2_esb_system_id', 'v2_esb_component_id', 'v2_esb_granted_component_id', 'v2_esb_other_component_id',
+    'v2_esb_app_code', 'v2_monitor_token',
+  ]) {
+    env(key);
+  }
+  const itsmFixtures = readItsmFixtures(env);
+  const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  bru.setVar('v2_values', { suffix, gateways: {}, itsmFixtures, itsm: {} });
+}
+
 function read(bru) {
   const env = (key, fallback) => environment(bru, key, fallback);
-  let values = bru.getVar('v2_values');
-  if (!values) {
-    const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    values = { suffix, gateways: {} };
-    bru.setVar('v2_values', values);
-  }
+  const values = bru.getVar('v2_values');
+  if (!values) throw new Error('Run the full Bruno collection to initialize API v2 fixtures');
   const index = Number(bru.getVar('v2_step') || 0);
   const step = steps[index];
   if (!step) throw new Error('Unknown API v2 flow step ' + index);
@@ -107,11 +124,16 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
     verify(step.check, expect, data, values, env, res);
     step.save?.(data, values, env, res);
     const next = steps[index + 1];
-    bru.setVar('v2_values', values);
-    if (next) bru.setVar('v2_step', index + 1);
-    // Continue with Dashboard health, then let Bruno run the remaining collection.
-    bru.runner.setNextRequest(next?.name ?? 'dashboard-healthz');
+    if (next) {
+      bru.setVar('v2_values', values);
+      bru.setVar('v2_step', index + 1);
+      bru.runner.setNextRequest(next.name);
+    } else {
+      clearState(bru);
+      // Continue with Dashboard health, then let Bruno run the remaining collection.
+      bru.runner.setNextRequest('dashboard-healthz');
+    }
   });
 }
 
-module.exports = { prepare, validate };
+module.exports = { initialize, prepare, validate };

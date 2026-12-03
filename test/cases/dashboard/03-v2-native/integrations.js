@@ -9,9 +9,31 @@ const callbackPath = '/inner/itsm/callback/';
 const ticketKeys = ['resource', 'mcp_server'].flatMap(kind =>
   ['rejected', 'approved'].map(state => kind + '/' + state));
 
-function ticket(v, env, key) {
-  const fixtures = v.itsmFixtures || JSON.parse(env('v2_itsm_ticket_fixtures'));
-  return fixtures.find(row => row.kind + '/' + row.expected_status === key);
+function readItsmFixtures(env) {
+  const source = env('v2_itsm_ticket_fixtures');
+  let fixtures;
+  try {
+    fixtures = JSON.parse(source);
+  } catch {
+    throw new Error('v2_itsm_ticket_fixtures must contain valid JSON');
+  }
+  if (!Array.isArray(fixtures) || fixtures.length !== ticketKeys.length ||
+      !ticketKeys.every(key => fixtures.some(row => row && row.kind + '/' + row.expected_status === key))) {
+    throw new Error('Provide one pending ITSM approval and rejection for each of the API and MCP flows');
+  }
+  const app = env('test_bk_app_code');
+  if (!fixtures.every(row => Number.isSafeInteger(row.record_id) && row.record_id > 0 &&
+      typeof row.gateway_name === 'string' && row.gateway_name.startsWith('bp-e2e-itsm-') &&
+      row.app_code === app && typeof row.ticket_id === 'string' && row.ticket_id.startsWith('e2e-') &&
+      typeof row.callback_token === 'string' && row.callback_token.length > 8) ||
+      new Set(fixtures.map(row => row.kind + '/' + row.record_id)).size !== fixtures.length) {
+    throw new Error('ITSM fixtures must have distinct records, isolated gateways, ticket credentials, and the test app');
+  }
+  return fixtures;
+}
+
+function ticket(v, key) {
+  return v.itsmFixtures.find(row => row.kind + '/' + row.expected_status === key);
 }
 
 function ticketBody(item) {
@@ -32,10 +54,7 @@ function early({ add, get }) {
       ticket: { id: 'e2e-unknown-ticket', approve_result: false,
         form_data: { apply_record_id: 2147483647, grant_dimension: 'resource' } },
     },
-  }), { name: "Unknown ITSM callback is acknowledged without creating a record", context: { ticketKeys } }, (data, v, env) => {
-    v.itsmFixtures = JSON.parse(env('v2_itsm_ticket_fixtures'));
-    v.itsm = {};
-  });
+  }), { name: "ITSM callback acknowledgement" });
   get('/inner/gateways/permissions/apply-records/{record_id}/', 'Unknown callback left no application history', (v, env) => ({
     path: { record_id: 2147483647 }, query: { target_app_code: env('test_bk_app_code') }, status: 404, error: 'NOT_FOUND',
   }));
@@ -43,8 +62,8 @@ function early({ add, get }) {
   function record(key, expected) {
     const kind = key.split('/')[0];
     const route = '/inner/' + (kind === 'resource' ? 'gateways' : 'mcp-server') + '/permissions/apply-records/{record_id}/';
-    get(route, key + ' ticket record stays ' + expected, (v, env) => {
-      const item = ticket(v, env, key);
+    get(route, key + ' ticket record stays ' + expected, v => {
+      const item = ticket(v, key);
       return { path: { record_id: item.record_id }, query: { target_app_code: item.app_code } };
     }, { name: "ITSM application identity and status", context: { ticket, key, kind, expected } }, (data, v) => {
       if (!v.itsm[key]) {
@@ -57,13 +76,13 @@ function early({ add, get }) {
 
   function permission(key, granted) {
     if (key.startsWith('resource/')) {
-      get('/open/gateways/-/permissions/', key + ' ticket resource authorization ' + granted, (v, env) => {
-        const item = ticket(v, env, key);
+      get('/open/gateways/-/permissions/', key + ' ticket resource authorization ' + granted, v => {
+        const item = ticket(v, key);
         return { query: { target_app_code: item.app_code, gateway_name: item.gateway_name, grant_dimension: 'resource', limit: 100 } };
       }, { name: "ITSM resource grant outcome", context: { key, granted } });
     } else {
-      get('/open/mcp-servers/permissions/', key + ' ticket MCP authorization ' + granted, (v, env) => ({
-        query: { bk_app_code: ticket(v, env, key).app_code, limit: 100 },
+      get('/open/mcp-servers/permissions/', key + ' ticket MCP authorization ' + granted, v => ({
+        query: { bk_app_code: ticket(v, key).app_code, limit: 100 },
       }), { name: "ITSM MCP grant outcome", context: { key, granted } });
     }
   }
@@ -76,8 +95,8 @@ function early({ add, get }) {
       ['token', 'invalid callback_token'],
       ['ticket', 'ticket id mismatch'],
     ]) {
-      add('POST', callbackPath, key + ' callback rejects wrong ' + reason, (v, env) => {
-        const body = ticketBody(ticket(v, env, key));
+      add('POST', callbackPath, key + ' callback rejects wrong ' + reason, v => {
+        const body = ticketBody(ticket(v, key));
         if (reason === 'token') body.callback_token = 'invalid-e2e-token';
         if (reason === 'ticket') body.ticket.id = 'invalid-e2e-ticket';
         return { body, caller: reason === 'source' ? 'test' : 'admin', status: 400, error: 'INVALID_ARGUMENT' };
@@ -87,8 +106,8 @@ function early({ add, get }) {
     permission(key, false);
     const expected = key.split('/')[1];
     for (const repeated of [false, true]) {
-      add('POST', callbackPath, key + (repeated ? ' repeated callback is idempotent' : ' callback updates the record'), (v, env) => ({
-        body: ticketBody(ticket(v, env, key)),
+      add('POST', callbackPath, key + (repeated ? ' repeated callback is idempotent' : ' callback updates the record'), v => ({
+        body: ticketBody(ticket(v, key)),
       }), { name: "ITSM callback acknowledgement" });
       record(key, expected);
       permission(key, expected === 'approved');
@@ -185,7 +204,7 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
 
   create('docs');
   stage('docs', 'prod');
-  sync('docs', 'artifact', [['echo'], ['hidden', false], ['removed']]);
+  sync('docs', 'artifact', [['echo'], ['hidden', false], ['removed'], ['snapshot_only']]);
   add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation', v => {
     const marker = 'Bruno documentation ' + g(v, 'docs');
     return { path: gateway(v, 'docs'), status: 201,
@@ -202,6 +221,10 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
     path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT', ...upload(v, { 'readme.txt': 'No resource docs' }),
   }));
   get(openPath + 'resources/{resource_name}/', 'Rejected documentation archive preserves published content', documentInput, documentCheck);
+  sync('docs', 'artifact', [['echo'], ['hidden', false], ['draft_only']]);
+  get(openPath + 'resources/', 'Confirm SDK draft differs from the published snapshot', v => ({
+    path: gateway(v, 'docs'), query: { fields: 'id,name' },
+  }), { name: "Confirm SDK draft differs from the published snapshot" });
   add('POST', syncPath + 'sdks/', 'Generate a Python SDK from the requested resource version', v => ({
     path: gateway(v, 'docs'), status: 201, body: { resource_version: '1.0.0', languages: ['python'], version: '1.0.0' },
   }), { name: "Generate a Python SDK from the requested resource version", context: { g } }, (data, v) => { v.sdkDownload = data[0].url; });
@@ -281,7 +304,9 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   add('POST', monitor, 'Monitoring callback queues an isolated application alarm', (v, env) => ({
     path: { alarm_type: 'app_request' }, query: { token: env('v2_monitor_token') }, body: event(v, env, 0), caller: 'anonymous',
   }), { name: "Monitoring callback queues an isolated application alarm" });
-  const alarmQuery = v => ({ gateway_name: g(v, 'alarm'), time_start: v.alarmStarted - 60, time_end: v.alarmStarted + 60, limit: 100 });
+  const alarmQuery = v => ({
+    gateway_name: g(v, 'alarm'), time_start: v.alarmStarted - 60, time_end: Math.ceil(Date.now() / 1000), limit: 100,
+  });
   const alarmInput = (v, env) => ({ path: { app_code: env('test_bk_app_code') }, query: alarmQuery(v) });
   get(alarmPath, 'Celery marks the unmatched synthetic alarm as skipped', alarmInput, { name: "Celery marks the unmatched synthetic alarm as skipped", context: { g } }, undefined, (r, v) => r.status === 200 && r.data?.data?.results?.some(row => row.alarm_id === v.alarmIds[0] && row.status === 'skipped'));
   get(alarmPath, 'Alarm status and resource filters find the same record', (v, env) => ({
@@ -309,4 +334,4 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   cleanup('alarm');
 }
 
-module.exports = { early, late };
+module.exports = { early, late, readItsmFixtures };

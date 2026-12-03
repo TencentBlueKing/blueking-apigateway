@@ -137,6 +137,8 @@ API v2 与 APISIX、Dashboard 和 Dashboard 前端用例一起执行。API v2
 
 也可用 `./run.sh e2e` 读取 `environments/e2e.bru`。入口统一使用
 Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试 Cookie。
+第一个 Dashboard 请求会重置链路变量，并在创建测试网关前校验环境配置
+和 ITSM 测试数据格式。
 
 | 环境变量 | 测试数据 |
 | --- | --- |
