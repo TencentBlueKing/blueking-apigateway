@@ -1,0 +1,22 @@
+meta {
+  name: user-quota-first
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/user-quota
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"access_token": "{{access_token}}"}
+}
+
+tests {
+  test("a verified user's first request reaches httpbin", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().headers["X-Bkapi-Jwt"]).to.be.a("string");
+  });
+}

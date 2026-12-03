@@ -23,8 +23,7 @@
     "lint:ci:oxlint": "oxlint . --ignore-path .gitignore",
     "lint": "run-s lint:*",
     "stylelint": "stylelint \"src/**/*.{vue,scss,css}\"",
-    "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix",
-    "symlink-dot-agents:codebuddy": "node create-codebuddy-symlink.js"
+    "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix"
   },
   "dependencies": {
     "@blueking/bk-user-display-name": "1.0.3-beta.7",
@@ -99,7 +98,6 @@
     "stylelint": "^17.16.0",
     "stylelint-config-standard-scss": "^17.0.0",
     "stylelint-order": "^8.1.3",
-    "symlink-dir": "^10.0.3",
     "typescript": "^5.9.3",
     "unocss": "^66.12.0",
     "unplugin-auto-import": "^21.1.0",

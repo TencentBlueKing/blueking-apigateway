@@ -1,0 +1,22 @@
+meta {
+  name: body-limit-over-boundary
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/body-size
+  body: text
+  auth: none
+}
+
+body:text {
+  0123456789abcdefg
+}
+
+tests {
+  test("a 17-byte request is rejected by the gateway body limit", () => {
+    expect(res.getStatus()).to.equal(413);
+    expect(res.getBody().code_name).to.equal("BODY_SIZE_LIMIT_EXCEED");
+  });
+}
