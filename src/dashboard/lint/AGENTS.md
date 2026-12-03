@@ -1,11 +1,20 @@
 # Dashboard lint checks
 
-This directory holds custom Dashboard checks and their configuration. Run the
-commands below from `src/dashboard` with the [Dashboard environment](../AGENTS.md)
-active. [`pyproject.toml`](../pyproject.toml) holds the base Ruff and mypy
+Run the commands below from `src/dashboard` with the
+[Dashboard environment](../AGENTS.md) active.
+[`pyproject.toml`](../pyproject.toml) holds the base Ruff and mypy
 configuration, as well as import-linter contracts and exceptions.
 [`.dockerignore`](../.dockerignore) excludes the entire `lint/` directory from
 Dashboard image build contexts.
+
+## Adding custom checks
+
+Put all new Dashboard-specific lint rules, rule configuration, and checker
+scripts under `src/dashboard/lint/`. Register each new check through
+[`lint/check.sh`](check.sh), either directly or through an existing runner that
+it calls. Keep rule-specific commands and scope selection inside `lint/`.
+Use the existing `make lint`, `make lint-check`, Ruff pre-commit hook, and CI
+lint step for routine execution.
 
 ## Rule layout
 
@@ -32,9 +41,6 @@ Dashboard image build contexts.
   registration and documentation scope.
 
 ## Run checks
-
-`make lint`, `make lint-check`, and the Ruff pre-commit hook all call
-[`lint/check.sh`](check.sh) for the global Ruff rules and both API checks.
 
 - `uv run make lint-check` runs Ruff, mypy, import-linter, and OpenAPI
   consistency checks without modifying source files. For formatting evidence,
