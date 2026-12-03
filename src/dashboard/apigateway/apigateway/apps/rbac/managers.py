@@ -15,8 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from __future__ import annotations
-
 from collections import defaultdict
 from datetime import timedelta
 from typing import TYPE_CHECKING, Iterable, Protocol
