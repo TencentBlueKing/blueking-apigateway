@@ -16,9 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import Protocol, Self
-
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from .constants import (
     TENANT_ID_OPERATION,
@@ -26,11 +24,7 @@ from .constants import (
 )
 
 
-class _Filterable(Protocol):
-    def filter(self, *args: Q, **kwargs: object) -> Self: ...
-
-
-def gateway_filter_by_maintainer_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def gateway_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """网关管理员维度查看网关列表，运营租户能看到全租户网关 + 本租户网关，其他租户只能看到本租户网关
 
     Args:
@@ -50,7 +44,7 @@ def gateway_filter_by_maintainer_tenant_id[QSet: _Filterable](queryset: QSet, us
     return queryset.filter(tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=user_tenant_id)
 
 
-def gateway_filter_by_app_tenant_id[QSet: _Filterable](queryset: QSet, app_tenant_id: str) -> QSet:
+def gateway_filter_by_app_tenant_id(queryset: QuerySet, app_tenant_id: str) -> QuerySet:
     """应用维度/应用开发者 维度查看网关列表，能看到 全租户网关 + 本租户网关
 
     Args:
@@ -66,7 +60,7 @@ def gateway_filter_by_app_tenant_id[QSet: _Filterable](queryset: QSet, app_tenan
     )
 
 
-def gateway_related_filter_by_maintainer_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def gateway_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按维护者租户 ID 过滤通过 gateway 外键关联的 QuerySet（如 AppPermissionApply、AppPermissionRecord）
 
     Args:
@@ -84,7 +78,7 @@ def gateway_related_filter_by_maintainer_tenant_id[QSet: _Filterable](queryset: 
     return queryset.filter(gateway__tenant_mode=TenantModeEnum.SINGLE.value, gateway__tenant_id=user_tenant_id)
 
 
-def gateway_related_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def gateway_related_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按用户租户 ID 过滤通过 gateway 外键关联的 QuerySet（如 AppPermissionApply、AppPermissionRecord）
 
     Args:
@@ -100,7 +94,7 @@ def gateway_related_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSet, 
     )
 
 
-def mcp_server_related_filter_by_maintainer_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def mcp_server_related_filter_by_maintainer_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按维护者租户 ID 过滤通过 mcp_server__gateway 外键关联的 QuerySet（如 MCPServerAppPermissionApply）
 
     Args:
@@ -124,7 +118,7 @@ def mcp_server_related_filter_by_maintainer_tenant_id[QSet: _Filterable](queryse
     )
 
 
-def mcp_server_related_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def mcp_server_related_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按用户租户 ID 过滤通过 mcp_server__gateway 外键关联的 QuerySet（如 MCPServerAppPermissionApply）
 
     Args:
@@ -143,7 +137,7 @@ def mcp_server_related_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSe
     )
 
 
-def gateway_mcp_server_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def gateway_mcp_server_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按用户租户 ID 过滤 MCPServer QuerySet（通过 gateway 关联）
 
     用户能看到全租户网关 + 本租户网关的 MCP Server。
@@ -161,7 +155,7 @@ def gateway_mcp_server_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSe
     )
 
 
-def skill_filter_by_user_tenant_id[QSet: _Filterable](queryset: QSet, user_tenant_id: str) -> QSet:
+def skill_filter_by_user_tenant_id(queryset: QuerySet, user_tenant_id: str) -> QuerySet:
     """按用户租户 ID 过滤 SkillMetadata QuerySet
 
     内置 Skill 没有所属网关，所有人可见；网关 Skill 只保留全租户网关 + 本租户网关下的。

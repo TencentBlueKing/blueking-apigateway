@@ -18,7 +18,7 @@
 
 import pytest
 from ddf import G
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission
 from apigateway.common.tenant.constants import TENANT_ID_OPERATION, TenantModeEnum
@@ -46,13 +46,15 @@ class TestGatewayFilterByMaintainerTenantId:
         expected_filter = Q(tenant_mode=TenantModeEnum.GLOBAL.value) | Q(
             tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=user_tenant_id
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
         filtered_queryset = gateway_filter_by_maintainer_tenant_id(self.queryset, user_tenant_id)
         expected_filter = {"tenant_mode": TenantModeEnum.SINGLE.value, "tenant_id": user_tenant_id}
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -67,7 +69,8 @@ class TestGatewayRelatedFilterByMaintainerTenantId:
             gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
@@ -76,7 +79,8 @@ class TestGatewayRelatedFilterByMaintainerTenantId:
             "gateway__tenant_mode": TenantModeEnum.SINGLE.value,
             "gateway__tenant_id": user_tenant_id,
         }
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -91,7 +95,8 @@ class TestGatewayRelatedFilterByUserTenantId:
             gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
@@ -100,7 +105,8 @@ class TestGatewayRelatedFilterByUserTenantId:
             gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -115,7 +121,8 @@ class TestMCPServerRelatedFilterByMaintainerTenantId:
             mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             mcp_server__gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
@@ -124,7 +131,8 @@ class TestMCPServerRelatedFilterByMaintainerTenantId:
             "mcp_server__gateway__tenant_mode": TenantModeEnum.SINGLE.value,
             "mcp_server__gateway__tenant_id": user_tenant_id,
         }
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -139,7 +147,8 @@ class TestMCPServerRelatedFilterByUserTenantId:
             mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             mcp_server__gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
@@ -148,7 +157,8 @@ class TestMCPServerRelatedFilterByUserTenantId:
             mcp_server__gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             mcp_server__gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -163,7 +173,8 @@ class TestGatewayMCPServerFilterByUserTenantId:
             gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
     def test_filter_by_single_tenant(self):
         user_tenant_id = "tenant_123"
@@ -172,7 +183,8 @@ class TestGatewayMCPServerFilterByUserTenantId:
             gateway__tenant_mode=TenantModeEnum.SINGLE.value,
             gateway__tenant_id=user_tenant_id,
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
 @pytest.mark.no_meta_schema
@@ -187,11 +199,13 @@ class TestGatewayFilterByAppTenantId:
         expected_filter = Q(tenant_mode=TenantModeEnum.GLOBAL.value) | Q(
             tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=app_tenant_id
         )
-        assert filtered_queryset.filter_condition == expected_filter
+        assert filtered_queryset is self.queryset
+        assert self.queryset.filter_condition == expected_filter
 
 
-class MockQuerySet:
+class MockQuerySet(QuerySet):
     def __init__(self, filter_condition=None):
+        super().__init__()
         self.filter_condition = filter_condition
 
     def filter(self, *args, **kwargs):
