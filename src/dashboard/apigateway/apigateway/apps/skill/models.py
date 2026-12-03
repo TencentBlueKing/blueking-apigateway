@@ -54,9 +54,6 @@ class SkillTag(models.Model):
 class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
     """Skill 元数据，对外 ID 由 code 属性读取时拼出，不入库"""
 
-    if TYPE_CHECKING:
-        versions: models.Manager["SkillVersion"]
-
     type = models.CharField(max_length=16, choices=SkillTypeEnum.get_choices(), help_text=_("Skill 来源类型"))
     gateway = models.ForeignKey(
         Gateway,
