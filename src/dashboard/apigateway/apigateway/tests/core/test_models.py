@@ -85,8 +85,8 @@ class TestGateway:
         gateway.extra_info = {"key": "value"}
         assert gateway._extra_info == {}
 
-        # Test setting None
-        gateway.extra_info = None
+        # Exercise the defensive fallback for an invalid value.
+        gateway.extra_info = None  # ty: ignore[invalid-assignment]
         assert gateway._extra_info == {}
 
     def test_extra_info_setter_programmable_gateway(self):
