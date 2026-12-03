@@ -130,6 +130,44 @@ extra-paths = ["apigateway", "typings"]
 [tool.ty.src]
 exclude = ["**/editions/**", "**/migrations/**", "**/conf/**"]
 
+[[tool.ty.overrides]]
+include = [
+    "apigateway/apigateway/biz/sdk/distributors/__init__.py",
+    "apigateway/apigateway/biz/sdk/generators/__init__.py",
+    "apigateway/apigateway/biz/sdk/managers/__init__.py",
+]
+
+[tool.ty.overrides.analysis]
+# TE supplies these SDK implementations. The package initializers handle their absence in EE.
+allowed-unresolved-imports = [
+    "apigateway.biz.sdk.distributors.tencent_pypi",
+    "apigateway.biz.sdk.generators.python",
+    "apigateway.biz.sdk.generators.python_legacy",
+    "apigateway.biz.sdk.managers.python_legacy",
+]
+
+[[tool.ty.overrides]]
+include = ["apigateway/apigateway/account/utils.py"]
+
+[tool.ty.overrides.analysis]
+# The unused legacy avatar helper references an extension absent from both editions.
+# Remove this entry when the helper is removed.
+allowed-unresolved-imports = ["apigateway.account.utils_ext"]
+
+[[tool.ty.overrides]]
+include = ["apigateway/apigateway/apis/web/ai_backend/serializers.py"]
+
+[tool.ty.overrides.analysis]
+# Django 5.2 provides this constant at runtime, but django-types 0.24 omits it.
+allowed-unresolved-imports = ["django.utils.http.MAX_URL_LENGTH"]
+
+[[tool.ty.overrides]]
+include = ["apigateway/apigateway/account/models.py"]
+
+[tool.ty.overrides.rules]
+# Django exposes AbstractUser.Meta for inheritance, but django-types 0.24 omits it.
+missing-attribute = "ignore"
+
 [tool.pytest.ini_options]
 addopts = "-p no:pastebin -p no:doctest -p no:warnings"
 markers = [
