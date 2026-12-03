@@ -31,7 +31,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -79,7 +79,7 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class AppGatewayPermissionQuerySetMixin(GenericAPIViewMixinHost):
+class AppGatewayPermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return (
             AppGatewayPermission.objects.filter(gateway=get_request_gateway(self.request))
@@ -88,7 +88,7 @@ class AppGatewayPermissionQuerySetMixin(GenericAPIViewMixinHost):
         )
 
 
-class AppResourcePermissionQuerySetMixin(GenericAPIViewMixinHost):
+class AppResourcePermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         # 仅展示资源存在的权限
         resource_ids = Resource.objects.filter(gateway=get_request_gateway(self.request)).values_list("id", flat=True)
@@ -681,7 +681,7 @@ class AppGatewayPermissionDeleteApi(AppGatewayPermissionQuerySetMixin, generics.
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
 
-class AppPermissionApplyQuerySetMixin(GenericAPIViewMixinHost):
+class AppPermissionApplyQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return (
             AppPermissionApply.objects.filter(gateway=get_request_gateway(self.request))

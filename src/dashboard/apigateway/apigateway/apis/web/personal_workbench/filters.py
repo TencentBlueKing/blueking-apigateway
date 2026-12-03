@@ -29,12 +29,12 @@ from apigateway.apps.permission.models import AppPermissionApply, AppPermissionR
 from apigateway.utils.time import utctime
 
 if TYPE_CHECKING:
-    from django_filters.rest_framework import FilterSet as FilterSetMixinHost
+    from django_filters.rest_framework import FilterSet as FilterSetBaseForTyping
 else:
-    FilterSetMixinHost = object
+    FilterSetBaseForTyping = object
 
 
-class TimeRangeFilterMixin(FilterSetMixinHost):
+class TimeRangeFilterMixin(FilterSetBaseForTyping):
     def filter_queryset(self, queryset):
         time_start = self.form.cleaned_data.get("time_start")
         time_end = self.form.cleaned_data.get("time_end")

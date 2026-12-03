@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import (
     PLUGIN_TYPE_TAGS,
@@ -172,7 +172,7 @@ class PluginTypeTagsListApi(generics.ListAPIView):
         return OKJsonResponse(data=serializer.data)
 
 
-class ScopeValidationMixin(GenericAPIViewMixinHost):
+class ScopeValidationMixin(GenericAPIViewBaseForTyping):
     def validate_scope(self):
         gateway = get_request_gateway(self.request)
         scope_type = self.kwargs["scope_type"]
@@ -188,7 +188,7 @@ class ScopeValidationMixin(GenericAPIViewMixinHost):
             raise error_codes.INVALID_ARGUMENT.format(f"scope_type {scope_type} is invalid")
 
 
-class PluginTypeCodeValidationMixin(GenericAPIViewMixinHost):
+class PluginTypeCodeValidationMixin(GenericAPIViewBaseForTyping):
     def validate_code(self, type_id=0):
         code = self.kwargs["code"]
 

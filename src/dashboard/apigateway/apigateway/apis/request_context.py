@@ -21,13 +21,13 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 if TYPE_CHECKING:
     from django.http import HttpRequest, QueryDict
-    from rest_framework.generics import GenericAPIView as GenericAPIViewMixinHost
+    from rest_framework.generics import GenericAPIView as GenericAPIViewBaseForTyping
     from rest_framework.request import Request
 
     from apigateway.core.models import Gateway
 else:
-    # The concrete DRF view supplies the host methods at runtime.
-    GenericAPIViewMixinHost = object
+    # Concrete DRF views supply the methods used by the mixins at runtime.
+    GenericAPIViewBaseForTyping = object
 
 
 class _GatewayRequest(Protocol):

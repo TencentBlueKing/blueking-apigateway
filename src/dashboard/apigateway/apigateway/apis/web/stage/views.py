@@ -21,7 +21,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.apps.rbac.constants import GatewayActionEnum
@@ -60,7 +60,7 @@ def _get_backend_config_dict(instance: BackendConfig) -> dict:
     return data
 
 
-class StageQuerySetMixin(GenericAPIViewMixinHost):
+class StageQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         queryset = super().get_queryset()
         return queryset.filter(gateway=get_request_gateway(self.request))
@@ -328,7 +328,7 @@ class StageVarsRetrieveUpdateApi(StageQuerySetMixin, generics.RetrieveUpdateAPIV
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
 
-class BackendConfigQuerySetMixin(GenericAPIViewMixinHost):
+class BackendConfigQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         queryset = super().get_queryset()
         return queryset.filter(gateway=get_request_gateway(self.request), stage_id=self.kwargs["id"])

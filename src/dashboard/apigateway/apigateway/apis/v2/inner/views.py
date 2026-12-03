@@ -31,7 +31,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
-from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -254,7 +254,7 @@ class GatewayReleasedResourcePagination(BoundedLimitOffsetPagination):
     max_limit = INNER_BOUNDED_LIST_MAX_LIMIT
 
 
-class _GatewayReleasedResourceApiMixin(GenericAPIViewMixinHost):
+class _GatewayReleasedResourceApiMixin(GenericAPIViewBaseForTyping):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
     permission_classes = [OpenAPIV2GatewayNamePermission]
 

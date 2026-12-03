@@ -30,7 +30,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 
-from apigateway.apis.request_context import GenericAPIViewMixinHost, get_request_gateway
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.label.models import ResourceLabel
@@ -88,7 +88,7 @@ from .serializers import (
 )
 
 
-class ResourceQuerySetMixin(GenericAPIViewMixinHost):
+class ResourceQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return Resource.objects.filter(gateway=get_request_gateway(self.request))
 

@@ -21,12 +21,12 @@ from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import FieldDoesNotExist
 
 if TYPE_CHECKING:
-    from django.contrib.admin import ModelAdmin as ModelAdminMixinHost
+    from django.contrib.admin import ModelAdmin as ModelAdminBaseForTyping
 else:
-    ModelAdminMixinHost = object
+    ModelAdminBaseForTyping = object
 
 
-class AuditFieldsDisplayAdminMixin(ModelAdminMixinHost):
+class AuditFieldsDisplayAdminMixin(ModelAdminBaseForTyping):
     audit_fields = ("created_by", "updated_by", "created_time", "updated_time")
     readonly_audit_fields = ("created_time", "updated_time")
 

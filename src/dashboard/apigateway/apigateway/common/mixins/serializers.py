@@ -20,14 +20,14 @@ import copy
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from rest_framework.serializers import ModelSerializer as ModelSerializerMixinHost
-    from rest_framework.serializers import Serializer as SerializerMixinHost
+    from rest_framework.serializers import ModelSerializer as ModelSerializerBaseForTyping
+    from rest_framework.serializers import Serializer as SerializerBaseForTyping
 else:
-    ModelSerializerMixinHost = object
-    SerializerMixinHost = object
+    ModelSerializerBaseForTyping = object
+    SerializerBaseForTyping = object
 
 
-class ExtensibleFieldMixin(ModelSerializerMixinHost):
+class ExtensibleFieldMixin(ModelSerializerBaseForTyping):
     """
     如果 Serializer 包含无法写入到自身模型的字段，保存时，去除这些字段
     """
