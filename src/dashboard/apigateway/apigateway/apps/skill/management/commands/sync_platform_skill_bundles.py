@@ -17,50 +17,20 @@
 #
 from collections import Counter
 from pathlib import Path
-from typing import Dict
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from apigateway.biz.skill import (
-    SKILL_BUNDLES_DIR,
-    SKILL_DECLARATIONS_DIR,
-    SkillSyncStatusEnum,
-    sync_platform_bundles,
-    sync_platform_declarations,
-)
-
-# 内外版网关名不同：(内部名, 外部名)，te 用内部名，其他版本用外部名
-EDITION_GATEWAY_NAME_PAIRS = [
-    ("jobv3-cloud", "bk-job"),
-    ("paasv3", "bkpaas3"),
-    ("bkaidev", "bk-aidev"),
-]
-
-
-def get_edition_gateway_names(edition: str) -> Dict[str, str]:
-    """内部名、外部名 -> 当前版本的网关名"""
-    return {
-        name: internal if edition == "te" else external
-        for internal, external in EDITION_GATEWAY_NAME_PAIRS
-        for name in (internal, external)
-    }
+from apigateway.biz.skill import SKILL_BUNDLES_DIR, SkillSyncStatusEnum, sync_platform_bundles
 
 
 class Command(BaseCommand):
-    """将内置 Skill 的声明和目录同步到数据库"""
+    """将目录型内置 Skill 同步到数据库"""
 
-    help = "Sync platform skills from declaration files and skill bundles into the database."
+    help = "Sync platform skills from skill bundle directories into the database."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--dir",
-            type=Path,
-            default=SKILL_DECLARATIONS_DIR,
-            help="Directory of skill declaration YAML files.",
-        )
-        parser.add_argument(
-            "--bundles-dir",
             type=Path,
             default=SKILL_BUNDLES_DIR,
             help="Directory of skill bundles, one sub-directory per skill.",
@@ -69,29 +39,23 @@ class Command(BaseCommand):
             "--name",
             type=str,
             default="",
-            help="Only sync the declaration file (without extension) or bundle directory named this skill name.",
+            help="Only sync the bundle whose directory name equals this skill name.",
         )
         parser.add_argument(
             "--dry-run",
             action="store_true",
-            help="Validate and render only, do not write to the database.",
+            help="Validate only, do not write to the database.",
         )
 
     def handle(self, *args, **options):
-        declarations_dir: Path = options["dir"]
-        bundles_dir: Path = options["bundles_dir"]
-        name = options["name"] or None
-        results = sync_platform_declarations(
-            declarations_dir,
-            name=name,
-            dry_run=options["dry_run"],
-            gateway_names=get_edition_gateway_names(settings.EDITION),
-        ) + sync_platform_bundles(bundles_dir, name=name, dry_run=options["dry_run"])
+        bundles_dir: Path = options["dir"]
+        name = options["name"]
+        results = sync_platform_bundles(bundles_dir, name=name or None, dry_run=options["dry_run"])
         if not results:
             if name:
-                self.stdout.write(f"No platform skill named {name} in {declarations_dir} or {bundles_dir}.")
+                self.stdout.write(f"No skill bundle named {name} in {bundles_dir}.")
             else:
-                self.stdout.write(f"No platform skills found in {declarations_dir} or {bundles_dir}, skip.")
+                self.stdout.write(f"No skill bundles found in {bundles_dir}, skip.")
             return
 
         labels = dict(SkillSyncStatusEnum.get_choices())

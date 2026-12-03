@@ -7,9 +7,10 @@ only the names exported from `biz/skill/__init__.py`.
 Flow: `declaration.parse_declaration` → `validator.validate_declaration` →
 `renderer.render_skill_body` → `writer.save_skill_version`. `syncer` runs that
 flow for built-in declarations in `data/skill/declarations/`, and loads
-directory-type built-in Skills from `data/skill/bundles/` through `bundle`; the
-`sync_platform_skills` command (`apps/skill/management/commands/`) wraps it and
-runs from `bin/post_migrate`. Gateway Skill upload (`uploader`) runs the same
+directory-type built-in Skills from `data/skill/bundles/` through `bundle`. The
+`sync_platform_skill_declarations` and `sync_platform_skill_bundles` commands
+(`apps/skill/management/commands/`) wrap one source each and both run from
+`bin/post_migrate`. Gateway Skill upload (`uploader`) runs the same
 flow on the `declaration.yaml` of an uploaded package; downloads and file
 previews rebuild the package from the stored version (`package`).
 `uploader.check_declaration_yaml` is the YAML and field step of that flow on its
@@ -197,7 +198,7 @@ together with the code.
 - Injection reads only the database and repository files; it never calls
   gateways or external systems.
 - Built-in declarations may use either edition's gateway name; the
-  `sync_platform_skills` command builds the name mapping for `settings.EDITION`
+  `sync_platform_skill_declarations` command builds the name mapping for `settings.EDITION`
   and passes it as `gateway_names`; `syncer` maps `uses` and `tags` with it.
 - Rendering is deterministic: no timestamps or environment URLs in the body.
 - The stored artifact is the body only; `SKILL.md.j2` does not render frontmatter.
@@ -244,4 +245,5 @@ parameter normally gives `type`; it gives `schema` instead when the golden must
 show a nested published schema (`global_var_list` of `execute_job_plan`). After an
 intentional template change, regenerate `expected/` from the renderer and review
 the diff; the rendered snippet must stay valid OpenAPI 3.1. Command output is
-covered by `tests/apps/skill/management/commands/test_sync_platform_skills.py`.
+covered by `test_sync_platform_skill_declarations.py` and
+`test_sync_platform_skill_bundles.py` in `tests/apps/skill/management/commands/`.

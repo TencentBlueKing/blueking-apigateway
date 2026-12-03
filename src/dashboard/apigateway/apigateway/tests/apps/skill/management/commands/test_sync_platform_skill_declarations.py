@@ -24,7 +24,7 @@ import pytest
 import yaml
 from django.core.management import call_command
 
-from apigateway.apps.skill.management.commands.sync_platform_skills import get_edition_gateway_names
+from apigateway.apps.skill.management.commands.sync_platform_skill_declarations import get_edition_gateway_names
 from apigateway.apps.skill.models import SkillMetadata, SkillVersionRelation
 from apigateway.biz.skill import SKILL_DECLARATIONS_DIR
 from apigateway.tests.biz.skill.conftest import (
@@ -44,7 +44,7 @@ def te_edition(settings):
 
 def _call(*args) -> str:
     out = StringIO()
-    call_command("sync_platform_skills", *args, stdout=out, no_color=True)
+    call_command("sync_platform_skill_declarations", *args, stdout=out, no_color=True)
     return out.getvalue()
 
 
@@ -65,22 +65,14 @@ def declarations_dir(tmp_path):
 
 
 @pytest.fixture
-def no_bundles(tmp_path):
-    """空的目录型 Skill 目录，只注入声明"""
-    directory = tmp_path / "bundles"
-    directory.mkdir()
-    return ["--bundles-dir", str(directory)]
-
-
-@pytest.fixture
 def published_resources():
     resources_data = json.loads((FIXTURES_DIR / "resources.json").read_text(encoding="utf-8"))
     release_fixture_gateway(resources_data, "jobv3-cloud")
 
 
-class TestSyncPlatformSkillsCommand:
-    def test_sync(self, declarations_dir, no_bundles, published_resources):
-        output = _call("--dir", str(declarations_dir), *no_bundles)
+class TestSyncPlatformSkillDeclarationsCommand:
+    def test_sync(self, declarations_dir, published_resources):
+        output = _call("--dir", str(declarations_dir))
 
         lines = output.splitlines()
         assert lines[0].startswith("[跳过] broken: ")
@@ -107,22 +99,11 @@ class TestSyncPlatformSkillsCommand:
 
     def test_empty_dir(self, tmp_path):
         missing = tmp_path / "missing"
-        assert (
-            _call("--dir", str(tmp_path), "--bundles-dir", str(missing))
-            == f"No platform skills found in {tmp_path} or {missing}, skip.\n"
-        )
-        assert _call("--dir", str(missing), "--bundles-dir", str(tmp_path)).startswith("No platform skills found")
-
-    def test_only_hidden_bundle_dir(self, tmp_path):
-        bundles_dir = tmp_path / "bundles"
-        (bundles_dir / ".cache").mkdir(parents=True)
-
-        assert _call("--dir", str(tmp_path), "--bundles-dir", str(bundles_dir)) == (
-            f"No platform skills found in {tmp_path} or {bundles_dir}, skip.\n"
-        )
+        assert _call("--dir", str(tmp_path)) == f"No skill declarations found in {tmp_path}, skip.\n"
+        assert _call("--dir", str(missing)) == f"No skill declarations found in {missing}, skip.\n"
 
     def test_default_dir(self):
-        """默认目录：声明在没有已发布资源时全部跳过，目录型 Skill 不依赖资源，直接新建"""
+        """默认目录：没有已发布资源时声明全部跳过，不写库"""
         names = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))
         assert names == [
             "devops-pipeline-app-build-detail",
@@ -135,14 +116,14 @@ class TestSyncPlatformSkillsCommand:
         output = _call()
 
         lines = [line.split(": ", 1)[0] for line in output.splitlines() if line.startswith("[")]
-        assert lines == [f"[跳过] {name}" for name in names] + ["[新建] bk-apigateway-skill-creator"]
-        assert "total 6: 新建 1, 跳过 5" in output
-        assert list(SkillMetadata.objects.values_list("name", flat=True)) == ["bk-apigateway-skill-creator"]
+        assert lines == [f"[跳过] {name}" for name in names]
+        assert "total 5: 跳过 5" in output
+        assert not SkillMetadata.objects.exists()
 
-    def test_name_not_found(self, declarations_dir, no_bundles):
-        output = _call("--dir", str(declarations_dir), *no_bundles, "--name", "missing-skill")
+    def test_name_not_found(self, declarations_dir):
+        output = _call("--dir", str(declarations_dir), "--name", "missing-skill")
 
-        assert output == f"No platform skill named missing-skill in {declarations_dir} or {no_bundles[1]}.\n"
+        assert output == f"No skill declaration named missing-skill in {declarations_dir}.\n"
 
     def test_ee_localizes_gateway_name(self, settings, declarations_dir):
         settings.EDITION = "ee"

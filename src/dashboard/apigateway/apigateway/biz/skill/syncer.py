@@ -69,7 +69,7 @@ def sync_platform_declarations(
 
     gateway_names：声明中的网关名 -> 当前版本的网关名，不在其中的网关名保持不变
 
-    例如：sync_platform_skills 命令部署时调用，目录下 5 个声明返回 5 条结果；
+    例如：sync_platform_skill_declarations 命令部署时调用，目录下 5 个声明返回 5 条结果；
     name="job-plan-run-and-log" 时只处理 job-plan-run-and-log.yaml
     """
     paths = sorted(Path(declarations_dir).glob(DECLARATION_FILE_PATTERN))
@@ -106,7 +106,7 @@ def sync_platform_bundles(
 ) -> List[SkillSyncResult]:
     """逐个处理 bundles_dir 下的目录型 Skill；name 按目录名只处理一个
 
-    例如：部署时在声明之后调用，bundles/ 下只有 bk-apigateway-skill-creator -> 返回 1 条结果
+    例如：sync_platform_skill_bundles 命令部署时调用，bundles/ 下只有 bk-apigateway-skill-creator -> 返回 1 条结果
     """
     if not Path(bundles_dir).is_dir():
         return []
