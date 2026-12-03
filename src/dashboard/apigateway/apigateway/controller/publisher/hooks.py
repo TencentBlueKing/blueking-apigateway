@@ -34,9 +34,7 @@ if TYPE_CHECKING:
     from apigateway.common.tenant.user_credentials import UserCredentials
 
 
-def _pre_publish_check_is_gateway_ready_for_releasing(
-    release: Release, source: PublishSourceEnum
-) -> Tuple[bool, str]:
+def _pre_publish_check_is_gateway_ready_for_releasing(release: Release, source: PublishSourceEnum) -> Tuple[bool, str]:
     """网关发布校验"""
     if not release:
         return False, "release is None, ignored"
