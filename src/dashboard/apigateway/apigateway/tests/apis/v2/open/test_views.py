@@ -2219,7 +2219,7 @@ class TestMCPServerListApiKeyword:
             "is_public": True,
         }
         fields.update(kwargs)
-        return G(MCPServer, gateway=gateway, stage=stage, name=name, **fields)
+        return G(MCPServer, n=1, gateway=gateway, stage=stage, name=name, **fields)
 
     def _list_ids(self, request_view, data):
         resp = request_view(
