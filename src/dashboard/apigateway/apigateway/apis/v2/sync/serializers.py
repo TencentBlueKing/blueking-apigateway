@@ -495,7 +495,6 @@ class StageSyncInputSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         default_field="description_i18n", allow_blank=True, allow_null=True, max_length=512, required=False
     )
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.sync.serializers.StageSyncInputSLZ"
         model = Stage
@@ -939,7 +938,6 @@ class MCPServerSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         help_text="MCPServer 分类名称列表，不传则保持原分类不变",
     )
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         model = MCPServer
         fields = (

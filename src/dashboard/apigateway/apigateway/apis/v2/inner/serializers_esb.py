@@ -107,7 +107,6 @@ class EsbAppPermissionRenewInputSLZ(AppPermissionBaseSLZ):
         max_length=100,
     )
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbAppPermissionRenewInputSLZ"
 
@@ -179,13 +178,11 @@ class AppPermissionComponentBaseSLZ(serializers.Serializer):
 
 
 class EsbPermissionComponentListOutputSLZ(AppPermissionComponentBaseSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbPermissionComponentListOutputSLZ"
 
 
 class EsbAppPermissionOutputSLZ(AppPermissionComponentBaseSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbAppPermissionOutputSLZ"
 

@@ -265,7 +265,6 @@ class SkillBaseOutputSLZ(serializers.Serializer):
 class SkillListOutputSLZ(SkillBaseOutputSLZ):
     version = serializers.CharField(source="current_version.version", read_only=True, help_text="线上版本号")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillListOutputSLZ"
 
@@ -282,7 +281,6 @@ class SkillRetrieveOutputSLZ(SkillBaseOutputSLZ):
     created_by = serializers.CharField(read_only=True, help_text="第一次上传的人")
     created_time = serializers.DateTimeField(read_only=True, help_text="第一次上传的时间")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillRetrieveOutputSLZ"
 

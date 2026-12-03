@@ -1128,12 +1128,10 @@ class ResourcePathConflictBaseSLZ(serializers.Serializer):
 
 
 class ResourcePathConflictListOutputSLZ(ResourcePathConflictBaseSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictListOutputSLZ"
 
 
 class ResourcePathConflictCheckOutputSLZ(ResourcePathConflictBaseSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictCheckOutputSLZ"

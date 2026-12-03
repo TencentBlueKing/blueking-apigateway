@@ -407,7 +407,6 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 
 
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListOutputSLZ"
 
@@ -422,7 +421,6 @@ class MCPServerAppPermissionListInputSLZ(serializers.Serializer):
 class MCPServerAppPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerAppPermissionListOutputSLZ"
 
@@ -430,7 +428,6 @@ class MCPServerAppPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
 class MCPServerPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerPermissionListOutputSLZ"
 
@@ -561,7 +558,6 @@ class UserMCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
     def get_least_privilege(self, obj) -> str:
         return self.context["least_privileges"].get(obj.id, "")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.UserMCPServerListOutputSLZ"
 

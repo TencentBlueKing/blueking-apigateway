@@ -231,7 +231,6 @@ class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputS
 
     is_official = serializers.BooleanField(read_only=True)
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayLookupOutputSLZ"
 
@@ -266,7 +265,6 @@ class GatewayReleasedResourceOutputSLZ(_SelectableFieldsOutputSLZMixin, serializ
 
 
 class GatewayRetrieveOutputSLZ(GatewayBaseOutputSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayRetrieveOutputSLZ"
 
@@ -381,7 +379,6 @@ class AppResourcePermissionListOutputBaseSLZ(serializers.Serializer):
 
 
 class AppResourcePermissionListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputSLZ"
 
@@ -389,7 +386,6 @@ class AppResourcePermissionListOutputSLZ(AppResourcePermissionListOutputBaseSLZ)
 class GatewayPermissionResourceListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
     approval_url = serializers.SerializerMethodField(help_text="权限审批 URL")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayPermissionResourceListOutputSLZ"
 

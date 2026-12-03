@@ -271,6 +271,5 @@ class ProgrammableDeployEventGetOutputSLZ(ReleaseHistoryEventRetrieveOutputSLZ):
             "events_framework": self.context["events_framework"],
         }
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.deploy.ProgrammableDeployEventGetOutputSLZ"

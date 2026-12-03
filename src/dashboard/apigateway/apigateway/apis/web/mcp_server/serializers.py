@@ -475,7 +475,6 @@ class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
 class MCPServerRetrieveOutputSLZ(MCPServerBaseOutputSLZ):
     prompts = serializers.SerializerMethodField(help_text="Prompts 列表")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerRetrieveOutputSLZ"
 
@@ -1088,7 +1087,6 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
         help_text="选中的权限 ID 列表，当 export_type 为 selected 时必填",
     )
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportInputSLZ"
 
@@ -1101,7 +1099,6 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
 class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
     """网关下 MCPServer 应用权限导出输出序列化器"""
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
 

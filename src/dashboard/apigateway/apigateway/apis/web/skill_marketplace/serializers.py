@@ -116,7 +116,6 @@ class SkillMarketplaceRetrieveOutputSLZ(SkillMarketplaceBaseOutputSLZ):
     download_url = serializers.SerializerMethodField(help_text="页面下载地址，需登录")
     public_download_url = serializers.SerializerMethodField(help_text="免登录下载地址，给 npx 临时使用")
 
-    # DRF reads a separate Meta class from each serializer.
     class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill_marketplace.serializers.SkillMarketplaceRetrieveOutputSLZ"
 
