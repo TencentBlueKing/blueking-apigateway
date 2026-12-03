@@ -423,7 +423,6 @@ class MCPServerListApi(generics.ListAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = MCPServerHandler.build_list_queryset(
-            keyword=slz.validated_data.get("keyword"),
             category=slz.validated_data.get("category"),
             is_public=True,
             order_by="-updated_time",
@@ -432,8 +431,18 @@ class MCPServerListApi(generics.ListAPIView):
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
+        keyword = slz.validated_data.get("keyword")
+        if keyword:
+            queryset = queryset.filter(
+                Q(name__icontains=keyword)
+                | Q(title__icontains=keyword)
+                | Q(description__icontains=keyword)
+                | Q(_labels__icontains=keyword)
+                | Q(_resource_names__icontains=keyword)
+            )
+
         page = self.paginate_queryset(queryset)
-        context = MCPServerHandler.build_list_context(page)
+        context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
         context["categories"] = MCPServerHandler.build_categories_map([mcp_server.id for mcp_server in page])

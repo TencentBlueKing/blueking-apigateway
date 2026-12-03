@@ -291,7 +291,9 @@ class AppPermissionListOutputSLZ(serializers.Serializer):
 
 class MCPServerListInputSLZ(serializers.Serializer):
     keyword = serializers.CharField(
-        allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称或描述"
+        allow_blank=True,
+        required=False,
+        help_text="搜索关键字，不区分大小写，模糊匹配 MCPServer 名称、标题、描述、标签或工具名",
     )
     category = serializers.CharField(
         allow_blank=True, required=False, help_text="分类名称，精确过滤 MCPServer 所属分类"

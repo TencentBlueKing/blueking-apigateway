@@ -44,9 +44,9 @@ docker run \
     hub.bktencent.com/blueking/apigw-manager:4.2.3 \
     bash -c  'source /apigw-manager/bin/functions.sh && call_definition_command_or_exit sync_apigw_stage /data/definition.yaml --gateway-name=smoke --namespace="stage2" && call_definition_command_or_exit create_version_and_release_apigw /data/definition.yaml'
 
-# sync oauth2 app channel gateways, one per gateway switch value;
-# oauth2_app_enabled is only accepted by the v2 sync api, which apigw-manager uses since 5.0
-for name in oauth2-app oauth2-app-off; do
+# oauth2_app_enabled is only accepted by the v2 sync api, which apigw-manager uses since 5.0.
+# Use the same v2 importer for the configurable plugin fixture.
+for name in oauth2-app oauth2-app-off plugin-e2e; do
     docker run --rm \
         -v $CURRENT_DIR/$name/:/data/ \
         -e BK_APIGW_NAME=$name \

@@ -1,0 +1,22 @@
+meta {
+  name: validation-reject-header
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/validate
+  body: json
+  auth: none
+}
+
+body:json {
+  {"count": 7}
+}
+
+tests {
+  test("schema validation returns the configured rejection", () => {
+    expect(res.getStatus()).to.equal(422);
+    expect(res.getBody()).to.equal("e2e schema rejected");
+  });
+}
