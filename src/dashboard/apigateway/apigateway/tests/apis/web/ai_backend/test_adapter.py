@@ -1,5 +1,4 @@
 from copy import deepcopy
-from types import SimpleNamespace
 
 import pytest
 from rest_framework.exceptions import ValidationError
@@ -7,6 +6,8 @@ from rest_framework.exceptions import ValidationError
 from apigateway.apis.web.ai_backend import AIBackendWebConfigAdapter, AIBackendWebConfigNotRepresentable
 from apigateway.apis.web.ai_backend.presentation import serialize_ai_backend_config_for_web
 from apigateway.common.error_codes import APIError
+from apigateway.core.constants import BackendKindEnum
+from apigateway.core.models import Backend, BackendConfig
 
 
 def _single_form(**fields):
@@ -237,14 +238,16 @@ def test_web_reads_empty_balancer_as_roundrobin_without_mutating_storage_or_retr
     }
     before = deepcopy(config)
 
-    result = serialize_ai_backend_config_for_web(SimpleNamespace(id=0, config=config))
+    backend_config = BackendConfig(id=0, backend=Backend(kind=BackendKindEnum.AI.value))
+    backend_config.config = config
+    result = serialize_ai_backend_config_for_web(backend_config)
 
     assert result["balancer"] == {"algorithm": "roundrobin"}
     if "fallback_strategy" in routing:
         assert result["fallback_strategy"] == routing["fallback_strategy"]
     else:
         assert "fallback_strategy" not in result
-    assert config == before
+    assert backend_config.config == before
 
 
 def test_update_checks_submitted_names_instead_of_rejecting_existing_duplicates():

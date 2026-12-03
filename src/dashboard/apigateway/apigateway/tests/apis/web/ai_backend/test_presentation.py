@@ -1,26 +1,25 @@
 import logging
-from types import SimpleNamespace
 
 import pytest
 from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.web.ai_backend import serialize_ai_backend_config_for_web
+from apigateway.core.constants import BackendKindEnum
+from apigateway.core.models import Backend, BackendConfig
 
 
 def test_serialize_ai_backend_config_for_web():
-    backend_config = SimpleNamespace(
-        id=42,
-        config={
-            "timeout": 300,
-            "instances": [
-                {
-                    "name": "primary",
-                    "provider": "openai",
-                    "auth": {"header": {"Authorization": "Bearer secret"}},
-                }
-            ],
-        },
-    )
+    backend_config = BackendConfig(id=42, backend=Backend(kind=BackendKindEnum.AI.value))
+    backend_config.config = {
+        "timeout": 300,
+        "instances": [
+            {
+                "name": "primary",
+                "provider": "openai",
+                "auth": {"header": {"Authorization": "Bearer secret"}},
+            }
+        ],
+    }
 
     result = serialize_ai_backend_config_for_web(backend_config)
     assert result["timeout"] == 300
@@ -56,7 +55,8 @@ def test_serialize_ai_backend_config_for_web():
     ],
 )
 def test_serialize_ai_backend_config_for_web_maps_expected_errors(config, caplog):
-    backend_config = SimpleNamespace(id=42, config=config)
+    backend_config = BackendConfig(id=42, backend=Backend(kind=BackendKindEnum.AI.value))
+    backend_config.config = config
 
     with caplog.at_level(logging.ERROR), pytest.raises(ValidationError) as exc_info:
         serialize_ai_backend_config_for_web(backend_config, error_field="configs")

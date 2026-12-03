@@ -1,5 +1,5 @@
 import logging
-from typing import Protocol
+from typing import TYPE_CHECKING
 
 from django.utils.translation import gettext as _
 from pydantic import ValidationError as PydanticValidationError
@@ -8,19 +8,14 @@ from rest_framework import serializers
 from .adapter import AIBackendWebConfigAdapter, AIBackendWebConfigNotRepresentable
 from .serializers import AIBackendWebOutputSLZ
 
+if TYPE_CHECKING:
+    from apigateway.core.models import BackendConfig
+
 logger = logging.getLogger(__name__)
 
 
-class _BackendConfig(Protocol):
-    @property
-    def id(self) -> int: ...
-
-    @property
-    def config(self) -> dict: ...
-
-
 def serialize_ai_backend_config_for_web(
-    backend_config: _BackendConfig,
+    backend_config: BackendConfig,
     *,
     error_field: str = "config",
 ) -> dict:
