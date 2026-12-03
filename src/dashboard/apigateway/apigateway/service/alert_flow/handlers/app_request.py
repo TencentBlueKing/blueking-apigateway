@@ -16,7 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 from urllib.parse import urlparse, urlunparse
 
 from pydantic import BaseModel
@@ -62,15 +62,15 @@ class AppRequestAppCodeRequiredFilter(AlertHandler):
 
 
 class AppRequestAlerter(Alerter):
+    """Alert on events accepted by AppRequestAppCodeRequiredFilter."""
+
     def get_receivers(self, event: MonitorEvent) -> List[str]:
         dimension = AppRequestDimension.model_validate(event.event_dimensions)
-        assert dimension.app_code  # AppRequestAppCodeRequiredFilter requires an application code.
-        return get_app_maintainers(dimension.app_code)
+        return get_app_maintainers(cast("str", dimension.app_code))
 
     def get_tenant_id(self, event: MonitorEvent) -> str:
         dimension = AppRequestDimension.model_validate(event.event_dimensions)
-        assert dimension.app_code
-        return get_tenant_id_for_app_developers(dimension.app_code)
+        return get_tenant_id_for_app_developers(cast("str", dimension.app_code))
 
     def get_message(self, event: MonitorEvent) -> str:
         log_records = event.extend["log_records"]

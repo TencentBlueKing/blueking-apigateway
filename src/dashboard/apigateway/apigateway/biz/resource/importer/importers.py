@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 from apigateway.apps.label.models import APILabel
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
@@ -157,8 +157,8 @@ class ResourcesImporter:
     def _sync_plugins(self):
         scope_id_to_plugin_configs: Dict[int, List[PluginConfigData]] = {}
         for resource_data in self.resource_data_list:
-            resource = resource_data.resource
-            assert resource is not None
+            # ResourcesSaver populated the resource during the preceding import step.
+            resource = cast("Resource", resource_data.resource)
             # 没有配置时，移除对应的插件配置。
             scope_id_to_plugin_configs[resource.id] = resource_data.plugin_configs or []
 

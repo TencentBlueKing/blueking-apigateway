@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from typing import cast
 
 from django.core.management.base import BaseCommand
 from django.db import connection
@@ -34,8 +35,8 @@ class Command(BaseCommand):
         # 查询任务是否存在
         with connection.cursor() as cursor:
             cursor.execute("SELECT COUNT(*) FROM django_celery_beat_periodictask WHERE name=%s", [task_name])
-            row = cursor.fetchone()
-            assert row is not None
+            # COUNT(*) yields one row even when no tasks match.
+            row = cast("tuple[int]", cursor.fetchone())
             task_exists = row[0]
 
         if not task_exists:

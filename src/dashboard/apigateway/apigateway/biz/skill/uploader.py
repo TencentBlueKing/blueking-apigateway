@@ -27,7 +27,7 @@ name、changelog、orchestration 始终取包里的声明。
 """
 
 from dataclasses import dataclass, field
-from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 from django.utils.translation import gettext as _
 
@@ -174,9 +174,9 @@ def publish_gateway_skill(
     validation = _validate(gateway, fileobj, form=form, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
-    assert validation.declaration is not None
+    # Successful validation always assigns the declaration before returning.
     return save_skill_version(
-        validation.declaration,
+        cast("SkillDeclaration", validation.declaration),
         validation.body,
         skill_type=SkillTypeEnum.GATEWAY.value,
         gateway=gateway,

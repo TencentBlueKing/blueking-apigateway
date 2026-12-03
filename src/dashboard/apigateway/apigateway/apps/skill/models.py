@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -111,8 +111,9 @@ class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
         """对外 ID：内置 Skill 为 p_{name}，网关 Skill 为 g_{网关名}_{name}"""
         prefix = SKILL_CODE_PREFIXES[self.type]
         if self.type == SkillTypeEnum.GATEWAY.value:
-            assert self.gateway is not None
-            return f"{prefix}{self.gateway.name}_{self.name}"
+            # Gateway skills are created with a gateway; built-in skills use the branch below.
+            gateway = cast("Gateway", self.gateway)
+            return f"{prefix}{gateway.name}_{self.name}"
         return f"{prefix}{self.name}"
 
 

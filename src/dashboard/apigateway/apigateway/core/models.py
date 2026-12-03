@@ -20,7 +20,7 @@ import json
 import logging
 from copy import deepcopy
 from datetime import datetime
-from typing import ClassVar, Dict, List
+from typing import ClassVar, Dict, List, cast
 
 from django.db import models
 from django.utils import timezone
@@ -357,8 +357,8 @@ class Proxy(ConfigModelMixin):
         elif schemas is not None:
             data["schema"] = schemas[self.schema_id]
         else:
-            schema = self.schema
-            assert schema is not None
+            # The schema foreign key is set in this branch.
+            schema = cast("Schema", self.schema)
             data["schema"] = schema.snapshot(as_dict=True)
 
         if as_dict:

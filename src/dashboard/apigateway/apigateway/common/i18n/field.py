@@ -17,7 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional, cast
 
 from django.utils.translation import get_language
 from rest_framework.fields import CharField
@@ -113,8 +113,8 @@ class SerializerTranslatedField(CharField):
 
     def get_attribute(self, instance):
         getter = self._item_getter if isinstance(instance, Mapping) else getattr
-        default_field = self.default_field
-        assert default_field is not None  # Set by bind() before serialization.
+        # DRF calls bind() before getting the serialized attribute.
+        default_field = cast("str", self.default_field)
 
         if self.translated_fields:
             # 尝试根据语言获取属性值

@@ -30,7 +30,7 @@
 """
 
 from dataclasses import dataclass
-from typing import TypeAlias
+from typing import TypeAlias, cast
 
 import redis_lock
 from django.conf import settings
@@ -265,9 +265,10 @@ class OAuth2BuiltinPermissionReconciler:
             data_plane_id__in=data_plane_ids,
         ).order_by("stage_id", "data_plane_id", "-id")
         for history in histories:
-            assert history.data_plane_id is not None  # Filtered by data_plane_id__in above.
+            # The data_plane_id__in filter excludes null values.
+            data_plane_id = cast("int", history.data_plane_id)
             latest_history_map.setdefault(
-                (history.stage_id, history.data_plane_id),
+                (history.stage_id, data_plane_id),
                 history,
             )
 

@@ -28,13 +28,11 @@ class RequestIDMiddleware(MiddlewareMixin):
     """
 
     def __call__(self, request):
-        get_response = self.get_response
-        assert get_response is not None
-
         local.request = request
         try:
             request.request_id = generate_unique_id()
-            response = get_response(request)
+            # Django constructs this middleware with the next request handler.
+            response = self.get_response(request)  # ty: ignore[not-callable]
             response["X-Request-Id"] = request.request_id
             return response
         finally:
