@@ -18,11 +18,10 @@
 import pytest
 
 from apigateway.biz.skill import SKILL_DECLARATIONS_DIR
-from apigateway.biz.skill.constants import SKILL_TEMPLATES_DIR
-from apigateway.biz.skill.generator.declaration import parse_declaration
-from apigateway.biz.skill.generator.renderer import render_skill_body
-from apigateway.biz.skill.generator.validator import validate_declaration
+from apigateway.biz.skill.declaration import parse_declaration
+from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.biz.skill.resource_loader import ReleasedResourceProvider
+from apigateway.biz.skill.validator import validate_declaration
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway
 
 pytestmark = pytest.mark.django_db
@@ -50,7 +49,7 @@ class TestShippedDeclarations:
         assert result.missing_resources == []
         assert result.warnings == [], result.warnings
 
-        rendered = render_skill_body(declaration, shipped_provider, SKILL_TEMPLATES_DIR)
+        rendered = render_skill_body(declaration, shipped_provider)
 
         assert rendered.body
         assert rendered.warnings == []

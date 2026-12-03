@@ -22,7 +22,7 @@ import pytest
 import yaml
 from django.utils.translation import override
 
-from apigateway.biz.skill.generator.declaration import (
+from apigateway.biz.skill.declaration import (
     SkillDeclarationError,
     load_declaration_yaml,
     normalize_tag_name,

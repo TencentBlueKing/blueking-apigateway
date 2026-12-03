@@ -26,13 +26,11 @@
 对该数组的每个元素调用一次，见 each_array。
 """
 
-from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
-from .i18n import gettext as _
+from django.utils.translation import gettext as _
 
 if TYPE_CHECKING:
     from .schema_converter import SchemaType

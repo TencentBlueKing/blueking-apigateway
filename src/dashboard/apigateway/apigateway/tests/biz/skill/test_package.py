@@ -28,7 +28,7 @@ from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.biz.skill.constants import SkillReferencePlaceholderEnum
-from apigateway.biz.skill.generator.declaration import parse_declaration
+from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.package import (
     build_skill_package_files,
     build_skill_package_zip,

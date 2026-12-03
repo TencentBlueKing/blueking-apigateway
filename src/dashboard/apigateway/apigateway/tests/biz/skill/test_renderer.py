@@ -22,9 +22,8 @@ import pytest
 import yaml
 from openapi_spec_validator import validate
 
-from apigateway.biz.skill.constants import SKILL_TEMPLATES_DIR
-from apigateway.biz.skill.generator.declaration import parse_declaration
-from apigateway.biz.skill.generator.renderer import SkillRenderError, render_skill_body
+from apigateway.biz.skill.declaration import parse_declaration
+from apigateway.biz.skill.renderer import SkillRenderError, render_skill_body
 from apigateway.tests.biz.skill.conftest import EXPECTED_DIR, GOLDEN_NAMES, load_declaration_data
 from apigateway.tests.biz.skill.static_provider import StaticResourceProvider
 
@@ -34,7 +33,7 @@ YAML_BLOCK_PATTERN = re.compile(r"^( *)```yaml\n(.*?)^\1```$", re.MULTILINE | re
 
 
 def _render(name: str, provider: StaticResourceProvider) -> str:
-    return render_skill_body(parse_declaration(load_declaration_data(name)), provider, SKILL_TEMPLATES_DIR).body
+    return render_skill_body(parse_declaration(load_declaration_data(name)), provider).body
 
 
 def _body_properties(body: str, index: int) -> dict:
@@ -62,9 +61,7 @@ def _validate_call(block: str) -> dict:
 class TestRenderSkillBody:
     @pytest.mark.parametrize("name", GOLDEN_NAMES)
     def test_golden(self, static_provider, name):
-        result = render_skill_body(
-            parse_declaration(load_declaration_data(name)), static_provider, SKILL_TEMPLATES_DIR
-        )
+        result = render_skill_body(parse_declaration(load_declaration_data(name)), static_provider)
 
         assert result.body == (EXPECTED_DIR / f"{name}.md").read_text(encoding="utf-8")
         assert result.warnings == []
@@ -112,7 +109,6 @@ class TestRenderSkillBody:
         body = render_skill_body(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
-            SKILL_TEMPLATES_DIR,
         ).body
         input_section = body.split("## 输入", 1)[1].split("## 输出", 1)[0]
 
@@ -184,11 +180,9 @@ class TestRenderSkillBody:
         )
 
     def test_too_many_lines(self, mocker, static_provider):
-        mocker.patch("apigateway.biz.skill.generator.renderer.SKILL_BODY_MAX_LINES", 10)
+        mocker.patch("apigateway.biz.skill.renderer.SKILL_BODY_MAX_LINES", 10)
 
-        result = render_skill_body(
-            parse_declaration(load_declaration_data("job-plan-run-and-log")), static_provider, SKILL_TEMPLATES_DIR
-        )
+        result = render_skill_body(parse_declaration(load_declaration_data("job-plan-run-and-log")), static_provider)
 
         assert len(result.warnings) == 1
         assert "超过 10 行" in result.warnings[0]
@@ -206,7 +200,7 @@ class TestRenderSkillBody:
         data["orchestration"]["steps"][0]["with"]["unknown"] = "${{ inputs.bk_scope_id }}"
 
         with pytest.raises(SkillRenderError, match="没有参数 unknown"):
-            render_skill_body(parse_declaration(data), static_provider, SKILL_TEMPLATES_DIR)
+            render_skill_body(parse_declaration(data), static_provider)
 
     def test_step_description_and_ref_text(self, static_provider):
         body = _render("job-plan-run-and-log", static_provider)
@@ -237,9 +231,7 @@ class TestRenderSkillBody:
             if resource["resource"] == "batch_get_job_instance_ip_log":
                 resource["params"].append({"name": "step_ids", "in": "body", "type": "array<integer>"})
 
-        body = render_skill_body(
-            parse_declaration(data), StaticResourceProvider.from_dict(resources_data), SKILL_TEMPLATES_DIR
-        ).body
+        body = render_skill_body(parse_declaration(data), StaticResourceProvider.from_dict(resources_data)).body
 
         assert "x-each" not in _body_properties(body, 2)["step_ids"]
         assert "`[]` 是数组每个元素的该字段组成的数组" in body
@@ -266,7 +258,6 @@ class TestRenderSkillBody:
         body = render_skill_body(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
-            SKILL_TEMPLATES_DIR,
         ).body
         run_plan = body.split("1. run-plan", 1)[1].split("2. wait-result", 1)[0]
 
@@ -290,7 +281,6 @@ class TestRenderSkillBody:
         body = render_skill_body(
             parse_declaration(data),
             StaticResourceProvider.from_dict(resources_data),
-            SKILL_TEMPLATES_DIR,
         ).body
         wait_result = body.split("2. wait-result", 1)[1].split("3. collect-log", 1)[0]
 
@@ -384,7 +374,7 @@ class TestRenderSkillBody:
         scope_type.pop("default")
         scope_type.update(patch)
 
-        body = render_skill_body(parse_declaration(data), static_provider, SKILL_TEMPLATES_DIR).body
+        body = render_skill_body(parse_declaration(data), static_provider).body
         row = next(line for line in body.splitlines() if line.startswith("| `bk_scope_type` |"))
 
         assert row.endswith(f"| `biz` | {expected} |")

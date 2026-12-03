@@ -29,6 +29,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
 
 import yaml
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -42,33 +44,31 @@ from pydantic import (
     model_validator,
 )
 
-from .constants import (
-    GATEWAY_NAME_PATTERN,
-    RESOURCE_NAME_PATTERN,
+from apigateway.apps.skill.constants import (
     SKILL_DESCRIPTION_MAX_LENGTH,
     SKILL_DISPLAY_NAME_MAX_LENGTH,
     SKILL_NAME_MAX_LENGTH,
-    SKILL_NAME_PATTERN,
     SKILL_TAG_NAME_MAX_LENGTH,
     SKILL_TAGS_MAX_COUNT,
     SKILL_VERSION_MAX_LENGTH,
     SKILL_VERSION_PATTERN,
-    STAGE_NAME_PATTERN,
 )
-from .i18n import gettext as _
-from .i18n import gettext_noop
+from apigateway.common.constants import GATEWAY_NAME_PATTERN
+from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
+
+from .constants import SKILL_NAME_PATTERN
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
 
 _ERROR_MESSAGES = {
-    "extra_forbidden": gettext_noop("未知字段"),
-    "missing": gettext_noop("缺少必填字段"),
-    "string_type": gettext_noop("应为字符串"),
-    "bool_type": gettext_noop("应为布尔值"),
-    "list_type": gettext_noop("应为数组"),
-    "dict_type": gettext_noop("应为对象"),
-    "model_type": gettext_noop("应为对象"),
-    "model_attributes_type": gettext_noop("应为对象"),
+    "extra_forbidden": gettext_lazy("未知字段"),
+    "missing": gettext_lazy("缺少必填字段"),
+    "string_type": gettext_lazy("应为字符串"),
+    "bool_type": gettext_lazy("应为布尔值"),
+    "list_type": gettext_lazy("应为数组"),
+    "dict_type": gettext_lazy("应为对象"),
+    "model_type": gettext_lazy("应为对象"),
+    "model_attributes_type": gettext_lazy("应为对象"),
 }
 
 
@@ -634,10 +634,8 @@ def _to_field_error(error: Dict[str, Any]) -> DeclarationFieldError:
     """
     if error["type"] == "value_error":
         message = str(error["ctx"]["error"])
-    elif error["type"] in _ERROR_MESSAGES:
-        message = _(_ERROR_MESSAGES[error["type"]])
     else:
-        message = error["msg"]
+        message = str(_ERROR_MESSAGES.get(error["type"], error["msg"]))
     return DeclarationFieldError(tuple(error["loc"]), message)
 
 

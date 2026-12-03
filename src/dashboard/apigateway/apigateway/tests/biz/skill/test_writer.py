@@ -23,7 +23,7 @@ from django.db.models import F
 
 from apigateway.apps.skill.constants import SkillStatusEnum, SkillTypeEnum
 from apigateway.apps.skill.models import SkillConfig, SkillMetadata, SkillTag, SkillVersion, SkillVersionRelation
-from apigateway.biz.skill.generator.declaration import parse_declaration
+from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.writer import (
     SkillArchivedError,
     SkillVersionExistsError,

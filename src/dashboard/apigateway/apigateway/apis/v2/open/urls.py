@@ -170,6 +170,12 @@ urlpatterns = [
         views.UserMCPServerListApi.as_view(),
         name="openapi.v2.open.user.mcp_server.list",
     ),
+    # POST /api/v2/open/skills/declaration/check/
+    path(
+        "skills/declaration/check/",
+        views.SkillDeclarationCheckApi.as_view(),
+        name="openapi.v2.open.skill.declaration.check",
+    ),
     # Some tools for official apigateway mcp-server
     path(
         "tools/",

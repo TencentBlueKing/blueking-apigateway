@@ -2,9 +2,11 @@
 
 把经蓝鲸 API 网关调用接口的工作流做成「网关 Skill」，常见的是对话里刚跑通的一串调用。一个网关 Skill 只调用一个网关、一个环境；流程跨网关时，按网关拆成多个 Skill。
 
-产物是一个 ZIP 包，内容同网关下载的带声明的 Skill 包：`declaration.yaml`、渲染好的 `SKILL.md` 和 `references/`。解压就能当 Skill 用；要发布到 Skill 市场，由该网关的管理员在「我的网关」→「MCP」→「Skill」上传，网关只导入声明，按当前发布的资源重新校验、渲染后发布。
+产物是一个只含 `<name>/declaration.yaml` 的 ZIP 包。由该网关的管理员在「我的网关」→「MCP」→「Skill」上传：网关按当前发布的资源校验声明、渲染出 `SKILL.md` 后发布到 Skill 市场，之后在市场下载使用。
 
-下文的 `<skill-dir>` 指本文件所在目录（里面有 `scripts/`、`assets/`）。按第 1 步到第 7 步顺序做，不要跳步。
+校验分三层：第 4 步按资源定义自查，第 5 步调用网关的轻校验接口检查 YAML 和字段写法，上传时网关再做完整校验。以上传预检为准。
+
+下文的 `<skill-dir>` 指本文件所在目录（里面有 `assets/`）。按第 1 步到第 7 步顺序做，不要跳步。
 
 ## 工作目录
 
@@ -16,12 +18,21 @@
 <用户指定的目录>/
 └── build-apigw-skill/       # 工作目录
     ├── g_<网关名>_<name>-<version>-with-declaration.zip   # 最终产物，第 6 步打包 <name>/
-    ├── <name>/              # 目录名等于声明的 name
-    │   ├── declaration.yaml # 第 3 步写；上传时网关只导入它
-    │   ├── SKILL.md         # 第 5 步 render.py 生成
-    │   └── references/      # 第 5 步 render.py 生成：how-to-call-apis.md、permissions.md
-    └── resources/           # 资源定义，第 2 步生成，不打包
+    └── <name>/              # 目录名等于声明的 name
+        └── declaration.yaml # 第 3 步写；包里只放它
 ```
+
+第 2 步读到的资源定义、导出文件需要存下来对照时，放在工作目录下的其他目录里，不要放进 `<name>/`。
+
+## 选择工具
+
+第 1 步查 MCP Server、第 2 步读资源定义、第 5 步轻校验都要调网关的接口。开始第 1 步前先按下面的顺序确认能用哪个，后面各步都按这个顺序选，不要让用户自己选：
+
+1. **bk-cli**：执行 `bk-cli auth status`。命令存在、且输出的 `data.has_credentials` 为 `true` 就用它；没有凭据时 `ok` 也是 `true`，要看 `has_credentials`。它的输出是原样的 JSON，能做的事也最全。
+2. **蓝鲸网关-Context MCP**：bk-cli 用不了时，看 Agent 是否接入了这个 MCP Server，即工具列表里有没有 `list_gateways`、`list_gateway_resources`、`retrieve_gateway_api_details`（显示的名字可能带前缀）。
+3. **都没有**：第 2 步改用资源版本导出文件，第 5 步跳过，以上传预检为准。
+
+某一步用当前工具失败时（如返回 403 没有权限、404 接口不存在，或 MCP 里没有这一步要的工具），这一步换下一个工具；都不行时按第 3 条处理。bk-cli 没装或没登录时，可以提醒用户装好、登录后效果更好，但不要因此停下。
 
 ## 第 1 步：还原调用
 
@@ -40,19 +51,22 @@
 - **HTTP 请求**（curl、代码里的 URL）：地址是 `<skill-dir>/assets/references/how-to-call-apis.md`「不使用 bk-cli」一节的模板套上网关名，再接 `/<环境>` 和资源路径。例如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，`https://bk-sops.example.com/prod/get_task_list/2/` 是网关 `bk-sops`、环境 `prod`、路径 `/get_task_list/2/`。地址对不上模板时（网关可能用了别的访问地址），问用户网关名和环境。
 - **`bk-cli api <网关> <方法> '<路径>'`**：网关、方法、路径直接取自命令；环境取 `--stage`，没写是 `prod`。
 - **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：用同样的参数加 `--dry-run` 再跑一次，只预览、不发请求；按 HTTP 请求拆输出里的 `request.method`、`request.url`。
-- **网关 MCP Server 的工具调用**：MCP Server 名是 `<网关>-<环境>-<名称>`，但网关名本身可能带连字符，不要按连字符拆；工具名也可能是资源名的别名。用 bk-cli 查这个 MCP Server：
+- **网关 MCP Server 的工具调用**：MCP Server 名是 `<网关>-<环境>-<名称>`，但网关名本身可能带连字符，不要按连字符拆；工具名也可能是资源名的别名。按「选择工具」的顺序查：
+  - bk-cli：查这个 MCP Server：
 
-  ```bash
-  bk-cli api bk-apigateway GET '/api/v2/open/mcp-servers/' --query '{"keyword": "<MCP Server 名>"}'
-  ```
+    ```bash
+    bk-cli api bk-apigateway GET '/api/v2/open/mcp-servers/' --query '{"keyword": "<MCP Server 名>"}'
+    ```
 
-  响应体 `data.results` 里 `name` 等于这个 MCP Server 的那一项：`gateway.name`、`stage.name` 是网关和环境；`tool_names` 和 `resource_names` 按位置一一对应，取工具名对应的资源名。返回 403 且 `X-Bkapi-Error-Code` 为 `1640301` 是当前应用没有这个接口的权限；这时或没有 bk-cli 时，问用户网关名、环境和资源名。
+    响应体 `data.results` 里 `name` 等于这个 MCP Server 的那一项：`gateway.name`、`stage.name` 是网关和环境；`tool_names` 和 `resource_names` 按位置一一对应，取工具名对应的资源名。返回 403 且 `X-Bkapi-Error-Code` 为 `1640301` 是当前应用没有这个接口的权限，换下一种。
+  - Context MCP：没有查 MCP Server 的工具。问用户网关名和环境，再用 `list_gateway_resources` 找和工具名同名的资源；找不到（工具名是别名）时问用户资源名。
+  - 都没有：问用户网关名、环境和资源名。
 
 对话里没有可回看的调用（用户直接描述场景）时，到第 2 步按场景搜索。推不出、或者调用跨了多个网关或环境时，再问用户；跨网关的流程要拆成多个 Skill。
 
 ## 第 2 步：读取资源定义，拟定方案
 
-声明里不写接口的方法、路径、参数和响应，这些来自资源定义。先确认资源名，再把要用的每个资源的定义存到 `resources/`，后面写声明、校验、渲染都读这些文件。
+声明里不写接口的方法、路径、参数和响应，这些来自资源定义。先确认资源名，再读要用的每个资源的定义；第 3 步写声明、第 4 步自查都按读到的定义来。
 
 ### 确认资源名
 
@@ -62,7 +76,7 @@ URL 里没有资源名。列出网关的资源，按「方法 + 路径模板」�
 
 ### 读取资源定义
 
-资源列表只用来确认资源名。资源是否公开，以下面读资源详情的结果为准。有三种来源；bk-cli 和 MCP 都能用时用 bk-cli，它直接把输出写进文件，内容不会走样。
+资源列表只用来确认资源名。资源是否公开，以下面读资源详情的结果为准。有三种来源，按「选择工具」的顺序用：bk-cli、Context MCP、导出文件；读的都必须是目标环境当前发布的版本。资源没公开时，前两种都读不到，直接用导出文件。
 
 **bk-cli（只能读到公开资源）**：
 
@@ -74,26 +88,24 @@ bk-cli apigateway list_gateways --keyword <关键词>
 bk-cli api bk-apigateway GET '/api/v2/open/gateways/<网关名>/resources/' \
   --query '{"keyword": "<关键词>", "fields": "name,method,path,description"}'
 
-# 每个资源存一个文件：读的是该环境当前发布的版本
+# 读资源详情：该环境当前发布的版本，含 OpenAPI schema
 bk-cli api bk-apigateway GET '/api/v2/open/gateways/<网关名>/resources/<资源名>/' \
-  --query '{"stage_name": "<环境名>"}' > resources/<资源名>.json
+  --query '{"stage_name": "<环境名>"}'
 ```
 
 **蓝鲸网关-Context MCP（只能读到公开资源）**：Agent 接入了这个 MCP Server 时，用它的三个工具，Agent 里显示的工具名可能带前缀：
 
 - `list_gateways`：`query_param` 传 `keyword`，找网关。
 - `list_gateway_resources`：`path_param` 传 `gateway_name`，`query_param` 传 `keyword` 和 `fields: "name,method,path,description"`，用来匹配资源名。
-- `retrieve_gateway_api_details`：`path_param` 传 `gateway_name`、`resource_name`，`query_param` 传 `stage_name`。把工具返回的文本原样写进 `resources/<资源名>.json`，不要改写、不要只保留一部分；内容太长时只可以删掉 `doc` 字段，校验不读它。工具报错时不要写文件。
+- `retrieve_gateway_api_details`：`path_param` 传 `gateway_name`、`resource_name`，`query_param` 传 `stage_name`，读资源详情。
 
-**导出文件（含未公开的资源）**：请用户在网关的「资源版本」页，找到目标环境当前发布的版本，导出资源（YAML 或 JSON），把文件放进 `resources/`。导出文件里有这个版本的全部资源，资源名在 `paths` 里按方法和路径匹配。不要用别的环境或旧版本的导出文件。bk-cli 和 MCP 都用不了时用这种。
+**导出文件（含未公开的资源）**：请用户在网关的「资源版本」页，找到目标环境当前发布的版本，导出资源（YAML 或 JSON），把文件给你。导出文件里有这个版本的全部资源，资源名在 `paths` 里按方法和路径匹配。不要用别的环境或旧版本的导出文件。bk-cli 和 MCP 都用不了时用这种。
 
 读资源详情返回「资源【x】不存在」（bk-cli 的 `ok: false`、MCP 工具报错）时，可能是资源名写错、资源没发布到这个环境，或资源没公开，从返回里分不出来。不要自己猜，请用户确认：
 
 - 名字或环境不对：改了重新读；
 - 没发布到这个环境：请网关管理员发布后重新读；
 - 资源没公开：改用导出文件。
-
-bk-cli 失败时也会把输出写进 `resources/<资源名>.json`，先删掉这个文件，否则第 4 步读不出资源定义。
 
 ### 检查资源
 
@@ -120,7 +132,7 @@ bk-cli 失败时也会把输出写进 `resources/<资源名>.json`，先删掉�
 | 标签 | `tags` | 1–10 个，如系统名、`只读` / `写操作`、场景 |
 | 版本号 | `version` | 首次 `1.0.0`；改已上传的 Skill 时问用户线上版本，新版本号要更大 |
 
-用户原话也记下几条，后面写 `description` 和测试请求都用得上。
+用户原话也记下几条，后面写 `description` 和 `guide.example` 都用得上。
 
 ## 第 3 步：写声明
 
@@ -256,50 +268,60 @@ orchestration:
 
 这里 `states` 是 `array<string>`：`state` 本身是 `string`，check-status 对 `data[]` 逐个调用，包一层 `array<…>`。
 
-## 第 4 步：校验
+## 第 4 步：自查
+
+第 5 步的轻校验接口只查 YAML 和字段写法，不查网关和资源；下面这些靠你对照第 2 步读到的资源定义逐项检查，漏掉的要到上传预检才会报出来。有不满足的回到第 3 步改声明；资源本身有问题的，按第 2 步「检查资源」请网关管理员处理。
+
+- 网关和环境：所有步骤的 `uses` 是同一个网关、同一个环境，就是要上传到的网关，且网关、环境存在。
+- 资源：每个 `uses` 的资源都读到了目标环境当前发布版本的详情，没有第 2 步「检查资源」列出的情况。资源未公开时，调用方无法申请它的权限，问用户是否接受。
+- `with`：参数名都在资源定义里；必填参数和 path 参数都写了；没有认证凭据。
+- 引用：`${{ inputs.<输入名> }}` 的输入都在 `inputs` 里；每个输入至少绑定到一个步骤的 `with`；`${{ steps.<id>.outputs.<路径> }}` 只引用之前的步骤，路径是该资源响应里有的字段。
+- 类型：`inputs` 的 `type` 和绑定参数在资源定义里的类型一致，`example`、`default` 符合 `type`；资源定义里必填的参数，不取自选填又没有默认值的输入；`outputs` 的 `type` 按第 3 步「类型」从来源推出。
+- 逐个调用：同一步里取自 `[]` 引用的非数组参数，都来自同一个数组。
+
+## 第 5 步：轻校验
+
+调用网关的轻校验接口，检查 YAML 和字段写法：YAML 语法、未知字段、必填字段、各字段的格式和长度、`uses` 格式、`${{ }}` 写法、`type` 写法。规则和文案与上传预检相同，一次返回全部错误。按「选择工具」的顺序，先用 bk-cli，不行再用 Context MCP。
+
+**bk-cli**：在工作目录下执行
 
 ```bash
-uv run <skill-dir>/scripts/validate.py <name>/declaration.yaml --resources resources/
+jq -Rs '{declaration: .}' < <name>/declaration.yaml \
+  | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
 ```
 
-- 没有 `uv` 时：`pip install pyyaml "pydantic>=2" jinja2`，再用 `python` 代替 `uv run`。需要 Python 3.14 及以上；`uv run` 会自动下载。
-- `--resources` 可以给目录，也可以给一个或多个文件（bk-cli 或 MCP 存的 JSON、导出的 YAML / JSON）。
-- 要上传的网关和步骤里的网关不同时，加 `--gateway <网关名>`。
-
-输出和网关页面预检同样的 error、warning。有 error 时按来源处理，再校验，直到 0 error：
-
-- 声明的 error（字段、引用、类型）：回到第 3 步改声明。
-- 资源的 error（报「不可编排」，如没有请求参数、方法是 `ANY`）：声明改不了，请网关管理员按第 2 步「检查资源」处理并重新发布，再回到第 2 步重新读取。
-
-warning 逐条看：资源未公开时，调用方无法申请这个资源的权限，问用户是否接受；`SKILL.md` 超过 500 行时，精简 `description` 和 `guide`。
-
-退出码 2 表示资源定义文件读不出来，这时所有资源都没有校验，按提示检查第 2 步存的文件。提示 `resources/<资源名>.json: 资源【x】不存在` 时，是 bk-cli 失败（`ok: false`）的输出被存了下来：按第 2 步确认原因，删掉这个文件，资源没公开时改用导出文件。
-
-## 第 5 步：渲染并自测
+没有 `jq` 时：
 
 ```bash
-uv run <skill-dir>/scripts/render.py <name>/declaration.yaml --resources resources/
+python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], encoding='utf-8').read()}))" \
+  <name>/declaration.yaml \
+  | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
 ```
 
-先做同样的校验，通过后把 `SKILL.md` 和 `references/` 写到 `<name>/`，和 `declaration.yaml` 放在一起（`--author` 可写作者，默认本机用户名）。每次改了声明都要重新渲染，覆盖旧文件。
+都没有时，自己写一个 JSON 文件，内容是 `{"declaration": "<declaration.yaml 的全文>"}`（换行、引号要转义），再用 `--body @<文件名>` 传。结果在输出的 `data.data.errors`：bk-cli 输出里的 `data` 是接口的响应体。
 
-读一遍渲染出的 `SKILL.md`：接口清单、输入、输出、每步的调用说明是不是用户要的。然后按它写 3 条测试请求，用用户的口吻，每条按 `<name>/SKILL.md` 实际跑一遍：
+**蓝鲸网关-Context MCP**：bk-cli 用不了、或调用返回 403、404 时用。工具列表里有轻校验工具时（工具名含 `check_skill_declaration`，可能带前缀），把 `declaration.yaml` 的全文原样填进请求体的 `declaration`，结果在返回的 `data.errors`。没有这个工具就算用不了。
 
-1. 正常请求：必填输入都给了；
-2. 缺必填输入：应该先问用户，不臆造；
-3. 接口报错：如参数不存在、没有权限，应该按「异常处理」停下并说明。
+按结果处理：
 
-逐条检查：按顺序调对接口；按调用说明取参，不臆造；轮询到上限或停止条件就停；写操作按原话直接执行或只确认一次，不重复执行；回复符合 `outputs`。不对就回到第 3 步改声明，重新校验、渲染。写操作的测试请求先和用户确认能不能真的执行。
+- `errors` 为空：通过，进入第 6 步。
+- 有 `errors`：每条的 `field` 是字段路径，数组下标从 0 开始，如 `orchestration.steps[1].uses` 是第二个步骤的 `uses`；`message` 说明问题，自定义规则会带上错误的值。`field` 为 `null` 时是 YAML 解析失败或顶层不是键值对，按 `message` 里的行号（line）、列号（column）找。一次改完全部错误，再重新校验，直到 `errors` 为空。
+- 返回 HTTP 400：请求本身不合法，如 `declaration` 为空或超过 262144 个字符，按返回的信息处理。
+- 都用不了（没有 bk-cli，也没有 MCP 工具；或接口返回 403、404 等）：跳过这一步，告诉用户没有做轻校验，以上传预检为准。
+
+每次改了声明，都要重新做第 4、5 步。
 
 ## 第 6 步：打包
 
-确认 `<name>/` 里只有 `declaration.yaml`、`SKILL.md` 和 `references/`，且 `SKILL.md` 是按最新的声明渲染的（拿不准就重跑第 5 步）；`resources/` 和其他文件不要放进去。在工作目录下执行：
+确认 `<name>/` 里只有 `declaration.yaml`，其他文件不要放进去。在工作目录下执行：
 
 ```bash
 python -m zipfile -c g_<网关名>_<name>-<version>-with-declaration.zip <name>/
 ```
 
-这条命令在 Windows、macOS、Linux 上都能用，不依赖 `zip`。文件名同网关下载的带声明的 Skill 包：`<网关名>` 是要上传到的网关，`<name>`、`<version>` 取声明，如 `g_bk-sops_demo-task-status-1.0.0-with-declaration.zip`。网关不看 ZIP 的文件名，只看里面的内容：只能有一个顶层目录，名字等于声明的 `name`。已有同名 ZIP 时先删掉再打包。
+这条命令在 Windows、macOS、Linux 上都能用，不依赖 `zip`。没有 Python 时用 `zip -r g_<网关名>_<name>-<version>-with-declaration.zip <name>/`；都没有时，用系统自带的压缩功能压缩 `<name>/` 这个目录（macOS 带上的 `__MACOSX/` 网关会忽略），再改成这个文件名。
+
+文件名同网关下载的带声明的 Skill 包：`<网关名>` 是要上传到的网关，`<name>`、`<version>` 取声明，如 `g_bk-sops_demo-task-status-1.0.0-with-declaration.zip`。网关不看 ZIP 的文件名，只看里面的内容：只能有一个顶层目录，名字等于声明的 `name`。已有同名 ZIP 时先删掉再打包。
 
 ## 第 7 步：上传
 
@@ -308,28 +330,27 @@ python -m zipfile -c g_<网关名>_<name>-<version>-with-declaration.zip <name>/
 - ZIP 的完整路径，如 `/home/me/skills/build-apigw-skill/g_bk-sops_demo-task-status-1.0.0-with-declaration.zip`；
 - 上传位置：网关 `<网关名>` 的「我的网关」→「MCP」→「Skill」；
 - 只有这个网关的管理员能上传；用户不是管理员时，请他把 ZIP 交给管理员；
-- 上传前想先用：`<name>/` 就是一个可用的 Skill，按所用 Agent 的方式安装这个目录即可。和上传后网关发布的版本相比，frontmatter 里的作者、发布时间不同；网关配了专属访问地址时，`references/how-to-call-apis.md` 里的地址也可能不同。上传发布后，以 Skill 市场里的版本为准。
+- 第 5 步是否做了轻校验；没做时提醒用户以页面预检为准；
+- 上传发布后，在 Skill 市场下载使用。
 
-页面会先预检，展示 error、warning、渲染后的正文预览，以页面预检为准。包里的 `SKILL.md`、`references/` 不导入，页面会给一条「只导入 declaration.yaml，以下文件不导入」的 warning，可以忽略。预检通过后提交，成功即发布为新的当前版本，所属网关启用时在 Skill 市场可见。版本号在提交时才检查；提交表单里的展示名、描述、标签、版本号会覆盖声明里的值。
+页面会先预检，展示 error、warning、渲染后的正文预览，以页面预检为准。预检通过后提交，成功即发布为新的当前版本，所属网关启用时在 Skill 市场可见。版本号在提交时才检查；提交表单里的展示名、描述、标签、版本号会覆盖声明里的值。
 
-本地校验通过、上传仍报错的常见情况：
+warning 逐条看：资源未公开时，调用方无法申请这个资源的权限，问用户是否接受；`SKILL.md` 超过 500 行时，精简 `description` 和 `guide`。
+
+自查、轻校验都通过，上传仍报错的常见情况：
 
 | 页面提示 | 原因 | 处理 |
 | --- | --- | --- |
-| 声明字段、引用、类型的 error | 声明有误，或改过声明没重新校验 | 回到第 3 步改声明 |
-| 网关、环境未启用，或资源在环境里已禁用 | 资源定义文件里没有这些信息 | 请网关管理员启用后，回到第 2 步重新读取 |
-| 资源不在当前发布版本中，或参数、响应和本地不同 | 读完资源定义后网关又发布过，或导出的不是目标环境当前的版本 | 回到第 2 步重新读取，再校验 |
+| 声明字段、引用、类型的 error | 改过声明没重新轻校验，或第 4 步漏查（引用的字段不存在、类型和资源定义不一致） | 回到第 3 步改声明，重新做第 4、5 步 |
+| 只能调用当前网关，或所有步骤要用同一个环境 | `uses` 里的网关不是要上传的网关，或环境不一致 | 改 `uses`；跨网关的流程拆成多个 Skill |
+| 资源不可编排（没有请求参数、方法是 `ANY`、不是普通资源等） | 资源本身不满足要求，声明改不了 | 请网关管理员按第 2 步「检查资源」处理并重新发布，再回到第 2 步重新读取 |
+| 网关、环境未启用，或资源在环境里已禁用 | 资源详情里没有这些信息 | 请网关管理员启用后重新上传 |
+| 资源不在当前发布版本中，或参数、响应和读到的不同 | 读完资源定义后网关又发布过，或导出的不是目标环境当前的版本 | 回到第 2 步重新读取，按新定义改声明 |
 | Skill 已归档 | 同名 Skill 被归档了 | 请管理员先在页面恢复，再上传 |
 | 顶层目录名与声明的 name 不一致 | ZIP 里的目录名不对 | 按第 6 步在工作目录下打包 |
 | 版本已存在（提交时） | 同名 Skill 已有这个版本号 | 页面会确认是否覆盖；不覆盖就在表单里改大版本号再提交 |
 | 版本号需大于已有的最高版本（提交时） | 新版本号不够大 | 在表单里改成更大的版本号再提交 |
 
-本地报「资源定义中没有资源」，说明 `resources/` 里缺这个资源的文件：回到第 2 步读取它。资源未公开时，按第 2 步改用导出文件；未公开的资源上传能通过，只给 warning。
-
-## 没有 Python 时
-
-读取资源定义照常按第 2 步做。跳过第 4、5 步，按第 2 步「检查资源」和第 3 步的规则仔细自查；这时 `<name>/` 里只有 `declaration.yaml`，没有可以直接用的 `SKILL.md`，上传发布后到 Skill 市场下载。打包时在工作目录下执行 `zip -r g_<网关名>_<name>-<version>-with-declaration.zip <name>/`；没有 `zip` 命令时，用系统自带的压缩功能压缩 `<name>/` 这个目录（macOS 带上的 `__MACOSX/` 网关会忽略），再按第 6 步改名。ZIP 里只能有一个顶层目录，名字等于声明的 `name`。之后按第 7 步提示用户上传；上传后靠页面预检发现问题，按第 7 步的表格处理后重新上传。
-
 ## 改已上传的 Skill
 
-在「我的网关」→「MCP」→「Skill」下载这个 Skill（带声明的包，结构同第 6 步的 ZIP），解压到工作目录后在 `declaration.yaml` 上改，改大 `version`、重写 `changelog`，再从第 2 步开始做。
+在「我的网关」→「MCP」→「Skill」下载这个 Skill（带声明的包），解压到工作目录后只保留 `<name>/declaration.yaml`，在它上面改，改大 `version`、重写 `changelog`，再从第 2 步开始做。

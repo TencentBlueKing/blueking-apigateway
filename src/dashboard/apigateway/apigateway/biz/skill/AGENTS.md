@@ -4,37 +4,33 @@ Paths below start at `apigateway/apigateway/`. Shared terms (declaration, resour
 definition) live in the DDD glossary. Callers outside `biz/` use
 only the names exported from `biz/skill/__init__.py`.
 
-Flow: `generator.declaration.parse_declaration` → `generator.validator.validate_declaration` →
-`generator.renderer.render_skill_body` → `writer.save_skill_version`. `syncer` runs that
+Flow: `declaration.parse_declaration` → `validator.validate_declaration` →
+`renderer.render_skill_body` → `writer.save_skill_version`. `syncer` runs that
 flow for built-in declarations in `data/skill/declarations/`, and loads
 directory-type built-in Skills from `data/skill/bundles/` through `bundle`; the
 `sync_platform_skills` command (`apps/skill/management/commands/`) wraps it and
 runs from `bin/post_migrate`. Gateway Skill upload (`uploader`) runs the same
 flow on the `declaration.yaml` of an uploaded package; downloads and file
-previews rebuild the package from the stored version (`package`). The Skill
-Creator bundle ships `generator/` as `scripts/generator/`, so its local scripts run
-the same checks and rendering as upload.
+previews rebuild the package from the stored version (`package`).
+`uploader.check_declaration_yaml` is the YAML and field step of that flow on its
+own; the v2 open API `POST /api/v2/open/skills/declaration/check/` exposes it as
+the light check, with no gateway, resource or version checks and no database reads.
 
 | Module | Owns |
 | --- | --- |
-| `generator/declaration.py` | pydantic models of the declaration YAML (`SkillBasicInfo` is shared with `skill.yaml`); field rules and error messages |
-| `generator/refs.py` | reference syntax: a whole-string `${{ inputs.<name> }}` or `${{ steps.<id>.outputs.<path> }}`; any other value is fixed |
-| `generator/schema_converter.py` | OpenAPI schema converted to parameters and response fields |
-| `generator/resource.py` | `ResourceMeta`, `SkillResource`, `ResourceProvider`, `MappingResourceProvider`, `build_skill_resource` (availability rules) |
-| `generator/validator.py` | cross-checks between the orchestration and resource definitions |
-| `generator/renderer.py` | template context and the per-step OpenAPI snippet; the template directory is a parameter |
-| `generator/rules.py` | gateway Skill rules (one gateway, one Stage) and the missing-resource error text, shared by upload and the creator scripts |
-| `generator/frontmatter.py` | SKILL.md frontmatter rendering for download packages and the creator preview |
-| `generator/constants.py`, `generator/i18n.py` | pure constants (some are copies, see Constraints); `gettext` that falls back to the original text without configured Django |
-| `generator/sources.py` | the creator's two resource sources parsed into `(ResourceMeta, schema)`: the open API resource detail (bk-cli output, or the Context MCP tool result in the mcp-proxy envelope) and the resource version OpenAPI export |
-| `generator/local_check.py` | the creator's local check of `{name}/declaration.yaml` in upload precheck order |
-| `resource_loader.py` | `ReleasedResourceProvider`: resources from the Stage's current release in the database |
+| `declaration.py` | pydantic models of the declaration YAML (`SkillBasicInfo` is shared with `skill.yaml`); field rules and error messages |
+| `refs.py` | reference syntax: a whole-string `${{ inputs.<name> }}` or `${{ steps.<id>.outputs.<path> }}`; any other value is fixed |
+| `schema_converter.py` | OpenAPI schema converted to parameters and response fields |
+| `resource_loader.py` | `SkillResource`, `ResourceProvider`, availability rules, and loading the current release |
+| `validator.py` | cross-checks between the orchestration and resource definitions |
+| `renderer.py` | template context and the per-step OpenAPI snippet |
+| `frontmatter.py` | SKILL.md frontmatter rendering for download packages |
 | `bundle.py` | directory-type built-in Skill: `skill.yaml` manifest, `include`, collected files, file checks |
 | `writer.py` | one transactional publish: metadata, tags, config, version, relations; version rules for both Skill types |
 | `syncer.py` | built-in injection: `sync_platform_declarations` and `sync_platform_bundles`, one status per Skill |
 | `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files (placeholders filled under `assets/references/`), filled `references/` for versions with `steps`; optionally a `declaration.yaml` regenerated from the database |
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
-| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, form overlay, gateway-only `uses` |
+| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, form overlay, gateway-only `uses`; `check_declaration_yaml` for the light check |
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
 | `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
 
@@ -45,12 +41,16 @@ the same checks and rendering as upload.
   its top. Context fields come from `renderer._SkillBodyContext`.
 - `references/*.md`: `data/skill/references/`. The body links to these files;
   wording changes belong in the file itself.
-- New declaration field or rule: `generator/declaration.py`; reference checks against
-  resources go in `generator/validator._RefChecker`.
-- Skill Creator guidance, declaration template and scripts:
-  `data/skill/bundles/bk-apigateway-skill-creator/`. Its `skill.yaml` includes
-  `generator/`, the body template and `references/`; do not copy them into the bundle.
-  Bump the bundle `version` when a rule change should reach installed creators as a new version;
+- New declaration field or rule: `declaration.py`; reference checks against
+  resources go in `validator._RefChecker`. Field rules reach the light check and
+  upload together; a rule that needs resources belongs in the validator and is
+  checked only on upload.
+- Skill Creator guidance and declaration template:
+  `data/skill/bundles/bk-apigateway-skill-creator/`. It ships no scripts: the
+  agent self-checks against resource definitions, calls the light check through
+  bk-cli or Context MCP, and packages only `declaration.yaml`; upload precheck is
+  authoritative. Its `skill.yaml` includes `references/`; do not copy them into the bundle.
+  Bump the bundle `version` when a guidance change should reach installed creators as a new version;
   otherwise the next deploy overwrites the current version.
 
 ## Docstrings
@@ -69,18 +69,6 @@ together with the code.
 
 ## Constraints
 
-- `generator/` runs on users' machines inside Skill Creator. It must not import
-  Django, `blue_krill`, DRF or any other `apigateway` package (only
-  `generator/i18n.py` may try Django; `tests/biz/skill/generator/test_standalone.py`
-  checks this), and uses single-dot relative imports inside the package. The creator scripts
-  require the same Python as Dashboard (`requires-python` in their PEP 723
-  block); change both together. Third-party dependencies are
-  limited to PyYAML, pydantic v2 and Jinja2, which the creator scripts declare
-  with PEP 723. Values copied from `common`, `core` and `apps.skill` into
-  `generator/constants.py` are checked by `tests/biz/skill/generator/test_constants.py`;
-  so is `generator/resource.has_openapi_schema`, a copy of the service and
-  `ResourceOpenAPISchemaHandler` predicates.
-  Rule changes here reach installed creators with the next deploy.
 - A directory-type built-in Skill has no orchestration and no relations; its
   detail `apis` is `[]` and it gets no general `references/`. `skill.yaml`
   follows the declaration rules for basic info, `version` and `changelog`;
@@ -257,11 +245,3 @@ show a nested published schema (`global_var_list` of `execute_job_plan`). After 
 intentional template change, regenerate `expected/` from the renderer and review
 the diff; the rendered snippet must stay valid OpenAPI 3.1. Command output is
 covered by `tests/apps/skill/management/commands/test_sync_platform_skills.py`.
-
-Skill Creator: `test_resource_sources.py` checks that the open API resource
-detail (as bk-cli and MCP output) and the resource version export (YAML and
-JSON) give the same `SkillResource` as the database. `test_skill_creator.py` installs the creator
-from its download package into a temp directory and runs its scripts in
-subprocesses: the shipped declarations, the golden, and a `python -m zipfile`
-package checked by `check_skill_package`. `generator/test_standalone.py` imports
-`generator/` in a subprocess that blocks Django and `apigateway`.

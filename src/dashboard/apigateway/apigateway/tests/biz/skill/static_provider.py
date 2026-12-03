@@ -15,46 +15,49 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""内存中的资源，测试用。fixture 先还原成发布数据和 OpenAPI schema，再交给 MappingResourceProvider。"""
+"""内存中的资源，测试用。fixture 先还原成发布数据和 OpenAPI schema，再走 build_skill_resource。"""
 
 import copy
 import json
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Iterable
 
 from apigateway.biz.released_resource import ReleasedResourceData
-from apigateway.biz.skill.generator.resource import (
-    MappingResourceProvider,
-    ResourceMeta,
+from apigateway.biz.skill.resource_loader import (
+    ResourceProvider,
     SkillResource,
     SkillResourceUnavailableError,
     build_skill_resource,
 )
-from apigateway.biz.skill.generator.schema_converter import PARAM_SERIALIZATION_KEYS
-from apigateway.biz.skill.resource_loader import to_resource_meta
+from apigateway.biz.skill.schema_converter import PARAM_SERIALIZATION_KEYS
 from apigateway.core.constants import ResourceKindEnum
 
 
-class StaticResourceProvider(MappingResourceProvider):
+class StaticResourceProvider(ResourceProvider):
+    def __init__(self, resources: Iterable[SkillResource]):
+        self._resources = {resource.key: resource for resource in resources}
+
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StaticResourceProvider":
-        """`{"resources": [...]}`，每项含 gateway、stage、resource、method、path、description、auth、params、response；
-        不可编排的资源不收，取它时同资源不存在"""
-        definitions: Dict[Tuple[str, str, str], Tuple[ResourceMeta, Dict[str, Any]]] = {}
+        """`{"resources": [...]}`，每项含 gateway、stage、resource、method、path、description、auth、params、response"""
+        resources = []
         for index, item in enumerate(data["resources"], start=1):
-            meta = to_resource_meta(ReleasedResourceData.from_data(released_resource_payload(item, index)))
-            schema = fixture_resource_schema(item)
             try:
-                build_skill_resource(item["gateway"], item["stage"], meta, schema)
+                resource = build_skill_resource(
+                    item["gateway"],
+                    item["stage"],
+                    ReleasedResourceData.from_data(released_resource_payload(item, index)),
+                    fixture_resource_schema(item),
+                )
             except SkillResourceUnavailableError:
                 continue
-            definitions[(item["gateway"], item["stage"], item["resource"])] = (meta, schema)
-        return cls(definitions)
+            resources.append(resource)
+        return cls(resources)
 
     def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        try:
-            return super().get_resource(gateway, stage, resource)
-        except SkillResourceUnavailableError:
-            raise SkillResourceUnavailableError(f"fixture 中没有资源 {resource}") from None
+        found = self._resources.get((gateway, stage, resource))
+        if found is None:
+            raise SkillResourceUnavailableError(f"fixture 中没有资源 {resource}")
+        return found
 
 
 def released_resource_payload(item: Dict[str, Any], resource_id: int) -> Dict[str, Any]:

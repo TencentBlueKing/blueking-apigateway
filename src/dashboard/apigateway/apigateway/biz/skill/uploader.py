@@ -24,6 +24,7 @@ description、tags、version）不合规也是 error；提交时这些字段取�
 name、changelog、orchestration 始终取包里的声明。
 声明是来源：包里只导入 declaration.yaml，入库的正文是网关按声明和本网关当前发布的资源渲染的结果；
 包里的 SKILL.md、references/ 等其他文件不读取，给一条 warning 列出。
+YAML 和声明字段这一步由 check_declaration_yaml 对外提供，开放接口的轻校验只做这一步，error 和预检相同。
 """
 
 from dataclasses import dataclass, field
@@ -35,8 +36,8 @@ from apigateway.apps.skill.constants import SkillStatusEnum, SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata
 
 from .archive import SkillArchiveError, SkillPackage, ValidationMessage, read_skill_package
-from .constants import SKILL_DECLARATION_FILE_NAME, SKILL_FILE_NAME, SKILL_TEMPLATES_DIR
-from .generator.declaration import (
+from .constants import SKILL_DECLARATION_FILE_NAME, SKILL_FILE_NAME
+from .declaration import (
     DeclarationFieldError,
     SkillDeclaration,
     SkillDeclarationError,
@@ -44,17 +45,14 @@ from .generator.declaration import (
     normalize_tag_name,
     parse_declaration,
 )
-from .generator.renderer import render_skill_body
-from .generator.rules import check_gateway_rules, validation_errors
-from .generator.validator import validate_declaration
-from .resource_loader import ReleasedResourceProvider
+from .renderer import render_skill_body
+from .resource_loader import ReleasedResourceProvider, ResourceProvider
 from .skill import SkillHandler
+from .validator import ValidationResult, validate_declaration
 from .writer import SavedSkillVersion, save_skill_version
 
 if TYPE_CHECKING:
     from apigateway.core.models import Gateway
-
-    from .generator.resource import ResourceProvider
 
 # 不导入的文件在 warning 里最多列出的个数，其余只给总数
 _IGNORED_FILES_DISPLAY_LIMIT = 10
@@ -110,6 +108,21 @@ class _Validation:
     package_declaration: Optional[SkillDeclaration] = None
     declaration: Optional[SkillDeclaration] = None
     body: str = ""
+
+
+def check_declaration_yaml(text: str, file: str = SKILL_DECLARATION_FILE_NAME) -> List[ValidationMessage]:
+    """只校验声明 YAML 和声明字段，不读包、不查网关和资源；返回全部 error，为空表示通过
+
+    和上传预检用同一套 YAML 读取、字段规则和错误转换；字段错误一次全部返回，YAML 解析失败只有一条。
+
+    例如：合规的声明 -> []；
+        version 写成 1.0、步骤多了 if -> [version 的 error, orchestration.steps[0].if 的 error]；
+        缩进错误 -> [ValidationMessage("declaration.yaml", None, "YAML 解析失败：... line 3, column 5 ...")]
+    """
+    data, errors = _load_declaration_data(text, file)
+    if data is None:
+        return errors
+    return _parse_declaration_data(data, file)[1]
 
 
 def check_skill_package(
@@ -212,17 +225,13 @@ def _validate(
         form_fields = form.as_declaration_fields()
         data = {**data, **form_fields}
         overridden = tuple(form_fields)
-    try:
-        declaration = parse_declaration(data)
-    except SkillDeclarationError as err:
-        result.errors += [_to_message(item, declaration_file, overridden) for item in err.items]
+    declaration, errors = _parse_declaration_data(data, declaration_file, overridden)
+    if declaration is None:
+        result.errors += errors
         return result
 
     # 只能调用当前网关，且所有步骤用同一个环境
-    result.errors += [
-        ValidationMessage(declaration_file, field_name, text)
-        for field_name, text in check_gateway_rules(declaration, gateway.name)
-    ]
+    result.errors += _check_gateway_rules(declaration, gateway, declaration_file)
     if result.errors:
         return result
 
@@ -230,12 +239,12 @@ def _validate(
     provider = provider or ReleasedResourceProvider()
     validation = validate_declaration(declaration, provider)
     result.warnings += [ValidationMessage(declaration_file, None, text) for text in validation.warnings]
-    result.errors += [ValidationMessage(declaration_file, None, text) for text in validation_errors(validation)]
+    result.errors += _validation_errors(validation, declaration_file)
     if result.errors:
         return result
 
     # 按声明渲染 SKILL.md 正文
-    rendered = render_skill_body(declaration, provider, SKILL_TEMPLATES_DIR)
+    rendered = render_skill_body(declaration, provider)
     result.warnings += [ValidationMessage(skill_file, None, text) for text in rendered.warnings]
 
     result.declaration = declaration
@@ -268,21 +277,60 @@ def _load_package(
             ValidationMessage(None, None, _("只导入 declaration.yaml，以下文件不导入：{files}").format(files=files))
         )
 
-    try:
-        data = load_declaration_yaml(package.declaration)
-    except SkillDeclarationError as err:
-        result.errors += [_to_message(item, declaration_file) for item in err.items]
+    data, errors = _load_declaration_data(package.declaration, declaration_file)
+    if data is None:
+        result.errors += errors
         return None
-    try:
-        result.package_declaration = parse_declaration(data)
-    except SkillDeclarationError:
-        pass
+    result.package_declaration, _errors = _parse_declaration_data(data, declaration_file)
 
     # 目录名等于声明的 name；更新时还要等于当前 Skill 的 name
     result.errors += _check_names(package, data, skill_name, declaration_file)
     if result.errors:
         return None
     return package, data
+
+
+def _load_declaration_data(text: str, file: str) -> Tuple[Optional[Dict[str, Any]], List[ValidationMessage]]:
+    """声明 YAML 文本 -> (dict, error)；不是合法 YAML、用了锚点或别名、顶层不是对象时 dict 为 None，带一条 error
+
+    例如："name: demo" -> ({"name": "demo"}, [])；"- 1" -> (None, [ValidationMessage(file, None, "声明应为键值对")])
+    """
+    try:
+        return load_declaration_yaml(text), []
+    except SkillDeclarationError as err:
+        return None, [_to_message(item, file) for item in err.items]
+
+
+def _parse_declaration_data(
+    data: Dict[str, Any], file: str, overridden: Tuple[str, ...] = ()
+) -> Tuple[Optional[SkillDeclaration], List[ValidationMessage]]:
+    """声明 dict -> (声明, error)；字段不合规时声明为 None，error 列出全部字段；被表单覆盖的顶层字段归到表单
+
+    例如：合规 -> (SkillDeclaration, [])；缺 version、tags 为空 -> (None, [version 的 error, tags 的 error])
+    """
+    try:
+        return parse_declaration(data), []
+    except SkillDeclarationError as err:
+        return None, [_to_message(item, file, overridden) for item in err.items]
+
+
+def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:
+    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源，否则报校验返回的其余 error
+
+    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义」；全部通过 -> []
+    """
+    if validation.missing_resources:
+        return [
+            ValidationMessage(
+                declaration_file,
+                None,
+                _(
+                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义"
+                ).format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason),
+            )
+            for item in validation.missing_resources
+        ]
+    return [ValidationMessage(declaration_file, None, text) for text in validation.errors]
 
 
 def _check_names(
@@ -324,6 +372,34 @@ def _to_message(error: DeclarationFieldError, file: str, overridden: Tuple[str, 
     """
     top_level = error.loc[0] if error.loc else None
     return ValidationMessage(None if top_level in overridden else file, error.field, error.message)
+
+
+def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: str) -> List[ValidationMessage]:
+    """网关 Skill 只能调用当前网关的接口，所有步骤用同一个环境
+
+    例如：当前网关 demo，步骤用 demo/a@prod、demo/b@prod -> []；
+    有一步用 bk-sops/x@prod -> 一条 error；一步 prod、一步 test -> 一条 error
+    """
+    errors = []
+    for index, step in enumerate(declaration.orchestration.steps):
+        if step.gateway != gateway.name:
+            errors.append(
+                ValidationMessage(
+                    file,
+                    f"orchestration.steps[{index}].uses",
+                    _("只能调用当前网关 {gateway} 的接口：{uses}").format(gateway=gateway.name, uses=step.uses),
+                )
+            )
+    stages = sorted({step.stage for step in declaration.orchestration.steps})
+    if len(stages) > 1:
+        errors.append(
+            ValidationMessage(
+                file,
+                "orchestration.steps",
+                _("所有步骤应使用同一个环境：{stages}").format(stages=", ".join(stages)),
+            )
+        )
+    return errors
 
 
 def _package_info(declaration: SkillDeclaration) -> Dict[str, Any]:

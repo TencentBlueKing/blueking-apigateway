@@ -28,12 +28,12 @@ from apigateway.apps.skill.models import SkillConfig, SkillMetadata, SkillTag, S
 from apigateway.utils.django import get_model_dict
 
 from .constants import SKILL_FILE_NAME
-from .generator.declaration import parse_version
+from .declaration import parse_version
 
 if TYPE_CHECKING:
     from apigateway.core.models import Gateway
 
-    from .generator.declaration import SkillDeclaration
+    from .declaration import SkillDeclaration
 
 
 class SkillVersionExistsError(Exception):

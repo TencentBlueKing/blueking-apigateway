@@ -37,7 +37,7 @@ from .constants import (
     SKILL_FILE_NAME,
     SKILL_SOURCE_ROOT,
 )
-from .generator.declaration import SkillBasicInfo, SkillDeclarationError, load_declaration_yaml, parse_model
+from .declaration import SkillBasicInfo, SkillDeclarationError, load_declaration_yaml, parse_model
 from .package import TITLE_PREFIX
 from .writer import SkillVersionContent
 
@@ -67,7 +67,7 @@ class SkillBundle:
     def to_content(self) -> SkillVersionContent:
         """转成写库的内容：编排为空，不关联资源
 
-        例如：bk-apigateway-skill-creator 1.0.0 -> artifact 含 SKILL.md、scripts/validate.py、scripts/generator/...
+        例如：bk-apigateway-skill-creator 1.0.0 -> artifact 含 SKILL.md、assets/declaration.yaml、assets/references/...
         """
         manifest = self.manifest
         return SkillVersionContent(
@@ -87,8 +87,8 @@ def load_skill_bundle(bundle_dir: Path) -> SkillBundle:
     """读一个目录型 Skill：校验清单，收集目录里的文件和 include 的文件；有任何问题时抛 SkillBundleError，列出全部问题
 
     例如：
-        bundles/bk-apigateway-skill-creator/ -> SkillBundle，files 含 SKILL.md、assets/declaration.yaml、
-            scripts/validate.py，以及 include 进来的 scripts/generator/*.py、assets/templates/SKILL.md.j2
+        bundles/bk-apigateway-skill-creator/ -> SkillBundle，files 含 SKILL.md、assets/declaration.yaml，
+            以及 include 进来的 assets/references/*.md
         include 的源路径是 conf/default.py -> SkillBundleError(["include scripts/x：源路径 conf/default.py 不在 ... 下"])
         SKILL.md 以 --- 开头 -> SkillBundleError(["SKILL.md 第一行应为一级标题，不能带 frontmatter"])
     """
@@ -126,7 +126,7 @@ class _FileCollector:
     def add_include(self, package_path: str, source: str) -> None:
         """把 include 的一项加进包：源路径是文件时放到包内路径，是目录时整个目录放到包内路径下
 
-        例如：("scripts/generator", "biz/skill/generator") -> scripts/generator/__init__.py、scripts/generator/refs.py ...
+        例如：("assets/references", "data/skill/references") -> assets/references/how-to-call-apis.md、...
         """
         prefix = f"include {package_path}"
         if not _is_safe_relative_path(package_path):
@@ -145,7 +145,7 @@ class _FileCollector:
     def add_dir(self, directory: Path, package_prefix: str, skipped: AbstractSet[str] = frozenset()) -> None:
         """目录下的文件按相对路径加到 package_prefix 下，跳过 __pycache__、*.pyc 和 skipped 里的顶层文件
 
-        例如：add_dir(bundles/demo, "") -> SKILL.md、scripts/validate.py；skill.yaml 在 skipped 里，不加
+        例如：add_dir(bundles/demo, "") -> SKILL.md、assets/declaration.yaml；skill.yaml 在 skipped 里，不加
         """
         for root, dir_names, file_names in os.walk(directory):
             dir_names[:] = sorted(name for name in dir_names if name not in _SKIPPED_DIR_NAMES)
@@ -176,7 +176,7 @@ class _FileCollector:
     def _resolve_source(self, source: str, prefix: str) -> Optional[Path]:
         """include 的源路径 -> 绝对路径；不在 SKILL_BUNDLE_INCLUDE_ROOTS 下（含经符号链接跳出）时记 error 并返回 None
 
-        例如："biz/skill/generator" -> <SKILL_SOURCE_ROOT>/biz/skill/generator；"conf/default.py"、"data/../conf" -> None
+        例如："data/skill/references" -> <SKILL_SOURCE_ROOT>/data/skill/references；"conf/default.py"、"data/../conf" -> None
         """
         roots = [PurePosixPath(root) for root in SKILL_BUNDLE_INCLUDE_ROOTS]
         relative = PurePosixPath(source)
@@ -199,7 +199,7 @@ class _FileCollector:
 def _is_safe_relative_path(path: str) -> bool:
     """相对路径，用 / 分隔，不含空段、. 和 ..
 
-    例如：合规 "scripts/generator"、"SKILL.md"；不合规 "/etc"、"a/../b"、"a\\b"、"a//b"
+    例如：合规 "assets/references"、"SKILL.md"；不合规 "/etc"、"a/../b"、"a\\b"、"a//b"
     """
     if not path or path.startswith("/") or "\\" in path:
         return False

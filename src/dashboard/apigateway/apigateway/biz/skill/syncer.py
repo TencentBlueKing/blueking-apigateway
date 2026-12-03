@@ -29,11 +29,11 @@ from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata
 
 from .bundle import SkillBundleError, load_skill_bundle
-from .constants import SKILL_TEMPLATES_DIR, SkillSyncStatusEnum
-from .generator.declaration import SkillDeclaration, SkillDeclarationError, parse_declaration
-from .generator.renderer import render_skill_body
-from .generator.validator import validate_declaration
+from .constants import SkillSyncStatusEnum
+from .declaration import SkillDeclaration, SkillDeclarationError, parse_declaration
+from .renderer import render_skill_body
 from .resource_loader import ReleasedResourceProvider
+from .validator import validate_declaration
 from .writer import (
     SkillVersionExistsError,
     SkillVersionNotNewerError,
@@ -43,7 +43,7 @@ from .writer import (
 )
 
 if TYPE_CHECKING:
-    from .generator.resource import ResourceProvider
+    from .resource_loader import ResourceProvider
 
 logger = logging.getLogger(__name__)
 
@@ -198,7 +198,7 @@ def _sync_declaration(
         result.reasons += validation.errors
         return
 
-    rendered = render_skill_body(declaration, provider, SKILL_TEMPLATES_DIR)
+    rendered = render_skill_body(declaration, provider)
     result.warnings += rendered.warnings
 
     if dry_run:

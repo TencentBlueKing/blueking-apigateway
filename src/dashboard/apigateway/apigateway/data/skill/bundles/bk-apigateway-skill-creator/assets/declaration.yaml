@@ -1,5 +1,5 @@
 # 网关 Skill 声明模板。复制到 <name>/declaration.yaml 后逐项替换 <...>，删掉用不到的可选项和全部注释。
-# 规则见 SKILL.md 第 3 步；写完用 scripts/validate.py 校验。
+# 规则见 SKILL.md 第 3 步；写完按第 4 步自查、第 5 步轻校验。
 
 # 小写字母、数字、单个连字符，1–64，不以连字符开头或结尾；等于所在目录名，上传后不能改
 name: <name>

@@ -43,6 +43,7 @@ from apigateway.apps.permission.models import AppGatewayPermission, AppResourceP
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.released_resource import ReleasedResourceData
+from apigateway.biz.skill import SKILL_DECLARATION_CHECK_MAX_SIZE
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
 from apigateway.tests.utils.testing import get_response_json
@@ -2350,3 +2351,121 @@ def test_v2_open_does_not_import_shared_api_mcp_module():
     assert not any(
         getattr(obj, "__module__", "") == shared_api_mcp_module for obj in open_serializers.__dict__.values()
     )
+
+
+SKILL_DECLARATION = """\
+name: demo-check
+display_name: 示例
+description: 示例
+tags: [demo]
+version: "1.0"
+changelog:
+  date: 2026-12-03
+  content: 首个版本
+orchestration:
+  description: 示例
+  inputs:
+    limit:
+      type: integer
+      required: false
+      example: 5
+  outputs:
+    tasks:
+      type: array<object>
+      description: 任务
+      value: ${{ steps.list.outputs.data }}
+  steps:
+  - id: list
+    uses: bk-sops/get_task_list@prod
+    description: 列出任务
+    if: true
+    with:
+      limit: ${{ inputs.limit }}
+  - id: get
+    uses: bk-sops-get_task_status
+    description: 查询状态
+  guide:
+    not_for: 无
+    constraints: 无
+    errors: 无
+    example: 无
+"""
+
+
+class TestSkillDeclarationCheckApi:
+    def _post(self, request_view, data, **kwargs):
+        return request_view(
+            method="POST",
+            view_name="openapi.v2.open.skill.declaration.check",
+            data=data,
+            format="json",
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    def test_all_errors(self, request_view):
+        resp = self._post(request_view, {"declaration": SKILL_DECLARATION})
+
+        assert resp.status_code == 200
+        result = resp.json()["data"]
+        assert result["warnings"] == []
+        assert [(item["file"], item["field"]) for item in result["errors"]] == [
+            ("declaration.yaml", "version"),
+            ("declaration.yaml", "orchestration.steps[0].if"),
+            ("declaration.yaml", "orchestration.steps[1].uses"),
+        ]
+        assert result["errors"][0]["message"] == "版本号应为 major.minor.patch，如 1.0.0：1.0"
+        assert result["errors"][2]["message"].endswith("：bk-sops-get_task_status")
+
+    def test_ok(self, request_view):
+        text = (
+            SKILL_DECLARATION.replace('version: "1.0"', "version: 1.0.0")
+            .replace("    if: true\n", "")
+            .replace("uses: bk-sops-get_task_status", "uses: bk-sops/get_task_status@prod")
+        )
+
+        resp = self._post(request_view, {"declaration": text})
+
+        assert resp.status_code == 200
+        assert resp.json()["data"] == {"errors": [], "warnings": []}
+
+    def test_yaml_error(self, request_view):
+        resp = self._post(request_view, {"declaration": "name: a\n  b: [1\n"})
+
+        assert resp.status_code == 200
+        [error] = resp.json()["data"]["errors"]
+        assert error["file"] == "declaration.yaml"
+        assert error["field"] is None
+        assert "YAML 解析失败" in error["message"]
+        assert "line 2, column 4" in error["message"]
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {},
+            {"declaration": ""},
+            {"declaration": ["name: a"]},
+            {"declaration": "a" * (SKILL_DECLARATION_CHECK_MAX_SIZE + 1)},
+        ],
+        ids=["missing", "blank", "list", "too-long"],
+    )
+    def test_invalid_request(self, request_view, data):
+        resp = self._post(request_view, data)
+
+        assert resp.status_code == 400
+
+    @pytest.mark.parametrize("authenticated_user", [False, True], ids=["anonymous", "superuser"])
+    def test_require_app(self, request_view, mocker, authenticated_user):
+        check = mocker.patch("apigateway.apis.v2.open.views.check_declaration_yaml")
+        user_kwargs = {} if authenticated_user else {"user": AnonymousUser()}
+
+        resp = request_view(
+            method="POST",
+            view_name="openapi.v2.open.skill.declaration.check",
+            data={"declaration": SKILL_DECLARATION},
+            format="json",
+            **user_kwargs,
+        )
+
+        assert resp.status_code in (401, 403)
+        check.assert_not_called()

@@ -31,8 +31,8 @@ from apigateway.common.tenant.validators import check_user_can_access_gateway
 from apigateway.core.constants import GatewayStatusEnum
 from apigateway.core.models import Gateway
 
-from .generator.constants import SKILL_NAME_PATTERN
-from .generator.declaration import normalize_tag_name, parse_version, split_uses
+from .constants import SKILL_NAME_PATTERN
+from .declaration import normalize_tag_name, parse_version, split_uses
 
 # 列表不读版本的大字段，只要版本号和发布时间
 _LIST_DEFERRED_FIELDS = ("current_version__artifact", "current_version__orchestration", "current_version__changelog")

@@ -41,6 +41,7 @@ from apigateway.biz.constants import BK_USERNAME_PATTERN
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
+from apigateway.biz.skill import SKILL_DECLARATION_CHECK_MAX_SIZE
 from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
@@ -870,6 +871,36 @@ class LogSearchByRequestIdOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.LogSearchByRequestIdOutputSLZ"
+
+
+class SkillDeclarationCheckInputSLZ(serializers.Serializer):
+    declaration = serializers.CharField(
+        max_length=SKILL_DECLARATION_CHECK_MAX_SIZE,
+        trim_whitespace=False,
+        help_text="declaration.yaml 的原文",
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckInputSLZ"
+
+
+class SkillValidationMessageOutputSLZ(serializers.Serializer):
+    file = serializers.CharField(read_only=True, allow_null=True, help_text="文件名，固定为 declaration.yaml")
+    field = serializers.CharField(
+        read_only=True, allow_null=True, help_text="字段路径，如 orchestration.steps[1].uses；不对应字段时为 null"
+    )
+    message = serializers.CharField(read_only=True, help_text="说明")
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillValidationMessageOutputSLZ"
+
+
+class SkillDeclarationCheckOutputSLZ(serializers.Serializer):
+    errors = SkillValidationMessageOutputSLZ(many=True, read_only=True, help_text="全部错误，为空表示通过")
+    warnings = SkillValidationMessageOutputSLZ(many=True, read_only=True)
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckOutputSLZ"
 
 
 class GatewayResourceListInputSLZ(serializers.Serializer):

@@ -23,7 +23,7 @@ import yaml
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion, SkillVersionRelation
 from apigateway.biz.skill import SkillSyncStatusEnum, sync_platform_declarations
-from apigateway.biz.skill.generator.renderer import render_skill_body
+from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway, release_resources, set_version
 
 pytestmark = pytest.mark.django_db
@@ -252,10 +252,10 @@ class TestSyncPlatformSkills:
         write_declaration({**job_plan_data, "name": "a-first"})
         write_declaration(job_plan_data)
 
-        def render(declaration, provider, template_dir):
+        def render(declaration, provider):
             if declaration.name == "a-first":
                 raise RuntimeError("boom")
-            return render_skill_body(declaration, provider, template_dir)
+            return render_skill_body(declaration, provider)
 
         mocker.patch("apigateway.biz.skill.syncer.render_skill_body", side_effect=render)
 

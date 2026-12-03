@@ -17,7 +17,7 @@
 #
 import pytest
 
-from apigateway.biz.skill.generator.schema_converter import (
+from apigateway.biz.skill.schema_converter import (
     ResourceParam,
     ResponseField,
     SchemaType,

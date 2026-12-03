@@ -3970,7 +3970,7 @@ msgstr ""
 msgid "当前发布版本中没有资源 {resource}"
 msgstr "resource {resource} is not in the currently released version"
 
-#: apigateway/biz/skill/generator/resource.py
+#: apigateway/biz/skill/resource_loader.py
 #, python-brace-format
 msgid "资源类型为 {kind}，只有普通资源可以编排"
 msgstr "the resource kind is {kind}; only standard resources can be orchestrated"

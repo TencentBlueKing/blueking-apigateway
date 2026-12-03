@@ -28,7 +28,7 @@ from ddf import G
 
 from apigateway.apps.openapi.models import OpenAPIResourceSchemaVersion
 from apigateway.apps.skill.constants import SkillTypeEnum
-from apigateway.biz.skill.generator.declaration import parse_declaration
+from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.writer import save_skill_version
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleasedResource, ResourceVersion, Stage

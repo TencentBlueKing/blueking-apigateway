@@ -22,7 +22,7 @@ import yaml
 
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.biz.skill.constants import PLATFORM_SKILL_AUTHOR, SKILL_SOURCE
-from apigateway.biz.skill.generator.frontmatter import format_skill_datetime, render_frontmatter
+from apigateway.biz.skill.frontmatter import format_skill_datetime, render_frontmatter
 
 pytestmark = pytest.mark.no_meta_schema
 

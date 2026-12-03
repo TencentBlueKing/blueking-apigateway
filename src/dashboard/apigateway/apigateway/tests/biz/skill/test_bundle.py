@@ -69,7 +69,7 @@ class TestLoadSkillBundle:
             {
                 "include": {
                     "assets/templates/SKILL.md.j2": "data/skill/templates/SKILL.md.j2",
-                    "lib": "biz/skill/generator",
+                    "assets/references": "data/skill/references",
                 }
             },
             {"SKILL.md": "# 示例\n", "scripts/run.py": "print(1)\n", "scripts/__pycache__/run.cpython-314.pyc": b"\0"},
@@ -83,7 +83,7 @@ class TestLoadSkillBundle:
         assert not any("__pycache__" in path or path.endswith(".pyc") for path in bundle.files)
         template = (SKILL_SOURCE_ROOT / "data/skill/templates/SKILL.md.j2").read_text(encoding="utf-8")
         assert bundle.files["assets/templates/SKILL.md.j2"] == template
-        assert "lib/declaration.py" in bundle.files
+        assert "assets/references/how-to-call-apis.md" in bundle.files
         content = bundle.to_content()
         assert content.orchestration == {}
         assert content.relations == []
@@ -101,12 +101,17 @@ class TestLoadSkillBundle:
             (
                 {"include": {"conf.py": "conf/default.py"}},
                 None,
-                "include conf.py：源路径 conf/default.py 不在 data/skill、biz/skill/generator 下",
+                "include conf.py：源路径 conf/default.py 不在 data/skill 下",
+            ),
+            (
+                {"include": {"lib": "biz/skill"}},
+                None,
+                "include lib：源路径 biz/skill 不在 data/skill 下",
             ),
             (
                 {"include": {"x": "data/skill/../../conf/default.py"}},
                 None,
-                "include x：源路径 data/skill/../../conf/default.py 不在 data/skill、biz/skill/generator 下",
+                "include x：源路径 data/skill/../../conf/default.py 不在 data/skill 下",
             ),
             ({"include": {"x": "data/skill/missing.md"}}, None, "include x：源路径 data/skill/missing.md 不存在"),
             (
@@ -143,18 +148,12 @@ class TestLoadSkillBundle:
         manifest = bundle.manifest
         assert (manifest.display_name, manifest.display_name_en) == ("网关 Skill 创建助手", "APIGateway Skill Creator")
         assert manifest.tags == ["skill-creator", "apigateway"]
-        assert {
+        assert set(bundle.files) == {
             "SKILL.md",
             "assets/declaration.yaml",
-            "assets/templates/SKILL.md.j2",
             "assets/references/how-to-call-apis.md",
             "assets/references/permissions.md",
-            "scripts/validate.py",
-            "scripts/render.py",
-            "scripts/generator/__init__.py",
-            "scripts/generator/local_check.py",
-        } <= set(bundle.files)
-        assert not any(path.startswith("references/") for path in bundle.files)
+        }
         assert len(bundle.files["SKILL.md"].splitlines()) <= 500
 
 
@@ -231,7 +230,7 @@ class TestCreatorPackage:
         assert set(files) == set(artifact)
         assert files["SKILL.md"].startswith("---\nname: bk-apigateway-skill-creator\n")
         assert files["SKILL.md"].endswith(artifact["SKILL.md"])
-        assert files["scripts/validate.py"] == artifact["scripts/validate.py"]
+        assert files["assets/declaration.yaml"] == artifact["assets/declaration.yaml"]
         references = files["assets/references/how-to-call-apis.md"] + files["assets/references/permissions.md"]
         for name in SkillReferencePlaceholderEnum.get_values():
             assert f"{{{{ {name} }}}}" not in references

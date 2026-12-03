@@ -47,8 +47,8 @@ from .constants import (
     SKILL_SOURCE,
     SkillReferencePlaceholderEnum,
 )
-from .generator.declaration import SkillOrchestration
-from .generator.frontmatter import render_frontmatter
+from .declaration import SkillOrchestration
+from .frontmatter import render_frontmatter
 
 if TYPE_CHECKING:
     from apigateway.apps.skill.models import SkillMetadata, SkillVersion
@@ -193,7 +193,7 @@ def build_skill_package_files(
         [("SKILL.md", "---\\nname: ...\\n  author: \\"admin\\"..."), ("references/how-to-call-apis.md", ...),
          ("references/permissions.md", ...)]；with_declaration 时末尾多一项 ("declaration.yaml", ...)
         目录型内置 Skill bk-apigateway-skill-creator -> [("SKILL.md", ...), ("assets/declaration.yaml", ...),
-         ("assets/references/how-to-call-apis.md", "...已填好的地址..."), ..., ("scripts/validate.py", ...)]
+         ("assets/references/how-to-call-apis.md", "...已填好的地址..."), ("assets/references/permissions.md", ...)]
     """
     author = PLATFORM_SKILL_AUTHOR if metadata.type == SkillTypeEnum.PLATFORM.value else version.created_by
     frontmatter = render_frontmatter(

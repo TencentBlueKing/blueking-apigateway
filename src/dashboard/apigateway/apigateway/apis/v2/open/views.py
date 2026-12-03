@@ -52,6 +52,7 @@ from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceD
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.skill import check_declaration_yaml
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.env import Env
 from apigateway.common.error_codes import error_codes
@@ -1166,6 +1167,29 @@ class LogSearchByRequestIdApi(generics.RetrieveAPIView):
         total_count, logs = LogHandler.search_logs_by_request_id(request_id)
 
         output_slz = LogSearchByRequestIdOutputSLZ(logs, many=True)
+        return OKJsonResponse(data=output_slz.data)
+
+
+@method_decorator(
+    name="post",
+    decorator=extend_schema(
+        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；声明不通过时仍返回 200，"
+        "errors 列出全部错误",
+        request=serializers.SkillDeclarationCheckInputSLZ,
+        responses={status.HTTP_200_OK: serializers.SkillDeclarationCheckOutputSLZ()},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDeclarationCheckApi(generics.CreateAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def create(self, request, *args, **kwargs):
+        slz = serializers.SkillDeclarationCheckInputSLZ(data=request.data)
+        slz.is_valid(raise_exception=True)
+
+        errors = check_declaration_yaml(slz.validated_data["declaration"])
+
+        output_slz = serializers.SkillDeclarationCheckOutputSLZ({"errors": errors, "warnings": []})
         return OKJsonResponse(data=output_slz.data)
 
 
