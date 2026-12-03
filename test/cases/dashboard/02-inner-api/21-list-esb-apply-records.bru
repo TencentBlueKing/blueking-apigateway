@@ -27,4 +27,19 @@ tests {
       assert(data.results[0].id).to.equal(v.esbRecord);
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.include.all.keys('count', 'results');
+      expect(data.results).to.be.an('array');
+      for (const item of data.results) {
+        expect(item).to.include.all.keys(
+          'id', 'bk_app_code', 'applied_by', 'applied_time', 'apply_status', 'apply_status_display',
+          'expire_days', 'system_name'
+        );
+      }
+    });
+  }
 }

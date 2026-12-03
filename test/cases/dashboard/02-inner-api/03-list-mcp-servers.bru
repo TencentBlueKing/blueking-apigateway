@@ -24,4 +24,23 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "inner MCP list pagination": ({ server }, assert, data, v) => assert([data.count, data.results[0].id]).to.eql([1, server(v).id]),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.include.all.keys('count', 'results');
+      expect(data.results).to.be.an('array');
+      for (const item of data.results) {
+        expect(item).to.include.all.keys(
+          'id', 'name', 'title', 'description', 'is_public', 'labels', 'resource_names',
+          'tool_names', 'status', 'protocol_type', 'oauth2_public_client_enabled', 'tools_count',
+          'prompts_count', 'url', 'detail_url', 'updated_by', 'created_by', 'updated_time',
+          'created_time', 'stage', 'gateway'
+        );
+        expect(item.stage).to.include.all.keys('id', 'name');
+        expect(item.gateway).to.include.all.keys('id', 'name', 'maintainers', 'is_official');
+      }
+    });
+  }
 }

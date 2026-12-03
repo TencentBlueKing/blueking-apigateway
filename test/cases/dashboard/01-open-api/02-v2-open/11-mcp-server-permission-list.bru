@@ -24,4 +24,12 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "MCP grant also visible from server permissions": ({ requiredApp }, assert, data, v, e) => assert(data.results.map(row => row.bk_app_code)).to.include(requiredApp(e)),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('count', 'results');
+    });
+  }
 }

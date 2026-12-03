@@ -28,4 +28,22 @@ tests {
       assert(own[0].permission.status).to.equal('owned');
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys('mcp_server', 'permission');
+        expect(item.mcp_server).to.include.all.keys(
+          'id', 'name', 'title', 'description', 'tools_count', 'tool_names', 'protocol_type',
+          'doc_link'
+        );
+        expect(item.permission).to.include.all.keys(
+          'status', 'action', 'expires_in', 'handled_by', 'approval_url'
+        );
+      }
+    });
+  }
 }

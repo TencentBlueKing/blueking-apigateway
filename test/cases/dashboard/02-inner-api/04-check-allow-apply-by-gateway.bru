@@ -24,4 +24,12 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "Gateway permits gateway-level application": (_context, assert, data) => assert(data.allow_apply_by_gateway).to.equal(true),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('allow_apply_by_gateway', 'reason');
+    });
+  }
 }

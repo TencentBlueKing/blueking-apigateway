@@ -24,4 +24,18 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "Inner lists the grant on the correct resource ID": ({ g }, assert, data, v) => assert(data.filter(row => row.gateway_name === g(v, 'perm')).map(row => row.id)).to.include(v.permissionIDs.echo),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys(
+          'id', 'name', 'gateway_name', 'gateway_id', 'description', 'expires_in',
+          'permission_level', 'permission_status', 'permission_action', 'doc_link', 'description_en'
+        );
+      }
+    });
+  }
 }

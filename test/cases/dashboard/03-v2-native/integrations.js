@@ -9,29 +9,6 @@ const callbackPath = '/inner/itsm/callback/';
 const ticketKeys = ['resource', 'mcp_server'].flatMap(kind =>
   ['rejected', 'approved'].map(state => kind + '/' + state));
 
-function readItsmFixtures(env) {
-  const source = env('v2_itsm_ticket_fixtures');
-  let fixtures;
-  try {
-    fixtures = JSON.parse(source);
-  } catch {
-    throw new Error('v2_itsm_ticket_fixtures must contain valid JSON');
-  }
-  if (!Array.isArray(fixtures) || fixtures.length !== ticketKeys.length ||
-      !ticketKeys.every(key => fixtures.some(row => row && row.kind + '/' + row.expected_status === key))) {
-    throw new Error('Provide one pending ITSM approval and rejection for each of the API and MCP flows');
-  }
-  const app = env('test_bk_app_code');
-  if (!fixtures.every(row => Number.isSafeInteger(row.record_id) && row.record_id > 0 &&
-      typeof row.gateway_name === 'string' && row.gateway_name.startsWith('bp-e2e-itsm-') &&
-      row.app_code === app && typeof row.ticket_id === 'string' && row.ticket_id.startsWith('e2e-') &&
-      typeof row.callback_token === 'string' && row.callback_token.length > 8) ||
-      new Set(fixtures.map(row => row.kind + '/' + row.record_id)).size !== fixtures.length) {
-    throw new Error('ITSM fixtures must have distinct records, isolated gateways, ticket credentials, and the test app');
-  }
-  return fixtures;
-}
-
 function ticket(v, key) {
   return v.itsmFixtures.find(row => row.kind + '/' + row.expected_status === key);
 }
@@ -334,4 +311,4 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   cleanup('alarm');
 }
 
-module.exports = { early, late, readItsmFixtures };
+module.exports = { early, late };

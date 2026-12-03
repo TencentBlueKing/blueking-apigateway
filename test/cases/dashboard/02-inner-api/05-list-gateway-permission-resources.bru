@@ -30,4 +30,18 @@ tests {
       assert(byName(data, 'ready').permission_level).to.equal('unlimited');
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys(
+          'id', 'name', 'gateway_name', 'gateway_id', 'description', 'expires_in',
+          'permission_level', 'permission_status', 'permission_action', 'doc_link', 'description_en'
+        );
+      }
+    });
+  }
 }

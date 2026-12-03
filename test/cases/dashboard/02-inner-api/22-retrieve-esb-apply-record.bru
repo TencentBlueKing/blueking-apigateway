@@ -32,4 +32,15 @@ tests {
       assert(data.components.map(row => row.id)).to.eql([esbIds(env).target]);
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('id', 'bk_app_code', 'apply_status', 'system_name', 'components');
+      for (const component of item.components) {
+        expect(component).to.include.all.keys('id', 'name', 'apply_status');
+      }
+    });
+  }
 }

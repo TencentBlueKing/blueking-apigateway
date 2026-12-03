@@ -37,4 +37,15 @@ tests {
       assert([data[0].bk_app_code, data[0].mcp_server_id]).to.eql([foreign ? e('bk_app_code') : requiredApp(e), server(v, 'mcpr', 'records').id]);
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys('record_id', 'bk_app_code', 'mcp_server_id');
+      }
+    });
+  }
 }

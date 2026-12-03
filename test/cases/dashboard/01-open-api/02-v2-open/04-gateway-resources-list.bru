@@ -33,4 +33,11 @@ tests {
     "Capture the resource identity for real log assertions": (_context, assert, data) => assert(data.map(row => row.name)).to.eql(['echo']),
     "Capture the monitor fixture identity": (_context, assert, data) => assert(data.map(row => row.name)).to.eql(['echo']),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('data');
+    });
+  }
 }

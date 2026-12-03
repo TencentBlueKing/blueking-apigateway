@@ -24,4 +24,12 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "User identity sees the published MCP server": ({ server }, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([server(v).id]),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('count', 'results');
+    });
+  }
 }

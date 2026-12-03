@@ -24,4 +24,12 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "Unix time matches current server time": (_context, assert, data) => assert(data.unix_timestamp).to.be.closeTo(Math.floor(Date.now() / 1000), 5),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('unix_timestamp');
+    });
+  }
 }

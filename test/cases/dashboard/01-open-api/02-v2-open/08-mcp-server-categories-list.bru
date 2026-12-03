@@ -28,4 +28,11 @@ tests {
       assert(categories).to.not.be.empty;
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('data');
+    });
+  }
 }

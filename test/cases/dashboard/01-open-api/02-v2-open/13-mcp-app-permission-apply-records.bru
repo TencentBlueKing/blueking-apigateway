@@ -24,4 +24,11 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "MCP application list returns only selected record": (_context, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([v.mcpApply]),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('data');
+    });
+  }
 }

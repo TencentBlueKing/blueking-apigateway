@@ -39,4 +39,16 @@ tests {
       }
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('mcp_server', 'record');
+      expect(item.mcp_server).to.include.all.keys('id', 'name');
+      expect(item.record).to.include.all.keys(
+        'id', 'apply_status', 'applied_by', 'applied_time', 'handled_by', 'approval_url'
+      );
+    });
+  }
 }

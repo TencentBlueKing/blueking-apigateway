@@ -34,4 +34,12 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "Create an isolated ESB component application": (_context, assert, data) => assert(data.record_id).to.be.a('number').greaterThan(0),
   });
+
+  if (res.getStatus() === 201) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('record_id');
+    });
+  }
 }

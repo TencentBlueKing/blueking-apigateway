@@ -29,4 +29,12 @@ tests {
       assert(bytes.length).to.be.greaterThan(128);
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('public_key', 'issuer');
+    });
+  }
 }

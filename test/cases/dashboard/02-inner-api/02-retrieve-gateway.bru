@@ -26,4 +26,12 @@ tests {
     "Gateway retains the original administrator": (_context, assert, data, v, e) => assert(data.maintainers).to.eql([e('v2_maintainer', 'admin')]),
     "Protected fixture still exists": (_context, assert, data, v) => assert(data.id).to.equal(v.protectedId),
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('id', 'name', 'description', 'maintainers', 'doc_maintainers');
+    });
+  }
 }

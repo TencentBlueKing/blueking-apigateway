@@ -28,4 +28,20 @@ tests {
       assert(data.results.find(row => row.id === v.otherRecord).apply_status).to.equal('pending');
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.include.all.keys('count', 'results');
+      expect(data.results).to.be.an('array');
+      for (const item of data.results) {
+        expect(item).to.include.all.keys(
+          'id', 'bk_app_code', 'applied_by', 'applied_time', 'handled_by', 'handled_time',
+          'apply_status', 'apply_status_display', 'grant_dimension', 'comment', 'reason',
+          'expire_days', 'gateway_name'
+        );
+      }
+    });
+  }
 }

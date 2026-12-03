@@ -9,53 +9,47 @@ test
 
 ### config file
 
-准备好
-
-`./cases/environments/e2e.bru`
+从 `test` 目录复制模板并填写隔离测试环境的地址、凭据和测试应用。
 
 ```
 cp cases/environments/dev.bru cases/environments/e2e.bru
 vim cases/environments/e2e.bru
 ```
 
-注意需要生成一个 access_token, 进入 bkssm 容器内
+在测试环境的 bkssm 容器内，用本次测试的应用凭据和登录票据获取
+`access_token`。
 
 ```bash
-$ curl -H "X-Bk-App-Code:bk_apigateway" -H "X-Bk-App-Secret:358627d8-d3e8-4522-8f16-b5530776bbb8" http://0.0.0.0:5000/api/v1/auth/access-tokens  -d '
-{
-  "grant_type": "authorization_code",
-  "id_provider": "bk_login",
-  "bk_token": "bkcrypt%24gAAAAABoiwnmlllMUYyjdzJUSaL_fH33Xer-KBJHHygVMGK6V_IS12Eudi9V9QuigT2VejBuEsZgztE4zla2eCycplTZ0Ji7Jo06TSveRw0YHmCtH5eYExE%3D"
-}'
-
-{
-  "code": 0,
-  "message": "ok",
-  "data": {
-    "access_token": "yBnxr6qWvk35FikZMWz2LEkatnxyiL",
-    "refresh_token": "ekzDlfS9p7E1SNjNaCLCDtRQ30NBkD",
-    "expires_in": 43200,
-    "identity": {
-      "username": "admin",
-      "user_type": "bkuser"
-    }
-  }
-}
+curl -H 'X-Bk-App-Code: <test app code>' -H 'X-Bk-App-Secret: <test app secret>' \
+  -H 'Content-Type: application/json' http://0.0.0.0:5000/api/v1/auth/access-tokens \
+  --data '{"grant_type":"authorization_code","id_provider":"bk_login","bk_token":"<test login token>"}'
 ```
 
 ### run
 
-in bash
+在已有 `kubectl` 的机器上指定隔离测试集群，环境文件中的服务域名也应指向该集群。
+默认通过 `default` 命名空间中的
+`bk-apigateway-dashboard` Deployment 执行 Django 测试数据准备，需要该 Deployment
+的读取权限和 Pod 的读取、执行权限。自定义部署可设置
+`E2E_KUBE_NAMESPACE` 和 `E2E_DASHBOARD_DEPLOYMENT`。
 
 ```
-cd cases && ./run.sh e2e
+cd cases
+E2E_KUBE_CONTEXT=minikube ./run.sh e2e
 ```
 
-via docker
+在容器内也执行同一个入口。以下为 Linux 主机示例，容器内须能访问测试集群
+API 和测试域名。使用已经配置好测试集群凭据的容器可读 kubeconfig，以及与
+容器架构匹配的现有 `kubectl`。私有 Bruno 环境文件通过只读挂载提供。
 
 ```
 docker build --tag apigateway_test .
-docker run --rm apigateway_test:latest
+docker run --rm --network host \
+  -e E2E_KUBE_CONTEXT=minikube -e KUBECONFIG=/e2e-kubeconfig \
+  -v /path/to/test-kubeconfig:/e2e-kubeconfig:ro \
+  -v "$(command -v kubectl):/usr/local/bin/kubectl:ro" \
+  -v /path/to/e2e-private.bru:/app/cases/environments/e2e.bru:ro \
+  apigateway_test:latest
 ```
 
 ### OAuth2 应用通道
@@ -104,15 +98,8 @@ docker run --rm apigateway_test:latest
 
 确保 Dashboard 已初始化这些插件类型，APISIX 已启用对应插件、配置了代理缓存区和限流依赖。
 准备好私有 Bruno 环境文件中的 `scheme`、`host` 和有效的用户 `access_token`。
-确认发布到数据面后，在 `test/cases` 下用 Bruno CLI 4.3.0 执行：
-
-```bash
-bru run apisix/08-plugins/024-configured-plugins --disable-cookies --bail \
-  --env-file /path/to/e2e-private.bru
-```
-
-按目录顺序串行运行，请求应落到同一个 APISIX 实例，熔断和代理缓存状态由实例维护。
-同一用户连续跑多轮时，间隔至少 10 秒以便限流窗口重置。
+确认发布到数据面后，通过上面的统一入口运行。插件请求按目录顺序执行，
+应落到同一个 APISIX 实例，熔断和代理缓存状态由实例维护。
 
 ## 规范
 
@@ -132,17 +119,17 @@ API v2 与 APISIX、Dashboard 和 Dashboard 前端用例一起执行。API v2
 从仓库的 `test/cases` 目录执行。复制现有 Bruno 环境为私有文件并增加下列配置。
 
 ```bash
-./run.sh /path/to/e2e-private.bru
+E2E_KUBE_CONTEXT=minikube ./run.sh /path/to/e2e-private.bru
 ```
 
 也可用 `./run.sh e2e` 读取 `environments/e2e.bru`。入口统一使用
 Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试 Cookie。
-第一个 Dashboard 请求会重置链路变量，并在创建测试网关前校验环境配置
-和 ITSM 测试数据格式。
+发出首个请求前，Bruno 会一次列出缺少的 OAuth2 和 Dashboard 配置。第一个 Dashboard 请求
+重置链路变量，并准备本轮专用的 ITSM 和 ESB 数据。
 
 | 环境变量 | 测试数据 |
 | --- | --- |
-| `scheme`、`host`、`dashboard_host` | 已部署的 API 和 Dashboard 管理域名 |
+| `scheme`、`host`、`dashboard_host`、`dashboard_fe_host` | 已部署的 API、Dashboard 管理和前端域名 |
 | `bk_app_code`、`bk_app_secret` | 能创建独立网关、调用 Inner 和 Sync 的测试管理应用 |
 | `test_bk_app_code`、`test_bk_app_secret` | 独立普通测试应用，编码须与管理应用及 Dashboard 的 `DEFAULT_TEST_APP_CODE` 不同 |
 | `access_token`、`v2_dashboard_cookie` | MCP 用户令牌和测试网关管理员 Cookie |
@@ -151,16 +138,14 @@ Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试
 | `v2_poll_timeout_ms` | 每次异步等待上限，默认 240000 毫秒 |
 | `v2_time_fixture_timestamp` | 测试时间在服务端时区下的 Unix 秒数，默认使用 Asia/Shanghai |
 | `v2_auth_server_url` | 预期授权服务器地址 |
-| `v2_esb_system_id`、`v2_esb_component_id`、`v2_esb_granted_component_id`、`v2_esb_other_component_id`、`v2_esb_app_code` | 隔离 ESB 系统、申请组件、持有短期授权的续期组件、另一系统组件、测试应用 |
-| `v2_itsm_ticket_fixtures` | API 和 MCP 各两条待审批记录，分别对应拒绝和批准。详见下方 |
 | `v2_monitor_token` | 隔离 Dashboard 的监控回调凭据 |
 
-ITSM 环境变量为包含四条记录的 JSON 数组。每条包含 `kind`（`resource`
-或 `mcp_server`）、`record_id`、`ticket_id`、`callback_token`、
-`gateway_name`、`app_code` 和 `expected_status`（`rejected` 或
-`approved`）。各记录使用独立的测试资源或 MCP 服务，复跑前重新创建
-待审批记录。API 和 MCP 申请取消由各自的 v2 取消接口用例验证。
-ESB 复跑前恢复续期组件的短期授权。
+每轮准备四条带模拟工单的待审批记录，分别验证 API 和 MCP 的批准与拒绝，
+并为测试应用创建独立的 ESB 系统、组件和短期授权。测试 Dashboard 的
+`BK_ITSM4_CALLBACK_ALLOWED_APP_CODES` 须包含管理应用。ESB 使用直接管理组件
+权限的模式，即 `USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS=false`。
+用例结束或提前失败时，入口清理本轮准备的数据。同一份配置可连续运行，
+无需手工创建 ITSM 记录或恢复 ESB 授权。清理失败时按终端提示重试。
 
 完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
 

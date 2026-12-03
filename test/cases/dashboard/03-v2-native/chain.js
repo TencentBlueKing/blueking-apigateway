@@ -1,6 +1,9 @@
 // Keep request inputs, retry deadlines, and captured results in Bruno runtime variables.
+const { spawnSync } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
+const { writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { steps } = require('./plan.js');
-const { readItsmFixtures } = require('./integrations.js');
 
 function environment(bru, key, fallback) {
   const value = bru.getEnvVar(key);
@@ -13,26 +16,44 @@ function clearState(bru) {
   for (const key of ['v2_values', 'v2_step', 'v2_retry_deadline']) bru.deleteVar(key);
 }
 
+function checkEnvironment(bru) {
+  const missing = [
+    'scheme', 'host', 'dashboard_host', 'dashboard_fe_host',
+    'bk_app_code', 'bk_app_secret', 'test_bk_app_code', 'test_bk_app_secret',
+    'oauth2_app_delegated_token', 'oauth2_app_only_token', 'oauth2_app_no_permission_token',
+    'access_token', 'v2_dashboard_cookie', 'v2_backend_url', 'v2_second_maintainer', 'v2_auth_server_url',
+    'v2_monitor_token',
+  ].filter(key => !bru.hasEnvVar(key) || !String(bru.getEnvVar(key) ?? '').trim());
+  if (missing.length) {
+    throw new Error('Set these values in the private Bruno environment: ' + missing.join(', '));
+  }
+}
+
 function initialize(bru) {
   clearState(bru);
-  const env = key => environment(bru, key);
-  for (const key of [
-    'scheme', 'host', 'bk_app_code', 'bk_app_secret', 'test_bk_app_code', 'test_bk_app_secret',
-    'access_token', 'v2_dashboard_cookie', 'v2_backend_url', 'v2_second_maintainer', 'v2_auth_server_url',
-    'v2_esb_system_id', 'v2_esb_component_id', 'v2_esb_granted_component_id', 'v2_esb_other_component_id',
-    'v2_esb_app_code', 'v2_monitor_token',
-  ]) {
-    env(key);
+  const directory = bru.getProcessEnv('APIGW_E2E_FIXTURE_DIR');
+  if (!directory) throw new Error('Start the full E2E collection with ./run.sh <env>');
+  const app = environment(bru, 'test_bk_app_code');
+  const maintainer = environment(bru, 'v2_maintainer', 'admin');
+  if (app === environment(bru, 'bk_app_code')) throw new Error('Configure a separate ordinary test application');
+  const runId = randomBytes(10).toString('hex');
+  writeFileSync(join(directory, 'inputs.json'), JSON.stringify({ runId, app, maintainer }) + '\n',
+    { mode: 0o600, flag: 'wx' });
+  const setup = spawnSync('bash', ['fixtures/run.sh', 'prepare', directory],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  const output = setup.stdout?.split('\n').find(line => line.startsWith('APIGW_E2E_FIXTURES='));
+  if (setup.status !== 0 || !output) {
+    throw new Error('Could not prepare the ITSM and ESB E2E fixtures in Dashboard');
   }
-  const itsmFixtures = readItsmFixtures(env);
+  const { itsmFixtures, esbEnv } = JSON.parse(output.slice('APIGW_E2E_FIXTURES='.length));
   const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  bru.setVar('v2_values', { suffix, gateways: {}, itsmFixtures, itsm: {} });
+  bru.setVar('v2_values', { suffix, gateways: {}, itsmFixtures, itsm: {}, esbEnv });
 }
 
 function read(bru) {
-  const env = (key, fallback) => environment(bru, key, fallback);
   const values = bru.getVar('v2_values');
   if (!values) throw new Error('Run the full Bruno collection to initialize API v2 fixtures');
+  const env = (key, fallback) => values.esbEnv[key] ?? environment(bru, key, fallback);
   const index = Number(bru.getVar('v2_step') || 0);
   const step = steps[index];
   if (!step) throw new Error('Unknown API v2 flow step ' + index);
@@ -136,4 +157,4 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
   });
 }
 
-module.exports = { initialize, prepare, validate };
+module.exports = { checkEnvironment, initialize, prepare, validate };

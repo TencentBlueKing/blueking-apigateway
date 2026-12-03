@@ -24,4 +24,11 @@ tests {
       assert(data.authorization_servers).to.eql([e('v2_auth_server_url')]);
     },
   });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('resource', 'authorization_servers', 'bearer_methods_supported');
+    });
+  }
 }
