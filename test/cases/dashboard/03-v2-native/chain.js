@@ -109,7 +109,8 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
     const next = steps[index + 1];
     bru.setVar('v2_values', values);
     if (next) bru.setVar('v2_step', index + 1);
-    bru.runner.setNextRequest(next?.name ?? null);
+    // Continue with Dashboard health, then let Bruno run the remaining collection.
+    bru.runner.setNextRequest(next?.name ?? 'dashboard-healthz');
   });
 }
 

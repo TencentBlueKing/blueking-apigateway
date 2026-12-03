@@ -2,9 +2,6 @@ meta {
   name: release
   type: http
   seq: 6
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -27,29 +24,20 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Release version and target stages": ({ status, value, stages, errorField }, assert, data) => {
-        if (status === 200) {
-          assert(data.version).to.equal(value);
-          assert(data.stage_names).to.have.members(stages);
-        } else {
-          assert(JSON.stringify(data)).to.include(errorField);
-        }
-      },
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data.version, "res.body.data.version").to.not.be.undefined;
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Release version and target stages": ({ status, value, stages, errorField }, assert, data) => {
+      if (status === 200) {
+        assert(data.version).to.equal(value);
+        assert(data.stage_names).to.have.members(stages);
+      } else {
+        assert(JSON.stringify(data)).to.include(errorField);
+      }
+    },
+  });
 }

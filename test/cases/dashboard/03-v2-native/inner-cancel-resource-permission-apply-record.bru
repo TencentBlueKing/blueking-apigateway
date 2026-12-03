@@ -2,9 +2,6 @@ meta {
   name: inner-cancel-resource-permission-apply-record
   type: http
   seq: 16
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -22,23 +19,11 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
-    bru.runner.skipRequest();
-  } else if (bru.getEnvVar('v2_request_body')) {
-    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect);
-  } else {
-    test('Expected HTTP status', function () {
-      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect);
 }

@@ -62,7 +62,8 @@ docker run --rm apigateway_test:latest
 
 `sync/run.sh` 会导入两个网关：`oauth2-app`（应用通道开关打开）和 `oauth2-app-off`（开关关闭）。
 `oauth2_app_enabled` 只有 v2 同步接口支持，所以这两个网关使用 apigw-manager 5.x 导入。
-对应用例在 `cases/apisix/08-plugins/023-bk-oauth2-app-access/` 和 `cases/dashboard/02-inner-api/25~31`。
+对应用例在 `cases/apisix/08-plugins/023-bk-oauth2-app-access/`、
+`cases/dashboard/00-standalone/02-oauth2/` 和 Dashboard API v2 链路中。
 `smoke` 等用 apigw-manager 4.x 导入的网关没有传开关，默认开启应用通道，`001-bk-auth` 等现有用例同时验证旧凭证在这类路由上的兼容。
 
 环境要求：
@@ -74,17 +75,13 @@ docker run --rm apigateway_test:latest
 - `access_token` 环境变量是有效的旧版 access_token（与 `001-bk-auth` 相同）
 - 导入后约 30 秒数据面才加载新版本，需等待后再运行用例
 
-以下变量供需要有效 token 的用例使用。通过 `bru run` 运行时，默认跳过对应变量为空的用例。
+全量运行前需要配置以下测试 token。缺少 token 时，对应用例会报告配置错误。
 
 - `oauth2_app_delegated_token`：签发给 `test_bk_app_code` 的用户委托 token，audience 只覆盖 `gateway:oauth2-app/api:*`
 - `oauth2_app_only_token`：签发给 `test_bk_app_code` 的应用 token，audience 同上；不能覆盖 `smoke` 网关（`36-app-token-audience-mismatch` 用它验证 audience 不匹配）
 - `oauth2_app_no_permission_token`：签发给另一个应用的有效应用 token，audience 覆盖 `gateway:oauth2-app/api:app_p1`。该应用没有 `oauth2-app` 的网关授权或 `app_p1` 的资源授权。用例 37 应收到 403 `APP_NO_PERMISSION`。
 
-可用本地 bkauth mock 的 active 响应验证网关链路。上线验收时，在私有 Bruno 环境文件中配置三个实际签发的 token 和 `oauth2_app_tokens_required: true`，缺少 token 时对应用例直接失败。在 `test/cases` 下运行：
-
-```bash
-bru run . -r --env-file environments/e2e.bru
-```
+本地可用 bkauth mock 的 active 响应验证网关链路。上线验收使用实际签发的 token。
 
 ## 规范
 
@@ -94,16 +91,21 @@ bru run . -r --env-file environments/e2e.bru
 
 ## API v2 业务回归
 
-原有 API v2 请求在现有 Bruno 文件中执行，补充的 29 个注册方法位于 `cases/dashboard/03-v2-native/`。各请求的响应业务断言位于对应 `.bru` 的 `tests` 块。完整回归通过 `v2-native` 标签选择请求，使用 Bruno 运行时变量传递本轮网关、版本、资源和申请记录 ID。发布、回滚、权限和 MCP 的每个 HTTP 步骤均由 Bruno 作为原生请求发出并记录。等待发布传播、权限生效和异步读回时使用有界轮询。
+API v2 与 APISIX、Dashboard 和 Dashboard 前端用例一起执行。API v2
+请求在对应 `.bru` 的 `tests` 块中断言业务结果。Dashboard 独立用例放在
+`cases/dashboard/00-standalone/`，先按 Bruno 顺序执行。随后执行
+`cases/dashboard/03-v2-native/plan.js` 中的业务步骤，使用 Bruno
+变量传递网关、版本、资源和申请记录 ID。清理后转到 Dashboard 健康检查，
+由 Bruno 继续执行 collection 中的后续请求。
 
 从仓库的 `test/cases` 目录执行。复制现有 Bruno 环境为私有文件并增加下列配置。
 
 ```bash
-bru run dashboard -r --tags v2-native --sandbox developer --disable-cookies --bail \
-  --env-file /path/to/e2e-private.bru
+./run.sh /path/to/e2e-private.bru
 ```
 
-在环境文件中开启 `v2_native_enabled: true`。developer sandbox 用于 SDK 的归档压缩和下载内容检查。`--disable-cookies` 使管理请求始终使用显式提供的测试 Cookie，避免 Bruno 自动保存并复用响应中的 Cookie。日常按原命令运行时继续使用原用例参数。单独调试新增请求时，提供路径变量并设置 `v2_native_standalone: true`。可用 `v2_request_body` 和 `v2_expected_status` 设置 JSON 请求体和预期状态。
+也可用 `./run.sh e2e` 读取 `environments/e2e.bru`。入口统一使用
+Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试 Cookie。
 
 | 环境变量 | 测试数据 |
 | --- | --- |
@@ -117,11 +119,20 @@ bru run dashboard -r --tags v2-native --sandbox developer --disable-cookies --ba
 | `v2_time_fixture_timestamp` | 测试时间在服务端时区下的 Unix 秒数，默认使用 Asia/Shanghai |
 | `v2_auth_server_url` | 预期授权服务器地址 |
 | `v2_esb_system_id`、`v2_esb_component_id`、`v2_esb_granted_component_id`、`v2_esb_other_component_id`、`v2_esb_app_code` | 隔离 ESB 系统、申请组件、持有短期授权的续期组件、另一系统组件、测试应用 |
-| `v2_itsm_ticket_fixtures` | API 和 MCP 各三条待审批记录，分别对应拒绝、取消、批准。详见下方 |
+| `v2_itsm_ticket_fixtures` | API 和 MCP 各两条待审批记录，分别对应拒绝和批准。详见下方 |
 | `v2_monitor_token` | 隔离 Dashboard 的监控回调凭据 |
 
-ITSM 环境变量为包含六条记录的 JSON 数组。每条包含 `kind`（`resource` 或 `mcp_server`）、`record_id`、`ticket_id`、`callback_token`、`gateway_name`、`app_code` 和 `expected_status`（`rejected`、`canceled` 或 `approved`）。各记录使用独立的测试资源或 MCP 服务。复跑前重新创建待审批记录，并确保取消标记在本轮 ITSM 检查期间有效。ESB 复跑前恢复续期组件的短期授权。
+ITSM 环境变量为包含四条记录的 JSON 数组。每条包含 `kind`（`resource`
+或 `mcp_server`）、`record_id`、`ticket_id`、`callback_token`、
+`gateway_name`、`app_code` 和 `expected_status`（`rejected` 或
+`approved`）。各记录使用独立的测试资源或 MCP 服务，复跑前重新创建
+待审批记录。API 和 MCP 申请取消由各自的 v2 取消接口用例验证。
+ESB 复跑前恢复续期组件的短期授权。
 
 完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
 
 API v2 的 86 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
+
+ESB 在 API v2 链路中验证系统、组件、申请记录和权限续期。两个依赖旧版
+ESB 代理发布的 smoke 用例已移出 collection，涉及旧 `compapi` 和
+`bk-esb` 转发地址。

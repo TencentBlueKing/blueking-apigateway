@@ -2,9 +2,6 @@ meta {
   name: GET /esb/systems/permissions/app-permissions/
   type: http
   seq: 20
-  tags: [
-    v2-native
-  ]
 }
 
 get {
@@ -18,68 +15,17 @@ headers {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "ESB renewal starts from a granted component": ({ granted }, assert, data, v, env) => assert(granted(data, env).permission_status).to.equal('owned'),
-      "ESB renewal extends the same component permission": ({ granted }, assert, data, v, env) => {
-        assert(granted(data, env).permission_status).to.equal('owned');
-        assert(granted(data, env).expires_in).to.be.greaterThan(v.esbExpiresBefore);
-      },
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
-    });
-
-    var data = res.getBody();
-    test("status is 200", function() {
-      expect(res.getStatus()).to.equal(200);
-    });
-    test("response data is array", function() {
-      expect(data.data).to.be.an('array');
-    });
-
-    if (data.data && data.data.length > 0) {
-      var item = data.data[0];
-      test("field id exists", function() {
-        expect(item).to.have.property('id');
-      });
-      test("field name exists", function() {
-        expect(item).to.have.property('name');
-      });
-      test("field system_name exists", function() {
-        expect(item).to.have.property('system_name');
-      });
-      test("field description exists", function() {
-        expect(item).to.have.property('description');
-      });
-      test("field expires_in exists", function() {
-        expect(item).to.have.property('expires_in');
-      });
-      test("field permission_level exists", function() {
-        expect(item).to.have.property('permission_level');
-      });
-      test("field permission_status exists", function() {
-        expect(item).to.have.property('permission_status');
-      });
-      test("field permission_action exists", function() {
-        expect(item).to.have.property('permission_action');
-      });
-      test("field doc_link exists", function() {
-        expect(item).to.have.property('doc_link');
-      });
-      test("field tag exists", function() {
-        expect(item).to.have.property('tag');
-      });
-    }
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ESB renewal starts from a granted component": ({ granted }, assert, data, v, env) => assert(granted(data, env).permission_status).to.equal('owned'),
+    "ESB renewal extends the same component permission": ({ granted }, assert, data, v, env) => {
+      assert(granted(data, env).permission_status).to.equal('owned');
+      assert(granted(data, env).expires_in).to.be.greaterThan(v.esbExpiresBefore);
+    },
+  });
 }

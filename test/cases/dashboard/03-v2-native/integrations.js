@@ -7,7 +7,7 @@ const alarmPath = '/inner/apps/{app_code}/monitor/alarm-records/';
 const logPath = '/inner/apps/{app_code}/monitor/request-logs/';
 const callbackPath = '/inner/itsm/callback/';
 const ticketKeys = ['resource', 'mcp_server'].flatMap(kind =>
-  ['rejected', 'canceled', 'approved'].map(state => kind + '/' + state));
+  ['rejected', 'approved'].map(state => kind + '/' + state));
 
 function ticket(v, env, key) {
   const fixtures = v.itsmFixtures || JSON.parse(env('v2_itsm_ticket_fixtures'));

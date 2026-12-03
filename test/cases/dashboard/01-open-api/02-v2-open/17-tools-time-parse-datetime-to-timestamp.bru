@@ -2,9 +2,6 @@ meta {
   name: openapi-v2-tools-time-parse-datetime-to-timestamp
   type: http
   seq: 17
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -26,22 +23,13 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Parse exact local time": (_context, assert, data, v, e) => assert(data.timestamp).to.equal(Number(e('v2_time_fixture_timestamp', '1704135845'))),
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data.timestamp, "res.body.data.timestamp").to.not.be.undefined;
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Parse exact local time": (_context, assert, data, v, e) => assert(data.timestamp).to.equal(Number(e('v2_time_fixture_timestamp', '1704135845'))),
+  });
 }

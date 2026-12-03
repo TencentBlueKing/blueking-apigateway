@@ -2,9 +2,6 @@ meta {
   name: open-get-released-resources
   type: http
   seq: 53
-  tags: [
-    v2-native
-  ]
 }
 
 get {
@@ -18,30 +15,18 @@ headers {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
-    bru.runner.skipRequest();
-  } else if (bru.getEnvVar('v2_request_body')) {
-    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Published resource names": ({ namesOf, published }, assert, data) => assert(namesOf(data.results)).to.have.members(published),
-      "Released resources pagination": ({ published, offset }, assert, data, v) => {
-        assert(data.count).to.equal(published.length);
-        assert(data.results).to.have.length(offset < published.length ? 1 : 0);
-        if (offset && data.results.length) assert(data.results[0].id).to.not.equal(v.previousPage);
-      },
-    });
-  } else {
-    test('Expected HTTP status', function () {
-      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Published resource names": ({ namesOf, published }, assert, data) => assert(namesOf(data.results)).to.have.members(published),
+    "Released resources pagination": ({ published, offset }, assert, data, v) => {
+      assert(data.count).to.equal(published.length);
+      assert(data.results).to.have.length(offset < published.length ? 1 : 0);
+      if (offset && data.results.length) assert(data.results[0].id).to.not.equal(v.previousPage);
+    },
+  });
 }

@@ -2,9 +2,6 @@ meta {
   name: list-resource-versions
   type: http
   seq: 10
-  tags: [
-    v2-native
-  ]
 }
 
 get {
@@ -23,25 +20,16 @@ query {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Version list pagination": (_context, assert, data) => {
-        assert(data.count).to.equal(2);
-        assert(data.results.map(item => item.version)).to.eql(['1.1.0']);
-      },
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Version list pagination": (_context, assert, data) => {
+      assert(data.count).to.equal(2);
+      assert(data.results.map(item => item.version)).to.eql(['1.1.0']);
+    },
+  });
 }

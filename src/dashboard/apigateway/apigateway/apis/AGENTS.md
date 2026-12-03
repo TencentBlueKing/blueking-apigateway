@@ -79,5 +79,7 @@ Tests mirror `tests/apis/<surface>/`; URL tests normally use `view_name` and
   existing `.bru` request for a covered method and path. Add a native `.bru`
   request for a new method and path. Keep business assertions in the request
   file and use Bruno variables to pass data between requests in a workflow.
+  Add workflow steps to the ordered API v2 plan so the full collection runs
+  them through the standard E2E entrypoint.
 - Run the affected E2E cases and report the results. If coverage or verification
   is blocked, identify the affected endpoints or scenarios and explain why.

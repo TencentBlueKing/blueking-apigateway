@@ -2,9 +2,6 @@ meta {
   name: inner-itsm-callback
   type: http
   seq: 27
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -22,46 +19,34 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
-    bru.runner.skipRequest();
-  } else if (bru.getEnvVar('v2_request_body')) {
-    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Unknown ITSM callback is acknowledged without creating a record": ({ ticketKeys }, assert, data, v, env) => {
-        assert(data).to.eql({
-          result: true,
-          message: 'success'
-        });
-        const fixtures = JSON.parse(env('v2_itsm_ticket_fixtures'));
-        assert(fixtures, 'ITSM pending fixture records').to.be.an('array').with.lengthOf(6);
-        assert(fixtures.map(row => row.kind + '/' + row.expected_status)).to.have.members(ticketKeys);
-        assert(new Set(fixtures.map(row => row.kind + '/' + row.record_id)).size).to.equal(6);
-        for (const item of fixtures) {
-          assert(Number.isSafeInteger(item.record_id) && item.record_id > 0, 'positive fixture ID').to.equal(true);
-          assert(typeof item.gateway_name === 'string' && item.gateway_name.startsWith('bp-e2e-itsm-'), 'isolated ITSM gateway').to.equal(true);
-          assert(item.app_code).to.equal(env('test_bk_app_code'));
-          assert(typeof item.ticket_id === 'string' && item.ticket_id.startsWith('e2e-'), 'isolated ticket ID').to.equal(true);
-          assert(typeof item.callback_token === 'string' && item.callback_token.length > 8, 'configured ticket credential').to.equal(true);
-        }
-      },
-      "ITSM callback rejects invalid request": ({ phrase }, assert, data) => assert(data.error.message).to.include(phrase),
-      "ITSM callback acknowledgement": (_context, assert, data) => assert(data).to.eql({
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Unknown ITSM callback is acknowledged without creating a record": ({ ticketKeys }, assert, data, v, env) => {
+      assert(data).to.eql({
         result: true,
         message: 'success'
-      }),
-    });
-  } else {
-    test('Expected HTTP status', function () {
-      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
-    });
-  }
+      });
+      const fixtures = JSON.parse(env('v2_itsm_ticket_fixtures'));
+      assert(fixtures, 'ITSM pending fixture records').to.be.an('array').with.lengthOf(ticketKeys.length);
+      assert(fixtures.map(row => row.kind + '/' + row.expected_status)).to.have.members(ticketKeys);
+      assert(new Set(fixtures.map(row => row.kind + '/' + row.record_id)).size).to.equal(ticketKeys.length);
+      for (const item of fixtures) {
+        assert(Number.isSafeInteger(item.record_id) && item.record_id > 0, 'positive fixture ID').to.equal(true);
+        assert(typeof item.gateway_name === 'string' && item.gateway_name.startsWith('bp-e2e-itsm-'), 'isolated ITSM gateway').to.equal(true);
+        assert(item.app_code).to.equal(env('test_bk_app_code'));
+        assert(typeof item.ticket_id === 'string' && item.ticket_id.startsWith('e2e-'), 'isolated ticket ID').to.equal(true);
+        assert(typeof item.callback_token === 'string' && item.callback_token.length > 8, 'configured ticket credential').to.equal(true);
+      }
+    },
+    "ITSM callback rejects invalid request": ({ phrase }, assert, data) => assert(data.error.message).to.include(phrase),
+    "ITSM callback acknowledgement": (_context, assert, data) => assert(data).to.eql({
+      result: true,
+      message: 'success'
+    }),
+  });
 }

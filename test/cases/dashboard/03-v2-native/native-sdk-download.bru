@@ -2,9 +2,6 @@ meta {
   name: native-sdk-download
   type: http
   seq: 97
-  tags: [
-    v2-native
-  ]
 }
 
 get {
@@ -18,34 +15,22 @@ headers {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
-    bru.runner.skipRequest();
-  } else if (bru.getEnvVar('v2_request_body')) {
-    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Downloaded SDK includes the versioned resource implementation": ({ pythonFiles, gunzipSync }, assert, data, v, env, res) => {
-        const raw = res.getDataBuffer();
-        assert(raw).to.not.equal(null);
-        const binary = Buffer.from(raw);
-        assert(binary.length).to.be.greaterThan(0).and.at.most(16777216);
-        const generated = pythonFiles(gunzipSync(binary, {
-          maxOutputLength: 16777216
-        }));
-        for (const resource of ['echo', 'hidden', 'removed']) assert(generated).to.include(resource);
-      },
-    });
-  } else {
-    test('Expected HTTP status', function () {
-      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Downloaded SDK includes the versioned resource implementation": ({ pythonFiles, gunzipSync }, assert, data, v, env, res) => {
+      const raw = res.getDataBuffer();
+      assert(raw).to.not.equal(null);
+      const binary = Buffer.from(raw);
+      assert(binary.length).to.be.greaterThan(0).and.at.most(16777216);
+      const generated = pythonFiles(gunzipSync(binary, {
+        maxOutputLength: 16777216
+      }));
+      for (const resource of ['echo', 'hidden', 'removed']) assert(generated).to.include(resource);
+    },
+  });
 }

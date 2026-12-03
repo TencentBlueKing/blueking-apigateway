@@ -2,9 +2,6 @@ meta {
   name: sync-generate-sdk
   type: http
   seq: 84
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -22,32 +19,20 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else if (String(bru.getEnvVar('v2_native_standalone')) !== 'true') {
-    bru.runner.skipRequest();
-  } else if (bru.getEnvVar('v2_request_body')) {
-    req.setBody(JSON.parse(bru.getEnvVar('v2_request_body')), { mode: 'json' });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Generate a Python SDK from the requested resource version": ({ g }, assert, data, v) => {
-        assert(data).to.have.lengthOf(1);
-        assert(data[0]).to.include({
-          name: 'bkapi-' + g(v, 'docs'),
-          version: '1.0.0'
-        });
-        assert(new URL(data[0].url).protocol).to.be.oneOf(['http:', 'https:']);
-      },
-    });
-  } else {
-    test('Expected HTTP status', function () {
-      expect(res.getStatus()).to.equal(Number(bru.getEnvVar('v2_expected_status') || 200));
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Generate a Python SDK from the requested resource version": ({ g }, assert, data, v) => {
+      assert(data).to.have.lengthOf(1);
+      assert(data[0]).to.include({
+        name: 'bkapi-' + g(v, 'docs'),
+        version: '1.0.0'
+      });
+      assert(new URL(data[0].url).protocol).to.be.oneOf(['http:', 'https:']);
+    },
+  });
 }

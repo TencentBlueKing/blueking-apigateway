@@ -2,9 +2,6 @@ meta {
   name: v2-inner-apply-mcp-server-permission
   type: http
   seq: 7
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -28,43 +25,16 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Submit ordinary MCP application": ({ foreign, requiredApp, server }, assert, data, v, e) => {
-        assert(data).to.have.length(1);
-        assert([data[0].bk_app_code, data[0].mcp_server_id]).to.eql([foreign ? e('bk_app_code') : requiredApp(e), server(v, 'mcpr', 'records').id]);
-      },
-    });
-  } else {
-    var data = res.getBody();
-    var status = res.getStatus();
-    test("status is 200 (new apply) or 400 (already exists)", function() {
-      expect([200, 400]).to.include(status);
-    });
-    if (status === 200) {
-      test("response has data as array", function() {
-        expect(data.data).to.be.an('array');
-      });
-      if (data.data && data.data.length > 0) {
-        var item = data.data[0];
-        test("field record_id exists", function() { expect(item).to.have.property('record_id'); });
-        test("field bk_app_code exists", function() { expect(item).to.have.property('bk_app_code'); });
-        test("field mcp_server_id exists", function() { expect(item).to.have.property('mcp_server_id'); });
-      }
-    }
-    if (status === 400) {
-      test("error indicates existing record", function() {
-        var body = JSON.stringify(data);
-        expect(body).to.contain("INVALID_ARGUMENT");
-      });
-    }
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Submit ordinary MCP application": ({ foreign, requiredApp, server }, assert, data, v, e) => {
+      assert(data).to.have.length(1);
+      assert([data[0].bk_app_code, data[0].mcp_server_id]).to.eql([foreign ? e('bk_app_code') : requiredApp(e), server(v, 'mcpr', 'records').id]);
+    },
+  });
 }

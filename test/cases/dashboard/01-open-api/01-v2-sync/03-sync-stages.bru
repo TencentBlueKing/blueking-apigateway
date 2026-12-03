@@ -2,9 +2,6 @@ meta {
   name: sync-stages
   type: http
   seq: 3
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -42,27 +39,17 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "Synced stage identity": ({ stageName, group }, assert, data, v) => {
-        assert(data.name).to.equal(stageName);
-        assert(data.id).to.be.a('number').greaterThan(0);
-        if (group === 'release' && stageName === 'test') assert(data.id).to.not.equal(v.prodStage);
-      },
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data.id, "res.body.data.id").to.not.be.undefined;
-      expect(res.getBody().data.name, "res.body.data.name").to.deep.equal("prod");
-    });
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Synced stage identity": ({ stageName, group }, assert, data, v) => {
+      assert(data.name).to.equal(stageName);
+      assert(data.id).to.be.a('number').greaterThan(0);
+      if (group === 'release' && stageName === 'test') assert(data.id).to.not.equal(v.prodStage);
+    },
+  });
 }

@@ -2,9 +2,6 @@ meta {
   name: user-streamable-http-initialize
   type: http
   seq: 4
-  tags: [
-    v2-native
-  ]
 }
 
 post {
@@ -36,63 +33,27 @@ body:json {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  } else {
-    req.setUrl(req.getUrl().replace("/api/v2/mcp-servers/{{mcp_server_name}}/mcp", "/api/v2/mcp-servers/httpbin-prod-httpbin-mcp-server/mcp"));
-  }
-}
-
-script:post-response {
-  if (String(bru.getEnvVar('v2_native_enabled')) !== 'true') {
-    var sessionId = res.headers['mcp-session-id'];
-    if (sessionId) {
-      bru.setVar("user_streamable_session_id", sessionId);
-    }
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "MCP JSON-RPC envelope": ({ overrides, envelope, id, finish }, assert, data, v) => {
-        if (overrides.status) {
-          if (overrides.status === 400) assert(data).to.be.a('string').and.include('Accept');
-          return;
-        }
-        const message = envelope(data, id);
-        if (overrides.tool) {
-          assert(message.error.code).to.equal(-32602);
-          assert(message.error.message).to.include(overrides.tool);
-          return;
-        }
-        assert(message.error).to.be.undefined;
-        finish(assert, message.result, v);
-      },
-      "MCP initialize result": (_context, assert, data) => assert(data.capabilities).to.have.property('tools'),
-    });
-  } else {
-    function jsonRpcBody() {
-      var body = res.getBody();
-      if (typeof body === "string") {
-        var match = body.match(/(?:^|\n)data:\s*(\{.*\})(?:\r?\n|$)/);
-        return JSON.parse(match ? match[1] : body);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP JSON-RPC envelope": ({ overrides, envelope, id, finish }, assert, data, v) => {
+      if (overrides.status) {
+        if (overrides.status === 400) assert(data).to.be.a('string').and.include('Accept');
+        return;
       }
-      return body;
-    }
-
-    test("status is 200", function() {
-      expect(res.getStatus()).to.equal(200);
-    });
-
-    test("initialize response is valid", function() {
-      var data = jsonRpcBody();
-      expect(data.jsonrpc).to.equal("2.0");
-      expect(data.result).to.not.be.undefined;
-      expect(data.result.protocolVersion).to.not.be.undefined;
-      expect(data.result.serverInfo.name).to.not.be.undefined;
-    });
-  }
+      const message = envelope(data, id);
+      if (overrides.tool) {
+        assert(message.error.code).to.equal(-32602);
+        assert(message.error.message).to.include(overrides.tool);
+        return;
+      }
+      assert(message.error).to.be.undefined;
+      finish(assert, message.result, v);
+    },
+    "MCP initialize result": (_context, assert, data) => assert(data.capabilities).to.have.property('tools'),
+  });
 }

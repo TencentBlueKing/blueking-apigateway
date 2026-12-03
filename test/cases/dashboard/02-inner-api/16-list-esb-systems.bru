@@ -2,9 +2,6 @@ meta {
   name: GET /esb/systems/
   type: http
   seq: 16
-  tags: [
-    v2-native
-  ]
 }
 
 get {
@@ -18,45 +15,18 @@ headers {
 }
 
 script:pre-request {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    flow.prepare(bru, req);
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  if (String(bru.getEnvVar('v2_native_enabled')) === 'true') {
-    const flow = require('./dashboard/03-v2-native/chain.js');
-    await flow.validate(bru, req, res, test, expect, {
-      "ESB fixture system is visible": ({ esbIds }, assert, data, v, env) => {
-        const ids = esbIds(env);
-        assert(new Set([ids.target, ids.granted, ids.foreign]).size).to.equal(3);
-        assert(env('v2_esb_app_code')).to.not.equal(env('bk_app_code'));
-        assert(data.find(row => row.id === ids.system)?.name).to.be.a('string');
-      },
-    });
-  } else {
-    test('Legacy response contract', function () {
-      expect(res.getStatus(), "res.status").to.deep.equal(200);
-      expect(res.getBody().data, "res.body.data").to.not.be.undefined;
-    });
-
-    var data = res.getBody();
-    test("status is 200", function() {
-      expect(res.getStatus()).to.equal(200);
-    });
-    test("response data is array", function() {
-      expect(data.data).to.be.an('array');
-    });
-    if (data.data.length > 0) {
-      var item = data.data[0];
-      bru.setVar("esb_system_id", String(item.id));
-      test("field id exists", function() { expect(item).to.have.property('id'); });
-      test("field name exists", function() { expect(item).to.have.property('name'); });
-      test("field description exists", function() { expect(item).to.have.property('description'); });
-      test("field description_en exists", function() { expect(item).to.have.property('description_en'); });
-      test("field maintainers exists", function() { expect(item).to.have.property('maintainers'); });
-      test("field tag exists", function() { expect(item).to.have.property('tag'); });
-    }
-  }
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ESB fixture system is visible": ({ esbIds }, assert, data, v, env) => {
+      const ids = esbIds(env);
+      assert(new Set([ids.target, ids.granted, ids.foreign]).size).to.equal(3);
+      assert(env('v2_esb_app_code')).to.not.equal(env('bk_app_code'));
+      assert(data.find(row => row.id === ids.system)?.name).to.be.a('string');
+    },
+  });
 }
