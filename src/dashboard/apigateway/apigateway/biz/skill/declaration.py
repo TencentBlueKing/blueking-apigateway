@@ -56,7 +56,7 @@ from apigateway.apps.skill.constants import (
 from apigateway.common.constants import GATEWAY_NAME_PATTERN
 from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
 
-from .constants import SKILL_NAME_PATTERN
+from .constants import SKILL_NAME_PATTERN, SKILL_STEPS_MAX_COUNT
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
 
@@ -466,6 +466,17 @@ class SkillOrchestration(_DeclarationModel):
         """
         if not value:
             raise ValueError(_("至少需要一个，写用户最终需要的结果"))
+        return value
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _check_step_count(cls, value: Any) -> Any:
+        """步骤不超过 SKILL_STEPS_MAX_COUNT 个；在逐步校验之前检查，超过时不再校验每一步
+
+        例如：合规 3 个步骤；不合规 51 个步骤
+        """
+        if isinstance(value, list) and len(value) > SKILL_STEPS_MAX_COUNT:
+            raise ValueError(_("步骤不能超过 {max_count} 个").format(max_count=SKILL_STEPS_MAX_COUNT))
         return value
 
     @field_validator("steps")

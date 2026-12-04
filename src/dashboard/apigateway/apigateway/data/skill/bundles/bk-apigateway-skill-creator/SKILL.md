@@ -133,7 +133,7 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 - `description`：步骤之间的关系。哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行。
 - `inputs`：每项必填 `type`、`required`、`example`，可选 `default`、`description`。`description` 只写编排提示（取值策略、怎么从用户原话里拟定），参数本身的说明渲染时取自资源定义。
 - `outputs`：至少一项，每项 `type`、`description`、`value`；`value` 是一个完整的 `${{ }}` 引用。
-- `steps`：顺序即执行顺序。每步 `id`（小写字母、数字、连字符，不重复）、可选的中文短名 `name`、`uses`、`description`、`with`：
+- `steps`：顺序即执行顺序，最多 50 步。每步 `id`（小写字母、数字、连字符，不重复）、可选的中文短名 `name`、`uses`、`description`、`with`：
   - `uses`：`<网关名>/<资源名>@<环境名>`，所有步骤是同一个网关（要上传到的网关）、同一个环境。
   - `description`：执行条件、转换、故意不传的参数；轮询写间隔、最多次数、结束条件和立即停止的条件；逐个调用写取哪些元素。没有 `if`，条件都用自然语言写在这里。
   - `with`：键是资源定义里的请求参数名。参数在 path、query、header 还是 body 不用写，渲染时按定义放。

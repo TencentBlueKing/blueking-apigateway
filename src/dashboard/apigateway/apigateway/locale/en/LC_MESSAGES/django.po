@@ -206,6 +206,10 @@ msgstr "The MCPServer name list supports up to {max_count} names."
 msgid "ids 和 names 不能同时为空"
 msgstr "ids and names cannot both be empty."
 
+#: apigateway/apis/v2/open/views.py
+msgid "Skill 声明校验不通过"
+msgstr "Skill declaration check failed"
+
 #: apigateway/apis/v2/inner/serializers.py:964
 msgid "参数 time_start 和 time_end 需要同时提供。"
 msgstr "Parameters time_start and time_end must be provided together."
@@ -3823,6 +3827,11 @@ msgstr "invalid input names: {names}"
 #: apigateway/biz/skill/declaration.py
 msgid "至少需要一个，写用户最终需要的结果"
 msgstr "at least one is required; write the result the user finally needs"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "步骤不能超过 {max_count} 个"
+msgstr "at most {max_count} steps are allowed"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format

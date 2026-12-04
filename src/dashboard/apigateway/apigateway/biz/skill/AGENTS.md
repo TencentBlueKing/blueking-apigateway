@@ -234,7 +234,8 @@ together with the code.
   `changelog` and `orchestration`, without YAML anchors or aliases, so the
   package can be uploaded again as is.
 - Steps follow the GitHub Actions composite-action shape (`id`, `name`, `uses`,
-  `description`, `with`) without `if`. Run conditions, polling and which
+  `description`, `with`) without `if`, at most `constants.SKILL_STEPS_MAX_COUNT`
+  per declaration. Run conditions, polling and which
   elements a per-item call covers are natural language in `description`; do not
   add machine-checked condition, poll, loop or filter fields.
 - Authentication methods are gateway-specific and must not be inferred from a

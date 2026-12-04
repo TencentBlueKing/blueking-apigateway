@@ -2,7 +2,8 @@
 
 Paths here are relative to this directory. `apigw-definitions/` contains gateway
 resource registrations; `apidocs/zh/` contains Markdown API documentation.
-This checkout has only the `zh` API documentation directory.
+`apidocs/en/` holds English versions of some docs under the same file name; the
+archive sync uploads both directories, and the consistency checker reads only `zh`.
 `skill/` holds built-in Skill declarations, the SKILL.md template and
 references; `../biz/skill/AGENTS.md` owns those files.
 

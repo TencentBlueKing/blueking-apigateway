@@ -22,6 +22,7 @@ import pytest
 import yaml
 from django.utils.translation import override
 
+from apigateway.biz.skill.constants import SKILL_STEPS_MAX_COUNT
 from apigateway.biz.skill.declaration import (
     SkillDeclarationError,
     load_declaration_yaml,
@@ -275,6 +276,22 @@ class TestOrchestrationRules:
         errors = _errors(job_plan_data)
 
         assert any("步骤 id 重复：run-plan" in error for error in errors), errors
+
+    def test_step_count_at_limit(self, job_plan_data):
+        step = job_plan_data["orchestration"]["steps"][0]
+        job_plan_data["orchestration"]["steps"] = [
+            {**copy.deepcopy(step), "id": f"step-{index}"} for index in range(SKILL_STEPS_MAX_COUNT)
+        ]
+
+        parse_declaration(job_plan_data)
+
+    def test_step_count_over_limit(self, job_plan_data):
+        """超过上限时只报步骤数，不再逐步校验"""
+        job_plan_data["orchestration"]["steps"] = [{}] * (SKILL_STEPS_MAX_COUNT + 1)
+
+        errors = _errors(job_plan_data)
+
+        assert errors == [f"orchestration.steps: 步骤不能超过 {SKILL_STEPS_MAX_COUNT} 个"]
 
     @pytest.mark.parametrize("field", ["id", "uses", "description"])
     def test_step_required_field(self, job_plan_data, field):
