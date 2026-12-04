@@ -31,6 +31,7 @@ export const JSON_SCHEMA_TYPES = [
 export const SCALAR_PARAMETER_TYPES = [
   'string',
   'number',
+  'integer',
   'boolean',
 ] as const;
 
@@ -60,6 +61,7 @@ export interface IJsonSchemaObject {
   deprecated?: boolean
   description?: string
   enum?: unknown[]
+  example?: unknown
   examples?: unknown[]
   exclusiveMaximum?: boolean | number
   exclusiveMinimum?: boolean | number
@@ -87,13 +89,14 @@ export interface IJsonSchemaObject {
 export type JsonSchema = boolean | IJsonSchemaObject;
 
 export type JsonSchemaType = typeof JSON_SCHEMA_TYPES[number];
-export type ScalarParameterType = typeof SCALAR_PARAMETER_TYPES[number];
-export type BodyParameterType = typeof BODY_PARAMETER_TYPES[number];
+export type ScalarParameterType = typeof SCALAR_PARAMETER_TYPES[number] | 'schema';
+export type BodyParameterType = typeof BODY_PARAMETER_TYPES[number] | 'schema';
 
 export interface ISchemaFieldRow<TRow> {
   children?: TRow[]
   name: string
   options: IJsonSchemaObject
+  sourceSchema?: JsonSchema
   type: BodyParameterType
 }
 
@@ -130,6 +133,17 @@ const INCOMPATIBLE_KEYS: Record<BodyParameterType, string[]> = {
     'pattern',
     'uniqueItems',
   ],
+  integer: [
+    'maxItems',
+    'maxLength',
+    'maxProperties',
+    'minItems',
+    'minLength',
+    'minProperties',
+    'pattern',
+    'uniqueItems',
+  ],
+  schema: [],
   number: [
     'format',
     'maxItems',
@@ -175,30 +189,52 @@ export const normalizeSchema = (schema: unknown): IJsonSchemaObject => {
   return isRecord(schema) ? cloneDeep(schema) : {};
 };
 
-/** 解析 Schema 类型，并将 integer 统一映射为编辑器使用的 number。 */
+/** 表格编辑六种单类型；其余合法 Schema 保留原文，通过 JSON 入口编辑。 */
 export const getSchemaType = (schema: IJsonSchemaObject): BodyParameterType => {
-  const rawType = Array.isArray(schema.type)
-    ? schema.type.find(type => type !== 'null')
-    : schema.type;
-
-  if (rawType === 'integer') {
-    return 'number';
+  if (['$ref', '$dynamicRef', 'allOf', 'anyOf', 'oneOf', 'not', 'prefixItems'].some(key => key in schema)
+    || Array.isArray(schema.items)
+    || (Array.isArray(schema.required)
+      && schema.required.some(name => !Object.hasOwn(schema.properties ?? {}, name)))) {
+    return 'schema';
   }
-
-  if (typeof rawType === 'string' && (BODY_PARAMETER_TYPES as readonly string[]).includes(rawType)) {
-    return rawType as BodyParameterType;
-  }
-
-  if (isRecord(schema.properties)) {
-    return 'object';
-  }
-
-  if (schema.items) {
-    return 'array';
-  }
-
-  return 'string';
+  return typeof schema.type === 'string' && (BODY_PARAMETER_TYPES as readonly string[]).includes(schema.type)
+    ? schema.type as BodyParameterType
+    : 'schema';
 };
+
+/** 复杂节点展示原始类型；无单一类型时明确标为 Schema。 */
+export const schemaFieldTypeLabel = (row: ISchemaFieldRow<unknown>): string => {
+  if (row.type !== 'schema') {
+    return row.type;
+  }
+  const schema = row.sourceSchema ?? row.options;
+  if (typeof schema === 'boolean') {
+    return String(schema);
+  }
+  return Array.isArray(schema.type) ? schema.type.join(' | ') : schema.type ?? 'Schema';
+};
+
+/** 从已加载的字段还原表格无法表达的 Schema，不给布尔或无类型 Schema 补 type。 */
+export const preservedFieldSchema = (row: ISchemaFieldRow<unknown> & { description: string }): JsonSchema => {
+  const source = row.sourceSchema ?? {};
+  if (typeof source === 'boolean') {
+    return source;
+  }
+  const schema = cloneDeep(source);
+  if (row.description) {
+    schema.description = row.description;
+  }
+  else {
+    delete schema.description;
+  }
+  return schema;
+};
+
+/** 记录已加载非复杂 Schema 的结构键存在性，区分“原样无 properties/items”与“新建/切换类型”。 */
+export const createSchemaSourceMarker = (schema: IJsonSchemaObject): IJsonSchemaObject => ({
+  ...('properties' in schema ? { properties: {} } : {}),
+  ...('items' in schema ? { items: {} } : {}),
+});
 
 /** 提取非结构性的 Schema 配置，供字段设置浮窗继续编辑。 */
 export const getSchemaOptions = (schema: IJsonSchemaObject): IJsonSchemaObject => {
@@ -246,7 +282,11 @@ export const resetSchemaFieldForType = <TRow extends ISchemaFieldRow<TRow>>(
   type: BodyParameterType,
 ) => {
   const previousType = row.type;
+  if (previousType === type && type === 'schema') {
+    return;
+  }
   row.type = type;
+  delete row.sourceSchema;
 
   if (type === 'object') {
     row.children = previousType === 'object' ? row.children ?? [] : [];
@@ -258,13 +298,14 @@ export const resetSchemaFieldForType = <TRow extends ISchemaFieldRow<TRow>>(
     delete row.children;
   }
 
-  const nextOptions = cloneDeep(row.options);
+  const nextOptions = previousType === 'schema' ? {} : cloneDeep(row.options);
   delete nextOptions.type;
   INCOMPATIBLE_KEYS[type].forEach((key) => {
     delete nextOptions[key];
   });
   delete nextOptions.default;
   delete nextOptions.enum;
+  delete nextOptions.example;
   delete nextOptions.examples;
   row.options = nextOptions;
 };

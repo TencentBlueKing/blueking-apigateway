@@ -2742,9 +2742,6 @@
   "请输入包含 parameters 或 requestBody 的 OpenAPI Operation 请求片段，不支持完整文档或包装结构。": "请输入包含 parameters 或 requestBody 的 OpenAPI Operation 请求片段，不支持完整文档或包装结构。",
   "parameters 必须是数组，参数名不能为空，同一位置不能重名。": "parameters 必须是数组，参数名不能为空，同一位置不能重名。",
   "仅支持 Header、Query、Path 参数，Body 请使用 requestBody 定义。": "仅支持 Header、Query、Path 参数，Body 请使用 requestBody 定义。",
-  "Schema 结构无效或包含表格不支持的类型，请使用明确的基础类型、对象或同类型数组。": "Schema 结构无效或包含表格不支持的类型，请使用明确的基础类型、对象或同类型数组。",
-  "Header、Query、Path 仅支持 string、number、integer、boolean 类型。": "Header、Query、Path 仅支持 string、number、integer、boolean 类型。",
-  "请求片段不支持引用或组合 Schema，请展开引用并使用明确的类型定义。": "请求片段不支持引用或组合 Schema，请展开引用并使用明确的类型定义。",
   "requestBody 必须且只能包含 application/json，并提供 schema。": "requestBody 必须且只能包含 application/json，并提供 schema。",
   "description 必须是字符串，required 必须是布尔值。": "description 必须是字符串，required 必须是布尔值。",
   "新增任务": "新增任务",
@@ -3066,5 +3063,7 @@
   "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内": "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内",
   "代码仓库授权状态检测失败": "代码仓库授权状态检测失败",
   "重新检测": "重新检测",
-  "获取代码仓库授权地址失败，请稍后重试": "获取代码仓库授权地址失败，请稍后重试"
+  "获取代码仓库授权地址失败，请稍后重试": "获取代码仓库授权地址失败，请稍后重试",
+  "Schema 结构或类型无效，请使用标准 JSON Schema 类型。": "Schema 结构或类型无效，请使用标准 JSON Schema 类型。",
+  "请求片段不支持引用 Schema，请先展开引用。": "请求片段不支持引用 Schema，请先展开引用。"
 }

@@ -83,23 +83,30 @@
                 >
                   {{ getFieldName(item) }}
                 </span>
-                <div
+                <BkInput
                   v-else
-                  class="cell-editor field-name__editor"
+                  v-model="item.row.name"
+                  class="field-name__editor"
+                  :class="{ 'is-error': Boolean(errors[item.row.id]) }"
+                  :placeholder="t('字段名')"
+                  @input="emit('clear-error', item.row.id)"
                 >
-                  <BkInput
-                    v-model="item.row.name"
-                    :placeholder="t('字段名')"
-                    :status="errors[item.row.id] ? 'error' : undefined"
-                    @input="emit('clear-error', item.row.id)"
-                  />
-                  <span
+                  <template
                     v-if="errors[item.row.id]"
-                    class="cell-error"
+                    #suffix
                   >
-                    {{ errors[item.row.id] }}
-                  </span>
-                </div>
+                    <span
+                      v-bk-tooltips="{ content: errors[item.row.id] }"
+                      class="field-error-icon-wrapper"
+                    >
+                      <AgIcon
+                        class="field-error-icon"
+                        name="exclamation-circle-fill"
+                        size="13"
+                      />
+                    </span>
+                  </template>
+                </BkInput>
               </div>
             </td>
 
@@ -113,7 +120,7 @@
                 class="type-tag"
                 :class="`type-tag--${item.row.type}`"
               >
-                {{ item.row.type }}
+                {{ schemaFieldTypeLabel(item.row) }}
               </span>
               <BkSelect
                 v-else
@@ -121,6 +128,11 @@
                 :model-value="item.row.type"
                 @update:model-value="handleTypeChange(item.row, $event)"
               >
+                <BkOption
+                  v-if="item.row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(item.row)"
+                />
                 <BkOption
                   v-for="type in BODY_PARAMETER_TYPES"
                   :id="type"
@@ -151,7 +163,7 @@
             <td
               class="default-column"
               :class="{
-                'control-cell': !readonly && !['array', 'object'].includes(item.row.type),
+                'control-cell': !readonly && !['array', 'object', 'schema'].includes(item.row.type),
               }"
             >
               <span
@@ -161,7 +173,7 @@
                 {{ formatValue(item.row.options.default) }}
               </span>
               <span
-                v-else-if="item.row.type === 'array' || item.row.type === 'object'"
+                v-else-if="['array', 'object', 'schema'].includes(item.row.type)"
                 class="disabled-value"
               >
                 --
@@ -178,7 +190,8 @@
                 v-else
                 :model-value="getEditableDefault(item.row)"
                 :placeholder="t('默认值')"
-                :type="item.row.type === 'number' ? 'number' : 'text'"
+                :precision="item.row.type === 'integer' ? 0 : undefined"
+                :type="['number', 'integer'].includes(item.row.type) ? 'number' : 'text'"
                 @update:model-value="handleDefaultChange(item.row, $event)"
               />
             </td>
@@ -208,6 +221,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="item.row.type !== 'schema'"
                   v-model:description="item.row.description"
                   v-model:schema="item.row.options"
                   :field-name="item.path"
@@ -261,6 +275,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from './FieldSettingsPopover.vue';
 import {
   createRequestField,
@@ -341,7 +356,9 @@ const getTypeInitial = (type: BodyParameterType) => {
   const initials: Record<BodyParameterType, string> = {
     array: '[]',
     boolean: 'B',
+    integer: 'I',
     number: '#',
+    schema: '?',
     object: '{}',
     string: 'S',
   };
@@ -377,7 +394,16 @@ const handleDefaultChange = (
     return;
   }
 
-  row.options.default = row.type === 'number' ? Number(value) : value;
+  if (['number', 'integer'].includes(row.type)) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || (row.type === 'integer' && !Number.isInteger(parsed))) {
+      return;
+    }
+    row.options.default = parsed;
+    return;
+  }
+
+  row.options.default = value;
 };
 
 /** 切换字段类型，并同步清理不兼容的子节点和 Schema 配置。 */
@@ -385,11 +411,19 @@ const handleTypeChange = (
   row: IRequestFieldRow,
   value: unknown,
 ) => {
-  if (!BODY_PARAMETER_TYPES.includes(value as BodyParameterType)) {
+  if (!(BODY_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
-  resetFieldForType(row, value as BodyParameterType);
+  const nextType = value as BodyParameterType;
+  if (row.type === nextType) {
+    return;
+  }
+  resetFieldForType(row, nextType);
+  // 切换为数组时补充默认元素行，避免 OpenAPI 3.0 下保存无 items 的数组定义。
+  if (nextType === 'array' && !row.children?.length) {
+    row.children = [createRequestField()];
+  }
 };
 
 /** 判断对象能否继续添加属性，或数组是否还缺少元素定义。 */
@@ -543,6 +577,7 @@ const removeField = (item: IFlatRequestFieldRow) => {
       background: #F0E7FA;
     }
 
+    &--integer,
     &--number {
       color: #B95D06;
       background: #FFF3E1;
@@ -551,6 +586,11 @@ const removeField = (item: IFlatRequestFieldRow) => {
     &--boolean {
       color: #087F5B;
       background: #E6F6F0;
+    }
+
+    &--schema {
+      color: #63656E;
+      background: #F0F1F5;
     }
   }
 
@@ -569,6 +609,7 @@ const removeField = (item: IFlatRequestFieldRow) => {
       background: #F4ECFA;
     }
 
+    &--integer,
     &--number {
       color: #B95D06;
       background: #FFF3E1;
@@ -578,24 +619,24 @@ const removeField = (item: IFlatRequestFieldRow) => {
       color: #087F5B;
       background: #E6F6F0;
     }
+
+    &--schema {
+      color: #63656E;
+      background: #F0F1F5;
+    }
   }
 
-  .cell-editor {
-    position: relative;
-    width: 100%;
-    height: 100%;
-  }
-
-  .cell-error {
-    position: absolute;
-    top: 36px;
-    left: 0;
-    z-index: 2;
-    padding: 2px 6px;
+  .field-error-icon {
     color: #EA3636;
-    background: #FFF0F0;
-    border-radius: 2px;
-    box-shadow: 0 2px 6px rgb(0 0 0 / 10%);
+  }
+
+  .field-error-icon-wrapper {
+    display: inline-flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    line-height: 1;
   }
 
   .readonly-value {
@@ -649,6 +690,7 @@ const removeField = (item: IFlatRequestFieldRow) => {
     :deep(.bk-select-trigger) {
       width: 100%;
       height: 100%;
+      box-sizing: border-box;
     }
 
     :deep(.bk-select-trigger .angle-down) {
@@ -660,11 +702,17 @@ const removeField = (item: IFlatRequestFieldRow) => {
 
     :deep(.bk-input) {
       font-size: 12px;
-      border: 0;
+      border: 1px solid transparent;
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border: 1px solid #A3C5FD;
+        border-color: #A3C5FD;
+        box-shadow: none;
+      }
+
+      &.is-error,
+      &.is-error.is-focused:not(.is-readonly) {
+        border-color: #EA3636;
         box-shadow: none;
       }
     }
