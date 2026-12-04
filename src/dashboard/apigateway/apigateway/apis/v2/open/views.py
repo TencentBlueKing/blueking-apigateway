@@ -1206,7 +1206,8 @@ class SkillDeclarationCheckApi(generics.CreateAPIView):
 @method_decorator(
     name="post",
     decorator=extend_schema(
-        description="批量根据 MCPServer 名称查询 MCPServer 展示名称、描述和分类(deprecated, remove soon)",
+        description="【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。",
+        deprecated=True,
         request=MCPServerBatchQueryInputSLZ,
         responses={status.HTTP_200_OK: MCPServerBatchQueryOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -1222,6 +1223,9 @@ class MCPServerBatchQueryApi(generics.CreateAPIView):
         queryset = MCPServer.objects.filter(
             status=MCPServerStatusEnum.ACTIVE.value,
         )
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
         if slz.validated_data.get("ids"):
             queryset = queryset.filter(id__in=slz.validated_data["ids"])

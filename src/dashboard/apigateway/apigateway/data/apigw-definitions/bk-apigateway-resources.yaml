@@ -3646,7 +3646,8 @@ paths:
   /api/v2/open/mcp-servers/batch-query/:
     post:
       operationId: v2_open_batch_query_mcp_servers
-      description: 批量根据 MCPServer ID 或名称查询 MCPServer 展示名称、描述和分类
+      description: 【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。
+      deprecated: true
       tags:
         - v2_open
       requestBody:
@@ -3722,7 +3723,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Batch query MCP server display name, description and categories by names
+        descriptionEn: Deprecated and scheduled for removal. Batch query MCP server display names, descriptions, and categories by ID or name.
   /api/v2/open/mcp-servers/{mcp_server_id}/:
     get:
       operationId: v2_open_retrieve_mcp_server
