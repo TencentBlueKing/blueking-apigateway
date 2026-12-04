@@ -19,7 +19,7 @@
 import { isEmpty, isNull, isObject, isUndefined, omitBy } from 'lodash-es';
 
 // 过滤：null / undefined / isNaN / 空字符串 / 空数组 / 空对象
-export const filterSimpleEmpty = (obj: Record<string, any>) => {
+export const filterSimpleEmpty = <T extends object>(obj: T): Partial<T> => {
   return omitBy(obj, (value) => {
     return (
       isNull(value)
@@ -29,5 +29,5 @@ export const filterSimpleEmpty = (obj: Record<string, any>) => {
       || (isObject(value) && !Array.isArray(value) && isEmpty(value))
       || (Array.isArray(value) && isEmpty(value))
     );
-  });
+  }) as Partial<T>;
 };

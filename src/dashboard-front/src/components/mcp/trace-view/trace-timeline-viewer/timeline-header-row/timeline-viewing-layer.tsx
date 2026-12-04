@@ -33,7 +33,7 @@ import type {
 import './timeline-viewing-layer.scss';
 
 const TimelineViewingLayerProps = {
-  boundsInvalidator: { type: Number as PropType<any | null | undefined> },
+  boundsInvalidator: { type: Number as PropType<number | null | undefined> },
   updateViewRangeTime: Function as PropType<TUpdateViewRangeTimeFunction>,
   updateNextViewRangeTime: Function as PropType<(update: ViewRangeTimeUpdate) => void>,
   viewRangeTime: { type: Object as PropType<IViewRangeTime> },

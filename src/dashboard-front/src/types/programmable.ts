@@ -141,7 +141,7 @@ export interface IPaasEventInstance {
 }
 
 // PaaS部署信息接口
-interface IPaasDeployInfo {
+export interface IPaasDeployInfo {
   deploy_result: {
     logs?: string
     log?: string

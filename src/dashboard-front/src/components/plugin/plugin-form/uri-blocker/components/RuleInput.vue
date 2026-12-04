@@ -54,6 +54,8 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
+
 interface IProps { blockRules?: string[] }
 
 const { blockRules = [] } = defineProps<IProps>();
@@ -61,7 +63,7 @@ const { blockRules = [] } = defineProps<IProps>();
 const { t } = useI18n();
 
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
-const formRefs = ref();
+const formRefs = ref<InstanceType<typeof Form>[]>([]);
 
 const localBlockRules = ref<{ key: string }[]>([]);
 
@@ -102,7 +104,7 @@ const handleRemoveItem = (index: number) => {
 };
 
 const getValue = () =>
-  Promise.all(formRefs.value.map((formRef: any) => formRef.validate()))
+  Promise.all(formRefs.value.map(formRef => formRef.validate()))
     .then(() => (localBlockRules.value?.filter((item: { key: string }) => !!item.key) || []).map(({ key }) => key));
 
 defineExpose({ getValue });

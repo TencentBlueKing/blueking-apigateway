@@ -130,7 +130,7 @@
 
 <script lang="ts" setup>
 import { cloneDeep } from 'lodash-es';
-import { Message } from 'bkui-vue';
+import { type Form, Message } from 'bkui-vue';
 
 interface IFormData {
   abort: {
@@ -154,7 +154,7 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 
 const getDefaultData = () => ({
   abort: {
@@ -191,7 +191,7 @@ const rules = {
 
 watch(
   () => [formData.value.abort.enabled, formData.value.delay.enabled],
-  ([v1, v2]: any[]) => {
+  ([v1, v2]) => {
     if (!v1 && !v2) {
       Message({
         theme: 'error',
@@ -201,7 +201,7 @@ watch(
   },
 );
 
-watch(() => data, (newVal: any) => {
+watch(() => data, (newVal) => {
   const data = cloneDeep(newVal);
   if (data?.abort?.http_status || data?.delay?.duration) {
     if (!data?.abort?.http_status) {
@@ -247,7 +247,7 @@ watch(() => data, (newVal: any) => {
 
 const validate = async () => {
   try {
-    await (formRef.value as any)?.validate();
+    await formRef.value?.validate();
 
     if (!formData.value.abort.enabled && !formData.value.delay.enabled) {
       Message({

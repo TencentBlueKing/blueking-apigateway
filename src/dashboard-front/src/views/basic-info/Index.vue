@@ -954,7 +954,7 @@ const delTips = computed(() => {
 
 // 展示名和认证协议在基本信息弹窗中更新，其他入口保存时省略。
 const buildUpdatePayload = (data: object) => {
-  const payload = cloneDeep(data) as Record<string, any>;
+  const payload = cloneDeep(data) as Record<string, unknown>;
   delete payload.display_name;
   delete payload.oauth2_app_enabled;
   return payload as IGatewayUpdateInputSLZ;

@@ -59,8 +59,14 @@
 <script lang="ts" setup>
 // import { ResourcesItem } from '@/views/resource/setting/types';
 
+interface IResourceOption {
+  id: number | string
+  name: string
+  path: string
+}
+
 interface IProp {
-  list?: any[]
+  list?: IResourceOption[]
   needPrefix?: boolean
 }
 
@@ -77,14 +83,14 @@ const { t } = useI18n();
 
 const keyword = ref('');
 
-const resourceFilterMethod = (searchValue: string, option: any) => {
+const resourceFilterMethod = (searchValue: string, option: { name?: string }) => {
   keyword.value = searchValue || '';
-  const resource = list.find((item: any) => item.name === option.name);
+  const resource = list.find(item => item.name === option.name);
   return resource?.name.includes(searchValue) || resource?.path.includes(searchValue);
 };
 
-const getHighlightContent = (item: any, field: string) => {
-  const value = item[field] as string;
+const getHighlightContent = (item: IResourceOption, field: 'name' | 'path') => {
+  const value = item[field] ?? '';
   if (keyword.value) {
     return value.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
   }

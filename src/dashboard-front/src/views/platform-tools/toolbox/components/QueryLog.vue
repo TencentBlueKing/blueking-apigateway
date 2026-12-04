@@ -138,8 +138,17 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { copy as copyToClipboard } from '@/utils';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { queryAccessLogByRequestId } from '@/services/source/platform/toolbox';
+import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';
 import dayjs from 'dayjs';
 import { useGateway } from '@/stores';
+
+interface IQueryLogDetails {
+  fields: IRequestLogDetailOutput['fields']
+  result: Record<string, unknown> & {
+    request_id?: string
+    status?: string | number
+  }
+}
 
 const route = useRoute();
 const { t } = useI18n();
@@ -147,7 +156,7 @@ const gatewayStore = useGateway();
 
 const isDataLoading = ref<boolean>(false);
 const requestId = ref<string>('');
-const details = ref<any>({
+const details = ref<IQueryLogDetails>({
   fields: [],
   result: {},
 });
@@ -196,9 +205,9 @@ const getDetailData = async () => {
   isDataLoading.value = true;
 
   try {
-    const res = await queryAccessLogByRequestId(requestId.value) as any;
-    details.value.result = res.results?.[0] || {};
-    details.value.fields = res.fields;
+    const res = await queryAccessLogByRequestId(requestId.value);
+    details.value.result = (res.results?.[0] as unknown as IQueryLogDetails['result']) || {};
+    details.value.fields = res.fields ?? [];
   }
   catch (error) {
     console.error(error);
@@ -225,9 +234,9 @@ const updateTableEmptyConfig = () => {
   tableEmptyConf.value.emptyType = undefined;
 };
 
-const formatValue = (value: any, field: string) => {
+const formatValue = (value: unknown, field: string) => {
   if (value && ['timestamp'].includes(field)) {
-    return dayjs.unix(value).format('YYYY-MM-DD HH:mm:ss ZZ');
+    return dayjs.unix(Number(value)).format('YYYY-MM-DD HH:mm:ss ZZ');
   }
   if (field === 'llm_summary') {
     return JSON.stringify(value, null, 2);
@@ -235,7 +244,7 @@ const formatValue = (value: any, field: string) => {
   return value || '--';
 };
 
-const handleRowCopy = (field: string, row: any) => {
+const handleRowCopy = (field: string, row: Record<string, unknown>) => {
   let copyStr = `${field}: ${row[field]}`;
   if (field === 'llm_summary') {
     copyStr = `${field}: ${JSON.stringify(row[field], null, 2)}`;

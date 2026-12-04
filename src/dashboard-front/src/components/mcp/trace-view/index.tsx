@@ -41,14 +41,14 @@ export default defineComponent({
   name: 'TracePlugin',
   props: TraceProps,
 
-  setup(_: any, { expose }: any) {
+  setup(_, { expose }) {
     const traceStore = useTrace();
 
     const traceTimelineViewer = ref<InstanceType<typeof TraceTimelineViewer>>();
     const focusMatchesId = ref('');
     const curFocusIndex = ref(-1);
     const focusMatchesIdIndex = ref(-1);
-    const findMatchesIDs = ref(new Set());
+    const findMatchesIDs = ref<Set<string>>(new Set());
     const viewRange = ref<IViewRange>({ time: { current: [0, 1] } });
     const current = ref<[number, number]>([0, 1]);
 
@@ -150,7 +150,7 @@ export default defineComponent({
         }
 
         focusMatchesIdIndex.value = (spanTree.value || []).findIndex(
-          (item: any) => item.span_id === focusMatchesId.value,
+          item => item.span_id === focusMatchesId.value,
         );
       });
     };
@@ -179,19 +179,19 @@ export default defineComponent({
     };
 
     const trackFilter = (value: string[]) => {
-      let matchedSpanIds = new Set();
+      let matchedSpanIds = new Set<string>();
       for (let index = 0; index < value.length; index++) {
         const curMatched = filterSpans(value[index], spanTree.value);
         if (!curMatched?.size) {
-          matchedSpanIds = new Set();
+          matchedSpanIds = new Set<string>();
           break;
         }
         else if (!matchedSpanIds.size) {
           matchedSpanIds = curMatched;
         }
         else {
-          matchedSpanIds = new Set(
-            new Set([...curMatched].filter(x => matchedSpanIds.has(x))),
+          matchedSpanIds = new Set<string>(
+            [...curMatched].filter(x => matchedSpanIds.has(x)),
           );
         }
       }
@@ -222,7 +222,7 @@ export default defineComponent({
       curFocusIndex.value = -1;
       focusMatchesId.value = '';
       focusMatchesIdIndex.value = -1;
-      findMatchesIDs.value = new Set();
+      findMatchesIDs.value = new Set<string>();
     };
 
     onMounted(() => {

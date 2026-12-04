@@ -83,7 +83,7 @@ export interface IResourceVersionPlugin {
   id: number
   name: string
   type: string
-  config: Record<string, any>
+  config: Record<string, unknown>
 }
 
 /** 资源版本快照中的上下文配置（兼容历史 JSON 字符串与当前对象格式） */
@@ -93,11 +93,23 @@ export interface IResourceVersionDiffContexts {
   }
 }
 
+/** 资源版本快照中解析后的代理配置对象 */
+export interface IResourceVersionProxyConfig {
+  method?: string
+  path?: string
+  match_subpath?: boolean
+  timeout?: number
+  code?: number
+  body?: string
+  headers?: Record<string, string>
+  [key: string]: unknown
+}
+
 /** 资源版本快照中的后端代理配置（兼容历史 JSON 字符串与当前对象格式） */
 export interface IResourceVersionDiffProxy {
   type: 'http' | 'mock'
   backend_id?: number | null
-  config?: string | Record<string, any>
+  config?: string | IResourceVersionProxyConfig
 }
 
 /** 版本比较接口返回的资源快照；旧快照缺失的可选字段由展示层归一化补齐。 */
@@ -119,7 +131,7 @@ export interface IResourceVersionDiffResource {
   contexts?: IResourceVersionDiffContexts
   proxy?: IResourceVersionDiffProxy
   plugins?: IResourceVersionPlugin[]
-  openapi_schema?: Record<string, any>
+  openapi_schema?: Record<string, unknown>
   doc_updated_time?: Record<string, string>
   diff?: ResourceVersionDiff | null
 }
@@ -159,6 +171,7 @@ export interface IResourceVersionRetrieveOutput {
     allow_apply_permission: boolean
     doc_updated_time: {
       zh: string
+      en?: string
     }
     proxy: {
       config: string
@@ -194,7 +207,7 @@ export interface IResourceVersionRetrieveOutput {
     contexts?: IResourceAuthResponse
     plugins: {
       binding_type: string
-      config: Record<string, any>
+      config: Record<string, unknown>
       id: number
       name: string
       priority: number

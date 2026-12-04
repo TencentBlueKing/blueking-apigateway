@@ -57,16 +57,25 @@
 </template>
 
 <script lang="ts" setup>
-import { createChart } from '@/utils/echarts';
+import {
+  type BarSeriesOption,
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  createChart,
+} from '@/utils/echarts';
 import { merge } from 'lodash-es';
 import dayjs from 'dayjs';
-import type { ISeriesItemType, ISummarySearchParams } from '@/types/metrics';
+import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
+import type { ISummarySearchParams } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getColorHue } from '@/utils';
 
+type ISummarySeriesItem = IMetricSummaryOutput['series'][number];
+
 interface IProps {
   instanceId?: string
-  chartData?: object
+  chartData?: Partial<IMetricSummaryOutput>
   title?: string
 }
 
@@ -83,7 +92,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-const myChart = shallowRef();
+const myChart = shallowRef<ECharts | null>(null);
 // const chartLegend = ref<ChartLegend>({});
 const searchParams = ref<ISummarySearchParams>();
 const isEmpty = ref<boolean>(false);
@@ -108,8 +117,8 @@ onBeforeUnmount(() => {
 
 watch(
   () => chartData,
-  (data: any) => {
-    if (!data?.series[0]?.datapoints?.length) {
+  (data) => {
+    if (!data?.series?.[0]?.datapoints?.length) {
       isEmpty.value = true;
       updateTableEmptyConfig();
     }
@@ -148,14 +157,18 @@ const chartResize = () => {
   });
 };
 
-const getChartOption = () => {
-  const baseOption: Record<string, any> = {
+const getChartOption = (): EChartsOption => {
+  const baseBarSeries: BarSeriesOption = {
+    data: [],
+    type: 'bar',
+  };
+
+  const baseOption: EChartsOption = {
     // 设置距离右侧的间距
     grid: { right: '8%' },
     xAxis: {
       type: 'time',
-      scale: true, // 设置成 true 后坐标刻度不会强制包含零刻度
-      boundaryGap: false,
+      boundaryGap: [0, 0],
       axisLabel: { // 坐标轴刻度标签的相关设置
         color: '#666666',
         fontSize: 12,
@@ -177,10 +190,10 @@ const getChartOption = () => {
         color: '#666666',
         fontSize: 12,
         padding: [0, 5, 0, 0],
-        formatter: function (value: any) {
-          const num = Number.parseInt(value);
+        formatter: function (value: number | string) {
+          const num = Number.parseInt(String(value), 10);
           if (isNaN(num)) {
-            return value;
+            return String(value);
           }
 
           if (num < 10000) {
@@ -207,32 +220,39 @@ const getChartOption = () => {
         show: false,
       },
     },
-    series: [{
-      data: [],
-      type: 'bar',
-    }],
+    series: [baseBarSeries],
     legend: { show: false },
   };
 
-  const chartOption: Record<string, any> = {
+  const seriesList: BarSeriesOption[] = [];
+  const tooltipOption: NonNullable<EChartsOption['tooltip']> = {};
+  const chartOption: Record<string, unknown> = {
     xAxis: {},
     yAxis: {},
-    series: [],
-    tooltip: {},
+    series: seriesList,
+    tooltip: tooltipOption,
     legend: {},
     grid: {},
   };
 
-  let moreOption: Record<string, any> = { xAxis: { axisLabel: {} } };
+  let moreOption: {
+    xAxis: {
+      minInterval?: number
+      axisLabel: {
+        formatter?: (value: number) => string
+        rotate?: number
+      }
+    }
+  } = { xAxis: { axisLabel: {} } };
 
-  (chartData as any)?.series?.forEach((item: ISeriesItemType) => {
+  chartData?.series?.forEach((item: ISummarySeriesItem) => {
     let datapoints = item.datapoints || [];
-    datapoints = datapoints.filter((value: Array<number>) => !isNaN(Math.round(value[0])));
-    chartOption.series.push(merge({}, (baseOption.series as any[])[0], {
+    datapoints = datapoints.filter(value => !isNaN(Math.round(value[0])));
+    seriesList.push(merge({}, baseBarSeries, {
       name: (item.target?.split('=')[1])?.replace(/"/g, ''),
-      data: datapoints.map(item => ([
-        item[1],
-        item[0],
+      data: datapoints.map(point => ([
+        point[1],
+        point[0],
       ])),
     }));
     moreOption = getChartMoreOption();
@@ -245,13 +265,17 @@ const getChartOption = () => {
     }
   });
   // 设置图表颜色
-  chartOption.color = generateChartColor((chartData as any).series ?? []);
+  chartOption.color = generateChartColor(chartData?.series ?? []);
 
   // tooltip
-  chartOption.tooltip.formatter = (params: any) => {
+  tooltipOption.formatter = (params: CallbackDataParams | CallbackDataParams[]) => {
+    const item = Array.isArray(params) ? params[0] : params;
+    const dataPoint = Array.isArray(item.data) ? item.data : [];
+    const dateVal = dataPoint[0] as number | string | undefined;
+    const countVal = dataPoint[1];
     return `<div>
-  <p>${dayjs(params.data[0]).format('YYYY-MM-DD')}</p>
-  <p><span class="tooltip-icon">${params.marker}${t(title)}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
+  <p>${dayjs(dateVal).format('YYYY-MM-DD')}</p>
+  <p><span class="tooltip-icon">${item.marker ?? ''}${t(title)}: </span><span>${countVal !== null && countVal !== undefined ? Number(countVal).toLocaleString() : '0'} ${t('次')}</span></p>
   </div>`;
   };
   return merge(baseOption, chartOption, moreOption);
@@ -262,14 +286,22 @@ const getChartOption = () => {
  * 刻度间隔交给 ECharts 按宽度计算，最小间隔一天。
  * 原实现对日期文本取 Math.round 得到 NaN，固定落入“大于 1 年”分支，刻度间隔被强制为约 3 个月
  */
-const getChartMoreOption = () => ({
+const getChartMoreOption = (): {
+  xAxis: {
+    minInterval: number
+    axisLabel: {
+      formatter: (value: number) => string
+      rotate?: number
+    }
+  }
+} => ({
   xAxis: {
     minInterval: 24 * 60 * 60 * 1000,
     axisLabel: { formatter: (value: number) => dayjs(value).format('YYYY-MM-DD') },
   },
 });
 
-const generateChartColor = (chartData: ISeriesItemType[]) => {
+const generateChartColor = (chartData: ISummarySeriesItem[]) => {
   let baseColor = ['#3A84FF', '#5AD8A6', '#5D7092', '#F6BD16', '#FF5656', '#6DC8EC', '#FFB43D', '#4BC7AD', '#FF7756', '#B5E0AB'];
   let angle = 30;
   if (instanceId.indexOf('failed_') !== -1) {

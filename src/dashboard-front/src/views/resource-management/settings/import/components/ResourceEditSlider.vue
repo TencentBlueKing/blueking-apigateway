@@ -46,7 +46,7 @@
               <template #content>
                 <BaseInfo
                   ref="baseInfoRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                   :is-labels-editable="false"
                 />
               </template>
@@ -85,7 +85,7 @@
               <template #content>
                 <FrontConfig
                   ref="frontConfigRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                 />
               </template>
             </BkCollapsePanel>
@@ -107,7 +107,7 @@
               <template #content>
                 <BackConfig
                   ref="backConfigRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                   :front-config="{
                     path: resource?.path || '',
                     method: resource?.method || 'GET',
@@ -173,7 +173,7 @@ const frontConfigRef = useTemplateRef('frontConfigRef');
 const backConfigRef = useTemplateRef('backConfigRef');
 const renderShow = ref(isSliderShow);
 
-watch(() => isSliderShow, (val: any) => {
+watch(() => isSliderShow, (val: boolean) => {
   renderShow.value = val;
 });
 
@@ -197,7 +197,13 @@ const handleSubmit = async () => {
     ...frontFormData,
     method: frontFormData.method as ILocalImportedResource['method'],
     kind: (baseFormData.kind === 'ai' || baseFormData.kind === 'standard') ? baseFormData.kind : resource.kind,
-    backend: { ...backFormData },
+    backend: {
+      ...backFormData,
+      config: {
+        ...backFormData.config,
+        method: backFormData.config.method as NonNullable<NonNullable<ILocalImportedResource['backend']>['config']>['method'],
+      },
+    },
     _localId: resource._localId,
     _unchecked: resource._unchecked,
   };

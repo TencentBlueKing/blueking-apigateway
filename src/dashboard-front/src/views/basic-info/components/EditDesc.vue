@@ -135,7 +135,7 @@ const handleBlur = () => {
   triggerChange();
 };
 
-const handleEnter = (value: string, event: any) => {
+const handleEnter = (value: string, event: KeyboardEvent) => {
   if (!isEditable.value) return;
   if (event.key === 'Enter' && event.keyCode === 13) {
     newVal.value = newVal.value.trim();

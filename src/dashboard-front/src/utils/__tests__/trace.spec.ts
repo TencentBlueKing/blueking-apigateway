@@ -69,9 +69,11 @@ describe('utils/trace', () => {
         operation: 'op-child',
         startTime: 50,
         references: [{
+          refType: 'CHILD_OF',
+          span: undefined,
           trace_id: 'trace-1',
           span_id: 'root-early',
-        }] as any,
+        }],
       });
 
       expect(_getTraceNameImpl([child, rootLate, rootEarly])).toBe('svc-a: op-early');
@@ -223,7 +225,7 @@ describe('utils/trace', () => {
       expect(tree.spans[1].hasChildren).toBe(false);
       expect(tree.spans[1].relativeStartTime).toBe(15);
       expect(tree.spans[1].color).toBe('#5ab8a8');
-      expect(tree.spans[1].tags.map((tag: KeyValuePair) => tag.key)).toEqual(['a', 'b']);
+      expect(tree.spans[1].tags?.map((tag: KeyValuePair) => tag.key)).toEqual(['a', 'b']);
       expect(tree.spans[1].warnings).toEqual(['Duplicate tag "b:1"']);
 
       expect(tree.services).toEqual([
@@ -245,19 +247,31 @@ describe('utils/trace', () => {
         createSpan({
           span_id: 's1',
           parent_span_id: 'root',
-          group_info: { id: 'g1' } as any,
+          group_info: {
+            id: 'g1',
+            duration: 0,
+            members: [],
+          },
           is_expand: false,
         }),
         createSpan({
           span_id: 's2',
           parent_span_id: 's2',
-          group_info: { id: 'g1' } as any,
+          group_info: {
+            id: 'g1',
+            duration: 0,
+            members: [],
+          },
           is_expand: false,
         }),
         createSpan({
           span_id: 's3',
           parent_span_id: 's3',
-          group_info: { id: 'g2' } as any,
+          group_info: {
+            id: 'g2',
+            duration: 0,
+            members: [],
+          },
           is_expand: true,
         }),
       ];

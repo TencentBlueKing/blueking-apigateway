@@ -47,14 +47,14 @@ vi.mock('@/utils', async () => {
 });
 
 interface IInterceptorPair {
-  onFulfilled?: (val: any) => any
-  onRejected?: (err: any) => any
+  onFulfilled?: (val: unknown) => unknown
+  onRejected?: (err: unknown) => unknown
 }
 
 const setupInterceptors = async () => {
   const handlers: IInterceptorPair[] = [];
   const fakeManager = {
-    use: (onFulfilled?: (val: any) => any, onRejected?: (err: any) => any) => {
+    use: (onFulfilled?: (val: unknown) => unknown, onRejected?: (err: unknown) => unknown) => {
       handlers.push({
         onFulfilled,
         onRejected,
@@ -70,9 +70,9 @@ const setupInterceptors = async () => {
     import('@/services/http/middleware/response'),
     import('@/services/http/lib/request-error'),
   ]);
-  registerResponseMiddleware(fakeManager as any);
+  registerResponseMiddleware(fakeManager as unknown as Parameters<typeof registerResponseMiddleware>[0]);
 
-  const runFulfilled = async (response: any) => {
+  const runFulfilled = async (response: unknown) => {
     let current = response;
     for (const h of handlers) {
       if (h.onFulfilled) {
@@ -82,7 +82,7 @@ const setupInterceptors = async () => {
     return current;
   };
 
-  const runRejected = async (error: any) => {
+  const runRejected = async (error: unknown) => {
     let current = error;
     for (const h of handlers) {
       if (h.onRejected) {
@@ -166,7 +166,7 @@ describe('services/http/middleware/response', () => {
   it('取消请求穿透两层拦截器返回 CANCEL RequestError 且不弹任何全局提示', async () => {
     const { RequestError, runRejected } = await setupInterceptors();
 
-    const err = await runRejected({ __CANCEL__: true }).catch(e => e);
+    const err = (await runRejected({ __CANCEL__: true }).catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
 
     expect(err).toBeInstanceOf(RequestError);
     expect(err.code).toBe('CANCEL');
@@ -179,7 +179,8 @@ describe('services/http/middleware/response', () => {
     const { RequestError, runRejected } = await setupInterceptors();
 
     // 1. 请求超时（无 response）
-    const timeoutErr = await runRejected({ code: 'ECONNABORTED' }).catch(e => e);
+    const timeoutErr = (await runRejected({ code: 'ECONNABORTED' })
+      .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(timeoutErr).toBeInstanceOf(RequestError);
     expect(timeoutErr.code).toBe('ECONNABORTED');
     expect(messageErrorMock).toHaveBeenCalledWith('请求超时');
@@ -187,7 +188,8 @@ describe('services/http/middleware/response', () => {
     messageErrorMock.mockClear();
 
     // 2. 网络不可达（无 response）
-    const networkErr = await runRejected({ message: 'Network Error' }).catch(e => e);
+    const networkErr = (await runRejected({ message: 'Network Error' })
+      .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(networkErr).toBeInstanceOf(RequestError);
     expect(networkErr.code).toBe(-1);
     expect(messageErrorMock).toHaveBeenCalledWith('https://apigw.example.com/api 无法访问');

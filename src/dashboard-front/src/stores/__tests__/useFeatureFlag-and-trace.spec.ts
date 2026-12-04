@@ -136,15 +136,15 @@ describe('stores/useStage', () => {
         id: 2,
         name: 'test',
       },
-    ];
+    ] as Parameters<typeof store.setStageList>[0];
     store.setStageList(stages);
-    store.setNotUpdatedStages([stages[1]]);
+    store.setNotUpdatedStages(['test']);
     store.setStageMainLoading(true);
     store.setExist2(true);
     store.setDoing(true);
 
     expect(store.defaultStage).toEqual(stages[0]);
-    expect(store.getNotUpdatedStages).toEqual([stages[1]]);
+    expect(store.getNotUpdatedStages).toEqual(['test']);
     expect(store.realStageMainLoading).toBe(true);
     expect(store.getExist2).toBe(true);
     expect(store.getDoing).toBe(true);
@@ -171,7 +171,7 @@ describe('stores/useTrace', () => {
           type: 'normal',
         },
         root_category: 'mcp',
-      } as any,
+      } as unknown as Parameters<typeof store.setTraceList>[0][number],
     ]);
     expect(store.traceList[0]).toMatchObject({
       trace_id: 't-1',

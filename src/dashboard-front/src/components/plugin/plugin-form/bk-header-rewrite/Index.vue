@@ -48,10 +48,10 @@
 </template>
 
 <script setup lang="ts">
-import { isPlainObject } from 'lodash-es';
 import type { Form } from 'bkui-vue';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import KeysInput from '@/components/plugin/plugin-form/components/KeysInput.vue';
+import { type PluginConfigData, isPlainRecord } from '../types';
 
 interface IHeaderPair {
   key: string
@@ -64,7 +64,7 @@ interface IFormData {
 }
 
 interface IProps {
-  data: Record<string, any>
+  data: PluginConfigData
 }
 
 const { data } = defineProps<IProps>();
@@ -72,15 +72,15 @@ const { data } = defineProps<IProps>();
 const { t } = useI18n();
 
 const toSetList = (value: unknown): IHeaderPair[] => (Array.isArray(value) ? value : [])
-  .filter(item => isPlainObject(item))
+  .filter(isPlainRecord)
   .map(item => ({
     key: String(item.key ?? ''),
-    value: item.value ?? '',
+    value: typeof item.value === 'string' || typeof item.value === 'number' ? item.value : String(item.value ?? ''),
   }));
 
 // 兼容只保存了键名字符串的旧数据
 const toRemoveList = (value: unknown): { key: string }[] => (Array.isArray(value) ? value : [])
-  .map(item => ({ key: String(isPlainObject(item) ? item.key ?? '' : item ?? '') }));
+  .map(item => ({ key: String(isPlainRecord(item) ? item.key ?? '' : item ?? '') }));
 
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const setRef = useTemplateRef('setRef');

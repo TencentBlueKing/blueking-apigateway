@@ -18,12 +18,12 @@
 
 import { isNumber } from 'lodash-es';
 
-export type CacheValue = Promise<any>;
+export type CacheValue = Promise<unknown>;
 export type CacheExpire = number | boolean;
 
 export interface ICache {
   set: (name: string, value: CacheValue, expire: CacheExpire) => boolean
-  get: (name: string) => any
+  get: (name: string) => CacheValue | false | undefined
   has: (name: string) => boolean
   delete: (name: string) => boolean
   clear: () => boolean

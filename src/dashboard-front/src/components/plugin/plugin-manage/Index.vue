@@ -548,8 +548,8 @@ const isStageReleasing = computed(() => {
 });
 
 const isBound = computed(() => {
-  return function (obj: any) {
-    return curBindingPlugins.value.some((item: { code: string }) => item.code === obj.code);
+  return function (obj: { code: string }) {
+    return curBindingPlugins.value.some(item => item.code === obj.code);
   };
 });
 
@@ -578,7 +578,7 @@ watch([isVisible, gatewayId], () => {
 // 监听是否成功添加
 watch(
   () => isAddSuccess.value,
-  (newVal: any) => {
+  (newVal) => {
     if (newVal) {
       init();
     }
@@ -674,7 +674,7 @@ const handleClearFilterKey = () => {
 };
 
 // 编辑插件
-const handleEditPlugin = async (item: any) => {
+const handleEditPlugin = async (item: IScopePluginConfigListOutput) => {
   if (isStageReleasing.value) {
     return;
   }
@@ -694,7 +694,7 @@ const handleEditPlugin = async (item: any) => {
 };
 
 // 删除插件
-const handleDeletePlugin = (item: any) => {
+const handleDeletePlugin = (item: IScopePluginConfigListOutput) => {
   if (isStageReleasing.value) {
     return;
   }
@@ -734,7 +734,7 @@ const handleDeletePlugin = (item: any) => {
 };
 
 // 跳转stage
-const handleJumpStage = (item: any) => {
+const handleJumpStage = (item: { name: string }) => {
   const { name } = item;
   const isRouteStage = route.path.includes('stage');
   const query = { stage: name };
@@ -751,7 +751,7 @@ const handleJumpStage = (item: any) => {
 };
 
 // 跳转resource
-const handleJumpResource = (item: any) => {
+const handleJumpResource = (item: { id: number }) => {
   const { id } = item;
   const isRouteStage = route.path.includes('stage');
   if (isRouteStage) {

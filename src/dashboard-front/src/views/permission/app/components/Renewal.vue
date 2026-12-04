@@ -152,7 +152,7 @@ const permissionStore = usePermission();
 
 const renewalDialogConfig = computed({
   get: () => dialogParams,
-  set: (params: any) => {
+  set: (params: IDialogParams) => {
     emits('update:dialogParams', params);
   },
 });

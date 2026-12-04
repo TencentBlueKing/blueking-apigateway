@@ -121,7 +121,7 @@ const tableColumns = shallowRef([
 
 const removeDialogConfig = computed({
   get: () => dialogParams,
-  set: (params: any) => {
+  set: (params: IDialogParams) => {
     emits('update:dialogParams', params);
   },
 });

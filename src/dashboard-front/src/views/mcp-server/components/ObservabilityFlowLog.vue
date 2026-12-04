@@ -77,7 +77,7 @@
         <template #content>
           <Component
             :is="flowLogFormCompMap[collapse.name as keyof typeof flowLogFormCompMap]"
-            :ref="(el: any) => setComponentRef(el, collapse.name)"
+            :ref="makeComponentRefSetter(collapse.name)"
             v-model:page-count="pageCount"
             v-model:search-params="searchParams"
             v-model:include-query="includeQuery"
@@ -99,10 +99,12 @@
 </template>
 
 <script lang="ts" setup>
+import type { ComponentPublicInstance } from 'vue';
 import { Message } from 'bkui-vue';
 import { AngleUpFill, Spinner } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
 import { useGateway } from '@/stores';
+import { getApiErrorInfo } from '@/utils/error';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import {
   exportMcpLogs,
@@ -160,7 +162,11 @@ const includeQuery = ref<string[]>([]);
 const excludeQuery = ref<string[]>([]);
 const isDownloadLoading = ref(false);
 const chartLoading = ref(false);
-const componentRefs = reactive(new Map());
+const componentRefs = reactive<{
+  Query?: InstanceType<typeof ObservabilityBasicForm>
+  Request?: InstanceType<typeof FlowLogChart>
+  Detail?: InstanceType<typeof FlowLogDetailTable>
+}>({});
 
 const apigwId = computed(() => gatewayStore.apigwId);
 const isDisabledDownload = computed(() => pageCount.value === 0 || isDownloadLoading.value);
@@ -169,12 +175,12 @@ const isDisabledDownload = computed(() => pageCount.value === 0 || isDownloadLoa
 const getSearchParams = () => {
   const params = { ...filterSimpleEmpty(searchParams.value) };
 
-  if (['all'].includes(params?.status)) {
+  if (params.status === 'all') {
     delete params.status;
   }
 
-  const includeStr = includeQuery.value?.map((item: any) => `include=${item}`).join('&') || '';
-  const excludeStr = excludeQuery.value?.map((item: any) => `exclude=${item}`).join('&') || '';
+  const includeStr = includeQuery.value?.map(item => `include=${item}`).join('&') || '';
+  const excludeStr = excludeQuery.value?.map(item => `exclude=${item}`).join('&') || '';
 
   const path = [includeStr, excludeStr].filter(Boolean).join('&');
 
@@ -187,7 +193,7 @@ const getSearchParams = () => {
 // 请求数图表接口
 const getObservabilityLogChart = async () => {
   try {
-    const chartInstance = componentRefs.get('Request');
+    const chartInstance = componentRefs.Request;
     if (!chartInstance) {
       chartEmptyConf.value = {
         emptyType: 'searchEmpty',
@@ -233,7 +239,7 @@ const getObservabilityLogChart = async () => {
 
 // 日志详情列表接口
 const getObservabilityLogList = async () => {
-  const detailInstance = componentRefs.get('Detail');
+  const detailInstance = componentRefs.Detail;
   if (!detailInstance) return;
 
   // 初始空状态
@@ -254,7 +260,7 @@ const getObservabilityLogList = async () => {
     const pathEntries = Array.from(pathParams.entries());
     const [pathKey, pathValue = ''] = pathEntries[0] || [];
 
-    const requestParams = { ...params };
+    const requestParams: Record<string, unknown> = { ...params };
     if (pathKey) {
       requestParams[pathKey] = pathValue;
     }
@@ -280,20 +286,21 @@ const fetchFlowLog = () => {
   ]);
 };
 
-// 设置流水日志所有动态组件实例
-const setComponentRef = (el: HTMLElement | null, name: string) => {
-  if (el) {
-    componentRefs?.set(name, el);
+const makeComponentRefSetter = (name: string) => (el: Element | ComponentPublicInstance | null) => {
+  setComponentRef(el, name);
+};
+const setComponentRef = (el: Element | ComponentPublicInstance | null, name: string) => {
+  if (el && name in flowLogFormCompMap) {
+    (componentRefs as Record<string, unknown>)[name] = el;
   }
   else {
-    componentRefs?.delete(name);
+    delete (componentRefs as Record<string, unknown>)[name];
   }
 };
 
 // 接收图表组件的日期更新事件
 const handleUpdateDateFromChart = (range: TimeRangeSeconds) => {
-  const formInstance = componentRefs?.get('Query');
-  formInstance?.syncDateFromChart(range);
+  componentRefs.Query?.syncDateFromChart(range);
 };
 
 // 下载 MCP日志
@@ -307,7 +314,7 @@ const handleDownload = async (e: MouseEvent) => {
     const { params, path } = getSearchParams();
     const queryParams = Object.assign(params, {
       ...params,
-      offset: componentRefs.get('Detail')?.getPagination()?.current || 1,
+      offset: componentRefs.Detail?.getPagination()?.current || 1,
       limit: 10000,
     });
 
@@ -318,9 +325,9 @@ const handleDownload = async (e: MouseEvent) => {
       theme: 'success',
     });
   }
-  catch (err: any) {
+  catch (err: unknown) {
     Message({
-      message: err?.message || t('导出失败'),
+      message: getApiErrorInfo(err).message || t('导出失败'),
       theme: 'error',
     });
   }
@@ -332,7 +339,7 @@ const handleDownload = async (e: MouseEvent) => {
 const handleClearFilter = () => {
   includeQuery.value = [];
   excludeQuery.value = [];
-  componentRefs?.get('Query')?.handleClearFilter();
+  componentRefs.Query?.handleClearFilter();
 };
 
 onMounted(() => {
@@ -340,7 +347,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  componentRefs?.clear();
+  componentRefs.Query = undefined;
+  componentRefs.Request = undefined;
+  componentRefs.Detail = undefined;
 });
 </script>
 

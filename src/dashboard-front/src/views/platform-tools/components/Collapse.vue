@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import type { VNodeChild } from 'vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {
@@ -55,8 +56,8 @@ interface IProps {
 }
 
 interface Slots {
-  default: any
-  header: any
+  default?: () => VNodeChild
+  header?: () => VNodeChild
 }
 
 interface Emits { (e: 'toggle', value: boolean): void }

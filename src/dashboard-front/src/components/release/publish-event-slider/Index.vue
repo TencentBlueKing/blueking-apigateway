@@ -92,6 +92,7 @@ import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import { useStage } from '@/stores';
 import { getReleaseEvents } from '@/services/source/gateway/release';
+import type { IReleaseHistoryEventRetrieveOutput } from '@/services/types/gateway/release';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 
 interface IStep {
@@ -125,7 +126,7 @@ const apigwId = computed(() => +route.params?.id);
 
 const isShow = ref(false);
 
-const logDetails = ref<any>();
+const logDetails = ref<IReleaseHistoryEventRetrieveOutput>();
 const state = reactive({
   objectSteps: [] as IStep[],
   totalDuration: 0,

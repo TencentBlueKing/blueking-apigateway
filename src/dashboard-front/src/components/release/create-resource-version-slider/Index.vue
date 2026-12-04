@@ -347,7 +347,7 @@ const rules = {
     {
       message: t('版本号须符合 Semver 规范'),
       trigger: 'change',
-      validator: (value: any) => {
+      validator: (value: string) => {
         if (value?.indexOf('v') !== -1) {
           return false;
         }
@@ -501,7 +501,7 @@ const getSuggestionVersion = async () => {
 
 watch(
   isShow,
-  (val: any) => {
+  (val) => {
     if (val) {
       getResourceVersions();
       getSuggestionVersion();

@@ -26,12 +26,12 @@ export enum ETraceViewType {
 }
 
 export interface IChildrenHiddenStore {
-  childrenHiddenIds: Ref<any>
+  childrenHiddenIds: Ref<Set<string>>
   onChange: (spanId: string) => void
 }
 
 export interface IFocusMatchesStore {
-  findMatchesIDs: Ref<any>
+  findMatchesIDs: Ref<Set<string>>
   focusMatchesId: Ref<string>
   focusMatchesIdIndex: Ref<number>
 }

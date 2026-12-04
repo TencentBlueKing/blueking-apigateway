@@ -150,7 +150,7 @@
                     >
                       <template #content>
                         <BkForm
-                          :ref="(el:HTMLElement) => getStageConfigRef(el, index)"
+                          :ref="makeStageConfigRefSetter(index)"
                           class="stage-config-form"
                           :model="stage"
                           form-type="vertical"
@@ -378,6 +378,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { ComponentPublicInstance } from 'vue';
 import {
   cloneDeep,
   isEqual,
@@ -453,7 +454,12 @@ const initData = ref();
 const stageConfig = ref<ILocalStageConfig[]>([]);
 const activeIndex = ref<number[]>([]);
 const stageList = ref<IExtractApiReturn<typeof getStageList>>([]);
-const stageConfigRef = ref<any[]>([]);
+interface IStageConfigFormInstance extends IFormMethod {
+  $el: HTMLElement
+  model: ILocalStageConfig & { $index?: number }
+}
+
+const stageConfigRef = ref<Array<IStageConfigFormInstance | null>>([]);
 const isPublish = ref(false);
 const isSaveLoading = ref(false);
 const nameRef = useTemplateRef<InstanceType<typeof Input> & { focus: () => void }>('nameRef');
@@ -588,8 +594,14 @@ watch(
 );
 
 // 获取所有stage服务配置的ref
-const getStageConfigRef = (el: any, index: number) => {
-  if (el) stageConfigRef.value[index] = el;
+const getStageConfigRef = (el: Element | ComponentPublicInstance | null, index: number) => {
+  if (el) {
+    stageConfigRef.value[index] = el as unknown as IStageConfigFormInstance;
+  }
+};
+
+const makeStageConfigRefSetter = (index: number) => (el: Element | ComponentPublicInstance | null) => {
+  getStageConfigRef(el, index);
 };
 
 const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
@@ -654,7 +666,7 @@ const handleConfirm = async () => {
       const { hosts, timeout } = item.model.configs;
       const isEmpty = hosts.some((config: { host: string }) => !config.host || !hostReg.test(config.host))
         || !String(timeout);
-      if (isEmpty) {
+      if (isEmpty && typeof item.model.$index === 'number') {
         emptyHostIndex = item.model.$index;
       }
       await item.validate();
@@ -662,7 +674,10 @@ const handleConfirm = async () => {
   }
   catch {
     if (emptyHostIndex > -1) {
-      handleScrollView(stageConfigRef.value[emptyHostIndex]?.$el);
+      const targetEl = stageConfigRef.value[emptyHostIndex]?.$el;
+      if (targetEl) {
+        handleScrollView(targetEl);
+      }
     }
     return;
   }
@@ -775,7 +790,14 @@ const setInit = () => {
   initData.value = cloneDeep(sliderParams);
 };
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: {
+  curServiceDetail: StandardBackendDetail | null
+  stageConfig: ILocalStageConfig[]
+  baseInfo: {
+    name: string
+    description: string
+  }
+}) => void) => {
   const sliderParams = {
     curServiceDetail: curServiceDetail.value,
     stageConfig: stageConfig.value,
@@ -848,9 +870,12 @@ const handleHashOnChange = (value: string, stageId: number) => {
   }
 };
 
-const handleHashOnKeyChange = (config: any) => {
+const handleHashOnKeyChange = (config: {
+  id: number
+  configs?: { key?: string }
+}) => {
   const stage = stageConfig.value.find((item: ILocalStageConfig) => item.id === config.id);
-  if (stage) {
+  if (stage && config.configs) {
     stage.configs.key = config.configs.key;
   }
 };

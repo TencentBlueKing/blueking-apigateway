@@ -18,10 +18,16 @@
 
 import { computed, h, nextTick, ref, shallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, {
+  type BkUiSettings,
+  type IAgTableInstance,
+  type ITableQuery,
+  type TableRowData,
+} from '@/components/base/ag-table';
 import { pruneTablePreferences } from '@/components/base/ag-table/settings/table-preferences';
 import {
   FIXTURE_ROWS,
+  type IFixtureRow,
   type IMountedFixture,
   cleanupFixtures,
   createDefaultColumns,
@@ -30,6 +36,8 @@ import {
   mountIsolated,
   waitUntil,
 } from './helpers';
+
+type ITableSettingsDraft = Partial<BkUiSettings>;
 
 describe('AgTable 布局自适应、列设置与偏好缓存', () => {
   const fixtures: IMountedFixture[] = [];
@@ -59,22 +67,22 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       rowSize: 'mini',
     }));
 
-    const tableRef = shallowRef<any>(null);
-    const data = ref<any[]>([]);
-    const settings = ref<any>(null);
-    const requests: any[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const data = ref<IFixtureRow[]>([]);
+    const settings = ref<ITableSettingsDraft | null>(null);
+    const requests: ITableQuery[] = [];
 
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (value: any) => {
-        data.value = value;
+      'onUpdate:tableData': (value: TableRowData[]) => {
+        data.value = value as IFixtureRow[];
       },
       'settings': settings.value,
-      'onUpdate:settings': (value: any) => {
+      'onUpdate:settings': (value: ITableSettingsDraft | null) => {
         settings.value = value;
       },
-      'apiMethod': async (params: any) => {
+      'apiMethod': async (params: ITableQuery) => {
         requests.push({ ...params });
         return {
           count: FIXTURE_ROWS.length,
@@ -93,14 +101,14 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     // 仅发一次请求，且使用自适应计算的默认 limit
     expect(requests).toHaveLength(1);
     expect(requests[0].offset).toBe(0);
-    expect(requests[0].limit).toBe(tableRef.value.getPagination().pageSize);
+    expect(requests[0].limit).toBe(tableRef.value!.getPagination().pageSize);
     expect(requests[0].limit).toBeGreaterThan(10);
 
     // 废弃列与非法值已过滤，渲染函数标题取 displayTitle
-    expect(settings.value.rowSize).toBe('mini');
-    expect(settings.value.fontSize).toBe('large');
-    expect(settings.value.checked).toEqual(['name', 'status', 'optional']);
-    expect(settings.value.fields.find((col: any) => col.field === 'name')?.label).toBe('Name setting');
+    expect(settings.value?.rowSize).toBe('mini');
+    expect(settings.value?.fontSize).toBe('large');
+    expect(settings.value?.checked).toEqual(['name', 'status', 'optional']);
+    expect(settings.value?.fields?.find(col => col.field === 'name')?.label).toBe('Name setting');
 
     // 父级重置 settings 为 null 后，应从缓存恢复行高
     settings.value = null;
@@ -125,10 +133,14 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       large: 't-size-l',
     };
 
-    const verifyLayout = async (props: Record<string, any>, expectedRowSize: string, expectedPageSize: number) => {
+    const verifyLayout = async (
+      props: Record<string, unknown>,
+      expectedRowSize: string,
+      expectedPageSize: number,
+    ) => {
       let firstLimit: number | undefined;
-      let appliedSettings = props.settings;
-      const tableRef = shallowRef<any>(null);
+      let appliedSettings = props.settings as ITableSettingsDraft | null | undefined;
+      const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
 
       const fixture = mountIsolated(() => h(AgTable, {
         'ref': tableRef,
@@ -147,13 +159,13 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
             results: FIXTURE_ROWS,
           };
         },
-        'onUpdate:settings': (value: any) => {
+        'onUpdate:settings': (value: ITableSettingsDraft | null) => {
           appliedSettings = value;
         },
         ...props,
       }));
 
-      let snapshotSettings: any;
+      let snapshotSettings: ITableSettingsDraft | null | undefined;
       try {
         await waitUntil(() =>
           appliedSettings?.rowSize === expectedRowSize
@@ -212,12 +224,12 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         className: 'old-layout',
       },
     }, 'mini', 18);
-    expect(legacySettings.checked).toContain('name');
+    expect(legacySettings?.checked).toContain('name');
   });
 
   it('支持固定 maxHeight 反推 small 行高条数、真实 DOM 高度动态更新、手动 fetchData 及隐藏显露补测', async () => {
     // 1. 固定 maxHeight=378 + small（表头 36 + 行高 36）-> floor((378 - 36) / 36) = 9
-    const subtableRef = shallowRef<any>(null);
+    const subtableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const subtable = track(mountIsolated(() => h(AgTable, {
       ref: subtableRef,
       tableData: FIXTURE_ROWS,
@@ -236,8 +248,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 2. 默认 autoHeight 测量真实 DOM top；上方占位增高时更新 maxHeight，不重置 pageSize 也不重发请求
     const spacerHeight = ref(200);
-    const domRequests: any[] = [];
-    const domTableRef = shallowRef<any>(null);
+    const domRequests: ITableQuery[] = [];
+    const domTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const domFixture = track(mountIsolated(() => h('div', [
       h('div', { style: { height: `${spacerHeight.value}px` } }),
       h('div', [
@@ -247,7 +259,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
             colKey: 'name',
             title: 'Name',
           }],
-          apiMethod: async (query: any) => {
+          apiMethod: async (query: ITableQuery) => {
             domRequests.push(query);
             return {
               count: FIXTURE_ROWS.length,
@@ -282,8 +294,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     domFixture.unmount();
 
     // 3. immediate=false 时手动 fetchData 先同步实测 DOM limit 再发请求
-    const manualRequests: any[] = [];
-    const manualTableRef = shallowRef<any>(null);
+    const manualRequests: ITableQuery[] = [];
+    const manualTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const manualFixture = track(mountIsolated(() => h('div', [
       h('div', { style: { height: '240px' } }),
       h(AgTable, {
@@ -293,7 +305,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
           colKey: 'name',
           title: 'Name',
         }],
-        apiMethod: async (query: any) => {
+        apiMethod: async (query: ITableQuery) => {
           manualRequests.push(query);
           return {
             count: FIXTURE_ROWS.length,
@@ -302,7 +314,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         },
       }),
     ])));
-    manualTableRef.value.fetchData({ keyword: 'test' });
+    manualTableRef.value!.fetchData({ keyword: 'test' });
     await waitUntil(() => {
       if (manualRequests.length !== 1) {
         return false;
@@ -315,7 +327,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 4. 隐藏容器挂载的本地表在显露后补测真实 DOM 高度与 pageSize
     const showHiddenWrapper = ref(false);
-    const hiddenTableRef = shallowRef<any>(null);
+    const hiddenTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const hiddenFixture = track(mountIsolated(() => h('div', {
       style: { display: showHiddenWrapper.value ? 'block' : 'none' },
     }, [
@@ -354,9 +366,9 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     const baseColumns = createDefaultColumns();
     const extraColumn = ref(false);
     const cacheIdentifier = ref('');
-    const settings = ref<any>(null);
-    const requests: any[] = [];
-    const tableRef = shallowRef<any>(null);
+    const settings = ref<ITableSettingsDraft | null>(null);
+    const requests: ITableQuery[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const tableColumns = computed(() => (extraColumn.value
       ? [
         ...baseColumns,
@@ -370,10 +382,10 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'settings': settings.value,
-      'onUpdate:settings': (value: any) => {
+      'onUpdate:settings': (value: ITableSettingsDraft | null) => {
         settings.value = value;
       },
-      'apiMethod': async (params: any) => {
+      'apiMethod': async (params: ITableQuery) => {
         requests.push({ ...params });
         return {
           count: FIXTURE_ROWS.length,
@@ -388,7 +400,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     })));
 
     await waitUntil(() => fixture.container.querySelector('tbody')?.textContent?.includes('First row'), fixture.errors);
-    const { pageSize } = tableRef.value.getPagination();
+    const { pageSize } = tableRef.value!.getPagination();
     const requestCount = requests.length;
 
     // 打开列设置 -> 外观面板 -> 修改行高为 small
@@ -402,15 +414,15 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       findVisible('.appearance-settings')?.querySelector<HTMLInputElement>('input[value=small]')?.checked, fixture.errors);
     fixture.container.querySelector<HTMLElement>('th[data-colkey="__col_setting__"]')!.click();
 
-    await waitUntil(() => settings.value.rowSize === 'small', fixture.errors);
-    expect(tableRef.value.getPagination().pageSize).toBe(pageSize);
+    await waitUntil(() => settings.value?.rowSize === 'small', fixture.errors);
+    expect(tableRef.value!.getPagination().pageSize).toBe(pageSize);
     expect(requests).toHaveLength(requestCount);
     expect(Object.keys(JSON.parse(localStorage.getItem('table-settings-fixture-remote')!)).sort())
       .toEqual(['checked', 'fontSize', 'rowSize']);
 
     // 动态新增列同步至 settings.fields
     extraColumn.value = true;
-    await waitUntil(() => settings.value.fields.some((col: any) => col.field === 'extra'), fixture.errors);
+    await waitUntil(() => settings.value?.fields?.some(col => col.field === 'extra'), fixture.errors);
 
     // 切换 cacheIdentifier 读取另一张表独立偏好并可切回恢复
     localStorage.setItem('table-settings-another-table', JSON.stringify({
@@ -419,23 +431,23 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     }));
     cacheIdentifier.value = 'another-table';
     await waitUntil(() =>
-      settings.value.rowSize === 'large'
-      && settings.value.checked.join() === 'status'
+      settings.value?.rowSize === 'large'
+      && settings.value?.checked?.join() === 'status'
       && fixture.container.querySelector('.t-table')?.classList.contains('t-size-l'), fixture.errors);
 
     cacheIdentifier.value = '';
     extraColumn.value = false;
     await waitUntil(() =>
-      settings.value.rowSize === 'small'
+      settings.value?.rowSize === 'small'
       && fixture.container.querySelector('.t-table')?.classList.contains('t-size-s'), fixture.errors);
 
     // 损坏 JSON 缓存回退默认配置
     localStorage.setItem('table-settings-damaged', '{incomplete');
     cacheIdentifier.value = 'damaged';
     await waitUntil(() =>
-      settings.value.rowSize === 'medium'
-      && settings.value.checked.includes('name')
-      && !settings.value.checked.includes('obsolete'), fixture.errors);
+      settings.value?.rowSize === 'medium'
+      && settings.value?.checked?.includes('name')
+      && !settings.value?.checked?.includes('obsolete'), fixture.errors);
 
     // 调用方自定义 fields 生效，置 null 后恢复默认列
     settings.value = {
@@ -480,8 +492,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 2. 开启 showSettings 但不传 cacheIdentifier：仅内存生效不碰 localStorage，且 noticeHeight 上下文生效
     const keysBefore = Object.keys(localStorage).sort();
-    const ephemeralSettings = ref<any>(null);
-    const ephemeralTableRef = shallowRef<any>(null);
+    const ephemeralSettings = ref<ITableSettingsDraft | null>(null);
+    const ephemeralTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const ephemeral = track(mountIsolated(() => h(AgTable, {
       'ref': ephemeralTableRef,
       'tableData': FIXTURE_ROWS,
@@ -492,7 +504,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         allocatedHeight: window.innerHeight - 680,
       },
       'settings': ephemeralSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         ephemeralSettings.value = val;
       },
       columns,
@@ -513,7 +525,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     ephemeral.unmount();
 
     // 3. cacheSettingsInLocalStorage=false 下置 null 保留内存编辑
-    const memSettings = ref<any>(null);
+    const memSettings = ref<ITableSettingsDraft | null>(null);
     const memFixture = track(mountIsolated(() => h(AgTable, {
       'tableData': FIXTURE_ROWS,
       'localPage': true,
@@ -521,7 +533,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       'cacheSettingsInLocalStorage': false,
       'cacheIdentifier': 'no-cache-table',
       'settings': memSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         memSettings.value = val;
       },
       columns,
@@ -540,21 +552,21 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     memFixture.unmount();
 
     // 4. 调用方传入自定义 settings 对象时，卸载后还原为原对象引用
-    const originalCustomSettings = {
+    const originalCustomSettings: ITableSettingsDraft = {
       fields: [{
         field: 'name',
         label: 'Custom Name',
       }],
       checked: ['name'],
     };
-    const customSettings = shallowRef<any>(originalCustomSettings);
+    const customSettings = shallowRef<ITableSettingsDraft | null>(originalCustomSettings);
     const customFixture = track(mountIsolated(() => h(AgTable, {
       'tableData': FIXTURE_ROWS,
       'localPage': true,
       'showSettings': true,
       'cacheIdentifier': 'custom-settings-table',
       'settings': customSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         customSettings.value = val;
       },
       columns,

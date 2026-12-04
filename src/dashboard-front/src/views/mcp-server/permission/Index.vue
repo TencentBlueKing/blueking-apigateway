@@ -217,6 +217,7 @@ import type {
   IMCPServerAppPermissionListOutput,
 } from '@/services/types/gateway/mcp-server/permission.ts';
 import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server.ts';
+import { getApiErrorInfo } from '@/utils/error';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import { locale, t } from '@/locales';
 import ApprovalDetailSlider from '@/views/mcp-server/permission/components/ApprovalDetailSlider.vue';
@@ -581,10 +582,18 @@ const getTableData = async (params: {
     };
   }
 
-  // 过滤空值参数
+  // 过滤空值参数，并将 mcp_server_id 与 state 收窄为接口要求的精确类型
+  const {
+    mcp_server_id: rawServerId,
+    state: rawState,
+    ...restFilter
+  } = filterSimpleEmpty(filterData.value);
+  const parsedServerId = rawServerId !== undefined && rawServerId !== '' ? Number(rawServerId) : undefined;
   const queryParams: IGatewaysMcpServersAppPermissionApplyListQuery = {
     ...params,
-    ...filterSimpleEmpty(filterData.value),
+    ...restFilter,
+    ...(rawState ? { state: rawState as IGatewaysMcpServersAppPermissionApplyListQuery['state'] } : {}),
+    ...(parsedServerId !== undefined && !Number.isNaN(parsedServerId) ? { mcp_server_id: parsedServerId } : {}),
   };
 
   if (isAppPerm.value) {
@@ -655,7 +664,7 @@ const getApplicant = async () => {
   applicantList.value = response?.applicants || [];
 };
 
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 
@@ -768,9 +777,9 @@ const handleSubmitApprove = async () => {
     refreshPendingCount();
     applyActionDialogConf.isShow = false;
   }
-  catch (e: any) {
+  catch (e: unknown) {
     Message({
-      message: e?.error?.message,
+      message: getApiErrorInfo(e).message,
       theme: 'error',
     });
   }

@@ -94,6 +94,14 @@ type IVersionResource = IExtractApiReturn<typeof getVersionDetail>['resources'][
   gateway_label_names?: string[]
 };
 
+interface IResourceFilterValue {
+  keyword?: string
+  method?: string[]
+  kind?: string[]
+  label_ids?: number[]
+  [key: string]: unknown
+}
+
 interface IProps {
   stageAddress: string
   stageId: number
@@ -101,7 +109,7 @@ interface IProps {
   // eslint-disable-next-line vue/no-unused-properties
   versionId: number | undefined
   // eslint-disable-next-line vue/no-unused-properties
-  stage: Record<string, any> | undefined
+  stage: IStageListItem | undefined
 }
 const {
   stageAddress,
@@ -113,10 +121,10 @@ const { t } = useI18n();
 const gatewayStore = useGateway();
 const stageStore = useStage();
 
-const filterValue = ref<Record<string, any>>({ keyword: '' });
+const filterValue = ref<IResourceFilterValue>({ keyword: '' });
 const resourceTableRef = useTemplateRef<IAgTableInstance<IVersionResource>>('resourceTableRef');
-const currentStage = ref<any>(null);
-const currentResource = ref<any>({});
+const currentStage = ref<IStageListItem | null>(null);
+const currentResource = ref<Partial<IVersionResource>>({});
 const resourceDetailsRef = useTemplateRef('resourceDetailsRef');
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
 // 是否是点击了后端服务
@@ -381,7 +389,7 @@ const labelsList = computed(() => {
     return [];
   }
 
-  return labels.value?.map((item: any) => {
+  return labels.value?.map((item) => {
     return {
       label: item.name,
       value: item.id,
@@ -396,7 +404,7 @@ const currentStageVersionId = computed(() => {
 const tableEmptyType = computed<ITableEmptyType>(() => filterValue.value.keyword ? 'search-empty' : 'empty');
 
 watch(filterValue, () => {
-  tableData.value = initTableData.value.filter((row: any) => {
+  tableData.value = initTableData.value.filter((row) => {
     let result = true;
     if (filterValue.value.keyword) {
       const keywordInLowerCase = filterValue.value.keyword.toLowerCase();
@@ -412,7 +420,7 @@ watch(filterValue, () => {
     }
     if (result && filterValue.value.label_ids && filterValue.value.label_ids.length) {
       result = filterValue.value.label_ids.some(
-        (checkedLabelId: number) => row.gateway_label_ids.some((id: number) => id === checkedLabelId),
+        (checkedLabelId: number) => (row.gateway_label_ids ?? []).some(id => id === checkedLabelId),
       );
     }
     return result;
@@ -439,17 +447,21 @@ const getTableData = async () => {
     { stage_id: currentStage.value.id },
   );
 
-  response.resources?.forEach((item: any) => {
-    item.gateway_label_names = [];
-    item?.gateway_label_ids?.forEach((id: string) => {
-      const tagLabel = labels.value?.find((label: any) => label.id === id);
+  const resources: IVersionResource[] = (response.resources || []).map((item) => {
+    const gatewayLabelNames: string[] = [];
+    item?.gateway_label_ids?.forEach((id) => {
+      const tagLabel = labels.value?.find(label => label.id === Number(id));
       if (tagLabel) {
-        item.gateway_label_names?.push(tagLabel.name);
+        gatewayLabelNames.push(tagLabel.name);
       }
     });
+    return {
+      ...item,
+      gateway_label_names: gatewayLabelNames,
+    };
   });
-  tableData.value = response.resources || [];
-  initTableData.value = cloneDeep(response.resources) || [];
+  tableData.value = resources;
+  initTableData.value = cloneDeep(resources);
   resetFilterAndPage();
 };
 
@@ -470,7 +482,7 @@ async function init() {
   if (!stageStore.stageList.length) {
     stageList.value = await getStageList(gatewayId.value);
   }
-  currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId));
+  currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
   if (currentStage.value) {
     await getLabels();
     // 依赖 getLabels() 获取的标签列表，需在这之后请求
@@ -490,12 +502,12 @@ const handleCloseStage = () => {
   highlightRowId.value = 0;
 };
 
-const showDetails = (row: any) => {
+const showDetails = (row: IVersionResource) => {
   currentResource.value = row;
   resourceDetailsRef.value?.showSideslider();
 };
 
-const copyPath = (row: any) => {
+const copyPath = (row: IVersionResource) => {
   copy(stageAddress.replace(/\/$/, '') + row.path);
 };
 
@@ -516,12 +528,15 @@ const handleFilterChange = (filters: FilterValue) => {
   filterValue.value = {
     ...filterValue.value,
     ...filters,
-    method: filters.method?.filter((item: string | undefined) => !!item) || [],
+    method: Array.isArray(filters.method)
+      ? filters.method.filter((item): item is string => typeof item === 'string' && !!item)
+      : [],
   };
 };
 
-const hasNoVerification = (row: any) => {
-  const config = JSON.parse(row.contexts?.resource_auth?.config || '{}');
+const hasNoVerification = (row: IVersionResource) => {
+  const rawConfig = row.contexts?.resource_auth?.config;
+  const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig || '{}') : (rawConfig ?? {});
   return config.auth_verified_required === false && config.app_verified_required === false;
 };
 

@@ -240,7 +240,7 @@
     <!-- 文档侧边栏 -->
     <ResourceDocSlider
       v-model="isResourceDocSliderVisible"
-      :resource="(editingResource as any)"
+      :resource="editingResource"
       :show-footer="false"
       :show-create-btn="false"
       :is-preview="!editingResource.id"
@@ -248,7 +248,7 @@
     />
     <!--  查看插件侧边栏  -->
     <ResourcePluginPreviewSlider
-      :plugins="(editingResource.plugin_configs as any)"
+      :plugins="editingResource.plugin_configs ?? []"
       :is-slider-show="isPluginsSliderShow"
       @on-hidden="isPluginsSliderShow = false"
     />

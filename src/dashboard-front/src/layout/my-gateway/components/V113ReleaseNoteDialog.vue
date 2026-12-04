@@ -56,6 +56,7 @@
 import { useEnv, useStage } from '@/stores';
 import { useGetStageList } from '@/hooks';
 import { getStageList } from '@/services/source/gateway/stage';
+import type { IStageListItem } from '@/types/stage';
 import CreateResourceVersionSlider from '@/components/release/create-resource-version-slider/Index.vue';
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 
@@ -70,7 +71,7 @@ const { getStagesStatus } = useGetStageList();
 const createResourceVersionRef = useTemplateRef('createResourceVersionRef');
 const releaseStageRef = useTemplateRef('releaseStageRef');
 const isShow = ref(false);
-const stageData = ref<any>({});
+const stageData = ref<IStageListItem>();
 
 const stageNames = computed(() => {
   return stage.getNotUpdatedStages?.join('、');

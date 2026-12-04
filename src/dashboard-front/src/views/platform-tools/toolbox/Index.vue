@@ -58,6 +58,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Component } from 'vue';
 import { locale, t } from '@/locales';
 import { useFeatureFlag } from '@/stores';
 import QueryLog from './components/QueryLog.vue';
@@ -78,7 +79,7 @@ const route = useRoute();
 const router = useRouter();
 const featureFlagStore = useFeatureFlag();
 
-const toolCompMap: Record<string, any> = {
+const toolCompMap: Record<string, Component> = {
   queryLog: QueryLog,
   queryTraceChain: QueryTraceChain,
   jwtDecoder: JwtDecoder,

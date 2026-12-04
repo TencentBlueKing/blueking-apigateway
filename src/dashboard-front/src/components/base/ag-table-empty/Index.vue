@@ -24,7 +24,7 @@
       scene="part"
       v-bind="exceptionAttrs"
     >
-      <template v-if="[exceptionAttrs.type, emptyType].includes('search-empty')">
+      <template v-if="exceptionAttrs.type === 'search-empty' || emptyType === 'search-empty'">
         <div class="mt-8px text-12px color-#979ba5 search-empty-tips">
           {{ t('可以尝试 调整关键词 或') }}
           <span
@@ -36,7 +36,7 @@
         </div>
       </template>
       <BkButton
-        v-if="[500].includes(exceptionAttrs.type)"
+        v-if="exceptionAttrs.type === 500"
         text
         theme="primary"
         @click="handleRefresh"
@@ -53,10 +53,16 @@ import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
 import type { ITableEmptyType } from '@/types/common';
 
+interface IExceptionAttrs {
+  type: 500 | 'search-empty' | 'empty'
+  title: string
+  description?: string
+}
+
 interface IProps {
   emptyType?: ITableEmptyType
-  error?: Record<string, any> | null
-  queryListParams?: any[]
+  error?: Error | Record<string, unknown> | null
+  queryListParams?: object[]
   noSearchFields?: string[]
   background?: string
   description?: string
@@ -78,7 +84,7 @@ const emit = defineEmits<{
   'refresh': []
 }>();
 
-const exceptionAttrs = computed<any>(() => {
+const exceptionAttrs = computed<IExceptionAttrs>(() => {
   if (error || ['error'].includes(emptyType)) {
     return {
       type: 500,
@@ -86,7 +92,10 @@ const exceptionAttrs = computed<any>(() => {
     };
   }
 
-  const queryParams = cloneDeep(queryListParams?.[0] ?? {});
+  const rawFirst = queryListParams?.[0];
+  const queryParams: Record<string, unknown> = rawFirst && typeof rawFirst === 'object'
+    ? { ...cloneDeep(rawFirst) }
+    : {};
   Object.keys(queryParams).forEach((key) => {
     if ((typeof queryParams[key] === 'string' && !queryParams[key]) || ['offset', 'limit', ...noSearchFields].includes(key)) {
       delete queryParams[key];

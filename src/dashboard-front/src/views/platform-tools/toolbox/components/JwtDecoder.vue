@@ -120,7 +120,7 @@ const handleClear = () => {
   decodedPayload.value = {};
 };
 
-const highlightJson = (value: any) => {
+const highlightJson = (value: unknown) => {
   return highlightJs.highlight(JSON.stringify(value, null, 4), { language: 'json' }).value;
 };
 

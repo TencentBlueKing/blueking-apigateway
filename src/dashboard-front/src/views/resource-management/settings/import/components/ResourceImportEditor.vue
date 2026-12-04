@@ -376,7 +376,7 @@ const handleFileUpload = async ({ file }: { file: File }) => {
   emit('validate');
 };
 
-const handleUploadError = (_1: any, _2: any, error: { message: string }) => {
+const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
   if (error.message === 'invalid file size') {
     messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
   }

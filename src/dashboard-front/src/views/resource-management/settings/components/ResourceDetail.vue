@@ -157,7 +157,7 @@
                   />
                   <AgIcon
                     name="copy-info"
-                    @click="() => copy(formData?.labels?.map((item: any) => item.name)?.join(','))"
+                    @click="() => copy(formData?.labels?.map(item => item.name)?.join(','))"
                   />
                 </span>
               </div>
@@ -297,7 +297,7 @@
                 v-if="!frontMethodEdit"
                 class="value-container"
               >
-                <BkTag :theme="(METHOD_THEMES as any)[formData?.method]">
+                <BkTag :theme="getMethodTheme(formData?.method)">
                   {{ formData?.method }}
                 </BkTag>
                 <span
@@ -694,7 +694,7 @@
                     v-if="!backMethodEdit"
                     class="value-container"
                   >
-                    <BkTag :theme="(METHOD_THEMES as any)[formData.backend?.config?.method]">
+                    <BkTag :theme="getMethodTheme(formData.backend?.config?.method)">
                       {{ formData.backend?.config?.method }}
                     </BkTag>
                     <span class="operate-btn">
@@ -919,7 +919,16 @@ import { getLabelList } from '@/services/source/gateway/label';
 import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type { IBackendListOutput, IGatewaysBackendsListQuery } from '@/services/types/gateway/backend.ts';
+import type {
+  IBackendListOutput,
+  IBackendRetrieveOutput,
+  IGatewaysBackendsListQuery,
+} from '@/services/types/gateway/backend.ts';
+import type {
+  IResourceInputSLZ,
+  IResourceRetrieveOutput,
+} from '@/services/types/gateway/resource.ts';
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
 import { copy } from '@/utils';
 import {
@@ -930,7 +939,7 @@ import {
   isAuthConfigEmpty,
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
-import { METHOD_THEMES } from '@/enums';
+import { getMethodTheme } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
 import { cloneDeep } from 'lodash-es';
 import RequestParams from '../../components/request-params/Index.vue';
@@ -940,11 +949,44 @@ import SelectCheckBox from './SelectCheckBox.vue';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IBackendPathCheckItem = IExtractApiReturn<typeof backendsPathCheck>[number];
+type IServiceConfigItem = IBackendRetrieveOutput['configs'][number] & {
+  isEditTime?: boolean
+  isCustom?: boolean
+  isTime?: boolean
+};
+
+interface IResourceDetailBackendConfig {
+  path: string
+  path_copy?: string
+  method: string
+  match_subpath?: boolean
+  timeout?: number
+  [key: string]: unknown
+}
+
+interface IResourceDetailForm extends Omit<IResourceRetrieveOutput, 'backend' | 'schema' | 'kind' | 'description'> {
+  kind?: 'standard' | 'ai'
+  description: string
+  label_ids: number[]
+  path_copy: string
+  match_subpath_copy: boolean
+  backend: {
+    id: number
+    config: IResourceDetailBackendConfig
+  }
+  schema?: IDocsOpenAPISchema
+  openapi_schema?: IDocsOpenAPISchema
+}
 
 interface IProps {
   resourceId?: number
   gatewayId?: number
-  curResource?: Record<string, any>
+  curResource?: {
+    kind?: 'standard' | 'ai'
+    [key: string]: unknown
+  } | {
+    kind?: 'standard' | 'ai'
+  }
 }
 
 const {
@@ -989,7 +1031,41 @@ const timeOutValue = ref('');
 // 校验列表
 const servicesCheckData = ref<IBackendPathCheckItem[]>([]);
 
-const formData = ref<any>({});
+const formData = ref<IResourceDetailForm>({
+  id: 0,
+  name: '',
+  is_deprecated: false,
+  deprecated_note: '',
+  description: '',
+  description_en: '',
+  kind: 'standard',
+  method: '',
+  path: '',
+  match_subpath: false,
+  enable_websocket: false,
+  is_public: false,
+  allow_apply_permission: false,
+  auth_config: {
+    auth_verified_required: false,
+    app_verified_required: false,
+    resource_perm_required: false,
+  },
+  backend: {
+    id: 0,
+    config: {
+      path: '',
+      path_copy: '',
+      method: '',
+      match_subpath: false,
+      timeout: 0,
+    },
+  },
+  labels: [],
+  label_ids: [],
+  path_copy: '',
+  match_subpath_copy: false,
+  released_stages: [],
+});
 
 // 删除确认弹窗数据
 const deleteConfirm = reactive({ isShow: false });
@@ -1000,7 +1076,13 @@ const deleteResourcesToConfirm = computed(() => [{
 }]);
 
 // 服务table
-const servicesData = ref<any>({});
+const servicesData = ref<{
+  name: string
+  config: IServiceConfigItem[]
+}>({
+  name: '',
+  config: [],
+});
 
 const truncatedDesc = computed(() => {
   if (!formData.value.description) {
@@ -1021,7 +1103,23 @@ const userAuthMethods = computed(() => getUserAuthMethodLabels(authConfig.value,
 // 资源详情
 const getResourceDetails = async () => {
   const res = await getResourceDetail(gatewayId, resourceId);
-  formData.value = { ...res };
+  const rawConfig = res.backend.config as Partial<IResourceDetailBackendConfig>;
+  formData.value = {
+    ...res,
+    description: res.description ?? '',
+    label_ids: res?.labels?.map(item => item.id) ?? [],
+    path_copy: res?.path ?? '',
+    match_subpath_copy: res?.match_subpath ?? false,
+    backend: {
+      id: res.backend.id,
+      config: {
+        path: '',
+        method: '',
+        ...rawConfig,
+        path_copy: rawConfig.path ?? '',
+      },
+    },
+  };
 
   nextTick(() => {
     formData.value.label_ids = res?.labels?.map(item => item.id);
@@ -1089,8 +1187,8 @@ const getServiceData = async (update?: boolean) => {
 
   const resourceDetailTimeout = formData.value?.backend?.config?.timeout;
   // 模型代理资源没有资源级超时，直接展示模型服务各环境的超时
-  if (!isModelProxy && resourceDetailTimeout !== 0) {
-    res.configs.forEach((item: any) => {
+  if (!isModelProxy && resourceDetailTimeout !== 0 && resourceDetailTimeout !== undefined) {
+    res.configs.forEach((item) => {
       item.timeout = resourceDetailTimeout;
     });
   }
@@ -1129,7 +1227,7 @@ const handleMouseLeave = (e: Event, row: Record<string, number | string | boolea
 };
 
 // 服务详情缓存数据
-const servicesConfigsStorage = ref<any[]>([]);
+const servicesConfigsStorage = ref<IServiceConfigItem[]>([]);
 
 const handleClickOutSide = (e: MouseEvent) => {
   setTimeout(() => {
@@ -1147,7 +1245,7 @@ const handleShowPopover = () => {
   setTimeout(() => {
     timeOutInputRef.value?.focus?.();
   }, 200);
-  servicesData.value.config.forEach((item: any) => {
+  servicesData.value.config.forEach((item) => {
     item.isEditTime = false;
   });
 };
@@ -1156,7 +1254,7 @@ const handleCancelTime = () => {
   isShowPopConfirm.value = false;
   timeOutValue.value = '';
 };
-const handleTimeOutTotal = (value: any[]) => {
+const handleTimeOutTotal = (value: IServiceConfigItem[]) => {
   formData.value.backend.config.timeout = Number(value[0].timeout);
 };
 const handleRefreshTime = () => {
@@ -1176,9 +1274,9 @@ const handleConfirmTime = () => {
     isTimeEmpty.value = true;
     return;
   }
-  servicesData.value.config.forEach((item: Record<string, string | boolean>) => {
+  servicesData.value.config.forEach((item) => {
     item.isCustom = true;
-    item.timeout = timeOutValue.value;
+    item.timeout = Number(timeOutValue.value);
   });
   handleTimeOutTotal(servicesData.value.config);
   isShowPopConfirm.value = false;
@@ -1193,7 +1291,7 @@ const renderTimeOutLabel = () => {
         <span>{t('超时时间')}</span>
         <BkPopConfirm
           width="280"
-          trigger={'manual' as any}
+          trigger={'manual' as unknown as 'click'}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
           extCls="back-config-timeout-popover"
@@ -1269,26 +1367,32 @@ const handleCheckPath = async () => {
   const params = {
     path: formData.value.path,
     backend_id: formData.value.backend.id,
-    backend_path: formData.value.backend.config.path_copy,
+    backend_path: formData.value.backend.config.path_copy ?? '',
   };
   servicesCheckData.value = await backendsPathCheck(gatewayId, params);
 };
 
 // 修改资源
 const handleEditSave = async () => {
-  const params = { ...formData.value };
+  const params: Record<string, unknown> = {
+    ...formData.value,
+    backend: {
+      ...formData.value.backend,
+      config: { ...formData.value.backend.config },
+    },
+  };
   // AI网关模型代理不需要这些表单项
-  if (params.kind === 'ai') {
+  if (formData.value.kind === 'ai') {
     delete params.enable_websocket;
     delete params.match_subpath;
     delete params.openapi_schema;
-    params.backend.config = {};
+    (params.backend as { config: Record<string, unknown> }).config = {};
   }
 
   if (!isAIGateway.value) {
     delete params.kind;
   }
-  await updateResources(gatewayId, resourceId, params);
+  await updateResources(gatewayId, resourceId, params as unknown as IResourceInputSLZ);
   Message({
     message: t('更新成功'),
     theme: 'success',
@@ -1347,7 +1451,7 @@ const frontPathSubmit = () => {
 
 // 后端请求路径修改
 const backPathSubmit = () => {
-  formData.value.backend.config.path = formData.value.backend.config.path_copy;
+  formData.value.backend.config.path = formData.value.backend.config.path_copy ?? '';
   handleEditSave();
 };
 

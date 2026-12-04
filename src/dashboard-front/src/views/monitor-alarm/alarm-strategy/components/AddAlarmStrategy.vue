@@ -412,6 +412,7 @@ import type { IFormMethod } from '@/types/common';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import { getStageList } from '@/services/source/gateway/stage';
 import { createStrategy, updateStrategy } from '@/services/source/gateway/monitor';
+import type { IAlarmStrategyInputSLZ } from '@/services/types/gateway/monitor';
 import type { IAlarmStrategy } from '@/types/monitor';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
@@ -470,7 +471,11 @@ const gatewayStore = useGateway();
 const accessLogStore = useAccessLog();
 const { alarmStrategyOptions } = accessLogStore;
 
-const formData = ref<any>({
+interface IAlarmStrategyForm extends Omit<IAlarmStrategyInputSLZ, 'effective_stages'> {
+  effective_stages: string[]
+}
+
+const formData = ref<IAlarmStrategyForm>({
   name: '',
   alarm_type: 'resource_backend',
   alarm_subtype: '',
@@ -523,7 +528,7 @@ const noticeConfig = ref<{
 
 const sliderConfig = computed({
   get: () => sliderParams,
-  set: (form: any) => {
+  set: (form: ISliderParams) => {
     emits('update:sliderParams', form);
   },
 });
@@ -614,7 +619,19 @@ const noticeConfigRules = {
 
 watch(() => strategy, () => {
   if (strategy) {
-    formData.value = cloneDeep(strategy);
+    const clonedStrategy = cloneDeep(strategy);
+    formData.value = {
+      ...formData.value,
+      ...clonedStrategy,
+      gateway_label_ids: clonedStrategy.gateway_label_ids ?? [],
+      config: {
+        ...formData.value.config,
+        ...clonedStrategy.config,
+        detect_config: clonedStrategy.config?.detect_config ?? formData.value.config.detect_config,
+        converge_config: clonedStrategy.config?.converge_config ?? formData.value.config.converge_config,
+        notice_config: clonedStrategy.config?.notice_config ?? formData.value.config.notice_config,
+      },
+    };
 
     if (strategy.config?.filter_config) {
       filterEnabled.value = true;
@@ -692,7 +709,7 @@ const handleSave = async () => {
 
   params.config.notice_config = cloneDeep(noticeConfig.value);
   if (params.config.notice_config?.notice_role.includes('custom')) {
-    params.config.notice_config.notice_role = params.config.notice_config.notice_role.filter((item: any) => item !== 'custom');
+    params.config.notice_config.notice_role = params.config.notice_config.notice_role.filter(item => item !== 'custom');
   }
   else {
     params.config.notice_config.notice_extra_receiver = [];
@@ -732,7 +749,10 @@ const handleEffectiveStageTypeChange = (type: string) => {
   }
 };
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: {
+  form: IAlarmStrategyForm
+  effectiveStage: string
+}) => void) => {
   const params = {
     form: formData.value,
     effectiveStage: effectiveStageType.value,

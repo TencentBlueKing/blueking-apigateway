@@ -85,8 +85,8 @@ import type { IVersionItem } from '@/types/resource-version';
 import { Message } from 'bkui-vue';
 import SdkLanguageSelector from './SdkLanguageSelector.vue';
 
-interface CreateDialog {
-  resource_version_id: string
+interface ICreateDialog {
+  resource_version_id: number | string
   version: string
   language: string
 }
@@ -121,7 +121,7 @@ const dialogConfig: IDialog = reactive({
 });
 
 // 提交表单
-const formData: CreateDialog = reactive({
+const formData: ICreateDialog = reactive({
   resource_version_id: '',
   version: '',
   language: 'python',
@@ -163,17 +163,14 @@ const getResourceVersions = async () => {
 };
 
 watch(
-  () => [resourceVersionId, versionList, dialogConfig.isShow],
-  (newArr: any[]) => {
-    let [id] = newArr;
-    const [, opts, show] = newArr;
-
+  () => [resourceVersionId, versionList, dialogConfig.isShow] as const,
+  ([rawId, opts, show]) => {
     if (show) {
-      if (id && opts) {
-        id = Number(id);
+      if (rawId && opts) {
+        const id = Number(rawId);
         versionOpts.value = opts;
         formData.resource_version_id = id;
-        formData.version = opts?.filter((item: any) => item.id === id)[0]?.version;
+        formData.version = opts?.filter(item => item.id === id)[0]?.version ?? '';
       }
       else {
         getResourceVersions();
@@ -196,7 +193,10 @@ const handleCreate = async () => {
     await baseInfoRef.value?.validate();
     dialogConfig.loading = true;
 
-    await createSDK(apigwId.value, formData as any);
+    await createSDK(apigwId.value, {
+      ...formData,
+      resource_version_id: Number(formData.resource_version_id),
+    });
 
     Message({
       message: t('创建成功'),

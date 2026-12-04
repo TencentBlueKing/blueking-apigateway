@@ -20,17 +20,17 @@
 * 指标图表相关类型：图表基础结构（网关与 MCP Server 共用），以及网关仪表盘、统计报表的类型
 *  */
 
-// 瞬时值
+// 瞬时值；健康率（health_rate）返回保留两位小数的字符串，如 "100.00"
 export interface IInstantValue {
-  instant: number
+  instant: number | string
 }
 
 // 图表系列项
 export interface ISeriesItemType {
   alias: string // 别名
   datapoints: Array<Array<number>> // 数据点数组
-  dimensions: Record<string, any> // 维度
-  dimensions_translation?: Record<string, any> // 维度翻译
+  dimensions: Record<string, string | number> // 维度
+  dimensions_translation?: Record<string, unknown> // 维度翻译
   metric_field: string // 指标字段
   target: string // 目标
   unit: string // 单位

@@ -16,24 +16,6 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export interface IApprovalListItem {
-  bk_app_code: string
-  applied_by: string
-  applied_time: string
-  handled_by: string
-  handled_time: string
-  reason: string
-  status: string
-  comment: string
-  grant_dimension_display: string
-  itsm_ticket_url: string
-  itsm_ticket_id: string
-  expire_days_display: number
-  resourceList: any[]
-  resource_ids: any[]
-  handled_resources: any[]
-}
-
 export interface IPermission {
   id: number // 权限ID
   bk_app_code: string // 蓝鲸应用编码

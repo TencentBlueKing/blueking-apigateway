@@ -142,9 +142,9 @@
 </template>
 
 <script setup lang="ts">
-import { isPlainObject } from 'lodash-es';
 import type { Form } from 'bkui-vue';
 import { getDuplicateKeys } from '@/utils/duplicateKeys';
+import { type PluginConfigData, isPlainRecord } from '../types';
 
 interface IRegexRow {
   id: number
@@ -162,7 +162,7 @@ interface IFormData {
 }
 
 interface IProps {
-  data: Record<string, any>
+  data: PluginConfigData
 }
 
 const { data } = defineProps<IProps>();
@@ -183,7 +183,7 @@ const createRegexRow = (key = ''): IRegexRow => ({
 
 const toText = (value: unknown) => typeof value === 'string' ? value : '';
 
-const getFormData = (config: Record<string, any>): IFormData => {
+const getFormData = (config: PluginConfigData): IFormData => {
   // 新增时使用推荐的默认值
   if (!Object.keys(config).length) {
     return {
@@ -201,7 +201,7 @@ const getFormData = (config: Record<string, any>): IFormData => {
   return {
     allow_origins: toText(config.allow_origins),
     allow_origins_by_regex: regexList.map((item: unknown) =>
-      createRegexRow(toText(isPlainObject(item) ? (item as Record<string, unknown>).key : item))),
+      createRegexRow(toText(isPlainRecord(item) ? item.key : item))),
     allow_methods: toText(config.allow_methods),
     allow_headers: toText(config.allow_headers),
     expose_headers: toText(config.expose_headers),

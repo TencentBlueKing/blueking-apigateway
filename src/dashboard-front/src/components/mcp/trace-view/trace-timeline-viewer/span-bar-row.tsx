@@ -45,6 +45,21 @@ import './span-bar-row.scss';
 
 type KindType = 1 | 2 | 3 | 4 | 5;
 
+type PopConfirmPopoverOptions = NonNullable<InstanceType<typeof PopConfirm>['$props']['popoverOptions']>;
+
+interface ISpanRpcInfo {
+  color?: string
+  operation?: string
+  serviceName?: string
+  viewEnd: number
+  viewStart: number
+}
+
+interface INoInstrumentedServerInfo {
+  color?: string
+  serviceName: string | number | boolean
+}
+
 const SpanBarRowProps = {
   className: {
     type: String,
@@ -69,17 +84,17 @@ const SpanBarRowProps = {
     default: 0,
   },
   rpc: {
-    type: Object,
+    type: Object as PropType<ISpanRpcInfo | null>,
     required: false,
     default: null,
   },
   noInstrumentedServer: {
-    type: Object,
+    type: Object as PropType<INoInstrumentedServerInfo | null>,
     required: false,
-    default: {
+    default: () => ({
       color: '',
       serviceName: '',
-    },
+    }),
   },
   showErrorIcon: { type: Boolean },
   span: { type: Object as PropType<ISpan> },
@@ -131,7 +146,7 @@ export default defineComponent({
     /**
      * @description 获取正确的耗时(ms)
      */
-    const getSpanDuration = (span: ISpan): number => {
+    const getSpanDuration = (span: Pick<Partial<ISpan>, 'latency_ms' | 'duration'> | null | undefined): number => {
       if (!span) return 0;
       const duration = span.latency_ms ?? span.duration;
       return typeof duration === 'number' && !isNaN(duration) ? duration : 0;
@@ -190,7 +205,7 @@ export default defineComponent({
 
     const handleToggleCollapse = (
       e: { stopPropagation: () => void },
-      groupID: number,
+      groupID: string,
       status: string,
     ) => {
       e?.stopPropagation();
@@ -271,7 +286,7 @@ export default defineComponent({
       group_info: groupInfo,
       is_expand: isExpand,
       depth = 0,
-    } = span as Record<string, any>;
+    } = (span ?? {}) as Partial<ISpan>;
 
     const spanDuration = this.getSpanDuration(span as ISpan);
 
@@ -343,7 +358,7 @@ export default defineComponent({
                   childrenVisible={isChildrenExpanded}
                   showChildrenIcon={true}
                   span={span}
-                  onClick={(e: MouseEvent) => this.handleClick(e, isParent)}
+                  onClick={(e: MouseEvent) => this.handleClick(e, Boolean(isParent))}
                 />
               </div>
             </TimelineRowCell>
@@ -363,7 +378,7 @@ export default defineComponent({
                   <SpanTreeOffset
                     childrenVisible={isChildrenExpanded}
                     span={span}
-                    onClick={(e: MouseEvent) => this.handleClick(e, isParent)}
+                    onClick={(e: MouseEvent) => this.handleClick(e, Boolean(isParent))}
                   />
                   <div
                     style={{ borderColor: span?.color }}
@@ -387,7 +402,7 @@ export default defineComponent({
                               <div class="span-row-content-popover-title">{t('调用异常')}</div>
                               <div class="span-row-content-popover-main">
                                 {isErrorSpan(span as ISpan)
-                                  ? t('该调用返回错误，status_code：{code}', { code: (span as Record<string, any>)?.detail?.status ?? '--' })
+                                  ? t('该调用返回错误，status_code：{code}', { code: (span?.detail as ITraceDetail | undefined)?.status ?? '--' })
                                   : t('折叠的子调用中存在异常，展开后可查看')}
                               </div>
                             </div>
@@ -528,7 +543,7 @@ export default defineComponent({
                           extCls: 'trace-viewer-popover-confirm',
                           popoverDelay: 0,
                           arrow: false,
-                        } as any}
+                        } satisfies Partial<PopConfirmPopoverOptions> as unknown as PopConfirmPopoverOptions}
                       />
                       {rpc && (
                         <span>
@@ -564,7 +579,7 @@ export default defineComponent({
                     {groupInfo
                       ? (
                         <Popover
-                          key={isExpand}
+                          key={String(Boolean(isExpand))}
                           v-slots={{
                             content: () =>
                               isExpand
@@ -617,7 +632,7 @@ export default defineComponent({
                 <SpanBar
                   color={color}
                   longLabel={longLabel}
-                  rpc={rpc}
+                  rpc={rpc ?? undefined}
                   shortLabel={label}
                   span={span}
                   numTicks={numTicks}

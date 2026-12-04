@@ -324,7 +324,7 @@ async function getRequestCount() {
     time_end: now,
     metrics: 'requests_total',
   });
-  requestCount.value = instant;
+  requestCount.value = Number(instant ?? 0);
 }
 
 async function getRequestTrend() {
@@ -341,7 +341,7 @@ async function getRequestTrend() {
     metrics: 'requests',
   });
 
-  const seriesDataPoints = (series?.[0] as { datapoints?: [number, number][] })?.datapoints as [number, number][] || [];
+  const seriesDataPoints = series?.[0]?.datapoints ?? [];
   const results = [] as number[];
   let count = 0;
 
@@ -366,7 +366,7 @@ const handleCheckLog = () => {
 
 // 访问地址
 const getStageUrl = (name: string) => {
-  const keys: any = {
+  const keys: Record<string, string> = {
     api_name: gatewayStore.currentGateway?.name || '--',
     stage_name: name,
     resource_path: '',

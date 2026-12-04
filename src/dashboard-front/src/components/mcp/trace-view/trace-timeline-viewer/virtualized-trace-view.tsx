@@ -20,6 +20,7 @@ import _isEqual from 'lodash-es/isEqual';
 import { useTrace } from '@/stores';
 import { useChildrenHiddenInject } from '@/components/mcp/trace-view/hooks';
 import type { ISpan } from '@/types/trace';
+import type { IToggleStatus } from '@/utils/trace';
 import type { TNil, Trace } from '@/components/mcp/trace-view/typings';
 import ListView from '@/components/mcp/trace-view/trace-timeline-viewer/list-view';
 
@@ -33,13 +34,13 @@ type RowState = {
 };
 
 const VirtualizedTraceViewProps = {
-  registerAccessors: Function as PropType<(accesors: any) => void>,
+  registerAccessors: Function as PropType<(accessors: Record<string, unknown>) => void>,
   setSpanNameColumnWidth: Function as PropType<(width: number) => void>,
   setTrace: Function as PropType<(trace: TNil | Trace, uiFind: string | TNil) => void>,
   focusUiFindMatches: Function as PropType<(trace: Trace, uiFind: string | TNil, allowHide?: boolean) => void>,
   shouldScrollToFirstUiFindMatch: { type: Boolean },
   uiFind: { type: String },
-  detailStates: { type: Object },
+  detailStates: { type: Object as PropType<Map<string, unknown>> },
   hoverIndentGuideIds: { type: Array as PropType<string[]> },
   spanNameColumnWidth: { type: Number },
   trace_id: { type: String },
@@ -59,8 +60,8 @@ export function handleSetBgColorIndex(list: RowState[]): RowState[] {
 // 同步修改 generateRowStates，传入完整 spans 数组
 export function generateRowStates(
   spans: ISpan[] | TNil,
-  childrenHiddenIDs: Set<unknown>,
-  detailStates: Record<string, any> | undefined,
+  childrenHiddenIDs: Set<string> | undefined,
+  detailStates: Map<string, unknown> | undefined,
 ): RowState[] {
   if (!spans) {
     return [];
@@ -84,7 +85,7 @@ export function generateRowStates(
     if (hidden) {
       continue;
     }
-    if (childrenHiddenIDs.has(span_id)) {
+    if (childrenHiddenIDs?.has(span_id)) {
       collapseDepth = depth + 1;
     }
     rowStates.push({
@@ -117,7 +118,7 @@ export default defineComponent({
   name: 'VirtualizedTraceView',
   props: VirtualizedTraceViewProps,
 
-  setup(props: any) {
+  setup(props) {
     const traceStore = useTrace();
 
     const virtualizedTraceViewElm = ref<HTMLElement>();
@@ -159,7 +160,7 @@ export default defineComponent({
     };
 
     /** 展开分组折叠的节点 */
-    const handleToggleCollapse = (groupID: string, status: string) => {
+    const handleToggleCollapse = (groupID: string, status: IToggleStatus) => {
       nextTick(() => traceStore.updateSpanGroupCollapse(groupID, status));
     };
 
@@ -168,7 +169,7 @@ export default defineComponent({
       // 获取当前spanId, spanIndex
       const curSpanId = spanDetail.value?.span_id;
       const curSpanIndex = spans.value.findIndex(
-        (span: any) => span.span_id === curSpanId,
+        span => span.span_id === curSpanId,
       );
 
       if (curSpanIndex === -1) {
@@ -178,7 +179,7 @@ export default defineComponent({
       if (flag === 'next') {
         // 展开节点
         const hasChildren = spanDetail.value?.hasChildren;
-        const isHidden = childrenHiddenStore?.childrenHiddenIds.value.has(curSpanId);
+        const isHidden = curSpanId ? childrenHiddenStore?.childrenHiddenIds.value.has(curSpanId) : false;
         if (hasChildren && isHidden) {
           childrenHiddenStore?.onChange(curSpanId || '');
         }
@@ -189,7 +190,7 @@ export default defineComponent({
         spanDetail.value = spans.value
           .slice(0, curSpanIndex)
           .reverse()
-          .find(({ depth }: any) => {
+          .find(({ depth }) => {
             if (!spanDetail.value) {
               return false;
             }

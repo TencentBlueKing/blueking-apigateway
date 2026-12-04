@@ -83,8 +83,16 @@ import type { Component } from 'vue';
 import semverCompare from 'semver/functions/compare';
 
 import { getVersionLog } from '@/services/source/platform/version-log';
+import type { IExtractApiReturn } from '@/services/types/utils';
 import { useEnv } from '@/stores';
 import { messageError } from '@/utils';
+
+type VersionLogItem = IExtractApiReturn<typeof getVersionLog>[number];
+
+interface IReleaseNoteItem extends VersionLogItem {
+  title: string
+  detail: string
+}
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -92,7 +100,7 @@ const envStore = useEnv();
 // 版本日志组件约 26 KB（gzip），首次打开时再加载，不放进首屏
 const ReleaseNote = shallowRef<Component | null>(null);
 const showSyncReleaseNote = ref(false);
-const syncReleaseList = ref<any[]>([]);
+const syncReleaseList = ref<IReleaseNoteItem[]>([]);
 
 // Vite 可能跳过加载失败的样式请求。保留本页的加载结果，刷新后再尝试。
 let releaseNoteLoad: Promise<boolean> | undefined;
@@ -128,7 +136,7 @@ const showVersionLog = async (notifyOnFailure = true) => {
 
 onMounted(async () => {
   const list = await getVersionLog();
-  list.forEach((item: any) => {
+  list.forEach((item) => {
     syncReleaseList.value.push({
       title: item.version,
       detail: item.content,

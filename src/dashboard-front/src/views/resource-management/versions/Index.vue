@@ -43,7 +43,7 @@ const curQueryVersion = ref('');
 
 watch(
   () => resourceVersionStore.tabActive,
-  (tab: any) => {
+  (tab) => {
     if (tab === 'edition') {
       resourceVersionStore.setResourceFilter({});
     }

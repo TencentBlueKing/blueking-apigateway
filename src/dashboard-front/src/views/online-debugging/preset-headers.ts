@@ -17,11 +17,12 @@
  */
 
 import headersValues from '@/constants/headers-value';
+import type { IPresetHeaderGroup } from './types';
 
 const PRESET_HEADERS_STORAGE_KEY = 'presupposeHeaders';
 
 // 默认预设分组：Content-Type: application/json
-const getDefaultPresetHeaders = () => [{
+const getDefaultPresetHeaders = (): IPresetHeaderGroup[] => [{
   name: 'Default JSON Header',
   id: String(+new Date()),
   list: [{
@@ -37,18 +38,18 @@ const getDefaultPresetHeaders = () => [{
 /**
  * 读取本地预设 headers；首次使用时写入默认预设
  */
-export const loadPresetHeaders = () => {
+export const loadPresetHeaders = (): IPresetHeaderGroup[] => {
   let local = localStorage.getItem(PRESET_HEADERS_STORAGE_KEY);
   if (!local) {
     local = JSON.stringify(getDefaultPresetHeaders());
     localStorage.setItem(PRESET_HEADERS_STORAGE_KEY, local);
   }
-  return JSON.parse(local) || [];
+  return (JSON.parse(local) as IPresetHeaderGroup[]) || [];
 };
 
 /**
  * 保存本地预设 headers
  */
-export const savePresetHeaders = (list: any[]) => {
+export const savePresetHeaders = (list: IPresetHeaderGroup[]) => {
   localStorage.setItem(PRESET_HEADERS_STORAGE_KEY, JSON.stringify(list));
 };

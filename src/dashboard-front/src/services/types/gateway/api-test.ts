@@ -43,11 +43,34 @@ export interface IAPITestAuthorization {
 export interface IAPITestOutput {
   status_code: number
   proxy_time: number
-  size: number
+  size: number | string
   body: string
+  curl?: string
   headers: {
     [key: string]: string | null
   }
+}
+
+/** 调试历史中持久化的请求体快照（兼容历史空对象记录） */
+export interface IAPIDebugHistoryRequest {
+  request_url?: string | null
+  request_method?: string
+  type?: string
+  path_params?: Record<string, string>
+  query_params?: Record<string, string>
+  body?: string | null
+  headers?: Record<string, string>
+  subpath?: string | null
+  use_test_app?: boolean
+  use_user_from_cookies?: boolean
+  spec_version?: number | null
+}
+
+/** 调试历史中持久化的响应体快照 */
+export interface IAPIDebugHistoryResponse {
+  data?: IAPITestOutput | null
+  spec_version?: number | null
+  error?: string | null
 }
 
 /**
@@ -58,18 +81,11 @@ export interface IAPIDebugHistoriesListOutput {
   created_time: string | null
   gateway_id: number
   resource_name: string
-  request: any
-  response: any
+  request: IAPIDebugHistoryRequest
+  response: IAPIDebugHistoryResponse
 }
 
 /**
  * GET /gateways/{gateway_id}/tests/histories/{id}/
  */
-export interface IAPIDebugHistoriesRetrieveOutput {
-  id: number
-  created_time: string | null
-  gateway_id: number
-  resource_name: string
-  request: any
-  response: any
-}
+export type IAPIDebugHistoriesRetrieveOutput = IAPIDebugHistoriesListOutput;

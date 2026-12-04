@@ -221,7 +221,7 @@ const initData = reactive({ expireDays: 0 });
 
 const renewalSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
+  set: (params: ISliderParams) => {
     emits('update:sliderParams', params);
   },
 });
@@ -230,7 +230,7 @@ const resourceTableList = computed(() => resourceList);
 // 网关表格
 const apiTableList = computed(() => apiList);
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: { expireDays: number }) => void) => {
   callback({ expireDays: expireDays.value });
 };
 

@@ -217,6 +217,8 @@
 import { Button } from 'bkui-vue';
 import { getPermissionRecordList } from '@/services/source/gateway/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
+import type { ITimeRangeFilter } from '@/types/common';
+import type { IResource } from '@/types/permission';
 import type {
   IAppPermissionHandledResource,
   IAppPermissionRecordListOutput,
@@ -231,6 +233,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type RowEventContext,
   type TableRow,
 } from '@/components/base/ag-table';
@@ -240,7 +243,13 @@ interface IRecordRow extends IAppPermissionRecordListOutput {
   isExpand?: boolean
   selection?: unknown[]
   isSelectAll?: boolean
-  resourceList?: any[]
+  resourceList?: IResource[]
+}
+
+interface IRecordFilterData extends ITimeRangeFilter {
+  bk_app_code: string
+  grant_dimension: string
+  [key: string]: unknown
 }
 
 const { t } = useI18n();
@@ -308,14 +317,14 @@ const resourceInfoColumn = shallowRef<ITableColumn<IAppPermissionHandledResource
 ]);
 const tableRef = useTemplateRef<IAgTableInstance<IRecordRow>>('permissionTableRef');
 const tableData = ref<IRecordRow[]>([]);
-const filterData = ref<Record<string, any>>({
+const filterData = ref<IRecordFilterData>({
   bk_app_code: '',
   grant_dimension: '',
   time_start: '',
   time_end: '',
 });
-const filterValue = ref<Record<string, any>>({});
-const resourceList = ref<any[]>([]);
+const filterValue = ref<FilterValue>({});
+const resourceList = ref<IResource[]>([]);
 const expandableConfig = ref({
   expandColumn: false,
   expandedRowKeys: [] as number[],
@@ -478,7 +487,7 @@ function getList() {
   tableRef.value?.fetchData(filterData.value, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IRecordRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IRecordRow>> => {
   const results = await getPermissionRecordList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -542,16 +551,16 @@ const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
     window.open(data.itsm_ticket_url);
     return;
   }
-  const results: any[] = [];
+  const results: IResource[] = [];
   detailSliderConf.title = `${t('申请应用：')}${data.bk_app_code}`;
   curRecord.value = Object.assign({}, {
     ...data,
     resourceList: [],
   });
   curRecord.value.resource_ids.forEach((resourceId) => {
-    resourceList.value.forEach((item: { id: number }) => {
+    resourceList.value.forEach((item) => {
       if (item.id === resourceId) {
-        results.push(item as any);
+        results.push(item);
       }
     });
   });
@@ -561,12 +570,12 @@ const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = Object.assign({}, {
+  filterData.value = {
     bk_app_code: '',
     grant_dimension: '',
     time_start: '',
     time_end: '',
-  });
+  };
   filterValue.value = {};
   resetSelection();
   dateKey.value = String(+new Date());
