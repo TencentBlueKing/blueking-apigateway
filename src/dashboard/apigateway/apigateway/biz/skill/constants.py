@@ -50,8 +50,8 @@ SKILL_BUNDLE_MANIFEST_FILE_NAME = "skill.yaml"
 
 # 上传的 zip 包大小上限，单位字节
 SKILL_PACKAGE_MAX_SIZE = 2 * 1024 * 1024
-# 上传的 zip 包条目数上限，目录也算一条
-SKILL_PACKAGE_MAX_ENTRIES = 1000
+# 上传的 zip 包条目数上限，包括文件、目录
+SKILL_PACKAGE_MAX_ENTRIES = 50
 # 声明里 orchestration.steps 的步骤数上限
 SKILL_STEPS_MAX_COUNT = 50
 
