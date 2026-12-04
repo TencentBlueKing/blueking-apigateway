@@ -16,13 +16,15 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { nextTick } from 'vue';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
-import { useFeatureFlag } from '@/stores/useFeatureFlag';
 
 describe('AgOverflowTags 标签溢出折叠与多租户展示名切换', () => {
+  afterEach(() => {
+    document.querySelectorAll('.bk-popover').forEach(node => node.remove());
+  });
+
   it('空数组或单个标签时不展示 +N 溢出标记', async () => {
     const empty = await renderWithApp(AgOverflowTags, { props: { data: [] } });
     expect(empty.screen.container.querySelector('.overflow-tag')).toBeNull();
@@ -32,31 +34,53 @@ describe('AgOverflowTags 标签溢出折叠与多租户展示名切换', () => {
     expect(single.screen.container.querySelector('.overflow-tag')).toBeNull();
   });
 
-  it('超过 1 个标签时仅直接展示首个并聚合剩余计数为 +N', async () => {
+  it('默认不开启展示名时，首标签与溢出弹层均展示纯文本且不渲染 bk-user-display-name', async () => {
     const { screen } = await renderWithApp(AgOverflowTags, {
-      props: { data: ['alpha', 'beta', 'gamma'] },
+      props: {
+        data: ['alpha', 'beta', 'gamma'],
+        popoverProps: { extCls: 'ag-overflow-plain-popover' },
+      },
     });
 
     expect(screen.container.textContent).toContain('alpha');
-    expect(screen.container.querySelector('.overflow-tag')?.textContent?.trim()).toBe('+2');
-    // 未开启多租户成员展示名时，不渲染自定义元素 bk-user-display-name
+    const overflowTag = screen.container.querySelector<HTMLElement>('.overflow-tag');
+    expect(overflowTag?.textContent?.trim()).toBe('+2');
     expect(screen.container.querySelector('bk-user-display-name')).toBeNull();
+
+    overflowTag!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    await vi.waitFor(() => {
+      const popover = document.body.querySelector('.ag-overflow-plain-popover');
+      expect(popover).not.toBeNull();
+      expect(popover?.textContent).toContain('beta');
+      expect(popover?.textContent).toContain('gamma');
+      expect(popover?.querySelector('bk-user-display-name')).toBeNull();
+    });
   });
 
-  it('同时开启 ENABLE_DISPLAY_NAME_RENDER 且 isMember=true 时渲染 bk-user-display-name 自定义元素', async () => {
+  it('开启 isEnableDisplayName 时，首标签与溢出弹层一致渲染 bk-user-display-name 且空项回退 --', async () => {
     const { screen } = await renderWithApp(AgOverflowTags, {
       props: {
-        data: ['alice', 'bob'],
-        isMember: true,
+        data: ['alice', 'bob', ''],
+        isEnableDisplayName: true,
+        popoverProps: { extCls: 'ag-overflow-display-name-popover' },
       },
     });
-    const flagStore = useFeatureFlag();
-    flagStore.flags.ENABLE_DISPLAY_NAME_RENDER = true;
 
-    await nextTick();
-    const displayEl = screen.container.querySelector('bk-user-display-name');
-    expect(displayEl).not.toBeNull();
-    expect(displayEl?.getAttribute('user-id')).toBe('alice');
-    expect(screen.container.querySelector('.overflow-tag')?.textContent?.trim()).toBe('+1');
+    const firstDisplayEl = screen.container.querySelector('bk-user-display-name');
+    expect(firstDisplayEl).not.toBeNull();
+    expect(firstDisplayEl?.getAttribute('user-id')).toBe('alice');
+
+    const overflowTag = screen.container.querySelector<HTMLElement>('.overflow-tag');
+    expect(overflowTag?.textContent?.trim()).toBe('+2');
+
+    overflowTag!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    await vi.waitFor(() => {
+      const popover = document.body.querySelector('.ag-overflow-display-name-popover');
+      expect(popover).not.toBeNull();
+      const overflowDisplayEls = popover?.querySelectorAll('bk-user-display-name') ?? [];
+      expect(overflowDisplayEls).toHaveLength(1);
+      expect(overflowDisplayEls[0]?.getAttribute('user-id')).toBe('bob');
+      expect(popover?.textContent).toContain('--');
+    });
   });
 });

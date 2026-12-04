@@ -251,18 +251,12 @@ def save_skill_version_content(
 
 
 def get_or_create_tags(names: List[str]) -> List[SkillTag]:
-    """按名字取标签，不存在的新建；标签在所有 Skill 之间共用
-
-    例如：["运维", "job"]，「运维」已存在 -> 复用它，新建「job」
-    """
+    """按传入顺序返回标签，不存在的写库新建；调用方传入规范化的名字，标签在所有 Skill 之间共用"""
     return [SkillTag.objects.get_or_create(name=name)[0] for name in names]
 
 
 def get_skill_audit_data(metadata: SkillMetadata) -> Dict[str, Any]:
-    """审计记录里的 Skill 快照：metadata 的字段加上标签名；get_model_dict 不含多对多字段，只改标签时也能看出变化
-
-    例如：带标签「只读」「job」的 Skill -> {"id": 1, "name": "release-check", ..., "tags": ["job", "只读"]}
-    """
+    """返回审计快照：metadata 的字段加上排序后的标签名，补充 get_model_dict 未包含的多对多字段"""
     data = get_model_dict(metadata)
     data["tags"] = sorted(tag.name for tag in metadata.tags.all())
     return data

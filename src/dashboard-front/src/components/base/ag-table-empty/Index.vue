@@ -43,6 +43,7 @@
       >
         {{ t('刷新') }}
       </BkButton>
+      <slot name="action" />
     </BkException>
   </div>
 </template>
@@ -59,12 +60,14 @@ interface IProps {
   noSearchFields?: string[]
   background?: string
   description?: string
+  title?: string
 }
 
 const {
   emptyType = 'empty',
   background = 'transparent',
   description = '',
+  title = '',
   error = null,
   queryListParams = [],
   noSearchFields = [],
@@ -79,7 +82,7 @@ const exceptionAttrs = computed<any>(() => {
   if (error || ['error'].includes(emptyType)) {
     return {
       type: 500,
-      title: t('数据获取异常'),
+      title: title || t('数据获取异常'),
     };
   }
 
@@ -92,14 +95,14 @@ const exceptionAttrs = computed<any>(() => {
   if (Object.keys(queryParams).length > 0 || ['search-empty', 'searchEmpty'].includes(emptyType)) {
     return {
       type: 'search-empty',
-      title: t('搜索结果为空'),
+      title: title || t('搜索结果为空'),
       description,
     };
   }
 
   return {
     type: 'empty',
-    title: t('暂无数据'),
+    title: title || t('暂无数据'),
     description,
   };
 });

@@ -277,27 +277,31 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
     width: 200,
     ellipsis: true,
   },
-  {
-    colKey: 'sdk',
-    title: 'SDK',
-    cell: (_h, { row }) => (
-      <div>
-        {
-          row.sdk_count > 0
-            ? (
-              <bk-button
-                text
-                theme="primary"
-                onClick={() => jumpSdk(row)}
-              >
-                { row.sdk_count }
-              </bk-button>
-            )
-            : <span>{ row.sdk_count }</span>
-        }
-      </div>
-    ),
-  },
+  ...(featureFlagStore.isEnableGatewaySdk
+    ? [
+      {
+        colKey: 'sdk',
+        title: 'SDK',
+        cell: (_h, { row }) => (
+          <div>
+            {
+              row.sdk_count > 0
+                ? (
+                  <bk-button
+                    text
+                    theme="primary"
+                    onClick={() => jumpSdk(row)}
+                  >
+                    { row.sdk_count }
+                  </bk-button>
+                )
+                : <span>{ row.sdk_count }</span>
+            }
+          </div>
+        ),
+      },
+    ] satisfies ITableColumn<IVersionRow>[]
+    : []),
   {
     colKey: 'created_by',
     title: t('创建者'),
@@ -316,7 +320,7 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
     cell: (_h, { row }) => (
       <div class="flex gap-10px">
         {
-          featureFlagStore.flags.ALLOW_UPLOAD_SDK_TO_REPOSITORY
+          featureFlagStore.isEnableGatewaySdk
             ? (
               <bk-button
                 text

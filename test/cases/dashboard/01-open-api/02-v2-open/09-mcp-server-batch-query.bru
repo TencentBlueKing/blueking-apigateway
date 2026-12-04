@@ -22,7 +22,25 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Batch query projects the same MCP service": ({ server }, assert, data, v) => assert(data).to.eql([{
+      id: server(v).id,
+      name: server(v).name,
+      title: 'E2E http'
+    }]),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('data');
+    });
+  }
 }

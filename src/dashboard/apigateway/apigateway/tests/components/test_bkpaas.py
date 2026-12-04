@@ -220,7 +220,7 @@ def _mock_paas_maintainer_request(mocker):
     return mocker.patch("apigateway.components.bkpaas.http_post", return_value=(True, {}))
 
 
-def test_update_app_maintainers_filters_configured_excluded_usernames(settings, mocker):
+def test_update_app_maintainers_passes_business_prepared_members(settings, mocker):
     settings.ENABLE_MULTI_TENANT_MODE = True
     settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
     http_post = _mock_paas_maintainer_request(mocker)
@@ -231,7 +231,9 @@ def test_update_app_maintainers_filters_configured_excluded_usernames(settings, 
         "https://paas.example.com/prod/sys/shim/plugins_center/bk_plugins/wewe45/members/",
         [
             {"username": "45pkuh8is23y9q7f", "role": {"name": "管理员", "id": "2"}},
+            {"username": "admin", "role": {"name": "管理员", "id": "2"}},
             {"username": "qd813g3ytkww1vo4", "role": {"name": "管理员", "id": "2"}},
+            {"username": "bk_admin", "role": {"name": "管理员", "id": "2"}},
         ],
         headers={"X-Gateway": "1"},
         timeout=REQ_PAAS_API_TIMEOUT,
@@ -246,16 +248,6 @@ def test_update_app_maintainers_keeps_admin_when_multi_tenant_disabled(settings,
     update_app_maintainers("wewe45", ["admin", "alice"])
 
     assert [item["username"] for item in http_post.call_args.args[1]] == ["admin", "alice"]
-
-
-def test_update_app_maintainers_skips_request_when_every_username_is_excluded(settings, mocker):
-    settings.ENABLE_MULTI_TENANT_MODE = True
-    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin"})
-    http_post = _mock_paas_maintainer_request(mocker)
-
-    assert update_app_maintainers("wewe45", ["admin"])
-
-    http_post.assert_not_called()
 
 
 def test_paas_api_failure_falls_back_to_transport_error(mocker):

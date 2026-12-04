@@ -18,14 +18,18 @@
 
 import itertools
 import operator
-from typing import List, Optional, Tuple
+from collections import defaultdict
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
-from rest_framework import serializers
 
+from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
     OAUTH2_BUILTIN_APP_CODES,
+    VIRTUAL_APP_CODE_PREFIX,
     ApplyStatusEnum,
     GrantDimensionEnum,
     GrantTypeEnum,
@@ -36,6 +40,8 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.biz.audit import Auditor
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
@@ -43,17 +49,20 @@ from apigateway.common.tenant.constants import (
 from apigateway.common.tenant.query import gateway_filter_by_maintainer_tenant_id
 from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkauth import get_app_tenant_info_cached
-from apigateway.components.bkuser import query_display_names_cached, query_display_names_for_readonly
+from apigateway.components.bkuser import (
+    query_display_names,
+    query_display_names_cached,
+    query_display_names_for_readonly,
+)
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource
+from apigateway.utils.django import get_model_dict
 
 
 class ResourcePermissionHandler:
     @staticmethod
     def validate_user_managed_app_code(bk_app_code: str):
         if bk_app_code in OAUTH2_BUILTIN_APP_CODES:
-            raise serializers.ValidationError(
-                _("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code)
-            )
+            raise RequestValidationError(_("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code))
 
     @staticmethod
     def validate_user_managed_permissions(queryset):
@@ -61,7 +70,7 @@ class ResourcePermissionHandler:
             set(queryset.filter(bk_app_code__in=OAUTH2_BUILTIN_APP_CODES).values_list("bk_app_code", flat=True))
         )
         if builtin_app_codes:
-            raise serializers.ValidationError(
+            raise RequestValidationError(
                 _("应用【{app_codes}】的 API 权限由系统管理。").format(app_codes=", ".join(builtin_app_codes))
             )
 
@@ -201,6 +210,64 @@ class ResourcePermissionHandler:
         return data_before, data_after, bk_app_codes
 
     @staticmethod
+    @transaction.atomic
+    def revoke_permissions_by_ids(
+        gateway: Gateway,
+        resource_dimension_ids: List[int],
+        gateway_dimension_ids: List[int],
+        username: str,
+    ) -> None:
+        """按 Web 管理范围撤销所选授权 ID，不联动回收未选中的派生资源授权。"""
+        resource_ids = Resource.objects.filter(gateway=gateway).values_list("id", flat=True)
+        resource_queryset = (
+            AppResourcePermission.objects.select_for_update()
+            .filter(gateway=gateway, id__in=resource_dimension_ids, resource_id__in=resource_ids)
+            .exclude(
+                Q(bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"])
+                | Q(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
+            )
+            .order_by("-id")
+        )
+        gateway_queryset = (
+            AppGatewayPermission.objects.select_for_update()
+            .filter(gateway=gateway, id__in=gateway_dimension_ids)
+            .exclude(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
+            .order_by("-id")
+        )
+        resource_permissions = list(resource_queryset)
+        gateway_permissions = list(gateway_queryset)
+        if not resource_permissions and not gateway_permissions:
+            raise RequestValidationError(_("权限不存在。"))
+
+        # 两类授权全部校验通过后才能删除，防止混合提交时部分撤销。
+        ResourcePermissionHandler.validate_user_managed_permissions(resource_queryset)
+        ResourcePermissionHandler.validate_user_managed_permissions(gateway_queryset)
+
+        for permission_model, permissions, comment in [
+            (AppResourcePermission, resource_permissions, "授权维度：资源"),
+            (AppGatewayPermission, gateway_permissions, "授权维度：网关"),
+        ]:
+            if not permissions:
+                continue
+            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in permissions]
+            # 固定为已读取快照的授权主键，避免重新查询时扩大删除范围。
+            permission_model.objects.filter(gateway=gateway, id__in=[instance.id for instance in permissions]).delete()
+            for instance_id, instance_name, data_before in audit_data:
+                Auditor.record_permission_op_success(
+                    op_type=OpTypeEnum.DELETE,
+                    username=username,
+                    gateway_id=gateway.id,
+                    instance_id=instance_id,
+                    instance_name=instance_name,
+                    data_before=data_before,
+                    data_after={},
+                    comment=comment,
+                )
+                # 审计接收器可能吞掉数据库异常；禁止在事务已标记回滚时返回成功。
+                if transaction.get_rollback():
+                    raise transaction.TransactionManagementError(_("权限撤销失败，请重试。"))
+
+    @staticmethod
     def revoke_permissions(
         gateway: Gateway,
         bk_app_codes: List[str],
@@ -241,6 +308,83 @@ class ResourcePermissionHandler:
         AppResourcePermission.objects.filter(id__in=[perm.id for perm in resource_permissions]).delete()
 
         return gateway_permissions, resource_permissions
+
+    @staticmethod
+    def build_permission_display_names(
+        records: Sequence[Mapping[str, Any]], force_convert: bool = False
+    ) -> Dict[int, Dict[str, Any]]:
+        """预取权限记录人员展示名；无应用的申请人按网关租户转换。
+
+        保留同租户申请人的原用户名，导出可强制转换。应用租户与查询失败
+        仅在本次准备中复用；BK User 按实际查询租户去重，每批最多 100 人。
+        """
+        result = {
+            record["id"]: {"applied_by": record.get("applied_by", ""), "handled_by": record.get("handled_by") or []}
+            for record in records
+        }
+        if not settings.ENABLE_MULTI_TENANT_MODE:
+            return result
+
+        app_tenants: Dict[str, Optional[Tuple[str, str]]] = {}
+        applied_tenants: Dict[int, Optional[str]] = {}
+        gateway_tenants: Dict[int, str] = {}
+        usernames_by_tenant: Dict[str, Dict[str, None]] = defaultdict(dict)
+        for record in records:
+            record_id = record["id"]
+            gateway_mode = record.get("tenant_mode", "")
+            gateway_id = record.get("tenant_id", "")
+            gateway_tenant = get_tenant_id_for_gateway_maintainers(gateway_mode, gateway_id)
+            gateway_tenants[record_id] = gateway_tenant
+            applied_tenant: Optional[str] = gateway_tenant
+            app_code = record.get("bk_app_code", "")
+            if app_code and result[record_id]["applied_by"]:
+                if app_code not in app_tenants:
+                    try:
+                        app_tenants[app_code] = get_app_tenant_info_cached(app_code)
+                    except Exception:  # pylint: disable=broad-except
+                        app_tenants[app_code] = None
+                app_tenant = app_tenants[app_code]
+                applied_tenant = None
+                if app_tenant and (force_convert or app_tenant != (gateway_mode, gateway_id)):
+                    app_mode, app_id = app_tenant
+                    applied_tenant = TENANT_ID_OPERATION if app_mode == TenantModeEnum.GLOBAL.value else app_id
+            applied_tenants[record_id] = applied_tenant
+            applied_by = result[record_id]["applied_by"]
+            if applied_by and applied_tenant is not None:
+                usernames_by_tenant[applied_tenant][applied_by] = None
+            for username in result[record_id]["handled_by"]:
+                if username:
+                    usernames_by_tenant[gateway_tenant][username] = None
+
+        display_names = ResourcePermissionHandler._query_permission_display_names(usernames_by_tenant)
+        for record_id, values in result.items():
+            tenant = applied_tenants[record_id]
+            if tenant is not None:
+                values["applied_by"] = display_names.get((tenant, values["applied_by"]), values["applied_by"])
+            values["handled_by"] = [
+                display_names.get((gateway_tenants[record_id], username), username)
+                for username in values["handled_by"]
+            ]
+        return result
+
+    @staticmethod
+    def _query_permission_display_names(
+        usernames_by_tenant: Mapping[str, Mapping[str, None]],
+    ) -> Dict[Tuple[str, str], str]:
+        display_names: Dict[Tuple[str, str], str] = {}
+        for tenant_id, usernames in usernames_by_tenant.items():
+            names = list(usernames)
+            for start in range(0, len(names), 100):
+                try:
+                    users = query_display_names(tenant_id, names[start : start + 100])
+                    batch_names = {
+                        (tenant_id, user["bk_username"]): user.get("display_name", user["bk_username"])
+                        for user in users
+                    }
+                except Exception:  # pylint: disable=broad-except
+                    continue
+                display_names.update(batch_names)
+        return display_names
 
     @staticmethod
     def convert_applied_by_to_display_name(

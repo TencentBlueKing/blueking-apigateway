@@ -56,7 +56,7 @@ import { onClickOutside } from '@vueuse/core';
 import { Message } from 'bkui-vue';
 import MarkdownIt from 'markdown-it';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 
 interface IProps {
   title?: string
@@ -87,20 +87,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const apigwId = computed(() => gatewayStore.apigwId);

@@ -15,10 +15,6 @@ headers {
   Content-Type: application/json
 }
 
-assert {
-  res.status: eq 204
-}
-
 body:json {
   {
     "target_app_code": "{{test_bk_app_code}}",
@@ -27,8 +23,12 @@ body:json {
   }
 }
 
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
 tests {
-  test("status is 204", function() {
-    expect(res.getStatus()).to.equal(204);
-  });
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect);
 }

@@ -20,7 +20,7 @@ uv run make lint-openapi-help
 
 The checker supports `SCOPE=v2_open|v2_inner|v2_sync`, `API=<operationId>` and
 `JSON=1`; `FIX=1` intentionally creates missing documentation templates, which
-still need content review. Dashboard-root `scripts/config.yaml` owns known exceptions and
+still need content review. Dashboard-root `lint/openapi/config.yaml` owns known exceptions and
 non-Dashboard backend exclusions. Both lint targets invoke the checker, but its
 v2 coverage does not establish correctness of every legacy registration/doc.
 For legacy or excluded routes, inspect the owning producer and consumer directly.

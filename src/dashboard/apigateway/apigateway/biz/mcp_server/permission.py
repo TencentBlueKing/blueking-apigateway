@@ -25,9 +25,11 @@ from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyExpireDaysEnum,
     MCPServerAppPermissionApplyStatusEnum,
+    MCPServerPermissionActionEnum,
+    MCPServerPermissionStatusEnum,
     MCPServerStatusEnum,
 )
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
+from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import FormattedGrantDimensionEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
@@ -49,6 +51,71 @@ logger = logging.getLogger(__name__)
 
 
 class MCPServerPermissionHandler:
+    @staticmethod
+    def get_permissions(bk_app_code: str, mcp_servers: List[MCPServer]) -> dict[int, dict]:
+        """批量读取应用权限，调用方负责 MCP Server 可见范围并预加载 gateway。"""
+        if not mcp_servers:
+            return {}
+
+        mcp_server_ids = [mcp_server.id for mcp_server in mcp_servers]
+        gateway_approvers_map = GatewayMember.objects.build_gateway_approvers_map(
+            {mcp_server.gateway_id for mcp_server in mcp_servers}
+        )
+        granted_mcp_server_ids = set(
+            MCPServerAppPermission.objects.filter(
+                bk_app_code=bk_app_code,
+                mcp_server_id__in=mcp_server_ids,
+            ).values_list("mcp_server_id", flat=True)
+        )
+        applies = (
+            MCPServerAppPermissionApply.objects.filter(
+                bk_app_code=bk_app_code,
+                mcp_server_id__in=mcp_server_ids,
+                is_deleted=False,
+            )
+            .order_by("-applied_time")
+            .values("mcp_server_id", "status", "handled_by", "itsm_ticket_id")
+        )
+        statuses: dict[int, str] = {}
+        handlers: dict[int, str] = {}
+        ticket_ids: dict[int, str] = {}
+        for apply in applies:
+            mcp_server_id = apply["mcp_server_id"]
+            # 保留 Inner 列表的兼容行为：较旧申请覆写处理人，状态和工单仍取最新有效申请。
+            # 改为同一申请的处理人需先确认产品语义，不能在本次迁移中顺带调整。
+            handlers[mcp_server_id] = apply["handled_by"]
+            if not statuses.get(mcp_server_id):
+                statuses[mcp_server_id] = apply["status"]
+                ticket_ids[mcp_server_id] = apply["itsm_ticket_id"] or ""
+
+        permissions = {}
+        for mcp_server in mcp_servers:
+            permission_status = statuses.get(mcp_server.id, MCPServerPermissionStatusEnum.NEED_APPLY.value)
+            if mcp_server.id in granted_mcp_server_ids:
+                permission_status = MCPServerPermissionStatusEnum.OWNED.value
+            elif permission_status == MCPServerAppPermissionApplyStatusEnum.CANCELED.value:
+                permission_status = MCPServerPermissionStatusEnum.NEED_APPLY.value
+
+            action = ""
+            if permission_status in (
+                MCPServerPermissionStatusEnum.REJECTED.value,
+                MCPServerPermissionStatusEnum.NEED_APPLY.value,
+            ):
+                action = MCPServerPermissionActionEnum.APPLY.value
+            handled_by = handlers.get(mcp_server.id)
+            permissions[mcp_server.id] = {
+                "status": permission_status,
+                "action": action,
+                "expires_in": None,
+                "handled_by": [handled_by] if handled_by else gateway_approvers_map.get(mcp_server.gateway_id, []),
+                "mcp_server_id": mcp_server.id,
+                "gateway_id": mcp_server.gateway_id,
+                "itsm_ticket_id": ticket_ids.get(mcp_server.id, ""),
+                "tenant_mode": mcp_server.gateway.tenant_mode,
+                "tenant_id": mcp_server.gateway.tenant_id,
+            }
+        return permissions
+
     @staticmethod
     def get_pending_apply_queryset_for_gateway_maintainer(username: str, tenant_id: str):
         """获取指定用户作为当前审批责任人的 MCP Server 权限申请列表"""

@@ -1,0 +1,18 @@
+meta {
+  name: uri-blocker-miss
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/block-uri/allowed
+  body: none
+  auth: none
+}
+
+tests {
+  test("an allowed URI reaches httpbin", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().headers).to.be.an("object");
+  });
+}

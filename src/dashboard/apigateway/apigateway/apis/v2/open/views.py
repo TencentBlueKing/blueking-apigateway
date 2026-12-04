@@ -47,23 +47,20 @@ from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.access_log import LogHandler
 from apigateway.biz.gateway import GatewayHandler
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
-from apigateway.biz.permission import PermissionDimensionManager
+from apigateway.biz.permission import PermissionDimensionManager, check_app_can_apply_gateway_permission
 from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceDocHandler
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.biz.skill import check_declaration_yaml
 from apigateway.common.django.translation import get_current_language_code
-from apigateway.common.env import Env
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
     gateway_related_filter_by_user_tenant_id,
     mcp_server_related_filter_by_user_tenant_id,
 )
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import (
     GatewayKindNameEnum,
     GatewayStatusEnum,
@@ -284,15 +281,9 @@ class GatewayAppPermissionApplyAPI(generics.CreateAPIView):
         data = slz.validated_data
         app_code = data["target_app_code"]
 
-        # 全租户网关，谁都可以申请，单租户网关，只能本租户应用/全租户应用申请
-        if settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            gateway_tenant_id = request.gateway.tenant_id
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway_tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    f"app_code={app_code} is belongs to tenant {app_tenant_id}, should not apply the gateway of tenant {gateway_tenant_id}",
-                    replace=True,
-                )
+        allowed, reason = check_app_can_apply_gateway_permission(app_code, request.gateway)
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(reason, replace=True)
 
         resource_ids = data.get("resource_ids") or []
 
@@ -432,7 +423,6 @@ class MCPServerListApi(generics.ListAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = MCPServerHandler.build_list_queryset(
-            keyword=slz.validated_data.get("keyword"),
             category=slz.validated_data.get("category"),
             is_public=True,
             order_by="-updated_time",
@@ -441,8 +431,18 @@ class MCPServerListApi(generics.ListAPIView):
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
+        keyword = slz.validated_data.get("keyword")
+        if keyword:
+            queryset = queryset.filter(
+                Q(name__icontains=keyword)
+                | Q(title__icontains=keyword)
+                | Q(description__icontains=keyword)
+                | Q(_labels__icontains=keyword)
+                | Q(_resource_names__icontains=keyword)
+            )
+
         page = self.paginate_queryset(queryset)
-        context = MCPServerHandler.build_list_context(page)
+        context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
         context["categories"] = MCPServerHandler.build_categories_map([mcp_server.id for mcp_server in page])
@@ -612,9 +612,7 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
             queryset = queryset.filter(status=data["status"])
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
-        use_legacy_response = request.app.app_code == "bk_aidev" and Env().bool(
-            "ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False
-        )
+        use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
         page = queryset if use_legacy_response else self.paginate_queryset(queryset)
 
         # Build categories map

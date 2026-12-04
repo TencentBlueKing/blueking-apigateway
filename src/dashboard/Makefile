@@ -13,6 +13,7 @@ init:
 lint:
 	ruff format --config=pyproject.toml --force-exclude .
 	ruff check --config=pyproject.toml --force-exclude --fix .
+	sh lint/check.sh .
 	mypy --config-file=pyproject.toml .
 	cd apigateway && lint-imports --config=../pyproject.toml && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT)
@@ -20,9 +21,15 @@ lint:
 .PHONY: lint-check
 lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
+	sh lint/check.sh .
+	$(MAKE) lint-mcp-permission-display-names
 	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT) || (echo "openapi check fail"; exit 1)
+
+.PHONY: lint-mcp-permission-display-names
+lint-mcp-permission-display-names:
+	python3 lint/ruff/scoped/check_mcp_permission_display_names.py
 
 
 
@@ -197,7 +204,7 @@ load_fixtures:
 #   make lint-openapi-help                # Show detailed help
 #   make check-openapi                    # Backward-compatible alias
 
-OPENAPI_LINT_SCRIPT := scripts/check_api_consistency.py
+OPENAPI_LINT_SCRIPT := lint/openapi/check_api_consistency.py
 SCOPE ?= all
 
 .PHONY: lint-openapi lint-openapi-help check-openapi check-openapi-help

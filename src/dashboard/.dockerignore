@@ -1,0 +1,12 @@
+.git
+.env
+.envrc
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+**/.import_linter_cache/
+**/.grimp_cache/
+**/__pycache__/
+**/.coverage
+lint/

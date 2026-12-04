@@ -70,3 +70,42 @@ CI 继续运行 `make test`，覆盖普通测试与迁移测试。
 默认测试数据库是各 worker 独立的内存 SQLite。`--reuse-db` 不会让内存库在下一次
 命令中继续存在；每次运行仍会初始化数据库。若以后配置持久测试库，模型或迁移变化后
 需要重建数据库，并保证不同工作树、edition 和 worker 不共享可变测试数据。
+
+## 自定义检查
+
+Ruff 专项规则、OpenAPI 一致性检查和执行入口见 [lint/AGENTS.md](lint/AGENTS.md)。
+
+## 发布锁约束
+
+Web 发布、业务发布和恢复命令共用
+[`stage_publish_lock(gateway_id, stage_id)`](apigateway/apigateway/utils/stage_publish_lock.py)。
+工厂保留 `lock_{gateway_id}_{stage_id}` 锁键，并在每次调用时读取现有超时和重试配置。
+新增发布或恢复入口也应使用这个工厂。
+
+`pyproject.toml` 中的 Ruff `TID251` 规则在 API 文件中限制直接读取
+`settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES`，唯一例外是工厂内带理由注释的读取行。
+`lint/ruff/global/stage-publish-lock.toml` 继承基础配置，单独在所有层检查这个锁配置规则，
+避免 API 环境变量规则对其他层的豁免同时屏蔽锁配置检查。
+不要为工厂添加整文件豁免，以免屏蔽未来新增的同类规则。
+该静态规则不能识别用字面量参数手工构造的 `Lock`；这类偏离由共用入口约定和互斥测试约束。
+
+复验静态规则时，临时在
+[`ReleaseCreateApi.create`](apigateway/apigateway/apis/web/release/views.py)
+现有 `with stage_publish_lock(gateway_id, stage_id):` 之前添加违规探针，
+并在该模块导入 `from django.conf import settings`：
+
+```python
+_ = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES
+```
+
+运行 `uv run make lint-check`，应在 Ruff 阶段报告 `TID251` 并以非零状态退出。
+随后删除探针及其临时导入，保留调用锁工厂的通过样本，再运行以下检查：
+
+```bash
+uv run make lint-check
+uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/utils/test_stage_publish_lock.py apigateway/tests/biz/release/test_stage_publish_lock.py'
+```
+
+工厂测试验证锁键兼容、配置按调用读取及不同网关或环境的隔离；互斥测试验证三个入口的
+六种两两争用方向、等待期间不执行业务动作，以及持锁方释放后被阻塞入口能够继续执行。
+这些测试使用 FakeRedis，不代表实际 Redis 或数据面部署的端到端验证。

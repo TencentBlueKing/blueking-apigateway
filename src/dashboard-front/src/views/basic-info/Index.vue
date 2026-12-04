@@ -784,7 +784,7 @@ import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts
 import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import ProgramProcess from '@/images/program-process.png';
 import EditMember from './components/EditMember.vue';
 import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
@@ -805,6 +805,7 @@ import { useGatewayReleasingStatus } from '@/hooks/use-gateway-releasing-status'
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import { downloadBlob } from '@/utils/downloadFile';
 
 interface IBasicInfoType extends IExtractApiReturn<typeof getGatewayDetail> {
   programmable_gateway_git_info?: {
@@ -1035,20 +1036,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const showGuide = async () => {
@@ -1253,12 +1241,7 @@ const handleOpenNav = (url?: string) => {
 
 const handleDownload = () => {
   const { name, public_key } = basicInfoData.value;
-  const element = document.createElement('a');
-  const blob: any = new Blob([public_key], { type: 'text/plain' });
-  element.download = `bk_apigw_public_key_${name}.pub`;
-  element.href = URL.createObjectURL(blob);
-  element.click();
-  URL.revokeObjectURL(blob);
+  downloadBlob(new Blob([public_key], { type: 'text/plain' }), `bk_apigw_public_key_${name}.pub`);
 };
 
 const handleInfoChange = async (payload: Record<string, string>) => {

@@ -21,6 +21,11 @@ import math
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from apigateway.apis.validators import (
+    BKAppCodeValidator,
+    UserManagedBKAppCodeListValidator,
+    UserManagedBKAppCodeValidator,
+)
 from apigateway.apps.permission.constants import (
     RENEWABLE_EXPIRE_DAYS,
     ApplyStatusEnum,
@@ -31,11 +36,6 @@ from apigateway.apps.permission.constants import (
 )
 from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
-from apigateway.biz.validators import (
-    BKAppCodeValidator,
-    UserManagedBKAppCodeListValidator,
-    UserManagedBKAppCodeValidator,
-)
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.utils import time

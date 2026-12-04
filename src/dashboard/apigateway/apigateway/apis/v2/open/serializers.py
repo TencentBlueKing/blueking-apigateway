@@ -23,6 +23,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
@@ -42,7 +43,6 @@ from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
 from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
 from apigateway.core.models import Resource
@@ -291,7 +291,9 @@ class AppPermissionListOutputSLZ(serializers.Serializer):
 
 class MCPServerListInputSLZ(serializers.Serializer):
     keyword = serializers.CharField(
-        allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称或描述"
+        allow_blank=True,
+        required=False,
+        help_text="搜索关键字，不区分大小写，模糊匹配 MCPServer 名称、标题、描述、标签或工具名",
     )
     category = serializers.CharField(
         allow_blank=True, required=False, help_text="分类名称，精确过滤 MCPServer 所属分类"

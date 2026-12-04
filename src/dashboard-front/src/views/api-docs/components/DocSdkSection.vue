@@ -110,7 +110,7 @@
 
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
@@ -118,7 +118,6 @@ import type { ISdk, ISdkDoc } from './SDKDetail.vue';
 import { docTabKey } from '../utils/doc-context';
 import DocDetailField from './DocDetailField.vue';
 import { copy } from '@/utils';
-import 'highlight.js/styles/github.css';
 
 // 兼容按环境嵌套的 SDK 数据和历史平铺字段。
 export interface ISdkItem extends ISdk, Partial<ISdkDoc> {
@@ -195,20 +194,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const handleDownload = () => {

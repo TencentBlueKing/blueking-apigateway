@@ -93,7 +93,7 @@
         </template>
       </BkCollapsePanel>
       <BkCollapsePanel
-        v-if="featureFlagStore.flags.ENABLE_SDK"
+        v-if="curTab === 'gateway' ? featureFlagStore.isEnableGatewaySdk : featureFlagStore.flags.ENABLE_SDK"
         name="sdk"
       >
         <template #header>

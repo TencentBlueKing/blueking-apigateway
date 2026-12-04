@@ -15,6 +15,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
+
 import pytest
 from ddf import G
 
@@ -137,7 +139,11 @@ class TestGatewayMemberUpdateDestroyApi:
         assert response.status_code == 200
         assert result["data"]["role"] == GatewayRoleEnum.OPERATOR.value
         assert set(result["data"]) == {"id", "username", "role"}
-        assert AuditEventLog.objects.filter(comment="变更网关成员角色").count() == 1
+        audit_log = AuditEventLog.objects.get(comment="变更网关成员角色")
+        assert json.loads(audit_log.data_before) == {
+            "member": {"id": member.id, "username": "admin", "role": GatewayRoleEnum.ADMINISTRATOR.value}
+        }
+        assert json.loads(audit_log.data_after) == {"member": result["data"]}
 
     def test_update_same_role_does_not_record_audit(self, request_view, fake_gateway):
         member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
@@ -165,6 +171,9 @@ class TestGatewayMemberUpdateDestroyApi:
         )
 
         assert response.status_code == 400
+        assert response.json()["error"]["code"] == "FAILED_PRECONDITION"
+        assert response.json()["error"]["message"] == "网关至少需要保留一个管理员。"
+        assert not AuditEventLog.objects.filter(comment="变更网关成员角色").exists()
         member.refresh_from_db()
         assert member.role == GatewayRoleEnum.ADMINISTRATOR.value
 
@@ -184,7 +193,11 @@ class TestGatewayMemberUpdateDestroyApi:
 
         assert response.status_code == 204
         assert not GatewayMember.objects.filter(id=member.id).exists()
-        assert AuditEventLog.objects.filter(comment="移除网关成员").count() == 1
+        audit_log = AuditEventLog.objects.get(comment="移除网关成员")
+        assert json.loads(audit_log.data_before) == {
+            "member": {"id": member.id, "username": "operator", "role": GatewayRoleEnum.OPERATOR.value}
+        }
+        assert json.loads(audit_log.data_after) == {}
 
     def test_delete_rejects_last_administrator(self, request_view, fake_gateway):
         member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
@@ -196,4 +209,23 @@ class TestGatewayMemberUpdateDestroyApi:
         )
 
         assert response.status_code == 400
+        assert response.json()["error"]["code"] == "FAILED_PRECONDITION"
+        assert response.json()["error"]["message"] == "网关至少需要保留一个管理员。"
+        assert not AuditEventLog.objects.filter(comment="移除网关成员").exists()
         assert GatewayMember.objects.filter(id=member.id).exists()
+
+    @pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+    def test_missing_member_error(self, request_view, fake_gateway, method):
+        member_id = GatewayMember.objects.get(gateway=fake_gateway, username="admin").id + 1
+        response = request_view(
+            method=method,
+            view_name="gateway_member.update_destroy",
+            path_params={"gateway_id": fake_gateway.id, "member_id": member_id},
+            data={"role": GatewayRoleEnum.OPERATOR.value},
+            format="json",
+        )
+
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "NOT_FOUND"
+        assert response.json()["error"]["message"] == "网关成员不存在。"
+        assert not AuditEventLog.objects.filter(comment__in=["变更网关成员角色", "移除网关成员"]).exists()

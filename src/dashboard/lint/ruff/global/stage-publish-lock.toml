@@ -1,0 +1,9 @@
+# Check every layer without applying the API-only environment bans.
+extend = "../../../pyproject.toml"
+
+[lint]
+select = ["TID251"]
+per-file-ignores = {}
+
+[lint.flake8-tidy-imports.banned-api]
+"django.conf.settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES" = { msg = "Use apigateway.utils.stage_publish_lock.stage_publish_lock() instead." }

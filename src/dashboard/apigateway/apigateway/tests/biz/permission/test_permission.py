@@ -17,12 +17,14 @@
 #
 
 import datetime
+import json
 from unittest.mock import patch
 
 import pytest
 from ddf import G
-from rest_framework.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 
+from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
     AppGatewayPermission,
@@ -30,21 +32,339 @@ from apigateway.apps.permission.models import (
     AppPermissionApplyStatus,
     AppResourcePermission,
 )
+from apigateway.biz.audit import Auditor
 from apigateway.biz.permission import (
     AppPermissionBuilder,
     ResourcePermissionBuilder,
     ResourcePermissionHandler,
     build_resource_permission_display,
 )
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TenantModeEnum,
 )
 from apigateway.core.constants import StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource, ResourceVersion, Stage
+from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
+
+
+class TestPermissionDisplayNames:
+    @pytest.mark.parametrize(
+        "size, batch_sizes", [(100, [100]), (101, [100, 1]), (200, [100, 100]), (201, [100, 100, 1])]
+    )
+    def test_deduplicates_apps_and_users_and_batches(self, mocker, settings, size, batch_sizes):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        get_tenant = mocker.patch(
+            "apigateway.biz.permission.permission.get_app_tenant_info_cached", return_value=("single", "tenant-1")
+        )
+        query = mocker.patch(
+            "apigateway.components.bkuser.query_display_names_cached",
+            side_effect=lambda tenant, names: [
+                {"bk_username": name, "display_name": f"{tenant}:{name}"} for name in names.split(",")
+            ],
+        )
+        records = [
+            {
+                "id": index,
+                "bk_app_code": "app",
+                "applied_by": f"user-{index}",
+                "handled_by": ["user-0", "user-0"],
+                "tenant_mode": "single",
+                "tenant_id": "tenant-1",
+            }
+            for index in range(size)
+        ]
+        result = ResourcePermissionHandler.build_permission_display_names(records, force_convert=True)
+        get_tenant.assert_called_once_with("app")
+        assert [len(call.args[1].split(",")) for call in query.call_args_list] == batch_sizes
+        assert result[size - 1]["applied_by"] == f"tenant-1:user-{size - 1}"
+        assert result[0]["handled_by"] == ["tenant-1:user-0", "tenant-1:user-0"]
+
+    def test_inner_tenant_rules_and_per_user_fallback(self, mocker, settings):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        tenants = {"local": ("single", "tenant-1"), "global": ("global", ""), "remote": ("single", "tenant-2")}
+        mocker.patch(
+            "apigateway.biz.permission.permission.get_app_tenant_info_cached", side_effect=tenants.__getitem__
+        )
+        query = mocker.patch(
+            "apigateway.components.bkuser.query_display_names_cached",
+            side_effect=lambda tenant, names: [
+                {"bk_username": name, **({"display_name": f"{tenant}:{name}"} if name != "missing" else {})}
+                for name in names.split(",")
+                if name != "absent"
+            ],
+        )
+        records = [
+            {
+                "id": 1,
+                "bk_app_code": "local",
+                "applied_by": "user",
+                "handled_by": ["user", "absent", "missing", "user"],
+                "tenant_mode": "single",
+                "tenant_id": "tenant-1",
+            },
+            {
+                "id": 2,
+                "bk_app_code": "global",
+                "applied_by": "user",
+                "handled_by": ["user"],
+                "tenant_mode": "single",
+                "tenant_id": "tenant-1",
+            },
+            {
+                "id": 3,
+                "bk_app_code": "remote",
+                "applied_by": "user",
+                "handled_by": [],
+                "tenant_mode": "global",
+                "tenant_id": "",
+            },
+        ]
+        result = ResourcePermissionHandler.build_permission_display_names(records)
+        assert result == {
+            1: {"applied_by": "user", "handled_by": ["tenant-1:user", "absent", "missing", "tenant-1:user"]},
+            2: {"applied_by": "system:user", "handled_by": ["tenant-1:user"]},
+            3: {"applied_by": "tenant-2:user", "handled_by": []},
+        }
+        assert {call.args[0] for call in query.call_args_list} == {"system", "tenant-1", "tenant-2"}
+
+    def test_failures_are_reused_and_isolated_to_the_failed_batch(self, mocker, settings):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        get_tenant = mocker.patch(
+            "apigateway.biz.permission.permission.get_app_tenant_info_cached", side_effect=RuntimeError("unavailable")
+        )
+        query = mocker.patch(
+            "apigateway.components.bkuser.query_display_names_cached",
+            side_effect=[RuntimeError("unavailable"), [{"bk_username": "user-100", "display_name": "last user"}]],
+        )
+        records = [
+            {
+                "id": index,
+                "bk_app_code": "failed-app",
+                "applied_by": "app-user",
+                "handled_by": [f"user-{index}"],
+                "tenant_mode": "single",
+                "tenant_id": "tenant-1",
+            }
+            for index in range(101)
+        ]
+        result = ResourcePermissionHandler.build_permission_display_names(records)
+        get_tenant.assert_called_once_with("failed-app")
+        assert query.call_count == 2
+        assert result[0] == {"applied_by": "app-user", "handled_by": ["user-0"]}
+        assert result[100] == {"applied_by": "app-user", "handled_by": ["last user"]}
+
+    def test_disabled_multi_tenancy_and_empty_input_make_no_queries(self, mocker, settings):
+        settings.ENABLE_MULTI_TENANT_MODE = False
+        get_tenant = mocker.patch("apigateway.biz.permission.permission.get_app_tenant_info_cached")
+        query = mocker.patch("apigateway.components.bkuser.query_display_names_cached")
+        assert ResourcePermissionHandler.build_permission_display_names([]) == {}
+        assert ResourcePermissionHandler.build_permission_display_names(
+            [{"id": 1, "bk_app_code": "app", "applied_by": "user", "handled_by": ["a", "b", "a"]}]
+        ) == {1: {"applied_by": "user", "handled_by": ["a", "b", "a"]}}
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        assert ResourcePermissionHandler.build_permission_display_names(
+            [
+                {
+                    "id": 2,
+                    "bk_app_code": "app",
+                    "applied_by": "",
+                    "handled_by": [],
+                    "tenant_mode": "global",
+                    "tenant_id": "",
+                }
+            ]
+        ) == {2: {"applied_by": "", "handled_by": []}}
+        get_tenant.assert_not_called()
+        query.assert_not_called()
+
+
+class TestRevokePermissionsByIds:
+    @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
+    def test_revoke_selected_permissions_and_audit(self, dimension, fake_gateway, fake_resource):
+        resource_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="selected-app",
+            grant_type=GrantTypeEnum.SYNC.value,
+        )
+        gateway_permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="selected-app")
+        retained_resource_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=G(Resource, gateway=fake_gateway).id,
+            bk_app_code="selected-app",
+            grant_type=GrantTypeEnum.SYNC.value,
+        )
+        retained_gateway_permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="retained-app")
+        other_gateway = G(Gateway)
+        foreign_resource_permission = G(
+            AppResourcePermission,
+            gateway=other_gateway,
+            resource_id=G(Resource, gateway=other_gateway).id,
+            bk_app_code="selected-app",
+        )
+        foreign_gateway_permission = G(AppGatewayPermission, gateway=other_gateway, bk_app_code="selected-app")
+        resource_ids = [resource_permission.id, resource_permission.id, foreign_resource_permission.id, -1]
+        gateway_ids = [gateway_permission.id, gateway_permission.id, foreign_gateway_permission.id, -1]
+        selected = []
+        retained = [
+            retained_resource_permission,
+            retained_gateway_permission,
+            foreign_resource_permission,
+            foreign_gateway_permission,
+        ]
+        if dimension in ["resource", "mixed"]:
+            selected.append((resource_permission, "授权维度：资源"))
+        else:
+            resource_ids = []
+            retained.append(resource_permission)
+        if dimension in ["gateway", "mixed"]:
+            selected.append((gateway_permission, "授权维度：网关"))
+        else:
+            gateway_ids = []
+            retained.append(gateway_permission)
+        snapshots = [
+            (permission, comment, str(permission), get_model_dict(permission)) for permission, comment in selected
+        ]
+
+        ResourcePermissionHandler.revoke_permissions_by_ids(
+            gateway=fake_gateway,
+            resource_dimension_ids=resource_ids,
+            gateway_dimension_ids=gateway_ids,
+            username="operator",
+        )
+
+        assert AuditEventLog.objects.count() == len(selected)
+        for permission, comment, name, snapshot in snapshots:
+            assert not type(permission).objects.filter(id=permission.id).exists()
+            audit = AuditEventLog.objects.get(op_object_id=str(permission.id), comment=comment)
+            assert audit.username == "operator"
+            assert audit.op_object_group == str(fake_gateway.id)
+            assert audit.op_type == "delete"
+            assert audit.op_status == "success"
+            assert audit.op_object_type == "permission"
+            assert audit.op_object == name
+            assert json.loads(audit.data_before) == json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
+            assert json.loads(audit.data_after) == {}
+        for permission in retained:
+            permission.refresh_from_db()
+
+    @pytest.mark.parametrize("dimension", ["resource", "gateway"])
+    @pytest.mark.parametrize("app_code", ["public", "personal"])
+    def test_rejects_builtin_permission_before_any_deletion(self, dimension, app_code, fake_gateway, fake_resource):
+        resource_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code=app_code if dimension == "resource" else "normal-app",
+        )
+        gateway_permission = G(
+            AppGatewayPermission,
+            gateway=fake_gateway,
+            bk_app_code=app_code if dimension == "gateway" else "normal-app",
+        )
+
+        with pytest.raises(RequestValidationError, match="API 权限由系统管理"):
+            ResourcePermissionHandler.revoke_permissions_by_ids(
+                gateway=fake_gateway,
+                resource_dimension_ids=[resource_permission.id],
+                gateway_dimension_ids=[gateway_permission.id],
+                username="operator",
+            )
+
+        resource_permission.refresh_from_db()
+        gateway_permission.refresh_from_db()
+        assert not AuditEventLog.objects.exists()
+
+    def test_preserves_existing_visibility_filters(self, fake_gateway, fake_resource, settings):
+        hidden_resource = G(Resource, gateway=fake_gateway)
+        orphaned_permission = G(
+            AppResourcePermission, gateway=fake_gateway, resource_id=hidden_resource.id, bk_app_code="orphaned-app"
+        )
+        hidden_resource.delete()
+        test_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"],
+        )
+        virtual_resource_permission = G(
+            AppResourcePermission,
+            gateway=fake_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="v_mcp_1_app",
+        )
+        virtual_gateway_permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="v_mcp_1_app")
+        other_gateway = G(Gateway)
+        foreign_resource_permission = G(
+            AppResourcePermission,
+            gateway=other_gateway,
+            resource_id=fake_resource.id,
+            bk_app_code="foreign-app",
+        )
+        foreign_gateway_permission = G(AppGatewayPermission, gateway=other_gateway, bk_app_code="public")
+        resource_permissions = [
+            orphaned_permission,
+            test_permission,
+            virtual_resource_permission,
+            foreign_resource_permission,
+        ]
+        gateway_permissions = [virtual_gateway_permission, foreign_gateway_permission]
+
+        with pytest.raises(RequestValidationError, match="权限不存在"):
+            ResourcePermissionHandler.revoke_permissions_by_ids(
+                gateway=fake_gateway,
+                resource_dimension_ids=[permission.id for permission in resource_permissions],
+                gateway_dimension_ids=[permission.id for permission in gateway_permissions],
+                username="operator",
+            )
+
+        for permission in resource_permissions + gateway_permissions:
+            permission.refresh_from_db()
+        assert not AuditEventLog.objects.exists()
+
+    @pytest.mark.parametrize("resource_ids,gateway_ids", [([], []), ([-1], []), ([], [-1]), ([-1], [-1])])
+    def test_no_permissions_found(self, resource_ids, gateway_ids, fake_gateway):
+        with pytest.raises(RequestValidationError, match="权限不存在"):
+            ResourcePermissionHandler.revoke_permissions_by_ids(
+                gateway=fake_gateway,
+                resource_dimension_ids=resource_ids,
+                gateway_dimension_ids=gateway_ids,
+                username="operator",
+            )
+        assert not AuditEventLog.objects.exists()
+
+    def test_rolls_back_deletions_and_audit_on_failure(self, fake_gateway, fake_resource, mocker):
+        resource_permission = G(
+            AppResourcePermission, gateway=fake_gateway, resource_id=fake_resource.id, bk_app_code="normal-app"
+        )
+        gateway_permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="normal-app")
+        record = Auditor.record_permission_op_success
+
+        def fail_gateway_audit(**kwargs):
+            if kwargs["comment"] == "授权维度：网关":
+                raise RuntimeError("audit unavailable")
+            record(**kwargs)
+
+        mocker.patch.object(Auditor, "record_permission_op_success", side_effect=fail_gateway_audit)
+
+        with pytest.raises(RuntimeError, match="audit unavailable"):
+            ResourcePermissionHandler.revoke_permissions_by_ids(
+                gateway=fake_gateway,
+                resource_dimension_ids=[resource_permission.id],
+                gateway_dimension_ids=[gateway_permission.id],
+                username="operator",
+            )
+
+        resource_permission.refresh_from_db()
+        gateway_permission.refresh_from_db()
+        assert not AuditEventLog.objects.exists()
 
 
 class TestResourcePermissionHandler:
@@ -107,7 +427,7 @@ class TestResourcePermissionHandler:
             kwargs["resource_id"] = fake_resource.id
         permission = G(permission_model, **kwargs)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.validate_user_managed_permissions(
                 permission_model.objects.filter(id=permission.id)
             )
@@ -123,7 +443,7 @@ class TestResourcePermissionHandler:
             grant_type="oauth2_builtin",
         )
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.renew_resource_permissions_by_ids(fake_gateway, [permission.id], 180)
 
     def test_revoke_gateway_permissions(self, fake_gateway, fake_resource):

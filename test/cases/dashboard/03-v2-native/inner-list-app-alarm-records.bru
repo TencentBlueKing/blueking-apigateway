@@ -1,0 +1,37 @@
+meta {
+  name: inner-list-app-alarm-records
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/apps/{{app_code}}/monitor/alarm-records/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Celery marks the unmatched synthetic alarm as skipped": ({ g }, assert, data, v) => {
+      const own = data.results.filter(row => row.alarm_id === v.alarmIds[0]);
+      assert(own).to.have.lengthOf(1);
+      assert([own[0].gateway_name, own[0].stage, own[0].resource_name, own[0].status]).to.eql([g(v, 'alarm'), 'prod', 'echo', 'skipped']);
+    },
+    "Alarm status and resource filters find the same record": (_context, assert, data, v) => {
+      assert(data.count).to.equal(1);
+      assert(data.results[0].alarm_id).to.equal(v.alarmIds[0]);
+    },
+    "Alarm filters exclude other records": (_context, assert, data) => assert(data.count).to.equal(0),
+    "Rejected monitor callbacks preserve the single accepted record": (_context, assert, data, v) => assert(data.results.map(row => row.alarm_id)).to.eql([v.alarmIds[0]]),
+  });
+}

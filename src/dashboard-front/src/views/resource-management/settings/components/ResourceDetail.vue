@@ -533,7 +533,7 @@
                       :show-overflow-tooltip="false"
                     >
                       <template #default="{ data }">
-                        <AIInstanceNameList :config="getAIBackendConfigView(data)" />
+                        <AIInstanceNameList :config="data" />
                       </template>
                     </BkTableColumn>
                     <BkTableColumn
@@ -888,20 +888,22 @@
       >
         {{ t('编辑') }}
       </BkButton>
-      <BkPopConfirm
-        :title="t('确认删除资源{resourceName}？', { resourceName: formData?.name || '' })"
-        :content="t('删除操作无法撤回，请谨慎操作')"
-        width="288"
-        trigger="click"
-        @confirm="handleDeleteResource(formData.id)"
+      <BkButton
+        class="min-w-88px ml-8px"
+        @click="deleteConfirm.isShow = true"
       >
-        <BkButton
-          class="min-w-88px ml-8px"
-        >
-          {{ t('删除') }}
-        </BkButton>
-      </BkPopConfirm>
+        {{ t('删除') }}
+      </BkButton>
     </div>
+    <!-- 资源删除确认 -->
+    <DeleteResourceConfirmDialog
+      v-model:is-show="deleteConfirm.isShow"
+      mode="single"
+      :resources="deleteResourcesToConfirm"
+      :gateway-id="gatewayId"
+      :confirm-loading="deleteLoading"
+      @confirm="handleDeleteResource"
+    />
   </div>
 </template>
 
@@ -914,8 +916,8 @@ import {
 } from '@/services/source/gateway/resource';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getLabelList } from '@/services/source/gateway/label';
+import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
-import { getAIBackendConfigView } from '@/views/model-services/utils/ai-backend-config.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IBackendListOutput, IGatewaysBackendsListQuery } from '@/services/types/gateway/backend.ts';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
@@ -931,8 +933,8 @@ import {
 import { METHOD_THEMES } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
 import { cloneDeep } from 'lodash-es';
-import RequestParams from '../../components/request-params-v2/Index.vue';
-import ResponseParams from '../../components/response-params-v2/Index.vue';
+import RequestParams from '../../components/request-params/Index.vue';
+import ResponseParams from '../../components/response-params/Index.vue';
 import { useGateway } from '@/stores';
 import SelectCheckBox from './SelectCheckBox.vue';
 
@@ -988,6 +990,14 @@ const timeOutValue = ref('');
 const servicesCheckData = ref<IBackendPathCheckItem[]>([]);
 
 const formData = ref<any>({});
+
+// 删除确认弹窗数据
+const deleteConfirm = reactive({ isShow: false });
+const deleteLoading = ref(false);
+const deleteResourcesToConfirm = computed(() => [{
+  id: formData.value.id,
+  name: formData.value.name,
+}]);
 
 // 服务table
 const servicesData = ref<any>({});
@@ -1348,13 +1358,20 @@ const backPathCancel = () => {
 };
 
 // 删除资源
-const handleDeleteResource = async (id: number) => {
-  await deleteResources(gatewayId, id);
-  Message({
-    message: t('删除成功'),
-    theme: 'success',
-  });
-  emit('deleted-success');
+const handleDeleteResource = async () => {
+  try {
+    deleteLoading.value = true;
+    await deleteResources(gatewayId, formData.value.id);
+    deleteConfirm.isShow = false;
+    Message({
+      message: t('删除成功'),
+      theme: 'success',
+    });
+    emit('deleted-success');
+  }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 
 const handleServiceNameClick = (service: { name: string }) => {

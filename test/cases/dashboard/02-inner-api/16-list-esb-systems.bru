@@ -14,27 +14,30 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  test("status is 200", function() {
-    expect(res.getStatus()).to.equal(200);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ESB fixture system is visible": ({ esbIds }, assert, data, v, env) => {
+      const ids = esbIds(env);
+      assert(new Set([ids.target, ids.granted, ids.foreign]).size).to.equal(3);
+      assert(env('v2_esb_app_code')).to.not.equal(env('bk_app_code'));
+      assert(data.find(row => row.id === ids.system)?.name).to.be.a('string');
+    },
   });
-  test("response data is array", function() {
-    expect(data.data).to.be.an('array');
-  });
-  if (data.data.length > 0) {
-    var item = data.data[0];
-    bru.setVar("esb_system_id", String(item.id));
-    test("field id exists", function() { expect(item).to.have.property('id'); });
-    test("field name exists", function() { expect(item).to.have.property('name'); });
-    test("field description exists", function() { expect(item).to.have.property('description'); });
-    test("field description_en exists", function() { expect(item).to.have.property('description_en'); });
-    test("field maintainers exists", function() { expect(item).to.have.property('maintainers'); });
-    test("field tag exists", function() { expect(item).to.have.property('tag'); });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys('id', 'name', 'description', 'description_en', 'maintainers', 'tag');
+      }
+    });
   }
 }

@@ -65,6 +65,7 @@ from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.doc_link import get_doc_link
 from apigateway.common.error_codes import error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.components import bkaidev
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
@@ -84,6 +85,7 @@ from .audit import (
     record_mcp_server_permission_sync_audits,
     record_mcp_server_sync_audits,
 )
+from .category import MCPServerCategoryHandler
 from .prompt import parse_prompts_content
 
 if TYPE_CHECKING:
@@ -139,6 +141,15 @@ class MCPServerHandler:
                 _("环境已下架或者未发布，请先发布资源到该环境，再更新 MCPServer。"), replace=True
             )
         return get_standard_resource_names_set(release.resource_version.id)
+
+    @staticmethod
+    def validate_resource_names(resource_names: list[str], valid_names: set[str]) -> None:
+        """检查资源是否全部有效"""
+        for name in resource_names:
+            if name not in valid_names:
+                raise RequestValidationError(
+                    _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
+                )
 
     @staticmethod
     def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:
@@ -222,29 +233,30 @@ class MCPServerHandler:
                 )
 
         mcp_servers_data_for_audit = copy.deepcopy(mcp_servers_data)
-        permission_data_before_map: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        full_names = [
+            MCPServerHandler.get_mcp_server_name(
+                gateway_name=gateway_name, stage_name=stage_name, name=mcp_data["name"]
+            )
+            for mcp_data in mcp_servers_data
+        ]
         data_before_map = get_mcp_server_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=full_names,
         )
         permission_data_before_map = get_mcp_server_permission_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=[
+                full_name
+                for full_name, mcp_data in zip(full_names, mcp_servers_data_for_audit)
+                if mcp_data.get("target_app_codes")
+            ],
         )
 
         results = []
-        for mcp_data in mcp_servers_data:
+        for full_name, mcp_data in zip(full_names, mcp_servers_data):
             mcp_data["gateway_id"] = gateway_id
             mcp_data["stage_id"] = stage_id
 
-            name = mcp_data["name"]
-            full_name = MCPServerHandler.get_mcp_server_name(
-                gateway_name=gateway_name, stage_name=stage_name, name=name
-            )
             mcp_data["name"] = full_name
 
             resource_names = mcp_data.pop("resource_names", [])
@@ -304,21 +316,8 @@ class MCPServerHandler:
 
     @staticmethod
     def _sync_mcp_server_categories(instance: MCPServer, category_names: Optional[List[str]]):
-        """同步 MCP Server 分类，None 表示不操作，空列表表示清空
-
-        Official/Featured 仅官方网关可设置，非官方网关传入的特殊分类会被忽略
-        """
-        if category_names is None:
-            return
-
-        if not category_names:
-            instance.categories.clear()
-            return
-
-        categories = MCPServerCategory.objects.filter(name__in=category_names)
-        if not instance.gateway.is_official:
-            categories = [category for category in categories if not category.is_special_category]
-        instance.categories.set(categories)
+        """保留现有同步入口，委派分类选择和关系写入。"""
+        MCPServerCategoryHandler.set_categories_by_names(instance, category_names)
 
     @staticmethod
     def _virtual_app_code(mcp_server_id: int, app_code: str) -> str:

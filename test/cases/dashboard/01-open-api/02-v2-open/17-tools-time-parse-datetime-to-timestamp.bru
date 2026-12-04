@@ -22,7 +22,22 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.timestamp: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Parse exact local time": (_context, assert, data, v, e) => assert(data.timestamp).to.equal(Number(e('v2_time_fixture_timestamp', '1704135845'))),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('timestamp');
+    });
+  }
 }

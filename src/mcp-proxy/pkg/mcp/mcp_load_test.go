@@ -20,12 +20,18 @@ package mcp_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/gopkg/cache"
 	"github.com/TencentBlueKing/gopkg/cache/memory"
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
@@ -126,7 +132,7 @@ var _ = Describe("MCP Load Functions", func() {
 		It("should return true when resource version changed", func() {
 			// Add an existing server with version 1
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"test-server",
+				"test-server", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -148,7 +154,7 @@ var _ = Describe("MCP Load Functions", func() {
 
 		It("should return false when version unchanged and all tools present", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"test-server",
+				"test-server", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -171,7 +177,7 @@ var _ = Describe("MCP Load Functions", func() {
 
 		It("should return true when new tool is added (resource_names changed)", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"test-server",
+				"test-server", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -194,7 +200,7 @@ var _ = Describe("MCP Load Functions", func() {
 
 		It("should return true when protocol type changed", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"test-server",
+				"test-server", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -216,7 +222,7 @@ var _ = Describe("MCP Load Functions", func() {
 
 		It("should return true when raw_response_enabled changed", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"test-server", 1, openapiSpec, []string{"getUsers"}, nil,
+				"test-server", "", 1, openapiSpec, []string{"getUsers"}, nil,
 				constant.MCPServerProtocolTypeSSE, false,
 			)
 			Expect(err).NotTo(HaveOccurred())
@@ -254,7 +260,7 @@ var _ = Describe("MCP Load Functions", func() {
 		It("should remove all MCP servers from proxy", func() {
 			// Add two servers
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"server-1",
+				"server-1", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -264,7 +270,7 @@ var _ = Describe("MCP Load Functions", func() {
 			)
 			Expect(err).NotTo(HaveOccurred())
 			err = mcpProxy.AddMCPServerFromOpenAPISpec(
-				"server-2",
+				"server-2", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -293,7 +299,7 @@ var _ = Describe("MCP Load Functions", func() {
 	Describe("cleanupStaleMCPServers", func() {
 		It("should delete servers not in active set", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"server-1",
+				"server-1", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -303,7 +309,7 @@ var _ = Describe("MCP Load Functions", func() {
 			)
 			Expect(err).NotTo(HaveOccurred())
 			err = mcpProxy.AddMCPServerFromOpenAPISpec(
-				"server-2",
+				"server-2", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -328,7 +334,7 @@ var _ = Describe("MCP Load Functions", func() {
 
 		It("should return 0 when all servers are active", func() {
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"server-1",
+				"server-1", "",
 				1,
 				openapiSpec,
 				[]string{"getUsers"},
@@ -368,6 +374,119 @@ var _ = Describe("MCP Load Functions", func() {
 			Expect(mcppkg.GetServerLoadResultError(results[0])).To(HaveOccurred())
 		})
 	})
+
+	It("should flag native SDK support for server descriptions", func() {
+		_, supported := reflect.TypeFor[sdkmcp.Implementation]().FieldByName("Description")
+		Expect(supported).To(
+			BeFalse(),
+			"go-sdk now has Implementation.Description; revisit withServerDescription and preserve description refresh",
+		)
+	})
+
+	DescribeTable("publishes the current server description on initialize", func(protocol string) {
+		previousPromptCache := cacheimpls.GetMCPServerPromptCache()
+		cacheimpls.SetMCPServerPromptCache(memory.NewCache(
+			"mockPromptCache", func(context.Context, cache.Key) (any, error) {
+				return nil, gorm.ErrRecordNotFound
+			}, time.Minute, nil,
+		))
+		DeferCleanup(func() { cacheimpls.SetMCPServerPromptCache(previousPromptCache) })
+
+		atLimit := strings.Repeat("网", 2047) + "关"
+		initialDescription := atLimit + "工具"
+		release := &model.Release{ResourceVersionID: 42}
+		definition := &model.MCPServer{
+			ID:            1,
+			Name:          "server-with-description",
+			Description:   initialDescription,
+			ResourceNames: model.ArrayString{"getUsers"},
+			ProtocolType:  protocol,
+		}
+		initial := mcppkg.NewServerLoadResult(
+			definition, release, mcppkg.NewConfigWithOpenAPISpec(42, openapiSpec), nil, false, true, true,
+		)
+		mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{initial})
+
+		server := mcpProxy.GetMCPServer(definition.Name)
+		Expect(server).NotTo(BeNil())
+		handler := server.HandleSSE()
+		if protocol == constant.MCPServerProtocolTypeStreamableHTTP {
+			handler = server.HandleMCP()
+		}
+		httpServer := httptest.NewServer(handler)
+		DeferCleanup(httpServer.Close)
+
+		initialize := func() map[string]string {
+			initCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			var transport sdkmcp.Transport = &sdkmcp.SSEClientTransport{Endpoint: httpServer.URL}
+			if protocol == constant.MCPServerProtocolTypeStreamableHTTP {
+				transport = &sdkmcp.StreamableClientTransport{
+					Endpoint:             httpServer.URL,
+					DisableStandaloneSSE: true,
+				}
+			}
+			conn, err := transport.Connect(initCtx)
+			Expect(err).NotTo(HaveOccurred())
+			defer func() { _ = conn.Close() }()
+			request, err := jsonrpc.DecodeMessage([]byte(`{
+				"jsonrpc":"2.0","id":1,"method":"initialize",
+				"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}
+			}`))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(conn.Write(initCtx, request)).To(Succeed())
+			message, err := conn.Read(initCtx)
+			Expect(err).NotTo(HaveOccurred())
+			response, ok := message.(*jsonrpc.Response)
+			Expect(ok).To(BeTrue())
+			Expect(response.Error).To(BeNil())
+			var result struct {
+				ProtocolVersion string            `json:"protocolVersion"`
+				Capabilities    map[string]any    `json:"capabilities"`
+				ServerInfo      map[string]string `json:"serverInfo"`
+			}
+			Expect(json.Unmarshal(response.Result, &result)).To(Succeed())
+			Expect(result.ProtocolVersion).To(Equal("2025-11-25"))
+			Expect(result.Capabilities).To(HaveKey("tools"))
+			Expect(result.ServerInfo).To(HaveKeyWithValue("name", definition.Name))
+			Expect(result.ServerInfo).To(HaveKeyWithValue("version", "42"))
+			return result.ServerInfo
+		}
+
+		Expect(initialize()).To(HaveKeyWithValue("description", atLimit))
+		Expect(definition.Description).To(Equal(initialDescription))
+
+		asciiAtLimit := strings.Repeat("a", 2048)
+		for _, example := range []struct {
+			name        string
+			description string
+			want        string
+		}{
+			{name: "short Chinese description", description: "更新后的描述", want: "更新后的描述"},
+			{name: "exactly 2048 Chinese characters", description: atLimit, want: atLimit},
+			{name: "overlong Chinese description", description: atLimit + "工具", want: atLimit},
+			{name: "very long ASCII description", description: strings.Repeat(asciiAtLimit, 32), want: asciiAtLimit},
+			{name: "cleared description"},
+		} {
+			By(example.name)
+			definition.Description = example.description
+			Expect(mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)).To(BeFalse())
+			refresh := mcppkg.NewServerLoadResult(definition, release, nil, nil, true, false, false)
+			mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{refresh})
+			Expect(mcpProxy.GetMCPServer(definition.Name)).To(BeIdenticalTo(server))
+
+			info := initialize()
+			if example.want == "" {
+				Expect(info).NotTo(HaveKey("description"))
+			} else {
+				Expect(info["description"]).To(Equal(example.want))
+			}
+			Expect(definition.Description).To(Equal(example.description))
+		}
+	},
+		Entry("SSE", constant.MCPServerProtocolTypeSSE),
+		Entry("Streamable HTTP", constant.MCPServerProtocolTypeStreamableHTTP),
+	)
 
 	Describe("applyServerChanges", func() {
 		It("should count errors for failed results", func() {
@@ -527,7 +646,7 @@ var _ = Describe("MCP Load Functions", func() {
 				},
 			})
 			err := mcpProxy.AddMCPServerFromOpenAPISpec(
-				"bad-server",
+				"bad-server", "",
 				1,
 				initialSpec,
 				[]string{"keepTool", "removeTool"},

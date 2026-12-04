@@ -32,7 +32,12 @@ from apigateway.apps.rbac.constants import GatewayActionEnum, GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
 from apigateway.biz.data_plane import DataPlaneHandler
-from apigateway.biz.gateway import GatewayAppBindingHandler, GatewayHandler, GatewayRelatedAppHandler
+from apigateway.biz.gateway import (
+    GatewayAppBindingHandler,
+    GatewayHandler,
+    GatewayRelatedAppHandler,
+    sync_paas_gateway_administrators,
+)
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.release import ReleaseHandler
 from apigateway.common.constants import UserAuthTypeEnum
@@ -48,7 +53,7 @@ from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.common.tenant.validators import check_user_can_access_gateway
 from apigateway.components.bkauth import list_all_apps_of_tenant, list_available_apps_for_tenant
-from apigateway.components.bkpaas import create_paas_app, get_paas_repo_authorization, update_app_maintainers
+from apigateway.components.bkpaas import create_paas_app, get_paas_repo_authorization
 from apigateway.components.bkuser import list_tenants
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.core.constants import (
@@ -238,7 +243,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
             if not ok:
                 raise error_codes.INTERNAL.format(_("创建蓝鲸应用失败。"), replace=True)
 
-            update_app_maintainers(
+            sync_paas_gateway_administrators(
                 app_code,
                 slz.validated_data["maintainers"],
                 user_credentials=user_credentials,
@@ -364,7 +369,7 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
             GatewayRelatedAppHandler.update_related_app_codes(request.gateway, related_app_codes)
 
         if request.gateway.is_programmable:
-            update_app_maintainers(
+            sync_paas_gateway_administrators(
                 slz.instance.name,
                 GatewayMember.objects.list_gateway_administrators(slz.instance.id),
                 user_credentials=get_user_credentials_from_request(request),

@@ -69,7 +69,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -104,7 +104,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"raw-response-server",
+					"raw-response-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -131,7 +131,7 @@ var _ = Describe("MCP", func() {
 				}
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{},
@@ -175,7 +175,7 @@ var _ = Describe("MCP", func() {
 
 					// 创建 server，raw_response_enabled=false
 					err := mcpProxy.AddMCPServerFromOpenAPISpec(
-						"raw-switch-server", 1, openapiSpec,
+						"raw-switch-server", "", 1, openapiSpec,
 						[]string{"getUsers"}, nil, constant.MCPServerProtocolTypeSSE, false,
 					)
 					Expect(err).NotTo(HaveOccurred())
@@ -215,7 +215,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -274,7 +274,7 @@ var _ = Describe("MCP", func() {
 				}
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"sse-server",
+					"sse-server", "",
 					1,
 					openapiSpec,
 					[]string{},
@@ -299,7 +299,7 @@ var _ = Describe("MCP", func() {
 				}
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"streamable-http-server",
+					"streamable-http-server", "",
 					1,
 					openapiSpec,
 					[]string{},
@@ -325,7 +325,7 @@ var _ = Describe("MCP", func() {
 
 				// First create SSE server
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"switch-server",
+					"switch-server", "",
 					1,
 					openapiSpec,
 					[]string{},
@@ -344,7 +344,7 @@ var _ = Describe("MCP", func() {
 				Expect(mcpProxy.IsMCPServerExist("switch-server")).To(BeFalse())
 
 				err = mcpProxy.AddMCPServerFromOpenAPISpec(
-					"switch-server",
+					"switch-server", "",
 					2,
 					openapiSpec,
 					[]string{},
@@ -375,7 +375,7 @@ var _ = Describe("MCP", func() {
 
 				// First create Streamable HTTP server
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"switch-server-2",
+					"switch-server-2", "",
 					1,
 					openapiSpec,
 					[]string{},
@@ -394,7 +394,7 @@ var _ = Describe("MCP", func() {
 				Expect(mcpProxy.IsMCPServerExist("switch-server-2")).To(BeFalse())
 
 				err = mcpProxy.AddMCPServerFromOpenAPISpec(
-					"switch-server-2",
+					"switch-server-2", "",
 					2,
 					openapiSpec,
 					[]string{},
@@ -431,7 +431,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -471,7 +471,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers", "createUser"},
@@ -524,7 +524,7 @@ var _ = Describe("MCP", func() {
 
 				// 初始只注册一个工具
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -601,7 +601,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers", "createUser"},
@@ -660,7 +660,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -727,7 +727,7 @@ var _ = Describe("MCP", func() {
 				}
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers", "createUser"},
@@ -766,7 +766,7 @@ var _ = Describe("MCP", func() {
 				openapiSpec.Paths.Set("/users", pathItem)
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -808,7 +808,7 @@ var _ = Describe("MCP", func() {
 
 				// 初始使用原始名称
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers"},
@@ -874,7 +874,7 @@ var _ = Describe("MCP", func() {
 				}
 
 				err := mcpProxy.AddMCPServerFromOpenAPISpec(
-					"test-server",
+					"test-server", "",
 					1,
 					openapiSpec,
 					[]string{"getUsers", "createUser"},

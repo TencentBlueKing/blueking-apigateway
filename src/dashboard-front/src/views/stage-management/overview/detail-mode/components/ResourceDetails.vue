@@ -375,8 +375,8 @@ import {
 } from '@/utils/auth-config';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import ResponseParams from '@/views/resource-management/components/response-params-v2/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params-v2/Index.vue';
+import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
+import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 

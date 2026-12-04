@@ -581,7 +581,7 @@ class TestMCPServerListCreateApi:
     def test_create_with_categories(self, mocker, request_view, fake_gateway, fake_stage, fake_categories):
         """测试创建 MCPServer 时设置分类"""
         mocker.patch(
-            "apigateway.biz.validators.MCPServerHandler.get_valid_resource_names",
+            "apigateway.apis.validators.MCPServerHandler.get_valid_resource_names",
             return_value=["resource1", "resource2"],
         )
 
@@ -3900,12 +3900,10 @@ class TestGatewayMCPServerAppPermissionExportApi:
             return_value=("single", "tenant-1"),
         )
         mocker.patch(
-            "apigateway.biz.permission.permission.query_display_names_cached",
-            side_effect=lambda _tenant_id, username: [{"display_name": f"display-{username}"}],
-        )
-        mocker.patch(
-            "apigateway.biz.permission.permission.query_display_names_for_readonly",
-            side_effect=lambda _tenant_id, usernames: [f"display-{username}" for username in usernames],
+            "apigateway.biz.permission.permission.query_display_names",
+            side_effect=lambda _tenant_id, usernames: [
+                {"bk_username": username, "display_name": f"display-{username}"} for username in usernames
+            ],
         )
         G(
             MCPServerAppPermission,
@@ -3963,8 +3961,8 @@ class TestGatewayMCPServerAppPermissionExportApi:
             return_value=("single", "tenant-1"),
         )
         mocker.patch(
-            "apigateway.biz.permission.permission.query_display_names_cached",
-            side_effect=lambda _tenant_id, username: [{"display_name": f"display-{username}"}],
+            "apigateway.biz.permission.permission.query_display_names",
+            return_value=[{"bk_username": "apply-user", "display_name": "display-apply-user"}],
         )
         G(
             MCPServerAppPermission,

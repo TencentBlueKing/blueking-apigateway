@@ -108,27 +108,6 @@
         <span class="common-form-tips form-item-name-tips">
           {{ t('自动创建开源仓库，将模板代码初始化到仓库中，并将创建者设定为仓库管理员') }}
         </span>
-        <bk-alert
-          v-if="isShowRepoAuthAlert"
-          theme="error"
-          class="common-form-tips form-item-name-tips"
-        >
-          <template #title>
-            <div class="flex items-center justify-between">
-              <span>{{ t('代码仓库未授权') }}</span>
-              <span
-                class="color-#3A84FF cursor-pointer"
-                @click="handleGoToAuth"
-              >
-                {{ t('去授权') }}
-                <AgIcon
-                  name="jump"
-                  color="#3A84FF"
-                />
-              </span>
-            </div>
-          </template>
-        </bk-alert>
       </template>
 
       <BkFormItem
@@ -207,9 +186,7 @@
 <script lang="ts" setup>
 import { Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import { getEnvVars } from '@/services/source/platform/setting';
-import { checkRepoAuthorization, patchGateway } from '@/services/source/gateway/gateway';
-import AgIcon from '@/components/base/ag-icon/Index.vue';
+import { patchGateway } from '@/services/source/gateway/gateway';
 import GatewayAuthProtocol from '@/components/gateway-auth-protocol/Index.vue';
 import type { IFormMethod } from '@/types/common';
 import {
@@ -235,14 +212,6 @@ const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef
 const defaultFormData = ref(toGatewayFormData(initData));
 const formData = ref(cloneDeep(defaultFormData.value));
 const submitLoading = ref(false);
-const repositoryUrl = ref('');
-// 代码仓库授权状态：null=未检测，true=已授权，false=未授权
-const isRepoAuthorized = ref<boolean | null>(null);
-const authUrl = ref('');
-// 授权状态轮询定时器
-let authPollingTimer: ReturnType<typeof setInterval> | null = null;
-
-const isNameAvailable = ref(true);
 
 const { checkDisplayName } = useGatewayDisplayNameCheck({
   gatewayId: () => formData.value.id,
@@ -251,7 +220,7 @@ const { checkDisplayName } = useGatewayDisplayNameCheck({
 });
 
 const rules = {
-  'display_name': [
+  display_name: [
     {
       required: true,
       message: t('请输入网关展示名'),
@@ -263,7 +232,7 @@ const rules = {
       trigger: 'blur',
     },
   ],
-  'name': [
+  name: [
     {
       required: true,
       message: t('请填写网关 ID'),
@@ -290,21 +259,6 @@ const rules = {
       trigger: 'blur',
     },
   ],
-  'programmable_gateway_git_info.repository': [
-    {
-      required: true,
-      message: t('请填写代码仓库地址'),
-      trigger: 'change',
-    },
-    {
-      validator: (value: string) => {
-        const reg = /^https?:\/\/[^\s]+\.git$/;
-        return reg.test(value);
-      },
-      message: t('请输入正确的代码仓库地址，http(s)://xxx.git'),
-      trigger: 'change',
-    },
-  ],
 };
 
 const languageList = [
@@ -318,8 +272,6 @@ const languageList = [
   },
 ];
 
-const isShowRepoAuthAlert = computed(() => isRepoAuthorized.value === false);
-
 const handleCompare = (callback: (data: any) => void) => {
   callback(cloneDeep(formData.value));
 };
@@ -332,63 +284,9 @@ watch(
   },
 );
 
-// 检查代码仓库授权状态
-const checkAuthorization = async () => {
-  if (envStore.env.EDITION !== 'te' || formData.value.kind !== 1) return;
-  try {
-    const res = await checkRepoAuthorization();
-    isRepoAuthorized.value = res?.authorized ?? false;
-    authUrl.value = res?.address ?? '';
-  }
-  catch {
-    isRepoAuthorized.value = false;
-  }
-};
-
-const getUrlPrefix = async () => {
-  const res = await getEnvVars();
-  repositoryUrl.value = res.BK_PAAS_APP_REPO_URL_TMPL;
-};
-
-if (envStore.env.EDITION === 'te') {
-  getUrlPrefix();
-}
-
-// 清除授权状态轮询
-const clearAuthPolling = () => {
-  if (authPollingTimer !== null) {
-    clearInterval(authPollingTimer);
-    authPollingTimer = null;
-  }
-};
-
-// 启动授权状态轮询
-const startAuthPolling = () => {
-  clearAuthPolling();
-  authPollingTimer = setInterval(async () => {
-    await checkAuthorization();
-    // 已授权则停止轮询
-    if (isRepoAuthorized.value) {
-      clearAuthPolling();
-    }
-  }, 3000);
-};
-
-// 跳转到代码仓库授权页面
-const handleGoToAuth = () => {
-  if (authUrl.value) {
-    startAuthPolling();
-    window.open(authUrl.value);
-  }
-};
-
 const handleConfirmCreate = async () => {
   try {
     await formRef.value?.validate();
-
-    if (!isNameAvailable.value) {
-      return;
-    }
 
     const data = cloneDeep(formData.value);
     if (!data.id) {
@@ -417,16 +315,10 @@ const handleConfirmCreate = async () => {
 };
 
 const handleCancel = () => {
-  clearAuthPolling();
   formRef?.value?.clearValidate();
   formData.value = cloneDeep(defaultFormData.value);
   isShow.value = false;
 };
-
-// 未关闭弹窗就离开页面时也要停止授权状态轮询
-onBeforeUnmount(() => {
-  clearAuthPolling();
-});
 
 </script>
 

@@ -1,8 +1,8 @@
 <template>
   <div class="ai-instance-name-list">
     <div
-      v-for="instance in config.instances"
-      :key="instance.uid"
+      v-for="instance in instanceList"
+      :key="instance.key"
       class="instance-row"
     >
       <BkTag
@@ -17,21 +17,26 @@
         :title="instance.name"
       >{{ instance.name }}</span>
     </div>
-    <span v-if="!config.instances.length">--</span>
+    <span v-if="!instanceList.length">--</span>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { IAIBackendConfigFormData } from '@/views/model-services/utils/ai-backend-config.ts';
+import {
+  type IStageAIBackendConfigOutput,
+  getAIBackendInstanceDisplayList,
+} from '@/views/model-services/utils/ai-backend-config.ts';
 
 interface IProps {
-  // 来自接口的已保存配置，后端保证每个实例都有名称
-  config: IAIBackendConfigFormData
+  // 来自接口的已保存配置，后端保证正常数据至少包含一个有名称的实例
+  config?: IStageAIBackendConfigOutput | null
 }
 
-const { config } = defineProps<IProps>();
+const { config = null } = defineProps<IProps>();
 
 const { t } = useI18n();
+
+const instanceList = computed(() => getAIBackendInstanceDisplayList(config));
 </script>
 
 <style lang="scss" scoped>

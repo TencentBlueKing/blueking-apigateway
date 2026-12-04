@@ -39,18 +39,20 @@ stages:
     mcp_servers:
       - name: "context"
         title: "蓝鲸网关-Context"
-        description: "提供蓝鲸网关上所有公开网关/API详情查询工具"
+        description: "提供蓝鲸网关上所有公开网关/API/MCP Server 查询工具"
         resource_names:
           - v2_open_list_gateways
           - v2_open_list_gateway_resources
           - v2_open_retrieve_gateway_api_details
           - v2_open_list_current_app_permissions
+          - v2_open_list_mcp_server
           - v2_open_check_skill_declaration
         tool_names:
           - list_gateways
           - list_gateway_resources
           - retrieve_gateway_api_details
           - list_current_app_permissions
+          - list_mcp_server
           - check_skill_declaration
         is_public: true
         status: 1

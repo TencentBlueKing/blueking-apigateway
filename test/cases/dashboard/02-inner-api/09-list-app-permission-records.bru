@@ -14,59 +14,34 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  var results = data.data.results || data.data;
-  test("response has results", function() {
-    expect(results).to.be.an('array');
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Canceled status is visible in application list": (_context, assert, data, v) => assert(data.results.find(row => row.id === v.mainRecord).apply_status).to.equal('canceled'),
+    "Delete removes only the selected application": (_context, assert, data, v) => {
+      assert(data.results.map(row => row.id)).to.not.include(v.mainRecord);
+      assert(data.results.find(row => row.id === v.otherRecord).apply_status).to.equal('pending');
+    },
   });
 
-  if (results && results.length > 0) {
-    var item = results[0];
-    bru.setVar("app_permission_record_id", String(item.id));
-    test("field id exists", function() {
-      expect(item).to.have.property('id');
-    });
-    test("field bk_app_code exists", function() {
-      expect(item).to.have.property('bk_app_code');
-    });
-    test("field applied_by exists", function() {
-      expect(item).to.have.property('applied_by');
-    });
-    test("field applied_time exists", function() {
-      expect(item).to.have.property('applied_time');
-    });
-    test("field handled_by exists", function() {
-      expect(item).to.have.property('handled_by');
-    });
-    test("field handled_time exists", function() {
-      expect(item).to.have.property('handled_time');
-    });
-    test("field apply_status exists", function() {
-      expect(item).to.have.property('apply_status');
-    });
-    test("field apply_status_display exists", function() {
-      expect(item).to.have.property('apply_status_display');
-    });
-    test("field grant_dimension exists", function() {
-      expect(item).to.have.property('grant_dimension');
-    });
-    test("field comment exists", function() {
-      expect(item).to.have.property('comment');
-    });
-    test("field reason exists", function() {
-      expect(item).to.have.property('reason');
-    });
-    test("field expire_days exists", function() {
-      expect(item).to.have.property('expire_days');
-    });
-    test("field gateway_name exists", function() {
-      expect(item).to.have.property('gateway_name');
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.include.all.keys('count', 'results');
+      expect(data.results).to.be.an('array');
+      for (const item of data.results) {
+        expect(item).to.include.all.keys(
+          'id', 'bk_app_code', 'applied_by', 'applied_time', 'handled_by', 'handled_time',
+          'apply_status', 'apply_status_display', 'grant_dimension', 'comment', 'reason',
+          'expire_days', 'gateway_name'
+        );
+      }
     });
   }
 }

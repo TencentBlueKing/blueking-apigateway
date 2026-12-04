@@ -1,0 +1,7 @@
+script:pre-request {
+  if (!bru.getVar('e2e_environment_checked')) {
+    const flow = require('./dashboard/03-v2-native/chain.js');
+    flow.checkEnvironment(bru);
+    bru.setVar('e2e_environment_checked', true);
+  }
+}

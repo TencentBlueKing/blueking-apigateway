@@ -22,6 +22,7 @@ from typing import Any, Dict, List
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from apigateway.apis.validators import BKAppCodeValidator, MCPServerValidator
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
@@ -38,9 +39,8 @@ from apigateway.apps.mcp_server.models import (
     MCPServerAppPermissionApply,
     MCPServerCategory,
 )
-from apigateway.biz.mcp_server import MCPServerPromptHandler
+from apigateway.biz.mcp_server import MCPServerCategoryHandler, MCPServerHandler, MCPServerPromptHandler
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, MCPServerHandler, MCPServerValidator
 from apigateway.common.constants import LanguageCodeEnum
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
@@ -353,8 +353,7 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
 
         # 设置分类
         if category_ids:
-            categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-            instance.categories.set(categories)
+            MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 保存 prompts
         if prompts:
@@ -596,12 +595,7 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         instance.save()
 
         # 更新分类
-        if category_ids is not None:
-            if category_ids:
-                categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-                instance.categories.set(categories)
-            else:
-                instance.categories.clear()
+        MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 如果传入了 prompts，则更新
         if prompts is not None:
@@ -1075,42 +1069,6 @@ class GatewayMCPServerAppPermissionListOutputSLZ(serializers.Serializer):
         return _(MCPServerAppPermissionGrantTypeEnum.get_choice_label(obj.grant_type))
 
 
-class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
-    """网关下 MCPServer 应用权限导出输出序列化器"""
-
-    class Meta:
-        ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
-
-    def _convert_gateway_user_to_display_name(self, username: str) -> str:
-        if not username:
-            return ""
-
-        display_names = ResourcePermissionHandler.convert_gateway_maintainers_to_display_names(
-            self.context.get("gateway_tenant_mode"),
-            self.context.get("gateway_tenant_id"),
-            [username],
-        )
-        return display_names[0] if display_names else username
-
-    def get_applied_by(self, obj):
-        apply_record = self._get_apply_record(obj)
-        if apply_record:
-            # 申请审批的申请人属于应用租户，需按 bk_app_code 查询展示名
-            return ResourcePermissionHandler.convert_applied_by_to_display_name(
-                obj.bk_app_code,
-                apply_record.applied_by,
-                "",
-                "",
-                force_convert=True,
-            )
-
-        # 主动授权没有申请单，这里展示的是网关侧操作人
-        return self._convert_gateway_user_to_display_name(obj.updated_by or obj.created_by or "")
-
-    def get_handled_by(self, obj):
-        return self._convert_gateway_user_to_display_name(super().get_handled_by(obj))
-
-
 class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionListInputSLZ):
     """网关下 MCPServer 应用权限导出输入序列化器"""
 
@@ -1133,3 +1091,25 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
         if data["export_type"] == ExportTypeEnum.SELECTED.value and not data.get("selected_ids"):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
         return data
+
+
+class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
+    """网关下 MCPServer 应用权限导出输出序列化器"""
+
+    class Meta:
+        ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
+
+    def get_applied_by(self, obj):
+        values = self.context.get("permission_display_names", {}).get(obj.id)
+        if values is not None:
+            return values["applied_by"]
+        apply_record = self._get_apply_record(obj)
+        if apply_record:
+            return apply_record.applied_by
+        return obj.updated_by or obj.created_by or ""
+
+    def get_handled_by(self, obj):
+        values = self.context.get("permission_display_names", {}).get(obj.id)
+        if values is not None:
+            return values["handled_by"][0] if values["handled_by"] else ""
+        return super().get_handled_by(obj)

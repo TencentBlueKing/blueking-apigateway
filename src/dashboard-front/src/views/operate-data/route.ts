@@ -29,6 +29,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'AccessLog',
       topMenu: 'home',
       permission: 'runtime',
+      featureFlags: ['ENABLE_RUN_DATA'],
     },
   },
   {
@@ -40,6 +41,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'Dashboard',
       topMenu: 'home',
       permission: 'runtime',
+      featureFlags: ['ENABLE_RUN_DATA', 'ENABLE_RUN_DATA_METRICS'],
     },
   },
   {
@@ -51,6 +53,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'Report',
       topMenu: 'home',
       permission: 'runtime',
+      featureFlags: ['ENABLE_RUN_DATA', 'ENABLE_RUN_DATA_METRICS'],
     },
   },
 ];

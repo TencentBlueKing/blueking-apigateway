@@ -218,16 +218,20 @@ def test_update_gateway_member_role_refreshes_expiry(fake_gateway):
     assert updated_member.expires > before + timedelta(days=364)
 
 
-def test_update_gateway_member_role_rejects_last_administrator(fake_gateway):
+def test_update_gateway_member_role_persists_last_administrator_demotion(fake_gateway):
     member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
 
-    with pytest.raises(APIError):
-        GatewayMember.objects.update_gateway_member_role(
-            fake_gateway.id,
-            member.id,
-            GatewayRoleEnum.OPERATOR,
-            "operator-user",
-        )
+    updated_member, previous_role, changed = GatewayMember.objects.update_gateway_member_role(
+        fake_gateway.id,
+        member.id,
+        GatewayRoleEnum.OPERATOR,
+        "operator-user",
+    )
+
+    assert changed
+    assert previous_role == GatewayRoleEnum.ADMINISTRATOR.value
+    updated_member.refresh_from_db()
+    assert updated_member.role == GatewayRoleEnum.OPERATOR.value
 
 
 def test_delete_gateway_member(fake_gateway):
@@ -244,11 +248,13 @@ def test_delete_gateway_member(fake_gateway):
     assert not GatewayMember.objects.filter(id=operator.id).exists()
 
 
-def test_delete_gateway_member_rejects_last_administrator(fake_gateway):
+def test_delete_gateway_member_persists_last_administrator_deletion(fake_gateway):
     member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
 
-    with pytest.raises(APIError):
-        GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
+    deleted_member = GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
+
+    assert deleted_member.id == member.id
+    assert not GatewayMember.objects.filter(id=member.id).exists()
 
 
 def test_delete_gateway_member_rejects_member_from_another_gateway(fake_gateway):
@@ -260,7 +266,7 @@ def test_delete_gateway_member_rejects_member_from_another_gateway(fake_gateway)
         role=GatewayRoleEnum.OPERATOR.value,
     )
 
-    with pytest.raises(APIError):
+    with pytest.raises(GatewayMember.DoesNotExist):
         GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
 
 
@@ -283,13 +289,13 @@ def test_delete_gateway_members_by_usernames_deletes_matches_and_skips_missing(f
     assert not GatewayMember.objects.filter(id=operator.id).exists()
 
 
-def test_delete_gateway_members_by_usernames_rejects_deleting_all_administrators(fake_gateway):
+def test_delete_gateway_members_by_usernames_persists_deleting_all_administrators(fake_gateway):
     GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
 
-    with pytest.raises(APIError):
-        GatewayMember.objects.delete_gateway_members_by_usernames(
-            fake_gateway.id,
-            ["admin", "second-admin"],
-        )
+    deleted = GatewayMember.objects.delete_gateway_members_by_usernames(
+        fake_gateway.id,
+        ["admin", "second-admin"],
+    )
 
-    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin", "second-admin"]
+    assert [member.username for member in deleted] == ["admin", "second-admin"]
+    assert not GatewayMember.objects.filter(gateway=fake_gateway).exists()

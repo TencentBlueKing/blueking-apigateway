@@ -1,0 +1,24 @@
+spec_version: 2
+
+release:
+  version: 1.0.0
+  title: "Configured plugin E2E"
+  comment: ""
+
+apigateway:
+  description: "E2E fixtures for configurable gateway plugins"
+  is_public: false
+  maintainers:
+    - admin
+
+stages:
+  - name: prod
+    description: "Configured plugin E2E"
+    backends:
+      - name: default
+        config:
+          timeout: 10
+          loadbalance: roundrobin
+          hosts:
+            - host: "http://httpbin"
+              weight: 100

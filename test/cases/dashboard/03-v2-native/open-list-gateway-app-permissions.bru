@@ -1,0 +1,32 @@
+meta {
+  name: open-list-gateway-app-permissions
+  type: http
+  seq: 49
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/gateways/-/permissions/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ITSM resource grant outcome": ({ key, granted }, assert, data, v) => {
+      const names = v.itsm[key].resourceNames;
+      assert(names, 'ticket resource names').to.not.be.empty;
+      assert(data.results.filter(row => names.includes(row.resource_name)).map(row => row.resource_name)).to.have.members(granted ? names : []);
+    },
+    "Platform-selected permission matches app-facing query": (_context, assert, data, v) => assert(data).to.eql(v.selectedPermission),
+  });
+}

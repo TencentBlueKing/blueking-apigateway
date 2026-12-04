@@ -29,7 +29,7 @@ from django.http import Http404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, serializers, status
+from rest_framework import generics, status
 
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -394,7 +394,7 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         tags=["WebAPI.Permission"],
     ),
 )
-class AppPermissionDeleteApi(AppPermissionQuerySetMixin, generics.DestroyAPIView):
+class AppPermissionDeleteApi(generics.DestroyAPIView):
     gateway_action = GatewayActionEnum.APPROVE_GATEWAY_PERMISSION.value
     schema_delete_request_body = True
 
@@ -403,58 +403,12 @@ class AppPermissionDeleteApi(AppPermissionQuerySetMixin, generics.DestroyAPIView
         slz.is_valid(raise_exception=True)
 
         data = slz.validated_data
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-
-        resource_query_set = (
-            self.get_resource_queryset().filter(id__in=resource_dimension_ids) if resource_dimension_ids else None
+        ResourcePermissionHandler.revoke_permissions_by_ids(
+            gateway=request.gateway,
+            resource_dimension_ids=data.get("resource_dimension_ids", []),
+            gateway_dimension_ids=data.get("gateway_dimension_ids", []),
+            username=request.user.username,
         )
-        gateway_query_set = (
-            self.get_gateway_queryset().filter(id__in=gateway_dimension_ids) if gateway_dimension_ids else None
-        )
-
-        resource_permissions = list(resource_query_set) if resource_query_set is not None else []
-        gateway_permissions = list(gateway_query_set) if gateway_query_set is not None else []
-
-        if not resource_permissions and not gateway_permissions:
-            raise serializers.ValidationError(_("权限不存在。"))
-
-        if resource_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(resource_query_set)
-        if gateway_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(gateway_query_set)
-
-        if resource_permissions:
-            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in resource_permissions]
-            resource_query_set.delete()
-
-            for instance_id, instance_name, data_before in audit_data:
-                Auditor.record_permission_op_success(
-                    op_type=OpTypeEnum.DELETE,
-                    username=request.user.username,
-                    gateway_id=request.gateway.id,
-                    instance_id=instance_id,
-                    instance_name=instance_name,
-                    data_before=data_before,
-                    data_after={},
-                    comment="授权维度：资源",
-                )
-
-        if gateway_permissions:
-            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in gateway_permissions]
-            gateway_query_set.delete()
-
-            for instance_id, instance_name, data_before in audit_data:
-                Auditor.record_permission_op_success(
-                    op_type=OpTypeEnum.DELETE,
-                    username=request.user.username,
-                    gateway_id=request.gateway.id,
-                    instance_id=instance_id,
-                    instance_name=instance_name,
-                    data_before=data_before,
-                    data_after={},
-                    comment="授权维度：网关",
-                )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 

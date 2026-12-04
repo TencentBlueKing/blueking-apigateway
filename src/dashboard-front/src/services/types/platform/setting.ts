@@ -13,6 +13,7 @@ export interface IFeatureFlagsOutput {
   ENABLE_BK_NOTICE: boolean
   ENABLE_DISPLAY_NAME_RENDER: boolean
   ENABLE_GATEWAY_OPERATION_STATUS: boolean
+  ENABLE_GATEWAY_SDK: boolean
   ENABLE_HEALTH_CHECK: boolean
   ENABLE_MCP_SERVER_PROMPT: boolean
   ENABLE_MONITOR: boolean
@@ -54,6 +55,7 @@ export interface IEnvVarsOutput {
   BK_USER_WEB_API_URL: string
   CREATE_CHAT_API: string
   EDITION: string
+  USE_BK_USER_WEB: boolean
   SEND_CHAT_API: string
   BK_USER_PERSONAL_CENTER_LINK: string
   CLI: {

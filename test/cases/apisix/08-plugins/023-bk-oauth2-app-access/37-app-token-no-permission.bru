@@ -16,10 +16,7 @@ headers {
 
 script:pre-request {
   if (!bru.getEnvVar("oauth2_app_no_permission_token")) {
-    if (String(bru.getEnvVar("oauth2_app_tokens_required")) === "true") {
-      throw new Error("oauth2_app_no_permission_token is required");
-    }
-    bru.runner.skipRequest();
+    throw new Error("oauth2_app_no_permission_token is required");
   }
 }
 

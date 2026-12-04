@@ -1,0 +1,39 @@
+meta {
+  name: inner-monitor-alarm-callback
+  type: http
+  seq: 37
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/monitor/alarm-types/{{alarm_type}}/callback/
+  body: json
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Monitoring callback queues an isolated application alarm": (_context, assert, data, v, env, res) => {
+      assert(v.alarmIds.every(id => id.length <= 32)).to.equal(true);
+      assert(res.getBody()).to.eql({
+        code: 0,
+        result: true,
+        message: 'OK',
+        data: null
+      });
+    },
+  });
+}

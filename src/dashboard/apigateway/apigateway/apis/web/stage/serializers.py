@@ -22,9 +22,13 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
 from rest_framework.validators import UniqueTogetherValidator
 
+from apigateway.apis.validators import (
+    MaxCountPerGatewayValidator,
+    SchemeHostInputValidator,
+    StageVarsValidator,
+)
 from apigateway.apis.web.ai_backend import (
     AIBackendWebConfigAdapter,
     AIBackendWebInputSLZ,
@@ -32,11 +36,6 @@ from apigateway.apis.web.ai_backend import (
 )
 from apigateway.apis.web.constants import BACKEND_CONFIG_SCHEME_MAP
 from apigateway.apis.web.serializers import BaseBackendConfigSLZ
-from apigateway.biz.validators import (
-    MaxCountPerGatewayValidator,
-    SchemeHostInputValidator,
-    StageVarsValidator,
-)
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
@@ -160,8 +159,8 @@ class StageOutputSLZ(serializers.ModelSerializer):
         try:
             # FIXME: 这里需要注意环境变量校验：每次都会去变量所有的资源，比较损耗性能
             publish_validator()
-        except (ValidationError, ReleaseValidationError) as err:
-            validate_err_message = err.detail[0] if isinstance(err, ValidationError) else str(err)
+        except ReleaseValidationError as err:
+            validate_err_message = str(err)
 
         return validate_err_message
 

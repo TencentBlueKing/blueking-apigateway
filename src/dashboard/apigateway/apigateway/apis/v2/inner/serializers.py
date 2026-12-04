@@ -31,6 +31,7 @@ from apigateway.apis.v2.validators import (
     validate_comma_separated_names,
     validate_output_fields,
 )
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     OFFICIAL_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
@@ -50,7 +51,6 @@ from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, GatewayStatusEnum, convert_gateway_kind_to_name
@@ -758,20 +758,13 @@ class MCPServerAppPermissionRecordBaseSLZ(serializers.Serializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_handled_by(self, obj):
         """获取处理人 display_name"""
-        return ResourcePermissionHandler.convert_gateway_maintainers_to_display_names(
-            obj.get("tenant_mode", ""),
-            obj.get("tenant_id", ""),
-            obj.get("handled_by") or [],
-        )
+        values = self.context.get("permission_display_names", {}).get(obj["id"], {})
+        return values.get("handled_by", obj.get("handled_by") or [])
 
     def get_applied_by(self, obj):
         """获取申请人 display_name"""
-        return ResourcePermissionHandler.convert_applied_by_to_display_name(
-            obj.get("bk_app_code", ""),
-            obj.get("applied_by", ""),
-            obj.get("tenant_mode", ""),
-            obj.get("tenant_id", ""),
-        )
+        values = self.context.get("permission_display_names", {}).get(obj["id"], {})
+        return values.get("applied_by", obj.get("applied_by", ""))
 
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.MCPServerAppPermissionRecordBaseSLZ"
