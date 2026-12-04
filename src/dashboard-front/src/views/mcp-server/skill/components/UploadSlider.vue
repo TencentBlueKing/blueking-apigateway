@@ -210,13 +210,15 @@
 
         <BkFormItem
           property="version"
-          required
+          :required="!isEditing || hasFile"
         >
           <template #label>
             {{ t('发布版本') }}（{{ t('线上版本') }}：{{ currentVersion || '--' }}）
           </template>
+          <!-- 更新态未选文件时只改基本信息（无版本字段），版本号不允许输入 -->
           <BkInput
             v-model="formData.version"
+            :disabled="isEditing && !hasFile"
             :placeholder="t('请输入发布版本号')"
           />
           <div
@@ -229,7 +231,7 @@
             v-else-if="isEditing && !hasFile"
             class="skill-form-help"
           >
-            {{ t('未选择文件时仅更新基本信息，版本号不会生效') }}
+            {{ t('未选择 Skill 文件时仅更新基本信息，版本号不可修改') }}
           </div>
         </BkFormItem>
 
@@ -459,7 +461,7 @@ const formRules = computed(() => ({
     {
       // required: true 用于覆盖 BkFormItem 内置的「不能为空」提示
       required: true,
-      // 发布版本默认必填；更新态未选文件时版本号可编辑但不提交，不参与校验（避免阻断只改基本信息）
+      // 发布版本默认必填；更新态未选文件时版本号不可编辑也不提交，不参与校验（避免阻断只改基本信息）
       validator: (value: string) => !!value?.trim() || (isEditing.value && !hasFile.value),
       message: t('请输入发布版本号'),
       trigger: 'blur',
@@ -602,7 +604,7 @@ const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
       display_name_en: skill.display_name_en || '',
       description: skill.description || '',
       tags: [...(skill.tags || [])],
-      // 没选文件时版本号可编辑但不参与提交，默认回显线上版本
+      // 没选文件时版本号输入框禁用（PUT 不含版本字段），这里只用于回显线上版本
       version,
     };
     loadVersions(skill.skill_id);

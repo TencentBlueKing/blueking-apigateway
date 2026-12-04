@@ -51,7 +51,7 @@
 import { t } from '@/locales';
 import type { IMCPAIConfig } from '@/types/mcp-server';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 
 interface IProps {
@@ -92,20 +92,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return hljs.highlightAuto(str).value;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 watch(currentTab, (newTab) => {

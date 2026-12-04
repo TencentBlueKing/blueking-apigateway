@@ -109,10 +109,13 @@
             v-if="isMarkdownFile && fileMode === 'preview'"
             :markdown-html="currentFileHtml"
           />
-          <pre
+          <AgCodeBlock
             v-else
-            class="source"
-          >{{ currentFileContent }}</pre>
+            :code="currentFileContent"
+            :language="sourceLanguage"
+            theme="light"
+            :show-copy="false"
+          />
         </div>
       </div>
     </template>
@@ -123,6 +126,7 @@
 import type { IMarketSkillView } from '@/types/skill';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { copy } from '@/utils/copy';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 
 interface IProps {
@@ -226,6 +230,20 @@ const currentFileHtml = computed(() => {
     ? currentFileContent.value.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '')
     : currentFileContent.value;
   return renderMarkdown(body).html;
+});
+
+// 源码视图按扩展名做语法高亮，未命中的文件由代码块组件按纯文本展示
+const SOURCE_LANGUAGES: Record<string, string> = {
+  md: 'markdown',
+  markdown: 'markdown',
+  yaml: 'yaml',
+  yml: 'yaml',
+  json: 'json',
+};
+
+const sourceLanguage = computed(() => {
+  const ext = selectedPath.value.split('.').pop()?.toLowerCase() || '';
+  return SOURCE_LANGUAGES[ext] || '';
 });
 
 const toggleDir = (path: string) => {
@@ -364,18 +382,6 @@ watch(() => skill?.skillId, () => {
     min-height: 0;
     padding: 20px 32px;
     overflow: auto;
-  }
-
-  .source {
-    padding: 16px;
-    margin: 0;
-    font-size: 12px;
-    line-height: 20px;
-    color: $color-text-primary;
-    word-break: break-all;
-    white-space: pre-wrap;
-    background: $color-bg-block;
-    border-radius: 2px;
   }
 }
 </style>

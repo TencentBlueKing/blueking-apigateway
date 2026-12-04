@@ -54,14 +54,13 @@
 
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import { copy } from '@/utils';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import { docTabKey } from '../utils/doc-context';
 import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
 import { useEnv } from '@/stores';
-import 'highlight.js/styles/github.css';
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -99,20 +98,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const initMarkdownHtml = (content: string) => {

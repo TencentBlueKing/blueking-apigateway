@@ -784,7 +784,7 @@ import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts
 import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import ProgramProcess from '@/images/program-process.png';
 import EditMember from './components/EditMember.vue';
 import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
@@ -1036,20 +1036,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const showGuide = async () => {

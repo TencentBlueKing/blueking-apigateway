@@ -25,13 +25,13 @@
                   {{ t('推荐') }}
                 </BkTag>
               </div>
-              <CodeBlock :code="installNpmCode" />
+              <AgCodeBlock :code="installNpmCode" />
             </div>
             <div class="install-column">
               <div class="install-column-header">
                 <span class="install-column-title">{{ t('从源码安装') }}</span>
               </div>
-              <CodeBlock :code="installSourceCode" />
+              <AgCodeBlock :code="installSourceCode" />
             </div>
           </div>
         </div>
@@ -48,7 +48,7 @@
           <div class="step-desc">
             {{ t('初始化 default 上下文，配置蓝鲸网关 URL 模板') }}
           </div>
-          <CodeBlock :code="initContextCode" />
+          <AgCodeBlock :code="initContextCode" />
         </div>
       </div>
 
@@ -73,7 +73,7 @@
               <div class="step-desc">
                 {{ t('初始化 default 上下文，配置蓝鲸网关 URL 模板') }}
               </div>
-              <CodeBlock :code="authAppUserCode" />
+              <AgCodeBlock :code="authAppUserCode" />
             </BkTabPanel>
             <BkTabPanel
               name="accesstoken"
@@ -82,7 +82,7 @@
               <div class="step-desc">
                 {{ t('仅使用访问令牌进行认证。') }}
               </div>
-              <CodeBlock :code="authAccessTokenCode" />
+              <AgCodeBlock :code="authAccessTokenCode" />
             </BkTabPanel>
           </BkTab>
         </div>
@@ -99,7 +99,7 @@
           <div class="step-desc">
             {{ t('使用原始 API 命令调用任意网关 API，支持路径参数、查询参数和请求体。') }}
           </div>
-          <CodeBlock :code="apiCallCode" />
+          <AgCodeBlock :code="apiCallCode" />
         </div>
       </div>
 
@@ -114,7 +114,7 @@
           <div class="step-desc">
             {{ t('使用带命名参数的高层命令，更直观地调用 API。') }}
           </div>
-          <CodeBlock :code="systemCommandCode" />
+          <AgCodeBlock :code="systemCommandCode" />
         </div>
       </div>
     </div>
@@ -122,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import CodeBlock from './CodeBlock.vue';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
 import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
 
 const { t } = useI18n();
