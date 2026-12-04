@@ -25,6 +25,8 @@ import { DEFAULT_AUTH_CONFIG } from '@/utils/auth-config';
 
 const {
   backMock,
+  createResourcesMock,
+  updateResourcesMock,
   getResourceDetailMock,
   popInfoBoxMock,
   pushMock,
@@ -32,6 +34,8 @@ const {
   triggerAsyncServiceInit,
 } = vi.hoisted(() => ({
   backMock: vi.fn(),
+  createResourcesMock: vi.fn(),
+  updateResourcesMock: vi.fn(),
   getResourceDetailMock: vi.fn(),
   popInfoBoxMock: vi.fn(),
   pushMock: vi.fn(),
@@ -75,9 +79,9 @@ vi.mock('@/hooks/use-pop-info-box', () => ({
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({
-  createResources: vi.fn(),
+  createResources: createResourcesMock,
   getResourceDetail: getResourceDetailMock,
-  updateResources: vi.fn(),
+  updateResources: updateResourcesMock,
 }));
 
 interface IStubResourceDetail {
@@ -191,10 +195,16 @@ vi.mock('../components/Standard.vue', () => ({
       );
 
       expose({
-        baseInfoRef: proxyRefs({ formData: baseFormData }),
+        baseInfoRef: proxyRefs({ formData: baseFormData,
+          validate: async () => {
+          } }),
         authConfigRef: proxyRefs({ formData: authFormData }),
-        frontConfigRef: proxyRefs({ frontConfigData }),
-        backConfigRef: proxyRefs({ backConfigData }),
+        frontConfigRef: proxyRefs({ frontConfigData,
+          validate: async () => {
+          } }),
+        backConfigRef: proxyRefs({ backConfigData,
+          validate: async () => {
+          } }),
       });
 
       return () => h('div', { class: 'standard-stub' });
@@ -272,6 +282,8 @@ const clickCancelButton = async (wrapper: ReturnType<typeof mount>) => {
 describe('views/resource-management/settings/edit 未保存离开确认', () => {
   beforeEach(() => {
     backMock.mockReset();
+    createResourcesMock.mockReset();
+    updateResourcesMock.mockReset();
     pushMock.mockReset();
     popInfoBoxMock.mockReset();
     getResourceDetailMock.mockReset();
@@ -282,6 +294,27 @@ describe('views/resource-management/settings/edit 未保存离开确认', () => 
       resourceId: undefined,
     };
     routeState.query = {};
+  });
+
+  it.each(['ResourceCreate', 'ResourceEdit', 'ResourceClone'])('提交 %s 时保留已有协议版本，新建使用后端默认版本', async (mode) => {
+    routeState.name = mode;
+    if (mode !== 'ResourceCreate') {
+      routeState.params.resourceId = '101';
+      getResourceDetailMock.mockResolvedValueOnce({ ...MOCK_DETAIL,
+        schema: { version: '3.1.0' } });
+    }
+    const wrapper = await mountEditPage();
+    await wrapper.findAll('button').find(button => button.text().trim() === '提交')!.trigger('click');
+    await flushPromises();
+    const request = mode === 'ResourceEdit' ? updateResourcesMock.mock.calls[0]?.[2] : createResourcesMock.mock.calls[0]?.[1];
+    expect(request).toBeDefined();
+    if (mode === 'ResourceCreate') {
+      expect(request.openapi_schema).not.toHaveProperty('version');
+    }
+    else {
+      expect(request.openapi_schema.version).toBe('3.1.0');
+    }
+    wrapper.unmount();
   });
 
   it('新建模式：未修改直接取消不弹窗直接返回；修改认证方式后取消弹出确认框并响应取消/离开', async () => {

@@ -3066,5 +3066,8 @@
   "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内": "Only letters, digits, spaces and -_() are allowed, starting with a letter or digit, up to 64 characters",
   "代码仓库授权状态检测失败": "Failed to check repo authorization status",
   "重新检测": "Recheck",
-  "获取代码仓库授权地址失败，请稍后重试": "Failed to get repo authorization URL, please try again later"
+  "获取代码仓库授权地址失败，请稍后重试": "Failed to get repo authorization URL, please try again later",
+  "复杂 Schema 保留原始定义，请通过 JSON 编辑；选择基础类型会替换原定义。": "Complex schemas retain their original definitions. Edit them as JSON; selecting a basic type replaces the definition.",
+  "Schema 结构或类型无效，请使用标准 JSON Schema 类型。": "Invalid schema structure or type. Use standard JSON Schema types.",
+  "请求片段不支持引用 Schema，请先展开引用。": "Request fragments do not support schema references. Resolve references first."
 }

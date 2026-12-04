@@ -86,7 +86,7 @@
               </div>
             </td>
 
-            <!-- 参数类型：仅允许 string、number、boolean。 -->
+            <!-- 参数类型：支持四种基础类型，复杂 Schema 保留原文。 -->
             <td
               class="type-column"
               :class="{ 'control-cell': !readonly }"
@@ -96,7 +96,7 @@
                 class="type-tag"
                 :class="`type-tag--${row.type}`"
               >
-                {{ row.type }}
+                {{ schemaFieldTypeLabel(row) }}
               </span>
               <BkSelect
                 v-else
@@ -104,6 +104,11 @@
                 :model-value="row.type"
                 @update:model-value="handleTypeChange(row, $event)"
               >
+                <BkOption
+                  v-if="row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(row)"
+                />
                 <BkOption
                   v-for="type in SCALAR_PARAMETER_TYPES"
                   :id="type"
@@ -153,7 +158,9 @@
                 v-else
                 :model-value="getEditableDefault(row)"
                 :placeholder="t('默认值')"
-                :type="row.type === 'number' ? 'number' : 'text'"
+                :disabled="row.type === 'schema'"
+                :precision="row.type === 'integer' ? 0 : undefined"
+                :type="['number', 'integer'].includes(row.type) ? 'number' : 'text'"
                 @update:model-value="handleDefaultChange(row, $event)"
               />
             </td>
@@ -183,6 +190,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="row.type !== 'schema'"
                   v-model:description="row.description"
                   v-model:schema="row.options"
                   :field-name="`${location}.${row.name || '--'}`"
@@ -234,6 +242,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from './FieldSettingsPopover.vue';
 import { createRequestParameter } from '../utils';
 import {
@@ -301,7 +310,7 @@ const handleDefaultChange = (
     return;
   }
 
-  row.options.default = row.type === 'number' ? Number(value) : value;
+  row.options.default = ['number', 'integer'].includes(row.type) ? Number(value) : value;
 };
 
 /** 切换基础参数类型，同时清空旧类型遗留的 Schema 配置。 */
@@ -309,10 +318,13 @@ const handleTypeChange = (
   row: IRequestParameterRow,
   value: unknown,
 ) => {
-  if (!SCALAR_PARAMETER_TYPES.includes(value as ScalarParameterType)) {
+  if (!(SCALAR_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
+  if (row.type === value) {
+    return;
+  }
   row.type = value as ScalarParameterType;
   row.options = {};
 };

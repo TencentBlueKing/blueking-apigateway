@@ -114,7 +114,7 @@
                 class="type-tag"
                 :class="'type-tag--' + item.row.type"
               >
-                {{ item.row.type }}
+                {{ schemaFieldTypeLabel(item.row) }}
               </span>
               <BkSelect
                 v-else
@@ -122,6 +122,11 @@
                 :model-value="item.row.type"
                 @update:model-value="handleTypeChange(item.row, $event)"
               >
+                <BkOption
+                  v-if="item.row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(item.row)"
+                />
                 <BkOption
                   v-for="type in BODY_PARAMETER_TYPES"
                   :id="type"
@@ -158,6 +163,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="item.row.type !== 'schema'"
                   v-model:description="item.row.description"
                   v-model:schema="item.row.options"
                   :field-name="item.path"
@@ -211,6 +217,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from '../../request-params/components/FieldSettingsPopover.vue';
 import {
   createResponseField,
@@ -264,7 +271,9 @@ const getTypeInitial = (type: BodyParameterType) => {
   const initials: Record<BodyParameterType, string> = {
     array: '[]',
     boolean: 'B',
+    integer: 'I',
     number: '#',
+    schema: '?',
     object: '{}',
     string: 'S',
   };
@@ -277,12 +286,15 @@ const handleTypeChange = (
   row: IResponseFieldRow,
   value: unknown,
 ) => {
-  if (!BODY_PARAMETER_TYPES.includes(value as BodyParameterType)) {
+  if (!(BODY_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
   const nextType = value as BodyParameterType;
   const previousType = row.type;
+  if (previousType === nextType) {
+    return;
+  }
   resetResponseFieldForType(row, nextType);
 
   if (

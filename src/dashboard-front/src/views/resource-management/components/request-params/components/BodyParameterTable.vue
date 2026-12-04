@@ -113,7 +113,7 @@
                 class="type-tag"
                 :class="`type-tag--${item.row.type}`"
               >
-                {{ item.row.type }}
+                {{ schemaFieldTypeLabel(item.row) }}
               </span>
               <BkSelect
                 v-else
@@ -121,6 +121,11 @@
                 :model-value="item.row.type"
                 @update:model-value="handleTypeChange(item.row, $event)"
               >
+                <BkOption
+                  v-if="item.row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(item.row)"
+                />
                 <BkOption
                   v-for="type in BODY_PARAMETER_TYPES"
                   :id="type"
@@ -151,7 +156,7 @@
             <td
               class="default-column"
               :class="{
-                'control-cell': !readonly && !['array', 'object'].includes(item.row.type),
+                'control-cell': !readonly && !['array', 'object', 'schema'].includes(item.row.type),
               }"
             >
               <span
@@ -161,7 +166,7 @@
                 {{ formatValue(item.row.options.default) }}
               </span>
               <span
-                v-else-if="item.row.type === 'array' || item.row.type === 'object'"
+                v-else-if="['array', 'object', 'schema'].includes(item.row.type)"
                 class="disabled-value"
               >
                 --
@@ -178,7 +183,8 @@
                 v-else
                 :model-value="getEditableDefault(item.row)"
                 :placeholder="t('默认值')"
-                :type="item.row.type === 'number' ? 'number' : 'text'"
+                :precision="item.row.type === 'integer' ? 0 : undefined"
+                :type="['number', 'integer'].includes(item.row.type) ? 'number' : 'text'"
                 @update:model-value="handleDefaultChange(item.row, $event)"
               />
             </td>
@@ -208,6 +214,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="item.row.type !== 'schema'"
                   v-model:description="item.row.description"
                   v-model:schema="item.row.options"
                   :field-name="item.path"
@@ -261,6 +268,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from './FieldSettingsPopover.vue';
 import {
   createRequestField,
@@ -341,7 +349,9 @@ const getTypeInitial = (type: BodyParameterType) => {
   const initials: Record<BodyParameterType, string> = {
     array: '[]',
     boolean: 'B',
+    integer: 'I',
     number: '#',
+    schema: '?',
     object: '{}',
     string: 'S',
   };
@@ -377,7 +387,7 @@ const handleDefaultChange = (
     return;
   }
 
-  row.options.default = row.type === 'number' ? Number(value) : value;
+  row.options.default = ['number', 'integer'].includes(row.type) ? Number(value) : value;
 };
 
 /** 切换字段类型，并同步清理不兼容的子节点和 Schema 配置。 */
@@ -385,10 +395,13 @@ const handleTypeChange = (
   row: IRequestFieldRow,
   value: unknown,
 ) => {
-  if (!BODY_PARAMETER_TYPES.includes(value as BodyParameterType)) {
+  if (!(BODY_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
+  if (row.type === value) {
+    return;
+  }
   resetFieldForType(row, value as BodyParameterType);
 };
 

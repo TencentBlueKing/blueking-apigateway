@@ -24,6 +24,7 @@ import {
   getSchemaType,
   isRecord,
   normalizeSchema,
+  preservedFieldSchema,
 } from '../schema-fields';
 
 import {
@@ -46,6 +47,9 @@ const SCHEMA_HINT_KEYS = [
   'items',
   'oneOf',
   'properties',
+  'not',
+  'prefixItems',
+  'additionalProperties',
   'type',
 ];
 
@@ -116,6 +120,7 @@ export const createResponseField = (
     id: uniqueId('response-field-'),
     name,
     options: {},
+    required: false,
     type,
   };
 };
@@ -147,22 +152,24 @@ export const schemaToResponseField = (
   const schema = typeof schemaValue === 'boolean'
     ? {}
     : normalizeSchema(schemaValue);
-  const type = getSchemaType(schema);
+  const type = typeof schemaValue === 'boolean' ? 'schema' : getSchemaType(schema);
   const row: IResponseFieldRow = {
     description: typeof schema.description === 'string' ? schema.description : '',
     id: uniqueId('response-field-'),
     name,
     options: getSchemaOptions(schema),
+    required: false,
+    sourceSchema: type === 'schema' ? cloneDeep(schemaValue) : ('properties' in schema ? { properties: {} } : {}),
     type,
   };
 
   if (type === 'object') {
     const properties = isRecord(schema.properties) ? schema.properties : {};
+    const requiredNames = new Set(schema.required ?? []);
     row.children = Object.entries(properties).map(([propertyName, propertySchema]) => {
-      return schemaToResponseField(
-        propertySchema as JsonSchema,
-        propertyName,
-      );
+      const child = schemaToResponseField(propertySchema as JsonSchema, propertyName);
+      child.required = requiredNames.has(propertyName);
+      return child;
     });
   }
   else if (type === 'array') {
@@ -178,7 +185,10 @@ export const schemaToResponseField = (
 };
 
 /** 递归地将响应字段树还原为 JSON Schema。 */
-export const responseFieldToSchema = (row: IResponseFieldRow): IJsonSchemaObject => {
+export const responseFieldToSchema = (row: IResponseFieldRow): JsonSchema => {
+  if (row.type === 'schema') {
+    return preservedFieldSchema(row);
+  }
   const schema = cloneDeep(row.options);
   schema.type = row.type;
 
@@ -190,18 +200,31 @@ export const responseFieldToSchema = (row: IResponseFieldRow): IJsonSchemaObject
   }
 
   if (row.type === 'object') {
-    schema.properties = Object.fromEntries(
+    const properties = Object.fromEntries(
       (row.children ?? [])
         .filter(child => child.name)
         .map(child => [child.name, responseFieldToSchema(child)]),
     );
+    if (Object.keys(properties).length || row.sourceSchema === undefined
+      || (isRecord(row.sourceSchema) && 'properties' in row.sourceSchema)) {
+      schema.properties = properties;
+    }
+    const required = (row.children ?? []).filter(child => child.name && child.required).map(child => child.name);
+    if (required.length) {
+      schema.required = required;
+    }
+    else {
+      delete schema.required;
+    }
     delete schema.items;
-    delete schema.required;
   }
   else if (row.type === 'array') {
     schema.items = row.children?.[0]
       ? responseFieldToSchema(row.children[0])
-      : { type: 'string' };
+      : undefined;
+    if (schema.items === undefined) {
+      delete schema.items;
+    }
     delete schema.properties;
     delete schema.required;
   }
@@ -231,6 +254,7 @@ const openApiResponseToState = (
     expanded: true,
     id: uniqueId('response-'),
     root,
+    source: cloneDeep(response),
   };
 };
 
@@ -253,7 +277,9 @@ export const openApiSchemaToResponses = (
 const shouldIncludeContent = (root: IResponseFieldRow) => {
   return [
     'boolean',
+    'integer',
     'number',
+    'schema',
     'string',
   ].includes(root.type)
   || Boolean(root.children?.length);
@@ -264,17 +290,33 @@ export const responseStateToOpenApi = (
   response: IResponseState,
 ): IOpenApiResponse => {
   const body: IOpenApiResponse = {
+    ...cloneDeep(response.source),
     description: response.root.description,
   };
 
-  if (shouldIncludeContent(response.root)) {
+  if (!response.source || getResponseSchema(response.source) !== undefined
+    || shouldIncludeContent(response.root)) {
+    const schema = responseFieldToSchema(response.root);
+    if (isRecord(schema) && response.source) {
+      const sourceSchema = getResponseSchema(response.source);
+      if (isRecord(sourceSchema) && typeof sourceSchema.description === 'string') {
+        schema.description = sourceSchema.description;
+      }
+      else {
+        delete schema.description;
+      }
+    }
     body.content = {
       'application/json': {
-        schema: responseFieldToSchema(response.root),
+        ...cloneDeep(response.source?.content?.['application/json']),
+        schema,
       },
     };
   }
 
+  else {
+    delete body.content;
+  }
   return body;
 };
 

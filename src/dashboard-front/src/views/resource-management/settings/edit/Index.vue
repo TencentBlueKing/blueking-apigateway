@@ -208,10 +208,11 @@ const handleSubmit = async () => {
       delete params.kind;
     }
 
+    if (activeComp.value !== 'modelProxy' && resourceDetail.value.schema?.version) {
+      Object.assign(params.openapi_schema, { version: resourceDetail.value.schema.version });
+    }
+
     if (resourceId.value && !unref(isClone)) {
-      if (activeComp.value !== 'modelProxy') {
-        Object.assign(params.openapi_schema, { version: resourceDetail.value.schema.version });
-      }
       await updateResources(gatewayId.value, resourceId.value, params);
     }
     else {

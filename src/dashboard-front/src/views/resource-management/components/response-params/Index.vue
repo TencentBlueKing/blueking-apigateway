@@ -18,6 +18,12 @@
 
 <template>
   <div class="response-params">
+    <p
+      v-if="!readonly"
+      class="text-12px color-#979ba5"
+    >
+      {{ t('复杂 Schema 保留原始定义，请通过 JSON 编辑；选择基础类型会替换原定义。') }}
+    </p>
     <!-- 只读且没有响应定义时展示统一空态，否则展示响应卡片列表。 -->
     <div
       v-if="readonly && !responseList.length"
@@ -214,6 +220,7 @@ import {
   openApiSchemaToResponses,
   responseFieldToSchema,
   responseJsonToField,
+  responseStateToOpenApi,
   responseStatesToValue,
 } from './utils';
 import type {
@@ -344,7 +351,7 @@ const finishCodeEdit = (response: IResponseState) => {
 const openJsonEditor = (response: IResponseState) => {
   jsonEditorResponseId.value = response.id;
   jsonSource.value = JSON.stringify(
-    responseFieldToSchema(response.root),
+    { schema: responseStateToOpenApi(response).content?.['application/json'].schema ?? {} },
     null,
     2,
   );
@@ -363,11 +370,19 @@ const handleJsonConfirm = (json: unknown) => {
     flattenResponseFields(response.root).forEach(({ row }) => {
       clearValidationError(row.id);
     });
-    response.root = responseJsonToField(
-      json,
-      response.root.description,
-      response.code,
-    );
+    const description = response.root.description;
+    const root = responseJsonToField(json, '', response.code);
+    const schema = responseFieldToSchema(root);
+    root.description = description;
+    response.root = root;
+    if (response.source) {
+      response.source.content = {
+        'application/json': {
+          ...response.source.content?.['application/json'],
+          schema,
+        },
+      };
+    }
     response.expanded = true;
   }
   catch {
