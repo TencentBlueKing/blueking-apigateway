@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
@@ -34,20 +34,7 @@ const md = new MarkdownIt({
   linkify: true,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return hljs.highlightAuto(str)?.value;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const markdownHtml = ref('');

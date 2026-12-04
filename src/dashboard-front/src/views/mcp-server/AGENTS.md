@@ -49,8 +49,9 @@
   「是否公开」字段已移除，Skill 默认公开。
 - 版本规则：必须是 `major.minor.patch` 三段数字，用 `VERSION_PATTERN` 校验（不带 v、无前导零、无后缀），
   不能用 `semverValid`——它会放行 `v1.2.0`、`1.2.0-beta.1`、`1.2.0+build`。默认值为空，包内版本为空时必须手动补；
-  发布版本字段常驻必填（`:required` 不再依赖 `hasFile`）；版本输入框不再 `readonly`，更新态未选文件时也可编辑，
-  但该值不随 `PUT {skill_id}/` 提交、不参与校验（表单内提示「版本号不会生效」）。
+  必填状态跟随是否选文件（`:required="!isEditing || hasFile"`）；更新态未选文件时走 `PUT {skill_id}/` 只改基本信息
+  （接口无版本字段），版本输入框 `disabled` 不可编辑、不参与校验，表单内提示「版本号不可修改」，仅回显线上版本；
+  新建或选中文件时恢复可编辑并必填。
   提示「需大于 `existing_skill.latest_version`，或与已有版本相同（覆盖）」；版本已存在时不预判，提交后按
   409 `CONFLICT` 的 `error.data`（SkillVersion）弹覆盖确认，确认后带 `overwrite: true` 重提。
   版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。

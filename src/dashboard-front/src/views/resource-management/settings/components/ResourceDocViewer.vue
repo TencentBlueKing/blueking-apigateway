@@ -240,8 +240,9 @@ import {
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import MarkdownIt from 'markdown-it';
+import hljs from 'highlight.js/lib/common';
 
 type IDocItem = IExtractApiReturn<typeof getResourceDocs>[number];
 
@@ -363,20 +364,7 @@ const renderHljsMd = (content: string) => {
     linkify: false,
     html: true,
     breaks: true,
-    highlight(str: string, lang: string) {
-      try {
-        if (lang && hljs.getLanguage(lang)) {
-          return hljs.highlight(str, {
-            language: lang,
-            ignoreIllegals: true,
-          }).value;
-        }
-      }
-      catch {
-        return str;
-      }
-      return str;
-    },
+    highlight: (str: string, lang: string) => highlightCode(str, lang, true),
   });
   markdownHtml.value = md.render(content);
 };

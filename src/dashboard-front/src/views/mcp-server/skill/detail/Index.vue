@@ -63,7 +63,6 @@
         :can-rollback="isPublished"
         :show-kind="false"
         :initial-tab="initialTab"
-        :selected-version="selectedVersion"
         @rollback="handleRollback"
         @version-change="handleVersionChange"
         @download-version="handleDownloadVersion"

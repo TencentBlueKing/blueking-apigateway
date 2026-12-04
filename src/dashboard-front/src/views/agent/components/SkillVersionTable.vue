@@ -45,13 +45,13 @@ import type { ISkillVersion } from '@/types/skill';
 import type { ITableColumn } from '@/components/base/ag-table/types';
 import { copy } from '@/utils/copy';
 import { useFeatureFlag } from '@/stores';
+import { locale, t } from '@/locales';
 import AgTable from '@/components/base/ag-table/Index.vue';
 
 interface IProps {
   versions?: ISkillVersion[]
   loading?: boolean
   canRollback?: boolean
-  selectedVersion?: string
 }
 
 interface IEmits {
@@ -64,12 +64,10 @@ const {
   versions = [],
   loading = false,
   canRollback = false,
-  selectedVersion = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
 
-const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
 
 const currentVersion = computed(() => versions.find(item => item.is_current)?.version || '');
@@ -99,29 +97,24 @@ const renderPublisher = (row: ISkillVersion) => (
     : <span>{row.published_by || '--'}</span>
 );
 
-const renderVersion = (row: ISkillVersion) => {
-  const isViewing = selectedVersion === row.version;
-  return (
-    <div class="version-cell">
-      <span class={row.is_current ? 'version-dot current' : 'version-dot'} />
-      <span
-        class="version-text"
-        title={t('查看内容')}
-        onClick={() => emit('view', row)}
-      >
-        {`v${row.version}`}
-      </span>
-      {row.is_current ? <bk-tag theme="success" class="h-18px">{t('当前版本')}</bk-tag> : null}
-      {isViewing ? <bk-tag theme="info" class="h-18px">{t('正在查看')}</bk-tag> : null}
-      <ag-icon
-        name="copy"
-        size="14"
-        class="copy-btn"
-        onClick={() => copy(`v${row.version}`)}
-      />
-    </div>
-  );
-};
+const renderVersion = (row: ISkillVersion) => (
+  <div class="version-cell">
+    <span class={row.is_current ? 'version-dot current' : 'version-dot'} />
+    <span
+      class="version-text"
+      onClick={() => emit('view', row)}
+    >
+      {`v${row.version}`}
+    </span>
+    {row.is_current ? <bk-tag theme="success" class="h-18px">{t('当前版本')}</bk-tag> : null}
+    <ag-icon
+      name="copy"
+      size="14"
+      class="copy-btn"
+      onClick={() => copy(`v${row.version}`)}
+    />
+  </div>
+);
 
 const renderActions = (row: ISkillVersion) => (
   <div class="action-cell">
@@ -152,7 +145,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   {
     colKey: 'version',
     title: t('版本'),
-    minWidth: 150,
+    width: 260,
     cell: (_, { row }) => renderVersion(row),
   },
   {
@@ -165,7 +158,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   {
     colKey: 'published_by',
     title: t('发布者'),
-    width: 110,
+    width: 160,
     cell: (_, { row }) => renderPublisher(row),
   },
   {
@@ -177,7 +170,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     colKey: 'actions',
     title: t('操作'),
     // 可切换版本时同时展示「回滚/切换」与「下载」两个按钮，列宽需要更宽
-    width: canRollback ? 150 : 100,
+    width: canRollback ? locale.value.indexOf('en') > -1 ? 260 : 160 : 100,
     fixed: 'right' as const,
     cell: (_, { row }) => renderActions(row),
   },
@@ -225,12 +218,6 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   :deep(.version-text) {
     font-weight: 700;
     color: $color-text-primary;
-    cursor: pointer;
-
-    &:hover {
-      color: $color-primary;
-      text-decoration: underline;
-    }
   }
 
   :deep(.copy-btn) {

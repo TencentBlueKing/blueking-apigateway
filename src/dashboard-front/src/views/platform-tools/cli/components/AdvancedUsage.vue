@@ -19,7 +19,7 @@
           </div>
           <span class="step-title">{{ t('多上下文管理') }}</span>
         </div>
-        <CodeBlock :code="multiContextCode" />
+        <AgCodeBlock :code="multiContextCode" />
       </div>
 
       <!-- Dry Run（预览） -->
@@ -44,7 +44,7 @@
             {{ t('建议对有副作用的命令（创建、更新、删除）使用 --dry-run 预览请求，避免误操作。') }}
           </template>
         </BkAlert>
-        <CodeBlock :code="dryRunCode" />
+        <AgCodeBlock :code="dryRunCode" />
       </div>
 
       <!-- 更多用法 -->
@@ -61,14 +61,14 @@
           <span class="step-title">{{ t('更多用法') }}</span>
           <span class="step-sub-title">{{ t('通过查看帮助信息探索所有支持的系统及操作') }}</span>
         </div>
-        <CodeBlock :code="moreUsageCode" />
+        <AgCodeBlock :code="moreUsageCode" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import CodeBlock from './CodeBlock.vue';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
 import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
 
 const { t } = useI18n();

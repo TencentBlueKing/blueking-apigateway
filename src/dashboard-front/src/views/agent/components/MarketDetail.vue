@@ -76,7 +76,6 @@
                   :versions="versions"
                   :loading="versionsLoading"
                   :can-rollback="canRollback"
-                  :selected-version="selectedVersion"
                   @rollback="item => emit('rollback', item)"
                   @view="item => emit('version-change', item.version)"
                   @download="item => emit('download-version', item.version)"
@@ -108,7 +107,6 @@ interface IProps {
   canRollback?: boolean
   initialTab?: DetailTab
   showKind?: boolean
-  selectedVersion?: string
 }
 
 interface IEmits {
@@ -126,7 +124,6 @@ const {
   canRollback = false,
   initialTab = 'files',
   showKind = true,
-  selectedVersion = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
