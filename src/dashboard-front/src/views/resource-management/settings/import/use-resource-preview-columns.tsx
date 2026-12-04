@@ -151,7 +151,7 @@ export const useResourcePreviewColumns = (options: IResourcePreviewColumnsOption
         title: t('前端请求方法'),
         colKey: 'method',
         cell: (_h, { row }) => (
-          <bk-tag theme={(METHOD_THEMES as any)[row.method!]}>
+          <bk-tag theme={row.method && METHOD_THEMES[row.method]}>
             {row.method}
           </bk-tag>
         ),

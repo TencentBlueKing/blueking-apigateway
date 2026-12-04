@@ -35,7 +35,7 @@ vi.mock('vue-router', () => ({
 }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('@/locales', () => ({
-  t: (key: string, params?: Record<string, any>) =>
+  t: (key: string, params?: Record<string, unknown>) =>
     (params ? key.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? '')) : key),
 }));
 vi.mock('@/hooks', () => ({ usePopInfoBox: popInfoBoxMock }));
@@ -174,12 +174,12 @@ describe('hooks/use-sidebar', () => {
     expect(await isSidebarClosed([3, 4])).toBe(true);
 
     // 发生变更后触发弹窗，点击确认返回 true
-    popInfoBoxMock.mockImplementationOnce((opts: any) => opts.onConfirm());
+    popInfoBoxMock.mockImplementationOnce((opts: { onConfirm: () => void }) => opts.onConfirm());
     expect(await isSidebarClosed([1])).toBe(true);
     expect(popInfoBoxMock).toHaveBeenCalledTimes(1);
 
     // 点击取消返回 false
-    popInfoBoxMock.mockImplementationOnce((opts: any) => opts.onCancel());
+    popInfoBoxMock.mockImplementationOnce((opts: { onCancel: () => void }) => opts.onCancel());
     expect(await isSidebarClosed(JSON.stringify({ name: 'changed' }))).toBe(false);
   });
 });

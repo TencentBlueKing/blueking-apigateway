@@ -272,7 +272,7 @@ const languageList = [
   },
 ];
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: typeof formData.value) => void) => {
   callback(cloneDeep(formData.value));
 };
 

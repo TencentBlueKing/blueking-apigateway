@@ -16,14 +16,8 @@
  * to the current version of the project delivered to anyone in the future.
  */
 export const isAfter24h = (dateString: string) => {
-  // 将日期字符串转换为 Date 对象
-  const date: any = new Date(dateString);
-
-  // 获取当前时间
-  const now: any = new Date();
-
-  // 计算时间差，单位为毫秒
-  const diff = now - date;
+  // 计算目标时间与当前时间的差值（毫秒）
+  const diff = Date.now() - new Date(dateString).getTime();
 
   // 将时间差转换为小时
   const hours = diff / (1000 * 60 * 60);

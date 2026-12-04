@@ -172,6 +172,11 @@ import {
   getMetricsSummary,
   getMetricsSummaryCallers,
 } from '@/services/source/gateway/metrics';
+import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
+import type {
+  IExtractApiReturn,
+  IExtractListApiResults,
+} from '@/services/types/utils';
 import { getResourceList } from '@/services/source/gateway/resource';
 import { getStageList } from '@/services/source/gateway/stage';
 import Chart from './components/Chart.vue';
@@ -186,6 +191,8 @@ import { resolveDatePickerRange } from '@/utils/date-picker-range';
 
 type SummaryMetrics = Parameters<typeof getMetricsSummary>[1]['metrics'];
 type TimeDimension = Parameters<typeof getMetricsSummary>[1]['time_dimension'];
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 // 报表筛选状态；发送请求前由 getSummaryBaseParams 转为接口参数
 interface IReportSearchParams {
@@ -215,10 +222,10 @@ const searchParams = reactive<IReportSearchParams>({
   time_dimension: 'day',
   bk_app_code: '',
 });
-const stageList = ref<any>([]);
-const resourceList = ref<any>([]);
-const callerOptions = ref<any>([]);
-const chartData = ref<Record<string, any>>({});
+const stageList = ref<IStageItem[]>([]);
+const resourceList = ref<IResourceItem[]>([]);
+const callerOptions = ref<string[]>([]);
+const chartData = ref<Partial<Record<SummaryMetrics, IMetricSummaryOutput>>>({});
 const downloading = ref(false);
 const chartLoading = ref<Record<string, boolean>>({});
 const requestsTotalRef = useTemplateRef('requestsTotalRef');
@@ -279,7 +286,7 @@ const getCallersData = async () => {
 
   try {
     const res = await getMetricsSummaryCallers(apigwId.value, pageParams);
-    callerOptions.value = (res as any)?.app_codes || [];
+    callerOptions.value = res?.app_codes || [];
   }
   catch (err) {
     console.log(err);
@@ -387,7 +394,7 @@ const getChartData = async () => {
   try {
     const res = await Promise.all(requests);
     chartData.value = {};
-    metricsList.value?.forEach((metrics: string, index: number) => {
+    metricsList.value?.forEach((metrics, index) => {
       chartData.value[metrics] = res[index];
     });
   }
@@ -395,7 +402,7 @@ const getChartData = async () => {
     console.log(err);
   }
   finally {
-    metricsList.value?.forEach((metrics: string) => {
+    metricsList.value?.forEach((metrics) => {
       chartLoading.value[metrics] = false;
     });
   }

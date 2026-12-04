@@ -67,11 +67,12 @@
 </template>
 
 <script setup lang="ts">
+import type { IBkPopoverProps } from '@/types/bkui-extensions';
 import UserDisplayTag from './components/UserDisplayTag.vue';
 
 interface IProps {
   data: string[]
-  popoverProps?: Record<string, any>
+  popoverProps?: IBkPopoverProps
   isEnableDisplayName?: boolean
   popoverMaxHeight?: number
 }

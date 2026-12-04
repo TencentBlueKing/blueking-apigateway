@@ -427,7 +427,7 @@ const route = useRoute();
 
 const stageList = ref<IStageItem[]>([]);
 const resourceList = ref<IResourceItem[]>([]);
-const backend_id = ref('');
+const backend_id = ref<number | string>('');
 const backendList = ref<IBackendItem[]>([]);
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 const standardBackendList = computed(() => backendList.value.filter(item => item?.kind === 'standard'));
@@ -561,7 +561,7 @@ const getBackendServices = async () => {
 };
 
 const handleBackendChange = async () => {
-  searchParams.value.backend_name = backendList.value.find((item: any) => item.id === backend_id.value)?.name || '';
+  searchParams.value.backend_name = backendList.value.find(item => item.id === backend_id.value)?.name || '';
   searchParams.value.resource_id = '';
   await getResources();
 };
@@ -595,7 +595,7 @@ const getData = async (type: MetricsType) => {
         step: step.value,
         metrics: type,
       },
-    ) as any;
+    );
   }
   finally {
     chartLoading.value[type as keyof IChartDataLoading] = false;

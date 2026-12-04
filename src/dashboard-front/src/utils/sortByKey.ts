@@ -18,16 +18,19 @@
 /**
  * 对元素为对象的数组进行简单排序
  */
-export function sortByKey(list: any[] = [], key: string | number) {
-  const results: any[] = [];
-  let sortKeys = list.map((item: any) => {
-    return item[key].toLowerCase();
+export function sortByKey<T extends object, K extends keyof T>(list: T[] = [], key: K): T[] {
+  const results: T[] = [];
+  let sortKeys = list.map((item) => {
+    const val = item[key];
+    return typeof val === 'string' ? val.toLowerCase() : String(val ?? '').toLowerCase();
   });
   sortKeys = [...new Set(sortKeys)];
   sortKeys.sort();
-  sortKeys.forEach((sortItem: Record<string, string | number>) => {
-    list.forEach((item: Record<string, any>) => {
-      if (item[key]?.toLowerCase() === sortItem) {
+  sortKeys.forEach((sortItem) => {
+    list.forEach((item) => {
+      const val = item[key];
+      const normalized = typeof val === 'string' ? val.toLowerCase() : String(val ?? '').toLowerCase();
+      if (normalized === sortItem) {
         results.push(item);
       }
     });

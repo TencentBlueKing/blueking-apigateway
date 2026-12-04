@@ -64,6 +64,7 @@ import { useRouteParams } from '@vueuse/router';
 import { useSidebar } from '@/hooks';
 import { useGateway } from '@/stores';
 import { createResources, getResourceDetail, updateResources } from '@/services/source/gateway/resource';
+import type { IResourceInputSLZ, IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
 import Standard from './components/Standard.vue';
 import ModelProxy from './components/ModelProxy.vue';
 
@@ -86,7 +87,7 @@ const submitLoading = ref(false);
 const hasNoRequestParams = ref(false);
 const resourceId = ref(0);
 const activeIndex = ref<string[]>(['baseInfo', 'authConfig', 'frontConfig', 'backConfig']);
-const resourceDetail = ref<Record<string, any>>({});
+const resourceDetail = ref<Partial<IResourceRetrieveOutput>>({});
 const isDetailLoading = ref(!!route.params.resourceId);
 const frontConfig = ref({
   path: '',
@@ -125,14 +126,13 @@ const getResourceDetails = async () => {
 };
 
 const handleSubmit = async () => {
-  const {
-    authConfigRef,
-    baseInfoRef,
-    backConfigRef,
-    frontConfigRef,
-    requestParamsRef,
-    responseParamsRef,
-  } = (childCompRef.value as any) ?? {};
+  const childComp = childCompRef.value;
+  const authConfigRef = childComp?.authConfigRef;
+  const baseInfoRef = childComp?.baseInfoRef;
+  const backConfigRef = childComp?.backConfigRef;
+  const frontConfigRef = childComp?.frontConfigRef;
+  const requestParamsRef = childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined;
+  const responseParamsRef = childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined;
 
   try {
     await Promise.all([
@@ -167,34 +167,40 @@ const handleSubmit = async () => {
     const baseFormData = baseInfoRef?.formData ?? {};
     const authFormData = authConfigRef?.formData ?? {};
     const frontFormData = frontConfigRef?.frontConfigData ?? {};
-    const backFormData = backConfigRef?.backConfigData ?? {};
+    const backFormData = backConfigRef?.backConfigData;
     const requestParamsData = hasNoRequestParams.value
-      ? {}
+      ? undefined
       : await requestParamsRef?.getValue();
     const responseParamsData = await responseParamsRef?.getValue();
 
-    const params = {
+    const params: Record<string, unknown> & {
+      backend: { config: Record<string, unknown> }
+      openapi_schema?: Record<string, unknown>
+    } = {
       ...baseFormData,
       ...authFormData,
       ...frontFormData,
-      backend: backFormData,
+      backend: {
+        ...backFormData,
+        config: { ...backFormData?.config },
+      },
       openapi_schema: {},
     };
 
     if (hasNoRequestParams.value) {
-      params.openapi_schema.none_schema = true;
+      params.openapi_schema!.none_schema = true;
     }
     else {
       if (requestParamsData?.parameters?.length) {
-        params.openapi_schema.parameters = requestParamsData.parameters;
+        params.openapi_schema!.parameters = requestParamsData.parameters;
       }
       if (requestParamsData?.requestBody) {
-        params.openapi_schema.request_body = requestParamsData.requestBody;
+        params.openapi_schema!.request_body = requestParamsData.requestBody;
       }
     }
 
     if (Object.keys(responseParamsData || {}).length) {
-      params.openapi_schema.responses = responseParamsData;
+      params.openapi_schema!.responses = responseParamsData;
     }
     // AI网关模型代理不需要这些表单项
     if (activeComp.value === 'modelProxy') {
@@ -209,13 +215,13 @@ const handleSubmit = async () => {
     }
 
     if (resourceId.value && !unref(isClone)) {
-      if (activeComp.value !== 'modelProxy') {
-        Object.assign(params.openapi_schema, { version: resourceDetail.value.schema.version });
+      if (activeComp.value !== 'modelProxy' && params.openapi_schema) {
+        Object.assign(params.openapi_schema, { version: resourceDetail.value.schema?.version });
       }
-      await updateResources(gatewayId.value, resourceId.value, params);
+      await updateResources(gatewayId.value, resourceId.value, params as unknown as IResourceInputSLZ);
     }
     else {
-      await createResources(gatewayId.value, params);
+      await createResources(gatewayId.value, params as unknown as IResourceInputSLZ);
     }
 
     Message({

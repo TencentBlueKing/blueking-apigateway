@@ -86,6 +86,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
 } from '@/components/base/ag-table';
 import AddAlarmStrategy from '@/views/monitor-alarm/alarm-strategy/components/AddAlarmStrategy.vue';
 
@@ -262,11 +263,14 @@ const sliderConfig = ref({
   isShow: false,
   title: '',
 });
-let initData = reactive<Record<string, any>>({});
+let initData = reactive<{
+  form?: IAlarmStrategyRow
+  effectiveStage?: string
+}>({});
 
 const apigwId = computed(() => gatewayStore.apigwId);
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IAlarmStrategyTableRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAlarmStrategyTableRow>> => {
   const results = await getStrategyList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -309,7 +313,7 @@ const handleAdd = () => {
     name: '',
     alarm_type: 'resource_backend',
     alarm_subtype: '',
-    gateway_label_ids: [] as any,
+    gateway_label_ids: [],
     config: {
       detect_config: {
         duration: 300,

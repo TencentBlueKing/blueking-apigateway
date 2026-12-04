@@ -66,6 +66,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type TableRow,
   type TableSort,
@@ -100,10 +101,10 @@ const mcpSelections = defineModel<Map<number, IMCPServerWithUIState>>('mcpSelect
   required: true,
 });
 
-const filterData = defineModel<Record<string, string | string[]>>('filterData', {
+const filterData = defineModel<IMCPFilterParams>('filterData', {
   required: false,
   type: Object,
-  default: () => ({}),
+  default: () => ({ order_by: '' }),
 });
 
 const {
@@ -531,7 +532,7 @@ const getList = () => tableRef.value?.fetchData(filterData.value, { resetPage: t
  * @param params 分页参数与当前筛选条件
  * @returns 分页结果
  */
-const getTableData = async (params: Partial<IMCPFilterParams>): Promise<ICountAndResults<IMCPServerListOutput>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMCPServerListOutput>> => {
   const requestParams = { ...params };
   const fieldsToJoin = ['categories'];
   fieldsToJoin.forEach((field) => {

@@ -305,6 +305,7 @@
 import dayjs from 'dayjs';
 import { Divider, Message } from 'bkui-vue';
 import { usePopInfoBox } from '@/hooks';
+import { getApiErrorInfo } from '@/utils/error';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
 import { getVersionDiff, getVersionList } from '@/services/source/gateway/resource-version';
@@ -568,10 +569,10 @@ const handlePublish = async () => {
     logDetailsRef.value?.showSideslider();
     emit('closed-on-publishing');
   }
-  catch (e: any) {
+  catch (e: unknown) {
     // 自定义错误处理
+    const { code, message: msg } = getApiErrorInfo(e);
     const regex = /`([^`]+?)`/;
-    const msg = e?.error?.message ?? e?.message ?? '';
     const match = msg.match(regex);
     if (match?.[1]?.includes('后端服务')) {
       // 后端服务地址为空需要单独处理
@@ -591,7 +592,7 @@ const handlePublish = async () => {
           },
         ],
         message: {
-          code: e?.error?.code ?? e.code,
+          code: code ?? '',
           overview: msg,
           suggestion: '',
         },

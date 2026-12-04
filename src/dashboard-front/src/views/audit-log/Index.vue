@@ -113,6 +113,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
 } from '@/components/base/ag-table';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import Detail from './detail/Index.vue';
@@ -343,7 +344,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
 
 const getList = () => tableRef.value?.fetchData(filterData.value, { resetPage: true });
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery) => {
   const results = await getAuditLogList(apigwId.value, params);
   return results ?? {
     count: 0,

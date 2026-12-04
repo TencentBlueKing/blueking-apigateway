@@ -84,7 +84,7 @@ export interface ITableColumn<TRow extends TableRowData = TableRowData>
   children?: ITableColumn<TRow>[]
 }
 
-export interface ITableQuery extends Record<string, any> {
+export interface ITableQuery extends Record<string, unknown> {
   offset: number
   limit: number
 }
@@ -211,7 +211,7 @@ export interface IAgTableSlots<TRow extends TableRowData = TableRowData> {
 export interface IAgTableExpose<TRow extends TableRowData = TableRowData> {
   TDesignTableRef: Readonly<ShallowRef<InstanceType<typeof PrimaryTable> | null>>
   loading: ComputedRef<boolean>
-  fetchData: (filters?: Record<string, any>, options?: { resetPage?: boolean }) => void
+  fetchData: (filters?: object, options?: { resetPage?: boolean }) => void
   refresh: () => void
   getPagination: () => ITablePagination
   setPagination: (page: TablePage) => void

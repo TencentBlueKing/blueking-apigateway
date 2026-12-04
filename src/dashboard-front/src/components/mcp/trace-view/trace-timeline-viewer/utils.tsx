@@ -63,7 +63,7 @@ export function createViewedBoundsFunc(viewRange: {
  *                        items.
  * @return {boolean}      True if a match was found.
  */
-export function spanHasTag(key: string, value: any, span: ISpan): boolean {
+export function spanHasTag(key: string, value: unknown, span: ISpan): boolean {
   if (!Array.isArray(span.tags) || !span.tags.length) {
     return false;
   }

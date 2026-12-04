@@ -252,7 +252,7 @@
           >
             <BkTableColumn
               :label="t('环境名称')"
-              :rowspan="({ row }: any) => row.rowSpan"
+              :rowspan="({ row }: { row: IServiceCheckItem }) => row.rowSpan"
             >
               <template #default="{ data }">
                 {{ data.stage?.name }}
@@ -282,9 +282,9 @@
   <AddBackendService
     ref="addBackendServiceRef"
     :base="baseInfo"
-    :edit-id="backConfigData.id"
-    @done="() => handleServiceChange(backConfigData.id)"
-    @close="() => handleServiceChange(backConfigData.id)"
+    :edit-id="Number(backConfigData.id) || undefined"
+    @done="() => handleServiceChange(Number(backConfigData.id))"
+    @close="() => handleServiceChange(Number(backConfigData.id))"
   />
 </template>
 
@@ -306,10 +306,46 @@ import type {
   IGatewaysBackendsListQuery,
 } from '@/services/types/gateway/backend.ts';
 
-type IServiceConfig = IBackendRetrieveOutput['configs'][number];
+type IServiceConfig = IBackendRetrieveOutput['configs'][number] & {
+  isEditTime?: boolean
+  isCustom?: boolean
+};
+
+interface IServiceCheckItem {
+  stage: {
+    id: number
+    name: string
+  }
+  backend_url: string
+  rowSpan: number
+}
+
+interface IBackConfigDetail {
+  backend?: {
+    id?: number
+    name?: string
+    config?: {
+      path?: string
+      method?: string
+      match_subpath?: boolean
+      timeout?: number
+    } | null
+  }
+}
+
+interface IBackConfigFormData {
+  id: number | string
+  name: string
+  config: {
+    path: string
+    method: string
+    match_subpath: boolean
+    timeout: number
+  }
+}
 
 interface IProps {
-  detail?: any
+  detail?: IBackConfigDetail
   frontConfig: {
     path: string
     method: string
@@ -339,7 +375,7 @@ const router = useRouter();
 const timeOutInputRef = ref<InstanceType<typeof Input> & { focus?: () => void }>();
 const backRef = useTemplateRef('backRef');
 const frontPath = ref('');
-const backConfigData = ref<any>({
+const backConfigData = ref<IBackConfigFormData>({
   id: '',
   name: '',
   config: {
@@ -360,14 +396,7 @@ const servicesConfigs = ref<IServiceConfig[]>([]);
 // 服务详情缓存数据
 const servicesConfigsStorage = ref<IServiceConfig[]>([]);
 // 校验列表
-const servicesCheckData = ref<{
-  stage: {
-    id: number
-    name: string
-  }
-  backend_url: string
-  rowSpan: number
-}[]>([]);
+const servicesCheckData = ref<IServiceCheckItem[]>([]);
 const popoverConfirmRef = ref();
 const timeOutValue = ref('');
 const isShowPopConfirm = ref(false);
@@ -439,7 +468,12 @@ watch(
       const { backend } = detail;
       backConfigData.value = {
         ...backConfigData.value,
-        ...backend,
+        ...(backend?.id !== undefined ? { id: backend.id } : {}),
+        ...(backend?.name !== undefined ? { name: backend.name } : {}),
+        config: {
+          ...backConfigData.value.config,
+          ...backend?.config,
+        },
       };
       if (backend?.id) {
         handleServiceChange(backend.id);
@@ -461,7 +495,7 @@ watch(
   },
 );
 
-const handleTimeOutTotal = (value: any[]) => {
+const handleTimeOutTotal = (value: IServiceConfig[]) => {
   backConfigData.value.config.timeout = Number(value[0].timeout);
   // backConfigData.value.config.timeout = value.reduce((curr,next) => {
   //   return curr + Number(next.timeout || 0)
@@ -482,7 +516,7 @@ const handleShowPopover = () => {
   setTimeout(() => {
     timeOutInputRef.value?.focus?.();
   }, 200);
-  servicesConfigs.value.forEach((item: any) => {
+  servicesConfigs.value.forEach((item) => {
     item.isEditTime = false;
   });
 };
@@ -492,9 +526,9 @@ const handleConfirmTime = () => {
     isTimeEmpty.value = true;
     return;
   }
-  servicesConfigs.value.forEach((item: any) => {
+  servicesConfigs.value.forEach((item) => {
     item.isCustom = true;
-    item.timeout = timeOutValue.value;
+    item.timeout = Number(timeOutValue.value);
   });
   handleTimeOutTotal(servicesConfigs.value);
   isShowPopConfirm.value = false;
@@ -631,11 +665,11 @@ async function handleServiceChange(backendId: number) {
     emitServiceInit();
     return;
   }
-  const resStorage: any = cloneDeep(res);
+  const resStorage = cloneDeep(res);
   const detailTimeout = detail?.backend?.config?.timeout;
   // 模型代理资源没有资源级超时，直接展示模型服务各环境的超时
   if (!isModelProxy && detailTimeout !== 0 && detailTimeout !== undefined && detailTimeout !== null) {
-    res.configs.forEach((item: any) => {
+    res.configs.forEach((item) => {
       item.timeout = detailTimeout;
     });
   }
@@ -675,7 +709,7 @@ const handleCheckPath = async () => {
   try {
     const params = {
       path: frontPath.value,
-      backend_id: backConfigData.value.id,
+      backend_id: Number(backConfigData.value.id),
       backend_path: backConfigData.value.config.path,
     };
     const response = await backendsPathCheck(gatewayId.value, params);
@@ -782,7 +816,7 @@ const init = async () => {
   servicesData.value = res.results;
   // 检查传进来的资源的 backend 有没有 id，没有的话用 name 匹配一下以正确获取服务数据
   if (!detail?.backend?.id) {
-    const backendId = servicesData.value.find((s: any) => s.name === detail?.backend?.name)?.id;
+    const backendId = servicesData.value.find(s => s.name === detail?.backend?.name)?.id;
     if (backendId) {
       backConfigData.value.id = backendId;
       await handleServiceChange(backendId);

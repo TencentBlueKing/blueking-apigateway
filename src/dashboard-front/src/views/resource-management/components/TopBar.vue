@@ -120,8 +120,10 @@ import {
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
 } from '@/components/base/ag-table';
+import type { IBkPopoverInstance } from '@/types/bkui-extensions';
 import { getResourceList } from '@/services/source/gateway/resource';
 import type { IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
 import { batchResourceDocAITranslate } from '@/services/source/gateway/ai';
@@ -129,7 +131,10 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { Message } from 'bkui-vue';
 
 interface IProps {
-  currentSource?: any
+  currentSource?: {
+    id?: number
+    name?: string
+  }
   isDetail?: boolean
   showNewTips?: boolean
   gatewayId: number
@@ -148,7 +153,7 @@ const featureFlagStore = useFeatureFlag();
 
 const selectedResources = ref<IResourceListPageOutput[]>([]);
 const tableRef = useTemplateRef<IAgTableInstance<IResourceListPageOutput>>('tableRef');
-const popoverRef = useTemplateRef('popoverRef');
+const popoverRef = useTemplateRef<IBkPopoverInstance>('popoverRef');
 
 const columns = computed<ITableColumn<IResourceListPageOutput>[]>(() => [
   {
@@ -175,7 +180,7 @@ const columns = computed<ITableColumn<IResourceListPageOutput>[]>(() => [
   },
 ]);
 
-const getTableData = async (params: Record<string, any> = {}) => getResourceList(toValue(gatewayId), params);
+const getTableData = async (params: ITableQuery) => getResourceList(toValue(gatewayId), params);
 
 const hasDoc = (resource: IResourceListPageOutput) => resource.docs?.some(item => item.id);
 
@@ -195,7 +200,7 @@ const handleTranslateConfirmClick = async () => {
     }
   });
   await batchResourceDocAITranslate(toValue(gatewayId), { doc_ids: docIds });
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
   Message({
     theme: 'success',
     message: t('已启动翻译任务，请稍后查看翻译结果'),
@@ -205,7 +210,7 @@ const handleTranslateConfirmClick = async () => {
 
 const handleTranslateAllClick = async () => {
   await batchResourceDocAITranslate(toValue(gatewayId), {});
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
   Message({
     theme: 'success',
     message: t('已启动翻译任务，请稍后查看翻译结果'),
@@ -218,7 +223,7 @@ const handleResourceSelect = ({ selections }: ITableSelection<IResourceListPageO
 };
 
 const handleCancelClick = () => {
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
 };
 
 </script>

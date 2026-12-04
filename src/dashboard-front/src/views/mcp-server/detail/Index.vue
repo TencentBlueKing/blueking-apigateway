@@ -314,6 +314,7 @@ import {
   patchServerStatus,
 } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPAIConfig } from '@/types/mcp-server';
+import type { IMCPServerRetrieveOutput } from '@/services/types/gateway/mcp-server/server';
 import { useMcpConfigDivideRatio, usePopInfoBox } from '@/hooks';
 import { useFeatureFlag, useGateway } from '@/stores';
 import { MCP_TAB_LIST } from '@/constants';
@@ -345,21 +346,31 @@ const { divideRatio } = useMcpConfigDivideRatio();
 
 const createSliderRef = useTemplateRef<InstanceType<typeof CreateSlider>>('createSliderRef');
 const serverId = ref(0);
-const server = ref<any>({
+const server = ref<IMCPServerRetrieveOutput>({
   id: 0,
   name: '',
+  title: '',
   description: '',
   is_public: false,
+  is_official: false,
+  is_featured: false,
   oauth2_public_client_enabled: false,
+  raw_response_enabled: false,
   labels: [],
   resource_names: [],
+  tool_names: [],
   tools_count: 0,
   url: '',
   status: 1,
+  protocol_type: 'streamable_http',
   stage: {
     id: 0,
     name: '',
   },
+  updated_time: '',
+  created_time: '',
+  categories: [],
+  prompts: [],
 });
 const showDropdown = ref(false);
 const isExistCustomGuide = ref(false);
@@ -387,7 +398,7 @@ const statusTag = computed(() => {
 });
 const filteredPanels = computed(() => {
   if (!isEnablePrompt.value) {
-    panels.value = panels.value.filter((item: any) => !['prompts'].includes(item.name));
+    panels.value = panels.value.filter(item => !['prompts'].includes(item.name));
   }
   return panels.value.filter((item: IPanelType) => item.show);
 });
@@ -574,10 +585,10 @@ const handleDelete = () => {
  * @param panelName - 目标面板名称
  */
 const updateCount = (count?: number, panelName?: string) => {
-  const { tools_count, prompts } = server.value ?? {} as any;
+  const { tools_count, prompts } = server.value ?? {};
   const panelCountMap: Record<string, () => number> = {
     tools: () => tools_count ?? 0,
-    prompts: () => (prompts as any[])?.length ?? 0,
+    prompts: () => prompts?.length ?? 0,
     ...(panelName ? { [panelName]: () => count ?? 0 } : {}),
   };
   panels.value.forEach((item: IPanelType) => {

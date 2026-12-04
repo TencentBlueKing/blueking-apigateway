@@ -100,14 +100,14 @@
 </template>
 
 <script lang="ts" setup>
-import { Input } from 'bkui-vue';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import { copy } from '@/utils';
 import highlightJs from 'highlight.js/lib/common';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
 
-const base64InputRef = useTemplateRef<InstanceType<typeof Input>>('base64InputRef');
+const base64InputRef = useTemplateRef<IBkInputInstance>('base64InputRef');
 const base64Content = ref('');
 const result = ref('');
 const errorMsg = ref('');
@@ -151,7 +151,7 @@ const mltBase64Decode = (str: string) => {
 };
 
 const handleInputClick = () => {
-  (base64InputRef.value as any)?.focus();
+  base64InputRef.value?.focus?.();
 };
 
 // base64编码

@@ -15,7 +15,8 @@
       {
         "disallowTypeAnnotations": false
       }
-    ]
+    ],
+    "typescript/no-explicit-any": "error"
   },
   "ignorePatterns": [
     "src/assets/bk_icon_font/**"

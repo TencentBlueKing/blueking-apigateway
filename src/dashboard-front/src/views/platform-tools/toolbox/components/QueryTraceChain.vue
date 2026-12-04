@@ -84,7 +84,7 @@ import { cloneDeep } from 'lodash-es';
 import { Message } from 'bkui-vue';
 import { useTrace } from '@/stores';
 import { t } from '@/locales';
-import type { IGatewayLog } from '@/types/observability';
+import type { IGatewayLog, ITraceDetail } from '@/types/observability';
 import {
   queryMcpLogByRequestId,
   queryMcpLogChain,
@@ -99,7 +99,7 @@ const traceStore = useTrace();
 
 const searchKeyword = ref('');
 const componentKey = ref(0);
-const traceData = ref<any>(cloneDeep(DEFAULT_TRACE_DATA));
+const traceData = ref<ITraceDetail>(cloneDeep(DEFAULT_TRACE_DATA) as unknown as ITraceDetail);
 
 // 空状态配置
 const emptyConfig = ref<{
@@ -124,12 +124,12 @@ const updateEmptyConfig = () => {
 // 重置清空
 const handleReset = () => {
   searchKeyword.value = '';
-  traceData.value = cloneDeep(DEFAULT_TRACE_DATA);
+  traceData.value = cloneDeep(DEFAULT_TRACE_DATA) as unknown as ITraceDetail;
   updateEmptyConfig();
 };
 
 // 并行请求处理
-const getParallelRequestResult = (item: PromiseSettledResult<any>) => {
+const getParallelRequestResult = <T>(item: PromiseSettledResult<T>): Partial<T> => {
   return item.status === 'fulfilled' ? item.value : {};
 };
 
@@ -147,19 +147,20 @@ const handleQueryTrace = async () => {
   traceStore.setTraceLoading(true);
 
   try {
-    const promiseList = [
+    const [logInfoRes, logSummaryRes, traceChainRes] = await Promise.allSettled([
       queryMcpLogByRequestId(keyword),
       queryMcpLogSummary(keyword),
       queryMcpLogChain(keyword),
-    ];
-    const results = await Promise.allSettled(promiseList);
+    ]);
 
-    const [logInfo, logSummary, traceChain] = results.map(getParallelRequestResult);
+    const logInfo = getParallelRequestResult(logInfoRes);
+    const logSummary = getParallelRequestResult(logSummaryRes);
+    const traceChain = getParallelRequestResult(traceChainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain as unknown as ITraceDetail);
 
     const logList = [
-      ...(logInfo.results ?? []).filter((logs: IGatewayLog) => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
+      ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
     ].filter(Boolean);
@@ -168,8 +169,8 @@ const handleQueryTrace = async () => {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
       ...logSummary,
-      logList,
-    };
+      logList: logList as unknown as IGatewayLog[],
+    } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);
   }

@@ -84,11 +84,11 @@
                   :class="[isFieldExpanded(row, field) ? 'py-4px' : 'truncate']"
                   @click.stop="() => handleToggleFieldExpand(row, field)"
                 >
-                  {{ formatCellValue(row[field], field) }}
+                  {{ formatCellValue(getRowField(row, field), field) }}
                 </span>
                 <!-- 操作按钮组 -->
                 <div
-                  v-if="!(formatCellValue(row[field], field) === '--')"
+                  v-if="!(formatCellValue(getRowField(row, field), field) === '--')"
                   class="opt-btns"
                 >
                   <CopyShape
@@ -152,7 +152,6 @@ interface IProps { apiGatewayId: string | number }
 interface IFlowLogTableUIState extends IMCPServerLogOutput {
   isExpand?: boolean
   selection?: unknown[]
-  [key: string]: any
 }
 
 type IFlowLogRow = TableRow<IFlowLogTableUIState>;
@@ -453,7 +452,7 @@ const getTableData = async (
   extraStr?: string,
 ): Promise<ICountAndResults<IFlowLogTableUIState>> => {
   try {
-    const res = await getMcpLogList(apiGatewayId as number, params as any, extraStr);
+    const res = await getMcpLogList(apiGatewayId as number, params, extraStr);
     const { fields = [], count = 0 } = res ?? {};
     // 更新展开字段配置
     expandedFields.value = fields;
@@ -474,12 +473,15 @@ const getTableData = async (
   }
 };
 
+const getRowField = (row: IFlowLogRow, field: string): unknown =>
+  (row as unknown as Record<string, unknown>)[field];
+
 /**
  * 格式化单元格值
  * @param value 原始值
  * @param field 字段名
  */
-const formatCellValue = (value: string | number | null | undefined, field: string) => {
+const formatCellValue = (value: unknown, field: string) => {
   const emptyValueList = [null, '', '{}', '[]'];
 
   if (value === null || value === undefined || emptyValueList.includes(String(value))) {
@@ -494,7 +496,7 @@ const formatCellValue = (value: string | number | null | undefined, field: strin
     return `${value} bytes`;
   }
 
-  return value;
+  return String(value);
 };
 
 // 统一控制字段是否展示
@@ -505,7 +507,7 @@ const isShowField = ({ row, field }: {
   const EXCLUDE_LOG_PATH = '/app/logs/mcp_proxy_api.log';
   // path 字段且不是指定日志路径才显示
   if (field === 'path') {
-    return row?.[field] !== EXCLUDE_LOG_PATH;
+    return getRowField(row, field) !== EXCLUDE_LOG_PATH;
   }
 
   return true;
@@ -556,9 +558,9 @@ const handleToggleFieldExpand = (row: IFlowLogRow, field: string) => {
  * @param row 行数据
  */
 const handleRowCopy = (field: string, row: IFlowLogRow) => {
-  const rowField = row[field];
+  const rowField = getRowField(row, field);
   const copyContent = formatCellValue(rowField, field);
-  copy(copyContent as string);
+  copy(copyContent);
 };
 
 /**
@@ -567,7 +569,7 @@ const handleRowCopy = (field: string, row: IFlowLogRow) => {
  * @param row 行数据
  */
 const handleInclude = (field: string, row: IFlowLogRow) => {
-  const rowField = row[field] as string | number;
+  const rowField = getRowField(row, field) as string | number | undefined;
   if (!rowField) return;
   const fieldStr = `${field}:${rowField}`;
   // 去重后添加
@@ -588,8 +590,9 @@ const handleInclude = (field: string, row: IFlowLogRow) => {
  * @param row 行数据
  */
 const handleExclude = (field: string, row: IFlowLogRow) => {
-  if (!row[field]) return;
-  const fieldStr = `${field}:${row[field]}`;
+  const rowField = getRowField(row, field);
+  if (!rowField) return;
+  const fieldStr = `${field}:${String(rowField)}`;
   // 去重后添加
   if (!excludeQuery.value.includes(fieldStr)) {
     excludeQuery.value.push(fieldStr);

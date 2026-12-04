@@ -209,23 +209,10 @@ import { CopyShape } from 'bkui-vue/lib/icon';
 import { copy } from '@/utils';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import type { ITimeRangeFilter } from '@/types/common';
+import type { IHeaderRow, IRequestRecordRow } from '@/views/online-debugging/types';
 
 interface IRequestRecordFilter extends ITimeRangeFilter {
   resource_name: string
-}
-
-interface IHeaderRow {
-  name: string
-  value: unknown
-}
-
-interface IRequestRecordRow extends IAPIDebugHistoriesListOutput {
-  activeIndex?: string
-  editorText?: string
-  requestBody?: string
-  responseBody?: string
-  requestHeaderList?: IHeaderRow[]
-  responseHeaderList?: IHeaderRow[]
 }
 
 const emit = defineEmits<{ retry: [data: IRequestRecordRow] }>();
@@ -256,7 +243,7 @@ const topDatePicker = useTemplateRef('topDatePicker');
 const tableData = ref<IRequestRecordRow[]>([]);
 const expandedRowKeys = ref<Array<string | number>>([]);
 const tableRef = useTemplateRef<IAgTableInstance<IRequestRecordRow>>('tableRef');
-const resourceEditorRef: any = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
+const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
 const tabList = ref([
   {
     name: t('请求代码'),
@@ -376,7 +363,7 @@ const handleCopyDetails = (row: IRequestRecordRow) => {
   copy(copyValue);
 };
 
-const formatHeaders = (headers?: Record<string, any>): IHeaderRow[] => objectToKvRows(headers ?? {});
+const formatHeaders = (headers?: Record<string, string | null>): IHeaderRow[] => objectToKvRows(headers ?? {});
 
 const getRequestHeader = (row: IAPIDebugHistoriesListOutput): IHeaderRow[] => {
   if (!row) return [];

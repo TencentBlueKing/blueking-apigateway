@@ -1,7 +1,7 @@
 import { isPlainObject } from 'lodash-es';
 import { json2Yaml } from '@/utils/json2Yaml';
 import { yaml2Json } from '@/utils/yaml2Json';
-import type { PluginEditorDefinition, PluginFormHandle } from './types';
+import type { PluginConfigData, PluginEditorDefinition, PluginFormHandle } from './types';
 
 export class PluginEditorError extends Error {
 }
@@ -11,7 +11,7 @@ export class PluginEditorError extends Error {
 export class PluginValidationError extends Error {
 }
 
-export const parsePluginConfig = (yaml?: string | null): Record<string, any> => {
+export const parsePluginConfig = (yaml?: string | null): PluginConfigData => {
   if (!yaml?.trim()) {
     return {};
   }
@@ -19,7 +19,7 @@ export const parsePluginConfig = (yaml?: string | null): Record<string, any> => 
   if (result.error || !isPlainObject(result.data)) {
     throw new PluginEditorError('插件配置格式错误，请检查后重试');
   }
-  return result.data as Record<string, any>;
+  return result.data as PluginConfigData;
 };
 
 export const serializePluginConfig = (config: unknown): string => {

@@ -92,7 +92,7 @@ type IExportParamsFields = IExportParams & {
 interface IProps {
   dialogConfig?: IExportDialog
   dialogParams?: IExportParamsFields
-  selections?: any[]
+  selections?: unknown[]
 }
 
 const {

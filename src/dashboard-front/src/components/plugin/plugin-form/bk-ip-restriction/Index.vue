@@ -54,11 +54,12 @@
 
 <script setup lang="ts">
 import type { Form } from 'bkui-vue';
+import type { PluginConfigData } from '../types';
 
 type ListType = 'whitelist' | 'blacklist';
 
 interface IProps {
-  data: Record<string, any>
+  data: PluginConfigData
 }
 
 const { data } = defineProps<IProps>();

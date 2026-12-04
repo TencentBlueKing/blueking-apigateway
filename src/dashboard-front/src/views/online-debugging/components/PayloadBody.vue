@@ -58,7 +58,7 @@
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 
 interface IProps {
-  rawPayload?: any
+  rawPayload?: unknown
 }
 
 const { rawPayload = {} } = defineProps<IProps>();
@@ -98,7 +98,7 @@ const getData = () => {
 
 watch(
   () => rawPayload,
-  (value: any) => {
+  (value: unknown) => {
     editorText.value = JSON.stringify(value, null, 2);
     resourceEditorRef.value?.setValue(editorText.value);
   },

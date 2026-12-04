@@ -123,7 +123,7 @@
               </BkCol>
             </BkRow>
 
-            <BkRow v-if="canAllowApplyPermission(currentSource?.is_public, authConfig)">
+            <BkRow v-if="canAllowApplyPermission(Boolean(currentSource?.is_public), authConfig)">
               <BkCol :span="4">
                 <label class="ag-key">{{ t('允许申请权限') }}:</label>
               </BkCol>
@@ -162,7 +162,7 @@
               </BkCol>
               <BkCol :span="10">
                 <div class="ag-value">
-                  <BkTag :theme="getMethodsTheme(currentSource.method)">
+                  <BkTag :theme="getMethodsTheme(currentSource.method ?? '')">
                     {{ currentSource.method }}
                   </BkTag>
                 </div>
@@ -252,7 +252,7 @@
                 </BkCol>
                 <BkCol :span="10">
                   <div class="ag-value">
-                    <BkTag :theme="getMethodsTheme(currentSource?.proxy?.config?.method)">
+                    <BkTag :theme="getMethodsTheme(currentSource?.proxy?.config?.method ?? '')">
                       {{ currentSource?.proxy?.config?.method }}
                     </BkTag>
                   </div>
@@ -374,14 +374,31 @@ import {
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
+import type {
+  IResourceVersionProxyConfig,
+  IResourceVersionRetrieveOutput,
+} from '@/services/types/gateway/resource-version';
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
 import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
 import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
+type IVersionResourceItem = IResourceVersionRetrieveOutput['resources'][number];
+
+type IRequestDetailProp = NonNullable<InstanceType<typeof RequestParams>['$props']['detail']>;
+type IOpenApiSchemaWithFlag = NonNullable<IRequestDetailProp['openapi_schema']> & {
+  none_schema?: boolean
+};
+
+interface IParsedResourceDetail extends Omit<Partial<IVersionResourceItem>, 'proxy' | 'openapi_schema'> {
+  proxy?: Omit<IVersionResourceItem['proxy'], 'config'> & {
+    config?: IResourceVersionProxyConfig
+  }
+  openapi_schema?: IOpenApiSchemaWithFlag
+}
 
 interface IProps {
-  info: any
+  info: Partial<IVersionResourceItem>
 }
 
 const { info } = defineProps<IProps>();
@@ -393,7 +410,7 @@ const route = useRoute();
 const gatewayStore = useGateway();
 
 const isShow = ref(false);
-const currentSource = ref<any>({});
+const currentSource = ref<IParsedResourceDetail>({});
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
@@ -421,15 +438,23 @@ watch(
 // 获取详情数据
 const getInfo = () => {
   if (!info) return;
-  currentSource.value = info || {};
-  if (currentSource.value?.proxy?.config) {
-    if (typeof currentSource.value?.proxy?.config === 'string') {
-      currentSource.value.proxy.config = JSON.parse(currentSource.value?.proxy?.config);
-    }
-    else {
-      currentSource.value.proxy.config = {};
-    }
+  const rawProxy = info.proxy;
+  let parsedConfig: IResourceVersionProxyConfig | undefined;
+  if (rawProxy?.config) {
+    parsedConfig = typeof rawProxy.config === 'string'
+      ? JSON.parse(rawProxy.config) as IResourceVersionProxyConfig
+      : {};
   }
+  currentSource.value = {
+    ...info,
+    openapi_schema: info.openapi_schema as unknown as IOpenApiSchemaWithFlag | undefined,
+    proxy: rawProxy
+      ? {
+        ...rawProxy,
+        config: parsedConfig ?? {},
+      }
+      : undefined,
+  };
 };
 getInfo();
 

@@ -247,7 +247,7 @@ const handleReleaseSuccess = () => {
 };
 
 // 查看日志
-const showLogs = (stage: any) => {
+const showLogs = (stage: ILocalStageItem) => {
   currentStage.value = stage;
   // 普通网关
   if (!gatewayStore.isProgrammableGateway) {

@@ -34,14 +34,10 @@ export const useGetStageList = () => {
     if (!apigwId.value) return;
     const res = await getStageList(apigwId.value);
 
-    // 筛选出未更新的阶段
-    let notUpdatedStages = res?.filter((item: any) => {
-      if (item.status === 1 && item.resource_version?.schema_version === '1.0') {
-        return true;
-      }
-    });
-    // 获取未更新阶段的名称
-    notUpdatedStages = notUpdatedStages?.map((item: any) => item?.name);
+    // 筛选出未更新的环境名称
+    const notUpdatedStages = res
+      ?.filter(item => item.status === 1 && item.resource_version?.schema_version === '1.0')
+      .map(item => item?.name) ?? [];
 
     // 检查是否存在 schema_version 为 '2.0' 的阶段
     let exist2 = false;

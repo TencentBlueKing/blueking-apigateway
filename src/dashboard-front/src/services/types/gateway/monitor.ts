@@ -49,6 +49,11 @@ export interface IAlarmStrategyInputSLZ {
     converge_config: {
       duration: number
     }
+    filter_config?: {
+      type: string
+      match: string
+      items: string[]
+    } | null
     notice_config: {
       notice_way: string[]
       notice_role: string[]

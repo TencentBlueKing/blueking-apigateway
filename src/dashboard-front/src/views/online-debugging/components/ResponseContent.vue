@@ -205,19 +205,20 @@ import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AiChatSlider from '@/components/ai/ai-chat-slider/Index.vue';
 import { createNameValueColumns, objectToKvRows } from '@/views/online-debugging/utils';
+import type { IAPITestOutput } from '@/services/types/gateway/api-test';
 
 type TableDataItem = {
   name: string
-  value: string
+  value: string | null
 };
 
-interface IProps { res?: object }
+interface IProps { res?: Partial<IAPITestOutput> }
 
 const { res = {} } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'response-fold': [data?: any]
-  'response-unfold': [data?: any]
+  'response-fold': []
+  'response-unfold': []
 }>();
 
 const { t } = useI18n();
@@ -253,9 +254,9 @@ const detailsTypeList = ref([
     label: 'cURL',
   },
 ]);
-const editorText = ref<any>('');
-const resourceEditorRef: any = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
-const data = ref<any>({});
+const editorText = ref<string>('');
+const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
+const data = ref<Partial<IAPITestOutput>>({});
 const isAISliderShow = ref(false);
 const aiRequestMessage = ref('');
 
@@ -285,7 +286,7 @@ watch(
 
 watch(
   () => res,
-  (value: any) => {
+  (value) => {
     data.value = value || {};
     tabActive.value = 'body';
     setEditorValue(JSON.stringify(value) === '{}');

@@ -119,6 +119,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import StatusCodes from '@/components/plugin/plugin-form/api-breaker/components/StatusCodes.vue';
@@ -149,7 +150,7 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 
 const keyValueRef = useTemplateRef('keyValueRef');
 const unhealthyStatusCodesRef = useTemplateRef('unhealthyStatusCodesRef');
@@ -188,7 +189,7 @@ watch(() => data, () => {
 
 const validate = async () => {
   try {
-    await (formRef.value as any)?.validate();
+    await formRef.value?.validate();
     await keyValueRef.value?.validate();
     await healthyStatusCodesRef.value?.validate();
     await unhealthyStatusCodesRef.value?.validate();

@@ -75,7 +75,11 @@ import { getStageList } from '@/services/source/gateway/stage';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import AddBackendService from '@/views/backend-services/components/AddBackendService.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
 
 type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
 
@@ -263,7 +267,7 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}) => getBackendServiceList(apigwId.value, {
+const getTableData = async (params: ITableQuery) => getBackendServiceList(apigwId.value, {
   ...params,
   kind: 'standard',
 });

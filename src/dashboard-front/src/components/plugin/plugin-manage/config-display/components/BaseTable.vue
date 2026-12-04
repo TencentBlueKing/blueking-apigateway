@@ -7,7 +7,6 @@
             v-for="(col, index) in columns"
             :key="index"
             :style="index === 0 ? { width: firstColWidth, minWidth: firstColWidth } : undefined"
-            :rowspan="col.rowspan"
           >
             {{ col.label }}
           </th>
@@ -37,12 +36,12 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="TRow extends IBaseTableRow = IBaseTableRow">
 import type { IBaseTableRow, IColumn } from '../types';
 
 interface IProps {
-  columns: any[]
-  data: any[]
+  columns: IColumn<TRow>[]
+  data: TRow[]
 }
 
 const { columns, data } = defineProps<IProps>();
@@ -56,9 +55,12 @@ const firstColWidth = computed(() => {
   return typeof width === 'number' || /^\d+(\.\d+)?$/.test(width) ? `${width}px` : width;
 });
 
-const renderValue = (row: IBaseTableRow, col: IColumn) => {
-  // @ts-ignore
-  const rowField = row[col.field]?.valueRender?.({ row }) || row[col.field];
+const renderValue = (row: TRow, col: IColumn<TRow>) => {
+  const rawValue = col.field ? (row as Record<string, unknown>)[col.field] : undefined;
+  const cellWithRender = rawValue && typeof rawValue === 'object' && 'valueRender' in rawValue
+    ? (rawValue as { valueRender?: (ctx: { row: TRow }) => unknown })
+    : null;
+  const rowField = cellWithRender?.valueRender?.({ row }) || rawValue;
   if (['boolean', 'number'].includes(typeof rowField)) {
     return String(rowField);
   }

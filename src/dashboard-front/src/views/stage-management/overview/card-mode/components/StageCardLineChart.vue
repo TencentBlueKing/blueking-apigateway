@@ -34,7 +34,7 @@
 </template>
 
 <script lang="ts" setup>
-import { type ECharts, createChart } from '@/utils/echarts';
+import { type ECharts, type EChartsOption, type LineSeriesOption, createChart } from '@/utils/echarts';
 
 interface IProp {
   mountId: string
@@ -52,7 +52,37 @@ const {
 const isEmpty = computed(() => !data.length || data.every(value => !value));
 
 let chartInstance: ECharts | null = null;
-const option = {
+const lineSeries: LineSeriesOption = {
+  data: [],
+  type: 'line',
+  symbol: 'none',
+  smooth: true,
+  lineStyle: {
+    color: '#6fd2bd',
+    width: 1,
+  },
+  areaStyle: {
+    color: {
+      type: 'linear',
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        {
+          offset: 0,
+          color: '#4bc7ad52', // 0% 处的颜色
+        },
+        {
+          offset: 1,
+          color: '#4bc7ad00', // 100% 处的颜色
+        },
+      ],
+      global: false, // 缺省为 false
+    },
+  },
+};
+const option: EChartsOption = {
   xAxis: {
     type: 'category',
     data: [
@@ -73,7 +103,7 @@ const option = {
   },
   yAxis: {
     type: 'value',
-    boundaryGap: false,
+    boundaryGap: [0, 0],
     min: 'dataMin',
     max: 'dataMax',
     splitLine: { show: false },
@@ -85,46 +115,7 @@ const option = {
       show: false,
     },
   },
-  series: [
-    {
-      // data: [
-      //   150,
-      //   230,
-      //   224,
-      //   218,
-      //   135,
-      //   147,
-      // ],
-      data: [],
-      type: 'line',
-      symbol: 'none',
-      smooth: true,
-      lineStyle: {
-        color: '#6fd2bd',
-        width: 1,
-      },
-      areaStyle: {
-        color: {
-          type: 'linear',
-          x: 0,
-          y: 0,
-          x2: 0,
-          y2: 1,
-          colorStops: [
-            {
-              offset: 0,
-              color: '#4bc7ad52', // 0% 处的颜色
-            },
-            {
-              offset: 1,
-              color: '#4bc7ad00', // 100% 处的颜色
-            },
-          ],
-          global: false, // 缺省为 false
-        },
-      },
-    },
-  ],
+  series: [lineSeries],
   grid: {
     left: 0,
     right: 0,
@@ -140,7 +131,7 @@ watch(
       disposeChart();
       return;
     }
-    (option.series![0] as any).data = data;
+    lineSeries.data = data;
     renderChart();
   },
   { deep: true },
@@ -174,7 +165,7 @@ onMounted(() => {
   if (isEmpty.value) {
     return;
   }
-  (option.series![0] as any).data = data;
+  lineSeries.data = data;
   renderChart();
 });
 

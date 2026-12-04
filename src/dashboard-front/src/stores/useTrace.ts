@@ -19,6 +19,7 @@
 import { defineStore } from 'pinia';
 
 import {
+  type IToggleStatus,
   formatDuration,
   handleToggleCollapse,
   handleTraceTreeGroup,
@@ -41,8 +42,8 @@ export type IInterfaceStatisticsType = {
 };
 
 export type IServiceStatisticsType = {
-  contain: any[]
-  interfaceType: any[]
+  contain: string[]
+  interfaceType: string[]
 };
 
 export type ListType = 'interfaceStatistics' | 'serviceStatistics' | 'span' | 'trace' | string;
@@ -57,7 +58,7 @@ export const useTrace = defineStore('useTrace', () => {
   const spanList = shallowRef<ISpanListItem[]>([]);
   const interfaceStatisticsList = shallowRef([]);
   const serviceStatisticsList = shallowRef([]);
-  const interfaceStatisticsType = ref<any[]>([]);
+  const interfaceStatisticsType = ref<string[]>([]);
   const serviceStatisticsType = ref<IServiceStatisticsType>({
     contain: [],
     interfaceType: [],
@@ -101,7 +102,7 @@ export const useTrace = defineStore('useTrace', () => {
     traceList.value = data?.map(item => ({
       ...item,
       trace_id: item.trace_id || '',
-      duration: formatDuration(item.trace_duration, ' '),
+      duration: formatDuration(item.trace_duration ?? 0, ' '),
       time: item?.time,
       entryService: item.root_service,
       entryEndpoint: item.root_span_name,
@@ -181,7 +182,7 @@ export const useTrace = defineStore('useTrace', () => {
   }
 
   /** 切换瀑布图节点折叠状态 */
-  function updateSpanGroupCollapse(groupID: any, status: any) {
+  function updateSpanGroupCollapse(groupID: string, status: IToggleStatus) {
     traceTree.value.spans = handleToggleCollapse(traceTree.value.spans, groupID, status);
     spanGroupTree.value = handleTraceTreeGroup(traceTree.value?.spans);
   }
@@ -196,7 +197,7 @@ export const useTrace = defineStore('useTrace', () => {
  * @param layer 层级标识 (如 'gateway_upstream')
  */
   function createLogItem<
-    T extends Record<string, any>,
+    T extends object,
   >(
     log: T | null | undefined,
     layer: string,

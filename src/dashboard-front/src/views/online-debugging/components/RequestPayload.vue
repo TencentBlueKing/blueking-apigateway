@@ -88,24 +88,16 @@
 import PayloadBody from './PayloadBody.vue';
 import PayloadParams from './PayloadParams.vue';
 import PayloadHeaders from './PayloadHeaders.vue';
-
-interface ISchema {
-  fromDataPayload?: any[]
-  rawPayload?: any
-  queryPayload?: any[]
-  pathPayload?: any[]
-  priorityPath?: any[]
-  headersPayload?: any[]
-}
+import type { IDebugPayloadSchema, IEditTableRow } from '@/views/online-debugging/types';
 
 interface IProps {
   tab?: string
-  schema?: ISchema
+  schema?: IDebugPayloadSchema
 }
 
 const {
   tab = 'Params',
-  schema = {} as ISchema,
+  schema = {} as IDebugPayloadSchema,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{ 'active-change': [tab: string] }>();
@@ -149,18 +141,24 @@ const getData = () => {
   };
 };
 
-const headersList = ref<any>([]);
-const headersChange = (list: any) => {
+const headersList = ref<IEditTableRow[]>([]);
+const headersChange = (list: IEditTableRow[]) => {
   headersList.value = list;
 };
 
-const queryList = ref<any>([]);
-const queryChange = (list: any) => {
+const queryList = ref<IEditTableRow[]>([]);
+const queryChange = (list: IEditTableRow[]) => {
   queryList.value = list;
 };
 
-const bodyData = ref<any>({});
-const handleBodyChange = (data: any) => {
+const bodyData = ref<{
+  list?: unknown[]
+  [key: string]: unknown
+}>({});
+const handleBodyChange = (data: {
+  list?: unknown[]
+  [key: string]: unknown
+}) => {
   bodyData.value = data;
 };
 

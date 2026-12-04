@@ -17,15 +17,22 @@
  */
 
 import { defineStore } from 'pinia';
+import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version';
+
+export interface IResourceVersionPageStatus {
+  isCollapsed: boolean
+}
+
+export type ResourceVersionFilter = Partial<IResourceVersionListOutput>;
 
 // 定义一个名为useResourceVersion的Pinia store
 export const useResourceVersion = defineStore('useResourceVersion', {
   // state定义了store的初始状态
   state: () => ({
     tabActive: 'edition', // 当前激活的标签页
-    resourceFilter: {}, // 资源过滤器
+    resourceFilter: {} as ResourceVersionFilter, // 资源过滤器
     // 是否折叠右栏资源详情
-    pageStatus: { isCollapsed: true },
+    pageStatus: { isCollapsed: true } as IResourceVersionPageStatus,
   }),
   // getters定义了获取state的方法
   getters: {
@@ -49,11 +56,11 @@ export const useResourceVersion = defineStore('useResourceVersion', {
       this.tabActive = key;
     },
     // 设置资源过滤器
-    setResourceFilter(value: any) {
+    setResourceFilter(value: ResourceVersionFilter) {
       this.resourceFilter = value;
     },
     // 设置页面状态
-    setPageStatus(value: any) {
+    setPageStatus(value: IResourceVersionPageStatus) {
       this.pageStatus = value;
     },
   },

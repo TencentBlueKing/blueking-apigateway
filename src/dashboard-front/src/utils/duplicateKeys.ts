@@ -4,15 +4,15 @@
  * @param key 要校验的字段名（必填）
  * @returns 重复的字段值数组（无重复返回空数组）
  */
-export function getDuplicateKeys(arr: any[], key: string) {
+export function getDuplicateKeys(arr: readonly unknown[], key: string): unknown[] {
   // 边界处理：数组为空或未传递 key，直接返回空数组
   if (!Array.isArray(arr) || arr.length <= 1 || !key || typeof key !== 'string') {
     return [];
   }
 
-  const keyMap = new Map(); // 存储字段值 -> 出现次数
-  const duplicates = new Set(); // 存储重复的字段值
-  const emptyValues = new Set([undefined, null, '']); // 不视为重复的空值
+  const keyMap = new Map<unknown, number>(); // 存储字段值 -> 出现次数
+  const duplicates = new Set<unknown>(); // 存储重复的字段值
+  const emptyValues = new Set<unknown>([undefined, null, '']); // 不视为重复的空值
 
   for (const item of arr) {
     // 跳过非对象/数组的项（避免 item[key] 报错）
@@ -20,7 +20,7 @@ export function getDuplicateKeys(arr: any[], key: string) {
       continue;
     }
 
-    const field = item[key]; // 获取当前项的字段值
+    const field = (item as Record<string, unknown>)[key]; // 获取当前项的字段值
     // 空值不参与重复判定
     if (emptyValues.has(field)) {
       continue;

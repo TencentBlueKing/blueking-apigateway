@@ -99,8 +99,25 @@ export interface IDialog {
 
 // 资源导出
 export interface IExportDialog extends IDialog {
-  [x: string]: any
   exportFileDocType: string
+  width?: number
+  hiddenResourceTip?: boolean
+  hiddenExportContent?: boolean
+  hiddenExportTypeLabel?: boolean
+}
+
+// 资源 / 文档导出筛选条件
+export interface IResourceExportFilterCondition {
+  name?: string
+  path?: string
+  method?: string
+  label_ids?: string | number[]
+  backend_id?: number | string | null
+  backend_name?: string
+  kind?: string
+  keyword?: string
+  order_by?: string
+  auth_type?: string
 }
 
 // 资源 / 资源版本导出参数
@@ -111,7 +128,7 @@ export interface IExportParams {
   label_name?: string
   file_type?: string
   resource_ids?: Array<number>
-  resource_filter_condition?: any
+  resource_filter_condition?: IResourceExportFilterCondition
 }
 
 export type ReturnRecordType<T, U> = Record<string, (arg?: T) => U>;
