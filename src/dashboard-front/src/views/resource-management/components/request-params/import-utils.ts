@@ -18,7 +18,10 @@ import {
   type ParameterLocation,
 } from './types';
 
-type ImportErrorCode = 'operation' | 'parameters' | 'location' | 'schema' | 'scalar'
+/** 与后端 OpenapiSchemaSLZ 默认 OPENAPIV30 对齐的导入校验默认版本。 */
+const DEFAULT_OPENAPI_VERSION = '3.0.3';
+
+type ImportErrorCode = 'operation' | 'parameters' | 'location' | 'schema'
   | 'reference' | 'body' | 'metadata';
 
 export class RequestParamsImportError extends Error {
@@ -38,55 +41,80 @@ const validateMetadata = (value: Record<string, unknown>, path: string) => {
   }
 };
 
-/** 只接受表格能往返编辑的 Schema，避免宽松的详情转换静默丢弃导入结构。 */
-const validateSchema = (value: unknown, path: string, scalar = false) => {
+/** 判断资源协议版本是否为 OpenAPI 3.1，兼容后端 OpenAPIV3.1 与标准 3.1.x 格式。 */
+export const isOpenApi31Version = (version = '') => {
+  return /^(?:OpenAPIV)?3\.1(?:\.|$)/i.test(version.trim());
+};
+
+/** 校验标准类型与结构；复杂节点由 JSON 编辑，转换时保留原文。 */
+const validateSchema = (value: unknown, path: string, version: string): void => {
+  const isOpenApi31 = isOpenApi31Version(version);
+  if (typeof value === 'boolean') {
+    if (!isOpenApi31) {
+      fail('schema', path);
+    }
+    return;
+  }
   if (!isRecord(value)) {
     return fail('schema', path);
   }
-  if (['$ref', '$dynamicRef', 'allOf', 'anyOf', 'oneOf', 'not'].some(key => key in value)) {
+  if (['$ref', '$dynamicRef'].some(key => key in value)) {
     fail('reference', path);
   }
-  const type = value.type ?? (isRecord(value.properties) ? 'object' : value.items ? 'array' : undefined);
-  if (typeof type !== 'string' || !['string', 'number', 'integer', 'boolean', 'object', 'array'].includes(type)) {
-    fail('schema', path);
+  if ('type' in value) {
+    const types = Array.isArray(value.type) ? value.type : [value.type];
+    if ((!isOpenApi31 && (Array.isArray(value.type) || value.type === 'null')) || !types.length || types.some(type => !['string', 'number', 'integer', 'boolean', 'object', 'array', 'null'].includes(type))) {
+      fail('schema', `${path}.type`);
+    }
   }
-  if (scalar && (type === 'object' || type === 'array')) {
-    fail('scalar', path);
+  if (!isOpenApi31 && 'prefixItems' in value) {
+    fail('schema', `${path}.prefixItems`);
   }
   if ('description' in value && typeof value.description !== 'string') {
     fail('schema', `${path}.description`);
   }
-  if ('properties' in value && (type !== 'object' || !isRecord(value.properties))) {
-    fail('schema', `${path}.properties`);
-  }
-  if ('items' in value && type !== 'array') {
-    fail('schema', `${path}.items`);
-  }
-  if ('required' in value && (type !== 'object' || !Array.isArray(value.required)
-    || value.required.some(name => typeof name !== 'string' || !isRecord(value.properties)
-      || !Object.hasOwn(value.properties, name)))) {
-    fail('schema', `${path}.required`);
-  }
-  if (type === 'object') {
+  if ('properties' in value) {
+    if (!isRecord(value.properties)) {
+      return fail('schema', `${path}.properties`);
+    }
     const names = new Set<string>();
-    Object.entries(value.properties ?? {}).forEach(([name, schema]) => {
+    Object.entries(value.properties).forEach(([name, schema]) => {
       if (!name.trim() || names.has(name.trim())) {
         fail('schema', `${path}.properties`);
       }
       names.add(name.trim());
-      validateSchema(schema, `${path}.properties[${JSON.stringify(name)}]`);
+      validateSchema(schema, `${path}.properties[${JSON.stringify(name)}]`, version);
     });
   }
-  if (type === 'array') {
-    validateSchema(value.items, `${path}.items`);
+  if ('required' in value && (!Array.isArray(value.required) || value.required.some(name => typeof name !== 'string'))) {
+    fail('schema', `${path}.required`);
   }
+  // OpenAPI 3.0 与 3.1（JSON Schema 2020-12）均要求 items 为单一 Schema，元组应使用 3.1 的 prefixItems。
+  if ('items' in value) {
+    if (Array.isArray(value.items)) {
+      fail('schema', `${path}.items`);
+    }
+    validateSchema(value.items, `${path}.items`, version);
+  }
+  ['allOf', 'anyOf', 'oneOf', 'prefixItems'].forEach((key) => {
+    if (key in value) {
+      if (!Array.isArray(value[key])) {
+        return fail('schema', `${path}.${key}`);
+      }
+      value[key].forEach((schema, index) => validateSchema(schema, `${path}.${key}[${index}]`, version));
+    }
+  });
+  // OpenAPI 3.0 与 3.1 均允许 additionalProperties 为布尔关键字值，仅在为 Schema 对象时递归校验。
   if ('additionalProperties' in value && typeof value.additionalProperties !== 'boolean') {
-    validateSchema(value.additionalProperties, `${path}.additionalProperties`);
+    validateSchema(value.additionalProperties, `${path}.additionalProperties`, version);
+  }
+  if ('not' in value) {
+    validateSchema(value.not, `${path}.not`, version);
   }
 };
 
 /** 导入单个 Operation 的请求定义，不推测其他包装或普通业务 JSON。 */
-export const openApiJsonToState = (input: unknown) => {
+export const openApiJsonToState = (input: unknown, version = DEFAULT_OPENAPI_VERSION) => {
   if (!isRecord(input)
     || ['openapi', 'swagger', 'paths', 'openapi_schema', 'request_body'].some(key => key in input)
     || (!('parameters' in input) && !('requestBody' in input))) {
@@ -117,9 +145,17 @@ export const openApiJsonToState = (input: unknown) => {
     }
     names.add(key);
     validateMetadata(parameter, path);
-    validateSchema(parameter.schema, `${path}.schema`, true);
     if ('content' in parameter) {
-      fail('schema', `${path}.content`);
+      if ('schema' in parameter || !isRecord(parameter.content)
+        || Object.keys(parameter.content).length !== 1 || !isRecord(parameter.content['application/json'])) {
+        fail('schema', `${path}.content`);
+      }
+      else {
+        validateSchema(parameter.content['application/json'].schema, `${path}.content.application/json.schema`, version);
+      }
+    }
+    else {
+      validateSchema(parameter.schema, `${path}.schema`, version);
     }
   });
   if ('requestBody' in input) {
@@ -135,7 +171,7 @@ export const openApiJsonToState = (input: unknown) => {
       || !isRecord(body.content['application/json'])) {
       return fail('body', '$.requestBody.content');
     }
-    validateSchema(body.content['application/json'].schema, '$.requestBody.content.application/json.schema');
+    validateSchema(body.content['application/json'].schema, '$.requestBody.content.application/json.schema', version);
   }
   return openApiSchemaToState(input as IOpenApiOperationSchema);
 };
@@ -183,7 +219,7 @@ export const jsonExampleToBody = (input: unknown): {
     };
   };
   const schema = infer([input], '$');
-  validateSchema(schema, '$');
+  validateSchema(schema, '$', DEFAULT_OPENAPI_VERSION);
   return {
     body: {
       mediaType: 'application/json',

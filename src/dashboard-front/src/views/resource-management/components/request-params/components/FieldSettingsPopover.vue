@@ -181,7 +181,7 @@
           </section>
 
           <section
-            v-if="type === 'number'"
+            v-if="type === 'number' || type === 'integer'"
             class="field-settings-panel__section"
           >
             <div class="field-settings-panel__section-title">
@@ -400,6 +400,7 @@ const valueError = ref('');
 
 const supportsValues = computed(() => [
   'boolean',
+  'integer',
   'number',
   'string',
 ].includes(type));
@@ -484,10 +485,10 @@ const parseValue = (value: string) => {
     return value;
   }
 
-  if (type === 'number') {
+  if (type === 'number' || type === 'integer') {
     const numberValue = Number(value);
 
-    if (!Number.isFinite(numberValue)) {
+    if (!Number.isFinite(numberValue) || (type === 'integer' && !Number.isInteger(numberValue))) {
       throw new Error(t('请输入有效数字'));
     }
 
@@ -509,21 +510,31 @@ const parseValue = (value: string) => {
   return JSON.parse(value);
 };
 
-/** 提交默认值或示例值，示例值会按 JSON Schema 约定存入数组。 */
+/** 提交默认值或示例值，示例值使用兼容 OpenAPI 3.0/3.1 的 example 关键字。 */
 const commitValue = (
-  keyword: 'default' | 'examples',
+  keyword: 'default' | 'example',
   value: string,
 ) => {
   valueError.value = '';
 
   if (!value) {
-    updateKeyword(keyword, undefined, true);
+    const nextSchema = { ...schemaOptions.value };
+    delete nextSchema[keyword];
+    if (keyword === 'example') {
+      delete nextSchema.examples;
+    }
+    schemaOptions.value = nextSchema;
     return;
   }
 
   try {
     const parsedValue = parseValue(value);
-    updateKeyword(keyword, keyword === 'examples' ? [parsedValue] : parsedValue);
+    const nextSchema = { ...schemaOptions.value,
+      [keyword]: parsedValue };
+    if (keyword === 'example') {
+      delete nextSchema.examples;
+    }
+    schemaOptions.value = nextSchema;
   }
   catch (error) {
     valueError.value = error instanceof Error ? error.message : String(error);
@@ -535,9 +546,9 @@ const commitDefaultValue = () => {
   commitValue('default', defaultValueInput.value);
 };
 
-/** 将示例值输入框内容提交到 Schema 的 examples 数组。 */
+/** 将示例值输入框内容提交到 Schema 的 example。 */
 const commitExampleValue = () => {
-  commitValue('examples', exampleValueInput.value);
+  commitValue('example', exampleValueInput.value);
 };
 
 /** 按行解析枚举输入，并将转换后的同类型值写入 Schema。 */
@@ -566,6 +577,7 @@ watch(
     type,
     schemaOptions.value.default,
     schemaOptions.value.enum,
+    schemaOptions.value.example,
     schemaOptions.value.examples,
   ],
   () => {
@@ -574,7 +586,7 @@ watch(
     const examples = Array.isArray(schemaOptions.value.examples)
       ? schemaOptions.value.examples
       : [];
-    exampleValueInput.value = serializeValue(examples[0]);
+    exampleValueInput.value = serializeValue(schemaOptions.value.example ?? examples[0]);
     const enumValues = Array.isArray(schemaOptions.value.enum)
       ? schemaOptions.value.enum
       : [];
