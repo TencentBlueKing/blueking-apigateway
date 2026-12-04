@@ -143,13 +143,21 @@ def save_skill_version(
 
     例如：首次写入 1.0.0 -> created 为真，artifact 只有 SKILL.md，关联资源按步骤顺序去重
     """
-    content = SkillVersionContent(
+    content = build_declaration_content(declaration, body)
+    return save_skill_version_content(content, skill_type, gateway, operator, overwrite_existing)
+
+
+def build_declaration_content(declaration: SkillDeclaration, body: str) -> SkillVersionContent:
+    """声明型 Skill 一个版本要写库的内容：声明本身、编排、渲染出的 SKILL.md 和步骤用到的资源
+
+    例如：三步用到两个资源 -> artifact 为 {"SKILL.md": body}，relations 两条
+    """
+    return SkillVersionContent(
         basic_info=declaration,
         orchestration=declaration.orchestration_data(),
         artifact={SKILL_FILE_NAME: body},
         relations=_get_relation_pairs(declaration),
     )
-    return save_skill_version_content(content, skill_type, gateway, operator, overwrite_existing)
 
 
 @transaction.atomic

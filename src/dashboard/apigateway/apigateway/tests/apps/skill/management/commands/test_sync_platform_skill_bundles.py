@@ -72,8 +72,35 @@ class TestSyncPlatformSkillBundlesCommand:
         output = _call("--dir", str(bundles_dir), "--name", "demo-bundle", "--dry-run")
 
         assert output.splitlines() == [
-            "[新建] demo-bundle: dry-run，未写库",
-            "dry-run total 1: 新建 1",
+            "[新建] demo-bundle",
+            "total 1: 新建 1",
+            "Dry run: no changes made.",
+        ]
+        assert not SkillMetadata.objects.exists()
+
+    def test_dry_run_does_not_overwrite(self, bundles_dir):
+        _call("--dir", str(bundles_dir), "--name", "demo-bundle")
+        manifest = bundles_dir / "demo-bundle" / "skill.yaml"
+        data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        data["display_name"] = "不会写入"
+        manifest.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+        output = _call("--dir", str(bundles_dir), "--name", "demo-bundle", "--dry-run")
+
+        assert output.splitlines() == [
+            "[发布] demo-bundle",
+            "total 1: 发布 1",
+            "Dry run: no changes made.",
+        ]
+        assert SkillMetadata.objects.get(name="demo-bundle").display_name == "示例目录型 Skill"
+
+    def test_dry_run_skip_keeps_its_reason(self, bundles_dir):
+        output = _call("--dir", str(bundles_dir), "--name", "broken-bundle", "--dry-run")
+
+        assert output.splitlines() == [
+            "[跳过] broken-bundle: 缺少 SKILL.md",
+            "total 1: 跳过 1",
+            "Dry run: no changes made.",
         ]
         assert not SkillMetadata.objects.exists()
 

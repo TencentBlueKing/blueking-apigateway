@@ -10,7 +10,11 @@ flow for built-in declarations in `data/skill/declarations/`, and loads
 directory-type built-in Skills from `data/skill/bundles/` through `bundle`. The
 `sync_platform_skill_declarations` and `sync_platform_skill_bundles` commands
 (`apps/skill/management/commands/`) wrap one source each and both run from
-`bin/post_migrate`. Gateway Skill upload (`uploader`) runs the same
+`bin/post_migrate`. Injection has two steps: `check_platform_*` reads the database
+and repository files and returns each Skill's expected status plus the content to
+write; `save_platform_skills` writes those results. `--dry-run` belongs to the
+commands, which stop after the check step; `syncer` takes no dry-run flag.
+Gateway Skill upload (`uploader`) runs the same
 flow on the `declaration.yaml` of an uploaded package; downloads and file
 previews rebuild the package from the stored version (`package`).
 `uploader.check_declaration_yaml` is the YAML and field step of that flow on its
@@ -28,7 +32,7 @@ the light check, with no gateway, resource or version checks and no database rea
 | `frontmatter.py` | SKILL.md frontmatter rendering for download packages |
 | `bundle.py` | directory-type built-in Skill: `skill.yaml` basic info, collected files, file checks |
 | `writer.py` | one transactional publish: metadata, tags, config, version, relations; version rules for both Skill types |
-| `syncer.py` | built-in injection: `sync_platform_declarations` and `sync_platform_bundles`, one status per Skill |
+| `syncer.py` | built-in injection: `check_platform_declarations` / `check_platform_bundles` (no writes), then `save_platform_skills`; one status per Skill |
 | `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files as stored, filled `references/`; optionally a `declaration.yaml` regenerated from the database |
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
 | `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, caller-supplied overrides of top-level fields, gateway-only `uses`; `check_declaration_yaml` for the light check |
@@ -166,7 +170,7 @@ together with the code.
   current one, otherwise it is rejected: a lower version made current would leave
   the higher one skipped as "already exists" on every later deploy.
   `writer.check_version` owns the overwrite/skip/reject rule; `syncer` calls it
-  before rendering and `save_skill_version` calls it again under the metadata
+  before rendering and `save_skill_version_content` calls it again under the metadata
   row lock. Platform injection passes `overwrite_existing=True`; other callers
   still reject a duplicate version.
 - Gateway Skills use `writer.check_gateway_version` instead: any existing

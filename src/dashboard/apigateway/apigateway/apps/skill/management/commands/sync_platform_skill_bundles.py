@@ -17,10 +17,17 @@
 #
 from collections import Counter
 from pathlib import Path
+from typing import List
 
 from django.core.management.base import BaseCommand
 
-from apigateway.biz.skill import SKILL_BUNDLES_DIR, SkillSyncStatusEnum, sync_platform_bundles
+from apigateway.biz.skill import (
+    SKILL_BUNDLES_DIR,
+    SkillSyncResult,
+    SkillSyncStatusEnum,
+    check_platform_bundles,
+    save_platform_skills,
+)
 
 
 class Command(BaseCommand):
@@ -50,7 +57,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         bundles_dir: Path = options["dir"]
         name = options["name"]
-        results = sync_platform_bundles(bundles_dir, name=name or None, dry_run=options["dry_run"])
+        dry_run = options["dry_run"]
+
+        results = check_platform_bundles(bundles_dir, name=name or None)
         if not results:
             if name:
                 self.stdout.write(f"No skill bundle named {name} in {bundles_dir}.")
@@ -58,6 +67,14 @@ class Command(BaseCommand):
                 self.stdout.write(f"No skill bundles found in {bundles_dir}, skip.")
             return
 
+        if not dry_run:
+            save_platform_skills(results)
+
+        self._write_results(results)
+        if dry_run:
+            self.stdout.write(self.style.SUCCESS("Dry run: no changes made."))
+
+    def _write_results(self, results: List[SkillSyncResult]) -> None:
         labels = dict(SkillSyncStatusEnum.get_choices())
         for result in results:
             line = f"[{labels[result.status]}] {result.name}"
@@ -69,8 +86,7 @@ class Command(BaseCommand):
 
         counts = Counter(result.status for result in results)
         summary = ", ".join(f"{labels[status]} {counts[status]}" for status in labels if counts[status])
-        prefix = "dry-run " if options["dry_run"] else ""
-        self.stdout.write(f"{prefix}total {len(results)}: {summary or 'none'}")
+        self.stdout.write(f"total {len(results)}: {summary or 'none'}")
 
     def _style(self, status: str):
         if status in (SkillSyncStatusEnum.CREATED.value, SkillSyncStatusEnum.RELEASED.value):

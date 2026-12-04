@@ -31,13 +31,6 @@
 }
 ```
 
-用 bk-cli 调用时，可以把文件内容转成 JSON 后从标准输入传入：
-
-```bash
-jq -Rs '{declaration: .}' < demo-check/declaration.yaml \
-  | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
-```
-
 ### 响应示例
 
 校验通过（HTTP 200）：

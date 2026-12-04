@@ -92,10 +92,30 @@ class TestSyncPlatformSkillDeclarationsCommand:
         )
 
         assert output.splitlines() == [
-            "[新建] job-plan-run-and-log: dry-run，未写库",
-            "dry-run total 1: 新建 1",
+            "[新建] job-plan-run-and-log",
+            "total 1: 新建 1",
+            "Dry run: no changes made.",
         ]
         assert not SkillMetadata.objects.exists()
+
+    def test_dry_run_does_not_overwrite(self, declarations_dir, published_resources):
+        _call("--dir", str(declarations_dir), "--name", "job-plan-run-and-log")
+        path = declarations_dir / "job-plan-run-and-log.yaml"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        original = data["display_name"]
+        data["display_name"] = "不会写入"
+        path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+        output = _call("--dir", str(declarations_dir), "--name", "job-plan-run-and-log", "--dry-run")
+
+        assert output.splitlines() == [
+            "[发布] job-plan-run-and-log",
+            "total 1: 发布 1",
+            "Dry run: no changes made.",
+        ]
+        metadata = SkillMetadata.objects.get(name="job-plan-run-and-log")
+        assert metadata.display_name == original
+        assert metadata.versions.count() == 1
 
     def test_empty_dir(self, tmp_path):
         missing = tmp_path / "missing"

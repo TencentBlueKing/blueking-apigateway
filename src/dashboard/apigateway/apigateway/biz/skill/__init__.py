@@ -26,7 +26,13 @@ from .declaration import check_skill_description, check_skill_display_name, chec
 from .manager import delete_skill, set_current_version, set_skill_status, update_skill_basic_info
 from .package import build_skill_package_files, build_skill_package_zip, get_skill_package_filename
 from .skill import SkillHandler
-from .syncer import DECLARATION_FILE_PATTERN, sync_platform_bundles, sync_platform_declarations
+from .syncer import (
+    DECLARATION_FILE_PATTERN,
+    SkillSyncResult,
+    check_platform_bundles,
+    check_platform_declarations,
+    save_platform_skills,
+)
 from .uploader import (
     SkillPackageInvalidError,
     check_declaration_yaml,
@@ -47,12 +53,15 @@ __all__ = [
     "SkillArchivedError",
     "SkillHandler",
     "SkillPackageInvalidError",
+    "SkillSyncResult",
     "SkillVersionExistsError",
     "SkillVersionNotNewerError",
     # functions
     "build_skill_package_files",
     "build_skill_package_zip",
     "check_declaration_yaml",
+    "check_platform_bundles",
+    "check_platform_declarations",
     "check_skill_description",
     "check_skill_display_name",
     "check_skill_package",
@@ -61,10 +70,9 @@ __all__ = [
     "get_skill_audit_data",
     "get_skill_package_filename",
     "publish_gateway_skill",
+    "save_platform_skills",
     "set_current_version",
     "set_skill_status",
-    "sync_platform_bundles",
-    "sync_platform_declarations",
     "update_skill_basic_info",
     # others
 ]

@@ -80,12 +80,12 @@ bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步
 bk-cli apigateway list_gateways --keyword <关键词>
 
 # 列出网关的公开资源，用方法和路径匹配资源名
+# list_gateway_apis 不能传 fields，只返回 id、name，所以这里用 bk-cli api
 bk-cli api bk-apigateway GET '/api/v2/open/gateways/<网关名>/resources/' \
   --query '{"keyword": "<关键词>", "fields": "name,method,path,description"}'
 
-# 读资源详情：该环境当前发布的版本，含 OpenAPI schema
-bk-cli api bk-apigateway GET '/api/v2/open/gateways/<网关名>/resources/<资源名>/' \
-  --query '{"stage_name": "<环境名>"}'
+# 读资源详情：该环境当前发布的版本，含 OpenAPI schema；环境用 --stage_name，不是 --stage
+bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_name <资源名> --stage_name <环境名>
 ```
 
 **Context MCP**：

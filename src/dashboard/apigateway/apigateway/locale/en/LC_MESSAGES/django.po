@@ -4015,10 +4015,6 @@ msgstr "version {version} already exists"
 msgid "{gateway}.{resource}（环境 {stage}）不可编排：{reason}"
 msgstr "{gateway}.{resource} (stage {stage}) cannot be orchestrated: {reason}"
 
-#: apigateway/biz/skill/syncer.py
-msgid "dry-run，未写库"
-msgstr "dry-run, nothing written to the database"
-
 #: apigateway/biz/skill/bundle.py
 #, python-brace-format
 msgid "缺少 {file}"

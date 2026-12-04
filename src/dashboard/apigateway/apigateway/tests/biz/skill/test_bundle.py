@@ -20,12 +20,25 @@ import yaml
 
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersionRelation
-from apigateway.biz.skill import SKILL_BUNDLES_DIR, SkillHandler, SkillSyncStatusEnum, sync_platform_bundles
+from apigateway.biz.skill import (
+    SKILL_BUNDLES_DIR,
+    SkillHandler,
+    SkillSyncStatusEnum,
+    check_platform_bundles,
+    save_platform_skills,
+)
 from apigateway.biz.skill.bundle import SkillBundleError, load_skill_bundle
 from apigateway.biz.skill.constants import SkillReferencePlaceholderEnum
 from apigateway.biz.skill.package import build_skill_package_files, build_skill_package_zip
 
 CREATOR_NAME = "bk-apigateway-skill-creator"
+
+
+def sync_platform_bundles(bundles_dir, name=None):
+    results = check_platform_bundles(bundles_dir, name=name)
+    save_platform_skills(results)
+    return results
+
 
 MANIFEST = {
     "name": "demo-bundle",
@@ -139,15 +152,22 @@ class TestSyncPlatformBundles:
         assert skipped.status == SkillSyncStatusEnum.SKIPPED.value
         assert skipped.reasons == ["demo-bundle 的版本 0.9.0 不高于当前版本 1.0.0"]
 
-    def test_dry_run_and_name(self, make_bundle, bundles_dir):
+    def test_name_filter(self, make_bundle, bundles_dir):
         make_bundle()
         make_bundle(name="other-bundle", manifest={"name": "other-bundle"})
 
-        results = sync_platform_bundles(bundles_dir, name="demo-bundle", dry_run=True)
+        results = sync_platform_bundles(bundles_dir, name="demo-bundle")
 
-        assert [(item.name, item.status, item.reasons) for item in results] == [
-            ("demo-bundle", SkillSyncStatusEnum.CREATED.value, ["dry-run，未写库"])
-        ]
+        assert [(item.name, item.status) for item in results] == [("demo-bundle", SkillSyncStatusEnum.CREATED.value)]
+        assert list(SkillMetadata.objects.values_list("name", flat=True)) == ["demo-bundle"]
+
+    def test_check_does_not_write(self, make_bundle, bundles_dir):
+        make_bundle()
+
+        [result] = check_platform_bundles(bundles_dir)
+
+        assert result.status == SkillSyncStatusEnum.CREATED.value
+        assert result.content.artifact == {"SKILL.md": "# 示例目录型 Skill\n\n正文\n"}
         assert not SkillMetadata.objects.exists()
 
     def test_invalid_bundle_skipped(self, make_bundle, bundles_dir):
