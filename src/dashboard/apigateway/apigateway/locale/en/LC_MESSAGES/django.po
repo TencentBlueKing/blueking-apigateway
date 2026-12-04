@@ -4039,6 +4039,13 @@ msgstr "directory name {dir_name} does not match the name {name} in skill.yaml"
 msgid "{file} 第一行应为一级标题，不能带 frontmatter"
 msgstr "the first line of {file} must be a level-1 heading, without frontmatter"
 
+#: apigateway/biz/skill/bundle.py
+#, python-brace-format
+msgid "{path} 与下载包附带的 {dir}/ 冲突，请放到 assets/{dir}/"
+msgstr ""
+"{path} conflicts with the {dir}/ shipped in the download package, move it "
+"to assets/{dir}/"
+
 #: apigateway/biz/skill/validator.py
 #, python-brace-format
 msgid "{where}：输入 {name} 不存在"

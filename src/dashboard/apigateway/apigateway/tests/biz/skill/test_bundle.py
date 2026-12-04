@@ -102,6 +102,11 @@ class TestLoadSkillBundle:
             ({"name": "other"}, None, "目录名 demo-bundle 与 skill.yaml 的 name other 不一致"),
             ({}, {"README.md": "x"}, "缺少 SKILL.md"),
             ({}, {"SKILL.md": "---\nname: x\n---\n# 示例\n"}, "SKILL.md 第一行应为一级标题，不能带 frontmatter"),
+            (
+                {},
+                {"SKILL.md": "# 示例\n", "references/how-to-call-apis.md": "x"},
+                "references/how-to-call-apis.md 与下载包附带的 references/ 冲突，请放到 assets/references/",
+            ),
         ],
     )
     def test_errors(self, make_bundle, manifest, files, expected):

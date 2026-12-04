@@ -17,7 +17,8 @@
 #
 """目录型内置 Skill：data/skill/bundles/<name>/ -> 要写库的 SkillVersionContent。
 
-skill.yaml 只有基本信息、版本号和 changelog，规则同声明；目录里 skill.yaml 以外的文件按原路径进包，都是 UTF-8 文本。
+skill.yaml 只有基本信息、版本号和 changelog，规则同声明；目录里 skill.yaml 以外的文件按原路径进包，都是 UTF-8 文本，
+不能放在 references/ 下（下载包总会附带通用的 references/）。
 SKILL.md 是手写的正文，不带 frontmatter（下载时生成），第一行是一级标题。目录型 Skill 没有编排，不关联资源。
 """
 
@@ -25,7 +26,7 @@ from typing import TYPE_CHECKING, Dict, List
 
 from django.utils.translation import gettext as _
 
-from .constants import SKILL_BUNDLE_MANIFEST_FILE_NAME, SKILL_FILE_NAME
+from .constants import SKILL_BUNDLE_MANIFEST_FILE_NAME, SKILL_FILE_NAME, SKILL_REFERENCES_PATH
 from .declaration import SkillBasicInfo, SkillDeclarationError, load_declaration_yaml, parse_model
 from .package import TITLE_PREFIX
 from .writer import SkillVersionContent
@@ -47,6 +48,7 @@ def load_skill_bundle(bundle_dir: Path) -> SkillVersionContent:
         bundles/bk-apigateway-skill-creator/ -> artifact 含 SKILL.md、assets/declaration.yaml，编排为空，不关联资源
         skill.yaml 多了 include -> SkillBundleError(["skill.yaml: include: 未知字段"])
         SKILL.md 以 --- 开头 -> SkillBundleError(["SKILL.md 第一行应为一级标题，不能带 frontmatter"])
+        有 references/permissions.md -> SkillBundleError(["references/permissions.md 与下载包附带的 references/ 冲突..."])
     """
     manifest_path = bundle_dir / SKILL_BUNDLE_MANIFEST_FILE_NAME
     try:
@@ -65,6 +67,7 @@ def load_skill_bundle(bundle_dir: Path) -> SkillVersionContent:
             _("目录名 {dir_name} 与 skill.yaml 的 name {name} 不一致").format(dir_name=bundle_dir.name, name=info.name)
         )
     errors += _check_skill_md(files)
+    errors += _check_reserved_paths(files)
     if errors:
         raise SkillBundleError(errors)
     return SkillVersionContent(basic_info=info, orchestration={}, artifact=files)
@@ -81,3 +84,17 @@ def _check_skill_md(files: Dict[str, str]) -> List[str]:
     if not body.startswith(TITLE_PREFIX):
         return [_("{file} 第一行应为一级标题，不能带 frontmatter").format(file=SKILL_FILE_NAME)]
     return []
+
+
+def _check_reserved_paths(files: Dict[str, str]) -> List[str]:
+    """不能有 references/ 下的文件：下载包总会附带通用的 references/，同名文件会在 zip 里重复
+
+    例如：{"assets/references/context-mcp.md": "..."} -> []；
+        {"references/how-to-call-apis.md": "..."} -> ["references/how-to-call-apis.md 与下载包附带的 references/ 冲突..."]
+    """
+    prefix = f"{SKILL_REFERENCES_PATH}/"
+    return [
+        _("{path} 与下载包附带的 {dir}/ 冲突，请放到 assets/{dir}/").format(path=path, dir=SKILL_REFERENCES_PATH)
+        for path in files
+        if path.startswith(prefix)
+    ]

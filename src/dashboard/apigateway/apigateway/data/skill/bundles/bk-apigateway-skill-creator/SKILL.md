@@ -116,7 +116,7 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 - 输入：刚才用户给的值做输入，标出必填和默认值；每次都一样的值做固定值；
 - 输出：最终回复里要有什么，至少一项；
 - 只读还是写操作；
-- `name`（上传后不能改）、`display_name`、可选的 `display_name_en`、`tags`、`version`：首次 `1.0.0`；改已上传的 Skill 时问用户线上版本，新版本号要更大。
+- `name`（上传后不能改）、`display_name`、可选的 `display_name_en`、`tags`、`version`：首次 `1.0.0`；改已上传的 Skill 时，请用户在「我的网关」→「MCP」→「Skill」的版本列表里看已有的最高版本，新版本号要大于它，只比线上版本大不够（线上可能切回过旧版本）；与已有版本号相同是覆盖那一版，上传时要确认覆盖。
 
 记下几条用户原话，写 `description` 和 `guide.example` 时用。
 
@@ -300,4 +300,4 @@ python -m zipfile -c g_<网关名>_<name>-<version>-with-declaration.zip <name>/
 
 ## 改已上传的 Skill
 
-在「我的网关」→「MCP」→「Skill」下载这个 Skill（带声明的包），解压到工作目录后只保留 `<name>/declaration.yaml`，在它上面改，改大 `version`、重写 `changelog`，再从第 2 步开始做。
+在「我的网关」→「MCP」→「Skill」下载这个 Skill（带声明的包），解压到工作目录后只保留 `<name>/declaration.yaml`，在它上面改，`version` 改为大于已有的最高版本（如线上切回了 1.0.0、已有最高 2.0.0 时，要大于 2.0.0，不能写 1.1.0）、重写 `changelog`，再从第 2 步开始做。
