@@ -17,7 +17,7 @@ headers {
 
 body:json {
   {
-    "ids": [{{mcp_server_id}}],
+    "ids": [{{mcp_server_id}}, 0],
     "fields": "id,name,title,description,categories"
   }
 }
@@ -25,4 +25,11 @@ body:json {
 assert {
   res.status: eq 200
   res.body.data: isDefined
+}
+
+tests {
+  test("Batch query returns the requested MCP server and omits the missing ID", function () {
+    const ids = res.getBody().data.map(server => server.id);
+    expect(ids).to.eql([Number(bru.getVar('mcp_server_id'))]);
+  });
 }
