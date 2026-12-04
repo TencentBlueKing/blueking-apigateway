@@ -22,7 +22,7 @@ build-apigw-skill/
 
 ## 选择工具
 
-bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻校验；蓝鲸网关-Context MCP 只能读资源定义。开始前按下面的顺序确认，后面各步都按这个顺序选，不要让用户自己选：
+bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步轻校验。开始前按下面的顺序确认，后面各步都按这个顺序选，不要让用户自己选：
 
 1. **bk-cli**：`bk-cli auth status` 能执行、且输出的 `data.has_credentials` 为 `true` 就用它（没有凭据时 `ok` 也是 `true`）。
 2. **蓝鲸网关-Context MCP**：工具列表里有 `list_gateways`、`list_gateway_resources`、`retrieve_gateway_api_details`（名字可能带前缀）就用它。没有时把下面的配置给用户，请他加到 Agent 的 MCP 配置里，已有 `mcpServers` 时只加这一项；Agent 能改自己的配置时，征得用户同意后直接加上。
@@ -38,7 +38,7 @@ bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻�
    }
    ```
 
-   - `<地址>`：取 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板，网关名填 `bk-apigateway`、环境填 `prod`、路径填 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，地址是 `https://bk-apigateway.example.com/prod/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。模板处只写着「网关访问地址」时，请用户在「MCP 市场」打开「蓝鲸网关-Context」复制配置。
+   - `<地址>`：取 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板，网关名填 `bk-apigateway`、环境填 `prod`、路径填 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，地址是 `https://bk-apigateway.example.com/prod/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。模板处没有具体地址（如只写着「网关访问地址」）时，请用户在「MCP 市场」打开「蓝鲸网关-Context」复制配置。
    - 上面是 CodeBuddy 的写法；Cursor 只写 `url`，Claude Code 和 VS Code 用 `"type": "http"`（VS Code 的顶层键是 `servers`）。不用填应用凭据，首次调用按提示授权。多租户部署另加 `headers`：`X-Bk-Tenant-Id` 填租户 ID（问用户），`X-Bkapi-Allowed-Headers` 填 `X-Bk-Tenant-Id`。加完可能要重新加载 Agent 才能看到工具。
 3. **都没有**：第 2 步改用资源版本导出文件，第 5 步跳过。
 
@@ -58,16 +58,8 @@ bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻�
 
 - **HTTP 请求**（curl、代码里的 URL）：按 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板拆。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，`https://bk-sops.example.com/prod/get_task_list/2/` 是网关 `bk-sops`、环境 `prod`、路径 `/get_task_list/2/`。对不上模板时问用户。
 - **`bk-cli api <网关> <方法> '<路径>'`**：直接取自命令；环境取 `--stage`，没写是 `prod`。
-- **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：同样的参数加 `--dry-run` 再跑一次，只预览、不发请求；按 HTTP 请求拆输出里的 `request.method`、`request.url`。
-- **网关 MCP Server 的工具**：MCP Server 名从 Agent 的 MCP 配置地址 `.../mcp-servers/<MCP Server 名>/mcp/` 里取；网关名可能带连字符，不要按连字符拆。用 bk-cli 查：
-
-  ```bash
-  bk-cli api bk-apigateway GET '/api/v2/open/mcp-servers/' --query '{"keyword": "<MCP Server 名>"}'
-  ```
-
-  响应体 `data.results` 里 `name` 相同的那一项：`gateway.name`、`stage.name` 是网关和环境；`tool_names` 和 `resource_names` 按位置一一对应，工具名可能是资源名的别名。没有 bk-cli 或查不到时，问用户网关名和环境，再在资源列表里找和工具名同名的资源，找不到再问资源名。
-
-对话里没有调用（用户直接描述场景）时，到第 2 步按关键词搜索。推不出、或跨了多个网关或环境时再问用户。
+- **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：同样的参数加 `--dry-run` 再跑一次，只预览、不发请求；按 HTTP 请求拆输出里的 `request.method`、`request.url`，模板改用 `bk-cli context status` 输出的 `data.bk_api_url_tmpl`。
+对话里没有调用（用户直接描述场景），或调用的是网关 MCP Server 的工具时，到第 2 步按关键词搜索。推不出、或跨了多个网关或环境时再问用户。
 
 ## 第 2 步：读取资源定义，拟定方案
 
@@ -75,7 +67,7 @@ bk-cli 能做第 1 步查 MCP Server、第 2 步读资源定义和第 5 步轻�
 
 ### 找到资源
 
-列出网关的资源，按「方法 + 路径模板」匹配调用：模板里的 `{参数名}` 匹配一段实际值，如 `GET /tasks/{id}/` 匹配 `GET /tasks/101/`。从 MCP Server 查到资源名的不用再匹配。对话里没有调用时，先按关键词找网关，再在网关的资源里搜，多个候选列给用户选。
+列出网关的资源，按「方法 + 路径模板」匹配调用：模板里的 `{参数名}` 匹配一段实际值，如 `GET /tasks/{id}/` 匹配 `GET /tasks/101/`。没有方法和路径可匹配时，先按关键词找网关，再在网关的资源里搜（MCP Server 的工具按工具名搜），多个候选列给用户选。
 
 ### 读取资源定义
 
@@ -254,7 +246,9 @@ orchestration:
 
 ## 第 5 步：轻校验
 
-用 bk-cli 调用轻校验接口（Context MCP 没有这个接口），检查 YAML 和字段写法，规则和文案与上传预检相同，一次返回全部错误。在工作目录下执行：
+调用轻校验接口检查 YAML 和字段写法，规则和文案与上传预检相同，一次返回全部错误。按「选择工具」的顺序用下面一种。
+
+**bk-cli**：在工作目录下执行
 
 ```bash
 python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], encoding='utf-8').read()}))" \
@@ -262,12 +256,16 @@ python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], e
   | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
 ```
 
-没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。按 bk-cli 输出里的 `status` 判断，输出里的 `data` 是接口的响应体：
+没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。输出里的 `status` 是 HTTP 状态码，`data` 是接口的响应体。
 
-- `status` 为 200：通过。
-- `status` 为 400、`data.error.details` 不为空：声明有错误，逐条看。`field` 是字段路径，下标从 0 开始，如 `orchestration.steps[1].uses`；`message` 说明问题。`field` 为 `null` 时是 YAML 解析失败，按 `message` 里的行号、列号找。一次改完全部错误，再重新校验。
-- `status` 为 400、没有 `data.error.details`：请求本身不合法，`declaration` 为空或超过 2097152 个字符。
-- 没有 bk-cli，或返回 403、404：跳过这一步，告诉用户没做轻校验。
+**Context MCP**：调用 `check_skill_declaration`，`body_param` 传 `{"declaration": "<declaration.yaml 的全文>"}`，全文原样传，不要改写。返回里的 `status_code` 是 HTTP 状态码，`response_body` 是接口的响应体；状态码不是 2xx 时工具调用报错，报错文本里同样有这两个字段。
+
+按状态码和响应体判断：
+
+- 200：通过。
+- 400、响应体里 `error.details` 不为空：声明有错误，逐条看。`field` 是字段路径，下标从 0 开始，如 `orchestration.steps[1].uses`；`message` 说明问题。`field` 为 `null` 时是 YAML 解析失败，按 `message` 里的行号、列号找。一次改完全部错误，再重新校验。
+- 400、没有 `error.details`：请求本身不合法，`declaration` 为空或超过 2097152 个字符。
+- 两种工具都用不了（如 Context MCP 里没有 `check_skill_declaration`），或返回 403、404：跳过这一步，告诉用户没做轻校验。
 
 每次改了声明，都重新做第 4、5 步。
 

@@ -49,8 +49,8 @@ the light check, with no gateway, resource or version checks and no database rea
 - Skill Creator guidance and declaration template:
   `data/skill/bundles/bk-apigateway-skill-creator/`. It ships no scripts: the
   agent reads resource definitions through bk-cli, the Context MCP or a resource
-  version export, self-checks against them, calls the light check only through
-  bk-cli (the Context MCP has no such tool), and packages only `declaration.yaml`;
+  version export, self-checks against them, calls the light check through bk-cli
+  or the Context MCP tool `check_skill_declaration`, and packages only `declaration.yaml`;
   upload precheck is authoritative. Its download package gets the filled
   `references/` like every Skill; do not copy them into the bundle. `SKILL.md` is
   not placeholder-filled, so its Context MCP client config tells the agent to build
