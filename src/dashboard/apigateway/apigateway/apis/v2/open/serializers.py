@@ -42,6 +42,7 @@ from apigateway.biz.constants import BK_USERNAME_PATTERN
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
+from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
 from apigateway.core.models import Resource
@@ -872,6 +873,32 @@ class LogSearchByRequestIdOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.LogSearchByRequestIdOutputSLZ"
+
+
+class SkillDeclarationCheckInputSLZ(serializers.Serializer):
+    declaration = serializers.CharField(
+        max_length=SKILL_PACKAGE_MAX_SIZE,
+        trim_whitespace=False,
+        help_text="declaration.yaml 的原文",
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckInputSLZ"
+
+
+class SkillDeclarationErrorDetailOutputSLZ(serializers.Serializer):
+    code = serializers.SerializerMethodField(help_text="错误码，固定为 INVALID_DECLARATION")
+    message = serializers.CharField(read_only=True, help_text="说明")
+    file = serializers.CharField(read_only=True, allow_null=True, help_text="文件名，固定为 declaration.yaml")
+    field = serializers.CharField(
+        read_only=True, allow_null=True, help_text="字段路径，如 orchestration.steps[1].uses；不对应字段时为 null"
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationErrorDetailOutputSLZ"
+
+    def get_code(self, obj) -> str:
+        return "INVALID_DECLARATION"
 
 
 class GatewayResourceListInputSLZ(serializers.Serializer):

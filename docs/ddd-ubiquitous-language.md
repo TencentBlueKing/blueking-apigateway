@@ -195,10 +195,11 @@ MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其
 | MCP 原始响应模式 / Raw Response Mode | raw_response_enabled | 工具结果返回原始 API 响应体，不改变身份、授权或版本选择。 |
 | Skill 元数据 / Skill Metadata | `SkillMetadata`；`(type, gateway, name)` 唯一 | 编排网关 API 的 Skill；type 为 platform（内置，gateway 为空）或 gateway（属于某个网关）。name 是 Agent Skills 规范名，即 SKILL.md 的 name 和包目录名，在同一来源内唯一：同一网关内由唯一约束保证；内置 Skill 的 gateway 为空，数据库约束拦不住，由内置 Skill 注入保证；display_name / display_name_en 是展示名。status：published（使用中，市场可见）、archived（已归档，市场和免登录下载（web 接口，给 npx 临时使用）不可见，网关内仍可查看、下载、恢复；只有已归档的网关 Skill 能删除）；unpublished 只作模型默认值。网关 Skill 随网关删除级联删除。 |
 | Skill ID | `SkillMetadata.code`（property） | 不入库，读取时由 type、网关名、name 拼出：`p_{name}` 或 `g_{网关名}_{name}`，即对外的 skill_id。 |
-| Skill 编排 / Skill Orchestration | `SkillConfig.orchestration` | 可编辑草稿，按 GitHub Actions composite action 的骨架写：每个 step 用 `uses` 调一个网关 API，`with` 传参，`${{ }}` 引用输入和之前步骤的响应；`description` 是给 AI 读的自然语言，执行条件、轮询、逐个调用都写在里面。 |
+| Skill 编排 / Skill Orchestration | `SkillConfig.orchestration` | 可编辑草稿，预留给页面编辑：保存只写草稿、不产生版本，发版时复制到 SkillVersion；目前每次注入、上传发版都用这次的编排覆盖草稿，切换线上版本不改草稿。按 GitHub Actions composite action 的骨架写：每个 step 用 `uses` 调一个网关 API，`with` 传参，`${{ }}` 引用输入和之前步骤的响应；`description` 是给 AI 读的自然语言，执行条件、轮询、逐个调用都写在里面。 |
 | Skill 版本 / Skill Version | `SkillVersion`；`(metadata, version)` 唯一 | 一次发版的编排副本和 SKILL.md 正文。version 为 major.minor.patch（无预发布、构建后缀），按三段整数比较。内置 Skill 注入时，版本号与当前版本相同则原地覆盖，不新增行。网关 Skill 上传的版本号已存在时，确认后覆盖该版本（不限线上版本）并设为线上版本；不存在时须大于已有的最高版本。覆盖不改 `created_time`，它是下载包 `metadata.datetime` 的来源，输出为 RFC 3339 UTC 秒精度。线上版本（`current_version`）可切换到任一已有版本。与 ResourceVersion 区分。 |
 | Skill 引用资源 / Skill Version Relation | `SkillVersionRelation` | 某一版 steps[].uses 里的网关名、资源名，供检索；按名称引用，不是外键。 |
 | 内置 Skill 声明 / Platform Skill Declaration | `data/skill/declarations/{name}.yaml`；`SkillDeclaration` | 随代码发布的内置 Skill 源文件；部署时注入为 platform 类型的 SkillMetadata 与 SkillVersion。版本号与当前版本一致时覆盖当前版本，不另建一行；已存在但不是当前版本，或低于当前版本的声明跳过。 |
+| 目录型内置 Skill / Directory-type Platform Skill | `data/skill/bundles/{name}/`；`skill.yaml` | 正文和文件都手写的内置 Skill（如 Skill Creator），没有编排，不关联资源；`skill.yaml` 只写基本信息、版本号和 changelog，目录里的其他文件原样进包。版本号和注入规则同内置 Skill 声明。 |
 | Skill 资源定义 / Skill Resource Definition | `SkillResource`；`(gateway, stage, resource)` | 校验和渲染 Skill 时看到的一个 API。它包装目标环境当前发布的 ReleasedResourceData（方法、路径、说明和全部认证，含 OAuth2）；参数和响应由该版本 OpenAPI schema 转换得到。不是 Resource 或 ReleasedResource 本身。 |
 
 内置 Skill 绑定启用中网关、启用中环境当前发布版本里的普通资源（旧快照缺 kind 按 standard）。已写入的版本是注入当时资源定义的快照，网关之后的发布不改写它。再次注入且版本号与当前版本一致时，用这次注入时的资源定义覆盖这一版。

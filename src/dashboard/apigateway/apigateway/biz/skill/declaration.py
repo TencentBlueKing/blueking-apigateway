@@ -26,7 +26,7 @@
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Tuple, Union
+from typing import Annotated, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
 
 import yaml
 from django.utils.translation import gettext as _
@@ -56,7 +56,7 @@ from apigateway.apps.skill.constants import (
 from apigateway.common.constants import GATEWAY_NAME_PATTERN
 from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
 
-from .constants import SKILL_NAME_PATTERN
+from .constants import SKILL_NAME_PATTERN, SKILL_STEPS_MAX_COUNT
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
 
@@ -449,6 +449,17 @@ class SkillOrchestration(_DeclarationModel):
             raise ValueError(_("至少需要一个，写用户最终需要的结果"))
         return value
 
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _check_step_count(cls, value: Any) -> Any:
+        """步骤不超过 SKILL_STEPS_MAX_COUNT 个；在逐步校验之前检查，超过时不再校验每一步
+
+        例如：合规 3 个步骤；不合规 51 个步骤
+        """
+        if isinstance(value, list) and len(value) > SKILL_STEPS_MAX_COUNT:
+            raise ValueError(_("步骤不能超过 {max_count} 个").format(max_count=SKILL_STEPS_MAX_COUNT))
+        return value
+
     @field_validator("steps")
     @classmethod
     def _check_step_ids(cls, value: List[SkillStep]) -> List[SkillStep]:
@@ -506,7 +517,9 @@ class SkillChangelog(_DeclarationModel):
     content: Annotated[StrictStr, AfterValidator(_check_text_not_empty)]
 
 
-class SkillDeclaration(_DeclarationModel):
+class SkillBasicInfo(_DeclarationModel):
+    """基本信息、版本号和版本说明；声明和目录型内置 Skill 的 skill.yaml 共用"""
+
     name: StrictStr
     display_name: DisplayNameText
     display_name_en: Optional[DisplayNameText] = None
@@ -514,7 +527,6 @@ class SkillDeclaration(_DeclarationModel):
     tags: TagList
     version: VersionText
     changelog: SkillChangelog
-    orchestration: SkillOrchestration
 
     @field_validator("name")
     @classmethod
@@ -527,14 +539,18 @@ class SkillDeclaration(_DeclarationModel):
             raise ValueError(_("不合规：{value}").format(value=value))
         return value
 
-    def changelog_data(self) -> Dict[str, Any]:
-        """返回写入 SkillVersion.changelog 的字典：当前 version 加上声明中的 date、content"""
-        return {"version": self.version, **self.changelog.model_dump(mode="json")}
-
     @property
     def normalized_tags(self) -> List[str]:
         """规范化后的标签，见 normalize_tag_name"""
         return [normalize_tag_name(tag) for tag in self.tags]
+
+    def changelog_data(self) -> Dict[str, Any]:
+        """返回写入 SkillVersion.changelog 的字典：当前 version 加上声明中的 date、content"""
+        return {"version": self.version, **self.changelog.model_dump(mode="json")}
+
+
+class SkillDeclaration(SkillBasicInfo):
+    orchestration: SkillOrchestration
 
     def orchestration_data(self) -> Dict[str, Any]:
         """写入 skill_config / skill_version 的编排内容，与声明里的 orchestration 一致"""
@@ -572,8 +588,20 @@ def parse_declaration(data: Union[str, Dict[str, Any]]) -> SkillDeclaration:
     if isinstance(data, str):
         data = load_declaration_yaml(data)
 
+    return parse_model(SkillDeclaration, data)
+
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+def parse_model(model: Type[ModelT], data: Dict[str, Any]) -> ModelT:
+    """dict -> model；不合规时抛 SkillDeclarationError，错误文案同声明
+
+    例如：parse_model(SkillDeclaration, {...}) 同 parse_declaration；
+    目录型内置 Skill 用它解析 skill.yaml，缺 version -> errors 为 ["version: 缺少必填字段"]
+    """
     try:
-        return SkillDeclaration.model_validate(data)
+        return model.model_validate(data)
     except ValidationError as err:
         raise SkillDeclarationError([_to_field_error(item) for item in err.errors()]) from None
 

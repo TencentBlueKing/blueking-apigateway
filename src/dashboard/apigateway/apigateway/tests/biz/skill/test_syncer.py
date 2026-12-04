@@ -22,8 +22,9 @@ import yaml
 
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion, SkillVersionRelation
-from apigateway.biz.skill import SkillSyncStatusEnum, sync_platform_skills
+from apigateway.biz.skill import SkillSyncStatusEnum, check_platform_declarations, save_platform_skills
 from apigateway.biz.skill.renderer import render_skill_body
+from apigateway.biz.skill.writer import save_skill_version_content
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway, release_resources, set_version
 
 pytestmark = pytest.mark.django_db
@@ -79,7 +80,9 @@ def write_declaration(declarations_dir):
 
 
 def _sync(declarations_dir, **kwargs):
-    return sync_platform_skills(declarations_dir, **kwargs)
+    results = check_platform_declarations(declarations_dir, **kwargs)
+    save_platform_skills(results)
+    return results
 
 
 def _statuses(results):
@@ -267,27 +270,43 @@ class TestSyncPlatformSkills:
         ]
         assert results[0].reasons == ["RuntimeError: boom"]
 
-    def test_dry_run(self, declarations_dir, write_declaration, job_plan_data):
-        write_declaration(job_plan_data)
-
-        results = _sync(declarations_dir, dry_run=True)
-
-        assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.CREATED.value)]
-        assert not SkillMetadata.objects.exists()
-
-    def test_dry_run_same_version_does_not_write(self, declarations_dir, write_declaration, job_plan_data):
+    def test_check_does_not_write(self, declarations_dir, write_declaration, job_plan_data):
         write_declaration(job_plan_data)
         _sync(declarations_dir)
-
         job_plan_data["display_name"] = "不会写入"
         write_declaration(job_plan_data)
-        results = _sync(declarations_dir, dry_run=True)
+        write_declaration({**job_plan_data, "name": "other-skill"})
 
-        assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.RELEASED.value)]
-        assert results[0].reasons == ["dry-run，未写库"]
-        metadata = SkillMetadata.objects.get(name=JOB_PLAN)
-        assert metadata.display_name == "执行作业方案并收集日志"
-        assert metadata.versions.count() == 1
+        results = check_platform_declarations(declarations_dir)
+
+        assert _statuses(results) == [
+            (JOB_PLAN, SkillSyncStatusEnum.RELEASED.value),
+            ("other-skill", SkillSyncStatusEnum.CREATED.value),
+        ]
+        assert all(result.content is not None for result in results)
+        assert list(SkillMetadata.objects.values_list("name", flat=True)) == [JOB_PLAN]
+        assert SkillMetadata.objects.get(name=JOB_PLAN).display_name == "执行作业方案并收集日志"
+
+    def test_save_failure_does_not_stop_others(self, mocker, declarations_dir, write_declaration, job_plan_data):
+        write_declaration({**job_plan_data, "name": "a-first"})
+        write_declaration(job_plan_data)
+
+        def save(content, **kwargs):
+            if content.basic_info.name == "a-first":
+                raise RuntimeError("boom")
+            return save_skill_version_content(content, **kwargs)
+
+        mocker.patch("apigateway.biz.skill.syncer.save_skill_version_content", side_effect=save)
+
+        results = _sync(declarations_dir)
+
+        assert _statuses(results) == [
+            ("a-first", SkillSyncStatusEnum.SKIPPED.value),
+            (JOB_PLAN, SkillSyncStatusEnum.CREATED.value),
+        ]
+        assert results[0].reasons == ["RuntimeError: boom"]
+        assert results[0].content is None
+        assert list(SkillMetadata.objects.values_list("name", flat=True)) == [JOB_PLAN]
 
     def test_name_filter(self, declarations_dir, write_declaration, job_plan_data):
         write_declaration(job_plan_data)
@@ -314,7 +333,7 @@ class TestSyncPlatformSkills:
             yaml.safe_dump(job_plan_data, allow_unicode=True, sort_keys=False), encoding="utf-8"
         )
 
-        results = sync_platform_skills(declarations_dir, gateway_names=EE_GATEWAY_NAMES)
+        results = _sync(declarations_dir, gateway_names=EE_GATEWAY_NAMES)
 
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.CREATED.value)]
         assert _relation_gateways(results[0].metadata_id) == {"bk-job"}
@@ -339,7 +358,7 @@ class TestSyncPlatformSkills:
         (declarations_dir / f"{JOB_PLAN}.yaml").write_text(
             yaml.safe_dump(job_plan_data, allow_unicode=True, sort_keys=False), encoding="utf-8"
         )
-        results = sync_platform_skills(declarations_dir)
+        results = _sync(declarations_dir)
 
         assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.SKIPPED.value)]
         assert results[0].warnings == []

@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""Skill 下载包：SKILL.md（frontmatter + 正文）和 references/ 下按部署环境填好的说明文件；
+"""Skill 下载包：SKILL.md（frontmatter + 正文）、版本冻结的其他文件，以及 references/ 下按部署环境填好的说明文件；
 网关 Skill 管理页下载时另带按库里数据生成的 declaration.yaml，改声明后可以原样上传。
 
 同一版本、同一份基本信息每次打出的 ZIP 字节相同：frontmatter 的 datetime 取版本的 created_time，
@@ -179,13 +179,15 @@ def build_skill_package_files(
     """生成下载包的文件：[(包内相对路径, 内容)]，路径相对 {name}/
 
     frontmatter 的名称、描述、展示名取 metadata 当前值，版本号、author、datetime 取打包的版本；
-    正文取版本冻结的正文，一级标题换成 metadata 当前的 display_name。
+    正文取版本冻结的正文，一级标题换成 metadata 当前的 display_name。版本冻结的其他文件按路径顺序原样输出。
     references 的网关访问地址：网关 Skill 只调本网关，取网关绑定的数据面模板；内置 Skill 跨网关，取全局模板。
     with_declaration 为 True 时（网关 Skill 管理页）另带 declaration.yaml，见 render_declaration_yaml。
 
     例如：网关 Skill 版本 1.2.0、由 admin 发布 ->
         [("SKILL.md", "---\\nname: ...\\n  author: \\"admin\\"..."), ("references/how-to-call-apis.md", ...),
          ("references/permissions.md", ...)]；with_declaration 时末尾多一项 ("declaration.yaml", ...)
+        目录型内置 Skill bk-apigateway-skill-creator -> [("SKILL.md", ...), ("assets/declaration.yaml", ...),
+         ("references/how-to-call-apis.md", ...), ("references/permissions.md", ...)]
     """
     author = PLATFORM_SKILL_AUTHOR if metadata.type == SkillTypeEnum.PLATFORM.value else version.created_by
     frontmatter = render_frontmatter(
@@ -205,14 +207,16 @@ def build_skill_package_files(
         if metadata.type == SkillTypeEnum.GATEWAY.value
         else settings.BK_API_URL_TMPL
     )
-    files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}"), *load_references(url_tmpl)]
+    files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}")]
+    files += [(path, content) for path, content in sorted(version.artifact.items()) if path != SKILL_FILE_NAME]
+    files += load_references(url_tmpl)
     if with_declaration:
         files.append((SKILL_DECLARATION_FILE_NAME, render_declaration_yaml(metadata, version)))
     return files
 
 
 def build_skill_package_zip(metadata: SkillMetadata, version: SkillVersion, with_declaration: bool = False) -> bytes:
-    """生成下载包 ZIP 字节，解压为 {name}/SKILL.md、{name}/references/*.md，
+    """生成下载包 ZIP 字节，解压为 {name}/SKILL.md、{name}/references/*.md 和版本冻结的其他文件，
     with_declaration 时另有 {name}/declaration.yaml
 
     例如：同一版本、基本信息没改时打两次 -> 字节相同；只改了 display_name -> SKILL.md 变了，字节不同

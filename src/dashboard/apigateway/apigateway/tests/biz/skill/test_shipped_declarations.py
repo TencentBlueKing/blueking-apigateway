@@ -17,7 +17,8 @@
 #
 import pytest
 
-from apigateway.biz.skill import SKILL_DECLARATIONS_DIR
+from apigateway.biz.skill import SKILL_BUNDLES_DIR, SKILL_DECLARATIONS_DIR
+from apigateway.biz.skill.constants import SKILL_BUNDLE_MANIFEST_FILE_NAME
 from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.biz.skill.resource_loader import ReleasedResourceProvider
@@ -35,6 +36,13 @@ def shipped_provider(resources_data):
     for gateway in sorted({item["gateway"] for item in resources_data["resources"]}):
         release_fixture_gateway(resources_data, gateway)
     return ReleasedResourceProvider()
+
+
+def test_shipped_names_unique_across_sources():
+    """声明型和目录型内置 Skill 写入同一个 (platform, None, name)，同名时后同步的目录型会覆盖声明型"""
+    bundle_names = {path.parent.name for path in SKILL_BUNDLES_DIR.glob(f"*/{SKILL_BUNDLE_MANIFEST_FILE_NAME}")}
+    assert bundle_names
+    assert not set(SHIPPED_NAMES) & bundle_names
 
 
 class TestShippedDeclarations:

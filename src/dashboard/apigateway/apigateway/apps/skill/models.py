@@ -114,7 +114,11 @@ class SkillMetadata(TimestampedModelMixin, OperatorModelMixin):
 
 
 class SkillConfig(TimestampedModelMixin, OperatorModelMixin):
-    """Skill 编排草稿，与 metadata 一对一，发版时复制到 SkillVersion"""
+    """Skill 编排草稿，与 metadata 一对一，发版时复制到 SkillVersion
+
+    预留给页面编辑编排：保存只写草稿、不产生版本，发版再从草稿复制；编辑入口上线前没有读方。
+    目前编排只来自声明注入和上传，每次发版都用这次的编排覆盖草稿；切换线上版本不改草稿，草稿可以和线上版本不同。
+    """
 
     metadata = models.OneToOneField(SkillMetadata, on_delete=models.CASCADE, related_name="config")
     orchestration = models.JSONField(default=dict, help_text=_("编排内容"))
@@ -134,7 +138,8 @@ class SkillVersion(TimestampedModelMixin, OperatorModelMixin):
     内置 Skill 注入在版本号与当前版本一致时覆盖 changelog、orchestration、artifact 和关联资源，不新增行；
     网关 Skill 带 overwrite 上传时可以覆盖任意已有版本的这几项。覆盖都不改 created_by、created_time。
     changelog: {"version": "1.0.0", "date": "2026-11-11 11:00:00", "content": "<说明>"}，声明的 version 加上声明 changelog 的 date、content
-    artifact: {"SKILL.md": "<正文>"}，键为包内相对路径，值为正文（含一级标题，不含 frontmatter）
+    artifact: {"SKILL.md": "<正文>"}，键为包内相对路径，值为正文（含一级标题，不含 frontmatter）；
+        目录型内置 Skill 另有目录里的其他文件，如 {"assets/declaration.yaml": "..."}，orchestration 为 {}
     """
 
     metadata = models.ForeignKey(SkillMetadata, on_delete=models.CASCADE, related_name="versions")

@@ -1,0 +1,65 @@
+# 网关 Skill 声明模板。复制到 <name>/declaration.yaml 后逐项替换 <...>，删掉用不到的可选项和全部注释。
+# 规则见 SKILL.md 第 3 步；写完按第 4 步自查、第 5 步轻校验。
+
+# 小写字母、数字、单个连字符，1–64，不以连字符开头或结尾；等于所在目录名，上传后不能改
+name: <name>
+# 中文展示名，1–64，不含换行；也是 SKILL.md 的一级标题
+display_name: <中文展示名>
+# 可选，英文展示名
+display_name_en: <English Display Name>
+# 1–1024：做什么、返回什么、是否写操作；系统名和别名；用户常用说法；什么时候不要用
+description: <描述>
+# 1–10 个，场景、系统名、只读或写操作都写成标签
+tags:
+- <标签>
+# major.minor.patch，如 1.0.0；新版本号要大于已有的最高版本，等于已有版本时上传会确认覆盖
+version: 1.0.0
+changelog:
+  date: <YYYY-MM-DD>
+  content: <本版本做了什么>
+orchestration:
+  # 步骤之间的关系：哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行
+  description: <编排说明>
+  inputs:
+    # 键是输入名；type 与绑定参数在资源定义里的类型一致；每个输入都要绑定到某一步的 with
+    <输入名>:
+      type: <string>
+      required: true
+      # 可选：只写资源定义里没有的编排提示
+      description: <取值提示>
+      example: <示例>
+      # 可选，选填输入的默认值
+      # default: <默认值>
+  outputs:
+    # 至少一项；value 是一个完整的 ${{ }} 引用，type 等于来源推出的类型
+    <输出名>:
+      type: <string>
+      description: <说明>
+      value: ${{ steps.<步骤 id>.outputs.<响应字段路径> }}
+  steps:
+  # 顺序即执行顺序；只能调用当前网关、同一个环境
+  - id: <step-id>
+    # 可选，中文短名
+    name: <步骤名>
+    uses: <网关名>/<资源名>@<环境>
+    # 执行条件、转换、故意不传的参数；轮询写间隔、最多次数和结束条件；逐个调用写取哪些元素
+    description: <步骤说明>
+    # 必填参数和 path 参数都要写；值是 ${{ inputs.* }}、${{ steps.*.outputs.* }}，或原样传的固定值
+    with:
+      <参数名>: ${{ inputs.<输入名> }}
+  guide:
+    # 不适用场景，以及应改用什么
+    not_for: |-
+      - <不适用场景>
+    # 不可重试的调用及原因、参数一致性、输出裁剪
+    constraints: |-
+      - <运行约束>
+    # 各类错误的判断条件和处理
+    errors: |-
+      - <错误条件>：<处理>
+    # 一次完整执行：用户原话 -> 每个调用的关键返回 -> 回复
+    example: |-
+      用户：<原话>
+
+      1. <资源名> -> <关键返回>
+      2. 回复：<回复>

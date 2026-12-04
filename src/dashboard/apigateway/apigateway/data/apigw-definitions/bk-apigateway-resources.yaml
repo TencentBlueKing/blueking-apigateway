@@ -4541,6 +4541,53 @@ paths:
           appVerifiedRequired: true
           resourcePermissionRequired: true
         descriptionEn: None
+  /api/v2/open/skills/declaration/check/:
+    post:
+      operationId: v2_open_check_skill_declaration
+      description: 轻校验 Skill 声明的 YAML 和字段
+      tags:
+        - v2_open
+      responses:
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: 校验通过时为空对象；不通过时返回 HTTP 400，error.details 列出全部错误
+          description: ''
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - declaration
+              properties:
+                declaration:
+                  type: string
+                  description: declaration.yaml 的原文，不超过 2097152 个字符
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /backend/api/v2/open/skills/declaration/check/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: [ ]
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: Check the YAML and fields of a Skill declaration
   /api/v2/open/tools/time/get_datetime/:
     get:
       operationId: v2_open_tools_time_get_datetime
