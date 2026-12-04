@@ -27,7 +27,7 @@ type IStage = IExtractApiReturn<typeof getStageDetail>;
 
 interface IState {
   stageList: IStageListItem[]
-  notUpdatedStages: IStageListItem[]
+  notUpdatedStages: string[]
   curStageData: IStage | IStageListItem | {
     id: null
     name: string
@@ -48,7 +48,7 @@ export const useStage = defineStore('useStage', {
     },
     curStageId: -1, // 当前环境的 ID
     stageMainLoading: false, // 环境主加载状态
-    notUpdatedStages: [], // 当前网关下未更新的环境列表
+    notUpdatedStages: [], // 当前网关下未更新的环境名称列表
     exist2: false, // 当前网关下是否有 schema_version = 2.0 的资源
     isDoing: false, // stage发布是否是doing态
   }),
@@ -62,7 +62,7 @@ export const useStage = defineStore('useStage', {
     realStageMainLoading(state) {
       return state.stageMainLoading;
     },
-    // 获取未更新的环境列表
+    // 获取未更新的环境名称列表
     getNotUpdatedStages(state) {
       return state.notUpdatedStages;
     },
@@ -77,15 +77,15 @@ export const useStage = defineStore('useStage', {
   },
   actions: {
     // 设置环境列表
-    setStageList(data: any[]) {
+    setStageList(data: IStageListItem[]) {
       this.stageList = data;
     },
     // 设置环境主加载状态
     setStageMainLoading(loading: boolean) {
       this.stageMainLoading = loading;
     },
-    // 设置未更新的环境列表
-    setNotUpdatedStages(data: any[]) {
+    // 设置未更新的环境名称列表
+    setNotUpdatedStages(data: string[]) {
       this.notUpdatedStages = data;
     },
     // 设置是否存在 schema_version = 2.0 的资源

@@ -19,15 +19,22 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITraceLog } from '@/types/observability';
+import type { IStageListItem } from '@/types/stage';
 
-const { getFeatureFlagsMock } = vi.hoisted(() => ({ getFeatureFlagsMock: vi.fn() }));
+const { getFeatureFlagsMock, getStageListMock } = vi.hoisted(() => ({
+  getFeatureFlagsMock: vi.fn(),
+  getStageListMock: vi.fn(),
+}));
 
 vi.mock('@/services/source/platform/setting', () => ({ getFeatureFlags: getFeatureFlagsMock }));
 vi.mock('@/services/source/gateway/stage', () => ({
   getStageDetail: vi.fn(),
-  getStageList: vi.fn(),
+  getStageList: getStageListMock,
 }));
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '42' } }) }));
+vi.mock('@/stores', async () => ({ useStage: (await import('@/stores/useStage')).useStage }));
 
+import { useGetStageList } from '@/hooks/use-stage-data';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useStage } from '@/stores/useStage';
 import { useTrace } from '@/stores/useTrace';
@@ -119,35 +126,112 @@ describe('stores/useFeatureFlag', () => {
 });
 
 describe('stores/useStage', () => {
+  const createStage = (id: number, name: string, schemaVersion = '2.0', status = 1): IStageListItem => ({
+    id,
+    name,
+    description: `${name} environment`,
+    description_en: null,
+    status,
+    created_time: '2026-12-04 10:00:00',
+    release: {
+      status: 'success',
+      created_time: '2026-12-04 10:00:00',
+      created_by: 'admin',
+    },
+    resource_version: {
+      id: 10 + id,
+      version: `v${id}`,
+      schema_version: schemaVersion,
+    },
+    publish_id: 100 + id,
+    publish_version: `v${id}`,
+    publish_validate_msg: '',
+    new_resource_version: `v${id + 1}`,
+  });
+
   beforeEach(() => {
     setActivePinia(createPinia());
+    getStageListMock.mockReset();
   });
 
   it('正确维护环境列表、默认环境与发布状态字段', () => {
     const store = useStage();
     expect(store.defaultStage).toEqual({});
 
-    const stages = [
-      {
-        id: 1,
-        name: 'prod',
-      },
-      {
-        id: 2,
-        name: 'test',
-      },
-    ];
+    const stages: IStageListItem[] = [createStage(1, 'prod'), createStage(2, 'test')];
     store.setStageList(stages);
-    store.setNotUpdatedStages([stages[1]]);
     store.setStageMainLoading(true);
     store.setExist2(true);
     store.setDoing(true);
 
+    expect(store.stageList).toEqual(stages);
     expect(store.defaultStage).toEqual(stages[0]);
-    expect(store.getNotUpdatedStages).toEqual([stages[1]]);
     expect(store.realStageMainLoading).toBe(true);
     expect(store.getExist2).toBe(true);
     expect(store.getDoing).toBe(true);
+
+    store.setStageList([stages[1]]);
+    expect(store.stageList).toEqual([stages[1]]);
+    expect(store.defaultStage).toEqual(stages[1]);
+
+    store.setStageList([]);
+    expect(store.stageList).toEqual([]);
+    expect(store.defaultStage).toEqual({});
+  });
+
+  it('未更新环境保存名称字符串，保留顺序与重复值并支持替换和清空', () => {
+    const store = useStage();
+    expect(store.getNotUpdatedStages).toEqual([]);
+
+    const names = ['prod', 'test', 'prod'];
+    store.setNotUpdatedStages(names);
+
+    expect(store.notUpdatedStages).toEqual(names);
+    expect(store.getNotUpdatedStages).toEqual(names);
+    expect(store.getNotUpdatedStages.every(name => typeof name === 'string')).toBe(true);
+    expect(store.getNotUpdatedStages.join('、')).toBe('prod、test、prod');
+
+    store.setNotUpdatedStages(['staging']);
+    expect(store.getNotUpdatedStages).toEqual(['staging']);
+
+    store.setNotUpdatedStages([]);
+    expect(store.getNotUpdatedStages).toEqual([]);
+    expect(store.getNotUpdatedStages.join('、')).toBe('');
+  });
+
+  it('use-stage-data 将启用的旧版本环境映射为名称且保留完整环境列表', async () => {
+    const store = useStage();
+    const stages: IStageListItem[] = [
+      createStage(1, 'prod', '1.0'),
+      createStage(2, 'disabled', '1.0', 0),
+      createStage(3, 'updated'),
+      createStage(4, 'staging', '1.0'),
+    ];
+    store.setStageList(stages);
+    getStageListMock.mockResolvedValueOnce(stages);
+
+    const { getStagesStatus } = useGetStageList();
+    const result = await getStagesStatus();
+
+    expect(getStageListMock).toHaveBeenCalledWith(42);
+    expect(result).toEqual({
+      notUpdatedStages: ['prod', 'staging'],
+      exist2: true,
+    });
+    expect(store.getNotUpdatedStages).toEqual(['prod', 'staging']);
+    expect(store.getNotUpdatedStages.every(name => typeof name === 'string')).toBe(true);
+    expect(store.getNotUpdatedStages.join('、')).toBe('prod、staging');
+    expect(store.getExist2).toBe(true);
+    expect(store.stageList).toEqual(stages);
+    expect(store.defaultStage).toEqual(stages[0]);
+
+    getStageListMock.mockResolvedValueOnce([]);
+    await getStagesStatus();
+
+    expect(store.getNotUpdatedStages).toEqual([]);
+    expect(store.getExist2).toBe(false);
+    expect(store.stageList).toEqual(stages);
+    expect(store.defaultStage).toEqual(stages[0]);
   });
 });
 

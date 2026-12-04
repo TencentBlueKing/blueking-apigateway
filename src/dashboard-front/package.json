@@ -23,7 +23,10 @@
     "lint:ci:oxlint": "oxlint . --ignore-path .gitignore",
     "lint": "run-s lint:*",
     "stylelint": "stylelint \"src/**/*.{vue,scss,css}\"",
-    "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix"
+    "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix",
+    "lint:any": "node scripts/no-new-any.mjs",
+    "test:any": "node --test scripts/no-new-any.test.mjs",
+    "any:update": "node scripts/no-new-any.mjs --update-baseline"
   },
   "dependencies": {
     "@blueking/bk-user-display-name": "1.0.3-beta.7",

@@ -40,12 +40,17 @@ pnpm test:unit          # 单元测试（happy-dom，另提供 test:unit:watch /
 pnpm test:browser       # 浏览器组件测试（真实无头 Chromium，另提供 test:browser:watch）
 pnpm test:ag-table      # AgTable 浏览器回归用例
 pnpm lint:ci            # eslint . --max-warnings 0（CI 门禁；本地修复用 pnpm lint:eslint）
+pnpm lint:any           # 显式 any 基线门禁（覆盖 Vue 模板、声明及测试）
+pnpm test:any           # 显式 any 扫描器回归
+pnpm any:update         # 删除已消除的基线条目，拒绝新增
 pnpm lint:ci:oxlint     # oxlint 检查（含 typescript/unicorn/oxc/vue 及 consistent-type-imports）
 pnpm stylelint          # SCSS/CSS 检查（按改动文件校验，修复用 pnpm stylelint:fix）
 pnpm preview            # 预览生产构建
 ```
 
 Pre-commit 钩子会对暂存的 `.{js,jsx,ts,tsx,vue}` 自动执行 `oxlint`、`eslint --fix` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
+
+显式 `any` 的扫描范围、基线维护与后续迁移见 [迁移指南](docs/any-migration.md)。
 
 ## 核心编码规范与约束
 

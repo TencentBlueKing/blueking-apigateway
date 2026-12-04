@@ -58,6 +58,10 @@ jobs:
       run: pnpm run lint:ci:oxlint
       working-directory: src/dashboard-front
 
+    - name: Explicit any baseline and scanner regression
+      run: pnpm run test:any && pnpm run lint:any
+      working-directory: src/dashboard-front
+
     - name: Unit test
       run: pnpm run test:unit
       working-directory: src/dashboard-front

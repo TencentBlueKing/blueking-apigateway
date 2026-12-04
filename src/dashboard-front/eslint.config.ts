@@ -20,7 +20,7 @@ export default defineConfigWithVueTs(
     '**/dist/**',
     '**/dist-ssr/**',
     '**/coverage/**',
-    '**/lib/**',
+    'lib/**',
     '**/public/**',
     '**/src/assets/**',
     './.agents',
@@ -143,6 +143,21 @@ export default defineConfigWithVueTs(
       'vue/prefer-v-model': 'error',
       'vue/require-typed-ref': 'error',
       'vue/multi-word-component-names': 'off',
+    },
+  },
+  {
+    name: 'app/migrated-no-explicit-any',
+    files: [
+      'src/utils/{isAfter24h,getStrFromFile,sortByKey,generateColorHue,duplicateKeys}.ts',
+      'src/stores/useStage.ts',
+      'src/hooks/use-stage-data.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-explicit-any': ['error',
+        {
+          fixToUnknown: false,
+          ignoreRestArgs: false,
+        }],
     },
   },
 );

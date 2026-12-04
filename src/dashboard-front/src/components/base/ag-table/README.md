@@ -617,7 +617,7 @@ const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMerg
 4. **`@row-click` 报 `MouseEvent | KeyboardEvent` 不可赋值给 `MouseEvent`**
    - 将参数签名改为 `RowEventContext<TableRow<IRow>>`，而非手写 `{ e: MouseEvent; row: IRow }`。
 5. **动态索引访问 `row[field]`（如按后端返回字段表渲染展开行）报 `TS7053`**
-   - 为行类型显式扩展索引签名（如 `interface ILogRow extends IRequestLogOutput { [key: string]: any }`），并确保 `api-method` 返回 `Promise<ICountAndResults<ILogRow>>`。
+   - 已知字段使用 `keyof IRequestLogOutput` 约束 `field`；真正开放的日志扩展值使用 `Record<string, unknown>`，在渲染前收窄值的类型。不要为修复动态索引访问给整个行模型添加 `any` 索引签名。
 6. **在已有表格上新增或修改列、事件或 `AgTable` 内部实现后的验证命令**（在 `src/dashboard-front/` 目录执行）：
 
 ```sh

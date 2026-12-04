@@ -18,17 +18,18 @@
 
 /**
  * 读取文件内容
- * @param {Object} file file文件对象
+ * @param file file文件对象或 Blob
  */
-export const getStrFromFile = (file: any) => {
-  let resolveFn: (value: unknown) => void = () => {
+export const getStrFromFile = (file: Blob): Promise<string> => {
+  let resolveFn: (value: string) => void = () => {
   };
-  const PromiseFunc = new Promise(resolve => resolveFn = resolve);
+  const PromiseFunc = new Promise<string>(resolve => resolveFn = resolve);
   // ▼ new 一个 FileReader
   // ▼ 然后监听 onload 事件，从中取得文本内容
   const oReader = Object.assign(new FileReader(), {
-    onload(event: any) {
-      resolveFn(event.target.result);
+    onload(event: ProgressEvent<FileReader>) {
+      // readAsText 成功触发 load 时，target 为当前 FileReader，result 为字符串。
+      resolveFn(event.target!.result as string);
     },
   });
   oReader.readAsText(file);
@@ -37,13 +38,13 @@ export const getStrFromFile = (file: any) => {
 
 export const is24HoursAgo = (dateString: string) => {
   // 将日期字符串转换为 Date 对象
-  const date: any = new Date(dateString);
+  const date = new Date(dateString);
 
   // 获取当前时间
-  const now: any = new Date();
+  const now = new Date();
 
   // 计算时间差，单位为毫秒
-  const diff = now - date;
+  const diff = now.getTime() - date.getTime();
 
   // 将时间差转换为小时
   const hours = diff / (1000 * 60 * 60);

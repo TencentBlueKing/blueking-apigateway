@@ -16,12 +16,18 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+interface IHsl {
+  h: number
+  s: number
+  l: number
+}
+
 /**
  * 实现类似CSS filter:hue-rotate色调旋转生成颜色
  */
-export function getColorHue(rgb: string, degree: number) {
-  // exepcts a string and returns an object
-  function rgbToHSL(rgb: string) {
+export function getColorHue(rgb: string, degree: number): string {
+  // expects a string and returns an object
+  function rgbToHSL(rgb: string): IHsl {
     // strip the leading # if it's there
     rgb = rgb.replace(/^\s*#|\s*$/g, '');
 
@@ -68,7 +74,7 @@ export function getColorHue(rgb: string, degree: number) {
   }
 
   // expects an object and returns a string
-  function hslToRGB(hsl: any) {
+  function hslToRGB(hsl: IHsl): string {
     const { h } = hsl;
     const { s } = hsl;
     const { l } = hsl;
