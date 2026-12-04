@@ -118,7 +118,7 @@ const internalValue = ref<KeyValuePair[]>([]);
 
 watch(
   () => modelValue,
-  (newVal: any) => {
+  (newVal) => {
     if (JSON.stringify(newVal) !== JSON.stringify(internalValue.value)) {
       internalValue.value = newVal.length > 0 ? cloneDeep(newVal) : [];
     }
@@ -129,7 +129,7 @@ watch(
   },
 );
 
-watch(internalValue, (newVal: any) => {
+watch(internalValue, (newVal) => {
   emit('update:modelValue', newVal);
 }, { deep: true });
 
@@ -151,7 +151,7 @@ const rules = computed(() => ({
       trigger: 'blur',
     },
     {
-      validator: (value: string) => internalValue.value.filter((item: any) => item.key === value).length <= 1,
+      validator: (value: string) => internalValue.value.filter(item => item.key === value).length <= 1,
       message: t('键名已存在'),
       trigger: 'blur',
     },
@@ -183,7 +183,7 @@ const validate = async (): Promise<boolean> => {
   if (!formRefs.value) return Promise.resolve(true);
 
   try {
-    await Promise.all(formRefs.value!.map((formRef: any) => formRef.validate()));
+    await Promise.all(formRefs.value!.map(formRef => formRef.validate()));
     return Promise.resolve(true);
   }
   catch (error) {
@@ -193,7 +193,7 @@ const validate = async (): Promise<boolean> => {
 
 const getValue = (): Record<string, string | number> => {
   const result: Record<string, string | number> = {};
-  internalValue.value.forEach((pair: any) => {
+  internalValue.value.forEach((pair) => {
     if (pair.key && pair.value) {
       result[pair.key] = pair.value;
     }

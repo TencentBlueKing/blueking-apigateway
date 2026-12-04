@@ -98,8 +98,15 @@
 import { useRouteQuery } from '@vueuse/router';
 import { HTTP_METHODS } from '@/constants';
 
+interface IFrontConfigDetail {
+  path?: string
+  method?: string
+  match_subpath?: boolean
+  enable_websocket?: boolean
+}
+
 interface IProps {
-  detail?: any
+  detail?: IFrontConfigDetail
   isClone?: boolean
 }
 
@@ -129,7 +136,7 @@ const cloneData = ref({
   method: '',
 });
 
-const rules = ref<any>({
+const rules = ref({
   method: [
     {
       validator: (value: string) => {
@@ -177,9 +184,9 @@ const renderPathDesc = computed(() => isModelProxy.value
 
 watch(
   () => detail,
-  (val: any) => {
+  (val) => {
     if (Object.keys(val).length) {
-      const { path, method, match_subpath, enable_websocket } = val;
+      const { path = '', method = '', match_subpath = false, enable_websocket = false } = val;
       frontConfigData.value = {
         path,
         method,

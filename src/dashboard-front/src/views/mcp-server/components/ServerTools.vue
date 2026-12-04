@@ -261,7 +261,6 @@ import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
 import { useGateway } from '@/stores';
 import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
-import type { IMCPServerTool } from '@/types/mcp-server';
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
 import { copy } from '@/utils';
@@ -297,8 +296,10 @@ const md = new MarkdownIt({
   highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
+type IToolItem = IMCPServerToolOutput & { isOverflow?: boolean };
+
 const descriptionRef = useTemplateRef<InstanceType<typeof AgExpandableText>>('descriptionRef');
-const toolList = ref<IMCPServerToolOutput[]>([]);
+const toolList = ref<IToolItem[]>([]);
 const keyword = ref(''); // 筛选器输入框的搜索关键字
 const activeGroupPanelNames = ref<string[]>([]); // 分类 collapse 展开的 panel
 const selectedTool = ref<IMCPServerToolOutput | null>(null); // 当前选中的 tool
@@ -310,19 +311,25 @@ const isLoading = ref(false);
 const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
 
+interface IToolGroup {
+  id: number
+  name: string
+  toolList: IToolItem[]
+}
+
 const filteredToolList = computed(() => {
   const regex = new RegExp(keyword.value, 'i');
-  return toolList.value.filter((tool: any) => {
+  return toolList.value.filter((tool) => {
     const searchName = tool.tool_name || tool.name;
     return regex.test(searchName) || regex.test(tool.description);
   });
 });
 // tool 分类列表
 const toolGroupList = computed(() => {
-  return filteredToolList.value?.reduce((groupList: any, tool: any) => {
+  return filteredToolList.value?.reduce<IToolGroup[]>((groupList, tool) => {
     if (tool.labels[0]) {
       const { id, name } = tool.labels[0];
-      const group = groupList.find((item: any) => item.id === id);
+      const group = groupList.find(item => item.id === id);
       if (group) {
         group.toolList.push(tool);
       }
@@ -335,7 +342,7 @@ const toolGroupList = computed(() => {
       }
     }
     else {
-      const group = groupList.find((item: any) => item.id === 0);
+      const group = groupList.find(item => item.id === 0);
       if (group) {
         group.toolList.push(tool);
       }
@@ -349,11 +356,7 @@ const toolGroupList = computed(() => {
     }
 
     return groupList;
-  }, [] as {
-    id: number
-    name: string
-    toolList: any[]
-  }[]);
+  }, []);
 });
 
 // 这里初始化、或者修改别名的时候触发监听
@@ -363,7 +366,7 @@ watch(() => [server?.id, server?.name], () => {
 
 // 分类列表变化时更新 collapse 展开状态
 watch(toolGroupList, () => {
-  activeGroupPanelNames.value = toolGroupList.value.map((item: any) => item.name);
+  activeGroupPanelNames.value = toolGroupList.value.map(item => item.name);
 });
 
 watch(selectedToolMarkdownHtml, () => {
@@ -393,7 +396,7 @@ const fetchToolList = async () => {
       selectedToolName.value = route.query.tool_name as string;
     }
     if (selectedToolName.value) {
-      selectedTool.value = toolList.value.find((tool: any) => tool.name === selectedToolName.value) ?? null;
+      selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
     }
     else {
       selectedTool.value = toolList.value[0] ?? null;
@@ -417,7 +420,7 @@ const handleToolClick = async (resId: number, toolName: string) => {
   try {
     isLoading.value = true;
     selectedToolName.value = toolName;
-    selectedTool.value = toolList.value.find((tool: any) => tool.name === selectedToolName.value) ?? null;
+    selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
     if (selectedTool.value) {
       await getDoc();
     }
@@ -440,13 +443,9 @@ const getDoc = async () => {
   try {
     isLoading.value = true;
 
-    let res: any = {};
-    if (page === 'market') {
-      res = await getMcpServerToolDoc(server.id, selectedTool.value!.name);
-    }
-    else {
-      res = await getServerToolDoc(gatewayId.value, server.id, selectedTool.value!.name);
-    }
+    const res = page === 'market'
+      ? await getMcpServerToolDoc(server.id, selectedTool.value!.name)
+      : await getServerToolDoc(gatewayId.value, server.id, selectedTool.value!.name);
 
     const { content, updated_time, schema } = res;
     selectedToolMarkdownHtml.value = md.render(content);
@@ -485,12 +484,10 @@ const initMarkdownHtml = (box: string) => {
     setTimeout(() => {
       const copyDoms = Array.from(document.getElementsByClassName('ag-copy-btn'));
 
-      const handleCopy = function (this: any) {
-        copy(this.dataset?.copy);
-      };
-
-      copyDoms.forEach((dom: any) => {
-        dom.onclick = handleCopy;
+      copyDoms.forEach((dom) => {
+        if (dom instanceof HTMLElement) {
+          dom.onclick = () => copy(dom.dataset?.copy ?? '');
+        }
       });
     }, 1000);
   });
@@ -508,7 +505,7 @@ const handleNavDocDetail = () => {
     name: 'ApiDocDetail',
     params: {
       curTab: 'gateway',
-      targetName: gatewayStore?.currentGateway?.name || (server as any)?.gateway?.name || '',
+      targetName: gatewayStore?.currentGateway?.name || server?.gateway?.name || '',
     },
     query: { apiName: selectedTool.value!.name },
   });
@@ -525,14 +522,14 @@ const handleToolCollapseChange = (isCollapse: boolean) => {
   descriptionRef.value?.updateCheckOverflow();
 };
 
-const handleToolMouseenter = (e: MouseEvent, row: IMCPServerTool) => {
+const handleToolMouseenter = (e: MouseEvent, row: IToolItem) => {
   const cell = (e.target as HTMLElement).closest('.truncate');
   if (cell) {
     row.isOverflow = (cell as HTMLElement).scrollWidth > (cell as HTMLElement).offsetWidth;
   }
 };
 
-const handleToolMouseleave = (row: IMCPServerTool) => {
+const handleToolMouseleave = (row: IToolItem) => {
   delete row.isOverflow;
 };
 

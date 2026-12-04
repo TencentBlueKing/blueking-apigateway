@@ -36,7 +36,7 @@ export default defineComponent({
   },
 
   // 组件的setup函数
-  setup(props: any) {
+  setup(props) {
     // 返回一个渲染函数
     return () => (
       <div class="flex items-center flex-grow-1 p-10px">

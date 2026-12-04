@@ -100,14 +100,14 @@
 </template>
 
 <script lang="ts" setup>
-import { Input } from 'bkui-vue';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import { copy } from '@/utils';
 import highlightJs from 'highlight.js/lib/common';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
 
-const urlInputRef = useTemplateRef<InstanceType<typeof Input>>('urlInputRef');
+const urlInputRef = useTemplateRef<IBkInputInstance>('urlInputRef');
 const urlContent = ref('');
 const result = ref('');
 const errorMsg = ref('');
@@ -145,7 +145,7 @@ const mltUrlDecode = (str: string) => {
 };
 
 const handleInputClick = () => {
-  (urlInputRef.value as any)?.focus();
+  urlInputRef.value?.focus?.();
 };
 
 // url编码

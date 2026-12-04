@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import type {
   BodyParameterType,
   IFlatSchemaFieldRow,
@@ -117,8 +118,8 @@ export interface IOpenApiOperationSchema {
 }
 
 export interface IRequestParamsDetail {
-  openapi_schema?: IOpenApiOperationSchema
-  schema?: IOpenApiOperationSchema
+  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
+  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
 }
 
 export interface IRequestParamsValue {

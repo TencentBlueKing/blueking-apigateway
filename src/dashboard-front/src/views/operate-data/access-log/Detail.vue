@@ -88,7 +88,11 @@ const details = ref<{
     label: string
     field: string
   }[]
-  result: Record<string, any>
+  result: Record<string, unknown> & {
+    gateway_name?: string
+    app_code?: string
+    llm_summary?: unknown
+  }
 }>({
   fields: [],
   result: {},
@@ -125,7 +129,7 @@ const getDetailData = async () => {
       String(routeParams.value.requestId),
       params as unknown as Parameters<typeof getAccessLogDetail>[2],
     );
-    details.value.result = res.results[0] || {};
+    details.value.result = (res.results[0] as unknown as Record<string, unknown>) || {};
     details.value.fields = res.fields;
   }
   catch (err) {
@@ -144,7 +148,7 @@ const initData = async () => {
 const transformTime = (time: number) => dayjs.unix(time).format('YYYY-MM-DD HH:mm:ss');
 
 const getFieldText = (field: string) => {
-  if (field === 'timestamp') return transformTime(details.value.result[field]);
+  if (field === 'timestamp') return transformTime(Number(details.value.result[field]));
 
   if (details.value.result[field] === false) return false;
 

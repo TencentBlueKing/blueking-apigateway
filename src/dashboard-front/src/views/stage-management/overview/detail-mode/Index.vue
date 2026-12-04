@@ -633,8 +633,8 @@ const handleCreateStageDone = async () => {
 const getStageAddress = (name?: string) => {
   if (!name) return '';
 
-  const keys: any = {
-    api_name: gatewayStore.currentGateway?.name,
+  const keys: Record<string, string> = {
+    api_name: gatewayStore.currentGateway?.name || '',
     stage_name: name,
     resource_path: '',
   };

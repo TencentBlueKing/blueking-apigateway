@@ -217,6 +217,10 @@ import {
   patchServerStatus,
 } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPFilterParams, IMCPServerCategory, IMCPServerWithUIState } from '@/types/mcp-server';
+import type {
+  IGatewaysMcpServersListQuery,
+  IMCPServerFilterOptionsOutput,
+} from '@/services/types/gateway/mcp-server/server';
 import type { ISearchSelect } from '@/types/common.ts';
 import { useFeatureFlag } from '@/stores';
 import { useMcpAuthRisk, useMcpBatchCopyConfig, usePopInfoBox } from '@/hooks';
@@ -240,7 +244,7 @@ const { hasAppPermissionRisk, getAppPermissionRiskTips } = useMcpAuthRisk();
 const createSliderRef = useTemplateRef<InstanceType<typeof CreateSlider>>('createSliderRef');
 const serverCardTableRef = useTemplateRef<InstanceType<typeof ServerCardTable>>('serverCardTableRef');
 const mcpListRef = useTemplateRef<HTMLDivElement>('mcpListRef');
-const mcpList = ref<any[]>([]);
+const mcpList = ref<IMCPServerWithUIState[]>([]);
 const editingServerId = ref();
 const activeStatusTab = ref('all');
 const activeViewTab = ref('card');
@@ -259,7 +263,7 @@ const filterData = ref<IMCPFilterParams>({
   order_by: '-updated_time',
   status: activeStatusTab.value,
 });
-const mcpFilterOptions = ref<any>({
+const mcpFilterOptions = ref<IMCPServerFilterOptionsOutput>({
   stages: [],
   labels: [],
   categories: [],
@@ -289,7 +293,10 @@ const searchData = computed<ISearchItem[]>(() => [
     name: t('环境'),
     id: 'stage_id',
     placeholder: t('请选择环境'),
-    children: mcpFilterOptions.value.stages,
+    children: (mcpFilterOptions.value.stages ?? []).map(stage => ({
+      name: stage.name,
+      id: String(stage.id),
+    })),
     multiple: false,
   },
   {
@@ -426,7 +433,7 @@ const fetchMcpServerList = async () => {
         ? filterData.value.categories.join()
         : filterData.value?.categories,
     };
-    const res = await getServers(gatewayId, params as any);
+    const res = await getServers(gatewayId, params as IGatewaysMcpServersListQuery);
     const { results = [], count = 0 } = res ?? {};
     mcpList.value = current === 1 ? results : [...mcpList.value, ...results];
     pagination.value = {
@@ -456,23 +463,22 @@ const fetchMcpServerList = async () => {
 
 // 获取 MCPServer 搜索过滤选项（环境、标签、分类）
 const fetchMcpServerFilterOptions = async () => {
-  const res: any = await getMcpServerFilterOptions(gatewayId);
-  if (res?.categories?.length) {
+  const res = await getMcpServerFilterOptions(gatewayId);
+  const categories = res?.categories?.length
     // MCPServer筛选掉官方和精选分类
-    res.categories = res?.categories.filter((cg: IMCPServerCategory) => !['Official', 'Featured'].includes(cg.name));
-  }
-  if (res?.stages?.length) {
-    res.stages = res?.stages.map((stage: {
-      name: string
-      id: number
-    }) => {
-      return {
-        ...stage,
-        id: String(stage.id),
-      };
-    });
-  }
-  mcpFilterOptions.value = res ?? {};
+    ? res.categories.filter(cg => !['Official', 'Featured'].includes(cg.name))
+    : [];
+  const stages = res?.stages?.length
+    ? res.stages.map(stage => ({
+      ...stage,
+      id: String(stage.id),
+    }))
+    : [];
+  mcpFilterOptions.value = {
+    ...res,
+    categories,
+    stages,
+  };
 };
 
 const handleStatusTabChange = ({ id }: { id: string }) => {
@@ -596,7 +602,7 @@ const handleChecked = (isChecked: boolean, row: IMCPServerWithUIState) => {
   }
 };
 
-const handleSelectionChange = (selection: any[]) => {
+const handleSelectionChange = (selection: IMCPServerWithUIState[]) => {
   selections.value.clear();
   selection.forEach(item => selections.value.set(item.id, item));
 };

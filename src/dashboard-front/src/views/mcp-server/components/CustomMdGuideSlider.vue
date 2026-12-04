@@ -170,7 +170,7 @@ watch(() => markdownText, (newVal: string) => {
   setFormData({ content: newVal });
 }, { immediate: true });
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: object) => void) => {
   callback(cloneDeep(formData.value));
 };
 

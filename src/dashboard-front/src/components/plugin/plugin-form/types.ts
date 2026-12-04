@@ -16,5 +16,10 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export const getProcessServiceName = (proc: { serviceName: string }) => proc.serviceName;
-export const getProcessTags = (proc: { tags: string[] }) => proc.tags;
+import { isPlainObject } from 'lodash-es';
+import type { PluginConfigData } from '@/components/plugin/plugin-manage/config-editor/types';
+
+export type { PluginConfigData };
+
+/** 带类型收窄的普通对象判断（弥补 lodash-es isPlainObject 无类型谓词的问题） */
+export const isPlainRecord = (value: unknown): value is Record<string, unknown> => isPlainObject(value);

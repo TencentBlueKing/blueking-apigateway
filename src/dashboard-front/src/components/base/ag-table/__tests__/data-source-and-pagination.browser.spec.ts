@@ -18,7 +18,13 @@
 
 import { h, nextTick, ref, shallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableQuery,
+  type ITableSelection,
+  type TableRowData,
+} from '@/components/base/ag-table';
+import type { ICountAndResults } from '@/services/types/utils';
 import {
   FIXTURE_ROWS,
   type IFixtureRow,
@@ -52,8 +58,8 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
   });
 
   it('远程搜索去除空筛选条件，在途搜索时翻页保留 query，并支持多页大数据集稳定切换', async () => {
-    const tableRef = shallowRef<any>(null);
-    const requests: any[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const requests: ITableQuery[] = [];
     let pendingRequest: Promise<void> | undefined;
     let source: IFixtureRow[] = FIXTURE_ROWS;
 
@@ -61,7 +67,7 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
       ref: tableRef,
       columns: createDefaultColumns(),
       immediate: true,
-      apiMethod: async (params: any) => {
+      apiMethod: async (params: ITableQuery) => {
         requests.push({ ...params });
         if (pendingRequest) {
           const pending = pendingRequest;
@@ -81,27 +87,27 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
     // 搜索去除空字符串参数，且在途请求期间翻页保留 query
     const inFlight = createDeferred<void>();
     pendingRequest = inFlight.promise;
-    tableRef.value.fetchData({
+    tableRef.value!.fetchData({
       search: 'api',
       unused: '',
     }, { resetPage: true });
     await waitUntil(() =>
-      requests.at(-1).search === 'api' && !('unused' in requests.at(-1)), fixture.errors);
+      requests.at(-1)?.search === 'api' && !('unused' in (requests.at(-1) ?? {})), fixture.errors);
 
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 1,
       pageSize: 1,
     });
     await waitUntil(() =>
-      requests.at(-1).search === 'api' && requests.at(-1).limit === 1, fixture.errors);
+      requests.at(-1)?.search === 'api' && requests.at(-1)?.limit === 1, fixture.errors);
     inFlight.resolve();
     await waitUntil(() => shows('First row') && !shows('Second row'), fixture.errors);
 
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 2,
       pageSize: 1,
     });
-    await waitUntil(() => requests.at(-1).offset === 1 && shows('Second row'), fixture.errors);
+    await waitUntil(() => requests.at(-1)?.offset === 1 && shows('Second row'), fixture.errors);
 
     // 300 条带嵌套明细的数据连续翻页渲染
     source = Array.from({ length: 300 }, (_, id) => ({
@@ -113,11 +119,11 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
         elapsed: span + id,
       })),
     }));
-    tableRef.value.fetchData({}, { resetPage: true });
+    tableRef.value!.fetchData({}, { resetPage: true });
     await waitUntil(() => shows('Log entry #0#'), fixture.errors);
 
     for (const page of [2, 3, 6, 1]) {
-      tableRef.value.setPagination({
+      tableRef.value!.setPagination({
         current: page,
         pageSize: 50,
       });
@@ -127,14 +133,14 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
   });
 
   it('本地分页删除末页记录自动纠正页码，静态模式刷新不发请求并保留注入数据', async () => {
-    const tableRef = shallowRef<any>(null);
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const data = ref<IFixtureRow[]>(FIXTURE_ROWS);
 
     const localFixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'localPage': true,
       'columns': createDefaultColumns(),
@@ -142,7 +148,7 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
 
     await waitUntil(() =>
       localFixture.container.querySelector('tbody')?.textContent?.includes('Second row'), localFixture.errors);
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 2,
       pageSize: 1,
     });
@@ -153,26 +159,26 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
     // 移除最后一条后自动回退到第 1 页
     data.value = [FIXTURE_ROWS[0]];
     await waitUntil(() =>
-      tableRef.value.getPagination().current === 1
-      && tableRef.value.getPagination().total === 1
+      tableRef.value!.getPagination().current === 1
+      && tableRef.value!.getPagination().total === 1
       && localFixture.container.querySelector('tbody')?.textContent?.includes('First row'), localFixture.errors);
     localFixture.unmount();
 
     // 静态数据模式下 fetchData / refresh 不覆盖注入数据
-    const staticRef = shallowRef<any>(null);
+    const staticRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const staticData = ref<IFixtureRow[]>([FIXTURE_ROWS[0]]);
     const staticFixture = track(mountIsolated(() => h(AgTable, {
       'ref': staticRef,
       'tableData': staticData.value,
-      'onUpdate:tableData': (val: any) => {
-        staticData.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        staticData.value = val as IFixtureRow[];
       },
       'columns': createDefaultColumns(),
     })));
     await waitUntil(() =>
       staticFixture.container.querySelector('tbody')?.textContent?.includes('First row'), staticFixture.errors);
-    staticRef.value.fetchData();
-    staticRef.value.refresh();
+    staticRef.value!.fetchData();
+    staticRef.value!.refresh();
     await nextTick();
     expect(staticData.value).toHaveLength(1);
     expect(staticFixture.errors).toEqual([]);
@@ -182,18 +188,18 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const mode = ref<'remote' | 'local'>('remote');
     const data = ref<IFixtureRow[]>([]);
-    const tableRef = shallowRef<any>(null);
-    const requests: any[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const requests: ITableQuery[] = [];
     let failNextRequest = false;
 
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'apiMethod': mode.value === 'remote'
-        ? async (params: any) => {
+        ? async (params: ITableQuery) => {
           requests.push({ ...params });
           if (failNextRequest) {
             failNextRequest = false;
@@ -217,15 +223,15 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
 
     // 触发失败 -> 展示异常与重试按钮 -> 点击重试沿用 search 条件恢复结果
     failNextRequest = true;
-    tableRef.value.fetchData({ search: 'retry-me' });
-    await waitUntil(() => tableRef.value.getPagination().total === 0 && Boolean(retryBtn()), fixture.errors);
+    tableRef.value!.fetchData({ search: 'retry-me' });
+    await waitUntil(() => tableRef.value!.getPagination().total === 0 && Boolean(retryBtn()), fixture.errors);
 
     retryBtn()!.click();
-    await waitUntil(() => requests.at(-1).search === 'retry-me' && shows('First row'), fixture.errors);
+    await waitUntil(() => requests.at(-1)?.search === 'retry-me' && shows('First row'), fixture.errors);
 
     // 远程失败后切换至本地数据源，清空错误态与重试按钮并展示空数据文案
     failNextRequest = true;
-    tableRef.value.fetchData({ search: 'remote-only' });
+    tableRef.value!.fetchData({ search: 'remote-only' });
     await waitUntil(() => Boolean(retryBtn()), fixture.errors);
 
     mode.value = 'local';
@@ -236,25 +242,22 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
   });
 
   it('容错处理 null 数据源、非法 selectedRowKeys 与缺少 count 的远程响应', async () => {
-    const tableRef = shallowRef<any>(null);
-    const nullData = ref<any>(null);
-    const badKeys = ref<any>(null);
-    const selected = ref<{
-      selections: any[]
-      selectionsRowKeys: Array<string | number>
-    }>({
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const nullData = ref<IFixtureRow[] | null>(null);
+    const badKeys = ref<unknown>(null);
+    const selected = ref<ITableSelection<IFixtureRow>>({
       selections: [],
       selectionsRowKeys: [],
     });
 
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
-      'tableData': nullData.value,
-      'onUpdate:tableData': (val: any) => {
-        nullData.value = val;
+      'tableData': nullData.value as unknown as IFixtureRow[],
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        nullData.value = val as IFixtureRow[];
       },
-      'selectedRowKeys': badKeys.value,
-      'onUpdate:selectedRowKeys': (val: any) => {
+      'selectedRowKeys': badKeys.value as Array<string | number>,
+      'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
         badKeys.value = val;
       },
       'showSelection': true,
@@ -262,9 +265,9 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
         colKey: 'name',
         title: 'Name',
       }],
-      'apiMethod': async () => [] as any,
-      'onSelectionChange': (val: any) => {
-        selected.value = val;
+      'apiMethod': async () => [] as unknown as ICountAndResults<IFixtureRow>,
+      'onSelectionChange': (val: ITableSelection<TableRowData>) => {
+        selected.value = val as ITableSelection<IFixtureRow>;
       },
     })));
 

@@ -70,7 +70,12 @@ import {
   useResourceVersion,
 } from '@/stores';
 import CreateSDK from './CreateSDK.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
+import type { IGatewaysSdksListQuery } from '@/services/types/gateway/sdk';
 
 const emits = defineEmits<{ 'on-show-version': [version: string] }>();
 
@@ -82,7 +87,10 @@ const resourceVersionStore = useResourceVersion();
 const tableRef = useTemplateRef<IAgTableInstance<IGatewaySDKListOutput>>('tableRef');
 const keyword = ref('');
 const createSdkRef = useTemplateRef('createSdkRef');
-const filterData = ref({
+const filterData = ref<{
+  keyword: string
+  resource_version_id: number | string
+}>({
   keyword: '',
   resource_version_id: '',
 });
@@ -171,9 +179,9 @@ const columns = computed<ITableColumn<IGatewaySDKListOutput>[]>(() => [
 
 watch(
   () => resourceVersionStore.getResourceFilter,
-  (value: any) => {
-    keyword.value = value?.version;
-    filterData.value.resource_version_id = value?.id;
+  (value) => {
+    keyword.value = value?.version ?? '';
+    filterData.value.resource_version_id = value?.id ?? '';
   },
   { immediate: true },
 );
@@ -182,7 +190,8 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}) => getSDKList(apigwId.value, params);
+const getTableData = async (params: ITableQuery) =>
+  getSDKList(apigwId.value, params as unknown as IGatewaysSdksListQuery);
 
 const handleKeywordChange = () => {
   filterData.value.resource_version_id = '';

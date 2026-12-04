@@ -94,7 +94,7 @@ const { t } = useI18n();
 const stageStore = useStage();
 
 const renderKey = ref<number>(0);
-const chatDialog = reactive<any>({ visible: false });
+const chatDialog = reactive({ visible: false });
 const userlist = ref([...defaultUserList]);
 
 const curStage = computed(() => stageStore.curStageData?.id);
@@ -150,7 +150,7 @@ const handleConfirm = async () => {
 watch(
   () => defaultUserList,
   () => {
-    defaultUserList?.forEach((user: any) => {
+    defaultUserList?.forEach((user) => {
       if (!userlist.value?.includes(user)) {
         userlist.value.push(user);
       }

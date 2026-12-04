@@ -17,6 +17,7 @@
  */
 
 import { cloneDeep, uniqueId } from 'lodash-es';
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import { inferJsonSchema } from '@/utils/inferJsonSchema';
 import {
   JSON_SCHEMA_TYPES,
@@ -236,7 +237,7 @@ const openApiResponseToState = (
 
 /** 将 OpenAPI Operation 中的 responses 转换为响应编辑器状态列表。 */
 export const openApiSchemaToResponses = (
-  operation: IOpenApiOperationSchema | undefined,
+  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | undefined,
 ): IResponseState[] => {
   if (!isRecord(operation?.responses)) {
     return [];

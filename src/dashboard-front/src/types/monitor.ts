@@ -28,6 +28,7 @@ export interface IAlarmStrategy {
   updated_time?: string
   effective_stages: string[]
   gateway_labels?: number[]
+  gateway_label_ids?: number[]
   config?: {
     detect_config?: {
       count: number
@@ -44,7 +45,7 @@ export interface IAlarmStrategy {
       type: string
       match: string
       items: string[]
-    }
+    } | null
   }
   enabled?: boolean
 }

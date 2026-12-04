@@ -45,20 +45,20 @@ export const setCancelTokenSource = (source: CancelTokenSource) => {
 export const getCancelTokenSource = () => cancelTokenSource;
 
 const handler = {} as {
-  [n in Method]: <T = any>(url: string, params?: Record<string, any>, payload?: IRequestPayload) => Promise<T>;
+  [n in Method]: <T = unknown>(url: string, params?: object, payload?: IRequestPayload) => Promise<T>;
 };
 
 methodList.forEach((method) => {
   Object.defineProperty(handler, method, {
     get() {
-      return function (url: string, params: Record<string, any>, payload: IRequestPayload) {
+      return function <T = unknown>(url: string, params?: object, payload?: IRequestPayload) {
         const handler = new Request({
           url,
           method,
           params,
           payload,
         });
-        return handler.run();
+        return handler.run<T>();
       };
     },
   });

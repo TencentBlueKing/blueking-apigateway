@@ -67,18 +67,24 @@
 </template>
 
 <script lang="ts" setup>
-import { createChart } from '@/utils/echarts';
+import {
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  type LineSeriesOption,
+  createChart,
+} from '@/utils/echarts';
 import { merge } from 'lodash-es';
 import dayjs from 'dayjs';
 import { useChartIntervalOption } from '@/hooks';
-import type { ISearchParamsType, ISeriesItemType } from '@/types/metrics';
+import type { IChartSeries, ISearchParamsType, ISeriesItemType } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getColorHue } from '@/utils';
 
 interface IProps {
   instanceId?: string
   title?: string
-  chartData?: object
+  chartData?: IChartSeries
 }
 
 const {
@@ -106,7 +112,7 @@ interface ChartLegend {
 
 const { getChartIntervalOption } = useChartIntervalOption();
 
-const myChart = shallowRef();
+const myChart = shallowRef<ECharts | null>(null);
 const chartLegend = ref<ChartLegend>({});
 const searchParams = ref<ISearchParamsType>();
 const isEmpty = ref<boolean>(false);
@@ -131,7 +137,7 @@ onBeforeUnmount(() => {
 
 watch(
   () => chartData,
-  (data: any) => {
+  (data) => {
     if (!data?.series?.length) {
       isEmpty.value = true;
       updateTableEmptyConfig();
@@ -200,14 +206,45 @@ const getSeriesName = (item: ISeriesItemType) => {
   return (item.target?.split('=')[1])?.replace(/"/g, '');
 };
 
-const getChartOption = () => {
-  const baseOption: Record<string, any> = {
-    grid: { right: '8%',
-      bottom: '8%' },
+const formatTooltipContent = (
+  params: CallbackDataParams | CallbackDataParams[],
+  getLabel: (item: CallbackDataParams) => string,
+  unit: string,
+) => {
+  const item = Array.isArray(params) ? params[0] : params;
+  const dataPoint = Array.isArray(item.data) ? item.data : [];
+  const timestamp = dataPoint[0] as number | string | undefined;
+  const rawValue = dataPoint[1];
+  const valueText = rawValue !== null && rawValue !== undefined ? Number(rawValue).toLocaleString() : '0';
+  return `<div>
+      <p>${dayjs(timestamp).format('YYYY-MM-DD HH:mm:ss')}</p>
+      <p><span class="tooltip-icon">${item.marker ?? ''}${getLabel(item)}: </span><span>${valueText} ${unit}</span></p>
+      </div>`;
+};
+
+const getChartOption = (): EChartsOption => {
+  const baseLineSeries: LineSeriesOption = {
+    data: [],
+    type: 'line',
+    connectNulls: true, // 是否连接空数据
+    symbol: 'circle', // 拐点标记的形状
+    symbolSize: 5, // 拐点标记的大小
+    itemStyle: { // 折线拐点标志的样式
+      borderColor: 'rgba(0,0,0,0)', // 边框颜色透明，去除边框
+      borderWidth: 0, // 边框宽度为0
+    },
+    lineStyle: { width: 1 },
+    markPoint: { symbolSize: 12 },
+  };
+
+  const baseOption: EChartsOption = {
+    grid: {
+      right: '8%',
+      bottom: '8%',
+    },
     xAxis: {
       type: 'time',
-      scale: true, // 设置成 true 后坐标刻度不会强制包含零刻度
-      boundaryGap: false,
+      boundaryGap: [0, 0],
       axisLabel: { // 坐标轴刻度标签的相关设置
         color: '#666666',
         fontSize: 12,
@@ -243,34 +280,37 @@ const getChartOption = () => {
         show: false,
       },
     },
-    series: [{
-      data: [],
-      type: 'line',
-      connectNulls: true, // 是否连接空数据
-      symbol: 'circle', // 拐点标记的形状
-      symbolSize: 5, // 拐点标记的大小
-      itemStyle: { // 折线拐点标志的样式
-        normal: {
-          borderColor: 'rgba(0,0,0,0)', // 边框颜色透明，去除边框
-          borderWidth: 0, // 边框宽度为0
-        },
-      },
-      lineStyle: { width: 1 },
-      markPoint: { symbolSize: 12 },
-    }],
+    series: [baseLineSeries],
     legend: { show: false },
   };
 
-  const chartOption: Record<string, any> = {
-    xAxis: {},
-    yAxis: {},
-    series: [],
-    tooltip: {},
+  const seriesList: LineSeriesOption[] = [];
+  const xAxisOption: Record<string, unknown> = {};
+  const yAxisOption: Record<string, unknown> = {};
+  const gridOption: Record<string, unknown> = {};
+  const tooltipOption: NonNullable<EChartsOption['tooltip']> = {};
+  const chartOption: Record<string, unknown> = {
+    xAxis: xAxisOption,
+    yAxis: yAxisOption,
+    series: seriesList,
+    tooltip: tooltipOption,
     legend: {},
-    grid: {},
+    grid: gridOption,
   };
 
-  let moreOption: any = {};
+  let moreOption: {
+    xAxis?: {
+      interval?: number
+      axisLabel?: {
+        formatter?: (value: string) => string
+        interval?: number
+        rotate?: number
+        margin?: number
+        fontSize?: number
+      }
+    }
+    yAxis?: object
+  } = {};
 
   const miniList = ['requests', 'non_20x_status'];
   const middleList = ['ingress', 'egress'];
@@ -284,21 +324,21 @@ const getChartOption = () => {
   ];
 
   // if (instanceId !== 'response_time') {
-  (chartData as any)?.series?.forEach((item: ISeriesItemType) => {
+  chartData?.series?.forEach((item: ISeriesItemType) => {
     let datapoints = item.datapoints || [];
     datapoints = datapoints.filter((value: Array<number>) => !isNaN(Math.round(value[0])));
-    chartOption.series.push(merge({}, (baseOption.series as any[])[0], {
+    seriesList.push(merge({}, baseLineSeries, {
       name: getSeriesName(item),
-      data: datapoints.map((item) => {
+      data: datapoints.map((point) => {
         if (middleList.includes(instanceId)) {
           return [
-            item[1],
-            (item[0] / 1024).toFixed(2),
+            point[1],
+            (point[0] / 1024).toFixed(2),
           ];
         }
         return [
-          item[1],
-          item[0],
+          point[1],
+          point[0],
         ];
       }),
     }));
@@ -306,6 +346,7 @@ const getChartOption = () => {
 
     if (!maxList.includes(instanceId)) {
       const dataLength = datapoints?.length || 0;
+      moreOption.xAxis = moreOption.xAxis ?? {};
       if (miniList.includes(instanceId)) {
         if (dataLength <= 20) {
           moreOption.xAxis.axisLabel = {
@@ -344,81 +385,51 @@ const getChartOption = () => {
   });
 
   // 设置图表颜色
-  chartOption.color = generateChartColor((chartData as any).series ?? []);
+  chartOption.color = generateChartColor(chartData?.series ?? []);
 
   // 设置图表tooltip内容
   if (instanceId === 'requests') {
     // 总请求数
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${t('总请求数')}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, () => t('总请求数'), t('次'));
   }
   else if (maxList.includes(instanceId)) {
     // 资源 xx 响应耗时分布
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ms</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'ms');
   }
   else if (middleList.includes(instanceId)) {
     // ingress 带宽占用 && egress 带宽占用
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} KB</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'KB');
   }
   else if (['llm_token_usage', 'llm_token_95th'].includes(instanceId)) {
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} Token</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'Token');
   }
   else if (instanceId === 'llm_active_connections') {
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('个连接')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', t('个连接'));
   }
   else {
     // 默认 tooltip 内容
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', t('次'));
   }
 
   if (miniList.includes(instanceId)) {
-    chartOption.grid.left = '18%';
-    chartOption.grid.bottom = '12%';
+    gridOption.left = '18%';
+    gridOption.bottom = '12%';
     if (document.body.clientWidth < 1550) {
-      chartOption.xAxis.axisLabel = { rotate: 35 };
+      xAxisOption.axisLabel = { rotate: 35 };
     }
   }
 
   if (middleList.includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} KB' };
+    yAxisOption.axisLabel = { formatter: '{value} KB' };
   }
 
   if (maxList.includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} ms' };
+    yAxisOption.axisLabel = { formatter: '{value} ms' };
   }
   if (['llm_token_usage', 'llm_token_95th'].includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} Token' };
+    yAxisOption.axisLabel = { formatter: '{value} Token' };
     // y 轴刻度带 "Token" 单位，文本较长，预留左侧空间避免超出容器（图表随之右移）
-    chartOption.grid.left = 110;
+    gridOption.left = 110;
   }
   // }
   // else {
@@ -493,14 +504,18 @@ const generateChartColor = (chartData: ISeriesItemType[]) => {
 const MULTI_SERIES_INSTANCES = ['app_requests', 'resource_requests', 'ingress', 'egress'];
 
 const generateChartLegend = () => {
-  const option = myChart.value?.getOption() as any;
+  const option = myChart.value?.getOption() as {
+    series?: Array<{ name?: string }>
+    color?: string[]
+  } | undefined;
+  const series = option?.series ?? [];
   // 固定单系列图表保持原行为（> 1 才显示）；Top N 类（多系列）图表：>= 1 即显示
-  const showLegend = option.series.length > 1
-    || (MULTI_SERIES_INSTANCES.includes(instanceId) && option.series.length > 0);
+  const showLegend = series.length > 1
+    || (MULTI_SERIES_INSTANCES.includes(instanceId) && series.length > 0);
   if (showLegend) {
-    chartLegend.value[instanceId] = option?.series?.map((serie: any, index: number) => ({
-      color: (option.color as string[])[index],
-      name: serie.name,
+    chartLegend.value[instanceId] = series.map((serie, index) => ({
+      color: (option?.color ?? [])[index] ?? '',
+      name: serie.name ?? '',
       selected: 'all',
     }));
   }
@@ -519,11 +534,11 @@ const handleClickLegend = (index: number) => {
   // 实现切换单选显示
   if (selected !== 'selected') {
     // 仅显示选中
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendUnSelect',
       batch: legend.map(({ name }: LegendItem) => ({ name })),
     });
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendSelect',
       name: currentLegend.name,
     });
@@ -539,7 +554,7 @@ const handleClickLegend = (index: number) => {
   }
   else {
     // 全部显示
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendSelect',
       batch: legend.map(({ name }: LegendItem) => ({ name })),
     });

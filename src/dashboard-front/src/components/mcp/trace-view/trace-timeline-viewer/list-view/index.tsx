@@ -19,6 +19,7 @@
 import { type CSSProperties, getCurrentInstance } from 'vue';
 import { useTrace } from '@/stores/useTrace';
 import type { ISpan } from '@/types/trace';
+import type { IToggleStatus } from '@/utils/trace';
 import type { TNil } from '@/components/mcp/trace-view/typings';
 import { PEER_SERVICE } from '@/components/mcp/trace-view/constants/tag-keys';
 import { useChildrenHiddenInject, useFocusMatchesInject, useSpanBarCurrentInject } from '@/components/mcp/trace-view/hooks';
@@ -55,10 +56,10 @@ const TListViewProps = {
     type: Number,
     default: 0,
   },
-  detailStates: { type: Object },
+  detailStates: { type: Object as PropType<Map<string, unknown>> },
   haveReadSpanIds: {
-    type: Array,
-    default: [],
+    type: Array as PropType<string[]>,
+    default: () => [],
   },
   itemsWrapperClassName: {
     type: String,
@@ -84,7 +85,7 @@ export default defineComponent({
   props: TListViewProps,
   emits: ['itemClick', 'getCrossAppInfo', 'toggleCollapse'],
 
-  setup(props: any, { emit }: any) {
+  setup(props, { emit }) {
     const { traceTree: trace, spanGroupTree } = useTrace();
     const spanBarCurrentStore = useSpanBarCurrentInject();
     const focusMatchesStore = useFocusMatchesInject();
@@ -102,10 +103,10 @@ export default defineComponent({
     const htmlTopOffset = ref(-1);
     const isScrolledOrResized = ref(false);
     const windowScrollListenerAdded = ref(false);
-    const htmlElm = ref(document.documentElement as any);
+    const htmlElm = ref<HTMLElement>(document.documentElement);
 
     const yPositions = new Positions(200);
-    const internalInstance = getCurrentInstance() as any;
+    const internalInstance = getCurrentInstance();
     const forceUpdate = internalInstance?.proxy?.$forceUpdate;
 
     const spans = computed(() => spanGroupTree);
@@ -138,8 +139,8 @@ export default defineComponent({
 
     watch(
       () => focusMatchesStore?.focusMatchesIdIndex.value,
-      (val: any) => {
-        if (val > -1) {
+      (val) => {
+        if (val !== undefined && val > -1) {
           const elem = document.querySelector('.ag-trace-chain-chart');
           elem?.scrollTo({
             top: val * 28,
@@ -298,7 +299,10 @@ export default defineComponent({
       const nodes = itemHolderElm.value.childNodes;
       const max = nodes.length;
       for (let i = 0; i < max; i++) {
-        const node: HTMLElement = nodes[i] as any;
+        const node = nodes[i];
+        if (!(node instanceof Element)) {
+          continue;
+        }
         // use `.getAttribute(...)` instead of `.dataset` for jest / JSDOM
         // const itemKey = node?.getAttribute('data-item-key');
         const itemKey = node.nextElementSibling?.getAttribute('data-item-key');
@@ -399,7 +403,13 @@ export default defineComponent({
       };
 
       // Check for direct child "server" span if the span is a "client" span.
-      let rpc: any = null;
+      let rpc: {
+        color?: string
+        operation?: string
+        serviceName?: string
+        viewEnd: number
+        viewStart: number
+      } | null = null;
 
       const rpcSpan = findServerChildSpan(spans.value.slice(spanIndex));
       if (rpcSpan) {
@@ -418,7 +428,10 @@ export default defineComponent({
       const peerServiceKV = (span?.tags ?? []).find((kv: { key: string }) => kv.key === PEER_SERVICE);
       // Leaf, kind == client and has peer.service tag, is likely a client span that does a request
       // to an uninstrumented/external service
-      let noInstrumentedServer: any = null;
+      let noInstrumentedServer: {
+        serviceName: string | number | boolean
+        color?: string
+      } | null = null;
 
       if (!span.hasChildren && peerServiceKV) {
         noInstrumentedServer = {
@@ -452,7 +465,7 @@ export default defineComponent({
             showErrorIcon={showErrorIcon}
             span={span}
             onLoadCrossAppInfo={getCrossAppInfo}
-            onToggleCollapse={(groupID: any, status: any) => emit('toggleCollapse', groupID, status)}
+            onToggleCollapse={(groupID: string, status: IToggleStatus) => emit('toggleCollapse', groupID, status)}
           />
         </div>
       );

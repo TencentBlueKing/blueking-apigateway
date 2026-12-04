@@ -62,7 +62,11 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
 import { usePopInfoBox } from '@/hooks';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
@@ -241,12 +245,13 @@ watch(filterData, () => {
 
 // 不是 AI 网关，跳转到 standard 后端服务页面
 watch(() => gatewayStore.currentGateway, () => {
-  if (([0, 1] as any[]).includes(gatewayStore.currentGateway?.kind)) {
+  const kind = gatewayStore.currentGateway?.kind;
+  if (kind === 0 || kind === 1) {
     router.replace({ name: 'BackendService' });
   }
 }, { deep: true });
 
-const getTableData = (params: Record<string, any> = {}) => getBackendServiceList(gatewayId.value, {
+const getTableData = (params: ITableQuery) => getBackendServiceList(gatewayId.value, {
   ...params,
   kind: 'ai',
 });

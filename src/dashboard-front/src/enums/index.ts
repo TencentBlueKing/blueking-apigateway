@@ -45,6 +45,16 @@ const METHOD_THEMES = {
   PUT: 'warning',
   PATCH: 'info',
   ANY: 'success',
+} as const;
+
+type MethodTheme = (typeof METHOD_THEMES)[keyof typeof METHOD_THEMES];
+
+/** 按 HTTP 方法返回对应 BkTag 主题，未知方法返回 undefined */
+const getMethodTheme = (method?: string): MethodTheme | undefined => {
+  if (!method) {
+    return undefined;
+  }
+  return METHOD_THEMES[method as keyof typeof METHOD_THEMES];
 };
 
 const RELEASE_ACTION_TEXT = {
@@ -73,4 +83,6 @@ export {
   METHOD_THEMES,
   RELEASE_ACTION_TEXT,
   RELEASE_STATUS_TEXT,
+  getMethodTheme,
+  type MethodTheme,
 };

@@ -20,7 +20,7 @@ export default defineConfigWithVueTs(
     '**/dist/**',
     '**/dist-ssr/**',
     '**/coverage/**',
-    '**/lib/**',
+    'lib/**',
     '**/public/**',
     '**/src/assets/**',
     './.agents',
@@ -58,7 +58,7 @@ export default defineConfigWithVueTs(
     plugins: { '@stylistic': stylistic },
     rules: {
       // TypeScript
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': 'off',
       // ESLint
       'no-duplicate-imports': 'error',

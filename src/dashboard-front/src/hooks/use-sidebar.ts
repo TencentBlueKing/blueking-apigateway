@@ -24,18 +24,18 @@ export function useSidebar() {
   const initDataStr = ref('');
   // const isBackDialogShow = ref(false);
 
-  const initSidebarFormData = (data?: any) => {
+  const initSidebarFormData = (data?: unknown) => {
     initDataStr.value = JSON.stringify(data);
   };
 
-  const isSidebarClosed = (targetDataStr?: any) => {
+  const isSidebarClosed = (targetDataStr?: string | unknown[]): Promise<boolean> => {
     let isEqual = initDataStr.value === targetDataStr;
     if (typeof targetDataStr !== 'string') {
       // 数组长度对比
-      const initData = JSON.parse(initDataStr.value);
-      isEqual = initData.length === targetDataStr.length;
+      const initData = JSON.parse(initDataStr.value) as unknown[];
+      isEqual = Array.isArray(targetDataStr) && initData.length === targetDataStr.length;
     }
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       // 未编辑
       if (isEqual) {
         resolve(true);

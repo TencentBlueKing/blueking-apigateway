@@ -38,21 +38,22 @@
   <!-- 调用历史 -->
   <RequestRecord
     ref="requestRecordRef"
-    @retry="(row: any) => emit('retry', row)"
+    @retry="row => emit('retry', row)"
   />
 </template>
 
 <script setup lang="ts">
 import { useStage } from '@/stores';
 import RequestRecord from '@/views/online-debugging/components/RequestRecord.vue';
+import type { IRequestRecordRow } from '@/views/online-debugging/types';
 
-const emit = defineEmits<{ retry: [data: any] }>();
+const emit = defineEmits<{ retry: [data: IRequestRecordRow] }>();
 const { t } = useI18n();
 const stage = useStage();
 const requestRecordRef = useTemplateRef<InstanceType<typeof RequestRecord>>('requestRecordRef');
 
 const showHistory = () => {
-  (requestRecordRef.value as any)?.show();
+  requestRecordRef.value?.show();
 };
 </script>
 

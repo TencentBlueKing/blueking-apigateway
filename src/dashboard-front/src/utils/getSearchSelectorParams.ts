@@ -22,8 +22,8 @@ import type { ISearchValue } from 'bkui-vue/lib/search-select/utils';
  * @param data search select 组件选择结果
  * @returns 由每项 id 和 values id 字符串组成的对象
  */
-export function getSearchSelectorParams<T extends Record<string, any>>(data: ISearchValue[]): T {
-  const params = {};
+export function getSearchSelectorParams<T extends object = Record<string, string>>(data: ISearchValue[]): T {
+  const params: Record<string, string> = {};
   data.forEach((value: ISearchValue) => {
     Object.assign(params, { [value.id]: (value.values || []).map(item => `${item.id}`.trim()).join(',') });
   });

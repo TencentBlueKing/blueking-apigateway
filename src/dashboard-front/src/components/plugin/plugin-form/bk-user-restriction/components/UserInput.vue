@@ -54,6 +54,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 
 interface IProps { users?: { key: string }[] }
@@ -63,19 +64,19 @@ const { users = [] } = defineProps<IProps>();
 const { t } = useI18n();
 
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
-const formRefs = ref();
+const formRefs = ref<InstanceType<typeof Form>[]>([]);
 
 const localUsers = ref<{ key: string }[]>([]);
 
 const rules = {
   key: [
     {
-      validator: () => !!localUsers.value?.filter((item: any) => !!item.key).length,
+      validator: () => !!localUsers.value?.filter(item => !!item.key).length,
       message: t('需要至少填写一个用户'),
       trigger: 'blur',
     },
     {
-      validator: (val: string) => !val || localUsers.value.filter((item: any) => item.key === val).length <= 1,
+      validator: (val: string) => !val || localUsers.value.filter(item => item.key === val).length <= 1,
       message: t('用户已存在'),
       trigger: 'blur',
     },
@@ -98,8 +99,8 @@ const handleRemoveItem = (index: number) => {
 };
 
 const getValue = () =>
-  Promise.all(formRefs.value.map((formRef: any) => formRef.validate()))
-    .then(() => localUsers.value?.filter((item: any) => !!item.key) || []);
+  Promise.all(formRefs.value.map(formRef => formRef.validate()))
+    .then(() => localUsers.value?.filter(item => !!item.key) || []);
 
 defineExpose({ getValue });
 

@@ -25,14 +25,14 @@ import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils
  * @param searchParams  搜索框选中参数
  */
 export function useTableFilterChange() {
-  function handleTableFilterChange({
+  function handleTableFilterChange<TFilter extends Record<string, unknown> = Record<string, unknown>>({
     filterItem,
     filterData,
     searchOptions,
     searchParams,
   }: {
     filterItem: Record<string, string | string[]>
-    filterData: Ref<Record<string, string | string[]>>
+    filterData: Ref<TFilter>
     searchOptions?: Ref<ISearchItem[]>
     searchParams?: Ref<ISearchValue[]>
   }) {

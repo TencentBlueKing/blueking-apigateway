@@ -34,7 +34,7 @@ export type Method = 'get' | 'delete' | 'post' | 'put' | 'download' | 'patch';
 export interface Config {
   url: string
   method: Method
-  params?: Record<string, any>
+  params?: object
   payload?: {
     timeout?: number
     cache?: string | number | boolean
@@ -42,6 +42,11 @@ export interface Config {
     permission?: 'page' | 'dialog' | 'catch'
     catchError?: boolean
   } & AxiosRequestConfig
+}
+
+interface IInternalAxiosConfig extends AxiosRequestConfig {
+  headers: Record<string, string>
+  payload?: Config['payload']
 }
 
 /* @ts-expect-error */
@@ -58,11 +63,11 @@ axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 // } else {
 //   console.warn('Can not find csrftoken in document.cookie');
 // }
-const defaultConfig: Record<string, any> = {
+const defaultConfig: IInternalAxiosConfig = {
   timeout: 120000,
   headers: {},
   withCredentials: true,
-  paramsSerializer,
+  paramsSerializer: { serialize: paramsSerializer },
 };
 
 export default class Request {
@@ -104,7 +109,7 @@ export default class Request {
       defaultConfig.headers['X-CSRFToken'] = CSRFToken;
     }
 
-    const config: Record<string, any> = Object.assign({}, defaultConfig, {
+    const config: IInternalAxiosConfig = Object.assign({}, defaultConfig, {
       baseURL: window.BK_DASHBOARD_URL,
       url: this.config.url,
       method: this.config.method,
@@ -121,10 +126,7 @@ export default class Request {
     }
 
     if (this.config.payload) {
-      const configPayload = this.config.payload;
-      Object.keys(configPayload).forEach((configExtend) => {
-        config[configExtend] = configPayload[configExtend as keyof Config['payload']];
-      });
+      Object.assign(config, this.config.payload);
     }
     return config;
   }
@@ -143,20 +145,23 @@ export default class Request {
     this.cache.delete(this.taskKey);
   }
 
-  run() {
+  run<T = unknown>(): Promise<T> {
     if (this.checkCache()) {
-      return this.cache.get(this.taskKey);
+      const cached = this.cache.get(this.taskKey);
+      if (cached) {
+        return cached as Promise<T>;
+      }
     }
 
     const source = CancelToken.source();
     setCancelTokenSource(source);
 
-    const requestHandler = axios({
+    const requestHandler: Promise<T> = axios({
       ...this.axiosConfig,
       cancelToken: source.token,
     }).then((data) => {
       this.setCache(requestHandler);
-      return data.data;
+      return data.data as T;
     });
     this.setCache(requestHandler);
     return requestHandler;

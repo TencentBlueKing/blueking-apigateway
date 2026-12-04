@@ -70,11 +70,11 @@ interface IImportedResource {
   is_public: boolean
   kind?: 'standard' | 'ai'
   label_ids?: number[]
-  labels: any[] | null
+  labels: string[] | null
   match_subpath: boolean
   method: TRequestMethod
   name: string
-  openapi_schema: Record<string, any>
+  openapi_schema: Record<string, unknown>
   path: string
   plugin_configs?: IPluginConfig[] | null
   enable_websocket: boolean

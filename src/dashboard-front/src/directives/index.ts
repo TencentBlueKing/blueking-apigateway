@@ -16,45 +16,39 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import type { App, Directive } from 'vue';
 import { bkEllipsis, bkTooltips } from 'bkui-vue';
 import { stopClickOutside } from '@/utils/stopClickOutside';
 
-const clickOutSide = {
-  mounted(el: {
-    style: { display: string }
-    hidden: boolean
-    contains: (arg0: any) => any
-    _clickOutSideHandler: (e: MouseEvent) => void
-  }, binding: { value: (arg0: any) => void }) {
+interface IClickOutSideElement extends HTMLElement {
+  _clickOutSideHandler?: (e: MouseEvent) => void
+}
+
+const clickOutSide: Directive<IClickOutSideElement, (e: MouseEvent) => void> = {
+  mounted(el, binding) {
     const handler = (e: MouseEvent) => {
       // 先判断元素是否可见，不可见则直接返回
       if (el?.style?.display === 'none' || el?.hidden || stopClickOutside(e)) return;
       // 仅判断点击是否在当前元素外部，避免冗余逻辑
-      if (!el.contains(e.target)) {
+      if (e.target instanceof Node && !el.contains(e.target)) {
         binding.value(e);
       }
     };
     document.addEventListener('click', handler, { passive: true });
     el._clickOutSideHandler = handler;
   },
-  unmounted(el: { _clickOutSideHandler: (this: Document, ev: MouseEvent) => any }) {
-    document.removeEventListener('click', el._clickOutSideHandler);
-  },
-  updated(el: {
-    _clickOutSideHandler: {
-      (this: Document, ev: MouseEvent): any
-      (e: MouseEvent): void
+  unmounted(el) {
+    if (el._clickOutSideHandler) {
+      document.removeEventListener('click', el._clickOutSideHandler);
     }
-    style: { display: string }
-    hidden: boolean
-    contains: (arg0: any) => any
-  }, binding: { value: (arg0: any) => void }) {
+  },
+  updated(el, binding) {
     if (el._clickOutSideHandler) {
       document.removeEventListener('click', el._clickOutSideHandler);
     }
     const handler = (e: MouseEvent) => {
       if (el?.style?.display === 'none' || el?.hidden || stopClickOutside(e)) return;
-      if (!el.contains(e.target)) {
+      if (e.target instanceof Node && !el.contains(e.target)) {
         binding.value(e);
       }
     };
@@ -63,7 +57,7 @@ const clickOutSide = {
   },
 };
 
-const directives: Record<string, any> = {
+const directives: Record<string, Directive> = {
   // 指令对象
   bkTooltips,
   clickOutSide,
@@ -72,7 +66,7 @@ const directives: Record<string, any> = {
 };
 
 export default {
-  install(app: any) {
+  install(app: App) {
     Object.keys(directives).forEach((key) => {
       app.directive(key, directives[key]);
     });

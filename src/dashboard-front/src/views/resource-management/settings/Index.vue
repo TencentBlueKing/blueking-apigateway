@@ -501,7 +501,13 @@ import {
 } from '@/stores';
 import { usePopInfoBox } from '@/hooks';
 import type { ICountAndResults } from '@/services/types/utils.ts';
-import type { IGatewaysResourcesListQuery, IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
+import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
+import type { IDocExportInputSLZ } from '@/services/types/gateway/resource-doc.ts';
+import type {
+  IGatewaysResourcesListQuery,
+  IResourceExportInputSLZ,
+  IResourceListPageOutput,
+} from '@/services/types/gateway/resource.ts';
 import { exportDocs } from '@/services/source/gateway/resource-doc';
 import { getLabelList } from '@/services/source/gateway/label';
 import {
@@ -536,6 +542,10 @@ import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import { useResourceFilters } from './use-resource-filters';
 
 interface ApigwIDropList extends IDropList { tooltips?: string }
+
+interface ILabelItem extends IGatewayLabelOutput {
+  isEdited?: boolean
+}
 
 interface IResourceRow extends IResourceListPageOutput {
   isAfter24h?: boolean
@@ -613,7 +623,7 @@ const exportDropData = ref<ApigwIDropList[]>([
 ]);
 
 const createResourceVersionRef = useTemplateRef('createResourceVersionRef');
-const selectCheckBoxParentRef = ref();
+const selectCheckBoxParentRef = ref<HTMLElement | null>(null);
 // 导出参数
 const exportParams: IExportParams = reactive({
   export_type: '',
@@ -627,14 +637,14 @@ const isCollapsed = ref(true);
 const resourceId = ref(0);
 
 // 当前点击的资源
-const curResource = ref<any>({});
+const curResource = ref<Partial<IResourceRow>>({});
 
 const active = ref('resourceInfo');
 
 const isComponentLoading = ref(false);
 
 // 标签数据
-const labelsData = ref<any[]>([]);
+const labelsData = ref<ILabelItem[]>([]);
 
 // 当前点击行的选中的标签
 const curLabelIds = ref<number[]>([]);
@@ -767,7 +777,7 @@ const labelsList = computed(() => {
     return [];
   }
 
-  return labelsData.value?.map((item: any) => ({
+  return labelsData.value?.map(item => ({
     label: item.name,
     value: item.id,
   }));
@@ -1063,7 +1073,7 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
                 cur-select-label-ids={curLabelIds.value}
                 labels-data={labelsData.value}
                 resource-id={resourceId.value}
-                width={(selectCheckBoxParentRef as any)?.offsetWidth}
+                width={selectCheckBoxParentRef.value?.offsetWidth}
                 force-focus
                 onClose={newLabelData => handleCloseSelect(row, newLabelData)}
                 onUpdated={() => handleUpdateLabelSuccess()}
@@ -1174,16 +1184,16 @@ watch(
 // 监听table数据 如果未点击某行 则设置第一行的id为资源id
 watch(
   tableData,
-  (v: any) => {
+  (v) => {
     if (v.length && resourceId.value === 0) {
       resourceId.value = v[0].id;
-      curResource.value = tableData.value.find((resource: any) => resource.id === resourceId.value);
+      curResource.value = tableData.value.find(resource => resource.id === resourceId.value) ?? {};
     }
     // 设置显示的tag值
-    tableData.value.forEach((item: any) => {
-      item.isAfter24h = isAfter24h(item.created_time);
+    tableData.value.forEach((item) => {
+      item.isAfter24h = isAfter24h(item.created_time ?? '');
       item.tagOrder = 1;
-      item.labelText = item.labels?.map((label: any) => {
+      item.labelText = item.labels?.map((label) => {
         return label.name;
       });
       item.isEditLabel = false;
@@ -1390,7 +1400,7 @@ const handleDeprecationConfirm = async () => {
 const handleShowInfo = (id: number, curActive = 'resourceInfo') => {
   resourceId.value = id;
   handleOutBatch();
-  tableData.value?.forEach((item: any) => {
+  tableData.value?.forEach((item) => {
     if (item.id === id) {
       curResource.value = item;
       item.highlight = true;
@@ -1524,9 +1534,13 @@ const handleExport = async ({ value }: { value: string }) => {
 // 导出下载
 const handleExportDownload = async () => {
   const params = exportParams;
-  const fetchMethod = exportDialogConfig.exportFileDocType === 'resource' ? exportResources : exportDocs;
   try {
-    await fetchMethod(gatewayId, params as any);
+    if (exportDialogConfig.exportFileDocType === 'resource') {
+      await exportResources(gatewayId, params as unknown as IResourceExportInputSLZ);
+    }
+    else {
+      await exportDocs(gatewayId, params as unknown as IDocExportInputSLZ);
+    }
     Message({
       message: t('导出成功'),
       theme: 'success',
@@ -1593,7 +1607,7 @@ const handleImport = (v: IDropList) => {
 };
 
 // 展示文档
-const handleShowDoc = (data: any, languages = 'zh') => {
+const handleShowDoc = (data: IResourceRow, languages = 'zh') => {
   curResource.value = data;
   resourceId.value = data.id; // 资源id
   docSliderConf.title = `${t('文档详情')}【${data.name}】`;
@@ -1625,9 +1639,9 @@ const handleShowVersion = async () => {
     versionConfigs.needNewVersion = res.need_new_version;
     versionConfigs.versionMessage = res.need_new_version ? res.msg : '';
   }
-  catch (error: any) {
+  catch (error: unknown) {
     versionConfigs.needNewVersion = false;
-    versionConfigs.versionMessage = error?.msg;
+    versionConfigs.versionMessage = (error as { msg?: string })?.msg ?? '';
   }
 };
 
@@ -1637,12 +1651,12 @@ const refreshPathConflicts = () => {
 };
 
 // 处理标签点击
-const handleEditLabel = (data: any) => {
+const handleEditLabel = (data: IResourceRow) => {
   resourceId.value = data.id;
-  tableData.value.forEach((item: Record<string, any>) => {
+  tableData.value.forEach((item) => {
     item.isEditLabel = false;
   });
-  curLabelIds.value = data.labels.map((item: any) => item.id);
+  curLabelIds.value = data.labels.map(item => item.id);
   curLabelIdsbackUp.value = cloneDeep(curLabelIds.value);
   data.isEditLabel = true;
 };
@@ -1665,12 +1679,14 @@ const handleCreateResourceVersion = async () => {
 // 获取标签数据
 const getLabelsData = async () => {
   const res = await getLabelList(gatewayId);
-  res.forEach((e: any) => e.isEdited = false);
-  labelsData.value = res;
+  labelsData.value = res.map(e => ({
+    ...e,
+    isEdited: false,
+  }));
 };
 
 // 未做变更关闭select下拉
-const handleCloseSelect = (row: any, newLabelData: any = []) => {
+const handleCloseSelect = (row: IResourceRow, newLabelData: ILabelItem[] = []) => {
   row.isEditLabel = false;
   // 接收新的标签数据，检查标签的 name 是否有变化，有则重新获取列表数据
   // 用于修复标签更改名称后，SelectCheckBox 组件的 updated 不能触发，列表中的标签名没有相应更新的 bug

@@ -61,7 +61,7 @@
             :placeholder="t('请选择联系人')"
             :content="docForm.contacts"
             is-error-class="maintainers-error-tip"
-            @on-change="(e: any) => handleContactsChange(e)"
+            @on-change="handleContactsChange"
           />
           <TenantUserEditor
             v-else
@@ -73,7 +73,7 @@
             field="contacts"
             mode="edit"
             width="600px"
-            @on-change="(e: any) => handleContactsChange(e)"
+            @on-change="handleContactsChange"
           />
           <div class="form-item-tip lh-32px">
             <span>{{ t('文档页面上展示出来的文档咨询接口人') }}</span>
@@ -258,6 +258,7 @@ import { useEnv, useFeatureFlag } from '@/stores';
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
 import { getGatewayDetail, patchGateway } from '@/services/source/gateway/gateway';
+import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
@@ -348,9 +349,8 @@ const rules = {
 watch(
   () => modelValue,
   () => {
-    if (modelValue) {
-      const { doc_maintainers } = data as any;
-      docForm.value = cloneDeep(doc_maintainers);
+    if (modelValue && data) {
+      docForm.value = cloneDeep(data.doc_maintainers);
       nextTick(() => {
         if (selectorRef.value) {
           selectorRef.value.isEditable = true;
@@ -387,7 +387,7 @@ const handleCommit = async () => {
 
     loading.value = true;
 
-    const payload: any = { ...data };
+    const payload: Record<string, unknown> = { ...data };
     // 展示名和认证协议在基本信息弹窗中更新，保存文档联系人时省略。
     delete payload.display_name;
     delete payload.oauth2_app_enabled;
@@ -414,7 +414,7 @@ const handleCommit = async () => {
       };
     }
 
-    await patchGateway(data!.id, payload);
+    await patchGateway(data!.id, payload as IGatewayUpdateInputSLZ);
 
     emit('done');
     handleUpdateIsShow(false);
@@ -442,8 +442,8 @@ const handleUpdateIsShow = (value: boolean) => {
   emit('update:modelValue', value);
 };
 
-const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
-  docForm.value.contacts = contacts;
+const handleContactsChange = (data: Record<string, string[]>) => {
+  docForm.value.contacts = data.contacts ?? [];
 };
 
 </script>

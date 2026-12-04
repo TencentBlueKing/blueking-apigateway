@@ -93,13 +93,24 @@
 </template>
 
 <script setup lang="ts">
+import { Form } from 'bkui-vue';
 import { useRouteParams, useRouteQuery } from '@vueuse/router';
 import { useGateway } from '@/stores';
+import type { IFormMethod } from '@/types/common';
 import { getLabelList } from '@/services/source/gateway/label';
 import SelectCheckBox from '@/views/resource-management/settings/components/SelectCheckBox.vue';
 
+interface IBaseInfoDetail {
+  name?: string
+  description?: string | null
+  labels?: Array<{
+    id: number
+    name: string
+  } | string> | null
+}
+
 interface IProps {
-  detail?: any
+  detail?: IBaseInfoDetail
   isClone?: boolean
   // 是否允许编辑标签，用于控制是否只展示静态标签
   isLabelsEditable?: boolean
@@ -116,7 +127,7 @@ const gatewayStore = useGateway();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 const queryKind = useRouteQuery('kind');
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
 const formData = ref({
   kind: queryKind.value,
   name: '',
@@ -158,33 +169,33 @@ const rules = {
 
 watch(
   () => detail,
-  (val: any) => {
+  (val) => {
     if (Object.keys(val).length) {
-      const { name, description, labels } = val;
+      const { name = '', description, labels } = val;
       let label_ids: number[] = [];
       if (labels?.length) {
+        const firstLabel = labels[0];
         // labels 由 id 和 name 组成的情况
-        if (labels[0].id && labels[0].name) {
-          label_ids = labels.map((label: {
-            id: number
-            name: string
-          }) => label.id);
+        if (typeof firstLabel === 'object' && firstLabel.id && firstLabel.name) {
+          label_ids = labels
+            .filter((label): label is {
+              id: number
+              name: string
+            } => typeof label === 'object')
+            .map(label => label.id);
         }
         // labels 由纯数组组成的情况
         else {
-          label_ids = labelsData.value.filter((label: {
-            id: number
-            name: string
-          }) => labels.includes(label.name)).map((label: {
-            id: number
-            name: string
-          }) => label.id);
+          const labelNames = labels.filter((label): label is string => typeof label === 'string');
+          label_ids = labelsData.value
+            .filter(label => labelNames.includes(label.name))
+            .map(label => label.id);
         }
       }
       formData.value = {
         kind: queryKind.value,
         name: isClone ? `${name}_clone` : name,
-        description,
+        description: description ?? '',
         label_ids,
       };
     }
@@ -212,7 +223,7 @@ const setInvalidPropId = (property: string, result: boolean) => {
 
 const validate = async () => {
   invalidFormElementIds.value = [];
-  await (formRef.value as any)?.validate();
+  await formRef.value?.validate();
 };
 
 init();

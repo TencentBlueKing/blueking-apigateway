@@ -176,12 +176,14 @@
 import { useAccessLog, useGateway } from '@/stores';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
 import { getRecordList, getStrategyList } from '@/services/source/gateway/monitor';
+import type { ITimeRangeFilter } from '@/types/common';
 import type { IAlarmRecordListOutput } from '@/services/types/gateway/monitor';
 import type { IExtractListApiResults } from '@/services/types/utils';
 import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type RowEventContext,
   type TableRow,
 } from '@/components/base/ag-table';
@@ -223,7 +225,7 @@ let sliderConfig = reactive<{
     status: '',
   },
 });
-const filterData = ref<Record<string, any>>({});
+const filterData = ref<ITimeRangeFilter & Record<string, unknown>>({});
 
 const {
   dateValue,
@@ -339,7 +341,7 @@ function getList() {
   tableRef.value!.fetchData(filterData.value, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery) => {
   const results = await getRecordList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -370,8 +372,8 @@ const handlePickSuccess = () => {
 
 // 获取状态name
 const getAlarmStatusText = (status?: string) => {
-  const curStatus = alarmStatus.find((item: any) => item.value === status) ?? {} as any;
-  return curStatus.label ?? '--';
+  const curStatus = alarmStatus.find(item => item.value === status);
+  return curStatus?.label ?? '--';
 };
 
 // 获取告警策略list

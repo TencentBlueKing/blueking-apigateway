@@ -259,7 +259,14 @@ const getApigwResourceDetail = async () => {
     curComponent.value = {
       ...curComponent.value,
       ...match,
-    } as any;
+      description: match.description ?? '',
+      labels: match.labels.map(label => (typeof label === 'string'
+        ? {
+          id: 0,
+          name: label,
+        }
+        : label)),
+    };
   }
 };
 

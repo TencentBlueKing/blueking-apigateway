@@ -153,7 +153,10 @@ import type {
   IAppPermissionApplyApprovalInputSLZ,
   IAppPermissionApplyListOutput,
 } from '@/services/types/gateway/permission.ts';
-import type { IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
+import type {
+  IGatewaysResourcesListQuery,
+  IResourceListPageOutput,
+} from '@/services/types/gateway/resource.ts';
 import { sortByKey } from '@/utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_STATUS_MAP } from '@/enums';
@@ -165,6 +168,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type RowEventContext,
   type TableRow,
@@ -217,8 +221,13 @@ const childrenColumns = shallowRef<ITableColumn<IResource>[]>([
     ellipsis: true,
   },
 ]);
-const filterData = ref<Record<string, any>>({});
-const filterValue = ref<Record<string, any>>({});
+const filterData = ref<{
+  bk_app_code?: string
+  grant_dimension?: string
+  applied_by?: string
+  [key: string]: unknown
+}>({});
+const filterValue = ref<FilterValue>({});
 const curAction = ref<IFomDataQuery>({
   ids: [],
   status: '',
@@ -466,7 +475,7 @@ const getTableColumns = computed<ITableColumn<IApprovalListItemExt>[]>(() => {
 });
 const isEnabledITSMApply = computed(() => featureFlagStore?.flags?.ENABLE_ITSM4_PERMISSION_APPLY);
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IApprovalListItemExt>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IApprovalListItemExt>> => {
   const results = await getPermissionApplyList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -476,7 +485,7 @@ const getTableData = async (params: Record<string, any> = {}): Promise<ICountAnd
 
 // 获取资源列表数据
 const fetchResourceList = async () => {
-  const pageParams: any = {
+  const pageParams: IGatewaysResourcesListQuery & { no_page?: boolean } = {
     no_page: true,
     order_by: 'name',
     offset: 0,
@@ -591,7 +600,14 @@ const handlePrevent = (e: Event) => {
 // 全部通过/部分通过
 const handleApplyApprove = (e: Event, row: IApprovalListItemExt) => {
   e.stopPropagation();
-  curPermission.value = row as any;
+  curPermission.value = {
+    bk_app_code: row.bk_app_code,
+    resources: row.resources ?? [],
+    selection: row.selection ?? [],
+    grant_dimension: row.grant_dimension,
+    isSelectAll: row.isSelectAll ?? true,
+    resource_ids: row.resource_ids,
+  };
   curAction.value = {
     ids: [row.id],
     status: 'approved',
@@ -610,7 +626,14 @@ const handleApplyApprove = (e: Event, row: IApprovalListItemExt) => {
 // 全部驳回
 const handleApplyReject = (e: Event, row: IApprovalListItemExt) => {
   e.stopPropagation();
-  curPermission.value = row as any;
+  curPermission.value = {
+    bk_app_code: row.bk_app_code,
+    resources: row.resources ?? [],
+    selection: row.selection ?? [],
+    grant_dimension: row.grant_dimension,
+    isSelectAll: row.isSelectAll ?? true,
+    resource_ids: row.resource_ids,
+  };
   curAction.value = {
     ids: [row.id],
     status: 'rejected',

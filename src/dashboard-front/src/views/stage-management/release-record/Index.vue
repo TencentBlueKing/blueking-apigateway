@@ -86,7 +86,7 @@ import { useFeatureFlag, useGateway } from '@/stores';
 import { t } from '@/locales';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 import ReleaseProgrammableEvent from '../components/ReleaseProgrammableEvent.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, { type IAgTableInstance, type ITableColumn, type ITableQuery } from '@/components/base/ag-table';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import type { ITimeRangeFilter } from '@/types/common';
 
@@ -333,7 +333,7 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IReleaseRecordRow>> =>
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IReleaseRecordRow>> =>
   (isProgrammableGateway.value
     ? getDeployHistories(apigwId.value, params)
     : getReleaseHistories(apigwId.value, params)) as Promise<ICountAndResults<IReleaseRecordRow>>;

@@ -147,7 +147,7 @@
                   <template #content>
                     <div class="stage-card-content">
                       <AIBackendInstancesForm
-                        :ref="(el: any) => setStageFormRef(el, index)"
+                        :ref="makeStageFormRefSetter(index)"
                         v-model="stage.config"
                         :apigw-id="apigwId"
                         :backend-id="currentServiceId"
@@ -192,6 +192,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import {
   cloneDeep,
   isEqual,
@@ -296,10 +297,14 @@ const baseInfoRules = {
 const apigwId = computed(() => gatewayStore.apigwId);
 const isEditing = computed(() => Boolean(currentServiceId.value));
 
-const setStageFormRef = (el: IAIBackendConfigFormMethod, index: number) => {
+const setStageFormRef = (el: IAIBackendConfigFormMethod | null, index: number) => {
   if (el) {
     stageFormRefs.value[index] = el;
   }
+};
+
+const makeStageFormRefSetter = (index: number) => (el: Element | ComponentPublicInstance | null) => {
+  setStageFormRef(el as IAIBackendConfigFormMethod | null, index);
 };
 
 const getSnapshot = () => ({

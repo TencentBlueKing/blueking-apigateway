@@ -21,33 +21,42 @@
  */
 import { cloneDeep } from 'lodash-es';
 
-export type SelectionType = {
+export interface ISelectionRow {
+  id?: number | string | null
+  [key: string]: unknown
+}
+
+export type SelectionType<TRow extends ISelectionRow = ISelectionRow> = {
   checked: boolean
-  data: any[]
+  data: TRow[]
   isAll?: boolean
-  row?: Record<string, unknown>
+  row?: TRow
 };
 
-export const useSelection = (
-  { isRowSelectEnable }: { isRowSelectEnable?: (row: Record<string, unknown>) => boolean } = {},
+export const useSelection = <TRow extends ISelectionRow = ISelectionRow>(
+  { isRowSelectEnable }: { isRowSelectEnable?: (row: TRow) => boolean } = {},
 ) => {
-  const selections: Ref<any[]> = ref([]);
+  const selections = ref<TRow[]>([]) as Ref<TRow[]>;
 
   const isSelectable = isRowSelectEnable || (() => true);
 
   // 单选
-  const handleSelectionChange = (selection: SelectionType) => {
+  const handleSelectionChange = (selection: SelectionType<TRow>) => {
     if (selection.checked) {
-      selections.value.push(selection?.row);
+      if (selection.row) {
+        selections.value.push(selection.row);
+      }
     }
     else {
-      const index = selections.value.findIndex((item: any) => item.id === selection.row?.id);
-      selections.value.splice(index, 1);
+      const index = selections.value.findIndex(item => item.id === selection.row?.id);
+      if (index !== -1) {
+        selections.value.splice(index, 1);
+      }
     }
   };
 
   // 多选
-  const handleSelectAllChange = (selection: SelectionType) => {
+  const handleSelectAllChange = (selection: SelectionType<TRow>) => {
     if (selection.checked) {
       selections.value = cloneDeep(selection.data.filter(item => isSelectable(item)));
     }

@@ -56,22 +56,22 @@ import { useMcpPermission } from '@/hooks/use-mcp-permission';
 import registerResponseMiddleware from '@/services/http/middleware/response';
 
 interface IInterceptorPair {
-  onFulfilled?: (val: any) => any
-  onRejected?: (err: any) => any
+  onFulfilled?: (val: unknown) => unknown
+  onRejected?: (err: unknown) => unknown
 }
 
 /** 构造与 Axios 一致的两层响应错误拦截链，用于验证公共中间件与 hook 的联动提示次数。 */
 const createResponseRejectionRunner = () => {
   const handlers: IInterceptorPair[] = [];
   registerResponseMiddleware({
-    use: (onFulfilled?: (val: any) => any, onRejected?: (err: any) => any) => {
+    use: (onFulfilled?: (val: unknown) => unknown, onRejected?: (err: unknown) => unknown) => {
       handlers.push({
         onFulfilled,
         onRejected,
       });
       return handlers.length - 1;
     },
-  } as any);
+  } as unknown as Parameters<typeof registerResponseMiddleware>[0]);
 
   return async (error: unknown) => {
     let current = error;

@@ -61,7 +61,7 @@ const tableCols = ref<IColumn[]>([
     field: 'action',
     width: firstColWidth,
     index: 0,
-    rowspan: ({ row }: any) => row.rowSpan || 1,
+    rowspan: ({ row }) => row.rowSpan || 1,
   },
   {
     label: t('键'),

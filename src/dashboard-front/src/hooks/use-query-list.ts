@@ -44,7 +44,15 @@ export interface IPagination {
   current?: number
 }
 
-export function useQueryList<T>({
+interface IQueryListResponse<T> {
+  count?: number
+  results?: T[]
+  data?: T[]
+}
+
+type QueryListApiMethod<T> = (...args: unknown[]) => Promise<IQueryListResponse<T> | unknown>;
+
+export function useQueryList<T, TFilter extends object = Record<string, unknown>>({
   apiMethod,
   filterData,
   id,
@@ -54,8 +62,8 @@ export function useQueryList<T>({
   // 是否需要网关id参数
   needApigwId = true,
 }: {
-  apiMethod: (...args: any[]) => Promise<unknown>
-  filterData?: Ref<Record<string, any>>
+  apiMethod: QueryListApiMethod<T>
+  filterData?: Ref<TFilter>
   id?: number
   filterNoResetPage?: boolean
   initialPagination?: Partial<IPagination>
@@ -82,7 +90,7 @@ export function useQueryList<T>({
   const pagination = ref<IPagination>({ ...initPagination });
   const isLoading = ref(false);
   const tableData = ref<T[]>([]);
-  const getMethod = ref<Ref | null>(null);
+  const getMethod = shallowRef<QueryListApiMethod<T> | null>(null);
   // 获取列表数据的方法
   const getList = async (fetchMethod = apiMethod, needLoading = true) => {
     isLoading.value = needLoading;
@@ -94,17 +102,18 @@ export function useQueryList<T>({
       ...filterData?.value,
     };
     try {
-      let res: Record<string, any> = {};
+      let rawRes: unknown;
       if (needApigwId) {
-        res = id
+        rawRes = id
           ? await getMethod.value(apigwId, id, paramsData)
           : await getMethod.value(apigwId, paramsData);
       }
       else {
-        res = id
+        rawRes = id
           ? await getMethod.value(id, paramsData)
           : await getMethod.value(paramsData);
       }
+      const res = (rawRes ?? {}) as IQueryListResponse<T>;
       tableData.value = res?.results ?? res.data ?? [];
       pagination.value = Object.assign(pagination.value, {
         count: res.count || tableData.value?.length,

@@ -159,6 +159,7 @@ import type {
 } from '@/types/programmable';
 import type { IStageListItem } from '@/types/stage';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import type { VNode } from 'vue';
 import { useTimeoutPoll } from '@vueuse/core';
 import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
@@ -173,7 +174,7 @@ interface ITimelineItem {
   size?: string
   color?: string
   filled?: boolean
-  tag?: any
+  tag?: string | VNode
   content?: string
   icon?: typeof Spinner
   status?: 'doing' | 'success' | 'failure'
@@ -190,7 +191,7 @@ interface ILocalStageItem extends IStageListItem { paasInfo?: IPaasInfo }
 interface IProps {
   deployId?: string
   historyId?: number
-  stage?: ILocalStageItem
+  stage?: Partial<ILocalStageItem>
   version?: string
   history?: IEventResponse | null
 }
@@ -332,7 +333,7 @@ const gatewayPublishTimeline = computed(() => {
 
   // 生成步骤节点
   list = gatewayEventTemplates.value.map((eventTemplate: IGatewayEventTemplate) => {
-    const step: any = {
+    const step: ITimelineItem = {
       // size: 'large',
       tag: eventTemplate.description,
       isParent: false,
@@ -485,7 +486,7 @@ const isFinished = computed(() => {
   return status.value !== 'pending' && status.value !== 'doing';
 });
 
-const statusStyleMap: Record<string, any> = {
+const statusStyleMap: Record<string, Pick<ITimelineItem, 'color' | 'filled' | 'icon'>> = {
   successful: {
     color: 'green',
     filled: true,

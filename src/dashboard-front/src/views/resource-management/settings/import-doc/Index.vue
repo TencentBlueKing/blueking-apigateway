@@ -205,7 +205,7 @@
           width="80"
           type="selection"
           align="center"
-          :explain="{ content: (col: any, row: any) => getColExplainContent(row) }"
+          :explain="selectionExplain"
         />
         <BkTableColumn
           v-if="docType === 'archive'"
@@ -339,6 +339,25 @@ import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
 import { useEnv } from '@/stores';
 
+interface IImportDocRow {
+  id?: number | null
+  name?: string
+  filename?: string
+  language?: 'zh' | 'en' | string
+  method?: string
+  path?: string
+  description?: string | null
+  resource?: IDocArchiveParseOutput['resource']
+  resource_doc?: IDocArchiveParseOutput['resource_doc']
+  doc?: {
+    id?: number
+    language?: 'zh' | 'en'
+  }[] | {
+    language?: 'zh' | 'en'
+  } | null
+  [key: string]: unknown
+}
+
 interface IArchiveUploadResponse {
   code: number
   data: IDocArchiveParseOutput[]
@@ -356,12 +375,12 @@ const envStore = useEnv();
 const {
   selections,
   handleSelectionChange,
-} = useSelection();
+} = useSelection<IImportDocRow>();
 
 const docType = ref('archive');
 const curView = ref('import'); // 当前页面
-const tableData = ref<any[]>([]);
-const checkData = ref<any[]>([]);
+const tableData = ref<IImportDocRow[]>([]);
+const checkData = ref<IImportDocRow[]>([]);
 const language = ref<'zh' | 'en'>('zh');
 const isDataLoading = ref(false);
 const isImportLoading = ref(false);
@@ -374,18 +393,18 @@ const uploadMaxSize = 10;
 
 // 资源新建条数
 const createNum = computed(() => {
-  const results = deDuplication(selections.value.filter((item: any) => !item.id), 'name');
+  const results = deDuplication(selections.value.filter(item => !item.id), 'name');
   return results.length;
 });
 
 // 资源覆盖条数
 const updateNum = computed(() => {
-  const results = deDuplication(selections.value.filter((item: any) => item.id), 'name');
+  const results = deDuplication(selections.value.filter(item => item.id), 'name');
   return results.length;
 });
 
 // 自定义上传方法
-const handleReq = (res: any) => {
+const handleReq = (res: UploadRequestOptions) => {
   const { file } = res;
   const reg = '.*\\.(json|yaml|yml)';
   if (!file.name.match(reg)) {
@@ -396,8 +415,8 @@ const handleReq = (res: any) => {
     return;
   }
   // 读取文件内容并赋值给编辑器
-  getStrFromFile(file).then((res: any) => {
-    editorText.value = res;
+  getStrFromFile(file).then((content) => {
+    editorText.value = content as string;
     setEditValue();
   });
 };
@@ -434,7 +453,7 @@ const handleArchiveUploadSuccess = (response: IArchiveUploadResponse, file: File
   });
 };
 
-const handleUploadError = (_1: any, _2: any, error: { message: string }) => {
+const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
   if (error.message === 'invalid file size') {
     messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
   }
@@ -460,7 +479,7 @@ const handleCheckData = async () => {
       doc_language: language.value,
     };
     const res = await checkResourceImport(gatewayId, params);
-    tableData.value = res;
+    tableData.value = res as unknown as IImportDocRow[];
     curView.value = 'resources';
     checkData.value = tableData.value;
     nextTick(() => {
@@ -478,10 +497,13 @@ const handleImportDoc = async () => {
   try {
     isImportLoading.value = true;
     // swagger需要的参数
-    const resourceDocs = selections.value.map((e: any) => ({
-      language: e.language || e.doc?.language,
-      resource_name: e.resource?.name || e.name,
-    }));
+    const resourceDocs = selections.value.map((e) => {
+      const docLang = e.doc && !Array.isArray(e.doc) ? e.doc.language : undefined;
+      return {
+        language: (e.language || docLang) as 'zh' | 'en' | undefined,
+        resource_name: e.resource?.name || e.name || '',
+      };
+    });
     if (docType.value === 'archive') {
       if (!zipFile.value) return;
       await importDocsByArchive(gatewayId, {
@@ -512,22 +534,26 @@ const handleImportDoc = async () => {
 };
 
 // 没有资源不能导入
-const isRowSelectEnable = (data: any) => {
+const isRowSelectEnable = (data: { row?: IImportDocRow }) => {
   // console.log('row', data);
   if (docType.value === 'swagger') return true; // 如果是swagger 则可以选择
-  return !!data?.row.resource;
+  return !!data?.row?.resource;
 };
 
 // 获取 checkbox 悬浮时的文本
-const getColExplainContent = (row: any) => {
+const getColExplainContent = (row: IImportDocRow) => {
   if (docType.value !== 'swagger' && !row?.resource) {
     return t('文件名需要跟资源名称完全一致才能导入，请检查文件名');
   }
   return t('已匹配到资源');
 };
 
+const selectionExplain = {
+  content: (_col: unknown, row: IImportDocRow) => getColExplainContent(row),
+};
+
 // 为不能选中的行添加类名
-const getRowClass = (data: any) => {
+const getRowClass = (data: IImportDocRow) => {
   if (docType.value !== 'swagger' && !data?.resource) return 'row-disabled';
 };
 
@@ -536,8 +562,8 @@ const goBack = () => {
   router.push({ name: 'ResourceSetting' });
 };
 
-const deDuplication = (data: any[], k: string) => {
-  const map = new Map();
+const deDuplication = <T extends Record<string, unknown>>(data: T[], k: keyof T): T[] => {
+  const map = new Map<unknown, T>();
   for (const item of data) {
     if (!map.has(item[k])) {
       map.set(item[k], item);

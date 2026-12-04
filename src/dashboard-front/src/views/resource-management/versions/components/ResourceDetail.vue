@@ -178,7 +178,7 @@
                             <div class="ag-value tags">
                               <template v-if="resource.gateway_label_ids?.length">
                                 <BkTag
-                                  v-for="tag in labels?.filter((label: any) => {
+                                  v-for="tag in labels?.filter((label) => {
                                     if (resource.gateway_label_ids?.includes(label.id))
                                       return true;
                                   })"
@@ -308,7 +308,7 @@
                         <div>
                           <BkContainer
                             v-if="!Object.keys(resource.openapi_schema || {}).length
-                              || resource.openapi_schema.none_schema"
+                              || resource.openapi_schema?.none_schema"
                             class="ag-kv-box pb-24px"
                             :col="14"
                             :margin="6"
@@ -362,8 +362,8 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  <BkTag :theme="getMethodsTheme(resource.proxy?.config?.method)">
-                                    {{ resource.proxy?.config?.method }}
+                                  <BkTag :theme="getMethodsTheme(getProxyConfig(resource)?.method ?? '')">
+                                    {{ getProxyConfig(resource)?.method }}
                                   </BkTag>
                                 </div>
                               </BkCol>
@@ -375,7 +375,7 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  {{ resource.proxy?.config?.timeout }}
+                                  {{ getProxyConfig(resource)?.timeout }}
                                 </div>
                               </BkCol>
                             </BkRow>
@@ -386,7 +386,7 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  {{ resource.proxy?.config?.path }}
+                                  {{ getProxyConfig(resource)?.path }}
                                 </div>
                               </BkCol>
                             </BkRow>
@@ -485,6 +485,11 @@
 <script lang="ts" setup>
 import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
+import type {
+  IResourceVersionProxyConfig,
+  IResourceVersionRetrieveOutput,
+} from '@/services/types/gateway/resource-version.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import { useGateway } from '@/stores';
 import { getMethodsTheme } from '@/utils';
@@ -501,6 +506,13 @@ import ResponseParams from '../../components/response-params/Index.vue';
 import { useInfiniteScroll, useScroll } from '@vueuse/core';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
+type IVersionResourceRaw = IResourceVersionRetrieveOutput['resources'][number];
+interface IVersionResourceItem extends Omit<IVersionResourceRaw, 'proxy' | 'openapi_schema'> {
+  proxy?: Omit<IVersionResourceRaw['proxy'], 'config'> & {
+    config?: string | IResourceVersionProxyConfig
+  }
+  openapi_schema?: IDocsOpenAPISchema
+}
 
 interface IProps {
   id: number | undefined
@@ -516,10 +528,10 @@ const route = useRoute();
 const gatewayStore = useGateway();
 
 const openedCollapsePanelNames = ref<string[]>(['fixed']);
-const info = ref<any>({});
-const currentSource = ref<any>({});
-const displayedResources = shallowRef<any[]>([]);
-const rawResources = shallowRef<any[]>([]);
+const info = ref<Partial<Omit<IResourceVersionRetrieveOutput, 'resources'>>>({});
+const currentSource = ref<Partial<IVersionResourceItem>>({});
+const displayedResources = shallowRef<IVersionResourceItem[]>([]);
+const rawResources = shallowRef<IVersionResourceItem[]>([]);
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
@@ -551,7 +563,7 @@ useScroll(resourceCollapseWrapper, {
     }
     if (topPanel) {
       const id = (topPanel as HTMLElement).dataset.id;
-      const topResource = displayedResources.value.find((item: any) => item.id === Number(id));
+      const topResource = displayedResources.value.find(item => item.id === Number(id));
       if (topResource) {
         currentSource.value = topResource;
         const listItem = document.querySelector(`.sideslider-lf-li[data-resource-id="${id}"]`);
@@ -592,7 +604,7 @@ const filteredResources = computed(() => {
     exceptionType.value = 'search-empty';
     exceptionDesc.value = t('搜索结果为空');
   }
-  return rawResources.value.filter((item: any) => item.name?.includes(keywords.value));
+  return rawResources.value.filter(item => item.name?.includes(keywords.value));
 });
 
 watch(
@@ -623,10 +635,10 @@ const renderResourceChunk = () => {
     resourceTrunkConfig.index,
     resourceTrunkConfig.index + resourceTrunkConfig.chunkSize,
   );
-  chunk.forEach((item: any) => {
+  chunk.forEach((item) => {
     if (item?.proxy?.config) {
       if (typeof item?.proxy?.config === 'string') {
-        item.proxy.config = JSON.parse(item?.proxy?.config);
+        item.proxy.config = JSON.parse(item?.proxy?.config) as IResourceVersionProxyConfig;
       }
     }
   });
@@ -644,9 +656,10 @@ const getInfo = async () => {
 
   isLoading.value = true;
   const { resources, ...rest } = await getVersionDetail(apigwId.value, id);
+  const parsedResources = (resources || []) as unknown as IVersionResourceItem[];
   info.value = rest;
-  rawResources.value = resources || [];
-  currentSource.value = resources[0] || {};
+  rawResources.value = parsedResources;
+  currentSource.value = parsedResources[0] || {};
 
   openedCollapsePanelNames.value = ['fixed'].concat(rawResources.value.map(item => item.name));
   isLoading.value = false;
@@ -654,10 +667,10 @@ const getInfo = async () => {
     resourceTrunkConfig.index,
     resourceTrunkConfig.index + resourceTrunkConfig.chunkSize,
   );
-  chunk.forEach((item: any) => {
+  chunk.forEach((item) => {
     if (item?.proxy?.config) {
       if (typeof item?.proxy?.config === 'string') {
-        item.proxy.config = JSON.parse(item?.proxy?.config);
+        item.proxy.config = JSON.parse(item?.proxy?.config) as IResourceVersionProxyConfig;
       }
     }
   });
@@ -666,7 +679,13 @@ const getInfo = async () => {
   resourceTrunkConfig.index += resourceTrunkConfig.chunkSize;
 };
 
-const getAuthConfig = (resource: any) => parseResourceAuthConfig(resource.contexts?.resource_auth?.config);
+const getProxyConfig = (resource: IVersionResourceItem): IResourceVersionProxyConfig | undefined => {
+  const config = resource.proxy?.config;
+  return typeof config === 'object' && config !== null ? config : undefined;
+};
+
+const getAuthConfig = (resource: IVersionResourceItem) =>
+  parseResourceAuthConfig(resource.contexts?.resource_auth?.config);
 
 const getLabels = async () => {
   labels.value = await getLabelList(apigwId.value);
@@ -674,13 +693,15 @@ const getLabels = async () => {
 getLabels();
 
 // 切换资源
-const changeCurrentSource = (source: any) => {
+const changeCurrentSource = (source: IVersionResourceItem) => {
   currentSource.value = source;
 
-  const renderedResource = displayedResources.value.find((item: any) => item.id === source.id);
+  const renderedResource = displayedResources.value.find(item => item.id === source.id);
   if (!renderedResource) {
-    const targetResource = rawResources.value.find((item: any) => item.id === source.id);
-    displayedResources.value.push(targetResource);
+    const targetResource = rawResources.value.find(item => item.id === source.id);
+    if (targetResource) {
+      displayedResources.value.push(targetResource);
+    }
   }
 
   nextTick(() => {

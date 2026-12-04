@@ -236,6 +236,7 @@ import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { usePopInfoBox } from '@/hooks';
 import { useFeatureFlag } from '@/stores';
+import { getApiErrorInfo } from '@/utils/error';
 
 interface FormData {
   stage_id: number
@@ -289,7 +290,7 @@ const formData = ref<FormData>({
   comment: '',
   version_type: '',
 });
-const localStage = ref<any>({});
+const localStage = ref<Partial<ILocalStageItem>>({});
 const stageDetail = ref<IPaasInfo>({
   branch: '',
   commit_id: '',
@@ -423,10 +424,10 @@ const handlePublish = async () => {
     logDetailsRef.value?.showSideslider();
     emit('closed-on-publishing');
   }
-  catch (e: any) {
+  catch (e: unknown) {
     // 自定义错误处理
+    const { code, message: msg } = getApiErrorInfo(e);
     const regex = /`([^`]+?)`/;
-    const msg = e?.error?.message ?? e?.message ?? '';
     const match = msg.match(regex);
     if (match?.[1]?.includes('后端服务')) {
       // 后端服务地址为空需要单独处理
@@ -446,7 +447,7 @@ const handlePublish = async () => {
           },
         ],
         message: {
-          code: e?.error?.code ?? e?.code,
+          code: code ?? '',
           overview: msg || '',
           suggestion: '',
         },

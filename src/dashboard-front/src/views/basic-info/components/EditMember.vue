@@ -191,7 +191,7 @@ const membersText = computed(() => {
 
 watch(
   () => content,
-  (payload: any[]) => {
+  (payload: string[]) => {
     displayValue.value = [...payload];
   },
   { immediate: true },

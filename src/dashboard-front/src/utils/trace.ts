@@ -24,7 +24,7 @@ import { DEFAULT_TRACE_DATA } from '@/constants/trace';
 import type { ITraceLog } from '@/types/observability';
 import type { ISpan, KeyValuePair } from '@/types/trace';
 
-type IToggleStatus = 'collpase' | 'expand';
+export type IToggleStatus = 'collpase' | 'expand';
 
 export function _getTraceNameImpl(spans: ISpan[]) {
   let candidateSpan: ISpan | undefined;
@@ -76,7 +76,7 @@ export const getSpanBgColor = (span: ISpan) => {
   const { mcp_method, layer } = span;
 
   if (['mcp'].includes(layer)) {
-    if (['tools/call'].includes(mcp_method)) {
+    if (mcp_method === 'tools/call') {
       return '#92d4f1';
     }
 
