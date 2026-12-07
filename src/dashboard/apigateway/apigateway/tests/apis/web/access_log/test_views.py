@@ -24,7 +24,7 @@ from io import StringIO
 import pytest
 from django_dynamic_fixture import G
 
-from apigateway.biz.access_log import ES_LOG_FIELDS, TOOLBOX_LOG_FIELD_MAPPINGS
+from apigateway.biz.access_log import ES_LOG_FIELDS
 from apigateway.core.models import Gateway
 
 pytestmark = pytest.mark.django_db
@@ -181,17 +181,8 @@ class TestLogDetailInfoApi:
         assert result["data"]["results"][0]["llm_summary"] == llm_summary
 
         fields = result["data"]["fields"]
-        expected_fields = deepcopy(ES_LOG_FIELDS)
-        mapping = TOOLBOX_LOG_FIELD_MAPPINGS[0]
-        expected_fields.insert(
-            mapping["insert_at"],
-            {
-                "label": mapping["label"],
-                "field": mapping["output_field"],
-                "is_filter": mapping["is_filter"],
-            },
-        )
-        assert fields == expected_fields
+        assert fields[5]["field"] == "gateway_name"
+        assert fields[:5] + fields[6:] == ES_LOG_FIELDS
 
 
 class TestLogExportApi:

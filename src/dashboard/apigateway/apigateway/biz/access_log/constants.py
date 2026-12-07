@@ -183,13 +183,9 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
-# 工具箱 access-log 字段映射（ES 字段 -> 接口返回字段）
-TOOLBOX_LOG_FIELD_MAPPINGS = [
-    {
-        "es_field": "api_name",
-        "output_field": "gateway_name",
-        "label": _("网关名称"),
-        "is_filter": True,
-        "insert_at": 5,
-    }
+# 工具箱把 ES 字段 api_name 以 gateway_name 返回
+TOOLBOX_LOG_FIELDS = [
+    *ES_LOG_FIELDS[:5],
+    {"label": _("网关名称"), "field": "gateway_name", "is_filter": True},
+    *ES_LOG_FIELDS[5:],
 ]

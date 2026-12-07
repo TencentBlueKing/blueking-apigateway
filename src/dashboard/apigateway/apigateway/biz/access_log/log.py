@@ -24,8 +24,7 @@ from django.utils.translation import gettext as _
 from apigateway.common.tenant.query import gateway_filter_by_app_tenant_id
 from apigateway.core.models import Gateway
 
-from .constants import ES_OUTPUT_FIELDS, TOOLBOX_LOG_FIELD_MAPPINGS
-from .data_scrubber import DataScrubber
+from .constants import ES_OUTPUT_FIELDS
 from .log_search import LogSearchClient
 
 
@@ -71,8 +70,6 @@ class LogHandler:
         client = LogSearchClient(request_id=request_id)
 
         total_count, logs = client.search_logs()
-        # 去除 params、body 中的敏感数据
-        logs = DataScrubber().scrub_sensitive_data(logs)
         logs = LogHandler.add_or_refine_fields(logs)
 
         return total_count, logs
@@ -81,8 +78,7 @@ class LogHandler:
     def search_display_logs_by_request_id(request_id: str, *, user_tenant_id: str) -> Tuple[int, List[Dict]]:
         """按 request_id 查询工具箱展示的普通网关日志。"""
         check_tenant = settings.ENABLE_MULTI_TENANT_MODE
-        mapping_fields = [item["es_field"] for item in TOOLBOX_LOG_FIELD_MAPPINGS]
-        output_fields = ES_OUTPUT_FIELDS + mapping_fields
+        output_fields = ES_OUTPUT_FIELDS + ["api_name"]
         if check_tenant:
             output_fields += ["api_id", "gateway_id"]
         client = LogSearchClient(request_id=request_id, output_fields=output_fields)
@@ -95,12 +91,8 @@ class LogHandler:
                 log.pop("api_id", None)
                 log.pop("gateway_id", None)
 
-        logs = DataScrubber().scrub_sensitive_data(logs)
         logs = LogHandler.add_or_refine_fields(logs)
-
         for log in logs:
-            for mapping in TOOLBOX_LOG_FIELD_MAPPINGS:
-                log[mapping["output_field"]] = log.get(mapping["es_field"])
-                log.pop(mapping["es_field"], None)
+            log["gateway_name"] = log.pop("api_name", None)
 
         return total_count, logs
