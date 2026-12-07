@@ -218,6 +218,9 @@ const handleSubmit = async () => {
 
     // AI网关模型代理不需要这些表单项
     if (!isModelProxy) {
+      if (Object.keys(openapiSchema).length && resourceDetail.value.schema?.version) {
+        openapiSchema.version = resourceDetail.value.schema.version;
+      }
       params.enable_websocket = frontFormData?.enable_websocket;
       params.match_subpath = frontFormData?.match_subpath;
       params.openapi_schema = openapiSchema;
@@ -228,9 +231,6 @@ const handleSubmit = async () => {
     }
 
     if (resourceId.value && !unref(isClone)) {
-      if (!isModelProxy && params.openapi_schema) {
-        Object.assign(params.openapi_schema, { version: resourceDetail.value.schema?.version });
-      }
       await updateResources(gatewayId.value, resourceId.value, params);
     }
     else {

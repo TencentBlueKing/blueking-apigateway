@@ -226,7 +226,7 @@ class ReleasedResourceProvider(ResourceProvider):
         self._stages: Dict[Tuple[str, str], _StageResources] = {}
 
     def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        """从环境当前发布的版本取资源；网关、环境不可用，资源不在版本里或是 AI 资源时抛 SkillResourceUnavailableError
+        """从环境当前发布的版本取资源；网关、环境不可用，资源不在版本里或不是普通资源时抛 SkillResourceUnavailableError
 
         例如：bk-sops 的 prod 已发布且版本里有标准资源 get_task_status -> SkillResource；
         prod 未发布 -> SkillResourceUnavailableError("环境 prod 未发布")
@@ -238,7 +238,7 @@ class ReleasedResourceProvider(ResourceProvider):
         if data is None:
             raise SkillResourceUnavailableError(_("当前发布版本中没有资源 {resource}").format(resource=resource))
         if data.kind != ResourceKindEnum.STANDARD.value:
-            raise SkillResourceUnavailableError(_("资源是 AI 资源，不能编排"))
+            raise SkillResourceUnavailableError(_("资源类型为 {kind}，只有普通资源可以编排").format(kind=data.kind))
         return build_skill_resource(gateway, stage, data, stage_resources.schemas.get(data.id) or {})
 
     def _get_stage_resources(self, gateway_name: str, stage_name: str) -> _StageResources:

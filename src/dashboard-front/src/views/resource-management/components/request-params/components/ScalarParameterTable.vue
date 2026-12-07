@@ -67,26 +67,32 @@
               >
                 {{ row.name || '--' }}
               </span>
-              <div
+              <BkInput
                 v-else
-                class="cell-editor"
+                v-model="row.name"
+                :class="{ 'is-error': Boolean(errors[row.id]) }"
+                :placeholder="t('参数名')"
+                @input="emit('clear-error', row.id)"
               >
-                <BkInput
-                  v-model="row.name"
-                  :placeholder="t('参数名')"
-                  :status="errors[row.id] ? 'error' : undefined"
-                  @input="emit('clear-error', row.id)"
-                />
-                <span
+                <template
                   v-if="errors[row.id]"
-                  class="cell-error"
+                  #suffix
                 >
-                  {{ errors[row.id] }}
-                </span>
-              </div>
+                  <span
+                    v-bk-tooltips="{ content: errors[row.id] }"
+                    class="field-error-icon-wrapper"
+                  >
+                    <AgIcon
+                      class="field-error-icon"
+                      name="exclamation-circle-fill"
+                      size="13"
+                    />
+                  </span>
+                </template>
+              </BkInput>
             </td>
 
-            <!-- 参数类型：仅允许 string、number、boolean。 -->
+            <!-- 参数类型：支持四种基础类型，复杂 Schema 保留原文。 -->
             <td
               class="type-column"
               :class="{ 'control-cell': !readonly }"
@@ -96,7 +102,7 @@
                 class="type-tag"
                 :class="`type-tag--${row.type}`"
               >
-                {{ row.type }}
+                {{ schemaFieldTypeLabel(row) }}
               </span>
               <BkSelect
                 v-else
@@ -104,6 +110,11 @@
                 :model-value="row.type"
                 @update:model-value="handleTypeChange(row, $event)"
               >
+                <BkOption
+                  v-if="row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(row)"
+                />
                 <BkOption
                   v-for="type in SCALAR_PARAMETER_TYPES"
                   :id="type"
@@ -153,7 +164,9 @@
                 v-else
                 :model-value="getEditableDefault(row)"
                 :placeholder="t('默认值')"
-                :type="row.type === 'number' ? 'number' : 'text'"
+                :disabled="row.type === 'schema'"
+                :precision="row.type === 'integer' ? 0 : undefined"
+                :type="['number', 'integer'].includes(row.type) ? 'number' : 'text'"
                 @update:model-value="handleDefaultChange(row, $event)"
               />
             </td>
@@ -183,6 +196,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="row.type !== 'schema'"
                   v-model:description="row.description"
                   v-model:schema="row.options"
                   :field-name="`${location}.${row.name || '--'}`"
@@ -234,6 +248,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from './FieldSettingsPopover.vue';
 import { createRequestParameter } from '../utils';
 import {
@@ -301,7 +316,16 @@ const handleDefaultChange = (
     return;
   }
 
-  row.options.default = row.type === 'number' ? Number(value) : value;
+  if (['number', 'integer'].includes(row.type)) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed) || (row.type === 'integer' && !Number.isInteger(parsed))) {
+      return;
+    }
+    row.options.default = parsed;
+    return;
+  }
+
+  row.options.default = value;
 };
 
 /** 切换基础参数类型，同时清空旧类型遗留的 Schema 配置。 */
@@ -309,11 +333,15 @@ const handleTypeChange = (
   row: IRequestParameterRow,
   value: unknown,
 ) => {
-  if (!SCALAR_PARAMETER_TYPES.includes(value as ScalarParameterType)) {
+  if (!(SCALAR_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
+  if (row.type === value) {
+    return;
+  }
   row.type = value as ScalarParameterType;
+  delete row.sourceSchema;
   row.options = {};
 };
 
@@ -401,22 +429,17 @@ const removeRow = (id: string) => {
     width: 92px;
   }
 
-  .cell-editor {
-    position: relative;
-    width: 100%;
-    height: 100%;
+  .field-error-icon {
+    color: #EA3636;
   }
 
-  .cell-error {
-    position: absolute;
-    top: 34px;
-    left: 0;
-    z-index: 2;
-    padding: 2px 6px;
-    color: #EA3636;
-    background: #FFF0F0;
-    border-radius: 2px;
-    box-shadow: 0 2px 6px rgb(0 0 0 / 10%);
+  .field-error-icon-wrapper {
+    display: inline-flex;
+    flex: 0 0 32px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    line-height: 1;
   }
 
   .readonly-value {
@@ -435,6 +458,7 @@ const removeRow = (id: string) => {
     background: #EDF4FF;
     border-radius: 11px;
 
+    &--integer,
     &--number {
       color: #B95D06;
       background: #FFF3E1;
@@ -443,6 +467,11 @@ const removeRow = (id: string) => {
     &--boolean {
       color: #087F5B;
       background: #E6F6F0;
+    }
+
+    &--schema {
+      color: #63656E;
+      background: #F0F1F5;
     }
   }
 
@@ -487,6 +516,7 @@ const removeRow = (id: string) => {
     :deep(.bk-select-trigger) {
       width: 100%;
       height: 100%;
+      box-sizing: border-box;
     }
 
     :deep(.bk-select-trigger .angle-down) {
@@ -498,11 +528,17 @@ const removeRow = (id: string) => {
 
     :deep(.bk-input) {
       font-size: 12px;
-      border: 0;
+      border: 1px solid transparent;
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border: 1px solid #A3C5FD;
+        border-color: #A3C5FD;
+        box-shadow: none;
+      }
+
+      &.is-error,
+      &.is-error.is-focused:not(.is-readonly) {
+        border-color: #EA3636;
         box-shadow: none;
       }
     }

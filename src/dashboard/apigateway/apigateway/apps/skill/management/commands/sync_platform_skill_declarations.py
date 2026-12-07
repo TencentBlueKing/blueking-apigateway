@@ -17,16 +17,17 @@
 #
 from collections import Counter
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from apigateway.biz.skill import (
-    DECLARATION_FILE_PATTERN,
     SKILL_DECLARATIONS_DIR,
+    SkillSyncResult,
     SkillSyncStatusEnum,
-    sync_platform_skills,
+    check_platform_declarations,
+    save_platform_skills,
 )
 
 # 内外版网关名不同：(内部名, 外部名)，te 用内部名，其他版本用外部名
@@ -72,21 +73,29 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         declarations_dir: Path = options["dir"]
-        if not declarations_dir.is_dir() or not any(declarations_dir.glob(DECLARATION_FILE_PATTERN)):
-            self.stdout.write(f"No skill declarations found in {declarations_dir}, skip.")
-            return
-
         name = options["name"]
-        results = sync_platform_skills(
+        dry_run = options["dry_run"]
+
+        results = check_platform_declarations(
             declarations_dir,
             name=name or None,
-            dry_run=options["dry_run"],
             gateway_names=get_edition_gateway_names(settings.EDITION),
         )
-        if name and not results:
-            self.stdout.write(f"No skill declaration named {name} in {declarations_dir}.")
+        if not results:
+            if name:
+                self.stdout.write(f"No skill declaration named {name} in {declarations_dir}.")
+            else:
+                self.stdout.write(f"No skill declarations found in {declarations_dir}, skip.")
             return
 
+        if not dry_run:
+            save_platform_skills(results)
+
+        self._write_results(results)
+        if dry_run:
+            self.stdout.write(self.style.SUCCESS("Dry run: no changes made."))
+
+    def _write_results(self, results: List[SkillSyncResult]) -> None:
         labels = dict(SkillSyncStatusEnum.get_choices())
         for result in results:
             line = f"[{labels[result.status]}] {result.name}"
@@ -98,8 +107,7 @@ class Command(BaseCommand):
 
         counts = Counter(result.status for result in results)
         summary = ", ".join(f"{labels[status]} {counts[status]}" for status in labels if counts[status])
-        prefix = "dry-run " if options["dry_run"] else ""
-        self.stdout.write(f"{prefix}total {len(results)}: {summary or 'none'}")
+        self.stdout.write(f"total {len(results)}: {summary or 'none'}")
 
     def _style(self, status: str):
         if status in (SkillSyncStatusEnum.CREATED.value, SkillSyncStatusEnum.RELEASED.value):

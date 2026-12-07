@@ -348,7 +348,8 @@ ignore_imports = [
     "apigateway.apps.permission.management.commands.reconcile_oauth2_builtin_permissions -> apigateway.controller.oauth2_builtin",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
     "apigateway.apps.permission.management.commands.backfill_itsm_approver -> apigateway.biz.bk_itsm",
-    "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",
+    "apigateway.apps.skill.management.commands.sync_platform_skill_declarations -> apigateway.biz.skill",
+    "apigateway.apps.skill.management.commands.sync_platform_skill_bundles -> apigateway.biz.skill",
     # -- celery task
     "apigateway.apps.permission.tasks -> apigateway.components.*",
     "apigateway.apps.permission.tasks -> apigateway.biz.permission",
@@ -534,7 +535,8 @@ ignore_imports = [
     "apigateway.apps.plugin.management.commands.export_plugin_binding_statistics -> apigateway.core.constants",
     "apigateway.apps.bk_itsm.management.commands.* -> apigateway.components.bkitsm",
     "apigateway.apps.permission.management.commands.backfill_itsm_approver -> apigateway.biz.bk_itsm",
-    "apigateway.apps.skill.management.commands.sync_platform_skills -> apigateway.biz.skill",
+    "apigateway.apps.skill.management.commands.sync_platform_skill_declarations -> apigateway.biz.skill",
+    "apigateway.apps.skill.management.commands.sync_platform_skill_bundles -> apigateway.biz.skill",
     # -- esb legacy
     "apigateway.apps.esb.*.* -> apigateway.core.models",
     "apigateway.apps.esb.*.* -> apigateway.core.constants",

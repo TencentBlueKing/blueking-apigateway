@@ -44,10 +44,16 @@ SKILL_DECLARATIONS_DIR = SKILL_DATA_DIR / "declarations"
 SKILL_REFERENCES_DIR = SKILL_DATA_DIR / SKILL_REFERENCES_PATH
 SKILL_BODY_TEMPLATE_NAME = "SKILL.md.j2"
 
+# 目录型内置 Skill：bundles/<name>/ 下是 skill.yaml（基本信息）和原样进包的文件
+SKILL_BUNDLES_DIR = SKILL_DATA_DIR / "bundles"
+SKILL_BUNDLE_MANIFEST_FILE_NAME = "skill.yaml"
+
 # 上传的 zip 包大小上限，单位字节
 SKILL_PACKAGE_MAX_SIZE = 2 * 1024 * 1024
-# 上传的 zip 包条目数上限，目录也算一条
-SKILL_PACKAGE_MAX_ENTRIES = 1000
+# 上传的 zip 包条目数上限，包括文件、目录
+SKILL_PACKAGE_MAX_ENTRIES = 50
+# 声明里 orchestration.steps 的步骤数上限
+SKILL_STEPS_MAX_COUNT = 50
 
 # 网关 Skill 管理页下载的包带 declaration.yaml，包名加这个后缀
 SKILL_DECLARATION_PACKAGE_SUFFIX = "-with-declaration"

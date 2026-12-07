@@ -206,6 +206,10 @@ msgstr "The MCPServer name list supports up to {max_count} names."
 msgid "ids 和 names 不能同时为空"
 msgstr "ids and names cannot both be empty."
 
+#: apigateway/apis/v2/open/views.py
+msgid "Skill 声明校验不通过"
+msgstr "Skill declaration check failed"
+
 #: apigateway/apis/v2/inner/serializers.py:964
 msgid "参数 time_start 和 time_end 需要同时提供。"
 msgstr "Parameters time_start and time_end must be provided together."
@@ -3826,6 +3830,11 @@ msgstr "at least one is required; write the result the user finally needs"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
+msgid "步骤不能超过 {max_count} 个"
+msgstr "at most {max_count} steps are allowed"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
 msgid "步骤 id 重复：{ids}"
 msgstr "duplicate step ids: {ids}"
 
@@ -3971,8 +3980,9 @@ msgid "当前发布版本中没有资源 {resource}"
 msgstr "resource {resource} is not in the currently released version"
 
 #: apigateway/biz/skill/resource_loader.py
-msgid "资源是 AI 资源，不能编排"
-msgstr "the resource is an AI resource and cannot be orchestrated"
+#, python-brace-format
+msgid "资源类型为 {kind}，只有普通资源可以编排"
+msgstr "the resource kind is {kind}; only standard resources can be orchestrated"
 
 #: apigateway/biz/skill/resource_loader.py
 #, python-brace-format
@@ -4014,9 +4024,27 @@ msgstr "version {version} already exists"
 msgid "{gateway}.{resource}（环境 {stage}）不可编排：{reason}"
 msgstr "{gateway}.{resource} (stage {stage}) cannot be orchestrated: {reason}"
 
-#: apigateway/biz/skill/syncer.py
-msgid "dry-run，未写库"
-msgstr "dry-run, nothing written to the database"
+#: apigateway/biz/skill/bundle.py
+#, python-brace-format
+msgid "缺少 {file}"
+msgstr "missing {file}"
+
+#: apigateway/biz/skill/bundle.py
+#, python-brace-format
+msgid "目录名 {dir_name} 与 skill.yaml 的 name {name} 不一致"
+msgstr "directory name {dir_name} does not match the name {name} in skill.yaml"
+
+#: apigateway/biz/skill/bundle.py
+#, python-brace-format
+msgid "{file} 第一行应为一级标题，不能带 frontmatter"
+msgstr "the first line of {file} must be a level-1 heading, without frontmatter"
+
+#: apigateway/biz/skill/bundle.py
+#, python-brace-format
+msgid "{path} 与下载包附带的 {dir}/ 冲突，请放到 assets/{dir}/"
+msgstr ""
+"{path} conflicts with the {dir}/ shipped in the download package, move it "
+"to assets/{dir}/"
 
 #: apigateway/biz/skill/validator.py
 #, python-brace-format

@@ -365,7 +365,7 @@ const getFirstPopulatedTab = (nextState: IRequestParamsState): RequestParamsTab 
 const handleJsonConfirm = (json: unknown) => {
   try {
     if (importMode.value === 'openapi') {
-      const nextState = openApiJsonToState(json);
+      const nextState = openApiJsonToState(json, (detail.schema ?? detail.openapi_schema)?.version);
       state.value = nextState;
       validationErrors.value = {};
       activeTab.value = getFirstPopulatedTab(nextState);
@@ -393,9 +393,8 @@ const handleJsonConfirm = (json: unknown) => {
       operation: t('请输入包含 parameters 或 requestBody 的 OpenAPI Operation 请求片段，不支持完整文档或包装结构。'),
       parameters: t('parameters 必须是数组，参数名不能为空，同一位置不能重名。'),
       location: t('仅支持 Header、Query、Path 参数，Body 请使用 requestBody 定义。'),
-      schema: t('Schema 结构无效或包含表格不支持的类型，请使用明确的基础类型、对象或同类型数组。'),
-      scalar: t('Header、Query、Path 仅支持 string、number、integer、boolean 类型。'),
-      reference: t('请求片段不支持引用或组合 Schema，请展开引用并使用明确的类型定义。'),
+      schema: t('Schema 结构或类型无效，请使用标准 JSON Schema 类型。'),
+      reference: t('请求片段不支持引用 Schema，请先展开引用。'),
       body: t('requestBody 必须且只能包含 application/json，并提供 schema。'),
       metadata: t('description 必须是字符串，required 必须是布尔值。'),
     };

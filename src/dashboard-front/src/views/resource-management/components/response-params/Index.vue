@@ -54,8 +54,8 @@
           >
             <BkInput
               v-model="codeDraft"
+              :class="{ 'is-error': Boolean(validationErrors[response.id]) }"
               :placeholder="t('请输入 HTTP 状态码或 default，按 Enter 确认')"
-              :status="validationErrors[response.id] ? 'error' : undefined"
               @blur="() => cancelCodeEdit(response)"
               @enter="() => finishCodeEdit(response)"
               @input="() => clearValidationError(response.id)"
@@ -202,18 +202,21 @@
 </template>
 
 <script lang="ts" setup>
+import { isEqual } from 'lodash-es';
 import { messageWarn } from '@/utils';
 import { Message } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 
+import { isRecord } from '../schema-fields';
 import ResponseParameterTable from './components/ResponseParameterTable.vue';
 import ResponseParamsJsonSlider from './components/ResponseParamsJsonSlider.vue';
 import {
   createResponseState,
   flattenResponseFields,
   openApiSchemaToResponses,
+  parseResponseJson,
   responseFieldToSchema,
-  responseJsonToField,
+  responseStateToOpenApi,
   responseStatesToValue,
 } from './utils';
 import type {
@@ -239,6 +242,8 @@ const editingResponseId = ref('');
 const jsonEditorResponseId = ref('');
 const jsonEditorVisible = ref(false);
 const jsonSource = ref('{}');
+let jsonEditorHadContent = false;
+let jsonEditorInitialPayload: unknown;
 const responseList = ref<IResponseState[]>([]);
 const validationErrors = ref<Record<string, string>>({});
 
@@ -255,6 +260,8 @@ watch(
     editingResponseId.value = '';
     jsonEditorVisible.value = false;
     jsonEditorResponseId.value = '';
+    jsonEditorHadContent = false;
+    jsonEditorInitialPayload = undefined;
   },
   {
     deep: true,
@@ -295,6 +302,8 @@ const deleteResponse = (response: IResponseState) => {
   if (jsonEditorResponseId.value === response.id) {
     jsonEditorVisible.value = false;
     jsonEditorResponseId.value = '';
+    jsonEditorHadContent = false;
+    jsonEditorInitialPayload = undefined;
   }
 };
 
@@ -343,11 +352,21 @@ const finishCodeEdit = (response: IResponseState) => {
 /** 将指定响应的 Schema 序列化后打开 JSON 编辑侧栏。 */
 const openJsonEditor = (response: IResponseState) => {
   jsonEditorResponseId.value = response.id;
-  jsonSource.value = JSON.stringify(
-    responseFieldToSchema(response.root),
-    null,
-    2,
-  );
+  const currentResponse = responseStateToOpenApi(response);
+  const currentSchema = currentResponse.content?.['application/json']?.schema;
+  const hasContent = currentSchema !== undefined;
+  let editorSchema = currentSchema;
+  if (!hasContent) {
+    // 根行 description 属于响应级说明，无 content 回退为 Schema 骨架时不将其混入 schema.description。
+    editorSchema = responseFieldToSchema(response.root);
+    if (isRecord(editorSchema)) {
+      delete editorSchema.description;
+    }
+  }
+  const initialPayload = { schema: editorSchema };
+  jsonEditorHadContent = hasContent;
+  jsonEditorInitialPayload = initialPayload;
+  jsonSource.value = JSON.stringify(initialPayload, null, 2);
   jsonEditorVisible.value = true;
 };
 
@@ -359,15 +378,31 @@ const handleJsonConfirm = (json: unknown) => {
     return;
   }
 
+  // 对原本无 content 的响应（如 204），未修改直接确认时保持原样，避免新增空 content 并退化根节点类型。
+  if (!jsonEditorHadContent && isEqual(json, jsonEditorInitialPayload)) {
+    response.expanded = true;
+    return;
+  }
+
   try {
     flattenResponseFields(response.root).forEach(({ row }) => {
       clearValidationError(row.id);
     });
-    response.root = responseJsonToField(
-      json,
-      response.root.description,
-      response.code,
-    );
+    const { responseDescription, root, schema } = parseResponseJson(json, response.code);
+    const nextDescription = responseDescription ?? response.root.description;
+    root.description = nextDescription;
+    response.root = root;
+    // 同步保存（含新建响应初始化）source.content，使响应说明与 Schema 自身说明保持独立。
+    response.source = {
+      ...response.source,
+      description: nextDescription,
+      content: {
+        'application/json': {
+          ...response.source?.content?.['application/json'],
+          schema,
+        },
+      },
+    };
     response.expanded = true;
   }
   catch {
@@ -561,6 +596,12 @@ defineExpose({
       flex: 0 1 260px;
       height: 30px;
       min-width: 0;
+
+      &.is-error,
+      &.is-error.is-focused:not(.is-readonly) {
+        border-color: #EA3636;
+        box-shadow: none;
+      }
     }
   }
 

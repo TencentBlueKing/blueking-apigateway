@@ -85,6 +85,34 @@ def _create_apply_records(tenant_mcp_servers):
 
 
 class TestOpenMCPServerTenantIsolation:
+    @pytest.mark.parametrize(("lookup_key", "attribute"), [("ids", "id"), ("names", "name")])
+    def test_batch_query_filters_by_gateway_tenant(self, request_view, tenant_mcp_servers, lookup_key, attribute):
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.open.mcp_server.batch_query",
+            app=mock.MagicMock(app_code="test"),
+            data={lookup_key: [getattr(server, attribute) for server in tenant_mcp_servers.values()]},
+            content_type="application/json",
+            **TENANT_HEADER,
+        )
+
+        assert response.status_code == 200
+        assert {item["id"] for item in response.json()["data"]} == {
+            tenant_mcp_servers["global"].id,
+            tenant_mcp_servers["same"].id,
+        }
+
+    def test_batch_query_requires_tenant_header(self, request_view, tenant_mcp_servers):
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.open.mcp_server.batch_query",
+            app=mock.MagicMock(app_code="test"),
+            data={"ids": [tenant_mcp_servers["same"].id]},
+            content_type="application/json",
+        )
+
+        assert response.status_code == 400
+
     def test_list_filters_by_gateway_tenant(self, request_view, tenant_mcp_servers):
         response = request_view(
             method="GET",

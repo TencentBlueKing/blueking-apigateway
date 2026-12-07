@@ -33,6 +33,7 @@ from apigateway.apps.rbac.models import GatewayMember
 from apigateway.apps.skill.constants import SkillStatusEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.biz.gateway import replace_gateway_administrators
+from apigateway.biz.skill import publish_gateway_skill
 from apigateway.core.constants import GatewayStatusEnum
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import (
@@ -130,6 +131,15 @@ class TestSkillListCreateApi:
         assert sorted(metadata.tags.values_list("name", flat=True)) == ["作业", "日志"]
         assert metadata.current_version.version == "1.0.0"
         assert _audit_comments(metadata.id) == [(OpTypeEnum.CREATE.value, "创建 Skill")]
+
+    def test_upload_overrides_only_form_fields(self, mocker, upload):
+        publish = mocker.patch("apigateway.apis.web.skill.views.publish_gateway_skill", wraps=publish_gateway_skill)
+
+        assert upload(display_name="发布核对").status_code == 201
+
+        overrides = publish.call_args.args[2]
+        assert set(overrides) == {"display_name", "display_name_en", "description", "tags", "version"}
+        assert overrides["display_name"] == "发布核对"
 
     def test_upload_new_version_and_overwrite(self, upload, skill, data):
         resp = upload(version="1.1.0", display_name="新版本名称")

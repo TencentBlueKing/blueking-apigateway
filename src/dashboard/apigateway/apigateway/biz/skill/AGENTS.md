@@ -6,26 +6,36 @@ only the names exported from `biz/skill/__init__.py`.
 
 Flow: `declaration.parse_declaration` → `validator.validate_declaration` →
 `renderer.render_skill_body` → `writer.save_skill_version`. `syncer` runs that
-flow for built-in declarations in `data/skill/declarations/`; the
-`sync_platform_skills` command (`apps/skill/management/commands/`) wraps it and
-runs from `bin/post_migrate`. Gateway Skill upload (`uploader`) runs the same
+flow for built-in declarations in `data/skill/declarations/`, and loads
+directory-type built-in Skills from `data/skill/bundles/` through `bundle`. The
+`sync_platform_skill_declarations` and `sync_platform_skill_bundles` commands
+(`apps/skill/management/commands/`) wrap one source each and both run from
+`bin/post_migrate`. Injection has two steps: `check_platform_*` reads the database
+and repository files and returns each Skill's expected status plus the content to
+write; `save_platform_skills` writes those results. `--dry-run` belongs to the
+commands, which stop after the check step; `syncer` takes no dry-run flag.
+Gateway Skill upload (`uploader`) runs the same
 flow on the `declaration.yaml` of an uploaded package; downloads and file
 previews rebuild the package from the stored version (`package`).
+`uploader.check_declaration_yaml` is the YAML and field step of that flow on its
+own; the v2 open API `POST /api/v2/open/skills/declaration/check/` exposes it as
+the light check, with no gateway, resource or version checks and no database reads.
 
 | Module | Owns |
 | --- | --- |
-| `declaration.py` | pydantic model of the declaration YAML; field rules and error messages |
+| `declaration.py` | pydantic models of the declaration YAML (`SkillBasicInfo` is shared with `skill.yaml`); field rules and error messages |
 | `refs.py` | reference syntax: a whole-string `${{ inputs.<name> }}` or `${{ steps.<id>.outputs.<path> }}`; any other value is fixed |
 | `schema_converter.py` | OpenAPI schema converted to parameters and response fields |
-| `resource_loader.py` | `SkillResource`, `ResourceProvider`, and loading the current release |
+| `resource_loader.py` | `SkillResource`, `ResourceProvider`, availability rules, and loading the current release |
 | `validator.py` | cross-checks between the orchestration and resource definitions |
 | `renderer.py` | template context and the per-step OpenAPI snippet |
-| `writer.py` | one transactional publish: metadata, tags, config, version, relations; version rules for both Skill types |
-| `syncer.py` | per-declaration status for built-in injection |
 | `frontmatter.py` | SKILL.md frontmatter rendering for download packages |
-| `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body) plus filled `references/`; optionally a `declaration.yaml` regenerated from the database |
+| `bundle.py` | directory-type built-in Skill: `skill.yaml` basic info, collected files, file checks |
+| `writer.py` | one transactional publish: metadata, tags, config, version, relations; version rules for both Skill types |
+| `syncer.py` | built-in injection: `check_platform_declarations` / `check_platform_bundles` (no writes), then `save_platform_skills`; one status per Skill |
+| `package.py` | download package: SKILL.md (frontmatter, H1 replaced by the display name, body), the other artifact files as stored, filled `references/`; optionally a `declaration.yaml` regenerated from the database |
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
-| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, form overlay, gateway-only `uses` |
+| `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, caller-supplied overrides of top-level fields, gateway-only `uses`; `check_declaration_yaml` for the light check |
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
 | `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
 
@@ -37,7 +47,20 @@ previews rebuild the package from the stored version (`package`).
 - `references/*.md`: `data/skill/references/`. The body links to these files;
   wording changes belong in the file itself.
 - New declaration field or rule: `declaration.py`; reference checks against
-  resources go in `validator._RefChecker`.
+  resources go in `validator._RefChecker`. Field rules reach the light check and
+  upload together; a rule that needs resources belongs in the validator and is
+  checked only on upload.
+- Skill Creator guidance and declaration template:
+  `data/skill/bundles/bk-apigateway-skill-creator/`. It ships no scripts: the
+  agent reads resource definitions through bk-cli, the Context MCP or a resource
+  version export, self-checks against them, calls the light check through bk-cli
+  or the Context MCP tool `check_skill_declaration`, and packages only `declaration.yaml`;
+  upload precheck is authoritative. Its download package gets the filled
+  `references/` like every Skill; do not copy them into the bundle. `SKILL.md` is
+  not placeholder-filled, so its Context MCP client config tells the agent to build
+  the URL from the gateway URL template in `references/how-to-call-apis.md`.
+  Bump the bundle `version` when a guidance change should reach installed creators as a new version;
+  otherwise the next deploy overwrites the current version.
 
 ## Docstrings
 
@@ -65,6 +88,16 @@ accurate and update them together with the code.
 
 ## Constraints
 
+- A directory-type built-in Skill has no orchestration and no relations; its
+  detail `apis` is `[]`. `skill.yaml` is `declaration.SkillBasicInfo`: basic
+  info, `version` and `changelog` with the declaration rules, nothing else; a
+  sub-directory without it is not a bundle. Every other file in the directory is
+  stored as is and must be UTF-8 text; do not put `references/` in a bundle, the
+  download adds it. `SKILL.md` has no frontmatter and starts with an H1. These
+  are repository files: the loader checks only these rules, and an unexpected
+  error skips that Skill through the syncer's per-Skill exception handling. When
+  a file changes without a version bump, injection overwrites the current version
+  like a declaration.
 - Built-in injection must not break deployment: one bad declaration only affects
   its own result, and the command exits 0. Missing resources skip the declaration
   until the next deploy; do not partially write it. A resource is unavailable
@@ -147,7 +180,7 @@ accurate and update them together with the code.
   current one, otherwise it is rejected: a lower version made current would leave
   the higher one skipped as "already exists" on every later deploy.
   `writer.check_version` owns the overwrite/skip/reject rule; `syncer` calls it
-  before rendering and `save_skill_version` calls it again under the metadata
+  before rendering and `save_skill_version_content` calls it again under the metadata
   row lock. Platform injection passes `overwrite_existing=True`; other callers
   still reject a duplicate version.
 - Gateway Skills use `writer.check_gateway_version` instead: any existing
@@ -155,6 +188,10 @@ accurate and update them together with the code.
   confirms `overwrite`, and that version becomes current; a new version must
   be higher than the highest existing version. Writing to an archived Skill
   raises `SkillArchivedError`.
+- `SkillConfig` is the orchestration draft reserved for page editing (save
+  writes only the draft, publish copies it into a version). Until that entry
+  exists nothing reads it: every injection or upload overwrites it with the
+  published orchestration, and switching the current version leaves it alone.
 - Injection skips and upload rejects. Built-in injection records a reason and
   leaves the declaration for the next deploy; a gateway upload returns every
   error to the uploader and writes nothing. Upload warnings do not block; the
@@ -166,9 +203,11 @@ accurate and update them together with the code.
   pass the path checks but are never read or stored, and one warning lists
   them (the first few, then the total). A top-level `__MACOSX/` is ignored.
   `references/` always comes from `data/skill/references/`. The directory name must equal the package
-  declaration's `name` before the form overrides `display_name`,
-  `display_name_en`, `description`, `tags` and `version`; `name` and
-  `changelog` come only from the declaration.
+  declaration's `name`. `publish_gateway_skill` replaces the top-level fields
+  given in `overrides` and does not know which page fields those are; the Web
+  upload view (`apis/web/skill/views._FORM_FIELDS`) passes `display_name`,
+  `display_name_en`, `description`, `tags` and `version` from the form, so
+  `name`, `changelog` and `orchestration` come only from the declaration.
 - `changelog` is one `{date, content}` mapping describing the declaration
   `version`; history lives in git. `date` is `YYYY-MM-DD` or
   `YYYY-MM-DD HH:MM:SS` without a time zone or fractional seconds; unquoted
@@ -186,7 +225,7 @@ accurate and update them together with the code.
 - Injection reads only the database and repository files; it never calls
   gateways or external systems.
 - Built-in declarations may use either edition's gateway name; the
-  `sync_platform_skills` command builds the name mapping for `settings.EDITION`
+  `sync_platform_skill_declarations` command builds the name mapping for `settings.EDITION`
   and passes it as `gateway_names`; `syncer` maps `uses` and `tags` with it.
 - Rendering is deterministic: no timestamps or environment URLs in the body.
 - The stored artifact is the body only; `SKILL.md.j2` does not render frontmatter.
@@ -205,7 +244,8 @@ accurate and update them together with the code.
   `changelog` and `orchestration`, without YAML anchors or aliases, so the
   package can be uploaded again as is.
 - Steps follow the GitHub Actions composite-action shape (`id`, `name`, `uses`,
-  `description`, `with`) without `if`. Run conditions, polling and which
+  `description`, `with`) without `if`, at most `constants.SKILL_STEPS_MAX_COUNT`
+  per declaration. Run conditions, polling and which
   elements a per-item call covers are natural language in `description`; do not
   add machine-checked condition, poll, loop or filter fields.
 - Authentication methods are gateway-specific and must not be inferred from a
@@ -233,4 +273,5 @@ parameter normally gives `type`; it gives `schema` instead when the golden must
 show a nested published schema (`global_var_list` of `execute_job_plan`). After an
 intentional template change, regenerate `expected/` from the renderer and review
 the diff; the rendered snippet must stay valid OpenAPI 3.1. Command output is
-covered by `tests/apps/skill/management/commands/test_sync_platform_skills.py`.
+covered by `test_sync_platform_skill_declarations.py` and
+`test_sync_platform_skill_bundles.py` in `tests/apps/skill/management/commands/`.

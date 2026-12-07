@@ -32,7 +32,6 @@ from apigateway.biz.skill import (
     SkillArchivedError,
     SkillHandler,
     SkillPackageInvalidError,
-    SkillUploadForm,
     SkillVersionExistsError,
     SkillVersionNotNewerError,
     build_skill_package_files,
@@ -72,6 +71,9 @@ _STATUS_COMMENTS = {
     SkillStatusEnum.PUBLISHED.value: "恢复 Skill",
 }
 
+# 上传时取表单值覆盖包里声明的字段；name、changelog、orchestration 只取包里的声明
+_FORM_FIELDS = ("display_name", "display_name_en", "description", "tags", "version")
+
 
 class SkillQuerySetMixin(generics.GenericAPIView):
     def get_skill(self) -> SkillMetadata:
@@ -79,18 +81,11 @@ class SkillQuerySetMixin(generics.GenericAPIView):
 
 
 def _publish(request, data: Dict[str, Any], skill_name: Optional[str] = None):
-    form = SkillUploadForm(
-        display_name=data["display_name"],
-        display_name_en=data["display_name_en"],
-        description=data["description"],
-        tags=data["tags"],
-        version=data["version"],
-    )
     try:
         saved = publish_gateway_skill(
             request.gateway,
             data["file"],
-            form,
+            {key: data[key] for key in _FORM_FIELDS},
             operator=request.user.username,
             overwrite=data["overwrite"],
             skill_name=skill_name,

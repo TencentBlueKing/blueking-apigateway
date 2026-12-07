@@ -482,6 +482,9 @@ for (const surface of ['inner', 'open']) {
 add('POST', openMcp + 'batch-query/', 'Batch query projects the same MCP service', v => ({
   body: { names: [server(v).name], fields: 'id,name,title' },
 }), { name: "Batch query projects the same MCP service", context: { server } });
+add('POST', openMcp + 'batch-query/', 'Missing MCP server returns no batch result', v => ({
+  body: { names: [server(v).name + '-missing'] },
+}), { name: "Missing MCP server returns no batch result" });
 get(openMcp + 'categories/', 'Active MCP categories are sorted and unique', () => ({}), { name: "Active MCP categories are sorted and unique", context: { namesOf } }, (data, v) => { v.category = data[0].name; });
 syncMcp('mcp', 'http', v => ({ category_names: [v.category] }));
 get(openMcp, 'Filter MCP by its synced category', v => ({

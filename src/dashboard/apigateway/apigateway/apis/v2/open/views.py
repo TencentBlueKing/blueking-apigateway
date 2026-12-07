@@ -29,7 +29,7 @@ from django.db.models import Exists, OuterRef, Q, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
@@ -52,6 +52,7 @@ from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceD
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.skill import check_declaration_yaml
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.query import (
@@ -71,7 +72,7 @@ from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.contexts import ResourceAuthContext
 from apigateway.service.resource import get_resource_id_to_labels, get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
-from apigateway.utils.responses import OKJsonResponse
+from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
 from . import serializers
 from .permissions import GatewayAppPermissionApplyPermission
@@ -1170,7 +1171,43 @@ class LogSearchByRequestIdApi(generics.RetrieveAPIView):
 @method_decorator(
     name="post",
     decorator=extend_schema(
-        description="批量根据 MCPServer 名称查询 MCPServer 展示名称、描述和分类(deprecated, remove soon)",
+        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；通过返回 200，"
+        "不通过返回 400，error.details 列出全部错误",
+        request=serializers.SkillDeclarationCheckInputSLZ,
+        responses={
+            status.HTTP_200_OK: None,
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=serializers.SkillDeclarationErrorDetailOutputSLZ(many=True),
+                description="error.details：声明的全部错误",
+            ),
+        },
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDeclarationCheckApi(generics.CreateAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def create(self, request, *args, **kwargs):
+        slz = serializers.SkillDeclarationCheckInputSLZ(data=request.data)
+        slz.is_valid(raise_exception=True)
+
+        errors = check_declaration_yaml(slz.validated_data["declaration"])
+        if errors:
+            return FailJsonResponse(
+                status=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_ARGUMENT",
+                message=_("Skill 声明校验不通过"),
+                details=serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True).data,
+            )
+
+        return OKJsonResponse(data={})
+
+
+@method_decorator(
+    name="post",
+    decorator=extend_schema(
+        description="【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。",
+        deprecated=True,
         request=MCPServerBatchQueryInputSLZ,
         responses={status.HTTP_200_OK: MCPServerBatchQueryOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -1186,6 +1223,9 @@ class MCPServerBatchQueryApi(generics.CreateAPIView):
         queryset = MCPServer.objects.filter(
             status=MCPServerStatusEnum.ACTIVE.value,
         )
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
         if slz.validated_data.get("ids"):
             queryset = queryset.filter(id__in=slz.validated_data["ids"])

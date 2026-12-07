@@ -19,10 +19,12 @@
 import { cloneDeep, uniqueId } from 'lodash-es';
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import {
-  getSchemaOptions as getBaseSchemaOptions,
+  createSchemaSourceMarker,
+  getSchemaOptions,
   getSchemaType,
   isRecord,
   normalizeSchema,
+  preservedFieldSchema,
 } from '../schema-fields';
 
 import {
@@ -45,36 +47,6 @@ import {
 /** 判断输入是否为请求参数支持的 header、query 或 path 位置。 */
 const isParameterLocation = (value: unknown): value is ParameterLocation => {
   return PARAMETER_LOCATIONS.includes(value as ParameterLocation);
-};
-
-/** 提取非结构性的 Schema 配置，供字段设置浮窗继续编辑。 */
-const getSchemaOptions = (schema: IJsonSchemaObject) => {
-  const options = getBaseSchemaOptions(schema);
-  // 表格将 integer 展示为 number，保留原始约束供保存时还原。
-  if (schema.type === 'integer') {
-    options.type = 'integer';
-  }
-  return options;
-};
-
-/** 将 Schema 限制为基础类型，并移除 header、query、path 不支持的嵌套结构。 */
-const normalizeScalarSchema = (schema: IJsonSchemaObject) => {
-  const type = getSchemaType(schema);
-  const scalarType: ScalarParameterType = [
-    'string',
-    'number',
-    'boolean',
-  ].includes(type)
-    ? type as ScalarParameterType
-    : 'string';
-  const normalizedSchema = cloneDeep(schema);
-
-  delete normalizedSchema.items;
-  delete normalizedSchema.properties;
-  delete normalizedSchema.required;
-  normalizedSchema.type = schema.type === 'integer' ? 'integer' : scalarType;
-
-  return normalizedSchema;
 };
 
 /** 创建一个带唯一标识的 Body 字段行。 */
@@ -136,13 +108,14 @@ export const schemaToFieldRow = (
   const schema = typeof schemaValue === 'boolean'
     ? {}
     : normalizeSchema(schemaValue);
-  const type = getSchemaType(schema);
+  const type = typeof schemaValue === 'boolean' ? 'schema' : getSchemaType(schema);
   const row: IRequestFieldRow = {
     description: typeof schema.description === 'string' ? schema.description : '',
     id: uniqueId('request-field-'),
     name,
     options: getSchemaOptions(schema),
     required,
+    sourceSchema: type === 'schema' ? cloneDeep(schemaValue) : createSchemaSourceMarker(schema),
     type,
   };
 
@@ -158,9 +131,8 @@ export const schemaToFieldRow = (
     });
   }
   else if (type === 'array') {
-    const itemSchema = Array.isArray(schema.items)
-      ? schema.items[0]
-      : schema.items;
+    // Array.isArray(schema.items) 已由 getSchemaType 归为 schema 保留原文，此处仅处理单 Schema items。
+    const itemSchema = schema.items as JsonSchema | undefined;
     row.children = itemSchema === undefined
       ? []
       : [schemaToFieldRow(itemSchema, '', false)];
@@ -170,9 +142,12 @@ export const schemaToFieldRow = (
 };
 
 /** 递归地将 Body 参数树还原为 JSON Schema。 */
-export const fieldRowToSchema = (row: IRequestFieldRow): IJsonSchemaObject => {
+export const fieldRowToSchema = (row: IRequestFieldRow): JsonSchema => {
+  if (row.type === 'schema') {
+    return preservedFieldSchema(row);
+  }
   const schema = cloneDeep(row.options);
-  schema.type = row.type === 'number' && schema.type === 'integer' ? 'integer' : row.type;
+  schema.type = row.type;
 
   if (row.description) {
     schema.description = row.description;
@@ -190,7 +165,10 @@ export const fieldRowToSchema = (row: IRequestFieldRow): IJsonSchemaObject => {
     const required = (row.children ?? [])
       .filter(child => child.name && child.required)
       .map(child => child.name);
-    schema.properties = properties;
+    if (Object.keys(properties).length || row.sourceSchema === undefined
+      || (isRecord(row.sourceSchema) && 'properties' in row.sourceSchema)) {
+      schema.properties = properties;
+    }
 
     if (required.length) {
       schema.required = required;
@@ -202,9 +180,16 @@ export const fieldRowToSchema = (row: IRequestFieldRow): IJsonSchemaObject => {
     delete schema.items;
   }
   else if (row.type === 'array') {
-    schema.items = row.children?.[0]
-      ? fieldRowToSchema(row.children[0])
-      : { type: 'string' };
+    if (row.children?.[0]) {
+      schema.items = fieldRowToSchema(row.children[0]);
+    }
+    // 仅对已加载且原本无 items 的 Schema 省略 items；新建/切换或原含 items 的数组回退为默认 string，满足 OpenAPI 3.0 规范。
+    else if (row.sourceSchema === undefined || (isRecord(row.sourceSchema) && 'items' in row.sourceSchema)) {
+      schema.items = { type: 'string' };
+    }
+    else {
+      delete schema.items;
+    }
     delete schema.properties;
     delete schema.required;
   }
@@ -228,8 +213,12 @@ const parameterToRow = (parameter: IOpenApiParameter): IRequestParameterRow | un
     enum: parameter.enum,
     type: parameter.type,
   };
-  const schema = normalizeScalarSchema(normalizeSchema(parameter.schema ?? legacySchema));
-  const type = getSchemaType(schema) as ScalarParameterType;
+  const schema = normalizeSchema(parameter.schema ?? legacySchema);
+  const schemaType = typeof parameter.schema === 'boolean' ? 'schema' : getSchemaType(schema);
+  const type: ScalarParameterType = ['string', 'number', 'integer', 'boolean'].includes(schemaType)
+    && !parameter.content
+    ? schemaType as ScalarParameterType
+    : 'schema';
 
   return {
     description: parameter.description
@@ -237,7 +226,8 @@ const parameterToRow = (parameter: IOpenApiParameter): IRequestParameterRow | un
     id: uniqueId('request-parameter-'),
     in: parameter.in,
     name: parameter.name ?? '',
-    options: getSchemaOptions(schema),
+    options: type === 'schema' ? schema : getSchemaOptions(schema),
+    sourceSchema: typeof parameter.schema === 'boolean' ? parameter.schema : undefined,
     required: parameter.in === 'path' ? true : Boolean(parameter.required),
     source: cloneDeep(parameter),
     type,
@@ -312,16 +302,22 @@ export const openApiSchemaToState = (
 
 /** 将基础参数表格行序列化为 OpenAPI Parameter。 */
 const parameterRowToOpenApi = (row: IRequestParameterRow): IOpenApiParameter => {
-  const schema = cloneDeep(row.options);
-  schema.type = row.type === 'number' && schema.type === 'integer' ? 'integer' : row.type;
-
+  const parameter = cloneDeep(row.source) ?? { in: row.in,
+    name: row.name };
+  if (row.type !== 'schema') {
+    delete parameter.content;
+    parameter.schema = { ...cloneDeep(row.options),
+      type: row.type };
+  }
+  else if (!parameter.content) {
+    parameter.schema = typeof row.sourceSchema === 'boolean' ? row.sourceSchema : cloneDeep(row.options);
+  }
   return {
-    ...cloneDeep(row.source),
+    ...parameter,
     description: row.description,
     in: row.in,
     name: row.name,
     required: row.required || row.in === 'path',
-    schema,
   };
 };
 
@@ -332,10 +328,10 @@ export const requestParamsStateToValue = (state: IRequestParamsState): IRequestP
   });
   const bodySchema = state.body ? fieldRowToSchema(state.body.root) : undefined;
   // 根行展示请求体说明时，保留独立的 Schema 说明，避免导入后相互覆盖。
-  if (bodySchema && state.body?.source?.description) {
+  if (isRecord(bodySchema) && state.body?.source?.description) {
     const sourceSchema = state.body.source.content['application/json']?.schema;
     if (isRecord(sourceSchema) && typeof sourceSchema.description === 'string') {
-      bodySchema.description = sourceSchema.description;
+      (bodySchema as IJsonSchemaObject).description = sourceSchema.description;
     }
     else {
       delete bodySchema.description;
