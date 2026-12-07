@@ -22,6 +22,7 @@ import time
 from copy import deepcopy
 from datetime import datetime
 from io import StringIO
+from typing import Optional
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -31,6 +32,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.permissions import GatewayActionPermission, IsDashboardUser
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.access_log import (
     ES_LOG_FIELDS,
@@ -42,6 +44,7 @@ from apigateway.biz.access_log import (
     LogSearchClient,
 )
 from apigateway.common.signature import SignatureGenerator, SignatureValidator
+from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.core.models import Stage
 from apigateway.utils.csv import sanitize_csv_cell
 from apigateway.utils.paginator import LimitOffsetPaginator
@@ -57,9 +60,11 @@ from .serializers import (
 )
 
 
-def _get_log_detail_data(request_id: str) -> dict:
+def _get_log_detail_data(request, request_id: str, *, gateway_id: Optional[int] = None) -> dict:
     """查询日志并组装分享链接和工具箱共用的展示数据。"""
-    total_count, logs = LogHandler.search_logs_by_request_id_for_toolbox(request_id)
+    total_count, logs = LogHandler.search_display_logs_by_request_id(
+        request_id, gateway_id=gateway_id, user_tenant_id=get_user_tenant_id(request)
+    )
 
     paginator = LimitOffsetPaginator(total_count, 0, total_count)
 
@@ -262,7 +267,8 @@ class LogExportApi(generics.RetrieveAPIView):
     ),
 )
 class LogDetailRetrieveApi(generics.RetrieveAPIView):
-    # 打开分享日志链接的，可能不是网关负责人，因此去除权限校验
+    permission_classes = (IsDashboardUser, GatewayActionPermission)
+    # 分享页要求登录及签名校验，并按链接中的网关校验日志归属。接收者免查网关成员权限。
     gateway_permission_exempt = True
 
     def retrieve(self, request, request_id, *args, **kwargs):
@@ -272,7 +278,7 @@ class LogDetailRetrieveApi(generics.RetrieveAPIView):
         validator = SignatureValidator(settings.LOG_LINK_SECRET, request, LOG_LINK_EXPIRE_SECONDS)
         validator.is_valid(raise_exception=True)
 
-        return OKJsonResponse(data=_get_log_detail_data(request_id))
+        return OKJsonResponse(data=_get_log_detail_data(request, request_id, gateway_id=request.gateway.id))
 
 
 @method_decorator(
@@ -283,13 +289,13 @@ class LogDetailRetrieveApi(generics.RetrieveAPIView):
     ),
 )
 class LogDetailInfoApi(generics.RetrieveAPIView):
-    gateway_permission_exempt = True
+    permission_classes = (IsDashboardUser,)
 
     def retrieve(self, request, request_id, *args, **kwargs):
         """
         获取指定 request_id 日志的分享链接
         """
-        return OKJsonResponse(data=_get_log_detail_data(request_id))
+        return OKJsonResponse(data=_get_log_detail_data(request, request_id))
 
 
 @method_decorator(

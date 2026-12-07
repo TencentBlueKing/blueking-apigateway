@@ -25,6 +25,7 @@ from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.permissions import IsDashboardUser
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.mcp_server_log import (
     MCP_SERVER_LOG_FIELDS,
@@ -193,7 +194,7 @@ class MCPServerLogDetailApi(generics.RetrieveAPIView):
     gateway_action = GatewayActionEnum.OPERATE_GATEWAY.value
 
     def retrieve(self, request, request_id, *args, **kwargs):
-        result = search_chain_logs_by_any_id(request_id)
+        result = search_chain_logs_by_any_id(request_id, gateway_id=request.gateway.id)
         return OKJsonResponse(data=result)
 
 
@@ -218,7 +219,7 @@ class MCPServerLogTraceApi(generics.RetrieveAPIView):
     gateway_action = GatewayActionEnum.OPERATE_GATEWAY.value
 
     def retrieve(self, request, x_request_id, *args, **kwargs):
-        result = search_chain_logs_with_gateway_by_any_id(x_request_id)
+        result = search_chain_logs_with_gateway_by_any_id(x_request_id, gateway_id=request.gateway.id)
         return OKJsonResponse(data=result)
 
 
@@ -250,9 +251,14 @@ class MCPServerLogChainApi(generics.RetrieveAPIView):
     gateway_action = GatewayActionEnum.OPERATE_GATEWAY.value
 
     def retrieve(self, request, request_id, *args, **kwargs):
-        chain_data = search_chain_with_summary_by_any_id(request_id)
+        chain_data = search_chain_with_summary_by_any_id(request_id, gateway_id=request.gateway.id)
         slz = MCPServerLogChainOutputSLZ(instance=chain_data)
         return OKJsonResponse(data=slz.data)
+
+
+class MCPToolboxLogApi(generics.RetrieveAPIView):
+    # MCP 工具箱的列表、汇总和链路允许登录用户凭网关生成的请求 ID 查询跨网关、跨租户的完整 MCP 链路。
+    permission_classes = (IsDashboardUser,)
 
 
 @method_decorator(
@@ -263,7 +269,7 @@ class MCPServerLogChainApi(generics.RetrieveAPIView):
         tags=["WebAPI.MCPServer.Log"],
     ),
 )
-class MCPServerLogQueryApi(generics.RetrieveAPIView):
+class MCPServerLogQueryApi(MCPToolboxLogApi):
     """工具箱中根据 X-Bkapi-Request-ID 查询 MCP Server 日志
 
     该接口注册在不带 gateway_id 的顶层路径，供平台工具箱使用。
@@ -274,8 +280,6 @@ class MCPServerLogQueryApi(generics.RetrieveAPIView):
     注意：此接口查询所有层级的日志（HTTP 层、MCP 协议层、审计日志），
     不强制要求 mcp_method 字段存在。
     """
-
-    gateway_permission_exempt = True
 
     def retrieve(self, request, request_id, *args, **kwargs):
         result = search_chain_logs_with_gateway_by_any_id(request_id, allow_x_request_id=False)
@@ -290,7 +294,7 @@ class MCPServerLogQueryApi(generics.RetrieveAPIView):
         tags=["WebAPI.MCPServer.Log"],
     ),
 )
-class MCPServerLogQuerySummaryApi(generics.RetrieveAPIView):
+class MCPServerLogQuerySummaryApi(MCPToolboxLogApi):
     """工具箱中根据 X-Bkapi-Request-ID 查询 MCP Server 调用链汇总信息
 
     该接口注册在不带 gateway_id 的顶层路径，供平台工具箱使用。
@@ -299,8 +303,6 @@ class MCPServerLogQuerySummaryApi(generics.RetrieveAPIView):
     返回调用链的汇总信息，包括：
     - 产生时间、总耗时、服务数、Span 总数、状态等
     """
-
-    gateway_permission_exempt = True
 
     def retrieve(self, request, request_id, *args, **kwargs):
         summary = search_chain_summary_by_any_id(request_id, allow_x_request_id=False)
@@ -316,7 +318,7 @@ class MCPServerLogQuerySummaryApi(generics.RetrieveAPIView):
         tags=["WebAPI.MCPServer.Log"],
     ),
 )
-class MCPServerLogQueryChainApi(generics.RetrieveAPIView):
+class MCPServerLogQueryChainApi(MCPToolboxLogApi):
     """工具箱中根据 X-Bkapi-Request-ID 查询 MCP Server 调用链路详情
 
     该接口注册在不带 gateway_id 的顶层路径，供平台工具箱使用。
@@ -331,8 +333,6 @@ class MCPServerLogQueryChainApi(generics.RetrieveAPIView):
     - status: 请求状态 (success/failed)
     - latency_distribution: 耗时分布（各服务耗时统计）
     """
-
-    gateway_permission_exempt = True
 
     def retrieve(self, request, request_id, *args, **kwargs):
         chain_data = search_chain_with_summary_by_any_id(request_id, allow_x_request_id=False)
