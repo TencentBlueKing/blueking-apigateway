@@ -2915,7 +2915,7 @@ class TestSkillDownloadApi:
             ("g_demo_archived", {}, 404, "NOT_FOUND"),
             ("g_demo_unknown", {}, 404, "NOT_FOUND"),
             ("bad", {}, 404, "NOT_FOUND"),
-            ("g_other_hidden", {}, 403, "NO_PERMISSION"),
+            ("g_other_hidden", {}, 404, "NOT_FOUND"),
         ],
     )
     def test_not_downloadable(self, request_view, market_skills, multi_tenant, skill_id, params, status_code, code):

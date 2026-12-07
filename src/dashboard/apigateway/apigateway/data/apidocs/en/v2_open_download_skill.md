@@ -46,7 +46,7 @@ bk-apigateway-skill-creator/
     └── permissions.md
 ```
 
-On failure a JSON body is returned, for example when the Skill does not exist, is archived, or its gateway is inactive (HTTP 404):
+On failure a JSON body is returned, for example when the Skill does not exist, is archived, its gateway is inactive, or it is not visible to the tenant of the calling app (HTTP 404):
 
 ```json
 {
@@ -71,7 +71,7 @@ On failure:
 
 #### error
 
-| Name    | Type   | Description                                                                                                                    |
-|---------|--------|--------------------------------------------------------------------------------------------------------------------------------|
-| code    | string | Error code: `NOT_FOUND` when the Skill or version does not exist, `NO_PERMISSION` when the gateway Skill belongs to another tenant |
-| message | string | Error message                                                                                                                  |
+| Name    | Type   | Description                                                                       |
+|---------|--------|-----------------------------------------------------------------------------------|
+| code    | string | Error code: `NOT_FOUND` when the Skill or version does not exist or is not downloadable |
+| message | string | Error message                                                                     |

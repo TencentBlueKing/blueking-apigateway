@@ -1256,9 +1256,8 @@ class SkillDownloadApi(generics.RetrieveAPIView):
         slz = serializers.SkillDownloadInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        metadata, version = SkillHandler.get_market_version(
-            kwargs["skill_id"], slz.validated_data.get("version") or None, get_request_tenant_id(request)
-        )
+        metadata = SkillHandler.get_app_market_skill(kwargs["skill_id"], get_request_tenant_id(request))
+        version = SkillHandler.get_version(metadata, slz.validated_data.get("version"))
         content = build_skill_package_zip(metadata, version)
         SkillHandler.increase_download_count(metadata.id)
         return DownloadableResponse(io.BytesIO(content), filename=get_skill_package_filename(metadata, version))

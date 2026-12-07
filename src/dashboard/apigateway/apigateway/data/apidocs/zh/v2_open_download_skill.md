@@ -46,7 +46,7 @@ bk-apigateway-skill-creator/
     └── permissions.md
 ```
 
-下载失败时返回 JSON，如 Skill 不存在、已归档或所属网关已停用（HTTP 404）：
+下载失败时返回 JSON，如 Skill 不存在、已归档、所属网关已停用或对调用应用所在租户不可见（HTTP 404）：
 
 ```json
 {
@@ -71,7 +71,7 @@ bk-apigateway-skill-creator/
 
 #### error
 
-| 名称    | 类型   | 说明                                                                                     |
-|---------|--------|------------------------------------------------------------------------------------------|
-| code    | string | 错误码：`NOT_FOUND` 为 Skill 或版本不存在，`NO_PERMISSION` 为网关 Skill 不属于调用应用所在租户 |
-| message | string | 错误说明                                                                                 |
+| 名称    | 类型   | 说明                                                   |
+|---------|--------|--------------------------------------------------------|
+| code    | string | 错误码：`NOT_FOUND` 为 Skill 或版本不存在或不可下载 |
+| message | string | 错误说明                                               |
