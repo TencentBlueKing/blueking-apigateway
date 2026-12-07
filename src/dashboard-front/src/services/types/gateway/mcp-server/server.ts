@@ -81,6 +81,24 @@ export interface IMCPServerUpdateStatusInputSLZ {
   status: number
 }
 
+export interface IMCPServerPromptItem {
+  id: number
+  name: string
+  code: string
+  content?: string
+  updated_time?: string
+  updated_by?: string
+  labels?: string[]
+  is_public?: boolean
+  space_code?: string
+  space_name?: string
+}
+
+export interface IMCPServerAppPermissionRisk {
+  has_risk: boolean
+  risk_tools: string[]
+}
+
 // POST /gateways/{gateway_id}/mcp-servers/ - 创建 MCPServer
 export interface IMCPServerCreateInputSLZ {
   name: string
@@ -94,18 +112,7 @@ export interface IMCPServerCreateInputSLZ {
   labels?: string[]
   resource_names: string[]
   tool_names: string[]
-  prompts?: {
-    id: number
-    name: string
-    code: string
-    content?: string
-    updated_time?: string
-    updated_by?: string
-    labels?: string[]
-    is_public?: boolean
-    space_code?: string
-    space_name?: string
-  }[]
+  prompts?: IMCPServerPromptItem[]
   protocol_type?: 'sse' | 'streamable_http'
   category_ids?: number[]
 }
@@ -148,8 +155,8 @@ export interface IMCPServerListOutput {
   prompts_count: number
   oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
-  app_permission_risk?: any
-  [key: string]: any
+  raw_response_enabled?: boolean
+  app_permission_risk?: IMCPServerAppPermissionRisk
 }
 
 /**
@@ -169,7 +176,7 @@ export interface IMCPServerCategoryOutput {
 export interface IMCPServerFilterOptionsOutput {
   labels?: string[]
   stages?: {
-    id: number
+    id: number | string
     name: string
   }[]
   categories?: IMCPServerCategoryOutput[]
@@ -255,14 +262,14 @@ export interface IMCPServerRetrieveOutput {
   created_time: string
   categories: IMCPServerCategoryOutput[]
   oauth2_personal_client_enabled?: boolean
-  prompts: string | any[]
-  tools?: any[]
+  app_permission_risk?: IMCPServerAppPermissionRisk
+  prompts: IMCPServerPromptItem[]
+  tools?: IMCPServerToolOutput[]
   gateway?: {
     id: number
     name: string
     is_official?: boolean
   }
-  [key: string]: any
 }
 
 /**
@@ -298,7 +305,10 @@ export interface IMCPServerToolOutput {
   verified_app_required: boolean
   resource_perm_required: boolean
   allow_apply_permission: boolean
-  labels: string
+  labels: {
+    id: number
+    name: string
+  }[]
 }
 
 /**

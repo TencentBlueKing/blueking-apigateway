@@ -485,6 +485,7 @@ import type {
   ISearchSelectFilter,
 } from '@/types/common';
 import type { IAuthConfig } from '@/types/resource';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { getStageList } from '@/services/source/gateway/stage';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import {
@@ -604,7 +605,10 @@ const activeTab = ref<IMCPTabType>('tool');
 const promptTableEmptyType = ref<ITableEmptyType>('empty');
 const resizePreviewWidth = ref('100%');
 const formData = ref<IMCPFormData>(cloneDeep(defaultFormData.value));
-const toolFilterData = ref<Record<string, any>>({});
+const toolFilterData = ref<{
+  method?: string[]
+  [key: string]: unknown
+}>({});
 const curPromptData = ref<Partial<IMCPServerPrompt>>({});
 const stageList = ref<IStageListOutput[]>([]);
 const resourceList = ref<IMCPServerTool[]>([]);
@@ -765,10 +769,10 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
             <div class="flex items-center">
               <PopConfirm
                 ref={popoverConfirmRef}
-                trigger={'manual' as any}
+                trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
                 width="400"
                 placement="right"
-                // @ts-expect-error fix later
+                // @ts-expect-error bkui-vue PopConfirm 未声明 extCls
                 extCls="tool-name-popover"
                 arrow={false}
                 is-show={toolNameRowData.value.id === row.id && toolNameRowData.value.isShow}
@@ -1033,7 +1037,7 @@ const sliderTitle = computed<string>(() => {
     : t('创建 MCP Server');
 });
 const toolTableEmptyType = computed<ITableEmptyType>(() => filterKeywordDebounced.value?.trim()?.toLowerCase()
-  || toolFilterData.value?.method?.length > 0
+  || (toolFilterData.value?.method?.length ?? 0) > 0
   ? 'searchEmpty'
   : 'empty');
 const filteredToolList = computed<IMCPServerTool[]>(() => {
@@ -1058,7 +1062,7 @@ const filteredToolList = computed<IMCPServerTool[]>(() => {
         : [];
       if (validMethodsData.length === 0) return true;
 
-      return validMethodsData.includes(resource.method);
+      return Boolean(resource.method && validMethodsData.includes(resource.method));
     })();
 
     return matchKeyword && matchMethods;

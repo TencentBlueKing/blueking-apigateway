@@ -18,7 +18,7 @@
 
 import { h, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, { type FilterValue } from '@/components/base/ag-table';
 import {
   FIXTURE_ROWS,
   type IMountedFixture,
@@ -51,8 +51,8 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
   });
 
   it('点击单选选项自动确认一次并关闭弹层，再次点击表头图标切换关闭不触发确认', async () => {
-    const filterValue = ref<Record<string, any>>({});
-    const filters: Record<string, any>[] = [];
+    const filterValue = ref<FilterValue>({});
+    const filters: FilterValue[] = [];
     let filterOpenCount = 0;
     let filterConfirmCount = 0;
 
@@ -61,7 +61,7 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
       localPage: true,
       columns: createDefaultColumns(),
       filterValue: filterValue.value,
-      onFilterChange: (value: Record<string, any>) => {
+      onFilterChange: (value: FilterValue) => {
         filters.push(value);
         filterValue.value = value;
       },
@@ -103,7 +103,7 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
   });
 
   it('Escape 关闭筛选与兄弟表存在另一弹层后，主表重新打开仍可自动确认单选筛选', async () => {
-    const escFilters: Record<string, any>[] = [];
+    const escFilters: FilterValue[] = [];
     let escOpenCount = 0;
     const columns = createDefaultColumns();
 
@@ -116,7 +116,7 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
         onFilterIconClick: () => {
           escOpenCount += 1;
         },
-        onFilterChange: (val: Record<string, any>) => {
+        onFilterChange: (val: FilterValue) => {
           escFilters.push(val);
         },
       }),
@@ -155,9 +155,9 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
 
   it('嵌套展开子表的行选择与单选筛选完全独立，不串扰父表状态', async () => {
     const parentKeys = ref<Array<string | number>>([]);
-    const parentFilters: Record<string, any>[] = [];
+    const parentFilters: FilterValue[] = [];
     const childKeys = ref<Array<string | number>>([]);
-    const childFilters: Record<string, any>[] = [];
+    const childFilters: FilterValue[] = [];
     const columns = createDefaultColumns();
 
     const fixture = track(mountIsolated(() => h(AgTable, {
@@ -169,7 +169,7 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
       'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
         parentKeys.value = val;
       },
-      'onFilterChange': (val: Record<string, any>) => {
+      'onFilterChange': (val: FilterValue) => {
         parentFilters.push(val);
       },
       columns,
@@ -180,7 +180,7 @@ describe('AgTable 单选筛选弹层与嵌套子表隔离', () => {
         showSelection: true,
         columns,
         tableData: FIXTURE_ROWS,
-        onFilterChange: (val: Record<string, any>) => {
+        onFilterChange: (val: FilterValue) => {
           childFilters.push(val);
         },
         onSelectionChange: (selection: { selectionsRowKeys: Array<string | number> }) => {

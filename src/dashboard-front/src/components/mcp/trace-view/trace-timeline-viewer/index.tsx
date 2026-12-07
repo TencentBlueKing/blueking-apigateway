@@ -26,7 +26,7 @@ import type { TUpdateViewRangeTimeFunction, ViewRangeTimeUpdate } from '../typin
 
 interface IState {
   height: number
-  resizeObserver: any
+  resizeObserver: ResizeObserver | null
 }
 
 const DEFAULT_MIN_VALUE = 198;
@@ -53,7 +53,7 @@ export default defineComponent({
     const minSpanNameColumnWidth = ref<number>(0);
     // 窗口自适应自动下限（原来的0.2，窗口缩小时自动不会小于这个，但拖拽可以突破）
     const layoutMinWidth = ref(0.20);
-    const childrenHiddenIds = ref(new Set());
+    const childrenHiddenIds = ref<Set<string>>(new Set());
 
     const state = reactive<IState>({
       height: 0,
@@ -78,7 +78,7 @@ export default defineComponent({
 
     /** 默认展开三层 其他的先收起 */
     const setDefaultExpandSpan = () => {
-      const childrenHiddenIDs = spans.value.reduce((res: any, s: any) => {
+      const childrenHiddenIDs = spans.value.reduce<Set<string>>((res, s) => {
         if (s.depth > 1) {
           res.add(s.span_id);
         }
@@ -93,10 +93,12 @@ export default defineComponent({
         state.height = rect.height;
         getSpanNameColumnWidth();
       });
-      state.resizeObserver.observe(wrapperRef.value);
+      if (wrapperRef.value) {
+        state.resizeObserver.observe(wrapperRef.value);
+      }
     };
 
-    const shouldDisableCollapse = (allSpans: ISpan[], hiddenSpansIds: any) => {
+    const shouldDisableCollapse = (allSpans: ISpan[], hiddenSpansIds: Set<string>) => {
       const allParentSpans = allSpans.filter(s => s.hasChildren);
       return allParentSpans.length === hiddenSpansIds.size;
     };
@@ -105,7 +107,7 @@ export default defineComponent({
       if (shouldDisableCollapse(spans.value, childrenHiddenIds.value)) {
         return;
       }
-      const childrenHiddenIDs = spans.value.reduce((res: any, s: any) => {
+      const childrenHiddenIDs = spans.value.reduce<Set<string>>((res, s) => {
         if (s.hasChildren) {
           res.add(s.span_id);
         }
@@ -119,7 +121,7 @@ export default defineComponent({
         return;
       }
       let nearestCollapsedAncestor: ISpan | undefined;
-      const childrenHiddenIDs = spans.value.reduce((res: any, curSpan: any) => {
+      const childrenHiddenIDs = spans.value.reduce<Set<string>>((res, curSpan) => {
         if (nearestCollapsedAncestor && curSpan.depth <= nearestCollapsedAncestor.depth) {
           res.add(nearestCollapsedAncestor.span_id);
           if (curSpan.hasChildren) {
@@ -144,7 +146,7 @@ export default defineComponent({
       }
       let prevExpandedDepth = -1;
       let expandNextHiddenSpan = true;
-      const childrenHiddenIDs = spans.value.reduce((res: any, s: any) => {
+      const childrenHiddenIDs = spans.value.reduce<Set<string>>((res, s) => {
         if (s.depth <= prevExpandedDepth) {
           expandNextHiddenSpan = true;
         }

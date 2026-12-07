@@ -622,7 +622,7 @@ watch(
     // 设置一下默认展开的菜单项
     for (let i = 0; i < menuList.value.length; i++) {
       const item = menuList.value[i];
-      const menuItem = item.children?.find((child: any) => child.name === activeMenuKey.value);
+      const menuItem = item.children?.find(child => child.name === activeMenuKey.value);
       if (menuItem) {
         openedKeys.value.push(item.name);
       }
@@ -643,7 +643,7 @@ watch(
     }
     // 基本信息保存后会刷新详情，这里同步左上角选择器中的网关名称
     if (newGateway?.id) {
-      syncGatewayListItem(newGateway as Record<string, any>);
+      syncGatewayListItem(newGateway);
     }
   },
   { flush: 'post' },
@@ -729,19 +729,37 @@ const getGatewayData = async () => {
   gatewayList.value = response.results || [];
 };
 
+type SyncableGatewayFields = Partial<Pick<GatewayItemType, 'name' | 'display_name' | 'status'>> & {
+  id?: number
+  kind?: number | null
+};
+
 // 网关基础信息（如展示名）修改成功后同步选择器列表，避免仍展示旧名称
-const syncGatewayListItem = (gateway: Record<string, any>) => {
-  const item = gatewayList.value.find(listItem => listItem.id === gateway.id) as Record<string, any>;
+const syncGatewayListItem = (gateway: SyncableGatewayFields) => {
+  if (!gateway.id) {
+    return;
+  }
+  const item = gatewayList.value.find(listItem => listItem.id === gateway.id);
   if (!item) {
     return;
   }
   let isChanged = false;
-  ['name', 'display_name', 'kind', 'status'].forEach((key) => {
-    if (gateway[key] !== undefined && item[key] !== gateway[key]) {
-      item[key] = gateway[key];
-      isChanged = true;
-    }
-  });
+  if (gateway.name !== undefined && item.name !== gateway.name) {
+    item.name = gateway.name;
+    isChanged = true;
+  }
+  if (gateway.display_name !== undefined && item.display_name !== gateway.display_name) {
+    item.display_name = gateway.display_name;
+    isChanged = true;
+  }
+  if (gateway.kind !== undefined && gateway.kind !== null && item.kind !== gateway.kind) {
+    item.kind = gateway.kind;
+    isChanged = true;
+  }
+  if (gateway.status !== undefined && item.status !== gateway.status) {
+    item.status = gateway.status;
+    isChanged = true;
+  }
   if (isChanged) {
     // 替换数组引用并重建选择器，驱动下拉选项重新渲染
     gatewayList.value = [...gatewayList.value];

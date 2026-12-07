@@ -50,8 +50,8 @@ describe('hooks/use-chart-interval-option', () => {
     // 自定义 xAxis 且验证 max 对齐函数
     const xOption = getChartIntervalOption(80, 'number', 'xAxis');
     expect(xOption.xAxis.interval).toBe(10);
-    expect(xOption.xAxis.max({ max: 83 })).toBe(90);
-    expect(xOption.xAxis.max({ max: 80 })).toBe(90);
+    expect(xOption.xAxis.max?.({ max: 83 })).toBe(90);
+    expect(xOption.xAxis.max?.({ max: 80 })).toBe(90);
   });
 
   it('按时间跨度档位设置 interval 与对应时间轴格式器', () => {
@@ -60,22 +60,22 @@ describe('hooks/use-chart-interval-option', () => {
 
     const withinHour = getChartIntervalOption(3600, 'time', 'xAxis');
     expect(withinHour.xAxis.interval).toBe(5 * 60 * 1000);
-    expect(withinHour.xAxis.axisLabel.formatter(sampleTime)).toBe(d.format('HH:mm:ss'));
+    expect(withinHour.xAxis.axisLabel.formatter?.(sampleTime)).toBe(d.format('HH:mm:ss'));
 
     const withinDay = getChartIntervalOption(86400, 'time', 'xAxis');
     expect(withinDay.xAxis.interval).toBe(2 * 60 * 60 * 1000);
-    expect(withinDay.xAxis.axisLabel.formatter(sampleTime)).toBe(d.format('HH:mm'));
+    expect(withinDay.xAxis.axisLabel.formatter?.(sampleTime)).toBe(d.format('HH:mm'));
 
     const withinMonth = getChartIntervalOption(86400 * 10, 'time', 'xAxis');
     expect(withinMonth.xAxis.interval).toBe(86400 * 1000);
-    expect(withinMonth.xAxis.axisLabel.formatter(sampleTime)).toBe(d.format('MM-DD HH:mm'));
+    expect(withinMonth.xAxis.axisLabel.formatter?.(sampleTime)).toBe(d.format('MM-DD HH:mm'));
 
     const withinYear = getChartIntervalOption(86400 * 60, 'time', 'xAxis');
     expect(withinYear.xAxis.interval).toBe(86400 * 1000 * 31);
-    expect(withinYear.xAxis.axisLabel.formatter(sampleTime)).toBe(d.format('MM-DD'));
+    expect(withinYear.xAxis.axisLabel.formatter?.(sampleTime)).toBe(d.format('MM-DD'));
 
     const overYear = getChartIntervalOption(86400 * 400, 'time', 'xAxis');
     expect(overYear.xAxis.interval).toBe(86400 * 1000 * 31 * 3);
-    expect(overYear.xAxis.axisLabel.formatter(sampleTime)).toBe(d.format('YYYY-MM-DD'));
+    expect(overYear.xAxis.axisLabel.formatter?.(sampleTime)).toBe(d.format('YYYY-MM-DD'));
   });
 });

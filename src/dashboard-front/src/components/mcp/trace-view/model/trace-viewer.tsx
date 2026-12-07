@@ -25,7 +25,7 @@ export const getSpanIcon = (span: ISpan) => {
   const { mcp_method, layer } = span;
 
   if (['mcp'].includes(layer)) {
-    if (['tools/call'].includes(mcp_method)) {
+    if (mcp_method === 'tools/call') {
       return 'tool';
     }
     return 'mcp-2';

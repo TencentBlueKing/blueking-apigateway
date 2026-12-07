@@ -83,12 +83,12 @@ export default defineComponent({
 
   emits: ['change', 'input', 'blur', 'focus'],
 
-  setup(props: any, ctx: any) {
+  setup(props, ctx) {
     const tagInputRef = ref(null);
     // 使用 staffStore 获取员工数据
     const staffStore = useStaff();
     const searchKey = ['username'];
-    const userList: any = ref([]);
+    const userList = ref<IStaff[]>([]);
     // 根据 multiple 属性计算最大数据量
     const maxData = computed(() => (!props.multiple
       ? { maxData: 1 }
@@ -98,7 +98,7 @@ export default defineComponent({
     // 监听 staffStore.list 的变化
     watch(
       () => staffStore.list,
-      (list: any) => {
+      (list) => {
         if (list.length) {
           nextTick(() => {
             userList.value = cloneDeep(list);

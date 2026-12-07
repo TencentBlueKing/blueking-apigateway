@@ -17,6 +17,7 @@
  */
 
 import { cloneDeep, uniqueId } from 'lodash-es';
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import {
   createSchemaSourceMarker,
   getSchemaOptions,
@@ -266,7 +267,7 @@ const getRequestBodyState = (
 
 /** 将 OpenAPI Operation 转换为请求参数编辑器的内部状态。 */
 export const openApiSchemaToState = (
-  operation: IOpenApiOperationSchema | undefined,
+  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | undefined,
 ): IRequestParamsState => {
   const state = createEmptyRequestParamsState();
 
@@ -274,7 +275,8 @@ export const openApiSchemaToState = (
     return state;
   }
 
-  const parameters = Array.isArray(operation.parameters) ? operation.parameters : [];
+  const normalizedOperation = operation as IOpenApiOperationSchema;
+  const parameters = Array.isArray(normalizedOperation.parameters) ? normalizedOperation.parameters : [];
   const legacyBodyParameter = parameters.find(parameter => parameter.in === 'body');
   parameters.forEach((parameter) => {
     const row = parameterToRow(parameter);
@@ -284,7 +286,7 @@ export const openApiSchemaToState = (
     }
   });
 
-  state.body = getRequestBodyState(operation.requestBody);
+  state.body = getRequestBodyState(normalizedOperation.requestBody);
 
   if (!state.body && legacyBodyParameter?.schema) {
     state.body = {

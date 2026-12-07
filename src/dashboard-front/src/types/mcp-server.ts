@@ -56,7 +56,21 @@ export interface IMCPServer {
   tools?: IMCPServerTool[]
   prompts?: IMCPServerPrompt[] | string
   order_by?: string
-  [key: string]: any
+  gateway?: {
+    id: number
+    name: string
+    is_official?: boolean
+  }
+  guideline?: string
+  maintainers?: string[]
+  user_custom_doc?: string
+  is_checked?: boolean
+  download_count?: number
+  related_gateways?: Array<{
+    id?: number
+    name?: string
+    display_name?: string
+  }> | string[]
 }
 
 // 工具schema
@@ -205,7 +219,7 @@ export interface IMCPServerTool {
   contexts?: IResourceAuthResponse
   plugins: {
     binding_type: string
-    config: Record<string, any>
+    config: Record<string, unknown>
     id: number
     name: string
     priority: number
@@ -284,13 +298,15 @@ export interface IMCPFormData {
 
 // 列表接口筛选泛型
 export interface IMCPFilterParams {
-  order_by: string
+  order_by?: string
   status?: string
   keyword?: string
   stage_id?: string
   categories?: string[] | string
   label?: string
-  [key: string]: any
+  limit?: number
+  offset?: number
+  [key: string]: string | number | Array<string | number> | undefined
 }
 
 // config 是 JSON 字符串，解析后对应的对象结构

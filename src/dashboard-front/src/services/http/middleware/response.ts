@@ -23,7 +23,7 @@ import { downloadFile, messageError, parseURL } from '@/utils';
 
 import { showLoginModal } from '@blueking/login-modal';
 
-import RequestError from '../lib/request-error';
+import RequestError, { type IHttpErrorResponseBody } from '../lib/request-error';
 
 import { t } from '@/locales';
 import { useEnv } from '@/stores';
@@ -80,13 +80,7 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
       throw new RequestError(code, message, response);
     },
     (
-      error: AxiosError<{
-        error: {
-          code: string
-          message: string
-          data: any
-        }
-      }> & { __CANCEL__: any },
+      error: AxiosError<IHttpErrorResponseBody> & { __CANCEL__?: boolean },
     ) => {
       // 请求取消
       if (error.__CANCEL__) {

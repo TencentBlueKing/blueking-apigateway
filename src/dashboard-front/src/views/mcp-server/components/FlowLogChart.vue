@@ -41,7 +41,7 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import { type ECharts, createChart } from '@/utils/echarts';
+import { type CallbackDataParams, type ECharts, createChart } from '@/utils/echarts';
 import { debounce, merge } from 'lodash-es';
 import { t } from '@/locales';
 import { useChartIntervalOption } from '@/hooks';
@@ -119,8 +119,11 @@ const handleChartResize = debounce(() => {
 }, 200);
 
 // echart监听区域拖拽
-const handleDataZoom = debounce((e: any) => {
-  const { start, end } = e ?? {};
+const handleDataZoom = debounce((e: unknown) => {
+  const { start, end } = (e ?? {}) as {
+    start?: number
+    end?: number
+  };
 
   // 无值直接返回
   if (start === undefined || end === undefined) return;
@@ -163,7 +166,7 @@ const renderChart = async (data: {
     chartInstance.value?.setOption({
       series: [],
       xAxis: { data: [] },
-    } as any, true);
+    }, true);
     return;
   }
 
@@ -275,9 +278,10 @@ const renderChart = async (data: {
         },
         padding: [8, 8],
         extraCssText: 'box-shadow: 0 0 10px 0 #31323826;',
-        formatter: (params: any) => {
+        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
           try {
-            const { name = '', value = 0, color } = params ?? {};
+            const item = Array.isArray(params) ? params[0] : params;
+            const { name = '', value = 0, color } = item ?? {};
             const num = Number(value);
             const count = isNaN(num) ? String(value) : num.toLocaleString();
 
@@ -383,7 +387,10 @@ const initChart = async () => {
   }
 };
 
-const setChartData = (data: any) => {
+const setChartData = (data: {
+  series?: number[]
+  timeline?: number[]
+} = {}) => {
   renderChart(data);
 };
 

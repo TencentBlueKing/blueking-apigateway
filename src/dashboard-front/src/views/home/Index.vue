@@ -426,6 +426,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import {
   useEnv,
   useFeatureFlag,
@@ -433,6 +434,7 @@ import {
 } from '@/stores';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
 import { getGatewayList } from '@/services/source/gateway/gateway';
+import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import GatewayEmpty from '@/images/gateway-empty.png';
@@ -450,6 +452,8 @@ type ConvertedGatewayType = GatewayType & {
     released: boolean
   }[]
 };
+
+type TemplateRefEl = Element | ComponentPublicInstance | null;
 
 const { t } = useI18n();
 const router = useRouter();
@@ -494,8 +498,18 @@ const MAX_VISIBLE_TAGS = 6; // 最大显示数量上限
 const nameRefs = new Map<number, HTMLElement>();
 const overflowMap = reactive<Record<number, boolean>>({});
 
-const setNameRef = (el: any, id: number) => {
-  const node = el instanceof HTMLElement ? el : (el?.$el instanceof HTMLElement ? el.$el : null);
+const resolveHtmlElement = (el: TemplateRefEl): HTMLElement | null => {
+  if (el instanceof HTMLElement) {
+    return el;
+  }
+  if (el && '$el' in el && el.$el instanceof HTMLElement) {
+    return el.$el;
+  }
+  return null;
+};
+
+const setNameRef = (el: TemplateRefEl, id: number) => {
+  const node = resolveHtmlElement(el);
   if (!node) {
     nameRefs.delete(id);
     return;
@@ -624,8 +638,7 @@ const progressImg = computed(() => {
 });
 
 const enableGatewayOperationStatus = computed(() => {
-  const flags: any = featureFlagStore.flags || {};
-  return !!flags.ENABLE_GATEWAY_OPERATION_STATUS;
+  return !!featureFlagStore.flags?.ENABLE_GATEWAY_OPERATION_STATUS;
 });
 
 const shouldShowGuide = computed(() => {
@@ -661,12 +674,13 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
   }
 
   return arr.map((gateway) => {
-    const item: any = { ...gateway };
-    // item.isAfter24h = isAfter24h(item.created_time);
-    item.tagOrder = '3';
-    item.stages?.sort((a: any, b: any) => (b.released - a.released));
-    item.labelTextData = item.stages.reduce((prev: any, label: any, index: number) => {
-      if (index > item.tagOrder - 1) {
+    const tagOrder = '3';
+    const stages = [...(gateway.stages ?? [])].sort((a, b) => Number(b.released) - Number(a.released));
+    const labelTextData = stages.reduce<Array<{
+      name: string
+      released: boolean
+    }>>((prev, label, index) => {
+      if (index > Number(tagOrder) - 1) {
         prev.push({
           name: label.name,
           released: label.released,
@@ -674,7 +688,12 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
       }
       return prev;
     }, []);
-    return item;
+    return {
+      ...gateway,
+      stages,
+      tagOrder,
+      labelTextData,
+    };
   });
 };
 
@@ -689,7 +708,7 @@ const fetchGatewayList = async () => {
   loading.value = true;
 
   try {
-    const params: Record<string, any> = {
+    const params: IGatewaysListQuery = {
       limit,
       offset: limit * (current - 1),
     };
@@ -800,9 +819,12 @@ const handleChange = () => {
   resetAndReload();
 };
 
-const tipsContent = (data: any[]) => {
+const tipsContent = (data: Array<{
+  name: string
+  released?: boolean
+}>) => {
   return h('div', {}, [
-    data.map((item: any) => h('div', {
+    data.map(item => h('div', {
       style: 'display: flex; align-items: center; margin-top: 5px',
       class: 'tips-cls',
     }, [h('i', {
@@ -818,31 +840,31 @@ const getHiddenStages = (item: ConvertedGatewayType) => {
   return item?.stages?.slice(start) || [];
 };
 
-const setEnvContainerRef = (el: any, id: number) => {
-  envContainerRefs[id] = (el as HTMLElement) || null;
+const setEnvContainerRef = (el: TemplateRefEl, id: number) => {
+  envContainerRefs[id] = resolveHtmlElement(el);
 };
 
-const setEnvTagRef = (el: any, id: number, index: number) => {
+const setEnvTagRef = (el: TemplateRefEl, id: number, index: number) => {
   if (!envTagRefsMap[id]) {
     envTagRefsMap[id] = [];
   }
-  envTagRefsMap[id][index] = (el as HTMLElement) || undefined;
+  envTagRefsMap[id][index] = resolveHtmlElement(el) ?? undefined;
 };
 
-const setMoreTagRef = (el: any, id: number) => {
-  moreTagRefsMap[id] = (el as HTMLElement) || null;
+const setMoreTagRef = (el: TemplateRefEl, id: number) => {
+  moreTagRefsMap[id] = resolveHtmlElement(el);
 };
 
 const makeSetEnvTagRef = (id: number, index: number) => {
-  return (el: any) => setEnvTagRef(el, id, index);
+  return (el: TemplateRefEl) => setEnvTagRef(el, id, index);
 };
 
 const makeSetMoreTagRef = (id: number) => {
-  return (el: any) => setMoreTagRef(el, id);
+  return (el: TemplateRefEl) => setMoreTagRef(el, id);
 };
 
 const makeSetEnvContainerRef = (id: number) => {
-  return (el: any) => setEnvContainerRef(el, id);
+  return (el: TemplateRefEl) => setEnvContainerRef(el, id);
 };
 
 const handleResize = () => {

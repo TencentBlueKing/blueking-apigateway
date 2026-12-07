@@ -171,6 +171,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type TableRow,
 } from '@/components/base/ag-table';
@@ -467,7 +468,7 @@ watch(
   { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IPermission>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IPermission>> => {
   const results = await getPermissionList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -549,7 +550,7 @@ const getApigwResources = async () => {
   );
   const response = await getResourceList(apigwId.value, pageParams);
   const resources = response.results || [];
-  const results = resources.map((resource: any) => ({
+  const results = resources.map(resource => ({
     id: resource.id,
     name: resource.name,
     path: resource.path,

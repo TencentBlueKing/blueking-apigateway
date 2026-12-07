@@ -58,6 +58,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 
@@ -76,7 +77,7 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const keyValueRef = useTemplateRef('keyValueRef');
 
 const getDefaultData = () => ({
@@ -103,7 +104,7 @@ watch(() => data, () => {
 
 const validate = async () => {
   try {
-    await (formRef.value as any)?.validate();
+    await formRef.value?.validate();
     await keyValueRef.value?.validate();
   }
   catch (error) {

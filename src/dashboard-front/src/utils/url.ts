@@ -35,30 +35,26 @@ export const parseURL = (url: string) => {
   };
 };
 
-export const buildURLParams = (params: any) => {
-  function forEach(obj: any, fn: any) {
-    // Don't bother if no value provided
+export const buildURLParams = (params: unknown) => {
+  function forEach(obj: unknown, fn: (value: unknown, key: string | number, target: unknown) => void) {
+    // 空值直接忽略
     if (obj === null || typeof obj === 'undefined') {
       return;
     }
 
-    // Force an array if not already something iterable
-    if (typeof obj !== 'object') {
-      /* eslint no-param-reassign:0 */
-      obj = [obj];
-    }
+    // 非对象值包装为数组统一遍历
+    const iterable = typeof obj !== 'object' ? [obj] : obj;
 
-    if (isArray(obj)) {
-      // Iterate over array values
-      for (let i = 0, l = obj.length; i < l; i++) {
-        fn(obj[i], i, obj);
+    if (isArray(iterable)) {
+      for (let i = 0, l = iterable.length; i < l; i++) {
+        fn(iterable[i], i, iterable);
       }
     }
     else {
-      // Iterate over object keys
-      Object.keys(obj).forEach((key) => {
-        if (Object.prototype.hasOwnProperty.call(obj, key)) {
-          fn(obj[key], key, obj);
+      const record = iterable as Record<string, unknown>;
+      Object.keys(record).forEach((key) => {
+        if (Object.prototype.hasOwnProperty.call(record, key)) {
+          fn(record[key], key, record);
         }
       });
     }
@@ -79,26 +75,26 @@ export const buildURLParams = (params: any) => {
   }
 
   const parts: Array<string> = [];
-  forEach(params, (val: any, key: any) => {
+  forEach(params, (val: unknown, key: string | number) => {
     if (val === null || typeof val === 'undefined') {
       return;
     }
 
-    if (isArray(val)) {
-      key = `${key}[]`;
-    }
-    else {
-      val = [val];
-    }
+    const encodedKey = isArray(val) ? `${key}[]` : String(key);
+    const list = isArray(val) ? val : [val];
 
-    forEach(val, (v: any) => {
+    forEach(list, (v: unknown) => {
+      let serialized: string;
       if (isDate(v)) {
-        v = v.toISOString();
+        serialized = v.toISOString();
       }
       else if (isObject(v)) {
-        v = JSON.stringify(v);
+        serialized = JSON.stringify(v);
       }
-      parts.push(`${encode(key)}=${encode(v)}`);
+      else {
+        serialized = String(v);
+      }
+      parts.push(`${encode(encodedKey)}=${encode(serialized)}`);
     });
   });
   return parts.join('&');

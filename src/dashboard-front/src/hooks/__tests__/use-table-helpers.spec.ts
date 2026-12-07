@@ -18,6 +18,7 @@
 
 import { ref, shallowRef } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
+import type { FilterValue, TableSort } from '@blueking/tdesign-ui';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import { useSelection } from '@/hooks/use-selection-data';
 import { useTableFilterChange } from '@/hooks/use-table-filter-change';
@@ -119,8 +120,8 @@ describe('hooks/use-table-filter-change', () => {
 describe('hooks/use-table-sort-change', () => {
   it('仅对白名单字段写入 order_by，取消排序时清理 order_by 与 sortData', () => {
     const { handleTableSortChange } = useTableSortChange();
-    const filterData = ref<Record<string, any>>({ keyword: 'api' });
-    const sortData = ref<Record<string, any>>({});
+    const filterData = ref<Partial<FilterValue>>({ keyword: 'api' });
+    const sortData = ref<Partial<TableSort>>({});
     const allowSortField = shallowRef(['name', 'updated_time']);
 
     handleTableSortChange({
@@ -163,7 +164,7 @@ describe('hooks/use-table-sort-change', () => {
 
     // 取消排序
     handleTableSortChange({
-      orderBy: undefined as any,
+      orderBy: undefined,
       filterData,
       sortData,
       allowSortField,

@@ -29,10 +29,16 @@ type ClientType = typeof CLIENT_TYPE_ENUMS[number];
 type IMCPServerItem = IMCPServerWithUIState | IMarketplaceItemWithUIState;
 
 // 定义动态接口函数类型（兼容 网关列表页带 apigwId / 市场页不带 两种调用形态）
-export type FetchConfigFunc = (
-  apigwIdOrData?: number | IMCPServerBatchConfigInput,
-  data?: IMCPServerBatchConfigInput,
+export type GatewayFetchConfigFunc = (
+  apigwId: number,
+  data: IMCPServerBatchConfigInput,
 ) => Promise<IMcpClientConfig>;
+
+export type MarketplaceFetchConfigFunc = (
+  data: IMCPServerBatchConfigInput,
+) => Promise<IMcpClientConfig>;
+
+export type FetchConfigFunc = GatewayFetchConfigFunc | MarketplaceFetchConfigFunc;
 
 /**
  * 动态支持 MCP 列表页 + MCP 市场页 的批量复制配置 Hooks
@@ -44,9 +50,8 @@ export const useMcpBatchCopyConfig = ({
   fetchApi,
 }: {
   gatewayId?: number
-  fetchApi: (...args: any[]) => Promise<IMcpClientConfig>
+  fetchApi: FetchConfigFunc
 }) => {
-  const api = fetchApi as FetchConfigFunc;
   // 复制配置加载状态
   const copyConfigLoading = ref(false);
   // 复制配置列表
@@ -88,10 +93,10 @@ export const useMcpBatchCopyConfig = ({
         };
 
         if (gatewayId) {
-          return api(gatewayId, params);
+          return (fetchApi as GatewayFetchConfigFunc)(gatewayId, params);
         }
         else {
-          return api(params);
+          return (fetchApi as MarketplaceFetchConfigFunc)(params);
         }
       });
 
@@ -104,10 +109,10 @@ export const useMcpBatchCopyConfig = ({
 
       for (const cg of successResults) {
         const { client_type: name, display_name, config = {} } = cg;
-        const configWithIndex: { [key: string]: any } = config;
+        const configWithIndex = config as Record<string, Record<string, unknown> | undefined>;
         const rootKey = Object.keys(configWithIndex)[0] || 'servers'; // 自动识别根节点
         const serverMap = configWithIndex[rootKey] || {};
-        const mergedServerConfig: Record<string, any> = {};
+        const mergedServerConfig: Record<string, unknown> = {};
 
         // 单选/多选逻辑处理
         if (row) {

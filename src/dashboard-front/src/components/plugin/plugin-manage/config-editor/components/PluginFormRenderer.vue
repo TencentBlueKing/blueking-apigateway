@@ -49,7 +49,7 @@ import {
   parsePluginConfig,
   serializePluginConfig,
 } from '../form-adapter';
-import type { IPluginDefinition, PluginFormHandle } from '../types';
+import type { IPluginDefinition, PluginConfigData, PluginFormHandle } from '../types';
 
 interface IProps {
   definition?: IPluginDefinition
@@ -62,7 +62,7 @@ const { definition = undefined, code, type, initialYaml = null } = defineProps<I
 
 const { t } = useI18n();
 
-const formData = ref<Record<string, any>>({});
+const formData = ref<PluginConfigData>({});
 const formVersion = ref(0);
 const initializationError = ref('');
 const whitelistYaml = ref('');

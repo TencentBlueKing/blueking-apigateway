@@ -163,6 +163,7 @@ import {
 import type { IObservabilityBasicForm } from '@/types/observability';
 import { getMcpAppPermissionAppCodes } from '@/services/source/gateway/mcp-server/permission';
 import { getServers } from '@/services/source/gateway/mcp-server/server';
+import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server';
 import QueryStatement from '@/views/mcp-server/components/QueryStatement.vue';
 
 interface IProps {
@@ -176,11 +177,11 @@ const searchParams = defineModel<IObservabilityBasicForm>('searchParams', {
   type: Object,
   default: () => ({}),
 });
-const includeQuery = defineModel('includeQuery', {
+const includeQuery = defineModel<string[]>('includeQuery', {
   type: Array,
   default: () => [],
 });
-const excludeQuery = defineModel('excludeQuery', {
+const excludeQuery = defineModel<string[]>('excludeQuery', {
   type: Array,
   default: () => [],
 });
@@ -203,8 +204,8 @@ const defaultPagination = ref({
 });
 const mcpServerPagination = ref(cloneDeep(defaultPagination.value));
 
-const mcpServerList = shallowRef<any[]>([]);
-const appCodeList = shallowRef<any[]>([]);
+const mcpServerList = shallowRef<IMCPServerListOutput[]>([]);
+const appCodeList = shallowRef<string[]>([]);
 
 const {
   dateValue,
@@ -224,12 +225,12 @@ const {
 // 获取检索项
 const searchConditions = computed(() => {
   const results: string[] = [];
-  includeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  includeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}=${tempArr[1]}`);
   });
-  excludeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  excludeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}!=${tempArr[1]}`);
   });
   return results;
@@ -253,7 +254,7 @@ const fetchMcpServerList = async () => {
     };
     const res = await getServers(apiGatewayId as number, filterSimpleEmpty(params));
     const { results = [], count = 0 } = res ?? {};
-    mcpServerList.value = current === 1 ? results as any : [...mcpServerList.value, ...results as any];
+    mcpServerList.value = current === 1 ? results : [...mcpServerList.value, ...results];
     mcpServerPagination.value = {
       ...mcpServerPagination.value,
       count,
@@ -281,7 +282,7 @@ const fetchMcpAppCodeList = async () => {
   }
 };
 
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 

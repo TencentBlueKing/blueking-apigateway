@@ -37,7 +37,7 @@ export function useTableSortChange() {
     sortData,
     allowSortField,
   }: {
-    orderBy: SortInfo
+    orderBy?: SortInfo
     filterData: Ref<Partial<FilterValue>>
     sortData: Ref<Partial<TableSort>>
     allowSortField: ShallowRef<string[]>

@@ -67,8 +67,12 @@ export function getColorHue(rgb: string, degree: number) {
     };
   }
 
-  // expects an object and returns a string
-  function hslToRGB(hsl: any) {
+  // 接收 HSL 颜色对象并返回十六进制 RGB 字符串
+  function hslToRGB(hsl: {
+    h: number
+    s: number
+    l: number
+  }) {
     const { h } = hsl;
     const { s } = hsl;
     const { l } = hsl;

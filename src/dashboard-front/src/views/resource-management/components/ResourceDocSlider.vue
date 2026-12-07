@@ -110,7 +110,7 @@
                 <p class="pb-15px">
                   <span
                     class="ag-tag"
-                    :class="resource.method.toLowerCase()"
+                    :class="resource.method?.toLowerCase() ?? ''"
                   >{{ resource.method }}</span>
                   {{ resource.path }}
                 </p>
@@ -201,6 +201,7 @@ import {
   updateResourceDoc,
 } from '@/services/source/gateway/resource-doc';
 import { getResourceDocPreview } from '@/services/source/gateway/resource';
+import type { IResourceImportDocPreviewInputSLZ } from '@/services/types/gateway/resource.ts';
 import { getAICompletion } from '@/services/source/gateway/ai';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import {
@@ -215,20 +216,32 @@ import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { highlightCode } from '@/utils/highlight';
 import { useFeatureFlag } from '@/stores';
 
-type IDocItem = IExtractApiReturn<typeof getResourceDocs>[number];
+type IDocItem = Omit<IExtractApiReturn<typeof getResourceDocs>[number], 'id'> & {
+  id: number | null
+};
+
+interface IMarkdownEditorInstance {
+  s_fullScreen?: boolean
+}
+
+interface IResourceDocBackend {
+  name?: string
+  config?: object | null
+}
+
+interface IResourceDocTarget {
+  id?: number | null
+  name?: string
+  method?: string
+  path?: string
+  backend?: IResourceDocBackend
+  doc?: unknown
+  _localId?: unknown
+  _unchecked?: unknown
+}
 
 interface IProps {
-  resource?: {
-    id: number
-    name: string
-    method: string
-    path: string
-    backend?: any
-    doc?: any
-    _localId?: any
-    _unchecked?: any
-    [key: string]: any
-  }
+  resource?: IResourceDocTarget
   showFooter?: boolean
   showCreateBtn?: boolean
   isPreview?: boolean
@@ -241,7 +254,7 @@ const isShow = defineModel<boolean>({
 });
 
 const {
-  resource = {} as IProps['resource'] & Record<string, any>,
+  resource = {} as IResourceDocTarget,
   showFooter = true,
   showCreateBtn = true,
   isPreview = false,
@@ -274,9 +287,9 @@ const isEdited = ref(false); // 是否是编辑
 const language = ref<'zh' | 'en'>('zh');
 const isSaving = ref(false);
 const isLoading = ref(true);
-const docId = ref<any>('');
-const markdownRef = useTemplateRef('markdownRef');
-const toolbars = ref<any>({
+const docId = ref<number | string>('');
+const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
+const toolbars = ref<Record<string, boolean>>({
   bold: true,
   italic: true,
   header: true,
@@ -314,12 +327,12 @@ const toolbars = ref<any>({
 const isTranslating = ref(false);
 
 const hasDoc = computed(() => {
-  const cnDoc = docData.value.find((e: any) => e.language === 'zh')?.id;
-  const enDoc = docData.value.find((e: any) => e.language === 'en')?.id;
+  const cnDoc = docData.value.find(e => e.language === 'zh')?.id;
+  const enDoc = docData.value.find(e => e.language === 'en')?.id;
   return cnDoc || enDoc;
 });
 
-const hasDocByLanguage = (lang: string) => !!docData.value.find((e: any) => e.language === lang)?.id;
+const hasDocByLanguage = (lang: string) => !!docData.value.find(e => e.language === lang)?.id;
 
 // 渲染highlight的markdown
 const renderHljsMd = (content: string) => {
@@ -340,7 +353,7 @@ const handleEditMarkdown = (type: string) => {
   isUpdate.value = type === 'edit'; // 是否是更新
   emit('on-update', 'update', isUpdate.value);
   const docDataItem = cloneDeep(docData.value)
-    .find((e: any) => e.language === language.value);
+    .find(e => e.language === language.value);
   markdownDoc.value = docDataItem!.content ?? '';
 };
 
@@ -353,28 +366,28 @@ const handleFullscreen = (full: boolean) => {
 const initData = async () => {
   isLoading.value = true;
   if (!isPreview) {
-    docData.value = await getResourceDocs(gatewayId.value, resource.id);
+    docData.value = await getResourceDocs(gatewayId.value, resource.id ?? 0);
   }
   else {
     // 预览资源文档会走到这里
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { backend, doc, _localId, _unchecked, ...restOfCurResource } = resource;
 
-    const params = {
+    const params: IResourceImportDocPreviewInputSLZ = {
       review_resource: {
         ...restOfCurResource,
-        backend_name: backend.name,
-        backend_config: { ...backend.config },
+        backend_name: backend?.name,
+        backend_config: { ...backend?.config },
       },
       doc_language: previewLang ?? language.value,
     };
 
-    const res = await getResourceDocPreview(gatewayId.value, params as any);
+    const res = await getResourceDocPreview(gatewayId.value, params);
 
     docData.value.push({
-      id: null as any,
+      id: null,
       language: previewLang ?? language.value,
-      content: (res as any).doc,
+      content: res.doc,
     });
   }
   // 根据语言找到是否有文档内容
@@ -395,7 +408,7 @@ const handleTranslateClick = async () => {
 
   const targetDocId = docData.value.find(item => item.language === targetLanguage)?.id;
   const requestGatewayId = gatewayId.value;
-  const resourceId = resource.id;
+  const resourceId = resource.id ?? 0;
   const translate = async () => {
     if (isTranslating.value) {
       return;
@@ -478,11 +491,11 @@ const handleSaveMarkdown = async () => {
     isSaving.value = true;
     if (docId.value) {
       // 更新
-      await updateResourceDoc(gatewayId.value, resource.id, data, docId.value);
+      await updateResourceDoc(gatewayId.value, resource.id ?? 0, data, Number(docId.value));
     }
     else {
       // 新增
-      await createResourceDoc(gatewayId.value, resource.id, data);
+      await createResourceDoc(gatewayId.value, resource.id ?? 0, data);
     }
     isEdited.value = false;
     Message({
@@ -505,7 +518,7 @@ const handleCancelMarkdown = () => {
 
 // 删除文档
 const handleDeleteMarkdown = async () => {
-  await deleteResourceDoc(gatewayId.value, resource.id, docId.value);
+  await deleteResourceDoc(gatewayId.value, resource.id ?? 0, Number(docId.value));
   Message({
     message: t('删除成功'),
     theme: 'success',
@@ -526,11 +539,11 @@ const handleSelectLanguage = (payload: 'zh' | 'en') => {
 const handleDocDataWithLanguage = () => {
   if (!isPreview) {
     const docDataItem = cloneDeep(docData.value)
-      .find((e: any) => e.language === language.value);
-    docId.value = docDataItem!.id;
-    isEmpty.value = !docDataItem!.id;
-    markdownDoc.value = docDataItem!.content ?? '';
-    renderHljsMd(docDataItem!.content ?? '');
+      .find(e => e.language === language.value);
+    docId.value = docDataItem?.id ?? '';
+    isEmpty.value = !docDataItem?.id;
+    markdownDoc.value = docDataItem?.content ?? '';
+    renderHljsMd(docDataItem?.content ?? '');
     nextTick(() => {
       const markdownDom = document.getElementById('resource-doc-markdown');
       if (markdownDom) {
@@ -552,14 +565,12 @@ const handleDocDataWithLanguage = () => {
         });
 
         setTimeout(() => {
-          const copyBtnEls = Array.from(document.getElementsByClassName('ag-copy-btn'));
+          const copyBtnEls = Array.from(document.getElementsByClassName('ag-copy-btn')) as HTMLElement[];
 
-          const handleCopy = function (this: any) {
-            copy(this.dataset?.copy);
-          };
-
-          copyBtnEls.forEach((dom: any) => {
-            dom.onclick = handleCopy;
+          copyBtnEls.forEach((dom) => {
+            dom.onclick = () => {
+              copy(dom.dataset?.copy ?? '');
+            };
           });
         }, 500);
       }
@@ -567,7 +578,7 @@ const handleDocDataWithLanguage = () => {
   }
   else {
     // 预览资源文档会走到这里
-    const doc = docData.value.find((d: any) => d.language === language.value);
+    const doc = docData.value.find(d => d.language === language.value);
     const content = doc?.content ?? '';
     markdownDoc.value = content;
     renderHljsMd(content);
@@ -576,8 +587,8 @@ const handleDocDataWithLanguage = () => {
 
 const escHandler = (e: KeyboardEvent) => {
   if (e.code === 'Escape') {
-    if ((markdownRef.value as any)?.s_fullScreen) {
-      (markdownRef.value as any).s_fullScreen = false;
+    if (markdownRef.value?.s_fullScreen) {
+      markdownRef.value.s_fullScreen = false;
     }
   }
 };

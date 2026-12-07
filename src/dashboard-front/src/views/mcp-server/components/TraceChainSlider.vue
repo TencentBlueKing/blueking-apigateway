@@ -71,7 +71,7 @@ import { t } from '@/locales';
 import { copy } from '@/utils';
 import { useTrace } from '@/stores';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
-import type { IGatewayLog, ITraceDetail } from '@/types/observability';
+import type { ITraceDetail } from '@/types/observability';
 import { DEFAULT_TRACE_DATA } from '@/constants/trace';
 import McpTraceChain from '@/components/mcp/mcp-trace-chain/Index.vue';
 
@@ -90,7 +90,7 @@ const traceData = ref<ITraceDetail>(DEFAULT_TRACE_DATA as ITraceDetail);
 const detailLoading = computed(() => traceStore.traceLoading);
 
 // 并行请求处理
-const getParallelRequestResult = (item: PromiseSettledResult<any>) => {
+const getParallelRequestResult = <T>(item: PromiseSettledResult<T>): Partial<T> => {
   return item.status === 'fulfilled' ? item.value : {};
 };
 
@@ -98,27 +98,27 @@ const getTraceChainDetail = async () => {
   traceStore.setTraceLoading(true);
 
   try {
-    const promiseList = [
+    const [logRes, chainRes] = await Promise.allSettled([
       getMcpLogDetail(apiGatewayId as number, requestId),
       getMcpLogChain(apiGatewayId as number, requestId),
-    ];
-    const results = await Promise.allSettled(promiseList);
+    ]);
 
-    const [logInfo, traceChain] = results.map(getParallelRequestResult);
+    const logInfo = getParallelRequestResult(logRes);
+    const traceChain = getParallelRequestResult(chainRes);
 
     const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
 
     const logList = [
-      ...(logInfo.results ?? []).filter((logs: IGatewayLog) => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
+      ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
-    ].filter(Boolean);
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     traceData.value = {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
       logList,
-    };
+    } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);
   }

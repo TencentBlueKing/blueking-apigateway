@@ -97,9 +97,9 @@
                       :maxlength="20"
                       size="small"
                       :placeholder="t('请输入名称，enter保存')"
-                      @click="(e: any) => stopEvent(e)"
-                      @change="(v: string, e: any) => handlePresupposeChange(option, v, e)"
-                      @blur="(e: any) => stopEvent(e)"
+                      @click="stopEvent"
+                      @change="(v: string, e: Event) => handlePresupposeChange(option, v, e)"
+                      @blur="stopEvent"
                       @enter="() => updateOption(option)"
                     />
                   </div>
@@ -194,33 +194,40 @@
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { Message } from 'bkui-vue';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import EditTable from '@/views/online-debugging/components/EditTable.vue';
 import { loadPresetHeaders, savePresetHeaders } from '@/views/online-debugging/preset-headers';
+import type {
+  IEditTableRow,
+  IPayloadRowInput,
+  IPresetHeaderGroup,
+  IPresetHeaderOption,
+} from '@/views/online-debugging/types';
 
-interface IProps { headersPayload?: any[] }
+interface IProps { headersPayload?: IPayloadRowInput[] }
 
 const { headersPayload = [] } = defineProps<IProps>();
 
-const emit = defineEmits<{ change: [data: any ] }>();
+const emit = defineEmits<{ change: [data: IEditTableRow[]] }>();
 
 const { t } = useI18n();
 
 const activeIndex = ref<number[]>([1]);
 const editTableRef = useTemplateRef('editTableRef');
 const formRef = useTemplateRef('formRef');
-const propsHeaders = ref<any[]>([]);
-const newHeaders = ref<any[]>([]);
+const propsHeaders = ref<IPayloadRowInput[]>([]);
+const newHeaders = ref<IEditTableRow[]>([]);
 const presuppose = ref('');
 const hoverIndex = ref<number | null>();
 const isIconClick = ref<boolean>(false); // 是否点击了icon
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
-const editInputRef = ref(null);
-const localHeaders = ref<any[]>(loadPresetHeaders());
+const editInputRef = ref<IBkInputInstance[] | null>(null);
+const localHeaders = ref<IPresetHeaderGroup[]>(loadPresetHeaders());
 const dialogData = reactive({
   isShow: false,
   loading: false,
   name: '',
-  table: [] as any[],
+  table: [] as IEditTableRow[],
   columns: [
     {
       field: 'name',
@@ -231,7 +238,7 @@ const dialogData = reactive({
       label: t('参数值'),
     },
   ],
-}); ;
+});
 const rules = {
   name: [{
     required: true,
@@ -239,12 +246,12 @@ const rules = {
     trigger: 'blur',
   }],
 };
-const localHeadersNames = ref<any[]>([]);
+const localHeadersNames = ref<IPresetHeaderOption[]>([]);
 
 watch(
   () => localHeaders.value,
-  (v: any) => {
-    localHeadersNames.value = v?.map((item: any) => ({
+  (v) => {
+    localHeadersNames.value = v?.map(item => ({
       name: item.name,
       value: item.id,
       isEdited: false,
@@ -262,7 +269,7 @@ const stopEvent = (event: Event) => {
 };
 
 const setPresuppose = () => {
-  dialogData.table = newHeaders.value.map((item: any) => ({ ...item }));
+  dialogData.table = newHeaders.value.map(item => ({ ...item }));
   dialogData.isShow = true;
 };
 
@@ -272,10 +279,10 @@ const handleConfirm = async () => {
 
     if (!newHeaders.value?.length) return;
 
-    const current = [{
+    const current: IPresetHeaderGroup[] = [{
       name: dialogData.name,
       id: String(+new Date()),
-      list: newHeaders.value.map((item: any) => ({ ...item })),
+      list: newHeaders.value.map(item => ({ ...item })),
     }];
     localHeaders.value = [...localHeaders.value, ...current];
     savePresetHeaders(localHeaders.value);
@@ -316,29 +323,29 @@ const handleClosed = () => {
   }, 500);
 };
 
-const handlePresupposeChange = async (option: any, value: string, event: Event) => {
+const handlePresupposeChange = async (option: IPresetHeaderOption, value: string, event: Event) => {
   stopEvent(event);
   if (!value) return;
   option.name = value;
   await updateOption(option);
 };
 
-const handleEditOptionItem = (option: any) => {
-  localHeadersNames.value.forEach((item: any) => {
+const handleEditOptionItem = (option: IPresetHeaderOption) => {
+  localHeadersNames.value.forEach((item) => {
     item.isEdited = false;
   });
   option.isEdited = true;
   setTimeout(() => {
-    (editInputRef.value as any)?.[0]?.focus();
+    editInputRef.value?.[0]?.focus?.();
   }, 500);
 };
 
 // 删除
-const handleDeleteOptionItemConfirm = async (option: any) => {
+const handleDeleteOptionItemConfirm = async (option: IPresetHeaderOption) => {
   try {
     const { value } = option;
 
-    localHeaders.value = localHeaders.value.filter((item: any) => item.id !== value);
+    localHeaders.value = localHeaders.value.filter(item => item.id !== value);
     savePresetHeaders(localHeaders.value);
 
     if (presuppose.value === value) {
@@ -357,7 +364,7 @@ const handleDeleteOptionItemConfirm = async (option: any) => {
 
 const isUpdatingOption = ref(false);
 // 更新
-const updateOption = async (option: any) => {
+const updateOption = async (option: IPresetHeaderOption) => {
   await new Promise(resolve => setTimeout(resolve, 100));
   if (isUpdatingOption.value) {
     return;
@@ -368,7 +375,7 @@ const updateOption = async (option: any) => {
     if (name.trim()) {
       isUpdatingOption.value = true;
 
-      const found = localHeaders.value.find((item: any) => item.id === value);
+      const found = localHeaders.value.find(item => item.id === value);
       if (found) {
         found.name = name;
       }
@@ -379,7 +386,7 @@ const updateOption = async (option: any) => {
         theme: 'success',
       });
 
-      localHeadersNames.value.forEach((item: any) => {
+      localHeadersNames.value.forEach((item) => {
         item.isEdited = false;
       });
     }
@@ -396,15 +403,15 @@ const updateOption = async (option: any) => {
 
 // select 失焦时，移除所有 input 的编辑态
 const handleBlur = () => {
-  localHeadersNames.value.forEach((item: any) => {
+  localHeadersNames.value.forEach((item) => {
     item.isEdited = false;
   });
 };
 
 const handleHeadersChange = () => {
-  const found = localHeaders.value.find((item: any) => item.id === presuppose.value);
+  const found = localHeaders.value.find(item => item.id === presuppose.value);
   if (found) {
-    propsHeaders.value = found.list.map((item: any) => ({ ...item }));
+    propsHeaders.value = found.list.map(item => ({ ...item }));
   }
 };
 
@@ -416,14 +423,14 @@ const getData = () => {
   return editTableRef.value?.getTableData();
 };
 
-const handleChange = (list: any) => {
+const handleChange = (list: IEditTableRow[]) => {
   newHeaders.value = list;
   emit('change', list);
 };
 
 watch(
   () => headersPayload,
-  (value: any) => {
+  (value) => {
     propsHeaders.value = value;
     presuppose.value = '';
   },

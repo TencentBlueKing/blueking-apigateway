@@ -313,7 +313,7 @@
 
                           <HealthChecks
                             v-if="featureFlagStore.flags.ENABLE_HEALTH_CHECK"
-                            :ref="(el: any) => setHealthChecksRef(el as InstanceType<typeof HealthChecks>, backend)"
+                            :ref="(el) => setHealthChecksRef(el, backend)"
                             :disabled="backend.config.hosts.length < 2"
                             :checks="backend.config.checks"
                           />
@@ -386,7 +386,7 @@
                         <template #content>
                           <div class="ai-backend-content">
                             <AIBackendInstancesForm
-                              :ref="(el: any) => setAIBackendFormRef(el, index)"
+                              :ref="(el) => setAIBackendFormRef(el, index)"
                               v-model="backend.config"
                               :apigw-id="gatewayId"
                               :backend-id="backend.id"
@@ -920,6 +920,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import {
   createStage,
   getStageBackends,
@@ -1138,8 +1139,8 @@ const title = computed(() => {
 
 // 访问地址
 const stageAddress = computed(() => {
-  const keys: any = {
-    api_name: gatewayStore.currentGateway!.name,
+  const keys: Record<string, string> = {
+    api_name: gatewayStore.currentGateway?.name ?? '',
     stage_name: curStageData.value.name,
     resource_path: '',
   };
@@ -1189,14 +1190,14 @@ const setBackendConfigRef = (el: InstanceType<typeof Form>) => {
   }
 };
 
-const setAIBackendFormRef = (el: IAIBackendConfigFormMethod, index: number) => {
+const setAIBackendFormRef = (el: Element | ComponentPublicInstance | null, index: number) => {
   if (el) {
-    aiBackendFormRefs.value[index] = el;
+    aiBackendFormRefs.value[index] = el as unknown as IAIBackendConfigFormMethod;
   }
 };
-const setHealthChecksRef = (el: InstanceType<typeof HealthChecks>, backend: { id: number }) => {
+const setHealthChecksRef = (el: Element | ComponentPublicInstance | null, backend: { id: number }) => {
   if (el && backend.id) {
-    healthCheckRefMap[backend.id] = el;
+    healthCheckRefMap[backend.id] = el as unknown as InstanceType<typeof HealthChecks>;
   }
 };
 
@@ -1363,9 +1364,12 @@ const handleHashOnChange = (value: string, stageId: number) => {
   }
 };
 
-const handleHashOnKeyChange = (config: any) => {
+const handleHashOnKeyChange = (config: {
+  id: number
+  config?: { key?: string }
+}) => {
   const stage = curStageData.value.backends.find((item: IStandardStageBackend) => item.id === config.id);
-  if (stage) {
+  if (stage && config.config) {
     stage.config.key = config.config.key;
   }
 };
@@ -1515,9 +1519,9 @@ const handleDeleteServiceAddress = (name: string, index: number) => {
 };
 
 // 获取按钮底部距离
-const getDistanceToBottom = (element: any) => {
+const getDistanceToBottom = (element: Element | null) => {
   const rect = element?.getBoundingClientRect();
-  return Math.max(0, window?.innerHeight - rect?.bottom);
+  return Math.max(0, window?.innerHeight - (rect?.bottom ?? 0));
 };
 
 // 元素滚动判断元素是否吸顶

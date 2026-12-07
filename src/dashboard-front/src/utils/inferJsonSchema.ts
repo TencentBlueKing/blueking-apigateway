@@ -27,7 +27,13 @@
  */
 import { isEqual, keys, xor } from 'lodash-es';
 
-export type IInferredSchema = Record<string, any>;
+export interface IInferredSchema {
+  type?: ValueType
+  format?: string
+  properties?: Record<string, IInferredSchema>
+  items?: IInferredSchema
+  [key: string]: unknown
+}
 
 export interface IInferJsonSchemaOptions {
   // 是否根据字符串内容识别 format，默认开启
@@ -122,7 +128,10 @@ const mergeSchemas = (schema1: IInferredSchema | null, schema2: IInferredSchema)
   const merged: IInferredSchema = {};
   for (const key of keys1) {
     if (getValueType(schema1[key]) === 'object') {
-      const child = mergeSchemas(schema1[key], schema2[key] ?? {});
+      const child = mergeSchemas(
+        schema1[key] as IInferredSchema,
+        (schema2[key] as IInferredSchema | undefined) ?? {},
+      );
       if (!child) {
         if (schema1.type === 'object' || schema2.type === 'object') {
           return { type: 'object' };

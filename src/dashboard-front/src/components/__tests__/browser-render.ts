@@ -59,21 +59,29 @@ const BKUI_COMPONENTS = {
   BkTag: Tag,
 };
 
+export interface IRenderWithAppOptions extends Record<string, unknown> {
+  global?: {
+    plugins?: Plugin[]
+    components?: Record<string, Component>
+    [key: string]: unknown
+  }
+}
+
 /**
  * 在真实 Chromium 环境中挂载业务/基础组件，
  * 装配 Pinia、按需 bkui-vue 组件、i18n、XSS 过滤与全局基础组件。
  */
 export async function renderWithApp<T extends Component>(
   component: T,
-  options: Record<string, any> = {},
+  options: IRenderWithAppOptions = {},
 ) {
   const pinia = createPinia();
   setActivePinia(pinia);
 
-  const extraPlugins = (options.global?.plugins ?? []) as Plugin[];
+  const extraPlugins = options.global?.plugins ?? [];
   const extraComponents = options.global?.components ?? {};
 
-  const screen = await render(component as any, {
+  const screen = await render(component as Parameters<typeof render>[0], {
     ...options,
     global: {
       ...options.global,

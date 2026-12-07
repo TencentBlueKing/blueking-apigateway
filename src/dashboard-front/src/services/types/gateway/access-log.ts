@@ -6,20 +6,20 @@ export interface IGatewaysLogsListQuery {
   /** 最近 N 秒（按服务器时间）；与 time_start/time_end 同时传时以起止为准 */
   time_range?: number
   /** 开始时间（Unix 秒）；须与 time_end 成对，查询为闭区间，后端不校验先后 */
-  time_start?: number
+  time_start?: number | ''
   /** 结束时间（Unix 秒） */
-  time_end?: number
+  time_end?: number | ''
   stage_id?: number
-  resource_id?: string
+  resource_id?: number | string | null
   backend_name?: string
 }
 
 /** /gateways/{gateway_id}/logs/timechart/ [GET] */
 export interface IGatewaysLogsTimechartReadQuery {
   /** 环境 ID */
-  stage_id: number
+  stage_id?: number
   /** 资源 ID */
-  resource_id?: number | null
+  resource_id?: number | string | null
   /** 后端服务名称 */
   backend_name?: string
   /** 查询条件 */
@@ -31,19 +31,21 @@ export interface IGatewaysLogsTimechartReadQuery {
   /** 最近 N 秒（按服务器时间）；与 time_start/time_end 同时传时以起止为准 */
   time_range?: number
   /** 起始时间（Unix 秒）；须与 time_end 成对，查询为闭区间，后端不校验先后 */
-  time_start?: number
+  time_start?: number | ''
   /** 结束时间（Unix 秒） */
-  time_end?: number
+  time_end?: number | ''
   /** 偏移量 */
   offset?: number
   /** 限制条数 */
   limit?: number
+  /** 是否不分页 */
+  no_page?: boolean
 }
 
 /** /gateways/{gateway_id}/logs/export/ [GET] */
 export interface IGatewaysLogsExportListQuery {
   /** 环境 ID */
-  stage_id: number
+  stage_id?: number
   /** 资源 ID */
   resource_id?: number | string | null
   /** 后端服务名称 */

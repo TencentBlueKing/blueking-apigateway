@@ -371,7 +371,13 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import { type ECharts, createChart } from '@/utils/echarts';
+import {
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  type IDataZoomEvent,
+  createChart,
+} from '@/utils/echarts';
 import {
   merge,
   trim,
@@ -414,11 +420,17 @@ import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AiChatSlider from '@/components/ai/ai-chat-slider/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import AgTable, {
+  type BkUiSettings,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type TableRow,
 } from '@/components/base/ag-table';
-import type { IRequestLogOutput } from '@/services/types/gateway/access-log';
+import type {
+  IGatewaysLogsListQuery,
+  IRequestLogOutput,
+  ITimeChartOutput,
+} from '@/services/types/gateway/access-log';
 import type {
   ICountAndResults,
   IExtractApiReturn,
@@ -433,11 +445,12 @@ interface IAccessLogRow extends IRequestLogOutput {
   bk_username?: string | null
   response_size?: number | null
   llm_summary?: Record<string, unknown> | null
-  [key: string]: any
+  [key: string]: unknown
 }
 
 type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
 const { getChartIntervalOption } = useChartIntervalOption();
@@ -445,7 +458,7 @@ const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 
 // 从localStorage 提取搜索历史
-const queryHistory = useStorage('access-log-query-history', []);
+const queryHistory = useStorage<string[]>('access-log-query-history', []);
 
 const activeIndex = ref<number[]>([1, 2, 3]);
 const keyword = ref('');
@@ -458,8 +471,8 @@ const isDataLoading = ref(false);
 const isShareLoading = ref(false);
 const isDownloadLoading = ref(false);
 const dateKey = ref('dateKey');
-const resourceList = ref<any>([]);
-const backend_id = ref('');
+const resourceList = ref<IResourceItem[]>([]);
+const backend_id = ref<number | string>('');
 const searchParams = ref<ISearchParamsInterface>({
   stage_id: 0,
   resource_id: '',
@@ -586,12 +599,12 @@ const settings = shallowRef({
       field: 'response_desc',
     },
   ],
-}) as any;
+} as unknown as BkUiSettings);
 
 const includeObj = ref<string[]>([]);
 const excludeObj = ref<string[]>([]);
 
-const chartData: Record<string, any> = ref({});
+const chartData = ref<Partial<ITimeChartOutput>>({});
 const stageList = ref<IStageItem[]>([]);
 const backendList = ref<IBackendItem[]>([]);
 const standardBackendList = computed(() => backendList.value.filter(item => item?.kind === 'standard'));
@@ -631,21 +644,21 @@ const searchConditions = computed(() => {
 });
 
 const isShowChart = computed(() => {
-  return chartData.value?.series?.length > 0;
+  return (chartData.value?.series?.length ?? 0) > 0;
 });
 
-const formatterValue = (params: Record<string, any>) => {
-  return `${params.value.toLocaleString()}次`;
+const formatterValue = (params: CallbackDataParams) => {
+  return `${Number(params.value ?? 0).toLocaleString()}次`;
 };
 
-const formatValue = (value: any, field: string) => {
+const formatValue = (value: unknown, field: string): string => {
   if (value && ['timestamp'].includes(field)) {
-    return dayjs.unix(value).format('YYYY-MM-DD HH:mm:ss ZZ');
+    return dayjs.unix(Number(value)).format('YYYY-MM-DD HH:mm:ss ZZ');
   }
   if (field === 'llm_summary') {
     return JSON.stringify(value, null, 2);
   }
-  return value || '--';
+  return value ? String(value) : '--';
 };
 
 /**
@@ -654,17 +667,17 @@ const formatValue = (value: any, field: string) => {
  */
 const setSearchTimeRange = () => applySelectedRange();
 
-const handlePanelChange = ({ name }: any) => {
+const handlePanelChange = ({ name }: { name: number | string }) => {
   if (name === 2) {
     chartResize();
   }
 };
 
-const renderChart = (data: Record<string, any>) => {
-  const { series, timeline } = data;
-  chartTimeline.value = timeline ?? [];
+const renderChart = (data: Partial<ITimeChartOutput>) => {
+  const { series = [], timeline = [] } = data;
+  chartTimeline.value = timeline;
   const xAxisData = timeline.map((time: number) => dayjs.unix(time).format('YYYY-MM-DD\nHH:mm:ss'));
-  const options = {
+  const options: EChartsOption = {
     grid: {
       left: 20,
       right: 20,
@@ -707,8 +720,9 @@ const renderChart = (data: Record<string, any>) => {
       },
       padding: [6, 10],
       extraCssText: 'box-shadow: 0 0 12px 4px #31323826;',
-      formatter(params: any) {
-        return `${params.name}<br />${t('请求数')}: ${formatterValue(params)}`;
+      formatter(params: CallbackDataParams | CallbackDataParams[]) {
+        const item = Array.isArray(params) ? params[0] : params;
+        return `${item.name}<br />${t('请求数')}: ${formatterValue(item)}`;
       },
     },
     toolbox: {
@@ -934,7 +948,10 @@ const getBackendServices = async () => {
 };
 
 const getPayload = () => {
-  const params: any = {
+  const params: ISearchParamsInterface & {
+    no_page?: boolean
+    [key: string]: unknown
+  } = {
     ...searchParams.value,
     query: keyword.value,
   };
@@ -959,10 +976,10 @@ const getList = () => {
   tableRef.value?.fetchData(params, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IAccessLogRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAccessLogRow>> => {
   // setSearchTimeRange();
   const { path } = getPayload();
-  const results = await getAccessLogList(apigwId.value, params, path);
+  const results = await getAccessLogList(apigwId.value, params as IGatewaysLogsListQuery, path);
 
   expandedFields.value = results?.fields || [];
   pageCount.value = results?.count || 0;
@@ -975,7 +992,11 @@ const getApigwAccessLogChart = async () => {
   const { params, path } = getPayload();
   params.no_page = true;
 
-  const results = await getAccessLogTimechart(apigwId.value, params, path);
+  const results = await getAccessLogTimechart(
+    apigwId.value,
+    params,
+    path,
+  );
 
   chartData.value = results || {};
   renderChart(chartData.value);
@@ -1151,7 +1172,7 @@ const handleStageChange = () => {
 };
 
 const handleBackendChange = async () => {
-  searchParams.value.backend_name = backendList.value.find((item: any) => item.id === backend_id.value)?.name || '';
+  searchParams.value.backend_name = backendList.value.find(item => item.id === backend_id.value)?.name || '';
   searchParams.value.resource_id = '';
   await getResources();
   await getSearchData();
@@ -1162,8 +1183,8 @@ const handleSearch = (value: string) => {
   searchParams.value.query = keyword.value;
   // 若是非空字符串则写入搜索历史
   if (trim(value) !== '') {
-    (queryHistory.value as unknown as string[]).unshift(value);
-    queryHistory.value = uniq(queryHistory.value as unknown as string[]).slice(0, 10) as any;
+    queryHistory.value.unshift(value);
+    queryHistory.value = uniq(queryHistory.value).slice(0, 10);
   }
   getSearchData();
 };
@@ -1221,9 +1242,12 @@ const initChart = async () => {
   chartInstance.value = markRaw(createChart(chartContainer.value));
   window.addEventListener('resize', chartResize);
 
-  chartInstance.value?.on('datazoom', (event: any) => {
+  chartInstance.value?.on('datazoom', (event: unknown) => {
     // startValue/endValue 为所选柱子的下标
-    const { startValue, endValue } = event?.batch?.[0] ?? {};
+    const { startValue, endValue } = (event as IDataZoomEvent)?.batch?.[0] ?? {};
+    if (typeof startValue !== 'number' || typeof endValue !== 'number') {
+      return;
+    }
     const { time_start, time_end } = searchParams.value;
     const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
       ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
@@ -1243,7 +1267,7 @@ const initChart = async () => {
 };
 
 const handleAIChatClick = (row: IAccessLogRow) => {
-  const res: Record<string, any> = {};
+  const res: Record<string, unknown> = {};
   expandedFields.value.forEach(({ label, field }: {
     label: string
     field: string

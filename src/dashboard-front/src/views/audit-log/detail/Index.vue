@@ -116,7 +116,11 @@ const emit = defineEmits<{
 interface IProps {
   data: IAuditEventLogOutput
   showFooter?: boolean
-  titleConfig?: Record<string, any>
+  titleConfig?: {
+    title?: string
+    before?: string
+    after?: string
+  }
 }
 
 const { t } = useI18n();

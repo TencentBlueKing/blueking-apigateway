@@ -306,13 +306,13 @@ const handleImportResource = async () => {
   }
   try {
     importResult.value = 'loading';
-    const importResources = resourcesToImport.value.map((resource: any) => {
+    const importResources = resourcesToImport.value.map((resource) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { _unchecked, _localId, backend, ...resourceFields } = resource;
       return {
         ...resourceFields,
-        backend_config: backend.config ? { ...backend.config } : null,
-        backend_name: backend.name,
+        backend_config: backend?.config ? { ...backend.config } : null,
+        backend_name: backend?.name ?? '',
       };
     });
     await importResource(gatewayId, {

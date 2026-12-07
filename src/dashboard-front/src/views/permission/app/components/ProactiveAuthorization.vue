@@ -175,9 +175,10 @@
 </template>
 
 <script lang="ts" setup>
-import { Form, Input, Transfer } from 'bkui-vue';
+import { Form, Transfer } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import type { IFormMethod } from '@/types/common';
 import type { IAuthData, IResource } from '@/types/permission';
 import {
@@ -243,8 +244,8 @@ const MAX_EXPIRE_DAYS = Math.floor((NEVER_EXPIRES_AT - Date.now()) / DAY_MS) - 1
 const route = useRoute();
 
 const authFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('authFormRef');
-const appCodeRef = useTemplateRef<InstanceType<typeof Input>>('appCodeRef');
-const expireTypeRef = useTemplateRef<InstanceType<typeof Input>>('expireTypeRef');
+const appCodeRef = useTemplateRef<IBkInputInstance>('appCodeRef');
+const expireTypeRef = useTemplateRef<IBkInputInstance>('expireTypeRef');
 const dimensionRef = useTemplateRef<InstanceType<typeof Transfer>>('dimensionRef');
 const transferIsAllEl = ref<Element | null>(null);
 const transferInputEl = ref<HTMLInputElement | null>(null);
@@ -311,7 +312,7 @@ const rules = reactive({
 
 const authSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
+  set: (params: ISliderParams) => {
     emits(
       'update:sliderParams',
       params,
@@ -321,7 +322,7 @@ const authSliderConfig = computed({
 
 const curAuthData = computed({
   get: () => authData,
-  set: (params: any) => {
+  set: (params: IAuthData) => {
     emits(
       'update:authData',
       params,
@@ -374,14 +375,12 @@ const isValidExpireDays = (value: number | string | null | undefined) => {
 
 // 主动授权 不同选项，数据的更改
 const formatData = () => {
-  const params: IAuthData = cloneDeep(curAuthData.value);
-  if (params.expire_type.includes('permanent')) {
-    params.expire_days = null;
-  }
-  if (params.dimension.includes('api')) {
-    params.resource_ids = null as any;
-  }
-  return params;
+  const cloned = cloneDeep(curAuthData.value);
+  return {
+    ...cloned,
+    expire_days: cloned.expire_type.includes('permanent') ? null : cloned.expire_days,
+    resource_ids: cloned.dimension.includes('api') ? null : cloned.resource_ids,
+  };
 };
 
 const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
@@ -391,7 +390,7 @@ const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
   });
 };
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: IAuthData) => void) => {
   callback(cloneDeep(curAuthData.value));
 };
 
@@ -413,7 +412,7 @@ const handleResourceChange = (
         resourceTransferList.value = cloneDeep(resourceTransferListBack.value);
       }
       if (searchTargetList.value.length) {
-        curAuthData.value.resource_ids = searchTargetList.value.map((item: any) => item.id);
+        curAuthData.value.resource_ids = searchTargetList.value.map(item => item.id);
       }
       else {
         curAuthData.value.resource_ids = targetValueList;
@@ -434,11 +433,11 @@ function handleSetSearchAll() {
     // 获取所有li下transfer-source-item元素
     const sourceItems = sourceEl?.querySelectorAll('.transfer-source-item');
     if (sourceItems) {
-      const itemTexts = Array.from(sourceItems).map((item: any) => {
+      const itemTexts = Array.from(sourceItems).map((item) => {
         return item.textContent!.trim();
       });
-      searchTargetList.value = resourceTransferListBack.value.filter((item: any) =>
-        itemTexts.includes(item.name) || transferTargetList.value.map((target: any) => target.id).includes(item.id),
+      searchTargetList.value = resourceTransferListBack.value.filter(item =>
+        itemTexts.includes(item.name) || transferTargetList.value.map(target => target.id).includes(item.id),
       );
     }
     // 重置已选资源
@@ -453,14 +452,14 @@ function handleSetSearchAll() {
 
 const handleResetTransferData = () => {
   if (!curAuthData.value.resource_ids.length) {
-    searchTargetList.value.map((item: any) => item.id);
+    searchTargetList.value.map(item => item.id);
   }
-  const hasSelected = resourceTransferListBack.value.filter((item: any) =>
+  const hasSelected = resourceTransferListBack.value.filter(item =>
     curAuthData.value.resource_ids.includes(item.id),
   );
-  resourceTransferList.value = resourceTransferListBack.value.filter((item: any) =>
+  resourceTransferList.value = resourceTransferListBack.value.filter(item =>
     item.name.indexOf(dimensionRef.value!.selectSearchQuery) > -1
-    && !hasSelected.map((target: any) => target.id).includes(item.id),
+    && !hasSelected.map(target => target.id).includes(item.id),
   );
   setTimeout(
     () => {
@@ -504,12 +503,12 @@ const handleSave = async () => {
       resource_ids,
     } = curAuthData.value;
     if (!bk_app_code) {
-      (appCodeRef.value as any)?.focus();
+      appCodeRef.value?.focus?.();
       handleScrollView(appCodeRef?.value?.$el);
       return;
     }
     if (['custom'].includes(expire_type) && !isValidExpireDays(expire_days)) {
-      (expireTypeRef.value as any)?.focus();
+      expireTypeRef.value?.focus?.();
       handleScrollView(expireTypeRef?.value?.$el);
       return;
     }
@@ -523,8 +522,8 @@ const handleSave = async () => {
     ? authResourcePermission
     : authApiPermission;
   await fetchMethod(
-    route.params.id as any,
-    params as any,
+    Number(route.params.id),
+    params,
   );
   handleCancel();
   emits('confirm');

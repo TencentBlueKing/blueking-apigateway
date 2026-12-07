@@ -1,3 +1,5 @@
+import type { IGatewayEventTemplate, IPaasDeployInfo } from '@/types/programmable';
+
 /** /gateways/{gateway_id}/releases/programmable/deploy/histories/ [GET] */
 export interface IGatewaysReleasesProgrammableDeployHistoriesListQuery {
   /** Number of results to return per page. */
@@ -79,8 +81,8 @@ export interface IGetDeployEventsByHistoryIdOutput {
       [key: string]: string | null
     }
   }[]
-  events_template: any
-  paas_deploy_info: any
+  events_template: IGatewayEventTemplate[]
+  paas_deploy_info: IPaasDeployInfo
   data_plane: {
     description: string
     id: number
@@ -114,8 +116,8 @@ export interface IGetDeployEventsByDeployIdOutput {
       [key: string]: string | null
     }
   }[]
-  events_template: string
-  paas_deploy_info: string
+  events_template: IGatewayEventTemplate[]
+  paas_deploy_info: IPaasDeployInfo
   data_plane: {
     description: string
     id: number

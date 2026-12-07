@@ -18,61 +18,89 @@
 
 import dayjs from 'dayjs';
 
+export type ChartAxisName = 'xAxis' | 'yAxis';
+
+export interface IChartAxisIntervalOption {
+  interval?: number
+  max?: (value: {
+    max: number
+    min?: number
+  }) => number
+  axisLabel: {
+    formatter?: (value: string) => string
+  }
+}
+
+export interface IChartIntervalOption {
+  xAxis: IChartAxisIntervalOption
+  yAxis: IChartAxisIntervalOption
+  [key: string]: unknown
+}
+
 export function useChartIntervalOption() {
-  const getChartIntervalOption = (max: number, type: string, axis: string = 'yAxis') => {
-    const option: any = {
+  const getChartIntervalOption = (
+    max: number,
+    type: 'number' | 'time',
+    axis: ChartAxisName = 'yAxis',
+  ): IChartIntervalOption => {
+    const option: IChartIntervalOption = {
       yAxis: { axisLabel: {} },
       xAxis: { axisLabel: {} },
     };
     // 动态计算出max合适值和interval配置
     if (type === 'number') {
+      let interval: number;
       if (max >= 0 && max <= 10) {
-        option[axis].interval = 1;
+        interval = 1;
       }
       else if (max > 10 && max <= 20) {
-        option[axis].interval = 2;
+        interval = 2;
       }
       else if (max > 20 && max <= 50) {
-        option[axis].interval = 5;
+        interval = 5;
       }
       else if (max > 50 && max <= 100) {
-        option[axis].interval = 10;
+        interval = 10;
       }
       else if (max > 100 && max <= 1000) {
-        option[axis].interval = 100;
+        interval = 100;
       }
       else if (max > 1000 && max <= 5000) {
-        option[axis].interval = 500;
+        interval = 500;
       }
       else if (max > 5000 && max <= 10000) {
-        option[axis].interval = 1000;
+        interval = 1000;
       }
       else if (max > 10000 && max <= 20000) {
-        option[axis].interval = 2000;
+        interval = 2000;
       }
       else if (max > 20000 && max <= 50000) {
-        option[axis].interval = 5000;
+        interval = 5000;
       }
       else if (max > 50000 && max <= 100000) {
-        option[axis].interval = 10000;
+        interval = 10000;
       }
       else if (max > 100000 && max <= 500000) {
-        option[axis].interval = 20000;
+        interval = 20000;
       }
       else if (max > 500000 && max <= 1000000) {
-        option[axis].interval = 50000;
+        interval = 50000;
       }
       else if (max > 1000000 && max <= 5000000) {
-        option[axis].interval = 500000;
+        interval = 500000;
       }
       else if (max > 5000000 && max <= 10000000) {
-        option[axis].interval = 1000000;
+        interval = 1000000;
       }
       else {
-        option[axis].interval = 10000000;
+        interval = 10000000;
       }
-      option[axis].max = function (value: Record<string, any>) {
-        return value.max + (option[axis].interval - (value.max % option[axis].interval));
+      option[axis].interval = interval;
+      option[axis].max = function (value: {
+        max: number
+        min?: number
+      }) {
+        return value.max + (interval - (value.max % interval));
       };
     }
     // 根据时间值计算显示年/月/日/时间部分

@@ -78,7 +78,7 @@ const source = defineModel<string>('source', { default: '{}' });
 
 const { type } = defineProps<IProps>();
 
-const emit = defineEmits<{ confirm: [jsonObj: Record<string, any>] }>();
+const emit = defineEmits<{ confirm: [jsonObj: Record<string, unknown>] }>();
 
 interface IProps {
   type: string

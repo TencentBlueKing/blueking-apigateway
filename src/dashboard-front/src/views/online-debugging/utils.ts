@@ -22,13 +22,15 @@ import type { ITableColumn, TableRowData } from '@/components/base/ag-table';
  * kv 行数组 → 对象：跳过无 name 的行，同名行后者覆盖前者
  * （在线调试发送请求时组装 query/path/headers 参数共用）
  */
-export const kvRowsToObject = (
-  rows?: Array<{ name: string
-    value: any }> | null,
-): Record<string, any> => {
+export const kvRowsToObject = <T = string>(
+  rows?: Array<{
+    name: string
+    value: T
+  }> | null,
+): Record<string, T> => {
   if (!rows?.length) return {};
 
-  const obj: Record<string, any> = {};
+  const obj: Record<string, T> = {};
   rows.forEach((item) => {
     if (item.name) {
       obj[item.name] = item.value;
@@ -41,10 +43,12 @@ export const kvRowsToObject = (
  * 对象 → kv 行数组
  * （历史记录回填、请求/响应 header 表格展示共用）
  */
-export const objectToKvRows = <T = any>(
+export const objectToKvRows = <T = string>(
   obj?: Record<string, T> | null,
-): Array<{ name: string
-  value: T }> => {
+): Array<{
+  name: string
+  value: T
+}> => {
   return Object.keys(obj ?? {}).map(key => ({
     name: key,
     value: (obj as Record<string, T>)[key],

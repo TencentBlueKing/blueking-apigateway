@@ -109,6 +109,7 @@ export interface IDocsSchemaObject {
 }
 
 export interface IDocsOpenAPISchema {
+  version?: string
   none_schema?: boolean
   parameters?: {
     name: string

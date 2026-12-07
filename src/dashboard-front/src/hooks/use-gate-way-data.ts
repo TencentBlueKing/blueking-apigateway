@@ -17,8 +17,12 @@
  */
 // 获取网关列表的hooks, 多个地方用到
 import { getGatewayList } from '@/services/source/gateway/gateway';
+import type { IGatewayListOutput, IGatewaysListQuery } from '@/services/types/gateway/gateway';
 import type { IPagination } from '@/types/common';
-import type { IApiGateway } from '@/types/gateway';
+
+interface IGatewayListFilter extends IGatewaysListQuery {
+  kind?: string
+}
 
 // 初始化分页信息
 const initPagination: IPagination = {
@@ -27,25 +31,25 @@ const initPagination: IPagination = {
   count: 0,
 };
 const pagination = ref<IPagination>(initPagination);
-const dataList = ref<IApiGateway[]>([]);
+const dataList = ref<IGatewayListOutput[]>([]);
 const isLoading = ref(false);
 
 // 自定义hook，用于获取API列表
-export function useGatewaysList(filter: Ref) {
+export function useGatewaysList(filter: Ref<IGatewayListFilter>) {
   // 异步获取网关列表数据
   const getGatewaysListData = async () => {
     isLoading.value = true;
     try {
-      const params = {
+      const params: IGatewayListFilter = {
         limit: pagination.value.limit!,
         offset: pagination.value.limit! * pagination.value.offset!,
         ...filter.value,
       };
-      if (['all'].includes(params.kind)) {
+      if (params.kind && ['all'].includes(params.kind)) {
         params.kind = '';
       }
       const res = await getGatewayList(params);
-      dataList.value = res.results as any;
+      dataList.value = res.results;
       return dataList.value;
     }
     catch (error) {

@@ -99,9 +99,9 @@
                         </div>
                       </div>
                       <p
-                        v-bk-xss-html="hightlight(component.description) || t('暂无描述')"
+                        v-bk-xss-html="hightlight(component.description || '') || t('暂无描述')"
                         class="label"
-                        :title="component.description"
+                        :title="component.description || undefined"
                       />
                     </li>
                   </ul>
@@ -418,7 +418,7 @@
                   theme="primary"
                   :loading="isLoading"
                   :disabled="isLoading"
-                  @click="(e: any) => handleSend(e, curResource?.name)"
+                  @click="(e: MouseEvent) => handleSend(e, curResource?.name)"
                 >
                   {{ t('发送') }}
                 </BkButton>
@@ -538,11 +538,30 @@ import { kvRowsToObject, objectToKvRows } from '@/views/online-debugging/utils';
 import { useEnv, useGateway, useResourceDebugging } from '@/stores';
 import { getReleasedResourceSchema, getReleasedStageResources } from '@/services/source/gateway/release';
 import { createApiTest } from '@/services/source/gateway/api-test';
-import type { IAPITestAuthorization, IAPITestInputSLZ } from '@/services/types/gateway/api-test.ts';
+import type {
+  IAPITestAuthorization,
+  IAPITestInputSLZ,
+  IAPITestOutput,
+} from '@/services/types/gateway/api-test.ts';
+import type { IResourceListOutput } from '@/services/types/gateway/release.ts';
 import { getGatewayDetail } from '@/services/source/gateway/gateway';
 import { getStageList } from '@/services/source/gateway/stage';
+import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import type { IGatewayRetrieveOutput } from '@/services/types/gateway/gateway.ts';
+import type {
+  IDebugPayloadSchema,
+  IPayloadRowInput,
+  IRequestRecordRow,
+} from '@/views/online-debugging/types';
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+
+interface IResourceGroup {
+  labelId: number | string
+  labelName: string
+  resources: IResourceListOutput[]
+}
 
 interface IProps { gatewayId?: number }
 
@@ -559,14 +578,14 @@ const isLoading = ref(false);
 const keyword = ref('');
 const isSpread = ref<boolean>(true);
 const stage = ref<number>();
-const stageList = ref<any[]>([]);
-const resourceList = ref<any>([]);
-const activeName = ref<any>([]);
+const stageList = ref<IStageItem[]>([]);
+const resourceList = ref<IResourceListOutput[]>([]);
+const activeName = ref<string[]>([]);
 const testAppCode = ref(envStore.env.BK_DEFAULT_TEST_APP_CODE || 'bk_apigw_test');
-const curApigw = ref<IGatewayRetrieveOutput & {
+const curApigw = ref<Partial<IGatewayRetrieveOutput> & {
   statusBoolean?: boolean
   statusForFe?: boolean
-  maintainersForFe?: any[]
+  maintainersForFe?: string[]
   user_auth_type?: string
 }>({
   name: '',
@@ -578,10 +597,10 @@ const curApigw = ref<IGatewayRetrieveOutput & {
   user_auth_type: '',
   maintainers: [],
   maintainersForFe: [],
-} as any);
-const originResourceGroup = ref<any>({});
-const curComponentName = ref<any>('');
-const curResource = ref<any>({});
+});
+const originResourceGroup = ref<Record<string, IResourceGroup>>({});
+const curComponentName = ref<string>('');
+const curResource = ref<Partial<IResourceListOutput>>({});
 const defaultValue = {
   formData: {
     path: '',
@@ -595,20 +614,20 @@ const defaultValue = {
       bk_token: '',
     },
     params: {
-      path: {},
-      query: {},
+      path: {} as Record<string, string>,
+      query: {} as Record<string, string>,
     },
-    headers: {},
+    headers: {} as Record<string, string>,
     // 用户认证：use_cookies | ticket | access_token | personal_token
     userAuthType: 'use_cookies',
     userAuthValue: '',
   },
 };
-const formData = ref<any>({ ...defaultValue.formData });
+const formData = ref({ ...defaultValue.formData });
 const isShowDoc = ref(false);
 const requestPayloadRef = useTemplateRef('requestPayloadRef');
 const responseContentRef = useTemplateRef('responseContentRef');
-const payloadType = reactive<any>({
+const payloadType = reactive<Required<IDebugPayloadSchema>>({
   rawPayload: {},
   queryPayload: [],
   pathPayload: [],
@@ -620,23 +639,23 @@ const tab = ref('Params');
 const docContentRef = useTemplateRef('docContentRef');
 
 // 编辑应用认证
-const appAuthorization = reactive<any>({
+const appAuthorization = reactive({
   isEdit: false,
   appAuth: 'use_test_app',
   bk_app_code: '',
   bk_app_secret: '',
 });
 // 编辑用户认证
-const userAuth = reactive<any>({
+const userAuth = reactive({
   isEdit: false,
   userAuthType: 'use_cookies',
   ticketValue: '',
   accessToken: '',
   personalToken: '',
 });
-const response = ref<any>({});
+const response = ref<Partial<IAPITestOutput>>({});
 
-const resourceTabs = ref<any[]>([]);
+const resourceTabs = ref<IResourceListOutput[]>([]);
 const autoSelectFirstResource = ref(true);
 const dropdownList = ref([
   {
@@ -652,7 +671,7 @@ const dropdownList = ref([
     id: 'close_others',
   },
 ]);
-const selectedResourceId = ref('');
+const selectedResourceId = ref<number | string>('');
 const tabContainerRef = useTemplateRef<HTMLElement>('tabContainerRef');
 const containerWidth = ref(0);
 const toolsWidth = ref(0);
@@ -759,7 +778,7 @@ const clearDebuggingCacheData = (names: string[]) => {
 const handleResourceClose = (type: string) => {
   switch (type) {
     case 'close_all':
-      clearDebuggingCacheData(resourceTabs.value.map((item: any) => item.name));
+      clearDebuggingCacheData(resourceTabs.value.map(item => item.name));
       resourceTabs.value = [];
       curResource.value = {};
       curComponentName.value = '';
@@ -769,7 +788,7 @@ const handleResourceClose = (type: string) => {
       break;
     case 'close_current':
       if (curResource.value?.id) {
-        const currentIndex = resourceTabs.value.findIndex((item: any) => item.id === curResource.value.id);
+        const currentIndex = resourceTabs.value.findIndex(item => item.id === curResource.value.id);
         if (currentIndex !== -1) {
           clearDebuggingCacheData([resourceTabs.value[currentIndex].name]);
           resourceTabs.value.splice(currentIndex, 1);
@@ -788,10 +807,10 @@ const handleResourceClose = (type: string) => {
       break;
     case 'close_others':
       if (curResource.value?.id) {
-        clearDebuggingCacheData
-        (resourceTabs.value.filter((item: any) => item.id !== curResource.value.id).map((item: any) => item.name),
+        clearDebuggingCacheData(
+          resourceTabs.value.filter(item => item.id !== curResource.value.id).map(item => item.name),
         );
-        resourceTabs.value = resourceTabs.value.filter((item: any) => item.id === curResource.value.id);
+        resourceTabs.value = resourceTabs.value.filter(item => item.id === curResource.value.id);
       }
       break;
   }
@@ -829,14 +848,14 @@ const isDefaultAppAuth = computed(() => formData.value.appAuth === 'use_test_app
 
 const getStageName = computed(() => {
   if (!stage.value) return '';
-  const target = stageList.value?.find((item: any) => item.id === stage.value);
+  const target = stageList.value?.find(item => item.id === stage.value);
   return target?.name;
 });
 
 const curGroup = computed(() => {
   for (const key of Object.keys(originResourceGroup.value)) {
     const cur = originResourceGroup.value[key];
-    const match = cur?.resources?.find((item: any) => {
+    const match = cur?.resources?.find((item) => {
       return item.name === curComponentName.value;
     });
     if (match) {
@@ -847,7 +866,7 @@ const curGroup = computed(() => {
 });
 
 const resourceGroup = computed(() => {
-  const group: any = {};
+  const group: Record<string, IResourceGroup> = {};
   let keys = Object.keys(originResourceGroup.value).sort();
 
   if (keys.includes(t('默认'))) {
@@ -855,14 +874,13 @@ const resourceGroup = computed(() => {
     keys = [t('默认'), ...list];
   }
   for (const key of keys) {
-    let resources: any = [];
-    const obj: any = {};
+    let resources: IResourceListOutput[] = [];
     const item = originResourceGroup.value[key];
     if (!keyword.value) {
       resources = item?.resources || [];
     }
     else {
-      item?.resources?.forEach((resource: any) => {
+      item?.resources?.forEach((resource) => {
         if ((resource.name || '').indexOf(keyword.value) > -1
           || (resource.description || '').indexOf(keyword.value) > -1) {
           resources.push(resource);
@@ -871,10 +889,11 @@ const resourceGroup = computed(() => {
     }
 
     if (resources.length) {
-      obj.labelId = item.labelId;
-      obj.labelName = item.labelName;
-      obj.resources = resources;
-      group[key] = obj;
+      group[key] = {
+        labelId: item.labelId,
+        labelName: item.labelName,
+        resources,
+      };
     }
   }
 
@@ -903,7 +922,7 @@ const resourceGroupLength = computed(() => {
 
 watch(
   () => keyword.value,
-  (val: any) => {
+  (val: string) => {
     const keys = Object.keys(resourceGroup.value);
     if (val) {
       activeName.value = keys;
@@ -912,15 +931,15 @@ watch(
       activeName.value = [curGroup.value?.labelName];
     }
     else {
-      activeName.value = [keys[0]];
+      activeName.value = keys[0] ? [keys[0]] : [];
     }
   },
 );
 
 watch(
   () => curResource.value,
-  (resource: any) => {
-    if (['POST', 'PUT'].includes(resource?.method)) {
+  (resource) => {
+    if (resource?.method && ['POST', 'PUT'].includes(resource.method)) {
       tab.value = 'Body';
     }
     else {
@@ -969,18 +988,18 @@ const getApigwReleaseResources = async () => {
       offset: 0,
     };
     const res = await getReleasedStageResources(apigwId.value, stage.value, query);
-    const group: any = {};
-    const defaultItem: any = {
+    const group: Record<string, IResourceGroup> = {};
+    const defaultItem: IResourceGroup = {
       labelId: 'default',
       labelName: t('默认'),
       resources: [],
     };
     resourceList.value = res;
     // 根据标签将资源分类
-    resourceList.value?.forEach((resource: any) => {
+    resourceList.value?.forEach((resource) => {
       const { labels } = resource;
       if (labels?.length) {
-        labels.forEach((label: any) => {
+        labels.forEach((label) => {
           if (typeof label === 'object') {
             if (group[label.id]) {
               group[label.id]?.resources.push(resource);
@@ -990,7 +1009,7 @@ const getApigwReleaseResources = async () => {
                 group[label.name]?.resources.push(resource);
               }
               else {
-                const obj = {
+                const obj: IResourceGroup = {
                   labelId: label.id,
                   labelName: label.name,
                   resources: [resource],
@@ -1004,7 +1023,7 @@ const getApigwReleaseResources = async () => {
               group[label]?.resources?.push(resource);
             }
             else {
-              const obj = {
+              const obj: IResourceGroup = {
                 labelId: label,
                 labelName: label,
                 resources: [resource],
@@ -1028,7 +1047,7 @@ const getApigwReleaseResources = async () => {
   }
 };
 
-const getItemName = (item: any) => {
+const getItemName = (item: IStageItem) => {
   if (!['unreleased', 'failure'].includes(item?.release?.status)) {
     return item.name;
   }
@@ -1044,9 +1063,9 @@ const getItemName = (item: any) => {
 };
 
 const handleStageChange = (payload: number) => {
-  const hasData = stageList.value.find((item: Record<string, number>) => item.id === payload);
+  const hasData = stageList.value.find(item => item.id === payload);
   // 未发布则不需要调资源列表（发布失败，但已有生效版本仍需要调资源列表）
-  if (!['unreleased'].includes(hasData?.release?.status) && hasData?.resource_version?.version) {
+  if (hasData && !['unreleased'].includes(hasData?.release?.status) && hasData?.resource_version?.version) {
     getApigwReleaseResources();
   }
 };
@@ -1069,7 +1088,7 @@ const getResourceParams = async () => {
     payloadType.rawPayload = res?.body_example;
   }
 
-  res?.parameter_schema?.forEach((item: any) => {
+  res?.parameter_schema?.forEach((item) => {
     if (item.in === 'query') {
       payloadType.queryPayload?.push(item);
     }
@@ -1079,21 +1098,18 @@ const getResourceParams = async () => {
     else if (item.in === 'header') {
       payloadType.headersPayload?.push(item);
     }
-    else if (item.in === 'fromData') {
-      payloadType.fromDataPayload?.push(item);
-    }
   });
   matchPath(curResource.value);
 };
 
 // path 参数
-const matchPath = (resource: any) => {
+const matchPath = (resource: Partial<IResourceListOutput>) => {
   if (!resource) return;
 
   const { path } = resource;
-  const pathArr: any[] = [];
+  const pathArr: IPayloadRowInput[] = [];
 
-  if (path?.indexOf('{') !== -1) {
+  if (path && path.indexOf('{') !== -1) {
     path.split('/').forEach((str: string) => {
       if (str.indexOf('{') !== -1) {
         const tempStr = str.split('{')[1];
@@ -1112,19 +1128,19 @@ const matchPath = (resource: any) => {
 };
 
 // 点击资源列表项
-const handleShowDoc = (resource: any) => {
+const handleShowDoc = (resource: IResourceListOutput) => {
   if (resource.id === curResource.value?.id) {
     return;
   }
 
   // 如果当前已达到最大 tab 数，且点击的是未打开的资源，则提示并不创建新 tab
-  if (!resourceTabs.value.some((tab: any) => tab.id === resource.id) && willExceedMinWidth(1)) {
+  if (!resourceTabs.value.some(tab => tab.id === resource.id) && willExceedMinWidth(1)) {
     showTabLimitMessage();
     return;
   }
 
   // 只在当前 tab 列表中不存在时才添加，避免重复
-  if (!resourceTabs.value.some((tab: any) => tab.id === resource.id)) {
+  if (!resourceTabs.value.some(tab => tab.id === resource.id)) {
     resourceTabs.value.push(resource);
   }
 
@@ -1139,16 +1155,16 @@ const hightlight = (value: string) => {
 };
 
 const getApigwStages = async () => {
-  const pageParams: Record<string, any> = {
+  const pageParams = {
     no_page: true,
     order_by: 'name',
-  };
+  } as Parameters<typeof getStageList>[1];
 
   try {
     const res = await getStageList(apigwId.value, pageParams);
     stageList.value = res || [];
     if (stageList.value.length) {
-      const effectiveStage = stageList.value.find((item: any) => item.release?.status === 'success' || item.resource_version?.version) || stageList.value[0];
+      const effectiveStage = stageList.value.find(item => item.release?.status === 'success' || item.resource_version?.version) || stageList.value[0];
       const { id, release, resource_version } = effectiveStage;
 
       if (!stage.value) {
@@ -1177,7 +1193,7 @@ const getApigwDetail = async () => {
 };
 
 const setAsideHeight = (height: number) => {
-  const aside: any = document.querySelector('.request-resize .bk-resize-layout-aside');
+  const aside = document.querySelector<HTMLElement>('.request-resize .bk-resize-layout-aside');
 
   if (aside) {
     aside.style.height = `${height}px`;
@@ -1192,11 +1208,11 @@ const handleResponseUnfold = () => {
   setAsideHeight(400);
 };
 
-const handleDebuggingCacheData = (resource: any, save = true) => {
+const handleDebuggingCacheData = (resource: IResourceListOutput, save = true) => {
   // 将当前资源的调试数据保存
   if (save) {
     const payload = requestPayloadRef.value?.getData();
-    if (payload) {
+    if (payload && curResource.value?.name) {
       const { headers } = payload;
       const { path, query } = payload.params ?? {};
       const { raw } = payload.body ?? {};
@@ -1210,7 +1226,7 @@ const handleDebuggingCacheData = (resource: any, save = true) => {
       };
 
       resourceDebuggingStore.setResourceSettings(
-        curResource.value?.name,
+        curResource.value.name,
         {
           payloadType: payloadCache,
           response: response.value,
@@ -1223,7 +1239,7 @@ const handleDebuggingCacheData = (resource: any, save = true) => {
   curComponentName.value = resource?.name;
   isLoading.value = false;
   const settings = resourceDebuggingStore.getResourceSettings(resource.name);
-  if (settings && JSON.stringify(settings) !== '{}') {
+  if (settings?.payloadType && JSON.stringify(settings) !== '{}') {
     const {
       rawPayload,
       queryPayload,
@@ -1234,7 +1250,7 @@ const handleDebuggingCacheData = (resource: any, save = true) => {
     } = settings.payloadType;
 
     // 兼容 rawPayload 可能已经是字符串、对象等多种类型
-    let parsedRawPayload: any = rawPayload;
+    let parsedRawPayload: unknown = rawPayload;
     if (typeof rawPayload === 'string' && rawPayload.trim() !== '') {
       try {
         parsedRawPayload = JSON.parse(rawPayload);
@@ -1245,12 +1261,12 @@ const handleDebuggingCacheData = (resource: any, save = true) => {
       }
     }
     payloadType.rawPayload = parsedRawPayload || {};
-    payloadType.queryPayload = queryPayload || [];
-    payloadType.pathPayload = pathPayload || [];
-    payloadType.priorityPath = priorityPath || [];
-    payloadType.headersPayload = headersPayload || [];
-    payloadType.fromDataPayload = fromDataPayload || [];
-    response.value = settings.response || {};
+    payloadType.queryPayload = (queryPayload as IPayloadRowInput[]) || [];
+    payloadType.pathPayload = (pathPayload as IPayloadRowInput[]) || [];
+    payloadType.priorityPath = (priorityPath as IPayloadRowInput[]) || [];
+    payloadType.headersPayload = (headersPayload as IPayloadRowInput[]) || [];
+    payloadType.fromDataPayload = (fromDataPayload as IPayloadRowInput[]) || [];
+    response.value = (settings.response as Partial<IAPITestOutput>) || {};
   }
   else {
     getResourceParams();
@@ -1266,17 +1282,19 @@ const handleDebuggingCacheData = (resource: any, save = true) => {
   }
 };
 
-const handleResourceSwitch = (resource: any) => {
+const handleResourceSwitch = (resource: IResourceListOutput) => {
   if (resource.id === curResource.value?.id) {
     return;
   }
 
   handleDebuggingCacheData(resource);
-  activeName.value = [...activeName.value, curGroup.value?.labelName];
+  if (curGroup.value?.labelName) {
+    activeName.value = [...activeName.value, curGroup.value.labelName];
+  }
 };
 
-const handleCloseTab = (resource: any) => {
-  const index = resourceTabs.value.findIndex((tab: any) => tab.id === resource.id);
+const handleCloseTab = (resource: IResourceListOutput) => {
+  const index = resourceTabs.value.findIndex(tab => tab.id === resource.id);
   if (index === -1) return;
 
   const isCurrent = curResource.value?.id === resource.id;
@@ -1290,7 +1308,7 @@ const handleCloseTab = (resource: any) => {
     const newIndex = Math.max(0, index - 1);
     const newResource = resourceTabs.value[newIndex];
     handleDebuggingCacheData(newResource, false);
-    activeName.value = [curGroup.value?.labelName];
+    activeName.value = curGroup.value?.labelName ? [curGroup.value.labelName] : [];
   }
   else if (isCurrent && resourceTabs.value.length === 0) {
     // 如果没有其他 tab，清空当前资源
@@ -1305,10 +1323,10 @@ const handleAddResource = () => {
   if (!selectedResourceId.value) return;
 
   // 从 resourceGroup 中查找对应的资源对象
-  let targetResource = null;
+  let targetResource: IResourceListOutput | undefined;
   for (const groupKey of Object.keys(resourceGroup.value)) {
     const group = resourceGroup.value[groupKey];
-    targetResource = group.resources.find((resource: any) => resource.id === selectedResourceId.value);
+    targetResource = group.resources.find(resource => resource.id === selectedResourceId.value);
     if (targetResource) break;
   }
 
@@ -1318,7 +1336,7 @@ const handleAddResource = () => {
   }
 
   // 如果新增后会导致每个 tab 宽度低于最小值，则提示并返回
-  if (!resourceTabs.value.some((tab: any) => tab.id === targetResource.id) && willExceedMinWidth(1)) {
+  if (!resourceTabs.value.some(tab => tab.id === targetResource.id) && willExceedMinWidth(1)) {
     showTabLimitMessage();
     selectedResourceId.value = '';
     return;
@@ -1328,7 +1346,7 @@ const handleAddResource = () => {
   handleDebuggingCacheData(targetResource);
 
   // 如果未在 tabs 中，则添加
-  if (!resourceTabs.value.some((tab: any) => tab.id === targetResource.id)) {
+  if (!resourceTabs.value.some(tab => tab.id === targetResource.id)) {
     resourceTabs.value.push(targetResource);
   }
 
@@ -1466,7 +1484,7 @@ const formatPayload = () => {
   return false;
 };
 
-const handleSend = async (e: Event, name: string) => {
+const handleSend = async (e: Event, name?: string) => {
   e?.stopPropagation();
   const isValidate = await requestPayloadRef.value?.validate();
   if (!isValidate) return;
@@ -1481,7 +1499,7 @@ const handleSend = async (e: Event, name: string) => {
       response.value = res;
       handleResponseUnfold();
     }
-    else {
+    else if (name) {
       const cache = resourceDebuggingStore.getResourceSettings(name);
       if (cache && JSON.stringify(cache) !== '{}') {
         cache.response = res;
@@ -1517,7 +1535,7 @@ const openTab = (name?: string) => {
   window.open(routeData.href, '_blank');
 };
 
-const handleRetry = (row: Record<string, any>) => {
+const handleRetry = (row: IRequestRecordRow) => {
   const { resource_name } = row;
 
   if (resource_name === curResource.value?.name) {
@@ -1526,23 +1544,23 @@ const handleRetry = (row: Record<string, any>) => {
 
   for (const key of Object.keys(resourceGroup.value)) {
     const cur = resourceGroup.value[key];
-    const match = cur?.resources?.find((item: any) => {
+    const match = cur?.resources?.find((item) => {
       return item.name === resource_name;
     });
     if (match) {
       // 如果当前已达到最大 tab 数，且当前资源未打开，则提示并退出
-      if (!resourceTabs.value.some((tab: any) => tab.id === match.id) && willExceedMinWidth(1)) {
+      if (!resourceTabs.value.some(tab => tab.id === match.id) && willExceedMinWidth(1)) {
         showTabLimitMessage();
         break;
       }
 
-      activeName.value = key;
+      activeName.value = [key];
       curResource.value = match;
-      curComponentName.value = curResource.value?.name;
+      curComponentName.value = curResource.value?.name ?? '';
       isLoading.value = false;
 
       // 如果未在 tabs 中，则添加
-      if (!resourceTabs.value.some((tab: any) => tab.id === match.id)) {
+      if (!resourceTabs.value.some(tab => tab.id === match.id)) {
         resourceTabs.value.push(match);
       }
       break;

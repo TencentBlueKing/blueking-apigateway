@@ -9,7 +9,7 @@ export interface IGatewaysSdksListQuery {
   /** sdk版本号 */
   version_number?: string
   /** 资源版本号id */
-  resource_version_id?: number | null
+  resource_version_id?: number | string | null
   /** 查询关键字，支持模糊匹配 */
   keyword?: string
 }

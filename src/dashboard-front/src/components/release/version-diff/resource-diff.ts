@@ -18,6 +18,7 @@
 
 import type {
   IResourceVersionDiffResource,
+  IResourceVersionProxyConfig,
   ResourceVersionDiff,
 } from '@/services/types/gateway/resource-version';
 import type { IAuthConfig } from '@/types/resource';
@@ -71,7 +72,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
  * 安全解析代理配置对象（兼容历史快照使用 JSON 字符串的场景）。
  * 空值、空字符串或非法 JSON 均返回 null，避免单条异常快照中断整个 diff 列表渲染。
  */
-const parseJsonConfig = <T extends Record<string, any>>(
+const parseJsonConfig = <T extends Record<string, unknown>>(
   config: string | T | null | undefined,
 ): T | null => {
   if (!config) {
@@ -174,7 +175,7 @@ export const normalizeResource = (
   resource: IResourceVersionDiffResource | null,
   backends: IBackendOption[],
 ) => {
-  const proxyConfig = parseJsonConfig<Record<string, any>>(resource?.proxy?.config) ?? {};
+  const proxyConfig = parseJsonConfig<IResourceVersionProxyConfig>(resource?.proxy?.config) ?? {};
   const backendName = backends.find(backend => backend.id === resource?.proxy?.backend_id)?.name ?? '';
 
   return {
@@ -198,7 +199,7 @@ export const matchesResourceKeyword = (
     return true;
   }
   const lowerKeyword = keyword.toLowerCase();
-  const backendPath = parseJsonConfig<Record<string, any>>(resource.proxy?.config)?.path;
+  const backendPath = parseJsonConfig<IResourceVersionProxyConfig>(resource.proxy?.config)?.path;
 
   return [resource.method, resource.path, resource.name, backendPath]
     .some(value => typeof value === 'string' && value.toLowerCase().includes(lowerKeyword));

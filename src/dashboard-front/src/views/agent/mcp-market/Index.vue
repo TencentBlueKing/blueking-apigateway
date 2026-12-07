@@ -118,6 +118,7 @@ import {
 import { MCP_MARKET_SOURCE_TAB_LIST } from '@/constants';
 import type { ITableEmptyType } from '@/types/common';
 import type { IMCPMarketCategory, IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
+import type { IMCPMarketplaceCategoriesGetQuery, IMCPMarketplaceServersGetQuery } from '@/services/types/mcp-marketplace';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import { useMcpBatchCopyConfig } from '@/hooks';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
@@ -188,14 +189,16 @@ const filterKey = computed(() => [
 ].join('|'));
 
 // 获取筛选条件
-const getFilterParams = computed(() => {
+const getFilterParams = computed<IMCPMarketplaceCategoriesGetQuery>(() => {
   const categorySegments = [
     activeCategoryName.value === 'all' ? undefined : activeCategoryName.value,
     activeStatusTab.value === 'all' ? undefined : activeStatusTab.value,
   ].filter(Boolean);
   const categoryParam = categorySegments.length > 0 ? categorySegments.join(',') : undefined;
+  const cleaned = filterSimpleEmpty(filterData.value);
   return {
-    ...filterSimpleEmpty(filterData.value),
+    ...cleaned,
+    order_by: cleaned.order_by as IMCPMarketplaceServersGetQuery['order_by'],
     ...(categoryParam ? { categories: categoryParam } : {}),
   };
 });

@@ -59,9 +59,9 @@ interface IEnumConfig {
 
 interface IProps {
   row: {
-    [key: string]: any
+    [key: string]: unknown
     type: string
-    enum?: any[]
+    enum?: (string | number)[]
   }
 }
 

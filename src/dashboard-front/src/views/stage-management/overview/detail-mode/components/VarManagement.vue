@@ -191,9 +191,12 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { getStageVars, updateStageVars } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import {
+  type Form,
   InfoBox,
   Message,
 } from 'bkui-vue';
@@ -215,14 +218,21 @@ const { t } = useI18n();
 const gatewayStore = useGateway();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
+interface IStageVarRow {
+  name: string
+  value: string
+  isEdit: boolean
+  isFocus: boolean
+}
+
 const tableIsEdit = ref(false);
 const isShowVarPopover = ref(false);
 
 const isLoading = ref(false);
-const tableData = ref<any>([]);
+const tableData = ref<IStageVarRow[]>([]);
 
-const formRefs = ref(new Map());
-const formInputRef = ref(new Map());
+const formRefs = ref(new Map<string, InstanceType<typeof Form>>());
+const formInputRef = ref(new Map<string, IBkInputInstance>());
 
 const varRules = {
   name: [
@@ -232,7 +242,7 @@ const varRules = {
       trigger: 'blur',
     },
     {
-      validator(value: any) {
+      validator(value: string) {
         const reg = /^[a-zA-Z][a-zA-Z0-9_]{0,49}$/;
         return reg.test(value);
       },
@@ -240,9 +250,9 @@ const varRules = {
       trigger: 'blur',
     },
     {
-      validator(value: any) {
+      validator(value: string) {
         // 去重
-        const alikeArr: any = tableData.value?.filter((item: any) => item.name === value);
+        const alikeArr = tableData.value?.filter(item => item.name === value);
         return alikeArr?.length <= 1;
       },
       message: t('变量名不可重复'),
@@ -267,7 +277,7 @@ watch(
   },
 );
 
-const getVars = () => {
+const getVars = (): IStageVarRow => {
   return {
     name: '',
     value: '',
@@ -277,7 +287,7 @@ const getVars = () => {
   };
 };
 
-const getCellClass = (payload: any) => {
+const getCellClass = (payload: { index?: number }) => {
   if (payload.index !== 2) {
     return 'custom-table-cell';
   }
@@ -287,7 +297,7 @@ const getCellClass = (payload: any) => {
 const getData = async () => {
   if (!gatewayId.value || !stageId) return;
   const res = await getStageVars(gatewayId.value, stageId);
-  const list: any = [];
+  const list: IStageVarRow[] = [];
   for (const key of Object.keys(res?.vars)) {
     list.push({
       name: key,
@@ -299,15 +309,15 @@ const getData = async () => {
   tableData.value = list;
 };
 
-const setRefs = (el: any, name: string) => {
+const setRefs = (el: Element | ComponentPublicInstance | null, name: string) => {
   if (el) {
-    formRefs.value?.set(name, el);
+    formRefs.value?.set(name, el as unknown as InstanceType<typeof Form>);
   }
 };
 
-const setInputRefs = (el: any, name: string) => {
+const setInputRefs = (el: Element | ComponentPublicInstance | null, name: string) => {
   if (el) {
-    formInputRef.value?.set(name, el);
+    formInputRef.value?.set(name, el as unknown as IBkInputInstance);
   }
 };
 
@@ -339,11 +349,11 @@ const editTable = () => {
   }
   tableIsEdit.value = true;
   if (tableData.value.length) {
-    tableData.value.forEach((row: any, index: number) => {
+    tableData.value.forEach((row, index) => {
       if (index === 0) {
         row.isEdit = true;
         nextTick(() => {
-          formInputRef.value?.get(`name-input-${index}-0`)?.focus();
+          formInputRef.value?.get(`name-input-${index}-0`)?.focus?.();
         });
       }
     });
@@ -351,7 +361,7 @@ const editTable = () => {
   else {
     tableData.value?.push(getVars());
     nextTick(() => {
-      formInputRef.value?.get('name-input-0-0')?.focus();
+      formInputRef.value?.get('name-input-0-0')?.focus?.();
     });
   }
 };
@@ -369,7 +379,7 @@ const addRow = async (index: number, columnIndex: number) => {
     isFocus: false,
   });
   nextTick(() => {
-    formInputRef.value?.get(`name-input-${nextIndex}-${columnIndex}`)?.focus();
+    formInputRef.value?.get(`name-input-${nextIndex}-${columnIndex}`)?.focus?.();
   });
 };
 
@@ -391,7 +401,14 @@ const handleInputBlur = (index: number) => {
   confirmRowEdit(index);
 };
 
-const handleCellClick = async ({ event, column, rowIndex }: any) => {
+const handleCellClick = async ({ event, column, rowIndex }: {
+  event: Event
+  column: {
+    field?: string
+    index?: number
+  }
+  rowIndex: number
+}) => {
   if (!tableIsEdit.value) return;
 
   event.stopPropagation();
@@ -404,7 +421,7 @@ const handleCellClick = async ({ event, column, rowIndex }: any) => {
     isFocus: true,
   });
   nextTick(() => {
-    formInputRef.value?.get(`${field}-input-${rowIndex}-${index}`)?.focus();
+    formInputRef.value?.get(`${field}-input-${rowIndex}-${index}`)?.focus?.();
   });
 };
 
@@ -424,8 +441,8 @@ const handleSave = async () => {
       confirmText: t('确认修改'),
       cancelText: t('取消'),
       onConfirm: async () => {
-        const data: any = {};
-        tableData.value?.forEach((item: any) => {
+        const data: Record<string, string> = {};
+        tableData.value?.forEach((item) => {
           data[item.name] = item.value;
         });
 

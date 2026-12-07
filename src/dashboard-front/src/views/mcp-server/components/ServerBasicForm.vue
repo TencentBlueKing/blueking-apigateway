@@ -368,7 +368,9 @@ const renderCategoryTagTpl = (
 const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) =>
   list.filter((cg: IMCPServerCategory) => {
     if (!tagValue) return list;
-    return cg.name?.toLowerCase().indexOf(tagValue) > -1 || (cg as Record<string, any>)[tagKey].indexOf(tagValue) > -1;
+    const fieldVal = (cg as unknown as Record<string, unknown>)[tagKey];
+    return cg.name?.toLowerCase().indexOf(tagValue) > -1
+      || (typeof fieldVal === 'string' && fieldVal.indexOf(tagValue) > -1);
   });
 
 const handleCategoryFocus = () => {

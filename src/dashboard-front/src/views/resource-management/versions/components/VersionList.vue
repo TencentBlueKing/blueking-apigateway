@@ -156,13 +156,16 @@ import {
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import ExportResourceDialog from '../../components/ExportResourceDialog.vue';
 import { orderBy } from 'lodash-es';
-import type { ICountAndResults } from '@/services/types/utils.ts';
+import type { ICountAndResults, IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version.ts';
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
 } from '@/components/base/ag-table';
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 
 interface IVersionRow extends IResourceVersionListOutput {
   isReleaseMenuShow?: boolean
@@ -207,7 +210,7 @@ const createSdkRef = useTemplateRef('createSdkRef');
 const resourceDetailRef = useTemplateRef('resourceDetailRef');
 
 // 该网关下的环境列表
-const stageList = ref<any>([]);
+const stageList = ref<IStageItem[]>([]);
 // 选择发布的环境
 const stageData = ref();
 const versionData = ref();
@@ -353,7 +356,7 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
                   content: () => (
                     <bk-dropdown-menu>
                       {
-                        stageList.value.map((item: any) => (
+                        stageList.value.map(item => (
                           <bk-dropdown-item
                             key={item.id}
                             v-bk-tooltips={{
@@ -449,7 +452,7 @@ watch(
   { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IVersionRow>> =>
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IVersionRow>> =>
   getVersionList(apigwId.value, params);
 
 const handleSelectionChange = (payload: ITableSelection<IVersionRow>) => {
@@ -496,7 +499,7 @@ const handleExportDownload = async () => {
       });
     }
     else {
-      await exportVersion(apigwId.value, params as any);
+      await exportVersion(apigwId.value, params);
     }
     Message({
       message: t('导出成功'),
@@ -568,7 +571,7 @@ const showRelease = async (row: IVersionRow) => {
 };
 
 // 展示发布弹窗
-const handleClickStage = (stage: any, row: IVersionRow) => {
+const handleClickStage = (stage: IStageItem, row: IVersionRow) => {
   if (getStageStatus(stage) === 'doing') {
     return Message({
       theme: 'warning',
@@ -631,7 +634,7 @@ const handleBatchDelete = () => {
           </div>
           <div class="detail-list">
             {
-              selections.value.map((row: any) => (
+              selections.value.map(row => (
                 <div class="detail-item">{row.version}</div>
               ))
             }
@@ -640,7 +643,7 @@ const handleBatchDelete = () => {
       </div>
     ),
     onConfirm: async () => {
-      const ids = selections.value.map((item: any) => item.id);
+      const ids = selections.value.map(item => item.id);
       await batchDeleteResourceVersions(apigwId.value, { ids });
       Message({
         message: t('删除成功'),

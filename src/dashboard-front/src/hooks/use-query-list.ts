@@ -44,7 +44,16 @@ export interface IPagination {
   current?: number
 }
 
-export function useQueryList<T>({
+interface IQueryListResponse<T> {
+  count?: number
+  results?: T[]
+  data?: T[]
+}
+
+// 使用 never[] 参数列表以逆变兼容任意具体参数签名的 API 请求函数
+type QueryListApiMethod<T> = (...args: never[]) => Promise<IQueryListResponse<T> | unknown>;
+
+export function useQueryList<T, TFilter extends object = Record<string, unknown>>({
   apiMethod,
   filterData,
   id,
@@ -54,8 +63,8 @@ export function useQueryList<T>({
   // 是否需要网关id参数
   needApigwId = true,
 }: {
-  apiMethod: (...args: any[]) => Promise<unknown>
-  filterData?: Ref<Record<string, any>>
+  apiMethod: QueryListApiMethod<T>
+  filterData?: Ref<TFilter>
   id?: number
   filterNoResetPage?: boolean
   initialPagination?: Partial<IPagination>
@@ -82,7 +91,7 @@ export function useQueryList<T>({
   const pagination = ref<IPagination>({ ...initPagination });
   const isLoading = ref(false);
   const tableData = ref<T[]>([]);
-  const getMethod = ref<Ref | null>(null);
+  const getMethod = shallowRef<QueryListApiMethod<T> | null>(null);
   // 获取列表数据的方法
   const getList = async (fetchMethod = apiMethod, needLoading = true) => {
     isLoading.value = needLoading;
@@ -94,17 +103,19 @@ export function useQueryList<T>({
       ...filterData?.value,
     };
     try {
-      let res: Record<string, any> = {};
+      const invoke = getMethod.value as (...args: unknown[]) => Promise<IQueryListResponse<T> | unknown>;
+      let rawRes: unknown;
       if (needApigwId) {
-        res = id
-          ? await getMethod.value(apigwId, id, paramsData)
-          : await getMethod.value(apigwId, paramsData);
+        rawRes = id
+          ? await invoke(apigwId, id, paramsData)
+          : await invoke(apigwId, paramsData);
       }
       else {
-        res = id
-          ? await getMethod.value(id, paramsData)
-          : await getMethod.value(paramsData);
+        rawRes = id
+          ? await invoke(id, paramsData)
+          : await invoke(paramsData);
       }
+      const res = (rawRes ?? {}) as IQueryListResponse<T>;
       tableData.value = res?.results ?? res.data ?? [];
       pagination.value = Object.assign(pagination.value, {
         count: res.count || tableData.value?.length,

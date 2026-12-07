@@ -185,7 +185,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
 
 const removalSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
+  set: (params: ISliderParams) => {
     emits('update:sliderParams', params);
   },
 });

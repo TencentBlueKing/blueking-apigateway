@@ -17,18 +17,33 @@
  */
 
 import { defineStore } from 'pinia';
+import type { IAPITestOutput } from '@/services/types/gateway/api-test';
+
+export interface IDebugPayloadCache {
+  headersPayload?: unknown[]
+  queryPayload?: unknown[]
+  pathPayload?: unknown[]
+  priorityPath?: unknown[]
+  fromDataPayload?: unknown[]
+  rawPayload?: unknown
+}
+
+export interface IResourceDebugSettings {
+  payloadType?: IDebugPayloadCache
+  response?: Partial<IAPITestOutput> | Record<string, unknown>
+}
 
 export const useResourceDebugging = defineStore('useResourceDebugging', {
-  state: () => ({ resourceDebugList: <{ [key: string]: any }>{} }),
+  state: () => ({ resourceDebugList: {} as Record<string, IResourceDebugSettings> }),
   actions: {
     // 设置资源调试信息
-    setResourceSettings(name: string, settings: any) {
+    setResourceSettings(name: string, settings: IResourceDebugSettings) {
       this.resourceDebugList[name] = settings;
     },
   },
   getters: {
     // 获取资源调试信息
-    getResourceSettings: state => (name: string) => {
+    getResourceSettings: state => (name: string): IResourceDebugSettings => {
       return state.resourceDebugList[name] || {};
     },
   },

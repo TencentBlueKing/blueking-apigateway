@@ -46,7 +46,7 @@ export default defineComponent({
     'removeHoverIndentGuideId',
   ],
 
-  setup(props: any, { emit }: any) {
+  setup(props, { emit }) {
     // 处理缩进层级 ID
     const processedAncestorIds = computed(() => {
       const ids = spanAncestorIds(props.span);
@@ -150,7 +150,7 @@ export default defineComponent({
       wrapperProps,
       [
         // 缩进引导线（保留原有逻辑）
-        ...processedAncestorIds.map((id: any) =>
+        ...processedAncestorIds.map(id =>
           h('span', {
             'key': id,
             'class': 'span-tree-offset-indent-guide',

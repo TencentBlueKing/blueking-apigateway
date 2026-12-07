@@ -83,8 +83,8 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'change': [data: any, data: Event]
-  'update:modelValue': [data: any, data: Event]
+  'change': [data: string, event: monaco.editor.IModelContentChangedEvent]
+  'update:modelValue': [data: string, event: monaco.editor.IModelContentChangedEvent]
   'find-state-changed': [data: boolean]
 }>();
 
@@ -110,6 +110,13 @@ interface IProps {
   showFormat?: boolean
   showCopy?: boolean
   showFullScreen?: boolean
+}
+
+interface IFindControllerContribution extends monaco.editor.IEditorContribution {
+  getState?: () => {
+    isRevealed: boolean
+    onFindReplaceStateChange: (callback: () => void) => void
+  }
 }
 
 const { t } = useI18n();
@@ -142,10 +149,10 @@ const style = computed(() => ({
 }));
 
 // 设置值
-const setValue = (value: any) => {
+const setValue = (value: string | object | Array<string | object>) => {
   try {
     if (!editor) return null;
-    return editor.setValue(value);
+    return editor.setValue(typeof value === 'string' ? value : JSON.stringify(value));
   }
   catch (err) {
     console.log('err', err);
@@ -218,23 +225,23 @@ const initEditor = () => {
 };
 
 const editorMounted = () => {
-  editor!.onDidChangeModelContent((event: any) => {
+  editor!.onDidChangeModelContent((event) => {
     const yamlValue = getValue();
     emitChange(yamlValue, event);
   });
 
   // 监听搜索工具状态变化，把可视状态传递出去
-  (editor!.getContribution('editor.contrib.findController') as any)
-    ?.getState()
+  const findController = editor!.getContribution<IFindControllerContribution>('editor.contrib.findController');
+  findController
+    ?.getState?.()
     ?.onFindReplaceStateChange(() => {
-      const isVisible = (editor!.getContribution('editor.contrib.findController') as any)
-        .getState().isRevealed;
+      const isVisible = Boolean(findController.getState?.().isRevealed);
       emit('find-state-changed', isVisible);
     });
 };
 
 // 修改editor的值
-const emitChange = (emitValue: any, event: any) => {
+const emitChange = (emitValue: string, event: monaco.editor.IModelContentChangedEvent) => {
   emit('change', emitValue, event);
   emit('update:modelValue', emitValue, event);
 };
@@ -320,11 +327,11 @@ const handleFullScreen = () => {
   editor!.layout();
 };
 
-const setTheme = (theme: any) => {
+const setTheme = (theme: string) => {
   monaco.editor.setTheme(theme);
 };
 
-const updateOptions = (options: any) => {
+const updateOptions = (options: Parameters<monaco.editor.IStandaloneCodeEditor['updateOptions']>[0]) => {
   editor!.updateOptions(options);
 };
 

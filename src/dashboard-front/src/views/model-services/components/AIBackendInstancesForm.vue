@@ -53,7 +53,7 @@
         class="instance-body"
       >
         <AIBackendConfigForm
-          :ref="(el: any) => setInstanceFormRef(el, instance.uid)"
+          :ref="makeInstanceFormRefSetter(instance.uid)"
           v-model="config.instances[index]"
           :apigw-id="apigwId"
           :backend-id="backendId"
@@ -215,6 +215,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { Form } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import type { IFormMethod } from '@/types/common';
@@ -298,6 +299,10 @@ const setInstanceFormRef = (el: IAIBackendConfigFormMethod | null, uid: string) 
   else {
     instanceFormRefs.delete(uid);
   }
+};
+
+const makeInstanceFormRefSetter = (uid: string) => (el: Element | ComponentPublicInstance | null) => {
+  setInstanceFormRef(el as IAIBackendConfigFormMethod | null, uid);
 };
 
 const getInstanceLabel = (index: number) => getAIBackendInstanceLabel(config.value, index);
