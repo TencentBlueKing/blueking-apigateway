@@ -21,7 +21,6 @@ package proxy
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -470,7 +469,6 @@ type loggingTransport struct {
 	mcpServerID   int
 	mcpServerName string
 	toolName      string
-	logPath       string
 }
 
 func buildLoggingTransport(
@@ -520,7 +518,6 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		req = req.WithContext(ctx)
 	}
 
-	logPath := cmp.Or(t.logPath, req.URL.Path)
 	// 记录请求日志
 	t.logger.Infow("outgoing request",
 		"app_code", t.appCode,
@@ -533,7 +530,7 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		"mcp_server_name", t.mcpServerName,
 		"tool", t.toolName,
 		"method", req.Method,
-		"url", logPath,
+		"url", req.URL.Path,
 		"host", req.Host,
 	)
 
@@ -558,9 +555,9 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 			"mcp_server_name", t.mcpServerName,
 			"tool", t.toolName,
 			"method", req.Method,
-			"url", logPath,
+			"url", req.URL.Path,
 			"duration", duration,
-			"error", logging.ErrorSummary(err),
+			"error", err,
 		)
 		return nil, err
 	}
@@ -584,31 +581,12 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		"mcp_server_name", t.mcpServerName,
 		"tool", t.toolName,
 		"method", req.Method,
-		"url", logPath,
+		"url", req.URL.Path,
 		"status_code", resp.StatusCode,
 		"duration", duration,
 	)
 
 	return resp, nil
-}
-
-// maskQueryParams returns a log-only copy, preserving repeated values for ordinary parameters.
-func maskQueryParams(params QueryParam) QueryParam {
-	if params == nil {
-		return nil
-	}
-	masked := make(QueryParam, len(params))
-	for key, values := range params {
-		if util.IsLogCredentialKey(key) {
-			masked[key] = []string{util.LogMask}
-			continue
-		}
-		masked[key] = make([]string, len(values))
-		for i, value := range values {
-			masked[key][i] = util.MaskLogText(value)
-		}
-	}
-	return masked
 }
 
 // setHandlerRequestParams sets header, query, path and body parameters from HandlerRequest onto the ClientRequest.
@@ -621,11 +599,12 @@ func setHandlerRequestParams(
 	if handlerRequest.HeaderParam != nil {
 		for k, value := range handlerRequest.HeaderParam {
 			if err := req.SetHeaderParam(k, value); err != nil {
-				auditLog.Error(
-					"set header param err",
-					zap.String("param_name", k),
-					zap.String("error", logging.ErrorSummary(err)),
-				)
+				if util.IsSensitiveHeader(k) {
+					// A setter error can also include the attempted credential value.
+					auditLog.Error("set header param err", zap.String(k, util.SensitiveHeaderMask))
+				} else {
+					auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
+				}
 				return err
 			}
 			headerInfo[k] = value
@@ -634,11 +613,7 @@ func setHandlerRequestParams(
 	if handlerRequest.QueryParam != nil {
 		for k, values := range handlerRequest.QueryParam {
 			if err := req.SetQueryParam(k, values...); err != nil {
-				auditLog.Error(
-					"set query param err",
-					zap.String("param_name", k),
-					zap.String("error", logging.ErrorSummary(err)),
-				)
+				auditLog.Error("set query param err", zap.Strings(k, values), zap.Error(err))
 				return err
 			}
 		}
@@ -646,11 +621,7 @@ func setHandlerRequestParams(
 	if handlerRequest.PathParam != nil {
 		for k, value := range handlerRequest.PathParam {
 			if err := req.SetPathParam(k, value); err != nil {
-				auditLog.Error(
-					"set path param err",
-					zap.String("param_name", k),
-					zap.String("error", logging.ErrorSummary(err)),
-				)
+				auditLog.Error("set path param err", zap.String(k, value), zap.Error(err))
 				return err
 			}
 		}
@@ -659,8 +630,8 @@ func setHandlerRequestParams(
 		if err := req.SetBodyParam(handlerRequest.BodyParam); err != nil {
 			auditLog.Error(
 				"set body param err",
-				zap.Int("request_body_size", len(handlerRequest.BodyParam)),
-				zap.String("error", logging.ErrorSummary(err)),
+				zap.ByteString("body", handlerRequest.BodyParam),
+				zap.Error(err),
 			)
 			return err
 		}
@@ -798,7 +769,6 @@ func buildToolCallClient(
 	toolApiConfig *ToolConfig,
 	appCode, username, requestID, xRequestID string,
 	mcpServerName string,
-	pathParams StringParamMap,
 ) *http.Client {
 	logTransport := buildLoggingTransport(
 		ctx,
@@ -810,13 +780,6 @@ func buildToolCallClient(
 		xRequestID,
 		mcpServerName,
 	)
-	for name := range pathParams {
-		if util.IsLogCredentialKey(name) {
-			// Keep the route for diagnosis without writing an expanded credential.
-			logTransport.logPath = toolApiConfig.Url
-			break
-		}
-	}
 	return &http.Client{Transport: logTransport}
 }
 
@@ -835,7 +798,7 @@ func handleToolCallError(
 
 	auditLog.Error("call tool err",
 		zap.Any("header", util.MaskSensitiveHeaders(headerInfo)),
-		zap.String("error", logging.ErrorSummary(err)),
+		zap.Error(err),
 		zap.String("latency", duration.String()),
 		zap.String("status", "failed"),
 		zap.Int64("response_body_size", 0),
@@ -888,8 +851,8 @@ func handleUnexpectedSubmitResult(
 	xRequestID string,
 	logTruncate config.LogTruncate,
 ) *mcp.CallToolResult {
-	summary := fmt.Sprintf("unexpected submit result type %T", submit)
-	markAuditCallFailed(start, summary, auditStatus, auditLatency, auditResponse)
+	err := fmt.Errorf("unexpected submit result type %T", submit)
+	markAuditCallFailed(start, err, auditStatus, auditLatency, auditResponse)
 	if auditResponseSize != nil {
 		*auditResponseSize = 0
 	}
@@ -912,12 +875,12 @@ func handleUnexpectedSubmitResult(
 			*auditUpstreamReqID = responsePayload.upstreamRequestID
 		}
 	}
-	return handleToolCallError(ctx, errors.New(summary), toolApiConfig, auditLog, headerInfo, span, start)
+	return handleToolCallError(ctx, err, toolApiConfig, auditLog, headerInfo, span, start)
 }
 
 func markAuditCallFailed(
 	start time.Time,
-	summary string,
+	err error,
 	auditStatus *string,
 	auditLatency *time.Duration,
 	auditResponse *string,
@@ -928,8 +891,8 @@ func markAuditCallFailed(
 	if auditLatency != nil {
 		*auditLatency = time.Since(start)
 	}
-	if auditResponse != nil {
-		*auditResponse = summary
+	if auditResponse != nil && err != nil {
+		*auditResponse = err.Error()
 	}
 }
 
@@ -986,7 +949,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				logging.GetAPILogger().Error("panic in tool handler",
 					zap.String("mcp_method", "tools/call"),
 					zap.String("tool_name", toolApiConfig.Name),
-					zap.String("panic", fmt.Sprintf("%T", r)),
+					zap.Any("panic", r),
 					zap.String("server_name", serverName),
 				)
 				if err == nil {
@@ -1024,7 +987,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 		// 延迟签发 inner JWT - 只有在调用外部 API 时才签发
 		innerJwt, err := util.SignInnerJWTFromContext(ctx)
 		if err != nil {
-			auditLog.Error("sign inner jwt err", zap.String("error", logging.ErrorSummary(err)))
+			auditLog.Error("sign inner jwt err", zap.Error(err))
 			return nil, trace.WrapErrorWithTraceID(ctx, fmt.Errorf("sign inner jwt failed: %w", err))
 		}
 		logTruncate := config.G.McpServer.LogTruncate
@@ -1062,60 +1025,37 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				zap.String("status", auditStatus),
 				zap.String("upstream_request_id", auditUpstreamReqID),
 				zap.Any("header", util.MaskSensitiveHeaders(auditHeaderInfo)),
-				zap.Any("query", maskQueryParams(auditQueryParam)),
-				zap.Any("path", util.MaskSensitiveHeaders(auditPathParam)),
+				zap.Any("query", auditQueryParam),
+				zap.Any("path", auditPathParam),
 				zap.String("body", auditBodyParam),
 			)
 			if recoveredPanic != nil {
 				panic(recoveredPanic)
 			}
 		}()
-		requestPayload, err = newToolRequestPayload(arguments)
+		logLimit := max(logTruncate.GetAuditLogMaxBodySize(), logTruncate.GetAPILogRequestSize())
+		requestPayload, err = newToolRequestPayload(arguments, logLimit)
 		if err != nil {
-			requestBody = util.LogMask
 			requestBodySize = int64(len(arguments))
 			auditLog.Error(
 				"marshal arguments err",
 				zap.Int64("request_body_size", requestBodySize),
-				zap.String("error", logging.ErrorSummary(err)),
+				zap.Error(err),
 			)
-			markAuditCallFailed(
-				start,
-				"marshal arguments failed",
-				&auditStatus,
-				&auditLatency,
-				&auditResponse,
-			)
+			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
 		requestBody = requestPayload.auditPreview(logTruncate.GetAuditLogMaxBodySize())
 		requestBodySize = requestPayload.auditSize()
 		handlerRequest, err := requestPayload.decodeHandlerRequest()
 		if err != nil {
-			auditLog.Error("unmarshal handler request err",
-				zap.Int64("request_body_size", requestBodySize),
-				zap.String("error", logging.ErrorSummary(err)),
-			)
-			markAuditCallFailed(
-				start,
-				"unmarshal handler request failed",
-				&auditStatus,
-				&auditLatency,
-				&auditResponse,
-			)
+			auditLog.Error("unmarshal handler request err", zap.String("request",
+				requestBody), zap.Error(err))
+			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
 		// Build HTTP client with shared transport
-		client := buildToolCallClient(
-			ctx,
-			toolApiConfig,
-			appCode,
-			username,
-			requestID,
-			xRequestID,
-			serverName,
-			handlerRequest.PathParam,
-		)
+		client := buildToolCallClient(ctx, toolApiConfig, appCode, username, requestID, xRequestID, serverName)
 		timeout := util.GetBkApiTimeout(ctx)
 		headerInfo := map[string]string{constant.BkApiTimeoutHeaderKey: fmt.Sprintf("%v", timeout)}
 		requestParam := runtime.ClientRequestWriterFunc(
@@ -1138,8 +1078,10 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				if err != nil {
 					auditLog.Error(
 						"set header param err",
-						zap.String("param_name", constant.BkApiAuthorizationHeaderKey),
-						zap.String("error", logging.ErrorSummary(err)),
+						zap.String(
+							constant.BkApiAuthorizationHeaderKey,
+							util.SensitiveHeaderMask,
+						),
 					)
 					return err
 				}
@@ -1268,7 +1210,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				auditResponseSize = int64(len(responsePayload.rawBody))
 				auditUpstreamReqID = responsePayload.upstreamRequestID
 			} else {
-				auditResponse = logging.ErrorSummary(err)
+				auditResponse = fmt.Sprintf("call %s error:%s", toolApiConfig, err.Error())
 				auditResponseSize = 0
 			}
 			// nolint:nilerr
@@ -1506,7 +1448,7 @@ func logToolCall(
 	}
 
 	if hasError {
-		fields = append(fields, zap.String("error", logging.ErrorSummary(err)))
+		fields = append(fields, zap.Error(err))
 	}
 
 	logger.Info("-", fields...)
@@ -1531,7 +1473,7 @@ func serializeToolCallRequest(
 		return "", 0
 	}
 	requestBodySize := int64(len(paramsBytes))
-	params := stringx.Truncate(string(util.MaskLogJSON(paramsBytes)), logTruncate.GetAPILogRequestSize())
+	params := string(util.ToolArgumentsLogPreview(paramsBytes, logTruncate.GetAPILogRequestSize()))
 	return params, requestBodySize
 }
 
@@ -1577,9 +1519,9 @@ func serializeToolCallResponse(
 	responseBodySize := int64(len(resultBytes))
 	limit := logTruncate.GetAPILogResponseSize()
 	if hasError {
-		return util.LogMask, responseBodySize, ""
+		limit = logTruncate.GetAPILogErrorResponseSize()
 	}
-	response := stringx.Truncate(string(util.MaskLogJSON(resultBytes)), limit)
+	response := stringx.Truncate(string(resultBytes), limit)
 	return response, responseBodySize, ""
 }
 

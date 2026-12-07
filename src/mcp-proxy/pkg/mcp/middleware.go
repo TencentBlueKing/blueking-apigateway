@@ -82,7 +82,7 @@ func LoggingMiddleware(serverName string) mcp.Middleware {
 					logger.Error("tools/call failed before reaching tool handler",
 						zap.String("mcp_method", method),
 						zap.String("server_name", serverName),
-						zap.String("error", logging.ErrorSummary(err)),
+						zap.Error(err),
 					)
 					logMCPRequest(ctx, logger, serverName, method, req, result, err, start)
 				}
@@ -97,7 +97,7 @@ func LoggingMiddleware(serverName string) mcp.Middleware {
 					// Log the panic
 					logger.Error("panic in MCP handler",
 						zap.String("mcp_method", method),
-						zap.String("panic", fmt.Sprintf("%T", r)),
+						zap.Any("panic", r),
 						zap.String("server_name", serverName),
 					)
 					// Convert panic to error result
@@ -141,10 +141,12 @@ func logMCPRequest(
 	if req != nil {
 		if paramsBytes, marshalErr := json.Marshal(req.GetParams()); marshalErr == nil {
 			requestBodySize = int64(len(paramsBytes))
-			params = stringx.Truncate(
-				string(util.MaskLogJSON(paramsBytes)),
-				logTruncate.GetAPILogRequestSize(),
-			)
+			limit := logTruncate.GetAPILogRequestSize()
+			if method == "tools/call" {
+				params = string(util.ToolCallParamsLogPreview(paramsBytes, limit))
+			} else {
+				params = stringx.Truncate(string(paramsBytes), limit)
+			}
 		}
 	}
 
@@ -155,11 +157,14 @@ func logMCPRequest(
 	if result != nil {
 		if resultBytes, marshalErr := json.Marshal(result); marshalErr == nil {
 			responseBodySize = int64(len(resultBytes))
-			limit := logTruncate.GetAPILogResponseSize()
 			if hasError {
-				limit = logTruncate.GetAPILogErrorResponseSize()
+				response = stringx.Truncate(
+					string(resultBytes),
+					logTruncate.GetAPILogErrorResponseSize(),
+				)
+			} else {
+				response = stringx.Truncate(string(resultBytes), logTruncate.GetAPILogResponseSize())
 			}
-			response = stringx.Truncate(string(util.MaskLogJSON(resultBytes)), limit)
 		}
 	}
 
@@ -264,8 +269,7 @@ func logMCPRequest(
 	}
 
 	if hasError {
-		summary := logging.ErrorSummary(err)
-		fields = append(fields, zap.String("error", summary))
+		fields = append(fields, zap.Error(err))
 		// Only report server-side errors to Sentry, skip client errors
 		// (parse_error, invalid_request, method_not_found, invalid_params)
 		if shouldReportToSentry(err) {
@@ -290,7 +294,7 @@ func logMCPRequest(
 					"params":        params,
 					"response":      response,
 					"latency":       duration.String(),
-					"error":         summary,
+					"error":         err.Error(),
 				},
 			)
 		}

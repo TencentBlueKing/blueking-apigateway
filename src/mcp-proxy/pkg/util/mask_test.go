@@ -101,27 +101,40 @@ var _ = Describe("Mask Utilities", func() {
 			Expect(masked[constant.BkApiAuthorizationHeaderKey]).NotTo(Equal("original_value"))
 		})
 	})
-
-	Describe("MaskLogJSON", func() {
-		It("preserves field names, business values and number precision", func() {
+	Describe("tool request log previews", func() {
+		It("preserves ordinary headers and business JSON verbatim", func() {
 			raw := []byte(
-				`{"header_param":{"x-BkApi-Authorization":{"inner_jwt":"fake"},"x-mode":"debug"},` +
-					`"nested":[{"cookie":["one","two"],"count":9007199254740993}],"msg":"keep this"}`,
+				`{"body_param":{"Authorization":"business","html":"<b>&"},"Header_Param":{"AUTHORIZATION":"fake","x-bkapi-jwt":"jwt","X-Mode":"debug"}}`,
 			)
-			Expect(util.MaskLogJSON(raw)).To(MatchJSON(
-				`{"header_param":{"x-BkApi-Authorization":"***","x-mode":"debug"},` +
-					`"nested":[{"cookie":"***","count":9007199254740993}],"msg":"keep this"}`,
-			))
-			Expect(string(raw)).To(ContainSubstring(`"inner_jwt":"fake"`))
+			preview := util.ToolArgumentsLogPreview(raw, len(raw))
+			Expect(
+				string(preview),
+			).To(
+				Equal(
+					`{"body_param":{"Authorization":"business","html":"<b>&"},"Header_Param":{"AUTHORIZATION":"***","x-bkapi-jwt":"***","X-Mode":"debug"}}`,
+				),
+			)
+			Expect(string(raw)).To(ContainSubstring(`"AUTHORIZATION":"fake"`))
 		})
 
-		It("masks credentials in a JSON string and in recognized free text", func() {
-			raw := []byte(`{"text":"{\"access_token\":\"fake\"}","detail":"Authorization: Bearer fake"}`)
-			Expect(
-				util.MaskLogJSON(raw),
-			).To(
-				MatchJSON(`{"text":"{\"access_token\":\"***\"}","detail":"***"}`),
+		It("masks every visible part of a sensitive header value at the cutoff", func() {
+			raw := []byte(
+				`{"header_param":{"authorization":"~fake-secret","Authorization":"~second-secret","X-Mode":"debug"}}`,
 			)
+			for limit := range len(raw) + 1 {
+				preview := util.ToolArgumentsLogPreview(raw, limit)
+				Expect(len(preview)).To(BeNumerically("<=", limit))
+				Expect(string(preview)).NotTo(ContainSubstring("~"), "limit=%d", limit)
+			}
+		})
+
+		It("masks headers inside the MCP params envelope", func() {
+			raw := []byte(
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fake"},"query_param":{"Authorization":"ordinary"}}}`,
+			)
+			Expect(string(util.ToolCallParamsLogPreview(raw, len(raw)))).To(Equal(
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"***"},"query_param":{"Authorization":"ordinary"}}}`,
+			))
 		})
 	})
 })

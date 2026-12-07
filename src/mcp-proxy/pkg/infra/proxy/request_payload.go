@@ -31,9 +31,11 @@ import (
 type toolRequestPayload struct {
 	rawArguments     []byte
 	argumentsPresent bool
+	logArguments     []byte
+	logTruncated     bool
 }
 
-func newToolRequestPayload(arguments json.RawMessage) (*toolRequestPayload, error) {
+func newToolRequestPayload(arguments json.RawMessage, logLimit int) (*toolRequestPayload, error) {
 	rawArguments, err := json.Marshal(arguments)
 	if err != nil {
 		return nil, err
@@ -41,6 +43,8 @@ func newToolRequestPayload(arguments json.RawMessage) (*toolRequestPayload, erro
 	return &toolRequestPayload{
 		rawArguments:     rawArguments,
 		argumentsPresent: arguments != nil,
+		logArguments:     util.ToolArgumentsLogPreview(rawArguments, logLimit),
+		logTruncated:     len(rawArguments) > logLimit,
 	}, nil
 }
 
@@ -55,14 +59,17 @@ func (p *toolRequestPayload) decodeHandlerRequest() (*HandlerRequest, error) {
 }
 
 func (p *toolRequestPayload) auditPreview(limit int) string {
-	return truncateRequestJSON(util.MaskLogJSON(p.rawArguments), limit)
+	if p.logTruncated && len(p.logArguments) <= limit {
+		return string(p.logArguments) + truncatedSuffix
+	}
+	return truncateRequestJSON(p.logArguments, limit)
 }
 
 func (p *toolRequestPayload) bodyAuditPreview(body json.RawMessage, limit int) string {
 	if body == nil {
 		return truncateRequestJSON([]byte("null"), limit)
 	}
-	return truncateRequestJSON(util.MaskLogJSON(body), limit)
+	return truncateRequestJSON(body, limit)
 }
 
 func (p *toolRequestPayload) auditSize() int64 {
@@ -80,7 +87,7 @@ func (p *toolRequestPayload) apiLogPreview(limit int) (string, int64) {
 	if !p.argumentsPresent {
 		return "", 0
 	}
-	preview := util.MaskLogJSON(p.rawArguments)
+	preview := p.logArguments
 	if len(preview) > limit {
 		preview = preview[:limit]
 	}

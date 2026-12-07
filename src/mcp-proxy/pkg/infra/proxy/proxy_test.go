@@ -26,6 +26,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -458,7 +459,7 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("genToolHandler response payload behavior", func() {
-		DescribeTable("masks credentials in emitted audit and protocol logs",
+		DescribeTable("masks sensitive headers in emitted audit and protocol logs",
 			func(status int) {
 				const credential = "fake-credential-for-log-masking"
 				offsets := map[string]int64{auditLogPath: 0, apiLogPath: 0}
@@ -470,7 +471,7 @@ var _ = Describe("MCPProxy", func() {
 					}
 				}
 
-				responseBody := `{"message":"upstream detail","items":[{"access_token":"` + credential + `"}]}`
+				responseBody := `{"message":"upstream detail","access_token":"body-plain-value"}`
 				upstream := httptest.NewServer(
 					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 						defer GinkgoRecover()
@@ -480,7 +481,7 @@ var _ = Describe("MCPProxy", func() {
 						Expect(
 							body,
 						).To(
-							MatchJSON(`{"name":"example","password":"` + credential + `"}`),
+							MatchJSON(`{"name":"example","password":"request-body-value"}`),
 						)
 						w.Header().Set("Content-Type", "application/json")
 						w.Header().Set(constant.BkGatewayRequestIDKey, "upstream-mask-test")
@@ -491,10 +492,14 @@ var _ = Describe("MCPProxy", func() {
 				defer upstream.Close()
 
 				arguments := json.RawMessage(`{"header_param":{"aUtHoRiZaTiOn":"Bearer ` + credential +
-					`","X-Debug-Mode":"verbose"},"body_param":{"name":"example","password":"` + credential + `"}}`)
+					`","X-Debug-Mode":"verbose"},"body_param":{"name":"example","password":"request-body-value"}}`)
 				result := callTestToolHandler(upstream.URL, false, arguments)
 				Expect(result.IsError).To(Equal(status >= 400))
-				Expect(result.Content[0].(*mcp.TextContent).Text).To(ContainSubstring(credential))
+				Expect(
+					result.Content[0].(*mcp.TextContent).Text,
+				).To(
+					ContainSubstring("body-plain-value"),
+				)
 
 				for path, offset := range offsets {
 					logBytes, err := os.ReadFile(path)
@@ -503,7 +508,8 @@ var _ = Describe("MCPProxy", func() {
 					Expect(emitted).NotTo(ContainSubstring(credential), path)
 					Expect(emitted).To(ContainSubstring("aUtHoRiZaTiOn"), path)
 					Expect(emitted).To(ContainSubstring("verbose"), path)
-					Expect(emitted).To(ContainSubstring("upstream detail"), path)
+					Expect(emitted).To(ContainSubstring("body-plain-value"), path)
+					Expect(emitted).To(ContainSubstring("request-body-value"), path)
 					Expect(emitted).To(ContainSubstring("upstream-mask-test"), path)
 				}
 			},
@@ -899,13 +905,9 @@ var _ = Describe("MCPProxy", func() {
 			status := "success"
 			latency := time.Duration(0)
 			response := ""
-			markAuditCallFailed(
-				time.Now().Add(-time.Second),
-				"decode arguments failed",
-				&status,
-				&latency,
-				&response,
-			)
+			err := errors.New("decode arguments failed")
+
+			markAuditCallFailed(time.Now().Add(-time.Second), err, &status, &latency, &response)
 
 			Expect(status).To(Equal("failed"))
 			Expect(latency).To(BeNumerically(">", 0))
@@ -1044,40 +1046,6 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("buildLoggingTransport", func() {
-		It("logs the route template when an outbound path parameter is a credential", func() {
-			const token = "fake-credential-in-path"
-			core, logs := observer.New(zap.InfoLevel)
-			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				defer GinkgoRecover()
-				Expect(r.URL.Path).To(Equal("/lookup/" + token))
-				w.WriteHeader(http.StatusNoContent)
-			}))
-			defer upstream.Close()
-
-			tool := &ToolConfig{Name: "lookup", Url: "/lookup/{access_token}"}
-			client := buildToolCallClient(
-				context.Background(),
-				tool,
-				"",
-				"",
-				"",
-				"",
-				"test-server",
-				StringParamMap{"access_token": token},
-			)
-			transport := client.Transport.(*loggingTransport)
-			transport.base = upstream.Client().Transport
-			transport.logger = zap.New(core).Sugar()
-
-			response, err := client.Get(upstream.URL + "/lookup/" + token)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(response.Body.Close()).To(Succeed())
-			Expect(logs.All()).To(HaveLen(2))
-			for _, entry := range logs.All() {
-				Expect(entry.ContextMap()).To(HaveKeyWithValue("url", "/lookup/{access_token}"))
-			}
-		})
-
 		It("should populate gateway name from context", func() {
 			ctx := context.WithValue(context.Background(), constant.GatewayName, "test-gateway")
 			toolConfig := &ToolConfig{
@@ -1608,7 +1576,7 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("setHandlerRequestParams", func() {
-		It("logs the header name and error type when setting a credential header fails", func() {
+		It("logs the header name without its value when setting a credential header fails", func() {
 			const header = "x-BkApi-Authorization"
 			const value = "fake-credential-in-header-error"
 			request := rejectingHeaderRequest{err: fmt.Errorf("invalid header value %s", value)}
@@ -1624,8 +1592,7 @@ var _ = Describe("MCPProxy", func() {
 			Expect(observed.All()).To(HaveLen(1))
 			entry := observed.All()[0]
 			Expect(entry.Message).To(Equal("set header param err"))
-			Expect(entry.ContextMap()).To(HaveKeyWithValue("param_name", header))
-			Expect(entry.ContextMap()).To(HaveKeyWithValue("error", "*errors.errorString"))
+			Expect(entry.ContextMap()).To(HaveKeyWithValue(header, "***"))
 			Expect(fmt.Sprint(entry.ContextMap())).NotTo(ContainSubstring(value))
 		})
 
