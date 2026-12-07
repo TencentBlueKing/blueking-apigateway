@@ -40,22 +40,22 @@
         >
           <h4>{{ t('下载 Skill 包') }}</h4>
           <p>{{ t('始终是当前版本 v{version}', { version: skill.version }) }}</p>
-        </div>
-        <div class="pkg-tree">
-          {{ skill.name }}/<br>└── SKILL.md
-        </div>
-        <BkButton
-          class="download-btn"
-          theme="primary"
-          @click="emit('download-zip')"
-        >
-          <span
-            class="truncate download-text"
-            :title="downloadText"
+          <div class="pkg-tree">
+            {{ skill.name }}/<br>└── SKILL.md
+          </div>
+          <BkButton
+            class="download-btn"
+            theme="primary"
+            @click="emit('download-zip')"
           >
-            {{ downloadText }}
-          </span>
-        </BkButton>
+            <span
+              class="truncate download-text"
+              :title="downloadText"
+            >
+              {{ downloadText }}
+            </span>
+          </BkButton>
+        </div>
         <div
           class="guide-step"
           data-n="2"
@@ -350,19 +350,23 @@ watch(() => skill.skillId, () => {
     }
   }
 
-  .code-block {
-    position: relative;
-    padding: 12px 40px 12px 16px;
+  .code-block,
+  .pkg-tree {
+    padding: 12px 16px;
     margin-top: 4px;
     font-family: $font-mono;
     font-size: 12px;
     line-height: 20px;
     color: $color-text-primary;
     word-break: break-all;
-    white-space: pre-wrap;
     background: $color-bg-block;
-    border: 1px solid $color-border-lighter;
     border-radius: 2px;
+  }
+
+  .code-block {
+    position: relative;
+    padding-right: 40px;
+    white-space: pre-wrap;
 
     .copy {
       position: absolute;
@@ -380,20 +384,10 @@ watch(() => skill.skillId, () => {
     }
   }
 
-  .pkg-tree {
-    padding: 12px 14px;
-    font-family: $font-mono;
-    font-size: 12px;
-    line-height: 22px;
-    color: $color-text-regular;
-    background: $color-bg-block;
-    border-radius: 2px;
-  }
-
   .download-btn {
     width: 100%;
     max-width: 100%;
-    margin: 12px 0 16px;
+    margin-top: 12px;
 
     :deep(.bk-button-text) {
       min-width: 0;
