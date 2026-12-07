@@ -35,6 +35,7 @@ tests {
       name: server(v).name,
       title: 'E2E http'
     }]),
+    "Missing MCP server returns no batch result": (_context, assert, data) => assert(data).to.eql([]),
   });
 
   if (res.getStatus() === 200) {
