@@ -157,10 +157,7 @@ import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.
 import ExportResourceDialog from '../../components/ExportResourceDialog.vue';
 import { orderBy } from 'lodash-es';
 import type { ICountAndResults, IExtractApiReturn } from '@/services/types/utils.ts';
-import type {
-  IResourceVersionExportInputSLZ,
-  IResourceVersionListOutput,
-} from '@/services/types/gateway/resource-version.ts';
+import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version.ts';
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,
@@ -502,7 +499,7 @@ const handleExportDownload = async () => {
       });
     }
     else {
-      await exportVersion(apigwId.value, params as unknown as IResourceVersionExportInputSLZ);
+      await exportVersion(apigwId.value, params);
     }
     Message({
       message: t('导出成功'),

@@ -84,7 +84,7 @@ import { cloneDeep } from 'lodash-es';
 import { Message } from 'bkui-vue';
 import { useTrace } from '@/stores';
 import { t } from '@/locales';
-import type { IGatewayLog, ITraceDetail } from '@/types/observability';
+import type { ITraceDetail } from '@/types/observability';
 import {
   queryMcpLogByRequestId,
   queryMcpLogChain,
@@ -99,7 +99,7 @@ const traceStore = useTrace();
 
 const searchKeyword = ref('');
 const componentKey = ref(0);
-const traceData = ref<ITraceDetail>(cloneDeep(DEFAULT_TRACE_DATA) as unknown as ITraceDetail);
+const traceData = ref<ITraceDetail>(cloneDeep(DEFAULT_TRACE_DATA) as ITraceDetail);
 
 // 空状态配置
 const emptyConfig = ref<{
@@ -124,7 +124,7 @@ const updateEmptyConfig = () => {
 // 重置清空
 const handleReset = () => {
   searchKeyword.value = '';
-  traceData.value = cloneDeep(DEFAULT_TRACE_DATA) as unknown as ITraceDetail;
+  traceData.value = cloneDeep(DEFAULT_TRACE_DATA) as ITraceDetail;
   updateEmptyConfig();
 };
 
@@ -157,19 +157,19 @@ const handleQueryTrace = async () => {
     const logSummary = getParallelRequestResult(logSummaryRes);
     const traceChain = getParallelRequestResult(traceChainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain as unknown as ITraceDetail);
+    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
 
     const logList = [
       ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
-    ].filter(Boolean);
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     traceData.value = {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
       ...logSummary,
-      logList: logList as unknown as IGatewayLog[],
+      logList,
     } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);

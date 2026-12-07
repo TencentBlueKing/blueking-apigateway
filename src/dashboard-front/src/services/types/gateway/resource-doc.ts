@@ -1,3 +1,5 @@
+import type { IResourceExportFilterCondition } from '@/types/common';
+
 /** /gateways/{gateway_id}/resources/{resource_id}/docs/ [GET] */
 export interface IGatewaysResourcesDocsListQuery {
   /** Number of results to return per page. */
@@ -13,17 +15,9 @@ export interface IDocArchiveParseInputSLZ {
 
 // POST /gateways/{gateway_id}/docs/export/ - 导出资源文档
 export interface IDocExportInputSLZ {
-  export_type: string
+  export_type?: string
   file_type?: string
-  resource_filter_condition?: {
-    name?: string
-    path?: string
-    method?: string
-    label_ids?: number[]
-    backend_id?: number
-    backend_name?: string
-    keyword?: string
-  }
+  resource_filter_condition?: IResourceExportFilterCondition
   resource_ids?: number[]
 }
 

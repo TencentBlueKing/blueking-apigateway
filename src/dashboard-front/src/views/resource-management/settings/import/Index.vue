@@ -316,7 +316,7 @@ const handleImportResource = async () => {
       };
     });
     await importResource(gatewayId, {
-      import_resources: importResources as unknown as Parameters<typeof importResource>[1]['import_resources'],
+      import_resources: importResources,
       ...resourceDocParams.value,
     });
     importResult.value = 'success';

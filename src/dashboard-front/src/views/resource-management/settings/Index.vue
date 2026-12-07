@@ -502,10 +502,8 @@ import {
 import { usePopInfoBox } from '@/hooks';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
-import type { IDocExportInputSLZ } from '@/services/types/gateway/resource-doc.ts';
 import type {
   IGatewaysResourcesListQuery,
-  IResourceExportInputSLZ,
   IResourceListPageOutput,
 } from '@/services/types/gateway/resource.ts';
 import { exportDocs } from '@/services/source/gateway/resource-doc';
@@ -1536,10 +1534,10 @@ const handleExportDownload = async () => {
   const params = exportParams;
   try {
     if (exportDialogConfig.exportFileDocType === 'resource') {
-      await exportResources(gatewayId, params as unknown as IResourceExportInputSLZ);
+      await exportResources(gatewayId, params);
     }
     else {
-      await exportDocs(gatewayId, params as unknown as IDocExportInputSLZ);
+      await exportDocs(gatewayId, params);
     }
     Message({
       message: t('导出成功'),

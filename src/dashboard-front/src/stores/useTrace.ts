@@ -33,7 +33,7 @@ import type {
   ITraceListItem,
   ITraceTree,
 } from '@/types/trace';
-import type { ITraceLog } from '@/types/observability';
+import type { IGatewayLog, ITraceLog } from '@/types/observability';
 
 export type IInterfaceStatisticsType = {
   selectedInterfaceStatisticsType?: []
@@ -215,7 +215,12 @@ export const useTrace = defineStore('useTrace', () => {
  * 解析 TraceChain 数据并标准化上下游日志格式
  * @param traceChain 原始链路数据
  */
-  function parseTraceChainLogs(traceChain: ITraceLog | null | undefined) {
+  function parseTraceChainLogs<TLog extends object = IGatewayLog>(
+    traceChain: {
+      upstream_gateway_log?: TLog | null
+      downstream_gateway_log?: TLog | null
+    } | null | undefined,
+  ) {
     if (!traceChain) return {
       upstream_log: null,
       downstream_log: null,

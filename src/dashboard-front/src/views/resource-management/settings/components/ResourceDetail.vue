@@ -924,11 +924,7 @@ import type {
   IBackendRetrieveOutput,
   IGatewaysBackendsListQuery,
 } from '@/services/types/gateway/backend.ts';
-import type {
-  IResourceInputSLZ,
-  IResourceRetrieveOutput,
-} from '@/services/types/gateway/resource.ts';
-import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
 import { copy } from '@/utils';
 import {
@@ -946,6 +942,11 @@ import RequestParams from '../../components/request-params/Index.vue';
 import ResponseParams from '../../components/response-params/Index.vue';
 import { useGateway } from '@/stores';
 import SelectCheckBox from './SelectCheckBox.vue';
+import {
+  type IResourceDetailBackendConfig,
+  type IResourceDetailForm,
+  buildResourceDetailSavePayload,
+} from './resource-save-payload';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IBackendPathCheckItem = IExtractApiReturn<typeof backendsPathCheck>[number];
@@ -955,36 +956,10 @@ type IServiceConfigItem = IBackendRetrieveOutput['configs'][number] & {
   isTime?: boolean
 };
 
-interface IResourceDetailBackendConfig {
-  path: string
-  path_copy?: string
-  method: string
-  match_subpath?: boolean
-  timeout?: number
-  [key: string]: unknown
-}
-
-interface IResourceDetailForm extends Omit<IResourceRetrieveOutput, 'backend' | 'schema' | 'kind' | 'description'> {
-  kind?: 'standard' | 'ai'
-  description: string
-  label_ids: number[]
-  path_copy: string
-  match_subpath_copy: boolean
-  backend: {
-    id: number
-    config: IResourceDetailBackendConfig
-  }
-  schema?: IDocsOpenAPISchema
-  openapi_schema?: IDocsOpenAPISchema
-}
-
 interface IProps {
   resourceId?: number
   gatewayId?: number
   curResource?: {
-    kind?: 'standard' | 'ai'
-    [key: string]: unknown
-  } | {
     kind?: 'standard' | 'ai'
   }
 }
@@ -1122,13 +1097,6 @@ const getResourceDetails = async () => {
   };
 
   nextTick(() => {
-    formData.value.label_ids = res?.labels?.map(item => item.id);
-
-    formData.value.path_copy = res?.path;
-    formData.value.match_subpath_copy = res?.match_subpath;
-
-    formData.value.backend.config.path_copy = formData.value.backend.config.path;
-
     formData.value.openapi_schema = cloneDeep(res.schema);
     delete formData.value.schema;
   });
@@ -1291,7 +1259,7 @@ const renderTimeOutLabel = () => {
         <span>{t('超时时间')}</span>
         <BkPopConfirm
           width="280"
-          trigger={'manual' as unknown as 'click'}
+          trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
           extCls="back-config-timeout-popover"
@@ -1374,25 +1342,8 @@ const handleCheckPath = async () => {
 
 // 修改资源
 const handleEditSave = async () => {
-  const params: Record<string, unknown> = {
-    ...formData.value,
-    backend: {
-      ...formData.value.backend,
-      config: { ...formData.value.backend.config },
-    },
-  };
-  // AI网关模型代理不需要这些表单项
-  if (formData.value.kind === 'ai') {
-    delete params.enable_websocket;
-    delete params.match_subpath;
-    delete params.openapi_schema;
-    (params.backend as { config: Record<string, unknown> }).config = {};
-  }
-
-  if (!isAIGateway.value) {
-    delete params.kind;
-  }
-  await updateResources(gatewayId, resourceId, params as unknown as IResourceInputSLZ);
+  const params = buildResourceDetailSavePayload(formData.value, isAIGateway.value);
+  await updateResources(gatewayId, resourceId, params);
   Message({
     message: t('更新成功'),
     theme: 'success',

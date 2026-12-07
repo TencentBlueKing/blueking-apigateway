@@ -50,7 +50,8 @@ interface IQueryListResponse<T> {
   data?: T[]
 }
 
-type QueryListApiMethod<T> = (...args: unknown[]) => Promise<IQueryListResponse<T> | unknown>;
+// 使用 never[] 参数列表以逆变兼容任意具体参数签名的 API 请求函数
+type QueryListApiMethod<T> = (...args: never[]) => Promise<IQueryListResponse<T> | unknown>;
 
 export function useQueryList<T, TFilter extends object = Record<string, unknown>>({
   apiMethod,
@@ -102,16 +103,17 @@ export function useQueryList<T, TFilter extends object = Record<string, unknown>
       ...filterData?.value,
     };
     try {
+      const invoke = getMethod.value as (...args: unknown[]) => Promise<IQueryListResponse<T> | unknown>;
       let rawRes: unknown;
       if (needApigwId) {
         rawRes = id
-          ? await getMethod.value(apigwId, id, paramsData)
-          : await getMethod.value(apigwId, paramsData);
+          ? await invoke(apigwId, id, paramsData)
+          : await invoke(apigwId, paramsData);
       }
       else {
         rawRes = id
-          ? await getMethod.value(id, paramsData)
-          : await getMethod.value(paramsData);
+          ? await invoke(id, paramsData)
+          : await invoke(paramsData);
       }
       const res = (rawRes ?? {}) as IQueryListResponse<T>;
       tableData.value = res?.results ?? res.data ?? [];

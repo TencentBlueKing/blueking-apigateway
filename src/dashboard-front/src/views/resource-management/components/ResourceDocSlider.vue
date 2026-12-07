@@ -373,14 +373,14 @@ const initData = async () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { backend, doc, _localId, _unchecked, ...restOfCurResource } = resource;
 
-    const params = {
+    const params: IResourceImportDocPreviewInputSLZ = {
       review_resource: {
         ...restOfCurResource,
         backend_name: backend?.name,
         backend_config: { ...backend?.config },
       },
       doc_language: previewLang ?? language.value,
-    } as unknown as IResourceImportDocPreviewInputSLZ;
+    };
 
     const res = await getResourceDocPreview(gatewayId.value, params);
 

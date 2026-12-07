@@ -485,6 +485,7 @@ import type {
   ISearchSelectFilter,
 } from '@/types/common';
 import type { IAuthConfig } from '@/types/resource';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { getStageList } from '@/services/source/gateway/stage';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import {
@@ -768,7 +769,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
             <div class="flex items-center">
               <PopConfirm
                 ref={popoverConfirmRef}
-                trigger={'manual' as unknown as 'click'}
+                trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
                 width="400"
                 placement="right"
                 // @ts-expect-error bkui-vue PopConfirm 未声明 extCls

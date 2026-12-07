@@ -64,7 +64,11 @@ import { useRouteParams } from '@vueuse/router';
 import { useSidebar } from '@/hooks';
 import { useGateway } from '@/stores';
 import { createResources, getResourceDetail, updateResources } from '@/services/source/gateway/resource';
-import type { IResourceInputSLZ, IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
+import type {
+  IResourceInputSLZ,
+  IResourceOpenApiSchemaInput,
+  IResourceRetrieveOutput,
+} from '@/services/types/gateway/resource.ts';
 import Standard from './components/Standard.vue';
 import ModelProxy from './components/ModelProxy.vue';
 
@@ -164,64 +168,73 @@ const handleSubmit = async () => {
   try {
     submitLoading.value = true;
 
-    const baseFormData = baseInfoRef?.formData ?? {};
-    const authFormData = authConfigRef?.formData ?? {};
-    const frontFormData = frontConfigRef?.frontConfigData ?? {};
+    const baseFormData = baseInfoRef?.formData;
+    const authFormData = authConfigRef?.formData;
+    const frontFormData = frontConfigRef?.frontConfigData;
     const backFormData = backConfigRef?.backConfigData;
     const requestParamsData = hasNoRequestParams.value
       ? undefined
       : await requestParamsRef?.getValue();
     const responseParamsData = await responseParamsRef?.getValue();
 
-    const params: Record<string, unknown> & {
-      backend: { config: Record<string, unknown> }
-      openapi_schema?: Record<string, unknown>
-    } = {
-      ...baseFormData,
-      ...authFormData,
-      ...frontFormData,
-      backend: {
-        ...backFormData,
-        config: { ...backFormData?.config },
-      },
-      openapi_schema: {},
-    };
+    const isModelProxy = activeComp.value === 'modelProxy';
+    const openapiSchema: IResourceOpenApiSchemaInput = {};
 
     if (hasNoRequestParams.value) {
-      params.openapi_schema!.none_schema = true;
+      openapiSchema.none_schema = true;
     }
     else {
       if (requestParamsData?.parameters?.length) {
-        params.openapi_schema!.parameters = requestParamsData.parameters;
+        openapiSchema.parameters = requestParamsData.parameters;
       }
       if (requestParamsData?.requestBody) {
-        params.openapi_schema!.request_body = requestParamsData.requestBody;
+        openapiSchema.request_body = requestParamsData.requestBody;
       }
     }
 
     if (Object.keys(responseParamsData || {}).length) {
-      params.openapi_schema!.responses = responseParamsData;
-    }
-    // AI网关模型代理不需要这些表单项
-    if (activeComp.value === 'modelProxy') {
-      delete params.enable_websocket;
-      delete params.match_subpath;
-      delete params.openapi_schema;
-      params.backend.config = {};
+      openapiSchema.responses = responseParamsData;
     }
 
-    if (!gatewayStore.isAIGateway) {
-      delete params.kind;
+    const params: IResourceInputSLZ = {
+      name: baseFormData?.name ?? '',
+      description: baseFormData?.description ?? '',
+      label_ids: baseFormData?.label_ids ?? [],
+      auth_config: authFormData?.auth_config ?? {
+        auth_verified_required: false,
+        app_verified_required: false,
+        resource_perm_required: false,
+      },
+      is_public: authFormData?.is_public,
+      allow_apply_permission: authFormData?.allow_apply_permission,
+      method: frontFormData?.method ?? '',
+      path: frontFormData?.path ?? '',
+      backend: {
+        id: Number(backFormData?.id ?? 0),
+        name: backFormData?.name,
+        config: isModelProxy ? {} : { ...backFormData?.config },
+      },
+    };
+
+    // AI网关模型代理不需要这些表单项
+    if (!isModelProxy) {
+      params.enable_websocket = frontFormData?.enable_websocket;
+      params.match_subpath = frontFormData?.match_subpath;
+      params.openapi_schema = openapiSchema;
+    }
+
+    if (gatewayStore.isAIGateway && (baseFormData?.kind === 'standard' || baseFormData?.kind === 'ai')) {
+      params.kind = baseFormData.kind;
     }
 
     if (resourceId.value && !unref(isClone)) {
-      if (activeComp.value !== 'modelProxy' && params.openapi_schema) {
+      if (!isModelProxy && params.openapi_schema) {
         Object.assign(params.openapi_schema, { version: resourceDetail.value.schema?.version });
       }
-      await updateResources(gatewayId.value, resourceId.value, params as unknown as IResourceInputSLZ);
+      await updateResources(gatewayId.value, resourceId.value, params);
     }
     else {
-      await createResources(gatewayId.value, params as unknown as IResourceInputSLZ);
+      await createResources(gatewayId.value, params);
     }
 
     Message({

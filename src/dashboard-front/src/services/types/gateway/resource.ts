@@ -1,6 +1,7 @@
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
 import type { IDocListOutput } from '@/services/types/gateway/resource-doc.ts';
+import type { IResourceExportFilterCondition } from '@/types/common';
 import type { IAuthConfig, IImportedResource, ResourceChangeType } from '@/types/resource';
 
 /** /gateways/{gateway_id}/resources/ [GET] */
@@ -56,11 +57,20 @@ export interface IResourceDeprecationUpdateInputSLZ {
   deprecated_note?: string // 弃用说明，取消弃用时为空字符串
 }
 
-// POST /gateways/{gateway_id}/resources/ - 新建资源
+// POST /gateways/{gateway_id}/resources/ - 新建 / 更新资源
+export interface IResourceOpenApiSchemaInput {
+  version?: string | null
+  none_schema?: boolean | null
+  request_body?: unknown
+  responses?: Record<string, unknown> | null
+  parameters?: unknown[]
+}
+
 export interface IResourceInputSLZ {
+  kind?: 'standard' | 'ai'
   name: string
-  description?: string
-  description_en?: string
+  description?: string | null
+  description_en?: string | null
   method: string
   path: string
   match_subpath?: boolean
@@ -70,9 +80,10 @@ export interface IResourceInputSLZ {
   auth_config: IAuthConfig
   backend: {
     id: number
+    name?: string
     config: {
-      method: string
-      path: string
+      method?: string
+      path?: string
       match_subpath?: boolean
       timeout?: number
       legacy_upstreams?: {
@@ -89,49 +100,34 @@ export interface IResourceInputSLZ {
     }
   }
   label_ids?: number[]
-  openapi_schema?: {
-    version?: string
-    none_schema?: boolean
-    request_body?: Record<string, string>
-    responses?: Record<string, string>
-    parameters?: Record<string, string>[]
-  }
+  openapi_schema?: IResourceOpenApiSchemaInput | IDocsOpenAPISchema | null
 }
 
 // POST /gateways/{gateway_id}/resources/export/ - 导出资源
 export interface IResourceExportInputSLZ {
-  export_type: string
+  export_type?: string
   file_type?: string
-  resource_filter_condition?: {
-    name?: string
-    path?: string
-    method?: string
-    label_ids?: string
-    backend_id?: number
-    backend_name?: string
-    keyword?: string
-    order_by?: string
-  }
+  resource_filter_condition?: IResourceExportFilterCondition
   resource_ids?: number[]
 }
 
 // POST /gateways/{gateway_id}/resources/import/ - yaml/json check之后的标准化资源数据导入
 export interface IResourceImportInputSLZ {
   import_resources?: {
-    name: string
-    description?: string
-    description_en?: string
-    method: string
-    path: string
+    name?: string
+    description?: string | null
+    description_en?: string | null
+    method?: string
+    path?: string
     match_subpath?: boolean
     enable_websocket?: boolean
     is_public?: boolean
     allow_apply_permission?: boolean
-    auth_config: IAuthConfig
-    backend_name: string
-    backend_config: {
-      method: string
-      path: string
+    auth_config?: IAuthConfig
+    backend_name?: string
+    backend_config?: {
+      method?: string
+      path?: string
       match_subpath?: boolean
       timeout?: number
       legacy_upstreams?: {
@@ -146,12 +142,12 @@ export interface IResourceImportInputSLZ {
         delete?: string[]
       }
     } | null
-    labels?: string[]
+    labels?: string[] | null
     plugin_configs?: {
       type: string
       yaml: string
-    }[]
-    openapi_schema?: Record<string, string>
+    }[] | null
+    openapi_schema?: Record<string, unknown>
   }[]
   doc_language?: string
 }
@@ -167,40 +163,24 @@ export interface IResourceImportCheckInputSLZ {
 // POST /gateways/{gateway_id}/resources/import/doc/preview/ - 导入文档预览
 export interface IResourceImportDocPreviewInputSLZ {
   review_resource: {
-    name: string
-    description?: string
-    description_en?: string
-    method: string
-    path: string
+    name?: string
+    description?: string | null
+    description_en?: string | null
+    method?: string
+    path?: string
     match_subpath?: boolean
     enable_websocket?: boolean
     is_public?: boolean
     allow_apply_permission?: boolean
-    auth_config: IAuthConfig
-    backend_name: string
-    backend_config: {
-      method: string
-      path: string
-      match_subpath?: boolean
-      timeout?: number
-      legacy_upstreams?: {
-        loadbalance?: string
-        hosts?: {
-          host: string
-          weight?: number
-        }[]
-      }
-      legacy_transform_headers?: {
-        set?: Record<string, string>
-        delete?: string[]
-      }
-    }
-    labels?: string[]
+    auth_config?: IAuthConfig
+    backend_name?: string
+    backend_config?: Record<string, unknown> | null
+    labels?: string[] | null
     plugin_configs?: {
       type: string
       yaml: string
-    }[]
-    openapi_schema?: Record<string, string>
+    }[] | null
+    openapi_schema?: Record<string, unknown>
   }
   doc_language?: string
 }

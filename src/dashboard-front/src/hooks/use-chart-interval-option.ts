@@ -20,78 +20,29 @@ import dayjs from 'dayjs';
 
 export type ChartAxisName = 'xAxis' | 'yAxis';
 
-export interface IChartAxisLabelOption {
-  formatter?: (value: string) => string
-}
-
 export interface IChartAxisIntervalOption {
   interval?: number
   max?: (value: {
     max: number
     min?: number
   }) => number
-  axisLabel: IChartAxisLabelOption
-}
-
-export interface IChartNumberAxisIntervalOption extends IChartAxisIntervalOption {
-  interval: number
-  max: (value: {
-    max: number
-    min?: number
-  }) => number
-}
-
-export interface IChartTimeAxisIntervalOption extends IChartAxisIntervalOption {
-  interval: number
   axisLabel: {
-    formatter: (value: string) => string
+    formatter?: (value: string) => string
   }
 }
 
 export interface IChartIntervalOption {
   xAxis: IChartAxisIntervalOption
   yAxis: IChartAxisIntervalOption
+  [key: string]: unknown
 }
 
 export function useChartIntervalOption() {
-  function getChartIntervalOption(
+  const getChartIntervalOption = (
     max: number,
-    type: 'number',
-    axis?: 'yAxis',
-  ): {
-    xAxis: IChartAxisIntervalOption
-    yAxis: IChartNumberAxisIntervalOption
-  };
-  function getChartIntervalOption(
-    max: number,
-    type: 'number',
-    axis: 'xAxis',
-  ): {
-    xAxis: IChartNumberAxisIntervalOption
-    yAxis: IChartAxisIntervalOption
-  };
-  function getChartIntervalOption(
-    max: number,
-    type: 'time',
-    axis: 'xAxis',
-  ): {
-    xAxis: IChartTimeAxisIntervalOption
-    yAxis: IChartAxisIntervalOption
-  };
-  function getChartIntervalOption(
-    max: number,
-    type: 'time',
-    axis?: 'yAxis',
-  ): {
-    xAxis: IChartAxisIntervalOption
-    yAxis: IChartTimeAxisIntervalOption
-  };
-  function getChartIntervalOption(
-    max: number,
-    type: string,
-    axis?: ChartAxisName,
-  ): IChartIntervalOption;
-  function getChartIntervalOption(max: number, type: string, axis: ChartAxisName = 'yAxis'): IChartIntervalOption {
+    type: 'number' | 'time',
+    axis: ChartAxisName = 'yAxis',
+  ): IChartIntervalOption => {
     const option: IChartIntervalOption = {
       yAxis: { axisLabel: {} },
       xAxis: { axisLabel: {} },
@@ -191,7 +142,7 @@ export function useChartIntervalOption() {
       }
     }
     return option;
-  }
+  };
 
   return { getChartIntervalOption };
 }

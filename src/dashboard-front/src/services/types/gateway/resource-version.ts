@@ -34,8 +34,8 @@ export interface IResourceVersionCreateInputSLZ {
 // POST /gateways/{gateway_id}/resource-versions/{id}/export/ - 导出资源版本
 export interface IResourceVersionExportInputSLZ {
   id?: number
-  export_type: string
-  file_type: 'yaml' | 'json' | 'zip'
+  export_type?: string
+  file_type?: string
 }
 
 // POST /gateways/{gateway_id}/resource-versions/{id}/export-docs/

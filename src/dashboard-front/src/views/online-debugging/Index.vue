@@ -1098,9 +1098,6 @@ const getResourceParams = async () => {
     else if (item.in === 'header') {
       payloadType.headersPayload?.push(item);
     }
-    else if ((item.in as string) === 'fromData') {
-      payloadType.fromDataPayload?.push(item);
-    }
   });
   matchPath(curResource.value);
 };

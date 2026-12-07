@@ -191,7 +191,7 @@ watch(filterData, () => {
 }, { deep: true });
 
 const getTableData = async (params: ITableQuery) =>
-  getSDKList(apigwId.value, params as unknown as IGatewaysSdksListQuery);
+  getSDKList(apigwId.value, params as IGatewaysSdksListQuery);
 
 const handleKeywordChange = () => {
   filterData.value.resource_version_id = '';

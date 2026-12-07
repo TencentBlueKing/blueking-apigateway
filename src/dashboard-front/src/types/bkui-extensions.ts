@@ -47,3 +47,9 @@ export interface IBkTooltipConfig {
 
 /** v-bk-tooltips 指令可接受的值类型 */
 export type BkTooltipOptions = string | number | boolean | IBkTooltipConfig | null | undefined;
+
+/**
+ * bkui-vue PopConfirm 的 PopConfirmProps.trigger 仅声明了 'click' | 'hover'，
+ * 但底层 PopoverProps.trigger 运行时支持 'manual'；在此集中收口类型桥接。
+ */
+export const BK_POP_CONFIRM_MANUAL_TRIGGER = 'manual' as unknown as 'click';

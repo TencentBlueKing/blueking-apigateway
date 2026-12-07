@@ -71,7 +71,7 @@ import { t } from '@/locales';
 import { copy } from '@/utils';
 import { useTrace } from '@/stores';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
-import type { IGatewayLog, ITraceDetail } from '@/types/observability';
+import type { ITraceDetail } from '@/types/observability';
 import { DEFAULT_TRACE_DATA } from '@/constants/trace';
 import McpTraceChain from '@/components/mcp/mcp-trace-chain/Index.vue';
 
@@ -106,18 +106,18 @@ const getTraceChainDetail = async () => {
     const logInfo = getParallelRequestResult(logRes);
     const traceChain = getParallelRequestResult(chainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain as unknown as ITraceDetail);
+    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
 
     const logList = [
       ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
-    ].filter(Boolean);
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     traceData.value = {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
-      logList: logList as unknown as IGatewayLog[],
+      logList,
     } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);

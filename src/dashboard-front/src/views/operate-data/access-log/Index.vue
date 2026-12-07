@@ -427,9 +427,7 @@ import AgTable, {
   type TableRow,
 } from '@/components/base/ag-table';
 import type {
-  IGatewaysLogsExportListQuery,
   IGatewaysLogsListQuery,
-  IGatewaysLogsTimechartReadQuery,
   IRequestLogOutput,
   ITimeChartOutput,
 } from '@/services/types/gateway/access-log';
@@ -981,7 +979,7 @@ const getList = () => {
 const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAccessLogRow>> => {
   // setSearchTimeRange();
   const { path } = getPayload();
-  const results = await getAccessLogList(apigwId.value, params as unknown as IGatewaysLogsListQuery, path);
+  const results = await getAccessLogList(apigwId.value, params as IGatewaysLogsListQuery, path);
 
   expandedFields.value = results?.fields || [];
   pageCount.value = results?.count || 0;
@@ -996,7 +994,7 @@ const getApigwAccessLogChart = async () => {
 
   const results = await getAccessLogTimechart(
     apigwId.value,
-    params as unknown as IGatewaysLogsTimechartReadQuery,
+    params,
     path,
   );
 
@@ -1128,7 +1126,7 @@ const handleDownload = async (event: Event) => {
       time_end,
       offset: tableRef.value?.getPagination()?.current || 1,
       limit: 10000,
-    } as unknown as IGatewaysLogsExportListQuery, path);
+    }, path);
 
     Message({
       message: t('导出成功'),
