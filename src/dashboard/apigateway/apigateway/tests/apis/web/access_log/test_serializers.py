@@ -77,23 +77,3 @@ class TestRequestLogQueryInputSLZ:
         with pytest.raises(ValidationError):
             slz = serializers.RequestLogQueryInputSLZ(data=data)
             slz.is_valid(raise_exception=True)
-
-
-class TestLogLinkOutputSLZ:
-    @pytest.mark.parametrize(
-        "data, expected",
-        [
-            (
-                {
-                    "request_id": "2230d0e25b274cb98b57ca5d0946d0f7",
-                    "link": "test",
-                },
-                {
-                    "link": "test",
-                },
-            )
-        ],
-    )
-    def test_to_representation(self, data, expected):
-        slz = serializers.LogLinkOutputSLZ(data)
-        assert slz.data == expected

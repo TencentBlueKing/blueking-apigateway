@@ -116,20 +116,3 @@ class RequestLogOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.web.access_log.serializers.RequestLogOutputSLZ"
-
-
-class LogLinkOutputSLZ(serializers.Serializer):
-    link = serializers.CharField(read_only=True, help_text="链接地址")
-
-    class Meta:
-        ref_name = "apigateway.apis.web.access_log.serializers.LogLinkOutputSLZ"
-
-
-class LogDetailQueryInputSLZ(serializers.Serializer):
-    bk_nonce = serializers.IntegerField(help_text="随机数")
-    bk_timestamp = serializers.IntegerField(help_text="时间戳")
-    bk_signature = serializers.CharField(help_text="签名")
-    shared_by = serializers.CharField(help_text="分享人")
-
-    class Meta:
-        ref_name = "apigateway.apis.web.access_log.serializers.LogDetailQueryInputSLZ"

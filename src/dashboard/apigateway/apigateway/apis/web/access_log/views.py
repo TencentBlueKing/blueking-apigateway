@@ -17,33 +17,24 @@
 #
 import csv
 import json
-import random
-import time
 from copy import deepcopy
 from datetime import datetime
 from io import StringIO
-from typing import Optional
-from urllib.parse import urlencode
 
-from django.conf import settings
 from django.http import Http404
-from django.urls import reverse
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.permissions import GatewayActionPermission, IsDashboardUser
+from apigateway.apis.permissions import IsDashboardUser
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.access_log import (
     ES_LOG_FIELDS,
-    LOG_LINK_EXPIRE_SECONDS,
-    LOG_LINK_SHARED_PATH,
     TOOLBOX_LOG_FIELD_MAPPINGS,
     DataScrubber,
     LogHandler,
     LogSearchClient,
 )
-from apigateway.common.signature import SignatureGenerator, SignatureValidator
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.core.models import Stage
 from apigateway.utils.csv import sanitize_csv_cell
@@ -52,18 +43,16 @@ from apigateway.utils.responses import DownloadableResponse, OKJsonResponse
 from apigateway.utils.time import SmartTimeRange
 
 from .serializers import (
-    LogDetailQueryInputSLZ,
-    LogLinkOutputSLZ,
     RequestLogOutputSLZ,
     RequestLogQueryInputSLZ,
     TimeChartOutputSLZ,
 )
 
 
-def _get_log_detail_data(request, request_id: str, *, gateway_id: Optional[int] = None) -> dict:
-    """查询日志并组装分享链接和工具箱共用的展示数据。"""
+def _get_log_detail_data(request, request_id: str) -> dict:
+    """查询日志并组装工具箱展示数据。"""
     total_count, logs = LogHandler.search_display_logs_by_request_id(
-        request_id, gateway_id=gateway_id, user_tenant_id=get_user_tenant_id(request)
+        request_id, user_tenant_id=get_user_tenant_id(request)
     )
 
     paginator = LimitOffsetPaginator(total_count, 0, total_count)
@@ -261,29 +250,6 @@ class LogExportApi(generics.RetrieveAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
-        parameters=[LogDetailQueryInputSLZ],
-        responses={status.HTTP_200_OK: RequestLogOutputSLZ(many=False)},
-        tags=["WebAPI.Log"],
-    ),
-)
-class LogDetailRetrieveApi(generics.RetrieveAPIView):
-    permission_classes = (IsDashboardUser, GatewayActionPermission)
-    # 分享页要求登录及签名校验，并按链接中的网关校验日志归属。接收者免查网关成员权限。
-    gateway_permission_exempt = True
-
-    def retrieve(self, request, request_id, *args, **kwargs):
-        """
-        获取指定 request_id 的日志内容
-        """
-        validator = SignatureValidator(settings.LOG_LINK_SECRET, request, LOG_LINK_EXPIRE_SECONDS)
-        validator.is_valid(raise_exception=True)
-
-        return OKJsonResponse(data=_get_log_detail_data(request, request_id, gateway_id=request.gateway.id))
-
-
-@method_decorator(
-    name="get",
-    decorator=extend_schema(
         responses={status.HTTP_200_OK: RequestLogOutputSLZ(many=False)},
         tags=["WebAPI.Log"],
     ),
@@ -293,42 +259,6 @@ class LogDetailInfoApi(generics.RetrieveAPIView):
 
     def retrieve(self, request, request_id, *args, **kwargs):
         """
-        获取指定 request_id 日志的分享链接
+        工具箱按 request_id 查询日志详情
         """
         return OKJsonResponse(data=_get_log_detail_data(request, request_id))
-
-
-@method_decorator(
-    name="get",
-    decorator=extend_schema(
-        responses={status.HTTP_200_OK: LogLinkOutputSLZ()},
-        tags=["WebAPI.Log"],
-    ),
-)
-class LogLinkRetrieveApi(generics.RetrieveAPIView):
-    gateway_permission_exempt = True
-
-    def retrieve(self, request, request_id, *args, **kwargs):
-        """
-        获取指定 request_id 日志的分享链接
-        """
-        shared_link_path = LOG_LINK_SHARED_PATH.format(gateway_id=request.gateway.id, request_id=request_id)
-        query_string = self._get_query_string(request.user.username, request.gateway.id, request_id)
-        slz = LogLinkOutputSLZ(instance={"link": f"{settings.DASHBOARD_FE_URL}{shared_link_path}?{query_string}"})
-        return OKJsonResponse(data=slz.data)
-
-    def _get_query_string(self, username: str, gateway_id: int, request_id: str):
-        params = {
-            "bk_timestamp": int(time.time()),
-            "bk_nonce": random.randint(1, 999999),
-            "shared_by": username,
-        }
-
-        log_detail_path = reverse(
-            "access_log.logs.detail",
-            kwargs={"gateway_id": gateway_id, "request_id": request_id},
-        )
-        params["bk_signature"] = SignatureGenerator(settings.LOG_LINK_SECRET).generate_signature(
-            "GET", log_detail_path, params
-        )
-        return urlencode(params)

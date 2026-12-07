@@ -62,18 +62,6 @@ export interface IGatewaysLogsExportListQuery {
   limit?: number
 }
 
-/** /gateways/{gateway_id}/logs/{request_id}/ [GET] */
-export interface IGatewaysLogsReadQuery {
-  /** 随机数 */
-  bk_nonce: number
-  /** 时间戳 */
-  bk_timestamp: number
-  /** 签名 */
-  bk_signature: string
-  /** 分享人 */
-  shared_by: string
-}
-
 /**
  * GET /gateways/logs/query/{request_id}/
  */
@@ -184,11 +172,4 @@ export interface IRequestLogDetailOutput {
     error: string | null
     response_desc: string | null
   }>
-}
-
-/**
- * GET /gateways/{gateway_id}/logs/{request_id}/link/
- */
-export interface ILogLinkOutput {
-  link: string
 }
