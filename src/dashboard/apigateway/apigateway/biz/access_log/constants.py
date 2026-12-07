@@ -183,9 +183,13 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
-# 工具箱把 ES 字段 api_name 以 gateway_name 返回
-TOOLBOX_LOG_FIELDS = [
-    *ES_LOG_FIELDS[:5],
-    {"label": _("网关名称"), "field": "gateway_name", "is_filter": True},
-    *ES_LOG_FIELDS[5:],
-]
+def _build_toolbox_log_fields() -> list[dict]:
+    """工具箱把 ES 字段 api_name 以 gateway_name 返回，展示在环境字段前"""
+    gateway_name_field = {"label": _("网关名称"), "field": "gateway_name", "is_filter": True}
+    fields = list(ES_LOG_FIELDS)
+    stage_index = next((i for i, field in enumerate(fields) if field["field"] == "stage"), len(fields))
+    fields.insert(stage_index, gateway_name_field)
+    return fields
+
+
+TOOLBOX_LOG_FIELDS = _build_toolbox_log_fields()

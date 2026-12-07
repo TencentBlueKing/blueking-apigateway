@@ -181,8 +181,9 @@ class TestLogDetailInfoApi:
         assert result["data"]["results"][0]["llm_summary"] == llm_summary
 
         fields = result["data"]["fields"]
-        assert fields[5]["field"] == "gateway_name"
-        assert fields[:5] + fields[6:] == ES_LOG_FIELDS
+        names = [field["field"] for field in fields]
+        assert names[names.index("gateway_name") + 1] == "stage"
+        assert [field for field in fields if field["field"] != "gateway_name"] == ES_LOG_FIELDS
 
 
 class TestLogExportApi:
