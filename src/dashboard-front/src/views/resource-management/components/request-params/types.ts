@@ -66,6 +66,7 @@ export interface IRequestFieldRow {
   id: string
   name: string
   options: IJsonSchemaObject
+  sourceSchema?: JsonSchema
   required: boolean
   type: BodyParameterType
 }
@@ -76,6 +77,7 @@ export interface IRequestParameterRow {
   in: ParameterLocation
   name: string
   options: IJsonSchemaObject
+  sourceSchema?: JsonSchema
   required: boolean
   type: ScalarParameterType
   source?: IOpenApiParameter
@@ -98,7 +100,7 @@ export interface IOpenApiParameter {
   in: string
   name: string
   required?: boolean
-  schema?: IJsonSchemaObject
+  schema?: JsonSchema
   type?: string
   [key: string]: unknown
 }
@@ -111,6 +113,7 @@ export interface IOpenApiRequestBody {
 }
 
 export interface IOpenApiOperationSchema {
+  version?: string
   parameters?: IOpenApiParameter[]
   requestBody?: IOpenApiRequestBody
   [key: string]: unknown

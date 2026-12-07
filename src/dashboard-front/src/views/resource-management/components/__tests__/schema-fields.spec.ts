@@ -27,7 +27,6 @@ import {
   resetSchemaFieldForType,
 } from '../schema-fields';
 import {
-  RequestParamsImportError,
   jsonExampleToBody,
   openApiJsonToState,
 } from '../request-params/import-utils';
@@ -82,24 +81,24 @@ describe('views/resource-management/components/schema-fields', () => {
     });
 
     it('getSchemaType 正确解析基础类型、integer、null 联合类型及结构兜底', () => {
-      expect(getSchemaType({ type: 'integer' })).toBe('number');
+      expect(getSchemaType({ type: 'integer' })).toBe('integer');
       expect(getSchemaType({ type: 'number' })).toBe('number');
       expect(getSchemaType({ type: 'boolean' })).toBe('boolean');
       expect(getSchemaType({ type: 'object' })).toBe('object');
       expect(getSchemaType({ type: 'array' })).toBe('array');
 
-      // 联合类型跳过 null 取非空主类型
-      expect(getSchemaType({ type: ['integer', 'null'] })).toBe('number');
-      expect(getSchemaType({ type: ['null', 'integer'] })).toBe('number');
-      expect(getSchemaType({ type: ['null', 'string'] })).toBe('string');
-      expect(getSchemaType({ type: ['null', 'array'] })).toBe('array');
-      expect(getSchemaType({ type: ['null'] })).toBe('string');
-      expect(getSchemaType({ type: 'null' })).toBe('string');
+      // 联合类型保留 Schema 原文
+      expect(getSchemaType({ type: ['integer', 'null'] })).toBe('schema');
+      expect(getSchemaType({ type: ['null', 'integer'] })).toBe('schema');
+      expect(getSchemaType({ type: ['null', 'string'] })).toBe('schema');
+      expect(getSchemaType({ type: ['null', 'array'] })).toBe('schema');
+      expect(getSchemaType({ type: ['null'] })).toBe('schema');
+      expect(getSchemaType({ type: 'null' })).toBe('schema');
 
-      // 无显式 type 时按 properties / items 推断，其余回退 string
-      expect(getSchemaType({ properties: { id: { type: 'string' } } })).toBe('object');
-      expect(getSchemaType({ items: { type: 'number' } })).toBe('array');
-      expect(getSchemaType({})).toBe('string');
+      // 无显式 type 时保留 Schema 原文，避免添加约束
+      expect(getSchemaType({ properties: { id: { type: 'string' } } })).toBe('schema');
+      expect(getSchemaType({ items: { type: 'number' } })).toBe('schema');
+      expect(getSchemaType({})).toBe('schema');
     });
 
     it('getSchemaOptions 剥离结构性字段并深拷贝其余配置', () => {
@@ -309,7 +308,7 @@ describe('views/resource-management/components/schema-fields', () => {
 
       const flatPaths = flattenRequestFields(root).map(item => item.path);
       expect(flatPaths).toContain('#/properties/profile/properties/name');
-      expect(flatPaths).toContain('#/properties/tupleTags/items');
+      expect(flatPaths).toContain('#/properties/tupleTags');
 
       const exported = fieldRowToSchema(root);
       expect(exported).toEqual({
@@ -334,15 +333,14 @@ describe('views/resource-management/components/schema-fields', () => {
           },
           tupleTags: {
             type: 'array',
-            items: { type: 'string' },
+            items: [{ type: 'string' }, { type: 'number' }],
           },
           anyList: {
             type: 'array',
-            items: { type: 'string' },
+            items: true,
           },
           emptyList: {
             type: 'array',
-            items: { type: 'string' },
           },
         },
       });
@@ -354,8 +352,8 @@ describe('views/resource-management/components/schema-fields', () => {
         minimum: 1,
       }, 'age', true);
 
-      expect(intRow.type).toBe('number');
-      expect(intRow.options.type).toBe('integer');
+      expect(intRow.type).toBe('integer');
+      expect(intRow.options.type).toBeUndefined();
       expect(fieldRowToSchema(intRow)).toEqual({
         type: 'integer',
         minimum: 1,
@@ -369,15 +367,15 @@ describe('views/resource-management/components/schema-fields', () => {
       resetFieldForType(intRow, 'number');
       expect(fieldRowToSchema(intRow)).toEqual({ type: 'number' });
 
-      // 详情回显允许 ['integer', 'null'] / ['string', 'null'] 联合类型映射为对应编辑器类型
+      // 详情回显保留 ['integer', 'null'] / ['string', 'null'] 联合类型原文
       const nullableInt = schemaToFieldRow({
         type: ['integer', 'null'],
         minimum: 0,
       }, 'offset');
-      expect(nullableInt.type).toBe('number');
+      expect(nullableInt.type).toBe('schema');
       expect(nullableInt.options.type).toBeUndefined();
       expect(fieldRowToSchema(nullableInt)).toEqual({
-        type: 'number',
+        type: ['integer', 'null'],
         minimum: 0,
       });
 
@@ -385,9 +383,9 @@ describe('views/resource-management/components/schema-fields', () => {
         type: ['null', 'string'],
         format: 'uuid',
       }, 'traceId');
-      expect(nullableStr.type).toBe('string');
+      expect(nullableStr.type).toBe('schema');
       expect(fieldRowToSchema(nullableStr)).toEqual({
-        type: 'string',
+        type: ['null', 'string'],
         format: 'uuid',
       });
     });
@@ -428,8 +426,8 @@ describe('views/resource-management/components/schema-fields', () => {
       });
 
       expect(state.parameters.path[0].required).toBe(true);
-      expect(state.parameters.path[0].type).toBe('number');
-      expect(state.parameters.query[0].type).toBe('boolean');
+      expect(state.parameters.path[0].type).toBe('integer');
+      expect(state.parameters.query[0].type).toBe('schema');
       expect(state.body?.root.description).toBe('请求体说明');
 
       const value = requestParamsStateToValue(state);
@@ -438,7 +436,7 @@ describe('views/resource-management/components/schema-fields', () => {
         'query:flag',
         'path:id',
       ]);
-      expect(value.parameters[0].schema).toEqual({ type: 'boolean' });
+      expect(value.parameters[0].schema).toEqual({ type: ['boolean', 'null'] });
       expect(value.parameters[1].schema).toEqual({
         type: 'integer',
         minimum: 1,
@@ -472,7 +470,7 @@ describe('views/resource-management/components/schema-fields', () => {
       });
     });
 
-    it('openApiJsonToState 正常导入 OpenAPI 片段并继续拒绝联合类型，jsonExampleToBody 合并数组对象并标记不确定路径', () => {
+    it('openApiJsonToState 正常导入 OpenAPI 片段并保留联合类型，jsonExampleToBody 合并数组对象并标记不确定路径', () => {
       const imported = openApiJsonToState({
         parameters: [{
           in: 'query',
@@ -502,8 +500,8 @@ describe('views/resource-management/components/schema-fields', () => {
       expect(imported.parameters.query).toHaveLength(1);
       expect(imported.body?.root.children?.[0].name).toBe('tags');
 
-      // 严格导入入口不接受数组形式的联合类型
-      expect(() => openApiJsonToState({
+      // 联合类型通过 JSON 入口导入并保留原文
+      expect(openApiJsonToState({
         requestBody: {
           content: {
             'application/json': {
@@ -516,7 +514,7 @@ describe('views/resource-management/components/schema-fields', () => {
             },
           },
         },
-      })).toThrow(RequestParamsImportError);
+      }, '3.1.0').body?.root.children?.[0].type).toBe('schema');
 
       // JSON 示例生成 Body：合并同构/异形对象数组，识别 integer/number 及 null/空数组不确定路径
       const { body, uncertainPaths } = jsonExampleToBody({
@@ -613,42 +611,35 @@ describe('views/resource-management/components/schema-fields', () => {
 
       expect(responses).toHaveLength(2);
       const flatPaths = flattenResponseFields(responses[0].root).map(item => item.path);
-      expect(flatPaths).toContain('#/properties/data/items/properties/id');
+      expect(flatPaths).toContain('#/properties/data');
 
       // 追加一个未命名字段，导出时应被过滤
       responses[0].root.children?.push(createResponseField('string', ''));
 
       const exported = responseStatesToValue(responses);
-      // 响应侧既有行为：integer 与联合类型导出均为 number/非空类型，且 object 不输出 required
       expect(exported['200']).toEqual({
         description: '成功',
         content: {
           'application/json': {
             schema: {
               type: 'object',
-              description: '成功',
+              required: ['data'],
               properties: {
                 data: {
                   type: 'array',
-                  items: {
+                  items: [{
                     type: 'object',
                     properties: {
-                      id: { type: 'number' },
-                      meta: {
-                        type: 'array',
-                        items: { type: 'string' },
-                      },
+                      id: { type: 'integer' },
+                      meta: { type: 'array',
+                        items: true },
                     },
-                  },
+                  }],
                 },
-                nullableText: {
-                  type: 'string',
-                  format: 'date-time',
-                },
-                nullableInt: {
-                  type: 'number',
-                  minimum: 0,
-                },
+                nullableText: { type: ['null', 'string'],
+                  format: 'date-time' },
+                nullableInt: { type: ['integer', 'null'],
+                  minimum: 0 },
               },
             },
           },
@@ -729,7 +720,7 @@ describe('views/resource-management/components/schema-fields', () => {
         },
         '保留说明',
       );
-      expect(fromUnionSchema.type).toBe('number');
+      expect(fromUnionSchema.type).toBe('schema');
       expect(fromUnionSchema.description).toBe('保留说明');
       expect(fromUnionSchema.options).toEqual({ minimum: 10 });
 

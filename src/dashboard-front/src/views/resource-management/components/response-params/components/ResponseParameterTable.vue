@@ -81,8 +81,8 @@
                   v-else
                   v-model="item.row.name"
                   class="field-name__editor"
+                  :class="{ 'is-error': Boolean(errors[item.row.id]) }"
                   :placeholder="t('字段名')"
-                  :status="errors[item.row.id] ? 'error' : undefined"
                   @input="emit('clear-error', item.row.id)"
                 >
                   <template
@@ -114,7 +114,7 @@
                 class="type-tag"
                 :class="'type-tag--' + item.row.type"
               >
-                {{ item.row.type }}
+                {{ schemaFieldTypeLabel(item.row) }}
               </span>
               <BkSelect
                 v-else
@@ -122,6 +122,11 @@
                 :model-value="item.row.type"
                 @update:model-value="handleTypeChange(item.row, $event)"
               >
+                <BkOption
+                  v-if="item.row.type === 'schema'"
+                  id="schema"
+                  :name="schemaFieldTypeLabel(item.row)"
+                />
                 <BkOption
                   v-for="type in BODY_PARAMETER_TYPES"
                   :id="type"
@@ -158,6 +163,7 @@
             >
               <div class="row-actions">
                 <FieldSettingsPopover
+                  v-if="item.row.type !== 'schema'"
                   v-model:description="item.row.description"
                   v-model:schema="item.row.options"
                   :field-name="item.path"
@@ -211,6 +217,7 @@
 </template>
 
 <script lang="ts" setup>
+import { schemaFieldTypeLabel } from '../../schema-fields';
 import FieldSettingsPopover from '../../request-params/components/FieldSettingsPopover.vue';
 import {
   createResponseField,
@@ -264,7 +271,9 @@ const getTypeInitial = (type: BodyParameterType) => {
   const initials: Record<BodyParameterType, string> = {
     array: '[]',
     boolean: 'B',
+    integer: 'I',
     number: '#',
+    schema: '?',
     object: '{}',
     string: 'S',
   };
@@ -277,12 +286,15 @@ const handleTypeChange = (
   row: IResponseFieldRow,
   value: unknown,
 ) => {
-  if (!BODY_PARAMETER_TYPES.includes(value as BodyParameterType)) {
+  if (!(BODY_PARAMETER_TYPES as readonly unknown[]).includes(value)) {
     return;
   }
 
   const nextType = value as BodyParameterType;
   const previousType = row.type;
+  if (previousType === nextType) {
+    return;
+  }
   resetResponseFieldForType(row, nextType);
 
   if (
@@ -465,6 +477,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
       background: #F0E7FA;
     }
 
+    &--integer,
     &--number {
       color: #B95D06;
       background: #FFF3E1;
@@ -473,6 +486,11 @@ const removeField = (item: IFlatResponseFieldRow) => {
     &--boolean {
       color: #087F5B;
       background: #E6F6F0;
+    }
+
+    &--schema {
+      color: #63656E;
+      background: #F0F1F5;
     }
   }
 
@@ -491,6 +509,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
       background: #F4ECFA;
     }
 
+    &--integer,
     &--number {
       color: #B95D06;
       background: #FFF3E1;
@@ -499,6 +518,11 @@ const removeField = (item: IFlatResponseFieldRow) => {
     &--boolean {
       color: #087F5B;
       background: #E6F6F0;
+    }
+
+    &--schema {
+      color: #63656E;
+      background: #F0F1F5;
     }
   }
 
@@ -556,11 +580,17 @@ const removeField = (item: IFlatResponseFieldRow) => {
     }
 
     :deep(.bk-input) {
-      border: 0;
+      border: 1px solid transparent;
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border: 1px solid #A3C5FD;
+        border-color: #A3C5FD;
+        box-shadow: none;
+      }
+
+      &.is-error,
+      &.is-error.is-focused:not(.is-readonly) {
+        border-color: #EA3636;
         box-shadow: none;
       }
     }

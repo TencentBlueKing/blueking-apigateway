@@ -39,6 +39,8 @@ export interface IResponseFieldRow {
   id: string
   name: string
   options: IJsonSchemaObject
+  sourceSchema?: JsonSchema
+  required: boolean
   type: BodyParameterType
 }
 
@@ -66,6 +68,7 @@ export interface IResponseState {
   expanded: boolean
   id: string
   root: IResponseFieldRow
+  source?: IOpenApiResponse
 }
 
 export type IFlatResponseFieldRow = IFlatSchemaFieldRow<IResponseFieldRow>;
