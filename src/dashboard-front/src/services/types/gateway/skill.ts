@@ -102,7 +102,7 @@ export interface ISkillVersionPayload {
 export type ISkillUploadInput = ISkillVersionPayload;
 export type ISkillPublishVersionInput = ISkillVersionPayload;
 
-// 更新侧滑没选文件时只改基本信息，不产生新版本
+// 只改 Skill 基本信息，不产生新版本
 export interface ISkillBasicInfoInput {
   display_name: string
   display_name_en?: string | null

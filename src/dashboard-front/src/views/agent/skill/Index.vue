@@ -66,7 +66,7 @@
 
     <template #card="{ item }">
       <McpServerCard
-        :server="skillToServerCard(withDownloadCount(item), locale)"
+        :server="skillToServerCard(item, locale)"
         :show-actions="false"
         :show-public="false"
         :show-checkbox="false"
@@ -136,24 +136,24 @@
             class="meta-item mr-16px"
           >
             <i class="apigateway-icon icon-ag-download" />
-            <span>{{ withDownloadCount(item).download_count }}</span>
+            <span>{{ item.download_count }}</span>
           </span>
           <BkButton
             text
             theme="primary"
             class="text-12px"
-            @click.stop="handleDownloadSkill(item)"
+            @click.stop="handleInstall(item)"
           >
-            {{ t('下载') }}
+            {{ t('安装') }}
           </BkButton>
         </template>
       </McpServerCard>
     </template>
   </AgentMarketHome>
+  <SkillInstallDialog ref="installDialogRef" />
 </template>
 
 <script lang="ts" setup>
-import { Message } from 'bkui-vue';
 import { debounce } from 'lodash-es';
 import type { ITableEmptyType } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -164,16 +164,15 @@ import type {
   SkillType,
 } from '@/services/types/skill';
 import {
-  downloadSkill,
   getSkillCounts,
   getSkillList,
   getSkillTags,
 } from '@/services/source/skill';
+import { locale, t } from '@/locales';
 import { SKILL_MARKET_SOURCE_TAB_LIST } from '@/constants';
-import { locale } from '@/locales';
-import { getRequestErrorMessage } from '@/utils/error';
 import { skillToServerCard } from '@/types/skill';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import SkillInstallDialog from '@/views/agent/components/SkillInstallDialog.vue';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
 import McpServerToolbar, {
   type IMarketToolbarSortOption,
@@ -189,8 +188,9 @@ interface IFetcherParams {
   limit: number
 }
 
-const { t } = useI18n();
 const router = useRouter();
+
+const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
 
 const bannerVisible = ref(true);
 const tagKeyword = ref('');
@@ -236,7 +236,6 @@ const visibleCategories = computed<ICategorizeItem[]>(() => {
 // 左侧「全部」= 各分类数量之和，取全量分类而不是标签搜索过滤后的结果：
 // 「全部」代表整个分类集合，搜到「全部」本身时仍应显示总数
 const allCategoryCount = computed(() => categorizeItems.value.reduce((sum, item) => sum + item.count, 0));
-const downloadedIds = ref(new Set<string>());
 
 const sortOptions = computed<IMarketToolbarSortOption[]>(() => [
   {
@@ -277,11 +276,6 @@ const matchedGateway = (skill: IMarketSkillListItem) => {
     .find(item => `${item.name} ${item.display_name}`.toLowerCase().includes(word));
   return gateway ? getGatewayDisplayName(gateway) : '';
 };
-
-const withDownloadCount = (skill: IMarketSkillListItem): IMarketSkillListItem => ({
-  ...skill,
-  download_count: (skill.download_count || 0) + (downloadedIds.value.has(skill.skill_id) ? 1 : 0),
-});
 
 const fetcher = ({ offset, limit }: IFetcherParams): Promise<ICountAndResults<IMarketSkillListItem>> =>
   getSkillList({
@@ -334,21 +328,10 @@ const handleView = (skill: IMarketSkillListItem) => {
   });
 };
 
-const handleDownloadSkill = async (skill: IMarketSkillListItem) => {
-  try {
-    await downloadSkill(skill.skill_id);
-    downloadedIds.value = new Set([...downloadedIds.value, skill.skill_id]);
-    Message({
-      theme: 'success',
-      message: t('已下载 {name}', { name: `${skill.skill_id}-${skill.version}.zip` }),
-    });
-  }
-  catch (error) {
-    Message({
-      theme: 'error',
-      message: await getRequestErrorMessage(error, t('系统错误')),
-    });
-  }
+// 卡片直接打开安装说明弹窗，安装与 zip 下载都在弹窗内完成
+const handleInstall = (skill: IMarketSkillListItem) => {
+  // 带上卡片名称，弹窗标题不用等详情接口就能展示完整
+  installDialogRef.value?.show(skill.skill_id, skill.display_name || skill.name);
 };
 
 const handleSourceChange = (value: string) => {
@@ -387,7 +370,7 @@ onUnmounted(() => {
     &-header {
       font-size: 32px;
       font-weight: 600;
-      color: #000000;
+      color: #000;
 
       em {
         font-style: normal;

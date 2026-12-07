@@ -18,135 +18,72 @@
 
 <template>
   <aside class="config-aside">
-    <div class="config-title">
-      {{ t('获取 Skill') }}
+    <div
+      v-if="showTitle"
+      class="config-title"
+    >
+      {{ t('安装 Skill') }}
     </div>
     <div class="unborder-tab">
       <div
-        v-for="item of getTabs"
+        v-for="item of installTabs"
         :key="item.id"
         class="unborder-tab-item"
-        :class="{ active: getTab === item.id }"
-        @click="getTab = item.id"
+        :class="{ active: activeTab === item.id }"
+        @click="activeTab = item.id"
       >
         {{ item.label }}
       </div>
     </div>
     <div class="config-body">
-      <template v-if="getTab === 'zip'">
-        <div
-          class="guide-step"
-          data-n="1"
-        >
-          <h4>{{ t('下载 Skill 包') }}</h4>
-          <p>{{ t('始终是当前版本 v{version}', { version: skill.version }) }}</p>
-          <div class="pkg-tree">
-            {{ skill.name }}/<br>└── SKILL.md
-          </div>
-          <BkButton
-            class="download-btn"
-            theme="primary"
-            @click="emit('download-zip')"
-          >
-            <span
-              class="truncate download-text"
-              :title="downloadText"
-            >
-              {{ downloadText }}
-            </span>
-          </BkButton>
-        </div>
-        <div
-          class="guide-step"
-          data-n="2"
-        >
-          <h4>{{ t('放入 Agent 的 Skills 目录') }}</h4>
-          <p>{{ t('解压后整个目录放到 Agent 支持的 Skills 目录') }}</p>
-          <div class="code-block">
-            {{ unzipCommand }}
-            <AgIcon
-              name="copy"
-              size="14"
-              class="copy"
-              @click="copy(unzipCommand)"
-            />
-          </div>
-        </div>
-        <div
-          class="guide-step"
-          data-n="3"
-        >
-          <h4>{{ t('准备身份和权限') }}</h4>
-          <p>{{ t('为自己的蓝鲸应用申请 Skill 依赖接口的权限，Agent 按 SKILL.md 调用。') }}</p>
-        </div>
-      </template>
-      <template v-else-if="getTab === 'npx'">
-        <template v-if="canShowGetCommand">
-          <div
-            class="guide-step"
-            data-n="1"
-          >
-            <h4>{{ t('安装最新版本') }}</h4>
-            <p>{{ t('用免登录下载地址安装，默认装到当前 Agent 的 Skills 目录') }}</p>
+      <template v-if="activeTab === 'universal'">
+        <template v-if="canInstall">
+          <div class="guide-step is-plain">
+            <h4>{{ t('提示词安装') }}</h4>
+            <p>{{ t('复制提示词，发送给智能体即可安装「{name}」。', { name: skill.title }) }}</p>
             <div class="code-block">
-              {{ npxInstallCommand }}
+              {{ installPrompt }}
               <AgIcon
                 name="copy"
                 size="14"
                 class="copy"
-                @click="copy(npxInstallCommand)"
+                @click="copy(installPrompt)"
               />
             </div>
           </div>
-          <div
-            class="guide-step"
-            data-n="2"
-          >
-            <h4>{{ t('安装到用户目录') }}</h4>
-            <p>{{ t('装到用户目录并指定 Agent') }}</p>
-            <div class="code-block">
-              {{ npxGlobalCommand }}
-              <AgIcon
-                name="copy"
-                size="14"
-                class="copy"
-                @click="copy(npxGlobalCommand)"
-              />
-            </div>
-          </div>
-          <div
-            class="guide-step"
-            data-n="3"
-          >
-            <h4>{{ t('同名 Skill 换名') }}</h4>
-            <p>{{ t('已有别的网关的同名 Skill 时用 --rename 避免冲突') }}</p>
-            <div class="code-block">
-              {{ npxRenameCommand }}
-              <AgIcon
-                name="copy"
-                size="14"
-                class="copy"
-                @click="copy(npxRenameCommand)"
-              />
-            </div>
-          </div>
-          <div
-            class="guide-step"
-            data-n="4"
-          >
-            <h4>{{ t('准备身份和权限') }}</h4>
-            <p>{{ t('为自己的蓝鲸应用申请 Skill 依赖接口的权限，Agent 按 SKILL.md 调用。') }}</p>
+          <div class="guide-divider">
+            {{ t('或') }}
           </div>
         </template>
         <div
           v-else
           class="unavailable"
         >
-          {{ t('Skill 已归档，获取命令不可用') }}
+          {{ t('Skill 已归档，安装提示词不可用') }}
+        </div>
+        <div class="guide-step is-plain">
+          <h4>{{ t('下载 zip') }}</h4>
+          <div class="code-block">
+            {{ skill.publicDownloadUrl || '--' }}
+            <AgIcon
+              v-if="skill.publicDownloadUrl"
+              name="copy"
+              size="14"
+              class="copy"
+              @click="copy(skill.publicDownloadUrl)"
+            />
+          </div>
+          <BkButton
+            class="w-full color-#3a84ff b-color-#3a84ff hover-b-color-#3a84ff mt-12px"
+            :title="downloadText"
+            @click="emit('download-zip')"
+          >
+            {{ t('下载到本地') }}
+          </BkButton>
         </div>
       </template>
       <template v-else>
-        <template v-if="canShowGetCommand">
+        <template v-if="canInstall">
           <div
             class="guide-step"
             data-n="1"
@@ -179,19 +116,12 @@
               />
             </div>
           </div>
-          <div
-            class="guide-step"
-            data-n="3"
-          >
-            <h4>{{ t('准备身份和权限') }}</h4>
-            <p>{{ t('为自己的蓝鲸应用申请 Skill 依赖接口的权限，Agent 按 SKILL.md 调用。') }}</p>
-          </div>
         </template>
         <div
           v-else
           class="unavailable"
         >
-          {{ t('Skill 已归档，获取命令不可用') }}
+          {{ t('Skill 已归档，安装命令不可用') }}
         </div>
       </template>
     </div>
@@ -204,51 +134,51 @@ import type { IMarketSkillView } from '@/types/skill';
 
 interface IProps {
   skill: IMarketSkillView
+  // 弹窗内已由弹窗标题展示「安装 {name}」，不再重复渲染栏目标题
+  showTitle?: boolean
 }
 
 interface IEmits {
   'download-zip': []
 }
 
-const { skill } = defineProps<IProps>();
+const {
+  skill,
+  showTitle = true,
+} = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
 const { t } = useI18n();
 
-type GetTab = 'zip' | 'npx' | 'cli';
+type InstallTab = 'universal' | 'cli';
 
-const getTab = ref<GetTab>('zip');
+const activeTab = ref<InstallTab>('universal');
 
-const getTabs = computed(() => [
+const installTabs = computed(() => [
+  {
+    id: 'universal' as const,
+    label: t('通用安装'),
+  },
   {
     id: 'cli' as const,
     label: 'bk-cli',
-  },
-  {
-    id: 'npx' as const,
-    label: 'npx',
-  },
-  {
-    id: 'zip' as const,
-    label: t('下载 zip'),
   },
 ]);
 
 // 下载包名为 {skill_id}-{version}.zip，解压目录名为 name
 const zipFileName = computed(() => `${skill.skillId}-${skill.version}.zip`);
-const unzipCommand = computed(() => `unzip ${zipFileName.value} -d ~/.agents/skills/`);
 // 包名可能很长，按钮宽度跟随侧栏，文案超长时省略并保留 title 提示
 const downloadText = computed(() => t('下载 {name}', { name: zipFileName.value }));
 
-// 已归档（或不是使用中）时 public_download_url 为 null，npx、bk-cli 都不展示命令
-const canShowGetCommand = computed(() => Boolean(skill.publicDownloadUrl));
+// 已归档（或不是使用中）时 public_download_url 为 null，提示词与下载地址都不可展示
+const canInstall = computed(() => Boolean(skill.publicDownloadUrl));
 
-const npxInstallCommand = computed(() => `npx skills add ${skill.publicDownloadUrl}`);
-const npxGlobalCommand = computed(() => `npx skills add ${skill.publicDownloadUrl} -g -a claude-code`);
-const npxRenameCommand = computed(() => {
-  const name = skill.gateway?.name ? `${skill.gateway.name}-${skill.name}` : skill.name;
-  return `npx skills add ${skill.publicDownloadUrl} --rename ${name}`;
-});
+// 通用安装：把免登录下载地址交给智能体，由它解压安装到 Skills 目录
+const installPrompt = computed(() => t('请根据 {url} 安装 Skill「{name}」：{skillId}/', {
+  url: skill.publicDownloadUrl || '',
+  name: skill.title,
+  skillId: skill.skillId,
+}));
 
 const cliInstallCommand = computed(() => `bk-cli apigateway install_skill --skill_id ${skill.skillId}`);
 const cliVersionCommand = computed(() => (
@@ -256,7 +186,7 @@ const cliVersionCommand = computed(() => (
 ));
 
 watch(() => skill.skillId, () => {
-  getTab.value = 'zip';
+  activeTab.value = 'universal';
 });
 </script>
 
@@ -271,7 +201,7 @@ watch(() => skill.skillId, () => {
   background: $color-bg-white;
 
   .config-title {
-    padding: 16px 24px;
+    padding: 16px 24px 9px 24px;
     font-size: 14px;
     font-weight: 700;
     line-height: 22px;
@@ -350,23 +280,48 @@ watch(() => skill.skillId, () => {
     }
   }
 
-  .code-block,
-  .pkg-tree {
-    padding: 12px 16px;
+  // 通用安装没有先后依赖，不展示步骤序号
+
+  .guide-step.is-plain {
+    padding-left: 0;
+
+    &::before {
+      content: none;
+    }
+  }
+
+  // 两种通用安装方式之间用「或」分隔
+
+  .guide-divider {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 12px;
+    line-height: 20px;
+    color: $color-text-placeholder;
+
+    &::before,
+    &::after {
+      flex: 1;
+      height: 1px;
+      background: $color-border-lighter;
+      content: '';
+    }
+  }
+
+  .code-block {
+    position: relative;
+    padding: 12px 40px 12px 16px;
     margin-top: 4px;
     font-family: $font-mono;
     font-size: 12px;
     line-height: 20px;
     color: $color-text-primary;
     word-break: break-all;
+    white-space: pre-wrap;
     background: $color-bg-block;
     border-radius: 2px;
-  }
-
-  .code-block {
-    position: relative;
-    padding-right: 40px;
-    white-space: pre-wrap;
 
     .copy {
       position: absolute;
@@ -381,21 +336,6 @@ watch(() => skill.skillId, () => {
       background: none;
       border: 0;
       border-radius: 2px;
-    }
-  }
-
-  .download-btn {
-    width: 100%;
-    max-width: 100%;
-    margin-top: 12px;
-
-    :deep(.bk-button-text) {
-      min-width: 0;
-    }
-
-    .download-text {
-      min-width: 0;
-      line-height: 32px;
     }
   }
 
