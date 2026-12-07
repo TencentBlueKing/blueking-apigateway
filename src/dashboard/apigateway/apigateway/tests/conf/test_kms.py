@@ -154,7 +154,7 @@ def test_real_envelope_overrides_settings_without_mutating_environment(monkeypat
     assert "redis%40%3A%E5%AF%86%E7%A0%81@" in settings["CELERY_BROKER_URL"]
     assert settings["ETCD_CONFIG"]["user"] == "etcd-user"
     assert settings["ETCD_CONFIG"]["password"] == "etcd-password"
-    assert settings["JWT_CRYPTO_KEY"] == settings["LOG_LINK_SECRET"] == "encryption-key"
+    assert settings["JWT_CRYPTO_KEY"] == "encryption-key"
     assert dict(os.environ) == before
 
 

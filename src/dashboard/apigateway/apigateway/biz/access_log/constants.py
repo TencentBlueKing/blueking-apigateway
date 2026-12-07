@@ -193,8 +193,3 @@ TOOLBOX_LOG_FIELD_MAPPINGS = [
         "insert_at": 5,
     }
 ]
-
-
-LOG_LINK_EXPIRE_SECONDS = 24 * 60 * 60
-
-LOG_LINK_SHARED_PATH = "/{gateway_id}/access-log/{request_id}/"

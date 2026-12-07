@@ -26,7 +26,7 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize(
-    "entry", ["access_list", "access_csv", "share", "toolbox", "open", "mcp_list", "mcp_csv", "mcp_chain"]
+    "entry", ["access_list", "access_csv", "toolbox", "open", "mcp_list", "mcp_csv", "mcp_chain"]
 )
 @pytest.mark.parametrize(
     "body_kind",
@@ -89,7 +89,6 @@ def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_
     names = {
         "access_list": "access_log.logs",
         "access_csv": "access_log.export",
-        "share": "access_log.logs.detail",
         "toolbox": "access_log.logs.query",
         "open": "openapi.v2.open.tools.log.query_by_request_id",
         "mcp_list": "mcp_server_log.logs",
@@ -99,9 +98,8 @@ def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_
     paths = {"gateway_id": gateway.id}
     kwargs = {"gateway": gateway}
     data = {"time_range": 300, "time_start": 1700000000, "time_end": 1700000300, "stage_id": fake_stage.id}
-    if entry in {"share", "mcp_chain"}:
+    if entry == "mcp_chain":
         paths["request_id"] = "req"
-        mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
     if entry == "toolbox":
         paths = {"request_id": "req"}
     if entry == "open":
