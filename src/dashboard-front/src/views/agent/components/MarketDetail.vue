@@ -142,7 +142,7 @@ const { divideRatio } = useMcpConfigDivideRatio([
   },
   {
     minWidth: 1679,
-    divide: '31%',
+    divide: '28%',
   },
 ]);
 

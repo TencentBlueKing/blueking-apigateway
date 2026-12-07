@@ -36,7 +36,7 @@
       >
         <BkFormItem
           :label="t('Skill 文件')"
-          :required="!isEditing"
+          required
         >
           <BkUpload
             :key="uploadKey"
@@ -63,6 +63,12 @@
           </BkUpload>
           <div class="skill-form-help">
             {{ t('支持 .zip 类型文件解析处理，单文件大小在 2M 以内') }}
+          </div>
+          <div
+            v-if="isEditing"
+            class="skill-form-help"
+          >
+            {{ t('更新需要上传新的 Skill 包，名称、描述和版本以新包为准，上传后自动填入。') }}
           </div>
 
           <div
@@ -210,28 +216,21 @@
 
         <BkFormItem
           property="version"
-          :required="!isEditing || hasFile"
+          required
         >
           <template #label>
             {{ t('发布版本') }}（{{ t('线上版本') }}：{{ currentVersion || '--' }}）
           </template>
-          <!-- 更新态未选文件时只改基本信息（无版本字段），版本号不允许输入 -->
+          <!-- 更新同样要发新版本，版本号默认取上传包，未回填时可手填 -->
           <BkInput
             v-model="formData.version"
-            :disabled="isEditing && !hasFile"
             :placeholder="t('请输入发布版本号')"
           />
           <div
-            v-if="hasFile && latestVersion"
+            v-if="latestVersion"
             class="skill-form-help"
           >
             {{ t('需大于已有的最高版本 {version}，或与已有版本相同（覆盖）', { version: latestVersion }) }}
-          </div>
-          <div
-            v-else-if="isEditing && !hasFile"
-            class="skill-form-help"
-          >
-            {{ t('未选择 Skill 文件时仅更新基本信息，版本号不可修改') }}
           </div>
         </BkFormItem>
 
@@ -295,7 +294,6 @@ import {
   checkSkill,
   getSkillVersions,
   publishSkillVersion,
-  updateSkill,
   uploadSkill,
 } from '@/services/source/gateway/skill';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -407,7 +405,7 @@ const submitDisabledReason = computed(() => {
   if (checkResult.value?.existing_skill?.status === 'archived') {
     return t('该 ID 的 Skill 已归档，请先恢复后再上传新版本。');
   }
-  if (!isEditing.value && !hasFile.value) {
+  if (!hasFile.value) {
     return t('请先上传 Skill 文件');
   }
   if (hasFile.value && !checkResult.value?.package) {
@@ -461,13 +459,12 @@ const formRules = computed(() => ({
     {
       // required: true 用于覆盖 BkFormItem 内置的「不能为空」提示
       required: true,
-      // 发布版本默认必填；更新态未选文件时版本号不可编辑也不提交，不参与校验（避免阻断只改基本信息）
-      validator: (value: string) => !!value?.trim() || (isEditing.value && !hasFile.value),
+      validator: (value: string) => !!value?.trim(),
       message: t('请输入发布版本号'),
       trigger: 'blur',
     },
     {
-      validator: (value: string) => !hasFile.value || VERSION_PATTERN.test(value?.trim() || ''),
+      validator: (value: string) => VERSION_PATTERN.test(value?.trim() || ''),
       message: t('版本号格式应为 1.0.0'),
       trigger: 'blur',
     },
@@ -526,8 +523,9 @@ const getErrorMessage = (error: unknown) => getErrorBody(error)?.message || '';
 
 const applyPackage = (pkg: ISkillCheckOutput['package']) => {
   formData.value = {
-    // ID 由后端展示为 g_{网关名}_{package.name}，前端只展示 name 部分
-    name: pkg?.name || '',
+    // ID 由后端展示为 g_{网关名}_{package.name}，前端只展示 name 部分；
+    // 更新时 ID 创建后不可改，始终沿用当前 Skill 的 name，包内 name 不一致由预检报错
+    name: isEditing.value ? formData.value.name : (pkg?.name || ''),
     display_name: pkg?.display_name || '',
     display_name_en: pkg?.display_name_en || '',
     description: pkg?.description || '',
@@ -590,7 +588,7 @@ const getFormSnapshot = (): ISkillFormSnapshot => ({
   fileName: fileName.value,
 });
 
-// 列表页通过 ref 调用：不传 = 新建上传，传入 Skill = 更新（可不传文件）
+// 列表页通过 ref 调用：不传 = 新建上传，传入 Skill = 更新（必须重新上传 Skill 包）
 const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
   resetForm();
   if (skill) {
@@ -598,14 +596,10 @@ const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
     isEditing.value = true;
     editingSkillId.value = skill.skill_id;
     currentVersion.value = version;
+    // 更新时名称、描述、版本和标签都以新包为准，打开侧滑只保留不可变的 ID，其余留空
     formData.value = {
+      ...createEmptyForm(),
       name: skill.name,
-      display_name: skill.display_name || '',
-      display_name_en: skill.display_name_en || '',
-      description: skill.description || '',
-      tags: [...(skill.tags || [])],
-      // 没选文件时版本号输入框禁用（PUT 不含版本字段），这里只用于回显线上版本
-      version,
     };
     loadVersions(skill.skill_id);
   }
@@ -746,10 +740,9 @@ const removeFile = () => {
     return;
   }
   if (isEditing.value) {
-    // 更新态：撤销本次上传自动填入的内容，回到打开侧滑时的线上信息
+    // 更新态：撤销本次上传自动填入的内容，回到打开侧滑时的状态（仅保留不可变的 ID）
     const snapshot = initData.value?.formData;
     formData.value = snapshot ? cloneDeep(snapshot) : createEmptyForm();
-    formData.value.version = currentVersion.value || formData.value.version;
   }
   else {
     // 新建态：基本信息全部来自上传包，文件删除后一并清空
@@ -823,31 +816,6 @@ const handleConfirm = async () => {
 
   submitIssues.value = [];
 
-  // 更新且没选文件：只改基本信息，不产生新版本
-  if (isEditing.value && !hasFile.value) {
-    submitting.value = true;
-    try {
-      await updateSkill(gatewayId, editingSkillId.value, getBasicInfo());
-      Message({
-        theme: 'success',
-        message: t('更新成功'),
-      });
-      isShow.value = false;
-      emit('done');
-    }
-    catch (error) {
-      submitIssues.value = (getErrorBody(error)?.data as { errors?: ISkillValidationMessage[] })?.errors || [];
-      Message({
-        theme: 'error',
-        message: getErrorMessage(error) || t('系统错误'),
-      });
-    }
-    finally {
-      submitting.value = false;
-    }
-    return;
-  }
-
   const payload: ISkillVersionPayload = {
     ...getBasicInfo(),
     version: formData.value.version.trim(),
@@ -910,6 +878,7 @@ defineExpose({ show });
   }
 
   // bkui-vue 的标签输入框边框画在 trigger 上，表单的错误态规则没有覆盖
+
   :deep(.bk-form-item.is-error) {
 
     .bk-tag-input-trigger,
@@ -1008,7 +977,7 @@ defineExpose({ show });
   min-height: 62px;
   padding: 10px 16px;
   margin-top: 12px;
-  background: #ffffff;
+  background: #fff;
   border: 1px solid #dcdee5;
   border-radius: 3px;
   align-items: center;

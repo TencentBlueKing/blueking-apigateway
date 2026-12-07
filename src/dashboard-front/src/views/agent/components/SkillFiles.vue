@@ -303,8 +303,8 @@ watch(() => skill?.skillId, () => {
       border-radius: 2px;
 
       &:hover {
-        background: $color-bg-hover;
         cursor: pointer;
+        background: $color-bg-hover;
       }
 
       &.active,
@@ -382,6 +382,32 @@ watch(() => skill?.skillId, () => {
     min-height: 0;
     padding: 20px 32px;
     overflow: auto;
+
+    // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大
+
+    :deep(.ag-markdown-view) {
+      font-size: 12px !important;
+      line-height: 20px !important;
+
+      h1,
+      h2,
+      h3,
+      h4,
+      h5,
+      h6 {
+        margin-top: 16px !important;
+        margin-bottom: 8px !important;
+        font-size: 14px;
+        line-height: 22px;
+      }
+
+      p,
+      li,
+      table {
+        font-size: 12px;
+        line-height: 20px;
+      }
+    }
   }
 }
 </style>
