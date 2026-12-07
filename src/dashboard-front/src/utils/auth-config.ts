@@ -29,7 +29,7 @@ export interface IResourceAuthFilterOption {
   name: string
 }
 
-export const RESOURCE_AUTH_FILTER_TYPES: readonly ResourceAuthFilterType[] = [
+const RESOURCE_AUTH_FILTER_TYPES: readonly ResourceAuthFilterType[] = [
   'app',
   'personal',
   'public',

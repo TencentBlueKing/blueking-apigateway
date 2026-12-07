@@ -434,23 +434,19 @@ export default defineComponent({
                     >
                       <PopConfirm
                         trigger="click"
+                        onAfter-show={() => {
+                          // 复用上方 curClickSpan，保证激活态标识与渲染层判定永远一致
+                          this.setActiveSpan(curClickSpan);
+                        }}
+                        onAfter-hidden={() => {
+                          // 仅当当前行仍处于激活态时清空，避免切换至其他 span 时误清
+                          if (this.activeSpan === curClickSpan) {
+                            this.setActiveSpan('');
+                          }
+                        }}
                         v-slots={{
                           default: () => (
-                            <span
-                              class={isHaveRead ? 'read-service' : ''}
-                              onClick={() => {
-                                // 复用上方 curClickSpan，保证激活态标识与渲染层判定永远一致
-                                this.setActiveSpan(curClickSpan);
-                              }}
-                              v-clickOutSide={(e: MouseEvent) => {
-                                e.stopPropagation();
-                                const target = e?.target as HTMLElement | null;
-                                // className 可能包含多个类名，用 classList 做包含判断更健壮
-                                if (!target?.classList.contains('read-service')) {
-                                  this.setActiveSpan('');
-                                }
-                              }}
-                            >
+                            <span class={isHaveRead ? 'read-service' : ''}>
                               {displayServiceName}
                             </span>
                           ),

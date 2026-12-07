@@ -117,7 +117,7 @@ import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
 import type { ISdk, ISdkDoc } from './SDKDetail.vue';
 import { docTabKey } from '../utils/doc-context';
 import DocDetailField from './DocDetailField.vue';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 
 // 兼容按环境嵌套的 SDK 数据和历史平铺字段。
 export interface ISdkItem extends ISdk, Partial<ISdkDoc> {

@@ -20,7 +20,7 @@
  * ECharts 按需引入，图表统一通过 createChart 创建实例。
  * - 只注册了项目用到的图表和组件，使用新的图表类型（如饼图）或组件时需在下方 use() 中注册，
  *   否则对应部分不会渲染，开发环境控制台会提示未注册
- * - 不要从 utils/index.ts 导出，避免 ECharts 进入首屏 chunk
+ * - 仅在图表页面按文件路径按需引入，避免 ECharts 进入首屏 chunk
  */
 import {
   BarChart,

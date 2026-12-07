@@ -69,7 +69,7 @@
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
 import { useGateway } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
@@ -305,7 +305,7 @@ const handleResource = (id: number) => {
 };
 
 const handleDelete = (row: IBackendListOutput) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t(`确定删除【${row.name}】该服务？`),

@@ -36,15 +36,16 @@
 </template>
 
 <script lang="ts" setup>
+import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { usePersonalWorkbench } from '@/hooks';
+import { usePersonalWorkbench } from '@/stores';
 import type { ITabKey } from '@/types/personal-workbench.ts';
 
 interface IEmits { 'tab-change': [tab: ITabKey] }
 
 const emit = defineEmits<IEmits>();
 
-const { personalWorkbenchTab } = usePersonalWorkbench();
+const { personalWorkbenchTab } = storeToRefs(usePersonalWorkbench());
 
 const handleTabChange = (tab: ITabKey) => {
   personalWorkbenchTab.value = tab;

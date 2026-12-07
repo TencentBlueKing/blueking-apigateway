@@ -132,7 +132,7 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,

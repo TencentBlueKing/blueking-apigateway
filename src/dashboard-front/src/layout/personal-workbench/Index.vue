@@ -79,21 +79,19 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
-import { useNavigationLayout, usePersonalWorkbench } from '@/hooks';
+import { useFeatureFlag, usePersonalWorkbench } from '@/stores';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
 import type { IMenu } from '@/types/common';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
 
 const route = useRoute();
 const featureFlagStore = useFeatureFlag();
-const {
-  pendingCount,
-  isExistPending,
-  getMyPendingData,
-  resetPersonalWorkbenchTab,
-} = usePersonalWorkbench();
+const personalWorkbenchStore = usePersonalWorkbench();
+const { pendingCount, isExistPending } = storeToRefs(personalWorkbenchStore);
+const { getMyPendingData, resetPersonalWorkbenchTab } = personalWorkbenchStore;
 
 const {
   collapse,

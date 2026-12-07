@@ -121,9 +121,9 @@ import {
 } from 'bkui-vue';
 import type { IDropList, IFormMethod } from '@/types/common';
 import { useFeatureFlag, useGateway } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import type {
   IGatewaysMcpServersPermissionsListQuery,
   IMCPServerAppPermissionCreateInputSLZ,

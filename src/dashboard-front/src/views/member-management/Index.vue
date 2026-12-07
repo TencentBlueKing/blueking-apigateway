@@ -92,7 +92,7 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteGatewayMember, getGatewayMemberList } from '@/services/source/gateway/member';
 import { useFeatureFlag, useGateway, useGatewayRoleStore, useUserInfo } from '@/stores';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
@@ -320,7 +320,7 @@ const handleDelete = (row: IMember) => {
     return true;
   };
 
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => isSelfAdmin ? t('确认移除自己的管理员权限？') : t('确认删除成员？'),

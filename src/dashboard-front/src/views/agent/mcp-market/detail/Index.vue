@@ -349,8 +349,8 @@
 </template>
 
 <script lang="tsx" setup>
-import { copy } from '@/utils';
-import { useMcpConfigDivideRatio } from '@/hooks';
+import { copy } from '@/utils/copy';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
 import { useFeatureFlag } from '@/stores';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { getMarketplaceServerConfigs, getMcpServerDetails } from '@/services/source/mcp-marketplace';

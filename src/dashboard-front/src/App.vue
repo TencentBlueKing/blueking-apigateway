@@ -117,17 +117,16 @@ import DefaultAppLogo from '@/images/APIgateway-logo.png';
 import En from '../node_modules/bkui-vue/dist/locale/en.esm.js';
 import ZhCn from '../node_modules/bkui-vue/dist/locale/zh-cn.esm.js';
 import NoticeComponent from '@blueking/notice-component';
+import { storeToRefs } from 'pinia';
 import {
   useEnv,
   useFeatureFlag,
   useGateway,
+  usePersonalWorkbench,
   usePlatformConfig,
   useUserInfo,
 } from '@/stores';
-import {
-  useBkUserDisplayName,
-  usePersonalWorkbench,
-} from '@/hooks';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import type { IHeaderNav } from '@/types/common';
 import { useScriptTag, useTitle } from '@vueuse/core';
 
@@ -139,7 +138,9 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 const { configure: configureDisplayName } = useBkUserDisplayName();
-const { pendingCount, getMyPendingData } = usePersonalWorkbench();
+const personalWorkbenchStore = usePersonalWorkbench();
+const { pendingCount } = storeToRefs(personalWorkbenchStore);
+const { getMyPendingData } = personalWorkbenchStore;
 const gateway = useGateway();
 
 // 接入访问统计逻辑，只在上云版执行

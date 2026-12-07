@@ -87,9 +87,8 @@
 
 <script lang="ts" setup>
 import i18n from '@/locales';
-import { isEqual } from 'lodash-es';
+import { isEqual, isPlainObject } from 'lodash-es';
 import highlightjs from 'highlight.js/lib/common';
-import { useJsonTransformer } from '@/hooks/use-json-transformer';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import { useAccessLog } from '@/stores';
 
@@ -127,18 +126,40 @@ const { t } = useI18n();
 
 const accessLogStore = useAccessLog();
 
-const { formatJSON } = useJsonTransformer();
+const defaultJson = JSON.stringify({}, null, 4);
+
+const formatJSON = (source: unknown): string => {
+  if (typeof source === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(source), null, 4);
+    }
+    catch (error) {
+      console.warn((error as Error).message || 'Error in formating JSON');
+      return source;
+    }
+  }
+  if ((isPlainObject(source) || Array.isArray(source)) && source !== null) {
+    try {
+      return JSON.stringify(source, null, 4);
+    }
+    catch (error) {
+      console.warn((error as Error).message || 'Error in formating JSON');
+      return defaultJson;
+    }
+  }
+  return defaultJson;
+};
 
 const dateKey = ref<number>(+new Date());
 
 const newContent = computed(() => {
   dateKey.value = +new Date();
-  return formatJSON({ source: data?.data_after });
+  return formatJSON(data?.data_after);
 });
 
 const oldContent = computed(() => {
   dateKey.value = +new Date();
-  return formatJSON({ source: data?.data_before });
+  return formatJSON(data?.data_before);
 });
 
 const isContentEqual = computed(() => {

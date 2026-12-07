@@ -203,7 +203,6 @@
 
 <script lang="ts" setup>
 import { isEqual } from 'lodash-es';
-import { messageWarn } from '@/utils';
 import { Message } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 
@@ -340,7 +339,10 @@ const finishCodeEdit = (response: IResponseState) => {
   if (!isValidResponseCode(code)) {
     const message = t('请输入合法的状态码');
     validationErrors.value[response.id] = message;
-    messageWarn(message);
+    Message({
+      theme: 'warning',
+      message,
+    });
     return;
   }
 
@@ -503,7 +505,10 @@ defineExpose({
         : result.hasIncompleteField
           ? t('请填写完整的响应参数')
           : t('响应参数中有重复的状态码，请修改');
-      messageWarn(message);
+      Message({
+        theme: 'warning',
+        message,
+      });
       throw new Error('invalid response params');
     }
 

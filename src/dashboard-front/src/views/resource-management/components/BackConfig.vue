@@ -148,31 +148,6 @@
         :resizable="false"
       >
         <template #default="{ row }">
-          <!-- <span class="time-wrapper"  v-clickOutSide="(e:Event) => handleClickTableOutSide(e, row)">
-            <template v-if="!row.isEditTime">
-            <span>{{ row.timeout || '0' }}s</span>
-            <BkTag theme="warning" v-if="row.isCustom">{{ t('自定义') }}</BkTag>
-            <i
-            v-show="row?.isTime"
-            class="icon apigateway-icon icon-ag-edit-small edit-icon"
-            @click.stop="handleEditTime(row)"
-            />
-            </template>
-            <div v-else ref="timeInputRef">
-            <BkInput
-            v-model="row.timeout"
-            :max-length="3"
-            :placeholder="t('请输入超时时间')"
-            :class="row.timeout === '' ? 'time-out-input-error' : ''"
-            :autofocus="true"
-            @input="(value:string) => handleTableTimeOutInput(value, row)"
-            @blur="handleTableTimeOutBlur"
-            @keypress="(value:string) => { value = value.replace(/\d/g, '') }"
-            v-bk-tooltips="`${t('初始值')}: ${formatDefaultTime(row)}s`"
-            />
-            <div class='time-input-error' v-if="row.timeout === ''">{{ t('超时时间不能为空') }}</div>
-            </div>
-            </span> -->
           <span>{{ row.timeout || '0' }}s</span>
           <BkTag
             v-if="row.isCustom"
@@ -289,6 +264,7 @@
 </template>
 
 <script setup lang="tsx">
+import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import { Input, Message } from 'bkui-vue';
 import { useGateway } from '@/stores';
@@ -398,6 +374,7 @@ const servicesConfigsStorage = ref<IServiceConfig[]>([]);
 // 校验列表
 const servicesCheckData = ref<IServiceCheckItem[]>([]);
 const popoverConfirmRef = ref();
+const timeoutTriggerRef = shallowRef<HTMLElement | null>(null);
 const timeOutValue = ref('');
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
@@ -550,15 +527,15 @@ const handleTimeOutInput = (value: string) => {
   isTimeEmpty.value = !value;
 };
 
-const handleClickOutSide = (e: MouseEvent) => {
-  setTimeout(() => {
-    const target = e?.target as HTMLElement | null;
-    const isInsidePopover = !!target?.closest?.('.back-config-timeout-popover');
-    if (isShowPopConfirm.value && !isInsidePopover) {
+onClickOutside(
+  timeoutTriggerRef,
+  () => {
+    if (isShowPopConfirm.value) {
       handleCancelTime();
     }
-  });
-};
+  },
+  { ignore: ['.back-config-timeout-popover'] },
+);
 
 const renderTimeOutLabel = () => {
   if (isModelProxy) {
@@ -586,6 +563,7 @@ const renderTimeOutLabel = () => {
           {{
             default: () => (
               <i
+                ref={timeoutTriggerRef}
                 class="apigateway-icon icon-ag-bulk-edit edit-action"
                 v-bk-tooltips={{
                   content: (
@@ -595,10 +573,6 @@ const renderTimeOutLabel = () => {
                   ),
                 }}
                 onClick={() => handleShowPopover()}
-                v-clickOutSide={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  handleClickOutSide(e);
-                }}
               />
             ),
             content: () => (

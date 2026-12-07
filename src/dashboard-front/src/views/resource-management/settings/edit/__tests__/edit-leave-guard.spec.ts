@@ -76,8 +76,8 @@ vi.mock('vue-i18n', async (importOriginal) => {
   };
 });
 
-vi.mock('@/hooks/use-pop-info-box', () => ({
-  usePopInfoBox: popInfoBoxMock,
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: popInfoBoxMock,
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({

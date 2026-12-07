@@ -53,7 +53,6 @@
 </template>
 
 <script lang="ts" setup>
-// import { useGetGlobalProperties } from '@/hooks';
 import { useStorage } from '@vueuse/core';
 
 interface IProps {

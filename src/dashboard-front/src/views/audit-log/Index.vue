@@ -96,8 +96,8 @@
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { handleTableFilterChange } from '@/utils/table-filter';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import {
   useAccessLog,
   useAuditLog,
@@ -125,7 +125,6 @@ const userInfoStore = useUserInfo();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();
-const { handleTableFilterChange } = useTableFilterChange();
 
 const orderBy = ref('');
 const dateKey = ref('dateKey');

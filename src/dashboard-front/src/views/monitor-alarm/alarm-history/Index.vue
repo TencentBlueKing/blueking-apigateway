@@ -174,7 +174,7 @@
 
 <script lang="tsx" setup>
 import { useAccessLog, useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import { getRecordList, getStrategyList } from '@/services/source/gateway/monitor';
 import type { ITimeRangeFilter } from '@/types/common';
 import type { IAlarmRecordListOutput } from '@/services/types/gateway/monitor';

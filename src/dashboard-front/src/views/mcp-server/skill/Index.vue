@@ -87,7 +87,8 @@ import type { ITableColumn } from '@/components/base/ag-table/types';
 import type { ISearchSelect } from '@/types/common';
 import type { IGatewaySkillListItem, ISkillTag, SkillStatus } from '@/services/types/skill';
 import type { IGatewaySkillListQuery } from '@/services/types/gateway/skill';
-import { useGatewayRole, usePopInfoBox } from '@/hooks';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { popInfoBox } from '@/utils/pop-info-box';
 import {
   deleteSkill,
   downloadSkill,
@@ -96,7 +97,7 @@ import {
   setSkillStatus,
 } from '@/services/source/gateway/skill';
 import { useFeatureFlag } from '@/stores';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { getRequestErrorMessage } from '@/utils/error';
 import { getSkillDisplayName } from '@/types/skill';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import AgTable from '@/components/base/ag-table/Index.vue';
@@ -409,7 +410,7 @@ const handleDownload = async (skill: IGatewaySkillListItem) => {
 
 const handleArchive = (skill: IGatewaySkillListItem) => {
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定归档【{name}】？', { name }),
@@ -430,7 +431,7 @@ const handleArchive = (skill: IGatewaySkillListItem) => {
 
 const handleRestore = (skill: IGatewaySkillListItem) => {
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定恢复【{name}】？', { name }),
@@ -454,7 +455,7 @@ const handleDelete = (skill: IGatewaySkillListItem) => {
     return;
   }
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定删除【{name}】？', { name }),

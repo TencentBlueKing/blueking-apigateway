@@ -17,10 +17,12 @@
  */
 
 import hljs from 'highlight.js/lib/common';
-import { escapeHTML } from './encode';
 
 // 超过该长度的文本同步高亮会明显阻塞主线程，直接按纯文本展示
 const HIGHLIGHT_MAX_LENGTH = 100_000;
+
+const escapeHTML = (str: string) =>
+  str.replace(/&/g, '&#38;').replace(/"/g, '&#34;').replace(/'/g, '&#39;').replace(/</g, '&#60;');
 
 /**
  * 高亮代码，返回可直接交给 v-bk-xss-html 渲染的 HTML

@@ -64,7 +64,7 @@
 <script setup lang="tsx">
 import { getSDKList } from '@/services/source/gateway/sdk';
 import type { IGatewaySDKListOutput } from '@/services/types/gateway/sdk.ts';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import {
   useFeatureFlag,
   useResourceVersion,

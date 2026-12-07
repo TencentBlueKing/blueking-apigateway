@@ -54,7 +54,6 @@
 
 <script lang="ts" setup>
 import { useEnv, useStage } from '@/stores';
-import { useGetStageList } from '@/hooks';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
 import CreateResourceVersionSlider from '@/components/release/create-resource-version-slider/Index.vue';
@@ -66,7 +65,7 @@ const stage = useStage();
 const envStore = useEnv();
 
 const apigwId = computed(() => +route.params.id);
-const { getStagesStatus } = useGetStageList();
+const getStagesStatus = () => stage.fetchStagesStatus(apigwId.value);
 
 const createResourceVersionRef = useTemplateRef('createResourceVersionRef');
 const releaseStageRef = useTemplateRef('releaseStageRef');

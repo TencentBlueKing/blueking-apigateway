@@ -157,7 +157,7 @@ import type {
   IGatewaysResourcesListQuery,
   IResourceListPageOutput,
 } from '@/services/types/gateway/resource.ts';
-import { sortByKey } from '@/utils';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_STATUS_MAP } from '@/enums';
 import BkUserSelector from '@blueking/bk-user-selector';

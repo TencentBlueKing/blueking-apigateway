@@ -44,7 +44,7 @@ import dayjs from 'dayjs';
 import { type CallbackDataParams, type ECharts, createChart } from '@/utils/echarts';
 import { debounce, merge } from 'lodash-es';
 import { t } from '@/locales';
-import { useChartIntervalOption } from '@/hooks';
+import { getChartIntervalOption } from '@/utils/chart';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { type TimeRangeSeconds, getBucketRange } from '@/utils/time-range';
 
@@ -71,8 +71,6 @@ const chartLoading = defineModel('chartLoading', {
 });
 
 const emit = defineEmits<IEmits>();
-
-const { getChartIntervalOption } = useChartIntervalOption();
 
 const chartBoxRef = useTemplateRef<HTMLDivElement>('chartBoxRef');
 // ECharts 实例

@@ -384,12 +384,12 @@ import {
   uniq,
 } from 'lodash-es';
 
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
+import { getChartIntervalOption } from '@/utils/chart';
 import {
   RECENT_DATE_PRESETS,
-  useChartIntervalOption,
   useDatePicker,
-} from '@/hooks';
+} from '@/hooks/use-date-picker';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
 import { useFeatureFlag, useGateway } from '@/stores';
@@ -453,7 +453,6 @@ type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
 type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
-const { getChartIntervalOption } = useChartIntervalOption();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 

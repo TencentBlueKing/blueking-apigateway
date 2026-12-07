@@ -19,7 +19,7 @@
 import type { AxiosError, AxiosInterceptorManager, AxiosResponse } from 'axios';
 import { Message } from 'bkui-vue';
 
-import { downloadFile, messageError, parseURL } from '@/utils';
+import { downloadFile } from '@/utils/download';
 
 import { showLoginModal } from '@blueking/login-modal';
 
@@ -44,8 +44,8 @@ const errorMessageMap = {
 };
 
 const redirectLogin = (loginUrl: string) => {
-  const { protocol, host, pathname } = parseURL(loginUrl);
-  const domain = `${protocol}://${host}${pathname}`;
+  const { origin, pathname } = new URL(loginUrl, window.location.origin);
+  const domain = `${origin}${pathname.replace(/\/?$/, '/')}`;
 
   const envStore = useEnv();
 
@@ -121,7 +121,10 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         return Promise.reject(error);
       // 网络超时
       case 'ECONNABORTED':
-        messageError(t('请求超时'));
+        Message({
+          theme: 'error',
+          message: t('请求超时'),
+        });
         break;
       default:
         if (!error.response?.config?.payload?.catchError) {
@@ -147,7 +150,10 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
             });
           }
           else {
-            messageError(error.message || t('系统错误'));
+            Message({
+              theme: 'error',
+              message: error.message || t('系统错误'),
+            });
           }
         }
     }

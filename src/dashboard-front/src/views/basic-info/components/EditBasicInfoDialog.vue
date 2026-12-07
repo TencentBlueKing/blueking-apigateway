@@ -193,7 +193,7 @@ import {
   useEnv,
   useFeatureFlag,
 } from '@/stores';
-import { useGatewayDisplayNameCheck } from '@/hooks';
+import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
 import { type GatewayFormSource, toGatewayFormData, toGatewayUpdatePayload } from '@/utils/gateway-form';
 
 interface IProps { initData?: GatewayFormSource }

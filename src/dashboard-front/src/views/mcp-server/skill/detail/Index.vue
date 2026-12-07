@@ -79,7 +79,7 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { useGateway } from '@/stores';
 import { locale } from '@/locales';
 import type { IGatewaySkillDetail, ISkillFile, ISkillVersion } from '@/services/types/skill';
@@ -91,7 +91,7 @@ import {
   setCurrentVersion,
   setSkillStatus,
 } from '@/services/source/gateway/skill';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { getRequestErrorMessage } from '@/utils/error';
 import { type IMarketSkillView, getSkillDisplayName, skillView } from '@/types/skill';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
 import { headerActionsRef } from '@/layout/components/content-header/keys';
@@ -187,7 +187,7 @@ const handleRollback = (target: ISkillVersion) => {
     return;
   }
   const current = skill.value.current_version?.version || '';
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     class: 'skill-version-rollback-infobox',
@@ -242,7 +242,7 @@ const handleArchive = () => {
     return;
   }
   const name = getSkillDisplayName(skill.value, locale.value) || skill.value.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定归档【{name}】？', { name }),
@@ -266,7 +266,7 @@ const handleRestore = () => {
     return;
   }
   const name = getSkillDisplayName(skill.value, locale.value) || skill.value.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定恢复【{name}】？', { name }),
