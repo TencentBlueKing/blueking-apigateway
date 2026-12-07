@@ -343,7 +343,6 @@
                         @click="() => handleAIChatClick(row)"
                       />
                       <BkButton
-                        :loading="isShareLoading"
                         outline
                         theme="primary"
                         @click="() => handleClickCopyLink(row)"
@@ -396,7 +395,6 @@ import { useFeatureFlag, useGateway } from '@/stores';
 import {
   exportAccessLogs,
   getAccessLogList,
-  getAccessLogShareLink,
   getAccessLogTimechart,
 } from '@/services/source/gateway/access-log';
 import type { ISearchParamsInterface } from '@/types/access-log';
@@ -453,6 +451,7 @@ type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
 type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
+const router = useRouter();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 
@@ -467,7 +466,6 @@ const chartContainer = useTemplateRef<HTMLDivElement>('chartContainer');
 const chartTimeline = shallowRef<number[]>([]);
 const isPageLoading = ref(false);
 const isDataLoading = ref(false);
-const isShareLoading = ref(false);
 const isDownloadLoading = ref(false);
 const dateKey = ref('dateKey');
 const resourceList = ref<IResourceItem[]>([]);
@@ -1144,19 +1142,15 @@ const handleDownload = async (event: Event) => {
   }
 };
 
-const handleClickCopyLink = async ({ request_id }: IAccessLogRow) => {
-  const params = { request_id: request_id ?? '' };
-  isShareLoading.value = true;
-  try {
-    const { link } = await getAccessLogShareLink(apigwId.value, params);
-    copy(link || '');
+const handleClickCopyLink = ({ request_id }: IAccessLogRow) => {
+  if (!request_id) {
+    return;
   }
-  catch (err) {
-    console.error(err);
-  }
-  finally {
-    isShareLoading.value = false;
-  }
+  const { href } = router.resolve({
+    name: 'PlatformToolsToolbox',
+    query: { request_id },
+  });
+  copy(new URL(href, window.location.origin).toString());
 };
 
 const handlePickerConfirm = () => {

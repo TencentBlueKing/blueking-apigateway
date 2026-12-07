@@ -20,7 +20,6 @@ import json
 from copy import deepcopy
 from datetime import datetime
 from io import StringIO
-from unittest import mock
 
 import pytest
 from django_dynamic_fixture import G
@@ -126,19 +125,7 @@ class TestLogDetailListApi:
             return_value=(1, [{"api_id": fake_gateway.id, "llm_summary": llm_summary}]),
         )
 
-        mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
-
-        response = request_view(
-            "GET",
-            "access_log.logs.detail",
-            path_params={"gateway_id": fake_gateway.id, "request_id": request_id},
-            gateway=fake_gateway,
-            data={
-                "bk_nonce": 12345,
-                "bk_timestamp": 1881403843,
-                "shared_by": "admin",
-            },
-        )
+        response = request_view("GET", "access_log.logs.query", path_params={"request_id": request_id})
         result = response.json()
 
         assert response.status_code == 200
@@ -147,81 +134,20 @@ class TestLogDetailListApi:
         assert result["data"]["results"][0]["llm_summary"] == llm_summary
 
     @pytest.mark.parametrize("logs", [[{"api_name": "example-gateway"}], [{}], []])
-    def test_matches_toolbox(self, mocker, request_view, fake_gateway, logs):
-        logs = [{"api_id": fake_gateway.id, **log} for log in logs]
-
-        def execute_search(query):
-            hits = [
-                {
-                    "_source": {key: value for key, value in log.items() if key in query["_source"]},
-                    "sort": [1700000000000],
-                }
-                for log in logs
-            ]
-            return {"hits": {"total": len(hits), "hits": hits}}
-
-        mocker.patch("apigateway.service.es.BKLogESClient.execute_search", side_effect=execute_search)
-        validator = mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
-        shared = request_view(
-            "GET",
-            "access_log.logs.detail",
-            path_params={"gateway_id": fake_gateway.id, "request_id": "rid"},
-            gateway=fake_gateway,
+    def test_maps_gateway_name(self, mocker, request_view, logs):
+        mocker.patch(
+            "apigateway.apis.web.access_log.views.LogSearchClient.search_logs",
+            side_effect=lambda: (len(logs), deepcopy(logs)),
         )
-        validator.assert_called_once_with(raise_exception=True)
-        toolbox = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"})
 
-        assert shared.status_code == toolbox.status_code == 200
-        assert shared.json()["data"] == toolbox.json()["data"]
+        response = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"})
+
+        assert response.status_code == 200
+        assert response.json()["data"]["count"] == len(logs)
         if logs:
-            log = shared.json()["data"]["results"][0]
+            log = response.json()["data"]["results"][0]
             assert log["gateway_name"] == logs[0].get("api_name")
             assert "api_name" not in log
-
-    def test_requires_signature(self, mocker, request_view, fake_gateway):
-        search = mocker.patch("apigateway.apis.web.access_log.views.LogSearchClient.search_logs")
-        response = request_view(
-            "GET",
-            "access_log.logs.detail",
-            path_params={"gateway_id": fake_gateway.id, "request_id": "rid"},
-            gateway=fake_gateway,
-        )
-
-        assert response.status_code == 400
-        search.assert_not_called()
-
-
-class TestLogLinkRetrieveApi:
-    def test_retrieve(self, request_view, fake_gateway):
-        response = request_view(
-            "GET",
-            "access_log.logs.link",
-            path_params={
-                "gateway_id": fake_gateway.id,
-                "request_id": "2230d0e25b274cb98b57ca5d0946d0f7",
-            },
-            gateway=fake_gateway,
-        )
-        result = response.json()
-
-        assert response.status_code == 200
-        assert result["data"]["link"]
-
-    def test_retrieve_allows_non_member(self, request_view, fake_gateway):
-        user = mock.MagicMock(username="guest", is_authenticated=True, is_anonymous=False)
-        response = request_view(
-            "GET",
-            "access_log.logs.link",
-            path_params={
-                "gateway_id": fake_gateway.id,
-                "request_id": "2230d0e25b274cb98b57ca5d0946d0f7",
-            },
-            gateway=fake_gateway,
-            user=user,
-        )
-
-        assert response.status_code == 200
-        assert response.json()["data"]["link"]
 
 
 class TestLogDetailInfoApi:
@@ -383,9 +309,8 @@ class TestLogExportApi:
         (None, None, False),
     ],
 )
-@pytest.mark.parametrize("shared", [False, True])
 def test_ordinary_log_lookup_checks_owner_tenant(
-    mocker, settings, request_view, django_user_model, owner_mode, owner_tenant, visible, shared
+    mocker, settings, request_view, django_user_model, owner_mode, owner_tenant, visible
 ):
     settings.ENABLE_MULTI_TENANT_MODE = True
     user = django_user_model(username="viewer")
@@ -394,21 +319,12 @@ def test_ordinary_log_lookup_checks_owner_tenant(
     source = {"request_id": "rid", "bk_tenant_id": "tenant-a"}
     if owner_mode:
         source["api_id"] = str(gateway.id)
-    search = mocker.patch(
+    mocker.patch(
         "apigateway.service.es.BKLogESClient.execute_search",
         return_value={"hits": {"total": 1, "hits": [{"_source": source, "sort": [1700000000000]}]}},
     )
-    if shared:
-        mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
-        response = request_view(
-            "GET",
-            "access_log.logs.detail",
-            path_params={"gateway_id": gateway.id, "request_id": "rid"},
-            user=user,
-        )
-        assert {"term": {"api_id": gateway.id}} in search.call_args.args[0]["query"]["bool"]["filter"]
-    else:
-        response = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"}, user=user)
+
+    response = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"}, user=user)
 
     assert response.status_code == 200
     data = response.json()["data"]
@@ -418,25 +334,24 @@ def test_ordinary_log_lookup_checks_owner_tenant(
 @pytest.mark.parametrize(
     ("owner_id_offsets", "expected_count"),
     [
-        pytest.param({"api_id": 1}, 0, id="another-gateway"),
         pytest.param({"api_id": 0, "gateway_id": 1}, 0, id="conflicting-gateway-ids"),
         pytest.param({"api_id": 0, "gateway_id": 0}, 1, id="matching-gateway-ids"),
     ],
 )
-def test_share_validates_log_ownership_without_multi_tenant_mode(
-    mocker, settings, request_view, fake_gateway, owner_id_offsets, expected_count
+def test_ordinary_log_lookup_requires_single_owner(
+    mocker, settings, request_view, django_user_model, owner_id_offsets, expected_count
 ):
-    settings.ENABLE_MULTI_TENANT_MODE = False
-    source = {"request_id": "rid", **{field: fake_gateway.id + offset for field, offset in owner_id_offsets.items()}}
-    mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    user = django_user_model(username="viewer")
+    user.tenant_id = "tenant-a"
+    gateway = G(Gateway, tenant_mode="single", tenant_id="tenant-a")
+    source = {"request_id": "rid", **{field: gateway.id + offset for field, offset in owner_id_offsets.items()}}
     mocker.patch(
         "apigateway.service.es.BKLogESClient.execute_search",
         return_value={"hits": {"total": 1, "hits": [{"_source": source, "sort": [1700000000000]}]}},
     )
 
-    response = request_view(
-        "GET", "access_log.logs.detail", path_params={"gateway_id": fake_gateway.id, "request_id": "rid"}
-    )
+    response = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"}, user=user)
 
     assert response.status_code == 200
     data = response.json()["data"]

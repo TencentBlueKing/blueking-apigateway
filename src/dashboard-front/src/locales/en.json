@@ -2702,7 +2702,6 @@
   "已上线": "Released",
   "已显示最前": "Already displayed at the front",
   "没有更多了": "No more",
-  "分享链接已失效或日志不存在": "The share link has expired or the log does not exist",
   "网关加载失败": "Failed to load gateway",
   "检测到 {count} 个资源存在路由冲突": "{count} resource(s) have conflicting routes",
   "这些资源的请求方法与路径可能互相覆盖，实际请求可能命中非预期资源。": "The request methods and paths of these resources may overlap, so a request may hit an unexpected resource.",

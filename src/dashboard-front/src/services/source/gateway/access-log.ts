@@ -19,11 +19,8 @@ import http, { withExtraQuery } from '@/services/http';
 import type {
   IGatewaysLogsExportListQuery,
   IGatewaysLogsListQuery,
-  IGatewaysLogsReadQuery,
   IGatewaysLogsTimechartReadQuery,
-  ILogLinkOutput,
   ILogListOutput,
-  IRequestLogDetailOutput,
   ITimeChartOutput,
 } from '@/services/types/gateway/access-log.ts';
 
@@ -50,23 +47,6 @@ export const getAccessLogTimechart = (
   extraStr?: string,
 ) =>
   http.get<ITimeChartOutput>(withExtraQuery(`${path}/${gatewayId}/logs/timechart/`, extraStr), params);
-
-/**
- *  获取流水日志分享链接
- * @param gatewayId 网关id
- * @param params.request_id 请求id
- */
-export const getAccessLogShareLink = (gatewayId: number, params: { request_id: string }) =>
-  http.get<ILogLinkOutput>(`${path}/${gatewayId}/logs/${params.request_id}/link/`);
-
-/**
- *  获取流水日志详情
- * @param gatewayId 网关id
- * @param requestId 请求id
- * @param params 查询参数
- */
-export const getAccessLogDetail = (gatewayId: number, requestId: string, params: IGatewaysLogsReadQuery) =>
-  http.get<IRequestLogDetailOutput>(`${path}/${gatewayId}/logs/${requestId}/`, params);
 
 /**
  *  流水日志导出
