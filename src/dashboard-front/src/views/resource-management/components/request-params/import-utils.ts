@@ -7,7 +7,7 @@
  * http://opensource.org/licenses/MIT
  */
 
-import { inferJsonSchema } from '@/utils/inferJsonSchema';
+import { inferJsonSchema } from '../infer-json-schema';
 import { isRecord } from '../schema-fields';
 import { openApiSchemaToState, schemaToFieldRow } from './utils';
 import {

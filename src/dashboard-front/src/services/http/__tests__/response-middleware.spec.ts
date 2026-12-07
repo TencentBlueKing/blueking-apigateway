@@ -23,13 +23,11 @@ const {
   bkMessageMock,
   downloadFileMock,
   envState,
-  messageErrorMock,
   showLoginModalMock,
 } = vi.hoisted(() => ({
   bkMessageMock: vi.fn(),
   downloadFileMock: vi.fn(),
   envState: { BK_DASHBOARD_FE_URL: '' },
-  messageErrorMock: vi.fn(),
   showLoginModalMock: vi.fn(),
 }));
 
@@ -37,14 +35,9 @@ vi.mock('bkui-vue', () => ({ Message: bkMessageMock }));
 vi.mock('@blueking/login-modal', () => ({ showLoginModal: showLoginModalMock }));
 vi.mock('@/locales', () => ({ t: (key: string) => key }));
 vi.mock('@/stores', () => ({ useEnv: () => ({ env: envState }) }));
-vi.mock('@/utils', async () => {
-  const { parseURL } = await vi.importActual<typeof import('@/utils/url')>('@/utils/url');
-  return {
-    downloadFile: downloadFileMock,
-    messageError: messageErrorMock,
-    parseURL,
-  };
-});
+vi.mock('@/utils/download', () => ({
+  downloadFile: downloadFileMock,
+}));
 
 interface IInterceptorPair {
   onFulfilled?: (val: unknown) => unknown
@@ -119,7 +112,6 @@ describe('services/http/middleware/response', () => {
     envState.BK_DASHBOARD_FE_URL = '';
     bkMessageMock.mockReset();
     downloadFileMock.mockReset();
-    messageErrorMock.mockReset();
     showLoginModalMock.mockReset();
     window.BK_DASHBOARD_URL = 'https://apigw.example.com/api';
 
@@ -172,7 +164,6 @@ describe('services/http/middleware/response', () => {
     expect(err.code).toBe('CANCEL');
     expect(err.message).toBe('请求已取消');
     expect(bkMessageMock).not.toHaveBeenCalled();
-    expect(messageErrorMock).not.toHaveBeenCalled();
   });
 
   it('超时、断网及非标准网关响应（无 data.error）安全降级提示而不抛 TypeError', async () => {
@@ -183,18 +174,24 @@ describe('services/http/middleware/response', () => {
       .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(timeoutErr).toBeInstanceOf(RequestError);
     expect(timeoutErr.code).toBe('ECONNABORTED');
-    expect(messageErrorMock).toHaveBeenCalledWith('请求超时');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: '请求超时',
+    });
 
-    messageErrorMock.mockClear();
+    bkMessageMock.mockClear();
 
     // 2. 网络不可达（无 response）
     const networkErr = (await runRejected({ message: 'Network Error' })
       .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(networkErr).toBeInstanceOf(RequestError);
     expect(networkErr.code).toBe(-1);
-    expect(messageErrorMock).toHaveBeenCalledWith('https://apigw.example.com/api 无法访问');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: 'https://apigw.example.com/api 无法访问',
+    });
 
-    messageErrorMock.mockClear();
+    bkMessageMock.mockClear();
 
     // 3. 非标准 502 HTML 响应且未配置 payload
     const badGatewayRes = {
@@ -206,8 +203,10 @@ describe('services/http/middleware/response', () => {
       },
     };
     await expect(runRejected(badGatewayRes)).rejects.toBe('<html>502 Bad Gateway</html>');
-    expect(bkMessageMock).not.toHaveBeenCalled();
-    expect(messageErrorMock).toHaveBeenCalledWith('Bad Gateway');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: 'Bad Gateway',
+    });
   });
 
   it('未登录遇到 401 整页跳转登录；经过鉴权接口后遇到 401 弹出登录小窗；免鉴权接口不标记登录态', async () => {

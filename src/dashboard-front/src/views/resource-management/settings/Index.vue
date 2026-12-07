@@ -478,6 +478,7 @@
 </template>
 
 <script setup lang="tsx">
+import dayjs from 'dayjs';
 import {
   cloneDeep,
   differenceBy,
@@ -491,7 +492,6 @@ import type {
 } from '@/types/common';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { isAfter24h } from '@/utils';
 import { getAuthKind, getAuthTypeLabel, getUserAuthMethodLabels, isAuthConfigEmpty } from '@/utils/auth-config';
 import {
   useFeatureFlag,
@@ -499,7 +499,7 @@ import {
   useResourceSetting,
   useResourceVersion,
 } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
 import type {
@@ -1188,8 +1188,10 @@ watch(
       curResource.value = tableData.value.find(resource => resource.id === resourceId.value) ?? {};
     }
     // 设置显示的tag值
+    const now = dayjs();
     tableData.value.forEach((item) => {
-      item.isAfter24h = isAfter24h(item.created_time ?? '');
+      const createdAt = item.created_time ? dayjs(item.created_time) : null;
+      item.isAfter24h = Boolean(createdAt?.isValid() && now.diff(createdAt, 'hour', true) >= 24);
       item.tagOrder = 1;
       item.labelText = item.labels?.map((label) => {
         return label.name;
@@ -1338,7 +1340,7 @@ const deprecationDialog = reactive({
 
 const handleDeprecation = (row: IResourceRow) => {
   if (row.is_deprecated) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       title: t('确认取消弃用标记？'),
       subTitle: t('去除后，API 文档中的“deprecated”标记将被移除'),

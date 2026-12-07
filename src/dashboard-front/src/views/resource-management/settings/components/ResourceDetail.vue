@@ -926,7 +926,7 @@ import type {
 } from '@/services/types/gateway/backend.ts';
 import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,
@@ -937,6 +937,7 @@ import {
 } from '@/utils/auth-config';
 import { getMethodTheme } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
+import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import RequestParams from '../../components/request-params/Index.vue';
 import ResponseParams from '../../components/response-params/Index.vue';
@@ -998,6 +999,7 @@ const nameInputRef = useTemplateRef<{
 // 服务列表下拉框数据
 const backendsList = ref<IBackendListOutput[]>([]);
 const popoverConfirmRef = ref<InstanceType<typeof BkPopConfirm>>();
+const timeoutTriggerRef = shallowRef<HTMLElement | null>(null);
 const timeOutInputRef = ref<InstanceType<typeof BkInput> & { focus: () => void }>();
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
@@ -1197,16 +1199,6 @@ const handleMouseLeave = (e: Event, row: Record<string, number | string | boolea
 // 服务详情缓存数据
 const servicesConfigsStorage = ref<IServiceConfigItem[]>([]);
 
-const handleClickOutSide = (e: MouseEvent) => {
-  setTimeout(() => {
-    const target = e?.target as HTMLElement | null;
-    const isInsidePopover = !!target?.closest?.('.back-config-timeout-popover');
-    if (isShowPopConfirm.value && !isInsidePopover) {
-      handleCancelTime();
-    }
-  });
-};
-
 const handleShowPopover = () => {
   isShowPopConfirm.value = true;
   isTimeEmpty.value = false;
@@ -1222,6 +1214,16 @@ const handleCancelTime = () => {
   isShowPopConfirm.value = false;
   timeOutValue.value = '';
 };
+
+onClickOutside(
+  timeoutTriggerRef,
+  () => {
+    if (isShowPopConfirm.value) {
+      handleCancelTime();
+    }
+  },
+  { ignore: ['.back-config-timeout-popover'] },
+);
 const handleTimeOutTotal = (value: IServiceConfigItem[]) => {
   formData.value.backend.config.timeout = Number(value[0].timeout);
 };
@@ -1304,6 +1306,7 @@ const renderTimeOutLabel = () => {
           onCancel={() => handleCancelTime()}
         >
           <i
+            ref={timeoutTriggerRef}
             class="apigateway-icon icon-ag-bulk-edit edit-action"
             v-bk-tooltips={{
               content: (
@@ -1313,7 +1316,6 @@ const renderTimeOutLabel = () => {
               ),
             }}
             onClick={() => handleShowPopover()}
-            v-clickOutSide={(e: MouseEvent) => handleClickOutSide(e)}
           />
         </BkPopConfirm>
         <i

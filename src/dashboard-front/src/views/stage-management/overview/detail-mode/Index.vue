@@ -286,7 +286,7 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
 import {
   deleteStage,
@@ -300,7 +300,7 @@ import {
   useGateway,
   useStage,
 } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { useTimeoutPoll } from '@vueuse/core';
 import ReleaseProgrammable from '../components/ReleaseProgrammable.vue';
 import CreateStage from '../components/CreateStage.vue';
@@ -551,7 +551,7 @@ const handleRelease = () => {
 // 下架环境
 const handleStageUnlist = async () => {
   showDropdown.value = false;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认下架环境？'),
@@ -593,7 +593,7 @@ const handleStageDelete = async () => {
       theme: 'warning',
     });
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除吗？'),

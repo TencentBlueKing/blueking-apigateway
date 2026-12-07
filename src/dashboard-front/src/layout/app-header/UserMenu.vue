@@ -54,7 +54,6 @@
 
 <script setup lang="ts">
 import { CollapseLeft } from 'bkui-vue/lib/icon';
-import { getLoginURL } from '@/utils';
 import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
 
 import BkLoginUserinfo, { ActionItem } from '@blueking/login-userinfo';
@@ -83,6 +82,10 @@ const handleLogout = () => {
     : `${location.origin}${window.BK_SITE_PATH.startsWith('/')
       ? window.BK_SITE_PATH
       : `/${window.BK_SITE_PATH}`}`;
-  location.href = getLoginURL(envStore.env.BK_LOGIN_URL, currentPath, 'small');
+  const loginUrl = new URL(envStore.env.BK_LOGIN_URL);
+  loginUrl.searchParams.append('size', 'small');
+  loginUrl.searchParams.append('is_from_logout', '1');
+  loginUrl.searchParams.append('c_url', currentPath);
+  location.href = loginUrl.href;
 };
 </script>

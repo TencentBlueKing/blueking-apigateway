@@ -328,8 +328,7 @@
 </template>
 
 <script lang="ts" setup>
-import { json2Yaml } from '@/utils/json2Yaml';
-import { yaml2Json } from '@/utils/yaml2Json';
+import { json2Yaml, yaml2Json } from '../yaml';
 import { throttle } from 'lodash-es';
 import { type Form, InfoBox, Message } from 'bkui-vue';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';

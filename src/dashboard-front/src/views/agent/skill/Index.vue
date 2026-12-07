@@ -171,7 +171,7 @@ import {
 } from '@/services/source/skill';
 import { SKILL_MARKET_SOURCE_TAB_LIST } from '@/constants';
 import { locale } from '@/locales';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { getRequestErrorMessage } from '@/utils/error';
 import { skillToServerCard } from '@/types/skill';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';

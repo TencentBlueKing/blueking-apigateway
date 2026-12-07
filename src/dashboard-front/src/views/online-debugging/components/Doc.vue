@@ -145,7 +145,7 @@
 
 <script setup lang="ts">
 import { useGateway } from '@/stores';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import {
   getDocsGatewayDetail,

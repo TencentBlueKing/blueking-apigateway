@@ -53,7 +53,7 @@ vi.mock('@/services/source/platform/setting', () => ({
   getEnvVars: getEnvVarsMock,
 }));
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks/use-gateway-display-name-check', () => ({
   useGatewayDisplayNameCheck: () => ({
     checkDisplayName: checkDisplayNameMock,
   }),

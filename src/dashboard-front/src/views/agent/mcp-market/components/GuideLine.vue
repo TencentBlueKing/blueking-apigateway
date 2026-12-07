@@ -90,7 +90,7 @@ import { Message } from 'bkui-vue';
 import { Close, InfoLine, Plus } from 'bkui-vue/lib/icon';
 import { USAGE_GUIDE_LIST } from '@/constants';
 import { useFeatureFlag } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import {
   deleteCustomServerGuideDoc,
   getCustomServerGuideDoc,
@@ -194,7 +194,7 @@ const handleShowGuide = (mode: string) => {
 };
 
 const handleDeleteGuide = () => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除自定义使用指引？'),

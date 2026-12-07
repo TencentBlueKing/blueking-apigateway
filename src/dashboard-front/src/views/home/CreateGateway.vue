@@ -484,7 +484,8 @@ import {
   useGateway,
   useUserInfo,
 } from '@/stores';
-import { useGatewayDisplayNameCheck, usePopInfoBox } from '@/hooks';
+import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { Form, Message, Tag } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import type { IFormMethod } from '@/types/common';
@@ -1026,7 +1027,7 @@ const handleConfirmCreate = async () => {
       const authStatus = await checkAuthorization();
 
       if (authStatus === 'unauthorized') {
-        usePopInfoBox({
+        popInfoBox({
           isShow: true,
           type: 'warning',
           title: t('代码仓库未授权'),

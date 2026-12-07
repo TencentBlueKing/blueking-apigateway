@@ -135,7 +135,7 @@
 
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import { copy as copyToClipboard } from '@/utils';
+import { copy as copyToClipboard } from '@/utils/copy';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { queryAccessLogByRequestId } from '@/services/source/platform/toolbox';
 import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';

@@ -90,7 +90,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useMcpConfigDivideRatio } from '@/hooks';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
 import type { IMarketSkillView, ISkillVersion } from '@/types/skill';
 import SkillBasicInfo from '@/views/agent/components/SkillBasicInfo.vue';
 import SkillFiles from '@/views/agent/components/SkillFiles.vue';

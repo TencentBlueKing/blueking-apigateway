@@ -18,49 +18,10 @@
 
 import type { App, Directive } from 'vue';
 import { bkEllipsis, bkTooltips } from 'bkui-vue';
-import { stopClickOutside } from '@/utils/stopClickOutside';
-
-interface IClickOutSideElement extends HTMLElement {
-  _clickOutSideHandler?: (e: MouseEvent) => void
-}
-
-const clickOutSide: Directive<IClickOutSideElement, (e: MouseEvent) => void> = {
-  mounted(el, binding) {
-    const handler = (e: MouseEvent) => {
-      // 先判断元素是否可见，不可见则直接返回
-      if (el?.style?.display === 'none' || el?.hidden || stopClickOutside(e)) return;
-      // 仅判断点击是否在当前元素外部，避免冗余逻辑
-      if (e.target instanceof Node && !el.contains(e.target)) {
-        binding.value(e);
-      }
-    };
-    document.addEventListener('click', handler, { passive: true });
-    el._clickOutSideHandler = handler;
-  },
-  unmounted(el) {
-    if (el._clickOutSideHandler) {
-      document.removeEventListener('click', el._clickOutSideHandler);
-    }
-  },
-  updated(el, binding) {
-    if (el._clickOutSideHandler) {
-      document.removeEventListener('click', el._clickOutSideHandler);
-    }
-    const handler = (e: MouseEvent) => {
-      if (el?.style?.display === 'none' || el?.hidden || stopClickOutside(e)) return;
-      if (e.target instanceof Node && !el.contains(e.target)) {
-        binding.value(e);
-      }
-    };
-    document.addEventListener('click', handler, { passive: true });
-    el._clickOutSideHandler = handler;
-  },
-};
 
 const directives: Record<string, Directive> = {
   // 指令对象
   bkTooltips,
-  clickOutSide,
   // 文本溢出
   bkEllipsis,
 };

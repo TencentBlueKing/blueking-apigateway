@@ -135,7 +135,7 @@ import { getMcpLogList } from '@/services/source/gateway/mcp-server/log';
 import type { IMCPServerLogOutput, IMCPServerLogQuery } from '@/services/types/gateway/mcp-server/log.ts';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 // 工具函数
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { t } from '@/locales';
 // 组件
 import AgStatusDot from '@/components/base/ag-status-dot/Index.vue';

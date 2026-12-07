@@ -68,7 +68,7 @@
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { useTrace } from '@/stores';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
 import type { ITraceDetail } from '@/types/observability';

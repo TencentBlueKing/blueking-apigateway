@@ -81,11 +81,14 @@ vi.mock('@/services/source/platform/setting', () => ({
   getEnvVars: getEnvVarsMock,
 }));
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks/use-gateway-display-name-check', () => ({
   useGatewayDisplayNameCheck: () => ({
     checkDisplayName: vi.fn().mockResolvedValue(true),
   }),
-  usePopInfoBox: usePopInfoBoxMock,
+}));
+
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: usePopInfoBoxMock,
 }));
 
 import CreateGateway from '../CreateGateway.vue';

@@ -455,7 +455,7 @@ import type {
   IScopePluginConfigListOutput,
 } from '@/services/types/gateway/plugin.ts';
 import type { ITableEmptyType } from '@/types/common';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import { useRouteParams } from '@vueuse/router';
 import { useWindowSize } from '@vueuse/core';
 

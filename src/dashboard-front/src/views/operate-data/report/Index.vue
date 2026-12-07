@@ -187,7 +187,7 @@ import {
   floorToUtcDay,
   getRecentRange,
 } from '@/utils/time-range';
-import { resolveDatePickerRange } from '@/utils/date-picker-range';
+import { resolveDatePickerRange } from '../utils/date-picker-range';
 
 type SummaryMetrics = Parameters<typeof getMetricsSummary>[1]['metrics'];
 type TimeDimension = Parameters<typeof getMetricsSummary>[1]['time_dimension'];

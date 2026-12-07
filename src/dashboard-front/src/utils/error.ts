@@ -31,9 +31,29 @@ export const getApiErrorInfo = (err: unknown): IApiErrorInfo => {
     ? (record.error as Record<string, unknown>)
     : undefined;
   const rawCode = nestedError?.code ?? record.code;
-  const rawMessage = nestedError?.message ?? record.message;
+  const nestedMessage = typeof nestedError?.message === 'string' && nestedError.message
+    ? nestedError.message
+    : undefined;
+  const rawMessage = nestedMessage ?? record.message;
   return {
     code: typeof rawCode === 'string' || typeof rawCode === 'number' ? rawCode : undefined,
     message: typeof rawMessage === 'string' ? rawMessage : '',
   };
 };
+
+/**
+ * 解析请求失败时的错误提示
+ * responseType 为 blob 的接口失败时，响应体是 Blob 包着的 JSON，需要先解析
+ */
+export async function getRequestErrorMessage(payload: unknown, fallback = ''): Promise<string> {
+  if (payload instanceof Blob) {
+    try {
+      const body = JSON.parse(await payload.text()) as unknown;
+      return getApiErrorInfo(body).message || fallback;
+    }
+    catch {
+      return fallback;
+    }
+  }
+  return getApiErrorInfo(payload).message || fallback;
+}

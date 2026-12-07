@@ -145,7 +145,7 @@ import type { IDocsEsbBoardsSystemsReadResponse } from '@/services/types/docs/es
 import type { IDocsGatewaysReadResponse } from '@/services/types/docs/gateway.ts';
 import { docTabKey } from '../utils/doc-context';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useBkUserDisplayName } from '@/hooks';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 

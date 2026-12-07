@@ -19,8 +19,14 @@
 import type { ITableColumn } from '@/components/base/ag-table';
 import { RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { useTextGetter } from '@/hooks';
-import type { ILocalImportedResource } from '@/types/resource';
+import { useGateway } from '@/stores';
+import type { IAuthConfig, ILocalImportedResource } from '@/types/resource';
+import {
+  getAuthTypeLabel,
+  getUserAuthMethodLabels,
+  isResourcePermEffective,
+  parseResourceAuthConfig,
+} from '@/utils/auth-config';
 
 type PreviewColumn = ITableColumn<ILocalImportedResource>;
 
@@ -43,12 +49,23 @@ const getResourceTypeData = (kind?: ILocalImportedResource['kind']) => {
 
 export const useResourcePreviewColumns = (options: IResourcePreviewColumnsOptions) => {
   const { t } = useI18n();
-  const {
-    getAuthConfigText,
-    getPermRequiredText,
-    getPublicSettingText,
-    getAllowApplyPermissionText,
-  } = useTextGetter();
+  const gatewayStore = useGateway();
+
+  const getAuthConfigText = (authConfig: IAuthConfig | string | null | undefined) => {
+    const type = getAuthTypeLabel(authConfig, t, gatewayStore.isResourceAuthV2);
+    if (!gatewayStore.isResourceAuthV2) return type;
+    const methods = getUserAuthMethodLabels(authConfig, t);
+    return methods.length ? `${type}（${methods.join('、')}）` : type;
+  };
+
+  const getPermRequiredText = (authConfig: Partial<IAuthConfig> | string | null | undefined) => {
+    const auth = parseResourceAuthConfig(authConfig);
+    if (!auth) return '--';
+    return isResourcePermEffective(auth) ? t('是') : t('否');
+  };
+
+  // 未显式设置为 false 时按存量默认值「是」展示
+  const getDefaultTrueFlagText = (flag: boolean | null | undefined) => (flag === false ? t('否') : t('是'));
 
   const pathSizing = options.pathWidth === undefined
     ? { minWidth: 160 }
@@ -130,13 +147,13 @@ export const useResourcePreviewColumns = (options: IResourcePreviewColumnsOption
         colKey: 'is_public',
         ...(isPublicWidth !== undefined ? { width: isPublicWidth } : {}),
         ellipsis: isPublicEllipsis,
-        cell: (_h, { row }) => renderYesHighlightCell(getPublicSettingText(row.is_public)),
+        cell: (_h, { row }) => renderYesHighlightCell(getDefaultTrueFlagText(row.is_public)),
       },
       {
         title: t('允许申请权限'),
         colKey: 'allow_apply_permission',
         ellipsis: true,
-        cell: (_h, { row }) => renderYesHighlightCell(getAllowApplyPermissionText(row.allow_apply_permission)),
+        cell: (_h, { row }) => renderYesHighlightCell(getDefaultTrueFlagText(row.allow_apply_permission)),
       },
       {
         title: t('前端请求路径'),

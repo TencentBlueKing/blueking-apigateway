@@ -75,7 +75,7 @@
 </template>
 
 <script lang="tsx" setup>
-import { useDatePicker } from '@/hooks';
+import { useDatePicker } from '@/hooks/use-date-picker';
 import { getReleaseHistories } from '@/services/source/gateway/release';
 import { getDeployHistories } from '@/services/source/gateway/programmable';
 import type { ICountAndResults } from '@/services/types/utils.ts';

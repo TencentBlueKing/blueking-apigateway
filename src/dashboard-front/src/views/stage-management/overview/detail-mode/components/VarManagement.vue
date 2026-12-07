@@ -200,7 +200,7 @@ import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import { useGateway } from '@/stores';
 import { useRouteParams } from '@vueuse/router';
 
