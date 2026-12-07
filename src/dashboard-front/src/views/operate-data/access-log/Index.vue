@@ -384,6 +384,7 @@ import {
 } from 'lodash-es';
 
 import { copy } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
 import { getChartIntervalOption } from '@/utils/chart';
 import {
   RECENT_DATE_PRESETS,
@@ -1146,11 +1147,7 @@ const handleClickCopyLink = ({ request_id }: IAccessLogRow) => {
   if (!request_id) {
     return;
   }
-  const { href } = router.resolve({
-    name: 'PlatformToolsToolbox',
-    query: { request_id },
-  });
-  copy(new URL(href, window.location.origin).toString());
+  copy(buildToolboxLink(router, request_id));
 };
 
 const handlePickerConfirm = () => {

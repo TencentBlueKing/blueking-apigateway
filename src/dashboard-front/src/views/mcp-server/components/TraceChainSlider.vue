@@ -69,6 +69,7 @@ import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
 import { copy } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
 import { useTrace } from '@/stores';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
 import type { ITraceDetail } from '@/types/observability';
@@ -81,6 +82,8 @@ interface IProps {
 }
 
 const { apiGatewayId, requestId = '' } = defineProps<IProps>();
+
+const router = useRouter();
 
 const traceStore = useTrace();
 
@@ -142,11 +145,7 @@ const show = () => {
 const handleCopy = (value: string) => {
   let content: string = value;
   if (value === 'link') {
-    const url = new URL(location.href);
-    url.pathname = '/platform-tools/toolbox';
-    url.searchParams.set('request_id', requestId);
-    url.searchParams.set('toolbox_id', '2');
-    content = url.toString();
+    content = buildToolboxLink(router, requestId, 2);
   }
   copy(content);
 };
