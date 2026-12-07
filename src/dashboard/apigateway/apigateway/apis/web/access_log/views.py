@@ -17,7 +17,6 @@
 #
 import csv
 import json
-from copy import deepcopy
 from datetime import datetime
 from io import StringIO
 
@@ -30,8 +29,7 @@ from apigateway.apis.permissions import IsDashboardUser
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.access_log import (
     ES_LOG_FIELDS,
-    TOOLBOX_LOG_FIELD_MAPPINGS,
-    DataScrubber,
+    TOOLBOX_LOG_FIELDS,
     LogHandler,
     LogSearchClient,
 )
@@ -47,31 +45,6 @@ from .serializers import (
     RequestLogQueryInputSLZ,
     TimeChartOutputSLZ,
 )
-
-
-def _get_log_detail_data(request, request_id: str) -> dict:
-    """查询日志并组装工具箱展示数据。"""
-    total_count, logs = LogHandler.search_display_logs_by_request_id(
-        request_id, user_tenant_id=get_user_tenant_id(request)
-    )
-
-    paginator = LimitOffsetPaginator(total_count, 0, total_count)
-
-    # 将字段信息添加到结果中，便于前端展示
-    results = paginator.get_paginated_data(logs)
-    fields = deepcopy(ES_LOG_FIELDS)
-    for mapping in TOOLBOX_LOG_FIELD_MAPPINGS:
-        fields.insert(
-            mapping["insert_at"],
-            {
-                "label": mapping["label"],
-                "field": mapping["output_field"],
-                "is_filter": mapping["is_filter"],
-            },
-        )
-    results["fields"] = fields
-
-    return results
 
 
 @method_decorator(
@@ -146,8 +119,6 @@ class SearchLogListApi(generics.ListAPIView):
             limit=data["limit"],
         )
 
-        # 去除 params、body 中的敏感数据
-        logs = DataScrubber().scrub_sensitive_data(logs)
         # 添加扩展数据
         logs = LogHandler.add_or_refine_fields(logs)
 
@@ -206,8 +177,6 @@ class LogExportApi(generics.RetrieveAPIView):
             limit=limit,
         )
 
-        # 去除 params、body 中的敏感数据
-        logs = DataScrubber().scrub_sensitive_data(logs)
         # 增加扩展数据
         logs = LogHandler.add_or_refine_fields(logs)
 
@@ -261,4 +230,10 @@ class LogDetailInfoApi(generics.RetrieveAPIView):
         """
         工具箱按 request_id 查询日志详情
         """
-        return OKJsonResponse(data=_get_log_detail_data(request, request_id))
+        total_count, logs = LogHandler.search_display_logs_by_request_id(
+            request_id, user_tenant_id=get_user_tenant_id(request)
+        )
+
+        results = LimitOffsetPaginator(total_count, 0, total_count).get_paginated_data(logs)
+        results["fields"] = TOOLBOX_LOG_FIELDS
+        return OKJsonResponse(data=results)
