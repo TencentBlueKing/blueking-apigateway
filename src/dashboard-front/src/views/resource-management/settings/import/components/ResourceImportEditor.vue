@@ -287,7 +287,6 @@ import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { useEnv } from '@/stores';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
-import { getStrFromFile, messageError } from '@/utils';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
 import { createImportErrorLocator } from '../error-location';
 import type { IImportCheckError, IImportDocConfig, IImportValidationFailure } from '../types';
@@ -369,7 +368,7 @@ const handleFileUpload = async ({ file }: { file: File }) => {
     });
     return;
   }
-  editorText.value = await getStrFromFile(file) as string;
+  editorText.value = await file.text();
   await nextTick();
   resourceEditorRef.value?.setValue(editorText.value);
   await nextTick();
@@ -378,7 +377,10 @@ const handleFileUpload = async ({ file }: { file: File }) => {
 
 const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
   if (error.message === 'invalid file size') {
-    messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
+    Message({
+      theme: 'error',
+      message: t('文件大小超过{size}MB', { size: uploadMaxSize }),
+    });
   }
 };
 

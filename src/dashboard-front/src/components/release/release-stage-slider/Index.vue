@@ -304,7 +304,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs';
 import { Divider, Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { getApiErrorInfo } from '@/utils/error';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
@@ -525,7 +525,7 @@ const getStageData = async () => {
 };
 
 const showPublishConfirmInfoBox = () => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: isRollback.value

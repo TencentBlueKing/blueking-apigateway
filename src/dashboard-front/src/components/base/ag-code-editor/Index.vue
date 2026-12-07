@@ -59,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { CopyShape, FilliscreenLine } from 'bkui-vue/lib/icon';
 // 只引入编辑器核心和项目实际用到的 yaml、json 语言，避免打包 Monaco 全部语言和语言服务；
 // 如需支持其他语言，需在此引入对应的 contribution，并在 getWorker 中补充其 worker

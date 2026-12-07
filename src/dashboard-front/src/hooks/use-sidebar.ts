@@ -16,13 +16,11 @@
  * to the current version of the project delivered to anyone in the future.
  */
 import { useI18n } from 'vue-i18n';
-import { usePopInfoBox } from '@/hooks';
-// import mitt from '@/common/event-bus';
+import { popInfoBox } from '@/utils/pop-info-box';
 
 export function useSidebar() {
   const { t } = useI18n();
   const initDataStr = ref('');
-  // const isBackDialogShow = ref(false);
 
   const initSidebarFormData = (data?: unknown) => {
     initDataStr.value = JSON.stringify(data);
@@ -41,9 +39,8 @@ export function useSidebar() {
         resolve(true);
       }
       else {
-        // isBackDialogShow.value = true;
         // 已编辑
-        usePopInfoBox({
+        popInfoBox({
           type: 'warning',
           isShow: true,
           title: t('确认离开当前页？'),
@@ -52,12 +49,9 @@ export function useSidebar() {
           cancelText: t('取消'),
           onConfirm: () => {
             resolve(true);
-            // mitt.emit('on-leave-page-change', {});
-            // isBackDialogShow.value = false;
           },
           onCancel: () => {
             resolve(false);
-            // isBackDialogShow.value = false;
           },
         });
       }
@@ -67,6 +61,5 @@ export function useSidebar() {
   return {
     initSidebarFormData,
     isSidebarClosed,
-    // isBackDialogShow,
   };
-};
+}

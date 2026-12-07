@@ -69,7 +69,7 @@ import dayjs from 'dayjs';
 import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
 import type { ISummarySearchParams } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
-import { getColorHue } from '@/utils';
+import { getColorHue } from '@/utils/chart';
 
 type ISummarySeriesItem = IMetricSummaryOutput['series'][number];
 

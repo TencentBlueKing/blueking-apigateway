@@ -82,10 +82,10 @@
 import type { Component } from 'vue';
 import semverCompare from 'semver/functions/compare';
 
+import { Message } from 'bkui-vue';
 import { getVersionLog } from '@/services/source/platform/version-log';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import { useEnv } from '@/stores';
-import { messageError } from '@/utils';
 
 type VersionLogItem = IExtractApiReturn<typeof getVersionLog>[number];
 
@@ -126,7 +126,10 @@ const showVersionLog = async (notifyOnFailure = true) => {
   releaseNoteLoad ??= loadReleaseNote();
   if (!await releaseNoteLoad) {
     if (notifyOnFailure) {
-      messageError(t('静态文件加载失败，请刷新页面重试'));
+      Message({
+        theme: 'error',
+        message: t('静态文件加载失败，请刷新页面重试'),
+      });
     }
     return false;
   }

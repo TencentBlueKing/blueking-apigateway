@@ -35,7 +35,7 @@
 import ObservabilityTopBar from '@/views/mcp-server/components/ObservabilityTopBar.vue';
 import ObservabilityFlowLog from '@/views/mcp-server/components/ObservabilityFlowLog.vue';
 import ObservabilityDashboard from '@/views/mcp-server/components/ObservabilityDashboard.vue';
-import { provideObservabilityDashboard } from '@/hooks';
+import { provideObservabilityDashboard } from './use-observability-dashboard';
 
 const observabilityCompMap = {
   FlowLog: ObservabilityFlowLog,

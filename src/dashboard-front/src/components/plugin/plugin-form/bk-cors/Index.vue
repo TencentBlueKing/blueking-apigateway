@@ -143,7 +143,6 @@
 
 <script setup lang="ts">
 import type { Form } from 'bkui-vue';
-import { getDuplicateKeys } from '@/utils/duplicateKeys';
 import { type PluginConfigData, isPlainRecord } from '../types';
 
 interface IRegexRow {
@@ -214,11 +213,28 @@ const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const formData = ref<IFormData>(getFormData(data));
 const validatedProps = new Set<string>();
 
+const getDuplicateRegexKeys = (list: IRegexRow[]) => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const item of list) {
+    if (!item.key) {
+      continue;
+    }
+    if (seen.has(item.key)) {
+      duplicates.add(item.key);
+    }
+    else {
+      seen.add(item.key);
+    }
+  }
+  return duplicates;
+};
+
 // allow_origins 与有效的 allow_origins_by_regex 同时存在；正则有重复项时只提示重复
 const hasBothOrigins = () => {
   const { allow_origins: allowOrigins, allow_origins_by_regex: regexList } = formData.value;
   const hasRegex = regexList.some(item => item.key !== '');
-  const hasDuplicateRegex = getDuplicateKeys(regexList, 'key').length > 0;
+  const hasDuplicateRegex = getDuplicateRegexKeys(regexList).size > 0;
   return !!allowOrigins.trim() && hasRegex && !hasDuplicateRegex;
 };
 
@@ -299,7 +315,7 @@ const getRegexRules = (item: IRegexRow) => [
   {
     message: t('{inputKey}存在重复项', { inputKey: item.key }),
     trigger: 'change',
-    validator: () => !getDuplicateKeys(formData.value.allow_origins_by_regex, 'key').includes(item.key),
+    validator: () => !getDuplicateRegexKeys(formData.value.allow_origins_by_regex).has(item.key),
   },
 ];
 

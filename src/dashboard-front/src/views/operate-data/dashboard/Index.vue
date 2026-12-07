@@ -412,7 +412,7 @@ import type {
   IExtractListApiResults,
 } from '@/services/types/utils.ts';
 import { type TimeRangeSeconds, getRecentRange } from '@/utils/time-range';
-import { resolveDatePickerRange } from '@/utils/date-picker-range';
+import { resolveDatePickerRange } from '../utils/date-picker-range';
 
 type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;

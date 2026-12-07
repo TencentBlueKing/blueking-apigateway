@@ -33,7 +33,7 @@
 
 <script lang="ts" setup>
 import { t } from '@/locales';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 
 interface IProps {
   markdownHtml?: string

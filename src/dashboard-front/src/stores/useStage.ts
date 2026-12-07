@@ -18,7 +18,7 @@
 
 import { defineStore } from 'pinia';
 
-import type { getStageDetail, getStageList } from '@/services/source/gateway/stage';
+import { type getStageDetail, getStageList } from '@/services/source/gateway/stage';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
 type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
@@ -95,6 +95,27 @@ export const useStage = defineStore('useStage', {
     // 设置发布资源doing态
     setDoing(data: boolean) {
       this.isDoing = data;
+    },
+    // 拉取环境列表并同步未更新环境与 schema_version 2.0 标记
+    async fetchStagesStatus(gatewayId: number) {
+      if (!gatewayId) return;
+      const res = await getStageList(gatewayId);
+
+      // 筛选出未更新的环境名称
+      const notUpdatedStages = res
+        ?.filter(item => item.status === 1 && item.resource_version?.schema_version === '1.0')
+        .map(item => item?.name) ?? [];
+
+      // 检查是否存在 schema_version 为 '2.0' 的阶段
+      const exist2 = res?.some(item => item.resource_version?.schema_version === '2.0') ?? false;
+
+      this.setNotUpdatedStages(notUpdatedStages);
+      this.setExist2(exist2);
+
+      return {
+        notUpdatedStages,
+        exist2,
+      };
     },
   },
 });

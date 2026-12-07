@@ -166,7 +166,7 @@
 </template>
 
 <script lang="ts" setup>
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { HelpFill } from 'bkui-vue/lib/icon';
 import type { IDocsEsbBoardsSdksListResponse } from '@/services/types/docs/esb.ts';
 import type { IDocsGatewaySDK, IDocsGatewaysSdksListResponse } from '@/services/types/docs/gateway.ts';

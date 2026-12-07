@@ -209,7 +209,7 @@ import {
   Message,
 } from 'bkui-vue';
 // import mitt from '@/common/event-bus';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';

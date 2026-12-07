@@ -70,7 +70,7 @@
 import { cloneDeep } from 'lodash-es';
 import { Button, Loading, Message, Switcher } from 'bkui-vue';
 import { useGateway } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { getLabelList } from '@/services/source/gateway/label';
 import {
   deleteStrategy,
@@ -385,7 +385,7 @@ const handleDelete = (
     id: number
     name: string
   }) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     title: t(`确定要删除告警策略【${name}】?`),
     type: 'warning',

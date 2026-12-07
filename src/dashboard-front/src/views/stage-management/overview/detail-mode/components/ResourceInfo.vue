@@ -70,7 +70,7 @@
 
 <script setup lang="tsx">
 import { cloneDeep } from 'lodash-es';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { useGateway, useStage } from '@/stores';
 import { METHOD_THEMES } from '@/enums';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';

@@ -249,7 +249,7 @@ import type { IExtractListApiResults } from '@/services/types/utils';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
 import type { IMenu } from '@/types/common';
 import V113ReleaseNoteDialog from './components/V113ReleaseNoteDialog.vue';
-import { useGatewayRole } from '@/hooks';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
 import { canAccessByRole } from '@/utils/gateway-permission';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';

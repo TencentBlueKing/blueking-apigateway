@@ -91,7 +91,8 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox, useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { patchGatewayMember } from '@/services/source/gateway/member';
 import { useFeatureFlag, useGateway, useUserInfo } from '@/stores';
 import PermissionModel from './PermissionModel.vue';
@@ -216,7 +217,7 @@ const handleConfirm = async () => {
 
   const memberId = member.id;
   if (username === currentUsername.value && role !== 'administrator') {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: () => t('确认移除自己的管理员权限？'),

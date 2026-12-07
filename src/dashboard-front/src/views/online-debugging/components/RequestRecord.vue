@@ -193,7 +193,7 @@
 
 <script lang="tsx" setup>
 import { useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgTable, {
@@ -206,7 +206,7 @@ import { getApiTestHistoryDetail, getApiTestHistoryList } from '@/services/sourc
 import type { IAPIDebugHistoriesListOutput } from '@/services/types/gateway/api-test';
 import { createNameValueColumns, objectToKvRows } from '@/views/online-debugging/utils';
 import { CopyShape } from 'bkui-vue/lib/icon';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import type { ITimeRangeFilter } from '@/types/common';
 import type { IHeaderRow, IRequestRecordRow } from '@/views/online-debugging/types';

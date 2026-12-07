@@ -278,7 +278,7 @@ import { cloneDeep } from 'lodash-es';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import semverValid from 'semver/functions/valid';
 import semverCompare from 'semver/functions/compare';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { useGateway } from '@/stores';
 import type { IFormMethod } from '@/types/common';
 import type {
@@ -768,7 +768,7 @@ const handleRemoveFile = () => {
     removeFile();
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除文件？'),
@@ -797,7 +797,7 @@ const confirmOverwrite = (versionItem: ISkillVersionItem, retry: () => void) => 
       user: versionItem.published_by,
     })
     : t('覆盖后，这个版本原有的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复');
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('版本 {version} 已存在，是否覆盖？', { version: versionItem.version }),

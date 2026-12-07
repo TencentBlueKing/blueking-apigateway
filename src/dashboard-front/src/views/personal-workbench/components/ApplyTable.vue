@@ -141,13 +141,13 @@ import {
 } from '@/services/source/me/workbench';
 import { updatePermissionStatus } from '@/services/source/gateway/permission';
 import { patchMcpAppPermissionApplyStatus } from '@/services/source/gateway/mcp-server/permission';
-import { useFeatureFlag } from '@/stores';
-import { usePersonalWorkbench, usePopInfoBox } from '@/hooks';
+import { useFeatureFlag, usePersonalWorkbench } from '@/stores';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
 import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import { resolveApproverTagsProps } from '@/views/personal-workbench/common/approver-display';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import { getGatewayDisplayName, getGatewayFullName } from '@/utils/gateway-name';
 import BatchApproval from '@/views/permission/apply/components/BatchApproval.vue';
@@ -795,7 +795,7 @@ const handleShowDetail = (row: IWorkbenchRow) => {
 
 // 撤销申请（仅待审批的申请支持撤销）
 const handleCancelApply = (row: IWorkbenchRow) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认撤销该申请？'),
@@ -825,7 +825,7 @@ const handleCancelApply = (row: IWorkbenchRow) => {
 
 // 删除申请（仅已撤销的申请支持删除）
 const handleDeleteApply = (row: IWorkbenchRow) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除该申请？'),

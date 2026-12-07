@@ -22,7 +22,7 @@ src/dashboard-front/
 │   │   ├── mcp/                # MCP Server 卡片、接入配置、调用链
 │   │   └── plugin/             # 插件管理（plugin-manage）与插件表单（plugin-form）
 │   ├── constants/              # 常量定义（插件示例、HTTP 头等）
-│   ├── directives/             # 自定义指令（clickOutSide、bkTooltips）
+│   ├── directives/             # 自定义指令（bkTooltips、bkEllipsis）
 │   ├── enums/                  # TypeScript 枚举
 │   ├── hooks/                  # 共享组合式函数
 │   ├── images/                 # Logo 和图片资源
@@ -33,7 +33,7 @@ src/dashboard-front/
 │   │   ├── http/               # Axios 封装（缓存、CSRF、中间件）
 │   │   ├── source/             # API 接口函数，按作用域分目录（见「API 服务层」）
 │   │   └── types/              # 按业务模块组织的接口查询、请求体和响应类型
-│   ├── stores/                 # 15 个 Pinia Store
+│   ├── stores/                 # 16 个 Pinia Store
 │   ├── styles/                 # 全局 SCSS 样式
 │   ├── types/                  # 领域类型与视图类型（见「类型系统」）
 │   ├── utils/                  # 纯工具函数（无响应式状态）
@@ -126,6 +126,7 @@ src/dashboard-front/
 | `useResourceVersion` | 资源版本 |
 | `useResourceSetting` | 资源配置 |
 | `useResourceDebugging` | 在线调试状态（`useOnlineDebugging.ts`） |
+| `usePersonalWorkbench` | 个人工作台待办计数与当前选项卡状态 |
 | `useTrace` | MCP 调用链与瀑布图状态（Setup Store） |
 | `useStaff` | 人员管理 |
 
@@ -199,33 +200,18 @@ services/source/
 
 ## 7. 组合式函数 (`src/hooks/`)
 
-> 仅存放含响应式状态或生命周期的 Composable；纯无状态计算函数放 `src/utils/`（`use-json-transformer` 等为历史遗留，新增纯函数勿放此处）。
+> 仅存放含响应式状态或生命周期的 Composable；纯无状态计算函数放 `src/utils/`，新增纯函数勿放此处。
 
 | Hook | 说明 |
 | --- | --- |
-| `use-query-list` | 分页列表查询（含查询参数管理） |
-| `use-selection-data` | 表格选择状态 |
-| `use-sidebar` | 抽屉/侧边栏变更检测状态 |
-| `use-gate-way-data` | 网关列表（含搜索） |
-| `use-gateway-display-name-check` | 网关展示名查重 |
-| `use-gateway-releasing-status` | 网关发布状态轮询 |
-| `use-gateway-role` | 当前网关角色与操作权限 |
+| `use-bk-user-display-name` | 多租户用户名显示配置 |
 | `use-date-picker` | 列表日期范围选择 |
-| `use-table-filter-change` | TDesign 筛选逻辑 |
-| `use-table-sort-change` | TDesign 排序逻辑 |
-| `use-stage-data` | 环境数据状态 |
-| `use-text-getter` | 认证/权限文案文本转换 |
-| `use-sticky-bottom` | 粘性底部 |
-| `use-operation-lock` | 防止并发操作 |
-| `use-bk-user-display-name` | 多租户用户名显示 |
-| `use-chart-interval-option` | 图表时间范围 |
-| `use-pop-info-box` | 弹出确认信息框 |
-| `use-mcp-auth-risk` | MCP 应用态鉴权风险提示 |
+| `use-gateway-display-name-check` | 网关展示名查重 |
+| `use-gateway-role` | 当前网关角色与操作权限 |
 | `use-mcp-batch-copy-config` | MCP 批量复制配置 |
 | `use-mcp-config-divide-ratio` | MCP 配置分栏自适应宽度比例 |
-| `use-mcp-permission` | MCP 权限管理与已授权应用 |
-| `use-observability-dashboard` | MCP 可观测仪表盘状态 |
-| `use-personal-workbench` | 个人工作台状态 |
+| `use-navigation-layout` | 左侧导航布局菜单折叠与跳转 |
+| `use-sidebar` | 抽屉/侧边栏变更检测状态 |
 
 ---
 
@@ -285,7 +271,7 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 - **转换与校验**：`@/utils/time-range`。`toTimeRangeSeconds` 把 Date、Dayjs、毫秒数或 `YYYY-MM-DD HH:mm:ss` 文本转为秒级区间，无效时返回 `null`；`toTimeRangeQuery` 把筛选状态转为接口参数（两端成对传或都不传）；`getBucketRange` 由柱状图下标计算框选区间。不要用 `new Date(文本)` 解析，也不要从显示文本反推时间。
 - **筛选状态**：时间字段使用 `src/types/common.ts` 的 `ITimeRangeFilter`（秒或空字符串）。
 - **bkui 列表日期选择**：`useDatePicker(filter, { presets, defaultPreset })`。快捷项用稳定 ID（`RECENT_DATE_PRESETS` 等）由页面显式声明，不按路由或下标推断；查询前调用 `applySelectedRange()`，快捷项会按当前时间重新计算。
-- **`@blueking/date-picker`**（网关仪表盘、统计报表）：选择值可能是 `now-10m` 这类相对表达式，每轮查询用 `@/utils/date-picker-range` 的 `resolveDatePickerRange` 重新解析；不要使用随显示格式变化的 `formatText`。
+- **`@blueking/date-picker`**（网关仪表盘、统计报表）：选择值可能是 `now-10m` 这类相对表达式，每轮查询用 `src/views/operate-data/utils/date-picker-range` 的 `resolveDatePickerRange` 重新解析；不要使用随显示格式变化的 `formatText`。
 - **相对时间**：以客户端时钟在每轮查询开始时解析一次，同一轮的子请求、分页和导出共用这次结果；不要改用后端的 `time_range`（会在每个请求中各自取服务器时间导致同一轮时间不一致）。
 - **统计报表**：后端按 UTC 自然日分桶，起点需对齐到 UTC 0 点，且不得早于服务器时间的半年前。
 - **轮询**：同一份数据只保留一个定时器，由拥有该页面状态的组件启停，并在卸载时清理。
@@ -309,5 +295,5 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 3. **环境变量**：Vite 构建时变量以 `VITE_` 为前缀；运行时全局变量通过 `window.BK_DASHBOARD_URL` 等方式访问。
 4. **Feature Flag**：通过 `useFeatureFlag` Store 管理功能开关，控制菜单和功能的显隐。
 5. **ECharts 按需引入**：图表实例通过 `@/utils/echarts` 的 `createChart` 创建，不要 `import * as echarts from 'echarts'`（会打入整包，图表页多约 100 KB gzip）。用到新的图表类型或组件时，需在 `src/utils/echarts.ts` 的 `use()` 中注册。默认使用 v5 主题保持 ECharts 5 样式；ECharts 6 会把轴标签收进画布并压缩绘图区，不需要显示的轴标签要显式设置 `axisLabel: { show: false }`。
-6. **首屏体积**：`main.ts`、顶部导航和 `utils/index.ts` 统一导出的内容都会进首屏。只在少数场景用到的大组件或大库（如版本日志 `@blueking/release-note`、`js-yaml`）用动态 `import()` 按需加载，或在使用处按文件路径引入。iconcool 的 SVG 雪碧图在空闲时异步加载，`AgIcon` 的 `svg` 模式图标会稍晚出现，首屏立即可见的图标优先用字体模式。
+6. **首屏体积**：`main.ts` 和顶部导航直接引用的内容都会进首屏；`src/hooks/` 与 `src/utils/` 不再设置桶文件，使用处统一按具体文件路径引入，避免无关模块汇入首屏共享 chunk。只在少数场景用到的大组件或大库（如版本日志 `@blueking/release-note`、`js-yaml`）用动态 `import()` 按需加载或按路径引入。iconcool 的 SVG 雪碧图在空闲时异步加载，`AgIcon` 的 `svg` 模式图标会稍晚出现，首屏立即可见的图标优先用字体模式。
 7. **应忽视的目录**：`src/assets/bk_icon_font` 放置静态图标字体与 SVG 雪碧图文件，不做任何分析和变更。

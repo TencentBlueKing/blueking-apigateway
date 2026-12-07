@@ -79,8 +79,8 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from 'echarts/types/dist/shared';
-import { getColorHue } from '@/utils';
-import { useChartIntervalOption, useObservabilityDashboard } from '@/hooks';
+import { getChartIntervalOption, getColorHue } from '@/utils/chart';
+import { useObservabilityDashboard } from '../observability/use-observability-dashboard';
 import type { IObservabilitySearchParams } from '@/types/observability';
 import type { ISeriesItemType } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
@@ -125,7 +125,6 @@ const multipleList: MultipleType[] = ['requests', 'requests_2xx', 'non_2xx_statu
 const displayMSList: DisplayMSType[] = ['response_time_50th', 'response_time_95th', 'response_time_99th'];
 const displayBytesList: DisplayBytesType[] = ['request_body_size', 'response_body_size'];
 
-const { getChartIntervalOption } = useChartIntervalOption();
 const { searchParams } = useObservabilityDashboard();
 
 // 本图最近一次同步的查询参数，只用于判断空状态类型；不回写共享查询状态

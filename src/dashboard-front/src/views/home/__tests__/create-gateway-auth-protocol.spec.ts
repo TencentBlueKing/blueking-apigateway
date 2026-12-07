@@ -69,11 +69,14 @@ vi.mock('@/services/source/platform/setting', () => ({
   getEnvVars: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks/use-gateway-display-name-check', () => ({
   useGatewayDisplayNameCheck: () => ({
     checkDisplayName: vi.fn().mockResolvedValue(true),
   }),
-  usePopInfoBox: vi.fn(),
+}));
+
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: vi.fn(),
 }));
 
 import GatewayAuthProtocol from '@/components/gateway-auth-protocol/Index.vue';

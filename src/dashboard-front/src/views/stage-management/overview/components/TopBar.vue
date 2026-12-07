@@ -58,8 +58,8 @@
           <span
             v-else
             v-bk-tooltips="{
-              content: getStatusText(getStageStatus(stage)),
-              disabled: !getStatusText(getStageStatus(stage)),
+              content: getStageStatusText(getStageStatus(stage)),
+              disabled: !getStageStatusText(getStageStatus(stage)),
             }"
             class="dot"
             :class="[getStageStatus(stage)]"
@@ -109,7 +109,7 @@
 <script setup lang="ts">
 import { getStageList } from '@/services/source/gateway/stage';
 import { Spinner } from 'bkui-vue/lib/icon';
-import { getStageStatus, getStatusText } from '@/utils';
+import { getStageStatus, getStageStatusText } from '@/utils/stage-status';
 import { useGateway, useStage } from '@/stores';
 import CreateStage from '@/views/stage-management/overview/components/CreateStage.vue';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';

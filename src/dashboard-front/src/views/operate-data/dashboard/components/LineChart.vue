@@ -76,10 +76,9 @@ import {
 } from '@/utils/echarts';
 import { merge } from 'lodash-es';
 import dayjs from 'dayjs';
-import { useChartIntervalOption } from '@/hooks';
+import { getChartIntervalOption, getColorHue } from '@/utils/chart';
 import type { IChartSeries, ISearchParamsType, ISeriesItemType } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
-import { getColorHue } from '@/utils';
 
 interface IProps {
   instanceId?: string
@@ -109,8 +108,6 @@ interface LegendItem {
 interface ChartLegend {
   [key: string]: LegendItem[] | null | undefined
 }
-
-const { getChartIntervalOption } = useChartIntervalOption();
 
 const myChart = shallowRef<ECharts | null>(null);
 const chartLegend = ref<ChartLegend>({});
