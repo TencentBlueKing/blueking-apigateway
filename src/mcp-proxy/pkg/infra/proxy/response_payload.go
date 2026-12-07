@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+
+	"mcp_proxy/pkg/util"
 )
 
 const truncatedSuffix = "...(truncated)"
@@ -66,14 +68,14 @@ func isJSONContentType(contentType string) bool {
 	return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
 }
 
-func truncateBytesForLog(body []byte, limit int) string {
+func truncateLogBody(body string, limit int) string {
 	if limit <= 0 || len(body) == 0 {
 		return ""
 	}
 	if len(body) <= limit {
-		return string(body)
+		return body
 	}
-	return string(body[:limit]) + truncatedSuffix
+	return body[:limit] + truncatedSuffix
 }
 
 func isNoContentStatus(statusCode int) bool {
@@ -130,19 +132,8 @@ func (p *toolResponsePayload) bodyAsJSONValue() (json.RawMessage, error) {
 	return body, nil
 }
 
-// previewBodyAsRawMessage returns a json.RawMessage that is always valid JSON, used as the
-// response_body field of EnvelopePreview. Decision table:
-//
-//	scenario                                | output form              | notes
-//	----------------------------------------|--------------------------|---------------------------
-//	empty body                              | "null"                   | e.g. 204 No Content
-//	valid JSON body that fits within limit  | raw JSON object/array    | matches client envelope
-//	valid JSON body that needs truncation   | JSON string (truncated)  | truncation breaks JSON
-//	non-JSON body (text/html, text/plain)   | JSON string              | content preserved verbatim
-//	invalid declared JSON body             | JSON string              | preview only; wire path returns error
-//	binary body (invalid UTF-8)             | JSON string with U+FFFD  | json.Marshal stdlib behavior
-//
-// Memory: O(min(len(rawBody), limit)) — independent of full rawBody size.
+// previewBodyAsRawMessage masks the log copy before truncating it. The envelope
+// always has a valid JSON body field, even when the preview is truncated.
 func (p *toolResponsePayload) previewBodyAsRawMessage(limit int) json.RawMessage {
 	if len(p.rawBody) == 0 {
 		if p.rawBody != nil && !p.isDeclaredJSON {
@@ -151,13 +142,18 @@ func (p *toolResponsePayload) previewBodyAsRawMessage(limit int) json.RawMessage
 		return json.RawMessage("null")
 	}
 
-	canEmbedRawJSON := p.isDeclaredJSON && (limit <= 0 || len(p.rawBody) <= limit) && json.Valid(p.rawBody)
-	if canEmbedRawJSON {
-		return json.RawMessage(p.rawBody)
+	if p.isDeclaredJSON {
+		masked := util.MaskLogJSON(p.rawBody)
+		if limit <= 0 || len(masked) <= limit {
+			return json.RawMessage(masked)
+		}
+		return encodeLogBodyText(truncateLogBody(string(masked), limit))
 	}
+	return encodeLogBodyText(truncateLogBody(util.MaskLogBodyText(p.rawBody), limit))
+}
 
-	truncated := truncateBytesForLog(p.rawBody, limit)
-	encoded, err := json.Marshal(truncated)
+func encodeLogBodyText(text string) json.RawMessage {
+	encoded, err := json.Marshal(text)
 	if err != nil {
 		// Unreachable: json.Marshal on a Go string cannot fail.
 		return json.RawMessage("null")

@@ -120,11 +120,25 @@ var _ = Describe("toolResponsePayload", func() {
 			Expect(out).To(ContainSubstring(`"response_body":"upstream timeout"`))
 		})
 
-		It("preserves malformed JSON body (Content-Type lied) as a JSON string", func() {
-			payload := newToolResponsePayload(500, "", "application/json", []byte(`{not valid json`))
+		It("hides malformed JSON bodies but retains the response envelope", func() {
+			payload := newToolResponsePayload(
+				500,
+				"req-1",
+				"application/json",
+				[]byte(`{"password":"fake-credential"`),
+			)
 			out := payload.EnvelopePreview("", "", 16384)
-			Expect(out).To(ContainSubstring(`"response_body":"{not valid json"`))
-			Expect(out).NotTo(ContainSubstring(`"response_body":null`))
+			Expect(out).To(ContainSubstring(`"response_body":"***"`))
+			Expect(out).To(ContainSubstring(`"request_id":"req-1"`))
+		})
+
+		It("masks credentials before truncating the response preview", func() {
+			body := `{"access_token":"fake-token-secret","items":"` + strings.Repeat("x", 500) + `"}`
+			payload := newToolResponsePayload(200, "req-1", "application/json", []byte(body))
+			out := payload.EnvelopePreview("", "", 32)
+			Expect(out).NotTo(ContainSubstring("fake"))
+			Expect(out).To(ContainSubstring(`access_token\":\"***`))
+			Expect(out).To(ContainSubstring(truncatedSuffix))
 		})
 
 		It("truncates non-JSON bodies that exceed the limit", func() {

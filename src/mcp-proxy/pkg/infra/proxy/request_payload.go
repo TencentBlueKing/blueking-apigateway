@@ -21,6 +21,8 @@ package proxy
 import (
 	"bytes"
 	"encoding/json"
+
+	"mcp_proxy/pkg/util"
 )
 
 // toolRequestPayload owns the canonical JSON bytes for one tools/call request.
@@ -53,14 +55,14 @@ func (p *toolRequestPayload) decodeHandlerRequest() (*HandlerRequest, error) {
 }
 
 func (p *toolRequestPayload) auditPreview(limit int) string {
-	return truncateRequestJSON(p.rawArguments, limit)
+	return truncateRequestJSON(util.MaskLogJSON(p.rawArguments), limit)
 }
 
 func (p *toolRequestPayload) bodyAuditPreview(body json.RawMessage, limit int) string {
 	if body == nil {
 		return truncateRequestJSON([]byte("null"), limit)
 	}
-	return truncateRequestJSON(body, limit)
+	return truncateRequestJSON(util.MaskLogJSON(body), limit)
 }
 
 func (p *toolRequestPayload) auditSize() int64 {
@@ -78,7 +80,7 @@ func (p *toolRequestPayload) apiLogPreview(limit int) (string, int64) {
 	if !p.argumentsPresent {
 		return "", 0
 	}
-	preview := p.rawArguments
+	preview := util.MaskLogJSON(p.rawArguments)
 	if len(preview) > limit {
 		preview = preview[:limit]
 	}
