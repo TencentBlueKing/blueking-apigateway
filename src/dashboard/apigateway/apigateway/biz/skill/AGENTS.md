@@ -20,6 +20,10 @@ previews rebuild the package from the stored version (`package`).
 `uploader.check_declaration_yaml` is the YAML and field step of that flow on its
 own; the v2 open API `POST /api/v2/open/skills/declaration/check/` exposes it as
 the light check, with no gateway, resource or version checks and no database reads.
+The v2 open APIs `GET /api/v2/open/skills/` and
+`GET /api/v2/open/skills/{skill_id}/download/` serve bk-cli with app
+authentication only. They use the same market queries and ZIP as the Web
+marketplace, scoped by the calling app's tenant.
 
 | Module | Owns |
 | --- | --- |

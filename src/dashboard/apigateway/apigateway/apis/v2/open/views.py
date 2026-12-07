@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import logging
 import operator
 import time
@@ -52,7 +53,12 @@ from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceD
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
-from apigateway.biz.skill import check_declaration_yaml
+from apigateway.biz.skill import (
+    SkillHandler,
+    build_skill_package_zip,
+    check_declaration_yaml,
+    get_skill_package_filename,
+)
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.query import (
@@ -72,7 +78,7 @@ from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.contexts import ResourceAuthContext
 from apigateway.service.resource import get_resource_id_to_labels, get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
-from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
+from apigateway.utils.responses import DownloadableResponse, FailJsonResponse, OKJsonResponse
 
 from . import serializers
 from .permissions import GatewayAppPermissionApplyPermission
@@ -1201,6 +1207,61 @@ class SkillDeclarationCheckApi(generics.CreateAPIView):
             )
 
         return OKJsonResponse(data={})
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="搜索 Skill 市场：使用中的内置 Skill，以及应用所在租户可见、网关启用中的网关 Skill",
+        parameters=[serializers.SkillListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.SkillListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillListApi(generics.ListAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def list(self, request, *args, **kwargs):
+        slz = serializers.SkillListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        queryset = SkillHandler.list_market_skills(
+            get_request_tenant_id(request),
+            keyword=data.get("keyword"),
+            tag=data.get("tag"),
+            skill_type=data.get("type"),
+            order_by=data["order_by"],
+        )
+
+        page = self.paginate_queryset(queryset)
+        context = SkillHandler.build_list_context(page)
+        output_slz = serializers.SkillListOutputSLZ(page, many=True, context=context)
+        return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="下载 Skill 的 zip 包，不传 version 时下载线上版本；包内容与 Skill 市场页面下载的相同",
+        parameters=[serializers.SkillDownloadInputSLZ],
+        responses={status.HTTP_200_OK: OpenApiResponse(description="zip 文件")},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDownloadApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def retrieve(self, request, *args, **kwargs):
+        slz = serializers.SkillDownloadInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+
+        metadata, version = SkillHandler.get_market_version(
+            kwargs["skill_id"], slz.validated_data.get("version") or None, get_request_tenant_id(request)
+        )
+        content = build_skill_package_zip(metadata, version)
+        SkillHandler.increase_download_count(metadata.id)
+        return DownloadableResponse(io.BytesIO(content), filename=get_skill_package_filename(metadata, version))
 
 
 @method_decorator(

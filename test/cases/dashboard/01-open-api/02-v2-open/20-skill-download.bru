@@ -1,0 +1,38 @@
+meta {
+  name: openapi-v2-skill-download
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/skills/{{skill_id}}/download/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Skill Creator downloads as a zip package": ({ creator }, assert, data, v, env, res) => {
+      assert(res.getHeader('content-type')).to.equal('application/octet-stream');
+      assert(res.getHeader('content-disposition')).to.equal(
+        'attachment;filename="' + creator + '-' + v.creatorVersion + '.zip"');
+      const raw = res.getDataBuffer();
+      assert(raw).to.not.equal(null);
+      const binary = Buffer.from(raw);
+      // zip local file header signature "PK\x03\x04"
+      assert(binary.subarray(0, 4).toString('hex')).to.equal('504b0304');
+      assert(binary.includes(Buffer.from('bk-apigateway-skill-creator/SKILL.md'))).to.equal(true);
+      assert(binary.includes(Buffer.from('bk-apigateway-skill-creator/references/how-to-call-apis.md'))).to.equal(true);
+    },
+  });
+}

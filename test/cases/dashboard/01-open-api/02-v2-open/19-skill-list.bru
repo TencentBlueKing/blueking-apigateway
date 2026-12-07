@@ -1,0 +1,45 @@
+meta {
+  name: openapi-v2-skill-list
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/skills/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Skill search finds the built-in Skill Creator": ({ creator }, assert, data) => {
+      const item = data.results.find(row => row.skill_id === creator);
+      assert(item, creator).to.not.equal(undefined);
+      assert(item.type).to.equal('platform');
+      assert(item.gateway).to.equal(null);
+      assert(item.version).to.match(/^[0-9]+\.[0-9]+\.[0-9]+$/);
+    },
+    "Skill search pagination": (_context, assert, data) => {
+      assert(data.count).to.be.at.least(1);
+      assert(data.results).to.have.lengthOf(1);
+    },
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('count', 'results');
+    });
+  }
+}
