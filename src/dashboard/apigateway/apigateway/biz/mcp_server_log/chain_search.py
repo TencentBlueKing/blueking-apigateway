@@ -282,6 +282,7 @@ class MCPServerLogChainSearchClient:
                 "downstream_gateway_log": None,
             }
 
+        # 1. 按下游请求 ID 查询 MCP 日志。提供网关 ID 时，仅匹配该网关的 MCP 记录。
         mcp_logs = search_by_upstream_request_id(
             self._es_client,
             self._es_time_field_name,
@@ -289,19 +290,17 @@ class MCPServerLogChainSearchClient:
             gateway_id=self._gateway_id,
         )
         if not mcp_logs:
+            # 需要先匹配到 MCP 记录，才能在 MCP 查询结果中返回关联的普通网关日志。
             return {
                 "request_id": "",
                 "x_request_id": "",
                 "total_latency_ms": 0,
                 "spans": [],
                 "upstream_gateway_log": None,
-                # The MCP toolbox visibility policy covers linked records in an MCP chain.
                 "downstream_gateway_log": None,
             }
 
-        # These gateway access logs belong to the ingress and the called API.
-        # The MCP Server's gateway_id only scopes the Proxy log search.
-        # 2. MCP 日志已建立关联后，再查询其对应的下游网关日志。
+        # 2. MCP 日志建立关联后，按请求 ID 查下游日志，保留其他网关上的关联记录。
         downstream_gateway_log = search_gateway_log(self._upstream_request_id, gateway_type="downstream")
 
         # 3. 从查到的日志中提取 mcp-proxy 的 request_id
@@ -315,7 +314,7 @@ class MCPServerLogChainSearchClient:
                 result["downstream_gateway_log"] = downstream_gateway_log
                 return result
 
-        # Use the MCP logs already matched if the follow-up lookup has no spans.
+        # 5. 没有可用于二次查询的请求 ID，或二次查询没有返回 Span 时，用已匹配的 MCP 日志构建链路。
         merged_mcp_logs = merge_mcp_logs([log for log in mcp_logs if log.get("mcp_method")])
         spans = build_spans([], merged_mcp_logs)
 

@@ -235,7 +235,7 @@ class TestLogDetailInfoApi:
             "duration": 11662,
         }
         mocker.patch(
-            "apigateway.apis.web.access_log.views.LogHandler.search_logs_by_request_id_for_toolbox",
+            "apigateway.apis.web.access_log.views.LogHandler.search_display_logs_by_request_id",
             return_value=(
                 1,
                 [{"request_id": "rid", "gateway_name": "example-gateway", "llm_summary": llm_summary}],
@@ -415,17 +415,23 @@ def test_ordinary_log_lookup_checks_owner_tenant(
     assert data["count"] == len(data["results"]) == int(visible)
 
 
-def test_share_validates_log_ownership_without_multi_tenant_mode(mocker, settings, request_view, fake_gateway):
+@pytest.mark.parametrize(
+    ("owner_id_offsets", "expected_count"),
+    [
+        pytest.param({"api_id": 1}, 0, id="another-gateway"),
+        pytest.param({"api_id": 0, "gateway_id": 1}, 0, id="conflicting-gateway-ids"),
+        pytest.param({"api_id": 0, "gateway_id": 0}, 1, id="matching-gateway-ids"),
+    ],
+)
+def test_share_validates_log_ownership_without_multi_tenant_mode(
+    mocker, settings, request_view, fake_gateway, owner_id_offsets, expected_count
+):
     settings.ENABLE_MULTI_TENANT_MODE = False
+    source = {"request_id": "rid", **{field: fake_gateway.id + offset for field, offset in owner_id_offsets.items()}}
     mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
     mocker.patch(
         "apigateway.service.es.BKLogESClient.execute_search",
-        return_value={
-            "hits": {
-                "total": 1,
-                "hits": [{"_source": {"request_id": "rid", "api_id": fake_gateway.id + 1}, "sort": [1700000000000]}],
-            }
-        },
+        return_value={"hits": {"total": 1, "hits": [{"_source": source, "sort": [1700000000000]}]}},
     )
 
     response = request_view(
@@ -433,4 +439,5 @@ def test_share_validates_log_ownership_without_multi_tenant_mode(mocker, setting
     )
 
     assert response.status_code == 200
-    assert response.json()["data"]["results"] == []
+    data = response.json()["data"]
+    assert data["count"] == len(data["results"]) == expected_count

@@ -219,6 +219,7 @@ def _parse_hits(hits: list, log_prefix: str = "", *, gateway_id: Optional[int] =
 
         # 合并 __ext_json 中的字段到顶层（Filebeat 提取的字段）
         log = _merge_ext_json(log)
+        # ES 匹配任一存储位置即可命中。两处值冲突时以已有的顶层 gateway_id 为准，因此合并后需复核归属。
         if gateway_id is not None and str(log.get("gateway_id")) != str(gateway_id):
             continue
 

@@ -257,9 +257,7 @@ class MCPServerLogChainApi(generics.RetrieveAPIView):
 
 
 class MCPToolboxLogApi(generics.RetrieveAPIView):
-    # Product contract (TAPD 140382802 / 140382810): a signed-in Dashboard user
-    # can open an entire MCP chain across gateways and tenants using a gateway
-    # request ID. This applies to the MCP toolbox list, summary, and chain only.
+    # MCP 工具箱的列表、汇总和链路允许登录用户凭网关生成的请求 ID 查询跨网关、跨租户的完整 MCP 链路。
     permission_classes = (IsDashboardUser,)
 
 

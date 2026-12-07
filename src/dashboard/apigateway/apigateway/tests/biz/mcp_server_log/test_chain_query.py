@@ -79,6 +79,31 @@ def test_upstream_request_fallback_requires_an_mcp_log_before_returning_gateway_
     search_gateway.assert_not_called()
 
 
+def test_upstream_request_fallback_keeps_matched_mcp_log_when_chain_lookup_is_empty(mocker):
+    mocker.patch("apigateway.biz.mcp_server_log.chain_search.BKLogESClient")
+    mocker.patch(
+        "apigateway.biz.mcp_server_log.chain_search.search_by_upstream_request_id",
+        return_value=[
+            {
+                "request_id": "mcp-request-id",
+                "upstream_request_id": "downstream-request-id",
+                "mcp_method": "tools/call",
+                "tool_name": "example",
+                "gateway_id": 123,
+            }
+        ],
+    )
+    mocker.patch("apigateway.biz.mcp_server_log.chain_search.search_all_layers", return_value=[])
+    downstream_log = {"request_id": "downstream-request-id"}
+    mocker.patch("apigateway.biz.mcp_server_log.chain_search.search_gateway_log", return_value=downstream_log)
+    client = MCPServerLogChainSearchClient(upstream_request_id="downstream-request-id", gateway_id=123)
+
+    result = client.search_chain_by_upstream_request_id()
+
+    assert [span["detail"]["request_id"] for span in result["spans"]] == ["mcp-request-id"]
+    assert result["downstream_gateway_log"] == downstream_log
+
+
 def test_log_search_reuses_gateway_filter_helper(mocker):
     mocker.patch("apigateway.biz.mcp_server_log.log_search.BKLogESClient")
 

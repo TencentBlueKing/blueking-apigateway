@@ -19,10 +19,9 @@
 from typing import Dict, List, Optional, Tuple
 
 from django.conf import settings
-from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from apigateway.common.tenant.constants import TenantModeEnum
+from apigateway.common.tenant.query import gateway_filter_by_app_tenant_id
 from apigateway.core.models import Gateway
 
 from .constants import ES_OUTPUT_FIELDS, TOOLBOX_LOG_FIELD_MAPPINGS
@@ -38,6 +37,17 @@ def _get_log_gateway_id(log: dict) -> Optional[int]:
         return int(gateway_ids.pop())
     except ValueError:
         return None
+
+
+def _filter_visible_logs(logs: List[Dict], *, gateway_id: Optional[int], user_tenant_id: str) -> List[Dict]:
+    """校验日志归属，并在多租户模式下按用户租户过滤。"""
+    owned_logs = [(_get_log_gateway_id(log), log) for log in logs]
+    visible_ids = {gateway_id} if gateway_id is not None else {owner for owner, _ in owned_logs if owner}
+    if settings.ENABLE_MULTI_TENANT_MODE:
+        gateways = Gateway.objects.filter(pk__in=visible_ids)
+        visible_ids = set(gateway_filter_by_app_tenant_id(gateways, user_tenant_id).values_list("pk", flat=True))
+
+    return [log for owner, log in owned_logs if owner in visible_ids]
 
 
 class LogHandler:
@@ -70,10 +80,10 @@ class LogHandler:
         return total_count, logs
 
     @staticmethod
-    def search_logs_by_request_id_for_toolbox(
-        request_id: str, *, gateway_id: Optional[int] = None, user_tenant_id: Optional[str] = None
+    def search_display_logs_by_request_id(
+        request_id: str, *, user_tenant_id: str, gateway_id: Optional[int] = None
     ) -> Tuple[int, List[Dict]]:
-        """Read ordinary logs for the toolbox or the signed share page."""
+        """按 request_id 查询工具箱和签名分享页展示的普通网关日志。"""
         check_ownership = gateway_id is not None or settings.ENABLE_MULTI_TENANT_MODE
         mapping_fields = [item["es_field"] for item in TOOLBOX_LOG_FIELD_MAPPINGS]
         output_fields = ES_OUTPUT_FIELDS + mapping_fields
@@ -83,18 +93,7 @@ class LogHandler:
 
         total_count, logs = client.search_logs()
         if check_ownership:
-            owned_logs = [(_get_log_gateway_id(log), log) for log in logs]
-            visible_ids = {gateway_id} if gateway_id is not None else {owner for owner, _ in owned_logs if owner}
-            if settings.ENABLE_MULTI_TENANT_MODE:
-                visible_ids = set(
-                    Gateway.objects.filter(pk__in=visible_ids)
-                    .filter(
-                        Q(tenant_mode=TenantModeEnum.GLOBAL.value)
-                        | Q(tenant_mode=TenantModeEnum.SINGLE.value, tenant_id=user_tenant_id)
-                    )
-                    .values_list("pk", flat=True)
-                )
-            logs = [log for owner, log in owned_logs if owner in visible_ids]
+            logs = _filter_visible_logs(logs, gateway_id=gateway_id, user_tenant_id=user_tenant_id)
             total_count = len(logs)
             for log in logs:
                 log.pop("api_id", None)
