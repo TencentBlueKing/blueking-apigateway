@@ -47,6 +47,7 @@ def test_log_credentials_at_public_outputs(entry, body_kind, request_view, fake_
         "mcp_method": "tools/call",
         "tool_name": "demo",
         "gateway_id": gateway.id,
+        "api_id": gateway.id,
         "body": '{"nested":[{"bk_app_secret":"fixture-credential"}]}',
         "params": '{"body":{"bk_token":"fixture-credential"}}'
         if entry.startswith("mcp")

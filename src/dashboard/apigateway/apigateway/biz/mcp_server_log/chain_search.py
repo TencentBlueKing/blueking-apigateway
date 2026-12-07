@@ -49,8 +49,11 @@ class MCPServerLogChainSearchClient:
         request_id: str = "",
         x_request_id: str = "",
         upstream_request_id: str = "",
+        *,
+        gateway_id: Optional[int] = None,
     ):
         self._request_id = request_id
+        self._gateway_id = gateway_id
         self._x_request_id = x_request_id
         self._upstream_request_id = upstream_request_id
         self._es_client = BKLogESClient(self._es_index)
@@ -94,6 +97,7 @@ class MCPServerLogChainSearchClient:
             self._es_client,
             self._es_time_field_name,
             request_id=self._request_id,
+            gateway_id=self._gateway_id,
         )
 
         if not logs:
@@ -182,6 +186,7 @@ class MCPServerLogChainSearchClient:
             self._es_client,
             self._es_time_field_name,
             x_request_id=self._x_request_id,
+            gateway_id=self._gateway_id,
         )
 
         if not logs:
@@ -281,6 +286,7 @@ class MCPServerLogChainSearchClient:
             self._es_client,
             self._es_time_field_name,
             self._upstream_request_id,
+            gateway_id=self._gateway_id,
         )
         if not mcp_logs:
             return {
@@ -289,9 +295,12 @@ class MCPServerLogChainSearchClient:
                 "total_latency_ms": 0,
                 "spans": [],
                 "upstream_gateway_log": None,
-                "downstream_gateway_log": search_gateway_log(self._upstream_request_id, gateway_type="downstream"),
+                # The MCP toolbox visibility policy covers linked records in an MCP chain.
+                "downstream_gateway_log": None,
             }
 
+        # These gateway access logs belong to the ingress and the called API.
+        # The MCP Server's gateway_id only scopes the Proxy log search.
         # 2. MCP 日志已建立关联后，再查询其对应的下游网关日志。
         downstream_gateway_log = search_gateway_log(self._upstream_request_id, gateway_type="downstream")
 
@@ -302,10 +311,11 @@ class MCPServerLogChainSearchClient:
             # 4. 使用 mcp-proxy 的 request_id 查询完整链路
             self._request_id = mcp_request_id
             result = self.search_chain()
-            result["downstream_gateway_log"] = downstream_gateway_log
-            return result
+            if result["spans"]:
+                result["downstream_gateway_log"] = downstream_gateway_log
+                return result
 
-        # 5. 如果没有 request_id，直接使用查到的日志构建结果
+        # Use the MCP logs already matched if the follow-up lookup has no spans.
         merged_mcp_logs = merge_mcp_logs([log for log in mcp_logs if log.get("mcp_method")])
         spans = build_spans([], merged_mcp_logs)
 
