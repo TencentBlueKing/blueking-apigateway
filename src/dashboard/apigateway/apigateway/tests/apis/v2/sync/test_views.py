@@ -39,6 +39,7 @@ from apigateway.apps.permission.constants import (
 )
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.biz.gateway import GatewayHandler
+from apigateway.biz.resource_doc import DuplicateResourceDocError
 from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, GatewayTypeEnum, ResourceKindEnum
 from apigateway.core.models import (
     Backend,
@@ -99,6 +100,29 @@ def test_archive_upload_size_limit(
         assert response.status_code == 201
         parser.assert_called_once()
         importer.assert_called_once_with(docs=[])
+
+
+def test_archive_import_duplicate_docs(request_view, fake_gateway, disable_app_permission, mocker):
+    mocker.patch(
+        "apigateway.apis.v2.sync.views.ArchiveParser.parse",
+        side_effect=DuplicateResourceDocError({"zh:get_user": ["zh/a/get_user.md", "zh/b/get_user.md"]}),
+    )
+    importer = mocker.patch("apigateway.apis.v2.sync.views.DocImporter.import_docs")
+
+    response = request_view(
+        method="POST",
+        view_name="openapi.v2.sync.resource_doc.import",
+        path_params={"gateway_name": fake_gateway.name},
+        gateway=fake_gateway,
+        format="multipart",
+        data={"file": SimpleUploadedFile("docs.zip", b"x")},
+    )
+
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "INVALID_ARGUMENT"
+    assert "zh:get_user -> zh/a/get_user.md, zh/b/get_user.md" in error["message"]
+    importer.assert_not_called()
 
 
 def _model_backend(name="openai-primary"):

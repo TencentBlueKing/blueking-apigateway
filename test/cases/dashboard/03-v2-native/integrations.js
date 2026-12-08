@@ -182,10 +182,13 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   create('docs');
   stage('docs', 'prod');
   sync('docs', 'artifact', [['echo'], ['hidden', false], ['removed'], ['snapshot_only']]);
-  add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation', v => {
+  add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation, ignoring ConfigMap hidden directories', v => {
     const marker = 'Bruno documentation ' + g(v, 'docs');
     return { path: gateway(v, 'docs'), status: 201,
-      ...upload(v, { 'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker }) };
+      ...upload(v, {
+        'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker,
+        'zh/..2026_12_08_08_08_00.123/echo.md': '# Echo\n\n' + marker,
+      }) };
   });
   version('docs', '1.0.0');
   publish('docs', '1.0.0', ['prod']);
@@ -196,6 +199,10 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
     (r, v) => r.status === 200 && r.data?.data?.doc?.content?.includes('Bruno documentation ' + g(v, 'docs')));
   add('POST', syncPath + 'resource-docs/', 'Resource documentation rejects an archive without documents', v => ({
     path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT', ...upload(v, { 'readme.txt': 'No resource docs' }),
+  }));
+  add('POST', syncPath + 'resource-docs/', 'Resource documentation rejects duplicate documents for one resource and language', v => ({
+    path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT',
+    ...upload(v, { 'zh/a/echo.md': '# Echo A', 'zh/b/echo.md': '# Echo B' }),
   }));
   get(openPath + 'resources/{resource_name}/', 'Rejected documentation archive preserves published content', documentInput, documentCheck);
   sync('docs', 'artifact', [['echo'], ['hidden', false], ['draft_only']]);

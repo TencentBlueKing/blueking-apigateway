@@ -17,6 +17,10 @@ docs/zh/user/get_user.md
 
 分类目录中的 Jinja2 模板优先引用同目录的公共片段；同目录不存在时，查找上一级语言目录。
 
+以 `.` 开头的目录及其中的文件会被忽略，例如 Kubernetes ConfigMap 挂载生成的 `zh/..data/`、`zh/..2026_12_08_08_08_00.123/`。
+
+同一资源的同一种语言只能有一份文档。归档中有多个文件对应同一资源和语言时（如 `zh/a/get_user.md` 与 `zh/b/get_user.md`，或 `zh/get_user.md` 与 `zh/get_user.md.j2`），返回 HTTP 400，错误码为 `INVALID_ARGUMENT`，错误信息列出冲突的文件，不会导入任何文档。
+
 ### 输入参数
 
 #### 路径参数

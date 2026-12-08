@@ -15,14 +15,18 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
+import zipfile
 from copy import deepcopy
 
 import pytest
+from ddf import G
 
 from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
+from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIImportManager
-from apigateway.biz.resource_doc import NoResourceDocError
-from apigateway.biz.resource_doc.importer import ArchiveDoc, ArchiveParser, BaseParser, OpenAPIParser
+from apigateway.biz.resource_doc import DuplicateResourceDocError, NoResourceDocError
+from apigateway.biz.resource_doc.importer import ArchiveDoc, ArchiveParser, BaseParser, DocImporter, OpenAPIParser
 from apigateway.common.exceptions import SchemaValidationError
 from apigateway.core.models import Resource
 from apigateway.service.resource_version import OpenAPIExportManager
@@ -124,6 +128,57 @@ class TestArchiveParser:
         with pytest.raises(NoResourceDocError):
             ArchiveParser(1)._parse({})
 
+    @pytest.mark.parametrize(
+        "filenames",
+        [
+            ["zh/a/foo.md", "zh/b/foo.md"],
+            ["zh/foo.md", "docs/zh/foo.md"],
+            ["zh/foo.md", "zh/foo.md.j2"],
+        ],
+    )
+    def test_parse__duplicate(self, mocker, filenames):
+        generate = mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.Jinja2ToMarkdownGenerator.generate_doc_content",
+            return_value="",
+        )
+        files = {filename: f"/path/to/{filename}" for filename in filenames + ["en/foo.md", "zh/bar.md"]}
+
+        with pytest.raises(DuplicateResourceDocError) as exc_info:
+            ArchiveParser(1)._parse(files)
+
+        assert exc_info.value.conflicts == {"zh:foo": sorted(filenames)}
+        assert str(exc_info.value) == f"zh:foo -> {', '.join(sorted(filenames))}"
+        generate.assert_not_called()
+
+    def test_parse__same_resource_in_different_languages(self, mocker):
+        mocker.patch(
+            "apigateway.biz.resource_doc.importer.parsers.Jinja2ToMarkdownGenerator.generate_doc_content",
+            return_value="",
+        )
+
+        result = ArchiveParser(1)._parse({"zh/foo.md": "/path/to/zh/foo.md", "en/foo.md": "/path/to/en/foo.md"})
+
+        assert [(doc.language, doc.resource_name) for doc in result] == [
+            (DocLanguageEnum.ZH, "foo"),
+            (DocLanguageEnum.EN, "foo"),
+        ]
+
+    def test_parse_and_import__configmap_mounted_dir(self, fake_gateway):
+        # Kubernetes ConfigMap 挂载后，语言目录下有指向 ..data 的软链接和实际存放文件的 ..时间戳 目录，
+        # 打包时同一份文档会出现两个条目
+        resource = G(Resource, gateway=fake_gateway, name="v4_query_sync")
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as zip_:
+            zip_.writestr("zh/v4_query_sync.md", "# v4_query_sync")
+            zip_.writestr("zh/..2026_12_08_08_08_00.123/v4_query_sync.md", "# v4_query_sync")
+
+        docs = ArchiveParser(fake_gateway.id).parse(archive)
+        DocImporter(fake_gateway.id).import_docs(docs)
+
+        assert [doc.filename for doc in docs] == ["zh/v4_query_sync.md"]
+        saved = ResourceDoc.objects.get(gateway=fake_gateway, resource_id=resource.id, language="zh")
+        assert saved.content == "# v4_query_sync"
+
     def test_filter_files(self):
         files = {
             "get_user.md": "",
@@ -133,6 +188,14 @@ class TestArchiveParser:
             "docs/en/user/get_user.md": "",
             "other/docs/en/get_user.md": "",
             "other/docs/en/user/get_user.md": "",
+            "zh/v4_query_sync.md": "",
+            "zh/..2026_12_08_08_08_00.123/v4_query_sync.md": "",
+            "zh/..data/v4_query_sync.md": "",
+            "docs/zh/..2026_12_08_08_08_00.123/v4_query_sync.md": "",
+            "zh/.hidden/get_user.md": "",
+            ".git/zh/get_user.md": "",
+            "./zh/get_user.md": "",
+            "./zh/..data/get_user.md": "",
         }
         result = ArchiveParser(1)._filter_files(files)
         assert result == {
@@ -140,6 +203,8 @@ class TestArchiveParser:
             "docs/en/get_user.md": "",
             "en/user/get_user.md": "",
             "docs/en/user/get_user.md": "",
+            "zh/v4_query_sync.md": "",
+            "./zh/get_user.md": "",
         }
 
     @pytest.mark.parametrize(

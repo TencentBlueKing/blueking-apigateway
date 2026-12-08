@@ -16,8 +16,9 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import hashlib
+from collections import defaultdict
 from tempfile import TemporaryDirectory
-from typing import IO, Any, AnyStr, Dict, List, Optional, Union
+from typing import IO, Any, AnyStr, Dict, List, Optional, Tuple, Union
 
 from django.utils.translation import gettext as _
 from openapi_spec_validator.versions import OPENAPIV2
@@ -25,7 +26,7 @@ from openapi_spec_validator.versions import OPENAPIV2
 from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIExtensionEnum, OpenAPIImportManager, convert_operation_v3_to_v2
-from apigateway.biz.resource_doc import ArchiveFileFactory, NoResourceDocError
+from apigateway.biz.resource_doc import ArchiveFileFactory, DuplicateResourceDocError, NoResourceDocError
 from apigateway.common.exceptions import SchemaValidationError
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.resource_version import OpenAPIExportManager
@@ -85,11 +86,17 @@ class ArchiveParser(BaseParser):
         过滤文件
         - 只保留 1 ~ 3 级目录的文件，如 en/get_users.md, docs/en/get_users.md,
           docs/en/user/get_users.md
+        - 忽略 . 开头的目录下的文件，如 Kubernetes ConfigMap 挂载生成的 zh/..data/、zh/..2026_12_08_08_08_00.123/，
+          其中的文件与语言目录下的可见文件是同一份文档；`tar czf docs.tgz .` 生成的 ./ 前缀不属于此类
         """
         available_languages = DocLanguageEnum.get_values()
         filtered_files = {}
         for filename, filepath in files.items():
             parts = filename.split("/")
+            # 忽略位于隐藏目录（以 . 开头且非当前目录 "."）下的文件，parts[:-1] 仅检查目录段
+            if any(part.startswith(".") and part != "." for part in parts[:-1]):
+                continue
+
             if len(parts) in [2, 3] or (len(parts) == 4 and parts[1] in available_languages):
                 filtered_files[filename] = filepath
 
@@ -99,7 +106,8 @@ class ArchiveParser(BaseParser):
         """
         :param files: filename to full filepath
         """
-        docs = []
+        # (language, resource_name) -> [(filename, filepath)]
+        doc_files: Dict[Tuple[str, str], List[Tuple[str, str]]] = defaultdict(list)
         for filename, filepath in files.items():
             language = self._extract_language(filename)
             if not language:
@@ -109,19 +117,29 @@ class ArchiveParser(BaseParser):
             if not resource_name:
                 continue
 
-            docs.append(
-                ArchiveDoc(
-                    resource_name=resource_name,
-                    language=DocLanguageEnum(language),
-                    content=Jinja2ToMarkdownGenerator(filename, filepath, language=language).generate_doc_content(),
-                    filename=filename,
-                )
-            )
+            doc_files[(language, resource_name)].append((filename, filepath))
 
-        if not docs:
+        if not doc_files:
             raise NoResourceDocError(_("无有效的资源文档。"))
 
-        return docs
+        # 资源文档按 (网关, 资源, 语言) 唯一，多个文件对应同一资源和语言时无法确定导入哪一份
+        conflicts = {
+            f"{language}:{resource_name}": sorted(filename for filename, _filepath in items)
+            for (language, resource_name), items in doc_files.items()
+            if len(items) > 1
+        }
+        if conflicts:
+            raise DuplicateResourceDocError(conflicts)
+
+        return [
+            ArchiveDoc(
+                resource_name=resource_name,
+                language=DocLanguageEnum(language),
+                content=Jinja2ToMarkdownGenerator(filename, filepath, language=language).generate_doc_content(),
+                filename=filename,
+            )
+            for (language, resource_name), [(filename, filepath)] in doc_files.items()
+        ]
 
     def _extract_language(self, filename: str) -> Optional[str]:
         """

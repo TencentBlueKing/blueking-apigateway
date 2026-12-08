@@ -17,6 +17,7 @@
 #
 from .archive_factory import ArchiveFileFactory
 from .exceptions import (
+    DuplicateResourceDocError,
     NoResourceDocError,
     ResourceDocJinja2TemplateError,
     ResourceDocJinja2TemplateNotFound,
@@ -29,6 +30,7 @@ __all__ = [
     # Enum
     # class
     "ArchiveFileFactory",
+    "DuplicateResourceDocError",
     "NoResourceDocError",
     "ResourceDocHandler",
     "ResourceDocJinja2TemplateError",

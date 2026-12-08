@@ -94,6 +94,16 @@ msgstr ""
 "There is no qualified resource document. Please refer to the guide to check "
 "whether the resource documents in the archive are correct"
 
+#: apigateway/apis/open/resource_doc/views.py:68
+#: apigateway/apis/v2/sync/views.py:284
+#: apigateway/apis/web/resource_doc/views.py:73
+#: apigateway/apis/web/resource_doc/views.py:103
+#, python-brace-format
+msgid "归档文件中同一资源的同一种语言存在多份文档：{err}。"
+msgstr ""
+"The archive contains multiple documents for the same resource and language: "
+"{err}."
+
 #: apigateway/apis/open/resource_doc/views.py:63
 #: apigateway/apis/v2/sync/views.py:279
 #: apigateway/apis/web/resource_doc/views.py:93

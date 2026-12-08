@@ -42,7 +42,11 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.resource.importer import sync_openapi_resources_from_content
-from apigateway.biz.resource_doc import NoResourceDocError, ResourceDocJinja2TemplateError
+from apigateway.biz.resource_doc import (
+    DuplicateResourceDocError,
+    NoResourceDocError,
+    ResourceDocJinja2TemplateError,
+)
 from apigateway.biz.resource_doc.importer import ArchiveParser, DocImporter
 from apigateway.biz.resource_version import ResourceVersionArtifactHandler, ResourceVersionHandler
 from apigateway.biz.sdk import generate_sdks_for_resource_version
@@ -274,6 +278,10 @@ class DocImportByArchiveApi(generics.CreateAPIView):
         except NoResourceDocError:
             raise error_codes.INVALID_ARGUMENT.format(
                 _("不存在符合条件的资源文档，请参考使用指南，检查归档文件中资源文档是否正确。"), replace=True
+            )
+        except DuplicateResourceDocError as err:
+            raise error_codes.INVALID_ARGUMENT.format(
+                _("归档文件中同一资源的同一种语言存在多份文档：{err}。").format(err=err), replace=True
             )
         except ResourceDocJinja2TemplateError as err:
             raise error_codes.INTERNAL.format(_("导入资源文档失败，{err}。").format(err=err), replace=True)
