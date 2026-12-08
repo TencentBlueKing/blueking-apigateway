@@ -280,32 +280,31 @@ defineExpose({
     align-items: center;
 
     &:hover {
-
       .edit-action {
         display: block;
       }
     }
 
     .edit-content {
+      flex: 0 0 auto;
       max-width: calc(100% - 25px);
       overflow: hidden;
-      line-height: 32px;
       text-overflow: ellipsis;
+      line-height: 32px;
       white-space: nowrap;
-      flex: 0 0 auto;
 
       .member-item {
         width: calc(100% - 25px);
         overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 12px;
         line-height: 32px;
-        text-overflow: ellipsis;
         white-space: nowrap;
 
         i {
           font-size: 18px;
-          color: #979ba5;
           vertical-align: middle;
+          color: #979ba5;
           cursor: pointer;
 
           &.disabled {
@@ -322,16 +321,15 @@ defineExpose({
   }
 
   .edit-mode-content {
-
     .edit-member-wrap {
       display: flex;
       align-items: center;
 
       .edit-member-actions {
         display: flex;
-        margin-left: 4px;
-        align-items: center;
         gap: 4px;
+        align-items: center;
+        margin-left: 4px;
       }
     }
   }
@@ -355,7 +353,6 @@ defineExpose({
 }
 
 :deep(.maintainers-error-tip) {
-
   .bk-tag-input-trigger {
     border-color: red;
   }
@@ -370,7 +367,6 @@ defineExpose({
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 InfoBox 确认弹窗按钮全局样式 -->
 <style lang="scss">
 .confirm-custom-btn {
-
   .bk-button.bk-button-primary {
     background-color: #E71818;
     border-color: #E71818;

@@ -326,12 +326,12 @@ watch(
 
   :deep(.bk-collapse-item > div:first-child:not(.bk-collapse-content)) {
     display: flex;
+    align-items: center;
     height: 40px;
     padding: 0 16px;
     cursor: pointer;
     background: #f0f1f5;
     border-radius: 2px;
-    align-items: center;
   }
 
   :deep(.bk-collapse-content) {

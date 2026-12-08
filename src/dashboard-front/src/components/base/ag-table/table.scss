@@ -24,7 +24,6 @@
   }
 
   .t-table__header {
-
     th.t-table__th-row-select {
       line-height: 1;
       vertical-align: middle;
@@ -102,7 +101,6 @@
   }
 
   .t-table__expanded-row {
-
     .t-table__row-full-element {
       padding: 0;
     }
@@ -113,10 +111,8 @@
   }
 
   &.t-table--hoverable {
-
     .t-table__header th,
     .t-table__body tr {
-
       &:hover {
         background-color: #f0f1f5 !important;
       }
@@ -124,9 +120,7 @@
   }
 
   &.t-size-m {
-
     .t-table__header {
-
       th {
         padding-top: 11px;
       }
@@ -134,9 +128,7 @@
   }
 
   &.t-table--column-resizable:not(.t-table--bordered) {
-
     thead.t-table__header {
-
       &:hover th,
       th {
         border-top: none;
@@ -154,7 +146,6 @@
   }
 
   &.primary-table-no-data {
-
     .t-table__row--full.t-table__first-full-row {
       height: 0;
     }
@@ -165,7 +156,6 @@
   }
 
   .t-table__header--fixed.t-table__header {
-
     th {
       border-bottom: 0;
       box-shadow: inset 0 -1px 0 #dcdee5;
@@ -173,20 +163,15 @@
   }
 
   &.primary-table-show-pagination {
-
     .t-table--scroll-vertical {
       bottom: 64px;
     }
   }
 
   &.primary-table-hide-pagination {
-
     .t-table__body {
-
       tr {
-
         &:last-of-type {
-
           td {
             border-bottom: none;
           }
@@ -197,9 +182,7 @@
 }
 
 .custom-radio-filter-wrapper {
-
   .t-table__filter--bottom-buttons {
-
     .t-button:nth-child(2) {
       display: none !important;
     }

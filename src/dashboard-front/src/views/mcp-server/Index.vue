@@ -721,8 +721,8 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .page-wrapper {
-  padding: 24px;
   box-sizing: border-box;
+  padding: 24px;
 
   .mcp-server-tab-item.preview-tab-item {
     padding: 0;
@@ -730,31 +730,30 @@ onUnmounted(() => {
 
   :deep(.ag-dot) {
     display: inline-block;
-    height: 8px;
     min-width: 8px;
+    height: 8px;
     border-style: solid;
     border-width: 1px;
     border-radius: 50%;
   }
 
   .mcp-server-list {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
     box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
 
     .add-server-card {
+      box-sizing: border-box;
       min-height: 280px;
       color: #3a84ff;
       cursor: pointer;
       background-color: #f0f5ff;
       border: 1px dashed #699df4;
       border-radius: 2px;
-      box-sizing: border-box;
     }
 
     :deep(.ag-mcp-card-wrapper) {
-
       .mcp-footer-content {
         right: 24px;
         left: 24px;
@@ -764,7 +763,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 767px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: 100%;
@@ -772,7 +770,6 @@ onUnmounted(() => {
 }
 
 @media (min-width: 1280px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: calc(33.3333% - 10.6667px);
@@ -780,7 +777,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1320px) {
-
   :deep(.mcp-card-title) {
     min-width: 30px;
   }

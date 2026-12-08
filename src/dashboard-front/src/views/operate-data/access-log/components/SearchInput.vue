@@ -116,7 +116,6 @@ defineExpose({ searchInputRef: searchInputRef.value });
 
 <style lang="scss" scoped>
 .search-input {
-
   .search-input-button {
     height: auto;
     border: none;

@@ -152,10 +152,10 @@ const handleClose = () => {
 
 <style lang="scss" scoped>
 .guide-wrapper {
-  width: 1280px;
-  margin: 0 auto;
-  padding: 16px 0 24px 0;
   box-sizing: border-box;
+  width: 1280px;
+  padding: 16px 0 24px;
+  margin: 0 auto;
 
   .main {
     padding: 24px;
@@ -195,8 +195,8 @@ const handleClose = () => {
 
 :deep(.timeline-title-with-tag) {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
 }
 
 :deep(.progress-subtitle) {

@@ -32,7 +32,7 @@ const SUPPORTED_LANGS = ['zh-cn', 'en'] as const;
 
 type ValidLang = (typeof SUPPORTED_LANGS)[number];
 
-interface RelativeTimeConfig {
+interface IRelativeTimeConfig {
   s?: string
   ss?: string | ((num: number) => string)
   m?: string
@@ -81,7 +81,7 @@ export function setupDayjsLocale(lang: string): void {
 
   const relativeTimeConfig = (localeDataObj as { relativeTime?: typeof defaultRelativeTime }).relativeTime || {};
 
-  const customRelativeTime: Partial<RelativeTimeConfig> = {
+  const customRelativeTime: Partial<IRelativeTimeConfig> = {
     ...relativeTimeConfig,
     ...defaultRelativeTime,
     s: t('刚刚'),

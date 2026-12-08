@@ -93,9 +93,9 @@ const handleCopy = () => copy(code);
   }
 
   &-body {
+    box-sizing: border-box;
     padding: 12px 16px;
     overflow: auto;
-    box-sizing: border-box;
 
     pre {
       padding: 0;
@@ -108,8 +108,8 @@ const handleCopy = () => copy(code);
         line-height: 20px;
         word-break: normal;
         overflow-wrap: normal;
-        white-space: pre;
         tab-size: 2;
+        white-space: pre;
       }
     }
   }
@@ -132,7 +132,6 @@ const handleCopy = () => copy(code);
     }
 
     :deep(code) {
-
       .hljs-comment,
       .hljs-quote {
         color: #57a64a;
@@ -197,7 +196,6 @@ const handleCopy = () => copy(code);
   }
 
   // 浅色代码块，复用 main.ts 引入的 github 主题配色
-
   &.is-light {
     background: #f5f7fa;
 
@@ -205,7 +203,6 @@ const handleCopy = () => copy(code);
       padding: 16px;
 
       pre {
-
         code {
           font-size: 12px;
           color: #313238;

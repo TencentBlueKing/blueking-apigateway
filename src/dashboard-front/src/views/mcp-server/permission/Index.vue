@@ -825,7 +825,7 @@ watch(
 
 <style lang="scss" scoped>
 .permission {
-  background-color: #ffffff;
+  background-color: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
 
@@ -833,9 +833,7 @@ watch(
     padding-left: 24px;
 
     :deep(.bk-tab-header-nav) {
-
-       .bk-tab-header-item {
-
+      .bk-tab-header-item {
         &:nth-of-type(2) {
           padding-left: 4px;
         }
@@ -873,10 +871,10 @@ watch(
 
 :deep(.mcp-permission-header) {
   display: grid;
-  align-items: flex-start;
+  flex-wrap: wrap;
   grid-template-columns: repeat(3, 1fr);
   column-gap: 16px;
-  flex-wrap: wrap;
+  align-items: flex-start;
 
   .permission-filter-form {
     display: contents;
@@ -893,8 +891,8 @@ watch(
   }
 
   .export-dropdown {
-    grid-column: 3;
     grid-row: 1;
+    grid-column: 3;
     text-align: right;
   }
 }

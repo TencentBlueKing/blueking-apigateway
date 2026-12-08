@@ -107,7 +107,7 @@ import { cloneDeep } from 'lodash-es';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import RemoveHeaders from './components/RemoveHeaders.vue';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string
 }
@@ -117,8 +117,8 @@ interface IFormData {
   body: string
   body_base64: boolean
   headers: {
-    add: KeyValuePair[]
-    set: KeyValuePair[]
+    add: IKeyValuePair[]
+    set: IKeyValuePair[]
     remove: { key: string }[]
   }
   vars: string

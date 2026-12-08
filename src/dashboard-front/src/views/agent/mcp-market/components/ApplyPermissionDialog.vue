@@ -255,7 +255,6 @@ watch(
 }
 
 @keyframes refresh-spin {
-
   from {
     transform: rotate(0deg);
   }

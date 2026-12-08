@@ -92,10 +92,10 @@ const overflowData = computed(() => data?.length > 1 ? data.slice(1) : []);
 
 <style lang="scss" scoped>
 .render-row-wrapper {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
   box-sizing: border-box;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
 }
 </style>

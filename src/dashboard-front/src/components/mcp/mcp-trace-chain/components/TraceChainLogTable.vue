@@ -164,13 +164,12 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .trace-chain-log-table {
+  box-sizing: border-box;
   background-color: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
-  box-sizing: border-box;
 
   :deep(.bk-tab) {
-
     .bk-tab-header {
       padding: 0 24px;
       line-height: 48px !important;

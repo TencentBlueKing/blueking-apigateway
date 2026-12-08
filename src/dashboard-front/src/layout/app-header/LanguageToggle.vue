@@ -17,7 +17,7 @@
  */
 
 <template>
-  <bk-popover
+  <BkPopover
     theme="light"
     placement="bottom"
     :arrow="false"
@@ -54,7 +54,7 @@
         <span>English</span>
       </div>
     </template>
-  </bk-popover>
+  </BkPopover>
 </template>
 
 <script setup lang="ts">
@@ -98,12 +98,12 @@ const getDomain = () => {
 <style lang="scss" scoped>
 .toggle-language-icon {
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   cursor: pointer;
   border-radius: 50%;
-  justify-content: center;
-  align-items: center;
 }
 
 .toggle-language-icon:hover {

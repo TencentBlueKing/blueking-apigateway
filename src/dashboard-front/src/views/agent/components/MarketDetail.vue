@@ -224,7 +224,6 @@ watch(() => skill?.skillId, () => {
 }
 
 .tab-body {
-
   // BkResizeLayout 的 aside 恒会渲染，历史版本页签没有右侧内容时会残留一条空栏和拖拽手柄，直接隐藏
   :deep(> .bk-resize-layout-aside) {
     display: none;
@@ -233,15 +232,14 @@ watch(() => skill?.skillId, () => {
   :deep(> .bk-resize-layout-main) {
     position: relative;
     display: flex;
-    min-width: 0;
     flex-direction: column;
+    min-width: 0;
     overflow: visible;
   }
 }
 
 // 仅「Skill 内容」页签存在右侧「获取 Skill」栏，才展示 aside 与拖拽手柄
 .skill-detail-files .tab-body {
-
   :deep(> .bk-resize-layout-aside) {
     display: block;
     overflow: hidden;
@@ -263,10 +261,10 @@ watch(() => skill?.skillId, () => {
     width: 2px;
     height: 2px;
     color: #c4c6cc;
-    background: currentcolor;
     content: '';
-    transform: translate3d(0, -50%, 0);
+    background: currentcolor;
     box-shadow: 0 4px 0 0 currentcolor, 0 8px 0 0 currentcolor, 0 -4px 0 0 currentcolor, 0 -8px 0 0 currentcolor;
+    transform: translate3d(0, -50%, 0);
   }
 }
 
@@ -277,13 +275,13 @@ watch(() => skill?.skillId, () => {
 
   .card-tab-button {
     display: flex;
+    align-items: center;
     height: 42px;
     padding: 0 24px;
     font-size: 14px;
     color: $color-text-regular;
     cursor: pointer;
     border-radius: 4px 0 0;
-    align-items: center;
 
     &.active {
       color: $color-primary;

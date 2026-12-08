@@ -453,10 +453,10 @@ defineExpose({ setInit });
   }
 
   .response-main {
+    box-sizing: border-box;
     height: 100%;
     padding-bottom: 15px;
     overflow-y: auto;
-    box-sizing: border-box;
 
     .response-content-type {
       margin-bottom: 12px;
@@ -496,25 +496,25 @@ defineExpose({ setInit });
 
 .payload-type {
   display: flex;
+  align-items: center;
   padding: 4px;
   background: #F0F1F5;
   border-radius: 2px;
-  align-items: center;
 
   .payload-type-item {
     display: flex;
+    align-items: center;
     padding: 1px 10px;
     font-size: 12px;
     color: #63656E;
     cursor: pointer;
-    align-items: center;
 
     .apigateway-icon {
       margin-right: 4px;
       font-size: 16px;
     }
 
-    &.active  {
+    &.active {
       color: #3A84FF;
       background-color: #fff;
       border-radius: 2px;

@@ -403,9 +403,8 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.publish-container{
-
-  .operate{
+.publish-container {
+  .operate {
     display: flex;
     margin-bottom: 16px;
 

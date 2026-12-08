@@ -191,12 +191,12 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
 
 <style lang="scss" scoped>
 .platform-tools-cli-page-content {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
   padding: 24px;
-  box-sizing: border-box;
 
   .cli-banner {
     display: flex;
@@ -210,16 +210,16 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
 
     .banner-left {
       display: flex;
+      gap: 12px;
       align-items: center;
       min-width: 0;
-      gap: 12px;
     }
 
     .banner-logo {
       display: block;
+      flex-shrink: 0;
       width: 64px;
       height: 64px;
-      flex-shrink: 0;
     }
 
     .banner-info {
@@ -268,15 +268,15 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
 
       .feature-heading {
         display: flex;
-        align-items: center;
         gap: 16px;
+        align-items: center;
       }
 
       .feature-icon {
         display: block;
+        flex-shrink: 0;
         width: 48px;
         height: 48px;
-        flex-shrink: 0;
       }
 
       .feature-title {
@@ -343,9 +343,9 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
         left: 0;
         width: 6px;
         height: 6px;
+        content: '';
         background: currentcolor;
         border-radius: 50%;
-        content: '';
       }
 
       &.highlight {

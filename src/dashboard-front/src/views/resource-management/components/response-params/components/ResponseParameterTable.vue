@@ -358,8 +358,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
   table {
     width: 100%;
     min-width: 760px;
-    border-collapse: collapse;
     table-layout: fixed;
+    border-collapse: collapse;
   }
 
   &.is-readonly table {
@@ -368,6 +368,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
 
   th,
   td {
+    box-sizing: border-box;
     height: 44px;
     padding: 0 12px;
     overflow: hidden;
@@ -375,7 +376,6 @@ const removeField = (item: IFlatResponseFieldRow) => {
     text-align: left;
     border-right: 1px solid #EAEBF0;
     border-bottom: 1px solid #EAEBF0;
-    box-sizing: border-box;
 
     &:last-child {
       border-right: 0;
@@ -419,7 +419,6 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   &.is-readonly {
-
     .name-column {
       width: 38%;
     }
@@ -432,8 +431,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
   .field-name {
     display: flex;
     align-items: center;
-    height: 44px;
     min-width: 0;
+    height: 44px;
 
     &__text {
       min-width: 0;
@@ -529,8 +528,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
   .readonly-value {
     display: block;
     overflow: hidden;
-    line-height: 20px;
     text-overflow: ellipsis;
+    line-height: 20px;
     word-break: break-all;
     white-space: normal;
   }
@@ -542,8 +541,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
 
     :deep(.bk-button) {
       width: 28px;
-      height: 28px;
       min-width: 28px;
+      height: 28px;
       padding: 0;
       color: #63656E;
 
@@ -573,10 +572,10 @@ const removeField = (item: IFlatResponseFieldRow) => {
     :deep(.bk-input),
     :deep(.bk-select),
     :deep(.bk-select-trigger) {
+      box-sizing: border-box;
       width: 100%;
       height: 100%;
       font-size: 12px;
-      box-sizing: border-box;
     }
 
     :deep(.bk-input) {
@@ -596,9 +595,9 @@ const removeField = (item: IFlatResponseFieldRow) => {
     }
 
     :deep(.bk-input--text) {
+      box-sizing: border-box;
       width: 100%;
       font-size: 12px !important;
-      box-sizing: border-box;
 
       &::placeholder {
         font-size: 12px !important;

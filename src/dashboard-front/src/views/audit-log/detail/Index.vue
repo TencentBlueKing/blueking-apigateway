@@ -188,36 +188,35 @@ const getOpTypeText = (type: string) => {
 </script>
 
 <style lang="scss" scoped>
-
 .content-wrapper {
   padding: 24px 24px 0;
 
   .diff-titles {
-    font-size: 14px;
     position: relative;
     display: flex;
+    gap: 522px;
     align-items: center;
     height: 40px;
     margin-bottom: 8px;
+    font-size: 14px;
     background: #dcdee5;
-    gap: 522px;
 
     &::after {
       position: absolute;
       top: 8px;
       left: 50%;
-      margin-left: -1px;
       width: 1px;
       height: 24px;
+      margin-left: -1px;
       content: "";
-      background: #FFFFFF;
+      background: #FFF;
     }
 
     .diff-title {
-      color: #313238;
-      font-weight: bold;
-      font-size: 14px;
       margin-left: 12px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #313238;
     }
   }
 }
@@ -230,9 +229,11 @@ const getOpTypeText = (type: string) => {
 .diff-wrapper {
   height: calc(100vh - 172px);
   overflow-y: auto;
+
   :deep(.d2h-file-wrapper) {
-    border-radius: 0px;
+    border-radius: 0;
   }
+
   .exception-wrap {
     margin-top: 200px;
   }

@@ -511,7 +511,6 @@ onMounted(() => {
 }
 
 .normal-status {
-
   .apigateway-icon {
     font-size: 16px;
     color: #c4c6cc;
@@ -523,30 +522,18 @@ onMounted(() => {
   }
 }
 
-// .table-form-item {
-//   margin-bottom: 12px;
-//   padding-top: 12px;
-// }
-
-// .edit-status {
-//   padding-top: 8px;
-// }
-
 .no-edit-value {
   padding: 0 16px;
   line-height: 42px;
 }
 
 :deep(.variable-table) {
-
   .bk-form-error-tips {
     transform: translate(-50%, 4px);
   }
 
   .bk-table-body {
-
     .custom-table-cell {
-
       .cell {
         height: 42px;
         padding: 0;
@@ -584,9 +571,7 @@ onMounted(() => {
             }
 
             &.is-error {
-
               .bk-form-content {
-
                 .bk-input--text {
                   background: #FEE;
                 }
@@ -600,20 +585,19 @@ onMounted(() => {
 }
 
 .variable-table {
-
   :deep(.bk-table-head) {
-    scrollbar-color: transparent transparent;
     overflow: visible;
+    scrollbar-color: transparent transparent;
   }
 
   :deep(.bk-table-body) {
-    scrollbar-color: transparent transparent;
     overflow: visible;
+    scrollbar-color: transparent transparent;
   }
 
   :deep(.bk-scrollbar .bk__rail-x) {
     display: none;
-    opacity: 0
+    opacity: 0%;
   }
 }
 </style>

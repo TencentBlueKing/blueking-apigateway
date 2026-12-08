@@ -599,18 +599,17 @@ const hasExistedDoc = (data?: {
 </script>
 
 <style scoped lang="scss">
-.import-docs-container{
-
-  .ag-type-button{
+.import-docs-container {
+  .ag-type-button {
     height: auto;
     text-align: left;
 
-    .ag-type-radio{
+    .ag-type-radio {
       width: 240px;
       padding: 5px 0;
     }
 
-    .ag-type-name{
+    .ag-type-name {
       font-size: 12px;
       font-weight: bold;
     }
@@ -620,7 +619,7 @@ const hasExistedDoc = (data?: {
     }
   }
 
-  .is-selected{
+  .is-selected {
     position: relative;
     z-index: 1;
     color: #3a84ff !important;
@@ -633,21 +632,18 @@ const hasExistedDoc = (data?: {
     height: calc(100vh - 400px);
   }
 
-  .btn-container{
+  .btn-container {
     margin-left: 120px;
   }
 
   :deep(.upload-cls) {
-
-    .bk-upload-list{
+    .bk-upload-list {
       display: none !important;
     }
   }
 
   // 不能被选中的表格行的样式
-
   :deep(.row-disabled) {
-
     td {
       background-color: #fafbfd;
     }

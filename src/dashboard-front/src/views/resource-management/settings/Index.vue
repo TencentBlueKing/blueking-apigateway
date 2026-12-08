@@ -536,7 +536,7 @@ import VersionDiff from '@/components/release/version-diff/Index.vue';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import { useResourceFilters } from './use-resource-filters';
 
-interface ApigwIDropList extends IDropList { tooltips?: string }
+interface IApigwDropList extends IDropList { tooltips?: string }
 
 interface ILabelItem extends IGatewayLabelOutput {
   isEdited?: boolean
@@ -590,7 +590,7 @@ const selectedRowKeys = ref<number[]>([]);
 const selectedRows = ref<IResourceRow[]>([]);
 const deleteLoading = ref(false);
 // 导入下拉
-const importDropData = ref<ApigwIDropList[]>([
+const importDropData = ref<IApigwDropList[]>([
   {
     value: 'config',
     label: t('资源配置'),
@@ -602,7 +602,7 @@ const importDropData = ref<ApigwIDropList[]>([
 ]);
 
 // 导出下拉
-const exportDropData = ref<ApigwIDropList[]>([
+const exportDropData = ref<IApigwDropList[]>([
   {
     value: 'all',
     label: t('全部资源'),
@@ -1792,13 +1792,9 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.bk-popover) {
-
   .bk-pop2-content {
-
     .bk-table-head-filter {
-
       .content-footer {
         display: none;
       }
@@ -1816,8 +1812,8 @@ onMounted(() => {
 
 :deep(.auth-config-col) {
   overflow: visible !important;
-  white-space: normal !important;
   vertical-align: middle;
+  white-space: normal !important;
 
   .t-table__ellipsis,
   .t-text-ellipsis {
@@ -1847,7 +1843,6 @@ onMounted(() => {
 }
 
 .resource-tab-panel {
-
   :deep(.bk-tab-header-item) {
     padding: 0 24px !important;
   }
@@ -1858,7 +1853,6 @@ onMounted(() => {
 }
 
 .doc-sides {
-
   :deep(.bk-modal-content) {
     max-height: calc(100vh - 52px);
     overflow: hidden;
@@ -1866,7 +1860,6 @@ onMounted(() => {
 }
 
 .edit-labels-container {
-
   .select-labels {
     display: inline-block;
     width: 240px;
@@ -1881,7 +1874,6 @@ onMounted(() => {
 }
 
 .operate-btn {
-
   .apigateway-icon {
     margin-right: 8px;
 
@@ -1896,7 +1888,6 @@ onMounted(() => {
 }
 
 .resource-setting-layout {
-
   :deep(.bk-resize-layout-aside-content) {
     background-color: #fff;
   }
@@ -1911,7 +1902,6 @@ onMounted(() => {
 }
 
 .form-item-name {
-
   :deep(.bk-form-error) {
     position: relative;
   }

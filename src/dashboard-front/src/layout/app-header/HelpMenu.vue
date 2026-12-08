@@ -162,12 +162,12 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .info-icon {
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   cursor: pointer;
   border-radius: 50%;
-  justify-content: center;
-  align-items: center;
 }
 
 .info-icon:hover {

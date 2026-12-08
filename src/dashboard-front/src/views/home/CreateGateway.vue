@@ -1141,20 +1141,19 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .create-gateway {
+  box-sizing: border-box;
   display: flex;
   width: 1280px;
   padding: 16px 0 24px;
   margin: 0 auto;
-  box-sizing: border-box;
 
   .create-form {
+    flex: 1;
     padding: 24px;
     background: #FFF;
     box-shadow: 0 2px 4px 0 #0000001a;
-    flex: 1;
 
     .form-item-with-tips {
-
       .common-form-tips {
         margin: 4px 0 0;
         line-height: 18px;
@@ -1172,17 +1171,17 @@ onBeforeUnmount(() => {
     }
 
     .repository-item {
+      box-sizing: border-box;
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       width: 124px;
       min-height: 88px;
       padding: 8px 4px;
       cursor: pointer;
       border: 1px solid #c4c6cc;
       border-radius: 2px;
-      box-sizing: border-box;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
 
       img {
         width: 40px;
@@ -1204,11 +1203,11 @@ onBeforeUnmount(() => {
           top: -9px;
           right: -9px;
           display: flex;
+          align-items: center;
+          justify-content: center;
           width: 18px;
           height: 18px;
           background-color: #FFF;
-          align-items: center;
-          justify-content: center;
 
           .apigateway-icon {
             width: 14px;
@@ -1220,26 +1219,25 @@ onBeforeUnmount(() => {
     }
 
     .type-wrapper {
-
       .item {
         position: relative;
         display: flex;
+        flex-direction: column;
         padding: 16px;
         background: #fff;
         border: 1px solid #DCDEE5;
         border-radius: 4px;
         box-shadow: 0 2px 4px 0 #1919290d;
-        flex-direction: column;
 
         .check-icon-wrapper {
           position: absolute;
           top: 0;
           right: 0;
           display: none;
-          width: 28px;
-          height: 28px;
           align-items: flex-start;
           justify-content: flex-end;
+          width: 28px;
+          height: 28px;
           color: #FFF;
 
           &::before {
@@ -1248,8 +1246,8 @@ onBeforeUnmount(() => {
             right: -1px;
             width: 100%;
             height: 100%;
-            background: #3A84FF;
             content: '';
+            background: #3A84FF;
             clip-path: polygon(0 0, 100% 0, 100% 100%);
           }
 
@@ -1283,7 +1281,6 @@ onBeforeUnmount(() => {
       }
 
       &.disabled {
-
         .item {
           cursor: not-allowed;
           opacity: 50%;
@@ -1335,13 +1332,13 @@ onBeforeUnmount(() => {
       }
 
       .scene {
+        box-sizing: border-box;
         width: 240px;
         min-height: 118px;
         padding: 6px 8px;
         margin-top: auto;
         background: #F5F7FA;
         border-radius: 4px;
-        box-sizing: border-box;
 
         .title {
           font-size: 12px;
@@ -1360,12 +1357,12 @@ onBeforeUnmount(() => {
   }
 
   .progress {
+    box-sizing: border-box;
     width: 360px;
     padding: 24px;
     margin-left: 24px;
     background: #FFF;
     box-shadow: 0 2px 4px 0 #1919290d;
-    box-sizing: border-box;
 
     .title {
       padding-bottom: 16px;
@@ -1378,8 +1375,8 @@ onBeforeUnmount(() => {
 
 :deep(.timeline-title-with-tag) {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
 }
 
 :deep(.progress-subtitle) {
@@ -1410,9 +1407,7 @@ onBeforeUnmount(() => {
 }
 
 .member-selector-form {
-
   :deep(.bk-form-label) {
-
     &::after {
       position: absolute;
       top: 0;
@@ -1424,7 +1419,6 @@ onBeforeUnmount(() => {
   }
 
   &.is-error {
-
     :deep(.bk-tag-input-trigger),
     :deep(.tags-container) {
       border-color: #ea3636;

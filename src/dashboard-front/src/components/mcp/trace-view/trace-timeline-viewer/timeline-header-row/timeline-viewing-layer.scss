@@ -1,10 +1,8 @@
+/* stylelint-disable selector-class-pattern -- trace-view 沿用上游 TSX 驼峰状态类名 */
 .timeline-viewing-layer {
-  bottom: 0;
-  cursor: vertical-text;
-  left: 0;
   position: absolute;
-  right: 0;
-  top: 0;
+  inset: 0;
+  cursor: vertical-text;
 
   &-cursorGuide {
     position: absolute;
@@ -29,23 +27,20 @@
     }
 
     &.isShiftDrag {
-      background-color: rgba(68, 68, 255, .2);
+      background-color: rgb(68 68 255 / 20%);
       border-color: #44f;
     }
 
     &.isReframeDrag {
-      background-color: rgba(255, 68, 68, .2);
+      background-color: rgb(255 68 68 / 20%);
       border-color: #f44;
     }
   }
 
   &-fullOverlay {
-    bottom: 0;
-    cursor: col-resize;
-    left: 0;
     position: fixed;
-    right: 0;
-    top: 0;
+    inset: 0;
+    cursor: col-resize;
     user-select: none;
   }
 }

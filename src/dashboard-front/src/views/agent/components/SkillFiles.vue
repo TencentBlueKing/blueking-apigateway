@@ -331,9 +331,9 @@ watch(() => skill?.skillId, () => {
 
   .skill-file-view {
     display: flex;
-    height: 100%;
     flex-direction: column;
     min-width: 0;
+    height: 100%;
     min-height: 0;
   }
 
@@ -354,8 +354,8 @@ watch(() => skill?.skillId, () => {
 
     .segmented {
       display: flex;
-      height: 32px;
       min-width: 104px;
+      height: 32px;
       padding: 4px;
       margin-left: auto;
       background: $color-border-lighter;

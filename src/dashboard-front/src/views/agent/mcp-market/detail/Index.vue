@@ -99,12 +99,12 @@
           </div>
 
           <div class="permission-guide">
-            <bk-button
+            <BkButton
               theme="primary"
               @click="handleApplyPermission"
             >
               {{ t('申请权限') }}
-            </bk-button>
+            </BkButton>
           </div>
         </div>
         <div class="info-content">
@@ -492,18 +492,18 @@ watch(
   }
 
   .main {
+    box-sizing: border-box;
     padding: 0 24px;
     margin: 24px auto;
     background-color: #f5f7fa;
-    box-sizing: border-box;
 
     .base-info {
+      box-sizing: border-box;
       padding: 16px 16px 7px;
       margin-bottom: 16px;
       background-color: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
-      box-sizing: border-box;
 
       .header {
         height: auto;
@@ -519,17 +519,17 @@ watch(
 
       .info-content {
         display: grid;
-        align-items: start;
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: 24px;
+        align-items: start;
         padding-top: 3px;
         padding-left: 8px;
 
         .info-column {
           display: grid;
-          align-items: start;
-          align-content: start;
           grid-template-columns: max-content minmax(0, 1fr);
+          align-content: start;
+          align-items: start;
           min-width: 0;
         }
 
@@ -560,7 +560,6 @@ watch(
               line-height: 22px !important;
             }
           }
-
         }
       }
     }
@@ -615,7 +614,6 @@ watch(
     }
 
     .bk-resize-layout-right {
-
       :deep(>.bk-resize-layout-aside) {
         display: none;
       }
@@ -626,7 +624,6 @@ watch(
       width: 100%;
 
       .bk-resize-layout-right {
-
         :deep(>.bk-resize-layout-aside) {
           display: block;
           box-shadow: 0 2px 4px 0 #1919290d;
@@ -645,13 +642,13 @@ watch(
 
   :deep(.external-oauth-tag) {
     position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     font-size: 0;
     line-height: 1;
     border-radius: 2px;
-    box-sizing: border-box;
-    flex-shrink: 0;
 
     .apigateway-icon {
       position: absolute;

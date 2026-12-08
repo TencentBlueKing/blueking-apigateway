@@ -809,11 +809,11 @@ onUnmounted(() => {
 }
 
 .tag-list {
-  display: flex;
   float: right;
+  display: flex;
+  align-items: center;
   height: 32px;
   line-height: 32px;
-  align-items: center;
 
   .legend-group {
     display: flex;
@@ -852,7 +852,6 @@ onUnmounted(() => {
   border-radius: 2px;
 
   &.no-result {
-
     &::after {
       display: none;
     }
@@ -867,14 +866,14 @@ onUnmounted(() => {
     width: 1px;
     height: 100%;
     margin-left: -1px;
-    background: #dbdee4;
     content: "";
+    background: #dbdee4;
   }
 }
 
 .diff-main {
-  max-height: calc(100vh - 362px);
   min-height: 300px;
+  max-height: calc(100vh - 362px);
   overflow: hidden auto;
 
   .diff-loading {
@@ -919,8 +918,8 @@ onUnmounted(() => {
         max-width: 550px;
         margin-left: 18px;
         overflow: hidden;
-        font-weight: 700;
         text-overflow: ellipsis;
+        font-weight: 700;
         white-space: nowrap;
 
         :deep(.bk-tag-text) {
@@ -1012,8 +1011,8 @@ onUnmounted(() => {
     background: #fff;
     border: none;
     border-radius: 50%;
-    transform: translateY(-50%) translateX(-50%);
     box-shadow: 0 2px 4px 0 rgb(0 0 0 / 10%);
+    transform: translateY(-50%) translateX(-50%);
 
     &:hover {
       color: #3a84ff;
@@ -1070,16 +1069,16 @@ onUnmounted(() => {
 
     .version {
       position: relative;
-      text-align: center;
       flex: 1;
+      text-align: center;
     }
 
     .title {
+      flex: 1;
       font-size: 13px;
       font-weight: 700;
       color: #63656e;
       text-align: center;
-      flex: 1;
     }
   }
 
@@ -1109,7 +1108,6 @@ onUnmounted(() => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 跨子组件共享版本差异选择器与提示样式 -->
 <style lang="scss">
 .version {
-
   .bk-select {
     position: absolute;
     left: 50%;

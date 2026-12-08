@@ -130,9 +130,9 @@ const handleReset = () => {
 };
 
 // 并行请求处理
-const getParallelRequestResult = <T>(item: PromiseSettledResult<T>): Partial<T> => {
+function getParallelRequestResult<T>(item: PromiseSettledResult<T>): Partial<T> {
   return item.status === 'fulfilled' ? item.value : {};
-};
+}
 
 // 查询追踪链详情
 const handleQueryTrace = async () => {
@@ -230,7 +230,6 @@ onMounted(() => {
         box-shadow: none;
 
         .bk-tab {
-
           &-header {
             padding: 0;
           }

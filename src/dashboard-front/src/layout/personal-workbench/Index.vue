@@ -169,9 +169,7 @@ const routerViewWrapperClass = computed(() => {
   @include nav.navigation-main-base;
 
   :deep(.navigation-nav) {
-
     .nav-slider {
-
       .nav-slider-list {
         padding-top: 4px;
 
@@ -180,8 +178,8 @@ const routerViewWrapperClass = computed(() => {
           vertical-align: middle;
 
           .bk-badge.bk-danger {
-            height: 16px;
             min-width: 16px;
+            height: 16px;
             padding: 0 6px;
             font-size: 12px;
             line-height: 16px;
@@ -196,18 +194,14 @@ const routerViewWrapperClass = computed(() => {
     }
 
     .bk-menu {
-
       .bk-menu-group {
-
         .group-name {
           margin: 0 22px;
           color: #7f889b;
         }
 
         .bk-menu-item {
-
           .item-icon {
-
             .default-icon {
               background-color: #c5c7cd;
             }
@@ -223,9 +217,7 @@ const routerViewWrapperClass = computed(() => {
           }
 
           &.is-active {
-
             .item-icon {
-
               .default-icon {
                 background-color: #3a84ff;
               }
@@ -242,10 +234,9 @@ const routerViewWrapperClass = computed(() => {
     border: 1px solid #ddd;
 
     .content-view {
-
       .content-header.content-header-compact {
-        height: 51px;
         flex-basis: 51px;
+        height: 51px;
         box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
       }
 

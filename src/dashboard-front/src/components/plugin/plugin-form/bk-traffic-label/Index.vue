@@ -554,13 +554,12 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
 </script>
 
 <style scoped lang="scss">
-
 .match-table {
   width: 100%;
-  border: 1px solid #dcdee5;
-  border-collapse: collapse;
-  border-bottom: none;
   border-spacing: 0;
+  border-collapse: collapse;
+  border: 1px solid #dcdee5;
+  border-bottom: none;
 
   .table-head-row-cell,
   .table-body-row-cell {
@@ -601,7 +600,6 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   }
 
   .table-body {
-
     .readonly-value-wrapper {
       padding-left: 16px;
       font-size: 12px;
@@ -635,7 +633,6 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
         // 输入框和 placeholder 样式
 
         :deep(.bk-input) {
-
           &:hover {
             border: 1px solid #a3c5fd;
           }
@@ -654,9 +651,9 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
           }
 
           .bk-input--text {
+            padding-inline: 16px;
             font-size: 12px !important;
             background-color: #fff;
-            padding-inline: 16px;
 
             &::placeholder {
               font-size: 12px !important;

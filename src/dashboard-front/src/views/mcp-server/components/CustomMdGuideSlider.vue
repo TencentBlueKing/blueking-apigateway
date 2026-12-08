@@ -232,20 +232,18 @@ const handleCancel = () => {
       border-bottom: 1px solid #dcdee5;
 
       .op-icon {
-
         &.selected {
           color: #3a84ff;
           background-color: #e1ecff;
         }
 
-         &.fa-mavon-compress {
-            margin: 0 8px;
-          }
+        &.fa-mavon-compress {
+          margin: 0 8px;
+        }
       }
     }
 
     .v-note-panel {
-
       .divarea-wrapper .content-input-wrapper,
       .auto-textarea-wrapper .auto-textarea-input {
         font-size: 14px;
@@ -261,7 +259,6 @@ const handleCancel = () => {
   }
 
   &.is-error {
-
     :deep(.markdown-body) {
       height: calc(100% - 22px);
     }

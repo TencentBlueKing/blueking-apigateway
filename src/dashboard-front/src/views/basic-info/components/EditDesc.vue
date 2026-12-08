@@ -155,7 +155,6 @@ const triggerChange = () => {
 
 <style lang="scss" scoped>
 @keyframes textarea-edit-loading {
-
   to {
     transform: rotateZ(360deg);
   }
@@ -170,7 +169,6 @@ const triggerChange = () => {
     align-items: center;
 
     &:hover {
-
       .icon-ag-edit-small {
         display: block;
       }
@@ -178,13 +176,13 @@ const triggerChange = () => {
   }
 
   .edit-content {
-    height: 26px;
-    max-width: calc(100% - 25px);
-    overflow: hidden;
-    line-height: 26px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     flex: 0 0 auto;
+    max-width: calc(100% - 25px);
+    height: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 26px;
+    white-space: nowrap;
   }
 
   .edit-action-box {

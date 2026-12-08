@@ -484,11 +484,11 @@ defineExpose({ clearValidate });
 
 .info-header {
   display: flex;
+  gap: 16px;
+  align-items: flex-start;
   padding: 16px;
   background-color: #f5f7fa;
   border-radius: 2px;
-  align-items: flex-start;
-  gap: 16px;
 
   &.is-switching {
     background-color: #f0f5ff;
@@ -496,21 +496,21 @@ defineExpose({ clearValidate });
 }
 
 .plugin-summary {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .plugin-summary-heading,
 .plugin-metadata,
 .plugin-links {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .plugin-summary-heading {
-  min-height: 24px;
   gap: 4px 24px;
+  min-height: 24px;
 }
 
 .plugin-name,
@@ -523,11 +523,11 @@ defineExpose({ clearValidate });
 }
 
 .plugin-metadata {
+  gap: 0 16px;
   margin: 0;
   font-size: 12px;
   line-height: 20px;
   color: #979ba5;
-  gap: 0 16px;
 
   span {
     color: #63656e;
@@ -544,8 +544,8 @@ defineExpose({ clearValidate });
 }
 
 .plugin-links {
-  margin-top: 8px;
   gap: 4px 16px;
+  margin-top: 8px;
 
   :deep(.bk-button) {
     height: 20px;
@@ -556,8 +556,8 @@ defineExpose({ clearValidate });
 }
 
 .plugin-switch {
-  align-self: center;
   flex: none;
+  align-self: center;
 
   :deep(.bk-button) {
     min-width: 92px;
@@ -565,18 +565,18 @@ defineExpose({ clearValidate });
 }
 
 .plugin-switch-info {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .plugin-switch-row {
   display: flex;
+  gap: 16px;
+  align-items: center;
   width: 100%;
   min-height: 80px;
   padding: 16px 4px;
   border-bottom: 1px solid #eaebf0;
-  align-items: center;
-  gap: 16px;
 }
 
 .plugin-switch-option.is-selected .plugin-switch-name,
@@ -602,9 +602,9 @@ defineExpose({ clearValidate });
 
 .plugin-form-actions {
   display: flex;
-  margin-top: 8px;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 
   .bk-button {
     min-width: 88px;
@@ -613,22 +613,22 @@ defineExpose({ clearValidate });
 
 .plugin-example-content {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   background-color: #fff;
-  flex-direction: column;
 }
 
 .example-content-header {
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
   min-height: 48px;
   padding: 0 24px;
   font-size: 14px;
   color: #313238;
   border-bottom: 1px solid #eaebf0;
-  align-items: center;
-  flex: none;
-  justify-content: space-between;
 }
 
 .example-close.bk-button {
@@ -641,6 +641,7 @@ defineExpose({ clearValidate });
 }
 
 .example-pre {
+  flex: 1;
   padding: 20px;
   margin: 0;
   overflow: auto;
@@ -648,13 +649,11 @@ defineExpose({ clearValidate });
   font-size: 13px;
   line-height: 20px;
   color: #313238;
-  white-space: pre-wrap;
-  flex: 1;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 @media (width <= 560px) {
-
   .plugin-form-content {
     padding: 16px;
   }

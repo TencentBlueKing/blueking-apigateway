@@ -67,12 +67,12 @@ import { type IDropList } from '@/types/common';
 import { AngleRight } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
 
-interface ApigwIDropList extends IDropList { tooltips?: string }
+interface IApigwDropList extends IDropList { tooltips?: string }
 
 interface IProps {
   text?: string
   triggerType?: string
-  dropdownList?: ApigwIDropList[]
+  dropdownList?: IApigwDropList[]
   isDisabled?: boolean
   isText?: boolean
   placement?: string
@@ -103,7 +103,7 @@ const handleDropdownClick = (data: IDropList) => {
 </script>
 
 <style scoped lang="scss">
-.disabled{
+.disabled {
   color: #dcdee5;
   cursor: not-allowed;
 }

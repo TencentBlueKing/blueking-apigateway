@@ -109,9 +109,7 @@ const handleChange = () => {
 
 <style lang="scss" scoped>
 .resource-searcher-wrapper {
-
   .resource-select {
-
     .label {
       padding: 0 8px;
       font-size: 12px;
@@ -127,16 +125,15 @@ const handleChange = () => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的下拉选项弹层样式 -->
 <style lang="scss">
 .resource-dropdown-wrapper {
-
   .bk-select-option {
     height: 43px !important;
 
     .resource-option-wrapper {
       display: flex;
-      width: 100%;
-      line-height: 20px;
-      padding-block: 4px;
       flex-direction: column;
+      width: 100%;
+      padding-block: 4px;
+      line-height: 20px;
 
       strong,
       .path {

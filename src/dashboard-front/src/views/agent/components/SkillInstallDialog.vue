@@ -126,13 +126,12 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .skill-install-dialog {
-
   &-body {
     height: 100%;
 
-   :deep(.unborder-tab) {
+    :deep(.unborder-tab) {
       padding: 0;
-   }
+    }
   }
 }
 </style>

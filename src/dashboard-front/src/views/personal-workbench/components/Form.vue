@@ -95,7 +95,7 @@
 <script setup lang="tsx">
 import { DatePicker } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import type { FilterValue } from '@blueking/tdesign-ui';
+import type { FilterValue } from '@/components/base/ag-table';
 import { t } from '@/locales';
 import { useEnv } from '@/stores/useEnv';
 import { useUserInfo } from '@/stores/useUserInfo';
@@ -180,12 +180,12 @@ defineExpose({
 <style lang="scss" scoped>
 .personal-workbench-form {
   display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
   min-height: 32px;
-  flex-wrap: wrap;
+  margin-bottom: 16px;
 
   .batch-approval {
     flex-shrink: 0;
@@ -194,26 +194,26 @@ defineExpose({
 
   .search-form {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex: 1;
     flex-wrap: wrap;
     gap: 24px;
-    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
 
     :deep(.bk-form-item) {
-      margin: 0;
       display: flex;
-      align-items: center;
       flex: 1;
+      align-items: center;
       min-width: 0;
       max-width: fit-content;
+      margin: 0;
 
       .bk-form-label {
         width: auto;
-        white-space: nowrap;
-        text-align: right;
         padding-right: 8px;
+        text-align: right;
+        white-space: nowrap;
       }
 
       .bk-form-content {

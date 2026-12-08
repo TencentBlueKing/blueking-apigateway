@@ -451,11 +451,11 @@ defineExpose({
 
   .params-header-title {
     display: flex;
+    align-items: center;
     margin-bottom: 8px;
     font-size: 14px;
     font-weight: 700;
     color: #313238;
-    align-items: center;
 
     .params-header-fold {
       margin-right: 8px;
@@ -479,14 +479,12 @@ defineExpose({
 }
 
 .params-collapse {
-
   :deep(.bk-collapse-content) {
     padding: 0;
   }
 }
 
 .dialog-content {
-
   .input-wrapper {
     margin-bottom: 12px;
 
@@ -519,7 +517,6 @@ defineExpose({
     right: 0;
 
     .icon {
-
       &:hover {
         color: #3a84ff;
       }

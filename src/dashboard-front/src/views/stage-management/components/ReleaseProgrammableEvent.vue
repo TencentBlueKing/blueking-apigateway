@@ -742,13 +742,13 @@ defineExpose({ showSideslider });
 
   .deploying-alert {
     display: flex;
+    align-items: center;
     height: 42px;
     padding: 8px 10px;
     font-size: 12px;
     color: #63656e;
     background: #eaebf0;
     border-radius: 2px;
-    align-items: center;
 
     .loading-icon {
       margin-right: 9px;
@@ -765,8 +765,8 @@ defineExpose({ showSideslider });
 
   .action {
     display: flex;
-    margin-left: 21px;
     align-items: center;
+    margin-left: 21px;
 
     .divider {
       width: 1px;
@@ -778,27 +778,26 @@ defineExpose({ showSideslider });
 }
 
 .log-details-main {
+  box-sizing: border-box;
   display: flex;
+  align-items: stretch;
   height: calc(100vh - 128px);
   padding: 0 16px;
-  box-sizing: border-box;
-  align-items: stretch;
 
   .main-process {
+    box-sizing: border-box;
     width: 270px;
     height: 100%;
     padding: 16px;
     margin-right: 16px;
     overflow-y: auto;
     background-color: #f5f7fa;
-    box-sizing: border-box;
 
     .paas-deploy-timeline-wrapper {
-
       :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         padding-bottom: 10px;
 
         .bk-timeline-title {
@@ -829,11 +828,10 @@ defineExpose({ showSideslider });
     }
 
     .gateway-publish-timeline-wrapper {
-
       :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         padding-bottom: 10px;
 
         .bk-timeline-title {

@@ -305,11 +305,11 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
     }
 
     .body-content {
+      box-sizing: border-box;
       height: calc(100vh - 276px);
       padding: 24px;
       overflow-y: auto;
       border: 1px solid #DCDEE5;
-      box-sizing: border-box;
     }
   }
 
@@ -317,7 +317,6 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
     padding-top: 126px;
 
     .exception-part {
-
       :deep(.bk-exception-img) {
         width: 220px;
         height: 112px;
@@ -349,12 +348,12 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
 
     .label {
       position: relative;
+      flex: none;
       width: 212px;
       margin-right: 12px;
       font-size: 12px;
       color: #63656E;
       text-align: right;
-      flex: none;
 
       .fields {
         color: #979BA5;
@@ -384,20 +383,20 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
 
     .value {
       display: flex;
+      flex: none;
+      align-items: center;
       width: calc(100% - 400px);
       font-family: "Courier New", Courier, monospace;
       line-height: 20px;
       color: #313238;
-      word-break: break-word;
+      overflow-wrap: break-word;
       white-space: pre-wrap;
-      flex: none;
-      align-items: center;
 
       .respond {
         display: flex;
+        align-items: center;
         font-size: 12px;
         color: #FF9C01;
-        align-items: center;
 
         .respond-icon {
           margin-top: -2px;

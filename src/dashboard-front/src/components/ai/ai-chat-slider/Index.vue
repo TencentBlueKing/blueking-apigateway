@@ -134,7 +134,6 @@ onClickOutside(target, () => {
 
 <style lang="scss" scoped>
 :deep(.bk-sideslider-header) {
-
   // 隐藏关闭按钮
   .bk-sideslider-close {
     display: none;
@@ -150,8 +149,8 @@ onClickOutside(target, () => {
 
   .msg-list {
     .msg-item {
-      margin: 0 0 24px 0;
       padding: 10px 12px;
+      margin: 0 0 24px;
       font-size: 14px;
       line-height: 1.5;
       color: #313238;
@@ -164,8 +163,8 @@ onClickOutside(target, () => {
       }
 
       &.out {
-        background: #fafbfd;
         white-space: break-spaces;
+        background: #fafbfd;
       }
     }
   }

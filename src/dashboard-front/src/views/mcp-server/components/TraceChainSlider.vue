@@ -94,9 +94,9 @@ const traceData = ref<ITraceDetail>(DEFAULT_TRACE_DATA as ITraceDetail);
 const detailLoading = computed(() => traceStore.traceLoading);
 
 // 并行请求处理
-const getParallelRequestResult = <T>(item: PromiseSettledResult<T>): Partial<T> => {
+function getParallelRequestResult<T>(item: PromiseSettledResult<T>): Partial<T> {
   return item.status === 'fulfilled' ? item.value : {};
-};
+}
 
 const getTraceChainDetail = async () => {
   traceStore.setTraceLoading(true);
@@ -164,7 +164,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .trace-chain-slider {
-
   :deep(.bk-modal-body) {
     background-color: #f5f7fb;
 

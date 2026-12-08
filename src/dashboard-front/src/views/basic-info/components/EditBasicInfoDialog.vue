@@ -321,14 +321,12 @@ const handleCancel = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .form-item-name-tips {
   position: relative;
   top: -20px;
 }
 
 .form-item-with-tips {
-
   .common-form-tips {
     margin: 4px 0 0;
     line-height: 18px;

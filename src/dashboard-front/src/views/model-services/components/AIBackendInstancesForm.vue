@@ -392,7 +392,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .ai-instances-form {
-
   .section-title {
     margin-bottom: 12px;
     font-size: 14px;
@@ -421,11 +420,11 @@ defineExpose({
 
   .instance-header {
     display: flex;
+    gap: 8px;
+    align-items: center;
     height: 40px;
     padding: 0 16px;
     cursor: pointer;
-    align-items: center;
-    gap: 8px;
 
     .toggle-icon {
       color: #979ba5;
@@ -443,12 +442,12 @@ defineExpose({
     }
 
     .instance-summary {
+      flex: 1;
       overflow: hidden;
+      text-overflow: ellipsis;
       font-size: 12px;
       color: #979ba5;
-      text-overflow: ellipsis;
       white-space: nowrap;
-      flex: 1;
     }
 
     .instance-status {
@@ -457,9 +456,9 @@ defineExpose({
 
     .instance-remove {
       display: flex;
+      align-items: center;
       font-size: 16px;
       color: #979ba5;
-      align-items: center;
 
       &:hover {
         color: #ea3636;
@@ -479,17 +478,17 @@ defineExpose({
 
   .add-row {
     display: flex;
-    align-items: center;
     gap: 24px;
+    align-items: center;
   }
 
   .traffic-hint {
     display: flex;
+    align-items: center;
     margin-top: 8px;
     font-size: 12px;
     line-height: 20px;
     color: #979ba5;
-    align-items: center;
   }
 
   .common-form {
@@ -511,8 +510,8 @@ defineExpose({
   .balancer-radio-group {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 16px;
+    align-items: flex-start;
 
     :deep(.bk-radio ~ .bk-radio) {
       margin-left: 0;
@@ -526,10 +525,10 @@ defineExpose({
   // bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
   .chash-alert :deep(.bk-alert-close) {
     display: flex;
+    align-items: center;
     height: 20px;
     padding-top: 0;
     margin-top: 0;
-    align-items: center;
   }
 
   .traffic-title {

@@ -620,11 +620,11 @@ $primary-color: #3a84ff;
     top: 0;
     z-index: 10;
     display: flex;
+    align-items: center;
+    justify-content: center;
     height: 52px;
     background: #fff;
     box-shadow: 0 3px 4px 0 #0000000a;
-    justify-content: center;
-    align-items: center;
 
     .tabs-group {
       display: flex;
@@ -632,12 +632,12 @@ $primary-color: #3a84ff;
 
       .page-tab {
         display: flex;
-        height: 52px;
-        min-width: 135px;
-        cursor: pointer;
-        justify-content: center;
         align-items: center;
+        justify-content: center;
+        min-width: 135px;
+        height: 52px;
         padding-inline: 6px;
+        cursor: pointer;
 
         &:hover {
           color: #3a84ff;
@@ -664,16 +664,15 @@ $primary-color: #3a84ff;
     top: 0;
     z-index: 9;
     display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
     padding: 24px 0 16px;
     background-color: #f5f7fa;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
   }
 
   &.has-page-tabs {
-
     .title-container {
       top: 52px;
     }
@@ -723,7 +722,6 @@ $primary-color: #3a84ff;
   }
 
   .content-of-apigw {
-
     .docs-list {
       min-height: calc(100vh - 220px);
     }
@@ -759,29 +757,29 @@ $primary-color: #3a84ff;
 
         .top-bar {
           display: flex;
+          align-items: center;
+          justify-content: space-between;
           height: 32px;
           margin-bottom: 16px;
-          justify-content: space-between;
-          align-items: center;
 
           .bar-title {
             display: flex;
-            align-items: center;
             gap: 24px;
+            align-items: center;
 
             .title {
               font-size: 16px;
               font-weight: 700;
               line-height: 24px;
-              letter-spacing: 0;
               color: #313238;
+              letter-spacing: 0;
             }
           }
 
           .bar-aside {
             display: flex;
-            align-items: center;
             gap: 12px;
+            align-items: center;
           }
         }
 
@@ -811,12 +809,12 @@ $primary-color: #3a84ff;
 
             .group-title {
               display: flex;
+              align-items: center;
               height: 32px;
+              padding-inline: 16px;
               margin-bottom: 16px;
               background: #eaebf0;
               border-radius: 2px;
-              padding-inline: 16px;
-              align-items: center;
 
               .name {
                 margin-right: 8px;
@@ -845,7 +843,6 @@ $primary-color: #3a84ff;
                 transition: box-shadow .2s ease-in-out;
 
                 .title {
-
                   .name,
                   .name-en {
                     font-size: 14px;
@@ -869,11 +866,11 @@ $primary-color: #3a84ff;
                   top: 20px;
                   right: 16px;
                   display: flex;
+                  align-items: center;
                   width: 40px;
                   height: 40px;
                   font-size: 40px;
                   color: #f0f5ff;
-                  align-items: center;
                 }
 
                 &:hover {
@@ -881,7 +878,6 @@ $primary-color: #3a84ff;
                   box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
 
                   .title {
-
                     .name {
                       color: $primary-color;
                     }
@@ -899,7 +895,6 @@ $primary-color: #3a84ff;
       padding-left: 24px;
 
       :deep(.collapse-cls) {
-
         .bk-collapse-item {
           box-shadow: none;
         }
@@ -912,11 +907,11 @@ $primary-color: #3a84ff;
 
       .panel-header {
         display: flex;
+        align-items: center;
         padding-bottom: 7px;
         padding-left: 9px;
         cursor: pointer;
         border-left: 1px solid #dcdee5;
-        align-items: center;
 
         .title {
           height: 22px;
@@ -934,13 +929,12 @@ $primary-color: #3a84ff;
       }
 
       .panel-content {
-
         .panel-content-cat-item {
+          padding-block: 7px;
           padding-left: 40px;
           line-height: 22px;
           cursor: pointer;
           border-left: 1px solid #dcdee5;
-          padding-block: 7px;
 
           &:hover {
             color: $primary-color;
@@ -955,7 +949,6 @@ $primary-color: #3a84ff;
   }
 
   :deep(.t-table__body) {
-
     tr > td {
       padding: 7.5px 16px;
     }

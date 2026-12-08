@@ -118,10 +118,10 @@ defineExpose({
 
 .table-header {
   display: flex;
-  width: 100%;
-  margin-bottom: 8px;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
 
   .body-type {
     display: flex;

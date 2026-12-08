@@ -40,7 +40,7 @@ interface IProps {
   installUrl?: string
 }
 
-interface CopyBtnElement extends HTMLElement { dataset: DOMStringMap & { copy?: string } }
+interface ICopyBtnElement extends HTMLElement { dataset: DOMStringMap & { copy?: string } }
 
 const {
   markdownHtml = '',
@@ -62,7 +62,7 @@ const handleInstall = () => {
 /**
  * 复制按钮点击处理函数
  */
-function handleCopy(this: CopyBtnElement) {
+function handleCopy(this: ICopyBtnElement) {
   const copySpan = this.querySelector('span');
   if (!copySpan) return;
 
@@ -76,8 +76,8 @@ function handleCopy(this: CopyBtnElement) {
  * @param code 代码内容
  * @returns 复制按钮DOM元素
  */
-const createCopyBtn = (code: string): CopyBtnElement => {
-  const copyBtn = document.createElement('button') as CopyBtnElement;
+const createCopyBtn = (code: string): ICopyBtnElement => {
+  const copyBtn = document.createElement('button') as ICopyBtnElement;
   const copySpan = document.createElement('span');
   const copyIcon = document.createElement('i');
 
@@ -210,16 +210,14 @@ watch(
 
 <style lang="scss" scoped>
 :deep(.res-detail-content) {
-
   .ag-markdown-view {
-
     .ag-markdown-view__btn-container {
-      display: flex;
-      gap: 8px;
       position: absolute;
       top: 0;
       right: 0;
       z-index: 1;
+      display: flex;
+      gap: 8px;
 
       .ag-markdown-view__copy-btn,
       .ag-markdown-view__install-btn {

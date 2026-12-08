@@ -617,7 +617,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
-
 .main-wrap {
   padding: 24px 24px 0;
   margin-bottom: 24px;

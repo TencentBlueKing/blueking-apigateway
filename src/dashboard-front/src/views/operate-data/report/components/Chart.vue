@@ -346,30 +346,33 @@ defineExpose({ syncParams });
 .chart-wrapper {
   position: relative;
   padding-top: 12px;
+
   .chart-title {
     margin-left: 24px;
-    color: #313238;
     font-size: 14px;
     line-height: 22px;
+    color: #313238;
   }
+
   .line-chart {
     height: 360px;
   }
+
   .chart-legend {
     display: flex;
     flex-wrap: wrap;
-    margin: 0 40px;
     height: 70px;
     max-height: 110px;
+    margin: 0 40px;
     overflow-y: auto;
 
     .legend-item {
       display: flex;
-      align-items: center;
       flex: none;
+      align-items: center;
+      margin-right: 12px;
       font-size: 12px;
       line-height: 22px;
-      margin-right: 12px;
       color: #777;
       white-space: nowrap;
       cursor: pointer;
@@ -383,23 +386,26 @@ defineExpose({ syncParams });
         color: #ccc;
       }
     }
+
     .legend-icon {
-      height: 4px;
-      background: #999;
       flex: none;
       width: 16px;
-      border-radius: 2px;
+      height: 4px;
       margin-right: 3px;
+      background: #999;
+      border-radius: 2px;
     }
   }
+
   .side-legend {
     position: absolute;
-    right: -34px;
     top: 10px;
+    right: -34px;
     flex-direction: column;
     height: 220px;
     max-height: 242px;
   }
+
   .custom-scroll-bar {
     &::-webkit-scrollbar {
       width: 4px;
@@ -408,8 +414,8 @@ defineExpose({ syncParams });
 
     &::-webkit-scrollbar-thumb {
       height: 5px;
-      border-radius: 2px;
       background-color: #c4c6cc;
+      border-radius: 2px;
     }
 
     &::-webkit-scrollbar-track {
@@ -417,13 +423,15 @@ defineExpose({ syncParams });
     }
   }
 }
+
 :deep(.tooltip-icon) {
   margin-right: 6px;
+
   span {
-    height: 4px !important;
     width: 16px !important;
-    border-radius: 2px !important;
+    height: 4px !important;
     vertical-align: middle;
+    border-radius: 2px !important;
   }
 }
 

@@ -313,15 +313,12 @@ onMounted(() => {
 }
 
 .agent-market-home {
-
   :deep(.ag-mcp-card-wrapper) {
-
     .copy-config-btn {
       color: #979ba5 !important;
     }
 
     &:hover {
-
       .copy-config-btn {
         color: #1768ef !important;
       }

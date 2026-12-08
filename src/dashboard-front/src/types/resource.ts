@@ -86,7 +86,7 @@ interface ILocalImportedResource extends Partial<IImportedResource> {
   path_display?: string
 }
 
-interface ResourcesItem {
+interface IResourcesItem {
   id: number
   name: string
   description: string
@@ -120,5 +120,5 @@ export type {
   IImportedResource,
   ILocalImportedResource,
   ResourceChangeType,
-  ResourcesItem,
+  IResourcesItem,
 };

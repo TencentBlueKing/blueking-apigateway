@@ -52,14 +52,14 @@ const handleChange = (key: string) => {
 <style lang="scss" scoped>
 .resource-version-top {
   display: flex;
+  align-items: center;
+  justify-content: flex-start;
   padding: 0 24px;
   margin-top: -10px;
   font-size: 12px;
   background-color: #fff;
   border-bottom: 1px solid #dcdee5;
   box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
-  justify-content: flex-start;
-  align-items: center;
 
   :deep(.bk-tab--top .bk-tab-header-item) {
     padding: 0 10px;

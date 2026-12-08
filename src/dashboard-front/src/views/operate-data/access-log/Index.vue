@@ -183,7 +183,7 @@
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(2) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(2) ? '' : 'pack-up']"
               />
               <span class="panel-title">{{ t('请求数') }}</span>
             </div>
@@ -225,7 +225,7 @@
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(3) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(3) ? '' : 'pack-up']"
               />
               <span class="panel-title">{{ t('日志详情') }}</span>
               <span class="panel-total">
@@ -1296,9 +1296,9 @@ onBeforeUnmount(() => {
 
     .collapse-panel-header {
       display: flex;
+      align-items: center;
       margin-bottom: 0;
       cursor: pointer;
-      align-items: center;
 
       .panel-title {
         margin-left: 10px;
@@ -1337,7 +1337,7 @@ onBeforeUnmount(() => {
         transition: .2s;
       }
 
-      .packUp {
+      .pack-up {
         transform: rotate(-90deg);
       }
     }
@@ -1351,8 +1351,8 @@ onBeforeUnmount(() => {
     display: flex;
     flex-wrap: wrap;
     row-gap: 8px;
-    margin-bottom: 24px;
     align-items: center;
+    margin-bottom: 24px;
 
     .icon {
       padding-top: 2px;
@@ -1394,25 +1394,25 @@ onBeforeUnmount(() => {
 
     .search-form {
       display: flex;
-      align-items: center;
+      flex: 1;
       flex-wrap: wrap;
       gap: 12px;
-      flex: 1;
+      align-items: center;
       min-width: 0;
 
       :deep(.bk-form-item) {
         display: flex;
-        max-width: fit-content;
-        min-width: auto;
-        margin: 0;
-        align-items: center;
         flex: 1;
+        align-items: center;
+        min-width: auto;
+        max-width: fit-content;
+        margin: 0;
 
         .bk-form-label {
           width: auto;
+          padding-right: 8px !important;
           text-align: right;
           white-space: nowrap;
-          padding-right: 8px !important;
         }
 
         .bk-form-content {
@@ -1449,12 +1449,12 @@ onBeforeUnmount(() => {
 
         .label {
           position: relative;
+          flex: none;
           width: 212px;
           margin-right: 12px;
           font-size: 12px;
           color: #63656E;
           text-align: right;
-          flex: none;
 
           .fields {
             color: #979BA5;
@@ -1484,20 +1484,20 @@ onBeforeUnmount(() => {
 
         .value {
           display: flex;
+          flex: none;
+          align-items: center;
           width: calc(100% - 400px);
           font-family: "Courier New", Courier, monospace;
           line-height: 20px;
           color: #313238;
-          word-break: break-word;
+          overflow-wrap: break-word;
           white-space: pre-wrap;
-          flex: none;
-          align-items: center;
 
           .respond {
             display: flex;
+            align-items: center;
             font-size: 12px;
             color: #FF9C01;
-            align-items: center;
 
             .respond-icon {
               margin-top: -2px;
@@ -1547,7 +1547,6 @@ onBeforeUnmount(() => {
   background: #f9edec;
 
   &:hover {
-
     td {
       background: #f9edec;
     }
@@ -1560,7 +1559,6 @@ onBeforeUnmount(() => {
 
     &:nth-child(5),
     &:last-child {
-
       .cell {
         color: #ff5656;
       }
@@ -1601,7 +1599,6 @@ onBeforeUnmount(() => {
   line-height: 26px;
 
   .sample {
-
     .mode {
       color: #63656e;
     }
@@ -1629,10 +1626,9 @@ onBeforeUnmount(() => {
 }
 
 :deep(.access-log-table) {
-
   .head-text {
-    font-weight: 700!important;
-    color: #63656e!important;
+    font-weight: 700 !important;
+    color: #63656e !important;
   }
 }
 

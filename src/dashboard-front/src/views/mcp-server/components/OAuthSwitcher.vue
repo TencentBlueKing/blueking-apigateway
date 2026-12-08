@@ -78,8 +78,8 @@ const handleOAuthChange = (value: boolean) => {
 
 <style lang="scss" scoped>
 .oauth-switch-wrapper {
-  border: 1px solid #dcdee5;
   padding: 18px 24px;
   margin-bottom: 24px;
+  border: 1px solid #dcdee5;
 }
 </style>

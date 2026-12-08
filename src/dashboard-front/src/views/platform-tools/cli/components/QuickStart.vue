@@ -253,18 +253,19 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
         top: 32px;
         bottom: 8px;
         left: 12px;
-        border-left: 1px solid #dcdee5;
         content: '';
+        border-left: 1px solid #dcdee5;
       }
 
       .step-header {
         display: flex;
+        gap: 8px;
         align-items: center;
         height: 24px;
-        gap: 8px;
 
         .step-number {
           display: inline-flex;
+          flex-shrink: 0;
           align-items: center;
           justify-content: center;
           width: 24px;
@@ -275,7 +276,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
           color: #1768ef;
           background: #e1ecff;
           border-radius: 50%;
-          flex-shrink: 0;
         }
 
         .step-title {
@@ -310,8 +310,8 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
 
           .install-column-header {
             display: flex;
-            align-items: center;
             gap: 8px;
+            align-items: center;
             height: 20px;
             margin-bottom: 16px;
 
@@ -335,7 +335,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
       }
 
       .auth-tabs {
-
         :deep(.bk-tab-header) {
           padding: 0 24px;
         }

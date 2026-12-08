@@ -871,7 +871,6 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .skill-form {
-
   :deep(.bk-upload-list),
   :deep(.bk-upload__list) {
     display: none !important;
@@ -880,7 +879,6 @@ defineExpose({ show });
   // bkui-vue 的标签输入框边框画在 trigger 上，表单的错误态规则没有覆盖
 
   :deep(.bk-form-item.is-error) {
-
     .bk-tag-input-trigger,
     .bk-tag-input-trigger.active {
       border-color: #ea3636;
@@ -894,7 +892,6 @@ defineExpose({ show });
 }
 
 .skill-upload {
-
   :deep(.bk-upload-trigger--draggable) {
     width: 100%;
     height: 104px;
@@ -917,8 +914,8 @@ defineExpose({ show });
 
   &-text {
     display: flex;
-    align-items: center;
     gap: 4px;
+    align-items: center;
     color: #63656e;
   }
 
@@ -974,14 +971,14 @@ defineExpose({ show });
 
 .skill-file-card {
   display: flex;
+  gap: 8px;
+  align-items: center;
   min-height: 62px;
   padding: 10px 16px;
   margin-top: 12px;
   background: #fff;
   border: 1px solid #dcdee5;
   border-radius: 3px;
-  align-items: center;
-  gap: 8px;
 
   &-main {
     display: flex;
@@ -1026,8 +1023,8 @@ defineExpose({ show });
 
 .skill-drawer-footer {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   padding-left: 24px;
 
   :deep(.bk-button) {

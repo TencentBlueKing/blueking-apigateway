@@ -115,7 +115,6 @@ defineExpose({ queryStatement: queryStatement.value });
   }
 
   .query-statement-input {
-
     .query-statement-button {
       height: auto;
       border: none;
@@ -125,8 +124,6 @@ defineExpose({ queryStatement: queryStatement.value });
 }
 
 .flow-log-search-usage-content {
-  padding: 8px 4px -2px;
-
   .sample {
     padding-bottom: 12px;
     margin-bottom: 8px;
@@ -138,7 +135,7 @@ defineExpose({ queryStatement: queryStatement.value });
 
     .mode {
       margin-bottom: 4px;
-      font-family: MicrosoftYaHei-Bold;
+      font-family: MicrosoftYaHei-Bold, sans-serif;
       font-size: 12px;
       font-weight: bold;
       color: #63656e;

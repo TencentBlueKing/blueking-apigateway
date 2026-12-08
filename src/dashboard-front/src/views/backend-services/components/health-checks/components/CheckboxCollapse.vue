@@ -98,12 +98,12 @@ const handleTitleClicked = () => {
 
   .header {
     display: flex;
+    align-items: center;
     height: 40px;
     padding-left: 8px;
     background: #FAFBFD;
     border: 1px solid #DCDEE5;
     border-radius: 2px;
-    align-items: center;
 
     .prefix {
       display: flex;
@@ -119,16 +119,16 @@ const handleTitleClicked = () => {
       cursor: pointer;
 
       .name {
+        flex-shrink: 0;
         margin-right: 12px;
         font-size: 14px;
         font-weight: 700;
         line-height: 20px;
         color: #4D4F56;
-        flex-shrink: 0;
       }
 
       .desc {
-         width: calc(100% - 68px);
+        width: calc(100% - 68px);
         font-size: 12px;
         line-height: 20px;
         color: #4D4F56;

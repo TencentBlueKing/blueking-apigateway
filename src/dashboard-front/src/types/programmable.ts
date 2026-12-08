@@ -39,7 +39,7 @@ interface IInstanceStep {
 }
 
 // 源信息接口
-interface SourceInfo {
+interface ISourceInfo {
   source_type: string // 源类型
   type: string // 类型
   trunk_url: string // 主干URL
@@ -55,7 +55,7 @@ interface SourceInfo {
 }
 
 // 服务信息接口
-interface ServiceInfo {
+interface IServiceInfo {
   name: string // 服务名称
   display_name: string // 显示名称
   is_provisioned: boolean // 是否已配置
@@ -64,7 +64,7 @@ interface ServiceInfo {
 }
 
 // 帮助文档接口
-interface HelpDoc {
+interface IHelpDoc {
   title: string // 标题
   location: string // 位置
   short_description: string // 简短描述
@@ -75,14 +75,14 @@ interface HelpDoc {
 }
 
 // 准备阶段显示块接口
-interface DisplayBlocksPreparation {
-  source_info: SourceInfo // 源信息
-  services_info: ServiceInfo[] // 服务信息数组
-  prepare_help_docs: HelpDoc[] // 准备帮助文档数组
+interface IDisplayBlocksPreparation {
+  source_info: ISourceInfo // 源信息
+  services_info: IServiceInfo[] // 服务信息数组
+  prepare_help_docs: IHelpDoc[] // 准备帮助文档数组
 }
 
 // 运行时信息接口
-interface RuntimeInfo {
+interface IRuntimeInfo {
   image: string // 镜像
   slugbuilder: null | string // 构建器
   slugrunner: null | string // 运行器
@@ -96,21 +96,21 @@ interface RuntimeInfo {
 }
 
 // 构建阶段显示块接口
-interface DisplayBlocksBuild {
-  runtime_info: RuntimeInfo // 运行时信息
-  build_help_docs: HelpDoc[] // 构建帮助文档数组
+interface IDisplayBlocksBuild {
+  runtime_info: IRuntimeInfo // 运行时信息
+  build_help_docs: IHelpDoc[] // 构建帮助文档数组
 }
 
 // 访问信息接口
-interface AccessInfo {
+interface IAccessInfo {
   address: string // 地址
   type: string // 类型
 }
 
 // 发布阶段显示块接口
-interface DisplayBlocksRelease {
-  access_info: AccessInfo // 访问信息
-  release_help_docs: HelpDoc[] // 发布帮助文档数组
+interface IDisplayBlocksRelease {
+  access_info: IAccessInfo // 访问信息
+  release_help_docs: IHelpDoc[] // 发布帮助文档数组
 }
 
 // 事件接口
@@ -125,7 +125,7 @@ export interface IEventsFramework {
   display_name: string // 显示名称
   type: string // 类型
   steps: IFrameworkStep[] // 步骤数组
-  display_blocks: DisplayBlocksPreparation | DisplayBlocksBuild | DisplayBlocksRelease // 显示块
+  display_blocks: IDisplayBlocksPreparation | IDisplayBlocksBuild | IDisplayBlocksRelease // 显示块
 }
 
 // PaaS事件实例接口
@@ -133,7 +133,7 @@ export interface IPaasEventInstance {
   display_name: string // 显示名称
   type: string // 类型
   steps: IInstanceStep[] // 步骤数组
-  display_blocks: DisplayBlocksPreparation | DisplayBlocksBuild | DisplayBlocksRelease | null // 显示块
+  display_blocks: IDisplayBlocksPreparation | IDisplayBlocksBuild | IDisplayBlocksRelease | null // 显示块
   uuid: string // 唯一标识符
   status: null | string // 状态
   start_time: null | string // 开始时间

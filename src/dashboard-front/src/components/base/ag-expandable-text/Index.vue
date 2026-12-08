@@ -178,27 +178,27 @@ defineExpose({ updateCheckOverflow });
   --single-line-height: calc(var(--font-size) * var(--line-height));
 
   .description-content {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: v-bind(maxLines);
-    line-height: var(--line-height);
-    font-size: var(--font-size);
-    overflow: hidden;
-    transition: all 0.2s ease;
-    max-height: fit-content;
     box-sizing: border-box;
+    display: -webkit-box;
+    max-height: fit-content;
+    overflow: hidden;
+    -webkit-line-clamp: v-bind(maxLines);
+    font-size: var(--font-size);
+    line-height: var(--line-height);
+    transition: all 0.2s ease;
+    -webkit-box-orient: vertical;
 
     // 收起状态 + 设置了dynamicMaxHeight：限制最大高度（优先级高于行数）
     &.has-max-height {
-      -webkit-line-clamp: unset !important;
       max-height: var(--dynamic-max-height);
+      -webkit-line-clamp: unset !important;
     }
 
     // 展开状态：完全移除所有限制，高度自适应
     &.expanded {
-      -webkit-line-clamp: unset !important;
       max-height: unset !important;
       overflow: visible !important;
+      -webkit-line-clamp: unset !important;
     }
   }
 

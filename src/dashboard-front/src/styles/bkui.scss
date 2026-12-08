@@ -19,27 +19,23 @@
 // 处理升级组件库后兼容bkui组件样式
 
 .ag-infobox-custom-icon {
-
   .bk-infobox-title {
     margin-top: 0;
   }
 
   .info-box-icon {
     display: flex;
-    margin-bottom: 24px;
     justify-content: center;
+    margin-bottom: 24px;
   }
 }
 
 .bk-table {
-
   .bk-table-body {
-
     &.is-bk-scrollbar {
       overflow-y: auto !important;
 
-      /* 兼容table滚动条异常 */
-
+      // 兼容table滚动条异常
       .bk__rail-x,
       .bk__rail-y {
         top: unset !important;
@@ -56,14 +52,12 @@
   }
 
   .bk-exception-part {
-
     .bk-exception-img {
       width: 100%;
     }
   }
 
   &.bordered-outer {
-
     .bk-table-body-wrapper {
       border: none !important;
     }
@@ -79,11 +73,8 @@
 }
 
 .bk-sideslider {
-
   .bk-modal-footer {
-
     &.is-fixed {
-
       .bk-sideslider-footer {
         height: 54px !important;
         background-color: #fff !important;
@@ -99,14 +90,12 @@
 }
 
 .t-checkbox {
-
   &.t-checkbox__input {
     border: 1px solid #dcdee5;
   }
 
   &.t-is-indeterminate,
   &.t-is-checked:not(.t-is-disabled) {
-
     .t-checkbox__input {
       background-color: #3a84ff !important;
       border-color: #3a84ff !important;
@@ -114,9 +103,7 @@
   }
 }
 
-
 .t-radio {
-
   .t-radio__input {
     border: 1px solid #dcdee5;
 
@@ -131,7 +118,6 @@
 }
 
 .t-table__filter-icon {
-
   &:hover,
   &.t-is-focus {
     color: #3a84ff !important;
@@ -139,7 +125,6 @@
 }
 
 .t-table__filter--bottom-buttons {
-
   .t-button--theme-primary {
     background-color: #3a84ff !important;
     border-color: #3a84ff !important;
@@ -151,14 +136,12 @@
 }
 
 .bk-picker-confirm-action {
-
   a:first-child {
     display: none;
   }
 }
 
-.bk-popover.bk-pop2-content[data-theme^=light] {
-
+.bk-popover.bk-pop2-content[data-theme^="light"] {
   .bk-dropdown-menu {
     border: none;
   }

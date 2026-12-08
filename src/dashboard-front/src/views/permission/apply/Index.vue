@@ -703,12 +703,12 @@ const handleClearSelection = () => {
 
 .perm-approval-header {
   display: flex;
-  min-height: 32px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  min-height: 32px;
+  margin-bottom: 16px;
 
   .batch-approval {
     flex-shrink: 0;
@@ -717,20 +717,20 @@ const handleClearSelection = () => {
 
   .perm-approval-form {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex: 1;
     flex-wrap: wrap;
     gap: 16px;
-    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
 
     :deep(.bk-form-item) {
       display: flex;
-      max-width: fit-content;
-      min-width: 0;
-      margin: 0;
-      align-items: center;
       flex: 1;
+      align-items: center;
+      min-width: 0;
+      max-width: fit-content;
+      margin: 0;
 
       .bk-form-label {
         width: auto;
@@ -753,7 +753,6 @@ const handleClearSelection = () => {
 }
 
 :deep(.t-table__header) {
-
   .t-table__ellipsis {
     font-weight: 700 !important;
     color: #63656e !important;
@@ -761,7 +760,6 @@ const handleClearSelection = () => {
 }
 
 :deep(.t-table__expanded-row) {
-
   .t-table__row-full-element {
     padding: 0;
   }

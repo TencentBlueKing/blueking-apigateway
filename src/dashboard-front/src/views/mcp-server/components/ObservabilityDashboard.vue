@@ -158,7 +158,6 @@ onUnmounted(() => {
         &:last-child {
           display: none;
         }
-
       }
     }
   }

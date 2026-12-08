@@ -134,8 +134,8 @@ const routerViewWrapperClass = computed(() => [
       .default-header-view {
         height: calc(100vh - 104px);
         overflow: auto;
-        background-color: #f5f7fa;
         scrollbar-gutter: stable;
+        background-color: #f5f7fa;
 
         &.show-notice {
           height: calc(100vh - 144px);

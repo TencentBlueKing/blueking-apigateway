@@ -31,7 +31,7 @@ import { useEnv } from '@/stores/useEnv';
 const cacheHandler = new Cache();
 
 export type Method = 'get' | 'delete' | 'post' | 'put' | 'download' | 'patch';
-export interface Config {
+export interface IRequestConfig {
   url: string
   method: Method
   params?: object
@@ -46,7 +46,7 @@ export interface Config {
 
 interface IInternalAxiosConfig extends AxiosRequestConfig {
   headers: Record<string, string>
-  payload?: Config['payload']
+  payload?: IRequestConfig['payload']
 }
 
 /* @ts-expect-error */
@@ -76,9 +76,9 @@ export default class Request {
   static bodyDataMethods = ['post', 'put', 'delete', 'patch'];
 
   cache: Cache;
-  config: Config;
+  config: IRequestConfig;
 
-  constructor(config = {} as Config) {
+  constructor(config = {} as IRequestConfig) {
     this.cache = cacheHandler;
     this.config = config;
   }

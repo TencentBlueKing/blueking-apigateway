@@ -78,8 +78,8 @@ const chatContent = computed(() => `${t('网关API文档')}:${location.href}`);
 <style lang="scss" scoped>
 .maintainer-action {
   display: flex;
-  align-items: center;
   flex-shrink: 0;
+  align-items: center;
 }
 
 .link-item {

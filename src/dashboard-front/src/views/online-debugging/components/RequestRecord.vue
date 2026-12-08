@@ -500,9 +500,9 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .history-container {
+  box-sizing: border-box;
   height: calc(100vh - 52px);
   padding: 20px 24px;
-  box-sizing: border-box;
 
   .history-search {
     display: flex;
@@ -521,11 +521,9 @@ defineExpose({ show });
 }
 
 .sutra-scrollbar {
-
   :deep(.bk-modal-content) {
     scrollbar-gutter: auto;
   }
-
 }
 
 .details-tab {
@@ -552,20 +550,19 @@ defineExpose({ show });
       padding: 8px 24px;
       font-family: PingFangSC-Regular, sans-serif;
       font-size: 12px;
-      font-weight: regular;
+      font-weight: normal;
       color: #313238;
       cursor: pointer;
 
       &:not(:nth-last-child(1)) {
-
         &::after {
           position: absolute;
           top: 50%;
           right: 0;
           width: 1px;
           height: 10px;
-          background: #DCDEE5;
           content: ' ';
+          background: #DCDEE5;
           transform: translateY(-50%);
         }
       }
@@ -581,8 +578,8 @@ defineExpose({ show });
           left: 50%;
           width: 96px;
           height: 2px;
-          background: #313238;
           content: ' ';
+          background: #313238;
           transform: translateX(-50%);
         }
       }
@@ -590,13 +587,12 @@ defineExpose({ show });
   }
 
   .tab-content {
-
     .code,
     .request-body,
     .response-body {
       width: 100%;
-      max-height: 400px;
       min-height: 100px;
+      max-height: 400px;
       transition: all, .1s;
     }
 
@@ -656,16 +652,15 @@ defineExpose({ show });
 
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 Monaco Editor 与请求记录表格全局样式 -->
 <style lang="scss">
-/* .td-highlight-bg {
-  background: #f5f7fa !important;
-} */
+// .td-highlight-bg {
+//   background: #f5f7fa !important;
+// }
 
 .request-header-table.bk-table .bk-table-body table tbody tr td {
   background: none !important;
 }
 
 .content-item {
-
   .monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input {
     background-color: #f5f7fa !important;
   }

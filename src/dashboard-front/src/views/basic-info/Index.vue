@@ -1298,12 +1298,12 @@ onUnmounted(() => {
     &-left {
       position: relative;
       display: flex;
+      align-items: center;
+      justify-content: center;
       width: 80px;
       height: 80px;
       background: #f0f5ff;
       border-radius: 8px;
-      align-items: center;
-      justify-content: center;
 
       .name {
         font-size: 40px;
@@ -1323,9 +1323,9 @@ onUnmounted(() => {
     &-right {
       display: flex;
       flex: 1;
+      align-items: center;
       min-width: 0;
       padding: 0 16px;
-      align-items: center;
 
       .header-info-main {
         flex: 1;
@@ -1397,9 +1397,9 @@ onUnmounted(() => {
 
       .header-info-button {
         display: flex;
-        margin-left: 16px;
-        align-items: center;
         flex: none;
+        align-items: center;
+        margin-left: 16px;
 
         .operate-btn {
           min-width: 88px;
@@ -1412,7 +1412,6 @@ onUnmounted(() => {
         }
 
         .deactivate-btn {
-
           &:hover {
             color: #fff;
             background-color: #ff5656;
@@ -1451,11 +1450,11 @@ onUnmounted(() => {
 
     .pannel-title {
       display: flex;
+      align-items: center;
       margin-left: 4px;
       font-size: 14px;
       font-weight: 700;
       color: #313238;
-      align-items: center;
 
       .area-edit {
         margin-left: 14px;
@@ -1499,11 +1498,11 @@ onUnmounted(() => {
 
         .value {
           display: flex;
-          margin-left: 8px;
-          color: #313238;
-          vertical-align: middle;
-          align-items: center;
           flex: 1;
+          align-items: center;
+          margin-left: 8px;
+          vertical-align: middle;
+          color: #313238;
 
           &.contact {
             display: block;
@@ -1543,7 +1542,6 @@ onUnmounted(() => {
             }
 
             &.icon-ag-lock-fill1 {
-
               &:hover {
                 color: #979BA5;
                 cursor: default;
@@ -1562,13 +1560,13 @@ onUnmounted(() => {
           }
 
           &.public-key-content {
+            flex: none;
             width: 100%;
             height: 40px;
             margin-left: 0;
             line-height: 40px;
             color: #63656E;
             background-color: #F5F7FA;
-            flex: none;
 
             .value-icon-lock {
               width: 40px;
@@ -1579,10 +1577,10 @@ onUnmounted(() => {
 
             .value-public-key {
               display: flex;
+              justify-content: space-between;
               width: calc(100% - 40px);
               padding-right: 12px;
               padding-left: 32px;
-              justify-content: space-between;
             }
           }
         }
@@ -1663,7 +1661,6 @@ onUnmounted(() => {
 }
 
 .form-item-name {
-
   :deep(.bk-form-error) {
     position: relative;
   }

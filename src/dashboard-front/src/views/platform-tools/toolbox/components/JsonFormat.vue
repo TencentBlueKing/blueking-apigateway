@@ -143,14 +143,12 @@ const highlightJson = (value: string) => {
 </script>
 
 <style lang="scss" scoped>
-
 .jwt-decoder-wrapper {
-  height: 100%;
   display: flex;
   gap: 16px;
+  height: 100%;
 
   .encoded-section-wrapper, .decode-section-wrapper {
-
     .encode-section-header,
     .decode-section-header {
       margin-bottom: 12px;
@@ -158,15 +156,15 @@ const highlightJson = (value: string) => {
 
     .section-header {
       .header-title {
-        font-weight: 700;
         font-size: 14px;
+        font-weight: 700;
         color: #313238;
       }
 
       .header-subtitle {
         font-size: 12px;
-        color: #979ba5;
         line-height: 20px;
+        color: #979ba5;
       }
     }
 
@@ -175,28 +173,29 @@ const highlightJson = (value: string) => {
       margin-bottom: 16px;
 
       .encoded-input-comp {
-        height: 100%;
         position: relative;
+        height: 100%;
+
         :deep(textarea) {
           height: 100%;
           padding: 10px 16px;
         }
+
         :deep(.show-clear-only-hover.bk-textarea--clear-icon) {
-          display: block !important;
           position: absolute;
-          right: -2px;
           top: 8px;
+          right: -2px;
+          display: block !important;
         }
       }
     }
-
   }
 
   .encoded-section-wrapper {
-    width: 500px;
-    height: 100%;
     display: flex;
     flex-direction: column;
+    width: 500px;
+    height: 100%;
     padding-bottom: 26px;
 
     .section-footer {
@@ -206,8 +205,8 @@ const highlightJson = (value: string) => {
   }
 
   .decode-section-wrapper {
-    flex-grow: 1;
     display: flex;
+    flex-grow: 1;
     flex-direction: column;
     padding-bottom: 58px;
     overflow-y: auto;
@@ -215,10 +214,11 @@ const highlightJson = (value: string) => {
     .decode-section-header {
       position: sticky;
       top: 0;
-      background-color: #ffffff;
+      background-color: #fff;
 
       .copy-btn {
         font-size: 12px;
+
         span {
           margin-left: 2px;
         }
@@ -227,8 +227,9 @@ const highlightJson = (value: string) => {
 
     .decode-result {
       height: 100%;
-      background: #FAFBFD;
       padding: 12px 28px;
+      background: #FAFBFD;
+
       pre {
         white-space: pre-wrap;
       }
@@ -241,7 +242,6 @@ const highlightJson = (value: string) => {
 }
 
 .show-notice-wrapper {
-
   .encoded-section-wrapper {
     padding-bottom: 66px;
   }

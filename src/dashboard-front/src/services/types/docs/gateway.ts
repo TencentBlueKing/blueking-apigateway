@@ -1,4 +1,4 @@
-import type { DocMaintainers } from '@/types/gateway';
+import type { IDocMaintainers } from '@/types/gateway';
 
 // GET /docs/gateways/
 export interface IDocsGatewaysListQuery {
@@ -62,7 +62,7 @@ export interface IDocsGatewaysListResponse {
   tenant_mode: string | null
   tenant_id: string | null
   maintainers: string[]
-  doc_maintainers: DocMaintainers
+  doc_maintainers: IDocMaintainers
   is_official: boolean
   is_plugin_gateway: boolean
   is_deprecated: boolean

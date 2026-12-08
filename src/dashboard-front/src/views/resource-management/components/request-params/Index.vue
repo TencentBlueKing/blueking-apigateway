@@ -539,7 +539,6 @@ defineExpose({
 }
 
 .request-params-tabs {
-
   :deep(.bk-tab-content) {
     padding: 16px 0 0;
   }
@@ -567,20 +566,19 @@ defineExpose({
 
   &__count {
     display: inline-flex;
-    height: 20px;
+    align-items: center;
+    justify-content: center;
     min-width: 20px;
+    height: 20px;
     padding: 0 6px;
     font-size: 11px;
     color: #63656E;
     background: #F0F1F5;
     border-radius: 10px;
-    align-items: center;
-    justify-content: center;
   }
 }
 
 .body-editor {
-
   &__toolbar {
     display: flex;
     align-items: center;
@@ -599,7 +597,6 @@ defineExpose({
     align-items: center;
     font-size: 12px;
     color: #63656E;
-
   }
 
   &__media-type-value {

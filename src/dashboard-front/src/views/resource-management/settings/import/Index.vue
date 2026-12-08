@@ -422,9 +422,9 @@ onBeforeRouteLeave((to, from, next) => {
   .page-actions-wrap {
     z-index: 100;
     display: flex;
+    align-items: center;
     height: 52px;
     background: #FFF;
-    align-items: center;
   }
 
   .steps-indicator-wrap {
@@ -448,14 +448,13 @@ onBeforeRouteLeave((to, from, next) => {
 
     .page-actions {
       display: flex;
-      align-items: center;
       gap: 8px;
+      align-items: center;
     }
   }
 }
 
 .custom-main-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -465,7 +464,6 @@ onBeforeRouteLeave((to, from, next) => {
   }
 
   .dialog-content {
-
     .publish-icon {
       margin-bottom: 18px;
       font-size: 42px;
@@ -481,7 +479,6 @@ onBeforeRouteLeave((to, from, next) => {
     }
 
     .dialog-main {
-
       .import-tips {
         padding: 12px 16px;
         margin-bottom: 25px;

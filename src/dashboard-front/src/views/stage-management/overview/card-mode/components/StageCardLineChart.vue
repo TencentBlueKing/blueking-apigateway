@@ -199,13 +199,12 @@ onUnmounted(() => {
     left: 0;
     height: 36%;
     pointer-events: none;
+    content: '';
     background: linear-gradient(180deg, rgb(220 222 229 / 45%) 0%, rgb(220 222 229 / 0%) 100%);
     border-top: 1px solid #dcdee5;
-    content: '';
   }
 
   &.is-zero {
-
     &::before {
       background: linear-gradient(180deg, rgb(75 199 173 / 32%) 0%, rgb(75 199 173 / 0%) 100%);
       border-top: 1px solid #6fd2bd;

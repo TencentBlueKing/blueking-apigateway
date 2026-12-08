@@ -66,8 +66,8 @@ const { loading = false, list = [] } = defineProps<IProps>();
   border-radius: 0 0 2px 2px;
 
   .bk-tab-header {
-    padding-left: 0;
     padding-right: 0;
+    padding-left: 0;
   }
 
   .ag-mcp-agent-guide {

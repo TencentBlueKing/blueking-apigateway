@@ -303,20 +303,20 @@ defineExpose({ showSideslider });
 }
 
 .log-details-main {
+  box-sizing: border-box;
   display: flex;
+  align-items: stretch;
   height: calc(100vh - 52px);
   padding: 24px 8px 24px 24px;
-  box-sizing: border-box;
-  align-items: stretch;
 
   .main-process {
+    box-sizing: border-box;
     width: 270px;
     height: 100%;
     padding: 16px;
     margin-right: 24px;
     overflow-y: auto;
     background-color: #f5f7fa;
-    box-sizing: border-box;
 
     :deep(.bk-timeline .bk-timeline-dot) {
       padding-bottom: 16px !important;
@@ -328,8 +328,8 @@ defineExpose({ showSideslider });
 
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
 
       .bk-timeline-title {
         padding-bottom: 0;
@@ -341,7 +341,7 @@ defineExpose({ showSideslider });
       border-left: 1px dashed #d8d8d8;
 
       &.bk-timeline-large {
-        margin-top: 0px;
+        margin-top: 0;
 
         &::before {
           top: -10px;

@@ -62,12 +62,10 @@ src/dashboard-front/
 
 ### 路径别名
 
-| 别名 | 实际路径 |
-| --- | --- |
-| `@` | `./src` |
-| `bkui-lib` | `bkui-vue/lib` |
-
-在 `vite.config.ts` 和 `tsconfig.app.json` 中同步配置。
+| 别名 | 实际路径 | 配置位置 |
+| --- | --- | --- |
+| `@` | `./src` | `vite.config.ts`、`tsconfig.app.json`（同步维护） |
+| `bkui-lib` | `bkui-vue/lib` | `vite.config.ts`、`vitest.config.ts`（运行时别名） |
 
 ### 自动导入
 

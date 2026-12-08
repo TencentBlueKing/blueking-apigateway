@@ -546,11 +546,10 @@ defineExpose({ reload: init });
 </script>
 
 <style lang="scss" scoped>
-
 .exception-empty {
   display: flex;
-  height: 420px;
   align-items: center;
+  height: 420px;
 
   :deep(.bk-exception-description) {
     margin-top: 0;
@@ -579,7 +578,6 @@ defineExpose({ reload: init });
 }
 
 .resource-info-filter-wrapper {
-
   .t-table__filter-pop-wrapper {
     max-height: 300px !important;
   }

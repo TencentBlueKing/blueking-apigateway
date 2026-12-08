@@ -18,11 +18,11 @@
 
 import type { CancelTokenSource } from 'axios';
 
-import Request, { type Config, type Method } from './lib/request';
+import Request, { type IRequestConfig, type Method } from './lib/request';
 
 export { withExtraQuery } from './lib/utils';
 
-export type IRequestPayload = Config['payload'];
+export type IRequestPayload = IRequestConfig['payload'];
 
 // type IRequestConfig = Pick<Config, 'params' | 'payload'>
 

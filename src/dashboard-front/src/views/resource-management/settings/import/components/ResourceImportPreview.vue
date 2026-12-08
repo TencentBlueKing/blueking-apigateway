@@ -392,14 +392,14 @@ const clearFilterInput = (action: ActionType) => {
 
   .res-counter-banner {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     height: 40px;
     padding: 0 24px 0 12px;
     margin-bottom: 16px;
     background: #FFF;
     border-radius: 2px;
     box-shadow: 0 2px 4px 0 #1919290d;
-    justify-content: space-between;
-    align-items: center;
   }
 
   .res-content-wrap {
@@ -427,7 +427,6 @@ const clearFilterInput = (action: ActionType) => {
       }
 
       // 折叠让 .panel-header 粘滞固定到顶部
-
       > .bk-collapse-item > :first-child {
         position: sticky;
         top: 0;
@@ -436,7 +435,6 @@ const clearFilterInput = (action: ActionType) => {
       }
 
       // 吸顶标题会遮住表格原有上边框，在标题下沿补画同一条线。
-
       > .unchanged-resources-panel.bk-collapse-item-active > :first-child::after {
         position: absolute;
         right: 24px;
@@ -444,22 +442,23 @@ const clearFilterInput = (action: ActionType) => {
         left: 24px;
         height: 1px;
         pointer-events: none;
-        background-color: #dcdee5;
         content: '';
+        background-color: #dcdee5;
       }
     }
 
     :deep(.bk-collapse-content) {
-      // 将表格固定列和表头的层级限制在内容区内，避免遮挡分区吸顶标题。
-      isolation: isolate;
       padding-top: 0 !important;
       padding-bottom: 0 !important;
+
+      // 将表格固定列和表头的层级限制在内容区内，避免遮挡分区吸顶标题。
+      isolation: isolate;
     }
 
     .panel-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       padding: 19px 24px;
       cursor: pointer;
 
@@ -489,8 +488,8 @@ const clearFilterInput = (action: ActionType) => {
 }
 
 :deep(.bk-collapse-header .bk-collapse-title) {
-  flex-grow: 1;
   display: inline-flex;
+  flex-grow: 1;
   align-items: center;
 }
 

@@ -334,13 +334,11 @@ const handleConfirm = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .dialog-header-content {
-
   .warning-icon {
     display: flex;
-    margin-bottom: 24px;
     justify-content: center;
+    margin-bottom: 24px;
   }
 }
 

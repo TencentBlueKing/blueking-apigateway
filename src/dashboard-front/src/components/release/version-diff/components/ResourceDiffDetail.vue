@@ -572,7 +572,6 @@ const hasMockHeaders = computed(() =>
 }
 
 .ag-diff {
-
   .ag-value {
     color: #fe9c00 !important;
   }
@@ -639,14 +638,14 @@ const hasMockHeaders = computed(() =>
     display: inline-block;
     width: 100px;
     line-height: 28px;
+    vertical-align: middle;
     color: #63656e;
     text-align: right;
-    vertical-align: middle;
   }
 
   .value {
-    color: #313238;
     flex: 1;
+    color: #313238;
   }
 }
 
@@ -702,7 +701,6 @@ const hasMockHeaders = computed(() =>
 }
 
 .bk-host-table {
-
   tr {
     background: #fff !important;
   }
@@ -741,7 +739,6 @@ const hasMockHeaders = computed(() =>
 }
 
 .ag-kv-box {
-
   &.box-diff {
     padding-top: 10px;
     padding-bottom: 10px;
@@ -774,7 +771,6 @@ const hasMockHeaders = computed(() =>
   }
 
   &.show-diff {
-
     .title {
       display: none;
 
@@ -794,7 +790,6 @@ const hasMockHeaders = computed(() =>
     }
 
     .box-diff {
-
       .bk-grid-row {
         display: block;
       }
@@ -817,7 +812,6 @@ const hasMockHeaders = computed(() =>
 }
 
 .source-version {
-
   .detail-wrapper.wrapper-diff {
     background: #f0f1f5;
   }
@@ -846,7 +840,6 @@ const hasMockHeaders = computed(() =>
 }
 
 .ag-kv-box {
-
   .bk-grid-row {
     margin-bottom: 12px;
   }

@@ -700,14 +700,13 @@ defineExpose({ validate });
 
 .option-row {
   display: grid;
-  margin-bottom: 8px;
   grid-template-columns: 1fr 1.6fr 28px;
   gap: 8px;
   align-items: center;
+  margin-bottom: 8px;
 }
 
 .options-editor {
-
   :deep(textarea) {
     min-height: 88px;
     font-family: Consolas, Monaco, monospace;
@@ -720,24 +719,24 @@ defineExpose({ validate });
 
 .test-row {
   display: flex;
-  margin-top: 8px;
-  align-items: center;
   gap: 12px;
+  align-items: center;
+  margin-top: 8px;
 }
 
 .test-tip {
   display: flex;
-  font-size: 12px;
-  align-items: center;
   gap: 4px;
+  align-items: center;
+  font-size: 12px;
 }
 
 // bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
 .test-result-alert :deep(.bk-alert-close) {
   display: flex;
+  align-items: center;
   height: 20px;
   padding-top: 0;
   margin-top: 0;
-  align-items: center;
 }
 </style>

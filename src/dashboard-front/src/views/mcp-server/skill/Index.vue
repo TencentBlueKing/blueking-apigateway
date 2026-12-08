@@ -83,7 +83,6 @@
 import { Message } from 'bkui-vue';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import { locale } from '@/locales';
-import type { ITableColumn } from '@/components/base/ag-table/types';
 import type { ISearchSelect } from '@/types/common';
 import type { IGatewaySkillListItem, ISkillTag, SkillStatus } from '@/services/types/skill';
 import type { IGatewaySkillListQuery } from '@/services/types/gateway/skill';
@@ -100,7 +99,7 @@ import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getRequestErrorMessage } from '@/utils/error';
 import { getSkillDisplayName } from '@/types/skill';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
 
@@ -501,7 +500,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .gateway-skill-page {
-
   .header {
     margin-bottom: 16px;
 

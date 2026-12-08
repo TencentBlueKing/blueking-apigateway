@@ -78,9 +78,9 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
 .config-display-table {
   width: 100%;
   font-size: 12px;
-  border: 1px solid #dcdee5;
-  border-collapse: collapse;
   table-layout: auto;
+  border-collapse: collapse;
+  border: 1px solid #dcdee5;
 
   tr {
     height: 40px;
@@ -99,10 +99,10 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
     }
 
     th, td {
-      padding: 0 16px;
-      border: 1px solid #dcdee5;
       box-sizing: border-box;
+      padding: 0 16px;
       overflow-wrap: anywhere;
+      border: 1px solid #dcdee5;
     }
 
     td {

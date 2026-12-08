@@ -3,10 +3,10 @@ name: dashboard-front ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**']
+    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**']
+    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
 
 jobs:
   build:
@@ -56,6 +56,14 @@ jobs:
     # eslint-plugin-oxlint 关闭了与 oxlint 重复的 ESLint 规则，这部分检查只由 oxlint 负责
     - name: Oxlint
       run: pnpm run lint:ci:oxlint
+      working-directory: src/dashboard-front
+
+    - name: Stylelint
+      run: pnpm run stylelint:ci
+      working-directory: src/dashboard-front
+
+    - name: I18n and conventions check
+      run: pnpm run check:i18n && pnpm run check:conventions
       working-directory: src/dashboard-front
 
     - name: Unit test

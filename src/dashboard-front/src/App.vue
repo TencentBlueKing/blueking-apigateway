@@ -380,8 +380,8 @@ const handleDeveloperCenterClick = () => {
 <style lang="scss" scoped>
 #app {
   width: 100%;
-  height: 100vh;
   min-width: 1280px;
+  height: 100vh;
   overflow: hidden;
   font-size: 14px;
   color: #63656e;
@@ -389,14 +389,12 @@ const handleDeveloperCenterClick = () => {
   background: #f5f7fb;
 
   .navigation-content {
-
     :deep(.bk-navigation-header) {
       z-index: 999;
       overflow: visible;
     }
 
     :deep(.bk-navigation-wrapper) {
-
       .container-content {
         // 最小宽度应为 1280px 减去左侧菜单栏展开时的宽度 260px，即为 1020px
         min-width: 1020px;
@@ -429,7 +427,7 @@ const handleDeveloperCenterClick = () => {
           list-style: none;
 
           &.item-active {
-            color: #ffffff !important;
+            color: #fff !important;
           }
 
           &:hover {
@@ -459,25 +457,23 @@ const handleDeveloperCenterClick = () => {
 
       .header-aside-wrap {
         display: flex;
-        align-items: center;
         gap: 14px;
+        align-items: center;
       }
     }
 
+    /* stylelint-disable-next-line selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
     &.ApiDocs-navigation-content {
-
       :deep(.bk-navigation-wrapper) {
-
         .container-content {
           overflow: hidden;
         }
       }
     }
 
+    /* stylelint-disable-next-line selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
     &.PlatformToolsToolbox-navigation-content {
-
       :deep(.bk-navigation-wrapper) {
-
         .container-content,
         .default-header-view {
           overflow: hidden;
@@ -488,11 +484,12 @@ const handleDeveloperCenterClick = () => {
 
   &.show-notice-wrapper {
 
+    /* stylelint-disable selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
     .Home-navigation-content,
     .McpMarketDetails-navigation-content {
+      /* stylelint-enable selector-class-pattern */
 
       :deep(.bk-navigation-wrapper) {
-
         .container-content {
           max-height: calc(100vh - 92px) !important;
         }

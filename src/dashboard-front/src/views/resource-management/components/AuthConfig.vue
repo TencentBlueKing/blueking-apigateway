@@ -147,7 +147,6 @@ defineExpose({ formData });
 
 <style lang="scss" scoped>
 .resource-auth-config {
-
   .public-config {
     display: flex;
     flex-direction: column;
@@ -197,10 +196,10 @@ defineExpose({ formData });
     min-width: 0;
     margin: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     line-height: 18px;
     color: #979ba5;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 }

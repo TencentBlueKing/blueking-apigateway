@@ -71,6 +71,7 @@ const resolvedLabelWidth = computed(() => {
   padding-right: 16px;
   color: #63656e;
   text-align: right;
+
   // 标签超出列宽时换行，而不是溢出后与取值重叠
   overflow-wrap: anywhere;
   white-space: normal;
@@ -79,12 +80,12 @@ const resolvedLabelWidth = computed(() => {
 .detail-field-value {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   min-width: 0;
   color: #313238;
   word-break: break-all;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
 
   :deep(.copy-icon),
   :deep(.action-icon) {

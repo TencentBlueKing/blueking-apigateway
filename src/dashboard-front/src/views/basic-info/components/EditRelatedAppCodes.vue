@@ -183,44 +183,42 @@ defineExpose({
     align-items: center;
 
     &:hover {
-
       .edit-action {
         display: block;
       }
     }
 
     .edit-content {
-      max-width: calc(100% - 25px);
-      min-width: 0;
-      overflow: hidden;
-      line-height: 32px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       flex: 0 0 auto;
+      min-width: 0;
+      max-width: calc(100% - 25px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 32px;
+      white-space: nowrap;
 
       .app-code-item {
         display: block;
         max-width: 832px;
         overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 12px;
         line-height: 32px;
-        text-overflow: ellipsis;
         white-space: nowrap;
       }
     }
   }
 
   .edit-mode-content {
-
     .edit-app-codes-wrap {
       display: flex;
       align-items: center;
 
       .edit-app-codes-actions {
         display: flex;
-        margin-left: 4px;
-        align-items: center;
         gap: 4px;
+        align-items: center;
+        margin-left: 4px;
       }
     }
   }

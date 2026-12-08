@@ -89,7 +89,7 @@
 import { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string | number
 }
@@ -101,20 +101,20 @@ interface IKeyRule {
 }
 
 interface IProps {
-  modelValue?: KeyValuePair[]
+  modelValue?: IKeyValuePair[]
   // 键名格式规则，不传时只允许字母、数字、下划线和连字符
   keyRule?: IKeyRule
 }
 
 const { modelValue = [], keyRule = undefined } = defineProps<IProps>();
 
-const emit = defineEmits<{ 'update:modelValue': [KeyValuePair[]] }>();
+const emit = defineEmits<{ 'update:modelValue': [IKeyValuePair[]] }>();
 
 const { t } = useI18n();
 
 const formRefs = useTemplateRef<InstanceType<typeof Form>[]>('forms');
 
-const internalValue = ref<KeyValuePair[]>([]);
+const internalValue = ref<IKeyValuePair[]>([]);
 
 watch(
   () => modelValue,
@@ -219,8 +219,8 @@ defineExpose({
 
 .pair-row {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
   margin-bottom: 24px;
 }
 

@@ -173,7 +173,6 @@
 
   pre {
     position: relative;
-    padding: 10px;
     overflow: auto;
     font-size: 14px;
     line-height: 24px;
@@ -184,9 +183,6 @@
     border-radius: 2px;
 
     code {
-      /* font-family: "Lucida Console", "Courier New", Monaco, monospace; */
-      // color: #dcdcdc;
-      /* color: #1f2328; */
       text-wrap: wrap;
     }
 
@@ -281,8 +277,7 @@
    position: relative;
 }
 
-/* markdown 样式 */
-
+// markdown 样式
 .v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper .content-input-wrapper,
 .auto-textarea-wrapper .auto-textarea-input {
   color: #fff !important;

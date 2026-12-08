@@ -355,21 +355,21 @@ onUnmounted(() => {
 
 .toolbar-left {
   display: flex;
-  align-items: center;
   gap: 16px;
+  align-items: center;
   min-width: 0;
 }
 
 .role-tabs {
+  box-sizing: border-box;
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
   height: 32px;
   padding: 4px;
   color: #63656e;
   background: #f0f1f5;
   border-radius: 2px;
-  box-sizing: border-box;
-  align-items: center;
-  flex-shrink: 0;
 
   .role-tab {
     padding: 0 10px;

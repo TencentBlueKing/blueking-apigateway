@@ -48,7 +48,6 @@ const { t } = useI18n();
 
 <style scoped lang="scss">
 .sdk-instruction-slider {
-
   .content-wrap {
     padding: 24px 24px 0;
   }

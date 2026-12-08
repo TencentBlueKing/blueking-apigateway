@@ -627,7 +627,6 @@ defineExpose({ getList });
 
 <style lang="scss" scoped>
 :deep(.no-perm-row) {
-
   .bk-tag {
     color: #c4c6cc;
     background-color: #f5f7fa;
@@ -641,7 +640,6 @@ defineExpose({ getList });
 }
 
 :deep(.stage_name) {
-
   .bk-tag {
     color: #1768ef;
     background-color: #e1ecff;

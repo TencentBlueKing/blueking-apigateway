@@ -75,6 +75,7 @@ const handleBack = () => {
 
 <style lang="scss" scoped>
 .content-header {
+  box-sizing: border-box;
   display: flex;
   flex-basis: 52px;
   align-items: center;
@@ -86,7 +87,6 @@ const handleBack = () => {
   background-color: #fff;
   border-bottom: 1px solid #dcdee5;
   box-shadow: 0 3px 4px 0 #0000000a;
-  box-sizing: border-box;
 
   :deep(.icon-ag-return-small) {
     margin-right: 4px;

@@ -553,8 +553,8 @@ $code-color: #63656e;
 
   .left-aside-wrap {
     width: auto;
-    height: 100%;
     min-width: 230px;
+    height: 100%;
     background-color: #fff;
     border-radius: 2px;
 
@@ -563,12 +563,12 @@ $code-color: #63656e;
 
       .title {
         display: flex;
+        align-items: center;
         margin-bottom: 12px;
         font-size: 14px;
         font-weight: 700;
         line-height: 22px;
         color: #4d4f56;
-        align-items: center;
       }
     }
 
@@ -607,9 +607,9 @@ $code-color: #63656e;
 
         .tool-group-collapse-header {
           display: flex;
+          align-items: center;
           padding: 4px 16px;
           cursor: pointer;
-          align-items: center;
 
           .tool-group-collapse-title {
             margin-left: 8px;
@@ -635,12 +635,12 @@ $code-color: #63656e;
 
       .tool-item {
         display: flex;
+        flex-direction: column;
+        justify-content: center;
         height: 48px;
         padding-left: 52px;
         cursor: pointer;
         background: #fff;
-        flex-direction: column;
-        justify-content: center;
 
         .tool-item-name,
         .tool-item-desc {
@@ -659,7 +659,6 @@ $code-color: #63656e;
         }
 
         &.active {
-
           .tool-item-name {
             font-weight: 700;
           }
@@ -682,8 +681,8 @@ $code-color: #63656e;
 
     .tool-name {
       display: flex;
-      align-items: center;
       gap: 6px;
+      align-items: center;
 
       .name {
         font-size: 16px;
@@ -700,17 +699,17 @@ $code-color: #63656e;
       background-color: #f5f7fa;
 
       @container (width < 640px) {
-        padding-block: 12px;
         grid-template-columns: 1fr;
+        padding-block: 12px;
       }
 
       .basic-cell {
         display: flex;
+        align-items: center;
         padding: 0 12px;
         font-size: 12px;
         line-height: 20px;
         color: #63656e;
-        align-items: center;
 
         .label {
           color: #979ba5;
@@ -753,7 +752,6 @@ $code-color: #63656e;
 }
 
 .custom-scroll-bar {
-
   &::-webkit-scrollbar {
     width: 4px;
     background-color: color.scale(#c4c6cc, $lightness: 80%);
@@ -880,7 +878,6 @@ $code-color: #63656e;
     border: 1px solid #dcdee5;
 
     &.field-list {
-
       th {
         width: 12%;
       }
@@ -898,7 +895,6 @@ $code-color: #63656e;
       color: $code-color;
       background: #f0f1f5;
       border-bottom: 1px solid #dcdee5;
-
     }
 
     th:nth-child(1) {
@@ -938,9 +934,7 @@ $code-color: #63656e;
 }
 
 .schema-wrapper {
-
   .schema-group {
-
     .title {
       padding: 0;
       margin: 24px 0 16px;
@@ -954,11 +948,8 @@ $code-color: #63656e;
 }
 
 @media (min-width: 769px) and (max-width: 1500px) {
-
   .mcp-tool-wrapper {
-
     .main-content-wrap {
-
       .tool-basics {
         grid-template-columns: 204px 264px;
       }

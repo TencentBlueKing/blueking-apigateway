@@ -443,20 +443,20 @@ defineExpose({
 
 <style lang="scss" scoped>
 .observability-basic-form {
-  padding: 0 24px 0 46px;
   box-sizing: border-box;
+  padding: 0 24px 0 46px;
 
   .collapse-panel-form {
-    display: flex;
-    width: 100%;
     box-sizing: border-box;
+    display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0 16px;
+    align-items: center;
+    width: 100%;
 
     .bk-form-item {
-      flex: 1;
       box-sizing: border-box;
+      flex: 1;
 
       .bk-form-content {
         width: 100%;

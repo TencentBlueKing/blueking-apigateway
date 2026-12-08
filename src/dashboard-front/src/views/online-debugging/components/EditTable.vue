@@ -529,7 +529,6 @@ defineExpose({
   }
 
   &.is-focus {
-
     :deep(.bk-input) {
       border: 1px solid #3A84FF;
 
@@ -541,11 +540,6 @@ defineExpose({
 }
 
 .variable-table {
-
-  .td-text {
-    // padding: 0 16px;
-  }
-
   :deep(.bk-form-error-tips) {
     transform: translate(-50%, 4px);
   }
@@ -582,16 +576,13 @@ defineExpose({
         }
 
         .bk-select {
-
           &:hover {
-
             .bk-input {
               border: 1px solid #A3C5FD;
             }
           }
 
           &.is-focus {
-
             .bk-input {
               border: 1px solid #3A84FF;
             }
@@ -600,9 +591,7 @@ defineExpose({
       }
 
       &.is-error {
-
         .bk-form-content {
-
           .bk-input--text {
             background: #FEE;
           }
@@ -612,9 +601,7 @@ defineExpose({
   }
 
   :deep(.bk-table-body-content) {
-
     .custom-table-cell {
-
       .cell {
         padding: 0;
 
@@ -627,7 +614,7 @@ defineExpose({
 
   :deep(.bk-scrollbar .bk__rail-x) {
     display: none;
-    opacity: 0%
+    opacity: 0%;
   }
 }
 </style>

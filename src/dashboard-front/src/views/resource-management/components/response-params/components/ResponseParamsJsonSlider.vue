@@ -177,23 +177,23 @@ const handleFormat = () => {
 
 <style lang="scss" scoped>
 .response-params-json-slider {
+  box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   height: calc(100vh - 106px);
   min-height: 0;
   padding: 32px 40px 0;
   font-size: 12px;
-  box-sizing: border-box;
-  flex-direction: column;
 
   &__actions {
-    margin-bottom: 16px;
     flex-shrink: 0;
+    margin-bottom: 16px;
   }
 
   &__alert {
+    flex-shrink: 0;
     margin-bottom: 12px;
     font-size: 12px;
-    flex-shrink: 0;
   }
 
   &__footer {
@@ -203,12 +203,12 @@ const handleFormat = () => {
 
 .editor-layout {
   display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
   background: #1E1E1E;
   border-radius: 3px;
-  flex: 1;
-  flex-direction: column;
 
   .editor-toolbar {
     position: relative;
@@ -234,8 +234,8 @@ const handleFormat = () => {
   }
 
   .editor-main-content {
-    min-height: 0;
     flex: 1;
+    min-height: 0;
   }
 }
 </style>

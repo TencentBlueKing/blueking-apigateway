@@ -222,30 +222,30 @@ const handleDownload = () => {
 
     .suffix {
       display: flex;
-      width: 50px;
-      padding-left: 4px;
       flex-shrink: 0;
       align-items: center;
+      width: 50px;
+      padding-left: 4px;
     }
   }
 }
 
 .column-key {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   font-size: 14px;
   line-height: 22px;
   color: #63656E;
-  align-items: center;
-  justify-content: flex-end;
 }
 
 .column-value {
   display: -webkit-box;
   overflow: hidden;
-  word-break: break-all;
-  -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   line-clamp: 1;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
 }
 
 .ag-doc-icon {

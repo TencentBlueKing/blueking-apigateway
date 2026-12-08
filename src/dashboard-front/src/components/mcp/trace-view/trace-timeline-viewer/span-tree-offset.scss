@@ -1,10 +1,8 @@
 .span-tree-offset {
-  color: #313238;
   position: relative;
-
+  color: #313238;
 
   &.is-parent {
     cursor: pointer;
   }
 }
-

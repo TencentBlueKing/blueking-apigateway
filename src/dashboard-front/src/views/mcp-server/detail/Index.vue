@@ -612,9 +612,7 @@ const updateCount = (count?: number, panelName?: string) => {
     border-radius: 0 0 2px 2px;
 
     :deep(.bk-tab-header) {
-
       .bk-tab-header-item:last-child {
-
         &::after {
           display: none;
         }
@@ -627,21 +625,18 @@ const updateCount = (count?: number, panelName?: string) => {
     }
 
     .bk-resize-layout-right {
-
       :deep(>.bk-resize-layout-aside) {
         display: none;
       }
 
       :deep(.bk-resize-layout-main) {
-        background-color: #ffffff;
+        background-color: #fff;
         box-shadow: 0 2px 4px 0 #1919290d;
       }
     }
 
     &.mcp-detail-guide {
-
       .bk-resize-layout-right {
-
         :deep(>.bk-resize-layout-aside) {
           display: block;
           box-shadow: 0 2px 4px 0 #1919290d;
@@ -656,12 +651,12 @@ const updateCount = (count?: number, panelName?: string) => {
 }
 
 .server-info {
-  padding: 16px 16px 7px 16px;
+  box-sizing: border-box;
+  padding: 16px 16px 7px;
   margin-bottom: 16px;
   background-color: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
-  box-sizing: border-box;
 
   .header {
     height: auto;
@@ -677,17 +672,17 @@ const updateCount = (count?: number, panelName?: string) => {
 
   .info-content {
     display: grid;
-    align-items: start;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 24px;
+    align-items: start;
     padding-top: 3px;
     padding-left: 8px;
 
     .info-column {
       display: grid;
-      align-items: start;
-      align-content: start;
       grid-template-columns: max-content minmax(0, 1fr);
+      align-content: start;
+      align-items: start;
       min-width: 0;
     }
 
@@ -704,9 +699,9 @@ const updateCount = (count?: number, panelName?: string) => {
       }
 
       .value {
+        min-width: 0;
         padding: 9px 0;
         line-height: 22px;
-        min-width: 0;
         color: #313238;
 
         .icon {
@@ -719,21 +714,21 @@ const updateCount = (count?: number, panelName?: string) => {
 
   .operate {
     display: flex;
+    flex-shrink: 0;
     gap: 8px;
     align-items: center;
-    flex-shrink: 0;
     margin-left: 40px;
   }
 
   :deep(.external-oauth-tag) {
     position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     font-size: 0;
     line-height: 1;
-    flex-shrink: 0;
     border-radius: 2px;
-    box-sizing: border-box;
 
     .apigateway-icon {
       position: absolute;
@@ -745,7 +740,6 @@ const updateCount = (count?: number, panelName?: string) => {
 }
 
 .stage-more-actions {
-
   :deep(.disabled) {
     color: #c4c6cc !important;
     cursor: not-allowed;

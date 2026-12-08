@@ -405,8 +405,8 @@ defineExpose({
 <style lang="scss" scoped>
 .regex-row {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
 
   // 最后一行的错误提示使用外层表单项的下边距展示
   &:last-child .regex-item {
@@ -421,9 +421,9 @@ defineExpose({
 
 .regex-actions {
   display: flex;
-  width: 48px;
-  padding-top: 7px;
   flex-shrink: 0;
   gap: 12px;
+  width: 48px;
+  padding-top: 7px;
 }
 </style>

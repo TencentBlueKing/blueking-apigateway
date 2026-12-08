@@ -746,7 +746,6 @@ const validateSearchSelect = async (item: ISearchItem, values: {
 
 <style lang="scss" scoped>
 .attention-dialog {
-
   :deep(.bk-dialog-header) {
     padding: 5px !important;
   }

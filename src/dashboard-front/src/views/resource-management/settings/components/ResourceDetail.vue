@@ -1462,17 +1462,17 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     .label-content-grid {
       display: grid;
+      grid-template-columns: repeat(2, 1fr);
       font-size: 12px;
       border: 1px solid #DCDEE5;
       border-bottom: none;
       border-left: none;
-      grid-template-columns: repeat(2, 1fr);
 
       .label-content-group {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 42px;
-        align-items: center;
         border-bottom: 1px solid #DCDEE5;
 
         &.wide {
@@ -1480,16 +1480,15 @@ const handleServiceNameClick = (service: { name: string }) => {
         }
 
         &.auth-info {
-          height: auto;
           align-items: stretch;
+          height: auto;
 
           .content {
+            align-items: flex-start;
             width: 100%;
             height: auto;
             padding: 12px 16px;
-            align-items: flex-start;
           }
-
         }
 
         &.service {
@@ -1497,33 +1496,32 @@ const handleServiceNameClick = (service: { name: string }) => {
           height: auto;
 
           .content {
-            padding-left: 0;
             flex-direction: column;
             align-items: flex-start;
+            padding-left: 0;
           }
         }
 
         .label {
           display: flex;
+          flex-shrink: 0;
+          align-items: center;
           width: 170px;
           height: 100%;
           padding-left: 16px;
-          color:#4D4F56;
+          color: #4D4F56;
           background-color: #fafbfd;
           border-right: 1px solid #DCDEE5;
           border-left: 1px solid #DCDEE5;
-          align-items: center;
-          flex-shrink: 0;
         }
 
         .content {
           display: flex;
+          align-items: center;
           height: 100%;
           padding-left: 16px;
-          align-items: center;
 
           .value-container {
-
             .value-cls {
               color: #313238;
               cursor: pointer;
@@ -1534,7 +1532,6 @@ const handleServiceNameClick = (service: { name: string }) => {
             }
 
             &:hover {
-
               .value-cls {
                 color: #1768ef;
               }
@@ -1544,7 +1541,6 @@ const handleServiceNameClick = (service: { name: string }) => {
               }
             }
           }
-
         }
       }
     }
@@ -1576,8 +1572,8 @@ const handleServiceNameClick = (service: { name: string }) => {
       .refresh-icon {
         margin-left: 8px;
         font-size: 16px;
-        color: #3A84FF;
         vertical-align: middle;
+        color: #3A84FF;
         cursor: pointer;
       }
     }
@@ -1585,23 +1581,23 @@ const handleServiceNameClick = (service: { name: string }) => {
 
   .footer-btn-wrapper {
     display: flex;
-    align-items: center;
     flex-shrink: 0;
+    align-items: center;
     height: 52px;
     padding-left: 24px;
-    background-color: #fff;
 
     // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
     margin-inline: -10px;
+    background-color: #fff;
     box-shadow: 0 -1px 0 0 #dcdee5;
   }
 }
 
 .auth-config {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
-  flex: 1;
   min-width: 0;
 }
 

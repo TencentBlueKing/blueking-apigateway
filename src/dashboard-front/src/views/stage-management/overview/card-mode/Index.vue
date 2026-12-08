@@ -323,15 +323,13 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-
 .card-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
 }
 
- @media screen and (max-width: 1919px) {
-
+@media screen and (max-width: 1919px) {
   .card-list {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -351,8 +349,8 @@ onUnmounted(() => {
 
   .title {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     height: 52px;
     border-bottom: 1px solid #DCDEE5;
 
@@ -395,19 +393,19 @@ onUnmounted(() => {
       }
 
       .value {
+        flex-shrink: 0;
         max-width: 220px;
         color: #313238;
-        flex-shrink: 0;
 
         &.url {
           display: flex;
-          max-width: 280px;
           align-items: center;
+          max-width: 280px;
 
           .link {
             overflow: hidden;
-            color: #313238;
             text-overflow: ellipsis;
+            color: #313238;
             white-space: nowrap;
           }
 
@@ -433,10 +431,10 @@ onUnmounted(() => {
 
   &.add-stage {
     display: flex;
-    width: 100%;
-    cursor: pointer;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    cursor: pointer;
 
     .add-stage-text {
       color: #979ba5;
@@ -446,8 +444,8 @@ onUnmounted(() => {
       }
 
       &:hover {
-        cursor: pointer;
         color: #3a84ff;
+        cursor: pointer;
       }
     }
   }

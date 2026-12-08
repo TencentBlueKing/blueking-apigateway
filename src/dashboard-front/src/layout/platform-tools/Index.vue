@@ -144,22 +144,16 @@ const routerViewWrapperClass = computed(() => {
   }
 
   :deep(.navigation-nav) {
-
     .bk-menu {
-
       .bk-menu-item {
-
         .item-icon {
-
           .default-icon {
             background-color: #c5c7cd;
           }
         }
 
         &.is-active {
-
           .item-icon {
-
             .default-icon {
               background-color: #3a84ff;
             }
@@ -178,17 +172,15 @@ const routerViewWrapperClass = computed(() => {
 
         .bk-badge {
           width: 6px;
-          height: 6px;
           min-width: 6px;
+          height: 6px;
           background-color: #ff5656;
         }
       }
     }
 
     .submenu-list {
-
       .bk-menu-item {
-
         .item-content {
           position: relative;
 
@@ -198,8 +190,8 @@ const routerViewWrapperClass = computed(() => {
             left: 56px;
 
             .bk-badge {
-              height: 18px;
               min-width: 18px;
+              height: 18px;
               padding: 0 2px;
               font-size: 12px;
               line-height: 14px;
@@ -232,8 +224,8 @@ const routerViewWrapperClass = computed(() => {
       .default-header-view {
         height: calc(100vh - 104px);
         overflow: auto;
-        background-color: #f5f7fa;
         scrollbar-gutter: stable;
+        background-color: #f5f7fa;
 
         &.custom-header-view {
           height: 100%;

@@ -236,7 +236,6 @@ const handleDescriptionMouseLeave = () => {
       display: contents;
 
       &:first-child {
-
         .label {
           grid-column: 1;
         }
@@ -247,7 +246,6 @@ const handleDescriptionMouseLeave = () => {
       }
 
       &:last-child {
-
         .label {
           grid-column: 3;
           padding-left: 24px;
@@ -272,12 +270,12 @@ const handleDescriptionMouseLeave = () => {
 
       .value {
         display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
         min-width: 0;
         min-height: 32px;
         color: $color-text-primary;
-        gap: 8px;
-        flex-wrap: wrap;
-        align-items: center;
       }
 
       // 描述固定单行，超出部分省略并配合 tooltip 展示完整内容
@@ -291,8 +289,8 @@ const handleDescriptionMouseLeave = () => {
     .gateway-list {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       row-gap: 4px;
+      align-items: center;
     }
 
     .gateway-more {
@@ -306,8 +304,8 @@ const handleDescriptionMouseLeave = () => {
 
     .gateway-pair {
       display: flex;
-      align-items: center;
       gap: 4px;
+      align-items: center;
 
       & + &::before {
         margin-right: 4px;

@@ -270,8 +270,8 @@ const handleKeyup = (e: KeyboardEvent) => {
 .bk-dropdown-content {
   top: 43px;
   width: 300px;
-  max-height: 550px;
   min-width: 300px;
+  max-height: 550px;
   padding: 4px 0;
   overflow: auto;
   background: #fff;
@@ -286,26 +286,26 @@ const handleKeyup = (e: KeyboardEvent) => {
   position: relative;
   z-index: 1;
   display: flex;
+  align-items: center;
   width: 320px;
   height: 30px;
   background: #FFF;
   border: 1px solid #C4C6CC;
   border-radius: 2px;
-  align-items: center;
 
   .dropdown-trigger-btn {
     height: 30px;
+    padding-inline: 6px;
     font-size: 12px;
     line-height: 28px;
     color: #63656E;
-    padding-inline: 6px;
   }
 
   .input-wrapper {
     position: relative;
+    flex: 1;
     width: 220px;
     line-height: 28px;
-    flex: 1;
 
     .bk-dropdown-content {
       position: absolute;
@@ -320,12 +320,12 @@ const handleKeyup = (e: KeyboardEvent) => {
     font-size: 12px;
     line-height: 12px;
     color: #000;
+    outline: none;
     background: transparent;
     border: none;
     border-left: 1px solid #c4c6cc;
-    border-bottom-left-radius: 0;
     border-top-left-radius: 0;
-    outline: none;
+    border-bottom-left-radius: 0;
 
     &::placeholder {
       color: #c4c6cc;
@@ -334,7 +334,6 @@ const handleKeyup = (e: KeyboardEvent) => {
 }
 
 .dropdown-trigger-content {
-
   :deep(.bk-dropdown-item) {
     max-width: 300px;
     overflow: hidden;
@@ -347,13 +346,12 @@ const handleKeyup = (e: KeyboardEvent) => {
   box-shadow: none !important;
 
   .bk-dropdown-list {
-
     a {
       color: #63656e;
 
       &:hover {
         color: #3a84ff;
-        background-color: #eaf3ff
+        background-color: #eaf3ff;
       }
     }
   }
@@ -365,7 +363,6 @@ const handleKeyup = (e: KeyboardEvent) => {
 }
 
 .search-result-box {
-
   :deep(.bk-dropdown-list) {
     width: 100%;
     font-size: 12px;
@@ -384,7 +381,7 @@ const handleKeyup = (e: KeyboardEvent) => {
 
         &:hover {
           color: #3a84ff;
-          background-color: #eaf3ff
+          background-color: #eaf3ff;
         }
 
         .name {
@@ -401,14 +398,12 @@ const handleKeyup = (e: KeyboardEvent) => {
         .desc {
           max-width: 290px;
           overflow: hidden;
-          color: #C4C6CC;
           text-overflow: ellipsis;
+          color: #C4C6CC;
           white-space: nowrap;
         }
-
       }
     }
   }
-
 }
 </style>

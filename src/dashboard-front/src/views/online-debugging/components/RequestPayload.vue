@@ -178,7 +178,6 @@ defineExpose({
   }
 
   .tab-label {
-
     .title {
       margin-right: 4px;
       font-size: 14px;
@@ -194,7 +193,6 @@ defineExpose({
     }
 
     &.active {
-
       .title {
         color: #3A84FF;
       }
