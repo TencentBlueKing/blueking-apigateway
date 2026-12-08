@@ -201,7 +201,7 @@ import {
   Message,
 } from 'bkui-vue';
 import { getStageStatus } from '@/utils/stage-status';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { useRouteParams } from '@vueuse/router';
 
 interface IProps {

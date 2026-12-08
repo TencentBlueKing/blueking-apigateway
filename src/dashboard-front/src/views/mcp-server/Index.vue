@@ -222,7 +222,7 @@ import type {
   IMCPServerFilterOptionsOutput,
 } from '@/services/types/gateway/mcp-server/server';
 import type { ISearchSelect } from '@/types/common.ts';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
 import { useMcpAuthRisk } from './hooks/use-mcp-auth-risk';
 import { popInfoBox } from '@/utils/pop-info-box';

@@ -17,7 +17,7 @@
  */
 
 import type { Ref } from 'vue';
-import { usePersonalWorkbench } from '@/stores';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
 
 // 表格刷新联动：初始数据就绪（getMyPendingData 完成）后才发首次列表请求，确保使用最终 tab 对应的接口；
 // 手动/自动切换 tab 时同样统一触发刷新。三个列表页共用，避免重复书写 watch

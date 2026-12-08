@@ -36,7 +36,7 @@ const {
 vi.mock('bkui-vue', () => ({ Message: messageMock }));
 vi.mock('@blueking/login-modal', () => ({ showLoginModal: showLoginModalMock }));
 vi.mock('@/locales', () => ({ t: (key: string) => key }));
-vi.mock('@/stores', () => ({ useEnv: () => ({ env: { BK_DASHBOARD_FE_URL: '' } }) }));
+vi.mock('@/stores/useEnv', () => ({ useEnv: () => ({ env: { BK_DASHBOARD_FE_URL: '' } }) }));
 vi.mock('@/utils/download', () => ({
   downloadFile: downloadFileMock,
 }));

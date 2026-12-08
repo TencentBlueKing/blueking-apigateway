@@ -94,7 +94,10 @@
 import { Message } from 'bkui-vue';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteGatewayMember, getGatewayMemberList } from '@/services/source/gateway/member';
-import { useFeatureFlag, useGateway, useGatewayRoleStore, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useUserInfo } from '@/stores/useUserInfo';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AddMember from './components/AddMember.vue';
 import EditMember from './components/EditMember.vue';

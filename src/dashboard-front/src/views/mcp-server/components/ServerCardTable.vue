@@ -60,7 +60,8 @@ import type {
 } from '@/services/types/gateway/mcp-server/server.ts';
 import { handleTableFilterChange } from '@/utils/table-filter';
 import { useMcpAuthRisk } from '../hooks/use-mcp-auth-risk';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import AgTable, {
   type FilterValue,

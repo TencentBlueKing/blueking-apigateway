@@ -44,7 +44,7 @@ import AgIconButton from '@/components/base/ag-icon-button/Index.vue';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import { AG_TABLE_CONTEXT_KEY } from '@/components/base/ag-table/context';
 import { pruneTablePreferences } from '@/components/base/ag-table/settings/table-preferences';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 //  highlight.js github代码高亮风格
 import 'highlight.js/styles/github.css';
 // 多租户组件样式

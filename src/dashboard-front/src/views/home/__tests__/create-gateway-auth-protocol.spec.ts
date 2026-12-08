@@ -22,7 +22,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
-import { useGateway, useUserInfo } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 const {
   createGatewayMock,

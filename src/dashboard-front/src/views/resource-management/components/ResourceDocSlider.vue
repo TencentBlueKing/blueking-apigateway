@@ -214,7 +214,7 @@ import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { highlightCode } from '@/utils/highlight';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 
 type IDocItem = Omit<IExtractApiReturn<typeof getResourceDocs>[number], 'id'> & {
   id: number | null

@@ -391,7 +391,7 @@
 
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
 import type {
   IChartDataLoading,

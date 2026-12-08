@@ -98,14 +98,11 @@ import { cloneDeep } from 'lodash-es';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import { handleTableFilterChange } from '@/utils/table-filter';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
-import {
-  useAccessLog,
-  useAuditLog,
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { AUDIT_OPERATE_STATUS, AUDIT_OPTIONS } from './constants';
 import { getTenantUsers } from '@/services/source/external/bk-user';
 import { getAuditLogList } from '@/services/source/gateway/audit';
 import type { IAuditLog } from '@/types/audit-log';
@@ -119,8 +116,6 @@ import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import Detail from './detail/Index.vue';
 
 const { t, locale } = useI18n();
-const accessLogStore = useAccessLog();
-const auditLogStore = useAuditLog();
 const userInfoStore = useUserInfo();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
@@ -167,7 +162,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_object_type',
       placeholder: t('请选择操作对象'),
       onlyRecommendChildren: true,
-      children: accessLogStore.auditOptions.OPObjectType.map(item => ({
+      children: AUDIT_OPTIONS.OPObjectType.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -177,7 +172,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_type',
       placeholder: t('请选择操作类型'),
       onlyRecommendChildren: true,
-      children: accessLogStore.auditOptions.OPType.map(item => ({
+      children: AUDIT_OPTIONS.OPType.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -187,7 +182,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_status',
       placeholder: t('请选择操作状态'),
       onlyRecommendChildren: true,
-      children: auditLogStore.operateStatus.map(item => ({
+      children: AUDIT_OPERATE_STATUS.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -220,17 +215,17 @@ const {
 } = useDatePicker(filterData, { presets: RECENT_DATE_PRESETS });
 
 const getStatusText = (type: string) => {
-  const name = auditLogStore.operateStatus.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPERATE_STATUS.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 
 const getOpTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPType.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPTIONS.OPType.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 
 const getOpObjectTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPObjectType.find(
+  const name = AUDIT_OPTIONS.OPObjectType.find(
     (item: Record<string, string>) => item.value === type,
   )?.name;
   return name ?? '--';
@@ -252,7 +247,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: accessLogStore.auditOptions.OPObjectType.map((item: Record<string, string>) => ({
+      list: AUDIT_OPTIONS.OPObjectType.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),
@@ -281,7 +276,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: accessLogStore.auditOptions.OPType.map((item: Record<string, string>) => ({
+      list: AUDIT_OPTIONS.OPType.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),
@@ -303,7 +298,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: auditLogStore.operateStatus.map((item: Record<string, string>) => ({
+      list: AUDIT_OPERATE_STATUS.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),

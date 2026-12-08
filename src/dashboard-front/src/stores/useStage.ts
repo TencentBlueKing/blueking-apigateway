@@ -32,8 +32,6 @@ interface IState {
     id: null
     name: string
   } | null
-  curStageId: number
-  stageMainLoading: boolean
   exist2: boolean
   isDoing: boolean
 }
@@ -46,22 +44,12 @@ export const useStage = defineStore('useStage', {
       id: null, // 当前环境的 ID
       name: '', // 当前环境的名称
     },
-    curStageId: -1, // 当前环境的 ID
-    stageMainLoading: false, // 环境主加载状态
     notUpdatedStages: [], // 当前网关下未更新的环境列表
     exist2: false, // 当前网关下是否有 schema_version = 2.0 的资源
-    isDoing: false, // stage发布是否是doing态
+    isDoing: false, // stage 发布是否是 doing 态
   }),
   // getters 定义了 store 的计算属性
   getters: {
-    // 获取默认环境
-    defaultStage(state) {
-      return state.stageList[0] || {};
-    },
-    // 获取环境主加载状态
-    realStageMainLoading(state) {
-      return state.stageMainLoading;
-    },
     // 获取未更新的环境列表
     getNotUpdatedStages(state) {
       return state.notUpdatedStages;
@@ -70,19 +58,11 @@ export const useStage = defineStore('useStage', {
     getExist2(state) {
       return state.exist2;
     },
-    // 获取doing态
-    getDoing(state) {
-      return state.isDoing;
-    },
   },
   actions: {
     // 设置环境列表
     setStageList(data: IStageListItem[]) {
       this.stageList = data;
-    },
-    // 设置环境主加载状态
-    setStageMainLoading(loading: boolean) {
-      this.stageMainLoading = loading;
     },
     // 设置未更新的环境名称列表
     setNotUpdatedStages(data: string[]) {
@@ -92,7 +72,7 @@ export const useStage = defineStore('useStage', {
     setExist2(data: boolean) {
       this.exist2 = data;
     },
-    // 设置发布资源doing态
+    // 设置发布资源 doing 态
     setDoing(data: boolean) {
       this.isDoing = data;
     },

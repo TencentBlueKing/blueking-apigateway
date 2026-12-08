@@ -141,7 +141,7 @@ import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { queryAccessLogByRequestId } from '@/services/source/platform/toolbox';
 import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';
 import dayjs from 'dayjs';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 
 interface IQueryLogDetails {
   fields: IRequestLogDetailOutput['fields']

@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { locale } from '@/locales';
 import type { IGatewaySkillDetail, ISkillFile, ISkillVersion } from '@/services/types/skill';
 import {

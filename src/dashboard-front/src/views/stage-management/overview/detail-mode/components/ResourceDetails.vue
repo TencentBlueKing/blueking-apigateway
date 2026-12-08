@@ -365,7 +365,7 @@
 <script lang="ts" setup>
 import { getLabelList } from '@/services/source/gateway/label';
 import { getMethodTheme } from '@/enums';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,

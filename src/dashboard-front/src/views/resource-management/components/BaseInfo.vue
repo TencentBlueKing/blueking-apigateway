@@ -95,7 +95,7 @@
 <script setup lang="ts">
 import { Form } from 'bkui-vue';
 import { useRouteParams, useRouteQuery } from '@vueuse/router';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import { getLabelList } from '@/services/source/gateway/label';
 import SelectCheckBox from '@/views/resource-management/settings/components/SelectCheckBox.vue';

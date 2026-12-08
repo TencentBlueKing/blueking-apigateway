@@ -15,29 +15,36 @@
  * We undertake not to change the open source license (MIT license) applicable
  * to the current version of the project delivered to anyone in the future.
  */
-import { defineStore } from 'pinia';
-import { t } from '@/locales';
 
-export const useAuditLog = defineStore('useAuditLog', {
+import { defineStore } from 'pinia';
+
+interface IPagination {
+  current: number
+  pageSize: number
+}
+
+interface IResourceSettingPageStatus {
+  isCollapsed: boolean
+}
+
+export const useResourceSetting = defineStore('useResourceSetting', {
   state: () => ({
-    operateStatus: [
-      {
-        name: t('成功'),
-        value: 'success',
-      },
-      // {
-      //   name: t('失败'),
-      //   value: 'failure',
-      // },
-      // {
-      //   name: t('未知'),
-      //   value: 'unknown',
-      // },
-    ],
+    // 存储上一次的分页信息
+    previousPagination: null as IPagination | null,
+    // 是否折叠右栏资源详情
+    pageStatus: { isCollapsed: true } as IResourceSettingPageStatus,
   }),
   getters: {
-    geOperateStatus(state) {
-      return state.operateStatus;
+    getPageStatus(state) {
+      return state.pageStatus;
+    },
+  },
+  actions: {
+    setPagination(pagination: IPagination | null) {
+      this.previousPagination = pagination;
+    },
+    setPageStatus(value: IResourceSettingPageStatus) {
+      this.pageStatus = value;
     },
   },
 });

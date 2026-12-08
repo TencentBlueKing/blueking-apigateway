@@ -29,6 +29,7 @@ import {
   handleToggleCollapse,
   handleTraceTreeGroup,
   orderTags,
+  parseTraceChainLogs,
   transformTraceTree,
 } from '@/utils/trace';
 
@@ -293,6 +294,32 @@ describe('utils/trace', () => {
       expect(formatDuration(12.3456, ' ', 2)).toBe('12.35 ms');
       expect(formatDuration(12.3, ' ', 2)).toBe('12.3 ms');
       expect(formatDuration(0, ' ', 2)).toBe('0 ms');
+    });
+  });
+
+  describe('parseTraceChainLogs', () => {
+    it('标准化上下游网关日志并处理空值', () => {
+      expect(parseTraceChainLogs(null)).toEqual({
+        upstream_log: null,
+        downstream_log: null,
+      });
+
+      const parsed = parseTraceChainLogs({
+        upstream_gateway_log: {
+          request_id: 'u-1',
+          status: 200,
+        },
+        downstream_gateway_log: null,
+      });
+
+      expect(parsed).toEqual({
+        upstream_log: {
+          request_id: 'u-1',
+          status: 200,
+          layer: 'gateway_upstream',
+        },
+        downstream_log: null,
+      });
     });
   });
 });

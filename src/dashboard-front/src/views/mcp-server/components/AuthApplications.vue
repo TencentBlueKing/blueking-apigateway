@@ -120,7 +120,8 @@ import {
   Popover,
 } from 'bkui-vue';
 import type { IDropList, IFormMethod } from '@/types/common';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { useMcpPermission } from '../hooks/use-mcp-permission';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';

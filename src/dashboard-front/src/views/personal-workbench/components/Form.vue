@@ -97,10 +97,8 @@ import { DatePicker } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import type { FilterValue } from '@blueking/tdesign-ui';
 import { t } from '@/locales';
-import {
-  useEnv,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import type { IPersonalWorkbenchFilter, IPersonalWorkbenchUIState } from '@/types/personal-workbench.ts';

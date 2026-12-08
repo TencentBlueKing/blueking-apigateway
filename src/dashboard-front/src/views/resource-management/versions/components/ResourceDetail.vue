@@ -491,7 +491,7 @@ import type {
   IResourceVersionRetrieveOutput,
 } from '@/services/types/gateway/resource-version.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { getMethodTheme } from '@/enums';
 import {
   canAllowApplyPermission,

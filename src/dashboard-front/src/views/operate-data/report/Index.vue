@@ -30,7 +30,7 @@
             format="YYYY-MM-DD HH:mm:ss"
             class="date-choose"
             :need-timezone="false"
-            :common-use-list="accessLogStore.commonUseList"
+            :common-use-list="REPORT_COMMON_DATE_OPTIONS"
             @update:model-value="handleValueChange"
           />
         </BkFormItem>
@@ -164,7 +164,8 @@
 <script lang="ts" setup>
 import dayjs from 'dayjs';
 import { Message } from 'bkui-vue';
-import { useAccessLog, useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { REPORT_COMMON_DATE_OPTIONS } from './constants';
 import DatePicker, { type DateValue } from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
 import {
@@ -208,7 +209,6 @@ interface IReportSearchParams {
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
 
 // 日期组件的选择值：相对表达式或绝对毫秒时间戳
 const dateTime = ref<DateValue>(['now-30d', 'now']);

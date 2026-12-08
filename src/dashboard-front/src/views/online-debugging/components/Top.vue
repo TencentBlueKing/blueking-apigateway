@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import RequestRecord from '@/views/online-debugging/components/RequestRecord.vue';
 import type { IRequestRecordRow } from '@/views/online-debugging/types';
 

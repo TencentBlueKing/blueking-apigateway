@@ -67,7 +67,8 @@ const localize = (config: IPlatformConfig): IPlatformConfig => {
   };
 };
 
-let pending: Promise<IPlatformConfig> | null = null;
+// 缓存配置请求并在失败时清理以允许重试；用 WeakMap 按 Store 实例隔离，避免单测反复 createPinia() 时串扰
+const pendingRequests = new WeakMap<object, Promise<IPlatformConfig>>();
 
 export const usePlatformConfig = defineStore('usePlatformConfig', {
   state: (): IState => ({ config: null }),
@@ -81,31 +82,40 @@ export const usePlatformConfig = defineStore('usePlatformConfig', {
      * 远程地址依赖环境变量 BK_SHARED_RES_URL，需在环境变量加载完成后调用
      */
     fetchConfig() {
-      if (!pending) {
-        pending = this.loadConfig();
+      const existing = pendingRequests.get(this);
+      if (existing) {
+        return existing;
       }
-      return pending;
-    },
-    async loadConfig() {
-      const envStore = useEnv();
-      const {
-        BK_SHARED_RES_URL: sharedResUrl,
-        BK_APP_CODE: appCode,
-        BK_APIGATEWAY_VERSION: version,
-      } = envStore.env;
-      const defaults = getDefaultConfig(version);
 
-      // 远程配置拉取失败时，getPlatformConfig 内部会回退到 defaults
-      const config = sharedResUrl
-        ? await getPlatformConfig(`${sharedResUrl.replace(/\/+$/, '')}/${appCode || DEFAULT_APP_CODE}/base.js`, defaults)
-        : await getPlatformConfig(defaults);
+      const request = (async () => {
+        const envStore = useEnv();
+        const {
+          BK_SHARED_RES_URL: sharedResUrl,
+          BK_APP_CODE: appCode,
+          BK_APIGATEWAY_VERSION: version,
+        } = envStore.env;
+        const defaults = getDefaultConfig(version);
 
-      this.config = localize(config);
-      if (this.config.favicon) {
-        setShortcutIcon(this.config.favicon);
-      }
-      setDocumentTitle(this.config.i18n);
-      return this.config;
+        // 远程配置拉取失败时，getPlatformConfig 内部会回退到 defaults
+        const config = sharedResUrl
+          ? await getPlatformConfig(`${sharedResUrl.replace(/\/+$/, '')}/${appCode || DEFAULT_APP_CODE}/base.js`, defaults)
+          : await getPlatformConfig(defaults);
+
+        this.config = localize(config);
+        if (this.config.favicon) {
+          setShortcutIcon(this.config.favicon);
+        }
+        setDocumentTitle(this.config.i18n);
+        return this.config;
+      })().catch((error) => {
+        if (pendingRequests.get(this) === request) {
+          pendingRequests.delete(this);
+        }
+        throw error;
+      });
+
+      pendingRequests.set(this, request);
+      return request;
     },
   },
 });

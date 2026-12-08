@@ -235,7 +235,7 @@ import ReleaseProgrammableEvent from '../../components/ReleaseProgrammableEvent.
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getApiErrorInfo } from '@/utils/error';
 
 interface FormData {

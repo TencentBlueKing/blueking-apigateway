@@ -99,7 +99,7 @@ import {
 } from 'bkui-vue';
 import { getUserApplicationList } from '@/services/source/me/application';
 import type { IUserApplicationOutput } from '@/services/types/me/application.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {

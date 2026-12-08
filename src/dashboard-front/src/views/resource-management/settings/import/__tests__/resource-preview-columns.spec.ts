@@ -21,7 +21,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseTableCellParams, ITableColumn, TableRow } from '@/components/base/ag-table';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ILocalImportedResource } from '@/types/resource';
 import { type IResourcePreviewColumnsOptions, useResourcePreviewColumns } from '../use-resource-preview-columns';
 

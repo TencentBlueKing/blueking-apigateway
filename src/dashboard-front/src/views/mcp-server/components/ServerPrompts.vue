@@ -136,7 +136,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getServer } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPServerPrompt } from '@/types/mcp-server';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';

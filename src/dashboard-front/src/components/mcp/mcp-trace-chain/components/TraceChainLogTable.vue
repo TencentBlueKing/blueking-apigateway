@@ -50,7 +50,7 @@
 import dayjs from 'dayjs';
 import { t } from '@/locales';
 import type { ITraceDetail } from '@/types/observability';
-import { useTrace } from '@/stores';
+import { useTrace } from '@/stores/useTrace';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 
 interface IProps { traceChainDetail?: ITraceDetail }

@@ -267,7 +267,7 @@
 import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import { Input, Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { backendsPathCheck } from '@/services/source/gateway/resource';

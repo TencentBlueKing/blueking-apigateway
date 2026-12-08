@@ -181,7 +181,7 @@
 <script lang="ts" setup>
 import { createReusableTemplate } from '@vueuse/core';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import type { IResourceAuthFormConfig } from '@/types/resource';
 import {
   type AuthKind,

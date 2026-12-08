@@ -43,7 +43,8 @@
 <script lang="ts" setup>
 import WecomGroupChat from './WecomGroupChat.vue';
 import type { IDocBasics } from './DocDetailSideContent.vue';
-import { useFeatureFlag, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 interface IProps { basics?: IDocBasics | null }

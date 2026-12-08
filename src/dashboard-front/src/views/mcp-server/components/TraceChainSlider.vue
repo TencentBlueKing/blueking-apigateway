@@ -70,7 +70,8 @@ import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
 import { copy } from '@/utils/copy';
 import { buildToolboxLink } from '@/utils/toolbox-link';
-import { useTrace } from '@/stores';
+import { parseTraceChainLogs } from '@/utils/trace';
+import { useTrace } from '@/stores/useTrace';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
 import type { ITraceDetail } from '@/types/observability';
 import { DEFAULT_TRACE_DATA } from '@/constants/trace';
@@ -109,7 +110,7 @@ const getTraceChainDetail = async () => {
     const logInfo = getParallelRequestResult(logRes);
     const traceChain = getParallelRequestResult(chainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = parseTraceChainLogs(traceChain);
 
     const logList = [
       ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),

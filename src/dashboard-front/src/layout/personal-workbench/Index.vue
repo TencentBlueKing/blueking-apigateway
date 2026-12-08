@@ -81,7 +81,8 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { useFeatureFlag, usePersonalWorkbench } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
 import { useNavigationLayout } from '@/hooks/use-navigation-layout';
 import type { IMenu } from '@/types/common';
 import AgIcon from '@/components/base/ag-icon/Index.vue';

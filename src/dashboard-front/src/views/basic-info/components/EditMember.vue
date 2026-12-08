@@ -132,7 +132,8 @@
 
 <script lang="ts" setup>
 import StaffSelector from '@/components/user/staff-selector';
-import { useFeatureFlag, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 interface IProps {
   field: string

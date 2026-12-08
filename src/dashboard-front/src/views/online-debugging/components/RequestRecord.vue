@@ -192,7 +192,7 @@
 </template>
 
 <script lang="tsx" setup>
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';

@@ -33,7 +33,7 @@ src/dashboard-front/
 │   │   ├── http/               # Axios 封装（缓存、CSRF、中间件）
 │   │   ├── source/             # API 接口函数，按作用域分目录（见「API 服务层」）
 │   │   └── types/              # 按业务模块组织的接口查询、请求体和响应类型
-│   ├── stores/                 # 16 个 Pinia Store
+│   ├── stores/                 # 10 个跨模块共享 Pinia Store（按路径直引，无桶文件）
 │   ├── styles/                 # 全局 SCSS 样式
 │   ├── types/                  # 领域类型与视图类型（见「类型系统」）
 │   ├── utils/                  # 纯工具函数（无响应式状态）
@@ -109,7 +109,7 @@ src/dashboard-front/
 
 ## 4. 状态管理 (`src/stores/`)
 
-基于 Pinia，所有 Store 从 `src/stores/index.ts` 统一导出：
+基于 Pinia，`src/stores/` 仅存放跨模块共享的全局 Store，调用方按具体模块路径直引（`@/stores/useXxx`，不维护 `stores/index.ts` 桶文件）；仅服务单一模块的私有 Store 放在所属业务/组件目录下（如 `views/resource-management/settings/use-resource-setting.ts`、`views/resource-management/versions/use-resource-version.ts`、`views/online-debugging/use-online-debugging.ts`、`components/user/staff-selector/use-staff.ts`）：
 
 | Store | 说明 |
 | --- | --- |
@@ -120,15 +120,9 @@ src/dashboard-front/
 | `useUserInfo` | 当前用户和租户信息 |
 | `useFeatureFlag` | 功能开关 |
 | `useStage` | 环境/阶段状态 |
-| `usePermission` | 权限相关状态 |
-| `useAccessLog` | 访问日志 |
-| `useAuditLog` | 审计日志 |
-| `useResourceVersion` | 资源版本 |
-| `useResourceSetting` | 资源配置 |
-| `useResourceDebugging` | 在线调试状态（`useOnlineDebugging.ts`） |
+| `usePermission` | 网关与 MCP 权限待审批计数 |
 | `usePersonalWorkbench` | 个人工作台待办计数与当前选项卡状态 |
 | `useTrace` | MCP 调用链与瀑布图状态（Setup Store） |
-| `useStaff` | 人员管理 |
 
 ---
 

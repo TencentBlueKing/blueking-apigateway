@@ -930,11 +930,9 @@ import {
 import { getBackendServiceList } from '@/services/source/gateway/backend';
 import { Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import KeyFormItem from '@/views/backend-services/components/KeyFormItem.vue';
 import HealthChecks from '@/views/backend-services/components/health-checks/Index.vue';
 import type { IExtractApiReturn } from '@/services/types/utils';

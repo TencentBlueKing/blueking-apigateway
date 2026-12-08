@@ -156,11 +156,12 @@ import {
   getResourcePermissionAppList,
 } from '@/services/source/gateway/permission';
 import { getResourceList } from '@/services/source/gateway/resource';
-import { useFeatureFlag, useGateway, usePermission } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import type { IDropList } from '@/types/common';
 import type { IAuthData, IPermission, IPermissionExportParams, IResource } from '@/types/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
-import { sortByKey } from '../utils';
+import { getDurationText, getDurationTextColor, sortByKey } from '../utils';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import ProactiveAuthorization from '@/views/permission/app/components/ProactiveAuthorization.vue';
 import RenewalDialog from '@/views/permission/app/components/Renewal.vue';
@@ -178,7 +179,6 @@ import AgTable, {
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const permissionStore = usePermission();
 const featureFlagStore = useFeatureFlag();
 
 const tableRef = useTemplateRef<IAgTableInstance<IPermission>>('tableRef');
@@ -235,8 +235,8 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     width: 100,
     cell: (_h, { row }) => {
       return (
-        <span style={{ color: permissionStore.getDurationTextColor(row.expires) }}>
-          { permissionStore.getDurationText(row.expires) }
+        <span style={{ color: getDurationTextColor(row.expires) }}>
+          { getDurationText(row.expires) }
         </span>
       );
     },

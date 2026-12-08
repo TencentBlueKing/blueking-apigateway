@@ -113,7 +113,7 @@
 
 <script lang="tsx" setup>
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import { usePermission } from '@/stores';
+import { getDurationText, getDurationTextColor } from '../../utils';
 import { type IPermission } from '@/types/permission';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -148,7 +148,6 @@ const {
 const emits = defineEmits<IEmits>();
 
 const { t } = useI18n();
-const permissionStore = usePermission();
 
 const activeIndex = ref(['resource', 'gateway']);
 const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
@@ -174,8 +173,8 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     cell: (_h, { row }) => {
       return (
         <div>
-          <span style={{ color: permissionStore.getDurationTextColor(row.expires ?? null) }}>
-            { permissionStore.getDurationText(row.expires ?? null) }
+          <span style={{ color: getDurationTextColor(row.expires ?? null) }}>
+            { getDurationText(row.expires ?? null) }
           </span>
         </div>
       );

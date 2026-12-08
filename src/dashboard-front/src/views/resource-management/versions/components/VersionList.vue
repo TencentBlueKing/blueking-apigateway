@@ -144,11 +144,9 @@ import { getStageList } from '@/services/source/gateway/stage';
 import CreateSDK from './CreateSDK.vue';
 import ResourceDetail from './ResourceDetail.vue';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceVersion,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceVersion } from '../use-resource-version';
 import {
   type IExportDialog,
   type IExportParams,

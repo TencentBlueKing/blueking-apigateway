@@ -86,7 +86,7 @@ export default defineComponent({
   emits: ['itemClick', 'getCrossAppInfo', 'toggleCollapse'],
 
   setup(props, { emit }) {
-    const { traceTree: trace, spanGroupTree } = useTrace();
+    const traceStore = useTrace();
     const spanBarCurrentStore = useSpanBarCurrentInject();
     const focusMatchesStore = useFocusMatchesInject();
     const childrenHiddenStore = useChildrenHiddenInject();
@@ -109,10 +109,13 @@ export default defineComponent({
     const internalInstance = getCurrentInstance();
     const forceUpdate = internalInstance?.proxy?.$forceUpdate;
 
-    const spans = computed(() => spanGroupTree);
+    const trace = computed(() => traceStore.traceTree);
+    const spans = computed(() => traceStore.spanGroupTree);
     const getRowStates = computed<RowState[]>(() => {
       const { detailStates } = props;
-      return trace ? generateRowStates(spans.value, childrenHiddenStore?.childrenHiddenIds.value, detailStates) : [];
+      return trace.value
+        ? generateRowStates(spans.value, childrenHiddenStore?.childrenHiddenIds.value, detailStates)
+        : [];
     });
 
     onMounted(() => {
@@ -351,8 +354,8 @@ export default defineComponent({
       const [zoomStart, zoomEnd] = (spanBarCurrentStore?.current.value ?? [0, 0]) as [number, number];
 
       const viewedBoundsFunc = createViewedBoundsFunc({
-        min: trace?.startTime || 0,
-        max: trace?.endTime || 0,
+        min: trace.value?.startTime || 0,
+        max: trace.value?.endTime || 0,
         viewStart: zoomStart,
         viewEnd: zoomEnd,
       });
@@ -385,7 +388,7 @@ export default defineComponent({
       const { span_id } = span;
       const { detailStates, spanNameColumnWidth, haveReadSpanIds } = props;
 
-      if (!trace) {
+      if (!trace.value) {
         return null;
       }
 

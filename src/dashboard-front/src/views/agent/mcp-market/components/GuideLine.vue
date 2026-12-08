@@ -89,7 +89,7 @@
 import { Message } from 'bkui-vue';
 import { Close, InfoLine, Plus } from 'bkui-vue/lib/icon';
 import { USAGE_GUIDE_LIST } from '@/constants';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { popInfoBox } from '@/utils/pop-info-box';
 import {
   deleteCustomServerGuideDoc,

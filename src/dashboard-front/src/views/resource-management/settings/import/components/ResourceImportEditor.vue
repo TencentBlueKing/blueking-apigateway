@@ -285,7 +285,7 @@ import { Message, type ResizeLayout } from 'bkui-vue';
 import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
 import { createImportErrorLocator } from '../error-location';

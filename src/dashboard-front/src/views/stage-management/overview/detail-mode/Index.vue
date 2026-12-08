@@ -294,12 +294,10 @@ import {
   getStageList,
   updateStageStatus,
 } from '@/services/source/gateway/stage';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useStage,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { useTimeoutPoll } from '@vueuse/core';
 import ReleaseProgrammable from '../components/ReleaseProgrammable.vue';

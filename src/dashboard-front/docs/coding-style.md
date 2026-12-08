@@ -465,7 +465,7 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
 - **默认使用 Option Store**（自动追踪全部 state、自带 `$reset()`，与存量多数 Store 一致）。
 - **复杂场景允许使用 Setup Store**（如需要 `watch` 跨 Store 状态、维护内部非响应式 `Map`/在途请求缓存，参考 `src/stores/useGatewayRole.ts`、`src/stores/useTrace.ts`）。
 - **关键约束**：
-  - 文件放在 `src/stores/useXxx.ts`，并在 `src/stores/index.ts` 统一导出；接口请求调用 `src/services/source/` 封装函数，不在 Store 内手写裸 URL；
+  - 跨模块共享 Store 放在 `src/stores/useXxx.ts` 并按具体路径直引（不维护 `src/stores/index.ts` 桶文件）；仅单模块使用的私有 Store 放在所属模块目录下；接口请求调用 `src/services/source/` 封装函数，不在 Store 内手写裸 URL；
   - 使用 Setup Store 时，**必须 `return` 全部响应式 state**（不得省略“私有” `ref`，否则破坏 DevTools 与插件；非响应式内部缓存如 `Map`/Promise 可不返回）；如需重置需显式实现 `$reset()`；
   - 组件内解构 state / getters 必须使用 `storeToRefs(store)`，actions 可直接解构；
   - **禁止在模块顶层调用 `useXxx()`**，仅在组件 setup、函数或路由守卫回调内调用（避免 `getActivePinia()` 错误）。

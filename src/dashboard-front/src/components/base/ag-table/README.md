@@ -123,7 +123,7 @@ import AgTable, {
 } from '@/components/base/ag-table';
 import { getBackendServiceList } from '@/services/source/gateway/backend';
 import type { IBackendListOutput } from '@/services/types/gateway/backend';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 
 const { t } = useI18n();
 const gatewayStore = useGateway();

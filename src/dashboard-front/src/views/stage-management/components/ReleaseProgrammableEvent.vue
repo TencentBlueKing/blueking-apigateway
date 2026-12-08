@@ -165,7 +165,7 @@ import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import dayjs from 'dayjs';
 import { sumBy } from 'lodash-es';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
 interface ITimelineItem {

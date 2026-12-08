@@ -941,7 +941,7 @@ import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import RequestParams from '../../components/request-params/Index.vue';
 import ResponseParams from '../../components/response-params/Index.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import SelectCheckBox from './SelectCheckBox.vue';
 import {
   type IResourceDetailBackendConfig,

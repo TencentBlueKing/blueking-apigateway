@@ -17,7 +17,7 @@
  */
 
 // 引入自定义的 staffStore，用于获取员工数据
-import { useStaff } from '@/stores';
+import { useStaff } from './use-staff';
 // 引入 bkui-vue 组件库中的 Loading 和 TagInput 组件
 import {
   Loading,

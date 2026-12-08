@@ -118,14 +118,12 @@ import En from '../node_modules/bkui-vue/dist/locale/en.esm.js';
 import ZhCn from '../node_modules/bkui-vue/dist/locale/zh-cn.esm.js';
 import NoticeComponent from '@blueking/notice-component';
 import { storeToRefs } from 'pinia';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  usePersonalWorkbench,
-  usePlatformConfig,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import type { IHeaderNav } from '@/types/common';
 import { useScriptTag, useTitle } from '@vueuse/core';
