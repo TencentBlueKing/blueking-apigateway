@@ -2857,7 +2857,6 @@
   "平台和网关把接口按业务场景编排为标准 Agent Skill，可在市场浏览，也可通过 bk-cli 获取最新版本": "The platform and gateways package APIs into standard Agent Skills by scenario. Browse them here or get the latest version with bk-cli",
   "搜索标签": "Search tags",
   "搜索 Skill 名称、描述、标签、关联网关": "Search Skill name, description, tag or gateway",
-  "命中关联网关：": "Matched gateway: ",
   "暂无公开的网关 Skill": "No public gateway Skills yet",
   "发布于 {time} · 由网关管理员上传": "Published {time} · Uploaded by a gateway admin",
   "ZIP 下载、bk-cli 和 npx skills add 获取的都是当前版本；历史版本可在「历史版本」中下载。": "ZIP download, bk-cli and npx skills add always get the current version. Download earlier versions from Version history.",

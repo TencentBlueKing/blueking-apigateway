@@ -503,6 +503,7 @@ export const useXxx = defineStore('useXxx', {
 ### 4.4 新增组合式函数 (Composable)
 
 - `src/hooks/` 仅存放**含响应式状态或生命周期**的 Composable；纯无状态计算函数请放 `src/utils/`。
+- **放置层级**：只在单个模块（含该模块内多个子页面/组件）使用的 Composable 放模块自己的 `hooks/` 目录（如 `src/views/mcp-server/hooks/use-mcp-permission.ts`、`src/views/agent/hooks/use-market-query-filter.ts`），单测同目录 `__tests__/` 下；确认被 2 个以上顶层模块复用后再上提到 `src/hooks/`，并同步 `docs/architecture.md` 第 7 节清单。
 - 返回包含 `ref` 的普通对象（禁止直接返回 `reactive` 对象）；需保护内部状态时用 `readonly()` 包装；通用复用型入参考虑 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`。
 
 ```typescript

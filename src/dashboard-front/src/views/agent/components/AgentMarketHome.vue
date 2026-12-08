@@ -243,6 +243,9 @@ const calculateMaxVisibleCards = () => {
 
 // 请求序号：筛选变化时 reload 会使进行中的请求失效，避免旧响应覆盖新结果
 let requestSeq = 0;
+// 显式重载（banner 显隐等）已按新视口算好 limit，重载后若再自动补载，
+// 同一次操作就会发出「重载第一页 + 补载下一页」两条列表请求
+let skipAutoFillAfterReload = false;
 
 const getList = async () => {
   const { hasNoMore = false, current = 1, limit = 0 } = pagination.value;
@@ -294,12 +297,19 @@ const getList = async () => {
       isFirstLoad.value = false;
       isLoading.value = false;
       // 追加一页后视口可能仍未填满（如关闭 banner 后），继续加载直到填满或无更多数据
-      nextTick(syncBottomTriggerArmedState);
+      nextTick(() => {
+        if (skipAutoFillAfterReload) return;
+        syncBottomTriggerArmedState();
+      });
     }
   }
 };
 
-/** 触底触发器是否落在滚动容器的可视区域内（与 getListViewportHeight 使用同一容器） */
+/**
+ * 触底触发器是否落在滚动容器的可视区域内。
+ * 可见下边界必须与 getListViewportHeight 保持一致（同时受容器高度和窗口高度限制）：
+ * 只用容器 rect 时，容器超过窗口高度的情况下会误判「一屏没填满」，导致重载后又补发一条列表请求
+ */
 const isBottomTriggerVisible = () => {
   const trigger = bottomTriggerRef.value;
   if (!trigger) return false;
@@ -307,7 +317,7 @@ const isBottomTriggerVisible = () => {
   const container = getScrollContainer();
   const containerRect = container?.getBoundingClientRect();
   const viewTop = containerRect?.top ?? 0;
-  const viewBottom = containerRect?.bottom ?? window.innerHeight;
+  const viewBottom = Math.min(containerRect?.bottom ?? window.innerHeight, window.innerHeight);
   return rect.top < viewBottom && rect.bottom > viewTop;
 };
 
@@ -328,8 +338,11 @@ const syncBottomTriggerArmedState = () => {
  * 重置分页并重新拉取列表；进行中的请求会被作废，避免筛选变化被并发保护吞掉
  * @param options.clearItems 筛选条件变化时清空旧列表：旧结果已不属于当前条件，
  *   否则请求失败时会把上一次筛选的结果当作本次筛选结果展示
+ * @param options.fillAfterLoad 重载后是否允许自动补载。banner 显隐这类「视口刚变化」的场景
+ *   已经按新视口取够卡片，再补载就会让同一个操作发两条列表请求
  */
-const reload = async ({ clearItems = false }: { clearItems?: boolean } = {}) => {
+const reload = async ({ clearItems = false, fillAfterLoad = true }: { clearItems?: boolean
+  fillAfterLoad?: boolean } = {}) => {
   const container = getScrollContainer();
   if (container && container.scrollTop > 0) {
     container.scrollTop = 0;
@@ -347,11 +360,21 @@ const reload = async ({ clearItems = false }: { clearItems?: boolean } = {}) => 
     limit: calculateMaxVisibleCards() || CARDS_PER_ROW,
     hasNoMore: false,
   });
+  skipAutoFillAfterReload = !fillAfterLoad;
   try {
     await getList();
   }
   finally {
-    nextTick(syncBottomTriggerArmedState);
+    nextTick(() => {
+      skipAutoFillAfterReload = false;
+      // 不补载时只校准触底触发器：用户继续滚动时仍会正常加载下一页
+      if (fillAfterLoad) {
+        syncBottomTriggerArmedState();
+      }
+      else {
+        isBottomTriggerArmed.value = !isBottomTriggerVisible();
+      }
+    });
   }
 };
 
@@ -374,16 +397,21 @@ const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
   getList();
 };
 
+/**
+ * 被动布局变化（banner 图片懒加载完成、窗口缩放）只校准「是否还需要补载」，
+ * 绝不重发第一页请求：分页大小以首屏那一次为准，否则同样的列表会被拉取两遍
+ */
+const ensureListFillsViewport = debounce(() => {
+  if (isFirstLoad.value || isLoading.value) return;
+  nextTick(syncBottomTriggerArmedState);
+}, 200);
+
 const handleResize = debounce(() => {
   const newViewportHeight = window.innerHeight;
-  // 仅当视口高度变化超过 30px 时才重新计算
+  // 仅当视口高度变化超过 30px 时才重新检查
   if (Math.abs(newViewportHeight - (cachedViewportHeight.value || 0)) > 30) {
     cachedViewportHeight.value = newViewportHeight;
-    const newLimit = calculateMaxVisibleCards();
-    if (pagination.value.limit !== newLimit) {
-      pagination.value.limit = newLimit || CARDS_PER_ROW;
-      reload();
-    }
+    ensureListFillsViewport();
   }
 }, 500);
 
@@ -405,32 +433,53 @@ watch(
   },
 );
 
-// banner 高度变化（图片加载完成 / 关闭 banner / 窗口缩放）后重算分页
-// 首次加载由 onMounted 触发，observer 用 lastHeight 跳过初始 callback，避免重复请求
+// banner 高度变化（图片加载完成 / 窗口缩放）：视口变小无需处理，变大则可能需要补载
+// 首次加载由 onMounted 触发，observer 用 lastHeight 跳过初始 callback
 let bannerObserver: ResizeObserver | undefined;
 const observeBanner = () => {
   const el = bannerWrapperRef.value;
   if (!el) return;
   let lastHeight = el.offsetHeight;
+  let lastVisible = bannerVisible;
   bannerObserver = new ResizeObserver(() => {
     const height = el.offsetHeight;
-    if (height === lastHeight) return;
+    // 显隐切换引起的高度变化由下方 bannerVisible 监听统一重载第一页，
+    // 这里必须跳过，否则一次关闭 banner 会同时触发「重载第一页」和「自动补载」两条列表请求
+    const visibilityChanged = lastVisible !== bannerVisible;
+    lastVisible = bannerVisible;
+    if (height === lastHeight && !visibilityChanged) return;
     lastHeight = height;
-    reload();
+    if (visibilityChanged) return;
+    ensureListFillsViewport();
   });
   bannerObserver.observe(el);
 };
+
+// banner 显隐是用户主动操作：视口高度变了，按新的可见卡片数重算 limit 并重载第一页。
+// 需要续拉的部分已由这次重载带出（fillAfterLoad=false），保证一次关闭只发一条列表请求
+watch(
+  () => bannerVisible,
+  () => {
+    ensureListFillsViewport.cancel();
+    nextTick(() => {
+      void reload({ fillAfterLoad: false });
+    });
+  },
+);
 
 onMounted(() => {
   window.addEventListener('resize', handleResize);
   cachedViewportHeight.value = window.innerHeight;
   observeBanner();
-  nextTick(reload);
+  nextTick(() => {
+    void reload();
+  });
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
   handleResize.cancel();
+  ensureListFillsViewport.cancel();
   reloadOnFilterChange.cancel();
   bannerObserver?.disconnect();
 });
