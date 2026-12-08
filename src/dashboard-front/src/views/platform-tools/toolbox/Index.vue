@@ -60,7 +60,7 @@
 <script lang="ts" setup>
 import type { Component } from 'vue';
 import { locale, t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import QueryLog from './components/QueryLog.vue';
 import QueryTraceChain from './components/QueryTraceChain.vue';
 import JwtDecoder from './components/JwtDecoder.vue';

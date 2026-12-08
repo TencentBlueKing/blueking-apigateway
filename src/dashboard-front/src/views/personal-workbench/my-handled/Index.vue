@@ -32,7 +32,7 @@ import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IPersonalWorkbenchListQuery, IPersonalWorkbenchListResponse } from '@/services/types/me/workbench.ts';
 import type { ITabKey } from '@/types/personal-workbench.ts';
 import { getGatewayHandledList, getMcpHandledList } from '@/services/source/me/workbench';
-import { usePersonalWorkbench } from '@/stores';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
 import { usePersonalWorkbenchListRefresh } from '../common/use-list-refresh';
 import TopBar from '@/views/personal-workbench/components/TopBar.vue';
 import ApplyTable from '@/views/personal-workbench/components/ApplyTable.vue';

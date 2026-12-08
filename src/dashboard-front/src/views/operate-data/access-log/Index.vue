@@ -392,7 +392,8 @@ import {
 } from '@/hooks/use-date-picker';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import {
   exportAccessLogs,
   getAccessLogList,

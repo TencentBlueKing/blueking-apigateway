@@ -62,7 +62,7 @@
 import { Message } from 'bkui-vue';
 import { useRouteParams } from '@vueuse/router';
 import { useSidebar } from '@/hooks/use-sidebar';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { createResources, getResourceDetail, updateResources } from '@/services/source/gateway/resource';
 import type {
   IResourceInputSLZ,

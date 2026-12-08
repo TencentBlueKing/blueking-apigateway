@@ -20,7 +20,7 @@ import { defineComponent, h, nextTick, proxyRefs, ref, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { DEFAULT_AUTH_CONFIG } from '@/utils/auth-config';
 
 const {

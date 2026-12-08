@@ -233,14 +233,12 @@
 </template>
 
 <script setup lang="ts">
-import {
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-  usePermission,
-  useStage,
-  useUserInfo,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { usePermission } from '@/stores/usePermission';
+import { useStage } from '@/stores/useStage';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { getGatewayList } from '@/services/source/gateway/gateway';
 import { getStageList } from '@/services/source/gateway/stage';
 import { getPermissionApplyList } from '@/services/source/gateway/permission';

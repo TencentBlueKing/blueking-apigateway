@@ -44,7 +44,7 @@ import type { TableRowData } from '@blueking/tdesign-ui';
 import type { ISkillVersion } from '@/types/skill';
 import type { ITableColumn } from '@/components/base/ag-table/types';
 import { copy } from '@/utils/copy';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { locale, t } from '@/locales';
 import AgTable from '@/components/base/ag-table/Index.vue';
 

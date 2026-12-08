@@ -21,7 +21,7 @@ import { Alert, Checkbox, PopConfirm, Switcher } from 'bkui-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 import { AG_TABLE_CONTEXT_KEY } from '@/components/base/ag-table/context';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ILocalImportedResource, IPublicConfig } from '@/types/resource';
 import ExcludedResourceTable from '../components/ExcludedResourceTable.vue';
 import PendingResourceTable from '../components/PendingResourceTable.vue';

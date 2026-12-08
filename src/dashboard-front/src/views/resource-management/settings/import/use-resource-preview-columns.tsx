@@ -19,7 +19,7 @@
 import type { ITableColumn } from '@/components/base/ag-table';
 import { RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IAuthConfig, ILocalImportedResource } from '@/types/resource';
 import {
   getAuthTypeLabel,

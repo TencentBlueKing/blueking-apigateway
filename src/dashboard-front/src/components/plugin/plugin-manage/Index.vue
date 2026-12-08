@@ -433,10 +433,8 @@ import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import {
-  useGateway,
-  useStage,
-} from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import {
   deletePluginConfig,
   getPluginBindingsList,

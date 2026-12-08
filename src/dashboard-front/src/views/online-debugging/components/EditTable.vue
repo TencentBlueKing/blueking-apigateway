@@ -197,7 +197,8 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { Message } from 'bkui-vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import headersNames from '@/constants/headers-name';

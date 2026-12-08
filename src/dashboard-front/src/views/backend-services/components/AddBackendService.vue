@@ -389,11 +389,9 @@ import {
   Message,
 } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import {
   createBackendService,

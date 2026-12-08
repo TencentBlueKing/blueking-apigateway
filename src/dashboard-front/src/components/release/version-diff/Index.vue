@@ -481,7 +481,7 @@ import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDiff, getVersionList } from '@/services/source/gateway/resource-version';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
 import type { IResourceVersionDiffResource } from '@/services/types/gateway/resource-version';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ITableEmptyType } from '@/types/common';
 import type { IDiffData, IVersionItem } from '@/types/resource-version';
 import ResourceDiffDetail from './components/ResourceDiffDetail.vue';

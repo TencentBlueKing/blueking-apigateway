@@ -792,12 +792,10 @@ import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
 import { useGatewayRole } from '@/hooks/use-gateway-role';
 import { popInfoBox } from '@/utils/pop-info-box';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';

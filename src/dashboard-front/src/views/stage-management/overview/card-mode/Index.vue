@@ -103,7 +103,7 @@
 
 <script setup lang="ts">
 import StageCardItem from './components/StageCardItem.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { Message } from 'bkui-vue';
 import { getStageList, updateStageStatus } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';

@@ -265,7 +265,7 @@ import {
   getVersionList,
 } from '@/services/source/gateway/resource-version';
 import { getStageList } from '@/services/source/gateway/stage';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
 import type {
   IResourceVersionDiffOutput,

@@ -85,7 +85,7 @@ import semverCompare from 'semver/functions/compare';
 import { Message } from 'bkui-vue';
 import { getVersionLog } from '@/services/source/platform/version-log';
 import type { IExtractApiReturn } from '@/services/types/utils';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 type VersionLogItem = IExtractApiReturn<typeof getVersionLog>[number];
 

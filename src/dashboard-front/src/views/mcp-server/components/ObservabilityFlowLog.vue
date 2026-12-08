@@ -103,7 +103,7 @@ import type { ComponentPublicInstance } from 'vue';
 import { Message } from 'bkui-vue';
 import { AngleUpFill, Spinner } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { getApiErrorInfo } from '@/utils/error';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import {

@@ -26,7 +26,7 @@ import { showLoginModal } from '@blueking/login-modal';
 import RequestError, { type IHttpErrorResponseBody } from '../lib/request-error';
 
 import { t } from '@/locales';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 // 首次登录不弹小窗
 let hasLoggedIn = false;

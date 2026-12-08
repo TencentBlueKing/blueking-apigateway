@@ -20,15 +20,34 @@ import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ITraceLog } from '@/types/observability';
 
-const { getFeatureFlagsMock } = vi.hoisted(() => ({ getFeatureFlagsMock: vi.fn() }));
+const {
+  getFeatureFlagsMock,
+  getPlatformConfigMock,
+  getStageListMock,
+  setDocumentTitleMock,
+  setShortcutIconMock,
+} = vi.hoisted(() => ({
+  getFeatureFlagsMock: vi.fn(),
+  getPlatformConfigMock: vi.fn(),
+  getStageListMock: vi.fn(),
+  setDocumentTitleMock: vi.fn(),
+  setShortcutIconMock: vi.fn(),
+}));
 
 vi.mock('@/services/source/platform/setting', () => ({ getFeatureFlags: getFeatureFlagsMock }));
 vi.mock('@/services/source/gateway/stage', () => ({
   getStageDetail: vi.fn(),
-  getStageList: vi.fn(),
+  getStageList: getStageListMock,
+}));
+vi.mock('@blueking/platform-config', () => ({
+  getI18nValue: (config: Record<string, string>, key: string) => config[key] ?? '',
+  getPlatformConfig: getPlatformConfigMock,
+  setDocumentTitle: setDocumentTitleMock,
+  setShortcutIcon: setShortcutIconMock,
 }));
 
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
 import { useStage } from '@/stores/useStage';
 import { useTrace } from '@/stores/useTrace';
 
@@ -118,36 +137,100 @@ describe('stores/useFeatureFlag', () => {
   });
 });
 
+describe('stores/usePlatformConfig', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    getPlatformConfigMock.mockReset();
+    setDocumentTitleMock.mockReset();
+    setShortcutIconMock.mockReset();
+  });
+
+  it('失败时清理在途缓存允许后续重试，成功后复用同一次结果', async () => {
+    const store = usePlatformConfig();
+    getPlatformConfigMock.mockRejectedValueOnce(new Error('load failed'));
+
+    await expect(store.fetchConfig()).rejects.toThrow('load failed');
+
+    getPlatformConfigMock.mockResolvedValueOnce({
+      name: 'API Gateway',
+      favicon: 'https://example.com/favicon.ico',
+      footerInfoHTML: '<span>footer</span>',
+      footerCopyrightContent: 'Copyright',
+    });
+
+    const [first, second] = await Promise.all([store.fetchConfig(), store.fetchConfig()]);
+    expect(first).toBe(second);
+    expect(getPlatformConfigMock).toHaveBeenCalledTimes(2);
+    expect(store.footerInfoHTML).toBe('<span>footer</span>');
+    expect(store.footerCopyright).toBe('Copyright');
+    expect(setShortcutIconMock).toHaveBeenCalledWith('https://example.com/favicon.ico');
+    expect(setDocumentTitleMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('跨 Pinia 实例隔离配置请求缓存，不同实例各自拉取并保存配置', async () => {
+    getPlatformConfigMock
+      .mockResolvedValueOnce({
+        name: 'Gateway A',
+        footerInfoHTML: '<span>footer A</span>',
+        footerCopyrightContent: 'Copyright A',
+      })
+      .mockResolvedValueOnce({
+        name: 'Gateway B',
+        footerInfoHTML: '<span>footer B</span>',
+        footerCopyrightContent: 'Copyright B',
+      });
+
+    setActivePinia(createPinia());
+    const storeA = usePlatformConfig();
+    await storeA.fetchConfig();
+
+    setActivePinia(createPinia());
+    const storeB = usePlatformConfig();
+    await storeB.fetchConfig();
+
+    expect(getPlatformConfigMock).toHaveBeenCalledTimes(2);
+    expect(storeA.footerInfoHTML).toBe('<span>footer A</span>');
+    expect(storeB.footerInfoHTML).toBe('<span>footer B</span>');
+  });
+});
+
 describe('stores/useStage', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    getStageListMock.mockReset();
   });
 
-  it('正确维护环境列表、默认环境与发布状态字段', () => {
+  it('正确维护环境列表与发布状态字段，并支持 fetchStagesStatus 同步环境版本标记', async () => {
     const store = useStage();
-    expect(store.defaultStage).toEqual({});
 
     const stages = [
       {
         id: 1,
         name: 'prod',
+        status: 1,
+        resource_version: { schema_version: '2.0' },
       },
       {
         id: 2,
         name: 'test',
+        status: 1,
+        resource_version: { schema_version: '1.0' },
       },
     ] as Parameters<typeof store.setStageList>[0];
     store.setStageList(stages);
-    store.setNotUpdatedStages(['test']);
-    store.setStageMainLoading(true);
-    store.setExist2(true);
     store.setDoing(true);
 
-    expect(store.defaultStage).toEqual(stages[0]);
+    expect(store.stageList).toEqual(stages);
+    expect(store.isDoing).toBe(true);
+
+    getStageListMock.mockResolvedValueOnce(stages);
+    const result = await store.fetchStagesStatus(100);
+    expect(result).toEqual({
+      notUpdatedStages: ['test'],
+      exist2: true,
+    });
     expect(store.getNotUpdatedStages).toEqual(['test']);
-    expect(store.realStageMainLoading).toBe(true);
     expect(store.getExist2).toBe(true);
-    expect(store.getDoing).toBe(true);
   });
 });
 
@@ -156,32 +239,15 @@ describe('stores/useTrace', () => {
     setActivePinia(createPinia());
   });
 
-  it('格式化 trace 列表，并支持瀑布树折叠展开联动与重置表格状态', () => {
+  it('支持瀑布树折叠展开联动、激活态/Tab 更新与 $reset 重置', () => {
     const store = useTrace();
 
-    store.setTraceList([
-      {
-        trace_id: 't-1',
-        trace_duration: 125.5,
-        time: '2026-11-24 10:00:00',
-        root_service: 'mcp-proxy',
-        root_span_name: 'tools/call',
-        root_status_code: {
-          value: '200',
-          type: 'normal',
-        },
-        root_category: 'mcp',
-      } as unknown as Parameters<typeof store.setTraceList>[0][number],
-    ]);
-    expect(store.traceList[0]).toMatchObject({
-      trace_id: 't-1',
-      duration: '125.5 ms',
-      entryService: 'mcp-proxy',
-      entryEndpoint: 'tools/call',
-      statusCode: '200',
-      status: 'normal',
-      type: 'mcp',
-    });
+    store.setTraceLoading(true);
+    store.setActiveSpan('s1&mcp-proxy&&mcp');
+    store.setTraceLogTab('proxy_log');
+    expect(store.traceLoading).toBe(true);
+    expect(store.activeSpan).toBe('s1&mcp-proxy&&mcp');
+    expect(store.logActiveTab).toBe('proxy_log');
 
     // 设置调用链数据并验证聚合节点折叠/展开切换
     store.setMcpTraceInfo({
@@ -220,44 +286,19 @@ describe('stores/useTrace', () => {
     expect(store.traceTree.spans).toHaveLength(2);
     expect(store.spanGroupTree.map(s => s.span_id)).toEqual(['s1']);
 
+    const prevTraceTree = store.traceTree;
     store.updateSpanGroupCollapse('grp-1', 'expand');
+    expect(store.traceTree).not.toBe(prevTraceTree);
     expect(store.spanGroupTree.map(s => s.span_id)).toEqual(['s1', 's2']);
 
     store.updateSpanGroupCollapse('grp-1', 'collpase');
     expect(store.spanGroupTree.map(s => s.span_id)).toEqual(['s1']);
 
-    // resetTable 重置列表与计数
-    store.setPageLoading(true);
-    store.setTraceTotalCount(42);
-    store.resetTable();
-    expect(store.loading).toBe(false);
-    expect(store.totalCount).toBe(0);
-    expect(store.traceList).toEqual([]);
-  });
-
-  it('parseTraceChainLogs 标准化上下游网关日志并处理空值', () => {
-    const store = useTrace();
-
-    expect(store.parseTraceChainLogs(null)).toEqual({
-      upstream_log: null,
-      downstream_log: null,
-    });
-
-    const parsed = store.parseTraceChainLogs({
-      upstream_gateway_log: {
-        request_id: 'u-1',
-        status: 200,
-      },
-      downstream_gateway_log: null,
-    } as unknown as ITraceLog);
-
-    expect(parsed).toEqual({
-      upstream_log: {
-        request_id: 'u-1',
-        status: 200,
-        layer: 'gateway_upstream',
-      },
-      downstream_log: null,
-    });
+    store.$reset();
+    expect(store.traceLoading).toBe(false);
+    expect(store.traceTree).toEqual({ spans: [] });
+    expect(store.spanGroupTree).toEqual([]);
+    expect(store.activeSpan).toBe('');
+    expect(store.logActiveTab).toBe('gateway_upstream');
   });
 });

@@ -32,7 +32,8 @@
 <script lang="ts" setup>
 import BkUserSelector from '@blueking/bk-user-selector';
 import StaffSelector from '@/components/user/staff-selector';
-import { useEnv, useUserInfo } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 interface IProps {
   multiple?: boolean

@@ -90,7 +90,7 @@ import i18n from '@/locales';
 import { isEqual, isPlainObject } from 'lodash-es';
 import highlightjs from 'highlight.js/lib/common';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
-import { useAccessLog } from '@/stores';
+import { AUDIT_OPTIONS } from '../constants';
 
 const isShow = defineModel<boolean>({
   required: true,
@@ -123,8 +123,6 @@ interface IProps {
 }
 
 const { t } = useI18n();
-
-const accessLogStore = useAccessLog();
 
 const defaultJson = JSON.stringify({}, null, 4);
 
@@ -176,14 +174,14 @@ const handleCancelClick = () => {
 };
 
 const getOpObjectTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPObjectType.find(
+  const name = AUDIT_OPTIONS.OPObjectType.find(
     (item: Record<string, string>) => item.value === type,
   )?.name;
   return name ?? '--';
 };
 
 const getOpTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPType.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPTIONS.OPType.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 

@@ -336,7 +336,7 @@ import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IImportDocRow {
   id?: number | null

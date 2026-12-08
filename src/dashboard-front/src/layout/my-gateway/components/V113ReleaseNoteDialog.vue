@@ -53,7 +53,8 @@
 </template>
 
 <script lang="ts" setup>
-import { useEnv, useStage } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useStage } from '@/stores/useStage';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
 import CreateResourceVersionSlider from '@/components/release/create-resource-version-slider/Index.vue';

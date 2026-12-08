@@ -478,12 +478,10 @@ import {
   createGateway,
   patchGateway,
 } from '@/services/source/gateway/gateway';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { Form, Message, Tag } from 'bkui-vue';

@@ -110,7 +110,8 @@
 import { getStageList } from '@/services/source/gateway/stage';
 import { Spinner } from 'bkui-vue/lib/icon';
 import { getStageStatus, getStageStatusText } from '@/utils/stage-status';
-import { useGateway, useStage } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import CreateStage from '@/views/stage-management/overview/components/CreateStage.vue';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
@@ -274,7 +275,6 @@ const handleCreateDone = async () => {
 const setStageInfo = (stage: IStageListItem) => {
   curStage.value = stage;
   stageStore.curStageData = curStage.value;
-  stageStore.curStageId = curStage.value!.id;
   stageStore.setStageList(stageList.value);
 };
 

@@ -195,11 +195,9 @@ import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gatewa
 import type { IStageListItem } from '@/types/stage';
 import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
 import dayjs from 'dayjs';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { debounce, uniqueId } from 'lodash-es';
 import CardContainer from './CardContainer.vue';
 

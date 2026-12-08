@@ -65,10 +65,8 @@
 import { getSDKList } from '@/services/source/gateway/sdk';
 import type { IGatewaySDKListOutput } from '@/services/types/gateway/sdk.ts';
 import { copy } from '@/utils/copy';
-import {
-  useFeatureFlag,
-  useResourceVersion,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from '../use-resource-version';
 import CreateSDK from './CreateSDK.vue';
 import AgTable, {
   type IAgTableInstance,

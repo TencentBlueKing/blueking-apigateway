@@ -16,10 +16,26 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { describe, expect, it } from 'vitest';
-import { sortByKey } from '../utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  getDurationAfterRenew,
+  getDurationText,
+  getDurationTextColor,
+  sortByKey,
+} from '../utils';
+
+vi.mock('@/locales', () => ({ t: (key: string) => key }));
 
 describe('views/permission/utils', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-07T00:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('sortByKey 按指定字符串键忽略大小写升序排序并保留同键项', () => {
     const items = [
       { name: 'Charlie' },
@@ -33,5 +49,26 @@ describe('views/permission/utils', () => {
       { name: 'Beta' },
       { name: 'Charlie' },
     ]);
+  });
+
+  it('getDurationText 正确区分永久、已过期、不足 1 小时、按小时与按天展示', () => {
+    expect(getDurationText(null)).toBe('永久');
+    expect(getDurationText('2026-12-06T23:59:59Z')).toBe('已过期');
+    expect(getDurationText('2026-12-07T00:30:00Z')).toBe('不足 1 小时');
+    expect(getDurationText('2026-12-07T05:00:00Z')).toBe('5小时');
+    expect(getDurationText('2026-12-10T00:00:00Z')).toBe('3天');
+  });
+
+  it('getDurationTextColor 按永久/已过期/正常有效返回对应色值', () => {
+    expect(getDurationTextColor(null)).toBe('#2caf5e');
+    expect(getDurationTextColor('2026-12-06T00:00:00Z')).toBe('#f59500');
+    expect(getDurationTextColor('2026-12-10T00:00:00Z')).toBe('#63656e');
+  });
+
+  it('getDurationAfterRenew 按未过期顺延、已过期自今日起算、0 天转永久规则计算', () => {
+    expect(getDurationAfterRenew(null, 180)).toBe('永久');
+    expect(getDurationAfterRenew('2026-12-10T00:00:00Z', 0)).toBe('永久');
+    expect(getDurationAfterRenew('2026-12-10T00:00:00Z', 30)).toBe('33天');
+    expect(getDurationAfterRenew('2026-12-01T00:00:00Z', 30)).toBe('30天');
   });
 });

@@ -211,7 +211,7 @@ import {
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IAIBackendConfigOutput, IBackendInputSLZ } from '@/services/types/gateway/backend.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import ServicePublishDialog from '@/views/backend-services/components/ServicePublishDialog.vue';
 import AIBackendInstancesForm from '@/views/model-services/components/AIBackendInstancesForm.vue';

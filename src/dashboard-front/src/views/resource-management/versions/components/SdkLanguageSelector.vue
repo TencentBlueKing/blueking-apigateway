@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 import startCase from 'lodash-es/startCase';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IProps {
   width?: number

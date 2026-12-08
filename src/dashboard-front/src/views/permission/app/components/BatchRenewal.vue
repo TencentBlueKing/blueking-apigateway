@@ -122,7 +122,7 @@
 <script lang="tsx" setup>
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
-import { usePermission } from '@/stores';
+import { getDurationAfterRenew, getDurationText, getDurationTextColor } from '../../utils';
 import { type IPermission } from '@/types/permission';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -165,8 +165,6 @@ const {
 } = defineProps<IProps>();
 const emits = defineEmits<IEmits>();
 
-const permissionStore = usePermission();
-
 const activeIndex = ref(['resource', 'gateway']);
 const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
   {
@@ -191,8 +189,8 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     cell: (_h, { row }) => {
       return (
         <div>
-          <span style={{ color: permissionStore.getDurationTextColor(row.expires ?? null) }}>
-            { permissionStore.getDurationText(row.expires ?? null) }
+          <span style={{ color: getDurationTextColor(row.expires ?? null) }}>
+            { getDurationText(row.expires ?? null) }
           </span>
           <span class="ml-4px mr-4px">
             <ag-icon name="arrows--right--line" style="color: #699df4;" />
@@ -202,7 +200,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
               row.renewable
                 ? (
                   <span class="ag-normal primary">
-                    { permissionStore.getDurationAfterRenew(row.expires ?? null, expireDays.value) }
+                    { getDurationAfterRenew(row.expires ?? null, expireDays.value) }
                   </span>
                 )
                 : (

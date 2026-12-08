@@ -275,7 +275,7 @@ import DocDetailSideContent, { type IDocBasics } from '../components/DocDetailSi
 import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import { buildResourceUrl } from '../utils/compose-doc';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 

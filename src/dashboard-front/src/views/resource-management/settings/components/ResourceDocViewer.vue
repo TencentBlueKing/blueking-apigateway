@@ -229,10 +229,8 @@ import { getResourceDocPreview } from '@/services/source/gateway/resource';
 import { getAICompletion } from '@/services/source/gateway/ai';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IResourceImportDocPreviewInputSLZ } from '@/services/types/gateway/resource.ts';
-import {
-  useFeatureFlag,
-  useStage,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useStage } from '@/stores/useStage';
 import { cloneDeep } from 'lodash-es';
 import {
   InfoBox,

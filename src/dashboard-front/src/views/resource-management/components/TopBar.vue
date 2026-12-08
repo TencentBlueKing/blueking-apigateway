@@ -113,10 +113,8 @@
 
 <script setup lang="tsx">
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
-import {
-  useFeatureFlag,
-  useStage,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useStage } from '@/stores/useStage';
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,

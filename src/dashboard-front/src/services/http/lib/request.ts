@@ -26,7 +26,7 @@ import responseMiddleware from '../middleware/response';
 
 import Cache, { type CacheExpire, type CacheValue } from './cache';
 import { paramsSerializer } from './utils';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const cacheHandler = new Cache();
 

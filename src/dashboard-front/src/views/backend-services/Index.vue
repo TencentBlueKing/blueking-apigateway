@@ -68,7 +68,7 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getStageList } from '@/services/source/gateway/stage';

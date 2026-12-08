@@ -55,7 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { useGateway, useStage } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import { getServer } from '@/services/source/gateway/mcp-server/server';
 
 type MCPServerType = Awaited<ReturnType<typeof getServer>>;

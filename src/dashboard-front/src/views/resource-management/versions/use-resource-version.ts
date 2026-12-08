@@ -16,19 +16,27 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export * from './useEnv';
-export * from './usePlatformConfig';
-export * from './useUserInfo';
-export * from './useFeatureFlag';
-export * from './useGateway';
-export * from './useGatewayRole';
-export * from './useAccessLog';
-export * from './useStaff';
-export * from './usePermission';
-export * from './useAuditLog';
-export * from './useResourceVersion';
-export * from './useResourceSetting';
-export * from './useStage';
-export * from './useOnlineDebugging';
-export * from './usePersonalWorkbench';
-export * from './useTrace';
+import { defineStore } from 'pinia';
+import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version';
+
+type ResourceVersionFilter = Partial<IResourceVersionListOutput>;
+
+export const useResourceVersion = defineStore('useResourceVersion', {
+  state: () => ({
+    tabActive: 'edition', // 当前激活的标签页
+    resourceFilter: {} as ResourceVersionFilter, // 资源过滤器
+  }),
+  getters: {
+    getResourceFilter(state) {
+      return state.resourceFilter;
+    },
+  },
+  actions: {
+    setTabActive(key: string) {
+      this.tabActive = key;
+    },
+    setResourceFilter(value: ResourceVersionFilter) {
+      this.resourceFilter = value;
+    },
+  },
+});

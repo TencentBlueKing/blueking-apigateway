@@ -54,7 +54,9 @@
 
 <script setup lang="ts">
 import { CollapseLeft } from 'bkui-vue/lib/icon';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 import BkLoginUserinfo, { ActionItem } from '@blueking/login-userinfo';
 import '@blueking/login-userinfo/vue3/vue3.css';

@@ -42,7 +42,7 @@
 
 <script lang="ts" setup>
 import type { ComponentPublicInstance } from 'vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { parseIntervalValue, useObservabilityDashboard } from '../observability/use-observability-dashboard';
 import DashboardBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
 import DashboardQuestMonitor from '@/views/mcp-server/components/DashboardQuestMonitor.vue';

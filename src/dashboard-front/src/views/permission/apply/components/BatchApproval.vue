@@ -92,7 +92,7 @@
 import { Form } from 'bkui-vue';
 import { t } from '@/locales';
 import type { IFormMethod } from '@/types/common';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 
 type IDialogParams = {

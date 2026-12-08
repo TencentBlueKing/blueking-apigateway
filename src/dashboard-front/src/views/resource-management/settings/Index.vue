@@ -493,12 +493,9 @@ import type {
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
 import { getAuthKind, getAuthTypeLabel, getUserAuthMethodLabels, isAuthConfigEmpty } from '@/utils/auth-config';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceSetting,
-  useResourceVersion,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceSetting } from './use-resource-setting';
 import { popInfoBox } from '@/utils/pop-info-box';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
@@ -561,7 +558,6 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const gatewayStore = useGateway();
-const resourceVersionStore = useResourceVersion();
 const resourceSettingStore = useResourceSetting();
 const featureFlagStore = useFeatureFlag();
 
@@ -1175,7 +1171,7 @@ watch(
       });
       showBatch.value = false;
     }
-    resourceVersionStore.setPageStatus({ isCollapsed: isCollapsed.value });
+    resourceSettingStore.setPageStatus({ isCollapsed: isCollapsed.value });
   },
 );
 
@@ -1278,7 +1274,7 @@ const handleCreateResource = (payload?: Record<string, string>) => {
 // 编辑资源
 const handleEditResource = (id: number, kind: string, type: string) => {
   const name = type === 'edit' ? 'ResourceEdit' : 'ResourceClone';
-  resourceVersionStore.setPageStatus({ isCollapsed: isCollapsed.value });
+  resourceSettingStore.setPageStatus({ isCollapsed: isCollapsed.value });
   router.push({
     name,
     params: {
@@ -1723,7 +1719,7 @@ const handleUpdateLabelsChange = (v: boolean) => {
 };
 
 const recoverPageStatus = () => {
-  isCollapsed.value = resourceVersionStore.getPageStatus.isCollapsed;
+  isCollapsed.value = resourceSettingStore.getPageStatus.isCollapsed;
 };
 
 const handleVersionCreated = () => {

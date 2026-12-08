@@ -38,7 +38,7 @@
 <script lang="ts" setup>
 import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { usePersonalWorkbench } from '@/stores';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
 import type { ITabKey } from '@/types/personal-workbench.ts';
 
 interface IEmits { 'tab-change': [tab: ITabKey] }

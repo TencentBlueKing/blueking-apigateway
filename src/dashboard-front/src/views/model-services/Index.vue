@@ -70,7 +70,7 @@ import AgTable, {
 import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import AddModelService from './components/AddModelService.vue';
 
 const { t } = useI18n();

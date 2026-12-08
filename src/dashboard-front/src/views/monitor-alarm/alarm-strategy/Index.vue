@@ -69,7 +69,7 @@
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
 import { Button, Loading, Message, Switcher } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { getLabelList } from '@/services/source/gateway/label';
 import {

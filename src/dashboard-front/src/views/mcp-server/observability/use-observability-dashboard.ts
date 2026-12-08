@@ -17,7 +17,7 @@
  */
 
 import type { InjectionKey } from 'vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { queryMcpMetricsInstant, queryMcpMetricsRange } from '@/services/source/gateway/mcp-server/metrics';
 import type { IMCPServerMetricsRangeQuery } from '@/services/types/gateway/mcp-server/metrics.ts';
 import type {

@@ -327,7 +327,7 @@
 <script lang="ts" setup>
 import { locale, t } from '@/locales';
 import type { IMCPServer, IMCPServerCategory, IMCPServerWithUIState } from '@/types/mcp-server';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getUtcTimeAgo, setupDayjsLocale } from './day-utc';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
 

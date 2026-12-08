@@ -141,7 +141,8 @@ import {
 } from '@/services/source/me/workbench';
 import { updatePermissionStatus } from '@/services/source/gateway/permission';
 import { patchMcpAppPermissionApplyStatus } from '@/services/source/gateway/mcp-server/permission';
-import { useFeatureFlag, usePersonalWorkbench } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';

@@ -25,7 +25,7 @@
  */
 
 import { t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 
 /** 已开启的 OAuth2 客户端模式 */
 export type OAuthClientMode = 'public' | 'personal';

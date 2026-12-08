@@ -278,7 +278,7 @@ import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import semverValid from 'semver/functions/valid';
 import semverCompare from 'semver/functions/compare';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import type {
   ISkillCheckOutput,

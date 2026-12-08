@@ -96,7 +96,7 @@ import {
   getSkillTags,
   setSkillStatus,
 } from '@/services/source/gateway/skill';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getRequestErrorMessage } from '@/utils/error';
 import { getSkillDisplayName } from '@/types/skill';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';

@@ -16,8 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import _isEqual from 'lodash-es/isEqual';
-import { useTrace } from '@/stores';
+import { useTrace } from '@/stores/useTrace';
 import { useChildrenHiddenInject } from '@/components/mcp/trace-view/hooks';
 import type { ISpan } from '@/types/trace';
 import type { IToggleStatus } from '@/utils/trace';
