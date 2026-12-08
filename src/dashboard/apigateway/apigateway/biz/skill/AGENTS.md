@@ -20,6 +20,13 @@ previews rebuild the package from the stored version (`package`).
 `uploader.check_declaration_yaml` is the YAML and field step of that flow on its
 own; the v2 open API `POST /api/v2/open/skills/declaration/check/` exposes it as
 the light check, with no gateway, resource or version checks and no database reads.
+The v2 open APIs `GET /api/v2/open/skills/` and
+`GET /api/v2/open/skills/{skill_id}/download/` serve bk-cli with app
+authentication only. They use the same market visibility and ZIP as the Web
+marketplace, scoped by the calling app's tenant. The download filters by tenant
+in the query (`get_app_market_skill`), like the other v2 open APIs: another
+tenant's gateway Skill is `NOT_FOUND`, while the Web market's `get_market_skill`
+returns `NO_PERMISSION` for it.
 
 | Module | Owns |
 | --- | --- |
@@ -37,7 +44,7 @@ the light check, with no gateway, resource or version checks and no database rea
 | `archive.py` | in-memory zip reading: path, symlink, layout, declaration size and UTF-8 checks; lists ignored files |
 | `uploader.py` | gateway Skill precheck and publish: package checks, ignored-file warning, caller-supplied overrides of top-level fields, gateway-only `uses`; `check_declaration_yaml` for the light check |
 | `manager.py` | basic info, current version, archive/restore and delete of an existing Skill |
-| `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
+| `skill.py` | `SkillHandler`: one complete query per use case (market list/count/tags/get/versions, app market get, gateway list/get, public get) sharing only private `Q`/lookup fragments; versions, detail context, download URLs, download count |
 
 ## Where to change what
 

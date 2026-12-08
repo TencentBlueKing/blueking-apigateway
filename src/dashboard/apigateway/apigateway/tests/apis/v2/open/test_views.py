@@ -16,7 +16,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import json
+import zipfile
 from datetime import datetime
 from unittest import mock
 from zoneinfo import ZoneInfo
@@ -44,10 +46,20 @@ from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.apps.skill.constants import SkillStatusEnum
+from apigateway.apps.skill.models import SkillMetadata
 from apigateway.biz.released_resource import ReleasedResourceData
-from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
+from apigateway.biz.skill import (
+    SKILL_BUNDLES_DIR,
+    SKILL_PACKAGE_MAX_SIZE,
+    SkillSyncStatusEnum,
+    check_platform_bundles,
+    save_platform_skills,
+)
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
+from apigateway.tests.biz.skill.conftest import create_skill
 from apigateway.tests.utils.testing import get_response_json
 
 
@@ -2752,3 +2764,191 @@ class TestSkillDeclarationCheckApi:
 
         assert resp.status_code in (401, 403)
         check.assert_not_called()
+
+
+@pytest.fixture
+def market_skills():
+    demo_gateway = G(
+        Gateway,
+        name="demo",
+        display_name="演示网关",
+        status=GatewayStatusEnum.ACTIVE.value,
+        tenant_mode=TenantModeEnum.SINGLE.value,
+        tenant_id="default",
+    )
+    other_tenant_gateway = G(
+        Gateway,
+        name="other",
+        status=GatewayStatusEnum.ACTIVE.value,
+        tenant_mode=TenantModeEnum.SINGLE.value,
+        tenant_id="other",
+    )
+    create_skill("platform-skill", tags=["日志"])
+    create_skill("release-check", gateway=demo_gateway, version="1.1.0")
+    gateway_skill = create_skill(
+        "release-check",
+        gateway=demo_gateway,
+        version="1.2.0",
+        display_name="发布核对",
+        tags=["日志", "只读"],
+    )
+    create_skill("hidden", gateway=other_tenant_gateway)
+    archived = create_skill("archived", gateway=demo_gateway)
+    SkillMetadata.objects.filter(id=archived.id).update(status=SkillStatusEnum.ARCHIVED.value)
+    return gateway_skill
+
+
+@pytest.fixture
+def multi_tenant(settings):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    return {"HTTP_X_BK_TENANT_ID": "default"}
+
+
+class TestSkillListApi:
+    def _list(self, request_view, **kwargs):
+        return request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.list",
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    def test_list(self, request_view, market_skills, multi_tenant):
+        resp = self._list(request_view, **multi_tenant)
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert result["data"]["count"] == 2
+        items = {item["skill_id"]: item for item in result["data"]["results"]}
+        assert set(items) == {"p_platform-skill", "g_demo_release-check"}
+        assert items["g_demo_release-check"] == {
+            "skill_id": "g_demo_release-check",
+            "type": "gateway",
+            "name": "release-check",
+            "display_name": "发布核对",
+            "description": items["g_demo_release-check"]["description"],
+            "tags": mock.ANY,
+            "gateway": {"name": "demo", "display_name": "演示网关"},
+            "version": "1.2.0",
+            "published_time": mock.ANY,
+            "related_gateways": [{"name": "jobv3-cloud", "display_name": "jobv3-cloud"}],
+            "download_count": 0,
+        }
+        assert sorted(items["g_demo_release-check"]["tags"]) == ["只读", "日志"]
+        assert items["p_platform-skill"]["gateway"] is None
+
+    def test_other_tenant_visible_in_single_tenant_mode(self, request_view, market_skills):
+        resp = self._list(request_view, data={"type": "gateway", "order_by": "name"})
+        assert [item["skill_id"] for item in resp.json()["data"]["results"]] == [
+            "g_other_hidden",
+            "g_demo_release-check",
+        ]
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({"type": "platform"}, ["p_platform-skill"]),
+            ({"tag": "只读"}, ["g_demo_release-check"]),
+            ({"keyword": "RELEASE"}, ["g_demo_release-check"]),
+            ({"keyword": "not-exist"}, []),
+            ({"order_by": "name"}, ["p_platform-skill", "g_demo_release-check"]),
+        ],
+    )
+    def test_filter(self, request_view, market_skills, multi_tenant, params, expected):
+        resp = self._list(request_view, data=params, **multi_tenant)
+        assert [item["skill_id"] for item in resp.json()["data"]["results"]] == expected
+
+    def test_pagination(self, request_view, market_skills, multi_tenant):
+        resp = self._list(request_view, data={"order_by": "name", "limit": 1, "offset": 1}, **multi_tenant)
+        data = resp.json()["data"]
+
+        assert data["count"] == 2
+        assert [item["skill_id"] for item in data["results"]] == ["g_demo_release-check"]
+
+    def test_invalid_order_by(self, request_view, market_skills):
+        resp = self._list(request_view, data={"order_by": "id"})
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "INVALID_ARGUMENT"
+
+    def test_require_app(self, request_view, market_skills):
+        resp = request_view(method="GET", view_name="openapi.v2.open.skill.list")
+        assert resp.status_code in (401, 403)
+
+
+class TestSkillDownloadApi:
+    def _download(self, request_view, skill_id="g_demo_release-check", **kwargs):
+        return request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.download",
+            path_params={"skill_id": skill_id},
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    @staticmethod
+    def _zip_names(resp):
+        with zipfile.ZipFile(io.BytesIO(b"".join(resp.streaming_content))) as archive:
+            return archive.namelist()
+
+    def test_current_version(self, request_view, market_skills, multi_tenant):
+        resp = self._download(request_view, **multi_tenant)
+
+        assert resp.status_code == 200
+        assert resp["Content-Type"] == "application/octet-stream"
+        assert resp["Content-Disposition"] == 'attachment;filename="g_demo_release-check-1.2.0.zip"'
+        names = self._zip_names(resp)
+        assert "release-check/SKILL.md" in names
+        assert "release-check/references/how-to-call-apis.md" in names
+        assert "release-check/declaration.yaml" not in names
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 1
+
+    def test_specified_version(self, request_view, market_skills, multi_tenant):
+        resp = self._download(request_view, data={"version": "1.1.0"}, **multi_tenant)
+
+        assert resp.status_code == 200
+        assert resp["Content-Disposition"] == 'attachment;filename="g_demo_release-check-1.1.0.zip"'
+
+    @pytest.mark.parametrize(
+        "skill_id, params, status_code, code",
+        [
+            ("g_demo_release-check", {"version": "9.9.9"}, 404, "NOT_FOUND"),
+            ("g_demo_archived", {}, 404, "NOT_FOUND"),
+            ("g_demo_unknown", {}, 404, "NOT_FOUND"),
+            ("bad", {}, 404, "NOT_FOUND"),
+            ("g_other_hidden", {}, 404, "NOT_FOUND"),
+        ],
+    )
+    def test_not_downloadable(self, request_view, market_skills, multi_tenant, skill_id, params, status_code, code):
+        resp = self._download(request_view, skill_id, data=params, **multi_tenant)
+
+        assert resp.status_code == status_code
+        assert resp.json()["error"]["code"] == code
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 0
+
+    def test_inactive_gateway(self, request_view, market_skills, multi_tenant):
+        Gateway.objects.filter(name="demo").update(status=GatewayStatusEnum.INACTIVE.value)
+        assert self._download(request_view, **multi_tenant).status_code == 404
+
+    def test_skill_creator(self, request_view):
+        [result] = check_platform_bundles(SKILL_BUNDLES_DIR, name="bk-apigateway-skill-creator")
+        save_platform_skills([result])
+        assert result.status == SkillSyncStatusEnum.CREATED.value, result.reasons
+
+        resp = self._download(request_view, "p_bk-apigateway-skill-creator")
+
+        assert resp.status_code == 200
+        assert sorted(self._zip_names(resp)) == [
+            "bk-apigateway-skill-creator/SKILL.md",
+            "bk-apigateway-skill-creator/assets/declaration.yaml",
+            "bk-apigateway-skill-creator/references/how-to-call-apis.md",
+            "bk-apigateway-skill-creator/references/permissions.md",
+        ]
+
+    def test_require_app(self, request_view, market_skills):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.download",
+            path_params={"skill_id": "g_demo_release-check"},
+        )
+        assert resp.status_code in (401, 403)
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 0

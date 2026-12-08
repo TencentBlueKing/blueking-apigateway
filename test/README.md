@@ -147,9 +147,9 @@ Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试
 用例结束或提前失败时，入口清理本轮准备的数据。同一份配置可连续运行，
 无需手工创建 ITSM 记录或恢复 ESB 授权。清理失败时按终端提示重试。
 
-完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
+完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。Skill 市场的搜索和下载用例使用内置 Skill `p_bk-apigateway-skill-creator`，与 MCP 分类一样依赖部署时写入的平台数据：Dashboard 须已执行 `bin/post_migrate`，其中 `sync_platform_skill_bundles` 同步内置 Skill；未同步时这两个接口的成功用例会失败。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
 
-API v2 的 86 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
+API v2 的 88 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
 
 ESB 在 API v2 链路中验证系统、组件、申请记录和权限续期。两个依赖旧版
 ESB 代理发布的 smoke 用例已移出 collection，涉及旧 `compapi` 和

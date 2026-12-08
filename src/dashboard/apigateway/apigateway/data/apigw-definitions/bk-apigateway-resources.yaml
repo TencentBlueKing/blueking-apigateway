@@ -4542,6 +4542,190 @@ paths:
           appVerifiedRequired: true
           resourcePermissionRequired: true
         descriptionEn: None
+  /api/v2/open/skills/:
+    get:
+      operationId: v2_open_list_skills
+      description: 搜索 Skill 市场
+      tags:
+        - v2_open
+      parameters:
+        - name: keyword
+          in: query
+          schema:
+            type: string
+          description: 搜索关键字，不区分大小写，匹配名称、展示名、描述、标签名，以及线上版本调用的网关名和接口名
+          example: sops
+        - name: tag
+          in: query
+          schema:
+            type: string
+          description: 标签名，不区分大小写，精确匹配
+          example: 只读
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - platform
+              - gateway
+          description: 类型，platform 为内置 Skill，gateway 为网关 Skill；不传为全部
+          example: platform
+        - name: order_by
+          in: query
+          schema:
+            type: string
+            enum:
+              - -published_time
+              - -download_count
+              - name
+            default: -published_time
+          description: 排序，-published_time 最近发布在前，-download_count 下载数多的在前，name 按名称
+          example: -published_time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: 最大返回条目数量，默认为 10
+          example: 10
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: 相对于完整未分页数据的起始位置，默认为 0
+          example: 0
+      responses:
+        '200':
+          description: 成功返回 Skill 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+                        example: 1
+                      results:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            skill_id:
+                              type: string
+                              description: Skill 对外 ID，内置 Skill 为 p_{name}，网关 Skill 为 g_{gateway_name}_{name}
+                              example: p_bk-apigateway-skill-creator
+                            type:
+                              type: string
+                              description: 类型，platform 为内置 Skill，gateway 为网关 Skill
+                            name:
+                              type: string
+                              description: 规范名，也是下载包的顶层目录名
+                            display_name:
+                              type: string
+                              description: 展示名
+                            description:
+                              type: string
+                              description: 描述
+                            tags:
+                              type: array
+                              items:
+                                type: string
+                              description: 标签
+                            gateway:
+                              type: object
+                              nullable: true
+                              description: 所属网关，内置 Skill 为 null
+                              properties:
+                                name:
+                                  type: string
+                                display_name:
+                                  type: string
+                            version:
+                              type: string
+                              description: 线上版本号
+                              example: 1.0.0
+                            published_time:
+                              type: string
+                              description: 线上版本的发布时间
+                            related_gateways:
+                              type: array
+                              description: 线上版本调用到的网关
+                              items:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                  display_name:
+                                    type: string
+                            download_count:
+                              type: integer
+                              description: 下载数
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: get
+          path: /backend/api/v2/open/skills/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: [ ]
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: Search the Skill marketplace
+  /api/v2/open/skills/{skill_id}/download/:
+    get:
+      operationId: v2_open_download_skill
+      description: 下载 Skill 的 zip 包
+      tags:
+        - v2_open
+      parameters:
+        - name: skill_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Skill 对外 ID，内置 Skill 为 p_{name}，网关 Skill 为 g_{gateway_name}_{name}
+          example: p_bk-apigateway-skill-creator
+        - name: version
+          in: query
+          schema:
+            type: string
+          description: 版本号，如 1.0.0；不传时下载线上版本
+          example: 1.0.0
+      responses:
+        '200':
+          description: Skill 的 zip 包，解压后只有一个顶层目录，名字为 Skill 的 name
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: get
+          path: /backend/api/v2/open/skills/{skill_id}/download/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: [ ]
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: Download the zip package of a Skill
   /api/v2/open/skills/declaration/check/:
     post:
       operationId: v2_open_check_skill_declaration
