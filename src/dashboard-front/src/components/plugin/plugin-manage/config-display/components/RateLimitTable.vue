@@ -45,7 +45,7 @@ import type {
   IPlugin,
 } from '../types';
 import BaseTable from './BaseTable.vue';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 
 interface IRateLimitConfig {
   rates: {

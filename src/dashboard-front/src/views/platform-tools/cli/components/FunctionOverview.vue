@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
 const envStore = useEnv();

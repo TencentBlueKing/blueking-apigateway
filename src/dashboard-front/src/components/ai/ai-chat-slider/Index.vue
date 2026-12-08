@@ -51,7 +51,7 @@
 
 <script lang="ts" setup>
 import { getAICompletion } from '@/services/source/gateway/ai';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { onClickOutside } from '@vueuse/core';
 import { Message } from 'bkui-vue';
 import MarkdownIt from 'markdown-it';

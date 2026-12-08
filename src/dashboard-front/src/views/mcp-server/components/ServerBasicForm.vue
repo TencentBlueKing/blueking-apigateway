@@ -252,8 +252,9 @@ import { escape } from 'lodash-es';
 import type { IMCPFormData, IMCPServerCategory } from '@/types/mcp-server';
 import type { IStageListItem } from '@/types/stage';
 import { MCP_PROTOCOL_TYPE } from '@/constants';
-import { useEnv, useGateway } from '@/stores';
-import { copy } from '@/utils';
+import { useEnv } from '@/stores/useEnv';
+import { useGateway } from '@/stores/useGateway';
+import { copy } from '@/utils/copy';
 import { t } from '@/locales';
 
 interface IProps {

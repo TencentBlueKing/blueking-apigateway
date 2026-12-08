@@ -22,7 +22,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const {
   checkDisplayNameMock,
@@ -53,7 +53,7 @@ vi.mock('@/services/source/platform/setting', () => ({
   getEnvVars: getEnvVarsMock,
 }));
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks/use-gateway-display-name-check', () => ({
   useGatewayDisplayNameCheck: () => ({
     checkDisplayName: checkDisplayNameMock,
   }),

@@ -435,7 +435,7 @@
 
 <script setup lang="ts">
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import {
   createDiffIndex,
   getPluginDiffClass,

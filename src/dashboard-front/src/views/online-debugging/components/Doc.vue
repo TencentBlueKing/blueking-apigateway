@@ -144,8 +144,8 @@
 </template>
 
 <script setup lang="ts">
-import { useGateway } from '@/stores';
-import { copy } from '@/utils';
+import { useGateway } from '@/stores/useGateway';
+import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import {
   getDocsGatewayDetail,

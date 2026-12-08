@@ -478,13 +478,12 @@ import {
   createGateway,
   patchGateway,
 } from '@/services/source/gateway/gateway';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useUserInfo,
-} from '@/stores';
-import { useGatewayDisplayNameCheck, usePopInfoBox } from '@/hooks';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { Form, Message, Tag } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import type { IFormMethod } from '@/types/common';
@@ -1026,7 +1025,7 @@ const handleConfirmCreate = async () => {
       const authStatus = await checkAuthorization();
 
       if (authStatus === 'unauthorized') {
-        usePopInfoBox({
+        popInfoBox({
           isShow: true,
           type: 'warning',
           title: t('代码仓库未授权'),

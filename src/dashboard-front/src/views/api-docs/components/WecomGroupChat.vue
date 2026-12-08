@@ -71,7 +71,7 @@
 
 <script lang="ts" setup>
 import { createChat, sendChat } from '@/services/source/external/chat';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import { Message } from 'bkui-vue';
 
 interface IProps {

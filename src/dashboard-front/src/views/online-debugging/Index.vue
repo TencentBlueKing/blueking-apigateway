@@ -535,7 +535,9 @@ import Doc from '@/views/online-debugging/components/Doc.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import { kvRowsToObject, objectToKvRows } from '@/views/online-debugging/utils';
-import { useEnv, useGateway, useResourceDebugging } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useGateway } from '@/stores/useGateway';
+import { useOnlineDebugging } from './use-online-debugging';
 import { getReleasedResourceSchema, getReleasedStageResources } from '@/services/source/gateway/release';
 import { createApiTest } from '@/services/source/gateway/api-test';
 import type {
@@ -569,7 +571,7 @@ const { gatewayId = 0 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const resourceDebuggingStore = useResourceDebugging();
+const resourceDebuggingStore = useOnlineDebugging();
 const router = useRouter();
 const route = useRoute();
 const envStore = useEnv();

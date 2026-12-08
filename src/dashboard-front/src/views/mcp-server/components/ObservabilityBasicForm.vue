@@ -153,8 +153,8 @@ import { Funnel } from 'bkui-vue/lib/icon';
 import { useStorage } from '@vueuse/core';
 import { t } from '@/locales';
 import { STATUS_LIST } from '@/constants';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import {
   type TimeRangeSeconds,
   intersectTimeRange,

@@ -59,10 +59,8 @@
 
 <script setup lang="ts">
 import Cookie from 'js-cookie';
-import {
-  useEnv,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { updateUserLanguage } from '@/services/source/external/bk-user';
 
 const { locale } = useI18n();

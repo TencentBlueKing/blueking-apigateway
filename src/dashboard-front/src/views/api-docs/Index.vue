@@ -241,7 +241,7 @@ import { type DocTab, docTabKey } from './utils/doc-context';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useTemplateRefsList } from '@vueuse/core';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
 

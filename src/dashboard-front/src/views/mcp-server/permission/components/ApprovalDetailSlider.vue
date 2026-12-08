@@ -141,7 +141,7 @@
 
 <script setup lang="tsx">
 import { t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
 import type { IMCPServerAppPermissionApplyListOutput } from '@/services/types/gateway/mcp-server/permission.ts';
 import type { IPersonalWorkbenchListResponse } from '@/services/types/me/workbench.ts';

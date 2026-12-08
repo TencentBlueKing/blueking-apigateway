@@ -304,7 +304,7 @@
 
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import {
   deleteServer,
   getCustomServerGuideDoc,
@@ -315,8 +315,10 @@ import {
 } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPAIConfig } from '@/types/mcp-server';
 import type { IMCPServerRetrieveOutput } from '@/services/types/gateway/mcp-server/server';
-import { useMcpConfigDivideRatio, usePopInfoBox } from '@/hooks';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { MCP_TAB_LIST } from '@/constants';
 import router from '@/router';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
@@ -539,7 +541,7 @@ const handleSuspendToggle = async () => {
     await fetchServer();
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认停用 {n}？', { n: server.value.name }),
@@ -560,7 +562,7 @@ const handleSuspendToggle = async () => {
 const handleDelete = () => {
   if (server.value.status) return;
 
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定删除 {n}？', { n: server.value.name }),

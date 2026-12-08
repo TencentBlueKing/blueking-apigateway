@@ -162,7 +162,7 @@
               </BkCol>
               <BkCol :span="10">
                 <div class="ag-value">
-                  <BkTag :theme="getMethodsTheme(currentSource.method ?? '')">
+                  <BkTag :theme="getMethodTheme(currentSource.method)">
                     {{ currentSource.method }}
                   </BkTag>
                 </div>
@@ -252,7 +252,7 @@
                 </BkCol>
                 <BkCol :span="10">
                   <div class="ag-value">
-                    <BkTag :theme="getMethodsTheme(currentSource?.proxy?.config?.method ?? '')">
+                    <BkTag :theme="getMethodTheme(currentSource?.proxy?.config?.method)">
                       {{ currentSource?.proxy?.config?.method }}
                     </BkTag>
                   </div>
@@ -364,8 +364,8 @@
 
 <script lang="ts" setup>
 import { getLabelList } from '@/services/source/gateway/label';
-import { getMethodsTheme } from '@/utils';
-import { useGateway } from '@/stores';
+import { getMethodTheme } from '@/enums';
+import { useGateway } from '@/stores/useGateway';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,

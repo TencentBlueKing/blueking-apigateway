@@ -21,10 +21,10 @@ from urllib.parse import parse_qsl, unquote_plus, urlencode
 
 import pytest
 
-from apigateway.biz.access_log import DataScrubber
 from apigateway.biz.access_log.log_search import LogSearchClient
 from apigateway.biz.mcp_server_log.es_query import _parse_hits
 from apigateway.biz.mcp_server_log.log_search import MCPServerLogSearchClient
+from apigateway.utils.log_scrubber import LogDataScrubber
 
 pytestmark = pytest.mark.no_meta_schema
 HIDDEN = "正文已屏蔽：截断或格式未知，无法可靠脱敏"
@@ -44,7 +44,7 @@ def test_nested_mixed_body_keeps_fields_and_original():
     ]
     original = {"body": json.dumps(payload), "response_body": payload, "request_id": "req"}
     saved = copy.deepcopy(original)
-    result = DataScrubber().scrub_sensitive_data([original])[0]
+    result = LogDataScrubber().scrub_log(original)
     expected = [
         {
             "items": [[{"BK_APP_SECRET": "***", "name": "demo"}]],
@@ -76,7 +76,7 @@ def test_nested_mixed_body_keeps_fields_and_original():
 )
 @pytest.mark.parametrize("field", ["body", "response_body"])
 def test_unknown_or_truncated_body_is_hidden_even_without_matching_key(body, field):
-    assert DataScrubber().scrub_sensitive_data([{field: body}])[0][field] == HIDDEN
+    assert LogDataScrubber().scrub_log({field: body})[field] == HIDDEN
 
 
 def test_headers_forms_and_additional_rules(settings):
@@ -88,7 +88,7 @@ def test_headers_forms_and_additional_rules(settings):
         "query": {"Cookie": "fixture-credential"},
         "path": {"client_secret": "fixture-credential"},
     }
-    result = DataScrubber().scrub_sensitive_data([value])[0]
+    result = LogDataScrubber().scrub_log(value)
     assert json.loads(result["header"]) == {"aUtHoRiZaTiOn": "***", "X-Custom-Auth": "***"}
     assert parse_qsl(result["params"], keep_blank_values=True) == [
         ("a", "1"),
@@ -122,7 +122,7 @@ def test_envelopes_sanitize_embedded_json():
             ]
         },
     }
-    result = DataScrubber().scrub_sensitive_data([value])[0]
+    result = LogDataScrubber().scrub_log(value)
     assert json.loads(result["response"]) == {
         "status_code": 200,
         "request_id": "req",
@@ -140,7 +140,7 @@ def test_envelopes_sanitize_embedded_json():
     "body", ['{"bk\\u005ftoken":"fixture-credential"}', '[{"authorization":"fixture-credential"}]']
 )
 def test_escaped_key_and_top_level_array(body):
-    assert "fixture-credential" not in DataScrubber().scrub_sensitive_data([{"body": body}])[0]["body"]
+    assert "fixture-credential" not in LogDataScrubber().scrub_log({"body": body})["body"]
 
 
 def test_budgets_fail_closed():
@@ -151,7 +151,7 @@ def test_budgets_fail_closed():
     for _ in range(8):
         encoded = {"body": json.dumps(encoded)}
     for value in [nested, json.dumps(nested), ' {"data":"' + "x" * (1024 * 1024) + '"}', encoded]:
-        result = DataScrubber().scrub_sensitive_data([{"body": value}])[0]
+        result = LogDataScrubber().scrub_log({"body": value})
         assert "fixture-credential" not in json.dumps(result)
         assert HIDDEN in str(result)
 
@@ -194,23 +194,21 @@ def test_real_query_result_boundaries_sanitize_ext_copies(mocker, kind):
 @pytest.mark.parametrize("field", ["body", "response_body", "params", "header"])
 def test_budget_exhaustion_in_large_objects_and_cyclic_data(field):
     value = {"data": ["x" * 4096 for _ in range(300)], "bk_token": "fixture-credential"}
-    assert DataScrubber().scrub_sensitive_data([{field: value}])[0][field] == HIDDEN
+    assert LogDataScrubber().scrub_log({field: value})[field] == HIDDEN
     value = []
     value.append(value)
-    assert DataScrubber().scrub_sensitive_data([{field: value}])[0][field] == HIDDEN
+    assert LogDataScrubber().scrub_log({field: value})[field] == HIDDEN
 
 
 def test_invalid_ext_json_and_nested_empty_values():
-    result = DataScrubber().scrub_sensitive_data(
-        [
-            {
-                "__ext_json": '{"bk_token":"fixture-credential',
-                "body": {"password": [], "secret": {}, "credentials": "", "authorization": None},
-                "http_path": "/demo",
-                "response_body": "",
-            }
-        ]
-    )[0]
+    result = LogDataScrubber().scrub_log(
+        {
+            "__ext_json": '{"bk_token":"fixture-credential',
+            "body": {"password": [], "secret": {}, "credentials": "", "authorization": None},
+            "http_path": "/demo",
+            "response_body": "",
+        }
+    )
     assert result["__ext_json"] == HIDDEN
     assert result["body"] == {"password": [], "secret": {}, "credentials": "", "authorization": None}
     assert result["response_body"] == ""
@@ -218,12 +216,11 @@ def test_invalid_ext_json_and_nested_empty_values():
 
 
 def test_serialized_tool_path_parameters_and_http_path_metadata():
-    result = DataScrubber().scrub_sensitive_data(
-        [
-            {"path": '{"client_secret":"fixture-credential","id":42}'},
-            {"path": "/server/mcp", "__ext_json": {"path": '{"password":"fixture-credential"}'}},
-        ]
-    )
+    scrubber = LogDataScrubber()
+    result = [
+        scrubber.scrub_log({"path": '{"client_secret":"fixture-credential","id":42}'}),
+        scrubber.scrub_log({"path": "/server/mcp", "__ext_json": {"path": '{"password":"fixture-credential"}'}}),
+    ]
     assert json.loads(result[0]["path"]) == {"client_secret": "***", "id": 42}
     assert result[1]["path"] == "/server/mcp"
     assert json.loads(result[1]["__ext_json"]["path"]) == {"password": "***"}
@@ -249,7 +246,7 @@ def test_serialized_proxy_handler_fields_and_sdk_result():
 
 @pytest.mark.parametrize("field", ["body", "response_body", "params", "response"])
 def test_serialized_null_preserves_its_representation(field):
-    assert DataScrubber().scrub_sensitive_data([{field: "null"}])[0][field] == "null"
+    assert LogDataScrubber().scrub_log({field: "null"})[field] == "null"
 
 
 def test_exhausted_embedded_body_preserves_following_envelope_metadata():
@@ -260,7 +257,7 @@ def test_exhausted_embedded_body_preserves_following_envelope_metadata():
             "status_code": 502,
         }
     }
-    result = DataScrubber().scrub_sensitive_data([data])[0]["response"]
+    result = LogDataScrubber().scrub_log(data)["response"]
     assert result == {"response_body": HIDDEN, "request_id": "req", "status_code": 502}
 
 
@@ -272,20 +269,20 @@ def test_recognizable_nested_json_strings_are_masked_without_changing_representa
     payload = {"array": [embedded], "array_data": [{"data": embedded}], "object_data": {"data": embedded}}[container]
     original = {field: json.dumps(payload) if serialized else payload}
     saved = copy.deepcopy(original)
-    scrubber = DataScrubber()
-    result = scrubber.scrub_sensitive_data([original])[0]
+    scrubber = LogDataScrubber()
+    result = scrubber.scrub_log(original)
     assert "fixture-credential" not in json.dumps(result)
     body = json.loads(result[field]) if serialized else result[field]
     text = body[0] if container == "array" else body[0]["data"] if container == "array_data" else body["data"]
     assert isinstance(text, str)
     assert json.loads(text) == {"bk_token": "***", "id": 1}
-    assert scrubber.scrub_sensitive_data([result])[0] == result
+    assert scrubber.scrub_log(result) == result
     assert original == saved
 
 
 def test_nested_json_strings_in_forms_are_masked():
     original = {"body": urlencode({"data": json.dumps({"bk_token": "fixture-credential", "id": 1})})}
-    result = DataScrubber().scrub_sensitive_data([original])[0]
+    result = LogDataScrubber().scrub_log(original)
     assert json.loads(dict(parse_qsl(result["body"]))["data"]) == {"bk_token": "***", "id": 1}
 
 
@@ -293,7 +290,7 @@ def test_nested_json_string_decode_budget_fails_closed():
     text = json.dumps({"bk_token": "fixture-credential"})
     for _ in range(6):
         text = json.dumps(text)
-    result = DataScrubber().scrub_sensitive_data([{"body": [text]}])[0]
+    result = LogDataScrubber().scrub_log({"body": [text]})
     assert result["body"] == HIDDEN
 
 
@@ -312,14 +309,14 @@ def test_nested_json_string_decode_budget_fails_closed():
 @pytest.mark.parametrize("nested_data", [False, True])
 def test_credible_nested_json_fragments_fail_closed(fragment, nested_data):
     original = {"body": [{"data": fragment} if nested_data else fragment], "request_id": "req"}
-    result = DataScrubber().scrub_sensitive_data([original])[0]
+    result = LogDataScrubber().scrub_log(original)
     assert result == {"body": HIDDEN, "request_id": "req"}
 
 
 def test_ordinary_structure_prefixed_prose_is_preserved():
     payload = ["[WARN] retry", "{name} required", {"message": "[Beta] tool", "path": "dir/a.txt"}]
     original = {"body": payload}
-    assert DataScrubber().scrub_sensitive_data([original])[0] == original
+    assert LogDataScrubber().scrub_log(original) == original
 
 
 @pytest.mark.parametrize("field", ["body", "body_param", "request_body", "response_body"])
@@ -338,14 +335,14 @@ def test_ordinary_structure_prefixed_prose_is_preserved():
     ],
 )
 def test_equals_does_not_make_unknown_text_a_supported_form(field, text):
-    result = DataScrubber().scrub_sensitive_data([{field: text}])[0]
+    result = LogDataScrubber().scrub_log({field: text})
     assert result[field] == HIDDEN
     assert "fixture-credential" not in unquote_plus(json.dumps(result))
 
 
 def test_strict_form_preserves_encoded_values_and_business_field_names():
     value = "request=GET&response=ok&query=hello&result=success&message=hello+world&url=%2Fdemo%3Fa%3D1&token=x"
-    result = DataScrubber().scrub_sensitive_data([{"body": value}])[0]
+    result = LogDataScrubber().scrub_log({"body": value})
     assert parse_qsl(result["body"]) == [
         ("request", "GET"),
         ("response", "ok"),
@@ -363,7 +360,7 @@ def test_business_json_carrier_names_preserve_ordinary_scalars(serialized, field
     payload = {"query": "hello", "response": "ok", "result": "success", "request": "GET", "id": 1}
     payload["nested"] = {"params": "hello", "path": "dir/a.txt", "message": "[WARN] retry"}
     original = {field: json.dumps(payload) if serialized else payload}
-    result = DataScrubber().scrub_sensitive_data([original])[0][field]
+    result = LogDataScrubber().scrub_log(original)[field]
     assert (json.loads(result) if serialized else result) == payload
 
 
@@ -379,7 +376,7 @@ def test_params_preserve_business_scalars_and_explicit_parameter_carriers(serial
         "body_param": '{"query":"hello","response":"ok","bk_token":"fixture-credential"}',
     }
     original = {"params": json.dumps(params) if serialized else params}
-    result = DataScrubber().scrub_sensitive_data([original])[0]["params"]
+    result = LogDataScrubber().scrub_log(original)["params"]
     parsed = json.loads(result) if serialized else result
     assert {key: parsed[key] for key in ("query", "response", "result")} == {
         "query": "hello",
@@ -394,7 +391,7 @@ def test_params_preserve_business_scalars_and_explicit_parameter_carriers(serial
 
 def test_explicit_parameter_carriers_inside_business_body_are_scrubbed():
     original = {"body": {"nested": {"query": "hello", "query_param": "token=fixture-credential&id=1"}}}
-    result = DataScrubber().scrub_sensitive_data([original])[0]["body"]["nested"]
+    result = LogDataScrubber().scrub_log(original)["body"]["nested"]
     assert result["query"] == "hello"
     assert parse_qsl(result["query_param"]) == [("token", "***"), ("id", "1")]
 
@@ -407,7 +404,7 @@ def test_real_envelopes_and_nested_body_fields_still_fail_closed():
         "content": [{"type": "text", "text": "ordinary text"}],
     }
     original = {"body": payload, "response": "fixture-credential", "query": "fixture-credential broken"}
-    result = DataScrubber().scrub_sensitive_data([original])[0]
+    result = LogDataScrubber().scrub_log(original)
     assert result["body"] == {
         "query": "hello",
         "response": "ok",
@@ -456,7 +453,7 @@ def test_mcp_error_fields_are_scrubbed_in_legacy_extension(error, expected):
 
 @pytest.mark.parametrize("field", ["params", "query", "query_param"])
 def test_explicit_query_allows_bare_flags_and_masks_credentials(field):
-    result = DataScrubber().scrub_sensitive_data([{field: "debug&id=1&token=fixture-credential&debug"}])[0]
+    result = LogDataScrubber().scrub_log({field: "debug&id=1&token=fixture-credential&debug"})
     assert parse_qsl(result[field], keep_blank_values=True) == [
         ("debug", ""),
         ("id", "1"),
@@ -468,7 +465,7 @@ def test_explicit_query_allows_bare_flags_and_masks_credentials(field):
 @pytest.mark.parametrize("field", ["params", "query", "query_param"])
 @pytest.mark.parametrize("value", ["debug&id=100%", "debug&token=%FF", "%ZZ&id=1"])
 def test_explicit_query_flags_do_not_relax_percent_validation(field, value):
-    assert DataScrubber().scrub_sensitive_data([{field: value}])[0][field] == HIDDEN
+    assert LogDataScrubber().scrub_log({field: value})[field] == HIDDEN
 
 
 @pytest.mark.parametrize("kind", ["scrubber", "access", "mcp_list", "mcp_chain"])
@@ -491,10 +488,10 @@ def test_bounded_projected_json_previews_survive_repeated_dashboard_scrubbing(ki
         ),
     }
     saved = copy.deepcopy(original)
-    scrubber = DataScrubber()
+    scrubber = LogDataScrubber()
     hit = {"_source": original, "sort": [1700000000000]}
     if kind == "scrubber":
-        result = scrubber.scrub_sensitive_data([original])[0]
+        result = scrubber.scrub_log(original)
     elif kind == "access":
         result = LogSearchClient(request_id="req")._to_log_display(hit)
     elif kind == "mcp_list":
@@ -503,10 +500,37 @@ def test_bounded_projected_json_previews_survive_repeated_dashboard_scrubbing(ki
         result = _parse_hits([hit])[0]
     assert HIDDEN not in json.dumps(result, ensure_ascii=False)
     assert {key: result[key] for key in original} == original
-    assert scrubber.scrub_sensitive_data([result])[0] == result
+    assert scrubber.scrub_log(result) == result
     assert json.loads(result["params"])["request_id"] == "req-params"
     assert json.loads(result["body"])["request_id"] == "req-body"
     response = json.loads(result["response"])
     assert response["request_id"] == "req-response"
     assert json.loads(response["response_body"])["id"] == 42
     assert original == saved
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ('{"app_code": "test", "app_secret": "xxx"}', '{"app_code": "test", "app_secret": "***"}'),
+        ("app_code=test&app_secret=test", "app_code=test&app_secret=%2A%2A%2A"),
+        ('{"app_code": "test", "my_password": "xxx"}', '{"app_code": "test", "my_password": "***"}'),
+        ('{"app_code": "test", "app_secr', HIDDEN),
+        ("a=b&cd", HIDDEN),
+    ],
+)
+def test_body_masks_sensitive_keys_or_hides_unparseable(body, expected):
+    assert LogDataScrubber().scrub_log({"body": body})["body"] == expected
+
+
+@pytest.mark.parametrize(
+    "log, expected",
+    [
+        ({"app_code": "test", "app_secret": "test"}, {"app_code": "test", "app_secret": "***"}),
+        ({"app_code": "test", "my_password": "test"}, {"app_code": "test", "my_password": "***"}),
+        ({"app_code": "test", "at": "test"}, {"app_code": "test", "at": "test"}),
+        ({"app_code": "test", "at": ""}, {"app_code": "test", "at": ""}),
+    ],
+)
+def test_top_level_sensitive_keys_are_masked(log, expected):
+    assert LogDataScrubber().scrub_log(log) == expected

@@ -61,8 +61,8 @@
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
 import { useRouteParams } from '@vueuse/router';
-import { useSidebar } from '@/hooks';
-import { useGateway } from '@/stores';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { useGateway } from '@/stores/useGateway';
 import { createResources, getResourceDetail, updateResources } from '@/services/source/gateway/resource';
 import type {
   IResourceInputSLZ,

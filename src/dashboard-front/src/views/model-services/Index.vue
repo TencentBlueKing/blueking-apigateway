@@ -67,10 +67,10 @@ import AgTable, {
   type ITableColumn,
   type ITableQuery,
 } from '@/components/base/ag-table';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import AddModelService from './components/AddModelService.vue';
 
 const { t } = useI18n();
@@ -290,7 +290,7 @@ const handleDelete = (row: IBackendListOutput) => {
   if (row.resource_count || row.name === 'default') {
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t(`确定删除【${row.name}】该服务？`),

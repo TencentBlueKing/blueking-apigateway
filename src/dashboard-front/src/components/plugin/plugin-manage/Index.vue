@@ -433,10 +433,8 @@ import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import {
-  useGateway,
-  useStage,
-} from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import {
   deletePluginConfig,
   getPluginBindingsList,
@@ -455,7 +453,7 @@ import type {
   IScopePluginConfigListOutput,
 } from '@/services/types/gateway/plugin.ts';
 import type { ITableEmptyType } from '@/types/common';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import { useRouteParams } from '@vueuse/router';
 import { useWindowSize } from '@vueuse/core';
 

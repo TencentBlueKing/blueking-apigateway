@@ -17,7 +17,7 @@
  */
 import http from '@/services/http';
 import type { ICreateChatInput, ICreateChatOutput, ISendChatInput } from '@/services/types/external/chat.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 // 拉群
 export const createChat = (data: ICreateChatInput) => {

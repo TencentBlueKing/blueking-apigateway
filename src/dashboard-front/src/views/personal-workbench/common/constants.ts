@@ -16,18 +16,19 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
-const envStore = useEnv();
-
-// 以工厂函数惰性求值：路由模块加载早于 env-vars 返回，顶层常量会把开关默认值固化为旧方案类型
-export const getDefaultFormData = () => ({
-  time_start: '',
-  time_end: '',
-  keyword: '',
-  bk_app_code: '',
-  applied_by: envStore.useBkUserWeb ? '' : [],
-  gateway_id: '',
-  mcp_server_id: '',
-  grant_dimension: '',
-});
+// 以工厂函数惰性求值：避免在模块顶层调用 useEnv()，并确保在 env-vars 返回后读取最新开关
+export const getDefaultFormData = () => {
+  const envStore = useEnv();
+  return {
+    time_start: '',
+    time_end: '',
+    keyword: '',
+    bk_app_code: '',
+    applied_by: envStore.useBkUserWeb ? '' : [],
+    gateway_id: '',
+    mcp_server_id: '',
+    grant_dimension: '',
+  };
+};

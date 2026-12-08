@@ -173,8 +173,9 @@
 </template>
 
 <script lang="tsx" setup>
-import { useAccessLog, useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { ALARM_STATUS as alarmStatus } from '../constants';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import { getRecordList, getStrategyList } from '@/services/source/gateway/monitor';
 import type { ITimeRangeFilter } from '@/types/common';
 import type { IAlarmRecordListOutput } from '@/services/types/gateway/monitor';
@@ -196,8 +197,6 @@ type IStrategyOptionItem = {
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
-const { alarmStatus } = accessLogStore;
 
 const tableRef = useTemplateRef<IAgTableInstance<IAlarmRecordListOutput>>('tableRef');
 const dateKey = ref('dateKey');

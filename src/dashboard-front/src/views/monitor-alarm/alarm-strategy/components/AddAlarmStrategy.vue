@@ -407,7 +407,8 @@
 <script lang="ts" setup>
 import { cloneDeep, isEqual } from 'lodash-es';
 import { Checkbox, Form, Input, Message, Select } from 'bkui-vue';
-import { useAccessLog, useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { ALARM_STRATEGY_OPTIONS as alarmStrategyOptions } from '../../constants';
 import type { IFormMethod } from '@/types/common';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import { getStageList } from '@/services/source/gateway/stage';
@@ -468,8 +469,6 @@ const emits = defineEmits<IEmits>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
-const { alarmStrategyOptions } = accessLogStore;
 
 interface IAlarmStrategyForm extends Omit<IAlarmStrategyInputSLZ, 'effective_stages'> {
   effective_stages: string[]

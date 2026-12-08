@@ -22,7 +22,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
-import { useGateway, useUserInfo } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 const {
   createGatewayMock,
@@ -69,11 +70,14 @@ vi.mock('@/services/source/platform/setting', () => ({
   getEnvVars: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks/use-gateway-display-name-check', () => ({
   useGatewayDisplayNameCheck: () => ({
     checkDisplayName: vi.fn().mockResolvedValue(true),
   }),
-  usePopInfoBox: vi.fn(),
+}));
+
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: vi.fn(),
 }));
 
 import GatewayAuthProtocol from '@/components/gateway-auth-protocol/Index.vue';

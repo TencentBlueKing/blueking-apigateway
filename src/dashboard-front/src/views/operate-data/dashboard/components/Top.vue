@@ -105,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import type { IGatewaysMetricsQueryRangeListQuery } from '@/services/types/gateway/metrics.ts';
 

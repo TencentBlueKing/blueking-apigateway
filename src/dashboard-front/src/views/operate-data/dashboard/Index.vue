@@ -391,7 +391,7 @@
 
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
 import type {
   IChartDataLoading,
@@ -412,7 +412,7 @@ import type {
   IExtractListApiResults,
 } from '@/services/types/utils.ts';
 import { type TimeRangeSeconds, getRecentRange } from '@/utils/time-range';
-import { resolveDatePickerRange } from '@/utils/date-picker-range';
+import { resolveDatePickerRange } from '../utils/date-picker-range';
 
 type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;

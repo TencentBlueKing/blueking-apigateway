@@ -792,20 +792,19 @@ import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-} from '@/stores';
-import { useGatewayRole, usePopInfoBox } from '@/hooks';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { popInfoBox } from '@/utils/pop-info-box';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import EditAPIDoc from '@/views/basic-info/components/EditAPIDoc.vue';
-import { useGatewayReleasingStatus } from '@/hooks/use-gateway-releasing-status';
+import { useGatewayReleasingStatus } from './use-gateway-releasing-status';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
-import { downloadBlob } from '@/utils/downloadFile';
+import { downloadBlob } from '@/utils/download';
 
 interface IBasicInfoType extends IExtractApiReturn<typeof getGatewayDetail> {
   programmable_gateway_git_info?: {
@@ -1125,7 +1124,7 @@ const handleDeprecatedClick = (type: string) => {
     }, 0);
   }
   else if (type === 'undeprecated' && basicInfoData.value.is_deprecated) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       title: t('确认取消弃用标记？'),
       subTitle: t('去除后，API 文档中的“deprecated”标记将被移除'),

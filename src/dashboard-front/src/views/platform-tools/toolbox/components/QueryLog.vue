@@ -135,12 +135,13 @@
 
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import { copy as copyToClipboard } from '@/utils';
+import { copy as copyToClipboard } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { queryAccessLogByRequestId } from '@/services/source/platform/toolbox';
 import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';
 import dayjs from 'dayjs';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 
 interface IQueryLogDetails {
   fields: IRequestLogDetailOutput['fields']
@@ -151,6 +152,7 @@ interface IQueryLogDetails {
 }
 
 const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
@@ -256,14 +258,7 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
   if (!request_id) {
     return;
   }
-
-  try {
-    const link = `${window.location.href}/?request_id=${request_id}`;
-    copyToClipboard(link || '');
-  }
-  catch (e) {
-    console.error(e);
-  }
+  copyToClipboard(buildToolboxLink(router, request_id));
 };
 
 </script>

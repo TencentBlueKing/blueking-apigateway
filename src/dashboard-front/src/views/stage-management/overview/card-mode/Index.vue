@@ -103,7 +103,7 @@
 
 <script setup lang="ts">
 import StageCardItem from './components/StageCardItem.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { Message } from 'bkui-vue';
 import { getStageList, updateStageStatus } from '@/services/source/gateway/stage';
 import type { IStageListItem } from '@/types/stage';
@@ -116,7 +116,7 @@ import CreateStage from '../components/CreateStage.vue';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 import ReleaseProgrammableEvent from '../../components/ReleaseProgrammableEvent.vue';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 
 type IPaasInfo = Awaited<ReturnType<typeof getProgrammableStageDetail>>;
 
@@ -270,7 +270,7 @@ const showLogs = (stage: ILocalStageItem) => {
 
 // 下架环境
 const handleStageUnlist = async (id: number) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认下架环境？'),

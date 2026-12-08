@@ -27,11 +27,13 @@
 </template>
 
 <script lang="ts" setup>
+import { storeToRefs } from 'pinia';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IPersonalWorkbenchListQuery, IPersonalWorkbenchListResponse } from '@/services/types/me/workbench.ts';
 import type { ITabKey } from '@/types/personal-workbench.ts';
 import { getGatewayPendingList, getMcpPendingList } from '@/services/source/me/workbench';
-import { usePersonalWorkbench, usePersonalWorkbenchListRefresh } from '@/hooks';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import { usePersonalWorkbenchListRefresh } from '../common/use-list-refresh';
 import TopBar from '@/views/personal-workbench/components/TopBar.vue';
 import ApplyTable from '@/views/personal-workbench/components/ApplyTable.vue';
 
@@ -44,7 +46,7 @@ const tabItem: Record<ITabKey, (
 
 const tableCom = useTemplateRef<InstanceType<typeof ApplyTable>>('tableCom');
 
-const { personalWorkbenchTab } = usePersonalWorkbench();
+const { personalWorkbenchTab } = storeToRefs(usePersonalWorkbench());
 
 usePersonalWorkbenchListRefresh(tableCom);
 </script>

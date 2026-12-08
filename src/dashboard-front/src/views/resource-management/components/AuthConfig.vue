@@ -83,7 +83,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IAuthConfig, IPublicConfig } from '@/types/resource';
 import { DEFAULT_AUTH_CONFIG, canAllowApplyPermission, getUserAuthMethods, normalizeAuthConfig } from '@/utils/auth-config';
 import ResourceAuthSelector from './ResourceAuthSelector.vue';

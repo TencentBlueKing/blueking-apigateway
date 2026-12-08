@@ -145,8 +145,10 @@ import type { IDocsEsbBoardsSystemsReadResponse } from '@/services/types/docs/es
 import type { IDocsGatewaysReadResponse } from '@/services/types/docs/gateway.ts';
 import { docTabKey } from '../utils/doc-context';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useBkUserDisplayName } from '@/hooks';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 // 网关和组件的公共信息必填，各自的详情字段按需提供。

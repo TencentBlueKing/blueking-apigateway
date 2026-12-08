@@ -233,6 +233,30 @@ add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Parse exact lo
 add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Reject malformed datetime', () => ({
   body: { datetime: 'invalid-date' }, status: 400, error: 'INVALID_ARGUMENT',
 }));
+const creator = 'p_bk-apigateway-skill-creator';
+get('/open/skills/', 'Skill search finds the built-in Skill Creator', () => ({
+  query: { keyword: 'bk-apigateway-skill-creator', type: 'platform' },
+}), { name: "Skill search finds the built-in Skill Creator", context: { creator } },
+(data, v) => { v.creatorVersion = data.results.find(row => row.skill_id === creator).version; });
+get('/open/skills/', 'Skill search pagination', () => ({ query: { limit: 1, offset: 0 } }),
+  { name: "Skill search pagination" });
+get('/open/skills/', 'Skill search rejects unknown order', () => ({
+  query: { order_by: 'id' }, status: 400, error: 'INVALID_ARGUMENT',
+}));
+get('/open/skills/{skill_id}/download/', 'Skill Creator downloads as a zip package', () => ({
+  path: { skill_id: creator },
+}), { name: "Skill Creator downloads as a zip package", context: { creator } });
+get('/open/skills/{skill_id}/download/', 'Skill Creator downloads the specified version', v => ({
+  path: { skill_id: creator }, query: { version: v.creatorVersion },
+}), { name: "Skill Creator downloads as a zip package", context: { creator } });
+for (const [label, skillId, query] of [
+  ['missing version', creator, { version: '999.0.0' }],
+  ['unknown Skill', 'p_bp-e2e-missing-skill', {}],
+]) {
+  get('/open/skills/{skill_id}/download/', 'Skill download rejects ' + label, () => ({
+    path: { skill_id: skillId }, query, status: 404, error: 'NOT_FOUND',
+  }));
+}
 for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];

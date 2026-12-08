@@ -32,8 +32,8 @@
           <div
             v-else
             v-bk-tooltips="{
-              content: getStatusText(status),
-              disabled: !getStatusText(status),
+              content: getStageStatusText(status),
+              disabled: !getStageStatusText(status),
             }"
             class="dot"
             :class="[status]"
@@ -190,16 +190,14 @@
 <script lang="ts" setup>
 import { Spinner } from 'bkui-vue/lib/icon';
 import StageCardLineChart from './StageCardLineChart.vue';
-import { getStatusText } from '@/utils';
+import { getStageStatusText } from '@/utils/stage-status';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
 import type { IStageListItem } from '@/types/stage';
 import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
 import dayjs from 'dayjs';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { debounce, uniqueId } from 'lodash-es';
 import CardContainer from './CardContainer.vue';
 

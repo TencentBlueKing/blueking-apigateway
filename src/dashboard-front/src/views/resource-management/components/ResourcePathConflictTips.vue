@@ -140,7 +140,7 @@
 <script lang="tsx" setup>
 import type { IResourcePathConflictGroupOutput } from '@/services/types/gateway/resource.ts';
 import { getResourcePathConflicts } from '@/services/source/gateway/resource';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { METHOD_THEMES } from '@/enums';
 import AgTable, { type ExpandOptions, type ITableColumn } from '@/components/base/ag-table';

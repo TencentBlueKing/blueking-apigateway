@@ -513,13 +513,12 @@ import type {
   IMCPServerRetrieveOutput,
 } from '@/services/types/gateway/mcp-server/server.ts';
 import type { IStageListOutput } from '@/services/types/gateway/stage.ts';
-import { usePopInfoBox, useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { HTTP_METHODS } from '@/constants';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import ServerBasicForm from '@/views/mcp-server/components/ServerBasicForm.vue';
 import OAuthSwitcher from '@/views/mcp-server/components/OAuthSwitcher.vue';
@@ -1364,7 +1363,7 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
     return true;
   }
   return new Promise((resolve) => {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: t('此操作存在风险'),

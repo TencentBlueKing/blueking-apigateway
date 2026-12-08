@@ -107,7 +107,7 @@
                     :data-name="`resource-${resource.name}`"
                     :data-id="resource.id"
                   >
-                    <BkTag :theme="getMethodsTheme(resource.method)">
+                    <BkTag :theme="getMethodTheme(resource.method)">
                       {{ resource.method }}
                     </BkTag>
                     <span class="log-name">{{ resource.name }}</span>
@@ -271,7 +271,7 @@
                           </BkCol>
                           <BkCol :span="10">
                             <div class="ag-value">
-                              <BkTag :theme="getMethodsTheme(resource.method)">
+                              <BkTag :theme="getMethodTheme(resource.method)">
                                 {{ resource.method }}
                               </BkTag>
                             </div>
@@ -362,7 +362,7 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  <BkTag :theme="getMethodsTheme(getProxyConfig(resource)?.method ?? '')">
+                                  <BkTag :theme="getMethodTheme(getProxyConfig(resource)?.method)">
                                     {{ getProxyConfig(resource)?.method }}
                                   </BkTag>
                                 </div>
@@ -491,8 +491,8 @@ import type {
   IResourceVersionRetrieveOutput,
 } from '@/services/types/gateway/resource-version.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { useGateway } from '@/stores';
-import { getMethodsTheme } from '@/utils';
+import { useGateway } from '@/stores/useGateway';
+import { getMethodTheme } from '@/enums';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,

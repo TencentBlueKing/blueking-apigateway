@@ -90,7 +90,7 @@
 import dayjs from 'dayjs';
 import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import { getReleaseEvents } from '@/services/source/gateway/release';
 import type { IReleaseHistoryEventRetrieveOutput } from '@/services/types/gateway/release';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';

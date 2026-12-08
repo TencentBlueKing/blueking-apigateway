@@ -259,11 +259,11 @@
 import { truncate } from 'lodash-es';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';

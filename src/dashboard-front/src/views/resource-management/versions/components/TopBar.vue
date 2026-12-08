@@ -37,7 +37,8 @@
 </template>
 
 <script setup lang="ts">
-import { useFeatureFlag, useResourceVersion } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from '../use-resource-version';
 
 const { t } = useI18n();
 const resourceVersionStore = useResourceVersion();

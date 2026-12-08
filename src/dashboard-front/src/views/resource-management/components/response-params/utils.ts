@@ -18,7 +18,7 @@
 
 import { cloneDeep, uniqueId } from 'lodash-es';
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
-import { inferJsonSchema } from '@/utils/inferJsonSchema';
+import { inferJsonSchema } from '../infer-json-schema';
 import {
   JSON_SCHEMA_TYPES,
   createSchemaSourceMarker,

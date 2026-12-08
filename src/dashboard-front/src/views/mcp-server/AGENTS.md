@@ -28,30 +28,36 @@
 - 两侧详情共用 `agent/components/MarketDetail.vue` 及 `SkillBasicInfo.vue`、`SkillFiles.vue`、
   `SkillGetGuide.vue`、`SkillVersionTable.vue`；差异靠 props（`showKind`、`canRollback`）和事件注入。
   改详情展示需同时验证两侧。网关详情的 `gatewayId` 来自 `gatewayStore.apigwId`，管理列表来自 `route.params.id`。
-- 详情页 tab 区结构为「全宽 tab 头 + 下方 `BkResizeLayout`」：右栏「获取 Skill」位于 tab 之下、与内容区顶部对齐，
+- 详情页 tab 区结构为「全宽 tab 头 + 下方 `BkResizeLayout`」：右栏「安装 Skill」位于 tab 之下、与内容区顶部对齐，
   紧贴主内容（仅 1px 分割线，无额外间距），只在 Skill 内容 tab 显示，宽度可按视口拖拽；文件区内部再套一个
   `placement="left"` 的 `BkResizeLayout` 承载文件树。网关侧详情操作（更新 / 恢复 / 下载 / 归档）通过
   `layout/components/content-header/keys.ts` 的 `headerActionsRef` Teleport 到顶栏右侧，不占用页面正文。
+- 右侧安装区 `agent/components/SkillGetGuide.vue` 与市场卡片弹出的 `agent/components/SkillInstallDialog.vue` 共用：
+  页签为「通用安装」「bk-cli」（不再有「准备身份和权限」步骤）。通用安装为「提示词安装」（复制一段含
+  `public_download_url` 的提示词交给智能体）+「下载 zip」（展示免登录地址与「下载到本地」按钮）；
+  bk-cli 只有「安装 Skill」「安装指定版本」两步（带步骤序号，通用安装不带序号）。弹窗标题为「安装「{name}」」，
+  靠 `showTitle` 隐藏栏目内的同名标题。市场卡片按钮是「安装」，点击按 skill_id 拉详情后弹窗。
 - 上传/更新统一在 `mcp-server/skill/components/UploadSlider.vue`，列表页通过 ref 调 `show(skill?)`：
-  不传为新建，传为更新。列表接口已返回 `display_name_en`，不需要再拉详情回填。提交分三条路径：
-  新建 `POST /`、选了文件 `POST {skill_id}/versions/`（multipart）、没选文件 `PUT {skill_id}/`（JSON，只改基本信息）。
+  不传为新建，传为更新。更新必须重新上传 Skill 包，侧滑打开时只回填不可变的 ID，名称、英文名、描述、版本、标签
+  都留空并以新包为准（`applyPackage` 在更新态不改 `name`）。提交只有两条路径：新建 `POST /`、
+  发布新版本 `POST {skill_id}/versions/`（multipart，新建与更新共用）。
 - 上传仅接受 `.zip` 且 ≤ 2 M，先 `checkSkill` 预检再用 `package` 回填（`applyPackage`）。预检返回
   `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；`errors` 非空或包解析失败时禁止提交；
   包信息与线上不一致时提示「已按上传包填入，可手动修改」；`existing_skill.status` 为归档时提示先恢复。
   ID 前缀 `g_{网关名}_` 只读、创建后不可改，总长 ≤ 64。
+- Skill 文件新建与更新都必填；更新时表单内提示「更新需要上传新的 Skill 包，名称、描述和版本以新包为准」。
 - 删除已选文件（`handleRemoveFile`）时基本信息不能原样残留：新建态清空整张表单并清掉 `currentVersion`/`latestVersion`
-  （值全部派生自上传包，无文件也无法提交）；更新态回退到打开侧滑时的快照（基本信息可独立提交，清空反而会误伤）。
+  （值全部派生自上传包，无文件也无法提交）；更新态回退到打开侧滑时的快照（同样只剩不可变的 ID）。
   若用户在 `applyPackage` 回填后又手动改过名称/英文名/描述/标签（与 `uploadedSnapshot` 比对，口径与 `getBasicInfo`
   一致，版本号不计入），删除前先弹确认；`uploadedSnapshot` 为空（预检失败/未返回包/预检中）说明没有自动填入可撤销，
   只清文件态、保留用户手填的内容。
 - 表单长度：名称 64、英文名 64、描述 1024（均按 trim 后的字符数计）、标签最多 10 个且每个 1-64、trim + lowercase 去重。
   名称与英文名是两个独立常量（`SKILL_NAME_MAX_LENGTH` / `SKILL_DISPLAY_NAME_MAX_LENGTH`），不要共用。
-  「是否公开」字段已移除，Skill 默认公开。
+- Skill 没有「是否公开」能力：列表不提供公开开关，上传/更新侧滑也没有该字段，不要新增
+  `is_public` 或 `setSkillVisibility` 相关代码。标签列只读。
 - 版本规则：必须是 `major.minor.patch` 三段数字，用 `VERSION_PATTERN` 校验（不带 v、无前导零、无后缀），
   不能用 `semverValid`——它会放行 `v1.2.0`、`1.2.0-beta.1`、`1.2.0+build`。默认值为空，包内版本为空时必须手动补；
-  必填状态跟随是否选文件（`:required="!isEditing || hasFile"`）；更新态未选文件时走 `PUT {skill_id}/` 只改基本信息
-  （接口无版本字段），版本输入框 `disabled` 不可编辑、不参与校验，表单内提示「版本号不可修改」，仅回显线上版本；
-  新建或选中文件时恢复可编辑并必填。
+  版本号始终可编辑且必填（新建与更新一致），更新时由新包自动填入。
   提示「需大于 `existing_skill.latest_version`，或与已有版本相同（覆盖）」；版本已存在时不预判，提交后按
   409 `CONFLICT` 的 `error.data`（SkillVersion）弹覆盖确认，确认后带 `overwrite: true` 重提。
   版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。

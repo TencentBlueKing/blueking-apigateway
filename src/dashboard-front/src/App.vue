@@ -117,17 +117,14 @@ import DefaultAppLogo from '@/images/APIgateway-logo.png';
 import En from '../node_modules/bkui-vue/dist/locale/en.esm.js';
 import ZhCn from '../node_modules/bkui-vue/dist/locale/zh-cn.esm.js';
 import NoticeComponent from '@blueking/notice-component';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  usePlatformConfig,
-  useUserInfo,
-} from '@/stores';
-import {
-  useBkUserDisplayName,
-  usePersonalWorkbench,
-} from '@/hooks';
+import { storeToRefs } from 'pinia';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import type { IHeaderNav } from '@/types/common';
 import { useScriptTag, useTitle } from '@vueuse/core';
 
@@ -139,7 +136,9 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 const { configure: configureDisplayName } = useBkUserDisplayName();
-const { pendingCount, getMyPendingData } = usePersonalWorkbench();
+const personalWorkbenchStore = usePersonalWorkbench();
+const { pendingCount } = storeToRefs(personalWorkbenchStore);
+const { getMyPendingData } = personalWorkbenchStore;
 const gateway = useGateway();
 
 // 接入访问统计逻辑，只在上云版执行

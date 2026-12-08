@@ -82,10 +82,8 @@ vi.mock('@/components/user/staff-selector', () => ({
   },
 }));
 
-vi.mock('@/stores', () => ({
-  useEnv: () => envState,
-  useUserInfo: () => userInfoState,
-}));
+vi.mock('@/stores/useEnv', () => ({ useEnv: () => envState }));
+vi.mock('@/stores/useUserInfo', () => ({ useUserInfo: () => userInfoState }));
 
 import UserSelector from '@/components/user/user-selector/Index.vue';
 

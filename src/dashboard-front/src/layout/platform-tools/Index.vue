@@ -64,9 +64,10 @@
 </template>
 
 <script setup lang="ts">
-import { useNavigationLayout } from '@/hooks';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
-import { useEnv, useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import type { IMenu } from '@/types/common';
 
 const { t } = useI18n();

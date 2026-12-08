@@ -140,12 +140,10 @@ import { cloneDeep } from 'lodash-es';
 import { Button, Form, Message, Popover } from 'bkui-vue';
 import { getPermissionApplyList, updatePermissionStatus } from '@/services/source/gateway/permission';
 import { getResourceList } from '@/services/source/gateway/resource';
-import {
-  useEnv,
-  useFeatureFlag,
-  usePermission,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePermission } from '@/stores/usePermission';
+import { useUserInfo } from '@/stores/useUserInfo';
 import type { IResource } from '@/types/permission';
 import type { IApplyStatus, IFomDataQuery } from '@/types/personal-workbench.ts';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -157,7 +155,7 @@ import type {
   IGatewaysResourcesListQuery,
   IResourceListPageOutput,
 } from '@/services/types/gateway/resource.ts';
-import { sortByKey } from '@/utils';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_STATUS_MAP } from '@/enums';
 import BkUserSelector from '@blueking/bk-user-selector';

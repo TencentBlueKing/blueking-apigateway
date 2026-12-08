@@ -200,8 +200,9 @@ import { cloneDeep, debounce } from 'lodash-es';
 import type { IDropList, IFormMethod } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { useFeatureFlag, usePermission } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePermission } from '@/stores/usePermission';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import {
   getMcpAppPermissionApplicants,
   getMcpAppPermissionApplyList,
@@ -218,7 +219,7 @@ import type {
 } from '@/services/types/gateway/mcp-server/permission.ts';
 import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server.ts';
 import { getApiErrorInfo } from '@/utils/error';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import { locale, t } from '@/locales';
 import ApprovalDetailSlider from '@/views/mcp-server/permission/components/ApprovalDetailSlider.vue';
 import AgDropdown from '@/components/base/ag-dropdown/Index.vue';

@@ -223,9 +223,10 @@ import type {
   IAppPermissionHandledResource,
   IAppPermissionRecordListOutput,
 } from '@/services/types/gateway/permission.ts';
-import { useFeatureFlag, useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import { sortByKey } from '@/utils';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP } from '@/enums';
 import AgIcon from '@/components/base/ag-icon/Index.vue';

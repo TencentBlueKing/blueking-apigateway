@@ -43,7 +43,7 @@ import {
   type IResourceAuthFormConfig,
 } from '@/types/resource';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { DEFAULT_AUTH_CONFIG, applyAuthKind } from '@/utils/auth-config';
 import ResourceAuthSelector from '@/views/resource-management/components/ResourceAuthSelector.vue';
 import LegacyResourceAuthSelector from '@/views/resource-management/components/LegacyResourceAuthSelector.vue';

@@ -75,14 +75,15 @@
 </template>
 
 <script lang="tsx" setup>
-import { useDatePicker } from '@/hooks';
+import { useDatePicker } from '@/hooks/use-date-picker';
 import { getReleaseHistories } from '@/services/source/gateway/release';
 import { getDeployHistories } from '@/services/source/gateway/programmable';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IReleaseHistoryListOutput } from '@/services/types/gateway/release.ts';
 import type { IDeployHistoryListOutput } from '@/services/types/gateway/programmable.ts';
 import type { IEventResponse } from '@/types/programmable';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 import ReleaseProgrammableEvent from '../components/ReleaseProgrammableEvent.vue';

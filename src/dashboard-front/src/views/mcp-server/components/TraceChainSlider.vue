@@ -68,8 +68,10 @@
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
-import { copy } from '@/utils';
-import { useTrace } from '@/stores';
+import { copy } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import { parseTraceChainLogs } from '@/utils/trace';
+import { useTrace } from '@/stores/useTrace';
 import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
 import type { ITraceDetail } from '@/types/observability';
 import { DEFAULT_TRACE_DATA } from '@/constants/trace';
@@ -81,6 +83,8 @@ interface IProps {
 }
 
 const { apiGatewayId, requestId = '' } = defineProps<IProps>();
+
+const router = useRouter();
 
 const traceStore = useTrace();
 
@@ -106,7 +110,7 @@ const getTraceChainDetail = async () => {
     const logInfo = getParallelRequestResult(logRes);
     const traceChain = getParallelRequestResult(chainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = parseTraceChainLogs(traceChain);
 
     const logList = [
       ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
@@ -142,11 +146,7 @@ const show = () => {
 const handleCopy = (value: string) => {
   let content: string = value;
   if (value === 'link') {
-    const url = new URL(location.href);
-    url.pathname = '/platform-tools/toolbox';
-    url.searchParams.set('request_id', requestId);
-    url.searchParams.set('toolbox_id', '2');
-    content = url.toString();
+    content = buildToolboxLink(router, requestId, 2);
   }
   copy(content);
 };

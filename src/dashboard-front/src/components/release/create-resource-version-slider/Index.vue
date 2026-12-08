@@ -265,7 +265,7 @@ import {
   getVersionList,
 } from '@/services/source/gateway/resource-version';
 import { getStageList } from '@/services/source/gateway/stage';
-import { useGetStageList } from '@/hooks';
+import { useStage } from '@/stores/useStage';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
 import type {
   IResourceVersionDiffOutput,
@@ -280,7 +280,7 @@ const router = useRouter();
 const apigwId = computed(() => +route.params.id);
 
 const { t } = useI18n();
-const { getStagesStatus } = useGetStageList();
+const stageStore = useStage();
 // const resourceVersion = computed(() => {
 //   let version = '';
 //   versionList.value?.forEach((item: any) => {
@@ -373,7 +373,7 @@ const handleBuildVersion = async () => {
     await createResourceVersion(apigwId.value, formData);
     dialogShow.value = true;
     emit('done');
-    getStagesStatus();
+    stageStore.fetchStagesStatus(apigwId.value);
     createError.value = false;
     hasDuplicateVersionError.value = false;
     duplicateVersionErrorMsg.value = '';

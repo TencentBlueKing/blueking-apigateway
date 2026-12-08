@@ -82,7 +82,8 @@
 <script lang="ts" setup>
 import { cloneDeep } from 'lodash-es';
 import { Message } from 'bkui-vue';
-import { useTrace } from '@/stores';
+import { useTrace } from '@/stores/useTrace';
+import { parseTraceChainLogs } from '@/utils/trace';
 import { t } from '@/locales';
 import type { ITraceDetail } from '@/types/observability';
 import {
@@ -157,7 +158,7 @@ const handleQueryTrace = async () => {
     const logSummary = getParallelRequestResult(logSummaryRes);
     const traceChain = getParallelRequestResult(traceChainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = parseTraceChainLogs(traceChain);
 
     const logList = [
       ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),

@@ -254,7 +254,8 @@
 </template>
 
 <script lang="ts" setup>
-import { useEnv, useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
 import { getGatewayDetail, patchGateway } from '@/services/source/gateway/gateway';

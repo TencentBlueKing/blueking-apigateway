@@ -58,9 +58,10 @@ import type {
   IMCPServerFilterOptionsOutput,
   IMCPServerListOutput,
 } from '@/services/types/gateway/mcp-server/server.ts';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
-import { useMcpAuthRisk } from '@/hooks';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { handleTableFilterChange } from '@/utils/table-filter';
+import { useMcpAuthRisk } from '../hooks/use-mcp-auth-risk';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import AgTable, {
   type FilterValue,
@@ -117,7 +118,6 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const { handleTableFilterChange } = useTableFilterChange();
 const { hasAppPermissionRisk, getAppPermissionRiskTips } = useMcpAuthRisk();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();

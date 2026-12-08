@@ -117,11 +117,9 @@
 
 <script lang="tsx" setup>
 import BkUserSelector from '@blueking/bk-user-selector';
-import {
-  useEnv,
-  useFeatureFlag,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 interface IProps {
   field: string

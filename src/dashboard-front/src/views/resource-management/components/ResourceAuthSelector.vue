@@ -180,8 +180,8 @@
 
 <script lang="ts" setup>
 import { createReusableTemplate } from '@vueuse/core';
-import { usePopInfoBox } from '@/hooks';
-import { useEnv } from '@/stores';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useEnv } from '@/stores/useEnv';
 import type { IResourceAuthFormConfig } from '@/types/resource';
 import {
   type AuthKind,
@@ -234,7 +234,7 @@ const userAuthOptions = computed(() => [
 
 const userAuthMethods = computed<UserAuthMethod[]>(() => getUserAuthMethods(authConfig.value));
 const pendingOAuthRemoval = shallowRef<(confirmed: boolean) => void>();
-const pendingOAuthInfoBox = shallowRef<ReturnType<typeof usePopInfoBox>>();
+const pendingOAuthInfoBox = shallowRef<ReturnType<typeof popInfoBox>>();
 const lastUserAuthMethods = ref<UserAuthMethod[]>(['oauth']);
 const selectedUserAuthMethods = computed<UserAuthMethod[]>({
   get: () => userAuthMethods.value,
@@ -293,7 +293,7 @@ const beforeOAuthChange = (checked: boolean | string | number) => {
   return new Promise<boolean>((resolve) => {
     finishOAuthRemoval(false, true);
     pendingOAuthRemoval.value = resolve;
-    pendingOAuthInfoBox.value = usePopInfoBox({
+    pendingOAuthInfoBox.value = popInfoBox({
       isShow: true,
       type: 'warning',
       title: t('确定取消 OAuth2 授权？'),

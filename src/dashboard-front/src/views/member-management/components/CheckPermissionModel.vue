@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import PermissionModel from './PermissionModel.vue';
 import type { MemberRole } from '@/constants/gateway-permission';
 

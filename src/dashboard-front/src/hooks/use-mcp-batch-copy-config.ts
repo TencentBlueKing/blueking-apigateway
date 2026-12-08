@@ -21,7 +21,7 @@ import type { IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
 import type { IMCPServerBatchConfigInput, IMcpClientConfig } from '@/services/types/mcp-client-config.ts';
 
 // 客户端类型枚举
-export const CLIENT_TYPE_ENUMS = ['codebuddy', 'cursor', 'claude', 'vscode'] as const;
+const CLIENT_TYPE_ENUMS = ['codebuddy', 'cursor', 'claude', 'vscode'] as const;
 
 type ClientType = typeof CLIENT_TYPE_ENUMS[number];
 

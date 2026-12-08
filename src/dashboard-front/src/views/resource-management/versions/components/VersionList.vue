@@ -132,7 +132,7 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,
@@ -144,11 +144,9 @@ import { getStageList } from '@/services/source/gateway/stage';
 import CreateSDK from './CreateSDK.vue';
 import ResourceDetail from './ResourceDetail.vue';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceVersion,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceVersion } from '../use-resource-version';
 import {
   type IExportDialog,
   type IExportParams,

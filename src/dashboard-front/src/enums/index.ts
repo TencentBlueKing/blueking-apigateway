@@ -49,12 +49,12 @@ const METHOD_THEMES = {
 
 type MethodTheme = (typeof METHOD_THEMES)[keyof typeof METHOD_THEMES];
 
-/** 按 HTTP 方法返回对应 BkTag 主题，未知方法返回 undefined */
+/** 按 HTTP 方法返回对应 BkTag 主题（忽略大小写），未知方法返回 undefined */
 const getMethodTheme = (method?: string): MethodTheme | undefined => {
   if (!method) {
     return undefined;
   }
-  return METHOD_THEMES[method as keyof typeof METHOD_THEMES];
+  return METHOD_THEMES[method.toUpperCase() as keyof typeof METHOD_THEMES];
 };
 
 const RELEASE_ACTION_TEXT = {

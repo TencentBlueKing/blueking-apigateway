@@ -98,10 +98,10 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
 import UserSelector from '@/components/user/user-selector/Index.vue';
 import { createGatewayMembers } from '@/services/source/gateway/member';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import PermissionModel from './PermissionModel.vue';
 import {
   getRoleLabel,

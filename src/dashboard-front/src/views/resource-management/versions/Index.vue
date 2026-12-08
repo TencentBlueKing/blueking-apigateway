@@ -31,7 +31,8 @@
 </template>
 
 <script setup lang="ts">
-import { useFeatureFlag, useResourceVersion } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from './use-resource-version';
 import TopBar from './components/TopBar.vue';
 import VersionList from './components/VersionList.vue';
 import SDKList from './components/SDKList.vue';

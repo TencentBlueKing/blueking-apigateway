@@ -343,7 +343,6 @@
                         @click="() => handleAIChatClick(row)"
                       />
                       <BkButton
-                        :loading="isShareLoading"
                         outline
                         theme="primary"
                         @click="() => handleClickCopyLink(row)"
@@ -384,20 +383,21 @@ import {
   uniq,
 } from 'lodash-es';
 
-import { copy } from '@/utils';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { copy } from '@/utils/copy';
+import { getRequestErrorMessage } from '@/utils/error';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import { getChartIntervalOption } from '@/utils/chart';
 import {
   RECENT_DATE_PRESETS,
-  useChartIntervalOption,
   useDatePicker,
-} from '@/hooks';
+} from '@/hooks/use-date-picker';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import {
   exportAccessLogs,
   getAccessLogList,
-  getAccessLogShareLink,
   getAccessLogTimechart,
 } from '@/services/source/gateway/access-log';
 import type { ISearchParamsInterface } from '@/types/access-log';
@@ -454,7 +454,7 @@ type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
 type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
-const { getChartIntervalOption } = useChartIntervalOption();
+const router = useRouter();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 
@@ -469,7 +469,6 @@ const chartContainer = useTemplateRef<HTMLDivElement>('chartContainer');
 const chartTimeline = shallowRef<number[]>([]);
 const isPageLoading = ref(false);
 const isDataLoading = ref(false);
-const isShareLoading = ref(false);
 const isDownloadLoading = ref(false);
 const dateKey = ref('dateKey');
 const resourceList = ref<IResourceItem[]>([]);
@@ -1145,19 +1144,11 @@ const handleDownload = async (event: Event) => {
   }
 };
 
-const handleClickCopyLink = async ({ request_id }: IAccessLogRow) => {
-  const params = { request_id: request_id ?? '' };
-  isShareLoading.value = true;
-  try {
-    const { link } = await getAccessLogShareLink(apigwId.value, params);
-    copy(link || '');
+const handleClickCopyLink = ({ request_id }: IAccessLogRow) => {
+  if (!request_id) {
+    return;
   }
-  catch (err) {
-    console.error(err);
-  }
-  finally {
-    isShareLoading.value = false;
-  }
+  copy(buildToolboxLink(router, request_id));
 };
 
 const handlePickerConfirm = () => {

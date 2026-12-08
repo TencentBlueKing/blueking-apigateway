@@ -200,6 +200,29 @@ class TestGetSkill:
                 SkillHandler.get_market_skill(skill_id, "a")
             assert err.value.code.code_name == "NOT_FOUND"
 
+    def test_app_market(self):
+        platform = create_skill("platform-skill")
+        demo = _gateway("demo", tenant_id="a")
+        gateway_skill = create_skill("release-check", gateway=demo)
+        global_skill = create_skill(
+            "global-check", gateway=_gateway("shared", tenant_mode=TenantModeEnum.GLOBAL.value)
+        )
+
+        assert SkillHandler.get_app_market_skill("p_platform-skill", "b") == platform
+        assert SkillHandler.get_app_market_skill("g_shared_global-check", "b") == global_skill
+        assert SkillHandler.get_app_market_skill("g_demo_release-check", "a") == gateway_skill
+        assert SkillHandler.get_app_market_skill("g_demo_release-check", None) == gateway_skill
+
+        with pytest.raises(APIError) as err:
+            SkillHandler.get_app_market_skill("g_demo_release-check", "b")
+        assert err.value.code.code_name == "NOT_FOUND"
+
+        SkillMetadata.objects.filter(id=gateway_skill.id).update(status=SkillStatusEnum.ARCHIVED.value)
+        for skill_id in ["g_demo_release-check", "p_unknown", "x_bad"]:
+            with pytest.raises(APIError) as err:
+                SkillHandler.get_app_market_skill(skill_id, "a")
+            assert err.value.code.code_name == "NOT_FOUND"
+
     def test_public_ignores_tenant(self):
         demo = _gateway("demo", tenant_id="a")
         gateway_skill = create_skill("release-check", gateway=demo)

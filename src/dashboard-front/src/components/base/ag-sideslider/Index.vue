@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
 
 interface IProps {
   title?: string

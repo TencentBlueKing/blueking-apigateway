@@ -81,7 +81,8 @@ def test_log_csv_download(request_view, mocker, fake_stage, export_kind, user_ag
     log.setdefault("status", 500)
     source = deepcopy(log)
     if export_kind == "access":
-        mocker.patch("apigateway.apis.web.access_log.views.LogSearchClient.search_logs", return_value=(1, [log]))
+        es_client = mocker.patch("apigateway.biz.access_log.log_search.BKLogESClient").return_value
+        es_client.execute_search.return_value = {"hits": {"total": 1, "hits": [{"_source": log}]}}
     else:
         client = mocker.patch("apigateway.apis.web.mcp_server_log.views.build_mcp_server_log_client").return_value
         client.search_logs.return_value = (1, [log])

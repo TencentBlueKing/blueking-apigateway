@@ -427,11 +427,9 @@
 
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue';
-import {
-  useEnv,
-  useFeatureFlag,
-  usePlatformConfig,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
 import { getGatewayList } from '@/services/source/gateway/gateway';
 import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';

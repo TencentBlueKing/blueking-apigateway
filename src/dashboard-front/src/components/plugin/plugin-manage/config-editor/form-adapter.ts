@@ -1,6 +1,5 @@
 import { isPlainObject } from 'lodash-es';
-import { json2Yaml } from '@/utils/json2Yaml';
-import { yaml2Json } from '@/utils/yaml2Json';
+import { json2Yaml, yaml2Json } from './yaml';
 import type { PluginConfigData, PluginEditorDefinition, PluginFormHandle } from './types';
 
 export class PluginEditorError extends Error {

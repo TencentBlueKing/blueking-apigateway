@@ -77,7 +77,7 @@
 import { docTabKey } from '../utils/doc-context';
 import DocSdkSection, { type ISdkItem } from './DocSdkSection.vue';
 import { useI18n } from 'vue-i18n';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IProps {
   sdks?: ISdkItem[]

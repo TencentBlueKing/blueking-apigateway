@@ -55,12 +55,12 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import { docTabKey } from '../utils/doc-context';
 import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
 const envStore = useEnv();

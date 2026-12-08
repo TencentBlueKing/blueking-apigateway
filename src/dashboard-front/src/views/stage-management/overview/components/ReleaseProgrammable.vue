@@ -234,8 +234,8 @@ import {
 import ReleaseProgrammableEvent from '../../components/ReleaseProgrammableEvent.vue';
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import { usePopInfoBox } from '@/hooks';
-import { useFeatureFlag } from '@/stores';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getApiErrorInfo } from '@/utils/error';
 
 interface FormData {
@@ -392,7 +392,7 @@ watchEffect(() => {
 });
 
 const showPublishDia = () => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认发布 {version} 版本至 {stage} 环境？', {

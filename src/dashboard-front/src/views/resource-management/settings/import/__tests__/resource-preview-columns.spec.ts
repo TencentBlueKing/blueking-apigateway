@@ -21,7 +21,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseTableCellParams, ITableColumn, TableRow } from '@/components/base/ag-table';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ILocalImportedResource } from '@/types/resource';
 import { type IResourcePreviewColumnsOptions, useResourcePreviewColumns } from '../use-resource-preview-columns';
 
@@ -273,6 +273,52 @@ describe('views/resource-management/settings/import/use-resource-preview-columns
     expect(applyDisabled.find('span').classes()).not.toContain('color-#ffb400');
     applyDisabled.unmount();
 
+    // 异常 auth_config 与缺省布尔值按存量口径展示（-- 与 是）
+    const fallbackRow = createResourceRow({
+      is_public: undefined,
+      allow_apply_permission: undefined,
+      auth_config: '{invalid' as unknown as ILocalImportedResource['auth_config'],
+    });
+    const authFallback = renderColumnCell(authCol, fallbackRow);
+    expect(authFallback.text()).toBe('--');
+    authFallback.unmount();
+
+    const permFallback = renderColumnCell(permCol, fallbackRow);
+    expect(permFallback.text()).toBe('--');
+    permFallback.unmount();
+
+    const publicFallback = renderColumnCell(publicCol, fallbackRow);
+    expect(publicFallback.text()).toBe('是');
+    publicFallback.unmount();
+
+    const applyFallback = renderColumnCell(applyCol, fallbackRow);
+    expect(applyFallback.text()).toBe('是');
+    applyFallback.unmount();
+
+    // app_verified_required 为 false 时校验应用权限按「否」展示
+    const inactivePermRow = createResourceRow({
+      auth_config: {
+        auth_verified_required: true,
+        app_verified_required: false,
+        resource_perm_required: true,
+      },
+    });
+    const permInactive = renderColumnCell(permCol, inactivePermRow);
+    expect(permInactive.text()).toBe('否');
+    permInactive.unmount();
+
+    wrapper.unmount();
+  });
+
+  it('V1 模式下认证列按大类组合展示且不附带 V2 用户子方式括号', () => {
+    const { columns, wrapper } = createColumnsHost({
+      isAiGateway: () => false,
+    }, false);
+    const authCol = columns.value.find(col => col.colKey === 'auth_config')!;
+
+    const cell = renderColumnCell(authCol, createResourceRow());
+    expect(cell.text()).toBe('用户认证、应用认证');
+    cell.unmount();
     wrapper.unmount();
   });
 });

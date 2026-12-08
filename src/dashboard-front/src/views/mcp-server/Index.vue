@@ -222,9 +222,11 @@ import type {
   IMCPServerFilterOptionsOutput,
 } from '@/services/types/gateway/mcp-server/server';
 import type { ISearchSelect } from '@/types/common.ts';
-import { useFeatureFlag } from '@/stores';
-import { useMcpAuthRisk, useMcpBatchCopyConfig, usePopInfoBox } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
+import { useMcpAuthRisk } from './hooks/use-mcp-auth-risk';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
 import ServerCardTable from '@/views/mcp-server/components/ServerCardTable.vue';
 import McpServerToolbar from '@/components/mcp/mcp-server-toolbar/Index.vue';
@@ -537,7 +539,7 @@ const handleEdit = (id: number) => {
 
 const handleSuspend = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => t('确认停用 {n}？', { n: server?.name }),
@@ -567,7 +569,7 @@ const handleEnable = async (id: number) => {
 const handleDelete = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
   if (server) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: () => t('确认停用 {n}？', { n: server.name }),

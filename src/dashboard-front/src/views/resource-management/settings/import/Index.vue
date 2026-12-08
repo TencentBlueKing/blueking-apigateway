@@ -157,7 +157,7 @@ import { InfoBox, Message } from 'bkui-vue';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { checkResourceImport, importResource } from '@/services/source/gateway/resource';
 import type { IResourceImportCheckInputSLZ } from '@/services/types/gateway/resource.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ActionType, IAuthConfig, ILocalImportedResource, IPublicConfig, ResourceChangeType } from '@/types/resource';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 import { canAllowApplyPermission, normalizeAuthConfig } from '@/utils/auth-config';

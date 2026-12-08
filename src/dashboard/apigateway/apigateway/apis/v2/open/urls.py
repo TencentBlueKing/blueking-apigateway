@@ -170,11 +170,19 @@ urlpatterns = [
         views.UserMCPServerListApi.as_view(),
         name="openapi.v2.open.user.mcp_server.list",
     ),
+    # GET /api/v2/open/skills/
+    path("skills/", views.SkillListApi.as_view(), name="openapi.v2.open.skill.list"),
     # POST /api/v2/open/skills/declaration/check/
     path(
         "skills/declaration/check/",
         views.SkillDeclarationCheckApi.as_view(),
         name="openapi.v2.open.skill.declaration.check",
+    ),
+    # GET /api/v2/open/skills/{skill_id}/download/
+    path(
+        "skills/<str:skill_id>/download/",
+        views.SkillDownloadApi.as_view(),
+        name="openapi.v2.open.skill.download",
     ),
     # Some tools for official apigateway mcp-server
     path(

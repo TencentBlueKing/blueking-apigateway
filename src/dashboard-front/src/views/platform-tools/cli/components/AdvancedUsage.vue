@@ -69,7 +69,9 @@
 
 <script setup lang="ts">
 import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 const { t } = useI18n();
 const envStore = useEnv();

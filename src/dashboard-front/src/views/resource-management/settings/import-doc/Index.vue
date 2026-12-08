@@ -325,7 +325,6 @@
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
-import { getStrFromFile, messageError } from '@/utils';
 import { checkResourceImport } from '@/services/source/gateway/resource';
 import {
   importDocsByArchive,
@@ -333,11 +332,11 @@ import {
   parseDocArchive,
 } from '@/services/source/gateway/resource-doc';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
-import { useSelection } from '@/hooks';
+import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IImportDocRow {
   id?: number | null
@@ -415,8 +414,8 @@ const handleReq = (res: UploadRequestOptions) => {
     return;
   }
   // 读取文件内容并赋值给编辑器
-  getStrFromFile(file).then((content) => {
-    editorText.value = content as string;
+  file.text().then((content) => {
+    editorText.value = content;
     setEditValue();
   });
 };
@@ -455,7 +454,10 @@ const handleArchiveUploadSuccess = (response: IArchiveUploadResponse, file: File
 
 const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
   if (error.message === 'invalid file size') {
-    messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
+    Message({
+      theme: 'error',
+      message: t('文件大小超过{size}MB', { size: uploadMaxSize }),
+    });
   }
 };
 

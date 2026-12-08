@@ -108,7 +108,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import type { IResourceAuthFormConfig } from '@/types/resource';
 
 interface IProps {
