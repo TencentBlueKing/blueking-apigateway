@@ -85,11 +85,17 @@ class ArchiveParser(BaseParser):
         过滤文件
         - 只保留 1 ~ 3 级目录的文件，如 en/get_users.md, docs/en/get_users.md,
           docs/en/user/get_users.md
+        - 忽略 .. 开头的目录下的文件，如 Kubernetes ConfigMap 挂载生成的 zh/..data/、zh/..2026_12_08_08_08_00.123/，
+          其中的文件与语言目录下的可见文件是同一份文档
         """
         available_languages = DocLanguageEnum.get_values()
         filtered_files = {}
         for filename, filepath in files.items():
             parts = filename.split("/")
+            # parts[:-1] 为目录段，ConfigMap 挂载生成的目录均以 .. 开头
+            if any(part.startswith("..") for part in parts[:-1]):
+                continue
+
             if len(parts) in [2, 3] or (len(parts) == 4 and parts[1] in available_languages):
                 filtered_files[filename] = filepath
 
