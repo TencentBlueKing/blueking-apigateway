@@ -19,20 +19,12 @@ import pytest
 from django_dynamic_fixture import G
 
 from apigateway.biz.iam.auth import (
-    clear_gateway_iam_auth_cache,
     is_iam_auth_active,
     is_iam_gateway_action_allowed,
 )
 from apigateway.core.models import Gateway
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture(autouse=True)
-def _clear_auth_cache():
-    clear_gateway_iam_auth_cache()
-    yield
-    clear_gateway_iam_auth_cache()
 
 
 def test_is_iam_auth_active_follows_setting(settings):
@@ -78,17 +70,3 @@ def test_is_iam_gateway_action_allowed_caches_only_allowed_results(
         },
         tenant_id=expected_tenant_id,
     )
-
-
-def test_clear_gateway_iam_auth_cache(mocker):
-    gateway = G(Gateway, id=8, tenant_mode="single", tenant_id="default")
-    direct_auth = mocker.patch("apigateway.biz.iam.authorization.direct_auth", return_value=True)
-
-    assert is_iam_gateway_action_allowed(gateway, "alice", "manage_gateway")
-    assert is_iam_gateway_action_allowed(gateway, "alice", "manage_gateway")
-    assert direct_auth.call_count == 1
-
-    clear_gateway_iam_auth_cache()
-
-    assert is_iam_gateway_action_allowed(gateway, "alice", "manage_gateway")
-    assert direct_auth.call_count == 2
