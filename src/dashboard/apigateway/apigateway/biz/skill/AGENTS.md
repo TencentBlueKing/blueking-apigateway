@@ -52,7 +52,12 @@ returns `NO_PERMISSION` for it.
   The template uses `trim_blocks`/`lstrip_blocks`; keep the whitespace notes at
   its top. Context fields come from `renderer._SkillBodyContext`.
 - `references/*.md`: `data/skill/references/`. The body links to these files;
-  wording changes belong in the file itself.
+  wording changes belong in the file itself. Each rule has one full definition:
+  the `x-*` value syntax and step semantics (conditions, polling, per-item calls)
+  in the template; sending a call, authentication, reading the bk-cli envelope
+  and error codes in `how-to-call-apis.md`; applying for permissions in
+  `permissions.md`. Every package, including Skill Creator, ships the same
+  references, so they must not depend on the `x-*` syntax.
 - New declaration field or rule: `declaration.py`; reference checks against
   resources go in `validator._RefChecker`. Field rules reach the light check and
   upload together; a rule that needs resources belongs in the validator and is
@@ -259,8 +264,8 @@ accurate and update them together with the code.
   fixed list of credential parameter names. The body tells the AI not to ask
   users for credentials; callers inject them using the target gateway's
   supported authentication method.
-- `references/how-to-call-apis.md` contains literal `${{ }}` and
-  `{{ ... }}` placeholders; do not render it with Jinja.
+- `references/*.md` placeholders (`{{ name }}`) are filled by plain string
+  replacement in `package.load_references`; do not render these files with Jinja.
 
 ## Tests
 
