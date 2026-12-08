@@ -15,11 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
-
-from apigateway.biz.resource_doc import DuplicateResourceDocError
-
-
 class TestDocImportByArchiveApi:
     def test_post(self, request_view, mocker, fake_tgz_file, ignore_related_app_permission, fake_gateway):
         mocker.patch("apigateway.apis.open.resource_doc.views.ArchiveParser.parse", return_value=[])
@@ -39,28 +34,6 @@ class TestDocImportByArchiveApi:
 
         assert resp.status_code == 200
         assert result["code"] == 0
-
-    def test_post__duplicate_docs(
-        self, request_view, mocker, fake_tgz_file, ignore_related_app_permission, fake_gateway
-    ):
-        mocker.patch(
-            "apigateway.apis.open.resource_doc.views.ArchiveParser.parse",
-            side_effect=DuplicateResourceDocError({"zh:get_user": ["zh/a/get_user.md", "zh/b/get_user.md"]}),
-        )
-        importer = mocker.patch("apigateway.apis.open.resource_doc.views.DocImporter.import_docs")
-
-        resp = request_view(
-            method="POST",
-            view_name="openapi.resource_doc.import.by_archive",
-            path_params={"gateway_name": fake_gateway.name},
-            data={"file": fake_tgz_file},
-            format="multipart",
-            gateway=fake_gateway,
-        )
-
-        assert resp.status_code == 400
-        assert "zh:get_user -> zh/a/get_user.md, zh/b/get_user.md" in json.dumps(resp.json(), ensure_ascii=False)
-        importer.assert_not_called()
 
 
 class TestDocImportBySwaggerApi:

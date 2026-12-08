@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING
 
 from django.utils.translation import gettext as _
 
@@ -25,20 +25,6 @@ if TYPE_CHECKING:
 
 class NoResourceDocError(Exception):
     """没有资源文档"""
-
-
-class DuplicateResourceDocError(Exception):
-    """归档文件中同一资源的同一种语言有多份文档
-
-    conflicts 的 key 为 "{language}:{resource_name}"，value 为冲突的文件路径（已排序），
-    如：{"zh:get_user": ["zh/a/get_user.md", "zh/b/get_user.md"]}
-    """
-
-    def __init__(self, conflicts: Dict[str, List[str]]):
-        self.conflicts = conflicts
-
-    def __str__(self) -> str:
-        return "; ".join(f"{key} -> {', '.join(filenames)}" for key, filenames in sorted(self.conflicts.items()))
 
 
 class ResourceDocJinja2TemplateError(Exception):

@@ -22,7 +22,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils.translation import override
 
 from apigateway.apps.support.constants import DocLanguageEnum
-from apigateway.biz.resource_doc import DuplicateResourceDocError, NoResourceDocError, ResourceDocJinja2TemplateError
+from apigateway.biz.resource_doc import NoResourceDocError, ResourceDocJinja2TemplateError
 from apigateway.biz.resource_doc.importer import ArchiveDoc
 
 
@@ -64,29 +64,6 @@ def test_archive_upload_size_limit(
         parser.assert_called_once()
         if view_name == "resource_doc.import.by_archive":
             importer.assert_called_once_with(docs=[])
-
-
-@pytest.mark.parametrize("view_name", ["resource_doc.archive.parse", "resource_doc.import.by_archive"])
-def test_archive_duplicate_docs(request_view, fake_gateway, mocker, fake_tgz_file, view_name):
-    mocker.patch(
-        "apigateway.apis.web.resource_doc.views.ArchiveParser.parse",
-        side_effect=DuplicateResourceDocError({"zh:get_user": ["zh/a/get_user.md", "zh/b/get_user.md"]}),
-    )
-    importer = mocker.patch("apigateway.apis.web.resource_doc.views.DocImporter.import_docs")
-
-    response = request_view(
-        method="POST",
-        view_name=view_name,
-        path_params={"gateway_id": fake_gateway.id},
-        format="multipart",
-        data={"file": fake_tgz_file, "selected_resource_docs": "[]"},
-    )
-
-    assert response.status_code == 400
-    error = response.json()["error"]
-    assert error["code"] == "INVALID_ARGUMENT"
-    assert "zh:get_user -&gt; zh/a/get_user.md, zh/b/get_user.md" in error["message"]
-    importer.assert_not_called()
 
 
 class TestDocArchiveParseApi:

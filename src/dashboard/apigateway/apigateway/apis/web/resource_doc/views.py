@@ -28,12 +28,7 @@ from rest_framework import generics, status
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.support.constants import DocLanguageEnum
 from apigateway.biz.resource import ResourceHandler
-from apigateway.biz.resource_doc import (
-    ArchiveFileFactory,
-    DuplicateResourceDocError,
-    NoResourceDocError,
-    ResourceDocJinja2TemplateError,
-)
+from apigateway.biz.resource_doc import ArchiveFileFactory, NoResourceDocError, ResourceDocJinja2TemplateError
 from apigateway.biz.resource_doc.exporter import DocArchiveGenerator
 from apigateway.biz.resource_doc.importer import ArchiveParser, DocImporter, OpenAPIParser
 from apigateway.common.error_codes import error_codes
@@ -68,11 +63,6 @@ class DocArchiveParseApi(generics.CreateAPIView):
             raise error_codes.INVALID_ARGUMENT.format(
                 _("不存在符合条件的资源文档，请参考使用指南，检查归档文件中资源文档是否正确。"), replace=True
             )
-        except DuplicateResourceDocError as err:
-            raise error_codes.INVALID_ARGUMENT.format(
-                _("归档文件中同一资源的同一种语言存在多份文档：{err}。").format(err=html_escape(str(err))),
-                replace=True,
-            )
 
         slz = DocArchiveParseOutputSLZ(docs, many=True)
         return OKJsonResponse(data=slz.data)
@@ -97,11 +87,6 @@ class DocImportByArchiveApi(generics.CreateAPIView):
         except NoResourceDocError:
             raise error_codes.INVALID_ARGUMENT.format(
                 _("不存在符合条件的资源文档，请参考使用指南，检查归档文件中资源文档是否正确。"), replace=True
-            )
-        except DuplicateResourceDocError as err:
-            raise error_codes.INVALID_ARGUMENT.format(
-                _("归档文件中同一资源的同一种语言存在多份文档：{err}。").format(err=html_escape(str(err))),
-                replace=True,
             )
         except ResourceDocJinja2TemplateError as err:
             raise error_codes.INTERNAL.format(

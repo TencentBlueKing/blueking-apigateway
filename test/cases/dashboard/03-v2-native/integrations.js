@@ -200,10 +200,6 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   add('POST', syncPath + 'resource-docs/', 'Resource documentation rejects an archive without documents', v => ({
     path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT', ...upload(v, { 'readme.txt': 'No resource docs' }),
   }));
-  add('POST', syncPath + 'resource-docs/', 'Resource documentation rejects duplicate documents for one resource and language', v => ({
-    path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT',
-    ...upload(v, { 'zh/a/echo.md': '# Echo A', 'zh/b/echo.md': '# Echo B' }),
-  }));
   get(openPath + 'resources/{resource_name}/', 'Rejected documentation archive preserves published content', documentInput, documentCheck);
   sync('docs', 'artifact', [['echo'], ['hidden', false], ['draft_only']]);
   get(openPath + 'resources/', 'Confirm SDK draft differs from the published snapshot', v => ({
