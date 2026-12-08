@@ -506,6 +506,7 @@ var _ = Describe("MCPProxy", func() {
 					Expect(err).NotTo(HaveOccurred())
 					emitted := string(logBytes[offset:])
 					Expect(emitted).NotTo(ContainSubstring(credential), path)
+					Expect(emitted).To(ContainSubstring("Bea***ing"), path)
 					Expect(emitted).To(ContainSubstring("aUtHoRiZaTiOn"), path)
 					Expect(emitted).To(ContainSubstring("verbose"), path)
 					Expect(emitted).To(ContainSubstring("body-plain-value"), path)
@@ -1576,7 +1577,7 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("setHandlerRequestParams", func() {
-		It("logs the header name without its value when setting a credential header fails", func() {
+		It("masks the credential header value when setting it fails", func() {
 			const header = "x-BkApi-Authorization"
 			const value = "fake-credential-in-header-error"
 			request := rejectingHeaderRequest{err: fmt.Errorf("invalid header value %s", value)}
@@ -1592,7 +1593,7 @@ var _ = Describe("MCPProxy", func() {
 			Expect(observed.All()).To(HaveLen(1))
 			entry := observed.All()[0]
 			Expect(entry.Message).To(Equal("set header param err"))
-			Expect(entry.ContextMap()).To(HaveKeyWithValue(header, "***"))
+			Expect(entry.ContextMap()).To(HaveKeyWithValue(header, "fak***ror"))
 			Expect(fmt.Sprint(entry.ContextMap())).NotTo(ContainSubstring(value))
 		})
 

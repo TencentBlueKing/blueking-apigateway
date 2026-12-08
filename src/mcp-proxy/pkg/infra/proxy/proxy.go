@@ -601,7 +601,10 @@ func setHandlerRequestParams(
 			if err := req.SetHeaderParam(k, value); err != nil {
 				if util.IsSensitiveHeader(k) {
 					// A setter error can also include the attempted credential value.
-					auditLog.Error("set header param err", zap.String(k, util.SensitiveHeaderMask))
+					auditLog.Error(
+						"set header param err",
+						zap.String(k, util.MaskSensitiveHeaderValue(value)),
+					)
 				} else {
 					auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
 				}
@@ -1066,21 +1069,22 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				innerJwtConfig := map[string]string{
 					"inner_jwt": innerJwt,
 				}
-				innerJwtHeaderValue, err := json.Marshal(innerJwtConfig)
+				innerJwtHeader, err := json.Marshal(innerJwtConfig)
 				if err != nil {
 					return err
 				}
-				headerInfo[constant.BkApiAuthorizationHeaderKey] = string(innerJwtHeaderValue)
+				innerJwtHeaderValue := string(innerJwtHeader)
+				headerInfo[constant.BkApiAuthorizationHeaderKey] = innerJwtHeaderValue
 				err = req.SetHeaderParam(
 					constant.BkApiAuthorizationHeaderKey,
-					string(innerJwtHeaderValue),
+					innerJwtHeaderValue,
 				)
 				if err != nil {
 					auditLog.Error(
 						"set header param err",
 						zap.String(
 							constant.BkApiAuthorizationHeaderKey,
-							util.SensitiveHeaderMask,
+							util.MaskSensitiveHeaderValue(innerJwtHeaderValue),
 						),
 					)
 					return err

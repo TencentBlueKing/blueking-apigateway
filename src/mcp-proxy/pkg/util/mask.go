@@ -20,10 +20,27 @@ package util
 
 import (
 	"strings"
+	"unicode/utf8"
 )
 
-// SensitiveHeaderMask replaces the complete value in log fields.
+// SensitiveHeaderMask replaces credential characters in log fields.
 const SensitiveHeaderMask = "***"
+
+// MaskSensitiveHeaderValue preserves three characters at each end when they do not overlap.
+func MaskSensitiveHeaderValue(value string) string {
+	const visibleChars = 3
+	start, end := 0, len(value)
+	for range visibleChars {
+		_, width := utf8.DecodeRuneInString(value[start:end])
+		start += width
+		_, width = utf8.DecodeLastRuneInString(value[start:end])
+		end -= width
+	}
+	if start == end {
+		return SensitiveHeaderMask
+	}
+	return value[:start] + SensitiveHeaderMask + value[end:]
+}
 
 // IsSensitiveHeader matches known authentication headers regardless of case.
 func IsSensitiveHeader(name string) bool {
@@ -41,7 +58,7 @@ func MaskSensitiveHeaders(headerInfo map[string]string) map[string]string {
 	masked := make(map[string]string, len(headerInfo))
 	for k, v := range headerInfo {
 		if IsSensitiveHeader(k) {
-			masked[k] = SensitiveHeaderMask
+			masked[k] = MaskSensitiveHeaderValue(v)
 		} else {
 			masked[k] = v
 		}

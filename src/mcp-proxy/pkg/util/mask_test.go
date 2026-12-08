@@ -35,7 +35,7 @@ var _ = Describe("Mask Utilities", func() {
 			}
 			masked := util.MaskSensitiveHeaders(headers)
 
-			Expect(masked[constant.BkApiAuthorizationHeaderKey]).To(Equal("***"))
+			Expect(masked[constant.BkApiAuthorizationHeaderKey]).To(Equal("abc***ijk"))
 			Expect(masked["Content-Type"]).To(Equal("application/json"))
 		})
 
@@ -45,7 +45,7 @@ var _ = Describe("Mask Utilities", func() {
 			}
 			masked := util.MaskSensitiveHeaders(headers)
 
-			Expect(masked[constant.BkGatewayJWTHeaderKey]).To(Equal("***"))
+			Expect(masked[constant.BkGatewayJWTHeaderKey]).To(Equal("eyJ***CJ9"))
 		})
 
 		It("should mask short sensitive headers with ***", func() {
@@ -72,7 +72,7 @@ var _ = Describe("Mask Utilities", func() {
 			}
 			masked := util.MaskSensitiveHeaders(headers)
 
-			Expect(masked[constant.BkApiAuthorizationHeaderKey]).To(Equal("***"))
+			Expect(masked[constant.BkApiAuthorizationHeaderKey]).To(Equal("abc***efg"))
 		})
 
 		It("should not modify non-sensitive headers", func() {
@@ -119,7 +119,7 @@ var _ = Describe("Mask Utilities", func() {
 
 		It("masks every visible part of a sensitive header value at the cutoff", func() {
 			raw := []byte(
-				`{"header_param":{"authorization":"~fake-secret","Authorization":"~second-secret","X-Mode":"debug"}}`,
+				`{"header_param":{"authorization":"abc~fake-secret","Authorization":"def~second-secret","X-Mode":"debug"}}`,
 			)
 			for limit := range len(raw) + 1 {
 				preview := util.ToolArgumentsLogPreview(raw, limit)
@@ -130,10 +130,24 @@ var _ = Describe("Mask Utilities", func() {
 
 		It("masks headers inside the MCP params envelope", func() {
 			raw := []byte(
-				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fake"},"query_param":{"Authorization":"ordinary"}}}`,
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fake-credential"},"query_param":{"Authorization":"ordinary"}}}`,
 			)
 			Expect(string(util.ToolCallParamsLogPreview(raw, len(raw)))).To(Equal(
-				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"***"},"query_param":{"Authorization":"ordinary"}}}`,
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fak***ial"},"query_param":{"Authorization":"ordinary"}}}`,
+			))
+		})
+
+		It("masks decoded characters and quotes the result as JSON", func() {
+			raw := []byte(`{"header_param":{"Authorization":"\u5317\"a-hidden-深\\圳"}}`)
+			Expect(string(util.ToolArgumentsLogPreview(raw, len(raw)))).To(Equal(
+				`{"header_param":{"Authorization":"北\"a***深\\圳"}}`,
+			))
+		})
+
+		It("fully masks a sensitive header when the preview ends within its value", func() {
+			raw := []byte(`{"header_param":{"Authorization":"abc-fake-credential"}}`)
+			Expect(string(util.ToolArgumentsLogPreview(raw, len(raw)-8))).To(Equal(
+				`{"header_param":{"Authorization":"***"`,
 			))
 		})
 	})

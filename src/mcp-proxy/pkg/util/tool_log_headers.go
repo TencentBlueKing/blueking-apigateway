@@ -105,7 +105,17 @@ func (p *headerLogPreview) maskValue() bool {
 	}
 	end := int(p.decoder.InputOffset())
 	p.masked = append(p.masked, p.raw[p.copied:end-len(value)]...)
-	p.masked = append(p.masked, quotedMask...)
+	maskedValue := SensitiveHeaderMask
+	if value.Kind() == '"' {
+		decoded := value[1 : len(value)-1]
+		if bytes.IndexByte(decoded, '\\') >= 0 {
+			decoded, err = jsontext.AppendUnquote(nil, value)
+		}
+		if err == nil {
+			maskedValue = MaskSensitiveHeaderValue(string(decoded))
+		}
+	}
+	p.masked, _ = jsontext.AppendQuote(p.masked, maskedValue)
 	p.copied = end
 	return true
 }
