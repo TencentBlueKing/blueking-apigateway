@@ -536,17 +536,16 @@ init();
 
     .charts-item-outbox {
       position: relative;
-      height: 396px;
-      padding-top: 16px;
       box-sizing: border-box;
       flex: 1;
+      height: 396px;
+      padding-top: 16px;
 
       &:not(:nth-last-child(1)) {
         margin-right: 16px;
       }
 
       &:hover {
-
         .charts-tools {
           display: flex;
         }
@@ -556,19 +555,19 @@ init();
         position: absolute;
         top: -16px;
         right: 0;
-        align-items: center;
         display: none;
+        align-items: center;
 
         .tool {
           display: flex;
+          align-items: center;
+          justify-content: center;
           width: 28px;
           height: 28px;
           cursor: pointer;
           background: #FAFBFD;
           border: 1px solid #DCDEE5;
           border-radius: 2px;
-          align-items: center;
-          justify-content: center;
 
           i {
             font-size: 16px;
@@ -603,19 +602,19 @@ init();
 
 .search-form {
   display: flex;
-  align-items: center;
+  flex: 1;
   flex-wrap: wrap;
   gap: 16px;
-  flex: 1;
+  align-items: center;
   min-width: 0;
 
   :deep(.bk-form-item) {
     display: flex;
-    max-width: fit-content;
-    min-width: auto;
-    margin: 0;
-    align-items: center;
     flex: 1;
+    align-items: center;
+    min-width: auto;
+    max-width: fit-content;
+    margin: 0;
 
     .bk-form-label {
       width: auto;
@@ -637,8 +636,8 @@ init();
 }
 
 .date-choose {
+  flex-shrink: 0;
   min-width: 154px;
   background: #fff;
-  flex-shrink: 0;
 }
 </style>

@@ -20,7 +20,7 @@
 - **`@blueking/bk-user-selector`（保持 0.1.1）**：0.1.2 起硬依赖 `bkui-vue` 2，会把 `bkui-vue` 2 部分打包进来。
 - **`@blueking/login-userinfo`（保持 0.0.13）**：0.0.14 起内嵌整个 `tippy.js`，首屏 chunk 增加约 36 KB。
 - **`bkui-vue` 内嵌 DOMPurify**：`bkui-vue` 在 `lib/tag-input`、`lib/timeline` 内嵌了 DOMPurify 3.2.6，`overrides` 改不了产物，需等 `bkui-vue` 升级。
-- **`stylelint`（保持 17）**：`stylelint-config-standard-scss` 最新的 17.x 只支持 stylelint 17。
+- **`stylelint`（保持 17）与 `@stylistic/stylelint-plugin`（保持 5.x）**：`stylelint-config-standard-scss` 最新的 17.x 只支持 stylelint 17，`@stylistic/stylelint-plugin` 6.x 起要求 stylelint 18。
 - **`vue-tsc`（保持 3.2.9）**：3.3.x（验证到 3.3.14）会把模板中的部分属性访问误报为缺少 `.value`。
 - **`js-yaml`（保持 4.x）**：5.0 重写了 API，默认 schema 不再支持 `<<` 合并键，空输入会抛错，会改变 Swagger/OpenAPI 导入的解析结果；4.x 仍在维护。
 - **`@blueking/date-picker`（保持 2.0.0-beta.48）**：4.x 要求 `bkui-vue` 2，并额外依赖 `vue-tippy`。

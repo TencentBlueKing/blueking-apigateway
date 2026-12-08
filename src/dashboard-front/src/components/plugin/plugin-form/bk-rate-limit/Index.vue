@@ -346,25 +346,25 @@ defineExpose({
 
 .rate-limit-title {
   display: flex;
+  align-items: center;
   height: 50px;
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
   color: #63656e;
-  align-items: center;
 }
 
 .rate-limit-row {
   position: relative;
   display: grid;
-  padding: 10px 56px 10px 10px;
-  margin-bottom: 24px;
   grid-template-columns: 250px 200px;
   gap: 24px;
+  padding: 10px 56px 10px 10px;
+  margin-bottom: 24px;
 
   &.special-rate-limit-row {
-    background: #fff;
     grid-template-columns: 250px 200px 250px;
+    background: #fff;
   }
 
   :deep(.bk-form-item) {

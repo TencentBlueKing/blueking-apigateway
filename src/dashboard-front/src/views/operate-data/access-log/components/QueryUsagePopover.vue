@@ -121,10 +121,10 @@ const handleClickUsageValue = (innerText: string) => {
 <style lang="scss" scoped>
 .query-usage-trigger {
   margin-left: 4px;
+  vertical-align: middle;
   color: inherit;
   cursor: pointer;
   transition: color .2s;
-  vertical-align: middle;
 
   &:hover {
     color: #3A84FF;
@@ -132,8 +132,6 @@ const handleClickUsageValue = (innerText: string) => {
 }
 
 .access-log-search-usage-content {
-  padding: 8px 4px -2px;
-
   .sample {
     padding-bottom: 12px;
     margin-bottom: 8px;
@@ -145,7 +143,7 @@ const handleClickUsageValue = (innerText: string) => {
 
     .mode {
       margin-bottom: 4px;
-      font-family: MicrosoftYaHei-Bold;
+      font-family: MicrosoftYaHei-Bold, sans-serif;
       font-size: 12px;
       font-weight: bold;
       color: #63656E;

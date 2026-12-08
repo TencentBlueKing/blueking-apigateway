@@ -195,13 +195,13 @@ watch(() => skill.skillId, () => {
 
 .config-aside {
   display: flex;
-  height: 100%;
-  min-width: 0;
   flex-direction: column;
+  min-width: 0;
+  height: 100%;
   background: $color-bg-white;
 
   .config-title {
-    padding: 16px 24px 9px 24px;
+    padding: 16px 24px 9px;
     font-size: 14px;
     font-weight: 700;
     line-height: 22px;
@@ -231,8 +231,8 @@ watch(() => skill.skillId, () => {
           bottom: -1px;
           left: 0;
           height: 2px;
-          background: $color-primary;
           content: '';
+          background: $color-primary;
         }
       }
     }
@@ -260,9 +260,9 @@ watch(() => skill.skillId, () => {
       line-height: 20px;
       color: $color-primary;
       text-align: center;
+      content: attr(data-n);
       background: $color-primary-light;
       border-radius: 50%;
-      content: attr(data-n);
     }
 
     h4 {
@@ -305,8 +305,8 @@ watch(() => skill.skillId, () => {
     &::after {
       flex: 1;
       height: 1px;
-      background: $color-border-lighter;
       content: '';
+      background: $color-border-lighter;
     }
   }
 

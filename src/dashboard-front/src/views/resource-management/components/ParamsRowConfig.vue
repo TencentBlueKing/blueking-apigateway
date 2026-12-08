@@ -112,17 +112,16 @@ const onPopoverHidden = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .row-config-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px;
   color: #979BA5;
   cursor: pointer;
   background: transparent;
   border-radius: 2px;
   transition: all 0.2s;
-  align-items: center;
-  justify-content: center;
 
   &:hover {
     color: #3A84FF;
@@ -150,8 +149,8 @@ const onPopoverHidden = () => {
 
   .enum-config-switch {
     display: flex;
-    align-items: center;
     gap: 6px;
+    align-items: center;
   }
 
   .enum-config-label {

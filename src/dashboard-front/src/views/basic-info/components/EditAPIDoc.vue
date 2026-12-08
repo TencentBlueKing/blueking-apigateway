@@ -456,7 +456,6 @@ const handleContactsChange = (data: Record<string, string[]>) => {
 }
 
 .doc-form {
-
   :deep(.bk-form-item) {
     margin-bottom: 16px;
   }
@@ -488,7 +487,6 @@ const handleContactsChange = (data: Record<string, string[]>) => {
   }
 
   .li {
-
     &:not(:nth-last-child(1)) {
       margin-bottom: 16px;
     }

@@ -934,9 +934,7 @@ onMounted(() => {
   }
 
   :deep(.navigation-nav) {
-
     .nav-slider {
-
       .bk-navigation-title {
         flex-basis: 51px !important;
         padding: 0 8px;
@@ -944,20 +942,15 @@ onMounted(() => {
     }
 
     .bk-menu {
-
       .bk-menu-item {
-
         .item-icon {
-
           .default-icon {
             background-color: #c5c7cd;
           }
         }
 
         &.is-active {
-
           .item-icon {
-
             .default-icon {
               background-color: #3a84ff;
             }
@@ -970,7 +963,6 @@ onMounted(() => {
       position: relative;
 
       .submenu-header-content {
-
         .bk-badge-main {
           position: relative;
           top: -6px;
@@ -979,8 +971,8 @@ onMounted(() => {
 
           .bk-badge {
             width: 6px;
-            height: 6px;
             min-width: 6px;
+            height: 6px;
             background-color: #ff5656;
           }
         }
@@ -988,16 +980,13 @@ onMounted(() => {
     }
 
     .submenu-list {
-
       .bk-menu-item {
-
         .item-content {
           position: relative;
           display: flex;
           align-items: center;
           min-width: 0;
           overflow: hidden;
-          align-items: center;
 
           .bk-badge-main {
             position: relative;
@@ -1006,8 +995,8 @@ onMounted(() => {
             margin-left: 4px;
 
             .bk-badge {
-              height: 18px;
               min-width: 18px;
+              height: 18px;
               padding: 0 2px;
               font-size: 12px;
               line-height: 14px;
@@ -1094,9 +1083,7 @@ onMounted(() => {
         overflow-y: hidden;
 
         :deep(.bk-table-body) {
-
           &.bk-scrollbar {
-
             .bk__rail-x,
             .bk__rail-y {
               display: none !important;
@@ -1109,11 +1096,11 @@ onMounted(() => {
 }
 
 :deep(.gateway-select) {
+  box-sizing: border-box;
   width: 240px;
   height: 32px;
   border: 1px solid transparent;
   border-radius: 2px;
-  box-sizing: border-box;
 
   .bk-select-trigger {
     display: flex;
@@ -1121,12 +1108,12 @@ onMounted(() => {
   }
 
   .bk-input {
+    box-sizing: border-box;
     height: 100%;
     background-color: #f0f1f5;
     border: none;
     border-radius: 2px;
     box-shadow: none;
-    box-sizing: border-box;
 
     .bk-input--text {
       font-size: 12px;
@@ -1147,7 +1134,6 @@ onMounted(() => {
   }
 
   &:hover {
-
     .gateway-kind-icon {
       background-color: var(--gateway-kind-bg-hover);
     }
@@ -1162,7 +1148,6 @@ onMounted(() => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的网关选择器弹层与导航布局样式 -->
 <style lang="scss">
 .bk-popover.bk-pop2-content.gateway-select-popover .bk-select-content-wrapper {
-
   .bk-select-option {
     padding: 0 8px;
 
@@ -1183,7 +1168,6 @@ onMounted(() => {
 }
 
 .custom-height-navigation {
-
   .content-header {
     border-bottom: none !important;
   }

@@ -53,12 +53,12 @@ const handleNavRecordPage = () => {
 <style lang="scss" scoped>
 .top-bar {
   position: absolute;
+  top: -1px;
+  box-sizing: border-box;
   width: 100%;
   height: 52px;
-  box-sizing: border-box;
   padding: 0 24px;
-  background: #ffffff;
-  top: -1px;
+  background: #fff;
 
   .top-left-wrapper {
     .title {

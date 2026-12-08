@@ -358,9 +358,9 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 
   .collapse-panel {
+    box-sizing: border-box;
     margin: 24px;
     background-color: #fff;
-    box-sizing: border-box;
 
     &-header {
       display: flex;

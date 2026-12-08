@@ -71,7 +71,6 @@ const handleViewReleaseRecord = () => {
 
 <style lang="scss" scoped>
 .service-publish-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -81,7 +80,6 @@ const handleViewReleaseRecord = () => {
   }
 
   .dialog-content {
-
     .publish-icon {
       margin-bottom: 18px;
       font-size: 42px;
@@ -113,7 +111,6 @@ const handleViewReleaseRecord = () => {
       }
 
       .publish-stages {
-
         .stage-item {
           position: relative;
           width: 33%;
@@ -127,9 +124,9 @@ const handleViewReleaseRecord = () => {
             left: 0;
             width: 4px;
             height: 4px;
+            content: " ";
             background-color: #63656e;
             border-radius: 50%;
-            content: " ";
           }
         }
       }

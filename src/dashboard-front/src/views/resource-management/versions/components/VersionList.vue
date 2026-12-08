@@ -673,7 +673,6 @@ const refresh = () => {
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.menu-item-disabled) {
   color: #fff;
   cursor: not-allowed;
@@ -691,9 +690,7 @@ const refresh = () => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的导出与删除弹窗样式 -->
 <style lang="scss">
 .resource-version-export-dialog {
-
   .bk-form-item {
-
     .bk-form-content {
       margin-left: 0 !important;
     }
@@ -701,7 +698,6 @@ const refresh = () => {
 }
 
 .version-remove-info {
-
   .info-content {
     font-size: 14px;
     text-align: left;
@@ -732,10 +728,10 @@ const refresh = () => {
 
         .detail-item {
           display: flex;
+          align-items: center;
           height: 32px;
           padding-left: 16px;
           font-size: 12px;
-          align-items: center;
           border-bottom: 1px solid #dcdee5;
 
           &:nth-child(even) {

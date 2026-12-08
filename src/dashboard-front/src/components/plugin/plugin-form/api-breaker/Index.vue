@@ -124,7 +124,7 @@ import { cloneDeep } from 'lodash-es';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import StatusCodes from '@/components/plugin/plugin-form/api-breaker/components/StatusCodes.vue';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string
 }
@@ -132,7 +132,7 @@ interface KeyValuePair {
 interface IFormData {
   break_response_code: number
   break_response_body: string
-  break_response_headers: KeyValuePair[]
+  break_response_headers: IKeyValuePair[]
   max_breaker_sec: number
   unhealthy: {
     http_statuses: number[]

@@ -437,9 +437,7 @@ defineExpose({
 
 <style lang="scss" scoped>
 .form-protocol-type {
-
   :deep(.bk-form-label) {
-
     &::after {
       display: none;
     }
@@ -463,7 +461,6 @@ defineExpose({
   position: relative;
 
   :deep(.bk-form-label) {
-
     &::after {
       position: absolute;
       top: 0;

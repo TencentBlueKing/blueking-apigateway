@@ -672,13 +672,13 @@ const handleDevGuideClick = () => {
     .stage-name {
       position: relative;
       display: flex;
+      align-items: center;
+      justify-content: center;
       width: 120px;
       height: 96px;
       margin-right: 35px;
       background-color: #f0f5ff;
       border-radius: 2px;
-      align-items: center;
-      justify-content: center;
 
       &.no-release {
         background-color: #f0f1f5;
@@ -725,10 +725,10 @@ const handleDevGuideClick = () => {
       display: inline-block;
       padding: 0 3px;
       overflow: hidden;
+      text-overflow: ellipsis;
       font-size: 16px;
       font-weight: 700;
       color: #3a84ff;
-      text-overflow: ellipsis;
       white-space: nowrap;
     }
   }
@@ -737,7 +737,6 @@ const handleDevGuideClick = () => {
     display: flex;
 
     .column {
-
       &:first-child {
         margin-right: 80px;
       }
@@ -745,8 +744,8 @@ const handleDevGuideClick = () => {
 
     .apigw-form-item {
       display: flex;
-      align-items: center;
       flex-wrap: wrap;
+      align-items: center;
       line-height: 32px;
       color: #63656e;
 
@@ -756,8 +755,8 @@ const handleDevGuideClick = () => {
 
         &.url {
           display: flex;
-          max-width: 200px;
           align-items: center;
+          max-width: 200px;
 
           .link {
             overflow: hidden;
@@ -814,7 +813,6 @@ const handleDevGuideClick = () => {
 }
 
 .stage-more-actions {
-
   :deep(.disabled) {
     color: #c4c6cc !important;
     cursor: not-allowed;

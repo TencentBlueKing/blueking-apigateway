@@ -146,38 +146,38 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
 .agent-market-categorize {
   position: sticky;
   top: 24px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  align-self: flex-start;
   width: 200px;
   min-width: 200px;
   overflow: hidden auto;
   background-color: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
-  box-sizing: border-box;
-  align-self: flex-start;
-  flex-shrink: 0;
 
   .categorize-search {
     padding: 12px 12px 8px;
   }
 
   .categorize-item {
-    height: 36px;
-    padding: 0 12px;
-    color: #313238;
-    transition: background-color 0.2s;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    box-sizing: border-box;
+    height: 36px;
+    padding: 0 12px;
+    color: #313238;
     cursor: pointer;
+    transition: background-color 0.2s;
 
     .categorize-content {
       display: flex;
-      height: 36px;
-      min-width: 0;
-      font-size: 14px;
       flex: 1;
       align-items: center;
+      min-width: 0;
+      height: 36px;
+      font-size: 14px;
     }
 
     .dot {
@@ -208,10 +208,10 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
 
     .categorize-count {
       display: flex;
-      align-items: center;
       gap: 0 4px;
-      height: 16px;
+      align-items: center;
       min-width: fit-content;
+      height: 16px;
       padding: 0 6px;
       font-size: 10px;
       color: #4d4f56;

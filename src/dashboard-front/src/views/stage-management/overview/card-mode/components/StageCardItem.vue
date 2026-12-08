@@ -400,7 +400,6 @@ const handleChartClick = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .stage-card-item {
   padding: 16px 24px 8px 44px;
   font-size: 12px;
@@ -413,8 +412,8 @@ const handleChartClick = () => {
       font-size: 16px;
       font-weight: 700;
       line-height: 22px;
-      letter-spacing: 0;
       color: #313238;
+      letter-spacing: 0;
     }
 
     .status-indicator {
@@ -458,23 +457,21 @@ const handleChartClick = () => {
   }
 
   .card-main {
-
     .text-info {
       margin-bottom: 12px;
 
       .row {
         display: flex;
+        align-items: center;
         font-size: 12px;
         line-height: 28px;
         color: #313238;
-        align-items: center;
 
         .label {
           flex-shrink: 0;
         }
 
         .value {
-
           .suffix {
             margin-left: 4px;
             color: #979ba5;
@@ -490,8 +487,8 @@ const handleChartClick = () => {
 
           .value {
             overflow: hidden;
-            color: #313238;
             text-overflow: ellipsis;
+            color: #313238;
             white-space: nowrap;
           }
         }
@@ -501,8 +498,8 @@ const handleChartClick = () => {
 
           .value {
             overflow: hidden;
-            font-weight: 700;
             text-overflow: ellipsis;
+            font-weight: 700;
             white-space: nowrap;
 
             :deep(.bk-badge-main .bk-badge.pinned.top-right) {
@@ -527,17 +524,17 @@ const handleChartClick = () => {
 
   .card-chart {
     display: flex;
-    height: 60px;
-    cursor: pointer;
     gap: 16px;
     align-items: stretch;
+    height: 60px;
+    cursor: pointer;
 
     .request-counter {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
       flex-shrink: 0;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
 
       .label {
         line-height: 16px;
@@ -565,8 +562,8 @@ const handleChartClick = () => {
     }
 
     .item-chart-wrapper {
-      min-width: 0;
       flex: 1;
+      min-width: 0;
     }
   }
 }

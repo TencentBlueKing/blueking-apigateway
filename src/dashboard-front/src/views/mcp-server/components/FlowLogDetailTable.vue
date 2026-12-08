@@ -663,13 +663,13 @@ defineExpose({
 
 <style lang="scss" scoped>
 .flow-log-detail-wrapper {
+  box-sizing: border-box;
   margin-right: 24px;
   margin-left: 46px;
-  box-sizing: border-box;
 
   :deep(.flow-log-detail-table) {
-    border: 1px solid #dcdee5;
     border-collapse: collapse;
+    border: 1px solid #dcdee5;
 
     .t-table__expanded-row {
       background-color: #f5f7fb;
@@ -678,9 +678,9 @@ defineExpose({
         padding: 0;
 
         .expand-details {
+          box-sizing: border-box;
           margin: 24px;
           border-radius: 4px;
-          box-sizing: border-box;
 
           &-row {
             min-height: 32px;
@@ -695,11 +695,11 @@ defineExpose({
 
             .value {
               display: flex;
+              align-items: center;
               max-width: calc(100% - 332px);
               color: #313238;
               word-break: break-all;
               white-space: pre-wrap;
-              align-items: center;
 
               .opt-btns {
                 display: inline-flex;
@@ -716,7 +716,7 @@ defineExpose({
             }
 
             &:nth-child(odd) {
-              background-color: #ffffff;
+              background-color: #fff;
             }
 
             &:nth-child(even) {

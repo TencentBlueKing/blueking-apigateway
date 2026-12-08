@@ -8,19 +8,20 @@
 
 ## 1. TypeScript 编码规范
 
-- `interface` 声明的类型**必须**以大写字母 `I` 开头，如 `IProps`、`IEmits`、`IGatewayDetail`、`ITableColumn` 等。
+- `interface` 声明的类型**必须**以大写字母 `I` 开头且紧跟大写字母，如 `IProps`、`IEmits`、`IGatewayDetail`、`ITableColumn` 等（由 ESLint `no-restricted-syntax` 强制检查，`*.d.ts` 第三方模块增强豁免）。
 - 联合类型、交叉类型、映射类型或函数签名别名使用 `type`（如 `type GatewayRoleStatus = 'idle' | 'loading' | 'ready' | 'error'`）。
 - 仅用于类型标注的导入优先使用 `import type`（或内联 `type` 修饰符），由 Oxlint `typescript/consistent-type-imports` 强制检查，避免引入多余的运行时依赖。
-- 尽管 ESLint 为兼容存量代码关闭了 `@typescript-eslint/no-explicit-any`，新增与重构代码仍应避免使用 `any`，优先复用 `src/services/types/` DTO、泛型或 `unknown` 收窄。
+- **禁止使用显式 `any`**（由 Oxlint `typescript/no-explicit-any` 全局强制检查），优先复用 `src/services/types/` DTO、泛型或 `unknown` 收窄。
 
 ---
 
 ## 2. Linter 与格式约定
 
-代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）** 共同强制执行：
+代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`）** 共同强制执行：
 
-- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue` 插件，负责 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
-- ESLint 通过 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重，避免两头落空；CI 门禁 `pnpm lint:ci` 启用 `--max-warnings 0`。
+- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue` 插件，负责 `no-explicit-any`、`consistent-type-imports` 与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
+- Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验及纯排版规范（最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
+- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports` 守护 ECharts、AgTable、TDesign、trace-view、`base/` 隔离与 `views/stores` 接口封装边界；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
 
 ### 通用格式规则
 
@@ -46,7 +47,7 @@
 | Emits 与事件名 | 类型字面量成员语法（`type-literal`）；自定义事件名须 `kebab-case`（豁免 `update:*`） |
 | 模板引用 | 强制使用 Vue 3.5+ `useTemplateRef`（`vue/prefer-use-template-ref`） |
 | 响应式与指令 | 无初始值 `ref()` 须标泛型（`vue/require-typed-ref`）；优先 `v-model`、`defineOptions` |
-| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`；强制 PascalCase 组件标签、静态 `class` 分离、布尔属性简写 |
+| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`；强制全局 PascalCase 组件标签（`registeredComponentsOnly: false`，豁免 `bk-user-display-name`）、单行超过 1 个属性换行（`vue/max-attributes-per-line`）、静态 `class` 分离、布尔属性简写 |
 | 未使用检查 | 禁止未使用的 emit / ref / props 属性（`no-unused-emit-declarations`、`no-unused-refs`、`no-unused-properties`） |
 | 多词组件名 | 已关闭（兼容 `Index.vue`、`Detail.vue` 等入口组件） |
 
@@ -86,7 +87,7 @@
 
 <style lang="scss" scoped>
 .user-profile {
-  /* 样式代码 */
+  // 样式代码
 }
 </style>
 ```
@@ -187,7 +188,7 @@ watch(() => id, (nextId) => {
   - 指令使用简写：`:` 代替 `v-bind:`、`@` 代替 `v-on:`、`#` 代替 `v-slot:`；
   - 布尔属性必须使用简写（如 `clearable`、`disabled`，禁止 `:disabled="true"`）；
   - 静态 `class` 与动态 `:class` 分离书写；
-  - 超过 3 个属性时每个属性独占一行。
+  - 超过 1 个属性时每个属性独占一行（`vue/max-attributes-per-line`）。
 - **模板保持声明式**：
   - 避免在模板中书写复杂表达式或直接调用 `.filter()` / `.sort()`，应提取为 `computed`；
   - `:style` 对象键名推荐使用 camelCase（如 `{ fontSize: `${size}px` }`）。
@@ -321,6 +322,8 @@ function handleOpenDialog() {
 - 优先使用 **UnoCSS 原子类**处理常规间距、排版与 Flex/Grid 布局（如 `flex items-center gap-16px mb-16px`），禁止在模板书写静态行内 `style`（`vue/no-static-inline-styles`）。
 - 组件局部样式**必须**写在 `<style lang="scss" scoped>` 中；确需覆盖挂载在 `body` 下的弹层/弹窗/消息全局样式时，须单独使用 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->` 显式豁免。
 - scoped CSS 中优先使用**类选择器**而非元素选择器（减少属性选择器匹配开销）；克制使用 `:deep()`，避免滥用 `!important`。
+- SCSS 样式中的业务注释统一使用 `//`（静默注释，编译期剥离），紧贴下方对应的选择器或声明书写；`/* ... */` 仅用于文件顶部版权声明及 `/* stylelint-disable ... */` 等工具指令。
+- Stylelint 已启用 `declaration-property-value-no-unknown` 校验 CSS 属性值合法性（拦截如 `align-items: items-center`、负 `padding`、带引号的颜色/字重等无效声明），并通过 `stylelint.config.js` 的 `ignoreProperties` 正则白名单默认放行 SCSS 变量（`$`）、插值（`#{...}`）、Sass 内置模块函数（`color.*`、`math.*`、`map.*` 等）及 Vue `v-bind()`。若后续新增无命名空间的自定义 `@function` 触发误报，优先改用标准 CSS `var()` / `calc()` 或 Sass 模块命名空间；确需保留时，在 `stylelint.config.js` 的 `declaration-property-value-no-unknown` -> `ignoreProperties['/.+/']` 中追加对应正则（如 `'/\\bmy-fn\\(/'`），不要全局关闭该规则。
 
 ---
 
@@ -596,4 +599,4 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存的 `.{js,jsx,ts,tsx,vue}` 文件执行 `oxlint` 与 `eslint --fix`，并运行 `npm run type-check`（`vue-tsc --build`）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行）、`check:i18n`（变更 locale 时），并运行 `npm run check:conventions` 与 `npm run type-check`（`vue-tsc --build`）。

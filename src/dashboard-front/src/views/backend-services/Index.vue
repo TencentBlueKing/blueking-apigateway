@@ -369,12 +369,12 @@ onBeforeMount(() => {
     margin-bottom: 15px;
 
     .header-search {
-      max-width: calc(100vw - 400px);
       min-width: 500px;
+      max-width: calc(100vw - 400px);
     }
   }
 
-  :deep(.new-created){
+  :deep(.new-created) {
     background-color: #f1fcf5 !important;
   }
 }

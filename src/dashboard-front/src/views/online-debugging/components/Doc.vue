@@ -60,46 +60,46 @@
         >
           <div class="ag-kv-box mb-30px">
             <div class="kv-row">
-              <div class="k">
+              <div class="kv-key">
                 {{ t('更新时间') }}：
               </div>
-              <div class="v">
+              <div class="kv-value">
                 {{ curDocUpdated || '--' }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="k">
+              <div class="kv-key">
                 {{ t('应用认证') }}：
                 <i
                   v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
                   class="ml-5px bk-icon icon-question-circle"
                 />
               </div>
-              <div class="v">
+              <div class="kv-value">
                 {{ curComponent.verified_app_required ? t('是') : t('否') }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="k">
+              <div class="kv-key">
                 {{ t('用户认证') }}：
                 <i
                   v-bk-tooltips="t('应用访问该组件API时，是否需要提供用户认证信息')"
                   class="ml-5px bk-icon icon-question-circle"
                 />
               </div>
-              <div class="v">
+              <div class="kv-value">
                 {{ curComponent.verified_user_required ? t('是') : t('否') }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="k">
+              <div class="kv-key">
                 {{ t('是否需申请权限') }}：
                 <i
                   v-bk-tooltips="t('应用访问该网关API前，是否需要在开发者中心申请该网关API权限')"
                   class="ml-5px bk-icon icon-question-circle"
                 />
               </div>
-              <div class="v">
+              <div class="kv-value">
                 {{ curComponent.allow_apply_permission ? t('是') : t('否') }}
               </div>
             </div>
@@ -368,7 +368,6 @@ defineExpose({ init });
   }
 
   .component-list-box {
-
     .span {
       display: block;
       height: 42px;
@@ -400,8 +399,8 @@ defineExpose({ init });
     }
 
     .component-list {
-      /* max-height: 1000px;
-      overflow: auto; */
+      // max-height: 1000px;
+      // overflow: auto;
 
       &::-webkit-scrollbar {
         width: 4px;
@@ -436,21 +435,21 @@ defineExpose({ init });
       .name {
         margin: 2px 0;
         overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 14px;
         line-height: 18px;
         color: #63656e;
         text-align: left;
-        text-overflow: ellipsis;
         white-space: nowrap;
       }
 
       .label {
         overflow: hidden;
+        text-overflow: ellipsis;
         font-size: 12px;
         line-height: 18px;
         color: #979ba5;
         text-align: left;
-        text-overflow: ellipsis;
         white-space: nowrap;
       }
     }
@@ -460,11 +459,11 @@ defineExpose({ init });
 .component-content {
   position: relative;
   width: 750px;
-  max-height: calc(100vh - 150px);
   min-height: 500px;
+  max-height: calc(100vh - 150px);
   padding: 20px 25px;
 
-  /* 滚动条 */
+  // 滚动条
   overflow-y: auto;
   background: #fff;
   border-radius: 2px;
@@ -483,8 +482,8 @@ defineExpose({ init });
 
   .component-mate {
     display: flex;
-    align-items: center;
     gap: 6px;
+    align-items: center;
 
     .name {
       font-size: 22px;
@@ -513,8 +512,8 @@ defineExpose({ init });
   top: 11px;
   right: 16px;
   display: inline-block;
-  height: 18px;
   min-width: 30px;
+  height: 18px;
   padding: 0 5px;
   font-size: 12px;
   line-height: 18px;
@@ -529,9 +528,9 @@ defineExpose({ init });
 }
 
 .component-nav-box {
+  flex: 1;
   height: auto;
   margin-left: 15px;
-  flex: 1;
 
   .component-nav {
     position: fixed;
@@ -551,8 +550,8 @@ defineExpose({ init });
   left: 262px;
   z-index: 100;
   width: 870px;
-  max-height: 640px;
   min-height: 400px;
+  max-height: 640px;
   overflow: auto;
   background: #fff;
   border: 1px solid #dcdee5;
@@ -594,7 +593,6 @@ defineExpose({ init });
     box-shadow: none;
 
     .systems {
-
       > li {
         margin-bottom: 10px;
       }
@@ -658,10 +656,10 @@ defineExpose({ init });
   display: inline-block;
   max-width: 90%;
   overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 14px;
   line-height: 22px;
   color: #313238;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -708,7 +706,6 @@ defineExpose({ init });
 }
 
 :deep(.ag-apigw-select) {
-
   &.bk-select {
     border: none;
 
@@ -743,9 +740,9 @@ defineExpose({ init });
 
 .ag-container {
   display: flex;
+  align-items: stretch;
   width: 1200px;
   margin: 16px auto 20px;
-  align-items: stretch;
 
   > .left {
     position: relative;
@@ -788,19 +785,18 @@ defineExpose({ init });
   }
 
   .ag-kv-box {
-
     .kv-row {
       display: flex;
       font-size: 14px;
       line-height: 30px;
 
-      .k {
+      .kv-key {
         width: 175px;
         color: #979ba5;
         text-align: left;
       }
 
-      .v {
+      .kv-value {
         color: #313238;
       }
     }
@@ -814,7 +810,6 @@ h3 {
 }
 
 .bk-special-tab.bk-tab {
-
   :deep(.bk-tab-content) {
     padding-top: 20px;
   }
@@ -848,8 +843,8 @@ h3 {
 
 .url-hero {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
   min-height: 40px;
   padding: 9px 12px;
   background: #f5f7fa;
@@ -870,6 +865,7 @@ h3 {
   background: #e1ecff;
   border-radius: 2px;
 
+  /* stylelint-disable selector-class-pattern -- 类名直接映射 HTTP 方法大写字符串 */
   &.GET {
     color: #14a568;
     background: #e4f5e9;
@@ -890,6 +886,7 @@ h3 {
     color: #ea3636;
     background: #feebea;
   }
+  /* stylelint-enable selector-class-pattern */
 }
 
 .url-text {
@@ -899,8 +896,8 @@ h3 {
   font-size: 13px;
   line-height: 22px;
   color: #313238;
-  overflow-wrap: anywhere;
   word-break: break-all;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 

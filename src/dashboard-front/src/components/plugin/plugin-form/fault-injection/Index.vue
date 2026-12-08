@@ -25,7 +25,7 @@
     <BkFormItem
       :label="t('中断')"
     >
-      <bk-switcher
+      <BkSwitcher
         v-model="formData.abort.enabled"
         theme="primary"
       />
@@ -83,7 +83,7 @@
     <BkFormItem
       :label="t('延迟')"
     >
-      <bk-switcher
+      <BkSwitcher
         v-model="formData.delay.enabled"
         theme="primary"
       />

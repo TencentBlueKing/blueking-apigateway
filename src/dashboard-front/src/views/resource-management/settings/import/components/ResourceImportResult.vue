@@ -170,25 +170,25 @@ const isResourceExportDialogShow = ref(false);
 <style scoped lang="scss">
 .import-result-wrapper {
   display: flex;
+  align-items: center;
+  justify-content: center;
   height: 400px;
   margin: 20px 24px;
   background-color: #FFF;
   box-shadow: 0 2px 4px 0 #1919290d;
-  justify-content: center;
-  align-items: center;
 
   .content-wrap {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
 
     .content-main {
       display: flex;
-      margin-bottom: 16px;
       flex-direction: column;
-      align-items: center;
       gap: 40px;
+      align-items: center;
+      margin-bottom: 16px;
 
       .title {
         font-size: 24px;
@@ -213,9 +213,9 @@ const isResourceExportDialogShow = ref(false);
 
     .actions {
       display: flex;
-      margin-top: 28px;
-      align-items: center;
       gap: 8px;
+      align-items: center;
+      margin-top: 28px;
     }
 
     .error-msg {

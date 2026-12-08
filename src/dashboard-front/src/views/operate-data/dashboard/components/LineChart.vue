@@ -99,18 +99,18 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-interface LegendItem {
+interface ILegendItem {
   color: string
   name: string
   selected: string
 };
 
-interface ChartLegend {
-  [key: string]: LegendItem[] | null | undefined
+interface IChartLegend {
+  [key: string]: ILegendItem[] | null | undefined
 }
 
 const myChart = shallowRef<ECharts | null>(null);
-const chartLegend = ref<ChartLegend>({});
+const chartLegend = ref<IChartLegend>({});
 const searchParams = ref<ISearchParamsType>();
 const isEmpty = ref<boolean>(false);
 const tableEmptyConf = ref<{
@@ -500,7 +500,7 @@ const generateChartColor = (chartData: ISeriesItemType[]) => {
 // 业务上为 Top N 类的图表：series 数可能为 1，但仍需展示底部 label
 const MULTI_SERIES_INSTANCES = ['app_requests', 'resource_requests', 'ingress', 'egress'];
 
-const generateChartLegend = () => {
+const generateIChartLegend = () => {
   const option = myChart.value?.getOption() as {
     series?: Array<{ name?: string }>
     color?: string[]
@@ -533,7 +533,7 @@ const handleClickLegend = (index: number) => {
     // 仅显示选中
     myChart.value?.dispatchAction({
       type: 'legendUnSelect',
-      batch: legend.map(({ name }: LegendItem) => ({ name })),
+      batch: legend.map(({ name }: ILegendItem) => ({ name })),
     });
     myChart.value?.dispatchAction({
       type: 'legendSelect',
@@ -541,7 +541,7 @@ const handleClickLegend = (index: number) => {
     });
 
     // 选中状态设置
-    legend.forEach((item: LegendItem, i: number) => {
+    legend.forEach((item: ILegendItem, i: number) => {
       item.selected = index === i ? 'selected' : 'unselected';
     });
     chartLegend.value = {
@@ -553,10 +553,10 @@ const handleClickLegend = (index: number) => {
     // 全部显示
     myChart.value?.dispatchAction({
       type: 'legendSelect',
-      batch: legend.map(({ name }: LegendItem) => ({ name })),
+      batch: legend.map(({ name }: ILegendItem) => ({ name })),
     });
 
-    legend.forEach((item: LegendItem) => (item.selected = 'all'));
+    legend.forEach((item: ILegendItem) => (item.selected = 'all'));
     chartLegend.value = {
       ...chartLegend.value,
       [instanceId]: legend,
@@ -569,7 +569,7 @@ const renderChart = () => {
     const option = getChartOption();
     myChart.value?.setOption(option, { notMerge: true });
     chartResize();
-    generateChartLegend();
+    generateIChartLegend();
   });
 };
 
@@ -589,13 +589,10 @@ defineExpose({ syncParams });
   .chart-title {
     padding: 12px 24px 0;
     font-size: 14px;
-    font-weight: 'bold';
     line-height: 22px;
-    color: '#313238';
   }
 
   .line-chart {
-
     &.mini {
       height: 286px;
     }
@@ -607,28 +604,26 @@ defineExpose({ syncParams });
 
   .chart-legend {
     display: flex;
+    flex-wrap: wrap;
     height: auto;
     min-height: 22px;
     margin: 0 40px;
+    overflow-y: auto;
 
     &:not(.side-legend) {
       margin: 16px 40px;
     }
 
-    // max-height: 110px;
-    overflow-y: auto;
-    flex-wrap: wrap;
-
     .legend-item {
       display: flex;
+      flex: none;
+      align-items: center;
       margin-right: 12px;
       font-size: 12px;
       line-height: 22px;
       color: #777;
       white-space: nowrap;
       cursor: pointer;
-      align-items: center;
-      flex: none;
 
       &:hover,
       &.selected {
@@ -641,12 +636,12 @@ defineExpose({ syncParams });
     }
 
     .legend-icon {
+      flex: none;
       width: 16px;
       height: 4px;
       margin-right: 3px;
       background: #999;
       border-radius: 2px;
-      flex: none;
     }
   }
 
@@ -654,13 +649,12 @@ defineExpose({ syncParams });
     position: absolute;
     top: 10px;
     right: -34px;
+    flex-direction: column;
     height: 220px;
     max-height: 242px;
-    flex-direction: column;
   }
 
   .custom-scroll-bar {
-
     &::-webkit-scrollbar {
       width: 4px;
       background-color: color.scale(#C4C6CC, $lightness: 80%);
@@ -690,7 +684,6 @@ defineExpose({ syncParams });
 }
 
 .ap-nodata {
-
   .api-gateways-exception {
     position: absolute;
     top: 0;

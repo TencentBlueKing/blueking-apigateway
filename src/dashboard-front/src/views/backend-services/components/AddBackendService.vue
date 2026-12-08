@@ -901,7 +901,6 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .backend-service-slider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -941,7 +940,6 @@ defineExpose({ show });
   }
 
   .host-item {
-
     i {
       margin-left: 10px;
       font-size: 14px;
@@ -968,7 +966,6 @@ defineExpose({ show });
   }
 
   .form-item-special {
-
     :deep(.bk-form-label) {
       display: none;
     }
@@ -1036,13 +1033,11 @@ defineExpose({ show });
 }
 
 .backend-config-item {
-
   .item-content {
     padding: 20px 32px;
     background: #f5f7fa;
 
     .host-item {
-
       i {
         font-size: 14px;
         color: #979ba5;
@@ -1061,7 +1056,6 @@ defineExpose({ show });
 }
 
 .bk-collapse-service {
-
   .panel-header {
     margin-bottom: 16px;
     cursor: pointer;
@@ -1149,7 +1143,6 @@ defineExpose({ show });
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉滚动条样式 -->
 <style lang="scss">
 .backend-service-slider {
-
   .drawer-content {
     scrollbar-gutter: unset;
   }

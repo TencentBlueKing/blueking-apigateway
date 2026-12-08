@@ -32,9 +32,9 @@ const { t } = useI18n();
 <style lang="scss" scoped>
 .app-exception {
   display: flex;
-  width: 100%;
-  height: 100%;
   align-items: center;
   justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 </style>

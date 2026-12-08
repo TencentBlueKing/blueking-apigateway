@@ -1558,7 +1558,6 @@ defineExpose({ handleShowSideslider });
 
 <style lang="scss" scoped>
 .stage-sideslider-cls {
-
   :deep(.bk-sideslider-footer) {
     position: absolute;
     bottom: 0;
@@ -1636,7 +1635,6 @@ defineExpose({ handleShowSideslider });
   // }
 
   &.check-mode {
-
     .title {
       height: 40px;
       padding: 0 8px;
@@ -1691,10 +1689,6 @@ defineExpose({ handleShowSideslider });
 .weight-input {
   margin-bottom: 0;
   border-left: 1px solid #c4c6cc !important;
-
-  // :deep(.bk-form-content) {
-  //   margin-top: -1px;
-  // }
 }
 
 .suffix-slot-cls {
@@ -1746,7 +1740,6 @@ defineExpose({ handleShowSideslider });
   width: 240px;
 
   :deep(.bk-form-content) {
-
     .timeout-tip {
       position: absolute;
       top: 1px;
@@ -1764,7 +1757,6 @@ defineExpose({ handleShowSideslider });
 }
 
 .form-item-special {
-
   :deep(.bk-form-label) {
     display: none;
   }
@@ -1807,7 +1799,6 @@ defineExpose({ handleShowSideslider });
 }
 
 .bk-collapse-service {
-
   .panel-header {
     display: flex;
     align-items: center;
@@ -1839,7 +1830,6 @@ defineExpose({ handleShowSideslider });
   }
 
   .stage {
-
     :deep(.bk-collapse-title) {
       margin-left: 24px;
       font-size: 14px;
@@ -1888,7 +1878,6 @@ defineExpose({ handleShowSideslider });
   }
 
   .ai-backend-list {
-
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
       background: #f5f7fb;
@@ -1910,14 +1899,14 @@ defineExpose({ handleShowSideslider });
   }
 
   .ai-backend-header {
+    box-sizing: border-box;
     display: flex;
+    align-items: center;
     width: 100%;
     height: 40px;
     padding: 0 16px;
     color: #4d4f56;
     background: #eaebf0;
-    align-items: center;
-    box-sizing: border-box;
 
     .ai-backend-toggle {
       margin-right: 8px;
@@ -1933,8 +1922,8 @@ defineExpose({ handleShowSideslider });
     }
 
     .ai-backend-name {
-      font-weight: 700;
       flex: 1;
+      font-weight: 700;
     }
   }
 

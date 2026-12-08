@@ -226,7 +226,6 @@ defineExpose({ showCreateSdk });
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.bk-button-group) {
   display: flex;
 }

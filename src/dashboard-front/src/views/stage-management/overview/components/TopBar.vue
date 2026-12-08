@@ -299,19 +299,17 @@ defineExpose({
 .stage-top-bar {
   position: absolute;
   top: -1px;
-
-  // top: 42px;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: calc(100% - 48px);
   height: 52px;
   background: #fff;
-  justify-content: space-between;
-  align-items: center;
 
   .top-title-wrapper {
     display: flex;
-    align-items: center;
     flex-shrink: 0;
+    align-items: center;
     width: 326px;
   }
 
@@ -322,6 +320,7 @@ defineExpose({
 
   .model-type {
     display: flex;
+    align-items: center;
     height: 32px;
     padding: 4px;
     margin-right: 8px;
@@ -329,7 +328,6 @@ defineExpose({
     color: #63656e;
     background: #f0f1f5;
     border-radius: 2px;
-    align-items: center;
 
     .item {
       padding: 0 10px;
@@ -351,10 +349,10 @@ defineExpose({
   .stage-list-container {
     position: relative;
     display: flex;
-    height: 100%;
-    min-width: 360px;
-    overflow: hidden;
     flex: 1;
+    min-width: 360px;
+    height: 100%;
+    overflow: hidden;
   }
 
   .stage-list {
@@ -365,24 +363,24 @@ defineExpose({
     transition: all .3s;
 
     .stage-item {
+      box-sizing: border-box;
       display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
       width: 100px;
       height: 100%;
       padding: 0 5px;
       font-size: 14px;
       color: #63656e;
       cursor: pointer;
-      box-sizing: border-box;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
 
       span {
         display: inline-block;
         padding-left: 6px;
         overflow: hidden;
-        text-align: center;
         text-overflow: ellipsis;
+        text-align: center;
         white-space: nowrap;
       }
 

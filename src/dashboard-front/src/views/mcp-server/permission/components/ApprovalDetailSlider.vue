@@ -191,21 +191,21 @@ const renderApplyStatus = computed(() => {
   .item {
     display: flex;
     align-items: center;
-    font-size: 14px;
     min-height: 44px;
+    font-size: 14px;
     border-bottom: 1px dashed #dcdee5;
 
     .key {
-      min-width: 190px;
       flex-shrink: 0;
+      min-width: 190px;
+      padding-right: 12px;
       color: #63656e;
       text-align: right;
-      padding-right: 12px;
     }
 
     .value {
-      color: #313238;
       flex: 1;
+      color: #313238;
       word-break: break-all;
     }
 

@@ -184,13 +184,14 @@ Flags:
 
       .step-header {
         display: flex;
+        gap: 8px;
         align-items: center;
         height: 24px;
-        gap: 8px;
         margin-bottom: 16px;
 
         .header-icon-wrapper {
           display: flex;
+          flex-shrink: 0;
           align-items: center;
           justify-content: center;
           width: 24px;
@@ -198,7 +199,6 @@ Flags:
           color: #3a84ff;
           background: #e1ecff;
           border-radius: 50%;
-          flex-shrink: 0;
 
           .step-icon {
             width: 16px;

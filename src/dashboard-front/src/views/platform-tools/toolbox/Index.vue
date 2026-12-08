@@ -152,19 +152,18 @@ watch(() => route.query.toolbox_id, (value) => {
 </script>
 
 <style lang="scss" scoped>
-
 .toolbox-page-wrapper {
   height: calc(100vh - 104px);
   background-color: #f5f7fa;
 }
 
 .resize-left-wrapper {
-  padding-block: 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 12px;
+  align-items: center;
   max-height: calc(100% - 24px);
+  padding-block: 20px;
   overflow-y: auto;
 
   .tool-nav-item {
@@ -200,10 +199,10 @@ watch(() => route.query.toolbox_id, (value) => {
 
     .tool-nav-item-desc {
       overflow: hidden;
+      text-overflow: ellipsis;
       font-size: 12px;
       line-height: 20px;
       color: #979ba5;
-      text-overflow: ellipsis;
       white-space: nowrap;
     }
   }
@@ -216,7 +215,7 @@ watch(() => route.query.toolbox_id, (value) => {
 }
 
 // 变更伸缩线样式
-
+/* stylelint-disable-next-line selector-class-pattern -- 覆盖 bkui-vue 第三方内置类名 */
 :deep(.bk-resizeLayout-left > .bk-resizeLayout-aside) {
   border-right: none;
 }

@@ -799,26 +799,25 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-
 .ag-top-header {
   padding: 24px 24px 0;
 }
 
 .search-form {
   display: flex;
-  align-items: center;
+  flex: 1;
   flex-wrap: wrap;
   gap: 16px;
-  flex: 1;
+  align-items: center;
   min-width: 0;
 
   :deep(.bk-form-item) {
     display: flex;
-    max-width: fit-content;
-    min-width: auto;
-    margin: 0;
-    align-items: center;
     flex: 1;
+    align-items: center;
+    min-width: auto;
+    max-width: fit-content;
+    margin: 0;
 
     .bk-form-label {
       width: auto;
@@ -852,23 +851,22 @@ onBeforeUnmount(() => {
 
   .line-container {
     display: flex;
-    margin-bottom: 16px;
     align-items: stretch;
+    margin-bottom: 16px;
   }
 
   .requests {
-
     .total-requests {
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       width: 200px;
       height: 320px;
       margin-right: 16px;
       background: #FFF;
       border-radius: 2px;
       box-shadow: 0 1px 2px 0 #0000001a;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
 
       .title {
         margin-bottom: 24px;
@@ -904,7 +902,6 @@ onBeforeUnmount(() => {
   }
 
   .secondary-panel {
-
     .secondary-lf {
       flex: 1;
       min-width: 0;

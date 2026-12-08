@@ -15,42 +15,39 @@
  * We undertake not to change the open source license (MIT license) applicable
  * to the current version of the project delivered to anyone in the future.
  */
+
 .base64-decoder-wrapper,
 .url-decoder-wrapper {
   gap: 16px;
 
   .encoded-section-wrapper,
   .decode-section-wrapper {
-
     .section-header {
-
       .header-title {
-        font-weight: 700;
         font-size: 14px;
+        font-weight: 700;
         color: #313238;
       }
 
       .header-subtitle {
         font-size: 12px;
-        color: #979ba5;
         line-height: 20px;
+        color: #979ba5;
       }
     }
 
     .section-main {
-
       .encoded-input-comp {
-
         :deep(textarea) {
           height: 100%;
           padding: 10px 16px;
         }
 
         :deep(.show-clear-only-hover.bk-textarea--clear-icon) {
-          display: block !important;
           position: absolute;
-          right: -2px;
           top: 8px;
+          right: -2px;
+          display: block !important;
         }
       }
     }
@@ -62,24 +59,23 @@
     .decode-section-header {
       position: sticky;
       top: 0;
-      background-color: #ffffff;
+      background-color: #fff;
     }
 
     .decode-result {
       height: 100%;
-      background-color: #fafbfd;
       padding: 12px 28px;
+      background-color: #fafbfd;
 
       pre {
-        white-space: pre-wrap;
         word-break: break-all;
+        white-space: pre-wrap;
       }
     }
   }
 }
 
 .show-notice-wrapper {
-
   .encoded-section-wrapper {
     padding-bottom: 66px;
   }

@@ -422,8 +422,8 @@ defineExpose({
 
 <style lang="scss" scoped>
 .flow-log-request {
-  width: 100%;
   box-sizing: border-box;
+  width: 100%;
 
   .chart-box {
     position: relative;

@@ -204,9 +204,7 @@ const handleCancel = () => {
 
 <style lang="scss" scoped>
 .app-renewal-slider {
-
   .collapse-wrap {
-
     :deep(.collapse-cls) {
       margin-bottom: 24px;
 

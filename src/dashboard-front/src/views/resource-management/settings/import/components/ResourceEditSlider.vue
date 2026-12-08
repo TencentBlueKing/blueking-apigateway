@@ -219,7 +219,6 @@ const handleHidden = () => {
 </script>
 
 <style scoped lang="scss">
-
 :deep(.bk-modal-content) {
   background-color: #f5f7fa;
 }

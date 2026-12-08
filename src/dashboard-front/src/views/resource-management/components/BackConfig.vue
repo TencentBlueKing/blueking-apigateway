@@ -848,7 +848,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .back-config-container {
-
   .table-layout {
     width: auto !important;
     max-width: 700px !important;
@@ -865,7 +864,6 @@ defineExpose({
   }
 
   .item-service {
-
     :deep(.bk-form-content) {
       display: block;
     }
@@ -907,7 +905,6 @@ defineExpose({
 }
 
 .service-select-popover {
-
   .service-select-item {
     display: flex;
   }
@@ -917,8 +914,8 @@ defineExpose({
     width: 560px;
     margin-left: 6px;
     overflow: hidden;
-    color: #979ba5;
     text-overflow: ellipsis;
+    color: #979ba5;
     white-space: nowrap;
   }
 }
@@ -930,8 +927,8 @@ defineExpose({
   .refresh-icon {
     margin-left: 8px;
     font-size: 16px;
-    color: #3a84ff;
     vertical-align: middle;
+    color: #3a84ff;
     cursor: pointer;
   }
 
@@ -962,8 +959,8 @@ defineExpose({
 
     .back-config-timeout-input {
       display: flex;
-      min-width: 182px;
       align-items: center;
+      min-width: 182px;
 
       .bk-input {
         width: 100%;

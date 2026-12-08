@@ -219,23 +219,23 @@ const handleBatchCopy = () => {
 
 <style lang="scss" scoped>
 .mcp-server-top-bar {
-  line-height: 32px;
   box-sizing: border-box;
+  line-height: 32px;
 
   :deep(.mcp-server-tab) {
     display: flex;
+    align-items: center;
     height: 32px;
     padding: 4px;
     background-color: #eaebf0;
     border-radius: 2px;
-    align-items: center;
 
     .mcp-server-tab-item {
       position: relative;
-      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
+      height: 24px;
       padding: 0 12px;
       font-size: 12px;
       color: #4d4f56;
@@ -248,7 +248,6 @@ const handleBatchCopy = () => {
       }
 
       &:not(:first-of-type) {
-
         &::before {
           position: absolute;
           top: 50%;
@@ -257,8 +256,8 @@ const handleBatchCopy = () => {
           width: 1px;
           height: 12px;
           margin-top: -6px;
-          background-color: #c4c6cc;
           content: '';
+          background-color: #c4c6cc;
         }
       }
 

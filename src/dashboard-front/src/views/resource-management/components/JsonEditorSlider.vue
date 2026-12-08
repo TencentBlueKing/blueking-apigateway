@@ -15,7 +15,7 @@
           {{ t('导入 JSON') }}
         </AgIconButton>
       </div>
-      <bk-alert
+      <BkAlert
         theme="info"
         class="mb-12px"
         :title="alertText"
@@ -144,29 +144,28 @@ const handleFormat = () => {
 </script>
 
 <style scoped lang="scss">
-
 .editor-layout {
   display: flex;
-  height: 500px;
   flex-direction: column;
+  height: 500px;
 
   .editor-toolbar {
     position: relative;
     z-index: 6;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     height: 40px;
     margin-bottom: -26px;
     background-color: #2e2e2e;
     box-shadow: 0 2px 4px 0 rgb(0 0 0 / 20%);
-    justify-content: space-between;
-    align-items: center;
 
     .tool-items {
       display: flex;
+      gap: 16px;
+      align-items: center;
       height: 100%;
       padding-right: 16px;
-      align-items: center;
-      gap: 16px;
 
       .tool-item {
         display: flex;
@@ -187,30 +186,30 @@ const handleFormat = () => {
 
     .editor-side-bar {
       display: flex;
-      width: 32px;
-      height: 100%;
-      background-color: #212121;
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
+      width: 32px;
+      height: 100%;
+      background-color: #212121;
 
       .editor-error-counters {
         display: flex;
-        width: 32px;
         flex-direction: column;
         align-items: center;
+        width: 32px;
 
         .error-count-item {
           display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
           width: 100%;
           height: 34px;
           font-size: 12px;
           line-height: 12px;
           cursor: pointer;
           border-bottom: 1px solid #222;
-          flex-direction: column;
-          justify-content: center;
-          align-items: center;
 
           &:last-child {
             border-bottom: none;
@@ -233,20 +232,20 @@ const handleFormat = () => {
 
       .editor-error-shifts {
         display: flex;
-        width: 100%;
         flex-direction: column;
-        align-items: center;
         gap: 8px;
+        align-items: center;
+        width: 100%;
 
         .shift-btn {
           display: flex;
+          align-items: center;
+          justify-content: center;
           width: 24px;
           height: 24px;
           cursor: pointer;
           background: #4D4D4D;
           border-radius: 2px;
-          justify-content: center;
-          align-items: center;
 
           &:active {
             background: #666;

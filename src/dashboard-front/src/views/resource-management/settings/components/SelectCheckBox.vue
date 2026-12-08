@@ -407,24 +407,8 @@ const handleBlur = () => {
 }
 
 .select-check-box-popover-wrapper {
-  // .item-container {
-  //   width: 100%;
-  //   position: relative;
-  //   .icon-container {
-  //     position: absolute;
-  //     right: -20px;
-  //     .icon {
-  //       &:hover {
-  //         color: #3a84ff;
-  //       }
-  //     }
-  //   }
-  // }
-
   &.bk-popover.bk-pop2-content.bk-select-popover {
-
     .bk-select-content-wrapper {
-
       .bk-select-option.is-multiple {
         padding-right: 10px;
       }
@@ -454,7 +438,6 @@ const handleBlur = () => {
       right: 0;
 
       .icon {
-
         &:hover {
           color: #3a84ff;
         }

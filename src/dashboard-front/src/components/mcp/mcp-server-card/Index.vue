@@ -454,24 +454,23 @@ onUnmounted(() => {
 <style lang="scss" scoped>
 .ag-mcp-card-wrapper {
   position: relative;
-  isolation: isolate;
-  background-color: #ffffff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
   box-sizing: border-box;
   cursor: pointer;
+  background-color: #fff;
+  border-radius: 2px;
+  box-shadow: 0 2px 4px 0 #1919290d;
+  isolation: isolate;
 
   .ag-mcp-card-checkbox {
     position: absolute;
     top: 8px;
     left: 8px;
     z-index: 10;
-    opacity: 0;
+    opacity: 0%;
     transition: opacity 0.2s ease;
   }
 
   .card-header {
-
     .header-actions {
       display: flex;
       align-items: center;
@@ -481,14 +480,14 @@ onUnmounted(() => {
         margin-right: 12px;
 
         &-icon {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
-          border: none;
+          width: 24px;
+          height: 24px;
           cursor: pointer;
+          border: none;
+          border-radius: 50%;
 
           &:hover {
             background-color: #e5e6eb;
@@ -510,23 +509,23 @@ onUnmounted(() => {
   .divider {
     width: 100%;
     height: 1px;
-    background-color: #eaebf0;
     margin-block: 16px;
+    background-color: #eaebf0;
   }
 
   :deep(.card-header-status) {
-    min-width: 52px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 6px 1px 6px;
-    gap: 8px;
     position: absolute;
     top: 0;
     right: 0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 52px;
+    height: 22px;
+    padding: 0 6px 1px;
     font-size: 12px;
-    color: #ffffff;
+    color: #fff;
     border-radius: 0 2px 0 99px;
 
     &.featured {
@@ -535,37 +534,36 @@ onUnmounted(() => {
   }
 
   :deep(.external-oauth-tag) {
+    position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px !important;
     height: 18px !important;
-    position: relative;
     font-size: 0;
     line-height: 1;
-    flex-shrink: 0;
     border-radius: 2px;
-    box-sizing: border-box;
 
     .apigateway-icon {
       position: absolute;
-      left: 50%;
       top: 50%;
+      left: 50%;
       transform: translate(-50%, -50%);
     }
   }
 
   &:hover,
   &.is-checked {
-    background: linear-gradient(149deg, #d7e8ff 0%, #ffffff 57.14%);
+    background: linear-gradient(149deg, #d7e8ff 0%, #fff 57.14%);
+    border-radius: 0 2px 2px;
     box-shadow: 0 4px 6px 0 #1919291f;
-    border-radius: 0 2px 2px 2px;
 
     .operate-icon {
       color: #1768ef;
     }
 
     &.is-open {
-
       .ag-mcp-card-checkbox {
-        opacity: 1;
+        opacity: 100%;
       }
     }
   }
@@ -575,13 +573,13 @@ onUnmounted(() => {
 
     // 选中态描边需要盖在右上角状态标签之上，否则标签会遮住 border
     &::after {
-      content: "";
       position: absolute;
       inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      content: "";
       border: 1px solid #3a84ff;
       border-radius: inherit;
-      pointer-events: none;
-      z-index: 20;
     }
   }
 }

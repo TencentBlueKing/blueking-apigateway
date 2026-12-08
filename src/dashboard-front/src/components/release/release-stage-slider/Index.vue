@@ -320,7 +320,7 @@ import { checkMcpServerStageRelease } from '@/services/source/gateway/mcp-server
 import VersionDiff from '@/components/release/version-diff/Index.vue';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 
-interface FormData {
+interface IFormData {
   resource_version_id: number | undefined
   stage_id: number | undefined
   comment: string
@@ -367,7 +367,7 @@ const selectVersionRef = useTemplateRef('selectVersionRef');
 const isRollback = ref(false);
 const isConfirmDialogVisible = ref(false);
 // 提交数据
-const formData = reactive<FormData>({
+const formData = reactive<IFormData>({
   resource_version_id: undefined,
   stage_id: undefined,
   comment: '',
@@ -741,7 +741,6 @@ defineExpose({ showReleaseSideslider });
 
 <style lang="scss" scoped>
 .release-sideslider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
   }
@@ -791,7 +790,6 @@ defineExpose({ showReleaseSideslider });
 }
 
 .custom-main-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -801,7 +799,6 @@ defineExpose({ showReleaseSideslider });
   }
 
   .dialog-content {
-
     .dialog-icon {
       margin-bottom: 18px;
       text-align: center;
@@ -813,7 +810,6 @@ defineExpose({ showReleaseSideslider });
     }
 
     .dialog-main {
-
       .dialog-title {
         margin-bottom: 8px;
         font-size: 20px;
@@ -841,7 +837,6 @@ defineExpose({ showReleaseSideslider });
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的消息提示与下拉弹层样式 -->
 <style lang="scss">
 .customize-error-message-cls .bk-message-content .overview .tools {
-
   .assistant,
   .details,
   .fix {
@@ -850,19 +845,15 @@ defineExpose({ showReleaseSideslider });
 }
 
 .custom-version-list {
-
   .bk-select-content {
-
     .bk-select-dropdown {
-
       .bk-select-options {
-
         .bk-select-option {
           padding-inline: 0;
 
           .version-options {
-            padding-inline: 12px;
             width: 100%;
+            padding-inline: 12px;
 
             .cur-version {
               margin-left: 6px;
@@ -888,9 +879,9 @@ defineExpose({ showReleaseSideslider });
 
     .extension-add-content {
       display: flex;
+      align-items: center;
       font-size: 12px;
       color: #63656E;
-      align-items: center;
 
       .add-resource-btn {
         margin-right: 5px;

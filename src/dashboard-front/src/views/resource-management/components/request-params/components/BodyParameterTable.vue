@@ -475,8 +475,8 @@ const removeField = (item: IFlatRequestFieldRow) => {
   table {
     width: 100%;
     min-width: 1020px;
-    border-collapse: collapse;
     table-layout: fixed;
+    border-collapse: collapse;
   }
 
   &.is-readonly table {
@@ -544,9 +544,9 @@ const removeField = (item: IFlatRequestFieldRow) => {
 
   .field-name {
     display: flex;
-    height: 44px;
-    min-width: 0;
     align-items: center;
+    min-width: 0;
+    height: 44px;
 
     &__text {
       min-width: 0;
@@ -657,8 +657,8 @@ const removeField = (item: IFlatRequestFieldRow) => {
 
     :deep(.bk-button) {
       width: 28px;
-      height: 28px;
       min-width: 28px;
+      height: 28px;
       padding: 0;
       color: #63656E;
 
@@ -688,9 +688,9 @@ const removeField = (item: IFlatRequestFieldRow) => {
     :deep(.bk-input),
     :deep(.bk-select),
     :deep(.bk-select-trigger) {
+      box-sizing: border-box;
       width: 100%;
       height: 100%;
-      box-sizing: border-box;
     }
 
     :deep(.bk-select-trigger .angle-down) {

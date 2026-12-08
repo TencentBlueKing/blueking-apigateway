@@ -372,8 +372,8 @@ const removeRow = (id: string) => {
   table {
     width: 100%;
     min-width: 920px;
-    border-collapse: collapse;
     table-layout: fixed;
+    border-collapse: collapse;
   }
 
   &.is-readonly table {
@@ -483,8 +483,8 @@ const removeRow = (id: string) => {
 
   .delete-button {
     width: 28px;
-    height: 28px;
     min-width: 28px;
+    height: 28px;
     padding: 0;
     color: #63656E;
 
@@ -514,9 +514,9 @@ const removeRow = (id: string) => {
     :deep(.bk-input),
     :deep(.bk-select),
     :deep(.bk-select-trigger) {
+      box-sizing: border-box;
       width: 100%;
       height: 100%;
-      box-sizing: border-box;
     }
 
     :deep(.bk-select-trigger .angle-down) {

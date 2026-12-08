@@ -738,18 +738,17 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-
 .sideslider-content {
   display: flex;
-  width: 100%;
   align-items: flex-start;
+  width: 100%;
 
   .sideslider-lf {
+    box-sizing: border-box;
     width: 320px;
     height: calc(100vh - 52px);
     padding: 20px 16px 0;
     background-color: #f5f7fb;
-    box-sizing: border-box;
 
     .sideslider-lf-title {
       padding: 8px 12px;
@@ -776,6 +775,7 @@ onMounted(() => {
     }
 
     .sideslider-lf-li {
+      box-sizing: border-box;
       padding: 8px 12px;
       margin-bottom: 8px;
       font-size: 12px;
@@ -784,7 +784,6 @@ onMounted(() => {
       background: #fff;
       border: 1px solid #fff;
       border-radius: 2px;
-      box-sizing: border-box;
 
       &:hover {
         border: 1px solid #3a84ff;
@@ -799,11 +798,11 @@ onMounted(() => {
   }
 
   .sideslider-rg {
+    box-sizing: border-box;
+    flex: 1;
     height: calc(100vh - 52px);
     padding: 24px 24px 0;
     overflow-y: auto;
-    box-sizing: border-box;
-    flex: 1;
 
     .log-name {
       font-size: 12px;
@@ -821,7 +820,6 @@ onMounted(() => {
     }
 
     .ag-kv-box {
-
       .bk-grid-row {
         margin-bottom: 12px;
       }
@@ -840,8 +838,8 @@ onMounted(() => {
 
         &.tags {
           display: flex;
-          gap: 4px;
           flex-wrap: wrap;
+          gap: 4px;
         }
       }
     }
@@ -851,7 +849,6 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .sideslider-rg-version-collapse .bk-collapse-source {
-
   :deep(.bk-collapse-header) {
     height: 36px;
     font-size: 12px;

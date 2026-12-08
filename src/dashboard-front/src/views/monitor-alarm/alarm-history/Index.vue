@@ -443,18 +443,13 @@ const handleClearFilter = () => {
 }
 
 :deep(.alarm-history-table) {
-
   .bk-table-body {
-
     table {
-
       tbody {
-
         tr {
           cursor: pointer;
 
           td {
-
             .cell {
               height: auto !important;
               line-height: normal;
@@ -491,8 +486,8 @@ const handleClearFilter = () => {
     }
 
     .value {
-      color: #313238;
       flex: 1;
+      color: #313238;
 
       pre {
         margin: 0;
@@ -511,8 +506,8 @@ const handleClearFilter = () => {
 
 .strategy-name-list {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   margin: 6px 0;
 
   .name-item {
@@ -527,16 +522,15 @@ const handleClearFilter = () => {
 
 .strategy-name-list,
 :deep(.strategy-names) {
-
   .ag-label {
     display: inline-block;
     height: 24px;
     padding: 0 10px;
     margin-right: 4px;
     overflow: hidden;
+    text-overflow: ellipsis;
     line-height: 22px;
     text-align: center;
-    text-overflow: ellipsis;
     white-space: normal;
     white-space: nowrap;
     border: 1px solid #dcdee5;

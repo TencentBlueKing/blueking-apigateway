@@ -594,13 +594,13 @@ defineExpose({
     display: flex;
     flex: 0 1 auto;
     align-items: center;
-    height: 30px;
     min-width: 0;
+    height: 30px;
 
     :deep(.bk-input) {
       flex: 0 1 260px;
-      height: 30px;
       min-width: 0;
+      height: 30px;
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
@@ -629,8 +629,8 @@ defineExpose({
 
     :deep(.bk-button) {
       width: 28px;
-      height: 28px;
       min-width: 28px;
+      height: 28px;
       padding: 0;
       color: #63656E;
 

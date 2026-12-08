@@ -405,18 +405,18 @@ $code-color: #63656e;
 
 .content-wrap {
   display: flex;
+  align-items: flex-start;
   height: 100%;
   min-height: 0;
-  align-items: flex-start;
 
   .target-detail {
+    box-sizing: border-box;
+    flex-grow: 1;
     height: 100%;
     min-height: 0;
     padding-right: 8px;
     padding-left: 8px;
     overflow-y: scroll;
-    box-sizing: border-box;
-    flex-grow: 1;
 
     .detail-header {
       margin-bottom: 16px;
@@ -432,10 +432,10 @@ $code-color: #63656e;
       .res-name-main {
         display: flex;
         flex: 1;
-        min-width: 0;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
+        min-width: 0;
       }
 
       .res-name {
@@ -482,8 +482,8 @@ $code-color: #63656e;
 
       .res-basics {
         display: grid;
-        grid-template-columns: 1fr 1fr;
         grid-template-rows: 40px 40px;
+        grid-template-columns: 1fr 1fr;
         margin-bottom: 16px;
 
         .basic-cell {
@@ -526,8 +526,8 @@ $code-color: #63656e;
 
       .url-hero {
         display: flex;
-        align-items: flex-start;
         gap: 12px;
+        align-items: flex-start;
         min-height: 40px;
         padding: 9px 12px;
         margin-bottom: 0;
@@ -549,6 +549,7 @@ $code-color: #63656e;
         background: #e1ecff;
         border-radius: 2px;
 
+        /* stylelint-disable selector-class-pattern -- 类名直接映射 HTTP 方法大写字符串 */
         &.GET {
           color: #14a568;
           background: #e4f5e9;
@@ -569,6 +570,7 @@ $code-color: #63656e;
           color: #ea3636;
           background: #feebea;
         }
+        /* stylelint-enable selector-class-pattern */
       }
 
       .url-text {
@@ -578,8 +580,8 @@ $code-color: #63656e;
         font-size: 13px;
         line-height: 22px;
         color: #313238;
-        overflow-wrap: anywhere;
         word-break: break-all;
+        overflow-wrap: anywhere;
         white-space: normal;
       }
 
@@ -588,7 +590,6 @@ $code-color: #63656e;
         margin-top: 3px;
       }
     }
-
   }
 
   .detail-nav-box {
@@ -597,7 +598,6 @@ $code-color: #63656e;
 }
 
 .custom-scroll-bar {
-
   &::-webkit-scrollbar {
     width: 4px;
     background-color: color.scale(#c4c6cc, $lightness: 80%);
@@ -728,7 +728,6 @@ $code-color: #63656e;
     border: 1px solid #dcdee5;
 
     &.field-list {
-
       th {
         width: 12%;
       }
@@ -746,7 +745,6 @@ $code-color: #63656e;
       color: $code-color;
       background: #f0f1f5;
       border-bottom: 1px solid #dcdee5;
-
     }
 
     th:nth-child(1) {

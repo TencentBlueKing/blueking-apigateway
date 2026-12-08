@@ -141,9 +141,9 @@ const handleBeforeClose = async () => {
 
 .drawer-footer {
   display: flex;
-  height: 54px;
-  align-items: center;
   flex-shrink: 0;
+  align-items: center;
+  height: 54px;
 }
 
 </style>

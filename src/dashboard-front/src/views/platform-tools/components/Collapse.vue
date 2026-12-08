@@ -55,23 +55,23 @@ interface IProps {
   name?: string
 }
 
-interface Slots {
+interface ISlots {
   default?: () => VNodeChild
   header?: () => VNodeChild
 }
 
-interface Emits { (e: 'toggle', value: boolean): void }
+interface IEmits { toggle: [value: boolean] }
 
 const {
   title = '',
   name = 'default',
 } = defineProps<IProps>();
 
-const emits = defineEmits<Emits>();
+const emits = defineEmits<IEmits>();
 
-const slots = defineSlots<Slots>();
+const slots = defineSlots<ISlots>();
 
-interface Exposes {
+interface IExposes {
   show: () => void
   hide: () => void
 }
@@ -84,7 +84,7 @@ watch(isPanelActive, () => {
   emits('toggle', isPanelActive.value);
 });
 
-defineExpose<Exposes>({
+defineExpose<IExposes>({
   show: () => {
     activeIndex.value = [name];
   },
@@ -96,15 +96,14 @@ defineExpose<Exposes>({
 </script>
 
 <style lang="scss" scoped>
-
 .collapse-panel-header {
+  position: relative;
   display: flex;
   align-items: center;
-  cursor: pointer;
-  position: relative;
-  background-color: #eaebf0;
   height: 32px;
   padding-left: 12px;
+  cursor: pointer;
+  background-color: #eaebf0;
 
   :deep(.iamcenter-down-shape) {
     color: #313238;
@@ -114,8 +113,8 @@ defineExpose<Exposes>({
 
   .panel-title {
     margin-left: 5px;
-    font-weight: 700;
     font-size: 14px;
+    font-weight: 700;
     color: #313238;
   }
 
@@ -129,8 +128,4 @@ defineExpose<Exposes>({
   padding: 16px 24px;
   background-color: #fafbfd;
 }
-
-.collapse-content-wrapper {
-}
-
 </style>

@@ -229,20 +229,20 @@ const handleCancelClick = () => {
 <style lang="scss" scoped>
 .resource-top-bar {
   position: absolute;
+  box-sizing: border-box;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   height: 52px;
   padding: 0 24px;
   background: #FFF;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: space-between;
 
   .top-title-wrapper {
     display: flex;
-    width: 100%;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
 
     .left {
       display: flex;

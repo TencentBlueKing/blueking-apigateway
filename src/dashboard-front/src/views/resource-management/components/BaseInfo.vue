@@ -237,14 +237,12 @@ defineExpose({
 
 <style lang="scss" scoped>
 .resource-basic-info {
-
   .desc,
   .name {
     max-width: 700px;
   }
 
   .label-label {
-
     :deep(.bk-form-label) {
       margin-top: 4px;
     }

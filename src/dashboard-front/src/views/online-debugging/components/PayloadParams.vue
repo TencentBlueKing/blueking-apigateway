@@ -166,10 +166,10 @@ defineExpose({
 
   .params-header-title {
     display: flex;
+    align-items: center;
     font-size: 14px;
     font-weight: 700;
     color: #313238;
-    align-items: center;
 
     .params-header-fold {
       margin-right: 8px;
@@ -183,7 +183,6 @@ defineExpose({
 }
 
 .params-collapse {
-
   :deep(.bk-collapse-content) {
     padding: 0;
   }

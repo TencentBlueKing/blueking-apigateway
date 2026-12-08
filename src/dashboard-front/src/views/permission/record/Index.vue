@@ -585,7 +585,6 @@ const handleClearFilter = () => {
 
 <style lang="scss" scoped>
 .permission-record-container {
-
   .record-expand-alert {
     padding: 20px;
     line-height: 60px;
@@ -593,7 +592,6 @@ const handleClearFilter = () => {
   }
 
   .header {
-
     .bk-form-item {
       margin-bottom: 16px;
     }
@@ -624,16 +622,15 @@ const handleClearFilter = () => {
     }
 
     .value {
+      flex: 1;
       padding-top: 10px;
       line-height: 22px;
       color: #313238;
-      flex: 1;
     }
   }
 }
 
 :deep(.t-table__header) {
-
   .t-table__ellipsis {
     font-weight: 700 !important;
     color: #63656e !important;
@@ -641,7 +638,6 @@ const handleClearFilter = () => {
 }
 
 :deep(.t-table__expanded-row) {
-
   .t-table__row-full-element {
     padding: 0;
   }

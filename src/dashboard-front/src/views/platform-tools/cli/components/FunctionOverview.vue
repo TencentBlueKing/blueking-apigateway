@@ -48,8 +48,8 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
 
   .overview-table {
     width: 100%;
-    border: 1px solid #dcdee5;
     border-collapse: collapse;
+    border: 1px solid #dcdee5;
 
     th,
     td {

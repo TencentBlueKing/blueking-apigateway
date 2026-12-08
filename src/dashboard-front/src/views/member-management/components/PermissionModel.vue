@@ -130,9 +130,9 @@ const visibleItems = computed(() => {
   width: 100%;
   font-size: 12px;
   color: #313238;
+  border-collapse: collapse;
   background: #fff;
   border: 1px solid #dcdee5;
-  border-collapse: collapse;
 
   th,
   td {
@@ -208,7 +208,6 @@ const visibleItems = computed(() => {
   }
 
   &.is-muted {
-
     .perm-check,
     .perm-cross {
       fill: #c4c6cc;

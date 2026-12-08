@@ -1,18 +1,19 @@
+/* stylelint-disable selector-class-pattern -- trace-view 沿用上游 TSX 驼峰状态类名 */
 .ticks {
   pointer-events: none;
 
   .ticks-tick {
     position: absolute;
-    height: 100%;
     width: 1px;
+    height: 100%;
 
     .ticks-tickLabel {
-      left: 16px;
       position: absolute;
-      color: #9ea8bd;
-      line-height: 32px;
+      left: 16px;
       font-size: 12px;
       font-weight: 700;
+      line-height: 32px;
+      color: #9ea8bd;
       white-space: nowrap;
 
       &.hide-line-label {
@@ -25,15 +26,15 @@
       }
 
       &.isEndAnchor {
-        left: initial;
         right: 16px;
+        left: initial;
       }
     }
 
     &:first-child {
       width: 10px;
       background-color: transparent !important;
-      background-image: linear-gradient(270deg, rgba(0,0,0,.00) 0%, rgba(0,0,0,.06) 100%);
+      background-image: linear-gradient(270deg, rgb(0 0 0 / 0%) 0%, rgb(0 0 0 / 6%) 100%);
 
       .hide-line-label {
         left: 10px;

@@ -559,10 +559,8 @@ const handleCancel = () => {
 
 <style lang="scss" scoped>
 .app-auth-slider {
-
   .app-auth-slider-content {
-    padding: 30px;
-    padding-bottom: 0;
+    padding: 30px 30px 0;
 
     .code-input {
       width: 256px;
@@ -606,7 +604,6 @@ const handleCancel = () => {
     }
 
     .auth-resource {
-
       :deep(.bk-form-error) {
         margin-top: 4px;
         margin-left: 20px;

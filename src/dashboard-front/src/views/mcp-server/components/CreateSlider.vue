@@ -2096,14 +2096,12 @@ defineExpose({
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的提示框与气泡弹层样式 -->
 <style lang="scss">
 .prompt-info-box {
-
   .set-bg-color {
     background-color: transparent;
   }
 }
 
 .tool-name-popover {
-
   .is-error {
     margin-bottom: 36px;
   }
@@ -2112,7 +2110,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .create-mcp-slider {
-
   :deep(.bk-modal-content) {
     overflow-x: hidden !important;
     background-color: #f5f7fa;
@@ -2127,9 +2124,7 @@ defineExpose({
     }
 
     :deep(.tool-name) {
-
       &:hover {
-
         .icon-ag-edit-line {
           visibility: visible;
         }
@@ -2137,7 +2132,6 @@ defineExpose({
     }
 
     :deep(.is-disabled-tool) {
-
       td {
         color: #979ba5;
 
@@ -2159,7 +2153,6 @@ defineExpose({
 
   &.enabled-oauth2-public-client,
   &.app-auth-mcp-slider {
-
     .slider-content {
       margin-bottom: 24px;
     }
@@ -2172,9 +2165,9 @@ defineExpose({
 }
 
 .resource-table-form-item {
+  box-sizing: border-box;
   border: 1px solid #dcdee5;
   border-radius: 2px 2px 0 0;
-  box-sizing: border-box;
 
   .resource-form-item-label {
     display: flex;
@@ -2249,8 +2242,8 @@ defineExpose({
         overflow-y: auto;
 
         .list-main {
-          overflow-y: auto;
           flex: 1;
+          overflow-y: auto;
 
           .list-item {
             height: 32px;
@@ -2280,7 +2273,6 @@ defineExpose({
   }
 
   &.prompt {
-
     :deep(.bk-form-label) {
       margin-bottom: 0;
     }

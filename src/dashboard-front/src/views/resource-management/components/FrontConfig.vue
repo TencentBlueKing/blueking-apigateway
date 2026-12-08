@@ -242,7 +242,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .front-config-container {
-
   .method {
     max-width: 700px;
   }

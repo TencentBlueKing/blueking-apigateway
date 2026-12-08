@@ -495,7 +495,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .model-service-slider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -521,7 +520,6 @@ defineExpose({
   }
 
   .model-service-collapse {
-
     .panel-header {
       margin-bottom: 16px;
       font-size: 14px;
@@ -548,7 +546,6 @@ defineExpose({
   }
 
   .stage-list {
-
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
       background: #f5f7fb;
@@ -570,14 +567,14 @@ defineExpose({
   }
 
   .stage-panel-header {
+    box-sizing: border-box;
     display: flex;
+    align-items: center;
     width: 100%;
     height: 40px;
     padding: 0 16px;
     color: #4d4f56;
     background: #eaebf0;
-    align-items: center;
-    box-sizing: border-box;
 
     .stage-toggle-icon {
       margin-right: 8px;
@@ -585,8 +582,8 @@ defineExpose({
     }
 
     .stage-name {
-      font-weight: 700;
       flex: 1;
+      font-weight: 700;
     }
 
     .stage-instance-count {

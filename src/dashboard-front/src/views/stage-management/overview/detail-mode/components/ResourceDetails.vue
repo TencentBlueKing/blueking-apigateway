@@ -473,12 +473,11 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
-
 .sideslider-content {
+  box-sizing: border-box;
   width: 100%;
   padding: 24px 24px 12px;
   overflow-y: auto;
-  box-sizing: border-box;
 
   .log-name {
     font-size: 12px;
@@ -503,7 +502,6 @@ defineExpose({ showSideslider });
   }
 
   .ag-kv-box {
-
     .bk-grid-row {
       margin-bottom: 12px;
     }
@@ -522,8 +520,8 @@ defineExpose({ showSideslider });
 
       &.tags {
         display: flex;
-        gap: 4px;
         flex-wrap: wrap;
+        gap: 4px;
       }
     }
   }
@@ -533,7 +531,6 @@ defineExpose({ showSideslider });
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖侧滑抽屉内折叠面板样式 -->
 <style lang="scss">
 .sideslider-rg-version-collapse .bk-collapse-source {
-
   .bk-collapse-header {
     background-color: #f0f1f5;
   }

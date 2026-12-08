@@ -1,7 +1,7 @@
 .resource-config-create-wrapper {
   display: flex;
-  min-height: 100%;
   flex-direction: column;
+  min-height: 100%;
 
   .collapse-cls {
     margin-bottom: 0;
@@ -17,6 +17,7 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
+    flex-shrink: 0;
     height: 52px;
     margin-top: auto;
     line-height: 52px;
@@ -24,7 +25,6 @@
     border: 1px solid #dcdee5;
     border-right: 0;
     border-left: 0;
-    flex-shrink: 0;
   }
 
   .panel-header {

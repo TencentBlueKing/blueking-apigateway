@@ -521,9 +521,9 @@ defineExpose({
 
 .chart-wrapper {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   padding: 0 24px;
-  box-sizing: border-box;
 
   .chart-title {
     padding-top: 12px;
@@ -546,14 +546,14 @@ defineExpose({
 
     .legend-item {
       display: flex;
-      margin-bottom: 8px;
+      flex: none;
+      align-items: center;
       margin-right: 12px;
+      margin-bottom: 8px;
       font-size: 12px;
       line-height: 22px;
       white-space: nowrap;
       cursor: pointer;
-      align-items: center;
-      flex: none;
 
       &:hover,
       &.selected {
@@ -566,13 +566,13 @@ defineExpose({
     }
 
     .legend-icon {
+      flex: none;
       width: 16px;
       height: 4px;
       margin-top: 2px;
       margin-right: 4px;
       background-color: #999;
       border-radius: 2px;
-      flex: none;
     }
   }
 
@@ -580,9 +580,9 @@ defineExpose({
     position: absolute;
     top: 10px;
     right: -34px;
+    flex-direction: column;
     max-height: 242px;
     padding: 8px 0;
-    flex-direction: column;
   }
 
   .custom-scroll-bar {
@@ -605,8 +605,8 @@ defineExpose({
 
 .basic-height {
   display: flex;
-  height: 286px;
   align-items: center;
   justify-content: center;
+  height: 286px;
 }
 </style>

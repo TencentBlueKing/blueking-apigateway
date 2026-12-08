@@ -791,10 +791,10 @@ onBeforeMount(() => {
 
 .page-wrap {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  flex-direction: column;
 }
 
 .page-header {
@@ -802,23 +802,23 @@ onBeforeMount(() => {
   top: 0;
   z-index: 1;
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
   height: 52px;
+  padding-inline: 24px;
   background: #fff;
   border-bottom: 1px solid #dcdee5;
   box-shadow: 0 3px 4px 0 #0000000a;
-  padding-inline: 24px;
-  justify-content: space-between;
-  align-items: center;
-  flex-shrink: 0;
 
   .header-main {
+    box-sizing: border-box;
     display: flex;
+    flex-grow: 1;
+    flex-basis: 52px;
     margin-right: auto;
     font-size: 16px;
     color: #313238;
-    box-sizing: border-box;
-    flex-grow: 1;
-    flex-basis: 52px;
 
     .icon-ag-return-small {
       font-size: 32px;
@@ -828,9 +828,9 @@ onBeforeMount(() => {
 
     .gateway-header-name {
       display: flex;
-      min-width: 0;
-      align-items: center;
       gap: 8px;
+      align-items: center;
+      min-width: 0;
 
       .display-name,
       .sub-title {
@@ -857,18 +857,17 @@ onBeforeMount(() => {
 
       .dropdown-trigger-btn {
         display: flex;
+        gap: 4px;
+        align-items: center;
         height: 30px;
+        padding-inline: 6px;
         font-size: 12px;
         line-height: 28px;
         color: #3a84ff;
-        padding-inline: 6px;
-        gap: 4px;
-        align-items: center;
         cursor: pointer;
       }
 
       .dropdown-trigger-content {
-
         :deep(.bk-dropdown-item) {
           max-width: 300px;
           overflow: hidden;
@@ -881,14 +880,14 @@ onBeforeMount(() => {
 
   .detail-toggle {
     display: flex;
+    align-items: center;
+    justify-content: center;
     width: 28px;
     height: 28px;
     color: #63656e;
     cursor: pointer;
     background: #fff;
     border-radius: 2px;
-    justify-content: center;
-    align-items: center;
 
     &:hover {
       background: #f0f1f5;
@@ -902,37 +901,37 @@ onBeforeMount(() => {
 }
 
 .page-content {
+  box-sizing: border-box;
   display: flex;
+  flex: 1;
   width: 100%;
   min-height: 0;
   padding: 16px 0;
   margin: 0 auto;
-  box-sizing: border-box;
-  flex: 1;
 
   .detail-resize-layout {
+    flex-grow: 1;
     height: 100%;
     min-height: 0;
     margin-left: 40px;
-    flex-grow: 1;
   }
 
   .left {
+    box-sizing: border-box;
     height: 100%;
     padding-right: 8px;
-    box-sizing: border-box;
   }
 
   .left-aside-wrap {
     display: flex;
+    flex-direction: column;
     width: auto;
-    height: 100%;
     min-width: 280px;
+    height: 100%;
     min-height: 0;
     background-color: #fff;
     border-radius: 2px;
     box-shadow: 0 2px 4px 0 #1919290d;
-    flex-direction: column;
 
     .left-aside-header {
       flex-shrink: 0;
@@ -940,18 +939,20 @@ onBeforeMount(() => {
 
       .title {
         display: flex;
+        align-items: center;
         margin-bottom: 12px;
         font-size: 14px;
         font-weight: 700;
         line-height: 22px;
-        letter-spacing: 0;
         color: #313238;
-        align-items: center;
+        letter-spacing: 0;
 
         .sub-title {
           display: inline-flex;
-          height: 16px;
+          align-items: center;
+          justify-content: center;
           min-width: 16px;
+          height: 16px;
           padding: 0 5px;
           margin-left: 8px;
           font-size: 12px;
@@ -960,8 +961,6 @@ onBeforeMount(() => {
           color: #979ba5;
           background: #f0f1f5;
           border-radius: 8px;
-          justify-content: center;
-          align-items: center;
         }
       }
 
@@ -1024,9 +1023,9 @@ onBeforeMount(() => {
 
         .api-group-collapse-header {
           display: flex;
+          align-items: center;
           padding: 6px 16px;
           cursor: pointer;
-          align-items: center;
 
           .api-group-collapse-title {
             margin-left: 4px;
@@ -1060,8 +1059,8 @@ onBeforeMount(() => {
             position: relative;
             padding: 6px 36px 6px 56px;
             overflow: hidden;
-            font-size: 12px;
             text-overflow: ellipsis;
+            font-size: 12px;
             white-space: nowrap;
             cursor: pointer;
 
@@ -1088,8 +1087,8 @@ onBeforeMount(() => {
           .name,
           .label {
             overflow: hidden;
-            line-height: 20px;
             text-overflow: ellipsis;
+            line-height: 20px;
             white-space: nowrap;
           }
         }
@@ -1097,30 +1096,30 @@ onBeforeMount(() => {
 
       .resource-item {
         display: flex;
+        flex-direction: column;
+        justify-content: center;
         min-height: 48px;
         padding: 8px 16px 8px 32px;
         cursor: pointer;
         background: #fff;
-        flex-direction: column;
-        justify-content: center;
 
         .res-item-desc {
           display: -webkit-box;
           overflow: hidden;
+          -webkit-line-clamp: 1;
           font-size: 12px;
           line-height: 20px;
           color: #979ba5;
           -webkit-box-orient: vertical;
-          -webkit-line-clamp: 1;
         }
 
         .res-item-name {
           display: block;
           overflow: hidden;
+          text-overflow: ellipsis;
           font-size: 14px;
           line-height: 22px;
           color: #313238;
-          text-overflow: ellipsis;
           white-space: nowrap;
         }
 
@@ -1137,10 +1136,10 @@ onBeforeMount(() => {
   }
 
   .main-content-wrap {
+    box-sizing: border-box;
     height: 100%;
     min-height: 0;
     padding-right: 8px;
-    box-sizing: border-box;
   }
 
   .empty-wrapper {
@@ -1189,7 +1188,6 @@ onBeforeMount(() => {
 }
 
 .custom-scroll-bar {
-
   &::-webkit-scrollbar {
     width: 4px;
     background-color: color.scale(#c4c6cc, $lightness: 80%);
@@ -1210,7 +1208,6 @@ onBeforeMount(() => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉标题样式 -->
 <style lang="scss">
 .gateway-detail-sideslider {
-
   .bk-sideslider-title {
     display: flex;
     width: 100%;

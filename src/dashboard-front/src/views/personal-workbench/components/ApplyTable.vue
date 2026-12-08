@@ -1187,16 +1187,13 @@ defineExpose({
   box-sizing: border-box;
 
   :deep(.t-table__body) {
-
     tr > td {
       padding: 7.5px 16px;
     }
   }
 
   &.pending {
-
     :deep(.t-table__th-status) {
-
       .t-table__filter-icon-wrap {
         display: none;
       }
@@ -1205,7 +1202,6 @@ defineExpose({
 }
 
 :deep(.t-table__expanded-row) {
-
   td,
   th {
     height: 42px !important;
@@ -1215,20 +1211,19 @@ defineExpose({
 }
 
 :deep(.is-exist-member) {
-
   .tag-input-item {
     display: none !important;
   }
 }
 
-:deep(.t-table__body > tr:not(.t-table__expanded-row):not(.t-table__row--full):not(:last-child) > td) {
+:deep(.t-table__body > tr:not(.t-table__expanded-row, .t-table__row--full, :last-child) > td) {
   border-bottom-color: transparent;
   box-shadow: inset 0 -1px 0 #dcdee5;
 }
 
 :deep(.t-table__cell--fixed-left-last::before),
 :deep(.t-table__cell--fixed-right-first::before) {
-  inset: 0 0 1px 0 !important;
+  inset: 0 0 1px !important;
 }
 
 :deep(.t-table__expanded-row > td) {
@@ -1241,9 +1236,9 @@ defineExpose({
     bottom: 0;
     left: 0;
     height: 1px;
-    background-color: #dcdee5;
     pointer-events: none;
     content: '';
+    background-color: #dcdee5;
   }
 }
 </style>

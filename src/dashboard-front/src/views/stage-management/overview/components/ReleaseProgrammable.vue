@@ -238,7 +238,7 @@ import { popInfoBox } from '@/utils/pop-info-box';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getApiErrorInfo } from '@/utils/error';
 
-interface FormData {
+interface IFormData {
   stage_id: number
   branch: string
   commit_id: string
@@ -282,7 +282,7 @@ const formRef = useTemplateRef('formRef');
 const logDetailsRef = useTemplateRef('logDetailsRef');
 
 // 提交数据
-const formData = ref<FormData>({
+const formData = ref<IFormData>({
   stage_id: 0,
   branch: '',
   commit_id: '',
@@ -540,7 +540,6 @@ defineExpose({ showReleaseSideslider });
 
 <style lang="scss" scoped>
 .release-sideslider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
   }
@@ -588,7 +587,6 @@ defineExpose({ showReleaseSideslider });
     }
 
     .icon-wrapper {
-
       .apigateway-icon {
         font-size: 14px;
         color: #979ba5;
@@ -602,7 +600,6 @@ defineExpose({ showReleaseSideslider });
   }
 
   .commit-id-wrapper {
-
     .id-content {
       font-size: 14px;
       line-height: 22px;
@@ -617,7 +614,6 @@ defineExpose({ showReleaseSideslider });
 }
 
 .custom-main-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -627,7 +623,6 @@ defineExpose({ showReleaseSideslider });
   }
 
   .dialog-content {
-
     .dialog-icon {
       margin-bottom: 18px;
       text-align: center;
@@ -639,7 +634,6 @@ defineExpose({ showReleaseSideslider });
     }
 
     .dialog-main {
-
       .dialog-title {
         margin-bottom: 8px;
         font-size: 20px;
@@ -681,7 +675,6 @@ defineExpose({ showReleaseSideslider });
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的错误消息提示条样式 -->
 <style lang="scss">
 .customize-error-message-cls .bk-message-content .overview .tools {
-
   .assistant,
   .details,
   .fix {

@@ -697,11 +697,11 @@ onBeforeUnmount(() => {
 
 .doc-btn-wrapper {
   display: flex;
+  align-items: center;
   width: 100%;
   padding-left: 20px;
   margin-top: 8px;
   background: #fff;
-  align-items: center;
 }
 
 .fixed-doc-btn-wrapper {

@@ -21,13 +21,11 @@
   height: calc(100vh - 52px);
 
   :deep(.navigation-nav) {
-
     .nav-slider {
       background: #fff !important;
       border-right: 1px solid #dcdee5 !important;
 
       @if $hide-navigation-title {
-
         .bk-navigation-title {
           display: none !important;
         }
@@ -39,7 +37,6 @@
     }
 
     .footer-icon {
-
       &.is-left {
         color: #63656e;
 
@@ -83,10 +80,9 @@
   }
 
   :deep(.navigation-container) {
-
     .container-header {
-      height: 0 !important;
       flex-basis: 0 !important;
+      height: 0 !important;
       border-bottom: 0;
     }
   }
@@ -94,7 +90,6 @@
 
 // 内容区外层的公共样式，在 .navigation-main-content 内引入
 @mixin navigation-content-view {
-
   .content-view {
     height: 100%;
     overflow: hidden;

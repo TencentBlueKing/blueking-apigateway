@@ -171,7 +171,6 @@ watch(
 }
 
 :deep(.chat-selector) {
-
   .bk-tag-input {
     min-height: 100px;
   }
@@ -196,9 +195,9 @@ watch(
 
   .icon {
     width: 60px;
-    text-align: left;
     font-size: 50px;
     line-height: 1;
+    text-align: left;
   }
 
   .desc {

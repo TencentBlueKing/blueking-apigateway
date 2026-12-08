@@ -1,6 +1,6 @@
 @mixin span-row-border($boderColor) {
-  &:before,
-  &:after {
+  &::before,
+  &::after {
     position: absolute;
     z-index: 9;
     width: 100%;
@@ -9,11 +9,11 @@
     background-color: $boderColor;
   }
 
-  &:before {
+  &::before {
     top: 0;
   }
 
-  &:after {
+  &::after {
     bottom: 0;
   }
 
@@ -39,15 +39,15 @@
   }
 }
 
-/** 默认状态 奇偶间隔背景色 */
+// 默认状态 奇偶间隔背景色
 .span-row {
-  height: 28px;
-  background-color: #ffffff;
   position: relative;
   flex: 0 0 28px;
+  height: 28px;
   overflow: visible !important;
-  will-change: transform;
+  background-color: #fff;
   transform: translateZ(0);
+  will-change: transform;
 
   &:hover {
     background-color: #f1f2f5;
@@ -63,7 +63,7 @@
     }
   }
 
-  /** 搜索匹配状态 */
+  // 搜索匹配状态
   &.is-matching-filter {
     background-color: #fff3e1;
 
@@ -94,10 +94,10 @@
   .span-name-column {
     position: relative;
     z-index: 1;
-    white-space: nowrap;
-    overflow: visible !important;
     flex: 0 0 auto;
     height: 28px;
+    overflow: visible !important;
+    white-space: nowrap;
 
     &:hover {
       z-index: 10 !important;
@@ -105,7 +105,6 @@
   }
 
   &.clipping-left {
-
     .span-name-column::before {
       position: absolute;
       left: 100%;
@@ -113,23 +112,22 @@
       width: 6px;
       height: 28px;
       content: ' ';
-      background-image: linear-gradient(to right, rgba(25, 25, 25, 0.25), rgba(32, 32, 32, 0));
+      background-image: linear-gradient(to right, rgb(25 25 25 / 25%), rgb(32 32 32 / 0%));
     }
   }
 
   .span-name-wrapper {
     position: relative;
     display: flex;
+    flex: 0 0 auto;
+    align-items: center;
     height: 28px;
     overflow: hidden;
-    border-right: 1px solid #e8e8e8;
     line-height: 28px;
-    align-items: center;
-    flex: 0 0 auto;
+    border-right: 1px solid #e8e8e8;
   }
 
   &.is-expanded {
-
     .span-name-wrapper {
       background-color: #f0f0f0;
       box-shadow: 0 1px 0 #ddd;
@@ -157,7 +155,6 @@
     }
 
     &:hover {
-
       .span-view {
         background-color: #eee;
       }
@@ -166,6 +163,7 @@
 
   .span-name {
     position: relative;
+    z-index: 1;
     display: flex;
     flex: 1 1 auto;
     align-items: center;
@@ -173,7 +171,6 @@
     color: #979ba5;
     cursor: pointer;
     outline: none;
-    z-index: 1;
 
     &::before {
       position: absolute;
@@ -237,8 +234,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 12px;
-    color: #313238;
     line-height: 28px;
+    color: #313238;
 
     &.is-rtl {
       direction: rtl;
@@ -248,9 +245,9 @@
   .error-icon,
   .service-icon {
     position: relative;
+    z-index: 2;
     width: 14px;
     height: 14px;
-    z-index: 2;
   }
 
   .span-view {
@@ -258,14 +255,13 @@
   }
 
   &.clipping-right {
-
     .span-view::before {
       position: absolute;
       right: 0%;
       width: 6px;
       height: 100%;
       content: ' ';
-      background-image: linear-gradient(to left, rgba(25, 25, 25, 0.25), rgba(32, 32, 32, 0));
+      background-image: linear-gradient(to left, rgb(25 25 25 / 25%), rgb(32 32 32 / 0%));
     }
   }
 
@@ -313,7 +309,7 @@
     font-size: 14px;
   }
 
-  /** 筛选边框高亮 */
+  // 筛选边框高亮
   &.is-focus-matching {
     @include span-row-border(#ffb848);
 
@@ -328,14 +324,13 @@
     }
   }
 
-  /** 当前选中状态 */
+  // 当前选中状态
   &.is-active-matching {
-
-    &:before {
+    &::before {
       top: 0;
     }
 
-    &:after {
+    &::after {
       bottom: -1px;
     }
 
@@ -363,37 +358,38 @@
 
   .span-tree-offset {
     position: relative;
+    z-index: 1;
     display: flex;
-    align-items: center;
-    height: 28px;
+
     // 每层级固定28px占位，彻底解决重叠
     flex: 0 0 auto;
+    align-items: center;
     min-width: 28px;
-    z-index: 1;
+    height: 28px;
 
     .tree-toggle-icon {
+      // 图标层级隔离
+      z-index: 2;
+      margin-right: 4px;
       font-size: 12px;
       color: #979ba5;
       cursor: pointer;
-      margin-right: 4px;
-      // 图标层级隔离
-      z-index: 2;
     }
 
     .tree-placeholder {
+      // 占位层级隔离
+      z-index: 1;
       display: inline-block;
       width: 16px;
       height: 12px;
       margin-right: 4px;
-      // 占位层级隔离
-      z-index: 1;
     }
   }
 }
 
 .bk-popover.span-error-icon {
   padding: 0;
-  background-color: #000000cc;
+  background-color: #000c;
 
   .span-row-content-popover {
     min-width: 102px;
@@ -405,7 +401,7 @@
       margin-bottom: 8px;
       font-weight: 700;
       line-height: 16px;
-      color: #ffffff;
+      color: #fff;
 
       .icon-mc-copy {
         margin-left: 4px;
@@ -418,7 +414,7 @@
       line-height: 20px;
       color: #f0f1f5;
       word-break: break-all;
-      word-wrap: break-word;
+      overflow-wrap: break-word;
       white-space: normal;
     }
   }

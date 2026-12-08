@@ -1,5 +1,6 @@
 module.exports = {
-  ignores: [commit => commit.includes('init')],
+  // 仅放行初始提交，避免任意包含 "init" 子串的消息（如 definition / infinite）绕过校验
+  ignores: [commit => /^init(\b|:)/i.test(commit.trim())],
   extends: ['@commitlint/config-conventional'],
   rules: {
     'type-enum': [

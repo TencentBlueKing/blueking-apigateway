@@ -170,7 +170,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-
 .multi-line-wrapper {
   display: flex;
   flex-direction: column;
@@ -178,8 +177,8 @@ defineExpose({
 
   .multi-line-item {
     display: flex;
-    align-items: center;
     gap: 6px;
+    align-items: center;
   }
 }
 
@@ -190,14 +189,13 @@ defineExpose({
     position: absolute;
     right: -12px;
     display: flex;
+    gap: 12px;
     align-items: center;
     transform: translateX(100%);
-    gap: 12px;
   }
 }
 
 .form-item {
-
   :deep(.bk-form-error) {
     position: relative;
   }

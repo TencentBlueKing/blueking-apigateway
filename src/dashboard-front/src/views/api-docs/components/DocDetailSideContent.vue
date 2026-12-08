@@ -231,9 +231,9 @@ watch(sdkLangList, (list) => {
 .block-header {
   display: flex;
   flex: 1;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
   font-size: 14px;
   font-weight: 700;
   color: #313238;
@@ -241,8 +241,8 @@ watch(sdkLangList, (list) => {
 
 .block-header-left {
   display: flex;
-  min-width: 0;
   align-items: center;
+  min-width: 0;
 
   > span {
     overflow: hidden;
@@ -274,7 +274,6 @@ watch(sdkLangList, (list) => {
 }
 
 .detail-block-collapse {
-
   :deep(> .bk-collapse-item) {
     margin-bottom: 16px;
     overflow: visible;
@@ -290,10 +289,10 @@ watch(sdkLangList, (list) => {
 
   :deep(> .bk-collapse-item > div:first-child:not(.bk-collapse-content)) {
     display: flex;
+    align-items: center;
     min-height: 48px;
     padding: 0 16px;
     cursor: pointer;
-    align-items: center;
   }
 
   :deep(> .bk-collapse-item > .bk-collapse-content) {

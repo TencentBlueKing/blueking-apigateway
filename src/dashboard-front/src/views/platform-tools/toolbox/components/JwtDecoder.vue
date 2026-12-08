@@ -127,37 +127,34 @@ const highlightJson = (value: unknown) => {
 </script>
 
 <style lang="scss" scoped>
-
 .jwt-decoder-wrapper {
-  height: 100%;
   display: flex;
   gap: 16px;
+  height: 100%;
 
   .encoded-section-wrapper, .decode-section-wrapper {
-
     .section-header {
       margin-bottom: 12px;
 
       .header-title {
-        font-weight: 700;
         font-size: 14px;
+        font-weight: 700;
         color: #313238;
       }
 
       .header-subtitle {
         font-size: 12px;
-        color: #979ba5;
         line-height: 20px;
+        color: #979ba5;
       }
     }
-
   }
 
   .encoded-section-wrapper {
-    width: 500px;
-    height: 100%;
     display: flex;
     flex-direction: column;
+    width: 500px;
+    height: 100%;
     padding-bottom: 26px;
 
     .section-main {
@@ -165,17 +162,19 @@ const highlightJson = (value: unknown) => {
       margin-bottom: 16px;
 
       .encoded-input-comp {
-        height: 100%;
         position: relative;
+        height: 100%;
+
         :deep(textarea) {
           height: 100%;
           padding: 10px 16px;
         }
+
         :deep(.show-clear-only-hover.bk-textarea--clear-icon) {
-          display: block !important;
           position: absolute;
-          right: -2px;
           top: 8px;
+          right: -2px;
+          display: block !important;
         }
       }
     }
@@ -202,7 +201,6 @@ const highlightJson = (value: unknown) => {
 }
 
 .show-notice-wrapper {
-
   .encoded-section-wrapper {
     padding-bottom: 66px;
   }

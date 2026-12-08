@@ -374,8 +374,8 @@ defineExpose({ refresh: fetchConflicts });
 .resource-alert-tips {
   display: flex;
   padding: 8px 10px;
-  color: #63656E;
   font-size: 12px;
+  color: #63656E;
   background-color: #FFF4E2;
   border: 1px solid #FFDFAC;
   border-radius: 2px;
@@ -404,8 +404,8 @@ defineExpose({ refresh: fetchConflicts });
   .conflict-title {
     margin-top: 12px;
     font-weight: 700;
-    color: #FF9C01;
     line-height: 20px;
+    color: #FF9C01;
   }
 
   .conflict-desc {
@@ -481,9 +481,9 @@ defineExpose({ refresh: fetchConflicts });
 
     .detail-item-name {
       overflow: hidden;
-      color: #313238;
-      font-weight: 700;
       text-overflow: ellipsis;
+      font-weight: 700;
+      color: #313238;
       white-space: nowrap;
     }
 
@@ -496,8 +496,8 @@ defineExpose({ refresh: fetchConflicts });
     .detail-item-path-text {
       margin-left: 4px;
       overflow: hidden;
-      color: #63656E;
       text-overflow: ellipsis;
+      color: #63656E;
       white-space: nowrap;
     }
   }

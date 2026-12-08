@@ -309,17 +309,17 @@
                 v-if="enableGatewayOperationStatus"
                 class="flex-1"
               >
-                <bk-tag
+                <BkTag
                   v-if="item.operation_status?.status === 'active'"
                   theme="success"
                 >
                   {{ t('活跃') }}
-                </bk-tag>
+                </BkTag>
                 <div
                   v-if="item.operation_status?.status === 'inactive'"
                   class="flex items-center cursor-pointer inactive"
                 >
-                  <bk-tag
+                  <BkTag
                     v-bk-tooltips="{
                       disabled: item.status === 0,
                       content: item.operation_status?.source === 'apigateway'
@@ -328,7 +328,7 @@
                     class="line-height-20px"
                   >
                     {{ t('闲置') }}
-                  </bk-tag>
+                  </BkTag>
                   <BkButton
                     v-if="item.status !== 0"
                     theme="primary"
@@ -1033,9 +1033,7 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .create-gw-form {
-
   .form-item-name {
-
     :deep(.bk-form-error) {
       position: relative;
     }
@@ -1064,10 +1062,10 @@ onBeforeUnmount(() => {
     background-color: #f5f7fa;
 
     .left {
-      font-size: 20px;
-      color: #313238;
       flex: 0 0 60%;
       flex-grow: 1;
+      font-size: 20px;
+      color: #313238;
     }
   }
 
@@ -1100,9 +1098,9 @@ onBeforeUnmount(() => {
 
     .prefix-cls {
       display: flex;
+      align-items: center;
       color: #979ba5;
       background: #fff;
-      align-items: center;
 
       i {
         font-size: 16px;
@@ -1131,6 +1129,7 @@ onBeforeUnmount(() => {
 
       .table-item {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 80px;
         padding: 0 16px;
@@ -1138,7 +1137,6 @@ onBeforeUnmount(() => {
         background: #FFF;
         border-radius: 2px;
         box-shadow: 0 2px 4px 0 #1919290d;
-        align-items: center;
 
         .name-logo {
           position: relative;
@@ -1167,13 +1165,12 @@ onBeforeUnmount(() => {
 
         .gateway-name {
           display: flex;
+          flex-direction: column;
           min-width: 0;
           margin-right: 10px;
           cursor: pointer;
-          flex-direction: column;
 
           &:hover {
-
             .display-name {
               color: #3a84ff;
             }
@@ -1212,7 +1209,7 @@ onBeforeUnmount(() => {
       }
 
       .table-item:nth-of-type(1) {
-        margin-top: 0
+        margin-top: 0;
       }
     }
 
@@ -1233,14 +1230,12 @@ onBeforeUnmount(() => {
     }
 
     .empty-table {
-
       :deep(.bk-table-head) {
         display: none;
       }
     }
 
     .empty-container {
-
       .table-header {
         display: flex;
         margin-bottom: 102px;
@@ -1296,11 +1291,11 @@ onBeforeUnmount(() => {
   position: relative;
   left: 0;
   display: flex;
+  flex-flow: column;
+  align-items: center;
   height: 50px;
   font-size: 12px;
   line-height: 20px;
-  flex-flow: column;
-  align-items: center;
 
   &.empty {
     height: 58px;
@@ -1321,23 +1316,23 @@ onBeforeUnmount(() => {
 
 .gateway-empty {
   display: flex;
-  height: calc(100vh - 110px);
   flex-direction: column;
   align-items: center;
+  height: calc(100vh - 110px);
 
   &::after {
     width: calc(100% - 48px);
     height: 1px;
-    background: #DCDEE5;
     content: " ";
+    background: #DCDEE5;
   }
 
   .create-guide {
     display: flex;
-    padding: 82px 0;
-    background: #F5F7FA;
     flex-direction: column;
     justify-content: center;
+    padding: 82px 0;
+    background: #F5F7FA;
 
     .guide-title {
       font-size: 20px;
@@ -1353,11 +1348,11 @@ onBeforeUnmount(() => {
 
   .work-progress {
     display: flex;
+    flex: 1;
+    justify-content: center;
     width: 100%;
     padding-top: 86px;
     background: #FFF;
-    flex: 1;
-    justify-content: center;
 
     .progress-img {
       width: 589px;
@@ -1367,9 +1362,9 @@ onBeforeUnmount(() => {
     .step {
       position: relative;
       display: flex;
+      align-items: center;
       padding-left: 12px;
       margin-bottom: 12px;
-      align-items: center;
 
       &::before {
         position: absolute;
@@ -1377,9 +1372,9 @@ onBeforeUnmount(() => {
         left: 0;
         width: 4px;
         height: 4px;
+        content: " ";
         background: #4D4F56;
         border-radius: 2px;
-        content: " ";
         transform: translateY(-50%);
       }
 
@@ -1409,7 +1404,6 @@ onBeforeUnmount(() => {
   }
 
   &:hover {
-
     .inactive-btn {
       display: inline-block;
     }
@@ -1423,7 +1417,7 @@ onBeforeUnmount(() => {
 
 .flex {
   display: flex;
-  align-items: center;
   flex-wrap: nowrap;
+  align-items: center;
 }
 </style>

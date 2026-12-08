@@ -102,7 +102,6 @@ watch(currentTab, (newTab) => {
 
 <style lang="scss" scoped>
 :deep(.server-config-tab) {
-
   .bk-tab-header {
     padding-right: 24px;
     padding-left: 16px;
@@ -110,8 +109,8 @@ watch(currentTab, (newTab) => {
     &-nav {
       display: flex;
       gap: 32px;
-      scrollbar-width: thin;
       scrollbar-color: #dcdee5 transparent;
+      scrollbar-width: thin;
 
       &::-webkit-scrollbar {
         width: 6px;
@@ -134,8 +133,8 @@ watch(currentTab, (newTab) => {
     }
 
     &-item {
-      padding: 0 8px;
       flex-shrink: 0;
+      padding: 0 8px;
     }
   }
 

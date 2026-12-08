@@ -950,14 +950,14 @@ defineExpose({ sendPolicyData });
 .play-shape {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   height: 20px;
   font-size: 14px;
   color: #c4c6cc;
   cursor: pointer;
-  align-items: center;
-  justify-content: center;
 
   &::before {
     position: absolute;
@@ -987,8 +987,8 @@ defineExpose({ sendPolicyData });
 }
 
 .text-view {
-  display: block;
   float: left;
+  display: block;
   width: 100%;
 }
 

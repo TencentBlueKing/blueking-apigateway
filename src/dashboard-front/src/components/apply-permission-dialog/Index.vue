@@ -249,7 +249,7 @@ watch(isShow, (visible) => {
 
   &.is-loading {
     cursor: not-allowed;
-    opacity: 0.7;
+    opacity: 70%;
     animation: refresh-spin 0.8s linear infinite;
   }
 }

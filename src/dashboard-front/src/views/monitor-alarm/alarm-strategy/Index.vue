@@ -430,18 +430,16 @@ onBeforeMount(() => {
 
 <style lang="scss" scoped>
 :deep(.label-box) {
-
   .ag-label {
     display: inline-block;
-    height: 24px;
     max-width: 90px;
+    height: 24px;
     padding: 0 10px;
     margin-right: 4px;
     overflow: hidden;
+    text-overflow: ellipsis;
     line-height: 22px;
     text-align: center;
-    text-overflow: ellipsis;
-    white-space: normal;
     white-space: nowrap;
     border: 1px solid #dcdee5;
     border-radius: 2px;

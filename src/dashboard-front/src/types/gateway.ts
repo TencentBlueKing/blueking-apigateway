@@ -16,18 +16,18 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export interface ServiceAccount {
+export interface IServiceAccount {
   // 服务账号名称
   name: string
   // 服务账号链接
   link: string
 }
 
-export interface DocMaintainers {
+export interface IDocMaintainers {
   // 文档维护者类型
   type: string
   // 文档维护者联系方式列表
   contacts: string[]
   // 关联的服务账号
-  service_account: ServiceAccount
+  service_account: IServiceAccount
 }

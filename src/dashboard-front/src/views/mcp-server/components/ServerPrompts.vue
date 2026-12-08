@@ -219,7 +219,7 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
   box-shadow: 0 2px 4px 0 #1919290d;
 
   .left-aside-wrap {
-    background-color: #ffffff;
+    background-color: #fff;
     border-radius: 2px;
 
     .mcp-prompt-list {
@@ -227,13 +227,13 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 
       .prompt-item {
         height: 32px;
-        line-height: 32px;
         padding: 0 24px;
+        line-height: 32px;
 
         &:hover,
         &.active {
-          background-color: #f0f5ff;
           cursor: pointer;
+          background-color: #f0f5ff;
         }
 
         &.active {
@@ -246,15 +246,14 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
   }
 
   .main-content-wrap {
-
     .prompt-detail-content {
       color: #4d4f56;
       border: 1px solid #dcdee5;
       border-radius: 2px;
 
       &:hover {
-        box-shadow: 0 2px 4px 0 #1919290d;
         cursor: pointer;
+        box-shadow: 0 2px 4px 0 #1919290d;
       }
     }
   }

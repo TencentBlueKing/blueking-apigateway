@@ -542,7 +542,6 @@ defineExpose({ getSourceSnapshot });
   box-shadow: 0 2px 4px 0 #1919290d;
 
   .import-header {
-
     .icon-ag-add-small {
       font-size: 16px;
     }
@@ -563,25 +562,25 @@ defineExpose({ getSourceSnapshot });
 
     .editor-layout-main {
       display: flex;
-      height: 100%;
       flex-direction: column;
+      height: 100%;
 
       .editor-toolbar {
         position: relative;
         z-index: 6;
         display: flex;
+        align-items: center;
+        justify-content: space-between;
         height: 40px;
         background-color: #2e2e2e;
         box-shadow: 0 2px 4px 0 rgb(0 0 0 / 20%);
-        justify-content: space-between;
-        align-items: center;
 
         .tool-items {
           display: flex;
+          gap: 16px;
+          align-items: center;
           height: 100%;
           padding-right: 16px;
-          align-items: center;
-          gap: 16px;
 
           .tool-item {
             display: flex;
@@ -608,30 +607,30 @@ defineExpose({ getSourceSnapshot });
 
         .editor-side-bar {
           display: flex;
-          width: 32px;
-          height: 100%;
-          background-color: #212121;
           flex-direction: column;
           align-items: center;
           justify-content: space-between;
+          width: 32px;
+          height: 100%;
+          background-color: #212121;
 
           .editor-error-counters {
             display: flex;
-            width: 32px;
             flex-direction: column;
             align-items: center;
+            width: 32px;
 
             .error-count-item {
               display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
               width: 100%;
               height: 34px;
               font-size: 12px;
               line-height: 12px;
               cursor: pointer;
               border-bottom: 1px solid #222;
-              flex-direction: column;
-              justify-content: center;
-              align-items: center;
 
               &:last-child {
                 border-bottom: none;
@@ -654,20 +653,20 @@ defineExpose({ getSourceSnapshot });
 
           .editor-error-shifts {
             display: flex;
-            width: 100%;
             flex-direction: column;
-            align-items: center;
             gap: 8px;
+            align-items: center;
+            width: 100%;
 
             .shift-btn {
               display: flex;
+              align-items: center;
+              justify-content: center;
               width: 24px;
               height: 24px;
               cursor: pointer;
               background: #4D4D4D;
               border-radius: 2px;
-              justify-content: center;
-              align-items: center;
 
               &:active {
                 background: #666;
@@ -692,13 +691,15 @@ defineExpose({ getSourceSnapshot });
 
         .editor-footer-validate-btn {
           display: flex;
+          align-items: center;
           height: 52px;
           padding-left: 24px;
-          align-items: center;
         }
 
         .validation-message {
           display: flex;
+          gap: 8px;
+          align-items: center;
           height: 52px;
           padding-right: 24px;
           padding-left: 24px;
@@ -706,8 +707,6 @@ defineExpose({ getSourceSnapshot });
           color: #DCDEE5;
           background-color: #212121;
           border-left: 4px solid #34d97b;
-          align-items: center;
-          gap: 8px;
         }
       }
     }
@@ -726,12 +725,12 @@ defineExpose({ getSourceSnapshot });
 
       .editor-message {
         display: flex;
+        gap: 4px;
+        align-items: center;
         height: 20px;
         padding: 0 4px 0 12px;
         margin-bottom: 6px;
         cursor: pointer;
-        align-items: center;
-        gap: 4px;
 
         &.active,
         &:hover {
@@ -779,7 +778,6 @@ defineExpose({ getSourceSnapshot });
   }
 
   :deep(.upload-cls) {
-
     .bk-upload-list {
       display: none !important;
     }
@@ -799,33 +797,28 @@ defineExpose({ getSourceSnapshot });
   }
 
   // 让错误消息台的滚动条模仿 monaco editor 风格
-
-  /* 整个滚动条 */
-
+  // 整个滚动条
   ::-webkit-scrollbar {
-    width: 14px; /* 滚动条宽度 */
+    // 滚动条宽度
+    width: 14px;
   }
 
-  /* 滚动条轨道 */
-
+  // 滚动条轨道
   ::-webkit-scrollbar-track {
     background: #1e1e1e;
   }
 
-  /* 滚动条滑块 */
-
+  // 滚动条滑块
   ::-webkit-scrollbar-thumb {
     background: #4f4f4f;
   }
 
-  /* 鼠标悬停时的滚动条滑块 */
-
+  // 鼠标悬停时的滚动条滑块
   ::-webkit-scrollbar-thumb:hover {
     background: #555;
   }
 
-  /* 鼠标按住时的滚动条滑块 */
-
+  // 鼠标按住时的滚动条滑块
   ::-webkit-scrollbar-thumb:active {
     background: #5e5e5e;
   }

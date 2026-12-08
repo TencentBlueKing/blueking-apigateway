@@ -493,7 +493,6 @@ watch(
       }
 
       .ag-form-item-datepicker {
-
         .bk-form-content {
           max-width: 320px;
         }
@@ -522,10 +521,10 @@ watch(
     }
 
     .content {
+      flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      flex: 1;
     }
   }
 
@@ -580,7 +579,6 @@ watch(
 }
 
 @media (max-width: 1660px) {
-
   .audit-log-header {
     width: 870px;
 

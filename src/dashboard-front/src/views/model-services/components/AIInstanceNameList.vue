@@ -47,9 +47,9 @@ const instanceList = computed(() => getAIBackendInstanceDisplayList(config));
 
 .instance-row {
   display: flex;
-  line-height: 20px;
-  align-items: center;
   gap: 8px;
+  align-items: center;
+  line-height: 20px;
 }
 
 .role-tag {

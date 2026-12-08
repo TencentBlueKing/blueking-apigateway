@@ -133,14 +133,12 @@ const handleConfirm = () => {
 
 <style lang="scss" scoped>
 .app-renewal-slider {
-
   :deep(.bk-modal-content) {
     padding: 20px 24px 0;
     overflow-y: auto;
   }
 
   .collapse-wrap {
-
     :deep(.collapse-cls) {
       margin-bottom: 24px;
 

@@ -180,7 +180,6 @@ const handleExportDownload = () => {
 
 <style lang="scss" scoped>
 .export-resource-dialog {
-
   .resource-number {
     color: #c4c6cc;
   }

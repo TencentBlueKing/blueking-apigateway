@@ -257,7 +257,6 @@ const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank'
 }
 
 .is-compact {
-
   .auth-hint,
   :deep(.bk-alert) {
     display: none;

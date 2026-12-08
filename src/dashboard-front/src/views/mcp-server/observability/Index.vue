@@ -67,39 +67,5 @@ onMounted(() => {
 <style lang="scss" scoped>
 .observability-wrapper {
   box-sizing: border-box;
-
-  .observability-tab {
-    padding: 0 24px;
-    background-color: #ffffff;
-
-    &-header {
-      display: flex;
-      align-items: items-center;
-
-      .tab-item {
-        padding: 10px 20px;
-        position: relative;
-        cursor: pointer;
-
-        &.active {
-          color: #3a84ff;
-
-          &::after {
-            content: '';
-            position: absolute;
-            bottom: -1px;
-            left: 0;
-            width: 100%;
-            height: 2px;
-            background-color: #409eff;
-          }
-        }
-      }
-    }
-
-    &-content {
-      padding: 0 24px;
-    }
-  }
 }
 </style>

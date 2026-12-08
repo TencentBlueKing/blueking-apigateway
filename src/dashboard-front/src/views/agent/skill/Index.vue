@@ -366,7 +366,6 @@ onUnmounted(() => {
   border-radius: 2px;
 
   .banner-text {
-
     &-header {
       font-size: 32px;
       font-weight: 600;
@@ -392,19 +391,19 @@ onUnmounted(() => {
 
     &-command {
       display: flex;
+      gap: 4px;
+      align-items: center;
       padding: 6px 8px;
       margin-top: 6px;
       font-size: 12px;
       background: #fff;
       border: 1px solid #dcdee5;
       border-radius: 2px;
-      align-items: center;
-      gap: 4px;
 
       code {
         overflow: hidden;
-        color: #313238;
         text-overflow: ellipsis;
+        color: #313238;
         white-space: nowrap;
       }
     }
@@ -418,17 +417,14 @@ onUnmounted(() => {
 }
 
 .agent-market-home {
-
   :deep(.mcp-server-top-bar) {
-
     .mcp-server-tab .mcp-server-tab-item {
-
       .seg-count {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 16px;
         min-width: 16px;
+        height: 16px;
         padding: 0 4px;
         margin-left: 4px;
         font-size: 10px;

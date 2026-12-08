@@ -307,13 +307,13 @@ const releaseSidesliderRef = useTemplateRef('releaseSidesliderRef');
 const versionData = ref<IResourceVersionListOutput>();
 const stageData = ref<IStageListItem>();
 
-interface FormData {
+interface IFormData {
   version: string
   comment: string
 }
 
 // 提交数据
-const formData = reactive<FormData>({
+const formData = reactive<IFormData>({
   version: '',
   comment: '',
 });
@@ -582,10 +582,10 @@ defineExpose({ showReleaseSideslider });
 
 .version-create-status {
   display: flex;
-  margin-top: 238px;
-  text-align: center;
   flex-direction: column;
   justify-content: center;
+  margin-top: 238px;
+  text-align: center;
 
   .create-status-title {
     margin-bottom: 16px;
@@ -617,14 +617,12 @@ defineExpose({ showReleaseSideslider });
 }
 
 .scroll {
-
   .bk-modal-content {
     overflow-y: auto;
   }
 }
 
 .version-publish-error-infobox {
-
   .bk-modal-wrapper .bk-modal-footer {
     background-color: #fff;
     border: none;

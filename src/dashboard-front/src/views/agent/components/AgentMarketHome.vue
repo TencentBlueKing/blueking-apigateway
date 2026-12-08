@@ -448,8 +448,8 @@ defineExpose({ reload });
 
     .right {
       position: relative;
-      min-width: 0;
       box-sizing: border-box;
+      min-width: 0;
 
       .market-top-bar {
         position: sticky;

@@ -308,7 +308,6 @@ $code-color: #63656e;
     border: 1px solid #dcdee5;
 
     &.field-list {
-
       th {
         width: 12%;
       }
@@ -326,7 +325,6 @@ $code-color: #63656e;
       color: $code-color;
       background: #f0f1f5;
       border-bottom: 1px solid #dcdee5;
-
     }
 
     th:nth-child(1) {

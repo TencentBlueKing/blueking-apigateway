@@ -767,14 +767,11 @@ const handleCancel = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .alarm-strategy-slider {
-
   .strategy-form {
     padding: 24px 24px 0 40px;
 
     .form-content {
-
       .content-panel {
         margin-bottom: 16px;
 
@@ -783,11 +780,11 @@ const handleCancel = () => {
         }
 
         .bk-form-content {
-           line-height: 22px;
+          line-height: 22px;
         }
 
         .bk-form-item.is-required .bk-form-label::after {
-           top: 3px;
+          top: 3px;
         }
 
         .panel-title {
@@ -808,15 +805,14 @@ const handleCancel = () => {
           border: none;
 
           .bk-form-item {
-
             .bk-form-label {
               font-size: 14px;
               font-weight: 500;
             }
 
             .bk-input {
-              border-bottom-left-radius: unset;
               border-top-left-radius: unset;
+              border-bottom-left-radius: unset;
             }
 
             .tooltips-icon {
@@ -826,9 +822,7 @@ const handleCancel = () => {
         }
 
         .effective-stages {
-
           .bk-form-label {
-
             &::after {
               position: absolute;
               top: 3px;
@@ -846,7 +840,6 @@ const handleCancel = () => {
         }
 
         .notice-way-form {
-
           .bk-form-label {
             line-height: 22px;
           }
@@ -865,14 +858,15 @@ const handleCancel = () => {
 
   .flex-group {
     display: flex;
+    align-items: flex-end;
     height: 32px;
     color: #4d4f56;
-    align-items: flex-end;
 
     .item {
       flex: 1;
 
       &.label {
+        flex: none;
         height: 32px;
         padding: 4px 7px 6px;
         font-size: 14px;
@@ -882,7 +876,6 @@ const handleCancel = () => {
         background-color: #fafbfd;
         border: 1px solid #c4c6cc;
         border-radius: 2px 0 0 2px;
-        flex: none;
       }
 
       & + .item {
@@ -890,7 +883,6 @@ const handleCancel = () => {
       }
 
       &.custom-select-class {
-
         .bk-select.is-disabled .bk-input--text {
           font-size: 14px;
           background-color: #fff;
@@ -908,7 +900,6 @@ const handleCancel = () => {
     height: 32px;
 
     .flex-group {
-
       & + .flex-group {
         margin-left: 8px;
       }
@@ -929,10 +920,10 @@ const handleCancel = () => {
 
   .keyword-filter-header {
     display: flex;
-    padding: 16px;
-    background-color: #fff;
     align-items: center;
     justify-content: space-between;
+    padding: 16px;
+    background-color: #fff;
 
     .header-left {
       display: flex;
@@ -950,7 +941,6 @@ const handleCancel = () => {
       }
 
       .header-text {
-
         .header-title {
           font-size: 14px;
           font-weight: 500;

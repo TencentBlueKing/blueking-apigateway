@@ -599,8 +599,8 @@ watch(
 <style lang="scss" scoped>
 .field-settings-trigger {
   width: 28px;
-  height: 28px;
   min-width: 28px;
+  height: 28px;
   padding: 0;
   color: #63656E;
 
@@ -647,10 +647,10 @@ watch(
   &__path {
     margin-top: 3px;
     overflow: hidden;
+    text-overflow: ellipsis;
     font-family: menlo, monaco, consolas, monospace;
     font-size: 11px;
     color: #979BA5;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

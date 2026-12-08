@@ -158,14 +158,14 @@ defineExpose({ handleResetForm });
 
   .refresh-time-trigger {
     display: flex;
+    align-items: center;
     cursor: pointer;
     border: 1px solid #c4c6cc;
     border-radius: 2px;
-    align-items: center;
 
     .label {
-      height: 26px;
       min-width: 26px;
+      height: 26px;
       font-size: 14px;
       line-height: 26px;
       color: #737987;
@@ -175,11 +175,11 @@ defineExpose({ handleResetForm });
 
     .value {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       height: 26px;
       line-height: 26px;
       cursor: pointer;
-      align-items: center;
-      justify-content: space-between;
 
       :deep(.bk-input) {
         display: flex;
@@ -197,7 +197,6 @@ defineExpose({ handleResetForm });
       }
 
       &.is-focus {
-
         :deep(.bk-input--default) {
           box-shadow: none;
         }

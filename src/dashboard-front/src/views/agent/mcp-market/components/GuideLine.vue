@@ -248,11 +248,9 @@ const handleGuideConfirm = () => {
         border-right: 1px solid #dcdee5;
 
         &:hover {
-
           .edit-action,
           .delete-icon {
             display: block !important;
-
           }
         }
       }
@@ -280,9 +278,7 @@ const handleGuideConfirm = () => {
 }
 
 :deep(.ag-markdown-view) {
-
   .pre-wrapper {
-
     .ag-copy-btn {
       background-color: transparent;
     }

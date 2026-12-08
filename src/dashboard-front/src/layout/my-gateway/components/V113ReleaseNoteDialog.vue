@@ -106,7 +106,6 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .release-note-dialog {
-
   :deep(.bk-dialog-header) {
     padding-top: 24px;
   }

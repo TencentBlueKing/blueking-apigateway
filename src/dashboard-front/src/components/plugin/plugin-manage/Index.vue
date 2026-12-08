@@ -908,8 +908,8 @@ init();
   overflow-y: auto;
 
   :deep(.bk-exception-page) {
-    height: 420px;
     justify-content: center;
+    height: 420px;
 
     .bk-exception-img {
       width: 220px;
@@ -923,7 +923,6 @@ init();
 }
 
 .plugin-management-slider {
-
   :deep(> .bk-modal-wrapper > .bk-modal-body) {
     display: flex;
     flex-direction: column;
@@ -932,11 +931,11 @@ init();
   :deep(> .bk-modal-wrapper > .bk-modal-body > .bk-modal-content) {
     // 让 BKUI 的内联包装层参与 Flex 布局，消除行盒底部的基线间距。
     display: flex;
+    flex: 1;
     min-height: 0;
 
     // 列表、表单和示例各自滚动，覆盖 BKUI 在外层设置的内联样式。
     overflow: visible !important;
-    flex: 1;
     scrollbar-gutter: auto !important;
 
     .bk-sideslider-content {
@@ -947,21 +946,21 @@ init();
 
 .plugin-wizard {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  flex-direction: column;
 }
 
 .plugin-steps-header {
   z-index: 1;
   display: grid;
+  flex: none;
+  place-items: center;
   min-height: 52px;
   padding: 13px 24px;
   background-color: #fff;
   border-bottom: 1px solid #eaebf0;
   box-shadow: 0 2px 4px #1919290a;
-  flex: none;
-  place-items: center;
 }
 
 .plugin-steps {
@@ -986,27 +985,27 @@ init();
 }
 
 .plugins {
+  flex: 1;
   min-height: 0;
   padding: 16px 24px 24px;
   overflow-y: auto;
   background-color: #f5f7fa;
-  flex: 1;
 }
 
 .plugin-wizard-editor {
-  min-height: 0;
   flex: 1;
+  min-height: 0;
 }
 
 .plugin-wizard-footer {
   display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
   min-height: 48px;
   padding: 8px 24px;
   background-color: #fafbfd;
   border-top: 1px solid #eaebf0;
-  align-items: center;
-  flex: none;
-  gap: 8px;
 
   .bk-button {
     min-width: 88px;
@@ -1034,14 +1033,14 @@ init();
 .plugin-filter-tags,
 .plugin-card-tags {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
 }
 
 .plugin-filter-heading {
-  margin-bottom: 8px;
   justify-content: space-between;
+  margin-bottom: 8px;
 
   > .bk-button {
     font-size: 12px;
@@ -1088,14 +1087,14 @@ init();
 .plugin-card {
   position: relative;
   display: flex;
+  gap: 16px;
+  align-items: flex-start;
   padding: 16px;
   cursor: pointer;
   background-color: #fff;
   border: 1px solid transparent;
   border-radius: 2px;
   box-shadow: 0 2px 4px #1919290d;
-  align-items: flex-start;
-  gap: 16px;
 
   &:hover:not(.is-bound),
   &:focus-within:not(.is-bound) {
@@ -1119,20 +1118,20 @@ init();
 }
 
 .plugin-card-content {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .plugin-card-heading,
 .binding-list {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .plugin-card-heading {
-  min-height: 24px;
   gap: 4px 24px;
+  min-height: 24px;
 
   .is-selected & {
     padding-right: 32px;
@@ -1141,24 +1140,24 @@ init();
 
 .plugin-name,
 .plugin-name.bk-button {
-  height: auto;
   max-width: 100%;
+  height: auto;
   padding: 0;
   font-size: 14px;
   font-weight: 700;
   line-height: 24px;
   color: #313238;
   text-align: left;
-  white-space: normal;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .binding-list {
+  gap: 0 16px;
   margin: 0;
   font-size: 12px;
   line-height: 20px;
   color: #979ba5;
-  gap: 0 16px;
 
   .binding-empty {
     color: #63656e;
@@ -1179,12 +1178,12 @@ init();
   display: -webkit-box;
   margin: 8px 0 0;
   overflow: hidden;
+  -webkit-line-clamp: 2;
   font-size: 12px;
   line-height: 20px;
   color: #4d4f56;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 :global(.bk-popper.plugin-notes-tooltip) {
@@ -1230,8 +1229,8 @@ init();
     margin-left: 17px;
 
     :deep(.scope-li) {
-      list-style: disc !important;
       cursor: pointer;
+      list-style: disc !important;
     }
 
     .scope-li:hover {
@@ -1250,18 +1249,15 @@ init();
       font-weight: 700;
     }
   }
-
 }
 
 .binding-plugins {
-
   .apigateway-icon:hover {
     color: #1768ef;
   }
 }
 
 :deep(.bk-collapse-icon-left) {
-
   .bk-collapse-icon {
     top: 15px;
     left: 16px;
@@ -1273,14 +1269,12 @@ init();
 }
 
 :deep(.bk-collapse-icon) {
-
   svg {
     font-size: 16px;
   }
 }
 
 :deep(.bk-collapse-header) {
-
   .bk-collapse-title {
     font-weight: 700;
   }
