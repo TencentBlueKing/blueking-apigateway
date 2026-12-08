@@ -715,6 +715,7 @@
   "仅包含当前选择的资源": "Contains only the selected resources",
   "导出成功": "Exported",
   "导出失败": "Export failed",
+  "导出失败，请稍后重试或缩小时间范围后重试": "Export failed. Please try again later or narrow the time range and retry",
   "将申请网关下所有资源的权限，包括未来新创建的资源，请谨慎审批": "Apply permissions for all resources under the gateway, including new resources created in the future, please be careful",
   "请选择资源": "Please select resources",
   "资源信息：": "Resource Info: ",

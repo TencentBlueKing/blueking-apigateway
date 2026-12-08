@@ -385,6 +385,7 @@ import {
 } from 'lodash-es';
 
 import { copy } from '@/utils';
+import { getRequestErrorMessage } from '@/utils/downloadFile';
 import {
   RECENT_DATE_PRESETS,
   useChartIntervalOption,
@@ -1134,9 +1135,8 @@ const handleDownload = async (event: Event) => {
     });
   }
   catch (err) {
-    const error = err as Error;
     Message({
-      message: error.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败，请稍后重试或缩小时间范围后重试')),
       theme: 'error',
     });
   }

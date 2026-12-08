@@ -68,7 +68,7 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         downloadFile(response);
         return response.data;
       }
-      if (response.data.data !== undefined || response.status < 400) {
+      if (response.data?.data !== undefined || response.status < 400) {
         // 以下接口不鉴权，即使请求成功也不判定为已登录状态
         if (!['/version-log/', '/ping/', '/healthz/'].includes(response.config?.url || '')) {
           hasLoggedIn = true;
@@ -76,7 +76,7 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         return response.data;
       }
       // 后端逻辑处理报错
-      const { code, message = '系统错误' } = response.data;
+      const { code, message = '系统错误' } = response.data ?? {};
       throw new RequestError(code, message, response);
     },
     (

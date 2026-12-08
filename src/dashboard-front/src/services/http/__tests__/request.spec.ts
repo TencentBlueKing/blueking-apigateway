@@ -117,6 +117,22 @@ describe('services/http/lib/request', () => {
     }));
   });
 
+  it('响应 body 为空（null / 空串）时解包得到 undefined，不抛 TypeError', async () => {
+    axiosMock.mockResolvedValueOnce(null);
+    const nullReq = new Request({
+      url: '/gateways/',
+      method: 'get',
+    });
+    await expect(nullReq.run()).resolves.toBeUndefined();
+
+    axiosMock.mockResolvedValueOnce('');
+    const emptyReq = new Request({
+      url: '/gateways/',
+      method: 'get',
+    });
+    await expect(emptyReq.run()).resolves.toBeUndefined();
+  });
+
   it('仅 GET 请求启用 payload.cache，缓存期内复用 Promise，过期后重新请求', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-11-24T00:00:00.000Z'));
