@@ -72,5 +72,4 @@ def test_delete_gateway_action_allowed_logs_failure(mocker, caplog):
     with caplog.at_level("ERROR"):
         delete_gateway_action_allowed(1, ["bob", "alice"])
 
-    assert "delete gateway IAM auth cache fail" in caplog.text
-    assert "gateway_id=1 usernames=['alice', 'bob']" in caplog.text
+    assert [record.args for record in caplog.records] == [(1, ["alice", "bob"])]

@@ -20,7 +20,6 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apigateway.biz.iam.auth_cache import get_or_create_gateway_action_allowed
 from apigateway.biz.iam.authorization import (
     GatewayMemberAuthorization,
     apply_gateway_member_snapshots_to_iam,
@@ -37,15 +36,6 @@ def tenant_gateway(settings, fake_gateway):
     fake_gateway.tenant_mode = "single"
     fake_gateway.tenant_id = "tenant-a"
     return fake_gateway
-
-
-def _is_allow_cached(gateway_id: int, username: str) -> bool:
-    return get_or_create_gateway_action_allowed(gateway_id, username, "manage_gateway", lambda: False)
-
-
-def _warm_allow_cache(gateway_id: int, *usernames: str) -> None:
-    for username in usernames:
-        assert get_or_create_gateway_action_allowed(gateway_id, username, "manage_gateway", lambda: True)
 
 
 def test_build_gateway_authorization_uses_default_expiry_for_null():
@@ -70,7 +60,7 @@ def test_build_gateway_authorization_uses_default_expiry_for_null():
 
 def test_revoke_gateway_authorizations_deletes_revoked_users_allow_cache(mocker, tenant_gateway):
     revoke = mocker.patch("apigateway.biz.iam.authorization.revoke_authorization")
-    _warm_allow_cache(tenant_gateway.id, "alice", "admin", "bob")
+    delete_cache = mocker.patch("apigateway.biz.iam.authorization.delete_gateway_action_allowed")
 
     revoke_gateway_authorizations(
         tenant_gateway,
@@ -82,9 +72,7 @@ def test_revoke_gateway_authorizations_deletes_revoked_users_allow_cache(mocker,
     )
 
     assert [item["subject"]["id"] for item in revoke.call_args.args[0]] == ["alice"]
-    assert not _is_allow_cached(tenant_gateway.id, "alice")
-    assert _is_allow_cached(tenant_gateway.id, "admin")
-    assert _is_allow_cached(tenant_gateway.id, "bob")
+    delete_cache.assert_called_once_with(tenant_gateway.id, ["alice"])
 
 
 def test_revoke_gateway_authorizations_deletes_allow_cache_when_iam_fails(mocker, tenant_gateway):
@@ -92,7 +80,7 @@ def test_revoke_gateway_authorizations_deletes_allow_cache_when_iam_fails(mocker
         "apigateway.biz.iam.authorization.revoke_authorization",
         side_effect=RuntimeError("revoke failed"),
     )
-    _warm_allow_cache(tenant_gateway.id, "alice")
+    delete_cache = mocker.patch("apigateway.biz.iam.authorization.delete_gateway_action_allowed")
 
     with pytest.raises(RuntimeError, match="revoke failed"):
         revoke_gateway_authorizations(
@@ -101,7 +89,7 @@ def test_revoke_gateway_authorizations_deletes_allow_cache_when_iam_fails(mocker
             "operator",
         )
 
-    assert not _is_allow_cached(tenant_gateway.id, "alice")
+    delete_cache.assert_called_once_with(tenant_gateway.id, ["alice"])
 
 
 def test_apply_gateway_member_snapshots_filters_excluded_authorizations(mocker, caplog, tenant_gateway):

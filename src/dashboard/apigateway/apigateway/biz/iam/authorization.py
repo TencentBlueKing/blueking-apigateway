@@ -129,7 +129,7 @@ def revoke_gateway_authorizations(
     try:
         revoke_authorization(authorizations, operated_by, tenant_id=_get_gateway_iam_tenant_id(gateway))
     finally:
-        # revoke 失败也清除缓存
+        # revoke 失败时 IAM 侧可能已部分生效，仍需清除缓存
         delete_gateway_action_allowed(gateway.id, usernames)
 
 
