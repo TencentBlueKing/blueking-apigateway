@@ -44,6 +44,8 @@ import AgIconButton from '@/components/base/ag-icon-button/Index.vue';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import { AG_TABLE_CONTEXT_KEY } from '@/components/base/ag-table/context';
 import { pruneTablePreferences } from '@/components/base/ag-table/settings/table-preferences';
+import { registerHttpEnvProvider } from '@/services/http/lib/env-provider';
+import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 //  highlight.js github代码高亮风格
 import 'highlight.js/styles/github.css';
@@ -66,6 +68,9 @@ app.use(createPinia())
   .provide(AG_TABLE_CONTEXT_KEY, {
     getNoticeHeight: () => (useFeatureFlag().isEnabledNotice ? 40 : 0),
   });
+
+// 注入 HTTP 层运行时环境读取器，避免 services/http 直接依赖 stores/useEnv 形成循环依赖
+registerHttpEnvProvider(() => useEnv().env);
 
 // 每次新构建首次访问时清空旧构建残留的表格设置偏好缓存
 pruneTablePreferences(__APP_BUILD_ID__);

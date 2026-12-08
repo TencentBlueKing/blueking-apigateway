@@ -69,7 +69,7 @@
       class="edit-mode-content"
     >
       <main class="edit-member-wrap">
-        <StaffSelector
+        <UserSelector
           ref="memberSelectorRef"
           v-model="displayValue"
           class="edit-selector w-500px"
@@ -131,7 +131,7 @@
 </template>
 
 <script lang="ts" setup>
-import StaffSelector from '@/components/user/staff-selector';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useUserInfo } from '@/stores/useUserInfo';
 
@@ -171,7 +171,7 @@ const { t } = useI18n();
 const userInfoStore = useUserInfo();
 const featureFlagStore = useFeatureFlag();
 
-const memberSelectorRef = useTemplateRef<{ tagInputRef?: { focusInputTrigger?: () => void } }>('memberSelectorRef');
+const memberSelectorRef = useTemplateRef<{ focus?: () => void }>('memberSelectorRef');
 const memberSelectorEditRef = useTemplateRef('memberSelectorEditRef');
 const isShowError = ref(false);
 const isEditable = ref(false);
@@ -210,7 +210,7 @@ const handleEdit = () => {
   document.body.click();
   isEditable.value = true;
   nextTick(() => {
-    memberSelectorRef.value?.tagInputRef?.focusInputTrigger?.();
+    memberSelectorRef.value?.focus?.();
   });
 };
 
@@ -234,7 +234,7 @@ const handleChange = () => {
   }
   isEditable.value = true;
   nextTick(() => {
-    memberSelectorRef.value?.tagInputRef?.focusInputTrigger?.();
+    memberSelectorRef.value?.focus?.();
   });
   emit('on-change', { [field]: displayValue.value });
 };

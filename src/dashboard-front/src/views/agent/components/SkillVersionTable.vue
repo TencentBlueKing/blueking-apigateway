@@ -43,6 +43,7 @@
 import type { ISkillVersion } from '@/types/skill';
 import { copy } from '@/utils/copy';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { compareSkillVersion } from '@/utils/skill';
 import { locale, t } from '@/locales';
 import AgTable, { type ITableColumn, type TableRowData } from '@/components/base/ag-table';
 
@@ -70,19 +71,7 @@ const featureFlagStore = useFeatureFlag();
 
 const currentVersion = computed(() => versions.find(item => item.is_current)?.version || '');
 
-const compareVersion = (left: string, right: string) => {
-  const prev = left.split('.').map(Number);
-  const next = right.split('.').map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    const diff = (prev[index] || 0) - (next[index] || 0);
-    if (diff) {
-      return diff;
-    }
-  }
-  return 0;
-};
-
-const isNewer = (row: ISkillVersion) => compareVersion(row.version, currentVersion.value) > 0;
+const isNewer = (row: ISkillVersion) => compareSkillVersion(row.version, currentVersion.value) > 0;
 
 const getRowClass = ({ row }: { row: TableRowData }) => ((row).is_current ? 'is-current-row' : '');
 

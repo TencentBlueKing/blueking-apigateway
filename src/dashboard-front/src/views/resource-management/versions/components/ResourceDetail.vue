@@ -178,10 +178,7 @@
                             <div class="ag-value tags">
                               <template v-if="resource.gateway_label_ids?.length">
                                 <BkTag
-                                  v-for="tag in labels?.filter((label) => {
-                                    if (resource.gateway_label_ids?.includes(label.id))
-                                      return true;
-                                  })"
+                                  v-for="tag in getResourceLabels(resource.gateway_label_ids)"
                                   :key="tag.id"
                                 >
                                   {{ tag.name }}
@@ -535,6 +532,14 @@ const rawResources = shallowRef<IVersionResourceItem[]>([]);
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
+
+// 按资源绑定的标签 ID 筛选对应标签对象
+const getResourceLabels = (labelIds?: number[]) => {
+  if (!labelIds?.length) {
+    return [];
+  }
+  return labels.value.filter(label => labelIds.includes(label.id));
+};
 
 const exceptionType = ref('empty');
 const exceptionDesc = ref(t('暂无数据'));

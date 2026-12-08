@@ -796,7 +796,7 @@
                                 {{ t('追加匹配的子路径') }}
                               </BkCheckbox>
                               <div class="text-12px! color-#979ba5!">
-                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在\{\}中") }}
+                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在{'{}'}中") }}
                               </div>
                               <div v-if="servicesCheckData?.length">
                                 <BkAlert

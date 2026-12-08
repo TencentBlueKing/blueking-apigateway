@@ -23,10 +23,10 @@ import { downloadFile } from '@/utils/download';
 
 import { showLoginModal } from '@blueking/login-modal';
 
+import { getHttpEnv } from '../lib/env-provider';
 import RequestError, { type IHttpErrorResponseBody } from '../lib/request-error';
 
 import { t } from '@/locales';
-import { useEnv } from '@/stores/useEnv';
 
 // 首次登录不弹小窗
 let hasLoggedIn = false;
@@ -47,10 +47,8 @@ const redirectLogin = (loginUrl: string) => {
   const { origin, pathname } = new URL(loginUrl, window.location.origin);
   const domain = `${origin}${pathname.replace(/\/?$/, '/')}`;
 
-  const envStore = useEnv();
-
   if (hasLoggedIn) {
-    const loginSuccessURL = `${envStore.env.BK_DASHBOARD_FE_URL || window.location.origin}/login-success.html`;
+    const loginSuccessURL = `${getHttpEnv().BK_DASHBOARD_FE_URL || window.location.origin}/login-success.html`;
     showLoginModal({
       loginUrl:
         `${domain}?is_from_logout=1&c_url=${decodeURIComponent(loginSuccessURL)}`,

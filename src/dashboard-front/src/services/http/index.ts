@@ -16,10 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { CancelTokenSource } from 'axios';
-
 import Request, { type IRequestConfig, type Method } from './lib/request';
 
+export { getCancelTokenSource, setCancelTokenSource } from './lib/cancel-token';
 export { withExtraQuery } from './lib/utils';
 
 export type IRequestPayload = IRequestConfig['payload'];
@@ -35,14 +34,6 @@ export interface IRequestResponsePaginationData<T> {
 }
 
 const methodList: Array<Method> = ['get', 'delete', 'post', 'put', 'download', 'patch'];
-
-let cancelTokenSource: CancelTokenSource;
-
-export const setCancelTokenSource = (source: CancelTokenSource) => {
-  cancelTokenSource = source;
-};
-
-export const getCancelTokenSource = () => cancelTokenSource;
 
 const handler = {} as {
   [n in Method]: <T = unknown>(url: string, params?: object, payload?: IRequestPayload) => Promise<T>;

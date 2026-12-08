@@ -58,12 +58,14 @@ vi.mock('js-cookie', () => ({
 vi.mock('@/services/http/middleware/response', () => ({ default: vi.fn() }));
 
 import { getCancelTokenSource } from '@/services/http';
+import { registerHttpEnvProvider } from '@/services/http/lib/env-provider';
 import Request from '@/services/http/lib/request';
 import { useEnv } from '@/stores/useEnv';
 
 describe('services/http/lib/request', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    registerHttpEnvProvider(() => useEnv().env);
     window.BK_DASHBOARD_URL = 'https://apigw.example.com/api';
     axiosMock.mockReset();
     cookieGetMock.mockReset();

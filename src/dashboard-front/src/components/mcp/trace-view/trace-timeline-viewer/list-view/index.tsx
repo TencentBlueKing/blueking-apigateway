@@ -30,16 +30,9 @@ import {
   isErrorSpan,
   spanContainsErredSpan,
 } from '@/components/mcp/trace-view/trace-timeline-viewer/utils';
-import { DEFAULT_HEIGHTS, generateRowStates } from '@/components/mcp/trace-view/trace-timeline-viewer/virtualized-trace-view';
+import { DEFAULT_HEIGHTS, type RowState, generateRowStates } from '@/components/mcp/trace-view/trace-timeline-viewer/row-states';
 import SpanBarRow from '@/components/mcp/trace-view/trace-timeline-viewer/span-bar-row';
 import Positions from '@/components/mcp/trace-view/trace-timeline-viewer/list-view/positions';
-
-type RowState = {
-  bgColorIndex?: number
-  isDetail: boolean
-  span: ISpan
-  spanIndex: number
-};
 
 type TWrapperProps = {
   onScroll?: () => void

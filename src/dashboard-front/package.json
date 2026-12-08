@@ -26,7 +26,8 @@
     "stylelint:ci": "stylelint \"src/**/*.{vue,scss,css}\" --max-warnings 0",
     "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "check:conventions": "node scripts/check-conventions.mjs"
+    "check:conventions": "node scripts/check-conventions.mjs",
+    "report:components": "node scripts/report-component-reuse.mjs"
   },
   "dependencies": {
     "@blueking/bk-user-display-name": "1.0.3-beta.7",
@@ -114,7 +115,7 @@
     "vue-tsc": "~3.2.9"
   },
   "simple-git-hooks": {
-    "pre-commit": "cd src/dashboard-front && npx lint-staged --relative --max-arg-length 4096 && npm run check:conventions && npm run type-check",
+    "pre-commit": "cd src/dashboard-front && npx lint-staged --relative --max-arg-length 4096 && npm run check:i18n && npm run check:conventions && npm run type-check",
     "commit-msg": "cd src/dashboard-front && npx commitlint --edit $1"
   },
   "lint-staged": {
@@ -129,9 +130,6 @@
     ],
     "*.{scss,css}": [
       "stylelint --max-warnings 0"
-    ],
-    "src/locales/{cn,en}.json": [
-      "node scripts/check-i18n.mjs"
     ]
   },
   "engines": {

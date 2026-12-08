@@ -16,15 +16,15 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-// @ts-ignore
-import { inject, provide } from 'vue';
+import { type InjectionKey, inject, provide } from 'vue';
 
 import type { IChildrenHiddenStore, IFocusMatchesStore, ISpanBarStore, IViewRangeStore } from '../typings';
 
-export const VIEW_RANGE = 'viewRange';
-export const SPAN_BAR_CURRENT = 'spanBarCurrent';
-export const FOCUS_MATCHES = 'focusMatches';
-export const CHILDREN_HIDDEN = 'childrenHidden';
+export const VIEW_RANGE: InjectionKey<IViewRangeStore> = Symbol('viewRange');
+export const SPAN_BAR_CURRENT: InjectionKey<ISpanBarStore> = Symbol('spanBarCurrent');
+export const FOCUS_MATCHES: InjectionKey<IFocusMatchesStore> = Symbol('focusMatches');
+export const CHILDREN_HIDDEN: InjectionKey<IChildrenHiddenStore> = Symbol('childrenHidden');
+export const IS_FULLSCREEN: InjectionKey<boolean> = Symbol('isFullscreen');
 
 export const useViewRangeProvide = (viewRange: IViewRangeStore) => {
   provide(VIEW_RANGE, viewRange);
@@ -39,7 +39,8 @@ export const useChildrenHiddenProvide = (childrenHidden: IChildrenHiddenStore) =
   provide(CHILDREN_HIDDEN, childrenHidden);
 };
 
-export const useViewRangeInject = () => inject<IViewRangeStore>(VIEW_RANGE);
-export const useSpanBarCurrentInject = () => inject<ISpanBarStore>(SPAN_BAR_CURRENT);
-export const useFocusMatchesInject = () => inject<IFocusMatchesStore>(FOCUS_MATCHES);
-export const useChildrenHiddenInject = () => inject<IChildrenHiddenStore>(CHILDREN_HIDDEN);
+export const useViewRangeInject = () => inject(VIEW_RANGE);
+export const useSpanBarCurrentInject = () => inject(SPAN_BAR_CURRENT);
+export const useFocusMatchesInject = () => inject(FOCUS_MATCHES);
+export const useChildrenHiddenInject = () => inject(CHILDREN_HIDDEN);
+export const useIsFullscreenInject = () => inject(IS_FULLSCREEN, false);

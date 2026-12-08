@@ -49,7 +49,7 @@ function collectMissingPermissionRoutes(
  * 运营者角色采用 fail-closed 策略，漏标 meta.permission 会导致页面静默 404，
  * 这里在应用启动时一次性全量提示，避免等到有人访问才发现
  */
-export function auditGatewayRoutePermissions(records: readonly RouteRecordRaw[]) {
+export function auditGatewayRoutePermissions(records: readonly RouteRecordRaw[]): string[] {
   const missing: string[] = [];
   collectMissingPermissionRoutes(records, undefined, missing);
 
@@ -60,4 +60,5 @@ export function auditGatewayRoutePermissions(records: readonly RouteRecordRaw[])
       + '请在对应 route 文件的 meta 中补充权限矩阵 key（GatewayPermissionKey）。',
     );
   }
+  return missing;
 }

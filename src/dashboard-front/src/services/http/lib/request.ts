@@ -20,13 +20,13 @@ import { has } from 'lodash-es';
 import axios, { type AxiosRequestConfig, type CancelTokenSource } from 'axios';
 import Cookie from 'js-cookie';
 
-import { setCancelTokenSource } from '../index';
 import requestMiddleware from '../middleware/request';
 import responseMiddleware from '../middleware/response';
 
 import Cache, { type CacheExpire, type CacheValue } from './cache';
+import { setCancelTokenSource } from './cancel-token';
+import { getHttpEnv } from './env-provider';
 import { paramsSerializer } from './utils';
-import { useEnv } from '@/stores/useEnv';
 
 const cacheHandler = new Cache();
 
@@ -98,8 +98,7 @@ export default class Request {
   }
 
   get axiosConfig() {
-    const envStore = useEnv();
-    const CSRF_TOKEN_KEY = envStore.env?.BK_DASHBOARD_CSRF_COOKIE_NAME || 'bk_apigw_dashboard_csrftoken';
+    const CSRF_TOKEN_KEY = getHttpEnv().BK_DASHBOARD_CSRF_COOKIE_NAME || 'bk_apigw_dashboard_csrftoken';
     const CSRFToken = Cookie.get(CSRF_TOKEN_KEY);
 
     if (!CSRFToken) {

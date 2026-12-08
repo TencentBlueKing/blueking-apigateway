@@ -34,7 +34,6 @@ const {
 vi.mock('bkui-vue', () => ({ Message: bkMessageMock }));
 vi.mock('@blueking/login-modal', () => ({ showLoginModal: showLoginModalMock }));
 vi.mock('@/locales', () => ({ t: (key: string) => key }));
-vi.mock('@/stores/useEnv', () => ({ useEnv: () => ({ env: envState }) }));
 vi.mock('@/utils/download', () => ({
   downloadFile: downloadFileMock,
 }));
@@ -59,10 +58,13 @@ const setupInterceptors = async () => {
   const [
     { default: registerResponseMiddleware },
     { default: RequestError },
+    { registerHttpEnvProvider },
   ] = await Promise.all([
     import('@/services/http/middleware/response'),
     import('@/services/http/lib/request-error'),
+    import('@/services/http/lib/env-provider'),
   ]);
+  registerHttpEnvProvider(() => envState);
   registerResponseMiddleware(fakeManager as unknown as Parameters<typeof registerResponseMiddleware>[0]);
 
   const runFulfilled = async (response: unknown) => {
