@@ -55,4 +55,11 @@ export const getAccessLogTimechart = (
  * @param extraStr 额外检索串（include/exclude）
  */
 export const exportAccessLogs = (gatewayId: number, data: IGatewaysLogsExportListQuery, extraStr?: string) =>
-  http.get<void>(withExtraQuery(`${path}/${gatewayId}/logs/export/`, extraStr), data, { responseType: 'blob' });
+  http.get<void>(
+    withExtraQuery(`${path}/${gatewayId}/logs/export/`, extraStr),
+    data,
+    {
+      responseType: 'blob',
+      catchError: true,
+    },
+  );

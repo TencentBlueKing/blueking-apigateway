@@ -155,6 +155,48 @@ describe('services/http/middleware/response', () => {
     expect(downloadFileMock).toHaveBeenCalledWith(streamRes);
   });
 
+  it('成功响应的 body 为空（null / 空串）时原样返回，不抛 TypeError', async () => {
+    const { runFulfilled } = await setupInterceptors();
+
+    await expect(runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: null,
+    })).resolves.toBeNull();
+
+    await expect(runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: '',
+    })).resolves.toBe('');
+  });
+
+  it('blob 请求遇到错误响应时，开启 catchError 则静默 reject 原始错误体交给调用方解析', async () => {
+    const { runRejected } = await setupInterceptors();
+
+    // HTTP/2 下没有 statusText，错误体是 Blob 包着的 JSON，全局层无法直接取到可读文案
+    const errorBody = {
+      error: {
+        code: 'INVALID_ARGUMENT',
+        message: 'time is invalid',
+      },
+    };
+    const errorBlob = new Blob([JSON.stringify(errorBody)]);
+    const blobError = {
+      response: {
+        status: 400,
+        statusText: '',
+        config: { payload: { catchError: true } },
+        data: errorBlob,
+      },
+    };
+
+    await expect(runRejected(blobError)).rejects.toBe(errorBlob);
+    expect(bkMessageMock).not.toHaveBeenCalled();
+  });
+
   it('取消请求穿透两层拦截器返回 CANCEL RequestError 且不弹任何全局提示', async () => {
     const { RequestError, runRejected } = await setupInterceptors();
 

@@ -384,6 +384,7 @@ import {
 } from 'lodash-es';
 
 import { copy } from '@/utils/copy';
+import { getRequestErrorMessage } from '@/utils/error';
 import { buildToolboxLink } from '@/utils/toolbox-link';
 import { getChartIntervalOption } from '@/utils/chart';
 import {
@@ -1133,9 +1134,8 @@ const handleDownload = async (event: Event) => {
     });
   }
   catch (err) {
-    const error = err as Error;
     Message({
-      message: error.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败，请稍后重试或缩小时间范围后重试')),
       theme: 'error',
     });
   }
