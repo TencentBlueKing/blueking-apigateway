@@ -182,10 +182,13 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   create('docs');
   stage('docs', 'prod');
   sync('docs', 'artifact', [['echo'], ['hidden', false], ['removed'], ['snapshot_only']]);
-  add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation', v => {
+  add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation, ignoring ConfigMap hidden directories', v => {
     const marker = 'Bruno documentation ' + g(v, 'docs');
     return { path: gateway(v, 'docs'), status: 201,
-      ...upload(v, { 'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker }) };
+      ...upload(v, {
+        'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker,
+        'zh/..2026_12_08_08_08_00.123/echo.md': '# Echo\n\n' + marker,
+      }) };
   });
   version('docs', '1.0.0');
   publish('docs', '1.0.0', ['prod']);
