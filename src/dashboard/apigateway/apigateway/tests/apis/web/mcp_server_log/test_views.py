@@ -21,7 +21,7 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django_dynamic_fixture import G
 
-from apigateway.account.middlewares import SelfAppCodeAppSecretLoginMiddleware
+from apigateway.account.middlewares import ApiGatewayJWTUserMiddleware
 from apigateway.biz.gateway import replace_gateway_administrators
 from apigateway.core.models import Gateway
 
@@ -179,7 +179,7 @@ def test_gateway_chain_keeps_both_related_gateway_logs(request_view, fake_gatewa
 )
 @pytest.mark.parametrize(
     ("user", "status_code"),
-    [(AnonymousUser(), 401), (SelfAppCodeAppSecretLoginMiddleware.User("", True, True), 403)],
+    [(AnonymousUser(), 401), (ApiGatewayJWTUserMiddleware.User("", True, True), 403)],
 )
 def test_toolbox_requires_dashboard_login(request_view, view_name, user, status_code):
     response = request_view("GET", view_name, path_params={"request_id": "entry-gateway-id"}, user=user)
