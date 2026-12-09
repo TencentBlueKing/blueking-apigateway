@@ -2,11 +2,9 @@
 
 把经蓝鲸 API 网关调用接口的工作流做成「网关 Skill」，常见的是对话里刚跑通的一串调用。一个网关 Skill 只调用一个网关、一个环境；流程跨网关时，按网关拆成多个 Skill。
 
-产物是只含 `<name>/declaration.yaml` 的 ZIP 包，由该网关的管理员在「我的网关」→「MCP」→「Skill」上传。网关按当前发布的资源校验声明、渲染出 `SKILL.md`，发布到 Skill 市场。
+最终交给网关管理员上传的 ZIP 包里只放 `<name>/declaration.yaml`（在「我的网关」→「MCP」→「Skill」上传）。网关只认这份声明，校验通过后自动生成 `SKILL.md` 并发布到 Skill 市场，放其他文件会被忽略。第 4 步自查和第 5 步轻校验用来提前排错，最终以上传预检为准。
 
-你负责第 4 步对照资源定义自查、第 5 步调用轻校验接口检查写法；完整校验在上传预检，以它为准。
-
-下文的 `<skill-dir>` 指本文件所在目录。按第 1 步到第 7 步顺序做，不要跳步。
+文中的 `<skill-dir>` 指本文件所在目录，`<name>`、`<version>` 分别是 `declaration.yaml` 里的 Skill 名称（同网关内唯一，格式见模板注释）和版本号。按第 1 步到第 7 步顺序做，不要跳步。
 
 ## 工作目录
 
@@ -14,35 +12,24 @@
 
 ```text
 build-apigw-skill/
-├── g_<网关名>_<name>-<version>-with-declaration.zip   # 第 6 步打包
-└── <name>/declaration.yaml                          # 第 3 步写；<name> 等于声明的 name
+├── g_<网关名>_<name>-<version>-with-declaration.zip
+└── <name>/declaration.yaml
 ```
 
 存下来对照的资源定义、导出文件放在其他子目录，不要放进 `<name>/`。
 
 ## 选择工具
 
-bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步轻校验。开始前按下面的顺序确认，后面各步都按这个顺序选，不要让用户自己选：
+第 2 步读资源定义和第 5 步轻校验按下面顺序自动选工具，不要让用户自己选：
 
-1. **bk-cli**：`bk-cli auth status` 能执行、且输出的 `data.has_credentials` 为 `true` 就用它（没有凭据时 `ok` 也是 `true`）。
-2. **蓝鲸网关-Context MCP**：工具列表里有 `list_gateways`、`list_gateway_resources`、`retrieve_gateway_api_details`（名字可能带前缀）就用它。没有时把下面的配置给用户，请他加到 Agent 的 MCP 配置里，已有 `mcpServers` 时只加这一项；Agent 能改自己的配置时，征得用户同意后直接加上。
-
-   ```json
-   {
-       "mcpServers": {
-           "bk-apigateway-prod-context": {
-               "transportType": "streamable-http",
-               "url": "<地址>"
-           }
-       }
-   }
-   ```
-
-   - `<地址>`：取 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板，网关名填 `bk-apigateway`、环境填 `prod`、路径填 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，地址是 `https://bk-apigateway.example.com/prod/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`。模板处没有具体地址（如只写着「网关访问地址」）时，请用户在「MCP 市场」打开「蓝鲸网关-Context」复制配置。
-   - 上面是 CodeBuddy 的写法；Cursor 只写 `url`，Claude Code 和 VS Code 用 `"type": "http"`（VS Code 的顶层键是 `servers`）。不用填应用凭据，首次调用按提示授权。多租户部署另加 `headers`：`X-Bk-Tenant-Id` 填租户 ID（问用户），`X-Bkapi-Allowed-Headers` 填 `X-Bk-Tenant-Id`。加完可能要重新加载 Agent 才能看到工具。
+1. **bk-cli**：本机有 `bk-cli` 就用它；未初始化或未登录时，按 `bk-cli --help` 引导用户在本地终端登录（不要向用户要凭据），暂不登录则看第 2 项。
+2. **蓝鲸网关-Context MCP（`bk-apigateway-prod-context`）**：已连上且工具可用就直接用。没连上时，按当前 Agent 的 MCP 配置格式帮用户配好（能改配置就征得同意直接加上，不能改就把配置给用户粘贴；配好后可能需要重载 Agent）：
+   - 名称：`bk-apigateway-prod-context`，协议：Streamable HTTP。
+   - 地址：用 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」里的地址模板拼出（网关 `bk-apigateway`、环境 `prod`、路径 `/api/v2/mcp-servers/bk-apigateway-prod-context/mcp/`）；模板没有具体域名时，请用户去「MCP 市场」打开「蓝鲸网关-Context」复制配置。
+   - 认证：不用填凭据，首次调用按提示授权；多租户部署另加请求头 `X-Bk-Tenant-Id`（问用户）和 `X-Bkapi-Allowed-Headers: X-Bk-Tenant-Id`。
 3. **都没有**：第 2 步改用资源版本导出文件，第 5 步跳过。
 
-某一步当前工具失败（如 403、404，或这个工具做不了这一步）时换下一个；都不行时按第 3 条。bk-cli 没装或没登录时可以提醒用户，但不要因此停下。
+某一步失败（如 403、404 或缺对应工具）就换下一个，都不行按第 3 条。
 
 ## 第 1 步：还原调用
 
@@ -58,12 +45,13 @@ bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步
 
 - **HTTP 请求**（curl、代码里的 URL）：按 `<skill-dir>/references/how-to-call-apis.md`「不使用 bk-cli」一节的地址模板拆。如模板是 `https://{gateway_name}.example.com/<stage><path>` 时，`https://bk-sops.example.com/prod/get_task_list/2/` 是网关 `bk-sops`、环境 `prod`、路径 `/get_task_list/2/`。对不上模板时问用户。
 - **`bk-cli api <网关> <方法> '<路径>'`**：直接取自命令；环境取 `--stage`，没写是 `prod`。
-- **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：同样的参数加 `--dry-run` 再跑一次，只预览、不发请求；按 HTTP 请求拆输出里的 `request.method`、`request.url`，模板改用 `bk-cli context status` 输出的 `data.bk_api_url_tmpl`。
+- **`bk-cli <系统> <命令>`**（如 `bk-cli devops ...`）：同样的参数加 `--dry-run` 再跑一次，只预览、不发请求。输出里的 `request.method` 是方法；`request.url` 由 `bk-cli context status` 输出的 `data.bk_api_url_tmpl`（如 `https://bkapi.example.com/api/{gateway_name}/`）填上网关名，再接 `/<环境><路径>` 拼成，按它拆出网关、环境和路径；查询参数和请求体在 `request.params`、`request.body` 里。
+
 对话里没有调用（用户直接描述场景），或调用的是网关 MCP Server 的工具时，到第 2 步按关键词搜索。推不出、或跨了多个网关或环境时再问用户。
 
 ## 第 2 步：读取资源定义，拟定方案
 
-声明里不写接口的方法、路径、参数和响应，这些都来自资源定义，即目标环境当前发布版本的 OpenAPI schema；schema 缺的部分才在声明里补写。
+声明里不写资源的方法、路径、参数和响应，这些都来自资源定义，即目标环境当前发布版本的 OpenAPI schema；schema 缺的部分才在声明里补写。
 
 ### 找到资源
 
@@ -79,9 +67,8 @@ bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步
 # 找网关
 bk-cli apigateway list_gateways --keyword <关键词>
 
-# 列出网关的公开资源，用方法和路径匹配资源名
-bk-cli apigateway list_gateway_apis --gateway_name <网关名> --keyword <关键词> \
-  --fields name,method,path,description
+# 列出网关的公开资源，用方法和路径匹配资源名；不带 --fields 时只返回 id 和 name
+bk-cli apigateway list_gateway_apis --gateway_name <网关名> --keyword <关键词> --fields name,method,path,description
 
 # 读资源详情：该环境当前发布的版本，含 OpenAPI schema；环境用 --stage_name，不是 --stage
 bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_name <资源名> --stage_name <环境名>
@@ -93,9 +80,9 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 - `list_gateway_resources`：`path_param` 传 `gateway_name`，`query_param` 传 `keyword` 和 `fields: "name,method,path,description"`。
 - `retrieve_gateway_api_details`：`path_param` 传 `gateway_name`、`resource_name`，`query_param` 传 `stage_name`。
 
-**导出文件（含未公开资源）**：请用户在网关的「资源版本」页，导出目标环境当前发布的版本（YAML 或 JSON），资源在 `paths` 里按方法和路径找。不要用别的环境或旧版本的导出文件。
+用上面两种工具查不到或返回「资源【x】不存在」时，接口分不出是名字/环境写错、未发布还是资源未公开，请用户确认：写错就改了重读，未发布请管理员发布，未公开则改用下面的导出文件。
 
-读详情返回「资源【x】不存在」时，可能是名字或环境写错、资源没发布到这个环境，或资源没公开，从返回里分不出来，请用户确认：写错就改了重读；没发布就请网关管理员发布；没公开就改用导出文件。
+**导出文件（无工具或资源未公开时用）**：请用户在网关「资源版本」页导出目标环境当前发布的版本（YAML 或 JSON），在 `paths` 里按方法和路径找，不要用其他环境或旧版本。
 
 ### 检查资源
 
@@ -113,7 +100,7 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 
 按调用和资源定义自己拟出下面这些，一次列给用户确认，确认前不要写声明：
 
-- 接口和调用顺序，前一次的结果怎么传给后一次；
+- 要调用的资源和顺序，前一次的结果怎么传给后一次；
 - 输入：刚才用户给的值做输入，标出必填和默认值；每次都一样的值做固定值；
 - 输出：最终回复里要有什么，至少一项；
 - 只读还是写操作；
@@ -129,7 +116,7 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 
 ### orchestration
 
-结构参照 GitHub Actions 复合 Action，每步调用一个接口：
+结构参照 GitHub Actions 复合 Action，每步调用一个资源：
 
 - `description`：步骤之间的关系。哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行。
 - `inputs`：每项必填 `type`、`required`、`example`，可选 `default`、`description`。`description` 只写编排提示（取值策略、怎么从用户原话里拟定），参数本身的说明渲染时取自资源定义。
@@ -181,9 +168,9 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 - `${{ steps.<之前步骤的 id>.outputs.<响应字段路径> }}`：之前某一步响应体里的字段，路径相对网关响应体，如 `data.job_instance_id`。
 - 其他值都按固定值原样传，如 `return_ip_result: true`。
 - `${{ }}` 必须占满整个值，不能和别的文字拼接，也不能写在对象或数组里。
-- 路径里 `[n]` 取第 n 个元素，`[]` 取每个元素的该字段。
+- 字段路径里 `[0]`、`[1]` 等取对应下标的元素（从 0 开始），`[]` 取数组每个元素的该字段。
 
-逐个调用：非数组参数取自带 `[]` 的引用时，这一步对数组的每个元素各调用一次（渲染为 `x-each: true`）。数组参数绑定 `[]` 引用时，收集成一个数组传一次。
+逐个调用：非数组参数取自带 `[]` 的引用时，这一步对数组的每个元素各调用一次，渲染后是 `x-each: true`。数组参数绑定 `[]` 引用时，收集成一个数组传一次。
 
 ### 类型
 
@@ -250,7 +237,7 @@ orchestration:
       - 两个接口都只读，不需要向用户确认。两步的 project_id 必须与输入一致。
     errors: |-
       - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
-      - 外壳 `status` 为 403 且 `headers` 里的 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
     example: |-
       用户：项目 3 的任务跑完了没？
 
@@ -285,7 +272,7 @@ python -c "import json,sys; print(json.dumps({'declaration': open(sys.argv[1], e
   | bk-cli api bk-apigateway POST '/api/v2/open/skills/declaration/check/' --body -
 ```
 
-没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。输出里的 `status` 是 HTTP 状态码，`data` 是接口的响应体。
+没有 Python 时，用 `jq -Rs '{declaration: .}' < <name>/declaration.yaml` 生成请求体。输出里的 `status` 是 HTTP 状态码，`data` 是接口的响应体。bk-cli 退出码不是 0 时请求没有发出去，看 stderr 里的 `error.message`（如没有凭据），按「选择工具」换下一种。
 
 **Context MCP**：调用 `check_skill_declaration`，`body_param` 传 `{"declaration": "<declaration.yaml 的全文>"}`，全文原样传，不要改写。返回里的 `status_code` 是 HTTP 状态码，`response_body` 是接口的响应体；状态码不是 2xx 时工具调用报错，报错文本里同样有这两个字段。
 

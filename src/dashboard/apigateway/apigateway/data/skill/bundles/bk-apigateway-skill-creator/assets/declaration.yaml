@@ -25,7 +25,7 @@ orchestration:
     <输入名>:
       type: <string>
       required: true
-      # 可选：只写资源定义里没有的编排提示
+      # 可选：编排提示（取值策略、怎么从用户原话里拟定），不复述资源定义里的参数说明
       description: <取值提示>
       example: <示例>
       # 可选，选填输入的默认值
@@ -42,7 +42,7 @@ orchestration:
     # 可选，中文短名
     name: <步骤名>
     uses: <网关名>/<资源名>@<环境>
-    # 执行条件、转换、故意不传的参数；轮询写间隔、最多次数和结束条件；逐个调用写取哪些元素
+    # 执行条件、转换、故意不传的参数；轮询写间隔、最多次数、结束条件和立即停止的条件；逐个调用写取哪些元素
     description: <步骤说明>
     # 必填参数和 path 参数都要写；值是 ${{ inputs.* }}、${{ steps.*.outputs.* }}，或原样传的固定值；
     # 请求体是 JSON 数组等非对象时用 $body 绑定整个请求体
@@ -60,7 +60,7 @@ orchestration:
   #           application/json:
   #             schema: {type: object, properties: {data: {type: object}}}
   guide:
-    # 不适用场景，以及应改用什么
+    # 不适用场景，以及应该改用什么
     not_for: |-
       - <不适用场景>
     # 不可重试的调用及原因、参数一致性、输出裁剪
