@@ -24,8 +24,9 @@
  * 保证与组件展示的语义一致。
  */
 
+import dayjs from 'dayjs';
 import { DateRange, type DateValue } from '@blueking/date-picker';
-import { type TimeRangeSeconds, toTimeRangeSeconds } from '@/utils/time-range';
+import { type TimeRangeSeconds, floorToUtcDay, toTimeRangeSeconds } from '@/utils/time-range';
 
 /**
  * 按当前时间将日期组件的选择值解析为秒级区间
@@ -44,4 +45,21 @@ export const resolveDatePickerRange = (value: DateValue | undefined | null): Tim
     // 无法识别的表达式会在组件内部抛错
     return null;
   }
+};
+
+/**
+ * 对齐到统计报表的 UTC 自然日桶：
+ * - 起点向下取整到 UTC 0 点，使“近 N 天”包含完整的日桶；
+ * - 起点不得早于服务器时间（当前时间 - 6 个月 + 1 小时余量）；
+ * @returns 对齐后为空区间时返回 null
+ */
+export const alignReportRangeToDailyBuckets = (
+  range: TimeRangeSeconds,
+  now: dayjs.Dayjs = dayjs(),
+): TimeRangeSeconds | null => {
+  const earliestStart = now.subtract(6, 'month')
+    .add(1, 'hour')
+    .unix();
+  const start = Math.max(floorToUtcDay(range[0]), earliestStart);
+  return start <= range[1] ? [start, range[1]] : null;
 };

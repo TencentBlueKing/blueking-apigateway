@@ -28,7 +28,7 @@
       :disabled="!isSdkGenerated(lang)"
       :style="{
         width: `${width}px`,
-        'margin-bottom': `${marginBottom}px`,
+        marginBottom: `${marginBottom}px`,
       }"
       @click="() => handleSelect(lang)"
     >

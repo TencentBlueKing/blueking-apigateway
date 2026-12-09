@@ -65,10 +65,9 @@
           v-else
           :label="t('申请人')"
         >
-          <BkUserSelector
-            v-model="filterData.applied_by"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="userStore.info.tenant_id || 'default'"
+          <UserSelector
+            v-model="appliedByUsers"
+            :multiple="false"
             :placeholder="t('请输入用户')"
           />
         </BkFormItem>
@@ -143,7 +142,6 @@ import { getResourceList } from '@/services/source/gateway/resource';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { usePermission } from '@/stores/usePermission';
-import { useUserInfo } from '@/stores/useUserInfo';
 import type { IResource } from '@/types/permission';
 import type { IApplyStatus, IFomDataQuery } from '@/types/personal-workbench.ts';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -158,7 +156,7 @@ import type {
 import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_STATUS_MAP } from '@/enums';
-import BkUserSelector from '@blueking/bk-user-selector';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 import BatchApproval from '@/views/permission/apply/components/BatchApproval.vue';
 import CustomHeader from '@/views/permission/apply/components/CustomHeader.vue';
 import ApprovalDialog from '@/views/permission/apply/components/ApprovalDialog.vue';
@@ -185,7 +183,6 @@ interface IProps { gatewayId?: number }
 const { gatewayId = 0 } = defineProps<IProps>();
 
 const envStore = useEnv();
-const userStore = useUserInfo();
 const permissionStore = usePermission();
 const featureFlagStore = useFeatureFlag();
 const { t } = useI18n();
@@ -265,6 +262,13 @@ let applyActionDialogConf = reactive({
 });
 
 const apigwId = computed(() => gatewayId);
+// 将单选用户名字符串桥接为 UserSelector 的 string[]
+const appliedByUsers = computed<string[]>({
+  get: () => (filterData.value.applied_by ? [filterData.value.applied_by] : []),
+  set: (users) => {
+    filterData.value.applied_by = users[0] ?? '';
+  },
+});
 // 批量审批dialog的title
 const batchApplyDialogConfTitle = computed(() => {
   return t(

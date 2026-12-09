@@ -341,6 +341,7 @@ const renderCategoryTpl = (
   return renderH('div', { class: 'bk-selector-node' }, [
     renderH('span', {
       class: 'text',
+      // eslint-disable-next-line no-restricted-syntax -- BkTagInput highlightKeyword 返回高亮标签，原始文本已先经 escape 转义
       innerHTML,
     }),
   ]);
@@ -352,19 +353,12 @@ const renderCategoryTpl = (
 const renderCategoryTagTpl = (
   node: IMCPServerCategory,
   renderH: typeof h,
-): VNode => {
-  // 转义所有用户输入内容，避免恶意代码执行
-  const escapedName = escape(node.name);
-  const escapedDisplayName = escape(node.display_name);
-  const innerHTML = `<span>${escapedName}</span> (${escapedDisplayName})`;
-
-  return renderH('div', { class: 'tag' }, [
-    renderH('span', {
-      class: 'text',
-      innerHTML,
-    }),
-  ]);
-};
+): VNode => renderH('div', { class: 'tag' }, [
+  renderH('span', { class: 'text' }, [
+    renderH('span', node.name),
+    ` (${node.display_name})`,
+  ]),
+]);
 
 const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) =>
   list.filter((cg: IMCPServerCategory) => {

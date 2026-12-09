@@ -162,7 +162,6 @@
 </template>
 
 <script lang="ts" setup>
-import dayjs from 'dayjs';
 import { Message } from 'bkui-vue';
 import { useGateway } from '@/stores/useGateway';
 import { REPORT_COMMON_DATE_OPTIONS } from './constants';
@@ -185,10 +184,9 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';
 import {
   type TimeRangeSeconds,
-  floorToUtcDay,
   getRecentRange,
 } from '@/utils/time-range';
-import { resolveDatePickerRange } from '../utils/date-picker-range';
+import { alignReportRangeToDailyBuckets, resolveDatePickerRange } from '../utils/date-picker-range';
 
 type SummaryMetrics = Parameters<typeof getMetricsSummary>[1]['metrics'];
 type TimeDimension = Parameters<typeof getMetricsSummary>[1]['time_dimension'];
@@ -413,26 +411,12 @@ const setSearchTimeRange = () => {
 };
 
 /**
- * 对齐到报表的日桶。后端按 UTC 自然日统计，按桶起点过滤，且起点不得早于服务器时间的半年前：
- * - 起点向下取整到 UTC 0 点，使“近 N 天”包含完整的日桶
- * - 起点再与“当前时间 - 6 个月 + 1 小时”取较晚者，为客户端时钟偏差留出余量
- * @returns 对齐后为空区间时返回 null
- */
-const alignToDailyBuckets = (range: TimeRangeSeconds): TimeRangeSeconds | null => {
-  const earliestStart = dayjs().subtract(6, 'month')
-    .add(1, 'hour')
-    .unix();
-  const start = Math.max(floorToUtcDay(range[0]), earliestStart);
-  return start <= range[1] ? [start, range[1]] : null;
-};
-
-/**
  * 按当前时间解析所选范围并更新时间快照；选择无效时提示并保留原快照
  * @returns 快照是否有效
  */
 const updateTimeRange = (value: DateValue | undefined = dateTime.value) => {
   const resolved = resolveDatePickerRange(value);
-  const range = resolved ? alignToDailyBuckets(resolved) : null;
+  const range = resolved ? alignReportRangeToDailyBuckets(resolved) : null;
   if (!range) {
     Message({
       theme: 'error',

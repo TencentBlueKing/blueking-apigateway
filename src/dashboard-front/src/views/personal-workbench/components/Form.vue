@@ -70,18 +70,10 @@
           :required="false"
           class="form-item"
         >
-          <BkUserSelector
-            v-if="envStore.useBkUserWeb"
-            v-model="formData.applied_by"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="getTenantId"
+          <UserSelector
+            v-model="appliedByUsers"
+            :class="[{ 'is-exist-member': appliedByUsers.length > 0 }]"
             :multiple="false"
-            :placeholder="t('请输入用户')"
-          />
-          <StaffSelector
-            v-else
-            v-model="formData.applied_by"
-            :class="[{ 'is-exist-member': formData.applied_by?.length > 0 }]"
             :copyable="false"
             :placeholder="t('请输入用户')"
             has-delete-icon
@@ -94,16 +86,12 @@
 
 <script setup lang="tsx">
 import { DatePicker } from 'bkui-vue';
-import { cloneDeep } from 'lodash-es';
 import type { FilterValue } from '@/components/base/ag-table';
 import { t } from '@/locales';
-import { useEnv } from '@/stores/useEnv';
-import { useUserInfo } from '@/stores/useUserInfo';
 import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import type { IPersonalWorkbenchFilter, IPersonalWorkbenchUIState } from '@/types/personal-workbench.ts';
-import BkUserSelector from '@blueking/bk-user-selector';
-import StaffSelector from '@/components/user/staff-selector';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 
 interface IProps {
   isShowSelection?: boolean
@@ -117,8 +105,8 @@ interface IEmits {
 
 const formData = defineModel<FilterValue | IPersonalWorkbenchFilter>('formData', {
   type: Object,
-  // 对象默认值需用工厂函数，避免各实例共享并修改同一个常量；求值推迟到 setup 时，此时 env-vars 已就绪
-  default: () => cloneDeep(getDefaultFormData()),
+  // 对象默认值需用工厂函数，每次返回全新默认筛选对象，避免各实例共享同一引用
+  default: () => getDefaultFormData(),
 });
 
 const {
@@ -129,8 +117,6 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const envStore = useEnv();
-const userStore = useUserInfo();
 const {
   dateValue,
   shortcutsRange,
@@ -146,7 +132,17 @@ const {
 
 const dateKey = ref('dateKey');
 
-const getTenantId = computed(() => (userStore?.info?.tenant_id || 'default') as string);
+// 统一将 applied_by 桥接为 UserSelector 所需的 string[]
+const appliedByUsers = computed<string[]>({
+  get: () => {
+    const raw = formData.value.applied_by;
+    if (Array.isArray(raw)) return raw as string[];
+    return typeof raw === 'string' && raw ? [raw] : [];
+  },
+  set: (users) => {
+    formData.value.applied_by = users;
+  },
+});
 
 /**
  * 设置日期选择：计算本次查询的秒级区间并写入查询参数

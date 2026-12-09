@@ -67,7 +67,7 @@
             id="result-list"
             ref="searchListContainer"
             class="bk-dropdown-list"
-            :style="{ 'max-height': `${contentMaxHeight}px` }"
+            :style="{ maxHeight: `${contentMaxHeight}px` }"
           >
             <template v-if="resultList.length">
               <li

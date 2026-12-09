@@ -1,0 +1,132 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+ * Copyright (C) 2026 Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+// @vitest-environment node
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+let eslint: ESLint;
+
+async function lintSnippet(code: string, relFilePath: string) {
+  const [result] = await eslint.lintText(code, {
+    filePath: path.join(ROOT_DIR, relFilePath),
+  });
+  return result.messages;
+}
+
+describe('eslint.config.ts 关键边界门禁回归', () => {
+  // ESLint 首次 lintText 需通过 jiti 编译加载 eslint.config.ts，全量并行测试时可能超过单用例 5s 默认超时；
+  // 在 beforeAll 中预热一次配置加载，确保所有用例在数十毫秒内稳定完成。
+  beforeAll(async () => {
+    eslint = new ESLint({
+      cwd: ROOT_DIR,
+    });
+    await eslint.lintText('export const warmup = 1;\n', {
+      filePath: path.join(ROOT_DIR, 'src/views/demo/warmup.ts'),
+    });
+  }, 30_000);
+
+  describe('重型编辑器静态与动态导入限制（monaco-editor / mavon-editor）', () => {
+    it('业务层拦截静态与动态导入，但放行纯类型导入', async () => {
+      const staticErrors = await lintSnippet(
+        'import * as monaco from \'monaco-editor\';\nexport const m = monaco;\n',
+        'src/views/demo/static-monaco.ts',
+      );
+      expect(staticErrors.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('monaco-editor'))).toBe(true);
+
+      const dynamicMonacoErrors = await lintSnippet(
+        'export const load = () => import(\'monaco-editor/esm/vs/editor/edcore.main\');\n',
+        'src/views/demo/dynamic-monaco.ts',
+      );
+      expect(dynamicMonacoErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
+
+      const dynamicMavonErrors = await lintSnippet(
+        'export const load = () => import(`mavon-editor`);\n',
+        'src/views/demo/dynamic-mavon.ts',
+      );
+      expect(dynamicMavonErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('mavon-editor'))).toBe(true);
+
+      const typeOnlyErrors = await lintSnippet(
+        'import type { editor } from \'monaco-editor\';\nexport type IEditor = editor.IStandaloneCodeEditor;\n',
+        'src/views/demo/type-only-monaco.ts',
+      );
+      expect(typeOnlyErrors.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
+    });
+
+    it('放行对应基础编辑器目录内部静态/动态导入，并仍拦截跨编辑器导入', async () => {
+      const codeEditorValid = await lintSnippet(
+        'export const load = () => import(\'monaco-editor/esm/vs/editor/edcore.main\');\n',
+        'src/components/base/ag-code-editor/loader.ts',
+      );
+      expect(codeEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
+
+      const codeEditorCross = await lintSnippet(
+        'export const load = () => import(\'mavon-editor\');\n',
+        'src/components/base/ag-code-editor/loader.ts',
+      );
+      expect(codeEditorCross.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('mavon-editor'))).toBe(true);
+
+      const markdownEditorValid = await lintSnippet(
+        'export const load = () => import(\'mavon-editor\');\n',
+        'src/components/base/ag-markdown-editor/loader.ts',
+      );
+      expect(markdownEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
+
+      const markdownEditorCross = await lintSnippet(
+        'export const load = () => import(\'monaco-editor\');\n',
+        'src/components/base/ag-markdown-editor/loader.ts',
+      );
+      expect(markdownEditorCross.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
+    });
+  });
+
+  describe('src/utils 纯工具隔离与人员选择器边界', () => {
+    it('src/utils/ 拦截 Vue 运行时响应式 API，放行 import type', async () => {
+      const invalid = await lintSnippet(
+        'import { ref } from \'vue\';\nexport const count = ref(0);\n',
+        'src/utils/bad-state.ts',
+      );
+      expect(invalid.some(msg => msg.ruleId === 'no-restricted-imports')).toBe(true);
+      expect(invalid.some(msg => msg.ruleId === 'no-restricted-syntax')).toBe(true);
+
+      const valid = await lintSnippet(
+        'import type { Ref } from \'vue\';\nexport const read = (r: Ref<number>) => r.value;\n',
+        'src/utils/good-type.ts',
+      );
+      expect(valid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
+    });
+
+    it('业务层拦截内部 staff-selector，但允许按需直引官方 @blueking/bk-user-selector', async () => {
+      const staffErr = await lintSnippet(
+        'import StaffSelector from \'@/components/user/staff-selector/Index.vue\';\nexport const S = StaffSelector;\n',
+        'src/views/demo/use-staff.ts',
+      );
+      expect(staffErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('staff-selector'))).toBe(true);
+
+      const officialOk = await lintSnippet(
+        'import BkUserSelector from \'@blueking/bk-user-selector\';\nexport const S = BkUserSelector;\n',
+        'src/views/demo/use-official-selector.ts',
+      );
+      expect(officialOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
+    });
+  });
+});

@@ -7,7 +7,8 @@
     "cypress.config.*",
     "nightwatch.conf.*",
     "playwright.config.*",
-    "eslint.config.*"
+    "eslint.config.*",
+    "scripts/__tests__/**/*"
   ],
   "compilerOptions": {
     "noEmit": true,

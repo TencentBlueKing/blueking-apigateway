@@ -71,10 +71,7 @@
                 <div class="ag-value tags">
                   <template v-if="currentSource.gateway_label_ids?.length">
                     <BkTag
-                      v-for="tag in labels?.filter((label: IGatewayLabelItem) => {
-                        if (currentSource.gateway_label_ids?.includes(label.id))
-                          return true;
-                      })"
+                      v-for="tag in matchedLabels"
                       :key="tag.id"
                     >
                       {{ tag.name }}
@@ -414,6 +411,15 @@ const currentSource = ref<IParsedResourceDetail>({});
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
+
+// 当前资源已绑定的标签列表
+const matchedLabels = computed(() => {
+  const labelIds = currentSource.value.gateway_label_ids;
+  if (!labelIds?.length) {
+    return [];
+  }
+  return labels.value.filter(label => labelIds.includes(label.id));
+});
 
 // 网关id
 const apigwId = computed(() => +route.params.id);

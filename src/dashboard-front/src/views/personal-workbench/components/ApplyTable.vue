@@ -110,7 +110,7 @@
 
 <script setup lang="tsx">
 import { Button, Message, Popover } from 'bkui-vue';
-import { cloneDeep, debounce } from 'lodash-es';
+import { debounce } from 'lodash-es';
 import { locale, t } from '@/locales';
 import type { IResource } from '@/types/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -206,7 +206,7 @@ const approvalSliderConf = ref({
   title: '',
 });
 const approvalSliderDetail = ref<Partial<IPersonalWorkbenchListResponse> | null>(null);
-const filterData = ref<FilterValue | IPersonalWorkbenchFilter>(cloneDeep(getDefaultFormData()));
+const filterData = ref<FilterValue | IPersonalWorkbenchFilter>(getDefaultFormData());
 const expandableConfig = ref({
   expandColumn: false,
   expandedRowKeys: [] as number[],
@@ -1152,7 +1152,7 @@ const handleClearSelection = () => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = cloneDeep(getDefaultFormData());
+  filterData.value = getDefaultFormData();
   basicFormRef.value?.handleResetFormData();
   handleClearSelection();
 };

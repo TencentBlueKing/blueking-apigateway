@@ -142,7 +142,10 @@ export default defineConfig({
           name: 'unit',
           // 默认提供轻量级浏览器全局对象（window、localStorage 等），纯 Node 用例可按需用 @vitest-environment node 覆盖
           environment: 'happy-dom',
-          include: ['src/**/*.{test,spec}.{ts,tsx}'],
+          include: [
+            'src/**/*.{test,spec}.{ts,tsx}',
+            'scripts/**/*.{test,spec}.{ts,tsx}',
+          ],
           exclude: [
             ...configDefaults.exclude,
             'src/**/*.browser.{test,spec}.{ts,tsx}',

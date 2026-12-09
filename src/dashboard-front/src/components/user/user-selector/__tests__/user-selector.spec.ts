@@ -20,12 +20,13 @@ import { createPinia, setActivePinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { envState, userInfoState } = vi.hoisted(() => ({
+const { envState, userInfoState, focusInputTriggerMock } = vi.hoisted(() => ({
   envState: {
     tenantUserDisplayAPI: 'https://user-api.example.com',
     useBkUserWeb: false,
   },
   userInfoState: { info: { tenant_id: 'default-tenant' } },
+  focusInputTriggerMock: vi.fn(),
 }));
 
 vi.mock('@blueking/bk-user-selector', () => ({
@@ -78,6 +79,9 @@ vi.mock('@/components/user/staff-selector', () => ({
         default: false,
       },
     },
+    setup(_props: unknown, { expose }: { expose: (exposed: Record<string, unknown>) => void }) {
+      expose({ tagInputRef: { focusInputTrigger: focusInputTriggerMock } });
+    },
     template: '<div class="staff-selector-stub" />',
   },
 }));
@@ -93,6 +97,7 @@ describe('components/user/user-selector', () => {
     envState.useBkUserWeb = false;
     userInfoState.info.tenant_id = 'default-tenant';
     envState.tenantUserDisplayAPI = 'https://user-api.example.com';
+    focusInputTriggerMock.mockReset();
   });
 
   it('USE_BK_USER_WEB 关闭时渲染 StaffSelector，透传 hasDeleteIcon 并将 change 结果同步到 v-model', () => {
@@ -163,5 +168,14 @@ describe('components/user/user-selector', () => {
 
     singleSelector.vm.$emit('change', null);
     expect(single.emitted('update:modelValue')?.[1]).toEqual([[]]);
+  });
+
+  it('通过 expose 的 focus() 转发 StaffSelector 的输入框聚焦行为', () => {
+    const wrapper = mount(UserSelector, {
+      props: { modelValue: [] },
+    });
+
+    (wrapper.vm as unknown as { focus: () => void }).focus();
+    expect(focusInputTriggerMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -628,7 +628,16 @@ const handleBatchDelete = () => {
         </div>
         <div class="remove-version-list-wrapper">
           <div class="remove-version-counter">
-            <span innerHTML={t('已选择以下 {0} 个版本', [`<strong>${selections.value.length}</strong>`])}></span>
+            {(() => {
+              const [prefix = '', suffix = ''] = t('已选择以下 {0} 个版本', ['__COUNT__']).split('__COUNT__');
+              return (
+                <span>
+                  {prefix}
+                  <strong>{selections.value.length}</strong>
+                  {suffix}
+                </span>
+              );
+            })()}
           </div>
           <div class="detail-list">
             {

@@ -277,6 +277,14 @@ import { cloneDeep } from 'lodash-es';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import semverValid from 'semver/functions/valid';
 import semverCompare from 'semver/functions/compare';
+import {
+  SKILL_DESCRIPTION_MAX_LENGTH,
+  SKILL_DISPLAY_NAME_MAX_LENGTH,
+  SKILL_NAME_MAX_LENGTH,
+  countUnicodeChars,
+  isValidSkillTags,
+  isValidSkillVersion,
+} from '@/utils/skill';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
@@ -330,12 +338,6 @@ const gatewayStore = useGateway();
 const { t } = useI18n();
 
 const UPLOAD_MAX_SIZE_MB = 2;
-const SKILL_NAME_MAX_LENGTH = 64;
-const SKILL_DISPLAY_NAME_MAX_LENGTH = 64;
-const SKILL_DESCRIPTION_MAX_LENGTH = 1024;
-// 与后端 SKILL_TAGS_MAX_COUNT 保持一致
-const SKILL_TAGS_MAX_COUNT = 10;
-const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 const DIFF_FIELD_LABELS: Record<string, string> = {
   display_name: '名称',
@@ -415,13 +417,11 @@ const submitDisabledReason = computed(() => {
 });
 const canSubmit = computed(() => !submitDisabledReason.value);
 
-const charLength = (value: string) => [...value].length;
-
 const formRules = computed(() => ({
   display_name: [
     {
       validator: (value: string) => {
-        const length = charLength(value?.trim() || '');
+        const length = countUnicodeChars(value?.trim() || '');
         return length >= 1 && length <= SKILL_NAME_MAX_LENGTH;
       },
       message: t('长度应为 1-64'),
@@ -438,7 +438,7 @@ const formRules = computed(() => ({
       validator: (value: string) => {
         // 选填：空白输入视为未填写，不触发「长度应为 1-64」
         const text = value?.trim() || '';
-        return !text || charLength(text) <= SKILL_DISPLAY_NAME_MAX_LENGTH;
+        return !text || countUnicodeChars(text) <= SKILL_DISPLAY_NAME_MAX_LENGTH;
       },
       message: t('长度应为 1-64'),
       trigger: 'blur',
@@ -448,7 +448,7 @@ const formRules = computed(() => ({
     {
       validator: (value: string) => {
         // 与名称口径一致：纯空白不算填写
-        const length = charLength(value?.trim() || '');
+        const length = countUnicodeChars(value?.trim() || '');
         return length >= 1 && length <= SKILL_DESCRIPTION_MAX_LENGTH;
       },
       message: t('长度应为 1-1024'),
@@ -464,24 +464,14 @@ const formRules = computed(() => ({
       trigger: 'blur',
     },
     {
-      validator: (value: string) => VERSION_PATTERN.test(value?.trim() || ''),
+      validator: (value: string) => isValidSkillVersion(value),
       message: t('版本号格式应为 1.0.0'),
       trigger: 'blur',
     },
   ],
   tags: [
     {
-      validator: (value: string[]) => {
-        if (!value?.length || value.length > SKILL_TAGS_MAX_COUNT) {
-          return false;
-        }
-        const normalized = value.map(tag => tag.trim().toLowerCase());
-        const lengthsValid = value.every((tag) => {
-          const length = charLength(tag.trim());
-          return length >= 1 && length <= SKILL_DISPLAY_NAME_MAX_LENGTH;
-        });
-        return lengthsValid && new Set(normalized).size === normalized.length;
-      },
+      validator: (value: string[]) => isValidSkillTags(value),
       message: t('最多 10 个标签，每个 1-64 个字符且不重复'),
       trigger: ['blur', 'change'],
     },
