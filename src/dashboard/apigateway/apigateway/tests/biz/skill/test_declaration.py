@@ -576,6 +576,16 @@ class TestResourceSupplement:
                 f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[0] 缺少 name",
             ),
             (
+                {
+                    "parameters": [
+                        {"name": "a", "in": "query", "schema": {}},
+                        {"name": "a", "in": "header", "schema": {}},
+                        {"name": "a", "in": "query", "schema": {"type": "string"}},
+                    ]
+                },
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[2] 重复：a（query）前面已经写过",
+            ),
+            (
                 {"requestBody": {"required": True}},
                 f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
             ),

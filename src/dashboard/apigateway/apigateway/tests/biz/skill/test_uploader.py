@@ -203,9 +203,10 @@ class TestCheckSkillPackage:
         data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud/not_released@prod"
         result = _check(gateway, build_skill_zip(data))
 
-        assert len(result.errors) == 1
-        assert "jobv3-cloud.not_released（环境 prod）不可编排" in result.errors[0].message
-        assert result.errors[0].message.endswith("或在声明 orchestration.resources 中补写请求参数和响应定义")
+        # 补写解决不了未发布的资源，只给原因，不提示补写
+        assert [item.message for item in result.errors] == [
+            "jobv3-cloud.not_released（环境 prod）不可编排：当前发布版本中没有资源 not_released"
+        ]
 
     def test_supplement_makes_resource_without_response_uploadable(self, resources_data, data):
         add_fixture_resource(
@@ -221,7 +222,10 @@ class TestCheckSkillPackage:
         )
 
         result = _check(gateway, build_skill_zip(data))
-        assert "jobv3-cloud.get_log_text（环境 prod）不可编排" in result.errors[0].message
+        assert [item.message for item in result.errors] == [
+            "jobv3-cloud.get_log_text（环境 prod）不可编排：OpenAPI schema 的响应未定义字段；"
+            "请在网关补充请求参数和响应定义后重新发布，或在声明 orchestration.resources 中补写"
+        ]
 
         data["orchestration"]["resources"] = {
             "jobv3-cloud/get_log_text@prod": {
