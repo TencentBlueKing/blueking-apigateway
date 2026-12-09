@@ -33,6 +33,7 @@
         v-if="skill"
         :skill="skill"
         :show-title="false"
+        flush-body
         @download-zip="handleDownload"
       />
       <div

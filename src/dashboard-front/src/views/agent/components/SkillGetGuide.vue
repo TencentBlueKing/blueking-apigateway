@@ -35,24 +35,43 @@
         {{ item.label }}
       </div>
     </div>
-    <div class="config-body">
+    <div
+      class="px-16px pt-16px config-body"
+      :class="{ 'is-flush': flushBody }"
+    >
       <template v-if="activeTab === 'universal'">
         <template v-if="canInstall">
           <div class="guide-step is-plain">
-            <h4>{{ t('提示词安装') }}</h4>
             <p>{{ t('复制提示词，发送给智能体即可安装「{name}」。', { name: skill.title }) }}</p>
             <div class="code-block">
               {{ installPrompt }}
+            </div>
+          </div>
+          <div class="install-actions">
+            <BkButton
+              theme="primary"
+              class="flex-1 min-w-0"
+              @click="copy(installPrompt)"
+            >
               <AgIcon
                 name="copy"
                 size="14"
-                class="copy"
-                @click="copy(installPrompt)"
+                class="mr-4px"
               />
-            </div>
-          </div>
-          <div class="guide-divider">
-            {{ t('或') }}
+              {{ t('复制提示词') }}
+            </BkButton>
+            <BkButton
+              class="flex-1 min-w-0"
+              :title="downloadText"
+              @click="emit('download-zip')"
+            >
+              <AgIcon
+                name="download"
+                size="14"
+                class="mr-4px"
+              />
+              {{ t('下载 ZIP 包') }}
+            </BkButton>
           </div>
         </template>
         <div
@@ -60,26 +79,6 @@
           class="unavailable"
         >
           {{ t('Skill 已归档，安装提示词不可用') }}
-        </div>
-        <div class="guide-step is-plain">
-          <h4>{{ t('下载 zip') }}</h4>
-          <div class="code-block">
-            {{ skill.publicDownloadUrl || '--' }}
-            <AgIcon
-              v-if="skill.publicDownloadUrl"
-              name="copy"
-              size="14"
-              class="copy"
-              @click="copy(skill.publicDownloadUrl)"
-            />
-          </div>
-          <BkButton
-            class="w-full color-#3a84ff b-color-#3a84ff hover-b-color-#3a84ff mt-12px"
-            :title="downloadText"
-            @click="emit('download-zip')"
-          >
-            {{ t('下载到本地') }}
-          </BkButton>
         </div>
       </template>
       <template v-else>
@@ -136,6 +135,8 @@ interface IProps {
   skill: IMarketSkillView
   // 弹窗内已由弹窗标题展示「安装 {name}」，不再重复渲染栏目标题
   showTitle?: boolean
+  // 弹窗内左右内边距由弹窗容器控制，避免与本组件内边距叠加成双重留白
+  flushBody?: boolean
 }
 
 interface IEmits {
@@ -145,6 +146,7 @@ interface IEmits {
 const {
   skill,
   showTitle = true,
+  flushBody = false,
 } = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
@@ -202,7 +204,7 @@ watch(() => skill.skillId, () => {
 
   .config-title {
     padding: 16px 24px 9px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
     line-height: 22px;
     color: $color-text-primary;
@@ -241,8 +243,13 @@ watch(() => skill.skillId, () => {
   .config-body {
     flex: 1;
     min-height: 0;
-    padding: 16px;
     overflow: auto;
+
+    // 弹窗自带左右内边距，这里只保留上下间距
+    &.is-flush {
+      padding-right: 0;
+      padding-left: 0;
+    }
   }
 
   .guide-step {
@@ -273,7 +280,6 @@ watch(() => skill.skillId, () => {
     }
 
     p {
-      margin-top: 4px;
       font-size: 12px;
       line-height: 20px;
       color: $color-text-placeholder;
@@ -288,33 +294,22 @@ watch(() => skill.skillId, () => {
     &::before {
       content: none;
     }
+
+    .code-block {
+      padding-right: 16px;
+      margin-top: 16px;
+    }
   }
 
-  // 两种通用安装方式之间用「或」分隔
-
-  .guide-divider {
+  .install-actions {
     display: flex;
     gap: 8px;
-    align-items: center;
-    margin-bottom: 16px;
-    font-size: 12px;
-    line-height: 20px;
-    color: $color-text-placeholder;
-
-    &::before,
-    &::after {
-      flex: 1;
-      height: 1px;
-      content: '';
-      background: $color-border-lighter;
-    }
   }
 
   .code-block {
     position: relative;
     padding: 12px 40px 12px 16px;
     margin-top: 4px;
-    font-family: $font-mono;
     font-size: 12px;
     line-height: 20px;
     color: $color-text-primary;

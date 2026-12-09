@@ -33,10 +33,11 @@
   `placement="left"` 的 `BkResizeLayout` 承载文件树。网关侧详情操作（更新 / 恢复 / 下载 / 归档）通过
   `layout/components/content-header/keys.ts` 的 `headerActionsRef` Teleport 到顶栏右侧，不占用页面正文。
 - 右侧安装区 `agent/components/SkillGetGuide.vue` 与市场卡片弹出的 `agent/components/SkillInstallDialog.vue` 共用：
-  页签为「通用安装」「bk-cli」（不再有「准备身份和权限」步骤）。通用安装为「提示词安装」（复制一段含
-  `public_download_url` 的提示词交给智能体）+「下载 zip」（展示免登录地址与「下载到本地」按钮）；
+  页签为「通用安装」「bk-cli」（不再有「准备身份和权限」步骤）。通用安装只有一步：一段含 `public_download_url`
+  的提示词，底部并排「复制提示词」「下载 ZIP 包」两个按钮（不单独展示免登录地址）；
   bk-cli 只有「安装 Skill」「安装指定版本」两步（带步骤序号，通用安装不带序号）。弹窗标题为「安装「{name}」」，
-  靠 `showTitle` 隐藏栏目内的同名标题。市场卡片按钮是「安装」，点击按 skill_id 拉详情后弹窗。
+  靠 `showTitle` 隐藏栏目内的同名标题、`flushBody` 由弹窗控制左右内边距；市场卡片按钮是「安装」，
+  点击按 skill_id 拉详情后弹窗。
 - 上传/更新统一在 `mcp-server/skill/components/UploadSlider.vue`，列表页通过 ref 调 `show(skill?)`：
   不传为新建，传为更新。更新必须重新上传 Skill 包，侧滑打开时只回填不可变的 ID，名称、英文名、描述、版本、标签
   都留空并以新包为准（`applyPackage` 在更新态不改 `name`）。提交只有两条路径：新建 `POST /`、

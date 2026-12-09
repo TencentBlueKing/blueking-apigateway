@@ -2910,7 +2910,6 @@
   "详情页右侧可下载 ZIP，或使用 bk-cli、npx skills add。AIDEV 中可直接引用。所有入口都只提供当前版本。": "Download a ZIP from the detail page, or use bk-cli and npx skills add. AIDEV can reference it directly. Every entry serves only the current version.",
   "准备身份和权限": "Prepare identity and permissions",
   "为自己的蓝鲸应用申请 Skill 依赖接口的权限，Agent 按 SKILL.md 调用。": "Apply for the APIs this Skill uses, then let the agent follow SKILL.md.",
-  "下载 zip": "Download zip",
   "个人": "Personal",
   "筛选出 {count} 个 Skill（共 {total} 个）": "{count} Skills match ({total} in total)",
   "共 {total} 个 Skill": "{total} Skills",
@@ -3050,7 +3049,7 @@
   "文件大小不能超过 {size} M": "File size must not exceed {size} MB",
   "创建自己的 Skill": "Create your own Skill",
   "下载最多": "Most downloaded",
-  "下载到本地": "Download to local",
+  "下载 ZIP 包": "Download ZIP package",
   "接口文档补全": "Interface documentation completion",
   "需大于已有的最高版本 {version}，或与已有版本相同（覆盖）": "Must be higher than the highest existing version {version}, or equal to an existing version (overwrite)",
   "安装 Skill": "Install the Skill",
@@ -3058,10 +3057,8 @@
   "默认装到当前线上版本": "Installs the current live version by default",
   "指定版本和安装目录": "Specify the version and install directory",
   "仅支持英文字符、数字、空格或以下字符 -_()，且以英文字符、数字开头，64 个字符内": "Only letters, digits, spaces and -_() are allowed, starting with a letter or digit, up to 64 characters",
-  "或": "or",
   "通用安装": "Universal install",
   "安装「{name}」": "Install \"{name}\"",
-  "提示词安装": "Install with a prompt",
   "复制提示词，发送给智能体即可安装「{name}」。": "Copy the prompt and send it to your agent to install \"{name}\".",
   "请根据 {url} 安装 Skill「{name}」：{skillId}/": "Install the Skill \"{name}\" from {url} into {skillId}/",
   "Skill 已归档，安装命令不可用": "Skill is archived, install commands are unavailable",
@@ -3094,5 +3091,6 @@
   "请先添加环境！": "Please add a stage first!",
   "获取环境列表失败，请稍后再试！": "Failed to get the stage list, please try again later!",
   "该环境正在发布资源，请稍后再试": "This stage is currently releasing resources, please try again later",
-  "确认删除吗？": "Are you sure you want to delete?"
+  "确认删除吗？": "Are you sure you want to delete?",
+  "复制提示词": "Copy prompt"
 }
