@@ -598,4 +598,185 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     expect(localStorage.getItem('other-app-key')).toBe('keep-me');
     expect(localStorage.getItem('table-settings:__build_id__')).toBe('build-v2');
   });
+
+  it('默认 autoHeight 自动累加嵌套容器底部留白防止撑出外层滚动条，并尊重显式 bottomOffset 与 fixed 边界', async () => {
+    const manyRows: IFixtureRow[] = Array.from({ length: 40 }, (_, idx) => ({
+      id: idx + 1,
+      name: `Row ${idx + 1}`,
+      status: 'on',
+      optional: `Opt ${idx + 1}`,
+    }));
+    const simpleCols = [{
+      colKey: 'name',
+      title: 'Name',
+    }];
+
+    // 1. 复现环境概览详情页嵌套结构：fixed 视口下滚动容器内包两层 padding-bottom（20px + 24px = 44px）
+    const nestedFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+    }, [
+      h('div', {
+        style: {
+          height: '105px',
+          flexShrink: 0,
+        },
+      }),
+      h('div', {
+        class: 'outer-scroll-view',
+        style: {
+          height: 'calc(100vh - 105px)',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', {
+          style: {
+            padding: '20px 24px',
+            boxSizing: 'border-box',
+          },
+        }, [
+          h('div', {
+            style: {
+              height: '160px',
+              marginBottom: '15px',
+            },
+          }),
+          h('div', {
+            style: {
+              padding: '24px',
+              boxSizing: 'border-box',
+            },
+          }, [
+            h(AgTable, {
+              tableData: manyRows,
+              localPage: true,
+              columns: simpleCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const scrollView = nestedFixture.container.querySelector<HTMLElement>('.outer-scroll-view');
+      const tableEl = nestedFixture.container.querySelector<HTMLElement>('.t-table');
+      const contentEl = nestedFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!scrollView || !tableEl || !contentEl) return false;
+      const top = tableEl.getBoundingClientRect().top;
+      const style = getComputedStyle(tableEl);
+      const borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      const expected = Math.max(200, Math.floor(window.innerHeight - top - 44 - 64 - borderHeight));
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, nestedFixture.errors);
+    nestedFixture.unmount();
+
+    // 2. 滚动容器自身带 padding-bottom + 块级 margin-bottom 折叠（max(12, 18) = 18）+ 下边框（2px）=> 18 + 2 + 16 = 36px
+    const collapseFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'scroll-with-padding',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { borderBottom: '2px solid transparent' } }, [
+          h('div', { style: { marginBottom: '18px' } }, [
+            h('div', { style: { marginBottom: '12px' } }, [
+              h(AgTable, {
+                tableData: manyRows,
+                localPage: true,
+                columns: simpleCols,
+              }),
+            ]),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const tableEl = collapseFixture.container.querySelector<HTMLElement>('.t-table');
+      const contentEl = collapseFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = collapseFixture.container.querySelector<HTMLElement>('.scroll-with-padding');
+      if (!tableEl || !contentEl || !scrollView) return false;
+      const top = tableEl.getBoundingClientRect().top;
+      const style = getComputedStyle(tableEl);
+      const borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      const expected = Math.max(200, Math.floor(window.innerHeight - top - 36 - 64 - borderHeight));
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, collapseFixture.errors);
+    collapseFixture.unmount();
+
+    // 3. 遇到 fixed 边界不越界累加外部留白，且显式传入 bottomOffset 优先级高于自动测算
+    const explicitFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '120px' },
+    }, [
+      h('div', {
+        style: {
+          position: 'fixed',
+          inset: '0',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '20px' } }, [
+          h(AgTable, {
+            tableData: manyRows,
+            localPage: true,
+            columns: simpleCols,
+          }),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const tableEl = explicitFixture.container.querySelector<HTMLElement>('.t-table');
+      const contentEl = explicitFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!tableEl || !contentEl) return false;
+      const top = tableEl.getBoundingClientRect().top;
+      const style = getComputedStyle(tableEl);
+      const borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      // 仅累加 fixed 内部的 20 + 16 = 36px，不累加外部 120px
+      const expected = Math.max(200, Math.floor(window.innerHeight - top - 36 - 64 - borderHeight));
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, explicitFixture.errors);
+    explicitFixture.unmount();
+
+    const overrideFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '80px' },
+    }, [
+      h(AgTable, {
+        tableData: manyRows,
+        localPage: true,
+        maxLimitConfig: { bottomOffset: 12 },
+        columns: simpleCols,
+      }),
+    ])));
+
+    await waitUntil(() => {
+      const tableEl = overrideFixture.container.querySelector<HTMLElement>('.t-table');
+      const contentEl = overrideFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!tableEl || !contentEl) return false;
+      const top = tableEl.getBoundingClientRect().top;
+      const style = getComputedStyle(tableEl);
+      const borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+      const expected = Math.max(200, Math.floor(window.innerHeight - top - 12 - 64 - borderHeight));
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, overrideFixture.errors);
+    overrideFixture.unmount();
+  });
 });

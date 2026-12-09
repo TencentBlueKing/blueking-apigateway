@@ -133,6 +133,57 @@ const getAncestorScrollTop = (element: HTMLElement) => {
   return scrollTop + window.scrollY;
 };
 
+const isVerticalScrollContainer = (style: CSSStyleDeclaration) =>
+  style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflowY === 'overlay';
+
+const isNonCollapsingMarginContainer = (style: CSSStyleDeclaration) =>
+  style.display.includes('flex')
+  || style.display.includes('grid')
+  || style.display === 'flow-root'
+  || style.display === 'inline-block'
+  || style.display === 'table'
+  || style.display === 'table-cell'
+  || style.overflowY !== 'visible'
+  || style.overflowX !== 'visible'
+  || style.position === 'absolute'
+  || style.position === 'fixed';
+
+// 向上累加到最近纵向滚动容器（或 fixed 容器 / 视口）之间的底部留白（paddingBottom / borderBottom / marginBottom），
+// 避免表格外层嵌套卡片、Tab 等多层留白时把页面外层滚动容器顶出多余滚动条。
+const getAncestorBottomInset = (element: HTMLElement): number => {
+  let inset = 0;
+  let pendingMarginBottom = Math.max(0, parseFloat(getComputedStyle(element).marginBottom) || 0);
+  let current: HTMLElement | null = element.parentElement;
+
+  while (current && current !== document.body && current !== document.documentElement) {
+    const style = getComputedStyle(current);
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+    const marginBottom = Math.max(0, parseFloat(style.marginBottom) || 0);
+
+    // 纵向滚动容器（paddingBottom 计入 scrollHeight、borderBottom 缩减 clientHeight）或 fixed 容器（抽屉/弹窗）
+    // 均以自身底边为界，不再累加其外部 marginBottom 或继续向上遍历。
+    if (isVerticalScrollContainer(style) || style.position === 'fixed') {
+      inset += pendingMarginBottom + paddingBottom + borderBottom;
+      pendingMarginBottom = 0;
+      break;
+    }
+
+    if (paddingBottom > 0 || borderBottom > 0 || isNonCollapsingMarginContainer(style)) {
+      inset += pendingMarginBottom + paddingBottom + borderBottom;
+      pendingMarginBottom = marginBottom;
+    }
+    else {
+      // 普通块级容器无下内边距/下边框时，相邻 margin-bottom 按 CSS 规则折叠取较大值。
+      pendingMarginBottom = Math.max(pendingMarginBottom, marginBottom);
+    }
+
+    current = current.parentElement;
+  }
+
+  return inset + pendingMarginBottom;
+};
+
 // 收集表格自身、至多两层父容器以及它们之前的同级节点，捕获上方提示条显隐/筛选栏折行引起的顶部偏移变化。
 const collectLayoutWatchTargets = (element: HTMLElement) => {
   const targets = new Set<Element>([element]);
@@ -243,7 +294,7 @@ export const useTableLayout = (options: ITableLayoutOptions) => {
     const topOffset = Math.max(0, rect.top + getAncestorScrollTop(element));
     const bottomOffset = typeof config?.bottomOffset === 'number' && Number.isFinite(config.bottomOffset)
       ? config.bottomOffset
-      : DEFAULT_BOTTOM_OFFSET;
+      : Math.max(DEFAULT_BOTTOM_OFFSET, Math.ceil(getAncestorBottomInset(element)));
     const rawContentHeight = window.innerHeight - topOffset - bottomOffset - paginationHeight - borderHeight;
     const nextContentHeight = Math.max(MIN_AUTO_CONTENT_HEIGHT, Math.floor(rawContentHeight));
 
