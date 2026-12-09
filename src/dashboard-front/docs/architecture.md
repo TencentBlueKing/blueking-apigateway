@@ -190,9 +190,12 @@ services/source/
 
 ---
 
-## 7. 组合式函数 (`src/hooks/`)
+## 7. 组合式函数
 
 > 仅存放含响应式状态或生命周期的 Composable；纯无状态计算函数放 `src/utils/`，新增纯函数勿放此处。
+> 放置层级：只在单个模块内使用的 Composable 放该模块的 `hooks/`（如 `src/views/mcp-server/hooks/`、`src/views/agent/hooks/`），单测放同目录 `__tests__/`；被 2 个以上顶层模块复用时再上提到 `src/hooks/` 并补入下表。
+
+### `src/hooks/` 跨模块共享清单
 
 | Hook | 说明 |
 | --- | --- |

@@ -383,22 +383,41 @@ watch(() => skill?.skillId, () => {
     padding: 20px 32px;
     overflow: auto;
 
-    // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大
+    // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大；
+    // 各级标题保留字号差（18 / 14 / 13 / 12），否则一级与二级标题看起来一样大
 
     :deep(.ag-markdown-view) {
       font-size: 12px !important;
       line-height: 20px !important;
 
-      h1,
-      h2,
-      h3,
+      h1 {
+        margin-top: 24px !important;
+        margin-bottom: 12px !important;
+        font-size: 18px;
+        line-height: 24px;
+      }
+
+      h2 {
+        margin-top: 20px !important;
+        margin-bottom: 10px !important;
+        font-size: 14px;
+        line-height: 22px;
+      }
+
+      h3 {
+        margin-top: 16px !important;
+        margin-bottom: 8px !important;
+        font-size: 13px;
+        line-height: 21px;
+      }
+
       h4,
       h5,
       h6 {
         margin-top: 16px !important;
         margin-bottom: 8px !important;
-        font-size: 14px;
-        line-height: 22px;
+        font-size: 12px;
+        line-height: 20px;
       }
 
       p,
