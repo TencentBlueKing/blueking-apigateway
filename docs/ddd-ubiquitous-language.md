@@ -200,7 +200,7 @@ MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其
 | Skill 引用资源 / Skill Version Relation | `SkillVersionRelation` | 某一版 steps[].uses 里的网关名、资源名，供检索；按名称引用，不是外键。 |
 | 内置 Skill 声明 / Platform Skill Declaration | `data/skill/declarations/{name}.yaml`；`SkillDeclaration` | 随代码发布的内置 Skill 源文件；部署时注入为 platform 类型的 SkillMetadata 与 SkillVersion。版本号与当前版本一致时覆盖当前版本，不另建一行；已存在但不是当前版本，或低于当前版本的声明跳过。 |
 | 目录型内置 Skill / Directory-type Platform Skill | `data/skill/bundles/{name}/`；`skill.yaml` | 正文和文件都手写的内置 Skill（如 Skill Creator），没有编排，不关联资源；`skill.yaml` 只写基本信息、版本号和 changelog，目录里的其他文件原样进包。版本号和注入规则同内置 Skill 声明。 |
-| Skill 资源定义 / Skill Resource Definition | `SkillResource`；`(gateway, stage, resource)` | 校验和渲染 Skill 时看到的一个 API。它包装目标环境当前发布的 ReleasedResourceData（方法、路径、说明和全部认证，含 OAuth2）；参数和响应由该版本 OpenAPI schema 转换得到。不是 Resource 或 ReleasedResource 本身。 |
+| Skill 资源定义 / Skill Resource Definition | `SkillResource`；`(gateway, stage, resource)` | 校验和渲染 Skill 时看到的一个 API。它包装目标环境当前发布的 ReleasedResourceData（方法、路径、说明和全部认证，含 OAuth2）；参数和响应由该版本 OpenAPI schema 转换得到，schema 缺的部分可由声明 `orchestration.resources` 补写（只补缺，网关已定义的以网关为准）；非对象的 JSON 请求体整体作为参数 `$body`，2xx 响应可以是文件。不是 Resource 或 ReleasedResource 本身。 |
 
 内置 Skill 绑定启用中网关、启用中环境当前发布版本里的普通资源（旧快照缺 kind 按 standard）。已写入的版本是注入当时资源定义的快照，网关之后的发布不改写它。再次注入且版本号与当前版本一致时，用这次注入时的资源定义覆盖这一版。
 MCP 候选资源来自活跃 Stage 的 Release 所引用版本，筛选 kind=standard（旧快照缺 kind 按 standard），排除 AI 资源。

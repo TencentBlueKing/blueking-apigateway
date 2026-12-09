@@ -20,7 +20,7 @@ import pytest
 from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.schema_converter import ResponseField, SchemaType
 from apigateway.biz.skill.validator import MissingResource, validate_declaration
-from apigateway.tests.biz.skill.conftest import GOLDEN_NAMES, load_declaration_data
+from apigateway.tests.biz.skill.conftest import GOLDEN_NAMES, add_fixture_resource, add_step, load_declaration_data
 from apigateway.tests.biz.skill.static_provider import StaticResourceProvider
 
 pytestmark = pytest.mark.no_meta_schema
@@ -157,9 +157,10 @@ class TestValidateDeclaration:
     @pytest.mark.parametrize(
         "patch, expected",
         [
+            # body 参数：JSON 里 123 和 "123" 是不同的值，integer 不能传给 string
             (
-                lambda data: _with(data, 1).update(bk_scope_id="${{ inputs.job_plan_id }}"),
-                "inputs.job_plan_id：类型 integer 与绑定参数不一致：wait-result.with.bk_scope_id (string)",
+                lambda data: _with(data, 0).update(bk_scope_id="${{ inputs.job_plan_id }}"),
+                "inputs.job_plan_id：类型 integer 与绑定参数不一致：run-plan.with.bk_scope_id (string)",
             ),
             (
                 lambda data: data["orchestration"]["inputs"]["job_plan_id"].update(type="string", example="1024"),
@@ -167,10 +168,10 @@ class TestValidateDeclaration:
             ),
             (
                 lambda data: data["orchestration"]["inputs"]["bk_scope_id"].update(type="integer|string"),
+                # wait-result 的 bk_scope_id 在 query，可以接收 integer|string；另两步在 body，不能
                 (
                     "inputs.bk_scope_id：类型 integer|string 与绑定参数不一致："
-                    "run-plan.with.bk_scope_id (string), wait-result.with.bk_scope_id (string), "
-                    "collect-log.with.bk_scope_id (string)"
+                    "run-plan.with.bk_scope_id (string), collect-log.with.bk_scope_id (string)"
                 ),
             ),
             (
@@ -227,6 +228,44 @@ class TestValidateDeclaration:
         result = _validate(job_plan_data, static_provider)
 
         assert (result.errors, result.warnings) == ([], [])
+
+    @pytest.mark.parametrize(
+        "param_schema, input_type, example, accepted",
+        [
+            # path、query、header 最终都是文本，integer、number 可以传给 string
+            ({"type": "string"}, "integer", 1, True),
+            ({"type": "string"}, "number", 1.5, True),
+            ({"type": "number"}, "integer", 1, True),
+            ({"type": ["string", "null"]}, "integer|null", 1, True),
+            ({"type": "integer"}, "number", 1.5, False),
+            ({"type": "integer"}, "string", "1", False),
+            ({"type": "string"}, "boolean", True, False),
+            ({"type": "string"}, "integer|null", 1, False),
+            ({"type": "array", "items": {"type": "string"}}, "array<integer>", [1], False),
+        ],
+    )
+    def test_query_param_accepts_lossless_types(
+        self, static_provider, job_plan_data, param_schema, input_type, example, accepted
+    ):
+        resource = static_provider.get_resource("jobv3-cloud", "prod", "get_job_instance_status")
+        resource.get_param("bk_biz_id").schema = param_schema
+        job_plan_data["orchestration"]["inputs"]["biz"] = {"type": input_type, "required": True, "example": example}
+        _with(job_plan_data, 1)["bk_biz_id"] = "${{ inputs.biz }}"
+
+        errors = _validate(job_plan_data, static_provider).errors
+
+        assert (errors == []) is accepted, errors
+
+    def test_number_param_accepts_integer_in_body(self, static_provider, job_plan_data):
+        resource = static_provider.get_resource("jobv3-cloud", "prod", "execute_job_plan")
+        resource.get_param("job_plan_id").schema = {"type": "number"}
+
+        assert _validate(job_plan_data, static_provider).errors == []
+
+    def test_step_ref_integer_to_query_string(self, static_provider, job_plan_data):
+        _with(job_plan_data, 1)["bk_scope_id"] = "${{ steps.run-plan.outputs.data.job_instance_id }}"
+
+        assert _validate(job_plan_data, static_provider).errors == []
 
     def test_untyped_param_not_compared(self, static_provider, job_plan_data):
         resource = static_provider.get_resource("jobv3-cloud", "prod", "get_job_instance_status")
@@ -375,3 +414,143 @@ class TestValidateDeclaration:
         result = _validate(job_plan_data, static_provider)
 
         assert result.errors == ([expected] if expected else [])
+
+
+ARRAY_BODY = {"type": "array", "items": {"type": "integer"}}
+RESULT_RESPONSE = [{"field": "result", "type": "boolean"}]
+FILE_CONTENT = {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+JOB_INSTANCE_PARAM = [{"name": "job_instance_id", "in": "query", "type": "integer", "required": True}]
+JOB_INSTANCE_REF = "${{ steps.run-plan.outputs.data.job_instance_id }}"
+
+
+class TestWholeBodyAndFile:
+    def test_whole_body_bound_to_collected_array(self, resources_data, job_plan_data):
+        add_fixture_resource(resources_data, "tag_steps", request_body=ARRAY_BODY, response=RESULT_RESPONSE)
+        add_step(
+            job_plan_data,
+            "tag",
+            "tag_steps",
+            {"$body": "${{ steps.wait-result.outputs.data.step_instance_list[].step_instance_id }}"},
+        )
+
+        result = _validate(job_plan_data, StaticResourceProvider.from_dict(resources_data))
+
+        assert (result.errors, result.warnings) == ([], [])
+
+    def test_whole_body_type_mismatch(self, resources_data, job_plan_data):
+        add_fixture_resource(resources_data, "tag_steps", request_body=ARRAY_BODY, response=RESULT_RESPONSE)
+        add_step(job_plan_data, "tag", "tag_steps", {"$body": "${{ inputs.bk_scope_id }}"})
+
+        result = _validate(job_plan_data, StaticResourceProvider.from_dict(resources_data))
+
+        assert result.errors == ["inputs.bk_scope_id：类型 string 与绑定参数不一致：tag.with.$body (array<integer>)"]
+
+    def test_whole_body_required(self, resources_data, job_plan_data):
+        add_fixture_resource(resources_data, "tag_steps", request_body=ARRAY_BODY, response=RESULT_RESPONSE)
+        add_step(job_plan_data, "tag", "tag_steps", {})
+
+        result = _validate(job_plan_data, StaticResourceProvider.from_dict(resources_data))
+
+        assert result.errors == ["tag：资源定义中必填的参数没有写进 with：$body"]
+
+    def test_file_step_can_run_but_not_be_referenced(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data, "download_log", method="GET", params=JOB_INSTANCE_PARAM, file_response=FILE_CONTENT
+        )
+        add_step(job_plan_data, "download", "download_log", {"job_instance_id": JOB_INSTANCE_REF})
+        provider = StaticResourceProvider.from_dict(resources_data)
+
+        assert _validate(job_plan_data, provider).errors == []
+
+        job_plan_data["orchestration"]["outputs"]["log"] = {
+            "type": "string",
+            "description": "日志",
+            "value": "${{ steps.download.outputs.data }}",
+        }
+
+        assert _validate(job_plan_data, provider).errors == [
+            "outputs.log：download_log 返回文件，没有可引用的响应字段"
+        ]
+
+    def test_any_content_response_is_still_unavailable(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data,
+            "download_log",
+            method="GET",
+            params=JOB_INSTANCE_PARAM,
+            file_response={"*/*": {"schema": {"type": "string"}}},
+        )
+        add_step(job_plan_data, "download", "download_log", {"job_instance_id": JOB_INSTANCE_REF})
+
+        result = _validate(job_plan_data, StaticResourceProvider.from_dict(resources_data))
+
+        assert [item.resource for item in result.missing_resources] == ["download_log"]
+
+
+class TestSupplement:
+    RESPONSES = {
+        "200": {
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {"data": {"type": "object", "properties": {"text": {"type": "string"}}}},
+                    }
+                }
+            }
+        }
+    }
+
+    @pytest.fixture
+    def provider(self, resources_data, job_plan_data):
+        """资源 get_log_text 有参数、没有响应定义，不补写时不可编排；最后一步调用它，输出引用它的 data.text"""
+        add_fixture_resource(resources_data, "get_log_text", method="GET", params=JOB_INSTANCE_PARAM)
+        add_step(job_plan_data, "log-text", "get_log_text", {"job_instance_id": JOB_INSTANCE_REF})
+        job_plan_data["orchestration"]["outputs"]["log_text"] = {
+            "type": "string",
+            "description": "日志",
+            "value": "${{ steps.log-text.outputs.data.text }}",
+        }
+        return StaticResourceProvider.from_dict(resources_data)
+
+    @staticmethod
+    def _supplement(job_plan_data: dict, value: dict) -> None:
+        job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/get_log_text@prod": value}
+
+    def test_missing_without_supplement(self, provider, job_plan_data):
+        result = _validate(job_plan_data, provider)
+
+        assert [item.resource for item in result.missing_resources] == ["get_log_text"]
+
+    def test_supplemented_response_makes_resource_available(self, provider, job_plan_data):
+        self._supplement(job_plan_data, {"responses": self.RESPONSES})
+
+        result = _validate(job_plan_data, provider)
+
+        assert (result.errors, result.missing_resources) == ([], [])
+        assert result.warnings == ["jobv3-cloud.get_log_text：响应 来自声明补充，网关资源定义中没有"]
+
+    def test_supplemented_response_types_are_compared(self, provider, job_plan_data):
+        self._supplement(job_plan_data, {"responses": self.RESPONSES})
+        job_plan_data["orchestration"]["outputs"]["log_text"]["type"] = "integer"
+
+        result = _validate(job_plan_data, provider)
+
+        assert result.errors == ["outputs.log_text：类型 integer 与来源不一致，应为 string"]
+
+    def test_defined_parts_ignored_with_warning(self, provider, job_plan_data):
+        self._supplement(
+            job_plan_data,
+            {
+                "parameters": [{"name": "job_instance_id", "in": "query", "schema": {"type": "string"}}],
+                "responses": self.RESPONSES,
+            },
+        )
+
+        result = _validate(job_plan_data, provider)
+
+        assert result.errors == []
+        assert result.warnings == [
+            "jobv3-cloud.get_log_text：响应 来自声明补充，网关资源定义中没有",
+            "jobv3-cloud.get_log_text：网关资源定义已有 参数 job_instance_id（query），声明补充的这部分被忽略",
+        ]

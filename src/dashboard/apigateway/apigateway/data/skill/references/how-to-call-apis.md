@@ -7,12 +7,12 @@
 执行步骤里每次调用是一段 YAML 调用说明。`gateway_name`、`stage_name`、`resource_name`、`method`、`path` 是 Skill 生成器根据步骤 `uses` 和资源定义写入的调用目标；`parameters`、`requestBody`、`responses` 沿用 OpenAPI 3.1 对象结构，但整段说明不是 OpenAPI 文档。
 
 - `parameters` 按 `in` 放：`path` 替换路径里的 `{参数名}`，`query` 放查询串，`header` 放请求头。
-- `requestBody` 的 `properties` 组成 JSON 正文，`properties` 为空时发 `{}`。没有 `requestBody` 就不发正文。
+- `requestBody` 的 schema 是对象时，`properties` 组成 JSON 正文，`properties` 为空时发 `{}`；schema 是数组等非对象类型时，取到的值就是整个 JSON 正文（如 `["a", "b"]`），原样发送。没有 `requestBody` 就不发正文。
 - 片段里没列的参数不要传，步骤说明明确要求传的除外。`x-omit-if-unset: true` 的参数取自选填输入，用户没给时整个参数不传。
 - `x-value` 是固定值，按 JSON 原样传。
 - `x-from: ${{ inputs.<名> }}` 换成用户输入。`x-from: ${{ steps.<步骤 id>.outputs.<字段路径> }}` 换成该步骤响应体里的值。`[0]` 是数组第一个元素，`[]` 是每个元素的该字段组成的数组。
 - 带 `x-each: true` 的参数表示逐个调用：对 `[]` 前的数组每个元素调用一次，这个参数取当前元素的该字段，同一步的 `x-each` 参数取同一个元素。只调用哪些元素看该步说明。
-- `responses` 是该接口已发布 OpenAPI 的响应字段，字段路径相对响应体，见「返回内容」。
+- `responses` 是该接口已发布 OpenAPI 的响应定义，字段路径相对响应体，见「返回内容」；`content` 不是 `application/json` 时接口返回文件，见「文件响应」。
 - 使用 bk-cli 时，query 不要自己做 URL 编码，bk-cli 会编码。不使用 bk-cli 时，query 里的保留字符要编码；产物下载接口的 `path` 就是这种值。
 - 接口认证不根据凭据字段名判断。认证凭据不向用户要，也不出现在回复里；使用 bk-cli 时由当前 context 按目标网关支持的认证方式注入。不使用 bk-cli 时，按目标网关的调用文档传递认证信息。
 
@@ -66,7 +66,7 @@ curl -H 'Authorization: Bearer <个人令牌>' \
 - 个人令牌：只有接口清单里「OAuth2 personal client」为「是」的资源可用，放在 `Authorization: Bearer <个人令牌>`，不带 `X-Bkapi-Authorization`。
 - 一次调用只用一种凭据。
 
-有 `requestBody` 时把其中的字段作为 JSON 正文，并加上 `Content-Type: application/json`。`in: query` 的参数拼在 URL 上，`in: header` 的参数作为同名请求头。
+有 `requestBody` 时按「参数放哪」组成 JSON 正文，并加上 `Content-Type: application/json`。`in: query` 的参数拼在 URL 上，`in: header` 的参数作为同名请求头。
 
 ## 执行条件、轮询和逐个调用
 
@@ -91,3 +91,14 @@ SKILL.md 里的字段路径相对网关响应体。使用 bk-cli 时，stdout �
 - 不使用 bk-cli：先看 HTTP 状态。不是 2xx 就停止。
 - 网关错误码在响应头：`X-Bkapi-Error-Code`、`X-Bkapi-Error-Message`。`status` 为 403 且错误码 `1640301` 表示没有网关接口权限，按 [permissions.md](permissions.md) 申请。
 - 请求到达业务系统后，还要看响应体里的 `result` 或 `status`。`result` 为 false 时把 `message` 告诉用户并停止。业务无权限（如 IAM `9900403`）到业务系统申请，不是网关权限。
+
+## 文件响应
+
+`responses` 的 `content` 不是 `application/json` 时，接口返回的是文件，正文不是 JSON，没有可取的字段。保存到本地后把文件路径告诉用户，不要把整个文件内容贴进回复。
+
+- 文本文件（`text/*`，如日志）：使用 bk-cli 时，外壳的 `data` 是整个文件内容组成的字符串，写入本地文件即可。
+- 二进制文件（如 `application/octet-stream`、`application/zip`）：不要用 bk-cli，外壳会把不是 UTF-8 的字节替换掉，保存的文件会损坏。按「不使用 bk-cli」的地址和认证方式用 curl 保存，HTTP 状态不是 2xx 时文件里是错误信息，不是要下载的内容：
+
+```bash
+curl -sS -o <文件名> -w '%{http_code}\n' -H 'X-Bkapi-Authorization: {"access_token":"<access_token>"}' '<地址>'
+```

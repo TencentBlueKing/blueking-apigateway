@@ -110,14 +110,27 @@ accurate and update them together with the code.
   until the next deploy; do not partially write it. A resource is unavailable
   when its gateway or Stage is inactive, the Stage has no release, the released
   version does not contain that standard resource, the resource is disabled in
-  that Stage, or its versioned OpenAPI schema does not define both request
-  parameters and response fields. `none_schema` (explicitly "no request
-  parameters") counts as defined request parameters; an imported `responses`
-  without fields does not count as a response definition. Log the skip so the
-  gateway owner can fix the source schema.
-- The resource definition (the released OpenAPI schema) is the only source of
-  parameters and responses; the declaration references it and does not redefine
-  it. Parameter locations and types come only from the definition; nothing is
+  that Stage, or its versioned OpenAPI schema, after merging the declaration
+  supplement, does not define both request parameters and a response (JSON
+  response fields or a file response). `none_schema` (the "无请求参数" flag)
+  counts as defined request parameters; an imported `responses`
+  without fields, or with only `*/*`, does not count as a response definition.
+  Log the skip so the gateway owner can fix the source schema.
+- The released version is authoritative for parameters and responses. The
+  declaration's `orchestration.resources` (keyed by a step's `uses`, written as
+  OpenAPI `parameters`/`requestBody`/`responses`) may only fill what the
+  gateway does not define; `resource_loader.merge_supplement` merges it into the
+  raw schema before conversion, so every later rule applies unchanged. Parts
+  the gateway already defines are ignored with a warning; `none_schema` is only
+  a flag (often "no schema written") and does not block supplemented parameters
+  or a request body. Applied parts add a
+  warning, and a supplemented response is labelled in the step snippet. A
+  supplement cannot make an unreleased, non-standard or disabled resource
+  available. Built-in declarations and gateway Skills both may use it; the
+  edition gateway-name mapping rewrites `uses`, `tags` and `resources` keys.
+  Never put credentials into supplemented parameters; the validator does not
+  guess credentials from parameter names.
+  Parameter locations and types come only from the merged definition; nothing is
   guessed from the HTTP method. The step snippet copies `ResourceParam.schema`
   minus its top-level `description` and `x-` keys, and the parameter's
   `style`/`explode`/`allowReserved` (`ResourceParam.serialization`; drops the
@@ -132,24 +145,31 @@ accurate and update them together with the code.
   (union names sorted, `null` last) and `==` is the only comparison, so union
   order does not matter. Inputs and outputs declare a required `type` in that
   text (`string`, `array<object>`, `integer|string`, `array<string>|null`);
-  `example` and `default` must match it. An input's `type` must equal every typed parameter
-  it is bound to in `with`, and its interface description comes from those
+  `example` and `default` must match it. Every typed parameter an input is bound
+  to in `with` must accept the input's `type` (`validator._param_accepts`):
+  equal types; `integer` into `number` anywhere; `integer`/`number` into
+  `string` only for path, query and header (a JSON body keeps `123` and
+  `"123"` distinct); `null` only into a nullable parameter; arrays, objects and
+  booleans strictly. Its interface description comes from those
   parameters, so every input must be bound at least once.
-  Request bodies and responses are read only from `application/json`
+  Request bodies and JSON responses are read only from `application/json`
   (`charset` and other parameters ignored); neither falls back to another
-  content type. A first 2xx response with content but no `application/json`
-  makes the resource unavailable with its own reason. An output's `type`
+  content type. A first 2xx response with content but no `application/json` is
+  a file response (`schema_converter.get_file_response`): the snippet copies its
+  `content`, and its fields cannot be referenced. Only `*/*` is the imported
+  default, not a file, and makes the resource unavailable. An output's `type`
   must equal the type derived from its source: an input's `type`, or the
   response field's type wrapped in one `array<…>` per `[]` in the path and one
   more when the source step is a per-item call (`failed_host_logs` is
   `array<object>` while one call's `data` is `object`). An element of an array
   field (`data.tags[0]`, `data.tags[]`) is a response field typed as the array's
   item type. A response field without a type is not compared. A parameter
-  bound to `${{ steps.* }}` must match its source type; per-item compares one
-  element. An input's `description` is an optional orchestration
+  bound to `${{ steps.* }}` must accept its source type by the same rule;
+  per-item compares one element. An input's `description` is an optional orchestration
   hint (drafting rules, value strategy) and must not restate the OpenAPI
-  description. `outputs` must have at least one entry: every orchestrable
-  resource has response fields, so there is always a result to report.
+  description. `outputs` must have at least one entry: a Skill always reports a
+  result, taken from inputs or from response fields of steps that do not
+  return files.
   Every required or path parameter must appear in `with`. A per-item call binds
   a non-array parameter to a step reference containing `[]`
   (`task_id: ${{ steps.list-tasks.outputs.data[].id }}`): one call per element of
@@ -160,22 +180,27 @@ accurate and update them together with the code.
   renderer.
   `requestBody.required` comes from the definition and is independent of its
   properties: a required body is rendered even when no property is bound, and
-  the caller sends `{}`.
+  the caller sends `{}`. An `application/json` body whose schema type is set
+  and is not `object` (such as an array) becomes one body parameter named
+  `$body` (`schema_converter.WHOLE_BODY_PARAM`); `with` binds the whole body to
+  it and the snippet writes it as the `requestBody` schema. A body without a
+  type is still read as an object.
   The declaration is rejected when a referenced resource's request body is not
-  a top-level object in `application/json` (`charset` is ignored), when a resource has
+  `application/json` (`charset` is ignored; multipart and forms are rejected),
+  when a `${{ steps.* }}` reference names a step that returns a file, when a resource has
   parameters of the same name in different locations (`with` binds by name), when
   its method is `ANY`, when a `{name}` in its path has no path parameter of that
   name in the definition, when a required or
   path parameter is missing from `with`, when a step maps a parameter missing
   from the definition, when a `${{ steps.* }}` reference names a response field
-  missing from the definition, when an input's `type` or a step reference's
-  source type differs from the bound parameter's type, when a required or path parameter is mapped from an
+  missing from the definition, when the bound parameter does not accept an
+  input's `type` or a step reference's source type, when a required or path parameter is mapped from an
   optional input without a default, when a step's per-item parameters come
   from different arrays, or when an output's `type` differs from its source. Resource-level problems go
   in `SkillResource.errors`; the validator reports them as errors and skips
   field checks for that resource.
   Warnings are only for non-blocking resource facts, such as a non-public
-  resource.
+  resource or an applied or ignored declaration supplement.
 - Versions are plain `major.minor.patch` (`apps/skill/constants.SKILL_VERSION_PATTERN`):
   no pre-release or build suffix, no leading zeros, so they compare strictly as
   integer triples.

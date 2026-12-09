@@ -522,3 +522,92 @@ class TestOrchestrationRules:
             "version: version should be major.minor.patch, such as 1.0.0: v1",
             "orchestration.steps[0].if: unknown field",
         ]
+
+
+RUN_PLAN_USES = "jobv3-cloud/execute_job_plan@prod"
+RESPONSES = {"200": {"content": {"application/json": {"schema": {"type": "object"}}}}}
+
+
+class TestResourceSupplement:
+    def test_valid(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {
+            RUN_PLAN_USES: {
+                "parameters": [{"name": "X-Trace", "in": "header", "schema": {"type": "string"}, "description": "x"}],
+                "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
+                # YAML 里不加引号的状态码是整数键
+                "responses": {200: RESPONSES["200"]},
+            }
+        }
+
+        orchestration = parse_declaration(job_plan_data).orchestration
+
+        assert orchestration.get_supplement(RUN_PLAN_USES) == {
+            "parameters": [{"name": "X-Trace", "in": "header", "schema": {"type": "string"}, "description": "x"}],
+            "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
+            "responses": RESPONSES,
+        }
+        assert orchestration.get_supplement("jobv3-cloud/get_job_instance_status@prod") is None
+
+    def test_only_written_parts_exported(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: {"parameters": []}}
+
+        declaration = parse_declaration(job_plan_data)
+
+        assert declaration.orchestration.get_supplement(RUN_PLAN_USES) == {"parameters": []}
+        assert declaration.orchestration_data()["resources"] == {RUN_PLAN_USES: {"parameters": []}}
+
+    def test_not_written_not_exported(self, job_plan_data):
+        assert "resources" not in parse_declaration(job_plan_data).orchestration_data()
+
+    @pytest.mark.parametrize(
+        "supplement, expected",
+        [
+            (
+                {"parameters": [{"name": "x", "in": "body", "schema": {}}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: "
+                "parameters[0] 的 in 应为 path, query, header 之一，请求体写在 requestBody",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query"}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[0] 缺少 schema 或 schema 不是对象",
+            ),
+            (
+                {"parameters": [{"in": "query", "schema": {}}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[0] 缺少 name",
+            ),
+            (
+                {"requestBody": {"required": True}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
+                {"responses": []},
+                f"orchestration.resources.{RUN_PLAN_USES}.responses: 应为对象",
+            ),
+            (
+                {},
+                f"orchestration.resources.{RUN_PLAN_USES}: 至少写 parameters、requestBody、responses 中的一项",
+            ),
+            (
+                {"x-extra": 1},
+                f"orchestration.resources.{RUN_PLAN_USES}.x-extra: 未知字段",
+            ),
+        ],
+    )
+    def test_invalid_structure(self, job_plan_data, supplement, expected):
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: supplement}
+
+        assert _errors(job_plan_data) == [expected]
+
+    def test_invalid_key(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/execute_job_plan": {"responses": RESPONSES}}
+
+        assert _errors(job_plan_data) == [
+            "orchestration.resources: 应为 <网关>/<资源>@<环境>：jobv3-cloud/execute_job_plan"
+        ]
+
+    def test_key_not_used_by_steps(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/get_job_detail@prod": {"responses": RESPONSES}}
+
+        assert _errors(job_plan_data) == [
+            "orchestration: resources 里的资源没有被任何步骤使用：jobv3-cloud/get_job_detail@prod"
+        ]

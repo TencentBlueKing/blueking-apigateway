@@ -19,8 +19,12 @@ import pytest
 from ddf import G
 from django.utils.translation import override
 
-from apigateway.biz.skill.resource_loader import ReleasedResourceProvider, SkillResourceUnavailableError
-from apigateway.biz.skill.schema_converter import ResourceParam, ResponseField, SchemaType
+from apigateway.biz.skill.resource_loader import (
+    ReleasedResourceProvider,
+    SkillResourceUnavailableError,
+    merge_supplement,
+)
+from apigateway.biz.skill.schema_converter import WHOLE_BODY_PARAM, ResourceParam, ResponseField, SchemaType
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Stage
 from apigateway.tests.biz.skill.conftest import release_resources
@@ -193,19 +197,37 @@ class TestReleasedResourceProvider:
 
         assert definition.warnings == []
         assert definition.errors == [
-            "bk-sops.get_task_status：请求体不是 JSON 对象，SKILL.md 只能描述顶层为对象的 application/json 请求体"
+            "bk-sops.get_task_status：请求体不是 application/json，SKILL.md 只能描述 JSON 请求体"
         ]
 
-    def test_non_object_json_body_is_error(self):
+    def test_non_object_json_body_is_whole_body_param(self):
         body = {"type": "array", "items": {"type": "integer"}}
         schema = {**SCHEMA, "requestBody": {"required": True, "content": {"application/json": {"schema": body}}}}
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
 
-        assert definition.errors == [
-            "bk-sops.get_task_status：请求体不是 JSON 对象，SKILL.md 只能描述顶层为对象的 application/json 请求体"
-        ]
+        assert definition.errors == []
+        assert definition.body_required is True
+        assert definition.get_param(WHOLE_BODY_PARAM) == ResourceParam(
+            name=WHOLE_BODY_PARAM, location="body", required=True, schema=body
+        )
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+            {"text/plain": {"schema": {"type": "string"}}},
+        ],
+    )
+    def test_file_response(self, content):
+        schema = {**SCHEMA, "responses": {"200": {"description": "ok", "content": content}}}
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
+
+        definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
+
+        assert (definition.file_response, definition.responses, definition.response_schema) == (content, [], {})
+        assert definition.errors == []
 
     @pytest.mark.parametrize("required, expected", [(True, True), (False, False), (None, False)])
     def test_body_required_independent_of_properties(self, required, expected):
@@ -325,3 +347,146 @@ class TestReleasedResourceProvider:
                 provider.get_resource("bk-sops", "prod", "get_task_list")
             with pytest.raises(SkillResourceUnavailableError, match="环境 test 不存在"):
                 provider.get_resource("bk-sops", "test", "get_task_list")
+
+    def test_supplement_fills_missing_definitions(self):
+        release_resources("bk-sops", "prod", [RESOURCE])
+        supplement = {"parameters": SCHEMA["parameters"], "responses": SCHEMA["responses"]}
+
+        definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status", supplement)
+
+        assert definition.params == [
+            ResourceParam(name="task_id", location="path", required=True, schema={"type": "integer"})
+        ]
+        assert definition.responses == [ResponseField(field="result", type=T({"type": "boolean"}))]
+        assert (definition.supplemented, definition.response_supplemented) == (["参数 task_id（path）", "响应"], True)
+        assert definition.warnings == [
+            "bk-sops.get_task_status：参数 task_id（path）、响应 来自声明补充，网关资源定义中没有"
+        ]
+
+    def test_supplemented_definitions_follow_all_rules(self):
+        """补写在原始 schema 层合并，数组请求体、文件响应、非 JSON 请求体的规则照常适用"""
+        release_resources(
+            "bk-sops",
+            "prod",
+            [RESOURCE, {**RESOURCE, "resource": "upload", "method": "POST"}],
+            schemas={"get_task_status": {"parameters": [TASK_ID]}, "upload": {"parameters": [TASK_ID]}},
+        )
+        array_body = {"type": "array", "items": {"type": "string"}}
+        file_content = {"application/zip": {"schema": {"type": "string", "format": "binary"}}}
+        provider = ReleasedResourceProvider()
+
+        definition = provider.get_resource(
+            "bk-sops",
+            "prod",
+            "get_task_status",
+            {
+                "requestBody": {"content": {"application/json": {"schema": array_body}}},
+                "responses": {"200": {"content": file_content}},
+            },
+        )
+        upload = provider.get_resource(
+            "bk-sops",
+            "prod",
+            "upload",
+            {
+                "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object"}}}},
+                "responses": RESPONSES,
+            },
+        )
+
+        assert definition.get_param(WHOLE_BODY_PARAM).schema == array_body
+        assert (definition.file_response, definition.response_supplemented) == (file_content, True)
+        assert upload.errors == ["bk-sops.upload：请求体不是 application/json，SKILL.md 只能描述 JSON 请求体"]
+
+    def test_supplement_cannot_make_unreleased_resource_available(self):
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+
+        with pytest.raises(SkillResourceUnavailableError, match="get_task_list"):
+            ReleasedResourceProvider().get_resource(
+                "bk-sops", "prod", "get_task_list", {"responses": SCHEMA["responses"]}
+            )
+
+
+RESPONSES = SCHEMA["responses"]
+TASK_ID = {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}
+
+
+class TestMergeSupplement:
+    def test_without_supplement(self):
+        assert merge_supplement(SCHEMA, None) == (SCHEMA, [], [])
+
+    def test_fill_missing(self):
+        merged, supplemented, ignored = merge_supplement({}, {"parameters": [TASK_ID], "responses": RESPONSES})
+
+        assert merged == {"parameters": [TASK_ID], "responses": RESPONSES}
+        assert (supplemented, ignored) == (["参数 task_id（path）", "响应"], [])
+
+    def test_gateway_definition_wins(self):
+        gateway_param = {"name": "task_id", "in": "path", "required": True, "schema": {"type": "string"}}
+        body = {"content": {"application/json": {"schema": {"type": "object"}}}}
+        schema = {"parameters": [gateway_param], "requestBody": body, "responses": RESPONSES}
+        supplement = {
+            "parameters": [TASK_ID, {"name": "scope", "in": "query", "schema": {"type": "string"}}],
+            "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
+            "responses": {"200": {"content": {"text/plain": {}}}},
+        }
+
+        merged, supplemented, ignored = merge_supplement(schema, supplement)
+
+        assert merged["parameters"] == [gateway_param, supplement["parameters"][1]]
+        assert (merged["requestBody"], merged["responses"]) == (body, RESPONSES)
+        assert supplemented == ["参数 scope（query）"]
+        assert ignored == ["参数 task_id（path）", "请求体", "响应"]
+
+    @pytest.mark.parametrize(
+        "responses",
+        [
+            pytest.param({"default": {"description": ""}}, id="placeholder"),
+            pytest.param({"200": {"content": {"*/*": {"schema": {"type": "object"}}}}}, id="any-content"),
+            pytest.param({"200": {"content": {"application/json": {"schema": {"type": "object"}}}}}, id="no-fields"),
+        ],
+    )
+    def test_undefined_responses_replaced(self, responses):
+        merged, supplemented, _ = merge_supplement({"responses": responses}, {"responses": RESPONSES})
+
+        assert (merged["responses"], supplemented) == (RESPONSES, ["响应"])
+
+    def test_file_response_is_defined(self):
+        file_responses = {"200": {"content": {"application/octet-stream": {}}}}
+
+        merged, _, ignored = merge_supplement({"responses": file_responses}, {"responses": RESPONSES})
+
+        assert (merged["responses"], ignored) == (file_responses, ["响应"])
+
+    def test_empty_parameters_means_no_request_params(self):
+        merged, supplemented, _ = merge_supplement({"responses": RESPONSES}, {"parameters": []})
+
+        assert merged["parameters"] == []
+        assert supplemented == ["请求参数（无）"]
+
+    def test_none_schema_accepts_request_supplement(self):
+        schema = {"none_schema": True}
+        body = {"content": {"application/json": {"schema": {"type": "object"}}}}
+
+        merged, supplemented, ignored = merge_supplement(
+            schema, {"parameters": [TASK_ID], "requestBody": body, "responses": RESPONSES}
+        )
+
+        assert merged == {"none_schema": True, "parameters": [TASK_ID], "requestBody": body, "responses": RESPONSES}
+        assert (supplemented, ignored) == (["参数 task_id（path）", "请求体", "响应"], [])
+
+    def test_none_schema_with_empty_parameters_adds_nothing(self):
+        schema = {"none_schema": True, "responses": RESPONSES}
+
+        assert merge_supplement(schema, {"parameters": []}) == (schema, [], [])
+
+    def test_published_schema_not_modified(self):
+        schema = {"parameters": [{"name": "scope", "in": "query", "schema": {"type": "string"}}]}
+        supplement = {"parameters": [TASK_ID], "responses": RESPONSES}
+
+        merged, _, _ = merge_supplement(schema, supplement)
+        merged["parameters"][1]["schema"]["type"] = "string"
+        merged["responses"]["200"]["description"] = "changed"
+
+        assert schema == {"parameters": [{"name": "scope", "in": "query", "schema": {"type": "string"}}]}
+        assert (TASK_ID["schema"], RESPONSES["200"]["description"]) == ({"type": "integer"}, "ok")

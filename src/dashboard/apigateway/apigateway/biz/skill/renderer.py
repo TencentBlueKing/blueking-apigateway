@@ -24,7 +24,7 @@
 import json
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Optional, Tuple
 
 import yaml
 from django.utils.translation import gettext as _
@@ -38,6 +38,7 @@ from .constants import (
     WRITE_METHODS,
 )
 from .refs import each_array, parse_ref
+from .schema_converter import WHOLE_BODY_PARAM
 from .validator import ResourceKey, input_bindings, load_resources
 
 if TYPE_CHECKING:
@@ -165,6 +166,10 @@ class _SkillBodyContext:
             ],
             "steps": self._steps(),
             "has_write": any(resource.data.method in WRITE_METHODS for resource in self.resources.values()),
+            # 以下三项只在用到时渲染对应说明，没用到的 Skill 正文不变
+            "has_whole_body": any(WHOLE_BODY_PARAM in step.with_ for step in orchestration.steps),
+            "has_file_response": any(resource.file_response for resource in self.resources.values()),
+            "has_supplement": any(resource.supplemented for resource in self.resources.values()),
         }
 
     def _resources(self) -> List[Dict[str, Any]]:
@@ -325,14 +330,24 @@ def _get_param(resource: SkillResource, name: str) -> ResourceParam:
     return param
 
 
-def _build_params(
-    orchestration: SkillOrchestration, step: SkillStep, resource: SkillResource
-) -> Tuple[List[Dict[str, Any]], Dict[str, Any], List[str]]:
+@dataclass
+class _CallParams:
+    params: List[Dict[str, Any]] = field(default_factory=list)
+    # JSON 对象请求体的属性和其中必填的属性名
+    body: Dict[str, Any] = field(default_factory=dict)
+    body_required: List[str] = field(default_factory=list)
+    # 绑定了 WHOLE_BODY_PARAM 时整个请求体的 schema（带说明和绑定字段），否则为 None
+    whole_body: Optional[Dict[str, Any]] = None
+
+
+def _build_params(orchestration: SkillOrchestration, step: SkillStep, resource: SkillResource) -> _CallParams:
     """按 path、query、header、body 的顺序（path 参数按在路径里出现的顺序）生成 parameters 和 body 属性。
     参数 schema 照抄已发布的定义，嵌套字段、required、enum 等约束都保留；定义里写了的 style、explode、allowReserved 也照抄。
+    WHOLE_BODY_PARAM 不是对象的属性，单独写成整个请求体的 schema。
 
     例如：with 绑定 body 参数 name、query 参数 limit、path 参数 task_id 时，
-    parameters 依次为 task_id（required）、limit，body 为 {"name": {...}}
+    parameters 依次为 task_id（required）、limit，body 为 {"name": {...}}；
+    绑定 $body 时 whole_body 为 {"type": "array", "items": {...}, "x-from": "..."}，body 为空
     """
 
     def order(name: str) -> Tuple[int, int]:
@@ -344,9 +359,7 @@ def _build_params(
         position = resource.data.path.find("{" + name + "}") if location == "path" else 0
         return PARAM_LOCATION_ORDER.get(location, 9), position
 
-    params: List[Dict[str, Any]] = []
-    body: Dict[str, Any] = {}
-    body_required: List[str] = []
+    result = _CallParams()
     for name in sorted(step.with_, key=order):
         spec = _get_param(resource, name)
         required = spec.required or spec.location == "path"
@@ -360,9 +373,12 @@ def _build_params(
             if spec.description:
                 prop["description"] = spec.description
             prop.update(binding)
-            body[name] = prop
+            if name == WHOLE_BODY_PARAM:
+                result.whole_body = prop
+                continue
+            result.body[name] = prop
             if required:
-                body_required.append(name)
+                result.body_required.append(name)
             continue
         item: Dict[str, Any] = {"name": name, "in": spec.location}
         if required:
@@ -374,8 +390,8 @@ def _build_params(
         # OpenAPI 3.1 的 Parameter 必须有 schema 或 content，定义里没写类型时为 {}
         item["schema"] = schema
         item.update(binding)
-        params.append(item)
-    return params, body, body_required
+        result.params.append(item)
+    return result
 
 
 def _render_call(orchestration: SkillOrchestration, step: SkillStep, resource: SkillResource) -> str:
@@ -383,9 +399,10 @@ def _render_call(orchestration: SkillOrchestration, step: SkillStep, resource: S
 
     例如：bk-sops/get_task_status@prod 绑定 task_id 时，依次写出 gateway_name、stage_name、resource_name、
     method、path，parameters 里一项 task_id（in: path），responses 照抄已发布的第一个 2xx 响应 schema；
-    请求体必须发送时即使没有绑定字段也写出 requestBody
+    请求体必须发送时即使没有绑定字段也写出 requestBody；绑定 $body 时 requestBody 的 schema 就是整个请求体的 schema；
+    响应是文件时 responses 照抄已发布的 content，说明写「文件内容」；响应来自声明补写时，说明里写明「声明补充」
     """
-    params, body, body_required = _build_params(orchestration, step, resource)
+    built = _build_params(orchestration, step, resource)
     call: Dict[str, Any] = {
         "gateway_name": step.gateway,
         "stage_name": step.stage,
@@ -393,22 +410,32 @@ def _render_call(orchestration: SkillOrchestration, step: SkillStep, resource: S
         "method": resource.data.method,
         "path": resource.data.path,
     }
-    if params:
-        call["parameters"] = params
-    # 请求体必须发送时，没有绑定任何属性也要写出 requestBody，调用方发 {}
-    if body or resource.body_required:
-        body_schema: Dict[str, Any] = {"type": "object"}
-        if body_required:
-            body_schema["required"] = _FlowList(body_required)
-        body_schema["properties"] = body
+    if built.params:
+        call["parameters"] = built.params
+    if built.whole_body is not None:
         call["requestBody"] = {
-            "required": resource.body_required or bool(body_required),
+            "required": resource.body_required,
+            "content": {"application/json": {"schema": built.whole_body}},
+        }
+    # 请求体必须发送时，没有绑定任何属性也要写出 requestBody，调用方发 {}；整体请求体不是对象，不走这里
+    elif built.body or (resource.body_required and resource.get_param(WHOLE_BODY_PARAM) is None):
+        body_schema: Dict[str, Any] = {"type": "object"}
+        if built.body_required:
+            body_schema["required"] = _FlowList(built.body_required)
+        body_schema["properties"] = built.body
+        call["requestBody"] = {
+            "required": resource.body_required or bool(built.body_required),
             "content": {"application/json": {"schema": body_schema}},
         }
-    if resource.response_schema:
+    if resource.file_response:
+        description = "文件内容，声明补充的响应定义，网关未定义" if resource.response_supplemented else "文件内容"
+        call["responses"] = {"200": {"description": description, "content": _flow(resource.file_response, block=True)}}
+    elif resource.response_schema:
         call["responses"] = {
             "200": {
-                "description": "已发布接口的响应字段",
+                "description": (
+                    "声明补充的响应定义，网关未定义" if resource.response_supplemented else "已发布接口的响应字段"
+                ),
                 "content": {"application/json": {"schema": _flow(resource.response_schema)}},
             }
         }

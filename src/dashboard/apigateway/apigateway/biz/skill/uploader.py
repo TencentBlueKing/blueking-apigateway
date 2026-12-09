@@ -265,7 +265,7 @@ def _load_package(result: _Validation, fileobj: IO[bytes]) -> Optional[Tuple[Ski
 def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:
     """声明和资源交叉校验的 error：有资源不可编排时只报这些资源，否则报校验返回的其余 error
 
-    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义」；全部通过 -> []
+    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义，…」；全部通过 -> []
     """
     if validation.missing_resources:
         return [
@@ -273,7 +273,8 @@ def _validation_errors(validation: ValidationResult, declaration_file: str) -> L
                 declaration_file,
                 None,
                 _(
-                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义"
+                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义，"
+                    "或在声明 orchestration.resources 中补写请求参数和响应定义"
                 ).format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason),
             )
             for item in validation.missing_resources

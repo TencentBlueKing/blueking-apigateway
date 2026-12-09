@@ -29,6 +29,8 @@ from apigateway.biz.skill.uploader import (
 from apigateway.biz.skill.writer import SkillArchivedError, SkillVersionExistsError, SkillVersionNotNewerError
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import (
+    add_fixture_resource,
+    add_step,
     build_skill_zip,
     gateway_skill_data,
     release_fixture_gateway,
@@ -203,6 +205,35 @@ class TestCheckSkillPackage:
 
         assert len(result.errors) == 1
         assert "jobv3-cloud.not_released（环境 prod）不可编排" in result.errors[0].message
+        assert result.errors[0].message.endswith("或在声明 orchestration.resources 中补写请求参数和响应定义")
+
+    def test_supplement_makes_resource_without_response_uploadable(self, resources_data, data):
+        add_fixture_resource(
+            resources_data,
+            "get_log_text",
+            method="GET",
+            params=[{"name": "job_instance_id", "in": "query", "type": "integer", "required": True}],
+        )
+        release_fixture_gateway(resources_data, "jobv3-cloud")
+        gateway = Gateway.objects.get(name="jobv3-cloud")
+        add_step(
+            data, "log-text", "get_log_text", {"job_instance_id": "${{ steps.run-plan.outputs.data.job_instance_id }}"}
+        )
+
+        result = _check(gateway, build_skill_zip(data))
+        assert "jobv3-cloud.get_log_text（环境 prod）不可编排" in result.errors[0].message
+
+        data["orchestration"]["resources"] = {
+            "jobv3-cloud/get_log_text@prod": {
+                "responses": {"200": {"content": {"application/json": {"schema": {"properties": {"data": {}}}}}}}
+            }
+        }
+        result = _check(gateway, build_skill_zip(data))
+
+        assert result.errors == []
+        assert "jobv3-cloud.get_log_text：响应 来自声明补充，网关资源定义中没有" in [
+            item.message for item in result.warnings
+        ]
 
     def test_validation_error(self, gateway, data):
         data["orchestration"]["steps"][0]["with"]["foo"] = 1

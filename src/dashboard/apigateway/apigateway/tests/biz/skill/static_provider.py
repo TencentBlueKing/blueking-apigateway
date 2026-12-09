@@ -19,7 +19,7 @@
 
 import copy
 import json
-from typing import Any, Dict, Iterable
+from typing import Any, Dict, Iterable, Optional, Tuple
 
 from apigateway.biz.released_resource import ReleasedResourceData
 from apigateway.biz.skill.resource_loader import (
@@ -31,30 +31,44 @@ from apigateway.biz.skill.resource_loader import (
 from apigateway.biz.skill.schema_converter import PARAM_SERIALIZATION_KEYS
 from apigateway.core.constants import ResourceKindEnum
 
+_Key = Tuple[str, str, str]
+
 
 class StaticResourceProvider(ResourceProvider):
-    def __init__(self, resources: Iterable[SkillResource]):
+    def __init__(
+        self,
+        resources: Iterable[SkillResource],
+        sources: Optional[Dict[_Key, Tuple[ReleasedResourceData, Dict[str, Any]]]] = None,
+    ):
         self._resources = {resource.key: resource for resource in resources}
+        # 发布数据和 schema，带补写时重新构建；缺定义而不可编排的资源也在这里
+        self._sources = sources or {}
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StaticResourceProvider":
-        """`{"resources": [...]}`，每项含 gateway、stage、resource、method、path、description、auth、params、response"""
+        """`{"resources": [...]}`，每项含 gateway、stage、resource、method、path、description、auth、params、response，
+        可选 request_body（整个 JSON 请求体的 schema）、file_response（第一个 2xx 响应的 content）"""
         resources = []
+        sources = {}
         for index, item in enumerate(data["resources"], start=1):
+            released = ReleasedResourceData.from_data(released_resource_payload(item, index))
+            schema = fixture_resource_schema(item)
+            sources[(item["gateway"], item["stage"], item["resource"])] = (released, schema)
             try:
-                resource = build_skill_resource(
-                    item["gateway"],
-                    item["stage"],
-                    ReleasedResourceData.from_data(released_resource_payload(item, index)),
-                    fixture_resource_schema(item),
-                )
+                resources.append(build_skill_resource(item["gateway"], item["stage"], released, schema))
             except SkillResourceUnavailableError:
                 continue
-            resources.append(resource)
-        return cls(resources)
+        return cls(resources, sources)
 
-    def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        found = self._resources.get((gateway, stage, resource))
+    def get_resource(
+        self, gateway: str, stage: str, resource: str, supplement: Optional[Dict[str, Any]] = None
+    ) -> SkillResource:
+        """没有补写时返回预先构建的同一个对象，测试可以改它；有补写时按发布数据和 schema 重新构建"""
+        key = (gateway, stage, resource)
+        if supplement and key in self._sources:
+            released, schema = self._sources[key]
+            return build_skill_resource(gateway, stage, released, schema, supplement)
+        found = self._resources.get(key)
         if found is None:
             raise SkillResourceUnavailableError(f"fixture 中没有资源 {resource}")
         return found
@@ -86,7 +100,8 @@ def released_resource_payload(item: Dict[str, Any], resource_id: int) -> Dict[st
 
 def fixture_resource_schema(resource: Dict[str, Any]) -> Dict[str, Any]:
     """fixture 的 params / response -> 该资源的 OpenAPI schema。参数写了 schema 时原样使用，否则由 type 生成；
-    style、explode、allowReserved 写在参数上。"""
+    style、explode、allowReserved 写在参数上。request_body 是整个 JSON 请求体的 schema，写了就不用 body 参数；
+    file_response 是第一个 2xx 响应的 content，写了就不用 response。"""
     parameters = []
     body_properties = {}
     body_required = []
@@ -113,7 +128,12 @@ def fixture_resource_schema(resource: Dict[str, Any]) -> Dict[str, Any]:
         )
 
     schema: Dict[str, Any] = {"parameters": parameters}
-    if body_properties:
+    if "request_body" in resource:
+        schema["requestBody"] = {
+            "required": True,
+            "content": {"application/json": {"schema": copy.deepcopy(resource["request_body"])}},
+        }
+    elif body_properties:
         schema["requestBody"] = {
             "required": bool(body_required),
             "content": {
@@ -127,6 +147,9 @@ def fixture_resource_schema(resource: Dict[str, Any]) -> Dict[str, Any]:
             },
         }
 
+    if "file_response" in resource:
+        schema["responses"] = {"200": {"description": "ok", "content": copy.deepcopy(resource["file_response"])}}
+        return schema
     response_schema: Dict[str, Any] = {"type": "object", "properties": {}}
     for item in resource.get("response", []):
         _add_fixture_response_field(response_schema, item)

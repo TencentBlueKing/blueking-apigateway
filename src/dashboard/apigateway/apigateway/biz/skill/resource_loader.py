@@ -17,11 +17,13 @@
 #
 """从目标环境当前发布的版本读取资源，组装 Skill 校验和渲染用的 SkillResource。
 
-方法、路径、说明、认证直接用发布资源 ReleasedResourceData，参数和响应只取该版本的 OpenAPI schema。
-网关或环境未启用、环境未发布、资源不存在或不可用、OpenAPI schema 没有同时定义请求参数和响应参数，
+方法、路径、说明、认证直接用发布资源 ReleasedResourceData，参数和响应取该版本的 OpenAPI schema；
+schema 缺的部分可由声明 orchestration.resources 补写，只补缺、网关已定义的以网关为准。
+网关或环境未启用、环境未发布、资源不存在或不可用、合并补写后仍没有同时定义请求参数和响应，
 都视为资源不可编排，抛 SkillResourceUnavailableError 并带上具体原因。
 """
 
+import copy
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -41,8 +43,9 @@ from .schema_converter import (
     SchemaType,
     convert_schema_params,
     convert_schema_responses,
+    get_file_response,
     get_response_schema,
-    has_non_json_object_body,
+    has_non_json_body,
     has_non_json_response,
 )
 
@@ -64,6 +67,12 @@ class SkillResource:
     # 第一个 2xx 响应的 schema 原样保留，用于渲染；responses 是它展开的字段路径，只用于查找引用的字段
     response_schema: Dict[str, Any] = field(default_factory=dict)
     responses: List[ResponseField] = field(default_factory=list)
+    # 第一个 2xx 响应是文件时，原样保留它的 content，用于渲染；这时没有可引用的响应字段
+    file_response: Dict[str, Any] = field(default_factory=dict)
+    # 由声明补写补上的部分（如「参数 task_id（path）」「响应」），为空表示定义全部来自网关
+    supplemented: List[str] = field(default_factory=list)
+    # 响应定义来自声明补写，渲染时在说明里标出
+    response_supplemented: bool = False
     # 读取资源时发现的非阻断问题（如资源未公开），由校验原样输出
     warnings: List[str] = field(default_factory=list)
     # 资源不能用来生成 Skill 的原因（如请求体不是 JSON）；
@@ -116,8 +125,11 @@ class SkillResource:
 
 class ResourceProvider(ABC):
     @abstractmethod
-    def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        """取一个可编排资源；资源不可编排时抛 SkillResourceUnavailableError，消息是具体原因
+    def get_resource(
+        self, gateway: str, stage: str, resource: str, supplement: Optional[Dict[str, Any]] = None
+    ) -> SkillResource:
+        """取一个可编排资源，supplement 为声明对该资源的补写（见 merge_supplement）；
+        资源不可编排时抛 SkillResourceUnavailableError，消息是具体原因
 
         例如：线上实现读当前发布版本；测试里用静态数据实现，见 tests/biz/skill/static_provider.py
         """
@@ -125,17 +137,20 @@ class ResourceProvider(ABC):
 
 
 def _undefined_definitions(schema: Dict[str, Any], responses: List[ResponseField]) -> List[str]:
-    """schema 缺的请求参数定义、响应定义；都有时为空列表
+    """schema 缺的请求参数定义、响应定义；都有时为空列表。第一个 2xx 响应是文件（见 get_file_response）也算定义了响应
 
     例如：
         只有 parameters -> ["OpenAPI schema 的响应未定义字段"]
         none_schema 加 JSON 响应字段 -> []
+        有 parameters，200 响应只有 application/octet-stream -> []
         有 parameters，200 响应只有 */* -> ["OpenAPI schema 的 2xx 响应不是 application/json"]
     """
     undefined = []
     # 显式声明「无请求参数」（none_schema）也算定义了请求参数
     if not has_openapi_schema(schema):
         undefined.append(_("OpenAPI schema 未定义请求参数"))
+    if get_file_response(schema):
+        return undefined
     if has_non_json_response(schema):
         undefined.append(_("OpenAPI schema 的 2xx 响应不是 application/json"))
     elif not responses:
@@ -143,32 +158,135 @@ def _undefined_definitions(schema: Dict[str, Any], responses: List[ResponseField
     return undefined
 
 
-def build_skill_resource(
-    gateway: str, stage: str, data: ReleasedResourceData, schema: Dict[str, Any]
-) -> SkillResource:
-    """发布数据加版本化 OpenAPI schema -> SkillResource
+def _responses_label() -> str:
+    """补写部分「响应」的文案；按当前语言翻译，所以是函数而不是常量"""
+    return _("响应")
 
-    当前环境禁用该资源，或 schema 没有同时定义请求参数和响应字段时，抛 SkillResourceUnavailableError；
-    其他问题不阻断读取，写进 errors（方法为 ANY、请求体不是 JSON 对象、路径占位符缺参数、同名参数跨位置）
-    或 warnings（资源未公开）。
+
+def merge_supplement(
+    schema: Dict[str, Any], supplement: Optional[Dict[str, Any]]
+) -> Tuple[Dict[str, Any], List[str], List[str]]:
+    """把声明补写的 parameters、requestBody、responses 合并进已发布的 OpenAPI schema，只补网关没定义的部分；
+    返回 (合并后的 schema, 补上的部分, 因网关已定义而忽略的部分)，已发布的 schema 不被修改
+
+    - parameters 按 (name, in) 合并，网关已有的以网关为准；网关没有 parameters 时，补写 parameters: [] 表示没有请求参数
+    - requestBody 只在网关没定义请求体时使用
+    - responses 只在网关第一个 2xx 既没有 JSON 响应字段、也不是文件时整体替换（导入生成的空占位、只有 */* 都算没定义）
+    - none_schema 只是一个标记，网关常用它表示「没写 schema」，不带任何参数或请求体定义，所以不挡补写
+
+    例如：
+        网关 schema 为 {}，补写 parameters: [task_id(path)] 和 responses
+            -> 补上 ["参数 task_id（path）", "响应"]，忽略 []
+        网关已有 query 参数 bk_biz_id，补写同名 query 参数和 requestBody
+            -> 补上 ["请求体"]，忽略 ["参数 bk_biz_id（query）"]
+        网关 schema 为 {}，补写 parameters: [] -> 合并后 parameters 为 []，补上 ["请求参数（无）"]
+        网关 schema 为 {"none_schema": true}，补写 requestBody -> 补上 ["请求体"]
+    """
+    if not supplement:
+        return schema, [], []
+
+    merged = copy.deepcopy(schema)
+    supplemented: List[str] = []
+    ignored: List[str] = []
+
+    if "parameters" in supplement:
+        _merge_parameters(merged, supplement["parameters"], supplemented, ignored)
+
+    if "requestBody" in supplement:
+        if merged.get("requestBody"):
+            ignored.append(_("请求体"))
+        else:
+            merged["requestBody"] = copy.deepcopy(supplement["requestBody"])
+            supplemented.append(_("请求体"))
+
+    if "responses" in supplement:
+        if convert_schema_responses(schema) or get_file_response(schema):
+            ignored.append(_responses_label())
+        else:
+            merged["responses"] = copy.deepcopy(supplement["responses"])
+            supplemented.append(_responses_label())
+
+    return merged, supplemented, ignored
+
+
+def _merge_parameters(
+    merged: Dict[str, Any], parameters: List[Dict[str, Any]], supplemented: List[str], ignored: List[str]
+) -> None:
+    """按 (name, in) 把补写的参数并进 merged["parameters"]，就地修改 merged 并记下补上、忽略的参数；规则见 merge_supplement
+
+    例如：网关已有 query 参数 bk_biz_id，补写 bk_biz_id（query）和 task_id（path）
+        -> parameters 末尾加上 task_id，supplemented 加「参数 task_id（path）」，ignored 加「参数 bk_biz_id（query）」
+    """
+    existing = merged.get("parameters") or []
+    defined = {(item.get("name"), item.get("in")) for item in existing if isinstance(item, dict)}
+    added = []
+    for param in parameters:
+        label = _("参数 {name}（{location}）").format(name=param["name"], location=param["in"])
+        if (param["name"], param["in"]) in defined:
+            ignored.append(label)
+        else:
+            added.append(copy.deepcopy(param))
+            supplemented.append(label)
+    if added:
+        merged["parameters"] = existing + added
+    elif "parameters" not in merged and merged.get("none_schema") is not True:
+        # none_schema 已经表示没有请求参数，补写 parameters: [] 不再算补上了什么
+        supplemented.append(_("请求参数（无）"))
+        merged["parameters"] = []
+
+
+def build_skill_resource(
+    gateway: str,
+    stage: str,
+    data: ReleasedResourceData,
+    schema: Dict[str, Any],
+    supplement: Optional[Dict[str, Any]] = None,
+) -> SkillResource:
+    """发布数据加版本化 OpenAPI schema（先合并声明补写，见 merge_supplement）-> SkillResource
+
+    当前环境禁用该资源，或合并后的 schema 没有同时定义请求参数和响应时，抛 SkillResourceUnavailableError；
+    其他问题不阻断读取，写进 errors（方法为 ANY、请求体不是 JSON、路径占位符缺参数、同名参数跨位置）
+    或 warnings（资源未公开、用了声明补写、补写因网关已定义而忽略）。
 
     例如：
         GET /get_task_status/{task_id}/，schema 定义了 path 参数 task_id 和响应字段 -> errors、warnings 都为空
         schema 只有响应、没有请求参数 -> SkillResourceUnavailableError("OpenAPI schema 未定义请求参数")
+        同上，但声明补写了 parameters -> 正常返回，supplemented 为 ["参数 ..."]，warnings 有一条「来自声明补充」
         200 响应只有 text/xml -> SkillResourceUnavailableError("OpenAPI schema 的 2xx 响应不是 application/json")
+        200 响应只有 application/octet-stream -> 正常返回，file_response 为该 content
         method 为 ANY -> 正常返回，errors 里有一条「方法为 ANY」
     """
     if stage in data.disabled_stages:
         raise SkillResourceUnavailableError(_("资源在环境 {stage} 已禁用").format(stage=stage))
 
+    schema, supplemented, ignored = merge_supplement(schema, supplement)
     responses = convert_schema_responses(schema)
     undefined = _undefined_definitions(schema, responses)
     if undefined:
         raise SkillResourceUnavailableError("; ".join(undefined))
 
     resource = SkillResource(
-        gateway=gateway, stage=stage, data=data, response_schema=get_response_schema(schema), responses=responses
+        gateway=gateway,
+        stage=stage,
+        data=data,
+        response_schema=get_response_schema(schema),
+        responses=responses,
+        file_response=get_file_response(schema),
+        supplemented=supplemented,
+        response_supplemented=_responses_label() in supplemented,
     )
+    if supplemented:
+        resource.warnings.append(
+            _("{gateway}.{resource}：{parts} 来自声明补充，网关资源定义中没有").format(
+                gateway=gateway, resource=data.name, parts="、".join(supplemented)
+            )
+        )
+    if ignored:
+        resource.warnings.append(
+            _("{gateway}.{resource}：网关资源定义已有 {parts}，声明补充的这部分被忽略").format(
+                gateway=gateway, resource=data.name, parts="、".join(ignored)
+            )
+        )
     if not data.is_public:
         resource.warnings.append(
             _("{gateway}.{resource}：资源未公开，调用方无法申请权限").format(gateway=gateway, resource=data.name)
@@ -179,11 +297,11 @@ def build_skill_resource(
                 gateway=gateway, resource=data.name
             )
         )
-    if has_non_json_object_body(schema):
+    if has_non_json_body(schema):
         resource.errors.append(
-            _(
-                "{gateway}.{resource}：请求体不是 JSON 对象，SKILL.md 只能描述顶层为对象的 application/json 请求体"
-            ).format(gateway=gateway, resource=data.name)
+            _("{gateway}.{resource}：请求体不是 application/json，SKILL.md 只能描述 JSON 请求体").format(
+                gateway=gateway, resource=data.name
+            )
         )
     else:
         resource.params = convert_schema_params(schema)
@@ -225,8 +343,11 @@ class ReleasedResourceProvider(ResourceProvider):
     def __init__(self):
         self._stages: Dict[Tuple[str, str], _StageResources] = {}
 
-    def get_resource(self, gateway: str, stage: str, resource: str) -> SkillResource:
-        """从环境当前发布的版本取资源；网关、环境不可用，资源不在版本里或不是普通资源时抛 SkillResourceUnavailableError
+    def get_resource(
+        self, gateway: str, stage: str, resource: str, supplement: Optional[Dict[str, Any]] = None
+    ) -> SkillResource:
+        """从环境当前发布的版本取资源，合并声明补写；
+        网关、环境不可用，资源不在版本里或不是普通资源时抛 SkillResourceUnavailableError，补写也不能代替
 
         例如：bk-sops 的 prod 已发布且版本里有标准资源 get_task_status -> SkillResource；
         prod 未发布 -> SkillResourceUnavailableError("环境 prod 未发布")
@@ -239,7 +360,7 @@ class ReleasedResourceProvider(ResourceProvider):
             raise SkillResourceUnavailableError(_("当前发布版本中没有资源 {resource}").format(resource=resource))
         if data.kind != ResourceKindEnum.STANDARD.value:
             raise SkillResourceUnavailableError(_("资源类型为 {kind}，只有普通资源可以编排").format(kind=data.kind))
-        return build_skill_resource(gateway, stage, data, stage_resources.schemas.get(data.id) or {})
+        return build_skill_resource(gateway, stage, data, stage_resources.schemas.get(data.id) or {}, supplement)
 
     def _get_stage_resources(self, gateway_name: str, stage_name: str) -> _StageResources:
         """按 (网关, 环境) 缓存 _load_stage_resources 的结果，同一实例内同一环境只查一次库"""

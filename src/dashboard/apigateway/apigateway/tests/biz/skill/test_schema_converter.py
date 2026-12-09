@@ -18,13 +18,15 @@
 import pytest
 
 from apigateway.biz.skill.schema_converter import (
+    WHOLE_BODY_PARAM,
     ResourceParam,
     ResponseField,
     SchemaType,
     convert_schema_params,
     convert_schema_responses,
+    get_file_response,
     get_response_schema,
-    has_non_json_object_body,
+    has_non_json_body,
     has_non_json_response,
 )
 
@@ -188,7 +190,7 @@ def test_non_json_request_body_is_not_converted():
         },
     }
 
-    assert has_non_json_object_body(schema)
+    assert has_non_json_body(schema)
     assert convert_schema_params(schema) == [
         ResourceParam(name="task_id", location="path", required=True, schema={"type": "integer"}),
     ]
@@ -206,7 +208,7 @@ def test_json_request_body_preferred_over_other_content_types():
         }
     }
 
-    assert not has_non_json_object_body(schema)
+    assert not has_non_json_body(schema)
     assert convert_schema_params(schema) == [
         ResourceParam(name="name", location="body", required=True, schema={"type": "string"}),
     ]
@@ -219,25 +221,72 @@ def test_json_content_type_with_parameters():
         "responses": {"200": {"content": {"application/json;charset=UTF-8": {"schema": body}}}},
     }
 
-    assert not has_non_json_object_body(schema)
+    assert not has_non_json_body(schema)
     assert convert_schema_params(schema) == [ResourceParam(name="name", location="body", schema={"type": "string"})]
     assert convert_schema_responses(schema) == [ResponseField(field="name", type=T({"type": "string"}))]
 
 
 @pytest.mark.parametrize(
-    "body_schema, expected",
+    "content, expected",
     [
-        ({"type": "array", "items": {"type": "object", "properties": {"id": {"type": "integer"}}}}, True),
-        ({"type": "string"}, True),
-        ({"type": "object", "properties": {"id": {"type": "integer"}}}, False),
-        ({"properties": {"id": {"type": "integer"}}}, False),
-        (None, False),
+        ({"multipart/form-data": {"schema": {"type": "object"}}}, True),
+        ({"application/x-www-form-urlencoded": {"schema": {"type": "object"}}}, True),
+        ({"application/json": {"schema": {"type": "array", "items": {"type": "string"}}}}, False),
+        ({"application/json": {"schema": {"type": "object"}}}, False),
+        ({}, False),
     ],
 )
-def test_has_non_json_object_body(body_schema, expected):
-    schema = {"requestBody": {"content": {"application/json": {"schema": body_schema}}}} if body_schema else {}
+def test_has_non_json_body(content, expected):
+    schema = {"requestBody": {"content": content}} if content else {}
 
-    assert has_non_json_object_body(schema) is expected
+    assert has_non_json_body(schema) is expected
+
+
+@pytest.mark.parametrize(
+    "body_schema",
+    [
+        {"type": "array", "items": {"type": "string"}, "description": "变量名列表"},
+        {"type": "string", "description": "变量名列表"},
+        {"type": ["array", "null"], "items": {"type": "integer"}, "description": "变量名列表"},
+    ],
+)
+def test_non_object_json_body_is_whole_body_param(body_schema):
+    schema = {
+        "parameters": [{"name": "buildId", "in": "path", "required": True, "schema": {"type": "string"}}],
+        "requestBody": {"required": True, "content": {"application/json": {"schema": body_schema}}},
+    }
+
+    assert convert_schema_params(schema) == [
+        ResourceParam(name="buildId", location="path", required=True, schema={"type": "string"}),
+        ResourceParam(
+            name=WHOLE_BODY_PARAM, location="body", required=True, description="变量名列表", schema=body_schema
+        ),
+    ]
+
+
+def test_untyped_json_body_is_still_object():
+    schema = {
+        "requestBody": {"content": {"application/json": {"schema": {"properties": {"id": {"type": "integer"}}}}}}
+    }
+
+    assert convert_schema_params(schema) == [ResourceParam(name="id", location="body", schema={"type": "integer"})]
+
+
+@pytest.mark.parametrize(
+    "content, expected",
+    [
+        ({"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}, True),
+        ({"text/plain; charset=utf-8": {"schema": {"type": "string"}}}, True),
+        ({"*/*": {"schema": {"type": "string"}}}, False),
+        ({"*/*; q=0.8": {"schema": {"type": "string"}}}, False),
+        ({"application/json": {"schema": {"type": "object"}}, "text/plain": {}}, False),
+        ({}, False),
+    ],
+)
+def test_get_file_response(content, expected):
+    schema = {"responses": {"200": {"description": "ok", "content": content}}}
+
+    assert get_file_response(schema) == (content if expected else {})
 
 
 def test_convert_schema_responses():
