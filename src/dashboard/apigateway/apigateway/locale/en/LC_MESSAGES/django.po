@@ -3830,6 +3830,74 @@ msgstr "at least one is required; write the result the user finally needs"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
+msgid "parameters[{index}] 缺少 name"
+msgstr "parameters[{index}] is missing name"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "parameters[{index}] 的 in 应为 {locations} 之一，请求体写在 requestBody"
+msgstr ""
+"in of parameters[{index}] should be one of {locations}; write request body "
+"fields in requestBody"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "parameters[{index}] 缺少 schema 或 schema 不是对象"
+msgstr "parameters[{index}] is missing schema or schema is not an object"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "parameters[{index}] 重复：{name}（{location}）前面已经写过"
+msgstr "parameters[{index}] is a duplicate: {name} ({location}) is already defined"
+
+#: apigateway/biz/skill/declaration.py
+msgid "声明不允许使用 YAML 锚点和别名"
+msgstr "the declaration does not allow YAML anchors or aliases"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "标签不能超过 {max_count} 个"
+msgstr "no more than {max_count} tags are allowed"
+
+#: apigateway/biz/skill/declaration.py
+msgid "声明应为键值对"
+msgstr "the declaration should be a mapping"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串"
+msgstr "{path} should be a string"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为对象"
+msgstr "{path} should be an object"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串或字符串数组"
+msgstr "{path} should be a string or an array of strings"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串数组"
+msgstr "{path} should be an array of strings"
+
+#: apigateway/biz/skill/declaration.py
+msgid "requestBody 缺少 content"
+msgstr "requestBody is missing content"
+
+#: apigateway/biz/skill/declaration.py
+msgid "至少写 parameters、requestBody、responses 中的一项"
+msgstr "write at least one of parameters, requestBody and responses"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "resources 里的资源没有被任何步骤使用：{keys}"
+msgstr "resources not used by any step: {keys}"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
 msgid "步骤不能超过 {max_count} 个"
 msgstr "at most {max_count} steps are allowed"
 
@@ -3934,8 +4002,10 @@ msgid "OpenAPI schema 的响应未定义字段"
 msgstr "the OpenAPI schema response does not define any fields"
 
 #: apigateway/biz/skill/resource_loader.py
-msgid "OpenAPI schema 的 2xx 响应不是 application/json"
-msgstr "the 2xx response of the OpenAPI schema is not application/json"
+msgid "OpenAPI schema 的 2xx 响应只有 */*，无法判断返回 JSON 还是文件"
+msgstr ""
+"the 2xx response of the OpenAPI schema only has */*, so it cannot tell "
+"whether it returns JSON or a file"
 
 #: apigateway/biz/skill/resource_loader.py
 #, python-brace-format
@@ -3960,12 +4030,45 @@ msgstr ""
 
 #: apigateway/biz/skill/resource_loader.py
 #, python-brace-format
-msgid ""
-"{gateway}.{resource}：请求体不是 JSON 对象，SKILL.md 只能描述顶层为对象的 "
-"application/json 请求体"
+msgid "{gateway}.{resource}：请求体不是 application/json，SKILL.md 只能描述 JSON 请求体"
 msgstr ""
-"{gateway}.{resource}: the request body is not a JSON object, SKILL.md can "
-"only describe application/json request bodies whose top level is an object"
+"{gateway}.{resource}: the request body is not application/json, SKILL.md can "
+"only describe JSON request bodies"
+
+#: apigateway/biz/skill/resource_loader.py
+msgid "响应"
+msgstr "response"
+
+#: apigateway/biz/skill/resource_loader.py
+#, python-brace-format
+msgid "参数 {name}（{location}）"
+msgstr "parameter {name} ({location})"
+
+#: apigateway/biz/skill/resource_loader.py
+msgid "请求参数（无）"
+msgstr "request parameters (none)"
+
+#: apigateway/biz/skill/resource_loader.py
+msgid "请求体"
+msgstr "request body"
+
+#: apigateway/biz/skill/resource_loader.py
+msgid "请求体的 required"
+msgstr "required of the request body"
+
+#: apigateway/biz/skill/resource_loader.py
+#, python-brace-format
+msgid "{gateway}.{resource}：{parts} 来自声明补充，网关资源定义中没有"
+msgstr ""
+"{gateway}.{resource}: {parts} come from the declaration supplement and are "
+"not in the gateway resource definition"
+
+#: apigateway/biz/skill/resource_loader.py
+#, python-brace-format
+msgid "{gateway}.{resource}：网关资源定义已有 {parts}，声明补充的这部分被忽略"
+msgstr ""
+"{gateway}.{resource}: the gateway resource definition already has {parts}; "
+"this part of the declaration supplement is ignored"
 
 #: apigateway/biz/skill/resource_loader.py
 #, python-brace-format
@@ -4024,6 +4127,57 @@ msgstr "version {version} already exists"
 msgid "{gateway}.{resource}（环境 {stage}）不可编排：{reason}"
 msgstr "{gateway}.{resource} (stage {stage}) cannot be orchestrated: {reason}"
 
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid ""
+"{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请在网关补充请求参数和"
+"响应定义后重新发布，或在声明 orchestration.resources 中补写"
+msgstr ""
+"{gateway}.{resource} (stage {stage}) cannot be orchestrated: {reason}; add "
+"the request parameters and response definition to the gateway resource and "
+"release again, or supplement them in orchestration.resources of the "
+"declaration"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "{files} 等 {count} 个文件"
+msgstr "{count} files including {files}"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "只导入 declaration.yaml，以下文件不导入：{files}"
+msgstr "only declaration.yaml is imported, the following files are skipped: {files}"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "顶层目录名 {root} 与声明的 name {name} 不一致"
+msgstr ""
+"the top-level directory name {root} does not match the name {name} in the "
+"declaration"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "包里的 name {name} 与要更新的 Skill {skill_name} 不一致"
+msgstr ""
+"the name {name} in the package does not match the Skill {skill_name} being "
+"updated"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "只能调用当前网关 {gateway} 的接口：{uses}"
+msgstr "only APIs of the current gateway {gateway} can be called: {uses}"
+
+#: apigateway/biz/skill/uploader.py
+#, python-brace-format
+msgid "所有步骤应使用同一个环境：{stages}"
+msgstr "all steps should use the same stage: {stages}"
+
+#: apigateway/biz/skill/uploader.py apigateway/biz/skill/writer.py
+#: apigateway/biz/skill/manager.py
+#, python-brace-format
+msgid "Skill {name} 已归档，请先恢复"
+msgstr "Skill {name} is archived, please restore it first"
+
 #: apigateway/biz/skill/bundle.py
 #, python-brace-format
 msgid "缺少 {file}"
@@ -4060,6 +4214,11 @@ msgstr "{where}: the referenced step {step} is not before the current step"
 #, python-brace-format
 msgid "{where}：{resource} 的响应定义中没有 {path}"
 msgstr "{where}: {path} is not in the response definition of {resource}"
+
+#: apigateway/biz/skill/validator.py
+#, python-brace-format
+msgid "{where}：{resource} 返回文件，没有可引用的响应字段"
+msgstr "{where}: {resource} returns a file and has no response fields to reference"
 
 #: apigateway/biz/skill/validator.py
 #, python-brace-format

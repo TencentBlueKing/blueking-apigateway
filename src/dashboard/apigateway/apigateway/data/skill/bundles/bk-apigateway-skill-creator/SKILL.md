@@ -63,7 +63,7 @@ bk-cli 和蓝鲸网关-Context MCP 都能做第 2 步读资源定义和第 5 步
 
 ## 第 2 步：读取资源定义，拟定方案
 
-声明里不写接口的方法、路径、参数和响应，这些都来自资源定义，即目标环境当前发布版本的 OpenAPI schema。
+声明里不写接口的方法、路径、参数和响应，这些都来自资源定义，即目标环境当前发布版本的 OpenAPI schema；schema 缺的部分才在声明里补写。
 
 ### 找到资源
 
@@ -99,11 +99,13 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 
 ### 检查资源
 
-逐个检查要用的资源，有下面的情况请网关管理员改资源并重新发布，不要靠声明绕过：
+逐个检查要用的资源：
 
-- 没有定义请求参数（没有 `parameters`、`requestBody`，也没声明「无请求参数」），或第一个 2xx 响应没有 `application/json` 的字段；
-- 方法是 `ANY`、请求体不是 JSON 对象、路径里的 `{占位符}` 没有对应的 path 参数，或 `kind` 不是 `standard`；
-- 请求参数里有认证凭据（如 `bk_token`）：凭据由调用方注入，不能写进 `inputs` 或 `with`，请管理员从 schema 里去掉。
+- 没有定义请求参数（没有 `parameters`、`requestBody`，也没声明「无请求参数」），或第一个 2xx 响应既没有 `application/json` 的字段、也不是文件（只有 `*/*` 不算文件）：优先请网关管理员补上 schema 并重新发布；改不了网关时，按接口文档或对话里实际的调用和返回，在声明的 `orchestration.resources` 里补写缺的部分（见第 3 步「补写接口定义」），并在 `changelog` 里写明含声明补充。
+- 方法是 `ANY`、请求体不是 `application/json`（如表单、文件上传）、路径里的 `{占位符}` 没有对应的 path 参数，或 `kind` 不是 `standard`：请网关管理员改资源并重新发布，声明绕不过。
+- 请求参数里有认证凭据（如 `bk_token`）：凭据由调用方注入，不能写进 `inputs`、`with`，也不能补写成参数，请管理员从 schema 里去掉。
+
+请求体是 JSON 数组等非对象类型、第一个 2xx 响应是文件（如 `application/octet-stream`、`text/plain`）时可以编排，写法见第 3 步。
 
 资源未公开时，调用方无法申请它的权限，问用户是否接受。
 
@@ -135,7 +137,9 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 - `steps`：顺序即执行顺序，最多 50 步。每步 `id`（小写字母、数字、连字符，不重复）、可选的中文短名 `name`、`uses`、`description`、`with`：
   - `uses`：`<网关名>/<资源名>@<环境名>`，所有步骤是同一个网关（要上传到的网关）、同一个环境。
   - `description`：执行条件、转换、故意不传的参数；轮询写间隔、最多次数、结束条件和立即停止的条件；逐个调用写取哪些元素。没有 `if`，条件都用自然语言写在这里。
-  - `with`：键是资源定义里的请求参数名。参数在 path、query、header 还是 body 不用写，渲染时按定义放。
+  - `with`：键是资源定义里的请求参数名。参数在 path、query、header 还是 body 不用写，渲染时按定义放。请求体是 JSON 数组等非对象类型时，整个请求体用参数名 `$body` 绑定，如 `$body: ${{ inputs.variable_names }}`。
+  - 返回文件的步骤（第一个 2xx 响应不是 `application/json`）：后续步骤和 `outputs` 都不能引用它的字段，在步骤 `description` 里写怎么保存、告诉用户什么；`outputs` 取自输入或其他步骤。
+- `resources`：可选，见下面「补写接口定义」。
 - `guide`：四段 Markdown，没有内容写「无」：
   - `not_for`：不适用的场景，以及应该改用什么；
   - `constraints`：不能重试的调用及原因、参数一致性、回复里要裁掉的内容；
@@ -143,6 +147,31 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
   - `example`：一次完整执行：用户原话 → 每次调用的关键返回 → 回复。
 
 写操作的执行模式说明（用户说了执行就直接执行，要先确认时只确认一次）由渲染器加，不用写进 `guide`。
+
+### 补写接口定义
+
+只在第 2 步「检查资源」发现缺定义、又改不了网关时写。键与该步骤的 `uses` 相同，值用 OpenAPI Operation 的原字段名 `parameters`、`requestBody`、`responses`（声明里其他字段是 snake_case，这里保留 OpenAPI 原名，以后可以原样交给网关管理员粘进资源定义）：
+
+```yaml
+  resources:
+    demo-gateway/get_task_status@prod:
+      parameters:
+      - {name: task_id, in: path, required: true, schema: {type: integer}, description: 任务 ID}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: object, properties: {state: {type: string, description: 任务状态}}}
+```
+
+- 只补网关没定义的部分：网关已有的同名参数、请求体、响应以网关为准，补写的这部分被忽略，上传时有 warning。网关的 JSON 请求体没有任何属性（如只有 `type: object`）、响应没有字段时算没定义，补写的会生效。网关以后补上 schema，声明不用改。
+- `parameters` 每项要有 `name`、`in`（`path`、`query`、`header`）和 `schema`，同一个参数只写一次；请求体字段写在 `requestBody`。没有请求参数写 `parameters: []`。
+- 不要补写认证凭据（如 `bk_token`、`bk_app_secret`、`access_token`）。
+- 依据只能是接口文档或实际调用的返回，不要猜字段；补写会冻结在发布的版本里，写错只能发新版本。
+- 补写不能让未发布、未启用或不是 `standard` 的资源变得可用。
 
 ### 取值
 
@@ -238,9 +267,10 @@ orchestration:
 轻校验不查网关和资源，下面这些对照第 2 步读到的资源定义检查，有不满足的回到第 3 步改：
 
 - `uses`：同一个网关、同一个环境；每个资源都读到了定义，并通过了「检查资源」。
-- `with`：参数名都在资源定义里；必填参数和 path 参数都写了；没有认证凭据。
-- 引用：用到的输入都在 `inputs` 里，每个输入至少绑定到一个步骤的 `with`；`${{ steps.<id>.outputs.<路径> }}` 只引用之前的步骤，路径是该资源响应里有的字段。
-- 类型：输入的 `type` 等于绑定参数在资源定义里的类型，`example`、`default` 符合 `type`；必填参数不取自选填又没有默认值的输入；`outputs` 的 `type` 按「类型」推出。
+- `resources`：键都是某一步的 `uses`；只补了网关缺的部分；没有认证凭据。
+- `with`：参数名都在资源定义（含补写）里；必填参数和 path 参数都写了；没有认证凭据。
+- 引用：用到的输入都在 `inputs` 里，每个输入至少绑定到一个步骤的 `with`；`${{ steps.<id>.outputs.<路径> }}` 只引用之前的步骤，路径是该资源响应里有的字段，返回文件的步骤不能引用。
+- 类型：输入的 `type` 能传给绑定参数在资源定义里的类型：相同；`integer` 可以传给 `number`；`integer`、`number` 只在 path、query、header 参数上可以传给 `string`，请求体里不行。`example`、`default` 符合 `type`；必填参数不取自选填又没有默认值的输入；`outputs` 的 `type` 按「类型」推出。
 - 逐个调用：同一步里取自 `[]` 引用的非数组参数，都来自同一个数组。
 
 ## 第 5 步：轻校验
@@ -292,7 +322,8 @@ python -m zipfile -c g_<网关名>_<name>-<version>-with-declaration.zip <name>/
 | 页面提示 | 处理 |
 | --- | --- |
 | 声明字段、引用、类型的 error | 回到第 3 步改，重新做第 4、5 步 |
-| 资源不可编排 | 资源本身的问题，请管理员按「检查资源」改好并重新发布，再回到第 2 步重读 |
+| 资源不可编排 | 缺请求参数或响应定义时，请管理员补 schema 并重新发布，或在 `resources` 里补写；其他资源本身的问题请管理员按「检查资源」改好并重新发布，再回到第 2 步重读 |
+| 来自声明补充 / 声明补充的这部分被忽略（warning） | 不阻断上传；被忽略说明网关已有定义，可以删掉这部分补写 |
 | 资源不在当前发布版本中，或参数、响应和读到的不同 | 读完后网关又发布过，或导出的不是当前版本；回到第 2 步重读 |
 | `SKILL.md` 超过 500 行（warning） | 精简 `description` 和 `guide` |
 | 其他（网关或环境未启用、Skill 已归档、版本号冲突等） | 按页面提示处理，需要时请管理员操作 |

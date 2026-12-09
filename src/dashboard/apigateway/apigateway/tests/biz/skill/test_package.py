@@ -222,6 +222,29 @@ class TestRenderDeclarationYaml:
             "orchestration",
         ]
 
+    def test_round_trip_with_resources(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {
+            "jobv3-cloud/execute_job_plan@prod": {
+                "parameters": [{"name": "X-Trace", "in": "header", "schema": {"type": "string"}}],
+                "responses": {200: {"content": {"application/octet-stream": {"schema": {"type": "string"}}}}},
+            }
+        }
+        metadata = save_skill_version(
+            parse_declaration(job_plan_data),
+            BODY,
+            skill_type=SkillTypeEnum.GATEWAY.value,
+            gateway=G(Gateway, name="demo"),
+            operator="alice",
+        ).metadata
+        version = metadata.current_version
+
+        declaration = parse_declaration(render_declaration_yaml(metadata, version))
+
+        assert declaration.orchestration_data() == version.orchestration
+        assert version.orchestration["resources"]["jobv3-cloud/execute_job_plan@prod"]["responses"] == {
+            "200": {"content": {"application/octet-stream": {"schema": {"type": "string"}}}}
+        }
+
     def test_current_basic_info(self, gateway_metadata):
         gateway_metadata.display_name = "新名称"
         gateway_metadata.display_name_en = None
