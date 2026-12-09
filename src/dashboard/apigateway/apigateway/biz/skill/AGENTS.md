@@ -54,7 +54,7 @@ returns `NO_PERMISSION` for it.
 - `references/*.md`: `data/skill/references/`. The body links to these files;
   wording changes belong in the file itself. Each rule has one full definition:
   the `x-*` value syntax and step semantics (conditions, polling, per-item calls)
-  in the template; sending a call, authentication, reading the bk-cli envelope
+  in the template; sending a call, authentication, reading responses
   and error codes in `how-to-call-apis.md`; applying for permissions in
   `permissions.md`. Every package, including Skill Creator, ships the same
   references, so they must not depend on the `x-*` syntax.
