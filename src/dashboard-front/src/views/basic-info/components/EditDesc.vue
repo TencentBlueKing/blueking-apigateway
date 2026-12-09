@@ -49,13 +49,12 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
       <BkInput
         ref="textareaRef"
         v-model="newVal"
         type="textarea"
-        class="edit-input"
+        class="w-full"
         :placeholder="placeholder"
         :maxlength="maxLength"
         :rows="3"
@@ -65,7 +64,7 @@
       />
       <p
         v-if="isShowError"
-        class="validate-error-tips"
+        class="text-12px color-#ff4d4d"
       >
         {{ errorTips }}
       </p>
@@ -192,26 +191,13 @@ const triggerChange = () => {
 
     .edit-action {
       display: none;
-      color: #979BA5;
+      color: #979ba5;
       cursor: pointer;
 
       &:hover {
         color: #1768ef;
       }
     }
-  }
-
-  .edit-mode-content {
-    // padding: 20px 0;
-
-    .edit-input {
-      width: 100%;
-    }
-  }
-
-  .validate-error-tips {
-    font-size: 12px;
-    color: #ff4d4d;
   }
 }
 </style>

@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="res-doc-container">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       quick-close
@@ -29,7 +29,7 @@
     >
       <template #default>
         <BkLoading :loading="isLoading || isTranslating">
-          <main class="main-wrap">
+          <main class="pt-24px px-24px pb-0 mb-24px">
             <div
               class="ag-markdown-view"
               :class="isEdited ? '' : 'text-center'"
@@ -89,7 +89,6 @@
             <div v-show="isEmpty">
               <div class="text-center mt-50px">
                 <BkException
-                  class="exception-wrap-item exception-part"
                   type="empty"
                   scene="part"
                   :description="language === 'zh' ? t('您尚未创建中文文档') : t('您尚未创建英文文档')"
@@ -123,19 +122,16 @@
               />
               <div
                 v-if="isEdited"
-                class="ag-markdown-editor"
               >
                 <AgMarkdownEditor
                   ref="markdownRef"
                   v-model="markdownDoc"
-                  :class="{ 'content-editor': !isFullscreen }"
                   :language="language"
                   :box-shadow="false"
                   :subfield="false"
                   :is-hljs="hljs"
                   :tab-size="4"
                   :toolbars="toolbars"
-                  @full-screen="handleFullscreen"
                 />
               </div>
             </div>
@@ -355,11 +351,6 @@ const handleEditMarkdown = (type: string) => {
   const docDataItem = cloneDeep(docData.value)
     .find(e => e.language === language.value);
   markdownDoc.value = docDataItem!.content ?? '';
-};
-
-const isFullscreen = ref(false);
-const handleFullscreen = (full: boolean) => {
-  isFullscreen.value = full;
 };
 
 // 获取文档信息
@@ -615,10 +606,3 @@ onUnmounted(() => {
 });
 
 </script>
-
-<style scoped lang="scss">
-.main-wrap {
-  padding: 24px 24px 0;
-  margin-bottom: 24px;
-}
-</style>

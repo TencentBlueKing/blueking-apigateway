@@ -1,5 +1,5 @@
 <template>
-  <div class="release-sideslider">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       :width="960"
@@ -485,12 +485,6 @@ defineExpose({ showSideslider });
   padding: 24px 24px 12px;
   overflow-y: auto;
 
-  .log-name {
-    font-size: 12px;
-    font-weight: 700;
-    color: #63656e;
-  }
-
   .title {
     padding-bottom: 10px;
     margin-bottom: 17px;
@@ -530,19 +524,6 @@ defineExpose({ showSideslider });
         gap: 4px;
       }
     }
-  }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖侧滑抽屉内折叠面板样式 -->
-<style lang="scss">
-.sideslider-rg-version-collapse .bk-collapse-source {
-  .bk-collapse-header {
-    background-color: #f0f1f5;
-  }
-
-  .bk-collapse-content {
-    padding: 12px 0 24px;
   }
 }
 </style>

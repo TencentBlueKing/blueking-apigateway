@@ -23,7 +23,7 @@ import { Popover } from 'bkui-vue';
 import { t } from '@/locales';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
-import './timeline-collapser.scss';
+const COLLAPSER_BTN_CLASS = 'w-24px h-24px rounded-full hover:cursor-pointer hover:bg-#dcdee5';
 
 const CollapserProps = {
   onCollapseAll: Function as PropType<() => void>,
@@ -40,7 +40,7 @@ export default defineComponent({
     const { onCollapseAll, onCollapseOne, onExpandOne, onExpandAll } = this.$props;
 
     return (
-      <div class="timeline-collapser">
+      <div class="flex flex-none gap-12px items-center justify-center mr-10px">
         <Popover
           content={t('展开 1 层')}
           placement="top"
@@ -48,7 +48,7 @@ export default defineComponent({
           theme="dark"
         >
           <div
-            class="collapser-btn"
+            class={COLLAPSER_BTN_CLASS}
             onClick={onExpandOne}
           >
             <AgIcon
@@ -65,7 +65,7 @@ export default defineComponent({
           theme="dark"
         >
           <div
-            class="collapser-btn rotate-[-90deg]"
+            class={`${COLLAPSER_BTN_CLASS} rotate-[-90deg]`}
             onClick={onCollapseOne}
           >
             <AgIcon
@@ -82,7 +82,7 @@ export default defineComponent({
           theme="dark"
         >
           <div
-            class="collapser-btn"
+            class={COLLAPSER_BTN_CLASS}
             onClick={onExpandAll}
           >
             <AgIcon
@@ -99,14 +99,13 @@ export default defineComponent({
           theme="dark"
         >
           <div
-            class="collapser-btn rotate-[90deg]"
+            class={`${COLLAPSER_BTN_CLASS} rotate-[90deg]`}
             onClick={onCollapseAll}
           >
             <AgIcon
               name="arrows-up"
               size="24"
               color="#979ba5"
-              class="transform-rotateX"
             />
           </div>
         </Popover>

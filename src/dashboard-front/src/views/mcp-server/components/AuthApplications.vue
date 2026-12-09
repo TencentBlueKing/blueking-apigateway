@@ -76,7 +76,7 @@
         <BkForm
           ref="formRef"
           form-type="vertical"
-          class="form-main"
+          class="mt-8px"
           :model="formData"
           :rules="rules"
         >
@@ -380,11 +380,7 @@ watch(() => filterData, () => {
 .auth-dialog {
   p {
     font-size: 14px;
-    color: #4D4F56;
-  }
-
-  .form-main {
-    margin-top: 8px;
+    color: #4d4f56;
   }
 }
 </style>

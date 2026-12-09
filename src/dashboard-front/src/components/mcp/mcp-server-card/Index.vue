@@ -34,11 +34,11 @@
         @change="handleChecked"
       />
     </section>
-    <div class="p-23px card-header-wrapper">
+    <div class="p-23px">
       <header class="w-full flex items-center justify-between lh-1 card-header">
         <!-- mcp启用、停用、精选状态 -->
         <slot name="mcpStatus" />
-        <div class="flex items-baseline header-title-wrapper">
+        <div class="flex items-baseline">
           <div class="w-full flex items-center gap-8px">
             <AgExpandableText
               class="color-#313238 text-16px font-700 break-all mcp-card-title"
@@ -82,7 +82,7 @@
           v-if="showActions"
           class="header-actions"
         >
-          <div class="mx-8px button-group">
+          <div class="mx-8px">
             <BkButton
               v-if="server.status"
               size="small"
@@ -250,7 +250,7 @@
 
       <div class="divider" />
 
-      <div class="mb-57px card-main">
+      <div class="mb-57px">
         <AgExpandableText
           v-if="server?.description"
           class="color-#4d4f56 text-12px lh-20px break-all"
@@ -268,13 +268,13 @@
       </div>
 
       <div class="text-14px lh-20px color-#979ba5 absolute bottom-24px left-24px right-24px mcp-footer-content">
-        <div class="flex items-center justify-between text-12px content-item">
+        <div class="flex items-center justify-between text-12px">
           <div
             v-bk-tooltips="{
               content: `${t('发布于')} ${getUtcTimeAgo(server?.updated_time as string)}`,
               disabled: !isOverflow,
             }"
-            class="flex items-baseline gap-4px min-w-100px item-label"
+            class="flex items-baseline gap-4px min-w-100px"
             :style="{ maxWidth: `calc(100% - ${operateIconWidth}px)` }"
           >
             <i class="apigateway-icon icon-ag-time-circle color-#979ba5 text-14px" />
@@ -288,7 +288,7 @@
           </div>
           <div
             :ref="(el: Element | ComponentPublicInstance | null) => setMapRefs(el, operateIconRefs, 'item-value-')"
-            class="flex items-center item-value"
+            class="flex items-center"
           >
             <slot name="mcpCopyConfig" />
             <slot name="footerMeta">
@@ -577,7 +577,7 @@ onUnmounted(() => {
       inset: 0;
       z-index: 20;
       pointer-events: none;
-      content: "";
+      content: '';
       border: 1px solid #3a84ff;
       border-radius: inherit;
     }

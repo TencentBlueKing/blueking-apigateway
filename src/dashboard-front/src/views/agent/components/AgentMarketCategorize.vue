@@ -23,7 +23,7 @@
   >
     <div
       v-if="searchable"
-      class="categorize-search"
+      class="pt-12px px-12px pb-8px"
     >
       <BkInput
         v-model="keyword"
@@ -40,7 +40,7 @@
       @click="emit('change', 'all')"
     >
       <div class="categorize-content">
-        <svg class="icon svg-icon all-icon">
+        <svg class="icon all-icon">
           <use xlink:href="#icon-ag-quanbu" />
         </svg>
         <span class="categorize-text">{{ allLabel }}</span>
@@ -155,10 +155,6 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
   background-color: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
-
-  .categorize-search {
-    padding: 12px 12px 8px;
-  }
 
   .categorize-item {
     box-sizing: border-box;

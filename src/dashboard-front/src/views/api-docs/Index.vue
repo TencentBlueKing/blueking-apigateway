@@ -111,7 +111,6 @@
               >
                 <ComponentSearcher
                   v-if="componentSystemList.length > 0"
-                  class="ag-searcher-box"
                   :version-list="componentSystemList"
                 />
                 <BkLink
@@ -185,7 +184,7 @@
                           isActiveNavPanel(systemBoard.board) ? 'panel-header-show' : 'panel-header-hide'
                         ]"
                       />
-                      <div class="title ml4">
+                      <div class="title ml-4px">
                         {{ systemBoard.board_label }}
                       </div>
                     </main>
@@ -196,7 +195,7 @@
                     <article
                       v-for="cat in systemBoard.categories"
                       :key="cat.id"
-                      class="panel-content-cat-item"
+                      class="category-item"
                       :class="{ 'active': curCategoryNavId === cat._navId }"
                       @click="handleNavClick(cat)"
                     >
@@ -304,7 +303,7 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
             bgColor: 'rgba(58, 132, 255, 0.12)' };
 
       return (
-        <div class="flex-row items-center">
+        <div class="flex items-center">
           <div
             class="flex items-center justify-center rounded-4px w-32px h-32px mr-8px"
             style={{ backgroundColor: gatewayIconConfig.bgColor }}
@@ -929,7 +928,7 @@ $primary-color: #3a84ff;
       }
 
       .panel-content {
-        .panel-content-cat-item {
+        .category-item {
           padding-block: 7px;
           padding-left: 40px;
           line-height: 22px;

@@ -48,12 +48,12 @@
             <BkButton
               text
               theme="primary"
-              class="gateway-detail-btn"
+              class="py-0! px-8px!"
               @click="handleGatewayDetailClick"
             >
               <AgIcon
                 name="info"
-                class="gateway-detail-icon"
+                class="mr-4px text-14px"
               />
               {{ curTab === 'gateway' ? t('网关详情') : t('组件详情') }}
             </BkButton>
@@ -164,7 +164,7 @@
             <div class="url-hero">
               <span
                 class="method-badge"
-                :class="method"
+                :class="method.toLowerCase()"
               >
                 {{ method || '--' }}
               </span>
@@ -177,7 +177,7 @@
               <AgCopyButton
                 v-if="resourceUrl"
                 v-bk-tooltips="t('复制')"
-                class="url-copy"
+                class="shrink-0 mt-3px"
                 :source="resourceUrl"
               />
             </div>
@@ -198,7 +198,7 @@
       </main>
     </main>
     <!--  右侧导航栏  -->
-    <aside class="detail-nav-box">
+    <aside class="pl-12px">
       <DocDetailSideNav
         v-model="activeDocHeadingId"
         :list="navList"
@@ -398,10 +398,7 @@ const handleApplyClick = () => {
 </script>
 
 <style scoped lang="scss">
-@use "sass:color";
-
-$primary-color: #3a84ff;
-$code-color: #63656e;
+@use 'sass:color';
 
 .content-wrap {
   display: flex;
@@ -457,15 +454,6 @@ $code-color: #63656e;
         flex-shrink: 0;
         gap: 8px;
         align-items: center;
-      }
-
-      .gateway-detail-btn {
-        padding: 0 8px;
-      }
-
-      .gateway-detail-icon {
-        margin-right: 4px;
-        font-size: 14px;
       }
     }
 
@@ -549,34 +537,32 @@ $code-color: #63656e;
         background: #e1ecff;
         border-radius: 2px;
 
-        /* stylelint-disable selector-class-pattern -- 类名直接映射 HTTP 方法大写字符串 */
-        &.GET {
+        &.get {
           color: #14a568;
           background: #e4f5e9;
         }
 
-        &.POST {
+        &.post {
           color: #3a84ff;
           background: #e1ecff;
         }
 
-        &.PUT,
-        &.PATCH {
+        &.put,
+        &.patch {
           color: #e38b02;
           background: #fff3e0;
         }
 
-        &.DELETE {
+        &.delete {
           color: #ea3636;
           background: #feebea;
         }
-        /* stylelint-enable selector-class-pattern */
       }
 
       .url-text {
         flex: 1;
         min-width: 0;
-        font-family: "Lucida Console", "Courier New", Monaco, monospace;
+        font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
         font-size: 13px;
         line-height: 22px;
         color: #313238;
@@ -584,16 +570,7 @@ $code-color: #63656e;
         overflow-wrap: anywhere;
         white-space: normal;
       }
-
-      .url-copy {
-        flex-shrink: 0;
-        margin-top: 3px;
-      }
     }
-  }
-
-  .detail-nav-box {
-    padding-left: 12px;
   }
 }
 
@@ -619,171 +596,27 @@ $code-color: #63656e;
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 14px;
-  font-style: normal;
-  line-height: 19px;
-  color: $code-color;
-  text-align: left;
-
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    padding: 0;
     margin: 25px 0 10px !important;
-    font-weight: bold;
     line-height: 22px;
-    color: #313238;
-    text-align: left;
   }
 
-  h1 {
-    font-size: 18px;
+  h3:first-of-type {
+    margin-top: 0 !important;
   }
 
-  h2 {
-    font-size: 17px;
-  }
-
-  h3 {
-    font-size: 16px;
-
-    &:first-of-type {
-      margin-top: 0 !important;
-    }
-  }
-
-  h4 {
-    font-size: 13px;
-  }
-
-  h5 {
-    font-size: 12px;
-  }
-
-  h6 {
-    font-size: 12px;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 22px;
-    color: $code-color;
-    word-break: break-all;
-    white-space: normal;
-  }
-
-  ul {
-    padding-left: 17px;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: disc;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  ol {
-    padding-left: 15px;
-    margin: 14px 0;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: decimal;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  a {
-    color: #3a84ff;
-  }
-
-  tt {
-    padding: 0 5px;
-    margin: 0 2px;
-    font-size: 75%;
-    white-space: nowrap;
-    background-color: #f8f8f8;
-    border: 1px solid #eaeaea;
-    border-radius: 3px;
-  }
-
-  table {
-    width: 100%;
-    margin: 10px 0;
-    font-size: 14px;
-    font-style: normal;
-    color: $code-color;
-    text-align: left;
-    border: 1px solid #dcdee5;
-
-    &.field-list {
-      th {
-        width: 12%;
-      }
-    }
-
-    em {
-      font-style: normal;
-    }
-
-    th {
-      min-width: 70px;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
-      color: $code-color;
-      background: #f0f1f5;
-      border-bottom: 1px solid #dcdee5;
-    }
-
-    th:nth-child(1) {
-      width: 20%;
-    }
-
-    td {
-      max-width: 250px;
-      padding: 10px;
-      font-size: 13px;
-      font-style: normal;
-      color: $code-color;
-      word-break: break-all;
-      border-bottom: 1px solid #dcdee5;
-    }
-  }
-
+  ol,
   pre {
-    position: relative;
-    padding: 10px;
-    margin: 14px 0;
-    overflow: auto;
-    font-size: 14px;
-    line-height: 24px;
-    text-align: left;
+    margin-top: 14px;
+  }
 
-    // background: $code-bc;
-    border-radius: 2px;
-
-    code {
-      font-family: "Lucida Console", "Courier New", Monaco, monospace;
-
-      // color: #dcdcdc;
-      // color: #1f2328;
-    }
-
-    .hljs {
-      margin: -10px;
-    }
+  pre code {
+    font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
   }
 }
 </style>

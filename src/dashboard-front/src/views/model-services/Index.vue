@@ -17,16 +17,16 @@
  */
 
 <template>
-  <div class="page-wrapper-padding model-service-container">
+  <div class="p-24px model-service-container">
     <BkAlert
       class="model-service-alert"
       closable
       theme="info"
       :title="t('模型服务用于管理你的大模型后端连接信息（如地址、密钥、模型名称等）。配置完成后，即可通过网关统一调用这些模型')"
     />
-    <div class="flex justify-between items-center header">
+    <div class="flex justify-between items-center mb-16px">
       <BkButton
-        class="new-btn"
+        class="min-w-80px"
         theme="primary"
         @click="handleAdd"
       >
@@ -34,7 +34,7 @@
       </BkButton>
       <BkInput
         v-model="filterData.name"
-        class="search-input"
+        class="w-[30%] min-w-300px"
         :placeholder="t('请输入模型服务名称')"
         clearable
         type="search"
@@ -334,26 +334,13 @@ watch(() => route.query.mode, (value) => {
   .model-service-alert {
     margin-bottom: 16px;
 
-    // bkui 默认把关闭图标顶在内容顶部，这里让它和 16px 高的标题行垂直居中
+    /* bkui 默认把关闭图标顶在内容顶部，这里让它和 16px 高的标题行垂直居中 */
     :deep(.bk-alert-close) {
       display: flex;
       align-items: center;
       height: 16px;
       padding-top: 0;
       margin-top: 0;
-    }
-  }
-
-  .header {
-    margin-bottom: 16px;
-
-    .new-btn {
-      min-width: 80px;
-    }
-
-    .search-input {
-      width: 30%;
-      min-width: 300px;
     }
   }
 }

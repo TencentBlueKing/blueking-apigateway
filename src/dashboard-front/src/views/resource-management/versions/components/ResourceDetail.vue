@@ -32,19 +32,19 @@
         :opacity="1"
       >
         <div class="sideslider-content">
-          <div class="sideslider-lf">
+          <div class="sideslider-left">
             <BkInput
               v-model="keywords"
               class="mb-12px"
               type="search"
               clearable
             />
-            <div class="sideslider-lf-ul">
+            <div class="resource-nav-list">
               <template v-if="filteredResources.length">
                 <div
                   v-for="item in filteredResources"
                   :key="item.name"
-                  class="sideslider-lf-li"
+                  class="resource-nav-item"
                   :class="[
                     currentSource.name === item.name ? 'active' : '',
                   ]"
@@ -58,7 +58,6 @@
               </template>
               <BkException
                 v-else
-                class="exception-wrap-item exception-part"
                 :type="exceptionType"
                 scene="part"
                 :description="exceptionDesc"
@@ -66,7 +65,7 @@
                 <div class="search-empty-tips">
                   {{ t('可以尝试 调整关键词 或') }}
                   <span
-                    class="clear-search"
+                    class="color-#3a84ff cursor-pointer"
                     @click="handleClearSearch"
                   >
                     {{ t('清空搜索条件') }}
@@ -77,13 +76,13 @@
           </div>
           <div
             ref="resource-collapse-wrapper"
-            class="sideslider-rg"
+            class="sideslider-right"
           >
-            <div class="sideslider-rg-version-collapse">
+            <div class="version-collapse-wrapper">
               <BkCollapse
                 v-model="openedCollapsePanelNames"
                 header-icon="right-shape"
-                class="bk-collapse-source"
+                class="resource-collapse"
               >
                 <BkCollapsePanel
                   name="fixed"
@@ -113,7 +112,7 @@
                     <span class="log-name">{{ resource.name }}</span>
                   </span>
                   <template #content>
-                    <div class="sideslider-rg-content">
+                    <div>
                       <p class="title mt-15px">
                         {{ t('基本信息') }}
                       </p>
@@ -558,7 +557,7 @@ let resourceTrunkConfig = {
 
 useScroll(resourceCollapseWrapper, {
   onStop: () => {
-    const panelEls = Array.from(document.querySelectorAll('.sideslider-rg-version-collapse [data-name^="resource-"]'));
+    const panelEls = Array.from(document.querySelectorAll('.version-collapse-wrapper [data-name^="resource-"]'));
     let topPanel = panelEls.find((el) => {
       const top = el.getBoundingClientRect().top;
       return top > 52 && top < window.innerHeight;
@@ -571,7 +570,7 @@ useScroll(resourceCollapseWrapper, {
       const topResource = displayedResources.value.find(item => item.id === Number(id));
       if (topResource) {
         currentSource.value = topResource;
-        const listItem = document.querySelector(`.sideslider-lf-li[data-resource-id="${id}"]`);
+        const listItem = document.querySelector(`.resource-nav-item[data-resource-id="${id}"]`);
         if (listItem) {
           listItem.scrollIntoView({
             behavior: 'smooth',
@@ -748,22 +747,14 @@ onMounted(() => {
   align-items: flex-start;
   width: 100%;
 
-  .sideslider-lf {
+  .sideslider-left {
     box-sizing: border-box;
     width: 320px;
     height: calc(100vh - 52px);
     padding: 20px 16px 0;
     background-color: #f5f7fb;
 
-    .sideslider-lf-title {
-      padding: 8px 12px;
-      font-size: 12px;
-      color: #63656e;
-      background-color: #fff;
-      border-radius: 2px;
-    }
-
-    .sideslider-lf-ul {
+    .resource-nav-list {
       height: calc(100% - 94px);
       overflow-y: auto;
 
@@ -771,15 +762,10 @@ onMounted(() => {
         margin-top: 8px;
         font-size: 12px;
         color: #979ba5;
-
-        .clear-search {
-          color: #3a84ff;
-          cursor: pointer;
-        }
       }
     }
 
-    .sideslider-lf-li {
+    .resource-nav-item {
       box-sizing: border-box;
       padding: 8px 12px;
       margin-bottom: 8px;
@@ -802,7 +788,7 @@ onMounted(() => {
     }
   }
 
-  .sideslider-rg {
+  .sideslider-right {
     box-sizing: border-box;
     flex: 1;
     height: calc(100vh - 52px);
@@ -853,13 +839,13 @@ onMounted(() => {
 </style>
 
 <style lang="scss" scoped>
-.sideslider-rg-version-collapse .bk-collapse-source {
+.version-collapse-wrapper .resource-collapse {
   :deep(.bk-collapse-header) {
     height: 36px;
     font-size: 12px;
     font-weight: 700;
     line-height: 36px;
-    color: #63656E;
+    color: #63656e;
     background-color: #f0f1f5;
 
     .bk-collapse-icon {

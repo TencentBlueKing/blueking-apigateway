@@ -90,7 +90,7 @@
             trigger="hover"
           >
             <BkButton
-              class="more-cls"
+              class="more-action-btn"
               @click="showDropdown = true"
             >
               <AgIcon name="gengduo" />
@@ -236,13 +236,12 @@
           <!-- 配置 -->
           <McpAccessConfig
             :list="mcpConfigList"
-            class="h-full bg-white mcp-detail-config"
+            class="h-full bg-white"
           />
         </template>
         <template #main>
           <BkTab
             v-model:active="active"
-            class="mcp-tab"
             type="card-tab"
           >
             <BkTabPanel
@@ -257,13 +256,13 @@
                   <div
                     v-if="item.count > 0"
                     class="count"
-                    :class="[active === item.name ? 'on' : 'off']"
+                    :class="[active === item.name ? 'is-active' : 'is-inactive']"
                   >
                     {{ item.count }}
                   </div>
                 </div>
               </template>
-              <div class="panel-content">
+              <div>
                 <ServerTools
                   v-if="item.name === 'tools'"
                   :server="server"
@@ -748,17 +747,13 @@ const updateCount = (count?: number, panelName?: string) => {
   }
 }
 
-.more-cls {
+.more-action-btn {
   padding: 5px 7px;
 
   i {
     font-size: 16px;
     transform: rotate(90deg);
   }
-}
-
-.stress {
-  color: red;
 }
 
 .count {
@@ -768,12 +763,12 @@ const updateCount = (count?: number, panelName?: string) => {
   line-height: 12px;
   border-radius: 8px;
 
-  &.on {
+  &.is-active {
     color: #3a84ff;
     background-color: #e1ecff;
   }
 
-  &.off {
+  &.is-inactive {
     color: #4d4f56;
   }
 }

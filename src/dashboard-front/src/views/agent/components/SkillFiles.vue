@@ -27,7 +27,7 @@
     <template #aside>
       <nav class="file-tree">
         <div
-          class="tree-row dir root"
+          class="tree-row"
           :title="`${skill.name}/`"
           @click="toggleDir(ROOT_PATH)"
         >
@@ -44,7 +44,7 @@
         >
           <div
             v-if="row.type === 'dir'"
-            class="tree-row dir"
+            class="tree-row"
             :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
             @click="toggleDir(row.path)"
           >
@@ -57,7 +57,7 @@
           </div>
           <div
             v-else
-            class="tree-row file"
+            class="tree-row"
             :class="{ active: row.path === selectedPath }"
             :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
             :title="row.path"
@@ -270,7 +270,7 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '../styles/skill-detail' as *;
 
 .skill-files-layout {
   flex: 1;

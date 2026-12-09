@@ -71,7 +71,7 @@
               <div class="value">
                 <span
                   v-if="currentStage?.release.status === 'unreleased'"
-                  class="unrelease"
+                  class="unreleased-tag"
                 >
                   --
                 </span>
@@ -165,7 +165,7 @@
             trigger="click"
           >
             <BkButton
-              class="more-cls"
+              class="more-action-btn"
               @click="showDropdown = true"
             >
               <AgIcon
@@ -227,7 +227,7 @@
         <template #title>
           <div>
             {{ t('修改环境的配置信息（含后端服务配置、插件配置、变量配置）后，会') }}<span
-              class="stress"
+              class="warning-emphasis"
             >{{ t('立即在线上环境生效，请谨慎操作') }}</span>
           </div>
         </template>
@@ -707,18 +707,6 @@ const handleDevGuideClick = () => {
         background-color: #fafbfd;
         border-radius: 2px;
       }
-
-      .no-release-icon {
-        position: absolute;
-        top: 3px;
-        right: 3px;
-        padding: 4px;
-        font-size: 14px;
-        color: #979ba5;
-        cursor: pointer;
-        background-color: #fff;
-        border-radius: 4px;
-      }
     }
 
     .name {
@@ -774,7 +762,7 @@ const handleDevGuideClick = () => {
         }
       }
 
-      .unrelease {
+      .unreleased-tag {
         display: inline-block;
         padding: 2px 5px;
         font-size: 10px;
@@ -821,7 +809,7 @@ const handleDevGuideClick = () => {
   }
 }
 
-.more-cls {
+.more-action-btn {
   padding: 5px 7px;
 
   i {
@@ -830,7 +818,7 @@ const handleDevGuideClick = () => {
   }
 }
 
-.stress {
+.warning-emphasis {
   color: red;
 }
 </style>

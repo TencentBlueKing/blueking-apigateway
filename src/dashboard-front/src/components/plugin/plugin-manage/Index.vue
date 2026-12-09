@@ -23,8 +23,6 @@
       <template v-if="curBindingPlugins.length === 0">
         <BkException
           v-if="gatewayStore.currentGateway?.kind !== 1"
-          :class="{ 'exception-gray': false }"
-          class="exception-wrap-item"
           type="empty"
         >
           {{ t('尚未添加插件，') }}
@@ -50,7 +48,7 @@
       </template>
       <div
         v-else
-        class="bindding-info p-10px"
+        class="binding-info p-10px"
       >
         <div class="pb-12px pl-12px">
           <BkAlert closable>
@@ -233,17 +231,17 @@
                             </span>
                             <template #content>
                               <BkLoading
-                                class="bingding-scope"
+                                class="binding-scope"
                                 :loading="pluginBindings.get(item.code)?.loading"
                               >
-                                <p class="scope-header font-bold">
+                                <p class="font-bold">
                                   {{ t('已绑环境') }}
                                 </p>
                                 <ul class="scope-list mt-10px">
                                   <li
                                     v-for="stageItem in pluginBindings.get(item.code)?.data?.stages"
                                     :key="stageItem.id"
-                                    class="scope-li mb-5px"
+                                    class="scope-item mb-5px"
                                     @mouseenter="handleScopeHover((stageItem.name))"
                                     @mouseleave="handleScopeLeave"
                                     @click="() => handleJumpStage(stageItem)"
@@ -276,17 +274,17 @@
                             </span>
                             <template #content>
                               <BkLoading
-                                class="bingding-scope"
+                                class="binding-scope"
                                 :loading="pluginBindings.get(item.code)?.loading"
                               >
-                                <p class="scope-header font-bold">
+                                <p class="font-bold">
                                   {{ t('已绑资源') }}
                                 </p>
                                 <ul class="scope-list mt-10px ">
                                   <li
                                     v-for="resourceItem in pluginBindings.get(item.code)?.data?.resources"
                                     :key="resourceItem.id"
-                                    class="scope-li mb-5px"
+                                    class="scope-item mb-5px"
                                     @mouseenter="handleScopeHover((resourceItem.name))"
                                     @mouseleave="handleScopeLeave"
                                     @click="() => handleJumpResource(resourceItem)"
@@ -368,7 +366,7 @@
             v-else
             ref="pluginEditorRef"
             v-model:show-example="isExampleVisible"
-            class="plugin-wizard-editor"
+            class="flex-1 min-h-0"
             :cur-plugin="curChoosePlugin"
             :scope-info="curScopeInfo"
             :edit-plugin="curEditPlugin"
@@ -412,7 +410,7 @@
           <PluginConfigEditor
             ref="pluginEditorRef"
             v-model:show-example="isExampleVisible"
-            class="plugin-wizard-editor"
+            class="flex-1 min-h-0"
             :cur-plugin="curChoosePlugin"
             :scope-info="curScopeInfo"
             :edit-plugin="curEditPlugin"
@@ -929,12 +927,12 @@ init();
   }
 
   :deep(> .bk-modal-wrapper > .bk-modal-body > .bk-modal-content) {
-    // 让 BKUI 的内联包装层参与 Flex 布局，消除行盒底部的基线间距。
+    /* 让 BKUI 的内联包装层参与 Flex 布局，消除行盒底部的基线间距。 */
     display: flex;
     flex: 1;
     min-height: 0;
 
-    // 列表、表单和示例各自滚动，覆盖 BKUI 在外层设置的内联样式。
+    /* 列表、表单和示例各自滚动，覆盖 BKUI 在外层设置的内联样式。 */
     overflow: visible !important;
     scrollbar-gutter: auto !important;
 
@@ -990,11 +988,6 @@ init();
   padding: 16px 24px 24px;
   overflow-y: auto;
   background-color: #f5f7fa;
-}
-
-.plugin-wizard-editor {
-  flex: 1;
-  min-height: 0;
 }
 
 .plugin-wizard-footer {
@@ -1222,24 +1215,24 @@ init();
   }
 }
 
-.bingding-scope {
+.binding-scope {
   padding: 5px;
 
   .scope-list {
     margin-left: 17px;
 
-    :deep(.scope-li) {
+    :deep(.scope-item) {
       cursor: pointer;
       list-style: disc !important;
     }
 
-    .scope-li:hover {
-      color: #4B85E5;
+    .scope-item:hover {
+      color: #4b85e5;
     }
   }
 }
 
-.bindding-info {
+.binding-info {
   min-height: 480px;
 
   .add-plugin-btn {
@@ -1282,18 +1275,5 @@ init();
 
 :deep(.bk-collapse-header):hover {
   background-color: #fff !important;
-}
-
-.form-key-cls {
-  width: 170px;
-  padding: 5px 0;
-  font-size: 12px;
-  color: #63656E;
-  text-align: right;
-}
-
-.form-val-cls {
-  font-size: 12px;
-  color: #313238;
 }
 </style>

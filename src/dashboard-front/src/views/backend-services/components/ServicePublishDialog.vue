@@ -124,7 +124,7 @@ const handleViewReleaseRecord = () => {
             left: 0;
             width: 4px;
             height: 4px;
-            content: " ";
+            content: ' ';
             background-color: #63656e;
             border-radius: 50%;
           }

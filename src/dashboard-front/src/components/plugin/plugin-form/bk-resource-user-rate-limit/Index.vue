@@ -1,5 +1,5 @@
 <template>
-  <div class="user-rate-limit-form">
+  <div>
     <BkAlert
       v-if="errorMessage"
       class="mb-16px"

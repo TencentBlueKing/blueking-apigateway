@@ -23,14 +23,13 @@
     :title="exportDialogConfig.title"
     quick-close
     theme="primary"
-    class="export-resource-dialog"
     :width="exportDialogConfig?.width ?? 600"
     @closed="handleClose"
     @confirm="handleExportDownload"
   >
     <div
       v-if="!exportDialogConfig.hiddenResourceTip"
-      class="resource-number"
+      class="color-#c4c6cc"
     >
       {{
         ["all"].includes(exportParams.export_type ?? '')
@@ -177,11 +176,3 @@ const handleExportDownload = () => {
   emit('confirm');
 };
 </script>
-
-<style lang="scss" scoped>
-.export-resource-dialog {
-  .resource-number {
-    color: #c4c6cc;
-  }
-}
-</style>

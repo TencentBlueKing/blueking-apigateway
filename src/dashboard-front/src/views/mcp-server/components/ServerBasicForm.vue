@@ -187,7 +187,7 @@
         ({{ t('不推荐，建议使用Streamable HTTP') }})
       </div>
     </BkRadioGroup>
-    <div class="flex items-center bg-#f5f7fa h-32px text-12px pl-8px url">
+    <div class="flex items-center bg-#f5f7fa h-32px text-12px pl-8px">
       <div class="min-w-55px color-#4d4f56">
         {{ t('访问地址') }}:
       </div>
@@ -445,7 +445,7 @@ defineExpose({
         width: 14px;
         color: #ea3636;
         text-align: center;
-        content: "*";
+        content: '*';
       }
     }
   }
@@ -461,7 +461,7 @@ defineExpose({
       width: 14px;
       color: #ea3636;
       text-align: center;
-      content: "*";
+      content: '*';
     }
   }
 }

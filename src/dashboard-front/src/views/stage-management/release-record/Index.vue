@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding publish-container">
+  <div class="p-24px publish-container">
     <div class="operate">
       <div class="flex items-center">
         <BkDatePicker

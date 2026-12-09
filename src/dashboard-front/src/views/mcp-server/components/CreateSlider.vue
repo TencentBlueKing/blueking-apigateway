@@ -48,7 +48,7 @@
             form-type="vertical"
           >
             <!-- 基础表单组件 -->
-            <div class="bg-white p-16px pb-24px mb-24px server-basic-form">
+            <div class="bg-white p-16px pb-24px mb-24px">
               <ServerBasicForm
                 ref="serverBasicFormRef"
                 v-model:form-data="formData"
@@ -143,7 +143,7 @@
                   ref="resourceRef"
                   class="resource-selector-wrapper"
                   :class="[{
-                    'set-border': ['tool'].includes(activeTab)
+                    'has-top-border': ['tool'].includes(activeTab)
                   }]"
                 >
                   <div class="selector-main">
@@ -434,7 +434,7 @@
     <template #footer>
       <div
         ref="footerRef"
-        class="w-full bg-white px-24px z-999 create-mcp-footer-wrapper"
+        class="w-full bg-white px-24px z-999"
       >
         <OAuthAlert
           v-if="isExistOAuthData"
@@ -659,7 +659,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
       };
 
       return (
-        <div class="flex-row items-center relative overflow-hidden">
+        <div class="flex items-center relative overflow-hidden">
           <div
             v-bk-tooltips={{
               placement: 'top',
@@ -742,7 +742,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
       }
 
       return (
-        <div class="flex-row items-center relative overflow-hidden tool-name">
+        <div class="flex items-center relative overflow-hidden tool-name">
           <div
             v-bk-tooltips={{
               placement: 'top',
@@ -782,7 +782,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                   default: () => (
                     <ag-icon
                       name="edit-line"
-                      class="invisible cursor-pointer vertical-mid tool-name-edit-icon"
+                      class="invisible cursor-pointer vertical-mid"
                       onClick={(e: MouseEvent) => {
                         e?.stopPropagation();
                         handleEditToolName(row);
@@ -790,7 +790,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                     />
                   ),
                   content: () => (
-                    <div class="w-full break-all tool-name-popover-content">
+                    <div class="w-full break-all">
                       <span class="text-16px color-#313238">
                         <span class="min-w-64px lh-24px">
                           {t('工具名称')}
@@ -814,7 +814,6 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                             label={t('工具名称')}
                             required={true}
                             property="tool_name"
-                            class="tool-name-form-item"
                           >
                             <Input
                               v-model={toolNameRowData.value.tool_name}
@@ -919,7 +918,7 @@ const promptTableColumns = shallowRef<ITableColumn<IMCPServerPrompt>[]>([
       }
 
       return (
-        <div class="flex-row">
+        <div class="flex">
           <div
             v-bk-tooltips={{
               content: row.name ?? '',
@@ -2267,7 +2266,7 @@ defineExpose({
       }
     }
 
-    &.set-border {
+    &.has-top-border {
       border-top: 1px solid #dcdee5;
     }
   }

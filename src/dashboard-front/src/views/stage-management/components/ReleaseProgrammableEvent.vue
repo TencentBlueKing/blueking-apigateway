@@ -23,7 +23,7 @@
     quick-close
   >
     <template #header>
-      <div class="log-details-title">
+      <div class="flex items-center">
         <div class="text-14px color-#313238 font-700">
           {{ t('发布日志详情') }}
         </div>
@@ -43,7 +43,7 @@
           v-if="source === 'stage_disable'"
           class="deploying-alert"
         >
-          <div class="main-text">
+          <div class="mr-86px">
             {{ t('已下线') }}
           </div>
         </div>
@@ -54,7 +54,7 @@
           <div class="loading-icon">
             <Spinner />
           </div>
-          <div class="main-text">
+          <div class="mr-86px">
             {{ t('正在发布中，请稍等...') }}
           </div>
           <div class="mr-50px">
@@ -65,7 +65,7 @@
           v-else-if="status === 'fail' || status === 'failed' || status === 'failure'"
           theme="error"
         >
-          <div class="alert-content">
+          <div class="flex items-center">
             <div class="mr-80px">
               <span class="pr-4px">{{ t('版本') }}</span><span
                 class="pr-4px"
@@ -91,7 +91,7 @@
           v-else
           theme="success"
         >
-          <div class="alert-content">
+          <div class="flex items-center">
             <div class="mr-80px">
               <span class="pr-4px">{{ t('版本') }}</span><span
                 class="pr-4px"
@@ -133,7 +133,7 @@
             />
           </div>
         </div>
-        <div class="main-encoding">
+        <div class="flex-1 h-full">
           <AgCodeEditor
             ref="editorRef"
             v-model="eventOutputLines"
@@ -712,31 +712,11 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
-.log-details-title {
-  display: flex;
-  align-items: center;
-
-  .title-publish-info {
-    margin-left: 32px;
-    font-size: 12px;
-    color: #63656e;
-
-    span {
-      color: #2c2e35;
-    }
-  }
-}
-
 .deploy-status-alert-wrapper {
   padding: 16px 16px 0;
   margin-bottom: 16px;
 
   :deep(.bk-alert-wraper) {
-    align-items: center;
-  }
-
-  .alert-content {
-    display: flex;
     align-items: center;
   }
 
@@ -754,12 +734,8 @@ defineExpose({ showSideslider });
       margin-right: 9px;
       font-size: 20px;
 
-      // color: blue;
+      /* color: blue; */
       color: #3a84ff;
-    }
-
-    .main-text {
-      margin-right: 86px;
     }
   }
 
@@ -818,7 +794,7 @@ defineExpose({ showSideslider });
           top: -11px;
         }
 
-        // Spinner 图标
+        /* Spinner 图标 */
 
         svg {
           width: 18px !important;
@@ -852,7 +828,7 @@ defineExpose({ showSideslider });
           top: -11px;
         }
 
-        // Spinner 图标
+        /* Spinner 图标 */
 
         svg {
           width: 18px !important;
@@ -860,11 +836,6 @@ defineExpose({ showSideslider });
         }
       }
     }
-  }
-
-  .main-encoding {
-    flex: 1;
-    height: 100%;
   }
 }
 

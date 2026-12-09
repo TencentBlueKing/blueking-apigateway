@@ -16,16 +16,12 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-/* stylelint-disable */
-
 .ag-markdown-view {
-  font-size: 14px;
+  font-size: 16px !important;
   font-style: normal;
-  line-height: 19px;
+  line-height: 1.5 !important;
   color: #63656e;
   text-align: left;
-  line-height: 1.5 !important;
-  font-size: 16px !important;
 
   h1,
   h2,
@@ -35,12 +31,12 @@
   h6 {
     padding: 0;
     margin: 10px 0;
+    margin-top: 24px !important;
+    margin-bottom: 16px !important;
     font-weight: bold;
     line-height: 21px;
     color: #313238;
     text-align: left;
-    margin-top: 24px !important;
-    margin-bottom: 16px !important;
   }
 
   h1 {
@@ -68,19 +64,19 @@
   }
 
   p {
+    margin-top: 0 !important;
+    margin-bottom: 16px !important;
     font-size: 14px;
     line-height: 22px;
     color: #63656e;
-    margin-top: 0 !important;
-    margin-bottom: 16px !important;
     word-break: break-all;
     white-space: normal;
   }
 
   ul,
   ol {
-    margin-bottom: 16px !important;
     padding-left: 2em !important;
+    margin-bottom: 16px !important;
   }
 
   ul {
@@ -134,13 +130,6 @@
     text-align: left;
     border: 1px solid #dcdee5;
 
-    &.field-list {
-
-      th {
-        width: 12%;
-      }
-    }
-
     em {
       font-style: normal;
     }
@@ -153,7 +142,6 @@
       color: #63656e;
       background: #f0f1f5;
       border-bottom: 1px solid #dcdee5;
-
     }
 
     th:nth-child(1) {
@@ -173,13 +161,13 @@
 
   pre {
     position: relative;
+    padding: 16px !important;
+    margin-bottom: 16px !important;
     overflow: auto;
     font-size: 14px;
     line-height: 24px;
     text-align: left;
     background-color: #f6f8fa;
-    margin-bottom: 16px !important;
-    padding: 16px !important;
     border-radius: 2px;
 
     code {
@@ -194,8 +182,8 @@
   .hljs {
     padding: 10px 15px;
     overflow-x: auto;
-    border-radius: 3px;
     background-color: transparent;
+    border-radius: 3px;
 
     &::-webkit-scrollbar {
       width: 4px;
@@ -215,8 +203,8 @@
   z-index: 10;
   font-size: 18px;
   color: #979ba5;
-  background-color: transparent;
   cursor: pointer;
+  background-color: transparent;
   border: none;
 
   &:hover {
@@ -224,8 +212,7 @@
   }
 }
 
-.ag-link,
-.ag-doc-icon.doc-qw {
+.ag-doc-icon.doc-wecom {
   color: #3a84ff !important;
 }
 
@@ -235,46 +222,16 @@
   color: #3a84ff;
 }
 
-.ag-chat {
-  position: absolute;
-  right: 0;
-  bottom: -5px;
-}
-
 .ag-kv-box {
-
   .kv-row {
     display: flex;
     font-size: 14px;
     line-height: 30px;
-
-    .k {
-      width: 175px;
-      color: #979ba5;
-      text-align: left;
-    }
-
-    .v {
-      color: #313238;
-    }
-  }
-}
-
-.icon-question-circle {
-  cursor: pointer;
-}
-
-.apigw-navigation-header .header-nav-item {
-  line-height: 50px;
-
-  > span,
-  > a {
-    line-height: 50px;
   }
 }
 
 .pre-wrapper {
-   position: relative;
+  position: relative;
 }
 
 // markdown 样式

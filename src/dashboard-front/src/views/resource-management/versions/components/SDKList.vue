@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between mb-16px">
       <div class="flex grow-1 items-center">
         <div class="mr-10px">
@@ -39,7 +39,7 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"

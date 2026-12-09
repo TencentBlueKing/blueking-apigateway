@@ -24,8 +24,6 @@ import TimelineRow from '../timeline-row';
 import TimelineRowCell from '../timeline-row-cell';
 import VerticalResizer from '../vertical-resizer';
 import TimelineCollapser from './timeline-collapser';
-// import TimelineViewingLayer from './timeline-viewing-layer';
-import './timeline-header-row.scss';
 
 type TimelineHeaderRowProps = {
   columnResizeHandleHeight: number
@@ -63,14 +61,14 @@ const TimelineHeaderRow = (props: TimelineHeaderRowProps) => {
   const totalTraceDuration = computed(() => traceStore?.traceTree?.total_latency_ms ?? 0);
 
   return (
-    <TimelineRow className="timeline-header-row">
+    <TimelineRow className="absolute z-4 w-full h-32px bg-#eaebf0">
       <TimelineRowCell
         width={nameColumnWidth}
         className="flex"
       >
         <h3
           v-bk-tooltips={{ content: `${t('服务')}&${t('操作')}` }}
-          class="timeline-header-row-title"
+          class="flex-1 pl-10px m-0 truncate text-12px font-normal lh-32px color-#313238"
         >
           {t('服务')}
           &amp;
@@ -86,8 +84,6 @@ const TimelineHeaderRow = (props: TimelineHeaderRowProps) => {
         )}
       </TimelineRowCell>
       <TimelineRowCell width={1 - nameColumnWidth}>
-        {/* 暂时先注释掉，后续如果需要支持动态拉伸每列宽度在开放 */}
-        {/* <TimelineViewingLayer boundsInvalidator={nameColumnWidth} /> */}
         <Ticks
           endTime={totalTraceDuration.value}
           numTicks={numTicks}

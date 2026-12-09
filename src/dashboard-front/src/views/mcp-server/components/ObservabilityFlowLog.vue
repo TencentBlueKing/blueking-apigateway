@@ -367,20 +367,10 @@ onBeforeUnmount(() => {
       align-items: center;
       padding: 24px;
       cursor: pointer;
-
-      .panel-title-icon {
-        font-size: 12px;
-        transition: .2s;
-      }
-
-      .pack-up {
-        transform: rotate(-90deg);
-      }
     }
 
     :deep(.bk-collapse-content) {
-      padding: 0;
-      padding-bottom: 24px;
+      padding: 0 0 24px;
 
       .bk-form-label {
         font-size: 12px;

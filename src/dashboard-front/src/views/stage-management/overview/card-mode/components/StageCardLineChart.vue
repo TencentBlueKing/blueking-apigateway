@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="chart-wrapper">
+  <div class="w-full h-60px">
     <!-- 无数据或全为 0 时，用 CSS 基线占位 -->
     <div
       v-if="isEmpty"
@@ -28,7 +28,7 @@
     <div
       v-else
       :id="mountId"
-      class="line-chart"
+      class="w-full h-60px"
     />
   </div>
 </template>
@@ -177,16 +177,6 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.chart-wrapper {
-  width: 100%;
-  height: 60px;
-
-  .line-chart {
-    width: 100%;
-    height: 60px;
-  }
-}
-
 .empty-chart {
   position: relative;
   width: 100%;

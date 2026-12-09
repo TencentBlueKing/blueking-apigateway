@@ -105,7 +105,7 @@
             disabled
           />
         </BkFormItem>
-        <span class="common-form-tips form-item-name-tips">
+        <span class="common-form-tips relative -top-20px">
           {{ t('自动创建开源仓库，将模板代码初始化到仓库中，并将创建者设定为仓库管理员') }}
         </span>
       </template>
@@ -321,11 +321,6 @@ const handleCancel = () => {
 </script>
 
 <style lang="scss" scoped>
-.form-item-name-tips {
-  position: relative;
-  top: -20px;
-}
-
 .form-item-with-tips {
   .common-form-tips {
     margin: 4px 0 0;

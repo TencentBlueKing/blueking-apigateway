@@ -213,11 +213,4 @@ watch(() => route.query.toolbox_id, (value) => {
   padding: 20px 24px 0 32px;
   background-color: #fff;
 }
-
-// 变更伸缩线样式
-/* stylelint-disable-next-line selector-class-pattern -- 覆盖 bkui-vue 第三方内置类名 */
-:deep(.bk-resizeLayout-left > .bk-resizeLayout-aside) {
-  border-right: none;
-}
-
 </style>

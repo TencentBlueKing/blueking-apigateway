@@ -127,7 +127,7 @@ const handleClickUsageValue = (innerText: string) => {
   transition: color .2s;
 
   &:hover {
-    color: #3A84FF;
+    color: #3a84ff;
   }
 }
 
@@ -135,7 +135,7 @@ const handleClickUsageValue = (innerText: string) => {
   .sample {
     padding-bottom: 12px;
     margin-bottom: 8px;
-    border-bottom: 1px solid #DCDEE5;
+    border-bottom: 1px solid #dcdee5;
 
     .sample-item:not(:nth-last-child(1)) {
       margin-bottom: 16px;
@@ -146,17 +146,17 @@ const handleClickUsageValue = (innerText: string) => {
       font-family: MicrosoftYaHei-Bold, sans-serif;
       font-size: 12px;
       font-weight: bold;
-      color: #63656E;
+      color: #63656e;
     }
 
     .value {
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
 
       span {
         margin-left: 2px;
         font-size: 14px;
-        color: #3A84FF;
+        color: #3a84ff;
         cursor: pointer;
       }
     }
@@ -171,5 +171,12 @@ const handleClickUsageValue = (innerText: string) => {
       cursor: pointer;
     }
   }
+}
+</style>
+
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的查询示例气泡弹层位置 -->
+<style lang="scss">
+.access-log-popover {
+  top: 10px !important;
 }
 </style>

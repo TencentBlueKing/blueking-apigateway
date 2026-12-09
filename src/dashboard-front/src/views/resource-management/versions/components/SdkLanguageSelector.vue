@@ -18,12 +18,11 @@
 
 <template>
   <!--  sdk语言选择器  -->
-  <div class="lang-selector-wrap bk-button-group">
+  <div class="bk-button-group">
     <BkButton
       v-for="lang in localLangList"
       :key="lang"
       v-bk-tooltips="{ content: getTooltipContent(lang), disabled: isSdkGenerated(lang) }"
-      class="sdk-language-btn"
       :class="{ 'is-selected': lang === language }"
       :disabled="!isSdkGenerated(lang)"
       :style="{

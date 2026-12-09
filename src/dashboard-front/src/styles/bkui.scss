@@ -141,8 +141,80 @@
   }
 }
 
-.bk-popover.bk-pop2-content[data-theme^="light"] {
+.bk-popover.bk-pop2-content[data-theme^='light'] {
   .bk-dropdown-menu {
     border: none;
+  }
+}
+
+.bk-pop-confirm-title {
+  overflow-wrap: break-word;
+}
+
+// 隐藏错误提示条中多余的工具按钮
+.form-item-error-inline .bk-message-content .overview .tools {
+  .assistant,
+  .details,
+  .fix {
+    display: none !important;
+    opacity: 0% !important;
+  }
+}
+
+// 危险操作确认气泡的红色主按钮
+.confirm-custom-btn {
+  .bk-button.bk-button-primary {
+    background-color: #e71818;
+    border-color: #e71818;
+
+    &:hover {
+      background-color: #ff5656;
+      border-color: #ff5656;
+    }
+  }
+}
+
+// AgTable 单选筛选弹层隐藏多余重置按钮
+.custom-radio-filter-wrapper {
+  .t-table__filter--bottom-buttons {
+    .t-button:nth-child(2) {
+      display: none !important;
+    }
+  }
+}
+
+// 后端配置批量修改超时时间确认弹层（供 BackConfig 与 ResourceDetail 共用）
+.back-config-timeout-wrapper {
+  margin-bottom: 16px;
+
+  .back-config-timeout-content {
+    display: flex;
+    align-items: center;
+
+    .back-config-timeout-input {
+      display: flex;
+      align-items: center;
+      min-width: 182px;
+
+      .bk-input {
+        width: 100%;
+      }
+
+      .bk-input--number-control {
+        display: none;
+      }
+    }
+
+    .back-config-timeout-tip {
+      min-width: fit-content;
+      margin-left: 10px;
+      font-size: 12px;
+      color: #63656e;
+    }
+  }
+
+  .time-empty-error {
+    color: #ea3636;
+    border-color: #ea3636;
   }
 }

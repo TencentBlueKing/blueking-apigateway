@@ -62,8 +62,8 @@ jobs:
       run: pnpm run stylelint:ci
       working-directory: src/dashboard-front
 
-    - name: I18n and conventions check
-      run: pnpm run check:i18n && pnpm run check:conventions
+    - name: I18n, conventions and dead classes check
+      run: pnpm run check:i18n && pnpm run check:conventions && pnpm run check:classes
       working-directory: src/dashboard-front
 
     - name: Unit test

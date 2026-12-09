@@ -79,7 +79,6 @@
       <div v-show="isEmpty">
         <div class="text-center mt-50px">
           <BkException
-            class="exception-wrap-item exception-part"
             type="empty"
             scene="part"
             :description="language === 'zh' ? t('您尚未创建中文文档') : t('您尚未创建英文文档')"

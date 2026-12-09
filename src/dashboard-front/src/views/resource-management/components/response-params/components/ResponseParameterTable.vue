@@ -32,12 +32,12 @@
             <th class="type-column">
               {{ t('类型') }}
             </th>
-            <th class="description-column">
+            <th class="w-auto">
               {{ t('schema说明') }}
             </th>
             <th
               v-if="!readonly"
-              class="operation-column"
+              class="w-126px"
             >
               {{ t('操作') }}
             </th>
@@ -138,7 +138,7 @@
 
             <!-- 查看态截断过长说明并提供提示，编辑态使用输入框。 -->
             <td
-              class="description-column"
+              class="w-auto"
               :class="{ 'control-cell': !readonly }"
             >
               <div
@@ -159,7 +159,7 @@
             <!-- 操作列提供字段设置、添加子字段和删除当前字段。 -->
             <td
               v-if="!readonly"
-              class="operation-column"
+              class="w-126px"
             >
               <div class="row-actions">
                 <FieldSettingsPopover
@@ -348,7 +348,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
 <style lang="scss" scoped>
 .response-parameter-table {
   min-width: 0;
-  border: 1px solid #DCDEE5;
+  border: 1px solid #dcdee5;
 
   &__scroll {
     width: 100%;
@@ -374,8 +374,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
     overflow: hidden;
     font-size: 12px;
     text-align: left;
-    border-right: 1px solid #EAEBF0;
-    border-bottom: 1px solid #EAEBF0;
+    border-right: 1px solid #eaebf0;
+    border-bottom: 1px solid #eaebf0;
 
     &:last-child {
       border-right: 0;
@@ -385,8 +385,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
   th {
     height: 42px;
     font-weight: 400;
-    color: #63656E;
-    background: #F5F7FA;
+    color: #63656e;
+    background: #f5f7fa;
   }
 
   tbody tr:last-child td {
@@ -394,11 +394,11 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   tbody tr.is-root {
-    background: #FAFBFD;
+    background: #fafbfd;
   }
 
   tbody tr.is-array-item {
-    background: #FCFCFD;
+    background: #fcfcfd;
   }
 
   .name-column {
@@ -408,14 +408,6 @@ const removeField = (item: IFlatResponseFieldRow) => {
 
   .type-column {
     width: 160px;
-  }
-
-  .description-column {
-    width: auto;
-  }
-
-  .operation-column {
-    width: 126px;
   }
 
   &.is-readonly {
@@ -445,7 +437,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   .field-error-icon {
-    color: #EA3636;
+    color: #ea3636;
   }
 
   .field-error-icon-wrapper {
@@ -466,30 +458,30 @@ const removeField = (item: IFlatResponseFieldRow) => {
     margin-right: 8px;
     font-size: 10px;
     font-weight: 700;
-    color: #3A84FF;
-    background: #E1ECFF;
+    color: #3a84ff;
+    background: #e1ecff;
     border-radius: 4px;
 
     &--array,
     &--object {
-      color: #7A4EAB;
-      background: #F0E7FA;
+      color: #7a4eab;
+      background: #f0e7fa;
     }
 
     &--integer,
     &--number {
-      color: #B95D06;
-      background: #FFF3E1;
+      color: #b95d06;
+      background: #fff3e1;
     }
 
     &--boolean {
-      color: #087F5B;
-      background: #E6F6F0;
+      color: #087f5b;
+      background: #e6f6f0;
     }
 
     &--schema {
-      color: #63656E;
-      background: #F0F1F5;
+      color: #63656e;
+      background: #f0f1f5;
     }
   }
 
@@ -498,30 +490,30 @@ const removeField = (item: IFlatResponseFieldRow) => {
     align-items: center;
     height: 22px;
     padding: 0 8px;
-    color: #3A84FF;
-    background: #EDF4FF;
+    color: #3a84ff;
+    background: #edf4ff;
     border-radius: 11px;
 
     &--array,
     &--object {
-      color: #7A4EAB;
-      background: #F4ECFA;
+      color: #7a4eab;
+      background: #f4ecfa;
     }
 
     &--integer,
     &--number {
-      color: #B95D06;
-      background: #FFF3E1;
+      color: #b95d06;
+      background: #fff3e1;
     }
 
     &--boolean {
-      color: #087F5B;
-      background: #E6F6F0;
+      color: #087f5b;
+      background: #e6f6f0;
     }
 
     &--schema {
-      color: #63656E;
-      background: #F0F1F5;
+      color: #63656e;
+      background: #f0f1f5;
     }
   }
 
@@ -544,17 +536,17 @@ const removeField = (item: IFlatResponseFieldRow) => {
       min-width: 28px;
       height: 28px;
       padding: 0;
-      color: #63656E;
+      color: #63656e;
 
       &:hover {
-        color: #3A84FF;
-        background: #E1ECFF;
+        color: #3a84ff;
+        background: #e1ecff;
       }
     }
 
     .delete-button:hover {
-      color: #EA3636;
-      background: #FFF0F0;
+      color: #ea3636;
+      background: #fff0f0;
     }
   }
 
@@ -563,7 +555,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
     align-items: center;
     height: 42px;
     padding-left: 12px;
-    border-top: 1px solid #DCDEE5;
+    border-top: 1px solid #dcdee5;
   }
 
   .control-cell {
@@ -583,13 +575,13 @@ const removeField = (item: IFlatResponseFieldRow) => {
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border-color: #A3C5FD;
+        border-color: #a3c5fd;
         box-shadow: none;
       }
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
-        border-color: #EA3636;
+        border-color: #ea3636;
         box-shadow: none;
       }
     }

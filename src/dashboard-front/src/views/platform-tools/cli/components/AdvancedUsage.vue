@@ -1,9 +1,9 @@
 <template>
-  <div class="tab-content advanced-usage">
-    <div class="tab-description">
+  <div class="advanced-usage">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('掌握高级特性，提升 CLI 使用效率和安全性') }}
     </div>
-    <div class="section-divider" />
+    <div class="h-1px bg-#eaebf0" />
 
     <div class="advanced-usage-content-wrapper">
       <!-- 多上下文管理 -->
@@ -59,7 +59,7 @@
             />
           </div>
           <span class="step-title">{{ t('更多用法') }}</span>
-          <span class="step-sub-title">{{ t('通过查看帮助信息探索所有支持的系统及操作') }}</span>
+          <span class="lh-20px color-#979ba5">{{ t('通过查看帮助信息探索所有支持的系统及操作') }}</span>
         </div>
         <AgCodeBlock :code="moreUsageCode" />
       </div>
@@ -163,17 +163,6 @@ Flags:
   flex-direction: column;
   gap: 16px;
 
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
-
-  .section-divider {
-    height: 1px;
-    background: #eaebf0;
-  }
-
   .advanced-usage-content-wrapper {
     display: flex;
     flex-direction: column;
@@ -210,11 +199,6 @@ Flags:
           font-weight: 700;
           line-height: 20px;
           color: #313238;
-        }
-
-        .step-sub-title {
-          line-height: 20px;
-          color: #979ba5;
         }
       }
 

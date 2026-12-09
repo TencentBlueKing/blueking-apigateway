@@ -18,12 +18,12 @@
 
 <template>
   <BkLoading :loading="loading">
-    <div class="gateway-skill-detail">
+    <div class="min-h-full">
       <Teleport
         v-if="headerActionsRef"
         :to="headerActionsRef"
       >
-        <div class="detail-actions">
+        <div class="flex gap-8px items-center">
           <BkButton
             v-if="isPublished"
             size="small"
@@ -287,20 +287,3 @@ const handleRestore = () => {
 
 watch([gatewayId, skillId], fetchSkillDetail, { immediate: true });
 </script>
-
-<style lang="scss" scoped>
-.gateway-skill-detail {
-  min-height: 100%;
-}
-
-.detail-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-
-  .more-btn {
-    min-width: 32px;
-    padding: 0 8px;
-  }
-}
-</style>

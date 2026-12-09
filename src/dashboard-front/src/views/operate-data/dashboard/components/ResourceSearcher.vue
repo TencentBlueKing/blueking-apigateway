@@ -119,37 +119,35 @@ const handleChange = () => {
       border-right: 1px solid #c4c6cc;
     }
   }
-}
-</style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的下拉选项弹层样式 -->
-<style lang="scss">
-.resource-dropdown-wrapper {
-  .bk-select-option {
-    height: 43px !important;
+  // BkSelect 配置了 boundary: 'parent'，弹层挂载在当前容器内
+  :deep(.resource-dropdown-wrapper) {
+    .bk-select-option {
+      height: 43px !important;
 
-    .resource-option-wrapper {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      padding-block: 4px;
-      line-height: 20px;
+      .resource-option-wrapper {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        padding-block: 4px;
+        line-height: 20px;
 
-      strong,
-      .path {
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
+        strong,
+        .path {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
 
-      .path {
-        font-size: 10px;
-        line-height: 14px;
-      }
+        .path {
+          font-size: 10px;
+          line-height: 14px;
+        }
 
-      .keyword {
-        color: #3a84ff !important;
+        .keyword {
+          color: #3a84ff !important;
+        }
       }
     }
   }

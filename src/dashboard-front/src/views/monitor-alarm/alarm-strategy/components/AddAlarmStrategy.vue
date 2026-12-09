@@ -33,7 +33,7 @@
           form-type="vertical"
         >
           <div class="form-content">
-            <div class="content-panel single">
+            <div class="content-panel is-borderless">
               <BkFormItem
                 class="mb-0!"
                 :label="t('告警策略名称')"
@@ -55,7 +55,7 @@
               <dt class="panel-title">
                 {{ t('触发条件') }}
               </dt>
-              <div class="panel-content">
+              <div>
                 <BkFormItem
                   class="mb-16px"
                   :label="t('告警规则')"
@@ -105,8 +105,8 @@
                   class="mb-16px"
                 >
                   <div class="flex-groups">
-                    <div class="flex-group flex-2">
-                      <div class="item w-87px custom-select-class">
+                    <div class="flex-group flex-[2]">
+                      <div class="item w-87px notice-select">
                         <BkSelect
                           v-model="formData.config.detect_config.duration"
                           disabled
@@ -123,7 +123,7 @@
                       <div class="item label min-w-131px">
                         {{ t('内命中规则次数') }}
                       </div>
-                      <div class="item flex-none w-67px custom-select-class">
+                      <div class="item flex-none w-67px notice-select">
                         <BkSelect
                           v-model="formData.config.detect_config.method"
                           disabled
@@ -157,7 +157,7 @@
                   class="m-b-24px"
                 >
                   <div class="flex-group">
-                    <div class="item flex-1! custom-select-class">
+                    <div class="item flex-1! notice-select">
                       <BkSelect
                         v-model="formData.config.converge_config.duration"
                         :prefix="t('告警产生后')"
@@ -186,7 +186,7 @@
                 >
                   <BkRadioGroup
                     v-model="effectiveStageType"
-                    class="effective-stages-radio"
+                    class="mt-5px lh-22px"
                     @change="handleEffectiveStageTypeChange"
                   >
                     <BkRadio label="all">
@@ -800,7 +800,7 @@ const handleCancel = () => {
           color: #979ba5;
         }
 
-        &.single {
+        &.is-borderless {
           margin-bottom: 24px;
           border: none;
 
@@ -814,10 +814,6 @@ const handleCancel = () => {
               border-top-left-radius: unset;
               border-bottom-left-radius: unset;
             }
-
-            .tooltips-icon {
-              top: 11px;
-            }
           }
         }
 
@@ -829,13 +825,8 @@ const handleCancel = () => {
               width: 14px;
               color: #ea3636;
               text-align: center;
-              content: "*";
+              content: '*';
             }
-          }
-
-          .effective-stages-radio {
-            margin-top: 5px;
-            line-height: 22px;
           }
         }
 
@@ -847,10 +838,6 @@ const handleCancel = () => {
           .bk-form-content {
             line-height: 22px;
           }
-        }
-
-        &.last-child {
-          margin-bottom: 0;
         }
       }
     }
@@ -882,16 +869,12 @@ const handleCancel = () => {
         margin-left: -1px;
       }
 
-      &.custom-select-class {
+      &.notice-select {
         .bk-select.is-disabled .bk-input--text {
           font-size: 14px;
           background-color: #fff;
         }
       }
-    }
-
-    &.flex-2 {
-      flex: 2;
     }
   }
 
@@ -907,15 +890,9 @@ const handleCancel = () => {
   }
 }
 
-.notice-tip {
-  font-size: 12px;
-  line-height: 17px;
-  color: #979ba5;
-}
-
 .keyword-filter {
   margin-top: 32px;
-  border: 1px solid #DCDEE5;
+  border: 1px solid #dcdee5;
   border-radius: 2px;
 
   .keyword-filter-header {
@@ -959,8 +936,8 @@ const handleCancel = () => {
 
   .keyword-filter-content {
     padding: 16px 12px 12px;
-    background: #FAFBFD;
-    border-top: 1px solid #DCDEE5;
+    background: #fafbfd;
+    border-top: 1px solid #dcdee5;
 
     .filter-mode-wrapper {
       display: flex;
@@ -976,7 +953,7 @@ const handleCancel = () => {
     .keyword-filter-summary {
       font-size: 12px;
       line-height: 20px;
-      color: #979BA5;
+      color: #979ba5;
     }
   }
 }

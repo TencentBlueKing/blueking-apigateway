@@ -24,7 +24,7 @@
       @step-change="handleStepChange"
     />
 
-    <div class="ag-top-header">
+    <div class="pt-24px px-24px pb-0">
       <BkForm
         class="search-form"
         label-width="auto"
@@ -33,7 +33,7 @@
           <DatePicker
             v-model="dateTime"
             :valid-date-range="['now-7d/d', 'now/d']"
-            class="date-choose min-w-150px bg-#fff"
+            class="min-w-150px bg-#fff"
             format="YYYY-MM-DD HH:mm:ss"
             :need-timezone="false"
             @update:model-value="handleValueChange"
@@ -143,7 +143,7 @@
         <div class="success-requests">
           <BkLoading
             :loading="chartLoading.requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="requestsRef"
@@ -158,7 +158,7 @@
         <div class="error-requests">
           <BkLoading
             :loading="chartLoading.non_20x_status"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="statusRef"
@@ -173,10 +173,10 @@
       </div>
 
       <div class="secondary-panel line-container">
-        <div class="secondary-lf">
+        <div class="secondary-left">
           <BkLoading
             :loading="chartLoading.app_requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="appRequestsRef"
@@ -189,10 +189,10 @@
           </BkLoading>
         </div>
 
-        <div class="secondary-rg">
+        <div class="secondary-right">
           <BkLoading
             :loading="chartLoading.resource_requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="resourceRequestsRef"
@@ -207,10 +207,10 @@
       </div>
 
       <div class="secondary-panel line-container">
-        <div class="secondary-lf">
+        <div class="secondary-left">
           <BkLoading
             :loading="chartLoading.ingress"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="ingressRef"
@@ -222,10 +222,10 @@
             />
           </BkLoading>
         </div>
-        <div class="secondary-rg">
+        <div class="secondary-right">
           <BkLoading
             :loading="chartLoading.egress"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="egressRef"
@@ -242,7 +242,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_50th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime50Ref"
@@ -258,7 +258,7 @@
       <!-- <div class="full-line">
         <BkLoading
         :loading="chartLoading.response_time_90th"
-        class="full-box"
+        class="size-full"
         >
         <LineChart
         ref="responseTimeRef"
@@ -274,7 +274,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_95th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime95Ref"
@@ -290,7 +290,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_99th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime99Ref"
@@ -310,7 +310,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_latency_95th"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmLatency95thRef"
@@ -325,7 +325,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_token_95th"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmToken95thRef"
@@ -340,7 +340,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_latency_avg"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmLatencyAvgRef"
@@ -353,10 +353,10 @@
           </BkLoading>
         </div>
         <div class="secondary-panel line-container">
-          <div class="secondary-lf">
+          <div class="secondary-left">
             <BkLoading
               :loading="chartLoading.llm_token_usage"
-              class="full-box"
+              class="size-full"
             >
               <LineChart
                 ref="llmTokenUsageRef"
@@ -368,10 +368,10 @@
               />
             </BkLoading>
           </div>
-          <div class="secondary-rg">
+          <div class="secondary-right">
             <BkLoading
               :loading="chartLoading.llm_active_connections"
-              class="full-box"
+              class="size-full"
             >
               <LineChart
                 ref="llmActiveConnectionsRef"
@@ -799,10 +799,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.ag-top-header {
-  padding: 24px 24px 0;
-}
-
 .search-form {
   display: flex;
   flex: 1;
@@ -830,8 +826,7 @@ onBeforeUnmount(() => {
       line-height: normal;
 
       .bk-input,
-      .bk-user-selector,
-      .member-selector {
+      .bk-user-selector {
         width: 100%;
       }
     }
@@ -864,7 +859,7 @@ onBeforeUnmount(() => {
       width: 200px;
       height: 320px;
       margin-right: 16px;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 1px 2px 0 #0000001a;
 
@@ -872,7 +867,7 @@ onBeforeUnmount(() => {
         margin-bottom: 24px;
         font-size: 14px;
         line-height: 18px;
-        color: #63656E;
+        color: #63656e;
       }
 
       .number {
@@ -887,7 +882,7 @@ onBeforeUnmount(() => {
       flex: 1;
       min-width: 0;
       margin-right: 16px;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
     }
@@ -895,28 +890,28 @@ onBeforeUnmount(() => {
     .error-requests {
       flex: 1;
       min-width: 0;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
     }
   }
 
   .secondary-panel {
-    .secondary-lf {
+    .secondary-left {
       flex: 1;
       min-width: 0;
       padding-bottom: 6px;
       margin-right: 16px;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
     }
 
-    .secondary-rg {
+    .secondary-right {
       flex: 1;
       min-width: 0;
       padding-bottom: 6px;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
     }
@@ -925,14 +920,9 @@ onBeforeUnmount(() => {
   .full-line {
     padding-bottom: 12px;
     margin-bottom: 16px;
-    background: #FFF;
+    background: #fff;
     border-radius: 2px;
     box-shadow: 0 2px 4px 0 #1919290d;
   }
-}
-
-.full-box {
-  width: 100%;
-  height: 100%;
 }
 </style>

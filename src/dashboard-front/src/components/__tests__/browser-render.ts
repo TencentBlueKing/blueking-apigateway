@@ -20,14 +20,20 @@ import { type Component, type Plugin } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import {
   Button,
+  Checkbox,
+  Dialog,
   Dropdown,
   Exception,
   Form,
   Input,
+  Loading,
+  OverflowTitle,
   Popover,
   Radio,
+  SearchSelect,
   Select,
   Sideslider,
+  Tab,
   Tag,
 } from 'bkui-vue';
 import 'bkui-vue/dist/style.css';
@@ -43,6 +49,8 @@ import i18n from '@/locales';
 // 后续测试依赖未包含的组件时，可补充到此处或通过 options.global.components 局部传入
 const BKUI_COMPONENTS = {
   BkButton: Button,
+  BkCheckbox: Checkbox,
+  BkDialog: Dialog,
   BkDropdown: Dropdown,
   BkDropdownItem: Dropdown.DropdownItem,
   BkDropdownMenu: Dropdown.DropdownMenu,
@@ -50,12 +58,17 @@ const BKUI_COMPONENTS = {
   BkForm: Form,
   BkFormItem: Form.FormItem,
   BkInput: Input,
+  BkLoading: Loading,
   BkOption: Select.Option,
+  BkOverflowTitle: OverflowTitle,
   BkPopover: Popover,
   BkRadio: Radio,
   BkRadioGroup: Radio.Group,
+  BkSearchSelect: SearchSelect,
   BkSelect: Select,
   BkSideslider: Sideslider,
+  BkTab: Tab,
+  BkTabPanel: Tab.TabPanel,
   BkTag: Tag,
 };
 

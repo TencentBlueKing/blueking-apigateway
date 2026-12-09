@@ -44,15 +44,16 @@ pnpm lint:ci:oxlint     # oxlint 检查（含 typescript/unicorn/oxc/vue/import�
 pnpm stylelint          # SCSS/CSS 全量检查（CI 用 pnpm stylelint:ci，本地修复用 pnpm stylelint:fix）
 pnpm check:i18n         # 校验 src/locales/cn.json 与 en.json 同步/行号一致及源码静态 t()/$t() key 存在性
 pnpm check:conventions  # 校验目录/命名/禁桶文件、路径别名同步、模块顶层 Store 调用及 API 重复定义/gatewayId 首参
+pnpm check:classes      # 校验模板与 TSX 中不存在无样式/DOM/测试引用的死 class 声明
 pnpm report:components  # 统计 src/components/ 跨模块复用度（非阻断架构巡检，加 --strict 可作严格检查）
 pnpm preview            # 预览生产构建
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `check:i18n`、`check:conventions` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `check:i18n`、`check:conventions`、`check:classes` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
 
 ## 核心编码规范与约束
 
-机械格式、部分语法/导入边界与目录/词条一致性已由 **ESLint 10 + Oxlint + Stylelint + `check:i18n` / `check:conventions`** 自动门禁兜底；以下重点保留**高频避坑点与工具无法完全覆盖的语义约束**（完整细则与模板见 [docs/coding-style.md](docs/coding-style.md)）：
+机械格式、部分语法/导入边界与目录/词条/类名一致性已由 **ESLint 10 + Oxlint + Stylelint + `check:i18n` / `check:conventions` / `check:classes`** 自动门禁兜底；以下重点保留**高频避坑点与工具无法完全覆盖的语义约束**（完整细则与模板见 [docs/coding-style.md](docs/coding-style.md)）：
 
 ### TypeScript
 

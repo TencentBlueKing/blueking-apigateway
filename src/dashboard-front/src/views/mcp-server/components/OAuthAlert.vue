@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="oauth-alert-wrapper">
+  <div>
     <div
       :style="renderAlertStyles"
       class="pt-12px pb-16px"
@@ -82,7 +82,7 @@
             v-if="isEnabledPublicClient"
             class="lh-20px mb-6px flex items-baseline"
           >
-            <span class="oauth-alter-circle" />
+            <span class="oauth-alert-dot" />
             <span>
               {{ t('开启 OAuth2 公开客户端模式后，这些工具将通过 public 应用身份调用，所有通过 OAuth2 授权的用户均可调用，原有的应用级权限隔离将不再生效。') }}
             </span>
@@ -91,13 +91,13 @@
             v-if="isEnabledPersonalClient"
             class="lh-20px mb-6px flex items-baseline"
           >
-            <span class="oauth-alter-circle" />
+            <span class="oauth-alert-dot" />
             <span>
               {{ t('开启个人令牌后，任何人授权后即可调用。') }}
             </span>
           </div>
           <div class="lh-20px mb-6px">
-            <span class="oauth-alter-circle" />
+            <span class="oauth-alert-dot" />
             <span>{{ t('仅包含应用态鉴权（无用户态）的工具风险最高，任何人授权后即可调用。') }}</span>
           </div>
           <div class="flex items-baseline lh-20px">
@@ -207,7 +207,7 @@ const handleExpandAlert = () => {
 </script>
 
 <style lang="scss" scoped>
-.oauth-alter-circle {
+.oauth-alert-dot {
   display: inline-block;
   width: 4px;
   height: 4px;

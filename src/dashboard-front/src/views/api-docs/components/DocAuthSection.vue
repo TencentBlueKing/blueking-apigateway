@@ -53,7 +53,7 @@
       <div
         v-show="isExpanded"
         v-bk-xss-html="markdownHtml"
-        class="auth-body"
+        class="mt-12px"
       />
     </article>
   </div>
@@ -125,10 +125,6 @@ watch(() => markdownHtml, () => {
 
   .auth-doc-link-icon {
     margin-left: 4px;
-  }
-
-  .auth-body {
-    margin-top: 12px;
   }
 }
 </style>

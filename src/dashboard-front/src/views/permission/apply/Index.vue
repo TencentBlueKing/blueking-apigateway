@@ -17,13 +17,13 @@
  */
 <template>
   <CustomHeader />
-  <div class="permission-apply-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex items-center justify-between perm-approval-header">
       <BkButton
         v-bk-tooltips="{ content: t('请选择要审批的权限'), disabled: selections.length }"
         theme="primary"
         :disabled="!selections.length"
-        class="batch-approval"
+        class="shrink-0 w-auto"
         @click="handleBatchApply"
       >
         {{ t("批量审批") }}
@@ -73,7 +73,7 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="apply-content">
+    <div>
       <AgTable
         ref="permissionTableRef"
         v-model:table-data="tableData"
@@ -103,7 +103,6 @@
           <AgTable
             v-model:table-data="row.resources"
             size="small"
-            class="ag-expand-table"
             local-page
             :show-selection="!isITSMApproval(row)"
             :max-height="378"
@@ -699,12 +698,6 @@ const handleClearSelection = () => {
 </script>
 
 <style lang="scss" scoped>
-.apply-expand-alert {
-  padding: 20px;
-  line-height: 60px;
-  background-color: #fafafa;
-}
-
 .perm-approval-header {
   display: flex;
   flex-wrap: wrap;
@@ -713,11 +706,6 @@ const handleClearSelection = () => {
   justify-content: space-between;
   min-height: 32px;
   margin-bottom: 16px;
-
-  .batch-approval {
-    flex-shrink: 0;
-    width: auto;
-  }
 
   .perm-approval-form {
     display: flex;
@@ -747,8 +735,7 @@ const handleClearSelection = () => {
         width: 230px;
 
         .bk-input,
-        .bk-user-selector,
-        .member-selector {
+        .bk-user-selector {
           width: 100%;
         }
       }

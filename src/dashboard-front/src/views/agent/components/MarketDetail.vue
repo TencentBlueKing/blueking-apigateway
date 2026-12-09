@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="skill-doc-shell">
+  <div>
     <div
       class="skill-doc"
       :class="{ 'is-embedded': embedded }"
@@ -173,39 +173,11 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '../styles/skill-detail' as *;
 
 .skill-doc {
   min-height: 100%;
   background: $color-bg-page;
-}
-
-.detail-top-bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  height: 52px;
-  padding: 0 24px;
-  background: #fff;
-  box-shadow: $shadow-header;
-
-  .back {
-    margin-right: 4px;
-    color: $color-primary;
-    cursor: pointer;
-  }
-
-  .title {
-    font-size: 16px;
-    color: $color-text-primary;
-  }
-
-  .public-id {
-    margin-left: 8px;
-    font-size: 14px;
-  }
 }
 
 .detail-main {

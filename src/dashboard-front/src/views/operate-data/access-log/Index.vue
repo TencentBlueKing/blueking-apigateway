@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="access-log-wrapper page-wrapper-padding">
+  <div class="access-log-wrapper p-24px">
     <div class="ag-top-header">
       <BkForm
         class="search-form"
@@ -25,7 +25,6 @@
       >
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker"
         >
           <BkDatePicker
             :key="dateKey"
@@ -116,9 +115,9 @@
             @change="handleResourceChange"
           />
         </BkFormItem>
-        <BkFormItem class="ag-form-item-inline">
+        <BkFormItem>
           <template #label>
-            <span class="query-statement-label">
+            <span class="inline-flex items-center">
               {{ t('查询语句') }}
               <QueryUsagePopover @choose="handleChoose" />
             </span>
@@ -176,14 +175,14 @@
         </div>
         <BkCollapsePanel
           :name="2"
-          class="collapse-panel mb24"
+          class="collapse-panel mb-24px"
           @change="handlePanelChange"
         >
           <template #header>
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(2) ? '' : 'pack-up']"
+                :class="[activeIndex?.includes(2) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('请求数') }}</span>
             </div>
@@ -197,11 +196,11 @@
                 <div
                   v-show="isShowChart"
                   ref="chartContainer"
-                  class="chart-el"
+                  class="w-full h-160px"
                 />
                 <div
                   v-show="!isShowChart && !isPageLoading"
-                  class="no-data-chart"
+                  class="h-280px"
                 >
                   <slot name="empty">
                     <AgTableEmpty
@@ -225,7 +224,7 @@
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(3) ? '' : 'pack-up']"
+                :class="[activeIndex?.includes(3) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('日志详情') }}</span>
               <span class="panel-total">
@@ -252,7 +251,7 @@
               </span>
               <BkAlert
                 v-if="pageCount >= 10000"
-                class="flex1"
+                class="flex-1"
                 theme="warning"
                 closable
                 :title="t('每次查询操作最多只会返回 10,000 条记录。如果您未能查看全部需要的日志，请尝试缩小查询的时间范围')"
@@ -303,9 +302,9 @@
                         <dd class="value">
                           <span
                             v-if="field === 'response_body' && Number(row.status) === 200"
-                            class="respond"
+                            class="response-status"
                           >
-                            <InfoLine class="respond-icon" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
+                            <InfoLine class="-mt-2px mr-4px" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
                           </span>
                           <span v-else>
                             {{ formatValue(row[field], field) }}
@@ -313,22 +312,22 @@
 
                           <span
                             v-if="row[field]"
-                            class="opt-btns"
+                            class="action-btns"
                           >
                             <CopyShape
                               v-bk-tooltips="t('复制')"
-                              class="opt-copy opt-icon"
+                              class="text-14px action-icon"
                               @click="() => handleRowCopy(field, row)"
                             />
                             <template v-if="showOpts(field)">
                               <EnlargeLine
                                 v-bk-tooltips="t('添加到本次检索')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleInclude(field, row)"
                               />
                               <NarrowLine
                                 v-bk-tooltips="t('从本次检索中排除')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleExclude(field, row)"
                               />
                             </template>
@@ -1320,7 +1319,7 @@ onBeforeUnmount(() => {
       .download-logs {
         margin-right: 14px;
         font-size: 12px;
-        color: #3A84FF;
+        color: #3a84ff;
 
         .icon-ag-download {
           margin-right: -4px;
@@ -1337,7 +1336,7 @@ onBeforeUnmount(() => {
         transition: .2s;
       }
 
-      .pack-up {
+      .is-collapsed {
         transform: rotate(-90deg);
       }
     }
@@ -1358,17 +1357,32 @@ onBeforeUnmount(() => {
       padding-top: 2px;
       margin-right: 4px;
       font-size: 16px;
-      color: #979BA5;
+      color: #979ba5;
     }
 
     .title {
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
     }
 
     :deep(.bk-tag) {
-      background-color: #EAEBF0;
+      background-color: #eaebf0;
       border-radius: 2px;
+
+      .include-equal,
+      .exclude-equal {
+        font-size: 16px;
+        font-weight: bold;
+        vertical-align: bottom;
+      }
+
+      .exclude-equal {
+        color: #ea3636;
+      }
+
+      .include-equal {
+        color: #2dcb56;
+      }
 
       &:not(:nth-last-child(1)) {
         margin-right: 8px;
@@ -1376,21 +1390,8 @@ onBeforeUnmount(() => {
     }
   }
 
-  .mb16 {
-    margin-bottom: 16px;
-  }
-
-  .mb24 {
-    margin-bottom: 24px;
-  }
-
   .ag-top-header {
     margin-bottom: 16px;
-
-    .query-statement-label {
-      display: inline-flex;
-      align-items: center;
-    }
 
     .search-form {
       display: flex;
@@ -1417,8 +1418,7 @@ onBeforeUnmount(() => {
 
         .bk-form-content {
           .bk-input,
-          .bk-user-selector,
-          .member-selector {
+          .bk-user-selector {
             width: 100%;
           }
         }
@@ -1453,11 +1453,11 @@ onBeforeUnmount(() => {
           width: 212px;
           margin-right: 12px;
           font-size: 12px;
-          color: #63656E;
+          color: #63656e;
           text-align: right;
 
           .fields {
-            color: #979BA5;
+            color: #979ba5;
 
             .fields-main {
               cursor: pointer;
@@ -1467,19 +1467,6 @@ onBeforeUnmount(() => {
               }
             }
           }
-
-          .copy-btn {
-            position: absolute;
-            top: 4px;
-            right: -18px;
-            font-size: 12px;
-            color: #c4c6cc;
-            cursor: pointer;
-
-            &:hover {
-              color: #3a84ff;
-            }
-          }
         }
 
         .value {
@@ -1487,39 +1474,30 @@ onBeforeUnmount(() => {
           flex: none;
           align-items: center;
           width: calc(100% - 400px);
-          font-family: "Courier New", Courier, monospace;
+          font-family: 'Courier New', Courier, monospace;
           line-height: 20px;
           color: #313238;
           overflow-wrap: break-word;
           white-space: pre-wrap;
 
-          .respond {
+          .response-status {
             display: flex;
             align-items: center;
             font-size: 12px;
-            color: #FF9C01;
-
-            .respond-icon {
-              margin-top: -2px;
-              margin-right: 4px;
-            }
+            color: #ff9c01;
           }
 
-          .opt-btns {
+          .action-btns {
             padding-top: 3px;
             margin-left: 10px;
             font-size: 16px;
-            color: #979BA5;
+            color: #979ba5;
 
             &:hover {
-              color: #1768EF;
+              color: #1768ef;
             }
 
-            .opt-copy {
-              font-size: 14px;
-            }
-
-            .opt-icon {
+            .action-icon {
               margin-right: 4px;
               cursor: pointer;
             }
@@ -1580,85 +1558,5 @@ onBeforeUnmount(() => {
     font-size: 14px;
     color: #262625;
   }
-
-  .chart-el {
-    width: 100%;
-    height: 160px;
-  }
-}
-
-.search-usage {
-  margin-left: 16px;
-  font-size: 12px;
-  color: #3a84ff;
-}
-
-.access-log-search-usage-content {
-  padding: 4px;
-  font-size: 12px;
-  line-height: 26px;
-
-  .sample {
-    .mode {
-      color: #63656e;
-    }
-
-    .value {
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
-
-  .more {
-    padding-top: 8px;
-    margin-top: 10px;
-    color: #63656e;
-    border-top: 1px dashed #c4c6cc;
-
-    .link {
-      color: #3a84ff;
-    }
-  }
-}
-
-.no-data-chart {
-  height: 280px;
-}
-
-:deep(.access-log-table) {
-  .head-text {
-    font-weight: 700 !important;
-    color: #63656e !important;
-  }
-}
-
-.flex1 {
-  flex: 1;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的表格列设置与气泡弹层样式 -->
-<style lang="scss">
-.hide-table-setting-line-height .setting-body-line-height {
-  display: none !important;
-}
-
-.access-log-popover {
-  top: 10px !important;
-}
-
-.include-equal,
-.exclude-equal {
-  font-size: 16px;
-  font-weight: bold;
-  vertical-align: bottom;
-}
-
-.exclude-equal {
-  color: #EA3636;
-}
-
-.include-equal {
-  color: #2DCB56;
 }
 </style>

@@ -19,7 +19,6 @@
 <template>
   <div
     ref="searchInputRef"
-    class="search-input-container"
   >
     <BkDropdown
       :popover-options="popoverOptions"
@@ -28,7 +27,6 @@
     >
       <BkInput
         v-model="localValue"
-        class="search-input"
         :placeholder="localPlaceholder"
         clearable
         @enter="handleEnter"
@@ -113,13 +111,3 @@ const handleHistoryClick = (item: string) => {
 
 defineExpose({ searchInputRef: searchInputRef.value });
 </script>
-
-<style lang="scss" scoped>
-.search-input {
-  .search-input-button {
-    height: auto;
-    border: none;
-    border-radius: 0;
-  }
-}
-</style>

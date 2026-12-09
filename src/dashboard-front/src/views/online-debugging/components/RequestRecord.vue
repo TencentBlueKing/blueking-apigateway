@@ -21,14 +21,14 @@
     v-model="isShow"
     :title="t('调用历史')"
     :scrollbar="false"
-    ext-cls="sutra-scrollbar"
+    ext-cls="request-record-slider"
   >
     <template #default>
       <div class="history-container">
         <div class="history-search">
           <BkInput
             v-model="filterData.resource_name"
-            class="search-input"
+            class="w-420px mr-8px"
             type="search"
             :placeholder="t('请输入资源名称')"
             @enter="getList()"
@@ -38,7 +38,7 @@
             ref="topDatePicker"
             :key="dateKey"
             v-model="dateValue"
-            class="search-date"
+            class="flex-1"
             :placeholder="t('选择日期时间范围')"
             type="datetimerange"
             :shortcuts="shortcutsRange"
@@ -52,7 +52,7 @@
           />
         </div>
 
-        <div class="history-data">
+        <div>
           <AgTable
             ref="tableRef"
             v-model:table-data="tableData"
@@ -72,7 +72,7 @@
             <template #expandedRow="{ row }">
               <div class="details-tab">
                 <div class="tab-header">
-                  <div class="header-title">
+                  <div class="flex items-center">
                     <div
                       v-for="item in tabList"
                       :key="item.id"
@@ -121,7 +121,6 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
                       table-row-key="name"
@@ -170,7 +169,6 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
                       table-row-key="name"
@@ -508,19 +506,10 @@ defineExpose({ show });
     display: flex;
     align-items: center;
     margin-bottom: 18px;
-
-    .search-input {
-      width: 420px;
-      margin-right: 8px;
-    }
-
-    .search-date {
-      flex: 1;
-    }
   }
 }
 
-.sutra-scrollbar {
+.request-record-slider {
   :deep(.bk-modal-content) {
     scrollbar-gutter: auto;
   }
@@ -534,14 +523,9 @@ defineExpose({ show });
     align-items: center;
     justify-content: space-between;
 
-    .header-title {
-      display: flex;
-      align-items: center;
-    }
-
     .header-copy {
       margin-right: 18px;
-      color: #4D4F56;
+      color: #4d4f56;
       cursor: pointer;
     }
 
@@ -562,7 +546,7 @@ defineExpose({ show });
           width: 1px;
           height: 10px;
           content: ' ';
-          background: #DCDEE5;
+          background: #dcdee5;
           transform: translateY(-50%);
         }
       }
@@ -606,8 +590,8 @@ defineExpose({ show });
       .tag {
         padding: 1px 4px;
         font-size: 10px;
-        color: #299E56;
-        background: #DAF6E5;
+        color: #299e56;
+        background: #daf6e5;
         border-radius: 8px;
       }
 
@@ -620,7 +604,7 @@ defineExpose({ show });
 
     .request-header {
       padding: 12px 24px 24px;
-      border: 1px solid #F0F1F5;
+      border: 1px solid #f0f1f5;
     }
   }
 }
@@ -634,48 +618,35 @@ defineExpose({ show });
   border-radius: 50%;
 
   &.warning {
-    background: #FFF3E1;
-    border: 1px solid #FF9C01;
+    background: #fff3e1;
+    border: 1px solid #ff9c01;
   }
 
   &.success {
-    background: #E5F6EA;
-    border: 1px solid #3FC06D;
+    background: #e5f6ea;
+    border: 1px solid #3fc06d;
   }
 
   &.failure {
-    background: #FFE6E6;
-    border: 1px solid #EA3636;
+    background: #ffe6e6;
+    border: 1px solid #ea3636;
   }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 Monaco Editor 与请求记录表格全局样式 -->
-<style lang="scss">
-// .td-highlight-bg {
-//   background: #f5f7fa !important;
-// }
-
-.request-header-table.bk-table .bk-table-body table tbody tr td {
-  background: none !important;
 }
 
 .content-item {
-  .monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input {
+  :deep(.monaco-editor),
+  :deep(.monaco-editor-background),
+  :deep(.monaco-editor .inputarea.ime-input) {
     background-color: #f5f7fa !important;
   }
 
-  .monaco-editor .margin {
+  :deep(.monaco-editor .margin) {
     background-color: #f5f7fa !important;
   }
 
-  .monaco-editor .line-numbers {
-    color: #979BA5 !important;
-  }
-
-  .monaco-editor .current-line ~ .line-numbers {
-    color: #979BA5 !important;
+  :deep(.monaco-editor .line-numbers),
+  :deep(.monaco-editor .current-line ~ .line-numbers) {
+    color: #979ba5 !important;
   }
 }
-
 </style>

@@ -211,7 +211,7 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .mcp-prompt-wrapper {
   flex: 1;

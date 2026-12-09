@@ -246,15 +246,6 @@ defineExpose({
     max-width: 700px;
   }
 
-  .public-switch {
-    height: 32px;
-  }
-
-  .w700 {
-    width: 70%;
-    max-width: 700px;
-  }
-
   :deep(.bk-checkbox-label) {
     white-space: nowrap;
   }

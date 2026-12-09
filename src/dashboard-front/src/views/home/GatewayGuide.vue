@@ -32,7 +32,7 @@
         <div class="tips">
           {{ t('接下来您可以按照开发指引，完成网关的开发，或进入环境概览查看环境信息') }}
         </div>
-        <div class="btn-wrapper">
+        <div>
           <BkButton
             theme="primary"
             @click="handleGoToEnvOverview"
@@ -49,7 +49,7 @@
       </section>
       <section
         v-bkloading="{ loading: isLoading }"
-        class="markdown-box"
+        class="min-h-200px"
       >
         <AgMarkdownViewer
           v-if="markdownHtml"
@@ -60,7 +60,6 @@
           class="text-center"
         >
           <BkException
-            class="exception-wrap-item exception-part"
             scene="part"
             :type="isError ? '500' : 'empty'"
             :description="isError ? t('开发指引获取失败') : t('暂无数据')"
@@ -159,7 +158,7 @@ const handleClose = () => {
 
   .main {
     padding: 24px;
-    background: #FFF;
+    background: #fff;
     border-radius: 2px;
     box-shadow: 0 2px 4px 0 #1919290d;
   }
@@ -172,7 +171,7 @@ const handleClose = () => {
       margin-bottom: 18px;
 
       i {
-        color: #65C389;
+        color: #65c389;
       }
     }
 
@@ -184,12 +183,8 @@ const handleClose = () => {
     .tips {
       margin: 12px 0 24px;
       font-size: 14px;
-      color: #4D4F56;
+      color: #4d4f56;
     }
-  }
-
-  .markdown-box {
-    min-height: 200px;
   }
 }
 
@@ -202,7 +197,7 @@ const handleClose = () => {
 :deep(.progress-subtitle) {
   font-size: 12px;
   line-height: 20px;
-  color: #979BA5;
+  color: #979ba5;
 }
 
 :deep(.progress-p) {
@@ -214,16 +209,16 @@ const handleClose = () => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: #f5f7fa;
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: #4d4f56;
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: #3a84ff;
+  background: #f5f7fa;
 }
 
 </style>

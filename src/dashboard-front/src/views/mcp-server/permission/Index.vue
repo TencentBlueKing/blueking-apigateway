@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding">
+  <div class="p-24px">
     <div class="permission">
       <BkTab
         v-model:active="filterData.state"
@@ -39,7 +39,7 @@
               >
                 <div
                   class="text"
-                  :class="[filterData.state === item.name ? 'on' : 'off']"
+                  :class="[filterData.state === item.name ? 'is-active' : 'is-inactive']"
                 >
                   {{ lastCount }}
                 </div>
@@ -49,7 +49,7 @@
         </BkTabPanel>
       </BkTab>
 
-      <div class="main">
+      <div class="pt-6px px-24px pb-42px">
         <div class="mcp-permission-header">
           <BkForm
             class="flex-grow-1 flex-wrap permission-filter-form"
@@ -840,10 +840,6 @@ watch(
       }
     }
   }
-
-  .main {
-    padding: 6px 24px 42px;
-  }
 }
 
 .count {
@@ -857,12 +853,12 @@ watch(
     line-height: 12px;
     border-radius: 8px;
 
-    &.on {
-      color: #3A84FF;
-      background: #E1ECFF;
+    &.is-active {
+      color: #3a84ff;
+      background: #e1ecff;
     }
 
-    &.off {
+    &.is-inactive {
       color: #979ba5;
       background-color: #f0f1f5;
     }

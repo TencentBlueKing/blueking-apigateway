@@ -67,10 +67,8 @@
             <div
               v-if="row.dimension !== 'api'"
               class="play-shape"
-              :class="[row.isIconView ? 'icon-view' : 'icon-conceal']"
-            >
-              <i class="bk-icon icon-play-shape" />
-            </div>
+              :class="[row.isIconView ? 'is-expanded' : 'is-collapsed']"
+            />
           </template>
         </BkTableColumn>
         <BkTableColumn
@@ -250,7 +248,7 @@
                   {{ t('全部资源') }}
                   <i
                     v-bk-tooltips.right="t('包括网关下所有资源，包括未来新创建的资源')"
-                    class="apigateway-icon icon-ag-info icon-class"
+                    class="apigateway-icon icon-ag-info expand-icon"
                   />
                 </BkRadio>
                 <br>
@@ -261,7 +259,7 @@
                   {{ t('具体资源') }}
                   <i
                     v-bk-tooltips.right="t('仅包含当前选择的资源')"
-                    class="apigateway-icon icon-ag-info icon-class"
+                    class="apigateway-icon icon-ag-info expand-icon"
                   />
                 </BkRadio>
               </BkRadioGroup>
@@ -301,7 +299,7 @@
                 <p class="tips-text">
                   <AgIcon
                     name="info"
-                    class="icon-class"
+                    class="expand-icon"
                   />
                   {{ t('仅展示需要认证用户的资源') }}
                 </p>
@@ -926,7 +924,7 @@ defineExpose({ sendPolicyData });
   color: #63656e;
 }
 
-.icon-class {
+.expand-icon {
   font-size: 16px;
 }
 
@@ -936,7 +934,7 @@ defineExpose({ sendPolicyData });
   background-color: rgb(244 247 250);
   border: 1px solid #dde4eb;
 
-  .icon-class {
+  .expand-icon {
     color: #63656e;
   }
 
@@ -966,12 +964,12 @@ defineExpose({ sendPolicyData });
   }
 }
 
-.icon-view {
+.is-expanded {
   transform: rotate(90deg);
   transition: all .3s;
 }
 
-.icon-conceal {
+.is-collapsed {
   transform: rotate(0deg);
   transition: all .2s;
 }

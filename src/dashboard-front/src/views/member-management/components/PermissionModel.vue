@@ -55,10 +55,7 @@
         >
           <span
             class="perm-icon"
-            :class="[
-              item[role] ? 'is-allow' : 'is-deny',
-              { 'is-muted': highlightRole && highlightRole !== role },
-            ]"
+            :class="{ 'is-muted': highlightRole && highlightRole !== role }"
           >
             <svg
               v-if="item[role]"

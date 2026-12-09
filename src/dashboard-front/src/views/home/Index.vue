@@ -23,14 +23,14 @@
     class="gateway-empty"
   >
     <div class="create-guide">
-      <div class="guide-title">
+      <div class="text-20px color-#313238">
         {{ t('当前暂无网关，请先创建') }}
       </div>
-      <div class="guide-describe">
+      <div class="guide-description">
         {{ t('蓝鲸 API 网关（ APIGateway ），是一种高性能、高可用的 API 托管服务，可以帮助开发者创建、发布、维护、监控和保护 API ，') }}
         {{ t('以快速、低成本、低风险地对外开放蓝鲸应用或其他系统的数据或服务。') }}
       </div>
-      <div class="guide-opt">
+      <div>
         <BkButton
           theme="primary"
           class="mr-8px"
@@ -45,13 +45,13 @@
     </div>
 
     <div class="work-progress">
-      <div class="progress-img">
+      <div class="w-589px mr-52px">
         <img
           :src="progressImg"
           :alt="t('网关工作流')"
         >
       </div>
-      <div class="steps">
+      <div>
         <div
           v-for="item in filteredSteps"
           :key="item.name"
@@ -94,7 +94,7 @@
         </BkButton>
       </div>
 
-      <div class="flex flex-grow-1">
+      <div class="flex flex-nowrap items-center flex-grow-1">
         <BkSelect
           v-model="filterData.kind"
           class="min-w-150px"
@@ -116,11 +116,11 @@
         <BkSelect
           v-model="ordering"
           :clearable="false"
-          class="select-cls"
+          class="filter-select"
           @change="handleChange"
         >
           <template #prefix>
-            <div class="prefix-cls">
+            <div class="gateway-prefix">
               <AgIcon
                 name="exchange-line"
                 class="pb-5px"
@@ -140,7 +140,7 @@
     <div class="table-container">
       <section>
         <div class="table-header">
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('网关') }}
           </div>
           <template v-if="featureFlagStore.isTenantMode">
@@ -154,7 +154,7 @@
           <div class="flex-1">
             {{ t('创建者') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('环境列表') }}
           </div>
           <div
@@ -166,7 +166,7 @@
           <div class="flex-1">
             {{ t('资源数量') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('操作') }}
           </div>
         </div>
@@ -191,12 +191,9 @@
               class="table-item"
             >
               <div
-                class="flex-1 flex items-center of2 overflow-hidden"
+                class="flex flex-nowrap items-center flex-[0_0_20%] overflow-hidden"
               >
                 <div
-                  :class="[{
-                    'deact-name': !item.status
-                  }]"
                   class="name-logo"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
@@ -220,9 +217,6 @@
                     placement: 'top',
                     disabled: !overflowMap[item.id]
                   }"
-                  :class="[{
-                    'deact-name': !item.status
-                  }]"
                   class="gateway-name"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
@@ -266,9 +260,9 @@
               </div>
               <div
                 :ref="makeSetEnvContainerRef(item.id)"
-                class="env flex-1 of2"
+                class="env flex-[0_0_20%]"
               >
-                <div class="flex flex-nowrap">
+                <div class="flex flex-nowrap items-center">
                   <span
                     v-for="(envItem, index) in item.stages"
                     :key="envItem.id"
@@ -299,7 +293,7 @@
                       theme: 'light',
                       placement: 'bottom'
                     }"
-                    class="tag-cls"
+                    class="env-tag"
                   >
                     +{{ item.stages.length - (visibleTagCountMap[item.id] ?? DEFAULT_VISIBLE) }}
                   </BkTag>
@@ -317,7 +311,7 @@
                 </BkTag>
                 <div
                   v-if="item.operation_status?.status === 'inactive'"
-                  class="flex items-center cursor-pointer inactive"
+                  class="flex flex-nowrap items-center cursor-pointer inactive"
                 >
                   <BkTag
                     v-bk-tooltips="{
@@ -341,7 +335,7 @@
                 </div>
               </div>
               <div
-                class="flex-1 pl-4"
+                class="flex-1 pl-4px"
                 :class="[
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
@@ -358,10 +352,10 @@
                 <!--                </RouterLink> -->
                 </template>
                 <template v-else>
-                  <span class="none">{{ item.resource_count }}</span>
+                  <span class="is-empty-count">{{ item.resource_count }}</span>
                 </template>
               </div>
-              <div class="flex-1 of2">
+              <div class="flex-[0_0_20%]">
                 <template v-if="item.status === 1">
                   <BkButton
                     text
@@ -401,7 +395,7 @@
           </template>
           <div
             v-intersection-observer="onIntersectionObserver"
-            class="h-40px flex items-center justify-center"
+            class="h-40px flex flex-nowrap items-center justify-center"
           >
             <BkLoading :loading="loading" />
           </div>
@@ -419,7 +413,7 @@
       v-bk-xss-html="platformConfigStore.footerInfoHTML"
       class="contact"
     />
-    <p class="copyright">
+    <p>
       {{ platformConfigStore.footerCopyright }}
     </p>
   </div>
@@ -824,7 +818,7 @@ const tipsContent = (data: Array<{
   return h('div', {}, [
     data.map(item => h('div', {
       style: 'display: flex; align-items: center; margin-top: 5px',
-      class: 'tips-cls',
+      class: 'empty-tips',
     }, [h('i', {
       class: `ag-dot ${item.released ? 'success' : ''}`,
       style: 'margin-right: 5px',
@@ -1032,19 +1026,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.create-gw-form {
-  .form-item-name {
-    :deep(.bk-form-error) {
-      position: relative;
-    }
-  }
-
-  .form-item-name-tips {
-    position: relative;
-    top: -24px;
-  }
-}
-
 .home-container {
   width: 80%;
   min-width: 1200px;
@@ -1069,11 +1050,7 @@ onBeforeUnmount(() => {
     }
   }
 
-  .gateway-kind-sel {
-    width: 150px;
-  }
-
-  .select-cls {
+  .filter-select {
     flex-shrink: 0;
     width: 126px;
 
@@ -1096,7 +1073,7 @@ onBeforeUnmount(() => {
       padding-right: 4px;
     }
 
-    .prefix-cls {
+    .gateway-prefix {
       display: flex;
       align-items: center;
       color: #979ba5;
@@ -1134,7 +1111,7 @@ onBeforeUnmount(() => {
         height: 80px;
         padding: 0 16px;
         margin: 12px 0;
-        background: #FFF;
+        background: #fff;
         border-radius: 2px;
         box-shadow: 0 2px 4px 0 #1919290d;
 
@@ -1147,10 +1124,10 @@ onBeforeUnmount(() => {
           font-size: 26px;
           font-weight: 700;
           line-height: 48px;
-          color: #3A84FF;
+          color: #3a84ff;
           text-align: center;
           cursor: pointer;
-          background: #F0F5FF;
+          background: #f0f5ff;
           border-radius: 4px;
 
           .kind-program {
@@ -1195,7 +1172,7 @@ onBeforeUnmount(() => {
         }
 
         .environment-tag,
-        .tag-cls {
+        .env-tag {
           flex-shrink: 0;
         }
 
@@ -1203,7 +1180,7 @@ onBeforeUnmount(() => {
           margin-right: 8px;
         }
 
-        .tag-cls {
+        .env-tag {
           min-width: 40px;
         }
       }
@@ -1212,52 +1189,10 @@ onBeforeUnmount(() => {
         margin-top: 0;
       }
     }
-
-    .of1 {
-      flex: 0 0 10%;
-    }
-
-    .of2 {
-      flex: 0 0 20%;
-    }
-
-    .of3 {
-      flex: 0 0 30%;
-    }
-
-    .pl-4 {
-      padding-left: 4px;
-    }
-
-    .empty-table {
-      :deep(.bk-table-head) {
-        display: none;
-      }
-    }
-
-    .empty-container {
-      .table-header {
-        display: flex;
-        margin-bottom: 102px;
-      }
-    }
   }
 
-  .deact {
-    color: #fff !important;
-    background: #eaebf0 !important;
-
-    .deact-name {
-      color: #979ba5 !important;
-    }
-  }
-
-  .default-c {
-    cursor: pointer;
-  }
-
-  .none {
-    color: #C4C6CC;
+  .is-empty-count {
+    color: #c4c6cc;
     cursor: auto;
   }
 }
@@ -1276,7 +1211,7 @@ onBeforeUnmount(() => {
   border: 1px solid #3fc06d;
 }
 
-.tips-cls {
+.empty-tips {
   padding: 3px 8px;
   cursor: default;
   background: #f0f1f5;
@@ -1300,10 +1235,10 @@ onBeforeUnmount(() => {
   &.empty {
     height: 58px;
     padding-top: 8px;
-    background: #FFF;
+    background: #fff;
   }
 
-  // 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染
+  /* 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染 */
 
   .contact :deep(a) {
     color: #3a84ff;
@@ -1323,8 +1258,8 @@ onBeforeUnmount(() => {
   &::after {
     width: calc(100% - 48px);
     height: 1px;
-    content: " ";
-    background: #DCDEE5;
+    content: ' ';
+    background: #dcdee5;
   }
 
   .create-guide {
@@ -1332,14 +1267,9 @@ onBeforeUnmount(() => {
     flex-direction: column;
     justify-content: center;
     padding: 82px 0;
-    background: #F5F7FA;
+    background: #f5f7fa;
 
-    .guide-title {
-      font-size: 20px;
-      color: #313238;
-    }
-
-    .guide-describe {
+    .guide-description {
       margin: 12px 0 20px;
       font-size: 14px;
       color: #4d4f56e6;
@@ -1352,12 +1282,7 @@ onBeforeUnmount(() => {
     justify-content: center;
     width: 100%;
     padding-top: 86px;
-    background: #FFF;
-
-    .progress-img {
-      width: 589px;
-      margin-right: 52px;
-    }
+    background: #fff;
 
     .step {
       position: relative;
@@ -1372,8 +1297,8 @@ onBeforeUnmount(() => {
         left: 0;
         width: 4px;
         height: 4px;
-        content: " ";
-        background: #4D4F56;
+        content: ' ';
+        background: #4d4f56;
         border-radius: 2px;
         transform: translateY(-50%);
       }
@@ -1386,10 +1311,10 @@ onBeforeUnmount(() => {
 
       .describe {
         font-size: 12px;
-        color: #4D4F56;
+        color: #4d4f56;
 
         &.link {
-          color: #3A84FF;
+          color: #3a84ff;
         }
       }
     }
@@ -1413,11 +1338,5 @@ onBeforeUnmount(() => {
 .env {
   position: relative;
   overflow: hidden;
-}
-
-.flex {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
 }
 </style>

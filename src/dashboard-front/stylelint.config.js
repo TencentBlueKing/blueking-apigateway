@@ -39,7 +39,8 @@ export default {
       { ignorePseudoClasses: ['/deep/', '/global/', '/slotted/'] },
     ],
     'import-notation': 'string',
-    'selector-class-pattern': '^[a-z][a-z0-9_-]+$',
+    // 强制 kebab-case（兼容 BEM 双下划线 __），仅精准放行 highlight.js、后端状态枚举及表格 colKey 生成的下划线类名
+    'selector-class-pattern': '^(?:[a-z][a-z0-9-]*(?:__[a-z0-9-]+)*|hljs-[a-z0-9_-]+|partial_approved|stage_name)$',
     'alpha-value-notation': 'percentage',
     'no-descending-specificity': null,
     'selector-id-pattern': null,
@@ -57,6 +58,8 @@ export default {
     '@stylistic/declaration-block-trailing-semicolon': 'always',
     '@stylistic/declaration-bang-space-before': 'always',
     '@stylistic/declaration-bang-space-after': 'never',
+    '@stylistic/string-quotes': 'single',
+    '@stylistic/color-hex-case': 'lower',
   },
 
   overrides: [

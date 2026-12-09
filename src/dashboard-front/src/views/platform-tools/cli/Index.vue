@@ -17,9 +17,9 @@
           </div>
         </div>
       </div>
-      <div class="banner-right">
+      <div class="shrink-0 ml-24px">
         <AgIconButton
-          class="banner-detail-button"
+          class="w-110px"
           theme="primary"
           icon="link"
           @click="openDetailUrl"
@@ -85,7 +85,7 @@
       closable
     >
       <template #title>
-        <div class="notice-title">
+        <div class="font-bold">
           {{ t('安全与风险提示（使用前必读）') }}
         </div>
         <div class="notice-list">
@@ -239,15 +239,6 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
         color: #4d4f56;
       }
     }
-
-    .banner-right {
-      flex-shrink: 0;
-      margin-left: 24px;
-    }
-
-    .banner-detail-button {
-      width: 110px;
-    }
   }
 
   .feature-cards {
@@ -318,10 +309,6 @@ watch(activeTab, scrollToTabTop, { flush: 'post' });
 
     :deep(.bk-alert-close) {
       color: #f59500;
-    }
-
-    .notice-title {
-      font-weight: 700;
     }
 
     .notice-list {

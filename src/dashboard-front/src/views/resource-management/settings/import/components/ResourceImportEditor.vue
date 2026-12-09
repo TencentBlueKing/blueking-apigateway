@@ -157,10 +157,7 @@
                 </section>
               </aside>
             </header>
-            <main
-              class="editor-main-content"
-              :class="{ 'show-valid-msg': isCodeValid }"
-            >
+            <main class="editor-main-content">
               <!--  编辑器本体  -->
               <AgCodeEditor
                 ref="resourceEditorRef"
@@ -219,7 +216,7 @@
                   width="14px"
                   height="14px"
                 />
-                <span class="msg-part msg-body">{{ t('校验通过') }}</span>
+                <span class="msg-body">{{ t('校验通过') }}</span>
               </article>
               <article
                 v-else
@@ -252,19 +249,18 @@
               :class="{ 'active': activeVisibleErrorMsgIndex === index }"
               @click="() => handleErrorMsgClick(reason, index)"
             >
-              <span class="msg-part msg-icon">
+              <span>
                 <AgIcon
                   name="exclamation-circle-fill"
                   size="12"
                   class="color-#B34747"
                 />
               </span>
-              <span class="msg-part msg-host" />
-              <span class="msg-part msg-body">{{ reason.message }}</span>
-              <span class="msg-part msg-error-code">{{ reason.json_path }}</span>
+              <span />
+              <span class="msg-body">{{ reason.message }}</span>
+              <span>{{ reason.json_path }}</span>
               <span
                 v-if="reason.range"
-                class="msg-part msgPos"
               >
                 {{ `(${reason.range.startLineNumber}, ${reason.range.startColumn})` }}
               </span>
@@ -538,7 +534,7 @@ defineExpose({ getSourceSnapshot });
 .import-container {
   padding: 20px 24px 18px;
   margin: 20px 24px;
-  background-color: #FFF;
+  background-color: #fff;
   box-shadow: 0 2px 4px 0 #1919290d;
 
   .import-header {
@@ -665,7 +661,7 @@ defineExpose({ getSourceSnapshot });
               width: 24px;
               height: 24px;
               cursor: pointer;
-              background: #4D4D4D;
+              background: #4d4d4d;
               border-radius: 2px;
 
               &:active {
@@ -704,7 +700,7 @@ defineExpose({ getSourceSnapshot });
           padding-right: 24px;
           padding-left: 24px;
           font-size: 12px;
-          color: #DCDEE5;
+          color: #dcdee5;
           background-color: #212121;
           border-left: 4px solid #34d97b;
         }
@@ -720,7 +716,7 @@ defineExpose({ getSourceSnapshot });
       border-left: 4px solid #1a1a1a;
 
       &.has-error-msg {
-        border-left: 4px solid #B34747;
+        border-left: 4px solid #b34747;
       }
 
       .editor-message {
@@ -758,7 +754,7 @@ defineExpose({ getSourceSnapshot });
       background: #313238;
 
       &:hover {
-        background-color: #63656E;
+        background-color: #63656e;
       }
     }
 

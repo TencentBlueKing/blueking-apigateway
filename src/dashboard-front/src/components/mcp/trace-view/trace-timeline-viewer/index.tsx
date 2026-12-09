@@ -214,7 +214,7 @@ export default defineComponent({
     return (
       <div
         ref="wrapperRef"
-        class="relative h-full rounded-2px trace-timeline-viewer"
+        class="relative h-full rounded-2px"
       >
         <TimelineHeaderRow
           columnResizeHandleHeight={this.height}

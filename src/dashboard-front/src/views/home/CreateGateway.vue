@@ -22,7 +22,6 @@
       <BkForm
         ref="formRef"
         form-type="vertical"
-        class="create-gw-form"
         :model="formData"
         :rules="rules"
       >
@@ -242,7 +241,6 @@
         <template v-if="formData.kind === 1 && envStore.env.EDITION === 'te'">
           <BkFormItem
             :label="t('代码仓库')"
-            class="form-item-name"
             property="extra_info.repository"
             required
           >
@@ -1150,7 +1148,7 @@ onBeforeUnmount(() => {
   .create-form {
     flex: 1;
     padding: 24px;
-    background: #FFF;
+    background: #fff;
     box-shadow: 0 2px 4px 0 #0000001a;
 
     .form-item-with-tips {
@@ -1190,13 +1188,13 @@ onBeforeUnmount(() => {
 
       .text {
         font-size: 14px;
-        color: #63656E;
+        color: #63656e;
         text-align: center;
       }
 
       &.active {
         position: relative;
-        border: 1px solid #3A84FF;
+        border: 1px solid #3a84ff;
 
         .checked-icon {
           position: absolute;
@@ -1207,12 +1205,12 @@ onBeforeUnmount(() => {
           justify-content: center;
           width: 18px;
           height: 18px;
-          background-color: #FFF;
+          background-color: #fff;
 
           .apigateway-icon {
             width: 14px;
             height: 14px;
-            color: #3A84FF;
+            color: #3a84ff;
           }
         }
       }
@@ -1225,7 +1223,7 @@ onBeforeUnmount(() => {
         flex-direction: column;
         padding: 16px;
         background: #fff;
-        border: 1px solid #DCDEE5;
+        border: 1px solid #dcdee5;
         border-radius: 4px;
         box-shadow: 0 2px 4px 0 #1919290d;
 
@@ -1238,7 +1236,7 @@ onBeforeUnmount(() => {
           justify-content: flex-end;
           width: 28px;
           height: 28px;
-          color: #FFF;
+          color: #fff;
 
           &::before {
             position: absolute;
@@ -1247,7 +1245,7 @@ onBeforeUnmount(() => {
             width: 100%;
             height: 100%;
             content: '';
-            background: #3A84FF;
+            background: #3a84ff;
             clip-path: polygon(0 0, 100% 0, 100% 100%);
           }
 
@@ -1258,16 +1256,16 @@ onBeforeUnmount(() => {
         }
 
         &:hover {
-          background: #FFF;
-          border: 1px solid #3A84FF;
+          background: #fff;
+          border: 1px solid #3a84ff;
         }
 
         &.active {
-          background: #F0F5FF;
-          border: 1px solid #3A84FF;
+          background: #f0f5ff;
+          border: 1px solid #3a84ff;
 
           .scene {
-            background: #FAFBFD;
+            background: #fafbfd;
           }
 
           .check-icon-wrapper {
@@ -1337,7 +1335,7 @@ onBeforeUnmount(() => {
         min-height: 118px;
         padding: 6px 8px;
         margin-top: auto;
-        background: #F5F7FA;
+        background: #f5f7fa;
         border-radius: 4px;
 
         .title {
@@ -1361,14 +1359,14 @@ onBeforeUnmount(() => {
     width: 360px;
     padding: 24px;
     margin-left: 24px;
-    background: #FFF;
+    background: #fff;
     box-shadow: 0 2px 4px 0 #1919290d;
 
     .title {
       padding-bottom: 16px;
       font-size: 14px;
       font-weight: bold;
-      color: #4D4F56;
+      color: #4d4f56;
     }
   }
 }
@@ -1382,7 +1380,7 @@ onBeforeUnmount(() => {
 :deep(.progress-subtitle) {
   font-size: 12px;
   line-height: 20px;
-  color: #979BA5;
+  color: #979ba5;
 }
 
 :deep(.progress-p) {
@@ -1394,16 +1392,16 @@ onBeforeUnmount(() => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: #f5f7fa;
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: #4d4f56;
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: #3a84ff;
+  background: #f5f7fa;
 }
 
 .member-selector-form {
@@ -1414,7 +1412,7 @@ onBeforeUnmount(() => {
       width: 14px;
       color: #ea3636;
       text-align: center;
-      content: "*";
+      content: '*';
     }
   }
 

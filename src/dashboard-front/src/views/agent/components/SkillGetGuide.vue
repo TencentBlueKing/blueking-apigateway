@@ -24,11 +24,11 @@
     >
       {{ t('安装 Skill') }}
     </div>
-    <div class="unborder-tab">
+    <div class="borderless-tabs">
       <div
         v-for="item of installTabs"
         :key="item.id"
-        class="unborder-tab-item"
+        class="borderless-tabs-item"
         :class="{ active: activeTab === item.id }"
         @click="activeTab = item.id"
       >
@@ -193,7 +193,7 @@ watch(() => skill.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '../styles/skill-detail' as *;
 
 .config-aside {
   display: flex;
@@ -210,7 +210,7 @@ watch(() => skill.skillId, () => {
     color: $color-text-primary;
   }
 
-  .unborder-tab {
+  .borderless-tabs {
     display: flex;
     gap: 32px;
     padding: 0 24px;

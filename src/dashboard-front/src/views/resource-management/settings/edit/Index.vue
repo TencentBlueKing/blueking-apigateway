@@ -22,7 +22,7 @@
       <BkCollapse
         v-if="resourceReady"
         v-model="activeIndex"
-        class="page-wrapper-padding collapse-cls"
+        class="p-24px collapse-cls"
         use-card-theme
       >
         <Component
@@ -288,7 +288,78 @@ onMounted(async () => {
 });
 </script>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 引入外部表单页共享样式 Index.scss -->
-<style lang="scss">
-@use "./Index.scss" as *;
+<style lang="scss" scoped>
+.resource-config-create-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+
+  :deep(.collapse-cls) {
+    margin-bottom: 0;
+
+    .bk-collapse-item {
+      margin-bottom: 16px;
+      background-color: #fff;
+      box-shadow: 0 2px 4px 0 #1919290d;
+    }
+  }
+
+  .edit-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    height: 52px;
+    margin-top: auto;
+    line-height: 52px;
+    background-color: #fff;
+    border: 1px solid #dcdee5;
+    border-right: 0;
+    border-left: 0;
+  }
+
+  :deep(.panel-header) {
+    display: flex;
+    align-items: center;
+    padding: 24px;
+    cursor: pointer;
+
+    .title {
+      margin-left: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #313238;
+    }
+
+    .sub-title {
+      margin-left: 12px;
+      font-size: 14px;
+      color: #979ba5;
+    }
+
+    .panel-header-show {
+      transform: rotate(0deg);
+      transition: .2s;
+    }
+
+    .panel-header-hide {
+      transform: rotate(-90deg);
+      transition: .2s;
+    }
+  }
+
+  :deep(.bk-collapse-content) {
+    padding-top: 0 !important;
+    padding-left: 24px !important;
+
+    .bk-input--text,
+    .bk-select-tag-input {
+      font-size: 14px;
+
+      &::placeholder {
+        font-size: 14px;
+      }
+    }
+  }
+}
 </style>

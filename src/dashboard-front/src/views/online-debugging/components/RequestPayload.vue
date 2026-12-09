@@ -181,25 +181,25 @@ defineExpose({
     .title {
       margin-right: 4px;
       font-size: 14px;
-      color: #63656E;
+      color: #63656e;
     }
 
     .count {
       padding: 0 8px;
       font-size: 12px;
-      color: #979BA5;
-      background: #F0F1F5;
+      color: #979ba5;
+      background: #f0f1f5;
       border-radius: 8px;
     }
 
     &.active {
       .title {
-        color: #3A84FF;
+        color: #3a84ff;
       }
 
       .count {
-        color: #3A84FF;
-        background: #E1ECFF;
+        color: #3a84ff;
+        background: #e1ecff;
       }
     }
   }

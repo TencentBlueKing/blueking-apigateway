@@ -17,7 +17,7 @@
 */
 
 <template>
-  <div class="render-row-wrapper">
+  <div class="box-border inline-flex gap-4px items-center max-w-full">
     <!-- 第一个标签：自适应宽度，超长省略 -->
     <template v-if="visibleData?.length > 0">
       <UserDisplayTag
@@ -89,13 +89,3 @@ const visibleData = computed(() => data?.length > 1 ? data.slice(0, 1) : data);
 // 溢出的数据
 const overflowData = computed(() => data?.length > 1 ? data.slice(1) : []);
 </script>
-
-<style lang="scss" scoped>
-.render-row-wrapper {
-  box-sizing: border-box;
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  max-width: 100%;
-}
-</style>

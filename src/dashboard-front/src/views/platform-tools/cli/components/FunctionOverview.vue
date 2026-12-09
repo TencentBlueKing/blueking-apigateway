@@ -1,6 +1,6 @@
 <template>
-  <div class="tab-content function-overview">
-    <div class="tab-description">
+  <div class="function-overview">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('覆盖蓝鲸生态核心系统，一个 CLI 工具打通所有能力。') }}
     </div>
 
@@ -39,12 +39,6 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
   display: flex;
   flex-direction: column;
   gap: 16px;
-
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
 
   .overview-table {
     width: 100%;

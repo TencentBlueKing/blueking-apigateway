@@ -19,7 +19,7 @@
 <template>
   <div
     ref="queryStatement"
-    class="query-statement-wrapper"
+    class="relative"
   >
     <BkDropdown
       ref="drownDownRef"
@@ -29,7 +29,6 @@
     >
       <BkInput
         v-model="localValue"
-        class="query-statement-input"
         :placeholder="localPlaceholder"
         clearable
         @enter="handleEnter"
@@ -93,75 +92,3 @@ const handleClear = () => {
 
 defineExpose({ queryStatement: queryStatement.value });
 </script>
-
-<style lang="scss" scoped>
-.query-statement-wrapper {
-  position: relative;
-
-  .statement-example {
-    position: absolute;
-    top: -32px;
-    right: 0;
-    display: flex;
-    align-items: center;
-    font-size: 16px;
-    color: #3a84ff;
-    cursor: pointer;
-
-    .example-text {
-      margin-left: 4px;
-      font-size: 12px;
-    }
-  }
-
-  .query-statement-input {
-    .query-statement-button {
-      height: auto;
-      border: none;
-      border-radius: 0;
-    }
-  }
-}
-
-.flow-log-search-usage-content {
-  .sample {
-    padding-bottom: 12px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid #dcdee5;
-
-    .sample-item:not(:nth-last-child(1)) {
-      margin-bottom: 16px;
-    }
-
-    .mode {
-      margin-bottom: 4px;
-      font-family: MicrosoftYaHei-Bold, sans-serif;
-      font-size: 12px;
-      font-weight: bold;
-      color: #63656e;
-    }
-
-    .value {
-      font-size: 12px;
-      color: #63656e;
-
-      span {
-        margin-left: 2px;
-        font-size: 14px;
-        color: #3a84ff;
-        cursor: pointer;
-      }
-    }
-  }
-
-  .more {
-    font-size: 12px;
-    color: #63656e;
-
-    .link {
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
-}
-</style>

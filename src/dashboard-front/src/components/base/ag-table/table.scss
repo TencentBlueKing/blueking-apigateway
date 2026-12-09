@@ -17,7 +17,7 @@
       }
     }
 
-    .hight-light-text {
+    .highlight-text {
       color: #3a84ff;
       cursor: pointer;
     }
@@ -83,7 +83,6 @@
   }
 
   // 默认的 loading 图标
-
   .t-loading svg.t-icon-loading {
     display: none !important;
   }
@@ -133,12 +132,12 @@
       th {
         border-top: none;
 
-        &:not(:last-child, [data-colkey="__col_setting__"]) {
+        &:not(:last-child, [data-colkey='__col_setting__']) {
           border-right: none;
         }
       }
 
-      th[data-colkey="__col_setting__"] {
+      th[data-colkey='__col_setting__'] {
         border-bottom: 0;
         box-shadow: inset 1px -1px 0 #dcdee5;
       }
@@ -177,14 +176,6 @@
           }
         }
       }
-    }
-  }
-}
-
-.custom-radio-filter-wrapper {
-  .t-table__filter--bottom-buttons {
-    .t-button:nth-child(2) {
-      display: none !important;
     }
   }
 }

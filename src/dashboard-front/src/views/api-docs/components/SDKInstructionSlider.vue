@@ -18,7 +18,7 @@
 
 <template>
   <!--  SDK使用说明 Slider  -->
-  <div class="sdk-instruction-slider">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       width="960"
@@ -26,7 +26,7 @@
       quick-close
     >
       <template #default>
-        <div class="content-wrap">
+        <div class="pt-24px px-24px pb-0">
           <SdkInstructionContent />
         </div>
       </template>
@@ -45,11 +45,3 @@ const isShow = defineModel<boolean>({
 const { t } = useI18n();
 
 </script>
-
-<style scoped lang="scss">
-.sdk-instruction-slider {
-  .content-wrap {
-    padding: 24px 24px 0;
-  }
-}
-</style>

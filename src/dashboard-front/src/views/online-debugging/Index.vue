@@ -44,7 +44,7 @@
             :disabled="['unreleased', 'failure'].includes(item?.release?.status)"
           />
         </BkSelect>
-        <div class="search-source">
+        <div class="mt-0 mx-24px mb-16px">
           <BkInput
             v-model="keyword"
             clearable
@@ -53,7 +53,7 @@
         <BkCollapse
           v-if="resourceGroupLength"
           v-model="activeName"
-          class="my-menu"
+          class="resource-menu"
         >
           <template v-for="group of resourceGroup">
             <BkCollapsePanel
@@ -62,12 +62,12 @@
               :name="group.labelName"
             >
               <template #header>
-                <div class="my-menu-header">
+                <div class="resource-menu-header">
                   <AngleUpFill
                     class="menu-header-icon"
                     :class="[!activeName?.includes(group.labelName) ? 'fold' : '']"
                   />
-                  <div class="my-menu-title">
+                  <div class="resource-menu-title">
                     {{ group.labelName }}
                   </div>
                 </div>
@@ -75,7 +75,7 @@
 
               <template #content>
                 <div>
-                  <ul class="component-list list">
+                  <ul class="component-list">
                     <li
                       v-for="component of group.resources"
                       :key="component.name"
@@ -164,7 +164,7 @@
                 <AgIcon
                   name="add-small"
                   size="24"
-                  class="tool icon-add"
+                  class="tool"
                 />
               </template>
               <template v-for="group in resourceGroup">
@@ -188,7 +188,7 @@
               <AgIcon
                 name="gengduo"
                 size="24"
-                class="tool icon-more"
+                class="tool"
               />
               <template #content>
                 <BkDropdownMenu>
@@ -255,7 +255,7 @@
                         </div>
                         <BkRadioGroup
                           v-model="appAuthorization.appAuth"
-                          class="auth-type"
+                          class="mb-16px"
                         >
                           <BkRadioButton label="use_test_app">
                             {{ t('默认测试应用') }}
@@ -329,7 +329,7 @@
                         </div>
                         <BkRadioGroup
                           v-model="userAuth.userAuthType"
-                          class="auth-type"
+                          class="mb-16px"
                         >
                           <BkRadioButton label="use_cookies">
                             {{ t('当前登录用户') }}
@@ -381,7 +381,7 @@
                           <template #prefix>
                             <div class="personal-token-prefix">
                               <span class="key">Authorization</span>
-                              <span class="bearer">Bearer</span>
+                              <span class="pl-8px color-#979ba5">Bearer</span>
                             </div>
                           </template>
                         </BkInput>
@@ -407,14 +407,14 @@
                 <div class="request-path-box">
                   <BkTag
                     theme="success"
-                    class="method-tag"
+                    class="h-16px lh-16px"
                   >
                     {{ curResource?.method }}
                   </BkTag>
-                  <span class="request-path">{{ curResource?.path }}</span>
+                  <span class="text-12px color-#313238">{{ curResource?.path }}</span>
                 </div>
                 <BkButton
-                  class="fixed-w"
+                  class="w-88px"
                   theme="primary"
                   :loading="isLoading"
                   :disabled="isLoading"
@@ -423,7 +423,7 @@
                   {{ t('发送') }}
                 </BkButton>
                 <BkButton
-                  class="ml8 fixed-w"
+                  class="ml-8px w-88px"
                   @click="viewDoc"
                 >
                   {{ t('查看文档') }}
@@ -441,7 +441,7 @@
           class="request-resize h-full overflow-hidden"
         >
           <template #aside>
-            <div class="request-response">
+            <div class="h-full bg-#fff">
               <ResponseContent
                 ref="responseContentRef"
                 :res="response"
@@ -471,7 +471,7 @@
         class="exception-part"
       >
         <BkException
-          class="exception-wrap-item"
+          class="justify-center h-full"
           :description="t('暂无数据')"
           scene="part"
           type="empty"
@@ -492,14 +492,14 @@
           {{ curResource?.name }}
         </div>
 
-        <div class="opt-btns">
+        <div class="action-btns">
           <Share
             v-show="curResource?.is_public"
-            class="opt-share"
+            class="action-share"
             @click="() => openTab(curResource?.name)"
           />
           <CloseLine
-            class="opt-close"
+            class="action-close"
             @click="isShowDoc = false"
           />
         </div>
@@ -1601,7 +1601,7 @@ init();
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .bk-resize-layout-border {
   border: none;
@@ -1626,7 +1626,7 @@ init();
     flex-direction: column;
     height: 100%;
     padding: 24px 0;
-    background: #FFF;
+    background: #fff;
 
     .source-title {
       padding: 0 24px;
@@ -1639,15 +1639,11 @@ init();
     .stage-select {
       margin: 0 24px 12px;
     }
-
-    .search-source {
-      margin: 0 24px 16px;
-    }
   }
 
   .request-setting-title {
     padding: 24px 24px 4px;
-    background: #FFF;
+    background: #fff;
     box-shadow: 0 2px 4px 0 #1919290d;
 
     .request-source-name {
@@ -1675,7 +1671,7 @@ init();
       .source-subtitle {
         margin-top: 2px;
         font-size: 12px;
-        color: #979BA5;
+        color: #979ba5;
       }
     }
   }
@@ -1702,7 +1698,7 @@ init();
       .request-setting-label {
         margin-right: 4px;
         font-size: 12px;
-        color: #63656E;
+        color: #63656e;
         text-align: right;
       }
 
@@ -1713,14 +1709,10 @@ init();
   }
 }
 
-.ml8 {
-  margin-left: 8px;
-}
-
 .edit-auth {
   margin-left: 6px;
   font-size: 14px;
-  color: #3A84FF;
+  color: #3a84ff;
   cursor: pointer;
 }
 
@@ -1731,7 +1723,7 @@ init();
   .path-title {
     margin-right: 4px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
   }
 
   .source-path {
@@ -1741,13 +1733,8 @@ init();
     .request-path-box {
       padding: 2px 15px 2px 6px;
       margin-right: 8px;
-      background: #F5F7FA;
+      background: #f5f7fa;
       border-radius: 2px;
-    }
-
-    .request-path {
-      font-size: 12px;
-      color: #313238;
     }
   }
 }
@@ -1758,17 +1745,13 @@ init();
   .title {
     margin-bottom: 8px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
 
     span {
       margin-left: 6px;
       vertical-align: middle;
-      color: #EA3636;
+      color: #ea3636;
     }
-  }
-
-  .auth-type {
-    margin-bottom: 16px;
   }
 
   .auth-value {
@@ -1780,18 +1763,13 @@ init();
     align-items: center;
     align-self: stretch;
     padding: 0 8px;
-    color: #63656E;
-    background-color: #F5F7FA;
-    border-right: 1px solid #C4C6CC;
+    color: #63656e;
+    background-color: #f5f7fa;
+    border-right: 1px solid #c4c6cc;
 
     .key {
       padding-right: 8px;
-      border-right: 1px solid #DCDEE5;
-    }
-
-    .bearer {
-      padding-left: 8px;
-      color: #979BA5;
+      border-right: 1px solid #dcdee5;
     }
   }
 
@@ -1809,7 +1787,7 @@ init();
       margin-left: 6px;
       font-size: 12px;
       line-height: 20px;
-      color: #63656E;
+      color: #63656e;
       word-break: break-all;
     }
   }
@@ -1828,10 +1806,6 @@ init();
   }
 }
 
-.seldom-path {
-  padding: 2px 20px 20px;
-}
-
 .request-payload {
   box-sizing: border-box;
   height: calc(100% - 24px);
@@ -1840,7 +1814,7 @@ init();
   padding-left: 24px;
   margin: 16px 24px 8px;
   overflow-y: auto;
-  background: #FFF;
+  background: #fff;
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
 
@@ -1850,12 +1824,7 @@ init();
   }
 }
 
-.request-response {
-  height: 100%;
-  background: #FFF;
-}
-
-.my-menu {
+.resource-menu {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -1866,12 +1835,12 @@ init();
 
   &::-webkit-scrollbar {
     width: 4px;
-    background-color: color.scale(#C4C6CC, $lightness: 80%);
+    background-color: color.scale(#c4c6cc, $lightness: 80%);
   }
 
   &::-webkit-scrollbar-thumb {
     height: 5px;
-    background-color: #C4C6CC;
+    background-color: #c4c6cc;
     border-radius: 2px;
   }
 
@@ -1882,21 +1851,21 @@ init();
     vertical-align: middle;
   }
 
-  .my-menu-header {
+  .resource-menu-header {
     display: flex;
     align-items: center;
     padding: 0 24px 7px;
     cursor: pointer;
 
-    .my-menu-title {
+    .resource-menu-title {
       margin-left: 8px;
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
     }
 
     .menu-header-icon {
       font-size: 14px;
-      color: #979BA5;
+      color: #979ba5;
       transition: all .2s;
 
       &.fold {
@@ -1925,22 +1894,22 @@ init();
 
       &:hover,
       &.active {
-        background: #F0F5FF;
+        background: #f0f5ff;
 
         .name,
         .label {
-          color: #3A84FF;
+          color: #3a84ff;
         }
       }
     }
 
     .name {
       font-weight: 700;
-      color: #63656E;
+      color: #63656e;
     }
 
     .label {
-      color: #979BA5;
+      color: #979ba5;
     }
 
     .name,
@@ -1957,7 +1926,7 @@ init();
   position: relative;
   width: 100%;
 
-  .opt-btns {
+  .action-btns {
     position: absolute;
     top: 50%;
     right: 24px;
@@ -1965,25 +1934,25 @@ init();
     align-items: center;
     transform: translateY(-50%);
 
-    .opt-share,
-    .opt-close {
+    .action-share,
+    .action-close {
       width: 14px;
       margin: 0;
       font-size: 14px;
-      color: #979BA5;
+      color: #979ba5;
       cursor: pointer;
       background: transparent;
 
       &:hover {
-        color: #3A84FF;
+        color: #3a84ff;
       }
     }
 
-    .opt-share {
+    .action-share {
       margin-right: 26px;
     }
 
-    .opt-close {
+    .action-close {
       width: 16px;
     }
   }
@@ -1997,15 +1966,6 @@ init();
   }
 }
 
-.fixed-w {
-  width: 88px;
-}
-
-.method-tag {
-  height: 16px;
-  line-height: 16px;
-}
-
 .resize-main {
   display: flex;
   flex-direction: column;
@@ -2017,17 +1977,12 @@ init();
   height: 100%;
   margin: 24px;
   background-color: #fff;
-
-  .exception-wrap-item {
-    justify-content: center;
-    height: 100%;
-  }
 }
 
 .resource-tab {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #DCDEE5;
+  border-bottom: 1px solid #dcdee5;
 
   .resource-list {
     display: flex;
@@ -2064,8 +2019,8 @@ init();
       &:hover {
         .icon-close {
           display: block;
-          color: #4D4F56;
-          background: #D9D9D9;
+          color: #4d4f56;
+          background: #d9d9d9;
           border-radius: 7px;
         }
       }
@@ -2077,23 +2032,23 @@ init();
         width: 1px;
         height: 12px;
         content: ' ';
-        background: #D9D9D9;
+        background: #d9d9d9;
         transform: translateY(-50%);
       }
 
       &.active {
         margin-bottom: -1px;
         margin-left: -1px;
-        color: #3A84FF;
-        background-color: #FFF;
-        border-top: 2px solid #3A84FF;
-        border-bottom: 1px solid #FFF;
+        color: #3a84ff;
+        background-color: #fff;
+        border-top: 2px solid #3a84ff;
+        border-bottom: 1px solid #fff;
 
         &:hover {
           .icon-close {
             display: block;
-            color: #979BA5;
-            background: #FFF;
+            color: #979ba5;
+            background: #fff;
           }
         }
 
@@ -2110,7 +2065,7 @@ init();
           width: 1px;
           height: 100%;
           content: ' ';
-          background: #D9D9D9;
+          background: #d9d9d9;
         }
       }
     }
@@ -2126,7 +2081,7 @@ init();
       cursor: pointer;
 
       &:hover {
-        background-color: #FFF;
+        background-color: #fff;
         border-radius: 4px;
       }
     }

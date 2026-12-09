@@ -1,4 +1,3 @@
-/* stylelint-disable selector-class-pattern -- trace-view 沿用上游 TSX 驼峰状态类名 */
 .ticks {
   pointer-events: none;
 
@@ -7,7 +6,7 @@
     width: 1px;
     height: 100%;
 
-    .ticks-tickLabel {
+    .ticks-tick-label {
       position: absolute;
       left: 16px;
       font-size: 12px;
@@ -21,11 +20,11 @@
       }
 
       // 倒数第二个靠右，从当前刻度向左排版
-      &.preEndAnchor {
+      &.pre-end-anchor {
         left: initial;
       }
 
-      &.isEndAnchor {
+      &.is-end-anchor {
         right: 16px;
         left: initial;
       }

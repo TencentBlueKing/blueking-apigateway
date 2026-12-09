@@ -31,7 +31,7 @@
       <!-- 资源版本提示与路由冲突汇总合并到同一个提示框内，两者显隐条件各自独立 -->
       <div
         v-if="needNewVersion"
-        class="version-tips"
+        class="lh-20px color-#63656e"
       >
         {{ versionMessage }}
         <BkButton
@@ -89,7 +89,7 @@
           >
             <template #expandedRow="{ row }">
               <div class="conflict-detail">
-                <div class="detail-title">
+                <div class="mb-8px color-#313238">
                   {{ t('可能与以下 {count} 个资源冲突：', { count: row.conflicts.length }) }}
                 </div>
                 <div class="detail-list">
@@ -375,9 +375,9 @@ defineExpose({ refresh: fetchConflicts });
   display: flex;
   padding: 8px 10px;
   font-size: 12px;
-  color: #63656E;
-  background-color: #FFF4E2;
-  border: 1px solid #FFDFAC;
+  color: #63656e;
+  background-color: #fff4e2;
+  border: 1px solid #ffdfac;
   border-radius: 2px;
 
   .tips-icon {
@@ -396,16 +396,11 @@ defineExpose({ refresh: fetchConflicts });
     }
   }
 
-  .version-tips {
-    line-height: 20px;
-    color: #63656e;
-  }
-
   .conflict-title {
     margin-top: 12px;
     font-weight: 700;
     line-height: 20px;
-    color: #FF9C01;
+    color: #ff9c01;
   }
 
   .conflict-desc {
@@ -416,7 +411,7 @@ defineExpose({ refresh: fetchConflicts });
 
   .tips-link {
     margin-left: 8px;
-    color: #3A84FF;
+    color: #3a84ff;
     cursor: pointer;
   }
 
@@ -424,7 +419,7 @@ defineExpose({ refresh: fetchConflicts });
     display: inline-flex;
     align-items: center;
     margin-left: 8px;
-    color: #3A84FF;
+    color: #3a84ff;
     cursor: pointer;
 
     .tips-toggle-icon {
@@ -440,21 +435,16 @@ defineExpose({ refresh: fetchConflicts });
   .tips-table {
     margin-top: 12px;
     overflow: hidden;
-    background-color: #FFF;
+    background-color: #fff;
     border-radius: 2px;
   }
 
   :deep(.conflict-count) {
-    color: #FF9C01;
+    color: #ff9c01;
   }
 
   .conflict-detail {
     text-align: left;
-
-    .detail-title {
-      margin-bottom: 8px;
-      color: #313238;
-    }
 
     .detail-list {
       display: flex;
@@ -474,8 +464,8 @@ defineExpose({ refresh: fetchConflicts });
       min-width: 200px;
       max-width: 320px;
       padding: 8px 12px;
-      background-color: #FFF;
-      border: 1px solid #DCDEE5;
+      background-color: #fff;
+      border: 1px solid #dcdee5;
       border-radius: 2px;
     }
 
@@ -497,7 +487,7 @@ defineExpose({ refresh: fetchConflicts });
       margin-left: 4px;
       overflow: hidden;
       text-overflow: ellipsis;
-      color: #63656E;
+      color: #63656e;
       white-space: nowrap;
     }
   }

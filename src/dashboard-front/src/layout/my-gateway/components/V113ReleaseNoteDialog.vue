@@ -30,7 +30,7 @@
           v-if="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           :href="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           target="_blank"
-          class="guide"
+          class="color-#1768ef"
         >
           {{ t('查看操作指引') }}
         </a>
@@ -116,18 +116,14 @@ defineExpose({ show });
   padding-bottom: 21px;
   padding-left: 6px;
   font-size: 14px;
-  color: #63656E;
+  color: #63656e;
 
   .stage {
-    color: #E02020;
+    color: #e02020;
   }
 
   .clause {
     text-indent: 2em;
   }
-}
-
-.guide {
-  color: #1768EF;
 }
 </style>

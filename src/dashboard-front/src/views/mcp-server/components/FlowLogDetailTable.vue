@@ -89,22 +89,22 @@
                 <!-- 操作按钮组 -->
                 <div
                   v-if="!(formatCellValue(getRowField(row, field), field) === '--')"
-                  class="opt-btns"
+                  class="action-btns"
                 >
                   <CopyShape
                     v-bk-tooltips="t('复制')"
-                    class="opt-copy opt-icon"
+                    class="action-icon"
                     @click="() => handleRowCopy(field, row)"
                   />
                   <template v-if="isShowRetrieveBtn(field)">
                     <EnlargeLine
                       v-bk-tooltips="t('添加到本次检索')"
-                      class="opt-icon"
+                      class="action-icon"
                       @click="() => handleInclude(field, row)"
                     />
                     <NarrowLine
                       v-bk-tooltips="t('从本次检索中排除')"
-                      class="opt-icon"
+                      class="action-icon"
                       @click="() => handleExclude(field, row)"
                     />
                   </template>
@@ -701,13 +701,13 @@ defineExpose({
               word-break: break-all;
               white-space: pre-wrap;
 
-              .opt-btns {
+              .action-btns {
                 display: inline-flex;
                 margin-left: 8px;
                 font-size: 16px;
                 color: #979ba5;
 
-                .opt-icon {
+                .action-icon {
                   margin-right: 4px;
                   color: #3a84ff;
                   cursor: pointer;

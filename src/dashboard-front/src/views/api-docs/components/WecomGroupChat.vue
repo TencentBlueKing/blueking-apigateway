@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="chat-box">
+  <div class="inline-block">
     <a
       href="javascript: void(0);"
       class="support-btn"
@@ -26,7 +26,7 @@
       <AgIcon
         name="qiye-weixin"
         size="16"
-        class="doc-qw icon-ag-qw mr-3px"
+        class="doc-wecom icon-ag-qw mr-3px"
       /> {{ t('一键拉群') }}
     </a>
 
@@ -40,13 +40,13 @@
       @confirm="handleConfirm"
       @closed="handleCancel"
     >
-      <div class="chat-dialog">
+      <div class="pb-32px">
         <div class="flex items-center header">
           <div class="icon">
             <AgIcon
               name="qiye-weixin"
               size="50"
-              class="ag-doc-icon doc-qw apigateway-icon icon-ag-qw"
+              class="ag-doc-icon doc-wecom apigateway-icon icon-ag-qw"
             />
           </div>
           <div class="desc">
@@ -162,14 +162,6 @@ watch(
 </script>
 
 <style lang="scss" scoped>
-.chat-dialog {
-  padding-bottom: 32px;
-}
-
-.chat-box {
-  display: inline-block;
-}
-
 :deep(.chat-selector) {
   .bk-tag-input {
     min-height: 100px;
@@ -187,7 +179,7 @@ watch(
 .support-btn {
   display: inline-block;
   font-size: 12px;
-  color: #3A84FF;
+  color: #3a84ff;
 }
 
 .header {

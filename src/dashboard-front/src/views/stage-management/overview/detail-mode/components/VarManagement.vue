@@ -63,7 +63,7 @@
             <span
               v-if="!row.isEdit"
               v-bk-tooltips="{ content: row.name ?? '', disabled: !row.name }"
-              class="no-edit-value"
+              class="py-0 px-16px lh-42px"
             >
               {{ row?.name }}
             </span>
@@ -112,7 +112,7 @@
             <span
               v-show="!row.isEdit"
               v-bk-tooltips="{ content: row.value ?? '', disabled: !row.value }"
-              class="no-edit-value"
+              class="py-0 px-16px lh-42px"
             >
               {{ row?.value }}
             </span>
@@ -484,18 +484,14 @@ onMounted(() => {
   .title-tips {
     font-size: 14px;
     font-weight: normal;
-    color: #979BA5;
+    color: #979ba5;
   }
 
   .title-edit {
     font-size: 18px;
-    color: #3A84FF;
+    color: #3a84ff;
     cursor: pointer;
   }
-}
-
-.tips {
-  padding-top: 12px;
 }
 
 .footer-btn {
@@ -520,11 +516,6 @@ onMounted(() => {
   .icon-ag-plus-circle-shape {
     margin-right: 18px;
   }
-}
-
-.no-edit-value {
-  padding: 0 16px;
-  line-height: 42px;
 }
 
 :deep(.variable-table) {
@@ -557,11 +548,11 @@ onMounted(() => {
                 border: 0;
 
                 &:hover {
-                  border: 1px solid #A3C5FD;
+                  border: 1px solid #a3c5fd;
                 }
 
                 &.is-focused {
-                  border: 1px solid #3A84FF;
+                  border: 1px solid #3a84ff;
                 }
 
                 &--text {
@@ -573,7 +564,7 @@ onMounted(() => {
             &.is-error {
               .bk-form-content {
                 .bk-input--text {
-                  background: #FEE;
+                  background: #fee;
                 }
               }
             }

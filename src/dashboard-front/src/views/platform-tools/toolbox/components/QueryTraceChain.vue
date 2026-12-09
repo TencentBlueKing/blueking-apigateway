@@ -42,7 +42,7 @@
     <div class="query-trace-chain-body">
       <!-- 查询结果标题 -->
       <div
-        class="body-header lh-22px mb-12px"
+        class="lh-22px mb-12px"
       >
         <span class="color-#4d4f56 font-bold">{{ t('查询结果') }}</span>
       </div>

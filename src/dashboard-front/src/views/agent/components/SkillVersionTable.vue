@@ -165,7 +165,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '../styles/skill-detail' as *;
 
 .skill-version-table {
   padding: 24px;

@@ -34,7 +34,7 @@
             <div class="content">
               <div class="value-container">
                 <BkTag
-                  class="value-cls "
+                  class="field-value "
                   :class="[{
                     'color-#63656e!': formData.kind !== 'ai',
                     'color-#3a84ff!': formData.kind === 'ai'
@@ -55,7 +55,7 @@
                 v-if="!nameEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.name }}</span>
+                <span class="field-value">{{ formData.name }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -100,7 +100,7 @@
                     content: formData.description ?? '',
                     disabled: !formData.description || formData.description.length <= 50,
                   }"
-                  class="value-cls"
+                  class="field-value"
                 >
                   {{ truncatedDesc }}
                 </div>
@@ -138,7 +138,7 @@
                 v-if="!labelsEdit"
                 class="value-container"
               >
-                <span class="value-cls">
+                <span class="field-value">
                   <template v-if="formData.labels?.length">
                     <BkTag
                       v-for="item in formData.labels"
@@ -319,7 +319,6 @@
                   v-model="formData.method"
                   :input-search="false"
                   :clearable="false"
-                  class="method"
                   @change="handleEditSave"
                 >
                   <BkOption
@@ -361,7 +360,6 @@
                   v-model="formData.enable_websocket"
                   theme="primary"
                   size="small"
-                  class="method"
                   @change="handleEditSave"
                 />
               </div>
@@ -379,7 +377,7 @@
                 v-if="!frontPathEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.path }}</span>
+                <span class="field-value">{{ formData.path }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -406,7 +404,7 @@
                   theme="light"
                   width="490"
                 >
-                  <span class="value-cls">{{ formData.path }}</span>
+                  <span class="field-value">{{ formData.path }}</span>
                   <template #content>
                     <div class="p-4px">
                       <BkForm
@@ -713,7 +711,6 @@
                       v-model="formData.backend.config.method"
                       :input-search="false"
                       :clearable="false"
-                      class="method"
                       @change="handleEditSave"
                     >
                       <BkOption
@@ -735,7 +732,7 @@
                     v-if="!backPathEdit"
                     class="value-container"
                   >
-                    <span class="value-cls">{{ formData.backend?.config?.path }}</span>
+                    <span class="field-value">{{ formData.backend?.config?.path }}</span>
                     <span class="operate-btn">
                       <AgIcon
                         name="edit-line"
@@ -762,7 +759,7 @@
                       theme="light"
                       width="740"
                     >
-                      <span class="value-cls">{{ formData.backend?.config?.path_copy }}</span>
+                      <span class="field-value">{{ formData.backend?.config?.path_copy }}</span>
                       <template #content>
                         <div class="p-4px">
                           <BkForm
@@ -1264,7 +1261,7 @@ const renderTimeOutLabel = () => {
           trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
-          extCls="back-config-timeout-popover"
+          extCls="back-config-timeout-popover p-16px!"
           is-show={isShowPopConfirm.value}
           // @ts-expect-error content 接受 JSX 元素
           content={(
@@ -1464,7 +1461,7 @@ const handleServiceNameClick = (service: { name: string }) => {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       font-size: 12px;
-      border: 1px solid #DCDEE5;
+      border: 1px solid #dcdee5;
       border-bottom: none;
       border-left: none;
 
@@ -1473,7 +1470,7 @@ const handleServiceNameClick = (service: { name: string }) => {
         align-items: center;
         width: 100%;
         height: 42px;
-        border-bottom: 1px solid #DCDEE5;
+        border-bottom: 1px solid #dcdee5;
 
         &.wide {
           grid-column: 1 / 3;
@@ -1509,10 +1506,10 @@ const handleServiceNameClick = (service: { name: string }) => {
           width: 170px;
           height: 100%;
           padding-left: 16px;
-          color: #4D4F56;
+          color: #4d4f56;
           background-color: #fafbfd;
-          border-right: 1px solid #DCDEE5;
-          border-left: 1px solid #DCDEE5;
+          border-right: 1px solid #dcdee5;
+          border-left: 1px solid #dcdee5;
         }
 
         .content {
@@ -1522,7 +1519,7 @@ const handleServiceNameClick = (service: { name: string }) => {
           padding-left: 16px;
 
           .value-container {
-            .value-cls {
+            .field-value {
               color: #313238;
               cursor: pointer;
             }
@@ -1532,7 +1529,7 @@ const handleServiceNameClick = (service: { name: string }) => {
             }
 
             &:hover {
-              .value-cls {
+              .field-value {
                 color: #1768ef;
               }
 
@@ -1555,14 +1552,6 @@ const handleServiceNameClick = (service: { name: string }) => {
     .edit-name {
       display: flex;
       align-items: center;
-
-      .edit-name-icon {
-        padding: 2px;
-        margin-left: 4px;
-        font-size: 16px;
-        color: #3a84ff;
-        cursor: pointer;
-      }
     }
 
     :deep(.back-config-timeout) {
@@ -1573,7 +1562,7 @@ const handleServiceNameClick = (service: { name: string }) => {
         margin-left: 8px;
         font-size: 16px;
         vertical-align: middle;
-        color: #3A84FF;
+        color: #3a84ff;
         cursor: pointer;
       }
     }
@@ -1599,66 +1588,5 @@ const handleServiceNameClick = (service: { name: string }) => {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-}
-
-.auth-block {
-  padding: 16px;
-  background: #f5f7fa;
-  border-radius: 2px;
-}
-
-.auth-view-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-
-  :deep(.bk-tag) {
-    margin: 0;
-  }
-}
-
-.auth-view-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #313238;
-}
-
-.auth-child-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #63656e;
-}
-
-.auth-hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: #979ba5;
-}
-
-.auth-child {
-  padding: 0 0 0 8px;
-  margin-top: 16px;
-  border-left: 4px solid #dcdee5;
-
-  &.is-disabled .auth-view-row,
-  &.is-disabled .auth-child-row {
-    opacity: 50%;
-  }
-}
-
-.auth-child-row {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-
-.auth-edit-popover {
-  padding: 4px;
-}
-
-.auth-edit-actions {
-  margin-top: 8px;
-  text-align: right;
 }
 </style>

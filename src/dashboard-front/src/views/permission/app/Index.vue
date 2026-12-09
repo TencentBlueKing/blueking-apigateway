@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-app-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between">
-      <div class="flex items-center header-btn">
+      <div class="flex items-center">
         <BkButton
           v-bk-tooltips="{
             content: t('没有选中可续期的权限'),
@@ -77,7 +77,7 @@
       </BkForm>
     </div>
 
-    <div class="mt-24px app-content">
+    <div class="mt-24px">
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -196,7 +196,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     width: 120,
     cell: (_h, { row }) => {
       return (
-        <span class="ag-auto-text">
+        <span>
           { getSearchDimensionText(row.grant_dimension) }
         </span>
       );
@@ -743,35 +743,3 @@ const validateSearchSelect = async (item: ISearchItem, values: {
   }
 };
 </script>
-
-<style lang="scss" scoped>
-.attention-dialog {
-  :deep(.bk-dialog-header) {
-    padding: 5px !important;
-  }
-
-  :deep(.bk-modal-footer) {
-    background-color: #fff;
-    border-top: none;
-  }
-
-  .title {
-    font-size: 20px;
-    color: #313238;
-    text-align: center;
-  }
-
-  .sub-title {
-    margin-top: 14px;
-    margin-bottom: 20px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #63656e;
-    text-align: center;
-  }
-
-  .btn {
-    text-align: center;
-  }
-}
-</style>

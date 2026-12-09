@@ -20,7 +20,7 @@
   <div class="custom-configure-wrapper">
     <div
       v-if="showTitle"
-      class="color-#313238 text-16px font-700 pl-24px pt-10px lh-32px configure-title"
+      class="color-#313238 text-16px font-700 pl-24px pt-10px lh-32px"
     >
       {{ t('配置') }}
     </div>

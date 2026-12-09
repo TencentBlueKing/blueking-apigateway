@@ -18,9 +18,9 @@
         />
       </div>
       <template #content>
-        <div class="enum-config-panel">
-          <div class="enum-config-switch">
-            <span class="enum-config-label">{{ t('枚举值') }}</span>
+        <div class="min-w-280px py-8px px-0">
+          <div class="flex gap-6px items-center">
+            <span class="text-12px color-#63656e">{{ t('枚举值') }}</span>
             <BkSwitcher
               v-model="enums.enabled"
               theme="primary"
@@ -29,7 +29,7 @@
           </div>
           <div
             v-if="enums.enabled"
-            class="enum-config-input"
+            class="mt-8px"
           >
             <BkTagInput
               v-model="enums.values"
@@ -117,20 +117,20 @@ const onPopoverHidden = () => {
   align-items: center;
   justify-content: center;
   padding: 4px;
-  color: #979BA5;
+  color: #979ba5;
   cursor: pointer;
   background: transparent;
   border-radius: 2px;
   transition: all 0.2s;
 
   &:hover {
-    color: #3A84FF;
-    background: #E1ECFF;
+    color: #3a84ff;
+    background: #e1ecff;
   }
 
   &:active {
-    color: #2B6ACF;
-    background: #CCDDF9;
+    color: #2b6acf;
+    background: #ccddf9;
   }
 
   &.is-disabled {
@@ -138,28 +138,8 @@ const onPopoverHidden = () => {
 
     &:hover {
       color: #fff;
-      background: #DCDEE5;
+      background: #dcdee5;
     }
-  }
-}
-
-.enum-config-panel {
-  min-width: 280px;
-  padding: 8px 0;
-
-  .enum-config-switch {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-
-  .enum-config-label {
-    font-size: 12px;
-    color: #63656E;
-  }
-
-  .enum-config-input {
-    margin-top: 8px;
   }
 }
 

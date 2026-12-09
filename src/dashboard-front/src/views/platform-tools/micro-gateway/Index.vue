@@ -21,7 +21,7 @@
     <div class="card-wrapper intro">
       <div class="header-icon-wrapper">
         <AgIcon
-          class="icon"
+          class="color-#3a84ff"
           name="apigateway-logo"
           size="64"
         />
@@ -30,7 +30,7 @@
         <div class="title">
           {{ t('蓝鲸微网关') }}
         </div>
-        <div class="sub-title">
+        <div class="mb-22px text-12px lh-20px color-#4d4f56">
           {{
             t('蓝鲸微网关是蓝鲸基于最新版 APISIX 定制，提供专业的网关解决方案， 支持官方插件 + 蓝鲸插件 + TAPISIX 插件，满足不同业务能自建网关的需求。')
           }}
@@ -109,10 +109,6 @@ const handleDetailClick = () => {
       height: 80px;
       background: #f0f5ff;
       border-radius: 8px;
-
-      .icon {
-        color: #3a84ff;
-      }
     }
 
     .header-title-group {
@@ -124,13 +120,6 @@ const handleDetailClick = () => {
         font-weight: 700;
         line-height: 24px;
         color: #313238;
-      }
-
-      .sub-title {
-        margin-bottom: 22px;
-        font-size: 12px;
-        line-height: 20px;
-        color: #4d4f56;
       }
     }
   }
@@ -155,9 +144,5 @@ const handleDetailClick = () => {
       letter-spacing: 0;
     }
   }
-}
-
-.w-88px {
-  width: 88px;
 }
 </style>

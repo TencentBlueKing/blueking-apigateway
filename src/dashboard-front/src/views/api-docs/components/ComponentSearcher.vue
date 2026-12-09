@@ -28,26 +28,23 @@
         <span>{{ curVersion.board_label }}</span>
         <i
           v-if="curVersionList.length > 1"
-          class="ag-doc-icon doc-down-shape apigateway-icon icon-ag-down-shape"
+          class="ag-doc-icon apigateway-icon icon-ag-down-shape"
         />
       </div>
       <template #content>
-        <BkDropdownMenu class="dropdown-trigger-content bk-dropdown-list">
+        <BkDropdownMenu class="dropdown-trigger-content search-dropdown-list">
           <BkDropdownItem
             v-for="item in curVersionList"
             :key="item.board_label"
             :title="item.board_label"
             @click="() => triggerHandler(item)"
           >
-            <a
-              href="javascript:;"
-              class="f14"
-            >{{ item.board_label }}</a>
+            <a href="javascript:;">{{ item.board_label }}</a>
           </BkDropdownItem>
         </BkDropdownMenu>
       </template>
     </BkDropdown>
-    <div class="input-wrapper BkDropdownMenu search-result-box">
+    <div class="input-wrapper search-result-box">
       <BkInput
         v-model="keyword"
         class="input"
@@ -57,7 +54,7 @@
       />
       <div
         v-if="keyword"
-        class="bk-dropdown-content is-show left-align"
+        class="bk-dropdown-content is-show"
       >
         <BkLoading
           :loading="isLoading"
@@ -66,14 +63,13 @@
           <ul
             id="result-list"
             ref="searchListContainer"
-            class="bk-dropdown-list"
+            class="search-dropdown-list"
             :style="{ maxHeight: `${contentMaxHeight}px` }"
           >
             <template v-if="resultList.length">
               <li
                 v-for="(item, index) of resultList"
                 :key="index"
-                :class="selectIndex === index ? 'cur' : ''"
                 @click="handleShowDoc(item, curVersion.board)"
               >
                 <a href="javascript:;">
@@ -277,7 +273,7 @@ const handleKeyup = (e: KeyboardEvent) => {
   background: #fff;
   border: 1px solid #dcdee5;
 
-  .bk-dropdown-list {
+  .search-dropdown-list {
     width: 100%;
   }
 }
@@ -289,8 +285,8 @@ const handleKeyup = (e: KeyboardEvent) => {
   align-items: center;
   width: 320px;
   height: 30px;
-  background: #FFF;
-  border: 1px solid #C4C6CC;
+  background: #fff;
+  border: 1px solid #c4c6cc;
   border-radius: 2px;
 
   .dropdown-trigger-btn {
@@ -298,7 +294,7 @@ const handleKeyup = (e: KeyboardEvent) => {
     padding-inline: 6px;
     font-size: 12px;
     line-height: 28px;
-    color: #63656E;
+    color: #63656e;
   }
 
   .input-wrapper {
@@ -345,7 +341,7 @@ const handleKeyup = (e: KeyboardEvent) => {
 .bk-dropdown-content {
   box-shadow: none !important;
 
-  .bk-dropdown-list {
+  .search-dropdown-list {
     a {
       color: #63656e;
 
@@ -363,7 +359,7 @@ const handleKeyup = (e: KeyboardEvent) => {
 }
 
 .search-result-box {
-  :deep(.bk-dropdown-list) {
+  :deep(.search-dropdown-list) {
     width: 100%;
     font-size: 12px;
 
@@ -387,7 +383,7 @@ const handleKeyup = (e: KeyboardEvent) => {
         .name {
           display: block;
           margin-bottom: 5px;
-          color: #63656E;
+          color: #63656e;
 
           .keyword {
             font-style: normal;
@@ -399,7 +395,7 @@ const handleKeyup = (e: KeyboardEvent) => {
           max-width: 290px;
           overflow: hidden;
           text-overflow: ellipsis;
-          color: #C4C6CC;
+          color: #c4c6cc;
           white-space: nowrap;
         }
       }

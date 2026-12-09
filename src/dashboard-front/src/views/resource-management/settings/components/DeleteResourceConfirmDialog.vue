@@ -67,7 +67,7 @@
           max-height="200"
           show-overflow-tooltip
         />
-        <div class="confirm-label mt-16px">
+        <div class="mt-16px">
           {{ t('该操作无法撤回，请输入资源名称 {name} 以确认', { name: singleName }) }}
         </div>
         <BkInput

@@ -29,22 +29,22 @@
         <BkButtonGroup>
           <BkRadioGroup v-model="docType">
             <BkButton
-              class="ag-type-button"
+              class="h-auto! text-left"
               :selected="docType === 'archive'"
             >
               <BkRadio
                 label="archive"
-                class="ag-type-radio"
+                class="w-240px py-5px px-0"
               >
                 <div class="pl-20px">
                   <div
-                    class="ag-type-name"
+                    class="text-12px font-bold"
                     :class="{ 'color-#3A84FF': docType === 'archive' }"
                   >
                     {{ t('压缩包') }}
                   </div>
                   <div
-                    class="ag-type-spec pt-5px"
+                    class="text-12px pt-5px"
                     :class="{ 'color-#3A84FF': docType === 'archive' }"
                   >
                     {{ t('支持 tgz, zip 压缩格式') }}
@@ -53,22 +53,22 @@
               </BkRadio>
             </BkButton>
             <BkButton
-              class="ag-type-button"
+              class="h-auto! text-left"
               :selected="docType === 'swagger'"
             >
               <BkRadio
                 label="swagger"
-                class="ag-type-radio"
+                class="w-240px py-5px px-0"
               >
                 <div class="pl-20px">
                   <div
-                    class="ag-type-name"
+                    class="text-12px font-bold"
                     :class="{ 'color-#3A84FF': docType === 'swagger' }"
                   >
                     Swagger
                   </div>
                   <div
-                    class="ag-type-spec pt-5px"
+                    class="text-12px pt-5px"
                     :class="{ 'color-#3A84FF': docType === 'swagger' }"
                   >
                     {{ t('支持 json, yaml 格式') }}
@@ -174,14 +174,14 @@
 
     <section v-else>
       <div class="flex justify-between">
-        <div class="info">
+        <div>
           {{ t('请确认以下资源变更，资源配置：') }}
-          <span class="add-info">{{ t('新建') }}
+          <span>{{ t('新建') }}
             <span class="font-bold color-#2dcb56 px-5px">
               {{ createNum }}
             </span>{{ t('条') }}
           </span>
-          <span class="add-info">{{ t('覆盖') }}
+          <span>{{ t('覆盖') }}
             <span class="font-bold color-#ea3636 px-5px">{{ updateNum }}</span>
             {{ t('条') }}
           </span>
@@ -193,7 +193,6 @@
         </div>
       </div>
       <BkTable
-        class="table-layout"
         :data="tableData"
         show-overflow-tooltip
         :checked="checkData"
@@ -600,25 +599,6 @@ const hasExistedDoc = (data?: {
 
 <style scoped lang="scss">
 .import-docs-container {
-  .ag-type-button {
-    height: auto;
-    text-align: left;
-
-    .ag-type-radio {
-      width: 240px;
-      padding: 5px 0;
-    }
-
-    .ag-type-name {
-      font-size: 12px;
-      font-weight: bold;
-    }
-
-    .ag-type-spec {
-      font-size: 12px;
-    }
-  }
-
   .is-selected {
     position: relative;
     z-index: 1;
@@ -642,7 +622,7 @@ const hasExistedDoc = (data?: {
     }
   }
 
-  // 不能被选中的表格行的样式
+  /* 不能被选中的表格行的样式 */
   :deep(.row-disabled) {
     td {
       background-color: #fafbfd;

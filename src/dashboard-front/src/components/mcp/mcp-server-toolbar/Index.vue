@@ -78,7 +78,6 @@
     <!-- 发布时间 -->
     <div
       v-if="isShowPublishTime"
-      class="mcp-publish-time"
     >
       <BkSelect
         v-model="publishTime"

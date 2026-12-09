@@ -72,14 +72,14 @@
         v-if="scrollState.isShowIcon"
         v-bk-tooltips="{ content: t('已显示最前'), disabled: prevDisabled }"
         name="pa-arrow-left"
-        :class="[prevDisabled ? 'icon-arrow-enable' : '']"
+        :class="[prevDisabled ? 'is-enabled' : '']"
         @click="handlePrev"
       />
       <AgIcon
         v-if="scrollState.isShowIcon"
         v-bk-tooltips="{ content: t('没有更多了'), disabled: nextDisabled }"
         name="ps-arrow-right"
-        :class="[nextDisabled ? 'icon-arrow-enable' : '']"
+        :class="[nextDisabled ? 'is-enabled' : '']"
         @click="handleNext"
       />
       <!-- 添加环境 -->
@@ -390,23 +390,23 @@ defineExpose({
         border-radius: 50%;
 
         &.success {
-          background: #E5F6EA;
-          border: 1px solid #3FC06D;
+          background: #e5f6ea;
+          border: 1px solid #3fc06d;
         }
 
         &.unreleased {
-          background: #F0F1F5;
-          border: 1px solid #C4C6CC;
+          background: #f0f1f5;
+          border: 1px solid #c4c6cc;
         }
 
         &.delist {
-          background: #F0F1F5;
-          border: 1px solid #C4C6CC;
+          background: #f0f1f5;
+          border: 1px solid #c4c6cc;
         }
 
         &.failure {
-          background: #FFE6E6;
-          border: 1px solid #EA3636;
+          background: #ffe6e6;
+          border: 1px solid #ea3636;
         }
       }
 
@@ -423,7 +423,6 @@ defineExpose({
     }
   }
 
-  .add-stage-icon,
   .icon-ag-pa-arrow-left,
   .icon-ag-ps-arrow-right {
     position: absolute;
@@ -432,11 +431,6 @@ defineExpose({
     height: 52px;
     background: #fff;
     transform: translateY(-50%);
-  }
-
-  .notposition {
-    position: relative;
-    right: -28px;
   }
 
   .icon-ag-pa-arrow-left,
@@ -459,12 +453,12 @@ defineExpose({
     box-shadow: -4px 0 8px 0 #0000001a;
   }
 
-  .icon-arrow-enable {
+  .is-enabled {
     cursor: pointer;
 
     &:hover {
       color: #3a84ff;
-      background: #F0F5FF;
+      background: #f0f5ff;
     }
   }
 }

@@ -20,14 +20,14 @@
   <div class="response-container">
     <BkCollapse
       v-model="activeIndex"
-      class="bk-collapse-response"
+      class="response-collapse"
       @update:model-value="handleCollapse"
     >
       <BkCollapsePanel :name="1">
         <template #header>
-          <div class="response-title flex">
+          <div class="response-title flex items-center">
             <div
-              class="response-type flex"
+              class="response-type flex items-center"
               :class="[activeIndex?.includes(1) ? '' : 'fold-header']"
             >
               <AngleUpFill
@@ -42,7 +42,7 @@
                 v-show="activeIndex?.includes(1)"
                 v-model:active="tabActive"
                 type="unborder-card"
-                class="response-type-tab"
+                class="flex-1"
                 @click="stopPropagation"
               >
                 <BkTabPanel
@@ -61,7 +61,7 @@
             </div>
             <div
               v-show="activeIndex?.includes(1)"
-              class="response-status flex"
+              class="response-status flex items-center"
               @click="stopPropagation"
             >
               <div
@@ -92,7 +92,7 @@
             <template v-if="tabActive !== 'headers'">
               <div
                 v-show="tabActive === 'body'"
-                class="response-content-type flex"
+                class="response-content-type flex items-center"
               >
                 <div class="payload-type">
                   <div
@@ -130,7 +130,7 @@
               </div>
               <div
                 v-show="tabActive === 'detail'"
-                class="response-content-type flex"
+                class="response-content-type flex items-center"
               >
                 <div class="payload-type">
                   <div class="payload-type-item active">
@@ -173,7 +173,6 @@
             </template>
             <template v-else>
               <AgTable
-                class="request-header-table"
                 size="small"
                 table-row-key="value"
                 local-page
@@ -413,10 +412,6 @@ defineExpose({ setInit });
         }
       }
 
-      .response-type-tab {
-        flex: 1;
-      }
-
       .fold-title {
         font-size: 14px;
         font-weight: 700;
@@ -434,19 +429,19 @@ defineExpose({ setInit });
         font-size: 12px;
 
         .label {
-          color: #63656E;
+          color: #63656e;
         }
 
         .value {
-          color: #1CAB88;
+          color: #1cab88;
         }
 
         .warning {
-          color: #FF9C01;
+          color: #ff9c01;
         }
 
         .error {
-          color: #EA3636;
+          color: #ea3636;
         }
       }
     }
@@ -469,13 +464,13 @@ defineExpose({ setInit });
     .response-content {
       height: calc(100% - 44px);
       overflow: hidden;
-      background: #FFF;
-      border: 1px solid #DCDEE5;
+      background: #fff;
+      border: 1px solid #dcdee5;
       border-radius: 2px;
     }
   }
 
-  .bk-collapse-response {
+  .response-collapse {
     height: 100%;
 
     :deep(.bk-collapse-item) {
@@ -489,16 +484,11 @@ defineExpose({ setInit });
   }
 }
 
-.flex {
-  display: flex;
-  align-items: center;
-}
-
 .payload-type {
   display: flex;
   align-items: center;
   padding: 4px;
-  background: #F0F1F5;
+  background: #f0f1f5;
   border-radius: 2px;
 
   .payload-type-item {
@@ -506,7 +496,7 @@ defineExpose({ setInit });
     align-items: center;
     padding: 1px 10px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
     cursor: pointer;
 
     .apigateway-icon {
@@ -515,7 +505,7 @@ defineExpose({ setInit });
     }
 
     &.active {
-      color: #3A84FF;
+      color: #3a84ff;
       background-color: #fff;
       border-radius: 2px;
     }

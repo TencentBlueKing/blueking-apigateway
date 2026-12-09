@@ -30,7 +30,7 @@
         <BkInput
           ref="tokenInputRef"
           v-model="token"
-          class="encoded-input-comp"
+          class="encoded-input-wrapper"
           type="textarea"
           :placeholder="t('请输入')"
           clearable
@@ -161,7 +161,7 @@ const highlightJson = (value: unknown) => {
       flex-grow: 1;
       margin-bottom: 16px;
 
-      .encoded-input-comp {
+      .encoded-input-wrapper {
         position: relative;
         height: 100%;
 

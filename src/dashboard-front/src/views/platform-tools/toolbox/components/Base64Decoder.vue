@@ -30,13 +30,13 @@
         <BkInput
           ref="base64InputRef"
           v-model="base64Content"
-          class="relative h-100% encoded-input-comp"
+          class="relative h-100% encoded-input-wrapper"
           type="textarea"
           clearable
           :resize="false"
         />
       </div>
-      <div class="flex justify-between section-footer">
+      <div class="flex justify-between">
         <BkButton
           theme="primary"
           class="w-160px"
@@ -65,7 +65,7 @@
           <span class="header-title">{{ t('转化结果') }}</span>
           <span class="header-subtitle">{{ t('（以下是转化的结果）') }}</span>
         </div>
-        <div class="header-operate">
+        <div>
           <BkButton
             theme="primary"
             text
@@ -199,5 +199,5 @@ const highlightString = (value: string) => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/toolbox-base64';
+@use '../styles/decoder-shared';
 </style>

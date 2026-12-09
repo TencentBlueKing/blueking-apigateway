@@ -18,10 +18,9 @@
 
 <template>
   <div class="observability-time-interval">
-    <div class="refresh-time">
+    <div>
       <BkSelect
         v-model="interval"
-        class="refresh-time-select"
         :input-search="false"
         :clearable="false"
         :filterable="false"
@@ -67,10 +66,9 @@
         />
       </BkSelect>
     </div>
-    <div class="ml-8px refresh-time">
+    <div class="ml-8px">
       <BkSelect
         v-model="searchParams.step"
-        class="refresh-time-select"
         :input-search="false"
         :clearable="false"
         :filterable="false"

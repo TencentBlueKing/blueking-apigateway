@@ -31,7 +31,7 @@
         <span class="instance-summary">{{ getInstanceSummary(instance) }}</span>
         <BkTag
           size="small"
-          class="instance-status"
+          class="shrink-0"
           :theme="AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].theme"
         >
           {{ t(AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].text) }}
@@ -134,7 +134,7 @@
               :key="algorithm"
               :label="algorithm"
             >
-              {{ t(text) }}<span class="radio-desc">（{{ t(AI_BACKEND_BALANCER_DESC[algorithm]) }}）</span>
+              {{ t(text) }}<span class="color-#979ba5">（{{ t(AI_BACKEND_BALANCER_DESC[algorithm]) }}）</span>
             </BkRadio>
           </BkRadioGroup>
           <BkAlert
@@ -450,10 +450,6 @@ defineExpose({
       white-space: nowrap;
     }
 
-    .instance-status {
-      flex-shrink: 0;
-    }
-
     .instance-remove {
       display: flex;
       align-items: center;
@@ -518,11 +514,7 @@ defineExpose({
     }
   }
 
-  .radio-desc {
-    color: #979ba5;
-  }
-
-  // bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
+  /* bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中 */
   .chash-alert :deep(.bk-alert-close) {
     display: flex;
     align-items: center;

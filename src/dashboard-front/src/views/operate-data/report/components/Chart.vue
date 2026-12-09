@@ -25,7 +25,7 @@
     <div v-show="!isEmpty">
       <div
         :id="instanceId"
-        class="line-chart"
+        class="h-360px"
       />
 
       <!-- <div
@@ -44,7 +44,7 @@
 
     <div
       v-show="isEmpty"
-      class="ap-nodata basic-height"
+      class="chart-empty basic-height"
     >
       <AgTableEmpty
         :empty-type="tableEmptyConf.emptyType"
@@ -341,7 +341,7 @@ defineExpose({ syncParams });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .chart-wrapper {
   position: relative;
@@ -352,10 +352,6 @@ defineExpose({ syncParams });
     font-size: 14px;
     line-height: 22px;
     color: #313238;
-  }
-
-  .line-chart {
-    height: 360px;
   }
 
   .chart-legend {
@@ -409,7 +405,7 @@ defineExpose({ syncParams });
   .custom-scroll-bar {
     &::-webkit-scrollbar {
       width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
+      background-color: color.scale(#c4c6cc, $lightness: 80%);
     }
 
     &::-webkit-scrollbar-thumb {
@@ -435,7 +431,7 @@ defineExpose({ syncParams });
   }
 }
 
-.ap-nodata {
+.chart-empty {
   position: absolute;
   top: 50%;
   left: 50%;

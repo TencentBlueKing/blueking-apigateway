@@ -118,7 +118,7 @@
             >
               <div class="plugin-switch-row">
                 <PluginIcon :code="item.code" />
-                <div class="plugin-switch-info">
+                <div class="flex-1 min-w-0">
                   <div class="plugin-switch-name">
                     {{ item.name }}
                   </div>
@@ -136,7 +136,7 @@
         <PluginFormRenderer
           :key="editorKey"
           ref="editorRef"
-          class="plugin-config-form"
+          class="mt-24px"
           :definition="pluginDefinition"
           :code="choosePlugin"
           :type="type"
@@ -465,7 +465,7 @@ defineExpose({ clearValidate });
     flex-shrink: 0;
   }
 
-  // 底部示例栏的拖拽辅助线在首次拖拽前也需要定位在容器内。
+  /* 底部示例栏的拖拽辅助线在首次拖拽前也需要定位在容器内。 */
 
   :deep(.bk-resize-proxy.bottom) {
     bottom: 0;
@@ -564,11 +564,6 @@ defineExpose({ clearValidate });
   }
 }
 
-.plugin-switch-info {
-  flex: 1;
-  min-width: 0;
-}
-
 .plugin-switch-row {
   display: flex;
   gap: 16px;
@@ -594,10 +589,6 @@ defineExpose({ clearValidate });
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.plugin-config-form {
-  margin-top: 24px;
 }
 
 .plugin-form-actions {

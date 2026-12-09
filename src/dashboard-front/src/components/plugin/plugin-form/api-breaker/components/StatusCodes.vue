@@ -31,8 +31,8 @@
         class="form-item w-630px"
         property="key"
       >
-        <div class="multi-line-wrapper">
-          <section class="multi-line-item has-suffix">
+        <div class="flex flex-col gap-12px">
+          <section class="flex gap-6px items-center has-suffix">
             <BkInput
               v-model="internalValue[index]"
               type="number"
@@ -155,18 +155,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.multi-line-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .multi-line-item {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-}
-
 .has-suffix {
   position: relative;
 

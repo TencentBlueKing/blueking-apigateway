@@ -14,7 +14,7 @@
         :title="t(definition.notice)"
         closable
       />
-      <div class="plugin-form-panel">
+      <div class="p-16px overflow-x-auto bg-#f5f7fa rounded-2px">
         <Component
           :is="editor.component"
           v-if="editor?.kind === 'custom'"
@@ -27,7 +27,6 @@
           v-else-if="editor?.kind === 'whitelist'"
           :key="formVersion"
           ref="formRef"
-          class="white-list"
           :type="type"
           :yaml-str="whitelistYaml"
         />
@@ -122,12 +121,3 @@ defineExpose({
   isReady,
 });
 </script>
-
-<style lang="scss" scoped>
-.plugin-form-panel {
-  padding: 16px;
-  overflow-x: auto;
-  background-color: #f5f7fa;
-  border-radius: 2px;
-}
-</style>

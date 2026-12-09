@@ -18,13 +18,12 @@
 
 <template>
   <div
-    class="ag-mcp-trace-chain"
     v-bind="$attrs"
   >
     <!-- 基本信息 -->
     <TraceChainInfo
       :trace-chain-detail="traceChainDetail"
-      class="ag-trace-chain-info"
+      class="py-12px px-24px"
     />
     <!-- trace链路瀑布图 -->
     <TraceChainChart
@@ -34,7 +33,7 @@
     <!-- trace日志表格 -->
     <TraceChainLogTable
       :trace-chain-detail="traceChainDetail"
-      class="ag-trace-chain-table"
+      class="m-24px"
     />
   </div>
 </template>
@@ -52,17 +51,9 @@ const { traceChainDetail = {} as ITraceDetail } = defineProps<IProps>();
 </script>
 
 <style lang="scss" scoped>
-.ag-trace-chain-info {
-  padding: 12px 24px;
-}
-
 .ag-trace-chain-chart {
   box-sizing: border-box;
   margin: 24px;
   background-color: #fff;
-}
-
-.ag-trace-chain-table {
-  margin: 24px;
 }
 </style>

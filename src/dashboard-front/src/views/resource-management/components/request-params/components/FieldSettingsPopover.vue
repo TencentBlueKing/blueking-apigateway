@@ -602,11 +602,11 @@ watch(
   min-width: 28px;
   height: 28px;
   padding: 0;
-  color: #63656E;
+  color: #63656e;
 
   &:hover {
-    color: #3A84FF;
-    background: #E1ECFF;
+    color: #3a84ff;
+    background: #e1ecff;
   }
 }
 
@@ -614,7 +614,7 @@ watch(
   height: min(600px, calc(100vh - 120px));
   overflow: hidden;
   color: #313238;
-  background: #FAFBFD;
+  background: #fafbfd;
 
   :deep(.bk-input),
   :deep(.bk-select),
@@ -635,8 +635,8 @@ watch(
   &__header {
     height: 58px;
     padding: 10px 16px;
-    background: #FFF;
-    border-bottom: 1px solid #DCDEE5;
+    background: #fff;
+    border-bottom: 1px solid #dcdee5;
   }
 
   &__title {
@@ -650,7 +650,7 @@ watch(
     text-overflow: ellipsis;
     font-family: menlo, monaco, consolas, monospace;
     font-size: 11px;
-    color: #979BA5;
+    color: #979ba5;
     white-space: nowrap;
   }
 
@@ -663,8 +663,8 @@ watch(
   &__section {
     padding: 16px;
     margin-bottom: 12px;
-    background: #FFF;
-    border: 1px solid #EAEBF0;
+    background: #fff;
+    border: 1px solid #eaebf0;
     border-radius: 4px;
   }
 
@@ -673,7 +673,7 @@ watch(
     margin-bottom: 14px;
     font-size: 13px;
     font-weight: 600;
-    border-bottom: 1px solid #EAEBF0;
+    border-bottom: 1px solid #eaebf0;
   }
 
   &__form-row {
@@ -694,7 +694,7 @@ watch(
     display: block;
     margin-bottom: 6px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
   }
 
   &__switch-grid {
@@ -710,14 +710,14 @@ watch(
     justify-content: space-between;
     min-height: 28px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
   }
 
   &__error {
     margin-top: 5px;
     font-size: 12px;
     line-height: 18px;
-    color: #EA3636;
+    color: #ea3636;
   }
 }
 </style>

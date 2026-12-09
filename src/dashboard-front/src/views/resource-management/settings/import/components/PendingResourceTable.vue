@@ -299,7 +299,7 @@ const renderIsPublicColLabel = () => {
             ),
             content: () => (
               <div class="bk-pop-confirm-content">
-                <div class="multi-edit-popconfirm-wrap public-config" style="margin-bottom: -12px;">
+                <div class="multi-edit-popconfirm-wrap" style="margin-bottom: -12px;">
                   <bk-form model={tempPublicConfig.value} labelWidth="100" labelPosition="right">
                     <bk-form-item
                       label={t('是否公开')}
@@ -324,7 +324,7 @@ const renderIsPublicColLabel = () => {
                           <bk-checkbox
                             v-model={tempPublicConfig.value.allow_apply_permission}
                           >
-                            <span class="bottom-line">
+                            <span>
                               {t('允许申请权限')}
                             </span>
                           </bk-checkbox>
@@ -371,7 +371,7 @@ const renderDocColLabel = () => {
             ),
             content: () => (
               <div class="bk-pop-confirm-content">
-                <div class="multi-edit-popconfirm-wrap public-config" style="margin-bottom: -12px;">
+                <div class="multi-edit-popconfirm-wrap" style="margin-bottom: -12px;">
                   <bk-form model={localDocConfig.value} labelWidth="100" labelPosition="right">
                     <bk-form-item
                       label={t('生成文档')}

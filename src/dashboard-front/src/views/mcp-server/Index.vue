@@ -84,7 +84,7 @@
               <AgIcon
                 :name="tab.name"
                 size="16"
-                class="doc-qw icon-ag-qw"
+                class="doc-wecom icon-ag-qw"
               />
             </div>
           </div>
@@ -723,10 +723,6 @@ onUnmounted(() => {
 .page-wrapper {
   box-sizing: border-box;
   padding: 24px;
-
-  .mcp-server-tab-item.preview-tab-item {
-    padding: 0;
-  }
 
   :deep(.ag-dot) {
     display: inline-block;

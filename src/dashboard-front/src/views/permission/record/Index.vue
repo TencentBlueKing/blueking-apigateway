@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-record-container page-wrapper-padding">
+  <div class="permission-record-container p-24px">
     <div class="header">
       <BkForm
         class="flex"
@@ -50,7 +50,7 @@
         </BkFormItem>
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker m-b-15px"
+          class="m-b-15px"
         >
           <BkDatePicker
             :key="dateKey"
@@ -70,7 +70,7 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="record-content">
+    <div>
       <AgTable
         ref="permissionTableRef"
         v-model:table-data="tableData"
@@ -585,12 +585,6 @@ const handleClearFilter = () => {
 
 <style lang="scss" scoped>
 .permission-record-container {
-  .record-expand-alert {
-    padding: 20px;
-    line-height: 60px;
-    background-color: #fafafa;
-  }
-
   .header {
     .bk-form-item {
       margin-bottom: 16px;

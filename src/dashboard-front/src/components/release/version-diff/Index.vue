@@ -142,7 +142,6 @@
                   </span>
                   <AgIcon
                     name="down-shape"
-                    class="trigger-label-icon"
                   />
                 </template>
                 <BkOption
@@ -192,7 +191,6 @@
                   {{ localTargetTriggerLabel }}
                   <AgIcon
                     name="down-shape"
-                    class="trigger-label-icon"
                   />
                 </span>
               </template>
@@ -238,7 +236,7 @@
           color="#ffffff"
           :opacity="1"
           :z-index="1000"
-          class="diff-loading"
+          class="min-h-300px py-6px px-0"
         >
           <!-- 新增 -->
           <div
@@ -866,7 +864,7 @@ onUnmounted(() => {
     width: 1px;
     height: 100%;
     margin-left: -1px;
-    content: "";
+    content: '';
     background: #dbdee4;
   }
 }
@@ -875,11 +873,6 @@ onUnmounted(() => {
   min-height: 300px;
   max-height: calc(100vh - 362px);
   overflow: hidden auto;
-
-  .diff-loading {
-    min-height: 300px;
-    padding: 6px 0;
-  }
 }
 
 .diff-item {
@@ -895,7 +888,7 @@ onUnmounted(() => {
       height: 36px;
       padding-left: 10px;
 
-      // border: 1px solid #f0f1f5;
+      /* border: 1px solid #f0f1f5; */
       font-size: 12px;
       font-weight: bold;
       line-height: 36px;
@@ -927,20 +920,26 @@ onUnmounted(() => {
         }
       }
 
-      // .bk-icon {
-      //   display: inline-block;
-      //   transform-origin: center;
-      //   transition: all ease 0.3s;
+      /* .bk-icon { */
 
-      //   &.active {
-      //     transform: rotate(90deg);
-      //   }
-      // }
+      /*   display: inline-block; */
+
+      /*   transform-origin: center; */
+
+      /*   transition: all ease 0.3s; */
+
+      /*   &.active { */
+
+      /*     transform: rotate(90deg); */
+
+      /*   } */
+
+      /* } */
 
       &.danger {
         background: #fef2f2;
 
-        // border-color: #fe9c9c;
+        /* border-color: #fe9c9c; */
 
         .resource-title {
           color: #ea3636;
@@ -954,7 +953,7 @@ onUnmounted(() => {
       &.success {
         background: #f0fcf4;
 
-        // border-color: #94f5a4;
+        /* border-color: #94f5a4; */
 
         .resource-title {
           color: #2dcb56;
@@ -964,7 +963,7 @@ onUnmounted(() => {
       &.warning {
         background: #fff9ef;
 
-        // border-color: #ffd694;
+        /* border-color: #ffd694; */
 
         .resource-title {
           color: #ff9c01;
@@ -984,15 +983,6 @@ onUnmounted(() => {
       left: 0;
       transform: translateY(-50%);
     }
-  }
-
-  .delete-icon {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    z-index: 10;
-    width: 68px;
-    height: 68px;
   }
 }
 
@@ -1053,11 +1043,15 @@ onUnmounted(() => {
         white-space: nowrap;
       }
 
-      // .trigger-label-icon {
-      //   position: absolute;
-      //   top: 15px;
-      //   right: 0;
-      // }
+      /* .trigger-label-icon { */
+
+      /*   position: absolute; */
+
+      /*   top: 15px; */
+
+      /*   right: 0; */
+
+      /* } */
     }
 
     .marked {
@@ -1095,7 +1089,7 @@ onUnmounted(() => {
   .target-header {
     background-color: #f0f1f5;
 
-    // border-left: 1px solid #dcdee5;
+    /* border-left: 1px solid #dcdee5; */
     border-bottom: 1px solid #dcdee5;
 
     .marked {
@@ -1103,12 +1097,9 @@ onUnmounted(() => {
     }
   }
 }
-</style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 跨子组件共享版本差异选择器与提示样式 -->
-<style lang="scss">
 .version {
-  .bk-select {
+  :deep(.bk-select) {
     position: absolute;
     left: 50%;
     font-size: 13px;
@@ -1146,7 +1137,9 @@ onUnmounted(() => {
   }
 }
 
-.diff-tips {
-  color: #63656E;
+.ag-version-diff-box {
+  :deep(.diff-tips) {
+    color: #63656e;
+  }
 }
 </style>

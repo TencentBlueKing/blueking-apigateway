@@ -52,7 +52,6 @@
 
     <div
       v-else-if="readonly"
-      class="request-params__readonly"
     >
       <!-- Header、Query、Path 仅在存在参数时分栏展示。 -->
       <template
@@ -531,9 +530,9 @@ defineExpose({
     justify-content: center;
     min-height: 96px;
     font-size: 12px;
-    color: #979BA5;
-    background: #FAFBFD;
-    border: 1px dashed #DCDEE5;
+    color: #979ba5;
+    background: #fafbfd;
+    border: 1px dashed #dcdee5;
     border-radius: 3px;
   }
 }
@@ -572,8 +571,8 @@ defineExpose({
     height: 20px;
     padding: 0 6px;
     font-size: 11px;
-    color: #63656E;
-    background: #F0F1F5;
+    color: #63656e;
+    background: #f0f1f5;
     border-radius: 10px;
   }
 }
@@ -585,8 +584,8 @@ defineExpose({
     justify-content: space-between;
     height: 42px;
     padding: 0 12px;
-    background: #F5F7FA;
-    border: 1px solid #DCDEE5;
+    background: #f5f7fa;
+    border: 1px solid #dcdee5;
     border-bottom: 0;
     border-radius: 3px 3px 0 0;
   }
@@ -596,7 +595,7 @@ defineExpose({
     gap: 8px;
     align-items: center;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
   }
 
   &__media-type-value {
@@ -614,14 +613,14 @@ defineExpose({
   align-items: center;
   justify-content: center;
   min-height: 180px;
-  background: #FAFBFD;
-  border: 1px dashed #DCDEE5;
+  background: #fafbfd;
+  border: 1px dashed #dcdee5;
   border-radius: 3px;
 
   &__description {
     margin-bottom: 12px;
     font-size: 12px;
-    color: #979BA5;
+    color: #979ba5;
   }
 }
 </style>

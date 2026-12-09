@@ -17,11 +17,11 @@
  */
 
 <template>
-  <div class="page-wrapper-padding gateway-skill-page">
-    <div class="flex justify-between items-center header">
+  <div class="p-24px">
+    <div class="flex justify-between items-center mb-16px">
       <BkButton
         v-if="canManageSkill"
-        class="new-btn"
+        class="min-w-88px"
         theme="primary"
         @click="handleUpload"
       >
@@ -29,7 +29,7 @@
       </BkButton>
       <BkSearchSelect
         v-model="searchValues"
-        class="search-input"
+        class="w-420px bg-#fff"
         clearable
         unique-select
         value-behavior="need-key"
@@ -37,7 +37,7 @@
         :placeholder="t('搜索 Skill 名称、描述、标签')"
       />
     </div>
-    <div class="gateway-skill-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -49,7 +49,7 @@
         :max-limit-config="{ allocatedHeight: 260, mode: 'tdesign' }"
       >
         <template #empty>
-          <div class="gateway-skill-empty">
+          <div class="pb-8px">
             <AgTableEmpty
               :empty-type="hasSearch ? 'search-empty' : 'empty'"
               :title="hasSearch ? t('没有找到匹配的 Skill') : t('暂无 Skill')"
@@ -498,24 +498,3 @@ onMounted(() => {
   getTagOptions();
 });
 </script>
-
-<style lang="scss" scoped>
-.gateway-skill-page {
-  .header {
-    margin-bottom: 16px;
-
-    .new-btn {
-      min-width: 88px;
-    }
-
-    .search-input {
-      width: 420px;
-      background-color: #fff;
-    }
-  }
-}
-
-.gateway-skill-empty {
-  padding-bottom: 8px;
-}
-</style>

@@ -17,12 +17,12 @@
  */
 
 <template>
-  <div class="component-doc">
+  <div class="flex">
     <div
       ref="componentContentRef"
       class="component-content"
     >
-      <div class="component-mate mb-12px">
+      <div class="component-meta mb-12px">
         <div class="min-w-0 truncate">
           <strong
             v-bk-tooltips.top="curComponent.name"
@@ -52,7 +52,7 @@
 
       <BkTab
         v-model:active="active"
-        class="bk-special-tab"
+        class="doc-section-tabs"
       >
         <BkTabPanel
           name="doc"
@@ -60,46 +60,46 @@
         >
           <div class="ag-kv-box mb-30px">
             <div class="kv-row">
-              <div class="kv-key">
+              <div>
                 {{ t('更新时间') }}：
               </div>
-              <div class="kv-value">
+              <div>
                 {{ curDocUpdated || '--' }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="kv-key">
+              <div>
                 {{ t('应用认证') }}：
                 <i
                   v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
-                  class="ml-5px bk-icon icon-question-circle"
+                  class="ml-5px cursor-pointer bk-icon"
                 />
               </div>
-              <div class="kv-value">
+              <div>
                 {{ curComponent.verified_app_required ? t('是') : t('否') }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="kv-key">
+              <div>
                 {{ t('用户认证') }}：
                 <i
                   v-bk-tooltips="t('应用访问该组件API时，是否需要提供用户认证信息')"
-                  class="ml-5px bk-icon icon-question-circle"
+                  class="ml-5px cursor-pointer bk-icon"
                 />
               </div>
-              <div class="kv-value">
+              <div>
                 {{ curComponent.verified_user_required ? t('是') : t('否') }}
               </div>
             </div>
             <div class="kv-row">
-              <div class="kv-key">
+              <div>
                 {{ t('是否需申请权限') }}：
                 <i
                   v-bk-tooltips="t('应用访问该网关API前，是否需要在开发者中心申请该网关API权限')"
-                  class="ml-5px bk-icon icon-question-circle"
+                  class="ml-5px cursor-pointer bk-icon"
                 />
               </div>
-              <div class="kv-value">
+              <div>
                 {{ curComponent.allow_apply_permission ? t('是') : t('否') }}
               </div>
             </div>
@@ -110,7 +110,7 @@
             <div class="url-hero">
               <span
                 class="method-badge"
-                :class="curMethod"
+                :class="curMethod.toLowerCase()"
               >
                 {{ curMethod || '--' }}
               </span>
@@ -123,7 +123,7 @@
               <AgCopyButton
                 v-if="curComponent.resource_url"
                 v-bk-tooltips="t('复制')"
-                class="url-copy"
+                class="shrink-0 mt-3px"
                 :source="curComponent.resource_url"
               />
             </div>
@@ -331,130 +331,7 @@ defineExpose({ init });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
-
-.simple-side-nav {
-  width: 260px;
-  height: 100%;
-  min-height: 500px;
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 10%);
-
-  .metedata {
-    position: relative;
-    padding: 11px 16px;
-    border-bottom: 1px solid #dcdee5;
-
-    .name {
-      font-size: 16px;
-      color: #313238;
-      text-align: left;
-    }
-
-    .desc {
-      font-size: 12px;
-      color: #c4c6cc;
-    }
-
-    .more {
-      position: absolute;
-      top: 15px;
-      right: 10px;
-      font-size: 24px;
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
-
-  .component-list-box {
-    .span {
-      display: block;
-      height: 42px;
-      padding: 0 21px;
-      margin: 7px 0;
-      font-size: 14px;
-      line-height: 42px;
-      color: #63656e;
-      text-align: left;
-
-      &.active {
-        color: #3a84ff;
-        background: #e1ecff;
-      }
-    }
-
-    .list-data {
-      position: relative;
-      height: 40px;
-      padding: 0 16px;
-      font-size: 14px;
-      line-height: 40px;
-      color: #63656e;
-      border-top: 1px solid #f0f1f5;
-    }
-
-    .search {
-      margin: 0 16px 15px;
-    }
-
-    .component-list {
-      // max-height: 1000px;
-      // overflow: auto;
-
-      &::-webkit-scrollbar {
-        width: 4px;
-        background-color: color.scale(#C4C6CC, $lightness: 80%);
-      }
-
-      &::-webkit-scrollbar-thumb {
-        height: 5px;
-        background-color: #c4c6cc;
-        border-radius: 2px;
-      }
-
-      > li {
-        height: 42px;
-        padding: 0 16px;
-        margin-bottom: 15px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        cursor: pointer;
-
-        &:hover,
-        &.active {
-          background-color: #e1ecff;
-
-          .name {
-            color: #3a84ff;
-          }
-        }
-      }
-
-      .name {
-        margin: 2px 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 14px;
-        line-height: 18px;
-        color: #63656e;
-        text-align: left;
-        white-space: nowrap;
-      }
-
-      .label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-size: 12px;
-        line-height: 18px;
-        color: #979ba5;
-        text-align: left;
-        white-space: nowrap;
-      }
-    }
-  }
-}
+@use 'sass:color';
 
 .component-content {
   position: relative;
@@ -463,7 +340,7 @@ defineExpose({ init });
   max-height: calc(100vh - 150px);
   padding: 20px 25px;
 
-  // 滚动条
+  /* 滚动条 */
   overflow-y: auto;
   background: #fff;
   border-radius: 2px;
@@ -471,7 +348,7 @@ defineExpose({ init });
 
   &::-webkit-scrollbar {
     width: 4px;
-    background-color: color.scale(#C4C6CC, $lightness: 80%);
+    background-color: color.scale(#c4c6cc, $lightness: 80%);
   }
 
   &::-webkit-scrollbar-thumb {
@@ -480,7 +357,7 @@ defineExpose({ init });
     border-radius: 2px;
   }
 
-  .component-mate {
+  .component-meta {
     display: flex;
     gap: 6px;
     align-items: center;
@@ -499,329 +376,16 @@ defineExpose({ init });
   }
 }
 
-.support-btn {
-  position: absolute;
-  top: 60px;
-  right: 26px;
-  font-size: 12px;
-  color: #3a84ff;
-}
-
-.ag-badge {
-  position: absolute;
-  top: 11px;
-  right: 16px;
-  display: inline-block;
-  min-width: 30px;
-  height: 18px;
-  padding: 0 5px;
-  font-size: 12px;
-  line-height: 18px;
-  color: #979ba5;
-  text-align: center;
-  background: #f0f1f5;
-  border-radius: 2px;
-}
-
-.component-doc {
-  display: flex;
-}
-
-.component-nav-box {
-  flex: 1;
-  height: auto;
-  margin-left: 15px;
-
-  .component-nav {
-    position: fixed;
-    width: 160px;
-    padding-left: 15px;
-    font-size: 12px;
-    line-height: 28px;
-    color: #979ba5;
-    text-align: left;
-    border-left: 1px solid #dcdee5;
-  }
-}
-
-.nav-panel {
-  position: absolute;
-  top: 0;
-  left: 262px;
-  z-index: 100;
-  width: 870px;
-  min-height: 400px;
-  max-height: 640px;
-  overflow: auto;
-  background: #fff;
-  border: 1px solid #dcdee5;
-  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 10%);
-
-  .category-icon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .version-name {
-    height: 32px;
-    padding: 0 10px;
-    line-height: 32px;
-
-    &:hover {
-      min-width: 140px;
-      background: #f0f1f5;
-      border-radius: 2px;
-    }
-
-    > strong {
-      font-size: 16px;
-      font-weight: normal;
-      color: #313238;
-    }
-  }
-
-  .searcher {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    width: 400px;
-  }
-
-  .ag-card {
-    padding: 18px 30px 10px;
-    margin-top: 0 !important;
-    box-shadow: none;
-
-    .systems {
-      > li {
-        margin-bottom: 10px;
-      }
-    }
-  }
-}
-
-.my-menu {
-  max-height: calc(100vh - 400px);
-  overflow: auto;
-
-  :deep(.icon-angle-right) {
-    display: none;
-  }
-
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#C4C6CC, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
-
-  .custom-icon {
-    display: inline-block;
-    margin: -3px 6px 0 0;
-    font-size: 13px;
-    vertical-align: middle;
-  }
-
-  :deep(.bk-collapse-content) {
-    padding: 5px 24px;
-  }
-
-  .list {
-    padding: 0;
-    margin: 0;
-    list-style: none;
-
-    > li {
-      position: relative;
-      height: 36px;
-      padding-left: 60px;
-      font-size: 14px;
-      line-height: 36px;
-      color: #63656e;
-    }
-  }
-}
-
-.column-key {
-  font-size: 14px;
-  line-height: 22px;
-  color: #63656e;
-}
-
-.column-value {
-  display: inline-block;
-  max-width: 90%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 14px;
-  line-height: 22px;
-  color: #313238;
-  white-space: nowrap;
-}
-
-.wrapper {
-  padding: 10px 5px;
-  margin-top: 10px;
-  background: #fafbfd;
-}
-
-.ag-doc-icon {
-  margin-right: 5px;
-  font-size: 16px;
-  color: #979ba5;
-  cursor: pointer;
-
-  &:hover {
-    color: #3a84ff;
-  }
-}
-
-.select-custom {
-  margin-bottom: 10px !important;
-  border: none !important;
-  border-bottom: 1px solid #f0f1f5 !important;
-
-  &.bk-select.is-focus {
-    box-shadow: none;
-  }
-
-  :deep(.bk-input) {
-    border: none !important;
-  }
-
-  :deep(.bk-input--text) {
-    padding-left: 0;
-    font-size: 14px;
-    font-weight: bold;
-    color: #63656e;
-  }
-}
-
-.intro-doc {
-  display: flex;
-}
-
-:deep(.ag-apigw-select) {
-  &.bk-select {
-    border: none;
-
-    &.is-focus {
-      box-shadow: none;
-    }
-
-    &.is-default-trigger.is-unselected::before {
-      line-height: 56px;
-    }
-  }
-
-  .bk-input {
-    border: none;
-  }
-
-  .bk-input--text {
-    height: 56px;
-    padding: 0 36px 0 20px;
-    font-size: 16px;
-    line-height: 56px;
-    color: #313238;
-  }
-
-  .angle-up {
-    top: 10px;
-    right: 10px;
-    font-size: 26px;
-    color: #979ba5;
-  }
-}
-
-.ag-container {
-  display: flex;
-  align-items: stretch;
-  width: 1200px;
-  margin: 16px auto 20px;
-
-  > .left {
-    position: relative;
-    width: 260px;
-    margin-right: 16px;
-  }
-
-  > .right {
-    flex: 1;
-    height: auto;
-
-    > div {
-      height: 100%;
-    }
-
-    .intro-doc,
-    .component-doc {
-      height: 100%;
-    }
-
-    .version-name {
-      padding: 10px 0 15px;
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 21px;
-      color: #313238;
-      text-align: left;
-
-      svg {
-        width: 20px;
-        height: 20px;
-        margin-right: 3px;
-        vertical-align: middle;
-      }
-
-      span {
-        vertical-align: middle;
-      }
-    }
-  }
-
-  .ag-kv-box {
-    .kv-row {
-      display: flex;
-      font-size: 14px;
-      line-height: 30px;
-
-      .kv-key {
-        width: 175px;
-        color: #979ba5;
-        text-align: left;
-      }
-
-      .kv-value {
-        color: #313238;
-      }
-    }
-  }
-}
-
 h3 {
   margin: 16px 0;
   font-weight: bold;
   color: #333;
 }
 
-.bk-special-tab.bk-tab {
+.doc-section-tabs.bk-tab {
   :deep(.bk-tab-content) {
     padding-top: 20px;
   }
-}
-
-.f16 {
-  font-size: 16px !important;
-}
-
-.ag-tip {
-  display: flex;
-  align-items: center;
 }
 
 .component-content {
@@ -865,44 +429,37 @@ h3 {
   background: #e1ecff;
   border-radius: 2px;
 
-  /* stylelint-disable selector-class-pattern -- 类名直接映射 HTTP 方法大写字符串 */
-  &.GET {
+  &.get {
     color: #14a568;
     background: #e4f5e9;
   }
 
-  &.POST {
+  &.post {
     color: #3a84ff;
     background: #e1ecff;
   }
 
-  &.PUT,
-  &.PATCH {
+  &.put,
+  &.patch {
     color: #e38b02;
     background: #fff3e0;
   }
 
-  &.DELETE {
+  &.delete {
     color: #ea3636;
     background: #feebea;
   }
-  /* stylelint-enable selector-class-pattern */
 }
 
 .url-text {
   flex: 1;
   min-width: 0;
-  font-family: "Lucida Console", "Courier New", Monaco, monospace;
+  font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
   font-size: 13px;
   line-height: 22px;
   color: #313238;
   word-break: break-all;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-.url-copy {
-  flex-shrink: 0;
-  margin-top: 3px;
 }
 </style>
