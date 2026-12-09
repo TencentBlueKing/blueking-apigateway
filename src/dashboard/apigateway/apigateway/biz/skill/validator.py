@@ -47,6 +47,8 @@ class MissingResource:
     stage: str
     resource: str
     reason: str
+    # 只缺请求参数或响应定义，可以在声明 orchestration.resources 里补写，见 SkillResourceUnavailableError
+    supplementable: bool = False
 
 
 @dataclass
@@ -75,7 +77,7 @@ def load_resources(
             resources[step.key] = provider.get_resource(*step.key, orchestration.get_supplement(step.uses))
         except SkillResourceUnavailableError as err:
             resources[step.key] = None
-            missing.append(MissingResource(*step.key, reason=str(err)))
+            missing.append(MissingResource(*step.key, reason=str(err), supplementable=err.supplementable))
     return resources, missing
 
 
@@ -287,10 +289,11 @@ _TEXT_LOCATIONS = frozenset(["path", "query", "header"])
 
 
 def _param_accepts(param: ResourceParam, source: SchemaType) -> bool:
-    """参数能否接收来源类型的取值：类型相同，或可以无损转换。
+    """参数能否接收来源类型的取值：类型相同，或按下面的规则放宽。
     来源联合类型的每个成员都要被参数的某个成员接受，null 只能传给可空参数；
     integer 可以传给 number；integer、number 可以传给 path、query、header 位置的 string，
     这些位置最终都写成文本，而 body 按 JSON 发送，123 和 "123" 是不同的值。
+    这条放宽是为 ID 类字段（整数 ID 传给 string 类型的参数）；小数写成什么文本由调用方决定，不保证与参数期望的写法一致。
     数组的元素类型、object、boolean 仍要求相同。输出类型的比较不用它，仍用 ==。
 
     例如：

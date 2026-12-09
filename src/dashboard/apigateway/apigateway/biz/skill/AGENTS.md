@@ -121,12 +121,15 @@ accurate and update them together with the code.
   OpenAPI `parameters`/`requestBody`/`responses`) may only fill what the
   gateway does not define; `resource_loader.merge_supplement` merges it into the
   raw schema before conversion, so every later rule applies unchanged. Parts
-  the gateway already defines are ignored with a warning; `none_schema` is only
+  the gateway already defines are ignored with a warning; a request body with
+  no content or a JSON object body without properties, like a response without
+  fields, is not a definition. `none_schema` is only
   a flag (often "no schema written") and does not block supplemented parameters
   or a request body. Applied parts add a
   warning, and a supplemented response is labelled in the step snippet. A
   supplement cannot make an unreleased, non-standard or disabled resource
-  available. Built-in declarations and gateway Skills both may use it; the
+  available; `SkillResourceUnavailableError.supplementable` marks the reasons it
+  can fix, and only those upload errors suggest it. Built-in declarations and gateway Skills both may use it; the
   edition gateway-name mapping rewrites `uses`, `tags` and `resources` keys.
   Never put credentials into supplemented parameters; the validator does not
   guess credentials from parameter names.

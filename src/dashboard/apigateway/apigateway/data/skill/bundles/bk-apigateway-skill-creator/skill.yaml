@@ -9,4 +9,4 @@ version: 1.0.0
 changelog:
   date: 2026-12-09 12:00:00
   content: |-
-    资源定义缺请求参数或响应、又改不了网关时，可在声明 orchestration.resources 里按 OpenAPI 写法补写，只补网关没定义的部分；请求体是 JSON 数组等非对象时用 $body 绑定；第一个 2xx 响应是文件的接口可以编排，后续步骤不能引用它的字段；path、query、header 参数可以接收 integer、number 类型的输入。
+    首个版本：回看调用记录推出网关、环境和调用顺序，三种资源定义来源（bk-cli、蓝鲸网关-Context MCP、资源版本导出文件），未接入 Context MCP 时给出接入配置，拟定方案后确认一次，声明写法、按资源定义自查、用 bk-cli 或 Context MCP 调用轻校验接口、只打包 declaration.yaml 上传。资源定义缺请求参数或响应、又改不了网关时，可在声明 orchestration.resources 里按 OpenAPI 写法补写，只补网关没定义的部分；请求体是 JSON 数组等非对象时用 $body 绑定；第一个 2xx 响应是文件的接口可以编排，后续步骤不能引用它的字段；path、query、header 参数可以接收 integer、number 类型的输入。

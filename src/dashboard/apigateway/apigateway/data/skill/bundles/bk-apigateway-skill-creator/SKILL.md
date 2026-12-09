@@ -167,8 +167,8 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
                   data: {type: object, properties: {state: {type: string, description: 任务状态}}}
 ```
 
-- 只补网关没定义的部分：网关已有的同名参数、请求体、响应以网关为准，补写的这部分被忽略，上传时有 warning。网关以后补上 schema，声明不用改。
-- `parameters` 每项要有 `name`、`in`（`path`、`query`、`header`）和 `schema`；请求体字段写在 `requestBody`。没有请求参数写 `parameters: []`。
+- 只补网关没定义的部分：网关已有的同名参数、请求体、响应以网关为准，补写的这部分被忽略，上传时有 warning。网关的 JSON 请求体没有任何属性（如只有 `type: object`）、响应没有字段时算没定义，补写的会生效。网关以后补上 schema，声明不用改。
+- `parameters` 每项要有 `name`、`in`（`path`、`query`、`header`）和 `schema`，同一个参数只写一次；请求体字段写在 `requestBody`。没有请求参数写 `parameters: []`。
 - 不要补写认证凭据（如 `bk_token`、`bk_app_secret`、`access_token`）。
 - 依据只能是接口文档或实际调用的返回，不要猜字段；补写会冻结在发布的版本里，写错只能发新版本。
 - 补写不能让未发布、未启用或不是 `standard` 的资源变得可用。

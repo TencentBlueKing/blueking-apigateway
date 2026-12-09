@@ -72,7 +72,7 @@ SKILL.md 正文模板（不含 frontmatter），渲染结果写入 skill_version
 
 {% endif %}
 {% if has_supplement %}
-部分接口的参数或响应定义由 Skill 作者补充，网关资源定义中没有（`responses` 说明写着「声明补充」）。实际返回与定义不符时，以实际返回为准，并告诉用户。
+部分接口的参数或响应定义由 Skill 作者补充，网关资源定义中没有；补充的响应在 `responses` 的说明里写着「声明补充」。实际返回与定义不符时，以实际返回为准，并告诉用户。
 
 {% endif %}
 {% for step in steps %}

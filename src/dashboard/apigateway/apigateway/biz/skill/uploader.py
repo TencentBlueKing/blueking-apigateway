@@ -47,7 +47,7 @@ from .declaration import (
 from .renderer import render_skill_body
 from .resource_loader import ReleasedResourceProvider, ResourceProvider
 from .skill import SkillHandler
-from .validator import ValidationResult, validate_declaration
+from .validator import MissingResource, ValidationResult, validate_declaration
 from .writer import SavedSkillVersion, save_skill_version
 
 if TYPE_CHECKING:
@@ -263,23 +263,34 @@ def _load_package(result: _Validation, fileobj: IO[bytes]) -> Optional[Tuple[Ski
 
 
 def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:
-    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源，否则报校验返回的其余 error
+    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源（见 _missing_resource_error），否则报校验返回的其余 error
 
-    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义，…」；全部通过 -> []
+    例如：引用的资源未发布 -> 一条「…不可编排：当前发布版本中没有资源 …」；全部通过 -> []
     """
     if validation.missing_resources:
         return [
-            ValidationMessage(
-                declaration_file,
-                None,
-                _(
-                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义，"
-                    "或在声明 orchestration.resources 中补写请求参数和响应定义"
-                ).format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason),
-            )
+            ValidationMessage(declaration_file, None, _missing_resource_error(item))
             for item in validation.missing_resources
         ]
     return [ValidationMessage(declaration_file, None, text) for text in validation.errors]
+
+
+def _missing_resource_error(item: MissingResource) -> str:
+    """不可编排资源的 error 文案：只缺请求参数或响应定义时，提示在网关补上或在声明里补写；
+    未发布、未启用、已禁用、不是普通资源等原因补写解决不了，只给原因
+
+    例如：
+        当前发布版本中没有资源 x -> 「demo.x（环境 prod）不可编排：当前发布版本中没有资源 x」
+        响应未定义字段 -> 「demo.x（环境 prod）不可编排：OpenAPI schema 的响应未定义字段；请在网关补充…，或在声明…中补写」
+    """
+    if item.supplementable:
+        message = _(
+            "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；"
+            "请在网关补充请求参数和响应定义后重新发布，或在声明 orchestration.resources 中补写"
+        )
+    else:
+        message = _("{gateway}.{resource}（环境 {stage}）不可编排：{reason}")
+    return message.format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason)
 
 
 def _check_names(

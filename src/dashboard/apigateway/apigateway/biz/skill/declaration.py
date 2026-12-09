@@ -27,7 +27,7 @@
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
+from typing import Annotated, Any, Dict, List, Optional, Set, Tuple, Type, TypeVar, Union
 
 import yaml
 from django.utils.translation import gettext as _
@@ -412,12 +412,13 @@ _SUPPLEMENT_PARAM_LOCATIONS = ("path", "query", "header")
 
 
 def _check_supplement_parameters(value: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """补写的参数按 OpenAPI Parameter 写：name 为非空字符串，in 为 path、query、header 之一，schema 为对象；
-    请求体字段写在 requestBody 里。不合规时抛 ValueError，通过后原样返回
+    """补写的参数按 OpenAPI Parameter 写：name 为非空字符串，in 为 path、query、header 之一，schema 为对象，
+    同一 (name, in) 只写一次；请求体字段写在 requestBody 里。不合规时抛 ValueError，通过后原样返回
 
     例如：合规 [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]；
-    不合规 [{"name": "x", "in": "body", "schema": {}}]、缺 schema 的参数
+    不合规 [{"name": "x", "in": "body", "schema": {}}]、缺 schema 的参数、写了两次的 query 参数 x
     """
+    seen: Set[Tuple[str, str]] = set()
     for index, item in enumerate(value):
         if not isinstance(item.get("name"), str) or not item["name"]:
             raise ValueError(_("parameters[{index}] 缺少 name").format(index=index))
@@ -429,6 +430,14 @@ def _check_supplement_parameters(value: List[Dict[str, Any]]) -> List[Dict[str, 
             )
         if not isinstance(item.get("schema"), dict):
             raise ValueError(_("parameters[{index}] 缺少 schema 或 schema 不是对象").format(index=index))  # noqa: TRY004
+        key = (item["name"], item["in"])
+        if key in seen:
+            raise ValueError(
+                _("parameters[{index}] 重复：{name}（{location}）前面已经写过").format(
+                    index=index, name=item["name"], location=item["in"]
+                )
+            )
+        seen.add(key)
     return value
 
 
