@@ -61,9 +61,7 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
         assert not hasattr(request, "_dont_enforce_csrf_checks")
 
     @pytest.mark.parametrize("already_authenticated", [False, True])
-    def test_valid_credentials_authenticate_without_replacing_authenticated_user(
-        self, settings, already_authenticated
-    ):
+    def test_valid_credentials_set_only_app_identity(self, settings, already_authenticated):
         settings.BK_APP_CODE, settings.BK_APP_SECRET = "app-code", "app-secret"
         user = SimpleNamespace(is_authenticated=already_authenticated, username="existing")
         request = SimpleNamespace(
@@ -74,12 +72,8 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
         )
         assert SelfAppCodeAppSecretLoginMiddleware(lambda request: request)(request) is request
         assert request.app.app_code == "app-code"
-        assert request._dont_enforce_csrf_checks is True
-        if already_authenticated:
-            assert request.user is user
-        else:
-            assert request.user.is_authenticated is True
-            assert request.user.username == ""
+        assert request.user is user
+        assert not hasattr(request, "_dont_enforce_csrf_checks")
 
 
 class TestUserTimezoneMiddleware:
