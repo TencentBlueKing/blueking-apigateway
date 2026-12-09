@@ -19,9 +19,10 @@
 
 代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`）** 共同强制执行：
 
-- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue` 插件，负责 `no-explicit-any`、`consistent-type-imports` 与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
+- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue`、`import` 插件，负责 `no-explicit-any`、`consistent-type-imports`、`import/no-cycle`（禁循环依赖）与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
 - Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验及纯排版规范（最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
-- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports` 守护 ECharts、AgTable、TDesign、trace-view、`base/` 隔离与 `views/stores` 接口封装边界；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
+- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
+- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）与 `check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:components` 统计 `src/components/` 跨模块复用度。
 
 ### 通用格式规则
 
@@ -47,7 +48,7 @@
 | Emits 与事件名 | 类型字面量成员语法（`type-literal`）；自定义事件名须 `kebab-case`（豁免 `update:*`） |
 | 模板引用 | 强制使用 Vue 3.5+ `useTemplateRef`（`vue/prefer-use-template-ref`） |
 | 响应式与指令 | 无初始值 `ref()` 须标泛型（`vue/require-typed-ref`）；优先 `v-model`、`defineOptions` |
-| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`；强制全局 PascalCase 组件标签（`registeredComponentsOnly: false`，豁免 `bk-user-display-name`）、单行超过 1 个属性换行（`vue/max-attributes-per-line`）、静态 `class` 分离、布尔属性简写 |
+| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`、模板内 `.filter()`/`.sort()`（`vue/no-restricted-syntax`）；强制全局 PascalCase 组件标签（`registeredComponentsOnly: false`，豁免 `bk-user-display-name`）、单行超过 1 个属性换行（`vue/max-attributes-per-line`）、静态 `class` 分离、布尔属性简写 |
 | 未使用检查 | 禁止未使用的 emit / ref / props 属性（`no-unused-emit-declarations`、`no-unused-refs`、`no-unused-properties`） |
 | 多词组件名 | 已关闭（兼容 `Index.vue`、`Detail.vue` 等入口组件） |
 
@@ -190,7 +191,7 @@ watch(() => id, (nextId) => {
   - 静态 `class` 与动态 `:class` 分离书写；
   - 超过 1 个属性时每个属性独占一行（`vue/max-attributes-per-line`）。
 - **模板保持声明式**：
-  - 避免在模板中书写复杂表达式或直接调用 `.filter()` / `.sort()`，应提取为 `computed`；
+  - 避免在模板中书写复杂表达式，禁止直接调用 `.filter()` / `.sort()`（由 `vue/no-restricted-syntax` 强制拦截），应提取为 `computed` 或辅助函数；
   - `:style` 对象键名推荐使用 camelCase（如 `{ fontSize: `${size}px` }`）。
 - **列表与条件渲染**：
   - `v-for` 必须配稳定的原始值 `:key`（如 `item.id`）；**可增删/重排列表禁止使用数组下标 `index` 作为 `:key`**；
@@ -272,7 +273,7 @@ watch(query, async (keyword) => {
 
 - 组件通信优先使用 Props / Emits，仅在聚焦、滚动、表单 `validate()`、表格 `fetchData()` 等命令式操作时使用模板引用，子组件通过 `defineExpose` 仅暴露必要 API。
 - Vue 3.5+ **必须**使用 `useTemplateRef('refName')`：
-  - **泛型组件**（如 `AgTable`）必须显式传入实例接口：`useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，不要用 `InstanceType<typeof GenericComp>`；
+  - **泛型组件**（如 `AgTable`）必须显式传入实例接口：`useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，不要用 `InstanceType<typeof GenericComp>`（`InstanceType<typeof AgTable>` 已由 ESLint 强制拦截）；
   - **`v-for` 列表引用**不适用 `useTemplateRef`，保留 `ref<(HTMLElement | null)[]>([])` 并通过 `// eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref` 显式豁免；
   - 模板引用在挂载前及 `v-if` 销毁后均为 `null`，访问必须使用可选链 `?.`。
 
@@ -428,8 +429,8 @@ defineExpose({
 
 - **放置位置**：按 URL 前缀放入 [架构文档](./architecture.md)「API 服务层」中对应的文件。同一个后端接口只定义一次，各页面复用；例如环境列表统一使用 `gateway/stage.ts` 的 `getStageList`，不要在页面所属模块里重复定义。
 - **网关 ID**：作为第一个参数，命名为 `gatewayId: number`。
-- **函数命名**：列表 `get{X}List`、详情 `get{X}Detail`、新建 `create{X}`、更新 `update{X}`（PUT）/ `patch{X}`（PATCH）、删除 `delete{X}`、批量 `batch{Action}{X}`、导出 `export{X}`、校验 `check{X}`；不要使用 `fetch`、`Apigw` 前缀。审批、撤销这类动作接口（POST 到 `.../approval/`、`.../cancel/` 等子路径）按动作语义命名，如 `cancelGatewayApplied`。存量代码中还有部分历史命名（如 `getServers`、`getServer`、`getReleaseHistories`），新增接口按规范命名即可。
-- **写法**：使用箭头函数直接返回 `http.xxx<T>()`，不写 `async`/`await`，GET 请求必须通过泛型声明返回类型；统一从 `@/services/http` 引入 `http`；每个文件用 `const path = '/gateways'` 这类常量定义 URL 前缀，不要在函数里写死。
+- **函数命名**：列表 `get{X}List`、详情 `get{X}Detail`、新建 `create{X}`、更新 `update{X}`（PUT）/ `patch{X}`（PATCH）、删除 `delete{X}`、批量 `batch{Action}{X}`、导出 `export{X}`、校验 `check{X}`；不要使用 `fetch`、`Apigw` 前缀（由 ESLint 强制拦截）。审批、撤销这类动作接口（POST 到 `.../approval/`、`.../cancel/` 等子路径）按动作语义命名，如 `cancelGatewayApplied`。存量代码中还有部分历史命名（如 `getServers`、`getServer`、`getReleaseHistories`），新增接口按规范命名即可。
+- **写法**：使用箭头函数直接返回 `http.xxx<T>()`，不写 `async`/`await`，GET 请求必须通过泛型声明返回类型（上述三项由 ESLint 在 `src/services/source/` 作用域强制检查）；统一从 `@/services/http` 引入 `http`；每个文件用 `const path = '/gateways'` 这类常量定义 URL 前缀，不要在函数里写死。
 - **参数**：查询参数通过 `params` 传递，不要手动拼接查询串。params 无法表达的检索串（如重复出现的 `include` / `exclude`）用 `@/services/http` 导出的 `withExtraQuery(url, extraStr)` 追加，它会在检索串为空时原样返回地址。注意 `http.delete` 会把 params 放进请求体；如果后端从查询串读取参数，需要拼在 URL 上（参考 `gateway/permission.ts` 的 `deleteApiPermission`）。
 - **类型**：在 `services/types/` 对应模块中声明接口出入参，并由服务函数引用。领域类型与视图类型放在 `src/types/`。
 - **无副作用**：不要修改调用方传入的对象，也不要在接口函数里触发下载。`application/octet-stream` 响应由 `http/middleware/response.ts` 统一下载，调用方 `await` 之后提示结果即可。
@@ -502,6 +503,7 @@ export const useXxx = defineStore('useXxx', {
 ### 4.4 新增组合式函数 (Composable)
 
 - `src/hooks/` 仅存放**含响应式状态或生命周期**的 Composable；纯无状态计算函数请放 `src/utils/`。
+- **放置层级**：只在单个模块（含该模块内多个子页面/组件）使用的 Composable 放模块自己的 `hooks/` 目录（如 `src/views/mcp-server/hooks/use-mcp-permission.ts`、`src/views/agent/hooks/use-market-query-filter.ts`），单测同目录 `__tests__/` 下；确认被 2 个以上顶层模块复用后再上提到 `src/hooks/`，并同步 `docs/architecture.md` 第 7 节清单。
 - 返回包含 `ref` 的普通对象（禁止直接返回 `reactive` 对象）；需保护内部状态时用 `readonly()` 包装；通用复用型入参考虑 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`。
 
 ```typescript
@@ -599,4 +601,17 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行）、`check:i18n`（变更 locale 时），并运行 `npm run check:conventions` 与 `npm run type-check`（`vue-tsc --build`）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions` 与 `npm run type-check`（`vue-tsc --build`）。
+
+---
+
+## 6. 人工 Code Review 检查清单（工具无法判定的语义与设计约束）
+
+以下条款依赖业务语境与架构权衡，不适合用静态工具硬拦截，提交 PR 与 Code Review 时按需自查：
+
+| 维度 | Review 重点 |
+| --- | --- |
+| **代码组织与抽象** | `<script setup>` 按逻辑关注点聚合，复杂独立流程抽 Composable；`src/components/` 公共组件是否具备跨模块复用价值（可辅助参考 `pnpm report:components`）；Option Store 与 Setup Store 选型合理；父子通信优先 Props/Events，仅命令式场景用 `defineExpose` |
+| **响应式与模板选型** | 原始值/整块替换大对象用 `shallowRef`、第三方实例（ECharts/Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀；可选 `boolean` prop 需区分三态时显式赋 `undefined`/`null`；`defineModel` 绑定对象变更时整块替换或显式 emit；派生状态优先 `computed`；异步 `watch` 处理竞态（`onWatcherCleanup`）；可变列表 `v-for` 禁用 `index` 作 `:key`；`v-if` 与 `v-show` 按切换频率选型；原生 DOM 回调显式标注事件类型 |
+| **样式与文案质量** | 优先使用 UnoCSS 原子类；scoped CSS 优先类选择器，克制新增 `:deep()` 与 `!important`；SCSS 业务注释使用 `//`（文档注释可用 `/* */`）；中英文词条语义准确自然 |
+| **局部模块业务契约** | 修改对应领域时核对局部指南：`src/views/stage-management/AGENTS.md`、`src/views/resource-management/AGENTS.md`、`src/views/mcp-server/AGENTS.md`（含 Skill 模块）及 `src/components/plugin/plugin-manage/README.md` |

@@ -108,6 +108,27 @@ def gateway_skill_data(job_plan_data: dict, gateway_name: str = "jobv3-cloud") -
     return data
 
 
+def add_fixture_resource(resources_data: dict, resource: str, gateway: str = "jobv3-cloud", **item) -> None:
+    """给 resources.json 的数据加一个 prod 资源，默认 POST /api/v3/<resource>；参数、响应等按 item 写"""
+    resources_data["resources"].append(
+        {
+            "gateway": gateway,
+            "stage": "prod",
+            "resource": resource,
+            "method": "POST",
+            "path": f"/api/v3/{resource}",
+            **item,
+        }
+    )
+
+
+def add_step(data: dict, step_id: str, resource: str, with_: dict, gateway: str = "jobv3-cloud") -> None:
+    """给声明数据末尾加一步，调用 <gateway>/<resource>@prod"""
+    data["orchestration"]["steps"].append(
+        {"id": step_id, "uses": f"{gateway}/{resource}@prod", "description": "测试步骤", "with": with_}
+    )
+
+
 def release_resources(
     gateway_name: str,
     stage_name: str,

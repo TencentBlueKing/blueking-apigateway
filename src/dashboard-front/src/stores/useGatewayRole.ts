@@ -140,11 +140,13 @@ export const useGatewayRoleStore = defineStore('useGatewayRole', () => {
     { flush: 'sync' },
   );
 
-  // Setup Store：返回的 ref 被 Pinia 识别为 state，返回的函数被识别为 actions。
+  // Setup Store：返回的 ref 被 Pinia 识别为 state，返回的函数被识别为 actions；
+  // 显式实现 $reset 以支持统一重置语义。
   return {
     roles,
     fetchGatewayRole,
     invalidateGatewayRole,
     clearRoles,
+    $reset: clearRoles,
   };
 });

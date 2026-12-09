@@ -5,7 +5,7 @@
 ## 通用规则
 
 - 只传调用说明里列出的参数，步骤说明明确要求传的除外。
-- 有 `requestBody` 时发 JSON 正文，`properties` 为空时发 `{}`；没有 `requestBody` 就不发正文。
+- 有 `requestBody` 时发 JSON 正文：schema 是对象时由 `properties` 组成（`properties` 为空时发 `{}`）；是数组等非对象类型时按取值原样发送（如 `["a", "b"]`）。没有 `requestBody` 就不发正文。
 - 认证凭据不向用户要，不写进参数，也不出现在回复里。
 
 ## 使用 bk-cli
@@ -85,3 +85,14 @@ curl -H 'Authorization: Bearer <token>' \
 2. 响应体表示业务失败（如 `result` 为 false）：告知 `message` 并停止，判断方式以 SKILL.md「异常处理」为准。
 
 无业务权限（如 IAM 错误码 `9900403`）需到业务系统申请，见 [permissions.md](permissions.md)。
+
+## 文件响应
+
+`responses` 的 `content` 不是 `application/json` 时，接口返回的是文件，正文不是 JSON，没有可取的字段。保存到本地后把文件路径告诉用户，不要把整个文件内容贴进回复。
+
+- 文本文件（`text/*`，如日志）：使用 bk-cli 时，封包中的 `data` 是整个文件内容组成的字符串；不使用 bk-cli 时，HTTP 响应体即文件内容，写入本地文件即可。
+- 二进制文件（如 `application/octet-stream`、`application/zip`）：不要用 bk-cli（封包会把非 UTF-8 字节替换掉，导致文件损坏）。按「不使用 bk-cli」的地址和认证方式用 curl 保存，HTTP 状态码非 2xx 时文件里是错误信息，不是要下载的内容：
+
+```bash
+curl -sS -o <文件名> -w '%{http_code}\n' -H 'X-Bkapi-Authorization: {"access_token": "<access_token>"}' '<地址>'
+```

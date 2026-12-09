@@ -40,14 +40,15 @@ pnpm test:unit          # 单元测试（happy-dom，另提供 test:unit:watch /
 pnpm test:browser       # 浏览器组件测试（真实无头 Chromium，另提供 test:browser:watch）
 pnpm test:ag-table      # AgTable 浏览器回归用例
 pnpm lint:ci            # eslint . --max-warnings 0（CI 门禁；本地修复用 pnpm lint:eslint）
-pnpm lint:ci:oxlint     # oxlint 检查（含 typescript/unicorn/oxc/vue、no-explicit-any 与 consistent-type-imports）
+pnpm lint:ci:oxlint     # oxlint 检查（含 typescript/unicorn/oxc/vue/import、no-explicit-any、consistent-type-imports 与 import/no-cycle）
 pnpm stylelint          # SCSS/CSS 全量检查（CI 用 pnpm stylelint:ci，本地修复用 pnpm stylelint:fix）
-pnpm check:i18n         # 校验 src/locales/cn.json 与 en.json 合法性、重复 key、词条同步与行号一致
-pnpm check:conventions  # 校验目录 kebab-case、ag- 前缀归属、hooks/stores 命名与禁桶文件约定
+pnpm check:i18n         # 校验 src/locales/cn.json 与 en.json 同步/行号一致及源码静态 t()/$t() key 存在性
+pnpm check:conventions  # 校验目录/命名/禁桶文件、路径别名同步、模块顶层 Store 调用及 API 重复定义/gatewayId 首参
+pnpm report:components  # 统计 src/components/ 跨模块复用度（非阻断架构巡检，加 --strict 可作严格检查）
 pnpm preview            # 预览生产构建
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行）、`check:i18n`（变更 locale 时），并运行 `check:conventions` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `check:i18n`、`check:conventions` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
 
 ## 核心编码规范与约束
 
@@ -70,23 +71,24 @@ Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`sty
   - **可选 `boolean` prop 避坑**：未声明默认值时父组件未传会被 Vue 转为 `false`（含 `boolean | null`）；需区分“未设置 / 显式关闭”时须显式声明默认值（`= undefined` / `= null`）或改用字面量联合类型。
   - 双向绑定优先 `defineModel<T>()`（修改对象内部字段不会自动触发 `update`，需整体替换或显式 emit）。
   - Emits 必须使用类型字面量成员语法（`change: [id: number]`），自定义事件名须 `kebab-case`（豁免 `update:*`）。
-- **响应式选型**：原始值与仅整体替换的大数据用 `shallowRef`；需深层响应的对象/数组用 `ref`；表单等原位修改对象用 `reactive`（**禁止直接解构**，`watch` 单属性须用 getter）；第三方实例（ECharts、Monaco）用 `markRaw`。非模板引用不加 `Ref` 后缀。
+- **响应式选型**：原始值与仅整体替换的大数据用 `shallowRef`；需深层响应的对象/数组用 `ref`；表单等原位修改对象用 `reactive`（**禁止直接解构**，`const { ... } = reactive(...)` 由 ESLint 强制拦截，`watch` 单属性须用 getter）；第三方实例（ECharts、Monaco）用 `markRaw`。非模板引用不加 `Ref` 后缀。`provide`/`inject` 须使用强类型 `InjectionKey`（禁字符串字面量 key，ESLint 强制）。
 - **计算属性与异步监听**：派生状态一律用 `computed`（禁止 `watch` 同步赋值派生 `ref`，排序/反转前先浅拷贝 `[...list.value]`）；异步 `watch` 必须用 Vue 3.5+ `onWatcherCleanup`（或 `onCleanup`）取消旧请求/丢弃过期结果。
-- **模板引用**：强制使用 `useTemplateRef('refName')`；**泛型组件（如 `AgTable`）显式传实例接口** `useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，禁止 `InstanceType<typeof GenericComp>`；`v-for` 列表引用保留 `ref` 并注释豁免；访问须用可选链 `?.`。
-- **模板与安全**：组件标签 PascalCase 且无内容自闭合；指令与布尔属性用简写；静/动态 `class` 分离；`v-for` 必须配稳定 `:key`（可增删/重排列表禁用 `index`）；**禁止同元素混用 `v-if` 与 `v-for`**（Vue 3 中 `v-if` 优先级更高）；禁止根元素 `v-if`；**禁止直接 `v-html`**，须用 `v-bk-xss-html`。
+- **模板引用**：强制使用 `useTemplateRef('refName')`；**泛型组件（如 `AgTable`）显式传实例接口** `useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，禁止 `InstanceType<typeof GenericComp>`（`AgTable` 已由 ESLint 强制拦截）；`v-for` 列表引用保留 `ref` 并注释豁免；访问须用可选链 `?.`。
+- **模板与安全**：组件标签 PascalCase 且无内容自闭合；指令与布尔属性用简写；静/动态 `class` 分离；`:style` 对象键名须用 camelCase（CSS 变量 `--xxx` 除外，ESLint 强制）；模板内禁止直接 `.filter()`/`.sort()`（ESLint 强制）；`v-for` 必须配稳定 `:key`（可增删/重排列表禁用 `index`）；**禁止同元素混用 `v-if` 与 `v-for`**（Vue 3 中 `v-if` 优先级更高）；禁止根元素 `v-if`；**禁止直接 `v-html` 及 TSX/`h()`/动态 `.innerHTML`**（ESLint 强制），须使用安全文本子节点或 `v-bk-xss-html`。
 - **样式**：优先 UnoCSS 原子类，禁止静态行内 `style`；覆盖挂载在 `body` 的弹层全局样式时另起 `<style lang="scss">` 并注释豁免；scoped CSS 优先类选择器，克制 `:deep()` 与 `!important`。
 
 ## 架构边界与关键约束
 
-- **路径别名**：`@` → `./src`（同步配置于 `vite.config.ts` 与 `tsconfig.app.json`），`bkui-lib` → `bkui-vue/lib`（配置于 `vite.config.ts` 与 `vitest.config.ts`）。
-- **组件放置与复用**：`src/components/` 只放被 2 个及以上模块复用的组件（单模块私有放模块 `components/`，仅 `App.vue` 使用放 `src/layout/app-header/`）；`ag-` 前缀仅限 `base/`（`check:conventions` 强制），`base/` 禁止直引 Store/业务接口/路由（ESLint 强制）；全局已注册 `AgIcon`、`AgIconButton`、`AgCopyButton`；人员选择统一用 `user-selector`（勿在页面手判 `isTenantMode`）；`AgTable` 与 `trace-view` 外部只引各自入口（ESLint 强制）。
-- **Composable 与工具函数**：`src/hooks/` 仅放含响应式状态或生命周期的 Composable（返回含 `ref` 的普通对象，清理内部副作用）；**纯无状态函数必须放 `src/utils/`**；`hooks/`、`utils/`、`stores/` 均禁止桶文件（`check:conventions` 强制）。
-- **Pinia Store**：默认 **Option Store**，复杂场景允许 Setup Store（必须 `return` 全部响应式 state，需重置时显式实现 `$reset()`）；组件内解构 state/getters 必须用 `storeToRefs(store)`；禁止模块顶层调用 `useXxx()`。
-- **API 与类型分工**：同一后端接口只在 `src/services/source/` 定义一次（`views/` 与 `stores/` 禁止直引 `http`/`axios`，ESLint 强制），网关 ID 统一作首参 `gatewayId: number`，接口出入参 DTO 放 `src/services/types/`，跨页领域/视图类型放 `src/types/`。
-- **时间与日期**：后端一律使用 Unix **整数秒**，前端不做 ±1 秒补偿；统一使用 `@/utils/time-range`、`useDatePicker`、`resolveDatePickerRange`，勿用 `new Date(文本)` 或后端 `time_range`（细节见 [docs/architecture.md](docs/architecture.md#10-时间与日期)）。
+- **路径别名**：`@` → `./src`（同步配置于 `vite.config.ts`、`vitest.config.ts` 与 `tsconfig.app.json`），`bkui-lib` → `bkui-vue/lib`（配置于 `vite.config.ts` 与 `vitest.config.ts`），均由 `check:conventions` 校验同步。
+- **组件放置与复用**：`src/components/` 只放被 2 个及以上模块复用的组件（可用 `pnpm report:components` 定期巡检；单模块私有放模块 `components/`，仅 `App.vue` 使用放 `src/layout/app-header/`）；`ag-` 前缀仅限 `base/`（`check:conventions` 强制），`base/` 禁止直引 Store/业务接口/路由（ESLint 强制）；全局已注册 `AgIcon`、`AgIconButton`、`AgCopyButton`；人员选择常规场景优先复用 `user-selector`（禁止业务层直引内部 `staff-selector`，ESLint 强制；确需独立定制选择器时可直接引入 `@blueking/bk-user-selector`）；`AgTable`（含开启 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）与 `trace-view` 外部只引各自入口（ESLint 强制）。
+- **Composable 与工具函数**：`src/hooks/` 仅放含响应式状态或生命周期的 Composable（返回含 `ref` 的普通对象，禁止直接 `return reactive(...)`，ESLint 强制；清理内部副作用），**只在单个模块内使用的 Composable 放该模块 `hooks/`**（如 `src/views/mcp-server/hooks/`、`src/views/agent/hooks/`，跨 2 个以上模块复用才上提到 `src/hooks/`）；**纯无状态函数必须放 `src/utils/`**（禁止运行时导入/调用 Vue 响应式、生命周期、路由、Store 或接口请求，ESLint 强制）；`hooks/`、`utils/`、`stores/` 均禁止桶文件（`check:conventions` 强制）。
+- **Pinia Store**：默认 **Option Store**，复杂场景允许 Setup Store（必须 `return` 全部响应式 state，需重置时显式实现 `$reset()`）；组件内解构 state/getters 必须用 `storeToRefs(store)`；禁止在非 `<script setup>` 模块顶层调用 `useXxx()`（`check:conventions` 强制）。
+- **API 与类型分工**：同一后端接口只在 `src/services/source/` 定义一次（重复接口与网关实例首参 `gatewayId: number` 由 `check:conventions` 强制；`views/` 与 `stores/` 禁止直引 `http`/`axios`，`services/source/` 禁 `async`/缺泛型 `http.get`/`fetch*`/`*Apigw*`，均由 ESLint 强制），接口出入参 DTO 放 `src/services/types/`，跨页领域/视图类型放 `src/types/`。
+- **循环依赖**：全仓模块禁止循环依赖（由 Oxlint `import/no-cycle` 强制）。
+- **时间与日期**：后端一律使用 Unix **整数秒**，前端不做 ±1 秒补偿；统一使用 `@/utils/time-range`、`useDatePicker`、`resolveDatePickerRange`，勿用 `new Date(文本)`、后端 `time_range` 或 `@blueking/date-picker` 的 `formatText`（非测试代码均由 ESLint 强制禁止；细节见 [docs/architecture.md](docs/architecture.md#10-时间与日期)）。
 - **UI、性能与忽略项**：
   - 优先使用 `bkui-vue`，高级表格使用 `AgTable`（业务代码禁止直引 `@blueking/tdesign-ui`/`tdesign-vue-next`，ESLint 强制）；`<bk-user-display-name>` 为自定义元素。
   - ECharts 必须通过 `@/utils/echarts` 的 `createChart` 按需引入（运行时根导入由 ESLint 禁止）。
-  - 保护首屏体积：低频大组件/大库按需动态 `import()`；首屏立即可见的 `AgIcon` 优先字体模式。
-  - 国际化文案同步维护 `src/locales/cn.json` 与 `en.json` 且保持行号一致（`check:i18n` 强制）。
+  - 保护首屏体积：低频大组件/大库按需动态 `import()`（`monaco-editor`/`mavon-editor` 运行时导入仅限对应基础编辑器组件，ESLint 强制）；首屏立即可见的 `AgIcon` 优先字体模式。
+  - 国际化文案同步维护 `src/locales/cn.json` 与 `en.json` 且保持行号一致，源码静态 `t()`/`$t()` 词条须存在于语言包（`check:i18n` 强制）。
   - 勿分析或修改 `src/assets/bk_icon_font`。

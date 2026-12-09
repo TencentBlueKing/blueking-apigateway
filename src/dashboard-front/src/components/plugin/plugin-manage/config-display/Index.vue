@@ -62,10 +62,8 @@ const {
     // 为需要展示为多行文本的内容设置独立的自定义渲染
     if (typeof row.value === 'string') {
       if (row.value.includes('\n')) {
-        return h('pre', {
-          class: 'multi-line-table-cell-pre',
-          innerHTML: row.value,
-        });
+        // 使用文本子节点渲染多行值，避免未转义内容通过 innerHTML 引发 XSS
+        return h('pre', { class: 'multi-line-table-cell-pre' }, row.value);
       }
       return row.value;
     }

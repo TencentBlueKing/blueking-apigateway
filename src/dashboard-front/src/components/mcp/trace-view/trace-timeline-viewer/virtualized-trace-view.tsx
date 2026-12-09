@@ -17,20 +17,14 @@
  */
 
 import { useTrace } from '@/stores/useTrace';
-import { useChildrenHiddenInject } from '@/components/mcp/trace-view/hooks';
+import { useChildrenHiddenInject, useIsFullscreenInject } from '@/components/mcp/trace-view/hooks';
 import type { ISpan } from '@/types/trace';
 import type { IToggleStatus } from '@/utils/trace';
 import type { TNil, Trace } from '@/components/mcp/trace-view/typings';
 import ListView from '@/components/mcp/trace-view/trace-timeline-viewer/list-view';
+import { type RowState, generateRowStates } from './row-states';
 
 import './virtualized-trace-view.scss';
-
-type RowState = {
-  bgColorIndex?: number
-  isDetail: boolean
-  span: ISpan
-  spanIndex: number
-};
 
 const VirtualizedTraceViewProps = {
   registerAccessors: Function as PropType<(accessors: Record<string, unknown>) => void>,
@@ -44,73 +38,6 @@ const VirtualizedTraceViewProps = {
   spanNameColumnWidth: { type: Number },
   trace_id: { type: String },
   handleShowSpanDetail: Function as PropType<(span: ISpan) => void>,
-};
-
-/**
- * 0 1 0 1 循环，无视层级
- */
-export function handleSetBgColorIndex(list: RowState[]): RowState[] {
-  return list.map((item, index) => ({
-    ...item,
-    bgColorIndex: index % 2,
-  }));
-}
-
-// 同步修改 generateRowStates，传入完整 spans 数组
-export function generateRowStates(
-  spans: ISpan[] | TNil,
-  childrenHiddenIDs: Set<string> | undefined,
-  detailStates: Map<string, unknown> | undefined,
-): RowState[] {
-  if (!spans) {
-    return [];
-  }
-
-  let collapseDepth = null;
-  let rowStates: RowState[] = [];
-  for (let i = 0; i < spans.length; i++) {
-    const span = spans[i];
-    const { span_id, depth } = span;
-    let hidden = false;
-
-    if (collapseDepth != null) {
-      if (depth >= collapseDepth) {
-        hidden = true;
-      }
-      else {
-        collapseDepth = null;
-      }
-    }
-    if (hidden) {
-      continue;
-    }
-    if (childrenHiddenIDs?.has(span_id)) {
-      collapseDepth = depth + 1;
-    }
-    rowStates.push({
-      span,
-      isDetail: false,
-      spanIndex: i,
-    });
-    if (detailStates?.has(span_id)) {
-      rowStates.push({
-        span,
-        isDetail: true,
-        spanIndex: i,
-      });
-    }
-  }
-
-  // 纯 0 1 交替
-  rowStates = handleSetBgColorIndex(rowStates);
-
-  return rowStates;
-}
-
-export const DEFAULT_HEIGHTS = {
-  bar: 28,
-  detail: 161,
-  detailWithLogs: 197,
 };
 
 export default defineComponent({
@@ -129,7 +56,7 @@ export default defineComponent({
     const haveReadSpanIds = ref<string[]>([]);
 
     const childrenHiddenStore = useChildrenHiddenInject();
-    const isFullscreen = inject('isFullscreen', false);
+    const isFullscreen = useIsFullscreenInject();
 
     const traceTree = computed(() => traceStore.traceTree);
     const spans = computed(() => traceStore.spanGroupTree);

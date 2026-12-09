@@ -41,6 +41,7 @@
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
+        cache-identifier="GatewaySkillList"
         show-settings
         table-row-key="skill_id"
         :api-method="getTableData"

@@ -24,7 +24,13 @@ from openapi_spec_validator import validate
 
 from apigateway.biz.skill.declaration import parse_declaration
 from apigateway.biz.skill.renderer import SkillRenderError, render_skill_body
-from apigateway.tests.biz.skill.conftest import EXPECTED_DIR, GOLDEN_NAMES, load_declaration_data
+from apigateway.tests.biz.skill.conftest import (
+    EXPECTED_DIR,
+    GOLDEN_NAMES,
+    add_fixture_resource,
+    add_step,
+    load_declaration_data,
+)
 from apigateway.tests.biz.skill.static_provider import StaticResourceProvider
 
 pytestmark = pytest.mark.no_meta_schema
@@ -378,3 +384,117 @@ class TestRenderSkillBody:
         row = next(line for line in body.splitlines() if line.startswith("| `bk_scope_type` |"))
 
         assert row.endswith(f"| `biz` | {expected} |")
+
+
+WHOLE_BODY_NOTE = "`requestBody` 的 schema 自身带 `x-from` 时"
+FILE_NOTE = "`responses` 的 `content` 不是 `application/json` 时，接口返回的是文件"
+SUPPLEMENT_NOTE = "部分接口的参数或响应定义由 Skill 作者补充"
+FILE_CONTENT = {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+JOB_INSTANCE_PARAM = [{"name": "job_instance_id", "in": "query", "type": "integer", "required": True}]
+JOB_INSTANCE_REF = "${{ steps.run-plan.outputs.data.job_instance_id }}"
+
+
+class TestWholeBodyFileAndSupplement:
+    @staticmethod
+    def _render_data(data: dict, resources_data: dict) -> str:
+        return render_skill_body(parse_declaration(data), StaticResourceProvider.from_dict(resources_data)).body
+
+    def test_notes_absent_by_default(self, static_provider):
+        body = _render("job-plan-run-and-log", static_provider)
+
+        assert WHOLE_BODY_NOTE not in body
+        assert FILE_NOTE not in body
+        assert SUPPLEMENT_NOTE not in body
+
+    def test_whole_body_snippet(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data,
+            "tag_steps",
+            request_body={"type": "array", "items": {"type": "integer"}, "description": "步骤 ID 列表"},
+            response=[{"field": "result", "type": "boolean"}],
+        )
+        add_step(
+            job_plan_data,
+            "tag",
+            "tag_steps",
+            {"$body": "${{ steps.wait-result.outputs.data.step_instance_list[].step_instance_id }}"},
+        )
+
+        body = self._render_data(job_plan_data, resources_data)
+        call = _validate_call(YAML_BLOCK_PATTERN.findall(body)[3][1])
+
+        assert call["requestBody"] == {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "步骤 ID 列表",
+                        "x-from": "${{ steps.wait-result.outputs.data.step_instance_list[].step_instance_id }}",
+                    }
+                }
+            },
+        }
+        assert "parameters" not in call
+        assert WHOLE_BODY_NOTE in body
+        assert FILE_NOTE not in body
+
+    def test_object_property_named_body_is_not_whole_body(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data,
+            "set_note",
+            params=[
+                {"name": "$body", "in": "body", "type": "string"},
+                {"name": "name", "in": "body", "type": "string"},
+            ],
+            response=[{"field": "result", "type": "boolean"}],
+        )
+        add_step(job_plan_data, "note", "set_note", {"$body": "正文", "name": "${{ inputs.bk_scope_type }}"})
+
+        body = self._render_data(job_plan_data, resources_data)
+        call = _validate_call(YAML_BLOCK_PATTERN.findall(body)[3][1])
+
+        assert call["requestBody"]["content"]["application/json"]["schema"] == {
+            "type": "object",
+            "properties": {
+                "$body": {"type": "string", "x-value": "正文"},
+                "name": {"type": "string", "x-from": "${{ inputs.bk_scope_type }}"},
+            },
+        }
+        assert WHOLE_BODY_NOTE not in body
+
+    def test_file_response_snippet(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data, "download_log", method="GET", params=JOB_INSTANCE_PARAM, file_response=FILE_CONTENT
+        )
+        add_step(job_plan_data, "download", "download_log", {"job_instance_id": JOB_INSTANCE_REF})
+
+        body = self._render_data(job_plan_data, resources_data)
+        call = _validate_call(YAML_BLOCK_PATTERN.findall(body)[3][1])
+
+        assert call["responses"] == {"200": {"description": "文件内容", "content": FILE_CONTENT}}
+        assert FILE_NOTE in body
+        assert WHOLE_BODY_NOTE not in body
+        assert SUPPLEMENT_NOTE not in body
+
+    def test_supplemented_response_snippet(self, resources_data, job_plan_data):
+        add_fixture_resource(resources_data, "get_log_text", method="GET", params=JOB_INSTANCE_PARAM)
+        add_step(job_plan_data, "log-text", "get_log_text", {"job_instance_id": JOB_INSTANCE_REF})
+        response_schema = {"type": "object", "properties": {"data": {"type": "string", "description": "日志"}}}
+        job_plan_data["orchestration"]["resources"] = {
+            "jobv3-cloud/get_log_text@prod": {
+                "responses": {"200": {"content": {"application/json": {"schema": response_schema}}}}
+            }
+        }
+
+        body = self._render_data(job_plan_data, resources_data)
+        call = _validate_call(YAML_BLOCK_PATTERN.findall(body)[3][1])
+
+        assert call["responses"] == {
+            "200": {
+                "description": "声明补充的响应定义，网关未定义",
+                "content": {"application/json": {"schema": response_schema}},
+            }
+        }
+        assert SUPPLEMENT_NOTE in body

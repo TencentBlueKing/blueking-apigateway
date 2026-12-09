@@ -583,12 +583,12 @@ export default defineComponent({
                                   <span>
                                     {t('点击折叠')}
                                     <br />
-                                    {t('相同"Service + ISpan name + status"的 ISpan')}
+                                    {t('相同"Service + Span name + status"的 Span')}
                                   </span>
                                 )
                                 : (
                                   <span>
-                                    {t('已折叠 {count} 个相同"Service + ISpan name + status"的 ISpan', { count: groupInfo.members.length })}
+                                    {t('已折叠 {count} 个相同"Service + Span name + status"的 Span', { count: groupInfo.members.length })}
                                     <br />
                                     {t('点击展开')}
                                   </span>

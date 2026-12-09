@@ -1,17 +1,31 @@
 #!/usr/bin/env node
 /**
- * 校验 src/locales/cn.json 与 src/locales/en.json 的一致性：
+ * 校验 src/locales/cn.json 与 src/locales/en.json 的一致性及源码静态 i18n key 完整性：
  * 1. 合法 JSON 且同层级无重复 key（避免 JSON.parse 静默覆盖）；
  * 2. 两份词条包的 key 集合与层级结构完全一致（使用路径段数组 JSON 编码避免点号 key 碰撞）；
- * 3. 同一 key（含嵌套 key）在两份文件中的行号完全一致。
+ * 3. 同一 key（含嵌套 key）在两份文件中的行号完全一致；
+ * 4. 源码中所有静态字面量 t('...') / $t('...') 调用对应的 key 均存在于词条包中。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { parse as parseSfc } from 'vue/compiler-sfc';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC_DIR = path.join(ROOT_DIR, 'src');
 const CN_PATH = path.join(ROOT_DIR, 'src/locales/cn.json');
 const EN_PATH = path.join(ROOT_DIR, 'src/locales/en.json');
+
+const IGNORED_SOURCE_DIRS = new Set(['assets', '__tests__', 'node_modules', 'locales']);
+const SOURCE_FILE_RE = /\.(vue|ts|tsx|js|jsx)$/;
+const TEST_OR_DTS_RE = /\.(test|spec|d)\.[tj]sx?$/;
+// 对齐 @vue/compiler-core 的 NodeTypes 枚举值（pnpm 严格模式下不直接依赖间接包 @vue/compiler-core，由单测直接验证真实 parseSfc 输出）
+const VUE_AST_NODE_TYPES = Object.freeze({
+  SIMPLE_EXPRESSION: 4,
+  INTERPOLATION: 5,
+  DIRECTIVE: 7,
+});
 
 /**
  * 递归解析 JSON 原文，记录每个 key 路径段数组对应的行号并检测同对象内的重复 key。
@@ -234,6 +248,173 @@ export function compareLocales(cn, en) {
   return errors;
 }
 
+/**
+ * 判断某个词条 key 是否存在于已解析的词条包中（兼容扁平含点号 key 与嵌套点路径 key）。
+ */
+export function hasLocaleKey(entries, key) {
+  const flatEntry = entries.get(JSON.stringify([key]));
+  if (flatEntry && flatEntry.kind === 'primitive') return true;
+  if (key.includes('.')) {
+    const nestedEntry = entries.get(JSON.stringify(key.split('.')));
+    if (nestedEntry && nestedEntry.kind === 'primitive') return true;
+  }
+  return false;
+}
+
+function isI18nCallExpression(expr, sourceFile) {
+  if (ts.isIdentifier(expr)) {
+    return expr.text === 't' || expr.text === '$t';
+  }
+  if (ts.isPropertyAccessExpression(expr)) {
+    const propName = expr.name.text;
+    if (propName === '$t') return true;
+    if (propName === 't') {
+      const target = expr.expression.getText(sourceFile);
+      return target === 'i18n.global' || target === 'i18n' || target === 'this' || target.endsWith('.global');
+    }
+  }
+  return false;
+}
+
+function extractI18nKeysFromScript(code, relPath, baseLine, isJsx, isExpression, results) {
+  const wrapped = isExpression ? `(${code})` : code;
+  const sf = ts.createSourceFile(
+    relPath,
+    wrapped,
+    ts.ScriptTarget.Latest,
+    true,
+    isJsx ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+
+  function visit(node) {
+    if (ts.isCallExpression(node) && isI18nCallExpression(node.expression, sf) && node.arguments.length >= 1) {
+      const firstArg = node.arguments[0];
+      if (ts.isStringLiteral(firstArg) || ts.isNoSubstitutionTemplateLiteral(firstArg)) {
+        const key = firstArg.text;
+        if (key) {
+          const { line } = sf.getLineAndCharacterOfPosition(firstArg.getStart(sf));
+          results.push({
+            file: relPath,
+            line: baseLine + line,
+            key,
+          });
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sf);
+}
+
+function walkTemplateAst(node, relPath, results) {
+  if (!node || typeof node !== 'object') return;
+  if (node.type === VUE_AST_NODE_TYPES.INTERPOLATION && node.content?.type === VUE_AST_NODE_TYPES.SIMPLE_EXPRESSION) {
+    extractI18nKeysFromScript(node.content.content, relPath, node.content.loc.start.line, false, true, results);
+  }
+  if (Array.isArray(node.props)) {
+    for (const prop of node.props) {
+      if (prop.type === VUE_AST_NODE_TYPES.DIRECTIVE && prop.exp?.type === VUE_AST_NODE_TYPES.SIMPLE_EXPRESSION) {
+        const isEventHandler = prop.name === 'on';
+        extractI18nKeysFromScript(
+          prop.exp.content,
+          relPath,
+          prop.exp.loc.start.line,
+          false,
+          !isEventHandler,
+          results,
+        );
+      }
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) walkTemplateAst(child, relPath, results);
+  }
+  if (Array.isArray(node.branches)) {
+    for (const branch of node.branches) walkTemplateAst(branch, relPath, results);
+  }
+}
+
+/**
+ * 从单个源码文本提取所有静态字面量 t('...') / $t('...') 调用。
+ */
+export function extractStaticI18nCallsFromSource(source, relPath) {
+  const calls = [];
+  if (relPath.endsWith('.vue')) {
+    const { descriptor } = parseSfc(source, { filename: relPath });
+    if (descriptor.template?.ast) {
+      walkTemplateAst(descriptor.template.ast, relPath, calls);
+    }
+    if (descriptor.script) {
+      const isJsx = descriptor.script.lang === 'tsx' || descriptor.script.lang === 'jsx';
+      extractI18nKeysFromScript(
+        descriptor.script.content,
+        relPath,
+        descriptor.script.loc.start.line,
+        isJsx,
+        false,
+        calls,
+      );
+    }
+    if (descriptor.scriptSetup) {
+      const isJsx = descriptor.scriptSetup.lang === 'tsx' || descriptor.scriptSetup.lang === 'jsx';
+      extractI18nKeysFromScript(
+        descriptor.scriptSetup.content,
+        relPath,
+        descriptor.scriptSetup.loc.start.line,
+        isJsx,
+        false,
+        calls,
+      );
+    }
+    return calls;
+  }
+  const isJsx = relPath.endsWith('.tsx') || relPath.endsWith('.jsx');
+  extractI18nKeysFromScript(source, relPath, 1, isJsx, false, calls);
+  return calls;
+}
+
+function collectSourceFiles(dir, files = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (IGNORED_SOURCE_DIRS.has(entry.name)) continue;
+      collectSourceFiles(fullPath, files);
+    }
+    else if (SOURCE_FILE_RE.test(entry.name) && !TEST_OR_DTS_RE.test(entry.name)) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
+
+/**
+ * 扫描 src/ 下所有非测试源码文件，校验静态 t()/$t() key 均存在于词条包。
+ */
+export function checkSourceI18nKeys(srcDir, localeEntries) {
+  const files = collectSourceFiles(srcDir);
+  const missing = [];
+  let totalCalls = 0;
+
+  for (const fullPath of files) {
+    const relPath = path.relative(ROOT_DIR, fullPath).replace(/\\/g, '/');
+    const source = fs.readFileSync(fullPath, 'utf8');
+    const calls = extractStaticI18nCallsFromSource(source, relPath);
+    totalCalls += calls.length;
+    for (const call of calls) {
+      if (!hasLocaleKey(localeEntries, call.key)) {
+        missing.push(call);
+      }
+    }
+  }
+
+  return {
+    fileCount: files.length,
+    totalCalls,
+    missing,
+  };
+}
+
 function loadLocale(filePath, label) {
   const raw = fs.readFileSync(filePath, 'utf8');
   try {
@@ -255,6 +436,11 @@ if (isEntrypoint) {
   const cn = loadLocale(CN_PATH, 'src/locales/cn.json');
   const en = loadLocale(EN_PATH, 'src/locales/en.json');
   const errors = compareLocales(cn, en);
+  const sourceResult = checkSourceI18nKeys(SRC_DIR, cn.entries);
+
+  for (const item of sourceResult.missing) {
+    errors.push(`${item.file}:${item.line} 使用了词条包中缺失的静态 key ${JSON.stringify(item.key)}`);
+  }
 
   if (errors.length > 0) {
     console.error('[check-i18n] 国际化词条包校验失败：');
@@ -264,5 +450,8 @@ if (isEntrypoint) {
     process.exit(1);
   }
 
-  console.log(`[check-i18n] 通过：cn.json 与 en.json 共 ${cn.entries.size} 条词条完全同步且行号一致。`);
+  console.log(
+    `[check-i18n] 通过：cn.json 与 en.json 共 ${cn.entries.size} 条词条完全同步且行号一致，`
+    + `源码 ${sourceResult.fileCount} 个文件 ${sourceResult.totalCalls} 处静态 t()/$t() 调用全部命中。`,
+  );
 }

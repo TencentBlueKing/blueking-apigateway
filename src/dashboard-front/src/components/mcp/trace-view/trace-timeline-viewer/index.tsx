@@ -17,7 +17,7 @@
  */
 
 import { useTrace } from '@/stores/useTrace';
-import { useChildrenHiddenProvide } from '../hooks';
+import { useChildrenHiddenProvide, useIsFullscreenInject } from '../hooks';
 import TimelineHeaderRow from './timeline-header-row';
 import VirtualizedTraceView from './virtualized-trace-view';
 
@@ -68,7 +68,7 @@ export default defineComponent({
       onChange: (spanId: string) => childrenToggle(spanId),
     });
 
-    const isFullscreen = inject('isFullscreen', false);
+    const isFullscreen = useIsFullscreenInject();
 
     onMounted(() => {
       resizeObserver();

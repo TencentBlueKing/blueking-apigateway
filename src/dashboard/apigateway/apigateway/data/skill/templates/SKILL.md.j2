@@ -68,6 +68,18 @@ SKILL.md 正文模板（不含 frontmatter），渲染结果写入 skill_version
 
 步骤说明写了前提条件时，条件不成立就跳过该步。要求轮询时，按说明的间隔、最多次数、结束条件和停止条件重复同一调用，调用失败也立即停止；后续步骤用最后一次的响应体。
 
+{% if has_whole_body %}
+`requestBody` 的 schema 自身带 `x-from` 时，取到的值就是整个 JSON 正文，按 schema 原样发送（如数组），不要再包一层对象。
+
+{% endif %}
+{% if has_file_response %}
+`responses` 的 `content` 不是 `application/json` 时，接口返回的是文件：按调用说明保存到本地，把文件路径告诉用户，不要当 JSON 解析。
+
+{% endif %}
+{% if has_supplement %}
+部分接口的参数或响应定义由 Skill 作者补充，网关资源定义中没有；补充的响应在 `responses` 的说明里写着「声明补充」。实际返回与定义不符时，以实际返回为准，并告诉用户。
+
+{% endif %}
 {% for step in steps %}
 {{ step.title }}
 

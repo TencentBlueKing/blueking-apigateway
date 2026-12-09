@@ -20,13 +20,14 @@
 声明由人工编写（内置 Skill）或随上传包提供（网关 Skill），结构不对时报带路径的 error。
 编排的骨架同 GitHub Actions 复合 Action：inputs / outputs / steps，每步 id、name、uses、with；
 步骤 description 是自然语言，执行条件、轮询、逐个调用都写在里面，不解析。
+网关资源定义缺请求参数或响应时，可在 orchestration.resources 里按 OpenAPI 写法补写，只补缺、不覆盖网关的定义。
 需要对照资源定义或编排前后关系的规则在 validator.py。
 """
 
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union
+from typing import Annotated, Any, Dict, List, Optional, Set, Tuple, Type, TypeVar, Union
 
 import yaml
 from django.utils.translation import gettext as _
@@ -407,6 +408,163 @@ class SkillStep(_DeclarationModel):
         return self.key[2]
 
 
+_SUPPLEMENT_PARAM_LOCATIONS = ("path", "query", "header")
+
+
+def _is_text_list(value: Any) -> bool:
+    """是否为字符串数组，空数组也算"""
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _check_description(item: Dict[str, Any], path: str) -> None:
+    """写了 description 时须为字符串，否则抛 ValueError，消息带 path"""
+    if not isinstance(item.get("description", ""), str):
+        raise ValueError(_("{path} 应为字符串").format(path=f"{path}.description"))  # noqa: TRY004
+
+
+def _check_schema(schema: Any, path: str) -> None:
+    """补写里的 schema 须为对象，转换参数和响应字段时读取的 type、required、description、properties、items
+    须是对应的结构，properties 的每个值和 items 递归检查；不合规时抛 ValueError，消息带 schema 在补写里的位置。
+    不支持 JSON Schema 的布尔 schema（true、false）：转换时按对象读取 schema，不限制取值写成 {}
+
+    例如：合规 {"type": ["array", "null"], "items": {"properties": {"id": {"type": "integer"}}}}；
+    不合规 "invalid"、True、{"type": 1}、{"required": "id"}、{"properties": {"id": "integer"}}、{"items": [{}]}
+    """
+    if not isinstance(schema, dict):
+        raise ValueError(_("{path} 应为对象").format(path=path))  # noqa: TRY004
+    schema_type = schema.get("type", "")
+    if not isinstance(schema_type, str) and not _is_text_list(schema_type):
+        raise ValueError(_("{path} 应为字符串或字符串数组").format(path=f"{path}.type"))
+    if not _is_text_list(schema.get("required", [])):
+        raise ValueError(_("{path} 应为字符串数组").format(path=f"{path}.required"))
+    _check_description(schema, path)
+    properties = schema.get("properties", {})
+    if not isinstance(properties, dict):
+        raise ValueError(_("{path} 应为对象").format(path=f"{path}.properties"))  # noqa: TRY004
+    for name, prop in properties.items():
+        _check_schema(prop, f"{path}.properties.{name}")
+    if "items" in schema:
+        _check_schema(schema["items"], f"{path}.items")
+
+
+def _check_content(content: Any, path: str) -> None:
+    """补写里的 content 须为对象，每个 media type 的值也须为对象，写了的 schema 按 _check_schema 检查；
+    不合规时抛 ValueError，消息带 path
+
+    例如：合规 {"application/json": {"schema": {"type": "object"}}}、{"application/octet-stream": {}}；
+    不合规 "application/json"、{"application/json": "object"}、{"application/json": {"schema": "invalid"}}
+    """
+    if not isinstance(content, dict):
+        raise ValueError(_("{path} 应为对象").format(path=path))  # noqa: TRY004
+    for media_type, media in content.items():
+        media_path = f"{path}.{media_type}"
+        if not isinstance(media, dict):
+            raise ValueError(_("{path} 应为对象").format(path=media_path))  # noqa: TRY004
+        if "schema" in media:
+            _check_schema(media["schema"], f"{media_path}.schema")
+
+
+def _check_supplement_parameters(value: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """补写的参数按 OpenAPI Parameter 写：name 为非空字符串，in 为 path、query、header 之一，schema 为对象
+    （内部结构见 _check_schema），description 为字符串，同一 (name, in) 只写一次；请求体字段写在 requestBody 里。
+    不合规时抛 ValueError，通过后原样返回
+
+    例如：合规 [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]；
+    不合规 [{"name": "x", "in": "body", "schema": {}}]、缺 schema 的参数、写了两次的 query 参数 x、
+    schema 为 {"type": "array", "items": "string"}
+    """
+    seen: Set[Tuple[str, str]] = set()
+    for index, item in enumerate(value):
+        if not isinstance(item.get("name"), str) or not item["name"]:
+            raise ValueError(_("parameters[{index}] 缺少 name").format(index=index))
+        if item.get("in") not in _SUPPLEMENT_PARAM_LOCATIONS:
+            raise ValueError(
+                _("parameters[{index}] 的 in 应为 {locations} 之一，请求体写在 requestBody").format(
+                    index=index, locations=", ".join(_SUPPLEMENT_PARAM_LOCATIONS)
+                )
+            )
+        if not isinstance(item.get("schema"), dict):
+            raise ValueError(_("parameters[{index}] 缺少 schema 或 schema 不是对象").format(index=index))  # noqa: TRY004
+        _check_schema(item["schema"], f"parameters[{index}].schema")
+        _check_description(item, f"parameters[{index}]")
+        key = (item["name"], item["in"])
+        if key in seen:
+            raise ValueError(
+                _("parameters[{index}] 重复：{name}（{location}）前面已经写过").format(
+                    index=index, name=item["name"], location=item["in"]
+                )
+            )
+        seen.add(key)
+    return value
+
+
+def _status_codes_to_text(value: Any) -> Any:
+    """YAML 把不加引号的状态码（200:）解析成整数键，这里转成文本；不是字典时原样返回，交给类型检查报错
+
+    例如：{200: {...}} -> {"200": {...}}
+    """
+    if isinstance(value, dict):
+        return {str(key) if isinstance(key, int) else key: item for key, item in value.items()}
+    return value
+
+
+class SkillResourceSupplement(_DeclarationModel):
+    """网关资源定义里缺的部分，按 OpenAPI Operation 的 parameters、requestBody、responses 写，
+    以后可以原样补进网关的资源定义。只补网关没定义的部分，合并规则见 resource_loader.merge_supplement
+    """
+
+    parameters: Annotated[List[Dict[StrictStr, Any]], AfterValidator(_check_supplement_parameters)] = Field(
+        default_factory=list
+    )
+    request_body: Dict[StrictStr, Any] = Field(default_factory=dict, alias="requestBody")
+    responses: Annotated[Dict[StrictStr, Dict[StrictStr, Any]], BeforeValidator(_status_codes_to_text)] = Field(
+        default_factory=dict
+    )
+
+    @field_validator("request_body")
+    @classmethod
+    def _check_request_body(cls, value: Dict[str, Any]) -> Dict[str, Any]:
+        """写了 requestBody 时须有非空的 content 对象（内部结构见 _check_content），description 为字符串；
+        不合规时抛 ValueError，通过后原样返回。没写 requestBody 时不校验
+
+        例如：合规 {"required": True, "content": {"application/json": {"schema": {"type": "array"}}}}；
+        不合规 {}、{"required": True}、{"content": {}}、{"content": {"application/json": {"schema": "invalid"}}}
+        """
+        content = value.get("content")
+        if not isinstance(content, dict) or not content:
+            raise ValueError(_("requestBody 缺少 content"))
+        _check_content(content, "requestBody.content")
+        _check_description(value, "requestBody")
+        return value
+
+    @field_validator("responses")
+    @classmethod
+    def _check_responses(cls, value: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+        """写了 content 的响应按 _check_content 检查，不合规时抛 ValueError；通过后原样返回
+
+        例如：合规 {"200": {"content": {"application/json": {"schema": {...}}}}}、{"204": {"description": "无内容"}}；
+        不合规 {"200": {"content": {"application/json": {"schema": {"properties": []}}}}}
+        """
+        for code, response in value.items():
+            if "content" in response:
+                _check_content(response["content"], f"responses.{code}.content")
+        return value
+
+    @model_validator(mode="after")
+    def _check_not_empty(self) -> "SkillResourceSupplement":
+        """parameters、requestBody、responses 至少写一个；parameters: [] 表示没有请求参数，也算写了"""
+        if not self.model_fields_set:
+            raise ValueError(_("至少写 parameters、requestBody、responses 中的一项"))
+        return self
+
+    def supplement_data(self) -> Dict[str, Any]:
+        """写了的部分，键为 OpenAPI 字段名；合并到资源定义时用
+
+        例如：只写了 parameters: [] 和 responses -> {"parameters": [], "responses": {...}}
+        """
+        return self.model_dump(mode="json", by_alias=True, exclude_unset=True)
+
+
 class SkillGuide(_DeclarationModel):
     not_for: StrictStr
     constraints: StrictStr
@@ -427,6 +585,8 @@ class SkillOrchestration(_DeclarationModel):
     inputs: Dict[StrictStr, SkillInput]
     outputs: Dict[StrictStr, SkillOutput]
     steps: List[SkillStep]
+    # 键为步骤的 uses：该资源在网关定义里缺的部分
+    resources: Dict[StrictStr, SkillResourceSupplement] = Field(default_factory=dict)
     guide: SkillGuide
 
     @field_validator("inputs")
@@ -444,7 +604,8 @@ class SkillOrchestration(_DeclarationModel):
     @field_validator("outputs")
     @classmethod
     def _check_outputs_not_empty(cls, value: Dict[str, SkillOutput]) -> Dict[str, SkillOutput]:
-        """outputs 至少有一项，否则抛 ValueError；通过后返回原字典，可编排的资源总有响应字段可汇报"""
+        """outputs 至少有一项，否则抛 ValueError；通过后返回原字典。Skill 总要向用户汇报结果：
+        取自输入或某一步的响应字段（返回文件的步骤没有字段，取自其他步骤或输入）"""
         if not value:
             raise ValueError(_("至少需要一个，写用户最终需要的结果"))
         return value
@@ -469,6 +630,34 @@ class SkillOrchestration(_DeclarationModel):
         if duplicated:
             raise ValueError(_("步骤 id 重复：{ids}").format(ids=", ".join(duplicated)))
         return value
+
+    @field_validator("resources")
+    @classmethod
+    def _check_resource_keys(cls, value: Dict[str, SkillResourceSupplement]) -> Dict[str, SkillResourceSupplement]:
+        """resources 的键按 split_uses 校验，写法同步骤的 uses；不合规时抛 ValueError，通过后返回原字典
+
+        例如：合规 "devops/v4_user_log_download@prod"；不合规 "devops/v4_user_log_download"（缺少环境）
+        """
+        for key in value:
+            split_uses(key)
+        return value
+
+    @model_validator(mode="after")
+    def _check_resources_used(self) -> "SkillOrchestration":
+        """resources 的每个键都要等于某一步的 uses，否则补写不会被任何步骤用到，抛 ValueError
+
+        例如：步骤只用了 bk-sops/get_task_status@prod，resources 里却写了 bk-sops/get_task_detail@prod -> 报错
+        """
+        uses = {step.uses for step in self.steps}
+        unused = [key for key in self.resources if key not in uses]
+        if unused:
+            raise ValueError(_("resources 里的资源没有被任何步骤使用：{keys}").format(keys=", ".join(unused)))
+        return self
+
+    def get_supplement(self, uses: str) -> Optional[Dict[str, Any]]:
+        """按步骤的 uses 取补写的部分（OpenAPI 字段名），没有补写时为 None"""
+        item = self.resources.get(uses)
+        return item.supplement_data() if item else None
 
     @model_validator(mode="after")
     def _check_inputs_bound(self) -> "SkillOrchestration":

@@ -15,7 +15,7 @@ src/dashboard-front/
 │   ├── App.vue                 # 根布局（BkNavigation 导航、菜单、用户信息）
 │   ├── main.ts                 # 应用入口（安装 Pinia、Router、bkui-vue、i18n、指令）
 │   ├── components/             # 跨模块复用的自定义组件
-│   │   ├── base/               # 与业务无关的基础组件（ag- 前缀）
+│   │   ├── base/               # 与业务无关的基础组件（常用 ag- 前缀）
 │   │   ├── user/               # 人员选择与成员编辑
 │   │   ├── ai/                 # AI 助手入口与对话侧栏
 │   │   ├── release/            # 生成资源版本、发布、发布事件与版本对比
@@ -57,15 +57,15 @@ src/dashboard-front/
 
 ### 入口与引导
 
-- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、bkui-vue（全量引入）、vue-i18n、XSS 过滤指令，注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`。
+- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、bkui-vue（全量引入）、vue-i18n、XSS 过滤指令，注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`，并向 `AgTable` 注入上下文（`AG_TABLE_CONTEXT_KEY`）以及通过 `registerHttpEnvProvider` 向 `services/http` 注入 `useEnv` 读取器（避免 HTTP 层与 `useEnv` 形成循环依赖）。
 - **`App.vue`** — 根布局，使用 `BkNavigation`（上下导航），包含顶部菜单、语言切换、帮助菜单、用户信息（头部组件位于 `src/layout/app-header/`）。路由变化时获取环境配置和用户信息，通过 Feature Flag 控制菜单显隐。
 
 ### 路径别名
 
 | 别名 | 实际路径 | 配置位置 |
 | --- | --- | --- |
-| `@` | `./src` | `vite.config.ts`、`tsconfig.app.json`（同步维护） |
-| `bkui-lib` | `bkui-vue/lib` | `vite.config.ts`、`vitest.config.ts`（运行时别名） |
+| `@` | `./src` | `vite.config.ts`、`vitest.config.ts`、`tsconfig.app.json`（由 `check:conventions` 校验同步） |
+| `bkui-lib` | `bkui-vue/lib` | `vite.config.ts`、`vitest.config.ts`（运行时别名，由 `check:conventions` 校验同步） |
 
 ### 自动导入
 
@@ -175,24 +175,27 @@ services/source/
 
 ## 6. 组件体系 (`src/components/`)
 
-- **`base/`**：与业务无关的基础组件，统一使用 `ag-` 前缀，不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（Monaco）、`ag-markdown-editor`（mavon-editor 懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
+- **`base/`**：与业务无关的基础组件（常用 `ag-` 前缀但不强制；`ag-` 前缀仅限 `base/` 使用），不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（Monaco）、`ag-markdown-editor`（mavon-editor 懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
 - **`base/ag-table/`**：
   - `use-table-data-source.ts` 统一管理静态数据、本地分页和远程请求；`selection/use-row-selection.ts` 与 `selection/row-selection-column.tsx` 管理行选择；`settings/use-table-settings.ts` 与 `settings/table-preferences.ts` 管理列偏好并兼容旧版行高；`use-table-layout.ts` 根据真实 DOM 剩余高度或外部固定 `maxHeight` 动态计算内容区最大高度并估算首屏条数（传 `:auto-height="false"` 或 `max-height="none"` 可关闭）。
   - `AgTable` 采用 `<script setup generic="TRow extends TableRowData = TableRowData">`，对外统一从 `@/components/base/ag-table` 导入组件与泛型类型（`ITableColumn<TRow>`、`TableRow<TRow>`、`IAgTableInstance<TRow>`、`defineTableColumns` 及筛选/排序/展开/行事件相关类型）；模板引用统一使用 `useTemplateRef<IAgTableInstance<TRow>>('tableRef')`（不要用 `InstanceType<typeof AgTable>`）。完整 API 见 [AgTable README](../src/components/base/ag-table/README.md)。
-  - `AgTable` 不直接依赖路由或 Pinia Store（通知栏高度经 `context.ts` 的 `AG_TABLE_CONTEXT_KEY` 在 `main.ts` 注入）；开启 `show-settings` 并需持久化列偏好时应显式传入稳定 `cache-identifier`（键格式 `table-settings-<cacheIdentifier>`，未传时仅在内存生效）。生产构建经 `vite.config.ts` 注入 `__APP_BUILD_ID__`，启动时通过 `pruneTablePreferences` 清理旧构建残留缓存（开发模式固定 `'dev'`，重启不清空）。
-- **`user/`**：`user-selector`（人员选择入口，按多租户模式切换 `BkUserSelector` / `staff-selector`，v-model 统一为用户名数组）、`staff-selector`（非多租户人员选择，TSX）、`tenant-user-editor`（多租户成员展示与行内编辑）。新增人员选择优先使用 `user-selector`，不要在页面里自行判断 `isTenantMode`。
+  - `AgTable` 不直接依赖路由或 Pinia Store（通知栏高度经 `context.ts` 的 `AG_TABLE_CONTEXT_KEY` 在 `main.ts` 注入）；开启 `show-settings` 时必须显式传入稳定 `cache-identifier`（键格式 `table-settings-<cacheIdentifier>`），或显式声明 `:cache-settings-in-local-storage="false"` 关闭本地持久化（由 ESLint 强制校验）。生产构建经 `vite.config.ts` 注入 `__APP_BUILD_ID__`，启动时通过 `pruneTablePreferences` 清理旧构建残留缓存（开发模式固定 `'dev'`，重启不清空）。
+- **`user/`**：`user-selector`（人员选择统一入口，按 `useBkUserWeb` 自动切换 `BkUserSelector` / `staff-selector`，`v-model` 统一为用户名数组并暴露 `focus()`）、`staff-selector`（非 `useBkUserWeb` 人员选择，TSX）、`tenant-user-editor`（多租户成员展示与行内编辑）。常规场景优先复用 `user-selector`（禁止在 `src/components/user/` 外直引内部 `staff-selector`，ESLint 强制）；确需独立定制选择器时可直接引入 `@blueking/bk-user-selector`。
 - **`ai/`**：`ai-blueking-button`（「问问 AI」入口）、`ai-chat-slider`（AI 对话侧栏）。
 - **`release/`**：`create-resource-version-slider`、`release-stage-slider`、`publish-event-slider`、`version-diff`，由资源管理、环境管理和网关布局共用。
 - **`mcp/`**：`mcp-server-card`、`mcp-server-toolbar`、`mcp-access-config`、`mcp-access-config-dialog`、`mcp-trace-chain`，以及调用链瀑布图模块 `trace-view`（TSX）。`trace-view` 外部只能引用其入口 `@/components/mcp/trace-view`；瀑布树转换、折叠分组、耗时格式化放在 `@/utils/trace`，默认数据 `DEFAULT_TRACE_DATA` 放在 `@/constants/trace`，类型放在 `@/types/trace`。
 - **`plugin/`**：`plugin-manage`（结构见 [plugin-manage README](../src/components/plugin/plugin-manage/README.md)）与 `plugin-form`（15+ 插件专用表单，按插件 code 分目录）。
 - **全局组件**（`main.ts` 注册，无需导入）：`AgIcon`、`AgIconButton`、`AgCopyButton`。
-- **命名与放置原则**：目录名 kebab-case，入口为 `Index.vue`；私有子组件放该目录 `components/` 下并使用 PascalCase；`ag-` 前缀仅用于 `base/`。`src/components/` 只放被 2 个及以上功能模块复用的组件；单模块私有组件放模块 `components/` 下，仅 `App.vue` 使用的放 `src/layout/app-header/`。
+- **命名与放置原则**：目录名 kebab-case，入口为 `Index.vue`；私有子组件放该目录 `components/` 下并使用 PascalCase；`ag-` 前缀仅用于 `base/`。`src/components/` 只放被 2 个及以上功能模块复用的组件（可运行 `pnpm report:components` 巡检）；单模块私有组件放模块 `components/` 下，仅 `App.vue` 使用的放 `src/layout/app-header/`。
 
 ---
 
-## 7. 组合式函数 (`src/hooks/`)
+## 7. 组合式函数
 
 > 仅存放含响应式状态或生命周期的 Composable；纯无状态计算函数放 `src/utils/`，新增纯函数勿放此处。
+> 放置层级：只在单个模块内使用的 Composable 放该模块的 `hooks/`（如 `src/views/mcp-server/hooks/`、`src/views/agent/hooks/`），单测放同目录 `__tests__/`；被 2 个以上顶层模块复用时再上提到 `src/hooks/` 并补入下表。
+
+### `src/hooks/` 跨模块共享清单
 
 | Hook | 说明 |
 | --- | --- |

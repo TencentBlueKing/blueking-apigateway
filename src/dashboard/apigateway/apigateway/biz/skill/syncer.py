@@ -177,15 +177,28 @@ def _log_skipped(result: SkillSyncResult) -> None:
 
 
 def _localize_gateway_names(declaration: SkillDeclaration, names: Dict[str, str]) -> None:
-    """内外版名字不同的网关，换成当前版本的网关名；就地修改 steps[].uses 和 tags
+    """内外版名字不同的网关，换成当前版本的网关名；就地修改 steps[].uses、tags 和 orchestration.resources 的键，
+    补写的键与 uses 保持一致
 
     例如：names 为 {"bk-job": "jobv3-cloud"} 时，uses "bk-job/execute_job_plan@prod" 改为
-    "jobv3-cloud/execute_job_plan@prod"，标签 "bk-job" 改为 "jobv3-cloud"
+    "jobv3-cloud/execute_job_plan@prod"，resources 的同名键一并改写，标签 "bk-job" 改为 "jobv3-cloud"
     """
-    for step in declaration.orchestration.steps:
-        gateway, rest = step.uses.split("/", 1)
-        step.uses = f"{names.get(gateway, gateway)}/{rest}"
+    orchestration = declaration.orchestration
+    for step in orchestration.steps:
+        step.uses = _localize_uses(step.uses, names)
+    # 没写 resources 时不赋值，避免存库的编排里多出 resources: {}
+    if orchestration.resources:
+        orchestration.resources = {_localize_uses(uses, names): item for uses, item in orchestration.resources.items()}
     declaration.tags = [names.get(tag, tag) for tag in declaration.tags]
+
+
+def _localize_uses(uses: str, names: Dict[str, str]) -> str:
+    """把 `<网关>/<资源>@<环境>` 里的网关名按 names 换成当前版本的网关名，不在 names 里的原样保留
+
+    例如：names 为 {"bk-job": "jobv3-cloud"} 时，"bk-job/execute_job_plan@prod" -> "jobv3-cloud/execute_job_plan@prod"
+    """
+    gateway, rest = uses.split("/", 1)
+    return f"{names.get(gateway, gateway)}/{rest}"
 
 
 def _check_declaration(

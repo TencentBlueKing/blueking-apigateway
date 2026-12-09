@@ -681,8 +681,7 @@ type IOverflow = {
   desc: boolean
 };
 
-const overflowMapRef = ref<Record<number, IOverflow>>({});
-const overflowMap = computed(() => overflowMapRef.value);
+const overflowMap = ref<Record<number, IOverflow>>({});
 
 const toHTMLElement = (el: TemplateElement): HTMLElement | null => {
   if (!el) return null;
@@ -712,23 +711,23 @@ const setDescRef = (el: TemplateElement, id: number) => {
 const checkOverflow = () => {
   nameRefs.forEach((el, id) => {
     const nameOverflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
-    if (!overflowMapRef.value[id]) {
-      overflowMapRef.value[id] = {
+    if (!overflowMap.value[id]) {
+      overflowMap.value[id] = {
         name: false,
         desc: false,
       };
     }
-    overflowMapRef.value[id].name = nameOverflow;
+    overflowMap.value[id].name = nameOverflow;
   });
   descRefs.forEach((el, id) => {
     const descOverflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
-    if (!overflowMapRef.value[id]) {
-      overflowMapRef.value[id] = {
+    if (!overflowMap.value[id]) {
+      overflowMap.value[id] = {
         name: false,
         desc: false,
       };
     }
-    overflowMapRef.value[id].desc = descOverflow;
+    overflowMap.value[id].desc = descOverflow;
   });
 };
 

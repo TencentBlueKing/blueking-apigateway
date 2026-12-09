@@ -21,7 +21,7 @@ orchestration:
   # 步骤之间的关系：哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行
   description: <编排说明>
   inputs:
-    # 键是输入名；type 与绑定参数在资源定义里的类型一致；每个输入都要绑定到某一步的 with
+    # 键是输入名；type 能传给绑定参数在资源定义里的类型（见 SKILL.md「第 4 步」）；每个输入都要绑定到某一步的 with
     <输入名>:
       type: <string>
       required: true
@@ -44,9 +44,21 @@ orchestration:
     uses: <网关名>/<资源名>@<环境>
     # 执行条件、转换、故意不传的参数；轮询写间隔、最多次数、结束条件和立即停止的条件；逐个调用写取哪些元素
     description: <步骤说明>
-    # 必填参数和 path 参数都要写；值是 ${{ inputs.* }}、${{ steps.*.outputs.* }}，或原样传的固定值
+    # 必填参数和 path 参数都要写；值是 ${{ inputs.* }}、${{ steps.*.outputs.* }}，或原样传的固定值；
+    # 请求体是 JSON 数组等非对象时用 $body 绑定整个请求体
     with:
       <参数名>: ${{ inputs.<输入名> }}
+  # 可选，资源定义缺请求参数或响应、又改不了网关时才写；键与某一步的 uses 相同，只补网关没定义的部分
+  # 值用 OpenAPI 原字段名 parameters、requestBody、responses；不要补写认证凭据
+  # resources:
+  #   <网关名>/<资源名>@<环境>:
+  #     parameters:
+  #     - {name: <参数名>, in: <path|query|header>, required: true, schema: {type: <string>}}
+  #     responses:
+  #       "200":
+  #         content:
+  #           application/json:
+  #             schema: {type: object, properties: {data: {type: object}}}
   guide:
     # 不适用场景，以及应该改用什么
     not_for: |-

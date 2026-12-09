@@ -59,7 +59,7 @@ function props(route: RouteLocationNormalized) {
   return { id };
 }
 
-const routes: RouteRecordRaw[] = [
+export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'Home',

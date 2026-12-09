@@ -832,12 +832,7 @@
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ [
-                        instance.name.trim(),
-                        instance.provider,
-                        `${instance.endpointScheme}://${instance.endpoint}`,
-                        instance.model || '--',
-                      ].filter(Boolean).join(' | ') }}
+                      {{ formatAIBackendInstanceSummary(instance) }}
                     </div>
                   </BkCol>
                 </BkRow>
@@ -955,6 +950,7 @@ import {
 
 type IStageBackend = IExtractApiReturn<typeof getStageBackends>[number];
 type IStandardStageBackendConfig = Extract<IStageBackend['config'], { hosts: unknown }>;
+type IAIBackendInstance = IAIBackendConfigFormData['instances'][number];
 
 interface IStandardStageBackend {
   id: number
@@ -993,6 +989,14 @@ const route = useRoute();
 const envStore = useEnv();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
+
+// 格式化模型服务实例的摘要展示文案
+const formatAIBackendInstanceSummary = (instance: IAIBackendInstance) => [
+  instance.name.trim(),
+  instance.provider,
+  `${instance.endpointScheme}://${instance.endpoint}`,
+  instance.model || '--',
+].filter(Boolean).join(' | ');
 
 const isShow = ref(false);
 const isAdsorb = ref(false);

@@ -26,6 +26,7 @@ from apigateway.biz.skill import SkillSyncStatusEnum, check_platform_declaration
 from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.biz.skill.writer import save_skill_version_content
 from apigateway.tests.biz.skill.conftest import release_fixture_gateway, release_resources, set_version
+from apigateway.tests.biz.skill.static_provider import fixture_resource_schema
 
 pytestmark = pytest.mark.django_db
 
@@ -367,3 +368,36 @@ class TestSyncPlatformSkills:
             for name in ("execute_job_plan", "get_job_instance_status", "batch_get_job_instance_ip_log")
         ]
         assert not SkillMetadata.objects.exists()
+
+    @pytest.mark.parametrize(
+        "released_gateway, declared_gateway, gateway_names",
+        [
+            pytest.param("jobv3-cloud", "jobv3-cloud", TE_GATEWAY_NAMES, id="te"),
+            # 非 te 版本 uses 被改写成 bk-job，补写的键要一起改写才对得上
+            pytest.param("bk-job", "jobv3-cloud", EE_GATEWAY_NAMES, id="ee"),
+        ],
+    )
+    def test_supplement_fills_missing_response(
+        self, tmp_path, resources_data, job_plan_data, released_gateway, declared_gateway, gateway_names
+    ):
+        status = next(item for item in resources_data["resources"] if item["resource"] == "get_job_instance_status")
+        responses = fixture_resource_schema(status)["responses"]
+        status["response"] = []
+        release_fixture_gateway(_rename_gateway(resources_data, "jobv3-cloud", released_gateway), released_gateway)
+        job_plan_data["orchestration"]["resources"] = {
+            f"{declared_gateway}/get_job_instance_status@prod": {"responses": responses}
+        }
+        declarations_dir = tmp_path / "declarations"
+        declarations_dir.mkdir()
+        (declarations_dir / f"{JOB_PLAN}.yaml").write_text(
+            yaml.safe_dump(job_plan_data, allow_unicode=True, sort_keys=False), encoding="utf-8"
+        )
+
+        results = _sync(declarations_dir, gateway_names=gateway_names)
+
+        assert _statuses(results) == [(JOB_PLAN, SkillSyncStatusEnum.CREATED.value)]
+        assert results[0].warnings == [
+            f"{released_gateway}.get_job_instance_status：响应 来自声明补充，网关资源定义中没有"
+        ]
+        orchestration = SkillMetadata.objects.get(id=results[0].metadata_id).current_version.orchestration
+        assert list(orchestration["resources"]) == [f"{released_gateway}/get_job_instance_status@prod"]

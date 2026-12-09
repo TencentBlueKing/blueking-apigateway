@@ -29,6 +29,8 @@ from apigateway.biz.skill.uploader import (
 from apigateway.biz.skill.writer import SkillArchivedError, SkillVersionExistsError, SkillVersionNotNewerError
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import (
+    add_fixture_resource,
+    add_step,
     build_skill_zip,
     gateway_skill_data,
     release_fixture_gateway,
@@ -201,8 +203,59 @@ class TestCheckSkillPackage:
         data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud/not_released@prod"
         result = _check(gateway, build_skill_zip(data))
 
-        assert len(result.errors) == 1
-        assert "jobv3-cloud.not_released（环境 prod）不可编排" in result.errors[0].message
+        # 补写解决不了未发布的资源，只给原因，不提示补写
+        assert [item.message for item in result.errors] == [
+            "jobv3-cloud.not_released（环境 prod）不可编排：当前发布版本中没有资源 not_released"
+        ]
+
+    def test_supplement_makes_resource_without_response_uploadable(self, resources_data, data):
+        add_fixture_resource(
+            resources_data,
+            "get_log_text",
+            method="GET",
+            params=[{"name": "job_instance_id", "in": "query", "type": "integer", "required": True}],
+        )
+        release_fixture_gateway(resources_data, "jobv3-cloud")
+        gateway = Gateway.objects.get(name="jobv3-cloud")
+        add_step(
+            data, "log-text", "get_log_text", {"job_instance_id": "${{ steps.run-plan.outputs.data.job_instance_id }}"}
+        )
+
+        result = _check(gateway, build_skill_zip(data))
+        assert [item.message for item in result.errors] == [
+            "jobv3-cloud.get_log_text（环境 prod）不可编排：OpenAPI schema 的响应未定义字段；"
+            "请在网关补充请求参数和响应定义后重新发布，或在声明 orchestration.resources 中补写"
+        ]
+
+        data["orchestration"]["resources"] = {
+            "jobv3-cloud/get_log_text@prod": {
+                "responses": {"200": {"content": {"application/json": {"schema": {"properties": {"data": {}}}}}}}
+            }
+        }
+        result = _check(gateway, build_skill_zip(data))
+
+        assert result.errors == []
+        assert "jobv3-cloud.get_log_text：响应 来自声明补充，网关资源定义中没有" in [
+            item.message for item in result.warnings
+        ]
+
+    def test_invalid_supplement_structure_is_field_error(self, gateway, data):
+        """补写内部结构不对时，预检和轻校验报同一条带位置的字段错误，不在读取资源时抛异常"""
+        uses = "jobv3-cloud/execute_job_plan@prod"
+        data["orchestration"]["resources"] = {
+            uses: {"requestBody": {"content": {"application/json": {"schema": "invalid"}}}}
+        }
+
+        result = _check(gateway, build_skill_zip(data))
+
+        assert _errors(result) == [
+            (
+                DECLARATION_FILE,
+                f"orchestration.resources.{uses}.requestBody",
+                "requestBody.content.application/json.schema 应为对象",
+            )
+        ]
+        assert result.errors == check_declaration_yaml(_dump(data), DECLARATION_FILE)
 
     def test_validation_error(self, gateway, data):
         data["orchestration"]["steps"][0]["with"]["foo"] = 1
