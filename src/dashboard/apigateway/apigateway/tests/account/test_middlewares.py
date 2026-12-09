@@ -44,7 +44,10 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
                 }
             )
         }
-        fake_request.user = mock.MagicMock(is_authenticated=False)
+        user = mock.MagicMock(is_authenticated=False)
+        fake_request.user = user
+        fake_request._dont_enforce_csrf_checks = False
         middleware(fake_request)
         assert fake_request.app.app_code == settings.BK_APP_CODE
-        assert fake_request.user.username == ""
+        assert fake_request.user is user
+        assert fake_request._dont_enforce_csrf_checks is False
