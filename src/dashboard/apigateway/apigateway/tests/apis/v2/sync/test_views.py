@@ -22,6 +22,9 @@ import json
 import pytest
 from ddf import G
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
+from django.urls import reverse
+from rest_framework.test import APIClient
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
@@ -79,6 +82,37 @@ def _model_backend(name="openai-primary"):
 
 
 class TestSyncApi:
+    def test_stage_sync_accepts_self_app_without_user_session(self, fake_gateway, settings):
+        settings.BK_APP_CODE = "dashboard-app"
+        settings.BK_APP_SECRET = "self-secret"
+        G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code=settings.BK_APP_CODE)
+
+        client = APIClient(enforce_csrf_checks=True)
+        response = client.post(
+            reverse("openapi.v2.sync.gateway.stages.sync", kwargs={"gateway_name": fake_gateway.name}),
+            data={
+                "name": "bootstrap",
+                "backends": [
+                    {
+                        "name": "default",
+                        "config": {
+                            "timeout": 30,
+                            "loadbalance": "roundrobin",
+                            "hosts": [{"host": "http://example.com"}],
+                        },
+                    }
+                ],
+            },
+            format="json",
+            HTTP_X_BKAPI_AUTHORIZATION=json.dumps(
+                {"bk_app_code": settings.BK_APP_CODE, "bk_app_secret": settings.BK_APP_SECRET}
+            ),
+        )
+
+        assert response.status_code == 200, response.json()
+        assert isinstance(response.wsgi_request.user, AnonymousUser)
+        assert Stage.objects.filter(gateway=fake_gateway, name="bootstrap").exists()
+
     @pytest.mark.parametrize("tags", [["a_bc"], ["a-bc", "a_bc"]])
     def test_resource_sync_preserves_unused_label_with_different_separator(
         self, request_view, fake_gateway, disable_app_permission, tags
