@@ -259,17 +259,36 @@ def test_non_object_json_body_is_whole_body_param(body_schema):
     assert convert_schema_params(schema) == [
         ResourceParam(name="buildId", location="path", required=True, schema={"type": "string"}),
         ResourceParam(
-            name=WHOLE_BODY_PARAM, location="body", required=True, description="变量名列表", schema=body_schema
+            name=WHOLE_BODY_PARAM,
+            location="body",
+            required=True,
+            description="变量名列表",
+            schema=body_schema,
+            whole_body=True,
         ),
     ]
 
 
-def test_untyped_json_body_is_still_object():
-    schema = {
-        "requestBody": {"content": {"application/json": {"schema": {"properties": {"id": {"type": "integer"}}}}}}
-    }
+@pytest.mark.parametrize(
+    "body_schema",
+    [
+        {"properties": {"id": {"type": "integer"}}},
+        {"type": ["object", "null"], "properties": {"id": {"type": "integer"}}},
+    ],
+)
+def test_untyped_or_nullable_json_body_is_still_object(body_schema):
+    schema = {"requestBody": {"content": {"application/json": {"schema": body_schema}}}}
 
     assert convert_schema_params(schema) == [ResourceParam(name="id", location="body", schema={"type": "integer"})]
+
+
+def test_object_property_named_whole_body_param_is_ordinary():
+    body_schema = {"type": "object", "properties": {WHOLE_BODY_PARAM: {"type": "string"}}}
+    schema = {"requestBody": {"content": {"application/json": {"schema": body_schema}}}}
+
+    assert convert_schema_params(schema) == [
+        ResourceParam(name=WHOLE_BODY_PARAM, location="body", schema={"type": "string"}, whole_body=False)
+    ]
 
 
 @pytest.mark.parametrize(

@@ -590,6 +590,14 @@ class TestResourceSupplement:
                 f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
             ),
             (
+                {"requestBody": {}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
+                {"requestBody": {"content": {}}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
                 {"responses": []},
                 f"orchestration.resources.{RUN_PLAN_USES}.responses: 应为对象",
             ),
@@ -607,6 +615,78 @@ class TestResourceSupplement:
         job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: supplement}
 
         assert _errors(job_plan_data) == [expected]
+
+    @pytest.mark.parametrize(
+        "supplement, expected",
+        [
+            (
+                {"requestBody": {"content": {"application/json": {"schema": "invalid"}}}},
+                "requestBody: requestBody.content.application/json.schema 应为对象",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": "object"}}},
+                "requestBody: requestBody.content.application/json 应为对象",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": {"schema": True}}}},
+                "requestBody: requestBody.content.application/json.schema 应为对象",
+            ),
+            (
+                {"requestBody": {"description": 1, "content": {"application/json": {}}}},
+                "requestBody: requestBody.description 应为字符串",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": {"schema": {"properties": {"id": "integer"}}}}}},
+                "requestBody: requestBody.content.application/json.schema.properties.id 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": "application/json"}}},
+                "responses: responses.200.content 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": {"application/json": {"schema": {"properties": []}}}}}},
+                "responses: responses.200.content.application/json.schema.properties 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": {"application/json": {"schema": {"items": [{}]}}}}}},
+                "responses: responses.200.content.application/json.schema.items 应为对象",
+            ),
+            (
+                {"parameters": [{"name": "ids", "in": "query", "schema": {"type": "array", "items": {"type": 1}}}]},
+                "parameters: parameters[0].schema.items.type 应为字符串或字符串数组",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query", "schema": {"required": "id"}}]},
+                "parameters: parameters[0].schema.required 应为字符串数组",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query", "schema": {}, "description": ["说明"]}]},
+                "parameters: parameters[0].description 应为字符串",
+            ),
+        ],
+    )
+    def test_invalid_inner_structure(self, job_plan_data, supplement, expected):
+        """转换参数和响应字段时读取的内部结构不对，报带补写内位置的字段错误，不留到读取资源时抛异常"""
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: supplement}
+
+        assert _errors(job_plan_data) == [f"orchestration.resources.{RUN_PLAN_USES}.{expected}"]
+
+    def test_valid_inner_structure(self, job_plan_data):
+        schema = {
+            "type": ["array", "null"],
+            "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}},
+        }
+        job_plan_data["orchestration"]["resources"] = {
+            RUN_PLAN_USES: {
+                "requestBody": {"required": True, "content": {"application/json; charset=utf-8": {"schema": schema}}},
+                "responses": {"200": {"content": {"application/octet-stream": {}}}, "204": {"description": "无内容"}},
+            }
+        }
+
+        assert parse_declaration(job_plan_data).orchestration.get_supplement(RUN_PLAN_USES)["requestBody"] == {
+            "required": True,
+            "content": {"application/json; charset=utf-8": {"schema": schema}},
+        }
 
     def test_invalid_key(self, job_plan_data):
         job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/execute_job_plan": {"responses": RESPONSES}}

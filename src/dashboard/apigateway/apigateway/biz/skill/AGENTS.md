@@ -123,7 +123,12 @@ accurate and update them together with the code.
   raw schema before conversion, so every later rule applies unchanged. Parts
   the gateway already defines are ignored with a warning; a request body with
   no content or a JSON object body without properties, like a response without
-  fields, is not a definition. `none_schema` is only
+  fields or a non-JSON response without any `schema`, is not a definition. A
+  replaced request body keeps the gateway's `requestBody.required` when it is
+  set. `declaration.SkillResourceSupplement` checks the structure conversion
+  reads (`content`, media objects, schema `type`/`required`/`description`/
+  `properties`/`items`; no boolean schemas) so a bad supplement is a field
+  error in the light check and upload, never an exception. `none_schema` is only
   a flag (often "no schema written") and does not block supplemented parameters
   or a request body. Applied parts add a
   warning, and a supplemented response is labelled in the step snippet. A
@@ -184,10 +189,12 @@ accurate and update them together with the code.
   `requestBody.required` comes from the definition and is independent of its
   properties: a required body is rendered even when no property is bound, and
   the caller sends `{}`. An `application/json` body whose schema type is set
-  and is not `object` (such as an array) becomes one body parameter named
-  `$body` (`schema_converter.WHOLE_BODY_PARAM`); `with` binds the whole body to
-  it and the snippet writes it as the `requestBody` schema. A body without a
-  type is still read as an object.
+  and is not `object` or `object|null` (such as an array) becomes one body
+  parameter named `$body` (`schema_converter.WHOLE_BODY_PARAM`) with
+  `ResourceParam.whole_body` set; `with` binds the whole body to it and the
+  snippet writes it as the `requestBody` schema. Only that flag marks the whole
+  body: an object property named `$body` is an ordinary body parameter. A body
+  without a type is still read as an object.
   The declaration is rejected when a referenced resource's request body is not
   `application/json` (`charset` is ignored; multipart and forms are rejected),
   when a `${{ steps.* }}` reference names a step that returns a file, when a resource has

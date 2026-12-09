@@ -93,6 +93,11 @@ class SkillResource:
         """按名字取资源定义中的参数，没有时返回 None"""
         return next((param for param in self.params if param.name == name), None)
 
+    @property
+    def whole_body_param(self) -> Optional[ResourceParam]:
+        """整个 JSON 请求体对应的参数（ResourceParam.whole_body）；请求体是对象或没有请求体时为 None"""
+        return next((param for param in self.params if param.whole_body), None)
+
     def has_response_field(self, path: str) -> bool:
         """path 是响应中的字段，或某些字段的对象 / 数组前缀，或数组字段的元素
 
@@ -175,6 +180,19 @@ def _defines_request_body(schema: Dict[str, Any]) -> bool:
     return has_non_json_body(schema) or any(param.location == "body" for param in convert_schema_params(schema))
 
 
+def _defines_response(schema: Dict[str, Any]) -> bool:
+    """网关定义了响应：第一个 2xx 有 JSON 响应字段，或是写了 schema 的文件响应（见 get_file_response）。
+    导入生成的空占位、只有 */*、非 JSON 又都没写 schema（多半是 content type 写得不准）都算没定义
+
+    例如：
+        JSON 响应有字段、只有 {"application/zip": {"schema": {"type": "string", "format": "binary"}}} -> True
+        只有 {"text/plain": {}}、只有 */*、JSON schema 为 {"type": "object"} -> False
+    """
+    if convert_schema_responses(schema):
+        return True
+    return any((media or {}).get("schema") for media in get_file_response(schema).values())
+
+
 @dataclass
 class MergedSchema:
     """merge_supplement 的结果"""
@@ -193,8 +211,9 @@ def merge_supplement(schema: Dict[str, Any], supplement: Optional[Dict[str, Any]
 
     - parameters 按 (name, in) 合并，网关已有的以网关为准；网关没定义请求参数（没有 parameters、requestBody，
       也不是 none_schema）时，补写 parameters: [] 表示没有请求参数
-    - requestBody 只在网关的请求体既不是非 JSON 请求体、也转不出 body 参数时整体替换（没有 content、JSON 对象没有属性都算没定义）
-    - responses 只在网关第一个 2xx 既没有 JSON 响应字段、也不是文件时整体替换（导入生成的空占位、只有 */* 都算没定义）
+    - requestBody 只在网关的请求体既不是非 JSON 请求体、也转不出 body 参数时整体替换（没有 content、JSON 对象没有属性都算没定义）；
+      网关写了 requestBody.required 时保留网关的值，见 _merge_request_body
+    - responses 只在网关第一个 2xx 既没有 JSON 响应字段、也不是写了 schema 的文件时整体替换（见 _defines_response）
     - none_schema 只是一个标记，网关常用它表示「没写 schema」，不带任何参数或请求体定义，所以不挡补写
 
     例如：
@@ -203,6 +222,7 @@ def merge_supplement(schema: Dict[str, Any], supplement: Optional[Dict[str, Any]
         网关已有 query 参数 bk_biz_id，补写同名 query 参数和 requestBody
             -> supplemented 为 ["请求体"]，ignored 为 ["参数 bk_biz_id（query）"]
         网关的 JSON 请求体为 {"type": "object"}，补写 requestBody -> supplemented 为 ["请求体"]
+        网关 200 只有 text/plain: {}，补写 JSON responses -> supplemented 为 ["响应"]
         网关 schema 为 {}，补写 parameters: [] -> 合并后 parameters 为 []，supplemented 为 ["请求参数（无）"]
         网关 schema 为 {"none_schema": true}，补写 requestBody -> supplemented 为 ["请求体"]
     """
@@ -217,11 +237,10 @@ def merge_supplement(schema: Dict[str, Any], supplement: Optional[Dict[str, Any]
         if _defines_request_body(schema):
             result.ignored.append(_("请求体"))
         else:
-            result.schema["requestBody"] = copy.deepcopy(supplement["requestBody"])
-            result.supplemented.append(_("请求体"))
+            _merge_request_body(result, schema.get("requestBody") or {}, supplement["requestBody"])
 
     if "responses" in supplement:
-        if convert_schema_responses(schema) or get_file_response(schema):
+        if _defines_response(schema):
             result.ignored.append(_("响应"))
         else:
             result.schema["responses"] = copy.deepcopy(supplement["responses"])
@@ -229,6 +248,25 @@ def merge_supplement(schema: Dict[str, Any], supplement: Optional[Dict[str, Any]
             result.response_supplemented = True
 
     return result
+
+
+def _merge_request_body(result: MergedSchema, original: Dict[str, Any], body: Dict[str, Any]) -> None:
+    """用补写的 requestBody 替换网关没定义的请求体，就地修改 result；网关写了 required 时保留网关的值，
+    补写的 required 与之不同时记进 ignored。规则见 merge_supplement
+
+    例如：
+        网关为 {"required": True, "content": <JSON schema 为 {"type": "object"}>}，补写没写 required
+            -> 合并后 required 为 True，supplemented 加「请求体」
+        同上，补写 required: false -> required 仍为 True，ignored 加「请求体的 required」
+        网关没写 required -> 取补写的 required
+    """
+    merged = copy.deepcopy(body)
+    if "required" in original:
+        if "required" in merged and merged["required"] != original["required"]:
+            result.ignored.append(_("请求体的 required"))
+        merged["required"] = original["required"]
+    result.schema["requestBody"] = merged
+    result.supplemented.append(_("请求体"))
 
 
 def _merge_parameters(result: MergedSchema, parameters: List[Dict[str, Any]]) -> None:

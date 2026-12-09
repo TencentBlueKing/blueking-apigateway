@@ -239,6 +239,24 @@ class TestCheckSkillPackage:
             item.message for item in result.warnings
         ]
 
+    def test_invalid_supplement_structure_is_field_error(self, gateway, data):
+        """补写内部结构不对时，预检和轻校验报同一条带位置的字段错误，不在读取资源时抛异常"""
+        uses = "jobv3-cloud/execute_job_plan@prod"
+        data["orchestration"]["resources"] = {
+            uses: {"requestBody": {"content": {"application/json": {"schema": "invalid"}}}}
+        }
+
+        result = _check(gateway, build_skill_zip(data))
+
+        assert _errors(result) == [
+            (
+                DECLARATION_FILE,
+                f"orchestration.resources.{uses}.requestBody",
+                "requestBody.content.application/json.schema 应为对象",
+            )
+        ]
+        assert result.errors == check_declaration_yaml(_dump(data), DECLARATION_FILE)
+
     def test_validation_error(self, gateway, data):
         data["orchestration"]["steps"][0]["with"]["foo"] = 1
         result = _check(gateway, build_skill_zip(data))

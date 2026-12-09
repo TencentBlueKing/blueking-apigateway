@@ -28,7 +28,8 @@ from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set
 JSON_CONTENT_TYPE = "application/json"
 # 导入时常写的默认响应类型，不能据此判断是文件还是 JSON
 ANY_CONTENT_TYPE = "*/*"
-# 整个 JSON 请求体作为一个参数时的参数名；JSON 请求体不是对象（如数组）时使用，with 里用这个名字绑定
+# 整个 JSON 请求体作为一个参数时的参数名；JSON 请求体不是对象（如数组）时使用，with 里用这个名字绑定。
+# 是否为整个请求体看 ResourceParam.whole_body，不看名字：对象请求体也可能有叫这个名字的属性
 WHOLE_BODY_PARAM = "$body"
 # OpenAPI Parameter 上决定取值如何写进路径、query、header 的字段，和 schema 平级
 PARAM_SERIALIZATION_KEYS = ("style", "explode", "allowReserved")
@@ -158,6 +159,8 @@ class ResourceParam:
     schema: Dict[str, Any] = field(default_factory=dict)
     # 定义里写了的 PARAM_SERIALIZATION_KEYS；body 参数按 JSON 发送，没有这些字段
     serialization: Dict[str, Any] = field(default_factory=dict)
+    # 整个 JSON 请求体（名为 WHOLE_BODY_PARAM），不是对象的属性；对象请求体里同名的属性是普通 body 参数
+    whole_body: bool = False
 
     @property
     def type(self) -> Optional[SchemaType]:
@@ -184,17 +187,18 @@ def has_non_json_body(schema: Dict[str, Any]) -> bool:
 
 
 def _is_whole_body(body_schema: Dict[str, Any]) -> bool:
-    """JSON 请求体写了类型且不是对象（数组、标量等），整体作为一个参数；没写类型的按对象处理
+    """JSON 请求体写了类型且不是对象（数组、标量等），整体作为一个参数；没写类型的、可空对象按对象处理
 
-    例如：{"type": "array", "items": {...}} -> True；{"type": "object"}、只写了 properties、{} -> False
+    例如：{"type": "array", "items": {...}} -> True；
+        {"type": "object"}、{"type": ["object", "null"], "properties": {...}}、只写了 properties、{} -> False
     """
     body_type = SchemaType.from_schema(body_schema)
-    return body_type is not None and body_type.types != {"object"}
+    return body_type is not None and body_type.types - {"null"} != {"object"}
 
 
 def convert_schema_params(schema: Dict[str, Any]) -> List[ResourceParam]:
     """parameters 转成 path / query / header 参数；requestBody 的 JSON 对象顶层属性转成 body 参数，
-    JSON 请求体不是对象时整体转成名为 WHOLE_BODY_PARAM 的 body 参数，必填取 requestBody.required
+    JSON 请求体不是对象时整体转成名为 WHOLE_BODY_PARAM、whole_body 为 True 的 body 参数，必填取 requestBody.required
 
     例如：
         parameters 为 [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]
@@ -203,7 +207,8 @@ def convert_schema_params(schema: Dict[str, Any]) -> List[ResourceParam]:
         requestBody 的 JSON schema 为 {"required": ["name"], "properties": {"name": {"type": "string"}}}
             -> ResourceParam(name="name", location="body", required=True, schema={"type": "string"}, ...)
         requestBody 为 {"required": True, "content": {"application/json": {"schema": {"type": "array", ...}}}}
-            -> ResourceParam(name="$body", location="body", required=True, schema={"type": "array", ...}, ...)
+            -> ResourceParam(name="$body", location="body", required=True, schema={"type": "array", ...}, whole_body=True)
+        JSON 对象请求体有属性 $body -> ResourceParam(name="$body", location="body", ...)，whole_body 为 False
         in 为 cookie 的参数 -> 忽略
     """
     params = [
@@ -229,6 +234,7 @@ def convert_schema_params(schema: Dict[str, Any]) -> List[ResourceParam]:
                 required=bool(request_body.get("required")),
                 description=request_body.get("description") or body_schema.get("description") or "",
                 schema=body_schema,
+                whole_body=True,
             )
         )
         return params

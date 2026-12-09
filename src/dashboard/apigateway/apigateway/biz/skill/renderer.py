@@ -167,7 +167,10 @@ class _SkillBodyContext:
             "steps": self._steps(),
             "has_write": any(resource.data.method in WRITE_METHODS for resource in self.resources.values()),
             # 以下三项只在用到时渲染对应说明，没用到的 Skill 正文不变
-            "has_whole_body": any(WHOLE_BODY_PARAM in step.with_ for step in orchestration.steps),
+            "has_whole_body": any(
+                self.resources[step.key].whole_body_param is not None and WHOLE_BODY_PARAM in step.with_
+                for step in orchestration.steps
+            ),
             "has_file_response": any(resource.file_response for resource in self.resources.values()),
             "has_supplement": any(resource.supplemented for resource in self.resources.values()),
         }
@@ -336,18 +339,19 @@ class _CallParams:
     # JSON 对象请求体的属性和其中必填的属性名
     body: Dict[str, Any] = field(default_factory=dict)
     body_required: List[str] = field(default_factory=list)
-    # 绑定了 WHOLE_BODY_PARAM 时整个请求体的 schema（带说明和绑定字段），否则为 None
+    # 绑定了整个请求体的参数（ResourceParam.whole_body）时请求体的 schema（带说明和绑定字段），否则为 None
     whole_body: Optional[Dict[str, Any]] = None
 
 
 def _build_params(orchestration: SkillOrchestration, step: SkillStep, resource: SkillResource) -> _CallParams:
     """按 path、query、header、body 的顺序（path 参数按在路径里出现的顺序）生成 parameters 和 body 属性。
     参数 schema 照抄已发布的定义，嵌套字段、required、enum 等约束都保留；定义里写了的 style、explode、allowReserved 也照抄。
-    WHOLE_BODY_PARAM 不是对象的属性，单独写成整个请求体的 schema。
+    整个请求体的参数（ResourceParam.whole_body）不是对象的属性，单独写成整个请求体的 schema。
 
     例如：with 绑定 body 参数 name、query 参数 limit、path 参数 task_id 时，
     parameters 依次为 task_id（required）、limit，body 为 {"name": {...}}；
-    绑定 $body 时 whole_body 为 {"type": "array", "items": {...}, "x-from": "..."}，body 为空
+    数组请求体绑定 $body 时 whole_body 为 {"type": "array", "items": {...}, "x-from": "..."}，body 为空；
+    对象请求体的属性 $body 和其他属性一样写进 body
     """
 
     def order(name: str) -> Tuple[int, int]:
@@ -373,7 +377,7 @@ def _build_params(orchestration: SkillOrchestration, step: SkillStep, resource: 
             if spec.description:
                 prop["description"] = spec.description
             prop.update(binding)
-            if name == WHOLE_BODY_PARAM:
+            if spec.whole_body:
                 result.whole_body = prop
                 continue
             result.body[name] = prop
@@ -418,7 +422,7 @@ def _render_call(orchestration: SkillOrchestration, step: SkillStep, resource: S
             "content": {"application/json": {"schema": built.whole_body}},
         }
     # 请求体必须发送时，没有绑定任何属性也要写出 requestBody，调用方发 {}；整体请求体不是对象，不走这里
-    elif built.body or (resource.body_required and resource.get_param(WHOLE_BODY_PARAM) is None):
+    elif built.body or (resource.body_required and resource.whole_body_param is None):
         body_schema: Dict[str, Any] = {"type": "object"}
         if built.body_required:
             body_schema["required"] = _FlowList(built.body_required)

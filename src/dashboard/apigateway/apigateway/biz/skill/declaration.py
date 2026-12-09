@@ -411,12 +411,67 @@ class SkillStep(_DeclarationModel):
 _SUPPLEMENT_PARAM_LOCATIONS = ("path", "query", "header")
 
 
+def _is_text_list(value: Any) -> bool:
+    """是否为字符串数组，空数组也算"""
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _check_description(item: Dict[str, Any], path: str) -> None:
+    """写了 description 时须为字符串，否则抛 ValueError，消息带 path"""
+    if not isinstance(item.get("description", ""), str):
+        raise ValueError(_("{path} 应为字符串").format(path=f"{path}.description"))  # noqa: TRY004
+
+
+def _check_schema(schema: Any, path: str) -> None:
+    """补写里的 schema 须为对象，转换参数和响应字段时读取的 type、required、description、properties、items
+    须是对应的结构，properties 的每个值和 items 递归检查；不合规时抛 ValueError，消息带 schema 在补写里的位置。
+    不支持 JSON Schema 的布尔 schema（true、false）：转换时按对象读取 schema，不限制取值写成 {}
+
+    例如：合规 {"type": ["array", "null"], "items": {"properties": {"id": {"type": "integer"}}}}；
+    不合规 "invalid"、True、{"type": 1}、{"required": "id"}、{"properties": {"id": "integer"}}、{"items": [{}]}
+    """
+    if not isinstance(schema, dict):
+        raise ValueError(_("{path} 应为对象").format(path=path))  # noqa: TRY004
+    schema_type = schema.get("type", "")
+    if not isinstance(schema_type, str) and not _is_text_list(schema_type):
+        raise ValueError(_("{path} 应为字符串或字符串数组").format(path=f"{path}.type"))
+    if not _is_text_list(schema.get("required", [])):
+        raise ValueError(_("{path} 应为字符串数组").format(path=f"{path}.required"))
+    _check_description(schema, path)
+    properties = schema.get("properties", {})
+    if not isinstance(properties, dict):
+        raise ValueError(_("{path} 应为对象").format(path=f"{path}.properties"))  # noqa: TRY004
+    for name, prop in properties.items():
+        _check_schema(prop, f"{path}.properties.{name}")
+    if "items" in schema:
+        _check_schema(schema["items"], f"{path}.items")
+
+
+def _check_content(content: Any, path: str) -> None:
+    """补写里的 content 须为对象，每个 media type 的值也须为对象，写了的 schema 按 _check_schema 检查；
+    不合规时抛 ValueError，消息带 path
+
+    例如：合规 {"application/json": {"schema": {"type": "object"}}}、{"application/octet-stream": {}}；
+    不合规 "application/json"、{"application/json": "object"}、{"application/json": {"schema": "invalid"}}
+    """
+    if not isinstance(content, dict):
+        raise ValueError(_("{path} 应为对象").format(path=path))  # noqa: TRY004
+    for media_type, media in content.items():
+        media_path = f"{path}.{media_type}"
+        if not isinstance(media, dict):
+            raise ValueError(_("{path} 应为对象").format(path=media_path))  # noqa: TRY004
+        if "schema" in media:
+            _check_schema(media["schema"], f"{media_path}.schema")
+
+
 def _check_supplement_parameters(value: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """补写的参数按 OpenAPI Parameter 写：name 为非空字符串，in 为 path、query、header 之一，schema 为对象，
-    同一 (name, in) 只写一次；请求体字段写在 requestBody 里。不合规时抛 ValueError，通过后原样返回
+    """补写的参数按 OpenAPI Parameter 写：name 为非空字符串，in 为 path、query、header 之一，schema 为对象
+    （内部结构见 _check_schema），description 为字符串，同一 (name, in) 只写一次；请求体字段写在 requestBody 里。
+    不合规时抛 ValueError，通过后原样返回
 
     例如：合规 [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]；
-    不合规 [{"name": "x", "in": "body", "schema": {}}]、缺 schema 的参数、写了两次的 query 参数 x
+    不合规 [{"name": "x", "in": "body", "schema": {}}]、缺 schema 的参数、写了两次的 query 参数 x、
+    schema 为 {"type": "array", "items": "string"}
     """
     seen: Set[Tuple[str, str]] = set()
     for index, item in enumerate(value):
@@ -430,6 +485,8 @@ def _check_supplement_parameters(value: List[Dict[str, Any]]) -> List[Dict[str, 
             )
         if not isinstance(item.get("schema"), dict):
             raise ValueError(_("parameters[{index}] 缺少 schema 或 schema 不是对象").format(index=index))  # noqa: TRY004
+        _check_schema(item["schema"], f"parameters[{index}].schema")
+        _check_description(item, f"parameters[{index}]")
         key = (item["name"], item["in"])
         if key in seen:
             raise ValueError(
@@ -467,9 +524,30 @@ class SkillResourceSupplement(_DeclarationModel):
     @field_validator("request_body")
     @classmethod
     def _check_request_body(cls, value: Dict[str, Any]) -> Dict[str, Any]:
-        """写了 requestBody 时须有 content 对象，否则抛 ValueError；通过后原样返回"""
-        if value and not isinstance(value.get("content"), dict):
+        """写了 requestBody 时须有非空的 content 对象（内部结构见 _check_content），description 为字符串；
+        不合规时抛 ValueError，通过后原样返回。没写 requestBody 时不校验
+
+        例如：合规 {"required": True, "content": {"application/json": {"schema": {"type": "array"}}}}；
+        不合规 {}、{"required": True}、{"content": {}}、{"content": {"application/json": {"schema": "invalid"}}}
+        """
+        content = value.get("content")
+        if not isinstance(content, dict) or not content:
             raise ValueError(_("requestBody 缺少 content"))
+        _check_content(content, "requestBody.content")
+        _check_description(value, "requestBody")
+        return value
+
+    @field_validator("responses")
+    @classmethod
+    def _check_responses(cls, value: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+        """写了 content 的响应按 _check_content 检查，不合规时抛 ValueError；通过后原样返回
+
+        例如：合规 {"200": {"content": {"application/json": {"schema": {...}}}}}、{"204": {"description": "无内容"}}；
+        不合规 {"200": {"content": {"application/json": {"schema": {"properties": []}}}}}
+        """
+        for code, response in value.items():
+            if "content" in response:
+                _check_content(response["content"], f"responses.{code}.content")
         return value
 
     @model_validator(mode="after")

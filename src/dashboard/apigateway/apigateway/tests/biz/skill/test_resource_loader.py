@@ -211,8 +211,8 @@ class TestReleasedResourceProvider:
 
         assert definition.errors == []
         assert definition.body_required is True
-        assert definition.get_param(WHOLE_BODY_PARAM) == ResourceParam(
-            name=WHOLE_BODY_PARAM, location="body", required=True, schema=body
+        assert definition.whole_body_param == ResourceParam(
+            name=WHOLE_BODY_PARAM, location="body", required=True, schema=body, whole_body=True
         )
 
     @pytest.mark.parametrize(
@@ -400,6 +400,21 @@ class TestReleasedResourceProvider:
         assert (definition.file_response, definition.response_supplemented) == (file_content, True)
         assert upload.errors == ["bk-sops.upload：请求体不是 application/json，SKILL.md 只能描述 JSON 请求体"]
 
+    def test_supplemented_body_keeps_gateway_required(self):
+        request_body = {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}
+        release_resources(
+            "bk-sops", "prod", [RESOURCE], schemas={"get_task_status": {**SCHEMA, "requestBody": request_body}}
+        )
+
+        definition = ReleasedResourceProvider().get_resource(
+            "bk-sops", "prod", "get_task_status", {"requestBody": SUPPLEMENT_BODY}
+        )
+
+        assert definition.body_required is True
+        assert [(param.name, param.required) for param in definition.params if param.location == "body"] == [
+            ("name", False)
+        ]
+
     def test_supplement_cannot_make_unreleased_resource_available(self):
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
 
@@ -486,13 +501,50 @@ class TestMergeSupplement:
         assert (result.schema["responses"], result.supplemented) == (RESPONSES, ["响应"])
         assert result.response_supplemented is True
 
-    def test_file_response_is_defined(self):
-        file_responses = {"200": {"content": {"application/octet-stream": {}}}}
+    def test_file_response_with_schema_is_defined(self):
+        file_responses = {"200": {"content": {"application/octet-stream": {"schema": {"format": "binary"}}}}}
 
         result = merge_supplement({"responses": file_responses}, {"responses": RESPONSES})
 
         assert (result.schema["responses"], result.ignored) == (file_responses, ["响应"])
         assert result.response_supplemented is False
+
+    @pytest.mark.parametrize("content_type", ["text/plain", "application/xml", "application/octet-stream"])
+    def test_non_json_response_without_schema_replaced(self, content_type):
+        """content type 写得不准的空占位不算定义；不补写时仍按文件响应处理，见 test_file_response"""
+        responses = {"200": {"description": "ok", "content": {content_type: {}}}}
+
+        result = merge_supplement({"responses": responses}, {"responses": RESPONSES})
+
+        assert (result.schema["responses"], result.supplemented, result.ignored) == (RESPONSES, ["响应"], [])
+        assert result.response_supplemented is True
+
+    @pytest.mark.parametrize(
+        "gateway_required, supplement_required, expected, ignored",
+        [
+            pytest.param(True, None, True, [], id="gateway-required-kept"),
+            pytest.param(True, False, True, ["请求体的 required"], id="gateway-required-wins"),
+            pytest.param(False, True, False, ["请求体的 required"], id="gateway-optional-wins"),
+            pytest.param(True, True, True, [], id="same"),
+            pytest.param(None, True, True, [], id="gateway-unset"),
+            pytest.param(None, None, None, [], id="both-unset"),
+        ],
+    )
+    def test_replaced_request_body_keeps_gateway_required(
+        self, gateway_required, supplement_required, expected, ignored
+    ):
+        request_body = {"content": {"application/json": {"schema": {"type": "object"}}}}
+        if gateway_required is not None:
+            request_body["required"] = gateway_required
+        supplement_body = dict(SUPPLEMENT_BODY)
+        if supplement_required is not None:
+            supplement_body["required"] = supplement_required
+
+        result = merge_supplement({"requestBody": request_body}, {"requestBody": supplement_body})
+
+        assert result.schema["requestBody"].get("required") == expected
+        assert result.schema["requestBody"]["content"] == SUPPLEMENT_BODY["content"]
+        assert (result.supplemented, result.ignored) == (["请求体"], ignored)
 
     def test_empty_parameters_means_no_request_params(self):
         result = merge_supplement({"responses": RESPONSES}, {"parameters": []})

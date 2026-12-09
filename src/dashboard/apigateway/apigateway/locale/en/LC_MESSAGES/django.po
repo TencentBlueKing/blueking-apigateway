@@ -3864,6 +3864,26 @@ msgid "声明应为键值对"
 msgstr "the declaration should be a mapping"
 
 #: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串"
+msgstr "{path} should be a string"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为对象"
+msgstr "{path} should be an object"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串或字符串数组"
+msgstr "{path} should be a string or an array of strings"
+
+#: apigateway/biz/skill/declaration.py
+#, python-brace-format
+msgid "{path} 应为字符串数组"
+msgstr "{path} should be an array of strings"
+
+#: apigateway/biz/skill/declaration.py
 msgid "requestBody 缺少 content"
 msgstr "requestBody is missing content"
 
@@ -4031,6 +4051,10 @@ msgstr "request parameters (none)"
 #: apigateway/biz/skill/resource_loader.py
 msgid "请求体"
 msgstr "request body"
+
+#: apigateway/biz/skill/resource_loader.py
+msgid "请求体的 required"
+msgstr "required of the request body"
 
 #: apigateway/biz/skill/resource_loader.py
 #, python-brace-format

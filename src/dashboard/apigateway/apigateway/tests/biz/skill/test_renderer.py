@@ -440,6 +440,30 @@ class TestWholeBodyFileAndSupplement:
         assert WHOLE_BODY_NOTE in body
         assert FILE_NOTE not in body
 
+    def test_object_property_named_body_is_not_whole_body(self, resources_data, job_plan_data):
+        add_fixture_resource(
+            resources_data,
+            "set_note",
+            params=[
+                {"name": "$body", "in": "body", "type": "string"},
+                {"name": "name", "in": "body", "type": "string"},
+            ],
+            response=[{"field": "result", "type": "boolean"}],
+        )
+        add_step(job_plan_data, "note", "set_note", {"$body": "正文", "name": "${{ inputs.bk_scope_type }}"})
+
+        body = self._render_data(job_plan_data, resources_data)
+        call = _validate_call(YAML_BLOCK_PATTERN.findall(body)[3][1])
+
+        assert call["requestBody"]["content"]["application/json"]["schema"] == {
+            "type": "object",
+            "properties": {
+                "$body": {"type": "string", "x-value": "正文"},
+                "name": {"type": "string", "x-from": "${{ inputs.bk_scope_type }}"},
+            },
+        }
+        assert WHOLE_BODY_NOTE not in body
+
     def test_file_response_snippet(self, resources_data, job_plan_data):
         add_fixture_resource(
             resources_data, "download_log", method="GET", params=JOB_INSTANCE_PARAM, file_response=FILE_CONTENT
