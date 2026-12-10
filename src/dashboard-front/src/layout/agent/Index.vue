@@ -132,13 +132,13 @@ const routerViewWrapperClass = computed(() => [
       background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - var(--ag-header-height) * 2);
+        height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
         overflow: auto;
         scrollbar-gutter: stable;
         background-color: var(--ag-bg-page);
 
         &.show-notice {
-          height: calc(100vh - var(--ag-header-height) * 2 - var(--ag-notice-height));
+          height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height) - var(--ag-notice-height));
         }
 
         &.custom-header-view {

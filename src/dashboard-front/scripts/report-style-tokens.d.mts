@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export type StyleTokenViolationType = 'unused-scss-var' | 'unused-css-var' | 'undefined-css-var';
+export type StyleTokenViolationType = 'unused-scss-var' | 'unused-css-var' | 'undefined-css-var' | 'parse-error';
 
 export interface IStyleTokenViolation {
   type: StyleTokenViolationType

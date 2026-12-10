@@ -77,9 +77,9 @@ const handleBack = () => {
 .content-header {
   box-sizing: border-box;
   display: flex;
-  flex-basis: 52px;
+  flex-basis: var(--ag-content-header-height);
   align-items: center;
-  height: 52px;
+  height: var(--ag-content-header-height);
   padding: 0 24px;
   margin-right: auto;
   font-size: var(--ag-font-size-md);

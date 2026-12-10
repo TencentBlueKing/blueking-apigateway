@@ -153,7 +153,7 @@ watch(() => route.query.toolbox_id, (value) => {
 
 <style lang="scss" scoped>
 .toolbox-page-wrapper {
-  height: calc(100vh - var(--ag-header-height) * 2);
+  height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
   background-color: var(--ag-bg-page);
 }
 
