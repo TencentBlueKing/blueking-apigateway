@@ -45,6 +45,16 @@ tests {
       assert(data.deleted).to.have.length(1);
       assert(data.added).to.eql([]);
     },
+    "Sync adds the resource with a path parameter": (_context, assert, data) => {
+      assert(data.added).to.have.length(1);
+      assert(data.updated).to.eql([]);
+      assert(data.deleted).to.eql([]);
+    },
+    "Path parameter rename preserves the resource ID": (_context, assert, data, v) => {
+      assert(data.updated).to.eql([{ id: v.pathParameterResourceId }]);
+      assert(data.added).to.eql([]);
+      assert(data.deleted).to.eql([]);
+    },
     "Resource sync change lists": (_context, assert, data) => {
       for (const key of ['added', 'updated', 'deleted']) assert(data[key]).to.be.an('array');
     },

@@ -257,6 +257,23 @@ for (const [label, skillId, query] of [
     path: { skill_id: skillId }, query, status: 404, error: 'NOT_FOUND',
   }));
 }
+// Exercise resource identity in the editing area before deleting the release gateway.
+function syncPathParameter(parameter, prefix, label, status, check, save) {
+  add('POST', s + 'resources/', label, v => {
+    const content = document('release', v, 'rename', [['path_parameter_rename']]);
+    const operation = content.paths['/path_parameter_rename'].get;
+    operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
+    const path = prefix + '/{' + parameter + '}/';
+    operation['x-bk-apigateway-resource'].backend.path = '/anything' + path;
+    content.paths = { [path]: { get: operation } };
+    return { path: gateway(v, 'release'), body: { content: JSON.stringify(content), delete: false }, status };
+  }, check, save);
+}
+syncPathParameter('old_id', '/path_parameter_rename', 'Create resource with a path parameter', 200,
+  { name: "Sync adds the resource with a path parameter" }, (data, v) => { v.pathParameterResourceId = data.added[0].id; });
+syncPathParameter('new_id', '/path_parameter_rename', 'Rename path parameter on the existing resource', 200,
+  { name: "Path parameter rename preserves the resource ID" });
+syncPathParameter('another_id', '/moved', 'Reject a changed literal path with the same operationId', 400);
 for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];
