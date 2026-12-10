@@ -50,6 +50,9 @@ tests {
       assert(data.updated).to.eql([]);
       assert(data.deleted).to.eql([]);
     },
+    "Path parameter rename conflicts with an exact match": (_context, assert, data) => {
+      assert(data.error.message).to.include('$.paths./path_parameter_rename/{new_id}/.get.operationId');
+    },
     "Path parameter rename preserves the resource ID": (_context, assert, data, v) => {
       assert(data.updated).to.eql([{ id: v.pathParameterResourceId }]);
       assert(data.added).to.eql([]);

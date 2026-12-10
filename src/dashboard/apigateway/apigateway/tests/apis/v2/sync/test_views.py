@@ -152,6 +152,56 @@ class TestSyncApi:
         assert isinstance(response.wsgi_request.user, AnonymousUser)
         assert Stage.objects.filter(gateway=fake_gateway, name="bootstrap").exists()
 
+    @pytest.mark.parametrize("exact_first", [False, True], ids=["rename-first", "exact-first"])
+    @pytest.mark.parametrize("delete", [False, True])
+    def test_resource_sync_rejects_path_parameter_rename_when_exact_path_is_claimed(
+        self, request_view, fake_resource, fake_default_backend, disable_app_permission, exact_first, delete
+    ):
+        resource = fake_resource
+        resource.name = "get_order"
+        resource.method = "GET"
+        resource.path = "/orders/{old_id}/"
+        resource.save(update_fields=["name", "method", "path"])
+        original_proxy = Proxy.objects.get(resource=resource).config
+
+        entries = [("new_id", "get_order"), ("old_id", "other")]
+        if exact_first:
+            entries.reverse()
+        content = {
+            "openapi": "3.0.0",
+            "info": {"title": "Orders", "version": "1.0.0"},
+            "paths": {
+                "/orders/{" + parameter + "}/": {
+                    "get": {
+                        "operationId": name,
+                        "parameters": [
+                            {"name": parameter, "in": "path", "required": True, "schema": {"type": "string"}},
+                        ],
+                        "responses": {"200": {"description": "OK"}},
+                    },
+                }
+                for parameter, name in entries
+            },
+        }
+        response = request_view(
+            method="POST",
+            gateway=resource.gateway,
+            view_name="openapi.v2.sync.gateway.resources.sync",
+            path_params={"gateway_name": resource.gateway.name},
+            data={"content": json.dumps(content), "delete": delete},
+        )
+
+        assert response.status_code == 400, response.json()
+        assert "$.paths./orders/{new_id}/.get.operationId" in response.json()["error"]["message"]
+        saved = Resource.objects.get(gateway=resource.gateway)
+        assert (saved.id, saved.name, saved.method, saved.path) == (
+            resource.id,
+            "get_order",
+            "GET",
+            "/orders/{old_id}/",
+        )
+        assert Proxy.objects.get(resource=saved).config == original_proxy
+
     @pytest.mark.parametrize("tags", [["a_bc"], ["a-bc", "a_bc"]])
     def test_resource_sync_preserves_unused_label_with_different_separator(
         self, request_view, fake_gateway, disable_app_permission, tags

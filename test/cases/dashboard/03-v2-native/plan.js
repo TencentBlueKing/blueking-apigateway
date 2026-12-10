@@ -258,22 +258,35 @@ for (const [label, skillId, query] of [
   }));
 }
 // Exercise resource identity in the editing area before deleting the release gateway.
-function syncPathParameter(parameter, prefix, label, status, check, save) {
+function syncPathParameters(routes, label, status, check, save) {
   add('POST', s + 'resources/', label, v => {
-    const content = document('release', v, 'rename', [['path_parameter_rename']]);
-    const operation = content.paths['/path_parameter_rename'].get;
-    operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
-    const path = prefix + '/{' + parameter + '}/';
-    operation['x-bk-apigateway-resource'].backend.path = '/anything' + path;
-    content.paths = { [path]: { get: operation } };
+    const content = document('release', v, 'rename', routes.map(([name]) => [name]));
+    content.paths = Object.fromEntries(routes.map(([name, prefix, parameter]) => {
+      const operation = content.paths['/' + name].get;
+      operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
+      const path = prefix + '/{' + parameter + '}/';
+      operation['x-bk-apigateway-resource'].backend.path = '/anything' + path;
+      return [path, { get: operation }];
+    }));
     return { path: gateway(v, 'release'), body: { content: JSON.stringify(content), delete: false }, status };
   }, check, save);
 }
-syncPathParameter('old_id', '/path_parameter_rename', 'Create resource with a path parameter', 200,
+const originalPath = ['path_parameter_rename', '/path_parameter_rename', 'old_id'];
+const renamedPath = ['path_parameter_rename', '/path_parameter_rename', 'new_id'];
+const exactPath = ['path_parameter_claim', '/path_parameter_rename', 'old_id'];
+syncPathParameters([originalPath], 'Create resource with a path parameter', 200,
   { name: "Sync adds the resource with a path parameter" }, (data, v) => { v.pathParameterResourceId = data.added[0].id; });
-syncPathParameter('new_id', '/path_parameter_rename', 'Rename path parameter on the existing resource', 200,
+for (const [label, routes] of [
+  ['rename first', [renamedPath, exactPath]],
+  ['exact match first', [exactPath, renamedPath]],
+]) {
+  syncPathParameters(routes, 'Reject path parameter rename with an exact match, ' + label, 400,
+    { name: "Path parameter rename conflicts with an exact match" });
+}
+syncPathParameters([renamedPath], 'Rename path parameter on the existing resource', 200,
   { name: "Path parameter rename preserves the resource ID" });
-syncPathParameter('another_id', '/moved', 'Reject a changed literal path with the same operationId', 400);
+syncPathParameters([['path_parameter_rename', '/moved', 'another_id']],
+  'Reject a changed literal path with the same operationId', 400);
 for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];
