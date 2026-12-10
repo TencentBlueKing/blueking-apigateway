@@ -7,8 +7,10 @@ import { renderWithApp } from '@/components/__tests__/browser-render';
 import McpMarket from '@/views/agent/mcp-market/Index.vue';
 import type { IMCPServerListOutput } from '@/services/types/mcp-marketplace';
 
-const listCalls = vi.hoisted(() => [] as Array<{ offset: number
-  limit: number }>);
+const listCalls = vi.hoisted(() => [] as Array<{
+  offset: number
+  limit: number
+}>);
 
 const createServer = (index: number): IMCPServerListOutput => ({
   id: index,
@@ -49,8 +51,10 @@ vi.mock('@/services/source/mcp-marketplace', async (importOriginal) => {
   return {
     ...original,
     getMcpMarketplace: vi.fn(async ({ offset = 0, limit = 0 }) => {
-      listCalls.push({ offset,
-        limit });
+      listCalls.push({
+        offset,
+        limit,
+      });
       return {
         results: Array.from({ length: limit }, (_, index) => createServer(offset + index)),
         count: 500,

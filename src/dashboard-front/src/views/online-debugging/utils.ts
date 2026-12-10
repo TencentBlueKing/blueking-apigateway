@@ -62,8 +62,12 @@ export const objectToKvRows = <T = string>(
 export const createNameValueColumns = <T extends TableRowData = TableRowData>(
   t: (key: string) => string,
 ): ITableColumn<T>[] => [
-  { title: t('名称'),
-    colKey: 'name' },
-  { title: t('值'),
-    colKey: 'value' },
+  {
+    title: t('名称'),
+    colKey: 'name',
+  },
+  {
+    title: t('值'),
+    colKey: 'value',
+  },
 ];

@@ -84,9 +84,11 @@ const createReference = (resourceId: number, resourceName: string, serverId = 1)
 
 const mountDialog = (props: {
   mode: 'single' | 'batch'
-  resources: { id: number
+  resources: {
+    id: number
     name: string
-    path?: string }[]
+    path?: string
+  }[]
 }) => mount(DeleteResourceConfirmDialog, {
   props: {
     isShow: true,
@@ -119,9 +121,11 @@ describe('resource delete confirm dialog', () => {
   it('单删无 MCP 引用：预检后保持简短不可逆提示，可直接确认删除', async () => {
     const wrapper = mountDialog({
       mode: 'single',
-      resources: [{ id: 1,
+      resources: [{
+        id: 1,
         name: 'get_user',
-        path: '/get_user' }],
+        path: '/get_user',
+      }],
     });
     await flushPromises();
 
@@ -143,9 +147,11 @@ describe('resource delete confirm dialog', () => {
     ]);
     const wrapper = mountDialog({
       mode: 'single',
-      resources: [{ id: 1,
+      resources: [{
+        id: 1,
         name: 'get_user',
-        path: '/get_user' }],
+        path: '/get_user',
+      }],
     });
     await flushPromises();
 
@@ -168,12 +174,16 @@ describe('resource delete confirm dialog', () => {
     const wrapper = mountDialog({
       mode: 'batch',
       resources: [
-        { id: 1,
+        {
+          id: 1,
           name: 'get_user',
-          path: '/get_user' },
-        { id: 2,
+          path: '/get_user',
+        },
+        {
+          id: 2,
           name: 'create_order',
-          path: '/create_order' },
+          path: '/create_order',
+        },
       ],
     });
     await flushPromises();
@@ -197,15 +207,21 @@ describe('resource delete confirm dialog', () => {
     const wrapper = mountDialog({
       mode: 'batch',
       resources: [
-        { id: 1,
+        {
+          id: 1,
           name: 'get_user',
-          path: '/get_user' },
-        { id: 2,
+          path: '/get_user',
+        },
+        {
+          id: 2,
           name: 'create_order',
-          path: '/create_order' },
-        { id: 3,
+          path: '/create_order',
+        },
+        {
+          id: 3,
           name: 'list_apps',
-          path: '/list_apps' },
+          path: '/list_apps',
+        },
       ],
     });
     await flushPromises();
@@ -229,8 +245,10 @@ describe('resource delete confirm dialog', () => {
     checkDeleteReferences.mockResolvedValue([createReference(1, 'get_user')]);
     const wrapper = mountDialog({
       mode: 'single',
-      resources: [{ id: 1,
-        name: 'get_user' }],
+      resources: [{
+        id: 1,
+        name: 'get_user',
+      }],
     });
     await flushPromises();
 
@@ -244,8 +262,10 @@ describe('resource delete confirm dialog', () => {
   it('点击取消关闭弹窗且不触发删除', async () => {
     const wrapper = mountDialog({
       mode: 'single',
-      resources: [{ id: 1,
-        name: 'get_user' }],
+      resources: [{
+        id: 1,
+        name: 'get_user',
+      }],
     });
     await flushPromises();
 

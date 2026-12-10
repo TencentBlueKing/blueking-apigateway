@@ -7,8 +7,10 @@ import { renderWithApp } from '@/components/__tests__/browser-render';
 import SkillMarket from '@/views/agent/skill/Index.vue';
 import type { IMarketSkillListItem } from '@/services/types/skill';
 
-const listCalls = vi.hoisted(() => [] as Array<{ offset: number
-  limit: number }>);
+const listCalls = vi.hoisted(() => [] as Array<{
+  offset: number
+  limit: number
+}>);
 
 const createSkill = (index: number): IMarketSkillListItem => ({
   skill_id: `skill_${index}`,
@@ -29,8 +31,10 @@ vi.mock('@/services/source/skill', async (importOriginal) => {
   return {
     ...original,
     getSkillList: vi.fn(async ({ offset = 0, limit = 0 }) => {
-      listCalls.push({ offset,
-        limit });
+      listCalls.push({
+        offset,
+        limit,
+      });
       return {
         results: Array.from({ length: limit }, (_, index) => createSkill(offset + index)),
         count: 500,

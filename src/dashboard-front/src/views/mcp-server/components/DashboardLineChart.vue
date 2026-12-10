@@ -337,23 +337,31 @@ const getChartOption = (): EChartsOption => {
     if (typeof instanceId === 'string' && !displayMSList.includes(instanceId as DisplayMSType) && moreOption.xAxis) {
       if (multipleList.includes(instanceId as MultipleType)) {
         (moreOption.xAxis as XAXisComponentOption).axisLabel = dataLength <= 20
-          ? { interval: 0,
+          ? {
+            interval: 0,
             rotate: 0,
-            fontSize: 12 }
-          : { interval: Math.floor(dataLength / 10),
+            fontSize: 12,
+          }
+          : {
+            interval: Math.floor(dataLength / 10),
             rotate: 45,
             margin: 10,
-            fontSize: 10 };
+            fontSize: 10,
+          };
       }
       else {
         (moreOption.xAxis as XAXisComponentOption).axisLabel = dataLength <= 30
-          ? { interval: 0,
+          ? {
+            interval: 0,
             rotate: 0,
-            fontSize: 12 }
-          : { interval: Math.floor(dataLength / 10),
+            fontSize: 12,
+          }
+          : {
+            interval: Math.floor(dataLength / 10),
             rotate: 25,
             margin: 10,
-            fontSize: 10 };
+            fontSize: 10,
+          };
       }
     }
 
@@ -423,18 +431,24 @@ const handleClickLegend = (index: number) => {
 
   const currentLegend = legend[index];
   if (currentLegend.selected !== 'selected') {
-    myChart.value?.dispatchAction({ type: 'legendUnSelect',
-      batch: legend.map(({ name }) => ({ name })) });
-    myChart.value?.dispatchAction({ type: 'legendSelect',
-      name: currentLegend.name });
+    myChart.value?.dispatchAction({
+      type: 'legendUnSelect',
+      batch: legend.map(({ name }) => ({ name })),
+    });
+    myChart.value?.dispatchAction({
+      type: 'legendSelect',
+      name: currentLegend.name,
+    });
 
     legend.forEach((item, i) => {
       item.selected = index === i ? 'selected' : 'unselected';
     });
   }
   else {
-    myChart.value?.dispatchAction({ type: 'legendSelect',
-      batch: legend.map(({ name }) => ({ name })) });
+    myChart.value?.dispatchAction({
+      type: 'legendSelect',
+      batch: legend.map(({ name }) => ({ name })),
+    });
     legend.forEach(item => item.selected = 'all');
   }
 
@@ -478,8 +492,10 @@ watch(() => chartData, () => {
     return;
   }
   renderChart();
-}, { deep: true,
-  immediate: true });
+}, {
+  deep: true,
+  immediate: true,
+});
 
 // 生命周期
 onMounted(() => {

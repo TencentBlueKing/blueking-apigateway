@@ -145,8 +145,10 @@ const { t } = useI18n();
 
 interface IProps {
   // 数据源：由页面把筛选状态映射到自己的接口
-  fetcher: (params: { offset: number
-    limit: number }) => Promise<ICountAndResults<T>>
+  fetcher: (params: {
+    offset: number
+    limit: number
+  }) => Promise<ICountAndResults<T>>
   // 列表项唯一键字段名，默认 id
   itemKey?: keyof T
   // 左侧分类
@@ -341,8 +343,10 @@ const syncBottomTriggerArmedState = () => {
  * @param options.fillAfterLoad 重载后是否允许自动补载。banner 显隐这类「视口刚变化」的场景
  *   已经按新视口取够卡片，再补载就会让同一个操作发两条列表请求
  */
-const reload = async ({ clearItems = false, fillAfterLoad = true }: { clearItems?: boolean
-  fillAfterLoad?: boolean } = {}) => {
+const reload = async ({ clearItems = false, fillAfterLoad = true }: {
+  clearItems?: boolean
+  fillAfterLoad?: boolean
+} = {}) => {
   const container = getScrollContainer();
   if (container && container.scrollTop > 0) {
     container.scrollTop = 0;

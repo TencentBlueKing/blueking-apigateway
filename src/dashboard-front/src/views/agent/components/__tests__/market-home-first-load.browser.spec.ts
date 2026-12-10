@@ -13,8 +13,10 @@ interface IFetcherParams {
 }
 
 const renderHome = async (options: {
-  fetcher: (params: IFetcherParams) => Promise<{ results: { id: number }[]
-    count: number }>
+  fetcher: (params: IFetcherParams) => Promise<{
+    results: { id: number }[]
+    count: number
+  }>
   bannerVisible?: boolean
   bannerHeight?: number
   // 按 item id 定制卡片高度（模拟真实卡片高度不一致：首卡偏矮时按首卡估高会算多行）
@@ -122,8 +124,10 @@ describe('AgentMarketHome 首屏列表请求', () => {
   it('关闭 banner 后只重载一次第一页', async () => {
     const calls: IFetcherParams[] = [];
     const fetcher = vi.fn(async ({ offset, limit }: IFetcherParams) => {
-      calls.push({ offset,
-        limit });
+      calls.push({
+        offset,
+        limit,
+      });
       return {
         results: Array.from({ length: limit }, (_, index) => ({ id: offset + index + 1 })),
         count: 500,
@@ -131,8 +135,10 @@ describe('AgentMarketHome 首屏列表请求', () => {
     });
 
     // banner 高到足以让关闭前后的可见行数不同（本地页面 banner 为 160px）
-    const { bannerVisible } = await renderHome({ fetcher,
-      bannerHeight: 400 });
+    const { bannerVisible } = await renderHome({
+      fetcher,
+      bannerHeight: 400,
+    });
 
     await vi.waitFor(() => {
       expect(calls.length).toBeGreaterThan(0);
@@ -157,8 +163,10 @@ describe('AgentMarketHome 首屏列表请求', () => {
   it('卡片高度不一致时，关闭 banner 也只重载一次第一页', async () => {
     const calls: IFetcherParams[] = [];
     const fetcher = vi.fn(async ({ offset, limit }: IFetcherParams) => {
-      calls.push({ offset,
-        limit });
+      calls.push({
+        offset,
+        limit,
+      });
       return {
         results: Array.from({ length: limit }, (_, index) => ({ id: offset + index + 1 })),
         count: 500,

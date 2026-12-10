@@ -208,12 +208,16 @@ const fetcher = async (
   {
     offset,
     limit,
-  }: { offset: number
-    limit: number },
+  }: {
+    offset: number
+    limit: number
+  },
 ): Promise<ICountAndResults<IMarketplaceItemWithUIState>> => {
-  const res = await getMcpMarketplace({ limit,
+  const res = await getMcpMarketplace({
+    limit,
     offset,
-    ...getFilterParams.value });
+    ...getFilterParams.value,
+  });
   const { results = [], count = 0 } = res ?? {};
   const list = results as unknown as IMarketplaceItemWithUIState[];
   totalCount.value = count;
@@ -228,8 +232,10 @@ const fetcher = async (
   list.forEach((item) => {
     item.is_checked = selections.value.has(item.id);
   });
-  return { results: list,
-    count };
+  return {
+    results: list,
+    count,
+  };
 };
 
 const fetchCategoryList = async () => {
