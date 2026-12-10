@@ -46,14 +46,15 @@ pnpm check:i18n         # 校验 src/locales/cn.json 与 en.json 同步/行号�
 pnpm check:conventions  # 校验目录/命名/禁桶文件、路径别名同步、模块顶层 Store 调用及 API 重复定义/gatewayId 首参
 pnpm check:classes      # 校验模板与 TSX 中不存在无样式/DOM/测试引用的死 class 声明
 pnpm report:components  # 统计 src/components/ 跨模块复用度（非阻断架构巡检，加 --strict 可作严格检查）
+pnpm report:tokens      # 巡检 CSS/SCSS 死变量与无回退值的未定义 var() 引用（默认非阻断提示，加 --strict 可作严格检查）
 pnpm preview            # 预览生产构建
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `check:i18n`、`check:conventions`、`check:classes` 与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `check:i18n`、`check:conventions`、`check:classes`、`report:tokens`（仅提示不阻断）与 `type-check`；提交信息须符合 Conventional Commits（由 commitlint 校验）。
 
 ## 核心编码规范与约束
 
-机械格式、部分语法/导入边界与目录/词条/类名一致性已由 **ESLint 10 + Oxlint + Stylelint + `check:i18n` / `check:conventions` / `check:classes`** 自动门禁兜底；以下重点保留**高频避坑点与工具无法完全覆盖的语义约束**（完整细则与模板见 [docs/coding-style.md](docs/coding-style.md)）：
+机械格式、部分语法/导入边界与目录/词条/类名一致性已由 **ESLint 10 + Oxlint + Stylelint + `check:i18n` / `check:conventions` / `check:classes`** 自动门禁兜底（另提供非阻断巡检 `report:tokens` 与 `report:components`）；以下重点保留**高频避坑点与工具无法完全覆盖的语义约束**（完整细则与模板见 [docs/coding-style.md](docs/coding-style.md)）：
 
 ### TypeScript
 
@@ -76,7 +77,7 @@ Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`sty
 - **计算属性与异步监听**：派生状态一律用 `computed`（禁止 `watch` 同步赋值派生 `ref`，排序/反转前先浅拷贝 `[...list.value]`）；异步 `watch` 必须用 Vue 3.5+ `onWatcherCleanup`（或 `onCleanup`）取消旧请求/丢弃过期结果。
 - **模板引用**：强制使用 `useTemplateRef('refName')`；**泛型组件（如 `AgTable`）显式传实例接口** `useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，禁止 `InstanceType<typeof GenericComp>`（`AgTable` 已由 ESLint 强制拦截）；`v-for` 列表引用保留 `ref` 并注释豁免；访问须用可选链 `?.`。
 - **模板与安全**：组件标签 PascalCase 且无内容自闭合；指令与布尔属性用简写；静/动态 `class` 分离；`:style` 对象键名须用 camelCase（CSS 变量 `--xxx` 除外，ESLint 强制）；模板内禁止直接 `.filter()`/`.sort()`（ESLint 强制）；`v-for` 必须配稳定 `:key`（可增删/重排列表禁用 `index`）；**禁止同元素混用 `v-if` 与 `v-for`**（Vue 3 中 `v-if` 优先级更高）；禁止根元素 `v-if`；**禁止直接 `v-html` 及 TSX/`h()`/动态 `.innerHTML`**（ESLint 强制），须使用安全文本子节点或 `v-bk-xss-html`。
-- **样式**：优先 UnoCSS 原子类，禁止静态行内 `style`；覆盖挂载在 `body` 的弹层全局样式时另起 `<style lang="scss">` 并注释豁免；scoped CSS 优先类选择器，克制 `:deep()` 与 `!important`。
+- **样式**：UnoCSS 专注间距、字号与 Flex/Grid 布局原子类（`uno.config.ts` 保持零自定义色板）；`<style>` 与 `.scss` 统一复用 `src/styles/tokens.scss` 定义的 `--ag-*` 语义变量（公共卡片与细滚动条复用 `src/styles/mixins.scss`），避免重复手写蓝鲸基准色、卡片阴影、圆角与顶栏/通知栏高度，避免保留未使用的 CSS/SCSS 变量或无回退值的未定义 `var(--*)` 引用（由 `report:tokens` 在提交与 CI 中非阻断提示）；禁止静态行内 `style`；覆盖挂载在 `body` 的弹层全局样式时另起 `<style lang="scss">` 并注释豁免；scoped CSS 优先类选择器，克制 `:deep()` 与 `!important`。
 
 ## 架构边界与关键约束
 

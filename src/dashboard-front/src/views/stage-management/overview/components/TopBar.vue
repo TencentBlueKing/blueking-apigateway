@@ -92,7 +92,7 @@
           v-bk-tooltips="t('新建环境')"
           name="add-small"
           size="28"
-          class="hover:color-#3785ff"
+          class="hover:color-#3a84ff"
           @click="handleAddStage"
         />
       </BkButton>
@@ -304,7 +304,7 @@ defineExpose({
   justify-content: space-between;
   width: calc(100% - 48px);
   height: 52px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 
   .top-title-wrapper {
     display: flex;
@@ -314,8 +314,8 @@ defineExpose({
   }
 
   .title {
-    font-size: 16px;
-    color: #313238;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-primary);
   }
 
   .model-type {
@@ -325,13 +325,13 @@ defineExpose({
     padding: 4px;
     margin-right: 8px;
     margin-left: 18px;
-    color: #63656e;
-    background: #f0f1f5;
-    border-radius: 2px;
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-hover);
+    border-radius: var(--ag-radius-sm);
 
     .item {
       padding: 0 10px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 24px;
 
       &:hover {
@@ -339,9 +339,9 @@ defineExpose({
       }
 
       &.active {
-        color: #3a84ff;
-        background: #fff;
-        border-radius: 2px;
+        color: var(--ag-color-primary);
+        background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
       }
     }
   }
@@ -360,7 +360,7 @@ defineExpose({
     display: flex;
     height: 100%;
     transform: translateX(24px);
-    transition: all .3s;
+    transition: all var(--ag-transition-slow);
 
     .stage-item {
       box-sizing: border-box;
@@ -371,8 +371,8 @@ defineExpose({
       width: 100px;
       height: 100%;
       padding: 0 5px;
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
       cursor: pointer;
 
       span {
@@ -387,38 +387,38 @@ defineExpose({
       .dot {
         width: 8px;
         height: 8px;
-        border-radius: 50%;
+        border-radius: var(--ag-radius-full);
 
         &.success {
-          background: #e5f6ea;
+          background: var(--ag-color-success-light);
           border: 1px solid #3fc06d;
         }
 
         &.unreleased {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.delist {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.failure {
-          background: #ffe6e6;
-          border: 1px solid #ea3636;
+          background: var(--ag-color-danger-light);
+          border: 1px solid var(--ag-color-danger);
         }
       }
 
       &:hover {
-        background-color: #f0f5ff;
+        background-color: var(--ag-color-primary-lighter);
       }
 
       &.active {
         font-weight: bold;
-        color: #3a84ff;
-        background-color: #f0f5ff;
-        border-top: 3px solid #3a84ff;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-color-primary-lighter);
+        border-top: 3px solid var(--ag-color-primary);
       }
     }
   }
@@ -429,17 +429,17 @@ defineExpose({
     top: 50%;
     right: 0;
     height: 52px;
-    background: #fff;
+    background: var(--ag-bg-surface);
     transform: translateY(-50%);
   }
 
   .icon-ag-pa-arrow-left,
   .icon-ag-ps-arrow-right {
     width: 24px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     font-weight: 700;
     line-height: 51px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
     cursor: not-allowed;
   }
 
@@ -457,8 +457,8 @@ defineExpose({
     cursor: pointer;
 
     &:hover {
-      color: #3a84ff;
-      background: #f0f5ff;
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-lighter);
     }
   }
 }

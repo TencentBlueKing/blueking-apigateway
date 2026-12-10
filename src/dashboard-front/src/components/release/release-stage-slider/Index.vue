@@ -751,7 +751,7 @@ defineExpose({ showReleaseSideslider });
     .top-steps {
       width: 100%;
       padding: 16px 280px;
-      border-bottom: 1px solid #dcdee5;
+      border-bottom: 1px solid var(--ag-border-color);
     }
 
     .main {
@@ -766,7 +766,7 @@ defineExpose({ showReleaseSideslider });
       }
 
       .delete {
-        color: #ff5656;
+        color: var(--ag-color-danger-hover);
       }
     }
   }
@@ -774,12 +774,12 @@ defineExpose({ showReleaseSideslider });
 
 .publish-version-tips {
   margin-bottom: 6px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 400;
-  color: #63656e;
+  color: var(--ag-text-regular);
 
   span {
-    color: #ff9c01;
+    color: var(--ag-color-warning);
   }
 }
 
@@ -788,9 +788,9 @@ defineExpose({ showReleaseSideslider });
 
   .title {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: bold;
-    color: #4d4f56;
+    color: var(--ag-text-secondary);
   }
 
   :deep(.tips) {
@@ -817,7 +817,7 @@ defineExpose({ showReleaseSideslider });
             }
 
             &-disabled {
-              color: #c4c6cc;
+              color: var(--ag-text-disabled);
               cursor: not-allowed;
 
               .bk-tag {
@@ -837,13 +837,13 @@ defineExpose({ showReleaseSideslider });
     .extension-add-content {
       display: flex;
       align-items: center;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
 
       .add-resource-btn {
         margin-right: 5px;
-        font-size: 16px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-md);
+        color: var(--ag-text-muted);
       }
     }
   }

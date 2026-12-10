@@ -564,10 +564,10 @@ const handleCancel = () => {
 
     .ag-span-title {
       margin-bottom: 20px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: bold;
       line-height: 1;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .ag-resource-radio {
@@ -580,12 +580,12 @@ const handleCancel = () => {
 
     .ag-transfer-box {
       padding: 20px;
-      background: #fafbfd;
-      border: 1px solid #f0f1f5;
-      border-radius: 2px;
+      background: var(--ag-bg-subtle);
+      border: 1px solid var(--ag-border-color-subtle);
+      border-radius: var(--ag-radius-sm);
 
       .bk-transfer {
-        color: #63656e;
+        color: var(--ag-text-regular);
 
         :deep(.header) {
           font-weight: normal;

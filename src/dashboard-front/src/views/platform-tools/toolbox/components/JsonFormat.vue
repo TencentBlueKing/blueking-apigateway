@@ -156,15 +156,15 @@ const highlightJson = (value: string) => {
 
     .section-header {
       .header-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .header-subtitle {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
     }
 
@@ -214,10 +214,10 @@ const highlightJson = (value: string) => {
     .decode-section-header {
       position: sticky;
       top: 0;
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
 
       .copy-btn {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
 
         span {
           margin-left: 2px;
@@ -228,7 +228,7 @@ const highlightJson = (value: string) => {
     .decode-result {
       height: 100%;
       padding: 12px 28px;
-      background: #fafbfd;
+      background: var(--ag-bg-subtle);
 
       pre {
         white-space: pre-wrap;
@@ -236,7 +236,7 @@ const highlightJson = (value: string) => {
     }
 
     .decode-error-message {
-      color: #ff5656;
+      color: var(--ag-color-danger-hover);
     }
   }
 }

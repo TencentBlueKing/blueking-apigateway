@@ -477,31 +477,31 @@ defineExpose({
 
     .icon {
       margin-right: 4px;
-      font-size: 16px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
     }
 
     .title {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       color: #000;
     }
 
     :deep(.search-term-tag) {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       background-color: #eae8f0;
 
       .include-equal,
       .exclude-equal {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
       }
 
       .exclude-equal {
-        color: #ea3636;
+        color: var(--ag-color-danger);
       }
 
       .include-equal {
-        color: #2dcb56;
+        color: var(--ag-color-success);
       }
 
       &:not(:nth-last-child(1)) {

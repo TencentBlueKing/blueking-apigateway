@@ -144,7 +144,7 @@ onUnmounted(() => {
 
   .observability-basic-form {
     padding-left: 24px;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     :deep(.collapse-panel-form) {
       padding: 24px 0;

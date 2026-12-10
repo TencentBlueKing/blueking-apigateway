@@ -152,9 +152,9 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
   width: 200px;
   min-width: 200px;
   overflow: hidden auto;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .categorize-item {
     box-sizing: border-box;
@@ -163,9 +163,9 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     justify-content: space-between;
     height: 36px;
     padding: 0 12px;
-    color: #313238;
+    color: var(--ag-text-primary);
     cursor: pointer;
-    transition: background-color 0.2s;
+    transition: background-color var(--ag-transition-base);
 
     .categorize-content {
       display: flex;
@@ -173,7 +173,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
       align-items: center;
       min-width: 0;
       height: 36px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     .dot {
@@ -186,7 +186,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
         width: 4px;
         height: 4px;
         background-color: #d9d9d9;
-        border-radius: 50%;
+        border-radius: var(--ag-radius-full);
       }
     }
 
@@ -199,7 +199,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     .categorize-text {
       max-width: 120px;
       margin-left: 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
     }
 
     .categorize-count {
@@ -210,18 +210,18 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
       height: 16px;
       padding: 0 6px;
       font-size: 10px;
-      color: #4d4f56;
-      background-color: #f0f1f5;
-      border-radius: 8px;
+      color: var(--ag-text-secondary);
+      background-color: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-lg);
     }
 
     &.categorize-all {
-      border-bottom: 1px solid #eaebf0;
+      border-bottom: 1px solid var(--ag-border-color-light);
     }
 
     &.active {
-      color: #3a84ff;
-      background-color: #e1ecff;
+      color: var(--ag-color-primary);
+      background-color: var(--ag-color-primary-light);
     }
 
     &:hover:not(.active) {

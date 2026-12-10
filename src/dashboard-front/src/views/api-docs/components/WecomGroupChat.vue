@@ -178,8 +178,8 @@ watch(
 
 .support-btn {
   display: inline-block;
-  font-size: 12px;
-  color: #3a84ff;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-primary);
 }
 
 .header {
@@ -198,7 +198,7 @@ watch(
 
     p {
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 1;
     }
   }

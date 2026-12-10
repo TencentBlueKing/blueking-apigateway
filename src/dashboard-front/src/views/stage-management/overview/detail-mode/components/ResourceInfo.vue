@@ -350,7 +350,7 @@ const columns = computed<ITableColumn<IVersionResource>[]>(() => {
       title: t('是否公开'),
       cell: (_h, { row }) => (
         <span class={{
-          'color-#FE9C00': row.is_public,
+          'color-#ff9c01': row.is_public,
           'color-#63656e': !row.is_public,
         }}
         >
@@ -553,7 +553,7 @@ defineExpose({ reload: init });
 
   :deep(.bk-exception-description) {
     margin-top: 0;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
   }
 
   :deep(.bk-exception-img) {
@@ -563,7 +563,7 @@ defineExpose({ reload: init });
 }
 
 :deep(.highlight-row) {
-  background-color: #e1ecff;
+  background-color: var(--ag-color-primary-light);
 }
 </style>
 

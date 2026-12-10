@@ -800,10 +800,10 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 16px;
   margin-bottom: 15px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 40px;
-  color: #63656e;
-  background-color: #f5f7fa;
+  color: var(--ag-text-regular);
+  background-color: var(--ag-bg-page);
 }
 
 .tag-list {
@@ -818,7 +818,7 @@ onUnmounted(() => {
     align-items: center;
     margin-left: 10px;
     font-size: 13px;
-    color: #63656e;
+    color: var(--ag-text-regular);
 
     .tag {
       width: 10px;
@@ -846,8 +846,8 @@ onUnmounted(() => {
 .diff-wrapper {
   position: relative;
   min-height: 300px;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   &.no-result {
     &::after {
@@ -865,7 +865,7 @@ onUnmounted(() => {
     height: 100%;
     margin-left: -1px;
     content: '';
-    background: #dbdee4;
+    background: var(--ag-border-color);
   }
 }
 
@@ -889,19 +889,19 @@ onUnmounted(() => {
       padding-left: 10px;
 
       /* border: 1px solid #f0f1f5; */
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: bold;
       line-height: 36px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #f0f1f5;
-      border-radius: 2px;
+      background: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-sm);
 
       .expand-icon {
         position: absolute;
         top: 12px;
         z-index: 1;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .resource-title {
@@ -942,7 +942,7 @@ onUnmounted(() => {
         /* border-color: #fe9c9c; */
 
         .resource-title {
-          color: #ea3636;
+          color: var(--ag-color-danger);
 
           :deep(.title-content) {
             text-decoration: line-through;
@@ -956,7 +956,7 @@ onUnmounted(() => {
         /* border-color: #94f5a4; */
 
         .resource-title {
-          color: #2dcb56;
+          color: var(--ag-color-success);
         }
       }
 
@@ -966,7 +966,7 @@ onUnmounted(() => {
         /* border-color: #ffd694; */
 
         .resource-title {
-          color: #ff9c01;
+          color: var(--ag-color-warning);
         }
       }
     }
@@ -997,15 +997,15 @@ onUnmounted(() => {
     z-index: 110;
     width: 27px;
     height: 27px;
-    color: #63656e;
-    background: #fff;
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-surface);
     border: none;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
     box-shadow: 0 2px 4px 0 rgb(0 0 0 / 10%);
     transform: translateY(-50%) translateX(-50%);
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
 
     i {
@@ -1021,7 +1021,7 @@ onUnmounted(() => {
     width: 50%;
     height: 42px;
     line-height: 42px;
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
     .choose-version {
       width: 320px;
@@ -1057,7 +1057,7 @@ onUnmounted(() => {
     .marked {
       width: 130px;
       font-size: 13px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
@@ -1071,29 +1071,29 @@ onUnmounted(() => {
       flex: 1;
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
   }
 
   .source-header {
-    background-color: #f5f7fa;
-    border-right: 1px solid #dcdee5;
-    border-bottom: 1px solid #dcdee5;
+    background-color: var(--ag-bg-page);
+    border-right: 1px solid var(--ag-border-color);
+    border-bottom: 1px solid var(--ag-border-color);
 
     .marked {
-      border-right: 1px solid #dcdee5;
+      border-right: 1px solid var(--ag-border-color);
     }
   }
 
   .target-header {
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
     /* border-left: 1px solid #dcdee5; */
-    border-bottom: 1px solid #dcdee5;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .marked {
-      border-left: 1px solid #dcdee5;
+      border-left: 1px solid var(--ag-border-color);
     }
   }
 }
@@ -1104,7 +1104,7 @@ onUnmounted(() => {
     left: 50%;
     font-size: 13px;
     font-weight: 700;
-    color: #63656e;
+    color: var(--ag-text-regular);
     border: none;
     transform: translateX(-50%);
 
@@ -1112,7 +1112,7 @@ onUnmounted(() => {
       width: 280px;
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
@@ -1127,7 +1127,7 @@ onUnmounted(() => {
     .bk-input--text::placeholder {
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
@@ -1139,7 +1139,7 @@ onUnmounted(() => {
 
 .ag-version-diff-box {
   :deep(.diff-tips) {
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 }
 </style>

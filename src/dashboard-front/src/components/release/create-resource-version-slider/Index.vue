@@ -524,7 +524,7 @@ defineExpose({ showReleaseSideslider });
   .top-steps {
     width: 100%;
     padding: 16px 300px;
-    border-bottom: 1px solid #dcdee5;
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   .main {
@@ -539,7 +539,7 @@ defineExpose({ showReleaseSideslider });
     }
 
     .delete {
-      color: #ff5656;
+      color: var(--ag-color-danger-hover);
     }
   }
 
@@ -570,13 +570,13 @@ defineExpose({ showReleaseSideslider });
   .create-status-title {
     margin-bottom: 16px;
     font-size: 24px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .create-status-subtitle {
     margin-bottom: 28px;
-    font-size: 14px;
-    color: #63656e;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-regular);
   }
 
   .status-icon {

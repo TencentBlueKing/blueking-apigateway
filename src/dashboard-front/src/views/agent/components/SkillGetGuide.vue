@@ -193,39 +193,37 @@ watch(() => skill.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '../styles/skill-detail' as *;
-
 .config-aside {
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: 100%;
-  background: $color-bg-white;
+  background: var(--ag-bg-surface);
 
   .config-title {
     padding: 16px 24px 9px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     font-weight: 700;
     line-height: 22px;
-    color: $color-text-primary;
+    color: var(--ag-text-primary);
   }
 
   .borderless-tabs {
     display: flex;
     gap: 32px;
     padding: 0 24px;
-    border-bottom: 1px solid $color-border-lighter;
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     &-item {
       position: relative;
       padding: 7px 0;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 22px;
-      color: $color-text-regular;
+      color: var(--ag-text-secondary);
       cursor: pointer;
 
       &.active {
-        color: $color-primary;
+        color: var(--ag-color-primary);
 
         &::after {
           position: absolute;
@@ -234,7 +232,7 @@ watch(() => skill.skillId, () => {
           left: 0;
           height: 2px;
           content: '';
-          background: $color-primary;
+          background: var(--ag-color-primary);
         }
       }
     }
@@ -263,26 +261,26 @@ watch(() => skill.skillId, () => {
       left: 0;
       width: 20px;
       height: 20px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: $color-primary;
+      color: var(--ag-color-primary);
       text-align: center;
       content: attr(data-n);
-      background: $color-primary-light;
-      border-radius: 50%;
+      background: var(--ag-color-primary-light);
+      border-radius: var(--ag-radius-full);
     }
 
     h4 {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: $color-text-regular;
+      color: var(--ag-text-secondary);
     }
 
     p {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
   }
 
@@ -310,13 +308,13 @@ watch(() => skill.skillId, () => {
     position: relative;
     padding: 12px 40px 12px 16px;
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: $color-text-primary;
+    color: var(--ag-text-primary);
     word-break: break-all;
     white-space: pre-wrap;
-    background: $color-bg-block;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
 
     .copy {
       position: absolute;
@@ -326,18 +324,18 @@ watch(() => skill.skillId, () => {
       place-items: center;
       width: 24px;
       height: 24px;
-      color: $color-primary;
+      color: var(--ag-color-primary);
       cursor: pointer;
       background: none;
       border: 0;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
   }
 
   .unavailable {
     padding: 24px 0;
-    font-size: 12px;
-    color: $color-text-placeholder;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
     text-align: center;
   }
 }

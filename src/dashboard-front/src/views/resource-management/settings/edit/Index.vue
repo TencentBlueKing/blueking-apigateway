@@ -299,8 +299,8 @@ onMounted(async () => {
 
     .bk-collapse-item {
       margin-bottom: 16px;
-      background-color: #fff;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background-color: var(--ag-bg-surface);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
@@ -312,8 +312,8 @@ onMounted(async () => {
     height: 52px;
     margin-top: auto;
     line-height: 52px;
-    background-color: #fff;
-    border: 1px solid #dcdee5;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
     border-right: 0;
     border-left: 0;
   }
@@ -326,25 +326,25 @@ onMounted(async () => {
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .sub-title {
       margin-left: 12px;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
     }
 
     .panel-header-show {
       transform: rotate(0deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
       transform: rotate(-90deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
   }
 
@@ -354,10 +354,10 @@ onMounted(async () => {
 
     .bk-input--text,
     .bk-select-tag-input {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
 
       &::placeholder {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
   }

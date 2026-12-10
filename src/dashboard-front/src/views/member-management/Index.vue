@@ -367,30 +367,30 @@ onUnmounted(() => {
   align-items: center;
   height: 32px;
   padding: 4px;
-  color: #63656e;
-  background: #f0f1f5;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   .role-tab {
     padding: 0 10px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 24px;
     color: inherit;
     white-space: nowrap;
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     &:focus-visible {
-      outline: 2px solid #3a84ff;
+      outline: 2px solid var(--ag-color-primary);
       outline-offset: 2px;
     }
 
     &.active {
-      color: #3a84ff;
-      background: #fff;
+      color: var(--ag-color-primary);
+      background: var(--ag-bg-surface);
     }
   }
 }

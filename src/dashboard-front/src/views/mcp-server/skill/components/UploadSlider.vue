@@ -871,8 +871,8 @@ defineExpose({ show });
   :deep(.bk-form-item.is-error) {
     .bk-tag-input-trigger,
     .bk-tag-input-trigger.active {
-      border-color: #ea3636;
-      transition: all 0.15s;
+      border-color: var(--ag-color-danger);
+      transition: all var(--ag-transition-fast);
     }
   }
 
@@ -885,8 +885,8 @@ defineExpose({ show });
   :deep(.bk-upload-trigger--draggable) {
     width: 100%;
     height: 104px;
-    border: 1px dashed #c4c6cc;
-    border-radius: 2px;
+    border: 1px dashed var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
   }
 }
 
@@ -895,22 +895,22 @@ defineExpose({ show });
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  color: #313238;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-primary);
 
   .icon {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   &-text {
     display: flex;
     gap: 4px;
     align-items: center;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   &-link {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 
@@ -922,20 +922,20 @@ defineExpose({ show });
     display: inline-flex;
     height: 32px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 30px;
-    color: #313238;
+    color: var(--ag-text-primary);
     white-space: nowrap;
-    background: #f5f7fa;
-    border: 1px solid #c4c6cc;
+    background: var(--ag-bg-page);
+    border: 1px solid var(--ag-border-color-strong);
     border-right: 0;
-    border-radius: 2px 0 0 2px;
+    border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
   }
 
   :deep(.bk-input) {
     flex: 1;
     min-width: 0;
-    border-radius: 0 2px 2px 0;
+    border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm) 0;
   }
 }
 
@@ -943,12 +943,12 @@ defineExpose({ show });
 .skill-form-error,
 .skill-form-issues {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
 }
 
 .skill-form-help {
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .skill-form-issues {
@@ -966,8 +966,8 @@ defineExpose({ show });
   min-height: 62px;
   padding: 10px 16px;
   margin-top: 12px;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
   border-radius: 3px;
 
   &-main {
@@ -978,32 +978,32 @@ defineExpose({ show });
   }
 
   &-name {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   &-status {
     display: flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #2caf5e;
+    color: var(--ag-color-success-dark);
 
     &.is-loading {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
 
     &.is-error {
-      color: #ea3636;
+      color: var(--ag-color-danger);
     }
   }
 
   &-size {
     flex-shrink: 0;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   &-remove {

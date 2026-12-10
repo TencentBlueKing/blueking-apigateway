@@ -534,18 +534,18 @@ defineExpose({ getSourceSnapshot });
 .import-container {
   padding: 20px 24px 18px;
   margin: 20px 24px;
-  background-color: #fff;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   .import-header {
     .icon-ag-add-small {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
     }
 
     .desc {
       margin-left: 12px;
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
     }
   }
 
@@ -554,7 +554,7 @@ defineExpose({ getSourceSnapshot });
     height: calc(100vh - 330px);
     margin-top: 10px;
     overflow: hidden;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .editor-layout-main {
       display: flex;
@@ -623,7 +623,7 @@ defineExpose({ getSourceSnapshot });
               justify-content: center;
               width: 100%;
               height: 34px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 12px;
               cursor: pointer;
               border-bottom: 1px solid #222;
@@ -641,7 +641,7 @@ defineExpose({ getSourceSnapshot });
               }
 
               .num {
-                font-size: 12px;
+                font-size: var(--ag-font-size-xs);
                 line-height: 14px;
               }
             }
@@ -662,7 +662,7 @@ defineExpose({ getSourceSnapshot });
               height: 24px;
               cursor: pointer;
               background: #4d4d4d;
-              border-radius: 2px;
+              border-radius: var(--ag-radius-sm);
 
               &:active {
                 background: #666;
@@ -699,8 +699,8 @@ defineExpose({ getSourceSnapshot });
           height: 52px;
           padding-right: 24px;
           padding-left: 24px;
-          font-size: 12px;
-          color: #dcdee5;
+          font-size: var(--ag-font-size-xs);
+          color: var(--ag-border-color);
           background-color: #212121;
           border-left: 4px solid #34d97b;
         }
@@ -711,7 +711,7 @@ defineExpose({ getSourceSnapshot });
       position: relative;
       height: 100%;
       padding-top: 16px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       background-color: #212121;
       border-left: 4px solid #1a1a1a;
 
@@ -751,7 +751,7 @@ defineExpose({ getSourceSnapshot });
     :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
       margin-bottom: 9px;
       margin-left: -16px;
-      background: #313238;
+      background: var(--ag-bg-dark);
 
       &:hover {
         background-color: #63656e;
@@ -821,11 +821,11 @@ defineExpose({ getSourceSnapshot });
 }
 
 :deep(.import-container .import-header .bk-form .bk-checkbox-label) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 
 :deep(.import-container .import-header .bk-form .bk-form-label) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 
 :deep(.import-container .import-header .bk-form .bk-form-content) {

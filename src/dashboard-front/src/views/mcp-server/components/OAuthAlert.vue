@@ -213,7 +213,7 @@ const handleExpandAlert = () => {
   height: 4px;
   margin-right: 4px;
   vertical-align: middle;
-  background-color: #ea3636;
-  border-radius: 50%;
+  background-color: var(--ag-color-danger);
+  border-radius: var(--ag-radius-full);
 }
 </style>

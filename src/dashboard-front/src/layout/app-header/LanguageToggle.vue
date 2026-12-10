@@ -103,11 +103,11 @@ const getDomain = () => {
   width: 32px;
   height: 32px;
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 }
 
 .toggle-language-icon:hover {
-  color: #fff;
+  color: var(--ag-text-inverse);
   background-color: #303d55;
 }
 
@@ -116,8 +116,8 @@ const getDomain = () => {
   align-items: center;
   padding: 4px 12px;
   margin-top: 5px;
-  font-size: 12px;
-  color: #63656e;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
   cursor: pointer;
 }
 

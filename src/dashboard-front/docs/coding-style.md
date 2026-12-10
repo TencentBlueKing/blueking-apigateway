@@ -17,12 +17,12 @@
 
 ## 2. Linter 与格式约定
 
-代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`、`scripts/check-dead-classes.mjs`）** 共同强制执行：
+代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`、`scripts/check-dead-classes.mjs`）** 共同强制执行，并辅以非阻断巡检脚本（`scripts/report-style-tokens.mjs`、`scripts/report-component-reuse.mjs`）：
 
 - Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue`、`import` 插件，负责 `no-explicit-any`、`consistent-type-imports`、`import/no-cycle`（禁循环依赖）与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
 - Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验、类名 kebab-case/BEM 约束及纯排版规范（单引号、十六进制色值小写、最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
 - ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
-- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）、`check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）与 `check:classes`（校验模板/TSX 中不存在未生效的死 `class` 声明）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:components` 统计 `src/components/` 跨模块复用度。
+- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）、`check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）与 `check:classes`（校验模板/TSX 中不存在未生效的死 `class` 声明）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:tokens`（巡检 CSS/SCSS 死变量与无回退值的未定义 `var(--*)` 引用，默认仅告警不阻断，传入 `--strict` 可作严格检查，已接入 pre-commit 与 CI 提示）与 `pnpm report:components`（统计 `src/components/` 跨模块复用度）。
 
 ### 通用格式规则
 
@@ -321,6 +321,11 @@ function handleOpenDialog() {
 ### 3.9 样式规范【推荐】
 
 - 优先使用 **UnoCSS 原子类**处理常规间距、排版与 Flex/Grid 布局（如 `flex items-center gap-16px mb-16px`），禁止在模板书写静态行内 `style`（`vue/no-static-inline-styles`）。
+- **设计令牌与变量约定**：
+  - 全站常用视觉值统一在 `src/styles/tokens.scss` 的 `:root` 下以 `--ag-*` CSS 自定义属性维护（覆盖品牌/状态色、文字/表面/边框中性色、字体栈与字号阶梯、圆角、阴影、顶栏/通知栏高度与过渡时长），通过 `src/styles/index.scss` 全局注入，所有 `.vue` 与 `.scss` 可直接零导入使用 `var(--ag-*)`；
+  - `uno.config.ts` 保持轻量零自定义色板，UnoCSS 专注布局、间距与字号原子类；需要复用主题色/语义色时，优先在 `<style lang="scss" scoped>` 中使用 `var(--ag-*)`（原生支持 IDE 色块预览与跳转定义）；
+  - SCSS 仅用于可复用样式块 `@mixin`（如 `src/styles/mixins.scss` 的 `surface-card`、`custom-scrollbar` 与 `src/styles/navigation-layout.scss`）及单个复杂组件私有配色（如调用链拖拽器），不再新增跨模块分散的局部通用色 SCSS 变量；
+  - 避免保留未使用的 CSS/SCSS 变量或引用未定义且无默认回退值的 `var(--*)`，由 `pnpm report:tokens`（`scripts/report-style-tokens.mjs`）在 pre-commit 与 CI 阶段输出非阻断提示（加 `--strict` 可作严格检查）；极少数外部运行时消费的变量可在声明或引用上一行用 `// report-tokens-ignore`（或 `/* report-tokens-ignore */`）显式豁免。
 - 组件局部样式**必须**写在 `<style lang="scss" scoped>` 中；确需覆盖挂载在 `body` 下的弹层/弹窗/消息全局样式时，须单独使用 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->` 显式豁免。
 - scoped CSS 中优先使用**类选择器**而非元素选择器（减少属性选择器匹配开销）；克制使用 `:deep()`，避免滥用 `!important`。
 - 自定义 `class` 命名须表意清晰（由 Stylelint `selector-class-pattern` 强制 kebab-case / BEM `__`），遵守以下反模式底线：
@@ -606,7 +611,7 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes` 与 `npm run type-check`（`vue-tsc --build`）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
 
 ---
 

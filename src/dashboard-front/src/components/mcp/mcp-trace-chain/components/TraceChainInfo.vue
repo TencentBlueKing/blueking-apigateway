@@ -140,18 +140,18 @@ const renderLatencyDistribution = () => {
 <style lang="scss" scoped>
 .ag-trace-chain-detail {
   box-sizing: border-box;
-  background-color: #fff;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   &-form {
     .item {
       display: flex;
       margin-right: 24px;
       line-height: 20px;
-      color: #313238;
+      color: var(--ag-text-primary);
 
       .label {
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .value {

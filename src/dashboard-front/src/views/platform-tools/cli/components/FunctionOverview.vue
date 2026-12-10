@@ -43,25 +43,25 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
   .overview-table {
     width: 100%;
     border-collapse: collapse;
-    border: 1px solid #dcdee5;
+    border: 1px solid var(--ag-border-color);
 
     th,
     td {
       padding: 12px 24px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
       text-align: left;
-      border-bottom: 1px solid #dcdee5;
+      border-bottom: 1px solid var(--ag-border-color);
     }
 
     th {
       font-weight: 700;
-      color: #313238;
-      background: #fafbfd;
+      color: var(--ag-text-primary);
+      background: var(--ag-bg-subtle);
     }
 
     td {
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     td:first-child {
@@ -73,7 +73,7 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
     }
 
     tbody tr:hover {
-      background: #f5f7fa;
+      background: var(--ag-bg-page);
     }
   }
 }

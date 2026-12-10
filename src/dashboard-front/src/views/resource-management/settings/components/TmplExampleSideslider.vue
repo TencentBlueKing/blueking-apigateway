@@ -64,6 +64,6 @@ watch(() => isShow, (val) => {
 <style scoped lang="scss">
 .tmpl-example-monaco-editor {
   width: 100%;
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--ag-header-height));
 }
 </style>

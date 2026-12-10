@@ -169,7 +169,7 @@ Flags:
     gap: 16px;
 
     .step-section {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
 
       .step-header {
         display: flex;
@@ -185,9 +185,9 @@ Flags:
           justify-content: center;
           width: 24px;
           height: 24px;
-          color: #3a84ff;
-          background: #e1ecff;
-          border-radius: 50%;
+          color: var(--ag-color-primary);
+          background: var(--ag-color-primary-light);
+          border-radius: var(--ag-radius-full);
 
           .step-icon {
             width: 16px;
@@ -198,7 +198,7 @@ Flags:
         .step-title {
           font-weight: 700;
           line-height: 20px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 

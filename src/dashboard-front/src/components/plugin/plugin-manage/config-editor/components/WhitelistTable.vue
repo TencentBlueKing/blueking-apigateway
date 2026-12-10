@@ -918,14 +918,14 @@ defineExpose({ sendPolicyData });
 
 <style lang="scss" scoped>
 .top-tips {
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: bold;
   line-height: 1;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .expand-icon {
-  font-size: 16px;
+  font-size: var(--ag-font-size-md);
 }
 
 .white-transfer-wrapper {
@@ -935,13 +935,13 @@ defineExpose({ sendPolicyData });
   border: 1px solid #dde4eb;
 
   .expand-icon {
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   .tips-text {
     margin-top: 8px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 }
 
@@ -953,8 +953,8 @@ defineExpose({ sendPolicyData });
   width: 100%;
   height: 100%;
   height: 20px;
-  font-size: 14px;
-  color: #c4c6cc;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-disabled);
   cursor: pointer;
 
   &::before {
@@ -966,12 +966,12 @@ defineExpose({ sendPolicyData });
 
 .is-expanded {
   transform: rotate(90deg);
-  transition: all .3s;
+  transition: all var(--ag-transition-slow);
 }
 
 .is-collapsed {
   transform: rotate(0deg);
-  transition: all .2s;
+  transition: all var(--ag-transition-base);
 }
 
 .parent {

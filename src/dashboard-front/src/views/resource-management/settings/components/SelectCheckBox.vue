@@ -421,8 +421,8 @@ const handleBlur = () => {
 
     .plus-icon {
       margin-right: 5px;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
     }
   }
 
@@ -439,7 +439,7 @@ const handleBlur = () => {
 
       .icon {
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
       }
     }

@@ -776,7 +776,7 @@ const handleCancel = () => {
         margin-bottom: 16px;
 
         .bk-form-label {
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
 
         .bk-form-content {
@@ -789,15 +789,15 @@ const handleCancel = () => {
 
         .panel-title {
           margin-bottom: 20px;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: 700;
           color: #000;
         }
 
         .stage-select-tips {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 17px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
 
         &.is-borderless {
@@ -806,7 +806,7 @@ const handleCancel = () => {
 
           .bk-form-item {
             .bk-form-label {
-              font-size: 14px;
+              font-size: var(--ag-font-size-base);
               font-weight: 500;
             }
 
@@ -823,7 +823,7 @@ const handleCancel = () => {
               position: absolute;
               top: 3px;
               width: 14px;
-              color: #ea3636;
+              color: var(--ag-color-danger);
               text-align: center;
               content: '*';
             }
@@ -847,7 +847,7 @@ const handleCancel = () => {
     display: flex;
     align-items: flex-end;
     height: 32px;
-    color: #4d4f56;
+    color: var(--ag-text-secondary);
 
     .item {
       flex: 1;
@@ -856,13 +856,13 @@ const handleCancel = () => {
         flex: none;
         height: 32px;
         padding: 4px 7px 6px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 22px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: center;
-        background-color: #fafbfd;
-        border: 1px solid #c4c6cc;
-        border-radius: 2px 0 0 2px;
+        background-color: var(--ag-bg-subtle);
+        border: 1px solid var(--ag-border-color-strong);
+        border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
       }
 
       & + .item {
@@ -871,8 +871,8 @@ const handleCancel = () => {
 
       &.notice-select {
         .bk-select.is-disabled .bk-input--text {
-          font-size: 14px;
-          background-color: #fff;
+          font-size: var(--ag-font-size-base);
+          background-color: var(--ag-bg-surface);
         }
       }
     }
@@ -892,15 +892,15 @@ const handleCancel = () => {
 
 .keyword-filter {
   margin-top: 32px;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   .keyword-filter-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 16px;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     .header-left {
       display: flex;
@@ -913,22 +913,22 @@ const handleCancel = () => {
         width: 36px;
         height: 36px;
         margin-right: 12px;
-        background-color: #e1ecff;
-        border-radius: 2px;
+        background-color: var(--ag-color-primary-light);
+        border-radius: var(--ag-radius-sm);
       }
 
       .header-text {
         .header-title {
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: 500;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
 
         .header-desc {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
     }
@@ -936,8 +936,8 @@ const handleCancel = () => {
 
   .keyword-filter-content {
     padding: 16px 12px 12px;
-    background: #fafbfd;
-    border-top: 1px solid #dcdee5;
+    background: var(--ag-bg-subtle);
+    border-top: 1px solid var(--ag-border-color);
 
     .filter-mode-wrapper {
       display: flex;
@@ -945,15 +945,15 @@ const handleCancel = () => {
 
       .filter-mode-tip {
         margin-left: 8px;
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
 
     .keyword-filter-summary {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
   }
 }

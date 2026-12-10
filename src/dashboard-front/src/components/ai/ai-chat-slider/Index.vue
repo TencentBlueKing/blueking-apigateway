@@ -151,20 +151,20 @@ onClickOutside(target, () => {
     .msg-item {
       padding: 10px 12px;
       margin: 0 0 24px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 1.5;
-      color: #313238;
+      color: var(--ag-text-primary);
       word-break: break-all;
       white-space: pre-wrap;
-      border-radius: 4px;
+      border-radius: var(--ag-radius-md);
 
       &.msg-user {
-        background: #e1ecff;
+        background: var(--ag-color-primary-light);
       }
 
       &.msg-assistant {
         white-space: break-spaces;
-        background: #fafbfd;
+        background: var(--ag-bg-subtle);
       }
     }
   }

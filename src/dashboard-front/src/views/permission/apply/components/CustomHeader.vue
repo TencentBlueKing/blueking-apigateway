@@ -58,12 +58,12 @@ const handleNavRecordPage = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 
   .top-left-wrapper {
     .title {
-      font-size: 16px;
-      color: #313238;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
   }
 }

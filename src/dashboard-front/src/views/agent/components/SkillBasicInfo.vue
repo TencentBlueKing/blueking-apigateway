@@ -204,7 +204,7 @@ const handleDescriptionMouseLeave = () => {
 </script>
 
 <style lang="scss" scoped>
-@use '../styles/skill-detail' as *;
+@use '@/styles/mixins' as *;
 
 .skill-base-info {
   @include surface-card;
@@ -216,12 +216,12 @@ const handleDescriptionMouseLeave = () => {
     display: flex;
     align-items: center;
     padding-bottom: 16px;
-    border-bottom: 1px solid $color-border-light;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .title {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
-      color: $color-text-primary;
+      color: var(--ag-text-primary);
     }
   }
 
@@ -259,12 +259,12 @@ const handleDescriptionMouseLeave = () => {
 
     .info-item {
       display: contents;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 32px;
 
       .label {
         margin-right: 8px;
-        color: $color-text-regular;
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
@@ -275,7 +275,7 @@ const handleDescriptionMouseLeave = () => {
         align-items: center;
         min-width: 0;
         min-height: 32px;
-        color: $color-text-primary;
+        color: var(--ag-text-primary);
       }
 
       // 描述固定单行，超出部分省略并配合 tooltip 展示完整内容
@@ -295,11 +295,11 @@ const handleDescriptionMouseLeave = () => {
 
     .gateway-more {
       padding: 0 4px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: $color-primary;
+      color: var(--ag-color-primary);
       cursor: pointer;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
 
     .gateway-pair {
@@ -314,9 +314,9 @@ const handleDescriptionMouseLeave = () => {
       }
 
       .gateway-id {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: $color-text-placeholder;
+        color: var(--ag-text-muted);
       }
 
       &.gateway-popover-item {
@@ -326,12 +326,12 @@ const handleDescriptionMouseLeave = () => {
     }
 
     .icon-btn {
-      color: $color-primary;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
     .muted {
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
   }
 }

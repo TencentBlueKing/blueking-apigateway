@@ -530,24 +530,24 @@ defineExpose({
     align-items: center;
     justify-content: center;
     min-height: 96px;
-    font-size: 12px;
-    color: #979ba5;
-    background: #fafbfd;
-    border: 1px dashed #dcdee5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
+    background: var(--ag-bg-subtle);
+    border: 1px dashed var(--ag-border-color);
     border-radius: 3px;
   }
 
   :deep(.bk-input),
   :deep(.bk-select),
   :deep(.bk-select-trigger) {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 
   :deep(.bk-input--text) {
-    font-size: 12px !important;
+    font-size: var(--ag-font-size-xs) !important;
 
     &::placeholder {
-      font-size: 12px !important;
+      font-size: var(--ag-font-size-xs) !important;
     }
   }
 }
@@ -556,7 +556,7 @@ defineExpose({
   min-width: 0;
   margin-bottom: 12px;
   overflow: hidden;
-  border: 1px solid #dcdee5;
+  border: 1px solid var(--ag-border-color);
   border-radius: 3px;
 
   &__header {
@@ -565,15 +565,15 @@ defineExpose({
     height: 44px;
     padding: 0 12px;
     cursor: pointer;
-    background: #f5f7fa;
-    border-bottom: 1px solid #dcdee5;
+    background: var(--ag-bg-page);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   &__arrow {
     flex: 0 0 auto;
     margin-right: 10px;
-    color: #979ba5;
-    transition: transform .2s;
+    color: var(--ag-text-muted);
+    transition: transform var(--ag-transition-base);
 
     &.is-collapsed {
       transform: rotate(-90deg);
@@ -581,12 +581,12 @@ defineExpose({
   }
 
   &__code {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 600;
-    color: #313238;
+    color: var(--ag-text-primary);
 
     &.is-error {
-      color: #ea3636;
+      color: var(--ag-color-danger);
     }
   }
 
@@ -604,7 +604,7 @@ defineExpose({
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
-        border-color: #ea3636;
+        border-color: var(--ag-color-danger);
         box-shadow: none;
       }
     }
@@ -612,13 +612,13 @@ defineExpose({
 
   &__label {
     margin-left: 8px;
-    font-size: 12px;
-    color: #979ba5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
   }
 
   &__error {
     margin-left: 8px;
-    color: #ea3636;
+    color: var(--ag-color-danger);
   }
 
   &__code-actions,
@@ -632,11 +632,11 @@ defineExpose({
       min-width: 28px;
       height: 28px;
       padding: 0;
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       &:hover {
-        color: #3a84ff;
-        background: #e1ecff;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
   }
@@ -646,7 +646,7 @@ defineExpose({
     margin-left: 4px;
 
     .save-button {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 
@@ -654,7 +654,7 @@ defineExpose({
     margin-left: auto;
 
     .delete-button:hover {
-      color: #ea3636;
+      color: var(--ag-color-danger);
       background: #fff0f0;
     }
   }
@@ -676,12 +676,12 @@ defineExpose({
     display: flex;
     gap: 8px;
     align-items: center;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 
   &__media-type-value {
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   &.is-collapsed &__header {
@@ -691,6 +691,6 @@ defineExpose({
 
 .add-response-button {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 </style>

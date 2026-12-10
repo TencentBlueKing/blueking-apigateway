@@ -125,24 +125,24 @@ const visibleItems = computed(() => {
 <style lang="scss" scoped>
 .permission-matrix {
   width: 100%;
-  font-size: 12px;
-  color: #313238;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-primary);
   border-collapse: collapse;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 
   th,
   td {
     height: 42px;
     padding: 0 16px;
     text-align: left;
-    background: #fff;
-    border-bottom: 1px solid #dcdee5;
+    background: var(--ag-bg-surface);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   th {
     font-weight: normal;
-    background: #fafbfd;
+    background: var(--ag-bg-subtle);
   }
 
   th:not(:first-child),
@@ -157,32 +157,38 @@ const visibleItems = computed(() => {
   }
 
   .is-active {
-    background: #f0f5ff;
+    background: var(--ag-color-primary-lighter);
   }
 
   th.is-active {
-    box-shadow: inset 1px 0 0 #3a84ff, inset -1px 0 0 #3a84ff, inset 0 1px 0 #3a84ff;
+    box-shadow:
+      inset 1px 0 0 var(--ag-color-primary),
+      inset -1px 0 0 var(--ag-color-primary),
+      inset 0 1px 0 var(--ag-color-primary);
   }
 
   td.is-active {
-    box-shadow: inset 1px 0 0 #3a84ff, inset -1px 0 0 #3a84ff;
+    box-shadow: inset 1px 0 0 var(--ag-color-primary), inset -1px 0 0 var(--ag-color-primary);
   }
 
   tbody tr:last-child td.is-active {
-    box-shadow: inset 1px 0 0 #3a84ff, inset -1px 0 0 #3a84ff, inset 0 -1px 0 #3a84ff;
+    box-shadow:
+      inset 1px 0 0 var(--ag-color-primary),
+      inset -1px 0 0 var(--ag-color-primary),
+      inset 0 -1px 0 var(--ag-color-primary);
   }
 }
 
 .has-tip {
   cursor: pointer;
-  border-bottom: 1px dashed #979ba5;
+  border-bottom: 1px dashed var(--ag-text-muted);
 }
 
 .perm-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: var(--ag-font-size-md);
   font-weight: 700;
   line-height: 1;
 
@@ -195,19 +201,19 @@ const visibleItems = computed(() => {
   .perm-check {
     width: 24px;
     height: 26px;
-    fill: #2caf5e;
+    fill: var(--ag-color-success-dark);
   }
 
   .perm-cross {
     width: 18px;
     height: 26px;
-    fill: #ea3636;
+    fill: var(--ag-color-danger);
   }
 
   &.is-muted {
     .perm-check,
     .perm-cross {
-      fill: #c4c6cc;
+      fill: var(--ag-text-disabled);
     }
   }
 }

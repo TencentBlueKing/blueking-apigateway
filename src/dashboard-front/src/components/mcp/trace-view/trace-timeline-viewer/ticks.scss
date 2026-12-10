@@ -9,7 +9,7 @@
     .ticks-tick-label {
       position: absolute;
       left: 16px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
       line-height: 32px;
       color: #9ea8bd;

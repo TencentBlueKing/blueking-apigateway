@@ -117,15 +117,15 @@ const onPopoverHidden = () => {
   align-items: center;
   justify-content: center;
   padding: 4px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
   cursor: pointer;
   background: transparent;
-  border-radius: 2px;
-  transition: all 0.2s;
+  border-radius: var(--ag-radius-sm);
+  transition: all var(--ag-transition-base);
 
   &:hover {
-    color: #3a84ff;
-    background: #e1ecff;
+    color: var(--ag-color-primary);
+    background: var(--ag-color-primary-light);
   }
 
   &:active {
@@ -137,8 +137,8 @@ const onPopoverHidden = () => {
     cursor: not-allowed;
 
     &:hover {
-      color: #fff;
-      background: #dcdee5;
+      color: var(--ag-text-inverse);
+      background: var(--ag-border-color);
     }
   }
 }

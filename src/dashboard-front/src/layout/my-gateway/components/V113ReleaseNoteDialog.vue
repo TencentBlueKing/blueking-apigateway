@@ -115,8 +115,8 @@ defineExpose({ show });
   padding-top: 20px;
   padding-bottom: 21px;
   padding-left: 6px;
-  font-size: 14px;
-  color: #63656e;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-regular);
 
   .stage {
     color: #e02020;

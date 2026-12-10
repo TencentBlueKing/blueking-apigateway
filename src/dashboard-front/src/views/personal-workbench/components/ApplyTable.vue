@@ -1217,7 +1217,7 @@ defineExpose({
 
 :deep(.t-table__body > tr:not(.t-table__expanded-row, .t-table__row--full, :last-child) > td) {
   border-bottom-color: transparent;
-  box-shadow: inset 0 -1px 0 #dcdee5;
+  box-shadow: inset 0 -1px 0 var(--ag-border-color);
 }
 
 :deep(.t-table__cell--fixed-left-last::before),
@@ -1237,7 +1237,7 @@ defineExpose({
     height: 1px;
     pointer-events: none;
     content: '';
-    background-color: #dcdee5;
+    background-color: var(--ag-border-color);
   }
 }
 </style>

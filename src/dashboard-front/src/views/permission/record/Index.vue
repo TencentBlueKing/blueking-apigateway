@@ -594,15 +594,15 @@ const handleClearFilter = () => {
 
 .ag-kv-list {
   padding: 10px 20px;
-  background: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 40px;
-    border-bottom: 1px dashed #dcdee5;
+    border-bottom: 1px dashed var(--ag-border-color);
 
     &:last-child {
       border-bottom: none;
@@ -611,7 +611,7 @@ const handleClearFilter = () => {
     .key {
       min-width: 130px;
       padding-right: 24px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
@@ -619,7 +619,7 @@ const handleClearFilter = () => {
       flex: 1;
       padding-top: 10px;
       line-height: 22px;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 }
@@ -627,7 +627,7 @@ const handleClearFilter = () => {
 :deep(.t-table__header) {
   .t-table__ellipsis {
     font-weight: 700 !important;
-    color: #63656e !important;
+    color: var(--ag-text-regular) !important;
   }
 }
 

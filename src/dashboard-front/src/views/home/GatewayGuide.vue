@@ -158,9 +158,9 @@ const handleClose = () => {
 
   .main {
     padding: 24px;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
 
   .header {
@@ -176,14 +176,14 @@ const handleClose = () => {
     }
 
     .title {
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
     }
 
     .tips {
       margin: 12px 0 24px;
-      font-size: 14px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
     }
   }
 }
@@ -195,9 +195,9 @@ const handleClose = () => {
 }
 
 :deep(.progress-subtitle) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 :deep(.progress-p) {
@@ -209,16 +209,16 @@ const handleClose = () => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4d4f56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3a84ff;
-  background: #f5f7fa;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
 
 </style>

@@ -134,8 +134,8 @@ const handleRefresh = () => {
   :deep(.bk-exception) {
     .bk-exception-title {
       margin-top: 0;
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
     }
 
     .bk-exception-img {

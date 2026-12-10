@@ -122,30 +122,30 @@ const routerViewWrapperClass = computed(() => [
   @include nav.navigation-main-base;
 
   :deep(.navigation-container) {
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
   }
 
   .navigation-main-content {
     @include nav.navigation-content-view;
 
     .content-view {
-      background-color: #f5f7fa;
+      background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - 104px);
+        height: calc(100vh - var(--ag-header-height) * 2);
         overflow: auto;
         scrollbar-gutter: stable;
-        background-color: #f5f7fa;
+        background-color: var(--ag-bg-page);
 
         &.show-notice {
-          height: calc(100vh - 144px);
+          height: calc(100vh - var(--ag-header-height) * 2 - var(--ag-notice-height));
         }
 
         &.custom-header-view {
-          height: calc(100vh - 52px);
+          height: calc(100vh - var(--ag-header-height));
 
           &.show-notice {
-            height: calc(100vh - 92px);
+            height: calc(100vh - var(--ag-header-height) - var(--ag-notice-height));
           }
         }
       }

@@ -348,7 +348,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
 <style lang="scss" scoped>
 .response-parameter-table {
   min-width: 0;
-  border: 1px solid #dcdee5;
+  border: 1px solid var(--ag-border-color);
 
   &__scroll {
     width: 100%;
@@ -372,10 +372,10 @@ const removeField = (item: IFlatResponseFieldRow) => {
     height: 44px;
     padding: 0 12px;
     overflow: hidden;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     text-align: left;
-    border-right: 1px solid #eaebf0;
-    border-bottom: 1px solid #eaebf0;
+    border-right: 1px solid var(--ag-border-color-light);
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     &:last-child {
       border-right: 0;
@@ -385,8 +385,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
   th {
     height: 42px;
     font-weight: 400;
-    color: #63656e;
-    background: #f5f7fa;
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-page);
   }
 
   tbody tr:last-child td {
@@ -394,7 +394,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   tbody tr.is-root {
-    background: #fafbfd;
+    background: var(--ag-bg-subtle);
   }
 
   tbody tr.is-array-item {
@@ -437,7 +437,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   .field-error-icon {
-    color: #ea3636;
+    color: var(--ag-color-danger);
   }
 
   .field-error-icon-wrapper {
@@ -458,9 +458,9 @@ const removeField = (item: IFlatResponseFieldRow) => {
     margin-right: 8px;
     font-size: 10px;
     font-weight: 700;
-    color: #3a84ff;
-    background: #e1ecff;
-    border-radius: 4px;
+    color: var(--ag-color-primary);
+    background: var(--ag-color-primary-light);
+    border-radius: var(--ag-radius-md);
 
     &--array,
     &--object {
@@ -471,7 +471,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
     &--integer,
     &--number {
       color: #b95d06;
-      background: #fff3e1;
+      background: var(--ag-color-warning-light);
     }
 
     &--boolean {
@@ -480,8 +480,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
     }
 
     &--schema {
-      color: #63656e;
-      background: #f0f1f5;
+      color: var(--ag-text-regular);
+      background: var(--ag-bg-hover);
     }
   }
 
@@ -490,7 +490,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
     align-items: center;
     height: 22px;
     padding: 0 8px;
-    color: #3a84ff;
+    color: var(--ag-color-primary);
     background: #edf4ff;
     border-radius: 11px;
 
@@ -503,7 +503,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
     &--integer,
     &--number {
       color: #b95d06;
-      background: #fff3e1;
+      background: var(--ag-color-warning-light);
     }
 
     &--boolean {
@@ -512,8 +512,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
     }
 
     &--schema {
-      color: #63656e;
-      background: #f0f1f5;
+      color: var(--ag-text-regular);
+      background: var(--ag-bg-hover);
     }
   }
 
@@ -536,16 +536,16 @@ const removeField = (item: IFlatResponseFieldRow) => {
       min-width: 28px;
       height: 28px;
       padding: 0;
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       &:hover {
-        color: #3a84ff;
-        background: #e1ecff;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
 
     .delete-button:hover {
-      color: #ea3636;
+      color: var(--ag-color-danger);
       background: #fff0f0;
     }
   }
@@ -555,7 +555,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
     align-items: center;
     height: 42px;
     padding-left: 12px;
-    border-top: 1px solid #dcdee5;
+    border-top: 1px solid var(--ag-border-color);
   }
 
   .control-cell {
@@ -567,7 +567,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
       box-sizing: border-box;
       width: 100%;
       height: 100%;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
     }
 
     :deep(.bk-input) {
@@ -575,13 +575,13 @@ const removeField = (item: IFlatResponseFieldRow) => {
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border-color: #a3c5fd;
+        border-color: var(--ag-color-primary-border);
         box-shadow: none;
       }
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
-        border-color: #ea3636;
+        border-color: var(--ag-color-danger);
         box-shadow: none;
       }
     }
@@ -589,10 +589,10 @@ const removeField = (item: IFlatResponseFieldRow) => {
     :deep(.bk-input--text) {
       box-sizing: border-box;
       width: 100%;
-      font-size: 12px !important;
+      font-size: var(--ag-font-size-xs) !important;
 
       &::placeholder {
-        font-size: 12px !important;
+        font-size: var(--ag-font-size-xs) !important;
       }
     }
   }

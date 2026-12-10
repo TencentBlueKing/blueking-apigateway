@@ -462,13 +462,13 @@ const handleContactsChange = (data: Record<string, string[]>) => {
       position: absolute;
       top: 2px;
       left: 62px;
-      color: #ea3636;
+      color: var(--ag-color-danger);
       content: '*';
     }
 
     .link {
-      font-size: 14px;
-      color: #313238;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-primary);
     }
   }
 }
@@ -483,18 +483,18 @@ const handleContactsChange = (data: Record<string, string[]>) => {
 
     .title {
       margin-bottom: 4px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
 
     .value {
-      font-size: 12px;
-      color: #313238;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-primary);
     }
   }
 
   .wecom-chat-trigger {
-    font-size: 12px;
-    color: #3a84ff;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }

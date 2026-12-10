@@ -270,8 +270,8 @@ const handleKeyup = (e: KeyboardEvent) => {
   max-height: 550px;
   padding: 4px 0;
   overflow: auto;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 
   .search-dropdown-list {
     width: 100%;
@@ -285,16 +285,16 @@ const handleKeyup = (e: KeyboardEvent) => {
   align-items: center;
   width: 320px;
   height: 30px;
-  background: #fff;
-  border: 1px solid #c4c6cc;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-sm);
 
   .dropdown-trigger-btn {
     height: 30px;
     padding-inline: 6px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 28px;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   .input-wrapper {
@@ -313,18 +313,18 @@ const handleKeyup = (e: KeyboardEvent) => {
   .input {
     position: relative;
     height: 28px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
     color: #000;
     outline: none;
     background: transparent;
     border: none;
-    border-left: 1px solid #c4c6cc;
+    border-left: 1px solid var(--ag-border-color-strong);
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
 
     &::placeholder {
-      color: #c4c6cc;
+      color: var(--ag-text-disabled);
     }
   }
 }
@@ -343,10 +343,10 @@ const handleKeyup = (e: KeyboardEvent) => {
 
   .search-dropdown-list {
     a {
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       &:hover {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         background-color: #eaf3ff;
       }
     }
@@ -361,7 +361,7 @@ const handleKeyup = (e: KeyboardEvent) => {
 .search-result-box {
   :deep(.search-dropdown-list) {
     width: 100%;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
 
     li {
       width: 100%;
@@ -372,22 +372,22 @@ const handleKeyup = (e: KeyboardEvent) => {
         padding: 6px 10px;
         margin-bottom: 9px;
         line-height: 1;
-        color: #63656e;
+        color: var(--ag-text-regular);
         white-space: nowrap;
 
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
           background-color: #eaf3ff;
         }
 
         .name {
           display: block;
           margin-bottom: 5px;
-          color: #63656e;
+          color: var(--ag-text-regular);
 
           .keyword {
             font-style: normal;
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
@@ -395,7 +395,7 @@ const handleKeyup = (e: KeyboardEvent) => {
           max-width: 290px;
           overflow: hidden;
           text-overflow: ellipsis;
-          color: #c4c6cc;
+          color: var(--ag-text-disabled);
           white-space: nowrap;
         }
       }

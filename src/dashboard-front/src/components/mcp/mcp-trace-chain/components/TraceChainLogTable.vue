@@ -165,9 +165,9 @@ onMounted(() => {
 <style lang="scss" scoped>
 .trace-chain-log-table {
   box-sizing: border-box;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   :deep(.bk-tab) {
     .bk-tab-header {
@@ -177,7 +177,7 @@ onMounted(() => {
       &-item {
         padding: 0;
         margin-right: 32px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
 

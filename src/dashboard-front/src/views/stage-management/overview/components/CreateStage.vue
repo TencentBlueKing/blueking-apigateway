@@ -1565,7 +1565,7 @@ defineExpose({ handleShowSideslider });
   :deep(.bk-sideslider-footer) {
     position: absolute;
     bottom: 0;
-    box-shadow: 0 -1px 0 0 #dcdee5;
+    box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }
 
   :deep(.bk-modal-content) {
@@ -1586,16 +1586,16 @@ defineExpose({ handleShowSideslider });
     align-items: center;
 
     i {
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
       cursor: pointer;
 
       &:hover {
-        color: #63656e;
+        color: var(--ag-text-regular);
       }
 
       &.disabled {
-        color: #dcdee5;
+        color: var(--ag-border-color);
         cursor: not-allowed;
       }
     }
@@ -1609,25 +1609,25 @@ defineExpose({ handleShowSideslider });
     height: 40px;
     padding: 0 12px;
     line-height: 40px;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     label {
       height: 22px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     span {
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
     }
 
     i {
       padding: 3px;
       margin-left: 4px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
   }
@@ -1646,17 +1646,17 @@ defineExpose({ handleShowSideslider });
     .title {
       height: 40px;
       padding: 0 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
       line-height: 40px;
-      color: #63656e;
-      border-bottom: 1px solid #dcdee5;
+      color: var(--ag-text-regular);
+      border-bottom: 1px solid var(--ag-border-color);
 
       &.highlighted {
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         background-color: #cddffe;
         border-bottom: none;
-        box-shadow: inset 0 -1px 0 0 #a3c5fd;
+        box-shadow: inset 0 -1px 0 0 var(--ag-color-primary-border);
       }
     }
 
@@ -1677,18 +1677,18 @@ defineExpose({ handleShowSideslider });
       }
 
       .ag-key {
-        font-size: 12px;
-        color: #4d4f56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
       .ag-value {
-        font-size: 12px;
-        color: #313238;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-primary);
       }
 
       &.highlighted {
-        background-color: #f0f5ff;
+        background-color: var(--ag-color-primary-lighter);
       }
     }
   }
@@ -1696,15 +1696,15 @@ defineExpose({ handleShowSideslider });
 
 .weight-input {
   margin-bottom: 0;
-  border-left: 1px solid #c4c6cc !important;
+  border-left: 1px solid var(--ag-border-color-strong) !important;
 }
 
 .input-suffix-slot {
   width: 80px;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 28px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: center;
   border: none;
   box-shadow: none !important;
@@ -1716,9 +1716,9 @@ defineExpose({ handleShowSideslider });
 
 .input-group-unit {
   width: 20px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: left;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 
   &.long {
     width: 50px;
@@ -1728,19 +1728,19 @@ defineExpose({ handleShowSideslider });
 .scheme-select {
   width: 120px;
   overflow: hidden;
-  color: #63656e;
+  color: var(--ag-text-regular);
 
   :deep(.bk-input--default) {
     border: none;
-    border-right: 1px solid #c4c6cc;
+    border-right: 1px solid var(--ag-border-color-strong);
   }
 }
 
 .slash {
   padding: 0 10px;
-  color: #63656e;
-  background: #fafbfd;
-  border-right: 1px solid #c4c6cc;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-subtle);
+  border-right: 1px solid var(--ag-border-color-strong);
 }
 
 .timeout-form-item {
@@ -1753,8 +1753,8 @@ defineExpose({ handleShowSideslider });
       top: 1px;
       right: -77px;
       margin-left: 13px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       white-space: nowrap;
 
       &.long {
@@ -1779,7 +1779,7 @@ defineExpose({ handleShowSideslider });
 
   &:last-child {
     margin-bottom: 50px !important;
-    background: #3a84ff;
+    background: var(--ag-color-primary);
   }
 }
 
@@ -1797,9 +1797,9 @@ defineExpose({ handleShowSideslider });
   width: 100%;
   max-width: 960px;
   padding: 10px 0 10px 40px;
-  background-color: #fff;
-  box-shadow: 0 -1px 0 0 #dcdee5;
-  transition: .2s;
+  background-color: var(--ag-bg-surface);
+  box-shadow: 0 -1px 0 0 var(--ag-border-color);
+  transition: var(--ag-transition-base);
 }
 
 .is-pinned {
@@ -1816,16 +1816,16 @@ defineExpose({ handleShowSideslider });
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .panel-header-show,
     .panel-header-hide {
-      color: #63656e;
+      color: var(--ag-text-regular);
       transform: rotate(0deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
@@ -1840,20 +1840,20 @@ defineExpose({ handleShowSideslider });
   .stage {
     :deep(.bk-collapse-title) {
       margin-left: 24px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-collapse-item) {
       margin-bottom: 16px;
-      background-color: #f5f7fb;
+      background-color: var(--ag-bg-page);
 
       .bk-collapse-header {
         height: 40px;
         line-height: 40px;
-        background-color: #f0f1f5;
-        border-radius: 2px;
+        background-color: var(--ag-bg-hover);
+        border-radius: var(--ag-radius-sm);
       }
 
       .bk-collapse-content {
@@ -1866,14 +1866,14 @@ defineExpose({ handleShowSideslider });
     }
 
     .stage-name {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-collapse-icon) {
       left: 17px;
-      color: #979aa2;
+      color: var(--ag-text-muted);
 
       svg {
         font-size: 13px;
@@ -1884,12 +1884,12 @@ defineExpose({ handleShowSideslider });
   .ai-backend-list {
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
-      background: #f5f7fb;
+      background: var(--ag-bg-page);
 
       .bk-collapse-header {
         height: 40px;
         line-height: 40px;
-        background: #f0f1f5;
+        background: var(--ag-bg-hover);
       }
 
       .bk-collapse-content {
@@ -1909,12 +1909,12 @@ defineExpose({ handleShowSideslider });
     width: 100%;
     height: 40px;
     padding: 0 16px;
-    color: #4d4f56;
-    background: #eaebf0;
+    color: var(--ag-text-secondary);
+    background: var(--ag-bg-muted);
 
     .ai-backend-toggle {
       margin-right: 8px;
-      transition: transform .2s;
+      transition: transform var(--ag-transition-base);
     }
 
     .panel-header-show {
@@ -1928,7 +1928,7 @@ defineExpose({ handleShowSideslider });
 
   .ai-backend-content {
     padding: 20px 0 24px;
-    background: #f5f7fa;
+    background: var(--ag-bg-page);
   }
 }
 </style>

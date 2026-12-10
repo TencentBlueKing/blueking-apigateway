@@ -1030,7 +1030,7 @@ onBeforeUnmount(() => {
   width: 80%;
   min-width: 1200px;
   margin: 0 auto;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
 
   .title-container {
     position: sticky;
@@ -1040,13 +1040,13 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     width: 100%;
     padding: 24px 0;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .left {
       flex: 0 0 60%;
       flex-grow: 1;
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
     }
   }
 
@@ -1055,12 +1055,12 @@ onBeforeUnmount(() => {
     width: 126px;
 
     :deep(.bk-select-trigger) {
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     :deep(.bk-input) {
       padding: 0 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     :deep(.angle-up) {
@@ -1076,11 +1076,11 @@ onBeforeUnmount(() => {
     .gateway-prefix {
       display: flex;
       align-items: center;
-      color: #979ba5;
-      background: #fff;
+      color: var(--ag-text-muted);
+      background: var(--ag-bg-surface);
 
       i {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         transform: rotate(90deg);
       }
     }
@@ -1097,8 +1097,8 @@ onBeforeUnmount(() => {
       display: flex;
       width: 100%;
       padding: 0 16px 10px;
-      color: #979ba5;
-      background-color: #f5f7fa;
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-page);
     }
 
     .table-list {
@@ -1111,9 +1111,9 @@ onBeforeUnmount(() => {
         height: 80px;
         padding: 0 16px;
         margin: 12px 0;
-        background: #fff;
-        border-radius: 2px;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
+        box-shadow: var(--ag-shadow-card);
 
         .name-logo {
           position: relative;
@@ -1124,19 +1124,19 @@ onBeforeUnmount(() => {
           font-size: 26px;
           font-weight: 700;
           line-height: 48px;
-          color: #3a84ff;
+          color: var(--ag-color-primary);
           text-align: center;
           cursor: pointer;
-          background: #f0f5ff;
-          border-radius: 4px;
+          background: var(--ag-color-primary-lighter);
+          border-radius: var(--ag-radius-md);
 
           .kind-program {
             position: absolute;
             top: 0;
             left: 0;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 12px;
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
@@ -1149,20 +1149,20 @@ onBeforeUnmount(() => {
 
           &:hover {
             .display-name {
-              color: #3a84ff;
+              color: var(--ag-color-primary);
             }
           }
 
           .display-name {
             font-weight: 700;
             line-height: 22px;
-            color: #4d4f56;
+            color: var(--ag-text-secondary);
           }
 
           .gateway-id {
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 20px;
-            color: #979ba5;
+            color: var(--ag-text-muted);
           }
         }
 
@@ -1192,7 +1192,7 @@ onBeforeUnmount(() => {
   }
 
   .is-empty-count {
-    color: #c4c6cc;
+    color: var(--ag-text-disabled);
     cursor: auto;
   }
 }
@@ -1202,20 +1202,20 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   vertical-align: middle;
-  border: 1px solid #c4c6cc;
-  border-radius: 50%;
+  border: 1px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-full);
 }
 
 .success {
-  background: #e5f6ea;
+  background: var(--ag-color-success-light);
   border: 1px solid #3fc06d;
 }
 
 .empty-tips {
   padding: 3px 8px;
   cursor: default;
-  background: #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   &:hover {
     background: #d7d9e1 !important;
@@ -1229,19 +1229,19 @@ onBeforeUnmount(() => {
   flex-flow: column;
   align-items: center;
   height: 50px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
 
   &.empty {
     height: 58px;
     padding-top: 8px;
-    background: #fff;
+    background: var(--ag-bg-surface);
   }
 
   /* 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染 */
 
   .contact :deep(a) {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
 
     &:hover {
       color: #699df4;
@@ -1259,7 +1259,7 @@ onBeforeUnmount(() => {
     width: calc(100% - 48px);
     height: 1px;
     content: ' ';
-    background: #dcdee5;
+    background: var(--ag-border-color);
   }
 
   .create-guide {
@@ -1267,11 +1267,11 @@ onBeforeUnmount(() => {
     flex-direction: column;
     justify-content: center;
     padding: 82px 0;
-    background: #f5f7fa;
+    background: var(--ag-bg-page);
 
     .guide-description {
       margin: 12px 0 20px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       color: #4d4f56e6;
     }
   }
@@ -1282,7 +1282,7 @@ onBeforeUnmount(() => {
     justify-content: center;
     width: 100%;
     padding-top: 86px;
-    background: #fff;
+    background: var(--ag-bg-surface);
 
     .step {
       position: relative;
@@ -1299,22 +1299,22 @@ onBeforeUnmount(() => {
         height: 4px;
         content: ' ';
         background: #4d4f56;
-        border-radius: 2px;
+        border-radius: var(--ag-radius-sm);
         transform: translateY(-50%);
       }
 
       .name {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .describe {
-        font-size: 12px;
-        color: #4d4f56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
 
         &.link {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
       }
     }

@@ -197,8 +197,8 @@ const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank'
   display: flex;
   flex-direction: column;
   padding: 16px;
-  background: #f5f7fa;
-  border-radius: 2px;
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 
   :deep(.bk-checkbox) {
     display: flex;
@@ -225,9 +225,9 @@ const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank'
 
 .auth-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 18px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .auth-child {
@@ -237,7 +237,7 @@ const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank'
   padding: 0 0 0 8px;
   margin-top: 16px;
   margin-left: 22px;
-  border-left: 4px solid #dcdee5;
+  border-left: 4px solid var(--ag-border-color);
 
   &.is-disabled .auth-child-row {
     opacity: 50%;
@@ -251,9 +251,9 @@ const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank'
 }
 
 .auth-child-label {
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .is-compact {

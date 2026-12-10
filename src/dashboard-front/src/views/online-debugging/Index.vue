@@ -1601,7 +1601,7 @@ init();
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .bk-resize-layout-border {
   border: none;
@@ -1611,7 +1611,7 @@ init();
   height: 100%;
 
   :deep(.bk-resize-trigger:hover) {
-    border-right: 2px solid #3a84ff;
+    border-right: 2px solid var(--ag-color-primary);
   }
 
   &.bk-resize-layout-collapsed {
@@ -1626,14 +1626,14 @@ init();
     flex-direction: column;
     height: 100%;
     padding: 24px 0;
-    background: #fff;
+    background: var(--ag-bg-surface);
 
     .source-title {
       padding: 0 24px;
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .stage-select {
@@ -1643,8 +1643,8 @@ init();
 
   .request-setting-title {
     padding: 24px 24px 4px;
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .request-source-name {
       display: flex;
@@ -1654,7 +1654,7 @@ init();
 
       .request-source-icon {
         transform: rotate(0deg);
-        transition: all .3s ease;
+        transition: all var(--ag-transition-slow) ease;
 
         &.switch {
           transform: rotate(90deg);
@@ -1663,15 +1663,15 @@ init();
 
       .source-title {
         margin: 0 8px;
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .source-subtitle {
         margin-top: 2px;
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
   }
@@ -1679,7 +1679,7 @@ init();
   .request-setting-content {
     max-height: 116px;
     padding: 0 22px 20px;
-    transition: all 0.3s ease;
+    transition: all var(--ag-transition-slow) ease;
 
     &.anim-hidden {
       max-height: 56px;
@@ -1697,13 +1697,13 @@ init();
 
       .request-setting-label {
         margin-right: 4px;
-        font-size: 12px;
-        color: #63656e;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-regular);
         text-align: right;
       }
 
       .request-setting-main {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }
@@ -1711,8 +1711,8 @@ init();
 
 .edit-auth {
   margin-left: 6px;
-  font-size: 14px;
-  color: #3a84ff;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-color-primary);
   cursor: pointer;
 }
 
@@ -1722,8 +1722,8 @@ init();
 
   .path-title {
     margin-right: 4px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 
   .source-path {
@@ -1733,8 +1733,8 @@ init();
     .request-path-box {
       padding: 2px 15px 2px 6px;
       margin-right: 8px;
-      background: #f5f7fa;
-      border-radius: 2px;
+      background: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
     }
   }
 }
@@ -1744,13 +1744,13 @@ init();
 
   .title {
     margin-bottom: 8px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     span {
       margin-left: 6px;
       vertical-align: middle;
-      color: #ea3636;
+      color: var(--ag-color-danger);
     }
   }
 
@@ -1763,13 +1763,13 @@ init();
     align-items: center;
     align-self: stretch;
     padding: 0 8px;
-    color: #63656e;
-    background-color: #f5f7fa;
-    border-right: 1px solid #c4c6cc;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-page);
+    border-right: 1px solid var(--ag-border-color-strong);
 
     .key {
       padding-right: 8px;
-      border-right: 1px solid #dcdee5;
+      border-right: 1px solid var(--ag-border-color);
     }
   }
 
@@ -1777,7 +1777,7 @@ init();
     display: flex;
     align-items: flex-start;
     margin-bottom: 8px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
 
     .icon {
       margin-top: 2px;
@@ -1785,9 +1785,9 @@ init();
 
     .tips {
       margin-left: 6px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       word-break: break-all;
     }
   }
@@ -1814,9 +1814,9 @@ init();
   padding-left: 24px;
   margin: 16px 24px 8px;
   overflow-y: auto;
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &.payload-content-height {
     height: auto;
@@ -1833,16 +1833,7 @@ init();
     display: none;
   }
 
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   .custom-icon {
     display: inline-block;
@@ -1859,14 +1850,14 @@ init();
 
     .resource-menu-title {
       margin-left: 8px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
     }
 
     .menu-header-icon {
-      font-size: 14px;
-      color: #979ba5;
-      transition: all .2s;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
+      transition: all var(--ag-transition-base);
 
       &.fold {
         transform: rotate(-90deg);
@@ -1888,28 +1879,28 @@ init();
       padding: 6px 36px 6px 56px;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       white-space: nowrap;
       cursor: pointer;
 
       &:hover,
       &.active {
-        background: #f0f5ff;
+        background: var(--ag-color-primary-lighter);
 
         .name,
         .label {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
       }
     }
 
     .name {
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .label {
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
 
     .name,
@@ -1938,13 +1929,13 @@ init();
     .action-close {
       width: 14px;
       margin: 0;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
       cursor: pointer;
       background: transparent;
 
       &:hover {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
 
@@ -1962,7 +1953,7 @@ init();
   flex: 1;
 
   :deep(.bk-resize-trigger:hover) {
-    border-top: 2px solid #3a84ff;
+    border-top: 2px solid var(--ag-color-primary);
   }
 }
 
@@ -1976,13 +1967,13 @@ init();
   box-sizing: border-box;
   height: 100%;
   margin: 24px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
 }
 
 .resource-tab {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #dcdee5;
+  border-bottom: 1px solid var(--ag-border-color);
 
   .resource-list {
     display: flex;
@@ -1997,8 +1988,8 @@ init();
       padding: 10px 24px;
       margin-left: 0;
       overflow: hidden;
-      font-size: 14px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
       cursor: pointer;
 
       .tab-text {
@@ -2019,7 +2010,7 @@ init();
       &:hover {
         .icon-close {
           display: block;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
           background: #d9d9d9;
           border-radius: 7px;
         }
@@ -2039,16 +2030,16 @@ init();
       &.active {
         margin-bottom: -1px;
         margin-left: -1px;
-        color: #3a84ff;
-        background-color: #fff;
-        border-top: 2px solid #3a84ff;
-        border-bottom: 1px solid #fff;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-bg-surface);
+        border-top: 2px solid var(--ag-color-primary);
+        border-bottom: 1px solid var(--ag-bg-surface);
 
         &:hover {
           .icon-close {
             display: block;
-            color: #979ba5;
-            background: #fff;
+            color: var(--ag-text-muted);
+            background: var(--ag-bg-surface);
           }
         }
 
@@ -2081,8 +2072,8 @@ init();
       cursor: pointer;
 
       &:hover {
-        background-color: #fff;
-        border-radius: 4px;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-md);
       }
     }
   }

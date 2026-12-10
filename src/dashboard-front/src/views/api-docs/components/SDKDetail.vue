@@ -204,7 +204,7 @@ const handleDownload = () => {
 <style lang="scss" scoped>
 .data-box {
   padding: 12px 16px;
-  background: #fafbfd;
+  background: var(--ag-bg-subtle);
 
   .row-item {
     display: flex;
@@ -234,9 +234,9 @@ const handleDownload = () => {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .column-value {
@@ -250,12 +250,12 @@ const handleDownload = () => {
 
 .ag-doc-icon {
   margin-right: 5px;
-  font-size: 16px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-muted);
   cursor: pointer;
 }
 
 .icon-hover:hover {
-  color: #3a84ff;
+  color: var(--ag-color-primary);
 }
 </style>

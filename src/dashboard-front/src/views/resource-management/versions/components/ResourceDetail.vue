@@ -750,9 +750,9 @@ onMounted(() => {
   .sideslider-left {
     box-sizing: border-box;
     width: 320px;
-    height: calc(100vh - 52px);
+    height: calc(100vh - var(--ag-header-height));
     padding: 20px 16px 0;
-    background-color: #f5f7fb;
+    background-color: var(--ag-bg-page);
 
     .resource-nav-list {
       height: calc(100% - 94px);
@@ -760,8 +760,8 @@ onMounted(() => {
 
       .search-empty-tips {
         margin-top: 8px;
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
 
@@ -769,21 +769,21 @@ onMounted(() => {
       box-sizing: border-box;
       padding: 8px 12px;
       margin-bottom: 8px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #fff;
-      border: 1px solid #fff;
-      border-radius: 2px;
+      background: var(--ag-bg-surface);
+      border: 1px solid var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
 
       &:hover {
-        border: 1px solid #3a84ff;
+        border: 1px solid var(--ag-color-primary);
       }
 
       &.active {
         font-weight: 700;
-        color: #3a84ff;
-        border: 1px solid #3a84ff;
+        color: var(--ag-color-primary);
+        border: 1px solid var(--ag-color-primary);
       }
     }
   }
@@ -791,14 +791,14 @@ onMounted(() => {
   .sideslider-right {
     box-sizing: border-box;
     flex: 1;
-    height: calc(100vh - 52px);
+    height: calc(100vh - var(--ag-header-height));
     padding: 24px 24px 0;
     overflow-y: auto;
 
     .log-name {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .title {
@@ -806,8 +806,8 @@ onMounted(() => {
       margin-bottom: 17px;
       font-size: 13px;
       font-weight: bold;
-      color: #63656e;
-      border-bottom: 1px solid #dcdee5;
+      color: var(--ag-text-regular);
+      border-bottom: 1px solid var(--ag-border-color);
     }
 
     .ag-kv-box {
@@ -818,14 +818,14 @@ onMounted(() => {
       .ag-key {
         display: block;
         padding-right: 0;
-        font-size: 14px;
-        color: #63656e;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-regular);
         text-align: right;
       }
 
       .ag-value {
-        font-size: 14px;
-        color: #313238;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-primary);
 
         &.tags {
           display: flex;
@@ -842,11 +842,11 @@ onMounted(() => {
 .version-collapse-wrapper .resource-collapse {
   :deep(.bk-collapse-header) {
     height: 36px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: 700;
     line-height: 36px;
-    color: #63656e;
-    background-color: #f0f1f5;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-hover);
 
     .bk-collapse-icon {
       top: 8px !important;

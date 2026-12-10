@@ -515,7 +515,7 @@ defineExpose({
     margin-bottom: 16px;
 
     .no-params-checkbox {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
     }
   }
 
@@ -529,10 +529,10 @@ defineExpose({
     align-items: center;
     justify-content: center;
     min-height: 96px;
-    font-size: 12px;
-    color: #979ba5;
-    background: #fafbfd;
-    border: 1px dashed #dcdee5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
+    background: var(--ag-bg-subtle);
+    border: 1px dashed var(--ag-border-color);
     border-radius: 3px;
   }
 }
@@ -558,9 +558,9 @@ defineExpose({
   }
 
   &__title {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 600;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   &__count {
@@ -571,8 +571,8 @@ defineExpose({
     height: 20px;
     padding: 0 6px;
     font-size: 11px;
-    color: #63656e;
-    background: #f0f1f5;
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-hover);
     border-radius: 10px;
   }
 }
@@ -584,8 +584,8 @@ defineExpose({
     justify-content: space-between;
     height: 42px;
     padding: 0 12px;
-    background: #f5f7fa;
-    border: 1px solid #dcdee5;
+    background: var(--ag-bg-page);
+    border: 1px solid var(--ag-border-color);
     border-bottom: 0;
     border-radius: 3px 3px 0 0;
   }
@@ -594,12 +594,12 @@ defineExpose({
     display: flex;
     gap: 8px;
     align-items: center;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 
   &__media-type-value {
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   :deep(.body-parameter-table) {
@@ -613,14 +613,14 @@ defineExpose({
   align-items: center;
   justify-content: center;
   min-height: 180px;
-  background: #fafbfd;
-  border: 1px dashed #dcdee5;
+  background: var(--ag-bg-subtle);
+  border: 1px dashed var(--ag-border-color);
   border-radius: 3px;
 
   &__description {
     margin-bottom: 12px;
-    font-size: 12px;
-    color: #979ba5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
   }
 }
 </style>

@@ -506,9 +506,9 @@ defineExpose({
 
   .title {
     margin-left: 8px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #323237;
+    color: var(--ag-text-primary);
   }
 
   .slider-content {
@@ -522,9 +522,9 @@ defineExpose({
   .model-service-collapse {
     .panel-header {
       margin-bottom: 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
       cursor: pointer;
     }
 
@@ -544,12 +544,12 @@ defineExpose({
   .stage-list {
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
-      background: #f5f7fb;
+      background: var(--ag-bg-page);
 
       .bk-collapse-header {
         height: 40px;
         line-height: 40px;
-        background: #f0f1f5;
+        background: var(--ag-bg-hover);
       }
 
       .bk-collapse-content {
@@ -569,31 +569,31 @@ defineExpose({
     width: 100%;
     height: 40px;
     padding: 0 16px;
-    color: #4d4f56;
-    background: #eaebf0;
+    color: var(--ag-text-secondary);
+    background: var(--ag-bg-muted);
 
     .stage-toggle-icon {
       margin-right: 8px;
-      transition: transform .2s;
+      transition: transform var(--ag-transition-base);
     }
 
     .stage-instance-count {
       margin-right: 12px;
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
     }
   }
 
   .stage-card-content {
     padding: 20px 0 24px;
-    background: #f5f7fa;
+    background: var(--ag-bg-page);
   }
 
   .help-text {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 }
 </style>

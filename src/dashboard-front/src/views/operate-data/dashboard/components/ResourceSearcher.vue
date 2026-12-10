@@ -112,11 +112,11 @@ const handleChange = () => {
   .resource-select {
     .label {
       padding: 0 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 30px;
-      color: #63656e;
-      background: #fafbfd;
-      border-right: 1px solid #c4c6cc;
+      color: var(--ag-text-regular);
+      background: var(--ag-bg-subtle);
+      border-right: 1px solid var(--ag-border-color-strong);
     }
   }
 
@@ -146,7 +146,7 @@ const handleChange = () => {
         }
 
         .keyword {
-          color: #3a84ff !important;
+          color: var(--ag-color-primary) !important;
         }
       }
     }

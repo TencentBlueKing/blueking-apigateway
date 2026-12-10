@@ -60,7 +60,7 @@ const handleTabChange = (tab: ITabKey) => {
   z-index: 99;
   display: flex;
   padding: 0 24px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
   box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
 
   :deep(.bk-tab) {
@@ -71,7 +71,7 @@ const handleTabChange = (tab: ITabKey) => {
       &-item {
         padding: 0;
         margin-right: 32px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
 

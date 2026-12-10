@@ -201,7 +201,7 @@ defineExpose({
         max-width: 832px;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 32px;
         white-space: nowrap;
       }
@@ -217,11 +217,11 @@ defineExpose({
   .icon-ag-edit-small {
     display: none;
     font-size: 26px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
     cursor: pointer;
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 }

@@ -246,15 +246,15 @@ defineExpose({ reset });
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 
   .top-left-wrapper {
     display: flex;
     align-items: center;
 
     .title {
-      font-size: 16px;
-      color: #313238;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
   }
 
@@ -267,17 +267,17 @@ defineExpose({ reset });
         display: flex;
         align-items: center;
         cursor: pointer;
-        border: 1px solid #c4c6cc;
-        border-radius: 2px;
+        border: 1px solid var(--ag-border-color-strong);
+        border-radius: var(--ag-radius-sm);
 
         .label {
           width: 32px;
           height: 32px;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           line-height: 32px;
           color: #737987;
           text-align: center;
-          border-right: 1px solid #c4c6cc;
+          border-right: 1px solid var(--ag-border-color-strong);
         }
 
         .value {
@@ -293,8 +293,8 @@ defineExpose({ reset });
           }
 
           .icon-ag-down-small {
-            font-size: 20px;
-            color: #979ba5;
+            font-size: var(--ag-font-size-xl);
+            color: var(--ag-text-muted);
           }
         }
       }

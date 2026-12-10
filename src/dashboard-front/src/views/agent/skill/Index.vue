@@ -366,8 +366,8 @@ onUnmounted(() => {
   align-items: center;
   height: 160px;
   padding-left: 51px;
-  background: linear-gradient(90deg, #fff 0%, #e1ecff 100%);
-  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ag-bg-surface) 0%, var(--ag-color-primary-light) 100%);
+  border-radius: var(--ag-radius-sm);
 
   .banner-text {
     &-header {
@@ -377,7 +377,7 @@ onUnmounted(() => {
 
       em {
         font-style: normal;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }
@@ -396,14 +396,14 @@ onUnmounted(() => {
         margin-left: 4px;
         font-size: 10px;
         line-height: 16px;
-        color: #4d4f56;
-        background-color: #fff;
-        border-radius: 8px;
+        color: var(--ag-text-secondary);
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-lg);
       }
 
       &.is-active .seg-count {
-        color: #1768ef;
-        background-color: #e1ecff;
+        color: var(--ag-color-primary-hover);
+        background-color: var(--ag-color-primary-light);
       }
     }
   }
@@ -414,7 +414,7 @@ onUnmounted(() => {
     align-items: center;
 
     .apigateway-icon {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
   }
 }

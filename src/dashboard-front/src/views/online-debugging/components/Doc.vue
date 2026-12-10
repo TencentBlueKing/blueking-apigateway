@@ -331,7 +331,7 @@ defineExpose({ init });
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .component-content {
   position: relative;
@@ -342,20 +342,11 @@ defineExpose({ init });
 
   /* 滚动条 */
   overflow-y: auto;
-  background: #fff;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
   box-shadow: 0 2px 6px 0 rgb(0 0 0 / 10%);
 
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   .component-meta {
     display: flex;
@@ -365,13 +356,13 @@ defineExpose({ init });
     .name {
       font-size: 22px;
       line-height: 30px;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .label {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 30px;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
   }
 }
@@ -398,10 +389,10 @@ h3 {
 
   h3 {
     margin: 0 0 12px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     font-weight: 700;
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 }
 
@@ -411,9 +402,9 @@ h3 {
   align-items: flex-start;
   min-height: 40px;
   padding: 9px 12px;
-  background: #f5f7fa;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  background: var(--ag-bg-page);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 }
 
 .method-badge {
@@ -421,32 +412,32 @@ h3 {
   min-width: 56px;
   padding: 2px 8px;
   margin-top: 1px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   font-weight: 700;
   line-height: 20px;
-  color: #3a84ff;
+  color: var(--ag-color-primary);
   text-align: center;
-  background: #e1ecff;
-  border-radius: 2px;
+  background: var(--ag-color-primary-light);
+  border-radius: var(--ag-radius-sm);
 
   &.get {
     color: #14a568;
-    background: #e4f5e9;
+    background: var(--ag-color-success-light);
   }
 
   &.post {
-    color: #3a84ff;
-    background: #e1ecff;
+    color: var(--ag-color-primary);
+    background: var(--ag-color-primary-light);
   }
 
   &.put,
   &.patch {
     color: #e38b02;
-    background: #fff3e0;
+    background: var(--ag-color-warning-light);
   }
 
   &.delete {
-    color: #ea3636;
+    color: var(--ag-color-danger);
     background: #feebea;
   }
 }
@@ -454,10 +445,10 @@ h3 {
 .url-text {
   flex: 1;
   min-width: 0;
-  font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
+  font-family: var(--ag-font-family-mono);
   font-size: 13px;
   line-height: 22px;
-  color: #313238;
+  color: var(--ag-text-primary);
   word-break: break-all;
   overflow-wrap: anywhere;
   white-space: normal;

@@ -746,7 +746,7 @@ const handleClearSelection = () => {
 :deep(.t-table__header) {
   .t-table__ellipsis {
     font-weight: 700 !important;
-    color: #63656e !important;
+    color: var(--ag-text-regular) !important;
   }
 }
 

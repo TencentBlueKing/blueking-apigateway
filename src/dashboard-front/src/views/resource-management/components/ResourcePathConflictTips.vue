@@ -374,11 +374,11 @@ defineExpose({ refresh: fetchConflicts });
 .resource-alert-tips {
   display: flex;
   padding: 8px 10px;
-  font-size: 12px;
-  color: #63656e;
-  background-color: #fff4e2;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  background-color: var(--ag-color-warning-light);
   border: 1px solid #ffdfac;
-  border-radius: 2px;
+  border-radius: var(--ag-radius-sm);
 
   .tips-icon {
     flex-shrink: 0;
@@ -400,18 +400,18 @@ defineExpose({ refresh: fetchConflicts });
     margin-top: 12px;
     font-weight: 700;
     line-height: 20px;
-    color: #ff9c01;
+    color: var(--ag-color-warning);
   }
 
   .conflict-desc {
     margin-top: 4px;
     line-height: 20px;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   .tips-link {
     margin-left: 8px;
-    color: #3a84ff;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 
@@ -419,12 +419,12 @@ defineExpose({ refresh: fetchConflicts });
     display: inline-flex;
     align-items: center;
     margin-left: 8px;
-    color: #3a84ff;
+    color: var(--ag-color-primary);
     cursor: pointer;
 
     .tips-toggle-icon {
       margin-left: 4px;
-      transition: transform .3s;
+      transition: transform var(--ag-transition-slow);
 
       &.is-expanded {
         transform: rotate(180deg);
@@ -435,12 +435,12 @@ defineExpose({ refresh: fetchConflicts });
   .tips-table {
     margin-top: 12px;
     overflow: hidden;
-    background-color: #fff;
-    border-radius: 2px;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
   }
 
   :deep(.conflict-count) {
-    color: #ff9c01;
+    color: var(--ag-color-warning);
   }
 
   .conflict-detail {
@@ -464,16 +464,16 @@ defineExpose({ refresh: fetchConflicts });
       min-width: 200px;
       max-width: 320px;
       padding: 8px 12px;
-      background-color: #fff;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
+      background-color: var(--ag-bg-surface);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
     }
 
     .detail-item-name {
       overflow: hidden;
       text-overflow: ellipsis;
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
       white-space: nowrap;
     }
 
@@ -487,7 +487,7 @@ defineExpose({ refresh: fetchConflicts });
       margin-left: 4px;
       overflow: hidden;
       text-overflow: ellipsis;
-      color: #63656e;
+      color: var(--ag-text-regular);
       white-space: nowrap;
     }
   }

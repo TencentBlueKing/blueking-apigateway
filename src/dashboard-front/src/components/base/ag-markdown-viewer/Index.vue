@@ -226,16 +226,16 @@ watch(
         right: 12px;
         z-index: 10;
         font-size: 0;
-        color: #979ba5;
+        color: var(--ag-text-muted);
         background-color: transparent;
         border: none;
 
         .apigateway-icon {
-          font-size: 18px;
+          font-size: var(--ag-font-size-lg);
         }
 
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
           cursor: pointer;
         }
       }

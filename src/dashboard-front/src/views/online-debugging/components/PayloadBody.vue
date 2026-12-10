@@ -126,10 +126,10 @@ defineExpose({
 
     .body-type-item {
       padding: 4px 8px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #f0f1f5;
+      background: var(--ag-bg-hover);
       border-radius: 11px;
 
       &:not(:nth-last-child(1)) {
@@ -138,8 +138,8 @@ defineExpose({
 
       &.active {
         position: relative;
-        color: #fff;
-        background: #3a84ff;
+        color: var(--ag-text-inverse);
+        background: var(--ag-color-primary);
       }
     }
   }
@@ -148,8 +148,8 @@ defineExpose({
 .raw-content {
   width: 100%;
   height: calc(100% - 50px);
-  background: #fff;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 }
 </style>

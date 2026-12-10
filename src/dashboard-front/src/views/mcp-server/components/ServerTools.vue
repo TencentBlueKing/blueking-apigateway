@@ -540,19 +540,19 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .mcp-tool-wrapper {
   flex: 1;
   height: 100%;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  box-shadow: var(--ag-shadow-card);
 
   .left-aside-wrap {
     width: auto;
     min-width: 230px;
     height: 100%;
-    background-color: #fff;
-    border-radius: 2px;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
 
     .left-aside-header {
       padding: 24px 16px;
@@ -561,10 +561,10 @@ onMounted(() => {
         display: flex;
         align-items: center;
         margin-bottom: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 22px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
     }
 
@@ -583,16 +583,7 @@ onMounted(() => {
           display: none;
         }
 
-        &::-webkit-scrollbar {
-          width: 4px;
-          background-color: color.scale(#c4c6cc, $lightness: 80%);
-        }
-
-        &::-webkit-scrollbar-thumb {
-          height: 5px;
-          background-color: #c4c6cc;
-          border-radius: 2px;
-        }
+        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -609,14 +600,14 @@ onMounted(() => {
 
           .tool-group-collapse-title {
             margin-left: 8px;
-            font-size: 12px;
-            color: #4d4f56;
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-text-secondary);
           }
 
           .menu-header-icon {
-            font-size: 12px;
-            color: #979ba5;
-            transition: all .2s;
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-text-muted);
+            transition: all var(--ag-transition-base);
 
             &.fold {
               transform: rotate(-90deg);
@@ -636,21 +627,21 @@ onMounted(() => {
         height: 48px;
         padding-left: 52px;
         cursor: pointer;
-        background: #fff;
+        background: var(--ag-bg-surface);
 
         .tool-item-name,
         .tool-item-desc {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
         }
 
         &:hover,
         &.active {
-          background: #e1ecff;
+          background: var(--ag-color-primary-light);
 
           .tool-item-name,
           .tool-item-desc {
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
@@ -665,14 +656,14 @@ onMounted(() => {
 
   .main-content-wrap {
     overflow-y: auto;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     .tool-name,
     .tool-basics,
     .tool-detail-content {
       margin: 24px 40px;
-      background-color: #fff;
-      border-radius: 2px;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
     }
 
     .tool-name {
@@ -681,10 +672,10 @@ onMounted(() => {
       align-items: center;
 
       .name {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 22px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -692,7 +683,7 @@ onMounted(() => {
       display: grid;
       grid-template-columns: 264px 264px;
       padding-block: 12px;
-      background-color: #f5f7fa;
+      background-color: var(--ag-bg-page);
 
       @container (width < 640px) {
         grid-template-columns: 1fr;
@@ -703,18 +694,18 @@ onMounted(() => {
         display: flex;
         align-items: center;
         padding: 0 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #63656e;
+        color: var(--ag-text-regular);
 
         .label {
-          color: #979ba5;
-          border-bottom: 1px dashed #979ba5;
+          color: var(--ag-text-muted);
+          border-bottom: 1px dashed var(--ag-text-muted);
         }
 
         .colon {
           margin: 0 2px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
 
         &:last-of-type .label {
@@ -748,16 +739,7 @@ onMounted(() => {
 }
 
 .custom-scroll-bar {
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -785,7 +767,7 @@ onMounted(() => {
   }
 
   pre code {
-    font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
+    font-family: var(--ag-font-family-mono);
   }
 }
 
@@ -794,10 +776,10 @@ onMounted(() => {
     .title {
       padding: 0;
       margin: 24px 0 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       text-align: left;
     }
   }

@@ -1845,7 +1845,7 @@ onMounted(() => {
   }
 
   :deep(.bk-tab-content) {
-    background: #fff;
+    background: var(--ag-bg-surface);
   }
 }
 
@@ -1868,14 +1868,14 @@ onMounted(() => {
     margin-right: 8px;
 
     &.icon-ag-chahao {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
   }
 }
 
 .resource-setting-layout {
   :deep(.bk-resize-layout-aside-content) {
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
   }
 }
 

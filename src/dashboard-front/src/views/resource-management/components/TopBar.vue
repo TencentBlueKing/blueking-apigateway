@@ -236,7 +236,7 @@ const handleCancelClick = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 
   .top-title-wrapper {
     display: flex;
@@ -250,25 +250,25 @@ const handleCancelClick = () => {
 
       .title {
         margin-right: 8px;
-        font-size: 16px;
-        color: #313238;
+        font-size: var(--ag-font-size-md);
+        color: var(--ag-text-primary);
       }
 
       .is-latest {
         padding: 4px 8px;
         margin-right: 4px;
-        font-size: 12px;
-        color: #3a84ff;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-primary);
         background: #edf4ff;
-        border-radius: 2px;
+        border-radius: var(--ag-radius-sm);
       }
 
       .current-resource {
         padding: 4px 8px;
-        font-size: 12px;
-        color: #4d4f56;
-        background: #f0f1f5;
-        border-radius: 2px;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
+        background: var(--ag-bg-hover);
+        border-radius: var(--ag-radius-sm);
       }
     }
   }

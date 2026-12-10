@@ -476,20 +476,20 @@ onMounted(() => {
   align-items: center;
 
   .title-name {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .title-tips {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: normal;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .title-edit {
-    font-size: 18px;
-    color: #3a84ff;
+    font-size: var(--ag-font-size-lg);
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }
@@ -508,8 +508,8 @@ onMounted(() => {
 
 .normal-status {
   .apigateway-icon {
-    font-size: 16px;
-    color: #c4c6cc;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-disabled);
     cursor: pointer;
   }
 
@@ -548,11 +548,11 @@ onMounted(() => {
                 border: 0;
 
                 &:hover {
-                  border: 1px solid #a3c5fd;
+                  border: 1px solid var(--ag-color-primary-border);
                 }
 
                 &.is-focused {
-                  border: 1px solid #3a84ff;
+                  border: 1px solid var(--ag-color-primary);
                 }
 
                 &--text {

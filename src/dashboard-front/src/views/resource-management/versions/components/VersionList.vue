@@ -683,14 +683,14 @@ const refresh = () => {
 
 <style lang="scss" scoped>
 :deep(.menu-item-disabled) {
-  color: #fff;
+  color: var(--ag-text-inverse);
   cursor: not-allowed;
-  background-color: #dcdee5;
+  background-color: var(--ag-border-color);
 
   &:hover {
-    color: #fff;
+    color: var(--ag-text-inverse);
     cursor: not-allowed;
-    background-color: #dcdee5;
+    background-color: var(--ag-border-color);
   }
 }
 
@@ -708,14 +708,14 @@ const refresh = () => {
 
 .version-remove-info {
   .info-content {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     text-align: left;
 
     .remove-tip {
       padding: 12px 16px;
       margin-top: 16px;
-      background: #f5f6fa;
-      border-radius: 2px;
+      background: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
     }
 
     .remove-version-list-wrapper {
@@ -726,9 +726,9 @@ const refresh = () => {
         align-items: center;
         height: 32px;
         padding-left: 16px;
-        color: #313238;
-        background: #f0f1f5;
-        border-bottom: 1px solid #dcdee5;
+        color: var(--ag-text-primary);
+        background: var(--ag-bg-hover);
+        border-bottom: 1px solid var(--ag-border-color);
       }
 
       .detail-list {
@@ -740,11 +740,11 @@ const refresh = () => {
           align-items: center;
           height: 32px;
           padding-left: 16px;
-          font-size: 12px;
-          border-bottom: 1px solid #dcdee5;
+          font-size: var(--ag-font-size-xs);
+          border-bottom: 1px solid var(--ag-border-color);
 
           &:nth-child(even) {
-            background-color: #fafbfd;
+            background-color: var(--ag-bg-subtle);
           }
         }
       }

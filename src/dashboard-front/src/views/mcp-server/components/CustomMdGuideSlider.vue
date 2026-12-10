@@ -219,7 +219,7 @@ const handleCancel = () => {
   margin-right: 24px;
   margin-left: 40px;
   border: 1px solid #e5e5e5;
-  border-radius: 2px;
+  border-radius: var(--ag-radius-sm);
 
   :deep(.bk-form-content) {
     height: 100%;
@@ -229,12 +229,12 @@ const handleCancel = () => {
     height: 100%;
 
     .v-note-op {
-      border-bottom: 1px solid #dcdee5;
+      border-bottom: 1px solid var(--ag-border-color);
 
       .op-icon {
         &.selected {
-          color: #3a84ff;
-          background-color: #e1ecff;
+          color: var(--ag-color-primary);
+          background-color: var(--ag-color-primary-light);
         }
 
         &.fa-mavon-compress {
@@ -246,14 +246,14 @@ const handleCancel = () => {
     .v-note-panel {
       .divarea-wrapper .content-input-wrapper,
       .auto-textarea-wrapper .auto-textarea-input {
-        font-size: 14px;
-        color: #4d4f56 !important;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-secondary) !important;
         background-color: transparent !important;
       }
 
       .v-show-content {
-        background-color: #fafbfd !important;
-        box-shadow: -1px 0 0 0 #dcdee5;
+        background-color: var(--ag-bg-subtle) !important;
+        box-shadow: -1px 0 0 0 var(--ag-border-color);
       }
     }
   }

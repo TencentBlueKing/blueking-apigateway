@@ -167,11 +167,11 @@ onMounted(async () => {
   width: 32px;
   height: 32px;
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 }
 
 .info-icon:hover {
-  color: #fff;
+  color: var(--ag-text-inverse);
   background-color: #303d55;
 }
 
@@ -179,13 +179,13 @@ onMounted(async () => {
   display: block;
   padding: 8px 15px;
   margin-top: 5px;
-  font-size: 12px;
-  color: #63656e;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
   cursor: pointer;
   user-select: none;
 
   &:hover {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 }
 

@@ -880,7 +880,7 @@ defineExpose({
   }
 
   .ag-primary {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 
   :deep(.bk-checkbox-label) {
@@ -895,7 +895,7 @@ defineExpose({
     margin-left: 6px;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #979ba5;
+    color: var(--ag-text-muted);
     white-space: nowrap;
   }
 }
@@ -906,9 +906,9 @@ defineExpose({
   .edit-action,
   .refresh-icon {
     margin-left: 8px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     vertical-align: middle;
-    color: #3a84ff;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }
@@ -920,8 +920,8 @@ defineExpose({
   .model-service-extension-add {
     display: flex;
     align-items: center;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 }
 </style>

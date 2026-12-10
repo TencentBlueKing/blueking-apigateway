@@ -443,7 +443,7 @@ defineExpose({
         position: absolute;
         top: 0;
         width: 14px;
-        color: #ea3636;
+        color: var(--ag-color-danger);
         text-align: center;
         content: '*';
       }
@@ -459,7 +459,7 @@ defineExpose({
       position: absolute;
       top: 0;
       width: 14px;
-      color: #ea3636;
+      color: var(--ag-color-danger);
       text-align: center;
       content: '*';
     }

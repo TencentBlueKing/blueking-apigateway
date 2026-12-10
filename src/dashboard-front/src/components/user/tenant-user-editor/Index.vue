@@ -261,18 +261,18 @@ defineExpose({ isEditable });
         width: calc(100% - 25px);
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 32px;
         white-space: nowrap;
 
         i {
-          font-size: 18px;
+          font-size: var(--ag-font-size-lg);
           vertical-align: middle;
-          color: #979ba5;
+          color: var(--ag-text-muted);
           cursor: pointer;
 
           &.disabled {
-            color: #c4c6cc;
+            color: var(--ag-text-disabled);
             cursor: not-allowed;
           }
         }
@@ -289,11 +289,11 @@ defineExpose({ isEditable });
   .icon-ag-edit-small {
     display: none;
     font-size: 26px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
     cursor: pointer;
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 }

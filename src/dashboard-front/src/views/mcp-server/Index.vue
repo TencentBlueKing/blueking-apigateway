@@ -730,7 +730,7 @@ onUnmounted(() => {
     height: 8px;
     border-style: solid;
     border-width: 1px;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
   }
 
   .mcp-server-list {
@@ -742,11 +742,11 @@ onUnmounted(() => {
     .add-server-card {
       box-sizing: border-box;
       min-height: 280px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
-      background-color: #f0f5ff;
+      background-color: var(--ag-color-primary-lighter);
       border: 1px dashed #699df4;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
 
     :deep(.ag-mcp-card-wrapper) {

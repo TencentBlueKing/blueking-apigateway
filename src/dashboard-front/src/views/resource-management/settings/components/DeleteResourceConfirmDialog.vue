@@ -343,19 +343,19 @@ const handleConfirm = () => {
 }
 
 .resource-delete-confirm {
-  font-size: 14px;
-  color: #4d4f56;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-secondary);
 
   .simple-tip,
   .notice-box {
     padding: 12px 16px;
     line-height: 22px;
-    background: #f5f7fa;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   .danger-text {
-    color: #ea3636;
+    color: var(--ag-color-danger);
   }
 
   .notice-box {
@@ -364,19 +364,19 @@ const handleConfirm = () => {
 
   .section-title {
     margin-bottom: 8px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .section-desc {
     margin-bottom: 8px;
-    font-size: 12px;
-    color: #4d4f56;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-secondary);
   }
 
   :deep(.mcp-server-link) {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 </style>

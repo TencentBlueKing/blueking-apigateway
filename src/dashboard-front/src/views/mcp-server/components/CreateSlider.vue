@@ -1370,7 +1370,7 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
       subTitle: () => {
         return (
           <div>
-            <div class="bg-[#f5f6fa] p-16px pt-12px pb-12px mb-16px">
+            <div class="bg-[#f5f7fa] p-16px pt-12px pb-12px mb-16px">
               { t('以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息') }
             </div>
             <AgTable
@@ -2111,7 +2111,7 @@ defineExpose({
 .create-mcp-slider {
   :deep(.bk-modal-content) {
     overflow-x: hidden !important;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
   }
 
   .slider-content {
@@ -2119,7 +2119,7 @@ defineExpose({
 
     .main {
       padding: 28px 40px 0;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
 
     :deep(.tool-name) {
@@ -2132,20 +2132,20 @@ defineExpose({
 
     :deep(.is-disabled-tool) {
       td {
-        color: #979ba5;
+        color: var(--ag-text-muted);
 
         .bk-tag {
-          color: #979ba5;
-          background-color: #f0f1f5;
+          color: var(--ag-text-muted);
+          background-color: var(--ag-bg-hover);
         }
       }
     }
 
     :deep(.is-selected-prompt) {
-      background-color: #f0f5ff;
+      background-color: var(--ag-color-primary-lighter);
 
       .prompt-name {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }
@@ -2165,58 +2165,58 @@ defineExpose({
 
 .resource-table-form-item {
   box-sizing: border-box;
-  border: 1px solid #dcdee5;
-  border-radius: 2px 2px 0 0;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm) var(--ag-radius-sm) 0 0;
 
   .resource-form-item-label {
     display: flex;
     align-items: center;
     height: 42px;
     line-height: 42px;
-    background-color: #fafbfd;
-    border-bottom: 1px solid #dcdee5;
+    background-color: var(--ag-bg-subtle);
+    border-bottom: 1px solid var(--ag-border-color);
 
     .label-text {
       position: relative;
       min-width: 92px;
       text-align: center;
       cursor: pointer;
-      border-top: 1px solid #dcdee5;
-      border-right: 1px solid #dcdee5;
-      transition: all 0.2s;
+      border-top: 1px solid var(--ag-border-color);
+      border-right: 1px solid var(--ag-border-color);
+      transition: all var(--ag-transition-base);
 
       .required-mark {
         position: absolute;
         top: 0;
         width: 14px;
-        font-size: 14px;
-        color: #ea3636;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-color-danger);
       }
 
       &:hover,
       &.is-active {
-        color: #3a84ff;
-        background-color: #fff;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-bg-surface);
       }
     }
   }
 
   .resource-tips {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 16px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .resource-selector-wrapper {
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .selector-main {
       flex-shrink: 0;
 
       .prompt-row-detail {
-        color: #4d4f56;
-        border: 1px solid #dcdee5;
-        border-radius: 2px;
+        color: var(--ag-text-secondary);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-sm);
       }
     }
 
@@ -2229,11 +2229,11 @@ defineExpose({
         display: flex;
         justify-content: space-between;
         margin-bottom: 16px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
 
         .name {
           font-weight: 700;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
       }
 
@@ -2249,15 +2249,15 @@ defineExpose({
             padding: 6px 10px;
             padding-right: 0;
             margin-bottom: 4px;
-            background-color: #fff;
-            border-radius: 2px;
+            background-color: var(--ag-bg-surface);
+            border-radius: var(--ag-radius-sm);
 
             .delete-icon {
               flex-shrink: 0;
-              color: #c4c6cc;
+              color: var(--ag-text-disabled);
 
               &:hover {
-                color: #3a84ff;
+                color: var(--ag-color-primary);
                 cursor: pointer;
               }
             }
@@ -2267,7 +2267,7 @@ defineExpose({
     }
 
     &.has-top-border {
-      border-top: 1px solid #dcdee5;
+      border-top: 1px solid var(--ag-border-color);
     }
   }
 

@@ -394,27 +394,27 @@ defineExpose({
 .ai-instances-form {
   .section-title {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .section-desc {
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: 400;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .instance-card {
     margin-bottom: 12px;
-    background: #fff;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
 
     &.is-failed {
-      border-color: #ea3636;
+      border-color: var(--ag-color-danger);
     }
   }
 
@@ -427,8 +427,8 @@ defineExpose({
     cursor: pointer;
 
     .toggle-icon {
-      color: #979ba5;
-      transition: transform .2s;
+      color: var(--ag-text-muted);
+      transition: transform var(--ag-transition-base);
 
       &.is-collapsed {
         transform: rotate(-90deg);
@@ -437,7 +437,7 @@ defineExpose({
 
     .instance-name {
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
       white-space: nowrap;
     }
 
@@ -445,23 +445,23 @@ defineExpose({
       flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
       white-space: nowrap;
     }
 
     .instance-remove {
       display: flex;
       align-items: center;
-      font-size: 16px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
 
       &:hover {
-        color: #ea3636;
+        color: var(--ag-color-danger);
       }
 
       &.is-disabled {
-        color: #dcdee5;
+        color: var(--ag-border-color);
         cursor: not-allowed;
       }
     }
@@ -469,7 +469,7 @@ defineExpose({
 
   .instance-body {
     padding: 16px 24px 20px;
-    border-top: 1px solid #f0f1f5;
+    border-top: 1px solid var(--ag-border-color-subtle);
   }
 
   .add-row {
@@ -482,9 +482,9 @@ defineExpose({
     display: flex;
     align-items: center;
     margin-top: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .common-form {
@@ -498,9 +498,9 @@ defineExpose({
   .traffic-block {
     padding: 16px 24px 0;
     margin-bottom: 24px;
-    background: #fff;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 
   .balancer-radio-group {
@@ -525,24 +525,24 @@ defineExpose({
 
   .traffic-title {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .help-text {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .form-error-text {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #ea3636;
+    color: var(--ag-color-danger);
   }
 
   .timeout-item :deep(.bk-input) {
@@ -551,7 +551,7 @@ defineExpose({
 
   .timeout-unit {
     padding: 0 8px;
-    border-left: 1px solid #c4c6cc;
+    border-left: 1px solid var(--ag-border-color-strong);
   }
 }
 </style>

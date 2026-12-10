@@ -390,10 +390,10 @@ const handleDeveloperCenterClick = () => {
   min-width: 1280px;
   height: 100vh;
   overflow: hidden;
-  font-size: 14px;
-  color: #63656e;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-regular);
   text-align: left;
-  background: #f5f7fb;
+  background: var(--ag-bg-page);
 
   .navigation-content {
     :deep(.bk-navigation-header) {
@@ -411,7 +411,7 @@ const handleDeveloperCenterClick = () => {
 
     .content {
       height: 100%;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     :deep(.title-desc) {
@@ -421,7 +421,7 @@ const handleDeveloperCenterClick = () => {
 
     .header {
       width: 100%;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       color: #96a2b9;
 
       .header-nav {
@@ -434,7 +434,7 @@ const handleDeveloperCenterClick = () => {
           list-style: none;
 
           &.item-active {
-            color: #fff !important;
+            color: var(--ag-text-inverse) !important;
           }
 
           &:hover {
@@ -448,8 +448,8 @@ const handleDeveloperCenterClick = () => {
             right: -12px;
             width: 8px;
             height: 8px;
-            background-color: #ea3636;
-            border-radius: 50%;
+            background-color: var(--ag-color-danger);
+            border-radius: var(--ag-radius-full);
           }
         }
 
@@ -491,7 +491,7 @@ const handleDeveloperCenterClick = () => {
     .is-notice-height-limited {
       :deep(.bk-navigation-wrapper) {
         .container-content {
-          max-height: calc(100vh - 92px) !important;
+          max-height: calc(100vh - var(--ag-header-height) - var(--ag-notice-height)) !important;
         }
       }
     }

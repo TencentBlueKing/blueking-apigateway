@@ -212,17 +212,17 @@ const handleConfirm = async () => {
   padding: 12px 16px;
   margin-top: -18px;
   margin-bottom: 16px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
-  background: #f5f7fa;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 }
 
 .summary-title {
   margin-bottom: 8px;
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .slider-footer {

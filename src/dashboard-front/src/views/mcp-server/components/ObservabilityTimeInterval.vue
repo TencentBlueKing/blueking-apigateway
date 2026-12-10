@@ -158,17 +158,17 @@ defineExpose({ handleResetForm });
     display: flex;
     align-items: center;
     cursor: pointer;
-    border: 1px solid #c4c6cc;
-    border-radius: 2px;
+    border: 1px solid var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
 
     .label {
       min-width: 26px;
       height: 26px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 26px;
       color: #737987;
       text-align: center;
-      border-right: 1px solid #c4c6cc;
+      border-right: 1px solid var(--ag-border-color-strong);
     }
 
     .value {
@@ -185,9 +185,9 @@ defineExpose({ handleResetForm });
       }
 
       :deep(.apigateway-select-icon) {
-        font-size: 20px !important;
-        color: #979ba5;
-        transition: transform .3s;
+        font-size: var(--ag-font-size-xl) !important;
+        color: var(--ag-text-muted);
+        transition: transform var(--ag-transition-slow);
 
         &.is-open {
           transform: rotate(180deg);

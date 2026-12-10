@@ -253,9 +253,9 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 ### 样式系统
 
-- **SCSS**：全局样式在 `src/styles/`（base、flex、bkui 覆盖等）。
-- **UnoCSS + Tailwind v3 预设**：原子化 CSS 工具类（如 `flex items-center gap-16px`）。
-- **CSS 命名规范**：kebab-case（`^[a-z][a-z0-9_-]+$`，由 stylelint 强制）。
+- **设计令牌与全局 SCSS**：位于 `src/styles/`——`tokens.scss` 在 `:root` 下定义全站 `--ag-*` 语义 CSS 变量（颜色、字体/字号、圆角、阴影、顶栏/通知栏高度与过渡时长），`mixins.scss` 提供跨模块 `@mixin`（`surface-card`、`custom-scrollbar`），其余包含 `base.scss`、`app-doc.scss`、`bkui.scss`、`navigation-layout.scss`。
+- **UnoCSS（`presetWind4`）**：原子化 CSS 工具类（如 `flex items-center gap-16px`），专注布局、间距与字号；`uno.config.ts` 不额外维护自定义色板，视觉颜色令牌统一由 `tokens.scss` 的 `--ag-*` 承接。
+- **静态样式门禁与巡检**：Stylelint 强制 kebab-case（兼容 BEM `__`）与属性排序；`pnpm check:classes` 拦截死 `class`；`pnpm report:tokens` 以非阻断方式巡检提示死 CSS/SCSS 变量与无回退值的未定义 `var(--*)` 引用（加 `--strict` 可严格阻断）。
 
 ---
 

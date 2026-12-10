@@ -329,7 +329,7 @@ const handleCancel = () => {
 }
 
 .common-form-tips {
-  font-size: 12px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-muted);
 }
 </style>

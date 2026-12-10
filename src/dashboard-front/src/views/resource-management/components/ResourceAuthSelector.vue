@@ -362,9 +362,9 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
 
 :deep(.bk-radio-label),
 :deep(.bk-checkbox-label) {
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 :deep(.bk-checkbox),
@@ -399,28 +399,28 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
   min-width: 0;
   padding: 14px 16px;
   cursor: pointer;
-  background: #fff;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
-  transition: border-color .2s, background-color .2s;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
+  transition: border-color var(--ag-transition-base), background-color var(--ag-transition-base);
 
   &:hover {
-    border-color: #a3c5fd;
+    border-color: var(--ag-color-primary-border);
   }
 
   &.is-active {
     background: #f5f9ff;
-    border-color: #3a84ff;
+    border-color: var(--ag-color-primary);
   }
 
   &.is-disabled {
     cursor: not-allowed;
-    background: #fafbfd;
-    border-color: #dcdee5;
+    background: var(--ag-bg-subtle);
+    border-color: var(--ag-border-color);
 
     :deep(.bk-radio-label),
     :deep(.bk-checkbox-label) {
-      color: #c4c6cc;
+      color: var(--ag-text-disabled);
     }
   }
 
@@ -450,9 +450,9 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
 
 .auth-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 18px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .auth-method-group {
@@ -467,13 +467,13 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
   flex-direction: column;
   gap: 4px;
   padding: 12px;
-  background: #fff;
+  background: var(--ag-bg-surface);
   border: 1px solid transparent;
-  border-radius: 2px;
-  transition: border-color .2s, background-color .2s;
+  border-radius: var(--ag-radius-sm);
+  transition: border-color var(--ag-transition-base), background-color var(--ag-transition-base);
 
   &:hover {
-    border-color: #dcdee5;
+    border-color: var(--ag-border-color);
   }
 
   .auth-hint {
@@ -488,8 +488,8 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
   padding: 10px 12px;
   margin-top: 8px;
   margin-left: 24px;
-  background: #f5f7fa;
-  border-radius: 2px;
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 }
 
 .auth-extra {
@@ -497,8 +497,8 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  background: #f5f7fa;
-  border-radius: 2px;
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 
   > .auth-hint {
     padding-left: 0;
@@ -515,7 +515,7 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
     flex-shrink: 0;
     font-size: 13px;
     line-height: 20px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 }
 

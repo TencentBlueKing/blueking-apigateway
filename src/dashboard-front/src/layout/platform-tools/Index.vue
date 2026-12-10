@@ -144,14 +144,14 @@ const routerViewWrapperClass = computed(() => {
       .bk-menu-item {
         .item-icon {
           .default-icon {
-            background-color: #c5c7cd;
+            background-color: var(--ag-border-color-strong);
           }
         }
 
         &.is-active {
           .item-icon {
             .default-icon {
-              background-color: #3a84ff;
+              background-color: var(--ag-color-primary);
             }
           }
         }
@@ -170,7 +170,7 @@ const routerViewWrapperClass = computed(() => {
           width: 6px;
           min-width: 6px;
           height: 6px;
-          background-color: #ff5656;
+          background-color: var(--ag-color-danger-hover);
         }
       }
     }
@@ -189,9 +189,9 @@ const routerViewWrapperClass = computed(() => {
               min-width: 18px;
               height: 18px;
               padding: 0 2px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 14px;
-              background-color: #ff5656;
+              background-color: var(--ag-color-danger-hover);
             }
           }
         }
@@ -208,29 +208,29 @@ const routerViewWrapperClass = computed(() => {
   }
 
   :deep(.navigation-container) {
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
   }
 
   .navigation-main-content {
     @include nav.navigation-content-view;
 
     .content-view {
-      background-color: #f5f7fa;
+      background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - 104px);
+        height: calc(100vh - var(--ag-header-height) * 2);
         overflow: auto;
         scrollbar-gutter: stable;
-        background-color: #f5f7fa;
+        background-color: var(--ag-bg-page);
 
         &.custom-header-view {
           height: 100%;
-          margin-top: 52px;
+          margin-top: var(--ag-header-height);
           overflow: auto;
         }
 
         &.show-notice {
-          height: calc(100vh - 144px);
+          height: calc(100vh - var(--ag-header-height) * 2 - var(--ag-notice-height));
         }
       }
     }
