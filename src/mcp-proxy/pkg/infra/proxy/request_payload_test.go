@@ -36,7 +36,7 @@ var _ = Describe("toolRequestPayload", func() {
 		expected, err := json.Marshal(arguments)
 		Expect(err).NotTo(HaveOccurred())
 
-		payload, err := newToolRequestPayload(arguments)
+		payload, err := newToolRequestPayload(arguments, len(expected))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(payload.rawArguments).To(Equal(expected))
 		Expect(payload.auditSize()).To(Equal(int64(len(expected))))
@@ -54,7 +54,7 @@ var _ = Describe("toolRequestPayload", func() {
 
 	It("keeps the existing audit and API log truncation formats", func() {
 		arguments := json.RawMessage(`{"body_param":{"value":"abcdefghijklmnopqrstuvwxyz"}}`)
-		payload, err := newToolRequestPayload(arguments)
+		payload, err := newToolRequestPayload(arguments, 20)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(payload.auditPreview(20)).To(Equal(
@@ -73,7 +73,7 @@ var _ = Describe("toolRequestPayload", func() {
 
 	DescribeTable("preserves null request compatibility",
 		func(arguments json.RawMessage) {
-			payload, err := newToolRequestPayload(arguments)
+			payload, err := newToolRequestPayload(arguments, 100)
 			Expect(err).NotTo(HaveOccurred())
 
 			handlerRequest, err := payload.decodeHandlerRequest()
@@ -85,7 +85,7 @@ var _ = Describe("toolRequestPayload", func() {
 	)
 
 	It("keeps nil arguments empty in API logs and metrics but null in audit logs", func() {
-		payload, err := newToolRequestPayload(nil)
+		payload, err := newToolRequestPayload(nil, 100)
 		Expect(err).NotTo(HaveOccurred())
 
 		Expect(payload.auditPreview(100)).To(Equal("null"))

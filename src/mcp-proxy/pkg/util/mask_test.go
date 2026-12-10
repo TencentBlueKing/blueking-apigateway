@@ -19,8 +19,6 @@
 package util_test
 
 import (
-	"strings"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -29,58 +27,6 @@ import (
 )
 
 var _ = Describe("Mask Utilities", func() {
-	Describe("TruncateJSON", func() {
-		It("should return empty string for nil input", func() {
-			Expect(util.TruncateJSON(nil, 100)).To(Equal(""))
-		})
-
-		It("should return full JSON for short input", func() {
-			result := util.TruncateJSON(map[string]string{"key": "value"}, 100)
-			Expect(result).To(Equal(`{"key":"value"}`))
-		})
-
-		It("should truncate long JSON", func() {
-			longValue := strings.Repeat("a", 100)
-			result := util.TruncateJSON(map[string]string{"key": longValue}, 20)
-			Expect(result).To(HaveLen(20 + len("...(truncated)")))
-			Expect(result).To(HaveSuffix("...(truncated)"))
-		})
-
-		It("should fallback to fmt.Sprintf when marshal fails", func() {
-			result := util.TruncateJSON(make(chan int), 100)
-			Expect(result).NotTo(ContainSubstring("marshal error"))
-			// channel 的 fmt.Sprintf 输出类似 "0xc0001234..."
-			Expect(result).NotTo(BeEmpty())
-		})
-
-		It("should truncate fmt.Sprintf fallback when too long", func() {
-			ch := make(chan int)
-			result := util.TruncateJSON(ch, 5)
-			Expect(len(result)).To(BeNumerically("<=", 5+len("...(truncated)")))
-		})
-
-		It("should handle exact length input without truncation", func() {
-			result := util.TruncateJSON("abc", 5) // "abc" marshals to `"abc"` (5 chars)
-			Expect(result).To(Equal(`"abc"`))
-			Expect(result).NotTo(ContainSubstring("truncated"))
-		})
-
-		It("should handle empty string", func() {
-			result := util.TruncateJSON("", 100)
-			Expect(result).To(Equal(`""`))
-		})
-
-		It("should handle integer input", func() {
-			result := util.TruncateJSON(12345, 100)
-			Expect(result).To(Equal("12345"))
-		})
-
-		It("should handle array input", func() {
-			result := util.TruncateJSON([]int{1, 2, 3}, 100)
-			Expect(result).To(Equal("[1,2,3]"))
-		})
-	})
-
 	Describe("MaskSensitiveHeaders", func() {
 		It("should mask BkApiAuthorization header", func() {
 			headers := map[string]string{
@@ -153,6 +99,56 @@ var _ = Describe("Mask Utilities", func() {
 
 			Expect(headers[constant.BkApiAuthorizationHeaderKey]).To(Equal("original_value"))
 			Expect(masked[constant.BkApiAuthorizationHeaderKey]).NotTo(Equal("original_value"))
+		})
+	})
+	Describe("tool request log previews", func() {
+		It("preserves ordinary headers and business JSON verbatim", func() {
+			raw := []byte(
+				`{"body_param":{"Authorization":"business","html":"<b>&"},"Header_Param":{"AUTHORIZATION":"fake","x-bkapi-jwt":"jwt","X-Mode":"debug"}}`,
+			)
+			preview := util.ToolArgumentsLogPreview(raw, len(raw))
+			Expect(
+				string(preview),
+			).To(
+				Equal(
+					`{"body_param":{"Authorization":"business","html":"<b>&"},"Header_Param":{"AUTHORIZATION":"***","x-bkapi-jwt":"***","X-Mode":"debug"}}`,
+				),
+			)
+			Expect(string(raw)).To(ContainSubstring(`"AUTHORIZATION":"fake"`))
+		})
+
+		It("masks every visible part of a sensitive header value at the cutoff", func() {
+			raw := []byte(
+				`{"header_param":{"authorization":"abc~fake-secret","Authorization":"def~second-secret","X-Mode":"debug"}}`,
+			)
+			for limit := range len(raw) + 1 {
+				preview := util.ToolArgumentsLogPreview(raw, limit)
+				Expect(len(preview)).To(BeNumerically("<=", limit))
+				Expect(string(preview)).NotTo(ContainSubstring("~"), "limit=%d", limit)
+			}
+		})
+
+		It("masks headers inside the MCP params envelope", func() {
+			raw := []byte(
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fake-credential"},"query_param":{"Authorization":"ordinary"}}}`,
+			)
+			Expect(string(util.ToolCallParamsLogPreview(raw, len(raw)))).To(Equal(
+				`{"name":"list","arguments":{"header_param":{"X-Api-Key":"fak***ial"},"query_param":{"Authorization":"ordinary"}}}`,
+			))
+		})
+
+		It("masks decoded characters and quotes the result as JSON", func() {
+			raw := []byte(`{"header_param":{"Authorization":"\u5317\"a-hidden-深\\圳"}}`)
+			Expect(string(util.ToolArgumentsLogPreview(raw, len(raw)))).To(Equal(
+				`{"header_param":{"Authorization":"北\"a***深\\圳"}}`,
+			))
+		})
+
+		It("fully masks a sensitive header when the preview ends within its value", func() {
+			raw := []byte(`{"header_param":{"Authorization":"abc-fake-credential"}}`)
+			Expect(string(util.ToolArgumentsLogPreview(raw, len(raw)-8))).To(Equal(
+				`{"header_param":{"Authorization":"***"`,
+			))
 		})
 	})
 })
