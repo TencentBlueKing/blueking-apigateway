@@ -87,6 +87,35 @@ def test_changed_description_is_update(request_view, importable_resource):
     assert response.json()["data"][0]["change_type"] == "update"
 
 
+def test_renamed_path_parameter_is_update_and_saves_existing_id(request_view, importable_resource):
+    resource = importable_resource
+    resource.path = "/users/{user_id}/"
+    resource.save(update_fields=["path"])
+    content = json.loads(export_content(request_view, resource))
+    operation = content["paths"].pop(resource.path)["get"]
+    operation["parameters"] = [{"name": "account_id", "in": "path", "required": True, "schema": {"type": "string"}}]
+    content["paths"]["/users/{account_id}/"] = {"get": operation}
+    response = check_content(request_view, resource, json.dumps(content), include_change_type=True)
+    assert response.status_code == 200, response.json()
+    imported = response.json()["data"][0]
+    assert imported["change_type"] == "update"
+    assert imported["id"] == resource.id
+
+    backend = imported.pop("backend")
+    imported["backend_name"] = backend["name"]
+    imported["backend_config"] = backend["config"]
+    response = request_view(
+        method="POST",
+        view_name="resource.import",
+        path_params={"gateway_id": resource.gateway_id},
+        gateway=resource.gateway,
+        data={"import_resources": [imported]},
+    )
+    assert response.status_code == 204, response.json()
+    resource.refresh_from_db()
+    assert (resource.name, resource.path) == ("get_users", "/users/{account_id}/")
+
+
 def test_new_resource_is_add(request_view, importable_resource):
     resource = importable_resource
     content = json.loads(export_content(request_view, resource))

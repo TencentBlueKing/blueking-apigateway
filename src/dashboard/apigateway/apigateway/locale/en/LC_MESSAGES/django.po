@@ -2723,6 +2723,16 @@ msgstr ""
 "Under request path [{path}], there exists [{method_any}] and other request "
 "methods."
 
+#: apigateway/biz/openapi/validate.py:171
+#, python-brace-format
+msgid ""
+"路径参数改名冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+"已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+msgstr ""
+"Path parameter rename conflict. The imported operationId={operation_id} "
+"({method} {path}) already matches the same existing resource. Keep only one "
+"entry that updates this resource."
+
 #: apigateway/biz/openapi/validate.py:168
 #, python-brace-format
 msgid "资源名称重复，operationId={name} 已被现有资源占用，请检查。"

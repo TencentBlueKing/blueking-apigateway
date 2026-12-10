@@ -163,6 +163,20 @@ class ResourceImportValidator:
             lower_resource_names[lower_obj_name].append(obj.id)
 
         for resource_data in self.resource_data_list:
+            rename_conflict = resource_data.metadata.get("path_parameter_rename_conflict")
+            if rename_conflict:
+                self.schema_validate_result.append(
+                    SchemaValidateErr(
+                        _(
+                            "路径参数改名冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+                            "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+                        ).format(**rename_conflict),
+                        f"$.paths.{resource_data.path}.{resource_data.method.lower()}.operationId",
+                        absolute_path=[],
+                    )
+                )
+                continue
+
             if resource_data.name in unchanged_resource_names:
                 validate_err = SchemaValidateErr(
                     _("资源名称重复，operationId={name} 已被现有资源占用，请检查。").format(name=resource_data.name),
