@@ -154,8 +154,9 @@ class TestSyncApi:
 
     @pytest.mark.parametrize("exact_first", [False, True], ids=["rename-first", "exact-first"])
     @pytest.mark.parametrize("delete", [False, True])
+    @pytest.mark.parametrize("language", ["zh-hans", "en"])
     def test_resource_sync_rejects_path_parameter_rename_when_exact_path_is_claimed(
-        self, request_view, fake_resource, fake_default_backend, disable_app_permission, exact_first, delete
+        self, request_view, fake_resource, fake_default_backend, disable_app_permission, exact_first, delete, language
     ):
         resource = fake_resource
         resource.name = "get_order"
@@ -164,7 +165,7 @@ class TestSyncApi:
         resource.save(update_fields=["name", "method", "path"])
         original_proxy = Proxy.objects.get(resource=resource).config
 
-        entries = [("new_id", "get_order"), ("old_id", "other")]
+        entries = [("new_id", "get_order"), ("old_id", "other-order")]
         if exact_first:
             entries.reverse()
         content = {
@@ -183,16 +184,23 @@ class TestSyncApi:
                 for parameter, name in entries
             },
         }
-        response = request_view(
-            method="POST",
-            gateway=resource.gateway,
-            view_name="openapi.v2.sync.gateway.resources.sync",
-            path_params={"gateway_name": resource.gateway.name},
-            data={"content": json.dumps(content), "delete": delete},
-        )
+        with override(language):
+            response = request_view(
+                method="POST",
+                gateway=resource.gateway,
+                view_name="openapi.v2.sync.gateway.resources.sync",
+                path_params={"gateway_name": resource.gateway.name},
+                data={"content": json.dumps(content), "delete": delete},
+            )
 
         assert response.status_code == 400, response.json()
-        assert "$.paths./orders/{new_id}/.get.operationId" in response.json()["error"]["message"]
+        error = response.json()["error"]["message"]
+        assert "$.paths./orders/{new_id}/.get.operationId" in error
+        assert "operationId=other-order" in error
+        assert "GET /orders/{old_id}/" in error
+        assert (
+            "already matches the same existing resource" if language == "en" else "已匹配到同一个已有资源"
+        ) in error
         saved = Resource.objects.get(gateway=resource.gateway)
         assert (saved.id, saved.name, saved.method, saved.path) == (
             resource.id,

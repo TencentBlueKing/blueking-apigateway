@@ -694,6 +694,7 @@ class TestOpenAPIManger:
                         {
                             "method": "GET",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "test",
                             "description_en": "test_en",
@@ -748,6 +749,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "",
                             "description_en": None,
@@ -802,6 +804,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/api/echo/",
+                            "operation_id": "get_echo",
                             "name": "get_echo",
                             "description": "",
                             "description_en": None,
