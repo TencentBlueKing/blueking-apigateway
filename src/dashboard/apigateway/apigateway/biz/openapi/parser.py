@@ -16,7 +16,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
@@ -30,6 +29,7 @@ from apigateway.biz.resource import ResourceAuthConfig, ResourceBackendConfig, R
 from apigateway.core.constants import DEFAULT_BACKEND_NAME, HTTP_METHOD_ANY, ProxyTypeEnum, ResourceKindEnum
 from apigateway.core.models import Backend, Gateway, Resource
 from apigateway.utils.openapi import extract_openapi_parameters_from_path
+from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
 from .constants import VALID_METHOD_IN_SWAGGER_PATHITEM, OpenAPIExtensionEnum
 from .schema import (
@@ -37,8 +37,6 @@ from .schema import (
     convert_openapi2_parameters_to_openapi,
     convert_openapi2_response_headers_to_openapi,
 )
-
-_PATH_PARAMETER = re.compile(r"\{\w+\}")
 
 
 @dataclass
@@ -66,13 +64,15 @@ class BaseParser:
                         "path": path,
                     }
 
+                operation_id = operation["operationId"]
                 resource = {
                     "kind": kind,
                     "method": method,
                     "path": path,
                     "match_subpath": extension_resource.get("matchSubpath", False),
                     "enable_websocket": extension_resource.get("enableWebsocket", False),
-                    "name": operation["operationId"].replace("-", "_"),  # 避免drf生成的带有-的导入不进去
+                    "operation_id": operation_id,
+                    "name": operation_id.replace("-", "_"),  # 避免drf生成的带有-的导入不进去
                     "description": self._adapt_description(operation.get("summary"), operation.get("description")),
                     "description_en": extension_resource.get("descriptionEn"),
                     "labels": operation.get("tags", []),
@@ -410,25 +410,37 @@ class ResourceDataConvertor:
         #   1. get_order on GET /orders/{new_id}/
         #   2. other     on GET /orders/{old_id}/
         # Entry 2 claims ID 42 in the first pass, even though entry 1 is listed first.
-        # Entry 1 skips that ID in the second pass, so the name check rejects the batch before saving.
+        # Entry 1 skips that ID in the second pass. Validation reports which entry claimed it.
         direct_matches = [
             self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
             for resource in self.resources
         ]
-        claimed_resource_ids = {match.id for match in direct_matches if match is not None}
+        claimed_by_id = {
+            match.id: resource
+            for resource, match in zip(self.resources, direct_matches, strict=True)
+            if match is not None
+        }
 
         resource_data_list = []
         for resource, direct_match in zip(self.resources, direct_matches, strict=True):
+            metadata = resource.get("metadata", {}).copy()
             resource_obj = direct_match
             if resource_obj is None:
                 rename_candidate = self._match_path_parameter_rename(
                     resource, resources_by_name.get(resource["name"], [])
                 )
-                if rename_candidate is not None and rename_candidate.id not in claimed_resource_ids:
-                    resource_obj = rename_candidate
-                    claimed_resource_ids.add(rename_candidate.id)
+                if rename_candidate is not None:
+                    claimant = claimed_by_id.get(rename_candidate.id)
+                    if claimant is None:
+                        resource_obj = rename_candidate
+                        claimed_by_id[rename_candidate.id] = resource
+                    else:
+                        metadata["path_parameter_rename_conflict"] = {
+                            "operation_id": claimant.get("operation_id", claimant["name"]),
+                            "method": claimant["method"],
+                            "path": claimant["path"],
+                        }
 
-            metadata = resource.get("metadata", {})
             # 是否为新增资源
             metadata["is_created"] = not resource_obj
             # 标签名
@@ -494,9 +506,10 @@ class ResourceDataConvertor:
             return None
 
         candidate = candidates[0]
+        if candidate.method != resource["method"]:
+            return None
+
         # Only erase parameter names. Literal text and slashes are part of the import key.
-        if candidate.method == resource["method"] and _PATH_PARAMETER.sub("{}", candidate.path) == _PATH_PARAMETER.sub(
-            "{}", resource["path"]
-        ):
-            return candidate
-        return None
+        candidate_path = PATH_PARAMETER_PATTERN.sub("{}", candidate.path)
+        imported_path = PATH_PARAMETER_PATTERN.sub("{}", resource["path"])
+        return candidate if candidate_path == imported_path else None

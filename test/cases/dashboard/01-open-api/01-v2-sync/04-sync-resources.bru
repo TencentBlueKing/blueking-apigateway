@@ -84,6 +84,8 @@ tests {
     test('Reject conflicting rename with ' + label, function () {
       expect(conflict.status).to.equal(400);
       expect(conflict.data.error.message).to.include('$.paths.' + prefix + '/{new_id}/.get.operationId');
+      expect(conflict.data.error.message).to.include('operationId=v2_sync_path_parameter_claim');
+      expect(conflict.data.error.message).to.include('GET ' + prefix + '/{old_id}/');
     });
   }
 
