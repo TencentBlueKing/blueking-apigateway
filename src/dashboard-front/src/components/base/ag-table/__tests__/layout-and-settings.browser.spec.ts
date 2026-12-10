@@ -598,4 +598,337 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     expect(localStorage.getItem('other-app-key')).toBe('keep-me');
     expect(localStorage.getItem('table-settings:__build_id__')).toBe('build-v2');
   });
+
+  const createManyRows = (): IFixtureRow[] => Array.from({ length: 40 }, (_, idx) => ({
+    id: idx + 1,
+    name: `Row ${idx + 1}`,
+    status: 'on',
+    optional: `Opt ${idx + 1}`,
+  }));
+
+  const simpleNameCols = [{
+    colKey: 'name',
+    title: 'Name',
+  }];
+
+  it('默认 autoHeight 自动累加嵌套容器多层 padding-bottom 避免撑出外层滚动条', async () => {
+    // 复现环境概览详情页嵌套结构：fixed 视口下滚动容器内包两层 padding-bottom（20px + 24px = 44px）
+    const nestedFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+    }, [
+      h('div', {
+        style: {
+          height: '105px',
+          flexShrink: 0,
+        },
+      }),
+      h('div', {
+        class: 'outer-scroll-view',
+        style: {
+          height: 'calc(100vh - 105px)',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', {
+          style: {
+            padding: '20px 24px',
+            boxSizing: 'border-box',
+          },
+        }, [
+          h('div', {
+            style: {
+              height: '160px',
+              marginBottom: '15px',
+            },
+          }),
+          h('div', {
+            style: {
+              padding: '24px',
+              boxSizing: 'border-box',
+            },
+          }, [
+            h(AgTable, {
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const scrollView = nestedFixture.container.querySelector<HTMLElement>('.outer-scroll-view');
+      const contentEl = nestedFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!scrollView || !contentEl) return false;
+      const expected = getExpectedDomMaxHeight(nestedFixture.container, 44);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, nestedFixture.errors, '嵌套两层 padding-bottom（44px）应精确扣减且不撑出外层滚动条');
+  });
+
+  it('默认 autoHeight 正确处理滚动容器自身留白与正向块级 margin-bottom 折叠', async () => {
+    // 滚动容器自身带 padding-bottom + 块级 margin-bottom 折叠（max(12, 18) = 18）+ 下边框（2px）=> 18 + 2 + 16 = 36px
+    const collapseFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'scroll-with-padding',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { borderBottom: '2px solid transparent' } }, [
+          h('div', { style: { marginBottom: '18px' } }, [
+            h('div', { style: { marginBottom: '12px' } }, [
+              h(AgTable, {
+                tableData: createManyRows(),
+                localPage: true,
+                columns: simpleNameCols,
+              }),
+            ]),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = collapseFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = collapseFixture.container.querySelector<HTMLElement>('.scroll-with-padding');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(collapseFixture.container, 36);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, collapseFixture.errors, '滚动容器 padding-bottom 与块级 margin-bottom 折叠（36px）应准确扣减且无外层滚动条');
+  });
+
+  it('默认 autoHeight 保留负 margin-bottom 符号，抵消外层 padding 时不多扣高度或少算首屏条数', async () => {
+    // 负 margin-bottom 抵消外层 padding-bottom（80 - 56 = 24px），校验限高、首屏 pageSize 与无外层滚动条
+    const offsetTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const offsetFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'neg-offset-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '80px' } }, [
+          h('div', { style: { marginBottom: '-56px' } }, [
+            h(AgTable, {
+              ref: offsetTableRef,
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = offsetFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = offsetFixture.container.querySelector<HTMLElement>('.neg-offset-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(offsetFixture.container, 24);
+      const expectedPageSize = Math.max(1, Math.floor((expected - 42) / 42));
+      return contentEl.style.maxHeight === `${expected}px`
+        && offsetTableRef.value?.getPagination().pageSize === expectedPageSize
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, offsetFixture.errors, '负 margin-bottom 抵消外层 padding-bottom（80 - 56 = 24px）不应多扣高度或减少首屏条数');
+  });
+
+  it('默认 autoHeight 按 CSS 规则折叠混合正负 margin-bottom（最大正值与最小负值相加）', async () => {
+    // 混合正负 margin-bottom 折叠：max(20, 10) + min(-56) = -36，与外层 padding-bottom 80px 合并为 44px
+    const mixedFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'mixed-collapse-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '80px' } }, [
+          h('div', { style: { marginBottom: '10px' } }, [
+            h('div', { style: { marginBottom: '-56px' } }, [
+              h(AgTable, {
+                style: { marginBottom: '20px' },
+                tableData: createManyRows(),
+                localPage: true,
+                columns: simpleNameCols,
+              }),
+            ]),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = mixedFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = mixedFixture.container.querySelector<HTMLElement>('.mixed-collapse-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(mixedFixture.container, 44);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, mixedFixture.errors, '混合正负 margin-bottom 折叠（80 + 20 - 56 = 44px）应准确扣减且无外层滚动条');
+  });
+
+  it('默认 autoHeight 保留未裁切祖先的最高 border-box，防止负 margin 误减外层滚动留白', async () => {
+    // 中间容器同时有 padding-bottom: 80px 与 margin-bottom: -50px 时，其 border-box 仍突出 80px，
+    // 即使外层再包 padding-bottom: 20px（常规流底边 50px），滚动高度仍由最高 border-box（80px）决定
+    const borderBoxOverflowFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'border-box-overflow-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '20px' } }, [
+          h('div', {
+            style: {
+              paddingBottom: '80px',
+              marginBottom: '-50px',
+            },
+          }, [
+            h(AgTable, {
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = borderBoxOverflowFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = borderBoxOverflowFixture.container.querySelector<HTMLElement>('.border-box-overflow-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(borderBoxOverflowFixture.container, 80);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, borderBoxOverflowFixture.errors, '负 margin 不得缩减已突出滚动区域的 border-box 留白（80px）');
+  });
+
+  it('默认 autoHeight 在内层负 margin 超过滚动容器 padding 时仍完整扣减滚动容器自身 border-bottom', async () => {
+    // 滚动容器自身 border-bottom: 40px + padding-bottom: 20px + 内层 margin-bottom: -50px：
+    // 内容区下限为 0，但滚动容器自身的 border-bottom（40px）始终缩减 clientHeight
+    const scrollBorderFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'scroll-border-neg-margin',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          paddingBottom: '20px',
+          borderBottom: '40px solid transparent',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { marginBottom: '-50px' } }, [
+          h(AgTable, {
+            tableData: createManyRows(),
+            localPage: true,
+            columns: simpleNameCols,
+          }),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = scrollBorderFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = scrollBorderFixture.container.querySelector<HTMLElement>('.scroll-border-neg-margin');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(scrollBorderFixture.container, 40);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, scrollBorderFixture.errors, '滚动容器自身 border-bottom（40px）不得被内层负 margin 抵消');
+  });
+
+  it('默认 autoHeight 遇到 fixed 容器边界时不越界累加外部留白', async () => {
+    const fixedBoundaryFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '120px' },
+    }, [
+      h('div', {
+        style: {
+          position: 'fixed',
+          inset: '0',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '20px' } }, [
+          h(AgTable, {
+            tableData: createManyRows(),
+            localPage: true,
+            columns: simpleNameCols,
+          }),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = fixedBoundaryFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!contentEl) return false;
+      // 仅累加 fixed 内部的 20 + 16 = 36px，不累加外部 120px
+      const expected = getExpectedDomMaxHeight(fixedBoundaryFixture.container, 36);
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, fixedBoundaryFixture.errors, 'fixed 边界应仅累加内部 36px 留白而不计入外部 120px');
+  });
+
+  it('显式传入 maxLimitConfig.bottomOffset 的优先级高于祖先留白自动测算', async () => {
+    const overrideFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '80px' },
+    }, [
+      h(AgTable, {
+        tableData: createManyRows(),
+        localPage: true,
+        maxLimitConfig: { bottomOffset: 12 },
+        columns: simpleNameCols,
+      }),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = overrideFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!contentEl) return false;
+      const expected = getExpectedDomMaxHeight(overrideFixture.container, 12);
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, overrideFixture.errors, '显式 bottomOffset（12px）应覆盖外层 80px 自动测算');
+  });
 });

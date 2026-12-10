@@ -527,7 +527,7 @@ const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMerg
 | `show-pagination` | `boolean` | `true` | 是否显示分页器 |
 | `auto-height` | `boolean` | `true` | 默认开启自适应高度与首屏 `pageSize` 反推；传 `false` 或 `max-height="none"` 关闭 |
 | `max-height` | `string \| number` | `undefined` | 显式高度上限；传固定像素（如 `400` / `'400px'`）时按该高度反推条数，传 `'none'` 关闭滚动限高 |
-| `max-limit-config` | `Partial<ITableLimit> \| null` | `null` | 高度与条数估算微调：`allocatedHeight`、`bottomOffset`（默认 `24`）、`customLineHeight`、`className`、`hasPagination`、`defaultRowSize` |
+| `max-limit-config` | `Partial<ITableLimit> \| null` | `null` | 高度与条数估算微调：`allocatedHeight`、`bottomOffset`（未传时取默认 `24` 与祖先容器累计底部留白的较大值）、`customLineHeight`、`className`、`hasPagination`、`defaultRowSize` |
 | `show-selection` | `boolean` | `false` | 是否前置渲染复选框列 |
 | `show-first-full-row` | `boolean` | `false` | 有选中行时是否在表头下方显示已选提示条 |
 | `disabled-check-selection` | `(row: TableRow<TRow>) => boolean` | `() => false` | 判断指定行是否禁用勾选 |
@@ -550,8 +550,8 @@ const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMerg
 
 ### 自适应高度与分页条数行为说明
 
-- **默认列表页**：`auto-height` 默认为 `true`，组件会在挂载后测量自身距视口底部的真实剩余高度（默认预留 `bottomOffset: 24px`），并按行高（默认 `tdesign` 模式下 `mini: 32px`、`small: 36px`、`medium: 42px`、`large: 56px`）反推首屏 `pageSize`；在首次测量完成且用户未手动改分页前自动生效。
-- **底部有额外留白或吸底操作条**：可通过 `:max-limit-config="{ bottomOffset: 48 }"` 调大底部安全间距，避免表格贴底。
+- **默认列表页**：`auto-height` 默认为 `true`，组件会在挂载后测量自身距视口底部的真实剩余高度（未显式传 `bottomOffset` 时，自动沿祖先链累加至最近纵向滚动容器的底部留白，并与默认 `24px` 取较大值，避免外层多层卡片/Tab 容器出现外层滚动条），并按行高（默认 `tdesign` 模式下 `mini: 32px`、`small: 36px`、`medium: 42px`、`large: 56px`）反推首屏 `pageSize`；在首次测量完成且用户未手动改分页前自动生效。
+- **底部有吸底操作条或需覆盖默认留白**：可通过 `:max-limit-config="{ bottomOffset: 48 }"` 显式指定底部预留高度。
 - **侧滑抽屉 / 弹窗 / 展开行子表 / 折叠面板内嵌表**：通常不需要按整页视口自适应，建议按场景二选一：
   - 固定限高滚动：传 `max-height="400px"`（或具体数值），组件会按给定高度滚动与估算条数；
   - 完全撑开随外层滚动：传 `:auto-height="false"` 或 `max-height="none"`。
