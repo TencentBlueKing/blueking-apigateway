@@ -25,19 +25,42 @@
   box-shadow: var(--ag-shadow-card);
 }
 
-// 细滚动条样式（替代各文件重复引入 sass:color 计算轨道背景色）
-@mixin custom-scrollbar($width: 4px, $thumb-height: 5px) {
-  &::-webkit-scrollbar {
-    width: $width;
-    background-color: var(--ag-scrollbar-track);
-  }
+// 原生滚动条共享实现；尺寸与变体在滚动拥有者上通过 CSS 变量指定
+@mixin custom-scrollbar {
+  @media (forced-colors: none) {
+    // 两种机制互斥，避免继承的标准颜色覆盖 WebKit 伪元素
+    @supports selector(::-webkit-scrollbar) {
+      scrollbar-color: auto;
+      scrollbar-width: auto;
 
-  &::-webkit-scrollbar-thumb {
-    @if $thumb-height {
-      height: $thumb-height;
+      &::-webkit-scrollbar {
+        width: var(--ag-scrollbar-size);
+        height: var(--ag-scrollbar-size);
+        background-color: var(--ag-scrollbar-track);
+      }
+
+      &::-webkit-scrollbar-track,
+      &::-webkit-scrollbar-corner {
+        background-color: var(--ag-scrollbar-track);
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background-color: var(--ag-scrollbar-thumb);
+        border-radius: var(--ag-scrollbar-radius);
+      }
+
+      &::-webkit-scrollbar-thumb:hover {
+        background-color: var(--ag-scrollbar-thumb-hover);
+      }
+
+      &::-webkit-scrollbar-thumb:active {
+        background-color: var(--ag-scrollbar-thumb-active);
+      }
     }
 
-    background-color: var(--ag-scrollbar-thumb);
-    border-radius: var(--ag-radius-sm);
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-color: var(--ag-scrollbar-thumb) var(--ag-scrollbar-track);
+      scrollbar-width: thin;
+    }
   }
 }

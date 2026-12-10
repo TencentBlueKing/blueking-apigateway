@@ -169,6 +169,7 @@ export default defineConfig({
             '@vueuse/components',
             'axios',
             'bkui-vue',
+            'bkui-vue/lib/scrollbar',
             'dayjs',
             'dayjs/locale/en',
             'dayjs/locale/zh-cn',

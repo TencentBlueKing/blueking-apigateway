@@ -1,0 +1,55 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+ * Copyright (C) 2026 Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+@use './mixins' as *;
+
+// 仅覆盖应用和显式标记的 Teleport 根；默认规则保持零优先级
+// Monaco 与 BKUI 模拟滚动层保留原有几何、显隐和内部滚动行为
+:where(#app, [data-ag-scrollbar-scope], #app *, [data-ag-scrollbar-scope] *):where(
+  :not(
+    [data-ag-scrollbar='external'], [data-ag-scrollbar='external'] *,
+    [data-ag-scrollbar='native'], [data-ag-scrollbar='native'] *,
+    .monaco-editor, .monaco-editor *,
+    .bk-scrollbar, .bk-scrollbar *,
+    .is-bk-scrollbar, .is-bk-scrollbar *
+  )
+) {
+  @include custom-scrollbar;
+}
+
+// 标准颜色会继承，必须在例外根截断；不覆盖第三方自身更高优先级的规则
+@media (forced-colors: none) {
+  :where(#app, [data-ag-scrollbar-scope], #app *, [data-ag-scrollbar-scope] *):where(
+    [data-ag-scrollbar='external'], [data-ag-scrollbar='native'],
+    .monaco-editor, .bk-scrollbar, .is-bk-scrollbar
+  ) {
+    scrollbar-color: auto;
+  }
+}
+
+// 变体只覆盖变量，不改变 overflow、滚动拥有者或 gutter
+[data-ag-scrollbar='transparent'] {
+  --ag-scrollbar-track: transparent;
+}
+
+[data-ag-scrollbar='dark'] {
+  --ag-scrollbar-track: var(--ag-scrollbar-dark-track);
+  --ag-scrollbar-thumb: var(--ag-scrollbar-dark-thumb);
+  --ag-scrollbar-thumb-hover: var(--ag-scrollbar-dark-thumb-hover);
+  --ag-scrollbar-thumb-active: var(--ag-scrollbar-dark-thumb-active);
+}

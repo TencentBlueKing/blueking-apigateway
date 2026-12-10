@@ -50,6 +50,14 @@
   --ag-bg-dark: #313238;
   --ag-scrollbar-track: #f3f4f5;
   --ag-scrollbar-thumb: #c4c6cc;
+  --ag-scrollbar-size: 4px;
+  --ag-scrollbar-radius: var(--ag-radius-sm);
+  --ag-scrollbar-thumb-hover: var(--ag-text-muted);
+  --ag-scrollbar-thumb-active: var(--ag-text-regular);
+  --ag-scrollbar-dark-track: #1e1e1e;
+  --ag-scrollbar-dark-thumb: #5e5e5e;
+  --ag-scrollbar-dark-thumb-hover: #797979;
+  --ag-scrollbar-dark-thumb-active: #979ba5;
 
   // === 边框与分割线 ===
   --ag-border-color: #dcdee5;
