@@ -405,7 +405,12 @@ class ResourceDataConvertor:
             resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}
 
-        # Reserve all ID and exact path matches before allowing any rename fallback.
+        # Resolve every ID and exact method/path match before trying parameter renames.
+        # Example with existing resource 42, get_order on GET /orders/{old_id}/.
+        #   1. get_order on GET /orders/{new_id}/
+        #   2. other     on GET /orders/{old_id}/
+        # Entry 2 claims ID 42 in the first pass, even though entry 1 is listed first.
+        # Entry 1 skips that ID in the second pass, so the name check rejects the batch before saving.
         direct_matches = [
             self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
             for resource in self.resources
