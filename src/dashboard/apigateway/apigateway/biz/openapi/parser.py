@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
@@ -36,6 +37,8 @@ from .schema import (
     convert_openapi2_parameters_to_openapi,
     convert_openapi2_response_headers_to_openapi,
 )
+
+_PATH_PARAMETER = re.compile(r"\{\w+\}")
 
 
 @dataclass
@@ -397,11 +400,16 @@ class ResourceDataConvertor:
         resource_objs = list(Resource.objects.filter(gateway=self.gateway))
         resource_id_to_resource_obj = {resource.id: resource for resource in resource_objs}
         resource_key_to_resource_obj = {f"{resource.method}:{resource.path}": resource for resource in resource_objs}
+        resources_by_name: Dict[str, List[Resource]] = defaultdict(list)
+        for resource in resource_objs:
+            resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}
 
         resource_data_list = []
         for resource in self.resources:
             resource_obj = self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
+            if resource_obj is None:
+                resource_obj = self._match_path_parameter_rename(resource, resources_by_name.get(resource["name"], []))
 
             metadata = resource.get("metadata", {})
             # 是否为新增资源
@@ -462,3 +470,16 @@ class ResourceDataConvertor:
 
         key = f"{resource['method']}:{resource['path']}"
         return resource_key_to_resource_obj.get(key)
+
+    @staticmethod
+    def _match_path_parameter_rename(resource: Dict[str, Any], candidates: List[Resource]) -> Optional[Resource]:
+        if len(candidates) != 1:
+            return None
+
+        candidate = candidates[0]
+        # Only erase parameter names. Literal text and slashes are part of the import key.
+        if candidate.method == resource["method"] and _PATH_PARAMETER.sub("{}", candidate.path) == _PATH_PARAMETER.sub(
+            "{}", resource["path"]
+        ):
+            return candidate
+        return None

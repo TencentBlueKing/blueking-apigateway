@@ -28,3 +28,61 @@ assert {
   res.body.data.updated: isDefined
   res.body.data.deleted: isDefined
 }
+
+tests {
+  const axios = require('axios');
+  const name = 'v2_sync_path_parameter_rename';
+  const prefix = '/api/v2/sync/path-parameter';
+  const headers = {
+    'X-Bkapi-Authorization': JSON.stringify({
+      bk_app_code: bru.getEnvVar('bk_app_code'),
+      bk_app_secret: bru.getEnvVar('bk_app_secret'),
+    }),
+  };
+
+  function syncResources(routes) {
+    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId]) => {
+      const path = pathPrefix + '/{' + parameter + '}/';
+      return [path, {
+        get: {
+          operationId,
+          parameters: [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { 200: { description: 'OK' } },
+        },
+      }];
+    }));
+    const content = JSON.stringify({
+      openapi: '3.0.0',
+      info: { title: 'Path parameter rename', version: '1.0.0' },
+      paths,
+    });
+    return axios.post(req.getUrl(), { content, delete: false }, {
+      headers, timeout: 15000, validateStatus: () => true,
+    });
+  }
+
+  const original = [prefix, 'old_id', name];
+  const renamed = [prefix, 'new_id', name];
+  const initial = await syncResources([original]);
+  const ids = [
+    ...(initial.data.data?.added || []),
+    ...(initial.data.data?.updated || []),
+  ].map(item => item.id);
+
+  test('Sync the resource with its original path parameter', function () {
+    expect(initial.status).to.equal(200);
+    expect(ids).to.have.length(1);
+    expect(initial.data.data.deleted).to.eql([]);
+  });
+
+  const rename = await syncResources([renamed]);
+  test('Renaming a path parameter preserves the resource ID', function () {
+    expect(rename.status).to.equal(200);
+    expect(rename.data.data).to.eql({ added: [], updated: [{ id: ids[0] }], deleted: [] });
+  });
+
+  const moved = await syncResources([['/api/v2/sync/moved', 'another_id', name]]);
+  test('Changing a fixed path segment with the same operationId is rejected', function () {
+    expect(moved.status).to.equal(400);
+  });
+}
