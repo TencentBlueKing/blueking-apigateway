@@ -285,22 +285,25 @@ watch(query, async (keyword) => {
   3. 业务逻辑代码
   4. `defineExpose`（必须位于 `<script setup>` 最后）
 - **逻辑组织【推荐】**：宏之后**允许并推荐按逻辑关注点（Logical Concern）**聚合同一功能相关的 `ref`/state、`computed`、`watch` 与方法（handlers），保持高内聚，不再机械按语法类别拆散；复杂独立工作流直接抽离为 Composable。
+  按关注点组织时，须在每组开头用注释说明该关注点的职责，并在末尾用对应的注释标记该关注点结束。
 - **函数声明【推荐】**：`<script setup>` 内常规函数可使用 `function handleXxx()`（支持函数提升，配合 `watch(..., { immediate: true })` 无 TDZ 问题）或 `const handleXxx = () => {}`，单文件内保持风格一致即可。
 
 ```typescript
 // 好的示例：宏在顶部，业务代码按关注点聚合
-// --- 关注点 1：搜索筛选 ---
+// --- 搜索筛选开始 ---
 const keyword = shallowRef('');
 const normalizedKeyword = computed(() => keyword.value.trim());
-function handleSearch() {
-  // ...
+function handleSearch(value: string) {
+  keyword.value = value;
 }
+// --- 搜索筛选结束 ---
 
-// --- 关注点 2：新建弹窗 ---
+// --- 新建弹窗开始 ---
 const dialogVisible = shallowRef(false);
 function handleOpenDialog() {
   dialogVisible.value = true;
 }
+// --- 新建弹窗结束 ---
 ```
 
 ### 3.8 Provide/Inject、Composable 与 Store 边界【推荐】
@@ -381,6 +384,7 @@ const emit = defineEmits<{
 // 3. 业务逻辑：按关注点聚合相关状态、计算属性、监听与方法（ref、shallowRef、computed、watch、useTemplateRef、useI18n 等已自动导入）
 const { t } = useI18n();
 
+// --- 表单交互开始 ---
 const inputRef = useTemplateRef<{ focus?: () => void }>('inputRef');
 const keyword = shallowRef(name);
 const loading = shallowRef(false);
@@ -417,6 +421,7 @@ function handleSubmit() {
 function focusInput() {
   inputRef.value?.focus?.();
 }
+// --- 表单交互结束 ---
 
 // 4. defineExpose 必须在最后
 defineExpose({
