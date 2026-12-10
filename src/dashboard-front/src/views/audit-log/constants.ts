@@ -17,54 +17,33 @@
  */
 
 import { t } from '@/locales';
+import type { AuditOpObjectType } from '@/services/types/gateway/audit';
+
+// 操作对象展示文案，key 与 AuditOpObjectType 一一对应，缺项即编译报错
+const AUDIT_OP_OBJECT_TYPE_LABELS: Record<AuditOpObjectType, string> = {
+  gateway: t('网关'),
+  stage: t('环境'),
+  resource: t('资源'),
+  resource_doc: t('资源文档'),
+  resource_version: t('资源版本'),
+  release: t('发布'),
+  gateway_label: t('网关标签'),
+  plugin: t('插件'),
+  backend: t('后端服务'),
+  stage_backend: t('环境后端配置'),
+  permission: t('应用权限'),
+  mcp_server: 'MCP Server',
+  mcp_server_permission: t('MCP Server 应用权限'),
+  skill: 'Skill',
+};
 
 export const AUDIT_OPTIONS = {
-  OPObjectType: [
-    {
-      name: t('网关'),
-      value: 'gateway',
-    },
-    {
-      name: t('环境'),
-      value: 'stage',
-    },
-    {
-      name: t('资源'),
-      value: 'resource',
-    },
-    {
-      name: t('资源文档'),
-      value: 'resource_doc',
-    },
-    {
-      name: t('资源版本'),
-      value: 'resource_version',
-    },
-    {
-      name: t('发布'),
-      value: 'release',
-    },
-    {
-      name: t('标签'),
-      value: 'gateway_label',
-    },
-    {
-      name: t('插件'),
-      value: 'plugin',
-    },
-    {
-      name: t('后端服务'),
-      value: 'backend',
-    },
-    {
-      name: t('应用权限'),
-      value: 'permission',
-    },
-    {
-      name: 'MCP Server',
-      value: 'mcp_server',
-    },
-  ],
+  OPObjectType: (Object.entries(AUDIT_OP_OBJECT_TYPE_LABELS) as [AuditOpObjectType, string][]).map(
+    ([value, name]) => ({
+      name,
+      value,
+    }),
+  ),
   OPType: [
     {
       name: t('创建'),

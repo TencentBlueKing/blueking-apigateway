@@ -3092,5 +3092,8 @@
   "获取环境列表失败，请稍后再试！": "Failed to get the stage list, please try again later!",
   "该环境正在发布资源，请稍后再试": "This stage is currently releasing resources, please try again later",
   "确认删除吗？": "Are you sure you want to delete?",
-  "复制提示词": "Copy prompt"
+  "复制提示词": "Copy prompt",
+  "环境后端配置": "Stage Backend Config",
+  "MCP Server 应用权限": "MCP Server App Permissions",
+  "网关标签": "Gateway Label"
 }
