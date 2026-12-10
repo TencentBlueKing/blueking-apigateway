@@ -24,6 +24,7 @@ import vueJsx from '@vitejs/plugin-vue-jsx';
 import { playwright } from '@vitest/browser-playwright';
 import { chromium } from 'playwright';
 import AutoImport from 'unplugin-auto-import/vite';
+import UnoCSS from 'unocss/vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const rootDir = fileURLToPath(new URL('./', import.meta.url));
@@ -160,6 +161,15 @@ export default defineConfig({
       },
       {
         extends: true,
+        plugins: [UnoCSS({
+          // 从发生级联回归的真实模板预生成原子类，不把纯 TS 夹具当作模板扫描。
+          content: {
+            filesystem: [
+              'src/views/agent/components/SkillBasicInfo.vue',
+              'src/views/mcp-server/Index.vue',
+            ],
+          },
+        })],
         optimizeDeps: {
           // 预构建浏览器组件测试高频依赖，避免执行中途触发动态 optimizeDeps 重载导致导入中断
           include: [

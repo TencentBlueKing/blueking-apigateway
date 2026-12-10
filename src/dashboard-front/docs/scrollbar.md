@@ -1,8 +1,8 @@
 # 原生滚动条基础（第一阶段）
 
-`src/styles/index.scss` 一次加载 `scrollbar.scss`，全局默认与既有局部
-`@include custom-scrollbar` 共用 `mixins.scss`。`main.ts` 在 reset、组件库及高亮主题
-之后加载项目样式。无需新增依赖、UnoCSS 规则或 Vite 样式注入。
+`main.ts` 在 reset、组件库及高亮主题之后单独加载 `scrollbar.scss`，全局默认与既有局部
+`@include custom-scrollbar` 共用 `mixins.scss`。`src/styles/index.scss` 保持原有加载位置，
+让现有全局类与 UnoCSS 原子类的级联顺序保持一致。无需新增依赖、UnoCSS 规则或 Vite 样式注入。
 
 ## 范围与变体
 
@@ -45,7 +45,8 @@ Monaco 的 `.monaco-editor`、BKUI 的 `.bk-scrollbar` / `.is-bk-scrollbar` 自�
 
 `pnpm test:browser src/styles/__tests__` 覆盖双轴尺寸/内容可达、透明/深色、范围与
 边界、局部覆盖、键盘/滚轮、forced-colors，以及真实 AgTable、BKUI 和 Teleport
-侧滑样本；`pnpm test:browser` 包含既有公共组件回归。
+侧滑样本，以及按真实入口顺序加载编译样式的圆点尺寸/状态颜色回归；
+`pnpm test:browser` 包含既有公共组件回归。
 
 本阶段提供基础与样本。存量手写伪元素、include 后的 track 覆写、公共组件 adapter、
 侧滑默认标记与 gutter 迁移，以及防回流门禁仍按后续阶段实施。

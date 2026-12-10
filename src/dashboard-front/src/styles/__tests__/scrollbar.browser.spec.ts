@@ -20,6 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 import type {} from '@vitest/browser-playwright';
 import '@/styles/index.scss';
+import '@/styles/scrollbar.scss';
 import './fixtures.scss';
 
 const roots: HTMLElement[] = [];

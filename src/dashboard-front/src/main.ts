@@ -21,6 +21,7 @@ import { createPinia } from 'pinia';
 
 import App from './App.vue';
 import router from './router';
+import './styles/index.scss';
 // 引入 iconcool / bk-icon-font 样式（SVG 雪碧图 iconcool.js 在文件末尾异步加载）
 import './assets/bk_icon_font/style.css';
 
@@ -50,8 +51,8 @@ import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import 'highlight.js/styles/github.css';
 // 多租户组件样式
 import '@blueking/bk-user-selector/vue3/vue3.css';
-// 项目基础样式与 adapter 在 reset、组件库和高亮主题之后加载
-import './styles/index.scss';
+// 仅滚动条基础在 reset、组件库和高亮主题之后加载，保留其他全局样式的级联顺序
+import './styles/scrollbar.scss';
 
 const app = createApp(App);
 

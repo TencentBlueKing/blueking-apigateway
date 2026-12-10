@@ -24,6 +24,7 @@ import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 import { mountIsolated } from '@/components/base/ag-table/__tests__/helpers';
 import '@/styles/index.scss';
+import '@/styles/scrollbar.scss';
 import './fixtures.scss';
 
 const cleanup: Array<() => void> = [];
