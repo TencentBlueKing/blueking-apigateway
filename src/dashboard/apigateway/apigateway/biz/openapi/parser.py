@@ -405,11 +405,23 @@ class ResourceDataConvertor:
             resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}
 
+        # Reserve all ID and exact path matches before allowing any rename fallback.
+        direct_matches = [
+            self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
+            for resource in self.resources
+        ]
+        claimed_resource_ids = {match.id for match in direct_matches if match is not None}
+
         resource_data_list = []
-        for resource in self.resources:
-            resource_obj = self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
+        for resource, direct_match in zip(self.resources, direct_matches, strict=True):
+            resource_obj = direct_match
             if resource_obj is None:
-                resource_obj = self._match_path_parameter_rename(resource, resources_by_name.get(resource["name"], []))
+                rename_candidate = self._match_path_parameter_rename(
+                    resource, resources_by_name.get(resource["name"], [])
+                )
+                if rename_candidate is not None and rename_candidate.id not in claimed_resource_ids:
+                    resource_obj = rename_candidate
+                    claimed_resource_ids.add(rename_candidate.id)
 
             metadata = resource.get("metadata", {})
             # 是否为新增资源

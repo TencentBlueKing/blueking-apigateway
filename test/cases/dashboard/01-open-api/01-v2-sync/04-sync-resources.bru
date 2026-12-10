@@ -75,6 +75,18 @@ tests {
     expect(initial.data.data.deleted).to.eql([]);
   });
 
+  const exact = [prefix, 'old_id', 'v2_sync_path_parameter_claim'];
+  for (const [label, routes] of [
+    ['rename first', [renamed, exact]],
+    ['exact match first', [exact, renamed]],
+  ]) {
+    const conflict = await syncResources(routes);
+    test('Reject conflicting rename with ' + label, function () {
+      expect(conflict.status).to.equal(400);
+      expect(conflict.data.error.message).to.include('$.paths.' + prefix + '/{new_id}/.get.operationId');
+    });
+  }
+
   const rename = await syncResources([renamed]);
   test('Renaming a path parameter preserves the resource ID', function () {
     expect(rename.status).to.equal(200);
