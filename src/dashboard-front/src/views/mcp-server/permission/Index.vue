@@ -825,9 +825,9 @@ watch(
 
 <style lang="scss" scoped>
 .permission {
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .tab {
     padding-left: 24px;
@@ -849,18 +849,18 @@ watch(
   .text {
     padding: 2px 8px;
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
-    border-radius: 8px;
+    border-radius: var(--ag-radius-lg);
 
     &.is-active {
-      color: #3a84ff;
-      background: #e1ecff;
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-light);
     }
 
     &.is-inactive {
-      color: #979ba5;
-      background-color: #f0f1f5;
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-hover);
     }
   }
 }

@@ -152,8 +152,8 @@ defineExpose({ formData });
     flex-direction: column;
     max-width: 700px;
     padding: 16px;
-    background: #f5f7fa;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   .public-switch {
@@ -163,9 +163,9 @@ defineExpose({ formData });
   }
 
   .public-state {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .public-child {
@@ -175,8 +175,8 @@ defineExpose({ formData });
     padding: 10px 12px;
     margin-top: 12px;
     margin-left: 4px;
-    background: #fff;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
   }
 
   .public-child-row {
@@ -188,7 +188,7 @@ defineExpose({ formData });
       flex-shrink: 0;
       font-size: 13px;
       line-height: 20px;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 
@@ -197,9 +197,9 @@ defineExpose({ formData });
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 18px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
     white-space: nowrap;
   }
 }

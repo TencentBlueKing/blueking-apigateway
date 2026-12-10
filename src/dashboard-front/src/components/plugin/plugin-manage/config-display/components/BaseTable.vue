@@ -72,36 +72,36 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
 <style scoped lang="scss">
 .config-display-table {
   width: 100%;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   table-layout: auto;
   border-collapse: collapse;
-  border: 1px solid #dcdee5;
+  border: 1px solid var(--ag-border-color);
 
   tr {
     height: 40px;
 
     th {
       font-weight: normal;
-      color: #313238;
+      color: var(--ag-text-primary);
       text-align: left;
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
 
     th:first-of-type, td:first-child {
       text-align: right;
       white-space: nowrap;
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
 
     th, td {
       box-sizing: border-box;
       padding: 0 16px;
       overflow-wrap: anywhere;
-      border: 1px solid #dcdee5;
+      border: 1px solid var(--ag-border-color);
     }
 
     td {
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
   }
 }

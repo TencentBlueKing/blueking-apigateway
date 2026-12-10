@@ -198,8 +198,8 @@ const getOpTypeText = (type: string) => {
     align-items: center;
     height: 40px;
     margin-bottom: 8px;
-    font-size: 14px;
-    background: #dcdee5;
+    font-size: var(--ag-font-size-base);
+    background: var(--ag-border-color);
 
     &::after {
       position: absolute;
@@ -209,14 +209,14 @@ const getOpTypeText = (type: string) => {
       height: 24px;
       margin-left: -1px;
       content: '';
-      background: #fff;
+      background: var(--ag-bg-surface);
     }
 
     .diff-title {
       margin-left: 12px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: bold;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 }

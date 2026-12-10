@@ -66,6 +66,10 @@ jobs:
       run: pnpm run check:i18n && pnpm run check:conventions && pnpm run check:classes
       working-directory: src/dashboard-front
 
+    - name: Style tokens report (non-blocking)
+      run: pnpm run report:tokens
+      working-directory: src/dashboard-front
+
     - name: Unit test
       run: pnpm run test:unit
       working-directory: src/dashboard-front

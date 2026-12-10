@@ -453,13 +453,13 @@ defineExpose({
     display: flex;
     align-items: center;
     margin-bottom: 8px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
 
     .params-header-fold {
       margin-right: 8px;
-      transition: all .2s;
+      transition: all var(--ag-transition-base);
 
       &.fold {
         transform: rotate(-90deg);
@@ -485,8 +485,8 @@ defineExpose({
     margin-bottom: 12px;
 
     .name {
-      font-size: 14px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
     }
   }
 
@@ -495,8 +495,8 @@ defineExpose({
 
     .tips {
       margin-bottom: 12px;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
     }
   }
 }
@@ -514,7 +514,7 @@ defineExpose({
 
     .icon {
       &:hover {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }

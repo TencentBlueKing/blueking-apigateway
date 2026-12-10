@@ -1,16 +1,16 @@
 .primary-table-wrapper {
-  border: 1px solid #dcdee5;
+  border: 1px solid var(--ag-border-color);
 
   .table-first-full-row {
     width: 100%;
     height: 32px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 32px;
     text-align: center;
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
     .normal-text {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
 
       .count {
         font-weight: 700;
@@ -18,7 +18,7 @@
     }
 
     .highlight-text {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
   }
@@ -48,7 +48,7 @@
   }
 
   .t-table__body {
-    color: #63656e;
+    color: var(--ag-text-regular);
 
     .t-table__cell--fixed-left {
       line-height: 1;
@@ -60,24 +60,24 @@
   }
 
   .t-table__pagination {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
 
     .t-pagination {
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       .t-input--focused {
         box-shadow: none;
       }
 
       .t-pagination__total {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
 
     .t-pagination__number.t-is-current {
-      font-size: 12px;
-      color: #3a84ff;
-      background-color: #e1ecff;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-color-primary);
+      background-color: var(--ag-color-primary-light);
       border: none;
     }
   }
@@ -88,7 +88,7 @@
   }
 
   .t-table__row--full.t-table__first-full-row {
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
     td {
       border: none;
@@ -113,7 +113,7 @@
     .t-table__header th,
     .t-table__body tr {
       &:hover {
-        background-color: #f0f1f5 !important;
+        background-color: var(--ag-bg-hover) !important;
       }
     }
   }
@@ -139,7 +139,7 @@
 
       th[data-colkey='__col_setting__'] {
         border-bottom: 0;
-        box-shadow: inset 1px -1px 0 #dcdee5;
+        box-shadow: inset 1px -1px 0 var(--ag-border-color);
       }
     }
   }
@@ -157,7 +157,7 @@
   .t-table__header--fixed.t-table__header {
     th {
       border-bottom: 0;
-      box-shadow: inset 0 -1px 0 #dcdee5;
+      box-shadow: inset 0 -1px 0 var(--ag-border-color);
     }
   }
 

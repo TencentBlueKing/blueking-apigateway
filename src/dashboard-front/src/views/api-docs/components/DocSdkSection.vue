@@ -277,26 +277,26 @@ watch(
 <style scoped lang="scss">
 .sdk-empty-tip {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .action-icon {
-  font-size: 16px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 
 .sdk-doc-icon {
   margin-right: 8px;
-  font-size: 12px;
-  color: #979ba5;
-  transition: transform 0.2s;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-muted);
+  transition: transform var(--ag-transition-base);
 
   &.is-fold {
     transform: rotate(-90deg);
@@ -304,9 +304,9 @@ watch(
 }
 
 .sdk-doc-title {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   font-weight: 700;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .sdk-doc-collapse {
@@ -325,20 +325,20 @@ watch(
     height: 40px;
     padding: 0 16px;
     cursor: pointer;
-    background: #f0f1f5;
-    border-radius: 2px;
+    background: var(--ag-bg-hover);
+    border-radius: var(--ag-radius-sm);
   }
 
   :deep(.bk-collapse-content) {
     padding: 16px;
-    background: #fafbfd;
+    background: var(--ag-bg-subtle);
   }
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
+  color: var(--ag-text-regular);
 
   h1,
   h2,
@@ -348,7 +348,7 @@ watch(
   h6 {
     margin: 16px 0 8px;
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   h1,
@@ -360,12 +360,12 @@ watch(
   h4,
   h5,
   h6 {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 
   p {
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
   }
 
@@ -377,7 +377,7 @@ watch(
 
   li {
     margin-bottom: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
   }
 
@@ -385,14 +385,14 @@ watch(
     padding: 8px 12px;
     margin: 8px 0;
     overflow: auto;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    background: #f5f7fa;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   code {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 }
 </style>

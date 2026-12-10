@@ -180,26 +180,26 @@ defineExpose({
   .tab-label {
     .title {
       margin-right: 4px;
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
     }
 
     .count {
       padding: 0 8px;
-      font-size: 12px;
-      color: #979ba5;
-      background: #f0f1f5;
-      border-radius: 8px;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
+      background: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-lg);
     }
 
     &.active {
       .title {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
 
       .count {
-        color: #3a84ff;
-        background: #e1ecff;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
   }

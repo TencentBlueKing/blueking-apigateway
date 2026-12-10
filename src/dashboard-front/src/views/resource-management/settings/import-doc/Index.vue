@@ -602,9 +602,9 @@ const hasExistedDoc = (data?: {
   .is-selected {
     position: relative;
     z-index: 1;
-    color: #3a84ff !important;
+    color: var(--ag-color-primary) !important;
     background-color: #f6f9ff;
-    border-color: #3a84ff;
+    border-color: var(--ag-color-primary);
   }
 
   .monaco-editor-wrapper {
@@ -625,7 +625,7 @@ const hasExistedDoc = (data?: {
   /* 不能被选中的表格行的样式 */
   :deep(.row-disabled) {
     td {
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
   }
 }

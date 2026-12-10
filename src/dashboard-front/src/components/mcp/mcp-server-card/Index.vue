@@ -456,9 +456,9 @@ onUnmounted(() => {
   position: relative;
   box-sizing: border-box;
   cursor: pointer;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
   isolation: isolate;
 
   .ag-mcp-card-checkbox {
@@ -467,7 +467,7 @@ onUnmounted(() => {
     left: 8px;
     z-index: 10;
     opacity: 0%;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--ag-transition-base) ease;
   }
 
   .card-header {
@@ -487,7 +487,7 @@ onUnmounted(() => {
           height: 24px;
           cursor: pointer;
           border: none;
-          border-radius: 50%;
+          border-radius: var(--ag-radius-full);
 
           &:hover {
             background-color: #e5e6eb;
@@ -497,20 +497,20 @@ onUnmounted(() => {
     }
 
     :deep(.bk-tag-text) {
-      font-size: 12px !important;
+      font-size: var(--ag-font-size-xs) !important;
     }
   }
 
   .operate-icon {
-    font-size: 12px;
-    color: #979ba5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
   }
 
   .divider {
     width: 100%;
     height: 1px;
     margin-block: 16px;
-    background-color: #eaebf0;
+    background-color: var(--ag-bg-muted);
   }
 
   :deep(.card-header-status) {
@@ -524,9 +524,9 @@ onUnmounted(() => {
     min-width: 52px;
     height: 22px;
     padding: 0 6px 1px;
-    font-size: 12px;
-    color: #fff;
-    border-radius: 0 2px 0 99px;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-inverse);
+    border-radius: 0 var(--ag-radius-sm) 0 99px;
 
     &.featured {
       min-width: 44px;
@@ -541,7 +541,7 @@ onUnmounted(() => {
     height: 18px !important;
     font-size: 0;
     line-height: 1;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .apigateway-icon {
       position: absolute;
@@ -553,12 +553,12 @@ onUnmounted(() => {
 
   &:hover,
   &.is-checked {
-    background: linear-gradient(149deg, #d7e8ff 0%, #fff 57.14%);
-    border-radius: 0 2px 2px;
+    background: linear-gradient(149deg, #d7e8ff 0%, var(--ag-bg-surface) 57.14%);
+    border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm);
     box-shadow: 0 4px 6px 0 #1919291f;
 
     .operate-icon {
-      color: #1768ef;
+      color: var(--ag-color-primary-hover);
     }
 
     &.is-open {
@@ -578,7 +578,7 @@ onUnmounted(() => {
       z-index: 20;
       pointer-events: none;
       content: '';
-      border: 1px solid #3a84ff;
+      border: 1px solid var(--ag-color-primary);
       border-radius: inherit;
     }
   }

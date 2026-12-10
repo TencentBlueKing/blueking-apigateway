@@ -660,14 +660,14 @@ const handleDevGuideClick = () => {
 <style lang="scss" scoped>
 .detail-mode {
   min-width: calc(1280px - 260px);
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   .stage-info {
     display: flex;
     min-height: 128px;
     padding: 24px;
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .stage-name {
       position: relative;
@@ -677,14 +677,14 @@ const handleDevGuideClick = () => {
       width: 120px;
       height: 96px;
       margin-right: 35px;
-      background-color: #f0f5ff;
-      border-radius: 2px;
+      background-color: var(--ag-color-primary-lighter);
+      border-radius: var(--ag-radius-sm);
 
       &.no-release {
-        background-color: #f0f1f5;
+        background-color: var(--ag-bg-hover);
 
         .name {
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
 
@@ -692,9 +692,9 @@ const handleDevGuideClick = () => {
         width: 8px;
         height: 8px;
         margin-right: 2px;
-        background: #f0f1f5;
-        border: 1px solid #c4c6cc;
-        border-radius: 50%;
+        background: var(--ag-bg-hover);
+        border: 1px solid var(--ag-border-color-strong);
+        border-radius: var(--ag-radius-full);
       }
 
       .no-release-label {
@@ -702,10 +702,10 @@ const handleDevGuideClick = () => {
         top: 3px;
         left: 3px;
         padding: 2px 6px;
-        font-size: 12px;
-        color: #63656e;
-        background-color: #fafbfd;
-        border-radius: 2px;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-regular);
+        background-color: var(--ag-bg-subtle);
+        border-radius: var(--ag-radius-sm);
       }
     }
 
@@ -714,9 +714,9 @@ const handleDevGuideClick = () => {
       padding: 0 3px;
       overflow: hidden;
       text-overflow: ellipsis;
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       white-space: nowrap;
     }
   }
@@ -735,11 +735,11 @@ const handleDevGuideClick = () => {
       flex-wrap: wrap;
       align-items: center;
       line-height: 32px;
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       .value {
         max-width: 220px;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         &.url {
           display: flex;
@@ -755,8 +755,8 @@ const handleDevGuideClick = () => {
           i {
             padding: 3px;
             margin-left: 3px;
-            font-size: 12px;
-            color: #3a84ff;
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-color-primary);
             cursor: pointer;
           }
         }
@@ -767,7 +767,7 @@ const handleDevGuideClick = () => {
         padding: 2px 5px;
         font-size: 10px;
         line-height: 1;
-        border-radius: 2px;
+        border-radius: var(--ag-radius-sm);
       }
     }
   }
@@ -780,16 +780,16 @@ const handleDevGuideClick = () => {
       width: 1px;
       height: 32px;
       margin-right: 20px;
-      background: #dcdee5;
+      background: var(--ag-border-color);
     }
   }
 }
 
 .tab-wrapper {
-  font-size: 14px;
-  background: #fff;
-  border-radius: 0 0 2px 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  font-size: var(--ag-font-size-base);
+  background: var(--ag-bg-surface);
+  border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   :deep(.bk-tab-panel) {
     min-height: 420px;
@@ -802,10 +802,10 @@ const handleDevGuideClick = () => {
 
 .stage-more-actions {
   :deep(.disabled) {
-    color: #c4c6cc !important;
+    color: var(--ag-text-disabled) !important;
     cursor: not-allowed;
-    background-color: #fff !important;
-    border-color: #dcdee5 !important;
+    background-color: var(--ag-bg-surface) !important;
+    border-color: var(--ag-border-color) !important;
   }
 }
 
@@ -813,7 +813,7 @@ const handleDevGuideClick = () => {
   padding: 5px 7px;
 
   i {
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     transform: rotate(90deg);
   }
 }

@@ -184,28 +184,28 @@ const renderApplyStatus = computed(() => {
 <style lang="scss" scoped>
 .approval-detail-slider {
   padding: 0 16px;
-  background-color: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background-color: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
     align-items: center;
     min-height: 44px;
-    font-size: 14px;
-    border-bottom: 1px dashed #dcdee5;
+    font-size: var(--ag-font-size-base);
+    border-bottom: 1px dashed var(--ag-border-color);
 
     .key {
       flex-shrink: 0;
       min-width: 190px;
       padding-right: 12px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .value {
       flex: 1;
-      color: #313238;
+      color: var(--ag-text-primary);
       word-break: break-all;
     }
 

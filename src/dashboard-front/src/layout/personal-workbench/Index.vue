@@ -181,13 +181,13 @@ const routerViewWrapperClass = computed(() => {
             min-width: 16px;
             height: 16px;
             padding: 0 6px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 16px;
-            color: #fff;
+            color: var(--ag-text-inverse);
             text-align: center;
-            background-color: #ff5656;
+            background-color: var(--ag-color-danger-hover);
             border: none;
-            border-radius: 8px;
+            border-radius: var(--ag-radius-lg);
           }
         }
       }
@@ -203,7 +203,7 @@ const routerViewWrapperClass = computed(() => {
         .bk-menu-item {
           .item-icon {
             .default-icon {
-              background-color: #c5c7cd;
+              background-color: var(--ag-border-color-strong);
             }
           }
 
@@ -219,7 +219,7 @@ const routerViewWrapperClass = computed(() => {
           &.is-active {
             .item-icon {
               .default-icon {
-                background-color: #3a84ff;
+                background-color: var(--ag-color-primary);
               }
             }
           }

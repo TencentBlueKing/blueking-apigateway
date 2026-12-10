@@ -338,13 +338,13 @@ onUnmounted(() => {
 .card-item {
   height: 238px;
   padding: 0 24px;
-  font-size: 12px;
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  font-size: var(--ag-font-size-xs);
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &:hover {
-    box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
+    box-shadow: var(--ag-shadow-elevated);
   }
 
   &.add-stage {
@@ -355,14 +355,14 @@ onUnmounted(() => {
     cursor: pointer;
 
     .add-stage-text {
-      color: #979ba5;
+      color: var(--ag-text-muted);
 
       i {
         font-size: 40px;
       }
 
       &:hover {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
@@ -372,26 +372,26 @@ onUnmounted(() => {
     width: 8px;
     height: 8px;
     cursor: pointer;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
 
     &.success {
-      background: #e5f6ea;
+      background: var(--ag-color-success-light);
       border: 1px solid #3fc06d;
     }
 
     &.unreleased {
-      background: #f0f1f5;
-      border: 1px solid #c4c6cc;
+      background: var(--ag-bg-hover);
+      border: 1px solid var(--ag-border-color-strong);
     }
 
     &.delist {
-      background: #f0f1f5;
-      border: 1px solid #c4c6cc;
+      background: var(--ag-bg-hover);
+      border: 1px solid var(--ag-border-color-strong);
     }
 
     &.failure {
-      background: #ffe6e6;
-      border: 1px solid #ea3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
   }
 }

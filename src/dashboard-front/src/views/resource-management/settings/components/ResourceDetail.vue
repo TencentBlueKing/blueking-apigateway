@@ -1452,16 +1452,16 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     .title {
       margin-bottom: 12px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .label-content-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      font-size: 12px;
-      border: 1px solid #dcdee5;
+      font-size: var(--ag-font-size-xs);
+      border: 1px solid var(--ag-border-color);
       border-bottom: none;
       border-left: none;
 
@@ -1470,7 +1470,7 @@ const handleServiceNameClick = (service: { name: string }) => {
         align-items: center;
         width: 100%;
         height: 42px;
-        border-bottom: 1px solid #dcdee5;
+        border-bottom: 1px solid var(--ag-border-color);
 
         &.wide {
           grid-column: 1 / 3;
@@ -1506,10 +1506,10 @@ const handleServiceNameClick = (service: { name: string }) => {
           width: 170px;
           height: 100%;
           padding-left: 16px;
-          color: #4d4f56;
-          background-color: #fafbfd;
-          border-right: 1px solid #dcdee5;
-          border-left: 1px solid #dcdee5;
+          color: var(--ag-text-secondary);
+          background-color: var(--ag-bg-subtle);
+          border-right: 1px solid var(--ag-border-color);
+          border-left: 1px solid var(--ag-border-color);
         }
 
         .content {
@@ -1520,7 +1520,7 @@ const handleServiceNameClick = (service: { name: string }) => {
 
           .value-container {
             .field-value {
-              color: #313238;
+              color: var(--ag-text-primary);
               cursor: pointer;
             }
 
@@ -1530,7 +1530,7 @@ const handleServiceNameClick = (service: { name: string }) => {
 
             &:hover {
               .field-value {
-                color: #1768ef;
+                color: var(--ag-color-primary-hover);
               }
 
               .operate-btn {
@@ -1544,8 +1544,8 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     .apigateway-icon {
       padding: 2px;
-      font-size: 14px;
-      color: #3a84ff;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
@@ -1560,9 +1560,9 @@ const handleServiceNameClick = (service: { name: string }) => {
       .edit-action,
       .refresh-icon {
         margin-left: 8px;
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         vertical-align: middle;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
@@ -1577,8 +1577,8 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
     margin-inline: -10px;
-    background-color: #fff;
-    box-shadow: 0 -1px 0 0 #dcdee5;
+    background-color: var(--ag-bg-surface);
+    box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }
 }
 

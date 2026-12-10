@@ -135,9 +135,9 @@ watch(isShow, (visible) => {
 
 <style scoped lang="scss">
 .intro-side-content-wrap {
-  min-height: calc(100vh - 52px);
+  min-height: calc(100vh - var(--ag-header-height));
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .block-header {
@@ -146,9 +146,9 @@ watch(isShow, (visible) => {
   align-items: center;
   justify-content: space-between;
   min-width: 0;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .block-header-left {
@@ -166,9 +166,9 @@ watch(isShow, (visible) => {
 .block-header-icon {
   flex-shrink: 0;
   margin-right: 8px;
-  font-size: 12px;
-  color: #63656e;
-  transition: transform 0.2s;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  transition: transform var(--ag-transition-base);
 
   &.is-fold {
     transform: rotate(-90deg);
@@ -185,9 +185,9 @@ watch(isShow, (visible) => {
   :deep(> .bk-collapse-item) {
     margin-bottom: 16px;
     overflow: visible;
-    background: #fff;
+    background: var(--ag-bg-surface);
     border: none;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
     box-shadow: none;
   }
 

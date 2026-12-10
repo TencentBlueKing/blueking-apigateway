@@ -491,7 +491,7 @@ watch(
           width: 100%;
 
           .audit-log-search {
-            background: #fff;
+            background: var(--ag-bg-surface);
           }
         }
       }
@@ -503,7 +503,7 @@ watch(
 
     .label {
       flex: none;
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
 
     .content {
@@ -519,36 +519,36 @@ watch(
     width: 8px;
     height: 8px;
     vertical-align: middle;
-    background: #c4c6cc;
-    border-radius: 50%;
+    background: var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-full);
 
     &.default {
-      background: #f0f1f5;
+      background: var(--ag-bg-hover);
       border: 1px solid #c9cad2;
     }
 
     &.primary,
     &.releasing,
     &.pending {
-      background: #f0f1f5;
+      background: var(--ag-bg-hover);
       border: 1px solid #c9cad2;
     }
 
     &.success {
-      background: #e5f6ea;
+      background: var(--ag-color-success-light);
       border: 1px solid #3fc06d;
     }
 
     &.danger,
     &.failure {
-      background: #ffe6e6;
-      border: 1px solid #ea3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
 
     &.failure,
     &.fail {
-      background: #ffe6e6;
-      border: 1px solid #ea3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
 
     &.skipped,
@@ -559,7 +559,7 @@ watch(
 
     &.received {
       background: rgb(58 132 255 / 16%);
-      border: 1px solid #3a84ff;
+      border: 1px solid var(--ag-color-primary);
     }
   }
 }

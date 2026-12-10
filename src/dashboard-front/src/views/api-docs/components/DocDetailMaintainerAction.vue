@@ -83,8 +83,8 @@ const chatContent = computed(() => `${t('网关API文档')}:${location.href}`);
 }
 
 .link-item {
-  font-size: 12px;
-  color: #3a84ff;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-primary);
 
   i {
     margin-right: 3px;

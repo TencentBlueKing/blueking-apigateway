@@ -167,13 +167,13 @@ defineExpose({
   .params-header-title {
     display: flex;
     align-items: center;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
 
     .params-header-fold {
       margin-right: 8px;
-      transition: all .2s;
+      transition: all var(--ag-transition-base);
 
       &.fold {
         transform: rotate(-90deg);

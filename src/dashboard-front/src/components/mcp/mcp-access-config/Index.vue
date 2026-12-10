@@ -109,7 +109,7 @@ watch(currentTab, (newTab) => {
     &-nav {
       display: flex;
       gap: 32px;
-      scrollbar-color: #dcdee5 transparent;
+      scrollbar-color: var(--ag-border-color) transparent;
       scrollbar-width: thin;
 
       &::-webkit-scrollbar {
@@ -118,7 +118,7 @@ watch(currentTab, (newTab) => {
       }
 
       &::-webkit-scrollbar-thumb {
-        background-color: #dcdee5;
+        background-color: var(--ag-border-color);
         border-radius: 3px;
 
         &:hover {

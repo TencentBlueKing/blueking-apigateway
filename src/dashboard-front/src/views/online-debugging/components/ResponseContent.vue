@@ -389,7 +389,7 @@ defineExpose({ setInit });
     .response-type {
       flex: 1;
       cursor: pointer;
-      transition: all .2s;
+      transition: all var(--ag-transition-base);
 
       &.fold-header {
         display: flex;
@@ -405,7 +405,7 @@ defineExpose({ setInit });
         margin-top: -18px;
         margin-right: 8px;
         cursor: pointer;
-        transition: all .2s;
+        transition: all var(--ag-transition-base);
 
         &.fold {
           transform: rotate(-90deg);
@@ -413,9 +413,9 @@ defineExpose({ setInit });
       }
 
       .fold-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -426,10 +426,10 @@ defineExpose({ setInit });
 
       .response-status-item {
         margin-left: 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
 
         .label {
-          color: #63656e;
+          color: var(--ag-text-regular);
         }
 
         .value {
@@ -437,11 +437,11 @@ defineExpose({ setInit });
         }
 
         .warning {
-          color: #ff9c01;
+          color: var(--ag-color-warning);
         }
 
         .error {
-          color: #ea3636;
+          color: var(--ag-color-danger);
         }
       }
     }
@@ -464,9 +464,9 @@ defineExpose({ setInit });
     .response-content {
       height: calc(100% - 44px);
       overflow: hidden;
-      background: #fff;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
+      background: var(--ag-bg-surface);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
     }
   }
 
@@ -488,26 +488,26 @@ defineExpose({ setInit });
   display: flex;
   align-items: center;
   padding: 4px;
-  background: #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   .payload-type-item {
     display: flex;
     align-items: center;
     padding: 1px 10px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
     cursor: pointer;
 
     .apigateway-icon {
       margin-right: 4px;
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
     }
 
     &.active {
-      color: #3a84ff;
-      background-color: #fff;
-      border-radius: 2px;
+      color: var(--ag-color-primary);
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
     }
   }
 }

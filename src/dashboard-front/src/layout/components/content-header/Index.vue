@@ -77,21 +77,21 @@ const handleBack = () => {
 .content-header {
   box-sizing: border-box;
   display: flex;
-  flex-basis: 52px;
+  flex-basis: var(--ag-content-header-height);
   align-items: center;
-  height: 52px;
+  height: var(--ag-content-header-height);
   padding: 0 24px;
   margin-right: auto;
-  font-size: 16px;
-  color: #313238;
-  background-color: #fff;
-  border-bottom: 1px solid #dcdee5;
-  box-shadow: 0 3px 4px 0 #0000000a;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-primary);
+  background-color: var(--ag-bg-surface);
+  border-bottom: 1px solid var(--ag-border-color);
+  box-shadow: var(--ag-shadow-header);
 
   :deep(.icon-ag-return-small) {
     margin-right: 4px;
     font-size: 32px;
-    color: #3a84ff;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }

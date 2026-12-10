@@ -54,6 +54,6 @@ const { traceChainDetail = {} as ITraceDetail } = defineProps<IProps>();
 .ag-trace-chain-chart {
   box-sizing: border-box;
   margin: 24px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
 }
 </style>

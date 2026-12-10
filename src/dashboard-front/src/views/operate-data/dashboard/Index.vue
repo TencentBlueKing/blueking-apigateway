@@ -838,10 +838,10 @@ onBeforeUnmount(() => {
 
   .ai-metrics-title {
     margin: 24px 0 16px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     font-weight: 700;
     line-height: 24px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .line-container {
@@ -859,22 +859,22 @@ onBeforeUnmount(() => {
       width: 200px;
       height: 320px;
       margin-right: 16px;
-      background: #fff;
-      border-radius: 2px;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
       box-shadow: 0 1px 2px 0 #0000001a;
 
       .title {
         margin-bottom: 24px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 18px;
-        color: #63656e;
+        color: var(--ag-text-regular);
       }
 
       .number {
         font-size: 32px;
         font-weight: bold;
         line-height: 32px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -882,17 +882,17 @@ onBeforeUnmount(() => {
       flex: 1;
       min-width: 0;
       margin-right: 16px;
-      background: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
 
     .error-requests {
       flex: 1;
       min-width: 0;
-      background: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
@@ -902,27 +902,27 @@ onBeforeUnmount(() => {
       min-width: 0;
       padding-bottom: 6px;
       margin-right: 16px;
-      background: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
 
     .secondary-right {
       flex: 1;
       min-width: 0;
       padding-bottom: 6px;
-      background: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
   .full-line {
     padding-bottom: 12px;
     margin-bottom: 16px;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
 }
 </style>

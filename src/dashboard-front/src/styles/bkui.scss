@@ -48,7 +48,7 @@
   }
 
   .bk-table-footer {
-    background: #fff;
+    background: var(--ag-bg-surface);
   }
 
   .bk-exception-part {
@@ -63,7 +63,7 @@
     }
 
     .bk-table-body {
-      border: 1px solid #dcdee5;
+      border: 1px solid var(--ag-border-color);
 
       .bk-exception {
         padding-bottom: 20px;
@@ -77,7 +77,7 @@
     &.is-fixed {
       .bk-sideslider-footer {
         height: 54px !important;
-        background-color: #fff !important;
+        background-color: var(--ag-bg-surface) !important;
         border-top: 1px solid transparent !important;
         box-shadow: rgb(0 0 0 / 5.88%) 0 -2px 4px;
       }
@@ -91,48 +91,48 @@
 
 .t-checkbox {
   &.t-checkbox__input {
-    border: 1px solid #dcdee5;
+    border: 1px solid var(--ag-border-color);
   }
 
   &.t-is-indeterminate,
   &.t-is-checked:not(.t-is-disabled) {
     .t-checkbox__input {
-      background-color: #3a84ff !important;
-      border-color: #3a84ff !important;
+      background-color: var(--ag-color-primary) !important;
+      border-color: var(--ag-color-primary) !important;
     }
   }
 }
 
 .t-radio {
   .t-radio__input {
-    border: 1px solid #dcdee5;
+    border: 1px solid var(--ag-border-color);
 
     &::after {
-      background-color: #3a84ff !important;
+      background-color: var(--ag-color-primary) !important;
     }
   }
 
   &.t-is-checked .t-radio__input {
-    border-color: #3a84ff !important;
+    border-color: var(--ag-color-primary) !important;
   }
 }
 
 .t-table__filter-icon {
   &:hover,
   &.t-is-focus {
-    color: #3a84ff !important;
+    color: var(--ag-color-primary) !important;
   }
 }
 
 .t-table__filter--bottom-buttons {
   .t-button--theme-primary {
-    background-color: #3a84ff !important;
-    border-color: #3a84ff !important;
+    background-color: var(--ag-color-primary) !important;
+    border-color: var(--ag-color-primary) !important;
   }
 }
 
 .t-table .t-table__header th {
-  background-color: #fafbfd !important;
+  background-color: var(--ag-bg-subtle) !important;
 }
 
 .bk-picker-confirm-action {
@@ -168,8 +168,8 @@
     border-color: #e71818;
 
     &:hover {
-      background-color: #ff5656;
-      border-color: #ff5656;
+      background-color: var(--ag-color-danger-hover);
+      border-color: var(--ag-color-danger-hover);
     }
   }
 }
@@ -208,13 +208,13 @@
     .back-config-timeout-tip {
       min-width: fit-content;
       margin-left: 10px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
     }
   }
 
   .time-empty-error {
-    color: #ea3636;
-    border-color: #ea3636;
+    color: var(--ag-color-danger);
+    border-color: var(--ag-color-danger);
   }
 }

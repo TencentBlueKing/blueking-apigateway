@@ -569,11 +569,11 @@ const hasMockHeaders = computed(() =>
 <style lang="scss" scoped>
 .ag-diff {
   .ag-value {
-    color: #fe9c00 !important;
+    color: var(--ag-color-warning) !important;
   }
 
   .ag-pre {
-    color: #fe9c00;
+    color: var(--ag-color-warning);
     background: #fbf4e9;
   }
 
@@ -584,18 +584,18 @@ const hasMockHeaders = computed(() =>
 
 .ag-list {
   font-size: 13px;
-  background: #fff;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   > li {
     display: flex;
     padding: 5px 10px;
     line-height: 22px;
-    background: #fff;
+    background: var(--ag-bg-surface);
 
     & + li {
-      border-top: 1px solid #dcdee5;
+      border-top: 1px solid var(--ag-border-color);
     }
   }
 }
@@ -612,10 +612,10 @@ const hasMockHeaders = computed(() =>
   .plugin-title {
     padding-bottom: 10px;
     margin-bottom: 17px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   &.item-added {
@@ -640,25 +640,25 @@ const hasMockHeaders = computed(() =>
     padding-top: 10px;
     padding-bottom: 10px;
     background: #fbf4e9;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .ag-value,
     .ag-list {
-      color: #fe9c00;
+      color: var(--ag-color-warning);
     }
   }
 
   .ag-key {
     display: block;
     padding-right: 0;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
     text-align: right;
   }
 
   .ag-value {
-    font-size: 12px;
-    color: #313238;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-primary);
   }
 }
 
@@ -669,10 +669,10 @@ const hasMockHeaders = computed(() =>
   .title {
     padding-bottom: 10px;
     margin-bottom: 17px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   &.show-diff {
@@ -707,25 +707,25 @@ const hasMockHeaders = computed(() =>
 
   &.source-version {
     .ag-diff .ag-pre {
-      color: #fff;
-      background: #313238;
+      color: var(--ag-text-inverse);
+      background: var(--ag-bg-dark);
     }
 
     .ag-value,
     .ag-list {
-      color: #313238 !important;
+      color: var(--ag-text-primary) !important;
     }
 
     .ag-diff .ag-list {
-      background: #fff;
+      background: var(--ag-bg-surface);
     }
 
     .ag-diff .ag-value {
-      color: #313238 !important;
+      color: var(--ag-text-primary) !important;
     }
 
     .ag-kv-box.box-diff {
-      background: #fff;
+      background: var(--ag-bg-surface);
     }
   }
 }

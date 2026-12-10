@@ -24,15 +24,15 @@
   .decode-section-wrapper {
     .section-header {
       .header-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .header-subtitle {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
     }
 
@@ -59,13 +59,13 @@
     .decode-section-header {
       position: sticky;
       top: 0;
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     .decode-result {
       height: 100%;
       padding: 12px 28px;
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
 
       pre {
         word-break: break-all;

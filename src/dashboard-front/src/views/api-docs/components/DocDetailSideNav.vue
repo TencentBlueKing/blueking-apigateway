@@ -69,23 +69,23 @@ watch(
 <style lang="scss" scoped>
 .ag-component-nav {
   width: 160px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 28px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
   text-align: left;
-  border-left: 1px solid #dcdee5;
+  border-left: 1px solid var(--ag-border-color);
 
   .nav {
     display: block;
     padding-left: 16px;
-    color: #63656e;
+    color: var(--ag-text-regular);
     text-decoration: none;
     cursor: pointer;
 
     &.active {
       margin-left: -1px;
-      color: #3a84ff;
-      border-left: 1px solid #3a84ff;
+      color: var(--ag-color-primary);
+      border-left: 1px solid var(--ag-color-primary);
     }
   }
 }

@@ -506,14 +506,14 @@ defineExpose({ reload });
         z-index: 10;
         padding: 24px 0 16px;
         margin-top: -24px;
-        background-color: #f5f7fb;
+        background-color: var(--ag-bg-page);
       }
 
       .market-list {
         display: flex;
         flex-wrap: wrap;
         gap: 16px;
-        background-color: #f5f7fb;
+        background-color: var(--ag-bg-page);
 
         :deep(.ag-mcp-card-wrapper) {
           width: calc(33.3333% - 10.6667px);

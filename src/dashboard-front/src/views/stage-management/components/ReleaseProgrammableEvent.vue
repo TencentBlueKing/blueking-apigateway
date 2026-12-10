@@ -725,17 +725,17 @@ defineExpose({ showSideslider });
     align-items: center;
     height: 42px;
     padding: 8px 10px;
-    font-size: 12px;
-    color: #63656e;
-    background: #eaebf0;
-    border-radius: 2px;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-muted);
+    border-radius: var(--ag-radius-sm);
 
     .loading-icon {
       margin-right: 9px;
-      font-size: 20px;
+      font-size: var(--ag-font-size-xl);
 
       /* color: blue; */
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 
@@ -748,7 +748,7 @@ defineExpose({ showSideslider });
       width: 1px;
       height: 14px;
       margin-right: 21px;
-      background-color: #c4c6cc;
+      background-color: var(--ag-border-color-strong);
     }
   }
 }
@@ -767,7 +767,7 @@ defineExpose({ showSideslider });
     padding: 16px;
     margin-right: 16px;
     overflow-y: auto;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .paas-deploy-timeline-wrapper {
       :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
@@ -778,11 +778,11 @@ defineExpose({ showSideslider });
 
         .bk-timeline-title {
           padding-bottom: 0;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
 
         .bk-timeline-content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
       }
 
@@ -812,11 +812,11 @@ defineExpose({ showSideslider });
 
         .bk-timeline-title {
           padding-bottom: 0;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
 
         .bk-timeline-content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
       }
 

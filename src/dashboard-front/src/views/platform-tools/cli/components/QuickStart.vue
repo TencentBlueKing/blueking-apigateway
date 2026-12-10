@@ -235,7 +235,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
 
     .step-section {
       position: relative;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
 
       &::before {
         position: absolute;
@@ -243,7 +243,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
         bottom: 8px;
         left: 12px;
         content: '';
-        border-left: 1px solid #dcdee5;
+        border-left: 1px solid var(--ag-border-color);
       }
 
       .step-header {
@@ -260,22 +260,22 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
           width: 24px;
           height: 24px;
           font-family: Arial, sans-serif;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           line-height: 22px;
-          color: #1768ef;
-          background: #e1ecff;
-          border-radius: 50%;
+          color: var(--ag-color-primary-hover);
+          background: var(--ag-color-primary-light);
+          border-radius: var(--ag-radius-full);
         }
 
         .step-title {
           font-weight: 700;
           line-height: 20px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
 
         .step-subtitle {
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
 
@@ -286,7 +286,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
       .step-desc {
         margin-bottom: 16px;
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
 
       .install-columns {
@@ -309,8 +309,8 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
               padding: 0 6px;
               font-size: 10px;
               line-height: 16px;
-              color: #1768ef;
-              background: #e1ecff;
+              color: var(--ag-color-primary-hover);
+              background: var(--ag-color-primary-light);
               border: 0;
             }
           }
@@ -325,7 +325,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
         :deep(.bk-tab-header-item) {
           padding: 0;
           margin-right: 32px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
 
           &:last-child {
             margin-right: 0;

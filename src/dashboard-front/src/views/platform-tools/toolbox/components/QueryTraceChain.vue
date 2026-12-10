@@ -216,7 +216,7 @@ onMounted(() => {
 
       .ag-trace-chain-info {
         padding: 16px;
-        border: 1px solid #dcdee5;
+        border: 1px solid var(--ag-border-color);
         box-shadow: none;
       }
 

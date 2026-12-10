@@ -786,7 +786,7 @@ onBeforeMount(() => {
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .page-wrap {
   display: flex;
@@ -806,9 +806,9 @@ onBeforeMount(() => {
   justify-content: space-between;
   height: 52px;
   padding-inline: 24px;
-  background: #fff;
-  border-bottom: 1px solid #dcdee5;
-  box-shadow: 0 3px 4px 0 #0000000a;
+  background: var(--ag-bg-surface);
+  border-bottom: 1px solid var(--ag-border-color);
+  box-shadow: var(--ag-shadow-header);
 
   .header-main {
     box-sizing: border-box;
@@ -816,12 +816,12 @@ onBeforeMount(() => {
     flex-grow: 1;
     flex-basis: 52px;
     margin-right: auto;
-    font-size: 16px;
-    color: #313238;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-primary);
 
     .icon-ag-return-small {
       font-size: 32px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
@@ -844,9 +844,9 @@ onBeforeMount(() => {
       }
 
       .sub-title {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
     }
 
@@ -860,9 +860,9 @@ onBeforeMount(() => {
         align-items: center;
         height: 30px;
         padding-inline: 6px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 28px;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
 
@@ -907,9 +907,9 @@ onBeforeMount(() => {
     min-width: 280px;
     height: 100%;
     min-height: 0;
-    background-color: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
 
     .left-aside-header {
       flex-shrink: 0;
@@ -919,10 +919,10 @@ onBeforeMount(() => {
         display: flex;
         align-items: center;
         margin-bottom: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 22px;
-        color: #313238;
+        color: var(--ag-text-primary);
         letter-spacing: 0;
 
         .sub-title {
@@ -933,12 +933,12 @@ onBeforeMount(() => {
           height: 16px;
           padding: 0 5px;
           margin-left: 8px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: 400;
           line-height: 16px;
-          color: #979ba5;
-          background: #f0f1f5;
-          border-radius: 8px;
+          color: var(--ag-text-muted);
+          background: var(--ag-bg-hover);
+          border-radius: var(--ag-radius-lg);
         }
       }
 
@@ -981,16 +981,7 @@ onBeforeMount(() => {
           display: none;
         }
 
-        &::-webkit-scrollbar {
-          width: 4px;
-          background-color: color.scale(#c4c6cc, $lightness: 80%);
-        }
-
-        &::-webkit-scrollbar-thumb {
-          height: 5px;
-          background-color: #c4c6cc;
-          border-radius: 2px;
-        }
+        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -1007,16 +998,16 @@ onBeforeMount(() => {
 
           .api-group-collapse-title {
             margin-left: 4px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             font-weight: 700;
             line-height: 20px;
-            color: #63656e;
+            color: var(--ag-text-regular);
           }
 
           .menu-header-icon {
-            font-size: 14px;
-            color: #979ba5;
-            transition: all .2s;
+            font-size: var(--ag-font-size-base);
+            color: var(--ag-text-muted);
+            transition: all var(--ag-transition-base);
 
             &.fold {
               transform: rotate(-90deg);
@@ -1036,15 +1027,15 @@ onBeforeMount(() => {
         min-height: 48px;
         padding: 8px 16px 8px 32px;
         cursor: pointer;
-        background: #fff;
+        background: var(--ag-bg-surface);
 
         .res-item-desc {
           display: -webkit-box;
           overflow: hidden;
           -webkit-line-clamp: 1;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
           -webkit-box-orient: vertical;
         }
 
@@ -1052,18 +1043,18 @@ onBeforeMount(() => {
           display: block;
           overflow: hidden;
           text-overflow: ellipsis;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
           white-space: nowrap;
         }
 
         &:hover,
         &.active {
-          background: #e1ecff;
+          background: var(--ag-color-primary-light);
 
           .res-item-name {
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
       }
@@ -1104,16 +1095,7 @@ onBeforeMount(() => {
 }
 
 .custom-scroll-bar {
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   &::-webkit-scrollbar-track {
     background: transparent;

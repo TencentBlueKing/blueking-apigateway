@@ -104,7 +104,7 @@ const handleDropdownClick = (data: IDropList) => {
 
 <style scoped lang="scss">
 .disabled {
-  color: #dcdee5;
+  color: var(--ag-border-color);
   cursor: not-allowed;
 }
 
@@ -117,7 +117,7 @@ const handleDropdownClick = (data: IDropList) => {
 }
 
 .apigateway-select-icon {
-  font-size: 20px !important;
+  font-size: var(--ag-font-size-xl) !important;
   transition: transform .5s !important;
 
   &.is-open {

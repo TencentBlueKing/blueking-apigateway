@@ -360,7 +360,7 @@ onBeforeUnmount(() => {
   .collapse-panel {
     box-sizing: border-box;
     margin: 24px;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     &-header {
       display: flex;
@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
       padding: 0 0 24px;
 
       .bk-form-label {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }

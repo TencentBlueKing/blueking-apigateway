@@ -37,6 +37,7 @@ import {
   Tag,
 } from 'bkui-vue';
 import 'bkui-vue/dist/style.css';
+import '@/styles/tokens.scss';
 import { BkXssFilterDirective } from '@blueking/xss-filter';
 import { render } from 'vitest-browser-vue';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';

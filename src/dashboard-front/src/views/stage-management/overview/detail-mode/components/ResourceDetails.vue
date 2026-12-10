@@ -490,8 +490,8 @@ defineExpose({ showSideslider });
     margin-bottom: 17px;
     font-size: 13px;
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
 
     &.plugin-display {
       padding-bottom: 0;
@@ -509,14 +509,14 @@ defineExpose({ showSideslider });
     .ag-key {
       display: block;
       padding-right: 0;
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .ag-value {
-      font-size: 14px;
-      color: #313238;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-primary);
 
       &.tags {
         display: flex;

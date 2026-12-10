@@ -424,14 +424,14 @@ onBeforeRouteLeave((to, from, next) => {
     display: flex;
     align-items: center;
     height: 52px;
-    background: #fff;
+    background: var(--ag-bg-surface);
   }
 
   .steps-indicator-wrap {
     position: sticky;
     top: 0;
     justify-content: center;
-    border-bottom: 1px solid #dcdee5;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .steps-indicator {
       width: 360px;
@@ -444,7 +444,7 @@ onBeforeRouteLeave((to, from, next) => {
     bottom: 0;
     left: 0;
     padding-left: 48px;
-    border-top: 1px solid #dcdee5;
+    border-top: 1px solid var(--ag-border-color);
 
     .page-actions {
       display: flex;
@@ -466,8 +466,8 @@ onBeforeRouteLeave((to, from, next) => {
   .dialog-content {
     .dialog-title {
       margin-bottom: 16px;
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
       text-align: center;
     }
 
@@ -475,9 +475,9 @@ onBeforeRouteLeave((to, from, next) => {
       .import-tips {
         padding: 12px 16px;
         margin-bottom: 25px;
-        color: #63656e;
-        background: #f5f6fa;
-        border-radius: 2px;
+        color: var(--ag-text-regular);
+        background: var(--ag-bg-page);
+        border-radius: var(--ag-radius-sm);
 
         span {
           font-weight: 700;

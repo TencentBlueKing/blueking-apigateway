@@ -581,14 +581,14 @@ defineExpose({ syncParams });
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .chart-wrapper {
   position: relative;
 
   .chart-title {
     padding: 12px 24px 0;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
   }
 
@@ -619,7 +619,7 @@ defineExpose({ syncParams });
       flex: none;
       align-items: center;
       margin-right: 12px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 22px;
       color: #777;
       white-space: nowrap;
@@ -641,7 +641,7 @@ defineExpose({ syncParams });
       height: 4px;
       margin-right: 3px;
       background: #999;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
   }
 
@@ -655,16 +655,7 @@ defineExpose({ syncParams });
   }
 
   .custom-scroll-bar {
-    &::-webkit-scrollbar {
-      width: 4px;
-      background-color: color.scale(#c4c6cc, $lightness: 80%);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      height: 5px;
-      background-color: #c4c6cc;
-      border-radius: 2px;
-    }
+    @include custom-scrollbar;
 
     &::-webkit-scrollbar-track {
       background: transparent;
@@ -679,7 +670,7 @@ defineExpose({ syncParams });
     width: 16px !important;
     height: 4px !important;
     vertical-align: middle;
-    border-radius: 2px !important;
+    border-radius: var(--ag-radius-sm) !important;
   }
 }
 

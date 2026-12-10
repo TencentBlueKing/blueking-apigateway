@@ -397,9 +397,9 @@ const clearFilterInput = (action: ActionType) => {
     height: 40px;
     padding: 0 24px 0 12px;
     margin-bottom: 16px;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
 
   .res-content-wrap {
@@ -422,8 +422,8 @@ const clearFilterInput = (action: ActionType) => {
 
       .bk-collapse-item {
         margin-bottom: 16px;
-        background: #fff;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background: var(--ag-bg-surface);
+        box-shadow: var(--ag-shadow-card);
       }
 
       // 折叠让 .panel-header 粘滞固定到顶部
@@ -431,7 +431,7 @@ const clearFilterInput = (action: ActionType) => {
         position: sticky;
         top: 0;
         z-index: 3;
-        background-color: #fff;
+        background-color: var(--ag-bg-surface);
       }
 
       // 吸顶标题会遮住表格原有上边框，在标题下沿补画同一条线。
@@ -443,7 +443,7 @@ const clearFilterInput = (action: ActionType) => {
         height: 1px;
         pointer-events: none;
         content: '';
-        background-color: #dcdee5;
+        background-color: var(--ag-border-color);
       }
     }
 
@@ -464,19 +464,19 @@ const clearFilterInput = (action: ActionType) => {
 
       .title {
         margin-left: 8px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .panel-header-show {
         transform: rotate(0deg);
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
 
       .panel-header-hide {
         transform: rotate(-90deg);
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
     }
   }
@@ -499,6 +499,6 @@ const clearFilterInput = (action: ActionType) => {
 }
 
 :deep(.multi-edit-popconfirm-wrap .auth-config) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 </style>

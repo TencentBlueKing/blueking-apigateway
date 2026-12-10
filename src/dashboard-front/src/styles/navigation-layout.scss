@@ -18,12 +18,12 @@
 
 // 左侧导航 + 内容区各布局的公共样式，在 .navigation-main 内引入
 @mixin navigation-main-base($hide-navigation-title: true) {
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--ag-header-height));
 
   :deep(.navigation-nav) {
     .nav-slider {
-      background: #fff !important;
-      border-right: 1px solid #dcdee5 !important;
+      background: var(--ag-bg-surface) !important;
+      border-right: 1px solid var(--ag-border-color) !important;
 
       @if $hide-navigation-title {
         .bk-navigation-title {
@@ -32,16 +32,16 @@
       }
 
       .nav-slider-list {
-        border-top: 1px solid #f0f1f5;
+        border-top: 1px solid var(--ag-border-color-subtle);
       }
     }
 
     .footer-icon {
       &.is-left {
-        color: #63656e;
+        color: var(--ag-text-regular);
 
         &:hover {
-          color: #63656e;
+          color: var(--ag-text-regular);
           cursor: pointer;
           background: linear-gradient(270deg, #dee0ea, #eaecf2);
         }
@@ -49,23 +49,23 @@
     }
 
     .bk-menu {
-      background: #fff !important;
+      background: var(--ag-bg-surface) !important;
 
       .bk-menu-item {
         margin: 0;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
 
         .item-icon {
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
 
         &:hover {
-          background: #f0f1f5;
+          background: var(--ag-bg-hover);
         }
 
         &.is-active {
-          color: #3a84ff;
-          background: #e1ecff;
+          color: var(--ag-color-primary);
+          background: var(--ag-color-primary-light);
 
           .item-icon {
             color: inherit;
@@ -75,7 +75,7 @@
     }
 
     .bk-menu-submenu.is-opened {
-      background: #fff !important;
+      background: var(--ag-bg-surface) !important;
     }
   }
 
@@ -99,6 +99,6 @@
   .content-view {
     height: 100%;
     overflow: hidden;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
   }
 }

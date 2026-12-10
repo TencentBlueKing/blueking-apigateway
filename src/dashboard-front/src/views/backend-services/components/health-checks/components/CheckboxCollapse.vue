@@ -101,9 +101,9 @@ const handleTitleClicked = () => {
     align-items: center;
     height: 40px;
     padding-left: 8px;
-    background: #fafbfd;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    background: var(--ag-bg-subtle);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
 
     .prefix {
       display: flex;
@@ -121,17 +121,17 @@ const handleTitleClicked = () => {
       .name {
         flex-shrink: 0;
         margin-right: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
 
       .desc {
         width: calc(100% - 68px);
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
     }
 
@@ -146,10 +146,10 @@ const handleTitleClicked = () => {
 
   .content {
     padding: 16px 32px;
-    background-color: #fff;
-    border: 1px solid #dcdee5;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
     border-top: none;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
   }
 }
 

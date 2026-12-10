@@ -73,7 +73,7 @@ const handleCopy = () => copy(code);
 .ag-code-block {
   position: relative;
   overflow: hidden;
-  border-radius: 2px;
+  border-radius: var(--ag-radius-sm);
 
   &-copy {
     position: absolute;
@@ -82,13 +82,13 @@ const handleCopy = () => copy(code);
     z-index: 1;
     display: flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     color: #8c8f99;
     cursor: pointer;
-    transition: color 0.2s;
+    transition: color var(--ag-transition-base);
 
     &:hover {
-      color: #c4c6cc;
+      color: var(--ag-text-disabled);
     }
   }
 
@@ -103,7 +103,7 @@ const handleCopy = () => copy(code);
       background: transparent;
 
       code {
-        font-family: menlo, monaco, consolas, monospace;
+        font-family: var(--ag-font-family-mono);
         font-size: 13px;
         line-height: 20px;
         word-break: normal;
@@ -128,7 +128,7 @@ const handleCopy = () => copy(code);
     background: #242424;
 
     .ag-code-block-body pre code {
-      color: #c4c6cc;
+      color: var(--ag-text-disabled);
     }
 
     :deep(code) {
@@ -197,15 +197,15 @@ const handleCopy = () => copy(code);
 
   // 浅色代码块，复用 main.ts 引入的 github 主题配色
   &.is-light {
-    background: #f5f7fa;
+    background: var(--ag-bg-page);
 
     .ag-code-block-body {
       padding: 16px;
 
       pre {
         code {
-          font-size: 12px;
-          color: #313238;
+          font-size: var(--ag-font-size-xs);
+          color: var(--ag-text-primary);
           word-break: break-all;
           white-space: pre-wrap;
         }

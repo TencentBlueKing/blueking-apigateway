@@ -119,7 +119,7 @@ const handleBeforeClose = async () => {
 
 <style lang="scss" scoped>
 :deep(.bk-modal-content) {
-  height: calc(100vh - 52px) !important;
+  height: calc(100vh - var(--ag-header-height)) !important;
   scrollbar-gutter: auto !important;
 }
 

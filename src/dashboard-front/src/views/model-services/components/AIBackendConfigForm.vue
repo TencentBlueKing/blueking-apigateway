@@ -653,15 +653,15 @@ defineExpose({ validate });
 <style lang="scss" scoped>
 .help-text {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .form-error-text {
   margin-top: 4px;
-  font-size: 12px;
-  color: #ea3636;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-danger);
 }
 
 .endpoint-scheme {
@@ -670,16 +670,16 @@ defineExpose({ validate });
 
   :deep(.bk-input) {
     border: none;
-    border-right: 1px solid #c4c6cc;
+    border-right: 1px solid var(--ag-border-color-strong);
     box-shadow: none;
   }
 }
 
 .slash {
   padding: 0 10px;
-  color: #63656e;
-  background: #fafbfd;
-  border-right: 1px solid #c4c6cc;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-subtle);
+  border-right: 1px solid var(--ag-border-color-strong);
 }
 
 .auth-header-row {
@@ -690,8 +690,8 @@ defineExpose({ validate });
 
 .option-table {
   padding: 12px;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 }
 
 .option-row {
@@ -705,7 +705,7 @@ defineExpose({ validate });
 .options-editor {
   :deep(textarea) {
     min-height: 88px;
-    font-family: Consolas, Monaco, monospace;
+    font-family: var(--ag-font-family-mono);
   }
 }
 
@@ -724,7 +724,7 @@ defineExpose({ validate });
   display: flex;
   gap: 4px;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 
 /* bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中 */

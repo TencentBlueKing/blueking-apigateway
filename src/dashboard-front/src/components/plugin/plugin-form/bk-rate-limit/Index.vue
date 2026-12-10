@@ -341,7 +341,7 @@ defineExpose({
 .rate-limit-card {
   padding: 10px 20px 20px 16px;
   margin-bottom: 24px;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .rate-limit-title {
@@ -349,9 +349,9 @@ defineExpose({
   align-items: center;
   height: 50px;
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 600;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .rate-limit-row {
@@ -364,7 +364,7 @@ defineExpose({
 
   &.special-rate-limit-row {
     grid-template-columns: 250px 200px 250px;
-    background: #fff;
+    background: var(--ag-bg-surface);
   }
 
   :deep(.bk-form-item) {
@@ -383,11 +383,11 @@ defineExpose({
 }
 
 .row-action {
-  color: #979ba5;
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 </style>

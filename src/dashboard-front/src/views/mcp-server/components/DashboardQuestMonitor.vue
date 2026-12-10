@@ -300,13 +300,13 @@ defineExpose({ syncParamsToCharts });
       flex: 1;
       align-items: center;
       justify-content: center;
-      background-color: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
 
       .metrics-card-content {
         width: 100%;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: center;
 
         .title {
@@ -349,9 +349,9 @@ defineExpose({ syncParamsToCharts });
       box-sizing: border-box;
       flex: 1;
       min-width: 300px;
-      background-color: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 }

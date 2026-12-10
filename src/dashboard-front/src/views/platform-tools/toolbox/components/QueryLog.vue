@@ -284,10 +284,10 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       margin-bottom: 12px;
 
       .body-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
         line-height: 22px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
     }
 
@@ -296,15 +296,15 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       height: calc(100vh - 276px);
       padding: 24px;
       overflow-y: auto;
-      border: 1px solid #dcdee5;
+      border: 1px solid var(--ag-border-color);
     }
   }
 }
 
 .details {
   position: relative;
-  font-size: 12px;
-  background-color: #fff;
+  font-size: var(--ag-font-size-xs);
+  background-color: var(--ag-bg-surface);
 
   .item {
     display: flex;
@@ -316,18 +316,18 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       flex: none;
       width: 212px;
       margin-right: 12px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       text-align: right;
 
       .fields {
-        color: #979ba5;
+        color: var(--ag-text-muted);
 
         .fields-main {
           cursor: pointer;
 
           &:hover {
-            background-color: #f0f1f5;
+            background-color: var(--ag-bg-hover);
           }
         }
       }
@@ -338,27 +338,27 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       flex: none;
       align-items: center;
       width: calc(100% - 400px);
-      font-family: 'Courier New', Courier, monospace;
+      font-family: var(--ag-font-family-mono);
       line-height: 20px;
-      color: #313238;
+      color: var(--ag-text-primary);
       overflow-wrap: break-word;
       white-space: pre-wrap;
 
       .response-status {
         display: flex;
         align-items: center;
-        font-size: 12px;
-        color: #ff9c01;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-warning);
       }
 
       .action-btns {
         padding-top: 3px;
         margin-left: 10px;
-        font-size: 16px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-md);
+        color: var(--ag-text-muted);
 
         &:hover {
-          color: #1768ef;
+          color: var(--ag-color-primary-hover);
         }
 
         span {

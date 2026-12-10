@@ -1,5 +1,3 @@
-$trace-row-border-color: #dcdee5;
-
 .virtualized-trace-view-row {
   box-sizing: content-box !important;
   width: 100%;
@@ -12,7 +10,7 @@ $trace-row-border-color: #dcdee5;
     width: 1px;
     height: calc(100% + 1px);
     content: '';
-    background-color: $trace-row-border-color;
+    background-color: var(--ag-border-color);
   }
 
   .ticks-tick {
@@ -22,11 +20,11 @@ $trace-row-border-color: #dcdee5;
     z-index: 1;
     width: 1px;
     pointer-events: none;
-    background-color: $trace-row-border-color;
+    background-color: var(--ag-border-color);
   }
 
   // 最后一行底部横线
   &:last-child {
-    border-bottom: 1px solid $trace-row-border-color;
+    border-bottom: 1px solid var(--ag-border-color);
   }
 }

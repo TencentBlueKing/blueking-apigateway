@@ -27,7 +27,7 @@
         >
           <Spinner
             v-if="status === 'doing'"
-            class="text-16px color-#3a84f6"
+            class="text-16px color-#3a84ff"
           />
           <div
             v-else
@@ -402,17 +402,17 @@ const handleChartClick = () => {
 <style lang="scss" scoped>
 .stage-card-item {
   padding: 16px 24px 8px 44px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   .card-header {
     position: relative;
     margin-bottom: 4px;
 
     .name {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
       line-height: 22px;
-      color: #313238;
+      color: var(--ag-text-primary);
       letter-spacing: 0;
     }
 
@@ -429,28 +429,28 @@ const handleChartClick = () => {
         width: 8px;
         height: 8px;
         cursor: pointer;
-        background: #e5f6ea;
+        background: var(--ag-color-success-light);
         border: 1px solid #3fc06d;
-        border-radius: 50%;
+        border-radius: var(--ag-radius-full);
 
         &.success {
-          background: #e5f6ea;
+          background: var(--ag-color-success-light);
           border: 1px solid #3fc06d;
         }
 
         &.unreleased {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.delist {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.failure {
-          background: #ffe6e6;
-          border: 1px solid #ea3636;
+          background: var(--ag-color-danger-light);
+          border: 1px solid var(--ag-color-danger);
         }
       }
     }
@@ -463,9 +463,9 @@ const handleChartClick = () => {
       .row {
         display: flex;
         align-items: center;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 28px;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         .label {
           flex-shrink: 0;
@@ -474,10 +474,10 @@ const handleChartClick = () => {
         .value {
           .suffix {
             margin-left: 4px;
-            color: #979ba5;
+            color: var(--ag-text-muted);
 
             &.failure {
-              color: #ea3636;
+              color: var(--ag-color-danger);
             }
           }
         }
@@ -488,7 +488,7 @@ const handleChartClick = () => {
           .value {
             overflow: hidden;
             text-overflow: ellipsis;
-            color: #313238;
+            color: var(--ag-text-primary);
             white-space: nowrap;
           }
         }
@@ -519,7 +519,7 @@ const handleChartClick = () => {
   .divider {
     height: 1px;
     margin-block: 16px;
-    background-color: #eaebf0;
+    background-color: var(--ag-bg-muted);
   }
 
   .card-chart {
@@ -538,14 +538,14 @@ const handleChartClick = () => {
 
       .label {
         line-height: 16px;
-        color: #63656e;
+        color: var(--ag-text-regular);
       }
 
       .value {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 18px;
-        color: #313238;
+        color: var(--ag-text-primary);
         text-align: center;
       }
 
@@ -553,9 +553,9 @@ const handleChartClick = () => {
         align-items: flex-start;
 
         .value {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: normal;
-          color: #979ba5;
+          color: var(--ag-text-muted);
           white-space: nowrap;
         }
       }

@@ -515,7 +515,7 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-@use 'sass:color';
+@use '@/styles/mixins' as *;
 
 .chart-wrapper {
   position: relative;
@@ -525,10 +525,10 @@ defineExpose({
 
   .chart-title {
     padding-top: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: bold;
     line-height: 22px;
-    color: #4d4f56;
+    color: var(--ag-text-secondary);
   }
 
   .chart-legend {
@@ -543,7 +543,7 @@ defineExpose({
       align-items: center;
       margin-right: 12px;
       margin-bottom: 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 22px;
       white-space: nowrap;
       cursor: pointer;
@@ -565,7 +565,7 @@ defineExpose({
       margin-top: 2px;
       margin-right: 4px;
       background-color: #999;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
   }
 
@@ -579,16 +579,7 @@ defineExpose({
   }
 
   .custom-scroll-bar {
-    &::-webkit-scrollbar {
-      width: 4px;
-      background-color: color.scale(#c4c6cc, $lightness: 80%);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      height: 5px;
-      background-color: #c4c6cc;
-      border-radius: 2px;
-    }
+    @include custom-scrollbar;
 
     &::-webkit-scrollbar-track {
       background-color: transparent;

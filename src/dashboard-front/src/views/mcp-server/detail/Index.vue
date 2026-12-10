@@ -608,7 +608,7 @@ const updateCount = (count?: number, panelName?: string) => {
   padding: 20px;
 
   .tab-wrapper {
-    border-radius: 0 0 2px 2px;
+    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
 
     :deep(.bk-tab-header) {
       .bk-tab-header-item:last-child {
@@ -620,7 +620,7 @@ const updateCount = (count?: number, panelName?: string) => {
 
     :deep(.bk-tab-content) {
       padding: 0;
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     .bk-resize-layout-right {
@@ -629,8 +629,8 @@ const updateCount = (count?: number, panelName?: string) => {
       }
 
       :deep(.bk-resize-layout-main) {
-        background-color: #fff;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background-color: var(--ag-bg-surface);
+        box-shadow: var(--ag-shadow-card);
       }
     }
 
@@ -638,10 +638,10 @@ const updateCount = (count?: number, panelName?: string) => {
       .bk-resize-layout-right {
         :deep(>.bk-resize-layout-aside) {
           display: block;
-          box-shadow: 0 2px 4px 0 #1919290d;
+          box-shadow: var(--ag-shadow-card);
 
           .bk-resize-trigger {
-            background-color: #fff;
+            background-color: var(--ag-bg-surface);
           }
         }
       }
@@ -653,19 +653,19 @@ const updateCount = (count?: number, panelName?: string) => {
   box-sizing: border-box;
   padding: 16px 16px 7px;
   margin-bottom: 16px;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .header {
     height: auto;
     padding-bottom: 11px;
-    border-bottom: 1px solid #eaebf0;
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     .title {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 
@@ -687,13 +687,13 @@ const updateCount = (count?: number, panelName?: string) => {
 
     .info-item {
       display: contents;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 22px;
 
       .label {
         padding: 9px 0;
         margin-right: 8px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
@@ -701,10 +701,10 @@ const updateCount = (count?: number, panelName?: string) => {
         min-width: 0;
         padding: 9px 0;
         line-height: 22px;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         .icon {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
           cursor: pointer;
         }
       }
@@ -727,7 +727,7 @@ const updateCount = (count?: number, panelName?: string) => {
     height: 18px;
     font-size: 0;
     line-height: 1;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .apigateway-icon {
       position: absolute;
@@ -740,10 +740,10 @@ const updateCount = (count?: number, panelName?: string) => {
 
 .stage-more-actions {
   :deep(.disabled) {
-    color: #c4c6cc !important;
+    color: var(--ag-text-disabled) !important;
     cursor: not-allowed;
-    background-color: #fff !important;
-    border-color: #dcdee5 !important;
+    background-color: var(--ag-bg-surface) !important;
+    border-color: var(--ag-border-color) !important;
   }
 }
 
@@ -751,7 +751,7 @@ const updateCount = (count?: number, panelName?: string) => {
   padding: 5px 7px;
 
   i {
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     transform: rotate(90deg);
   }
 }
@@ -759,17 +759,17 @@ const updateCount = (count?: number, panelName?: string) => {
 .count {
   padding: 2px 8px;
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 12px;
-  border-radius: 8px;
+  border-radius: var(--ag-radius-lg);
 
   &.is-active {
-    color: #3a84ff;
-    background-color: #e1ecff;
+    color: var(--ag-color-primary);
+    background-color: var(--ag-color-primary-light);
   }
 
   &.is-inactive {
-    color: #4d4f56;
+    color: var(--ag-text-secondary);
   }
 }
 </style>

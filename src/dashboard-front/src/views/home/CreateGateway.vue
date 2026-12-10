@@ -1148,7 +1148,7 @@ onBeforeUnmount(() => {
   .create-form {
     flex: 1;
     padding: 24px;
-    background: #fff;
+    background: var(--ag-bg-surface);
     box-shadow: 0 2px 4px 0 #0000001a;
 
     .form-item-with-tips {
@@ -1164,8 +1164,8 @@ onBeforeUnmount(() => {
     }
 
     .common-form-tips {
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
     }
 
     .repository-item {
@@ -1178,8 +1178,8 @@ onBeforeUnmount(() => {
       min-height: 88px;
       padding: 8px 4px;
       cursor: pointer;
-      border: 1px solid #c4c6cc;
-      border-radius: 2px;
+      border: 1px solid var(--ag-border-color-strong);
+      border-radius: var(--ag-radius-sm);
 
       img {
         width: 40px;
@@ -1187,14 +1187,14 @@ onBeforeUnmount(() => {
       }
 
       .text {
-        font-size: 14px;
-        color: #63656e;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-regular);
         text-align: center;
       }
 
       &.active {
         position: relative;
-        border: 1px solid #3a84ff;
+        border: 1px solid var(--ag-color-primary);
 
         .checked-icon {
           position: absolute;
@@ -1205,12 +1205,12 @@ onBeforeUnmount(() => {
           justify-content: center;
           width: 18px;
           height: 18px;
-          background-color: #fff;
+          background-color: var(--ag-bg-surface);
 
           .apigateway-icon {
             width: 14px;
             height: 14px;
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
       }
@@ -1222,10 +1222,10 @@ onBeforeUnmount(() => {
         display: flex;
         flex-direction: column;
         padding: 16px;
-        background: #fff;
-        border: 1px solid #dcdee5;
-        border-radius: 4px;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background: var(--ag-bg-surface);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-md);
+        box-shadow: var(--ag-shadow-card);
 
         .check-icon-wrapper {
           position: absolute;
@@ -1236,7 +1236,7 @@ onBeforeUnmount(() => {
           justify-content: flex-end;
           width: 28px;
           height: 28px;
-          color: #fff;
+          color: var(--ag-text-inverse);
 
           &::before {
             position: absolute;
@@ -1245,7 +1245,7 @@ onBeforeUnmount(() => {
             width: 100%;
             height: 100%;
             content: '';
-            background: #3a84ff;
+            background: var(--ag-color-primary);
             clip-path: polygon(0 0, 100% 0, 100% 100%);
           }
 
@@ -1256,16 +1256,16 @@ onBeforeUnmount(() => {
         }
 
         &:hover {
-          background: #fff;
-          border: 1px solid #3a84ff;
+          background: var(--ag-bg-surface);
+          border: 1px solid var(--ag-color-primary);
         }
 
         &.active {
-          background: #f0f5ff;
-          border: 1px solid #3a84ff;
+          background: var(--ag-color-primary-lighter);
+          border: 1px solid var(--ag-color-primary);
 
           .scene {
-            background: #fafbfd;
+            background: var(--ag-bg-subtle);
           }
 
           .check-icon-wrapper {
@@ -1294,7 +1294,7 @@ onBeforeUnmount(() => {
           justify-content: center;
           width: 32px;
           height: 32px;
-          border-radius: 4px;
+          border-radius: var(--ag-radius-md);
 
           img {
             display: block;
@@ -1303,7 +1303,7 @@ onBeforeUnmount(() => {
           }
 
           &.icon-api {
-            background: #3a84ff;
+            background: var(--ag-color-primary);
           }
 
           &.icon-ai {
@@ -1316,17 +1316,17 @@ onBeforeUnmount(() => {
         }
 
         .title {
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: bold;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 
       .desc {
         margin-bottom: 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
 
       .scene {
@@ -1335,20 +1335,20 @@ onBeforeUnmount(() => {
         min-height: 118px;
         padding: 6px 8px;
         margin-top: auto;
-        background: #f5f7fa;
-        border-radius: 4px;
+        background: var(--ag-bg-page);
+        border-radius: var(--ag-radius-md);
 
         .title {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: bold;
           line-height: 24px;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
 
         .content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
     }
@@ -1359,14 +1359,14 @@ onBeforeUnmount(() => {
     width: 360px;
     padding: 24px;
     margin-left: 24px;
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .title {
       padding-bottom: 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: bold;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
   }
 }
@@ -1378,9 +1378,9 @@ onBeforeUnmount(() => {
 }
 
 :deep(.progress-subtitle) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 :deep(.progress-p) {
@@ -1392,16 +1392,16 @@ onBeforeUnmount(() => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4d4f56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3a84ff;
-  background: #f5f7fa;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
 
 .member-selector-form {
@@ -1410,7 +1410,7 @@ onBeforeUnmount(() => {
       position: absolute;
       top: 0;
       width: 14px;
-      color: #ea3636;
+      color: var(--ag-color-danger);
       text-align: center;
       content: '*';
     }
@@ -1419,7 +1419,7 @@ onBeforeUnmount(() => {
   &.is-error {
     :deep(.bk-tag-input-trigger),
     :deep(.tags-container) {
-      border-color: #ea3636;
+      border-color: var(--ag-color-danger);
     }
   }
 }

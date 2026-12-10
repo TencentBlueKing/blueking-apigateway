@@ -691,7 +691,7 @@ onBeforeUnmount(() => {
 // 把编辑器多余高度的背景色涂成和编辑区一样
 
 :deep(.v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper.single-edit) {
-  background-color: #313238;
+  background-color: var(--ag-bg-dark);
 }
 
 .doc-btn-wrapper {
@@ -700,7 +700,7 @@ onBeforeUnmount(() => {
   width: 100%;
   padding-left: 20px;
   margin-top: 8px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 }
 
 .fixed-doc-btn-wrapper {
@@ -710,7 +710,7 @@ onBeforeUnmount(() => {
   left: 0;
   z-index: 1600;
   padding: 10px 0;
-  background: #fff;
+  background: var(--ag-bg-surface);
   box-shadow: 0 -2px 4px 0 #0000000f;
 
   // transition: .3s;

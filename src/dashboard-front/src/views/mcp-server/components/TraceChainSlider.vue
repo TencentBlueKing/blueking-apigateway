@@ -165,7 +165,7 @@ defineExpose({
 <style lang="scss" scoped>
 .trace-chain-slider {
   :deep(.bk-modal-body) {
-    background-color: #f5f7fb;
+    background-color: var(--ag-bg-page);
 
     .bk-modal-content {
       scrollbar-gutter: auto !important;

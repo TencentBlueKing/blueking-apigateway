@@ -411,7 +411,7 @@ const renderDocColLabel = () => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的批量修改确认气泡标题样式 -->
 <style lang="scss">
 .pending-resource-bulk-popconfirm .bk-pop-confirm-title {
-  font-size: 16px;
-  color: #313238;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-primary);
 }
 </style>

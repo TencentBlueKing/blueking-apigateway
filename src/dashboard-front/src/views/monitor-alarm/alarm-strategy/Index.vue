@@ -441,8 +441,8 @@ onBeforeMount(() => {
     line-height: 22px;
     text-align: center;
     white-space: nowrap;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 }
 </style>

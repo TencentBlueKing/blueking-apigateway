@@ -669,10 +669,10 @@ defineExpose({
 
   :deep(.flow-log-detail-table) {
     border-collapse: collapse;
-    border: 1px solid #dcdee5;
+    border: 1px solid var(--ag-border-color);
 
     .t-table__expanded-row {
-      background-color: #f5f7fb;
+      background-color: var(--ag-bg-page);
 
       .t-table__row-full-element {
         padding: 0;
@@ -680,47 +680,47 @@ defineExpose({
         .expand-details {
           box-sizing: border-box;
           margin: 24px;
-          border-radius: 4px;
+          border-radius: var(--ag-radius-md);
 
           &-row {
             min-height: 32px;
             padding-left: 24px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 20px;
 
             .label {
               width: 300px;
-              color: #4d4f56;
+              color: var(--ag-text-secondary);
             }
 
             .value {
               display: flex;
               align-items: center;
               max-width: calc(100% - 332px);
-              color: #313238;
+              color: var(--ag-text-primary);
               word-break: break-all;
               white-space: pre-wrap;
 
               .action-btns {
                 display: inline-flex;
                 margin-left: 8px;
-                font-size: 16px;
-                color: #979ba5;
+                font-size: var(--ag-font-size-md);
+                color: var(--ag-text-muted);
 
                 .action-icon {
                   margin-right: 4px;
-                  color: #3a84ff;
+                  color: var(--ag-color-primary);
                   cursor: pointer;
                 }
               }
             }
 
             &:nth-child(odd) {
-              background-color: #fff;
+              background-color: var(--ag-bg-surface);
             }
 
             &:nth-child(even) {
-              background-color: #fafbfd;
+              background-color: var(--ag-bg-subtle);
             }
           }
         }

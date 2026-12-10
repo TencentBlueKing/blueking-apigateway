@@ -191,11 +191,11 @@ const triggerChange = () => {
 
     .edit-action {
       display: none;
-      color: #979ba5;
+      color: var(--ag-text-muted);
       cursor: pointer;
 
       &:hover {
-        color: #1768ef;
+        color: var(--ag-color-primary-hover);
       }
     }
   }

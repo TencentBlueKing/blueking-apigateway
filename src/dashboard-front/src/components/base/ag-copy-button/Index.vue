@@ -45,7 +45,7 @@ const handleClick = () => {
 
 <style scoped lang="scss">
 .copy-icon {
-  color: #3a84ff;
+  color: var(--ag-color-primary);
   cursor: pointer;
 }
 </style>

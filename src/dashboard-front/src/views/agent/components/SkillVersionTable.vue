@@ -165,23 +165,21 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
 </script>
 
 <style lang="scss" scoped>
-@use '../styles/skill-detail' as *;
-
 .skill-version-table {
   padding: 24px;
 
   .version-title {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: $color-text-primary;
+    color: var(--ag-text-primary);
   }
 
   .version-desc {
     margin: 4px 0 16px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: $color-text-regular;
+    color: var(--ag-text-secondary);
   }
 
   :deep(.version-cell) {
@@ -194,28 +192,28 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     flex-shrink: 0;
     width: 6px;
     height: 6px;
-    background: #c4c6cc;
-    border-radius: 50%;
+    background: var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-full);
 
     &.current {
-      background: #2caf5e;
+      background: var(--ag-color-success-dark);
     }
   }
 
   :deep(.version-text) {
     font-weight: 700;
-    color: $color-text-primary;
+    color: var(--ag-text-primary);
   }
 
   :deep(.copy-btn) {
     display: inline-flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: $color-primary;
+    color: var(--ag-color-primary);
 
     &:hover {
-      color: $color-primary-hover;
+      color: var(--ag-color-primary-hover);
       cursor: pointer;
     }
   }
@@ -227,7 +225,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   }
 
   :deep(.is-current-row) td {
-    background: $color-bg-block;
+    background: var(--ag-bg-page);
   }
 }
 </style>

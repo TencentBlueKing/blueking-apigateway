@@ -558,13 +558,13 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   width: 100%;
   border-spacing: 0;
   border-collapse: collapse;
-  border: 1px solid #dcdee5;
+  border: 1px solid var(--ag-border-color);
   border-bottom: none;
 
   .table-head-row-cell,
   .table-body-row-cell {
     height: 42px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
 
     &.no-left-border {
       border-left: none;
@@ -590,25 +590,25 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   .table-head-row-cell {
     padding-left: 16px;
     font-weight: normal;
-    color: #313238;
-    background-color: #f0f1f5;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-primary);
+    background-color: var(--ag-bg-hover);
+    border-bottom: 1px solid var(--ag-border-color);
 
     &:hover {
-      background-color: #f0f1f5;
+      background-color: var(--ag-bg-hover);
     }
   }
 
   .table-body {
     .readonly-value-wrapper {
       padding-left: 16px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       cursor: auto;
     }
 
     .table-body-row {
-      background-color: #fff;
-      border-bottom: 1px solid #dcdee5;
+      background-color: var(--ag-bg-surface);
+      border-bottom: 1px solid var(--ag-border-color);
 
       .table-body-row-cell {
         height: 42px;
@@ -630,11 +630,11 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
 
         :deep(.bk-input) {
           &:hover {
-            border: 1px solid #a3c5fd;
+            border: 1px solid var(--ag-color-primary-border);
           }
 
           &.is-disabled {
-            background-color: #fff;
+            background-color: var(--ag-bg-surface);
 
             &:hover {
               border: none;
@@ -642,17 +642,17 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
           }
 
           &.is-focused:not(.is-readonly) {
-            border: 1px solid #a3c5fd;
+            border: 1px solid var(--ag-color-primary-border);
             box-shadow: none;
           }
 
           .bk-input--text {
             padding-inline: 16px;
-            font-size: 12px !important;
-            background-color: #fff;
+            font-size: var(--ag-font-size-xs) !important;
+            background-color: var(--ag-bg-surface);
 
             &::placeholder {
-              font-size: 12px !important;
+              font-size: var(--ag-font-size-xs) !important;
             }
           }
         }
@@ -662,12 +662,12 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
 }
 
 .table-action-btn {
-  font-size: 14px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   &.add-btn {
@@ -675,7 +675,7 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   }
 
   &.is-disabled {
-    color: #dcdee5;
+    color: var(--ag-border-color);
     pointer-events: none;
   }
 }

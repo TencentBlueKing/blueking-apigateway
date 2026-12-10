@@ -124,10 +124,10 @@ const handleClickUsageValue = (innerText: string) => {
   vertical-align: middle;
   color: inherit;
   cursor: pointer;
-  transition: color .2s;
+  transition: color var(--ag-transition-base);
 
   &:hover {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 
@@ -135,7 +135,7 @@ const handleClickUsageValue = (innerText: string) => {
   .sample {
     padding-bottom: 12px;
     margin-bottom: 8px;
-    border-bottom: 1px solid #dcdee5;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .sample-item:not(:nth-last-child(1)) {
       margin-bottom: 16px;
@@ -144,30 +144,30 @@ const handleClickUsageValue = (innerText: string) => {
     .mode {
       margin-bottom: 4px;
       font-family: MicrosoftYaHei-Bold, sans-serif;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: bold;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .value {
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
 
       span {
         margin-left: 2px;
-        font-size: 14px;
-        color: #3a84ff;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
   }
 
   .more {
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     .link {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
   }

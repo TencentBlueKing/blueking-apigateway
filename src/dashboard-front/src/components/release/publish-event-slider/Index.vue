@@ -293,8 +293,8 @@ defineExpose({ showSideslider });
 
   .title-publish-info {
     margin-left: 16px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     span {
       color: #2c2e35;
@@ -306,7 +306,7 @@ defineExpose({ showSideslider });
   box-sizing: border-box;
   display: flex;
   align-items: stretch;
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--ag-header-height));
   padding: 24px 8px 24px 24px;
 
   .main-process {
@@ -316,14 +316,14 @@ defineExpose({ showSideslider });
     padding: 16px;
     margin-right: 24px;
     overflow-y: auto;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     :deep(.bk-timeline .bk-timeline-dot) {
       padding-bottom: 16px !important;
     }
 
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-icon .bk-timeline-icon-inner>:first-child) {
-      font-size: 20px !important;
+      font-size: var(--ag-font-size-xl) !important;
     }
 
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {

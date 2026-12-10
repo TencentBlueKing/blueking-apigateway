@@ -476,12 +476,12 @@ defineExpose({
 
 <style lang="scss" scoped>
 .table-action-btn {
-  font-size: 14px;
-  color: #c4c6cc;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-disabled);
   cursor: pointer;
 
   &:hover {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   &.add-btn {
@@ -494,12 +494,12 @@ defineExpose({
   border: none;
 
   &.is-focused:not(.is-readonly) {
-    border: 1px solid #3a84ff;
+    border: 1px solid var(--ag-color-primary);
     box-shadow: none;
   }
 
   &:hover {
-    border: 1px solid #a3c5fd;
+    border: 1px solid var(--ag-color-primary-border);
   }
 }
 
@@ -520,7 +520,7 @@ defineExpose({
     }
 
     &:hover {
-      border: 1px solid #a3c5fd;
+      border: 1px solid var(--ag-color-primary-border);
 
       .angle-up {
         display: inline-flex !important;
@@ -530,7 +530,7 @@ defineExpose({
 
   &.is-focus {
     :deep(.bk-input) {
-      border: 1px solid #3a84ff;
+      border: 1px solid var(--ag-color-primary);
 
       .angle-up {
         display: inline-flex !important;
@@ -567,24 +567,24 @@ defineExpose({
           border-radius: 0;
 
           &:hover {
-            border: 1px solid #a3c5fd;
+            border: 1px solid var(--ag-color-primary-border);
           }
 
           &.is-focused {
-            border: 1px solid #3a84ff;
+            border: 1px solid var(--ag-color-primary);
           }
         }
 
         .bk-select {
           &:hover {
             .bk-input {
-              border: 1px solid #a3c5fd;
+              border: 1px solid var(--ag-color-primary-border);
             }
           }
 
           &.is-focus {
             .bk-input {
-              border: 1px solid #3a84ff;
+              border: 1px solid var(--ag-color-primary);
             }
           }
         }

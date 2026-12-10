@@ -173,11 +173,11 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '../styles/skill-detail' as *;
+@use '@/styles/mixins' as *;
 
 .skill-doc {
   min-height: 100%;
-  background: $color-bg-page;
+  background: var(--ag-bg-page);
 }
 
 .detail-main {
@@ -215,8 +215,8 @@ watch(() => skill?.skillId, () => {
   :deep(> .bk-resize-layout-aside) {
     display: block;
     overflow: hidden;
-    background: $color-bg-white;
-    border-left: 1px solid $color-border-lighter;
+    background: var(--ag-bg-surface);
+    border-left: 1px solid var(--ag-border-color-light);
   }
 
   // 隐藏 aside 自带的拖拽手柄，改画在中间内容区的最右侧内侧
@@ -232,7 +232,7 @@ watch(() => skill?.skillId, () => {
     z-index: 4;
     width: 2px;
     height: 2px;
-    color: #c4c6cc;
+    color: var(--ag-text-disabled);
     content: '';
     background: currentcolor;
     box-shadow: 0 4px 0 0 currentcolor, 0 8px 0 0 currentcolor, 0 -4px 0 0 currentcolor, 0 -8px 0 0 currentcolor;
@@ -243,21 +243,21 @@ watch(() => skill?.skillId, () => {
 .card-tab-header {
   display: flex;
   height: 42px;
-  background: $color-bg-hover;
+  background: var(--ag-bg-hover);
 
   .card-tab-button {
     display: flex;
     align-items: center;
     height: 42px;
     padding: 0 24px;
-    font-size: 14px;
-    color: $color-text-regular;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-secondary);
     cursor: pointer;
-    border-radius: 4px 0 0;
+    border-radius: var(--ag-radius-md) 0 0;
 
     &.active {
-      color: $color-primary;
-      background: $color-bg-white;
+      color: var(--ag-color-primary);
+      background: var(--ag-bg-surface);
     }
   }
 }
@@ -266,17 +266,17 @@ watch(() => skill?.skillId, () => {
   min-width: 0;
   padding: 0 8px;
   margin-left: 4px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: $color-text-regular;
+  color: var(--ag-text-secondary);
   text-align: center;
-  background: $color-bg-white;
-  border: 1px solid $color-border-lighter;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color-light);
   border-radius: 9px;
 
   &.active {
-    color: $color-primary-hover;
-    background: $color-primary-light;
+    color: var(--ag-color-primary-hover);
+    background: var(--ag-color-primary-light);
   }
 }
 
@@ -284,6 +284,6 @@ watch(() => skill?.skillId, () => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  background: $color-bg-white;
+  background: var(--ag-bg-surface);
 }
 </style>

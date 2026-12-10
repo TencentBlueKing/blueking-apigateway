@@ -32,12 +32,12 @@ const { hoverShadow = true } = defineProps<IProps>();
 
 <style scoped lang="scss">
 .card-container {
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &.card-hover-shadow:hover {
-    box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
+    box-shadow: var(--ag-shadow-elevated);
   }
 }
 </style>

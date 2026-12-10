@@ -380,12 +380,12 @@ defineExpose({
 
     .tool-icon {
       margin-left: 12px;
-      font-size: 16px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
       cursor: pointer;
 
       &:hover {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }

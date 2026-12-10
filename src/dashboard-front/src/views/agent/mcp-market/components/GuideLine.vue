@@ -223,7 +223,7 @@ const handleGuideConfirm = () => {
 <style lang="scss" scoped>
 .guide-line-content {
   padding: 0 24px 40px 48px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
 
   .usage-guide-list {
     box-sizing: border-box;
@@ -231,21 +231,21 @@ const handleGuideConfirm = () => {
     .usage-guide-item {
       position: relative;
       padding: 0 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 32px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       text-align: center;
       cursor: pointer;
-      border: 1px solid #dcdee5;
+      border: 1px solid var(--ag-border-color);
       border-right: 0;
-      border-radius: 0 2px 2px 0;
+      border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm) 0;
 
       &:first-child {
         min-width: 116px;
       }
 
       &:last-child {
-        border-right: 1px solid #dcdee5;
+        border-right: 1px solid var(--ag-border-color);
 
         &:hover {
           .edit-action,
@@ -259,18 +259,18 @@ const handleGuideConfirm = () => {
         position: absolute;
         top: -8px;
         right: -8px;
-        background-color: #fff;
-        border-radius: 50%;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-full);
       }
 
       &.is-active {
-        color: #3a84ff;
-        background-color: #e1ecff;
-        border-color: #3a84ff;
-        border-radius: 2px 0 0 2px;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-color-primary-light);
+        border-color: var(--ag-color-primary);
+        border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
 
         &.is-active + .usage-guide-item {
-          border-left: 1px solid #3a84ff;
+          border-left: 1px solid var(--ag-color-primary);
         }
       }
     }

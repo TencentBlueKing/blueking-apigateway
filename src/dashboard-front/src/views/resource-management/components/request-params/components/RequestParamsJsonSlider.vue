@@ -290,7 +290,7 @@ const handleFormat = () => {
   height: calc(100vh - 106px);
   min-height: 0;
   padding: 32px 40px 0;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   &__actions {
     display: flex;
@@ -311,8 +311,8 @@ const handleFormat = () => {
 
   &__overwrite-tip {
     margin-bottom: 8px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 }
 
@@ -334,7 +334,7 @@ const handleFormat = () => {
     justify-content: space-between;
     height: 40px;
     padding: 0 12px 0 20px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     color: #ccc;
     background: #2e2e2e;
     box-shadow: 0 2px 4px rgb(0 0 0 / 20%);

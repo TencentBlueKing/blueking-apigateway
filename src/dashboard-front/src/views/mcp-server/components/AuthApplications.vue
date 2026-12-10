@@ -374,13 +374,13 @@ watch(() => filterData, () => {
 <style lang="scss" scoped>
 .auth {
   padding: 16px 24px 24px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 }
 
 .auth-dialog {
   p {
-    font-size: 14px;
-    color: #4d4f56;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-secondary);
   }
 }
 </style>

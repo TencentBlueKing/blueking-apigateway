@@ -210,30 +210,30 @@ const handleCancel = () => {
 
       .bk-collapse-item {
         margin-bottom: 16px;
-        background-color: #f0f1f5;
+        background-color: var(--ag-bg-hover);
         box-shadow: none;
       }
     }
 
     .panel-header {
       padding: 10px 12px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       cursor: pointer;
 
       .title {
         margin-left: 8px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
       }
 
       .panel-header-show {
         transform: rotate(0deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
 
       .panel-header-hide {
         transform: rotate(-90deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
     }
 

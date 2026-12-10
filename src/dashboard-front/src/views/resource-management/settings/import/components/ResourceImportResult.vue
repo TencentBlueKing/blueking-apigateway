@@ -174,8 +174,8 @@ const isResourceExportDialogShow = ref(false);
   justify-content: center;
   height: 400px;
   margin: 20px 24px;
-  background-color: #fff;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   .content-wrap {
     display: flex;
@@ -193,16 +193,16 @@ const isResourceExportDialogShow = ref(false);
       .title {
         font-size: 24px;
         line-height: 32px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
     .content-footer {
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       .download-btn {
         margin-left: 4px;
-        color: #3a84f6;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }

@@ -103,13 +103,13 @@ defineExpose<IExposes>({
   height: 32px;
   padding-left: 12px;
   cursor: pointer;
-  background-color: #eaebf0;
+  background-color: var(--ag-bg-muted);
 
   .panel-title {
     margin-left: 5px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .active-icon {
@@ -120,6 +120,6 @@ defineExpose<IExposes>({
 
 :deep(.bk-collapse-content) {
   padding: 16px 24px;
-  background-color: #fafbfd;
+  background-color: var(--ag-bg-subtle);
 }
 </style>

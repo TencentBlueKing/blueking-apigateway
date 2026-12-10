@@ -82,9 +82,9 @@ const handleDetailClick = () => {
 
   .card-wrapper {
     padding: 24px;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
 
     &:not(:last-child) {
       margin-bottom: 16px;
@@ -101,8 +101,8 @@ const handleDetailClick = () => {
       justify-content: center;
       width: 80px;
       height: 80px;
-      background: #f0f5ff;
-      border-radius: 8px;
+      background: var(--ag-color-primary-lighter);
+      border-radius: var(--ag-radius-lg);
     }
 
     .header-title-group {
@@ -110,10 +110,10 @@ const handleDetailClick = () => {
 
       .title {
         margin-bottom: 8px;
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 24px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
   }
@@ -125,16 +125,16 @@ const handleDetailClick = () => {
 
     .title {
       margin-bottom: 12px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
       letter-spacing: 0;
     }
 
     .desc {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       letter-spacing: 0;
     }
   }

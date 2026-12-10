@@ -562,8 +562,8 @@ defineExpose({ showReleaseSideslider });
 
     .icon-wrapper {
       .apigateway-icon {
-        font-size: 14px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-muted);
 
         &:hover {
           color: #3c96ff;
@@ -575,9 +575,9 @@ defineExpose({ showReleaseSideslider });
 
   .commit-id-wrapper {
     .id-content {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 22px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
   }
 }
@@ -590,7 +590,7 @@ defineExpose({ showReleaseSideslider });
     top: 0;
     left: 56px;
     width: 14px;
-    color: #ea3636;
+    color: var(--ag-color-danger);
     text-align: center;
     content: '*';
   }

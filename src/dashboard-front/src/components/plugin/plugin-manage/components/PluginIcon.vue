@@ -45,8 +45,8 @@ const initial = computed(() => code.replace(/^bk-/, '').charAt(0).toUpperCase())
   height: 100%;
   font-size: 24px;
   font-weight: 700;
-  color: #3a84f6;
+  color: var(--ag-color-primary);
   background-color: #e2edfd;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 }
 </style>

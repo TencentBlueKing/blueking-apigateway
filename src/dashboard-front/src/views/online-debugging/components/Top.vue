@@ -67,7 +67,7 @@ const showHistory = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #fff;
+  background: var(--ag-bg-surface);
 
   .top-title-wrapper {
     display: flex;
@@ -77,16 +77,16 @@ const showHistory = () => {
 
     .title {
       margin-right: 8px;
-      font-size: 16px;
-      color: #313238;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
 
     .history {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
 
       span {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }

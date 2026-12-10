@@ -191,7 +191,7 @@ onUnmounted(() => {
     pointer-events: none;
     content: '';
     background: linear-gradient(180deg, rgb(220 222 229 / 45%) 0%, rgb(220 222 229 / 0%) 100%);
-    border-top: 1px solid #dcdee5;
+    border-top: 1px solid var(--ag-border-color);
   }
 
   &.is-zero {

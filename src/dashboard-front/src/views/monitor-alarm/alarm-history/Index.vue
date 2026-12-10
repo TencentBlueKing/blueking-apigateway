@@ -431,16 +431,16 @@ const handleClearFilter = () => {
 <style lang="scss" scoped>
 .ag-kv-list {
   padding: 10px 20px;
-  background-color: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background-color: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
     min-height: 40px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 40px;
-    border-bottom: 1px dashed #dcdee5;
+    border-bottom: 1px dashed var(--ag-border-color);
 
     &:last-child {
       border-bottom: none;
@@ -449,17 +449,17 @@ const handleClearFilter = () => {
     .key {
       min-width: 120px;
       padding-right: 24px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .value {
       flex: 1;
-      color: #313238;
+      color: var(--ag-text-primary);
 
       pre {
         margin: 0;
-        font-family: monospace;
+        font-family: var(--ag-font-family-mono);
         word-break: break-all;
         white-space: pre-wrap;
       }
@@ -501,8 +501,8 @@ const handleClearFilter = () => {
     text-align: center;
     white-space: normal;
     white-space: nowrap;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 }
 
@@ -512,8 +512,8 @@ const handleClearFilter = () => {
   height: 10px;
   line-height: 1;
   vertical-align: middle;
-  border: 2px solid #c4c6cc;
-  border-radius: 50%;
+  border: 2px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-full);
 
   &.success {
     border-color: #34d97b;
@@ -521,16 +521,16 @@ const handleClearFilter = () => {
 
   &.failure,
   &.fail {
-    border-color: #ea3536;
+    border-color: var(--ag-color-danger);
   }
 
   &.skipped,
   &.unknown {
-    border-color: #979ba5;
+    border-color: var(--ag-text-muted);
   }
 
   &.received {
-    border-color: #3a84ff;
+    border-color: var(--ag-color-primary);
   }
 }
 </style>

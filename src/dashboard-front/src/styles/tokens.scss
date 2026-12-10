@@ -1,0 +1,85 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+ * Copyright (C) 2026 Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+// 全站设计令牌（对齐蓝鲸 MagicBox 3.0 视觉规范，统一使用 --ag-* 前缀避免与 bkui-vue / tdesign / UnoCSS 冲突）
+:root {
+  // === 品牌与语义状态色 ===
+  --ag-color-primary: #3a84ff;
+  --ag-color-primary-hover: #1768ef;
+  --ag-color-primary-light: #e1ecff;
+  --ag-color-primary-lighter: #f0f5ff;
+  --ag-color-primary-border: #a3c5fd;
+  --ag-color-success: #2dcb56;
+  --ag-color-success-dark: #2caf5e;
+  --ag-color-success-light: #e5f6ea;
+  --ag-color-warning: #ff9c01;
+  --ag-color-warning-light: #fff3e1;
+  --ag-color-danger: #ea3636;
+  --ag-color-danger-hover: #ff5656;
+  --ag-color-danger-light: #ffe6e6;
+
+  // === 中性文字色 ===
+  --ag-text-primary: #313238;
+  --ag-text-secondary: #4d4f56;
+  --ag-text-regular: #63656e;
+  --ag-text-muted: #979ba5;
+  --ag-text-disabled: #c4c6cc;
+  --ag-text-inverse: #fff;
+
+  // === 表面与背景色 ===
+  --ag-bg-surface: #fff;
+  --ag-bg-subtle: #fafbfd;
+  --ag-bg-page: #f5f7fa;
+  --ag-bg-hover: #f0f1f5;
+  --ag-bg-muted: #eaebf0;
+  --ag-bg-dark: #313238;
+  --ag-scrollbar-track: #f3f4f5;
+  --ag-scrollbar-thumb: #c4c6cc;
+
+  // === 边框与分割线 ===
+  --ag-border-color: #dcdee5;
+  --ag-border-color-light: #eaebf0;
+  --ag-border-color-subtle: #f0f1f5;
+  --ag-border-color-strong: #c4c6cc;
+
+  // === 排版 ===
+  --ag-font-family-base: 'PingFang SC', 'Microsoft Yahei', helvetica, arial, sans-serif;
+  --ag-font-family-mono: menlo, monaco, consolas, 'Courier New', monospace;
+  --ag-font-size-xs: 12px;
+  --ag-font-size-base: 14px;
+  --ag-font-size-md: 16px;
+  --ag-font-size-lg: 18px;
+  --ag-font-size-xl: 20px;
+
+  // === 圆角与阴影 ===
+  --ag-radius-sm: 2px;
+  --ag-radius-md: 4px;
+  --ag-radius-lg: 8px;
+  --ag-radius-full: 50%;
+  --ag-shadow-card: 0 2px 4px 0 #1919290d;
+  --ag-shadow-elevated: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
+  --ag-shadow-header: 0 3px 4px 0 #0000000a;
+
+  // === 布局与动效 ===
+  --ag-header-height: 52px;
+  --ag-content-header-height: 52px;
+  --ag-notice-height: 40px;
+  --ag-transition-fast: 0.15s;
+  --ag-transition-base: 0.2s;
+  --ag-transition-slow: 0.3s;
+}

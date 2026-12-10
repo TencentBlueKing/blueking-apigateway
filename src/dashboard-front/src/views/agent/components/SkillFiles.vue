@@ -270,15 +270,13 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '../styles/skill-detail' as *;
-
 .skill-files-layout {
   flex: 1;
   min-height: 320px;
 
   :deep(> .bk-resize-layout-aside) {
-    background: $color-bg-white;
-    border-right: 1px solid $color-border-lighter;
+    background: var(--ag-bg-surface);
+    border-right: 1px solid var(--ag-border-color-light);
   }
 
   :deep(> .bk-resize-layout-main) {
@@ -297,35 +295,35 @@ watch(() => skill?.skillId, () => {
       width: 100%;
       height: 32px;
       padding: 0 8px;
-      font-size: 12px;
-      color: $color-text-regular;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-secondary);
       text-align: left;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
 
       &:hover {
         cursor: pointer;
-        background: $color-bg-hover;
+        background: var(--ag-bg-hover);
       }
 
       &.active,
       &.active:hover {
-        color: $color-primary;
-        background: $color-primary-light;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
 
     .tree-caret {
       flex-shrink: 0;
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
 
     .tree-file-icon {
       flex-shrink: 0;
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
 
     .active .tree-file-icon {
-      color: $color-primary;
+      color: var(--ag-color-primary);
     }
   }
 
@@ -344,12 +342,12 @@ watch(() => skill?.skillId, () => {
     align-items: center;
     height: 48px;
     padding: 0 24px;
-    border-bottom: 1px solid $color-border-lighter;
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     .path {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
-      color: $color-text-regular;
+      color: var(--ag-text-secondary);
     }
 
     .segmented {
@@ -358,20 +356,20 @@ watch(() => skill?.skillId, () => {
       height: 32px;
       padding: 4px;
       margin-left: auto;
-      background: $color-border-lighter;
-      border-radius: 2px;
+      background: var(--ag-bg-muted);
+      border-radius: var(--ag-radius-sm);
 
       &-item {
         padding: 0 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 24px;
-        color: $color-text-regular;
+        color: var(--ag-text-secondary);
         cursor: pointer;
 
         &.active {
-          color: $color-primary;
-          background: #fff;
-          border-radius: 2px;
+          color: var(--ag-color-primary);
+          background: var(--ag-bg-surface);
+          border-radius: var(--ag-radius-sm);
         }
       }
     }
@@ -387,20 +385,20 @@ watch(() => skill?.skillId, () => {
     // 各级标题保留字号差（18 / 14 / 13 / 12），否则一级与二级标题看起来一样大
 
     :deep(.ag-markdown-view) {
-      font-size: 12px !important;
+      font-size: var(--ag-font-size-xs) !important;
       line-height: 20px !important;
 
       h1 {
         margin-top: 24px !important;
         margin-bottom: 12px !important;
-        font-size: 18px;
+        font-size: var(--ag-font-size-lg);
         line-height: 24px;
       }
 
       h2 {
         margin-top: 20px !important;
         margin-bottom: 10px !important;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 22px;
       }
 
@@ -416,14 +414,14 @@ watch(() => skill?.skillId, () => {
       h6 {
         margin-top: 16px !important;
         margin-bottom: 8px !important;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
       }
 
       p,
       li,
       table {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
       }
     }
