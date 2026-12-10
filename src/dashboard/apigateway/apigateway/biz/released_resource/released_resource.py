@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from apigateway.core.constants import ResourceKindEnum, StageStatusEnum
+from apigateway.core.managers import get_released_resource_oauth2_app_flags
 from apigateway.core.models import Gateway, Release, ReleasedResource, Stage
 from apigateway.core.utils import get_path_display
 from apigateway.service.utils import get_resource_doc_link
@@ -48,6 +49,7 @@ class ReleasedResourceData:
     oauth2_public_client_enabled: bool = field(init=False)
     oauth2_personal_client_enabled: bool = field(init=False)
     gateway_labels: List[int] = field(default_factory=list)
+    oauth2_app_delegated_enabled: bool = False
 
     def __post_init__(self):
         resource_auth_config = json.loads(self.contexts["resource_auth"]["config"])
@@ -59,6 +61,7 @@ class ReleasedResourceData:
 
     @classmethod
     def from_data(cls, released_resource_data: Dict[str, Any]) -> "ReleasedResourceData":
+        oauth2_app_delegated_enabled, _ = get_released_resource_oauth2_app_flags(released_resource_data)
         return cls(
             id=released_resource_data["id"],
             name=released_resource_data["name"],
@@ -76,6 +79,7 @@ class ReleasedResourceData:
             disabled_stages=released_resource_data.get("disabled_stages") or [],
             contexts=released_resource_data["contexts"],
             gateway_labels=released_resource_data["api_labels"],
+            oauth2_app_delegated_enabled=oauth2_app_delegated_enabled,
         )
 
     @property
