@@ -1,5 +1,5 @@
 <template>
-  <div class="collapse">
+  <div class="checkbox-collapse">
     <div class="header">
       <div
         v-bk-tooltips="{
@@ -93,7 +93,7 @@ const handleTitleClicked = () => {
 </script>
 
 <style scoped lang="scss">
-.collapse {
+.checkbox-collapse {
   width: 100%;
 
   .header {
@@ -101,8 +101,8 @@ const handleTitleClicked = () => {
     align-items: center;
     height: 40px;
     padding-left: 8px;
-    background: #FAFBFD;
-    border: 1px solid #DCDEE5;
+    background: #fafbfd;
+    border: 1px solid #dcdee5;
     border-radius: 2px;
 
     .prefix {
@@ -124,14 +124,14 @@ const handleTitleClicked = () => {
         font-size: 14px;
         font-weight: 700;
         line-height: 20px;
-        color: #4D4F56;
+        color: #4d4f56;
       }
 
       .desc {
         width: calc(100% - 68px);
         font-size: 12px;
         line-height: 20px;
-        color: #4D4F56;
+        color: #4d4f56;
       }
     }
 
@@ -147,7 +147,7 @@ const handleTitleClicked = () => {
   .content {
     padding: 16px 32px;
     background-color: #fff;
-    border: 1px solid #DCDEE5;
+    border: 1px solid #dcdee5;
     border-top: none;
     border-radius: 2px;
   }

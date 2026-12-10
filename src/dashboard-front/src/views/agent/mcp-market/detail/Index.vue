@@ -98,7 +98,7 @@
             </div>
           </div>
 
-          <div class="permission-guide">
+          <div>
             <BkButton
               theme="primary"
               @click="handleApplyPermission"
@@ -241,7 +241,7 @@
             <!-- 配置 -->
             <McpAccessConfig
               :list="mcpConfigList"
-              class="h-full bg-white mcp-detail-config"
+              class="h-full bg-white"
             />
           </template>
           <template #main>
@@ -254,12 +254,12 @@
                 name="tools"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     {{ t('工具') }}
                     <div
                       v-if="toolsCount > 0"
                       class="count"
-                      :class="[active === 'tools' ? 'on' : 'off']"
+                      :class="[active === 'tools' ? 'is-active' : 'is-inactive']"
                     >
                       {{ toolsCount }}
                     </div>
@@ -277,12 +277,12 @@
                 name="prompts"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     Prompts
                     <div
                       v-if="promptCount"
                       class="count"
-                      :class="[active === 'prompts' ? 'on' : 'off']"
+                      :class="[active === 'prompts' ? 'is-active' : 'is-inactive']"
                     >
                       {{ promptCount }}
                     </div>
@@ -299,7 +299,7 @@
                 name="guide"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     {{ t('使用指引') }}
                   </div>
                 </template>
@@ -484,11 +484,6 @@ watch(
       color: #3a84ff;
       cursor: pointer;
     }
-
-    .top-bar-title {
-      font-size: 16px;
-      color: #313238;
-    }
   }
 
   .main {
@@ -582,12 +577,12 @@ watch(
     line-height: 12px;
     border-radius: 8px;
 
-    &.on {
+    &.is-active {
       color: #3a84ff;
       background-color: #cce0ff;
     }
 
-    &.off {
+    &.is-inactive {
       color: #4d4f56;
       background-color: #dcdee5;
     }

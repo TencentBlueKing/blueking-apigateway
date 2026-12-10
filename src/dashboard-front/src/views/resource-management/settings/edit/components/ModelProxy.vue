@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="model-proxy-wrapper">
+  <div>
     <!-- 基础信息面板 -->
     <BkCollapsePanel name="baseInfo">
       <template #header>

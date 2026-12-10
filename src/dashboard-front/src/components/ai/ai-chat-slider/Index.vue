@@ -30,12 +30,12 @@
         class="content-wrapper"
       >
         <div class="msg-list">
-          <div class="msg-item in">
+          <div class="msg-item msg-user">
             {{ message }}
           </div>
           <div
             v-if="response && !loading"
-            class="msg-item out"
+            class="msg-item msg-assistant"
           >
             <div v-bk-xss-html="markdownHTML" />
           </div>
@@ -158,11 +158,11 @@ onClickOutside(target, () => {
       white-space: pre-wrap;
       border-radius: 4px;
 
-      &.in {
+      &.msg-user {
         background: #e1ecff;
       }
 
-      &.out {
+      &.msg-assistant {
         white-space: break-spaces;
         background: #fafbfd;
       }

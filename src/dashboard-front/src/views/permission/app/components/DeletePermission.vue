@@ -85,7 +85,7 @@ const tableColumns = shallowRef([
         return '--';
       }
       return (
-        <span class="ag-auto-text">{ getSearchDimensionText() }</span>
+        <span>{ getSearchDimensionText() }</span>
       );
     },
   },
@@ -130,50 +130,3 @@ const handleConfirm = () => {
   emits('confirm');
 };
 </script>
-
-<style lang="scss" scoped>
-.app-renewal-slider {
-  :deep(.bk-modal-content) {
-    padding: 20px 24px 0;
-    overflow-y: auto;
-  }
-
-  .collapse-wrap {
-    :deep(.collapse-cls) {
-      margin-bottom: 24px;
-
-      .bk-collapse-item {
-        margin-bottom: 16px;
-        background-color: #f0f1f5;
-        box-shadow: none;
-      }
-    }
-
-    .panel-header {
-      padding: 10px 12px;
-      color: #63656e;
-      cursor: pointer;
-
-      .title {
-        margin-left: 8px;
-        font-size: 14px;
-        font-weight: 700;
-      }
-
-      .panel-header-show {
-        transform: rotate(0deg);
-        transition: 0.2s;
-      }
-
-      .panel-header-hide {
-        transform: rotate(-90deg);
-        transition: 0.2s;
-      }
-    }
-
-    :deep(.bk-collapse-content) {
-      padding: 0 !important;
-    }
-  }
-}
-</style>

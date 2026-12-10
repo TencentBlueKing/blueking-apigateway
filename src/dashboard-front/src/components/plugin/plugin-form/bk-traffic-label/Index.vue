@@ -40,9 +40,9 @@
         </div>
       </template>
       <table class="match-table">
-        <thead class="table-head">
-          <tr class="table-head-row">
-            <th class="table-head-row-cell arg-on-col">
+        <thead>
+          <tr>
+            <th class="table-head-row-cell no-left-border">
               {{ t('bk-traffic-label.参数位置') }}
               <span class="pl-4px color-#ea3636">*</span>
             </th>
@@ -79,7 +79,7 @@
             class="table-body-row"
           >
             <!-- 参数位置 -->
-            <td class="table-body-row-cell arg-on-col">
+            <td class="table-body-row-cell no-left-border">
               <div
                 v-if="readonly"
                 class="readonly-value-wrapper"
@@ -167,13 +167,13 @@
             >
               <AgIcon
                 v-bk-tooltips="t('添加字段')"
-                class="tb-btn add-btn"
+                class="table-action-btn add-btn"
                 name="plus-circle-shape"
                 @click="() => addMatchRow(row)"
               />
               <AgIcon
                 v-bk-tooltips="t('删除字段')"
-                class="tb-btn delete-btn"
+                class="table-action-btn"
                 :class="{ 'is-disabled': form.match.length <= 1 }"
                 name="minus-circle-shape"
                 @click="() => removeMatchRow(row)"
@@ -237,14 +237,14 @@
           <div>
             <AgIcon
               v-bk-tooltips="t('添加字段')"
-              class="tb-btn add-btn"
+              class="table-action-btn add-btn"
               :class="{ 'is-disabled': form.actions.length == 20 }"
               name="plus-circle-shape"
               @click="() => addActionRow(action)"
             />
             <AgIcon
               v-bk-tooltips="t('删除字段')"
-              class="tb-btn delete-btn"
+              class="table-action-btn"
               :class="{ 'is-disabled': form.actions.length <= 1 }"
               name="minus-circle-shape"
               @click="() => removeActionRow(action)"
@@ -566,7 +566,7 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
     height: 42px;
     font-size: 12px;
 
-    &.arg-on-col {
+    &.no-left-border {
       border-left: none;
     }
 
@@ -612,10 +612,6 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
 
       .table-body-row-cell {
         height: 42px;
-
-        &.arrow-col {
-          text-align: center;
-        }
 
         &.actions-col {
           width: 110px;
@@ -665,7 +661,7 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   }
 }
 
-.tb-btn {
+.table-action-btn {
   font-size: 14px;
   color: #979ba5;
   cursor: pointer;

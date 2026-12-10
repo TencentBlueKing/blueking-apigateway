@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="observability-wrapper">
+  <div class="box-border">
     <!-- 顶部tab -->
     <ObservabilityTopBar
       v-model:active-tab="activeTab"
@@ -63,9 +63,3 @@ onMounted(() => {
   handleResetScroll();
 });
 </script>
-
-<style lang="scss" scoped>
-.observability-wrapper {
-  box-sizing: border-box;
-}
-</style>

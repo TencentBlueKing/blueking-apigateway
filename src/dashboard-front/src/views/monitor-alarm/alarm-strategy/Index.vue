@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding alarm-strategy-container">
+  <div class="p-24px">
     <div class="header flex justify-between m-b-16px">
-      <div class="header-btn flex ">
+      <div class="flex">
         <span class="m-r-10px">
           <BkButton
             theme="primary"
@@ -29,7 +29,7 @@
           </BkButton>
         </span>
       </div>
-      <div class="header-search">
+      <div>
         <BkInput
           v-model="filterData.keyword"
           class="w-380px search-input"
@@ -39,7 +39,7 @@
       </div>
     </div>
 
-    <div class="alarm-strategy-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -120,7 +120,7 @@ const tableColumns = shallowRef<ITableColumn<IAlarmStrategyTableRow>[]>([
       if (row.gateway_labels?.length) {
         const labels = row.gateway_labels;
         return (
-          <div class="lh-1 single-hide">
+          <div class="lh-1">
             <span
               v-bk-tooltips={{
                 content: labelTooltip(labels),

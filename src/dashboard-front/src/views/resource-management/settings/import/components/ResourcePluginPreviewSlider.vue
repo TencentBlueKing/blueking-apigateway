@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="edit-container">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       width="640"
@@ -48,7 +48,7 @@
                 </div>
               </template>
               <template #content>
-                <article class="p24">
+                <article class="p-24px">
                   {{ parseYaml(plugin.yaml) }}
                 </article>
               </template>

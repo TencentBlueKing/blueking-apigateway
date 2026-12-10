@@ -182,12 +182,12 @@
     <BkTableColumn :label="t('操作')">
       <template #default="{ index }">
         <AgIcon
-          class="tb-btn add-btn"
+          class="table-action-btn add-btn"
           name="plus-circle-shape"
           @click="() => addRow(index)"
         />
         <AgIcon
-          class="tb-btn delete-btn"
+          class="table-action-btn"
           name="minus-circle-shape"
           @click="() => delRow(index)"
         />
@@ -475,13 +475,13 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.tb-btn {
+.table-action-btn {
   font-size: 14px;
-  color: #C4C6CC;
+  color: #c4c6cc;
   cursor: pointer;
 
   &:hover {
-    color: #979BA5;
+    color: #979ba5;
   }
 
   &.add-btn {
@@ -494,12 +494,12 @@ defineExpose({
   border: none;
 
   &.is-focused:not(.is-readonly) {
-    border: 1px solid #3A84FF;
+    border: 1px solid #3a84ff;
     box-shadow: none;
   }
 
   &:hover {
-    border: 1px solid #A3C5FD;
+    border: 1px solid #a3c5fd;
   }
 }
 
@@ -520,7 +520,7 @@ defineExpose({
     }
 
     &:hover {
-      border: 1px solid #A3C5FD;
+      border: 1px solid #a3c5fd;
 
       .angle-up {
         display: inline-flex !important;
@@ -530,7 +530,7 @@ defineExpose({
 
   &.is-focus {
     :deep(.bk-input) {
-      border: 1px solid #3A84FF;
+      border: 1px solid #3a84ff;
 
       .angle-up {
         display: inline-flex !important;
@@ -567,24 +567,24 @@ defineExpose({
           border-radius: 0;
 
           &:hover {
-            border: 1px solid #A3C5FD;
+            border: 1px solid #a3c5fd;
           }
 
           &.is-focused {
-            border: 1px solid #3A84FF;
+            border: 1px solid #3a84ff;
           }
         }
 
         .bk-select {
           &:hover {
             .bk-input {
-              border: 1px solid #A3C5FD;
+              border: 1px solid #a3c5fd;
             }
           }
 
           &.is-focus {
             .bk-input {
-              border: 1px solid #3A84FF;
+              border: 1px solid #3a84ff;
             }
           }
         }
@@ -593,7 +593,7 @@ defineExpose({
       &.is-error {
         .bk-form-content {
           .bk-input--text {
-            background: #FEE;
+            background: #fee;
           }
         }
       }

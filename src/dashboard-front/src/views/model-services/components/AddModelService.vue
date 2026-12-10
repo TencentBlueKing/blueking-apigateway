@@ -104,7 +104,7 @@
             </template>
             <template #content>
               <BkAlert
-                class="stage-config-alert"
+                class="mt-8px mx-0 mb-12px"
                 theme="info"
               >
                 <template #icon>
@@ -135,7 +135,7 @@
                         class="stage-toggle-icon"
                         :class="activeStageIds.includes(stage.id) ? 'panel-header-show' : 'panel-header-hide'"
                       />
-                      <span class="stage-name">{{ stage.name }}</span>
+                      <span class="flex-1 font-bold">{{ stage.name }}</span>
                       <span class="stage-instance-count">
                         {{ t('{count} 个实例', { count: stage.config.instances.length }) }}
                       </span>
@@ -541,10 +541,6 @@ defineExpose({
     }
   }
 
-  .stage-config-alert {
-    margin: 8px 0 12px;
-  }
-
   .stage-list {
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
@@ -579,11 +575,6 @@ defineExpose({
     .stage-toggle-icon {
       margin-right: 8px;
       transition: transform .2s;
-    }
-
-    .stage-name {
-      flex: 1;
-      font-weight: 700;
     }
 
     .stage-instance-count {

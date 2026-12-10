@@ -68,14 +68,13 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
-      <main class="edit-member-wrap">
+      <main class="flex items-center">
         <BkUserSelector
           ref="memberSelectorRef"
           v-model="displayValue"
           :api-base-url="envStore.tenantUserDisplayAPI"
-          class="edit-selector"
+          class="w-500px!"
           :class="[{ [isErrorClass]: isShowError }]"
           multiple
           :placeholder="placeholder"
@@ -83,7 +82,7 @@
           required
           @change="handleChange"
         />
-        <aside class="edit-member-actions">
+        <aside class="flex gap-4px items-center ml-4px">
           <BkButton
             class="w-32px"
             @click.stop="handleSubmit"
@@ -107,7 +106,7 @@
       </main>
       <p
         v-if="isShowError"
-        class="validate-error-tips"
+        class="text-12px color-#ff4d4d"
       >
         {{ errorTips }}
       </p>
@@ -279,24 +278,6 @@ defineExpose({ isEditable });
         }
       }
     }
-
-    .edit-selector {
-      width: 500px;
-    }
-  }
-
-  .edit-mode-content {
-    .edit-member-wrap {
-      display: flex;
-      align-items: center;
-
-      .edit-member-actions {
-        display: flex;
-        gap: 4px;
-        align-items: center;
-        margin-left: 4px;
-      }
-    }
   }
 }
 
@@ -321,10 +302,5 @@ defineExpose({ isEditable });
   .bk-tag-input-trigger {
     border-color: red;
   }
-}
-
-.validate-error-tips {
-  font-size: 12px;
-  color: #ff4d4d;
 }
 </style>

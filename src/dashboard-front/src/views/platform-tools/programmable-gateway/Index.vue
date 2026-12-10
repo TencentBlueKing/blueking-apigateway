@@ -21,7 +21,7 @@
     <div class="card-wrapper intro">
       <div class="header-icon-wrapper">
         <AgIcon
-          class="icon"
+          class="color-#3a84ff"
           name="programmable"
           size="64"
         />
@@ -30,7 +30,7 @@
         <div class="title">
           {{ t('可编程网关') }}
         </div>
-        <div class="sub-title">
+        <div class="mb-22px text-12px lh-20px color-#4d4f56">
           {{
             t('蓝鲸可编程网关，是依托于蓝鲸 PaaS 平台， 用户可以基于可编程网关开发框架，通过编码的方式，实现普通网关插件难以实现的一些需求，例如例如封装多个接口调用、接口编排、协议转换等。')
           }}
@@ -103,10 +103,6 @@ const handleDetailClick = () => {
       height: 80px;
       background: #f0f5ff;
       border-radius: 8px;
-
-      .icon {
-        color: #3a84ff;
-      }
     }
 
     .header-title-group {
@@ -118,13 +114,6 @@ const handleDetailClick = () => {
         font-weight: 700;
         line-height: 24px;
         color: #313238;
-      }
-
-      .sub-title {
-        margin-bottom: 22px;
-        font-size: 12px;
-        line-height: 20px;
-        color: #4d4f56;
       }
     }
   }
@@ -149,9 +138,5 @@ const handleDetailClick = () => {
       letter-spacing: 0;
     }
   }
-}
-
-.w-88px {
-  width: 88px;
 }
 </style>

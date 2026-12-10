@@ -37,9 +37,9 @@
         class="content-wrapper"
       >
         <div class="diff-titles">
-          <div><span class="diff-title before">{{ titleConfig.before }}</span></div>
+          <div><span class="diff-title">{{ titleConfig.before }}</span></div>
           <div>
-            <span class="diff-title after">{{ titleConfig.after }}</span>
+            <span class="diff-title">{{ titleConfig.after }}</span>
           </div>
         </div>
         <div class="diff-wrapper">
@@ -60,7 +60,7 @@
       >
         <BkException
           :description="t('没有差异')"
-          class="exception-wrap"
+          class="mt-200px"
           scene="part"
           type="empty"
         />
@@ -70,7 +70,7 @@
       v-if="showFooter"
       #footer
     >
-      <div class="footer-actions">
+      <div class="flex gap-12px">
         <BkButton
           theme="primary"
           @click="handleConfirmClick"
@@ -208,8 +208,8 @@ const getOpTypeText = (type: string) => {
       width: 1px;
       height: 24px;
       margin-left: -1px;
-      content: "";
-      background: #FFF;
+      content: '';
+      background: #fff;
     }
 
     .diff-title {
@@ -221,21 +221,12 @@ const getOpTypeText = (type: string) => {
   }
 }
 
-.footer-actions {
-  display: flex;
-  gap: 12px;
-}
-
 .diff-wrapper {
   height: calc(100vh - 172px);
   overflow-y: auto;
 
   :deep(.d2h-file-wrapper) {
     border-radius: 0;
-  }
-
-  .exception-wrap {
-    margin-top: 200px;
   }
 }
 

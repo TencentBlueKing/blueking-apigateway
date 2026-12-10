@@ -80,13 +80,13 @@
         <i
           v-if="sdk?.url || sdk?.sdk_download_url"
           v-bk-tooltips="t('复制')"
-          class="doc-copy  icon-hover apigateway-icon icon-ag-copy ag-doc-icon"
+          class="icon-hover apigateway-icon icon-ag-copy ag-doc-icon"
           @click="copy((sdk?.url || sdk?.sdk_download_url) ?? '')"
         />
         <i
           v-if="sdk?.url || sdk?.sdk_download_url"
           v-bk-tooltips="t('下载')"
-          class="ag-doc-icon doc-download-line  icon-hover apigateway-icon icon-ag-download-line"
+          class="ag-doc-icon icon-hover apigateway-icon icon-ag-download-line"
           @click="handleDownload"
         />
       </aside>
@@ -117,7 +117,7 @@
         <i
           v-if="sdk?.install_command || sdk?.sdk_install_command"
           v-bk-tooltips="t('复制')"
-          class="ag-doc-icon doc-copy icon-hover apigateway-icon icon-ag-copy"
+          class="ag-doc-icon icon-hover apigateway-icon icon-ag-copy"
           @click="() => copy((sdk?.install_command || sdk?.sdk_install_command) ?? '')"
         />
       </aside>
@@ -236,7 +236,7 @@ const handleDownload = () => {
   justify-content: flex-end;
   font-size: 14px;
   line-height: 22px;
-  color: #63656E;
+  color: #63656e;
 }
 
 .column-value {
@@ -251,7 +251,7 @@ const handleDownload = () => {
 .ag-doc-icon {
   margin-right: 5px;
   font-size: 16px;
-  color: #979BA5;
+  color: #979ba5;
   cursor: pointer;
 }
 

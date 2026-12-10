@@ -38,7 +38,7 @@
               <header class="title">
                 {{ t('可用工具') }}
               </header>
-              <main class="nav-filters">
+              <main>
                 <BkInput
                   v-model="keyword"
                   :placeholder="t('请输入工具名称，描述搜索')"
@@ -540,11 +540,7 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
-
-$primary-color: #3a84ff;
-$code-bc: #f6f8fa;
-$code-color: #63656e;
+@use 'sass:color';
 
 .mcp-tool-wrapper {
   flex: 1;
@@ -769,167 +765,27 @@ $code-color: #63656e;
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 14px;
-  font-style: normal;
-  line-height: 19px;
-  color: $code-color;
-  text-align: left;
-
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    padding: 0;
     margin: 25px 0 10px !important;
-    font-weight: bold;
     line-height: 22px;
-    color: #313238;
-    text-align: left;
   }
 
-  h1 {
-    font-size: 18px;
+  h3:first-of-type {
+    margin-top: 0 !important;
   }
 
-  h2 {
-    font-size: 17px;
-  }
-
-  h3 {
-    font-size: 16px;
-
-    &:first-of-type {
-      margin-top: 0 !important;
-    }
-  }
-
-  h4 {
-    font-size: 13px;
-  }
-
-  h5 {
-    font-size: 12px;
-  }
-
-  h6 {
-    font-size: 12px;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 22px;
-    color: $code-color;
-    word-break: break-all;
-    white-space: normal;
-  }
-
-  ul {
-    padding-left: 17px;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: disc;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  ol {
-    padding-left: 15px;
-    margin: 14px 0;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: decimal;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  a {
-    color: #3a84ff;
-  }
-
-  tt {
-    padding: 0 5px;
-    margin: 0 2px;
-    font-size: 75%;
-    white-space: nowrap;
-    background-color: #f8f8f8;
-    border: 1px solid #eaeaea;
-    border-radius: 3px;
-  }
-
-  table {
-    width: 100%;
-    margin: 10px 0;
-    font-size: 14px;
-    font-style: normal;
-    color: $code-color;
-    text-align: left;
-    border: 1px solid #dcdee5;
-
-    &.field-list {
-      th {
-        width: 12%;
-      }
-    }
-
-    em {
-      font-style: normal;
-    }
-
-    th {
-      min-width: 70px;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
-      color: $code-color;
-      background: #f0f1f5;
-      border-bottom: 1px solid #dcdee5;
-    }
-
-    th:nth-child(1) {
-      width: 20%;
-    }
-
-    td {
-      max-width: 250px;
-      padding: 10px;
-      font-size: 13px;
-      font-style: normal;
-      color: $code-color;
-      word-break: break-all;
-      border-bottom: 1px solid #dcdee5;
-    }
-  }
-
+  ol,
   pre {
-    position: relative;
-    padding: 10px;
-    margin: 14px 0;
-    overflow: auto;
-    font-size: 14px;
-    line-height: 24px;
-    text-align: left;
-    border-radius: 2px;
+    margin-top: 14px;
+  }
 
-    code {
-      font-family: "Lucida Console", "Courier New", Monaco, monospace;
-      text-wrap: wrap;
-    }
-
-    .hljs {
-      margin: -10px;
-    }
+  pre code {
+    font-family: 'Lucida Console', 'Courier New', Monaco, monospace;
   }
 }
 

@@ -17,13 +17,13 @@
 */
 
 <template>
-  <div class="sideslider-wrapper">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       render-directive="if"
       quick-close
       :width="960"
-      ext-cls="stage-sideslider-cls"
+      ext-cls="stage-sideslider"
       transfer
       @animation-end="handleAnimationEnd"
       @hidden="emit('hidden')"
@@ -50,7 +50,7 @@
           >
             <BkCollapse
               v-model="activeKey"
-              class="bk-collapse-service"
+              class="service-collapse"
             >
               <BkCollapsePanel name="base-info">
                 <template #header>
@@ -97,7 +97,7 @@
                       </BkFormItem>
                       <BkFormItem
                         :label="t('描述')"
-                        class="last-form-item"
+                        class="mb-32px"
                       >
                         <BkInput
                           v-model="curStageData.description"
@@ -214,8 +214,8 @@
                             required
                             :property="`config.hosts.${index}.host`"
                             :rules="rules.host"
-                            class="backend-item-cls"
-                            :class="[{ 'form-item-special': index !== 0 }]"
+                            class="backend-form-item"
+                            :class="[{ 'form-item-compact': index !== 0 }]"
                           >
                             <div class="host-item">
                               <BkInput
@@ -226,7 +226,7 @@
                                 <template #prefix>
                                   <BkSelect
                                     v-model="hostItem.scheme"
-                                    class="scheme-select-cls"
+                                    class="scheme-select"
                                     :clearable="false"
                                   >
                                     <BkOption
@@ -252,7 +252,7 @@
                                   >
                                     <BkInput
                                       v-model="hostItem.weight"
-                                      class="suffix-slot-cls weights-input"
+                                      class="input-suffix-slot"
                                       :class="[{ 'is-error': hostItem.isRoles }]"
                                       :placeholder="t('权重')"
                                       type="number"
@@ -284,7 +284,7 @@
                             :label="t('超时时间')"
                             required
                             property="config.timeout"
-                            class="timeout-item-cls"
+                            class="timeout-form-item"
                             :rules="rules.timeout"
                             error-display-type="normal"
                           >
@@ -296,7 +296,7 @@
                             >
                               <template #suffix>
                                 <div
-                                  class="group-text group-text-style"
+                                  class="input-group-unit"
                                   :class="locale === 'en' ? 'long' : ''"
                                 >
                                   {{ t('秒') }}
@@ -343,7 +343,7 @@
                   </template>
                   <template #content>
                     <BkAlert
-                      class="ai-backend-alert"
+                      class="mt-8px mx-0 mb-12px"
                       theme="info"
                     >
                       <template #icon>
@@ -377,7 +377,7 @@
                                 ? 'panel-header-show'
                                 : 'panel-header-hide'"
                             />
-                            <span class="ai-backend-name">{{ backend.name }}</span>
+                            <span class="flex-1 font-bold">{{ backend.name }}</span>
                             <BkTag :theme="getAIBackendConfigStatusMeta(backend.config).theme">
                               {{ t(getAIBackendConfigStatusMeta(backend.config).text) }}
                             </BkTag>
@@ -1561,7 +1561,7 @@ defineExpose({ handleShowSideslider });
 </script>
 
 <style lang="scss" scoped>
-.stage-sideslider-cls {
+.stage-sideslider {
   :deep(.bk-sideslider-footer) {
     position: absolute;
     bottom: 0;
@@ -1632,11 +1632,15 @@ defineExpose({ handleShowSideslider });
     }
   }
 
-  // .weights-input {
-  //   :deep(.bk-input--number-control) {
-  //     display: none;
-  //   }
-  // }
+  /* .weights-input { */
+
+  /*   :deep(.bk-input--number-control) { */
+
+  /*     display: none; */
+
+  /*   } */
+
+  /* } */
 
   &.check-mode {
     .title {
@@ -1695,7 +1699,7 @@ defineExpose({ handleShowSideslider });
   border-left: 1px solid #c4c6cc !important;
 }
 
-.suffix-slot-cls {
+.input-suffix-slot {
   width: 80px;
   height: 28px;
   font-size: 12px;
@@ -1710,7 +1714,7 @@ defineExpose({ handleShowSideslider });
   }
 }
 
-.group-text-style {
+.input-group-unit {
   width: 20px;
   color: #63656e;
   text-align: left;
@@ -1721,7 +1725,7 @@ defineExpose({ handleShowSideslider });
   }
 }
 
-.scheme-select-cls {
+.scheme-select {
   width: 120px;
   overflow: hidden;
   color: #63656e;
@@ -1739,7 +1743,7 @@ defineExpose({ handleShowSideslider });
   border-right: 1px solid #c4c6cc;
 }
 
-.timeout-item-cls {
+.timeout-form-item {
   position: relative;
   width: 240px;
 
@@ -1760,13 +1764,13 @@ defineExpose({ handleShowSideslider });
   }
 }
 
-.form-item-special {
+.form-item-compact {
   :deep(.bk-form-label) {
     display: none;
   }
 }
 
-.backend-item-cls {
+.backend-form-item {
   margin-bottom: 18px;
 
   :deep(.bk-form-error) {
@@ -1802,7 +1806,7 @@ defineExpose({ handleShowSideslider });
   opacity: 0%;
 }
 
-.bk-collapse-service {
+.service-collapse {
   .panel-header {
     display: flex;
     align-items: center;
@@ -1864,7 +1868,7 @@ defineExpose({ handleShowSideslider });
     .stage-name {
       font-size: 14px;
       font-weight: 700;
-      color: #63656E;
+      color: #63656e;
     }
 
     :deep(.bk-collapse-icon) {
@@ -1875,10 +1879,6 @@ defineExpose({ handleShowSideslider });
         font-size: 13px;
       }
     }
-  }
-
-  .ai-backend-alert {
-    margin: 8px 0 12px;
   }
 
   .ai-backend-list {
@@ -1924,20 +1924,11 @@ defineExpose({ handleShowSideslider });
     .panel-header-hide {
       transform: rotate(-90deg);
     }
-
-    .ai-backend-name {
-      flex: 1;
-      font-weight: 700;
-    }
   }
 
   .ai-backend-content {
     padding: 20px 0 24px;
     background: #f5f7fa;
-  }
-
-  .last-form-item {
-    margin-bottom: 32px;
   }
 }
 </style>

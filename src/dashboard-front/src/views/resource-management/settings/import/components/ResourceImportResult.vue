@@ -79,7 +79,7 @@
           @click="isResourceExportDialogShow = true"
         ><AgIcon
           name="download"
-          class="btn-icon"
+          class="text-18px"
         />{{
           t('下载资源文件')
         }}</span>
@@ -99,7 +99,7 @@
     <!--  导入失败  -->
     <article
       v-else
-      class="content-wrap fail"
+      class="content-wrap"
     >
       <main class="content-main">
         <Close
@@ -128,7 +128,7 @@
       </section>
       <section
         v-if="errorMessage"
-        class="error-msg"
+        class="mt-16px"
       >
         <BkAlert
           theme="error"
@@ -174,7 +174,7 @@ const isResourceExportDialogShow = ref(false);
   justify-content: center;
   height: 400px;
   margin: 20px 24px;
-  background-color: #FFF;
+  background-color: #fff;
   box-shadow: 0 2px 4px 0 #1919290d;
 
   .content-wrap {
@@ -198,16 +198,12 @@ const isResourceExportDialogShow = ref(false);
     }
 
     .content-footer {
-      color: #63656E;
+      color: #63656e;
 
       .download-btn {
         margin-left: 4px;
-        color: #3A84F6;
+        color: #3a84f6;
         cursor: pointer;
-
-        .btn-icon {
-          font-size: 18px;
-        }
       }
     }
 
@@ -216,10 +212,6 @@ const isResourceExportDialogShow = ref(false);
       gap: 8px;
       align-items: center;
       margin-top: 28px;
-    }
-
-    .error-msg {
-      margin-top: 16px;
     }
   }
 }

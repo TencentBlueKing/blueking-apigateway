@@ -24,8 +24,7 @@
     <div v-show="!isEmpty">
       <div
         :id="instanceId"
-        class="line-chart"
-        :class="[isMiniLayout ? 'mini' : 'middle']"
+        class="w-full h-286px"
       />
       <div
         v-if="chartLegend[instanceId]"
@@ -43,7 +42,7 @@
             class="legend-icon"
             :style="{ backgroundColor: color }"
           />
-          <div class="legend-name">
+          <div>
             {{ name }}
           </div>
         </div>
@@ -144,7 +143,6 @@ const isEmpty = computed(() => {
   const seriesList = chartData.series;
   return !Array.isArray(seriesList) || seriesList.length === 0;
 });
-const isMiniLayout = computed(() => ['requests', 'requests_2xx', 'non_2xx_status'].includes(instanceId));
 const isFailedStatus = computed(() => ['non_2xx_status'].includes(instanceId));
 
 // 更新空状态置
@@ -517,7 +515,7 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .chart-wrapper {
   position: relative;
@@ -531,11 +529,6 @@ defineExpose({
     font-weight: bold;
     line-height: 22px;
     color: #4d4f56;
-  }
-
-  .line-chart {
-    width: 100%;
-    height: 286px;
   }
 
   .chart-legend {
@@ -588,7 +581,7 @@ defineExpose({
   .custom-scroll-bar {
     &::-webkit-scrollbar {
       width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
+      background-color: color.scale(#c4c6cc, $lightness: 80%);
     }
 
     &::-webkit-scrollbar-thumb {

@@ -35,7 +35,7 @@
     >
       <BkFormItem
         :label="t('申请时间')"
-        class="form-item form-item--date"
+        class="form-item--date"
       >
         <DatePicker
           :key="dateKey"
@@ -55,7 +55,6 @@
       </BkFormItem>
       <BkFormItem
         :label="t('蓝鲸应用 ID')"
-        class="form-item"
       >
         <BkInput
           v-model="formData.bk_app_code"
@@ -68,7 +67,6 @@
           :label="t('申请人')"
           property="applied_by"
           :required="false"
-          class="form-item"
         >
           <UserSelector
             v-model="appliedByUsers"
@@ -217,8 +215,7 @@ defineExpose({
 
         .bk-date-picker,
         .bk-input,
-        .bk-user-selector,
-        .member-selector {
+        .bk-user-selector {
           width: 100%;
         }
       }

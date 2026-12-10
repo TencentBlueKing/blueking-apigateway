@@ -38,7 +38,7 @@
         </div>
       </template>
       <template #content>
-        <div class="collapse-content-wrapper">
+        <div>
           <slot name="default" />
         </div>
       </template>
@@ -104,12 +104,6 @@ defineExpose<IExposes>({
   padding-left: 12px;
   cursor: pointer;
   background-color: #eaebf0;
-
-  :deep(.iamcenter-down-shape) {
-    color: #313238;
-    transform: rotateZ(0deg);
-    transition: all 0.5s;
-  }
 
   .panel-title {
     margin-left: 5px;

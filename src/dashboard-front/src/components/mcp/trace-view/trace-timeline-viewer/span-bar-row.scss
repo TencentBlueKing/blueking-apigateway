@@ -195,11 +195,6 @@
 
     &.show-kind-icon {
       padding-left: 8px;
-
-      .kind-icon {
-        margin-right: 5px;
-        font-size: 14px;
-      }
     }
 
     &:focus {
@@ -366,24 +361,6 @@
     align-items: center;
     min-width: 28px;
     height: 28px;
-
-    .tree-toggle-icon {
-      // 图标层级隔离
-      z-index: 2;
-      margin-right: 4px;
-      font-size: 12px;
-      color: #979ba5;
-      cursor: pointer;
-    }
-
-    .tree-placeholder {
-      // 占位层级隔离
-      z-index: 1;
-      display: inline-block;
-      width: 16px;
-      height: 12px;
-      margin-right: 4px;
-    }
   }
 }
 
@@ -402,12 +379,6 @@
       font-weight: 700;
       line-height: 16px;
       color: #fff;
-
-      .icon-mc-copy {
-        margin-left: 4px;
-        color: #699df4;
-        cursor: pointer;
-      }
     }
 
     &-main {

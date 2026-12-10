@@ -180,7 +180,7 @@ onMounted(async () => {
   padding: 8px 15px;
   margin-top: 5px;
   font-size: 12px;
-  color: #63656E;
+  color: #63656e;
   cursor: pointer;
   user-select: none;
 

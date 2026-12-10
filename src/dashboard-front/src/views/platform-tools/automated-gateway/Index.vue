@@ -21,7 +21,7 @@
     <div class="card-wrapper intro">
       <div class="header-icon-wrapper">
         <AgIcon
-          class="icon"
+          class="color-#3a84ff"
           name="automate"
           size="64"
         />
@@ -30,7 +30,7 @@
         <div class="title">
           {{ t('自动化接入网关') }}
         </div>
-        <div class="sub-title">
+        <div class="mb-22px text-12px lh-20px color-#4d4f56">
           {{
             t('蓝鲸 API 网关提供了 apigw-manager SDK，它是一个用于管理 API 网关的工具，提供了一套完整的工具和功能，可以帮助您更轻松地管理 API 网关，提高系统的安全性和可靠性。')
           }}
@@ -119,10 +119,6 @@ const handleDetailClick = () => {
       height: 80px;
       background: #f0f5ff;
       border-radius: 8px;
-
-      .icon {
-        color: #3a84ff;
-      }
     }
 
     .header-title-group {
@@ -134,13 +130,6 @@ const handleDetailClick = () => {
         font-weight: 700;
         line-height: 24px;
         color: #313238;
-      }
-
-      .sub-title {
-        margin-bottom: 22px;
-        font-size: 12px;
-        line-height: 20px;
-        color: #4d4f56;
       }
     }
   }
@@ -165,9 +154,5 @@ const handleDetailClick = () => {
       letter-spacing: 0;
     }
   }
-}
-
-.w-88px {
-  width: 88px;
 }
 </style>

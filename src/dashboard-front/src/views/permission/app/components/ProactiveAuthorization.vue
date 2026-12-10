@@ -46,7 +46,7 @@
             <BkInput
               ref="appCodeRef"
               v-model="curAuthData.bk_app_code"
-              class="code-input"
+              class="w-256px"
               :placeholder="t('请输入应用 ID')"
             />
           </BkFormItem>
@@ -561,10 +561,6 @@ const handleCancel = () => {
 .app-auth-slider {
   .app-auth-slider-content {
     padding: 30px 30px 0;
-
-    .code-input {
-      width: 256px;
-    }
 
     .ag-span-title {
       margin-bottom: 20px;

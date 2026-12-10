@@ -187,7 +187,7 @@
       <BkRadioGroup
         v-model="config.optionMode"
         type="capsule"
-        class="option-mode"
+        class="mb-8px"
         @change="handleOptionModeChange"
       >
         <BkRadioButton label="table">
@@ -688,10 +688,6 @@ defineExpose({ validate });
   gap: 8px;
 }
 
-.option-mode {
-  margin-bottom: 8px;
-}
-
 .option-table {
   padding: 12px;
   background: #fff;
@@ -714,7 +710,7 @@ defineExpose({ validate });
 }
 
 .danger-text {
-  color: #F59500;
+  color: #f59500;
 }
 
 .test-row {
@@ -731,7 +727,7 @@ defineExpose({ validate });
   font-size: 12px;
 }
 
-// bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
+/* bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中 */
 .test-result-alert :deep(.bk-alert-close) {
   display: flex;
   align-items: center;

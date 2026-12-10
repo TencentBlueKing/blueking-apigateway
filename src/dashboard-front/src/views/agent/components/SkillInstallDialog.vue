@@ -130,7 +130,7 @@ defineExpose({ show });
   &-body {
     height: 100%;
 
-    :deep(.unborder-tab) {
+    :deep(.borderless-tabs) {
       padding: 0;
     }
   }

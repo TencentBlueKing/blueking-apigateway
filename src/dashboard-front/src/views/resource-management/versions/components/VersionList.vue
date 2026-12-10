@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <BkAlert
       v-if="!isFirstRequest && !versionCount && !gatewayStore.isProgrammableGateway"
       theme="warning"
@@ -58,7 +58,7 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"

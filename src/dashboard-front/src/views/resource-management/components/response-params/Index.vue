@@ -531,9 +531,9 @@ defineExpose({
     justify-content: center;
     min-height: 96px;
     font-size: 12px;
-    color: #979BA5;
-    background: #FAFBFD;
-    border: 1px dashed #DCDEE5;
+    color: #979ba5;
+    background: #fafbfd;
+    border: 1px dashed #dcdee5;
     border-radius: 3px;
   }
 
@@ -556,7 +556,7 @@ defineExpose({
   min-width: 0;
   margin-bottom: 12px;
   overflow: hidden;
-  border: 1px solid #DCDEE5;
+  border: 1px solid #dcdee5;
   border-radius: 3px;
 
   &__header {
@@ -565,14 +565,14 @@ defineExpose({
     height: 44px;
     padding: 0 12px;
     cursor: pointer;
-    background: #F5F7FA;
-    border-bottom: 1px solid #DCDEE5;
+    background: #f5f7fa;
+    border-bottom: 1px solid #dcdee5;
   }
 
   &__arrow {
     flex: 0 0 auto;
     margin-right: 10px;
-    color: #979BA5;
+    color: #979ba5;
     transition: transform .2s;
 
     &.is-collapsed {
@@ -586,7 +586,7 @@ defineExpose({
     color: #313238;
 
     &.is-error {
-      color: #EA3636;
+      color: #ea3636;
     }
   }
 
@@ -604,7 +604,7 @@ defineExpose({
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
-        border-color: #EA3636;
+        border-color: #ea3636;
         box-shadow: none;
       }
     }
@@ -613,12 +613,12 @@ defineExpose({
   &__label {
     margin-left: 8px;
     font-size: 12px;
-    color: #979BA5;
+    color: #979ba5;
   }
 
   &__error {
     margin-left: 8px;
-    color: #EA3636;
+    color: #ea3636;
   }
 
   &__code-actions,
@@ -632,11 +632,11 @@ defineExpose({
       min-width: 28px;
       height: 28px;
       padding: 0;
-      color: #63656E;
+      color: #63656e;
 
       &:hover {
-        color: #3A84FF;
-        background: #E1ECFF;
+        color: #3a84ff;
+        background: #e1ecff;
       }
     }
   }
@@ -646,7 +646,7 @@ defineExpose({
     margin-left: 4px;
 
     .save-button {
-      color: #3A84FF;
+      color: #3a84ff;
     }
   }
 
@@ -654,8 +654,8 @@ defineExpose({
     margin-left: auto;
 
     .delete-button:hover {
-      color: #EA3636;
-      background: #FFF0F0;
+      color: #ea3636;
+      background: #fff0f0;
     }
   }
 
@@ -677,7 +677,7 @@ defineExpose({
     gap: 8px;
     align-items: center;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
   }
 
   &__media-type-value {

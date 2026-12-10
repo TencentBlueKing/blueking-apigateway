@@ -1,5 +1,5 @@
 <template>
-  <div class="config-display-table-wrapper">
+  <div class="min-w-0 overflow-x-auto">
     <table class="config-display-table">
       <thead>
         <tr>
@@ -70,11 +70,6 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
 </script>
 
 <style scoped lang="scss">
-.config-display-table-wrapper {
-  min-width: 0;
-  overflow-x: auto;
-}
-
 .config-display-table {
   width: 100%;
   font-size: 12px;
@@ -106,7 +101,7 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
     }
 
     td {
-      color: #63656E;
+      color: #63656e;
     }
   }
 }

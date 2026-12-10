@@ -16,10 +16,10 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding audit-log-content">
+  <div class="p-24px audit-log-content">
     <div class="ag-top-header">
       <BkForm class="audit-log-header">
-        <BkFormItem class="ag-form-item-datepicker top-form-item-time h-32px! flex items-center">
+        <BkFormItem class="ag-form-item-datepicker h-32px! flex items-center">
           <template #label>
             <div :class="{'w-80px': locale === 'en'}">
               {{ t('选择时间') }}
@@ -290,7 +290,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       return (
         <div class="flex items-center">
           <span class={['mr-5px ag-dot', row.op_status]} />
-          <span class="status-text">{ getStatusText(row.op_status) }</span>
+          <span>{ getStatusText(row.op_status) }</span>
         </div>
       );
     },
@@ -478,20 +478,6 @@ watch(
         }
       }
 
-      .ag-form-item-inline {
-        margin-top: 0 !important;
-        margin-left: 8px !important;
-
-        .bk-form-content {
-          display: flex !important;
-          font-size: unset;
-        }
-
-        .suffix {
-          margin-left: 4px;
-        }
-      }
-
       .ag-form-item-datepicker {
         .bk-form-content {
           max-width: 320px;
@@ -581,15 +567,6 @@ watch(
 @media (max-width: 1660px) {
   .audit-log-header {
     width: 870px;
-
-    :deep(.bk-form-item.top-form-item-input) {
-      margin-top: 10px !important;
-    }
-
-    .top-search-button,
-    .top-clear-button {
-      margin-top: 10px;
-    }
   }
 }
 </style>

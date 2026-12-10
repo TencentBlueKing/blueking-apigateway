@@ -90,6 +90,12 @@
 
 // 内容区外层的公共样式，在 .navigation-main-content 内引入
 @mixin navigation-content-view {
+  &.custom-height-navigation {
+    :deep(.content-header) {
+      border-bottom: none !important;
+    }
+  }
+
   .content-view {
     height: 100%;
     overflow: hidden;

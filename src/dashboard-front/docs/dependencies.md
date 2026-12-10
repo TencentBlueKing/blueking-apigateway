@@ -25,3 +25,10 @@
 - **`js-yaml`（保持 4.x）**：5.0 重写了 API，默认 schema 不再支持 `<<` 合并键，空输入会抛错，会改变 Swagger/OpenAPI 导入的解析结果；4.x 仍在维护。
 - **`@blueking/date-picker`（保持 2.0.0-beta.48）**：4.x 要求 `bkui-vue` 2，并额外依赖 `vue-tippy`。
 - **`mavon-editor`（暂不替换）**：`md-editor-v3` 打开编辑器时需下载约 884 KB（gzip 304 KB），是 `mavon-editor` 的 2 倍多；如需替换，优先考虑基于项目现有 markdown 渲染器的轻量编辑器。
+
+---
+
+## 3. 浏览器兼容性基线
+
+- **最低支持版本**：Chrome 111+ / Edge 111+ / Safari 16.2+ / Firefox 113+（与 Vite 8 默认 `baseline-widely-available` 目标一致，不再兼容 Chrome < 111 的旧内核）。
+- **UnoCSS `presetWind4` 依赖说明**：[uno.config.ts](../uno.config.ts) 使用 `presetWind4`（关闭默认 reset 沿用 `@unocss/reset/tailwind-compat.css`，并在 `blocklist` 屏蔽 `collapse` 避免与 `bkui-vue` 内部类冲突）。该预设生成的颜色与透明度原子类会直接使用现代 CSS 特性（`color-mix(in oklab, ...)` 与 `@property`），上述浏览器基线均原生支持。

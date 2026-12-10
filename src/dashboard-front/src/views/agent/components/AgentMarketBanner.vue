@@ -17,15 +17,18 @@
  */
 
 <template>
-  <div class="agent-market-banner-wrapper">
+  <div>
     <div
       v-if="visible"
-      class="agent-market-banner"
+      class="agent-market-banner relative rounded-2px"
     >
       <slot />
       <AgIcon
         name="icon-close"
-        class="banner-close"
+        class="
+          banner-close absolute top-12px right-12px z-1
+          color-#979ba5 cursor-pointer bg-#f0f1f5 rounded-full hover:bg-#dcdee5
+        "
         size="20"
         @click="emit('update:visible', false)"
       />
@@ -44,25 +47,3 @@ const emit = defineEmits<{
   'update:visible': [value: boolean]
 }>();
 </script>
-
-<style lang="scss" scoped>
-.agent-market-banner {
-  position: relative;
-  border-radius: 2px;
-
-  .banner-close {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 1;
-    color: #979ba5;
-    cursor: pointer;
-    background-color: #f0f1f5;
-    border-radius: 50%;
-
-    &:hover {
-      background-color: #dcdee5;
-    }
-  }
-}
-</style>

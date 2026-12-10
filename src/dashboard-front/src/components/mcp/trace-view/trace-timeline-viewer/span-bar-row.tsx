@@ -262,7 +262,6 @@ export default defineComponent({
       isMatchingFilter,
       isFocusMatching,
       isActiveMatching,
-      isHaveRead,
       numTicks,
       rpc,
       noInstrumentedServer,
@@ -333,7 +332,6 @@ export default defineComponent({
           ${isDetailExpanded ? 'is-expanded' : ''}
           ${isFocusMatching ? 'is-focus-matching' : ''}
           ${isActiveMatching ? 'is-active-matching' : ''}
-          ${isHaveRead ? 'is-have-read' : ''}
           ${isMatchingFilter ? 'is-matching-filter' : ''}
           ${curClickSpan === this.activeSpan ? 'is-active-span' : ''}
           depth-${depth}
@@ -428,7 +426,6 @@ export default defineComponent({
                       }}
                       class={[
                         'span-svc-name',
-                        { 'is-children-collapsed': isParent && !isChildrenExpanded },
                         { 'is-rtl': this.ellipsisDirection === 'rtl' },
                       ]}
                     >
@@ -446,7 +443,7 @@ export default defineComponent({
                         }}
                         v-slots={{
                           default: () => (
-                            <span class={isHaveRead ? 'read-service' : ''}>
+                            <span>
                               {displayServiceName}
                             </span>
                           ),
@@ -470,7 +467,7 @@ export default defineComponent({
                             } = detail as ITraceDetail;
 
                             return (
-                              <div class="trace-detail-popover box-border min-w-700px max-w-1152px">
+                              <div class="box-border min-w-700px max-w-1152px">
                                 <div class="flex justify-between items-center lh-32px text-12px">
                                   <div class="flex items-center">
                                     <span class="color-#4d4f56">service:</span>
@@ -498,7 +495,7 @@ export default defineComponent({
                                     <span class="color-#4d4f56">request_id:</span>
                                     <span class="color-#313238 ml-8px">{request_id ?? '--'}</span>
                                   </div>
-                                  <div class="flex items-center x">
+                                  <div class="flex items-center">
                                     <span class="color-#4d4f56">latency_ms:</span>
                                     <span class="color-#313238 ml-8px">{latency_ms ?? '--'}</span>
                                   </div>
@@ -509,7 +506,7 @@ export default defineComponent({
                                     <span class="color-#4d4f56">upstream:</span>
                                     <span class="color-#313238 ml-8px">{upstream ?? '--'}</span>
                                   </div>
-                                  <div class="flex items-center x">
+                                  <div class="flex items-center">
                                     <span class="color-#4d4f56">request_body_size:</span>
                                     <span class="color-#313238 ml-8px">
                                       {request_body_size ? `${request_body_size} bytes` : '--'}
@@ -522,7 +519,7 @@ export default defineComponent({
                                     <span class="color-#4d4f56">method:</span>
                                     <span class="color-#313238 ml-8px">{ mcp_method || method || '--'}</span>
                                   </div>
-                                  <div class="flex items-center x">
+                                  <div class="flex items-center">
                                     <span class="color-#4d4f56">response_body_size:</span>
                                     <span class="color-#313238 ml-8px">
                                       {response_body_size ? `${response_body_size} bytes` : '--'}
@@ -600,7 +597,7 @@ export default defineComponent({
                           {isExpand
                             ? (
                               <i
-                                class="icon-monitor icon-mc-fold-menu icon-collapsed"
+                                class="icon-collapsed"
                                 onClick={(e: MouseEvent) => this.handleToggleCollapse(e, groupInfo.id, 'collpase')}
                               />
                             )

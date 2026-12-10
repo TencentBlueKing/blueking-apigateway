@@ -53,7 +53,7 @@
         :loading="detailLoading"
         :z-index="999"
       >
-        <div class="trace-chain-content">
+        <div class="box-border">
           <McpTraceChain
             v-if="isShow"
             :trace-chain-detail="traceData"
@@ -170,10 +170,6 @@ defineExpose({
     .bk-modal-content {
       scrollbar-gutter: auto !important;
     }
-  }
-
-  .trace-chain-content {
-    box-sizing: border-box;
   }
 }
 </style>

@@ -159,7 +159,7 @@ export default defineComponent({
     return (
       <div
         ref="virtualizedTraceViewElm"
-        class="virtualized-trace-view-spans"
+        class="relative pt-32px"
       >
         <ListView
           ref="listViewElmRef"
@@ -167,7 +167,7 @@ export default defineComponent({
           dataLength={this.getRowStates.length}
           detailStates={this.detailStates}
           haveReadSpanIds={this.haveReadSpanIds}
-          itemsWrapperClassName="virtualized-trace-view-rows-wrapper"
+          itemsWrapperClassName="w-full"
           spanNameColumnWidth={spanNameColumnWidth}
           viewBuffer={300}
           viewBufferMin={100}

@@ -24,7 +24,7 @@
     quick-close
     render-directive="if"
   >
-    <div class="permission-model-slider">
+    <div class="pt-20px px-24px pb-24px">
       <PermissionModel
         v-model:highlight-role="highlightRole"
         :ai-gateway="isAIGateway"
@@ -54,9 +54,3 @@ watch(isShow, () => {
 });
 
 </script>
-
-<style lang="scss" scoped>
-.permission-model-slider {
-  padding: 20px 24px 24px;
-}
-</style>

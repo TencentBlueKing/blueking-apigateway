@@ -33,12 +33,12 @@
             <span>{{ t('Headers 参数') }}</span>
           </div>
           <div
-            class="presuppose-wrapper"
+            class="preset-header-bar"
             @click="stopEvent"
           >
             <BkSelect
               v-model="presuppose"
-              class="presuppose-select"
+              class="w-300px"
               :placeholder="t('预设')"
               :clearable="false"
               :filterable="false"
@@ -182,7 +182,7 @@
         {{ t('确定') }}
       </BkButton>
       <BkButton
-        class="ml8"
+        class="ml-8px"
         @click="handleClosed"
       >
         {{ t('取消') }}
@@ -467,14 +467,10 @@ defineExpose({
     }
   }
 
-  .presuppose-wrapper {
+  .preset-header-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-
-    .presuppose-select {
-      width: 300px;
-    }
   }
 }
 
@@ -490,7 +486,7 @@ defineExpose({
 
     .name {
       font-size: 14px;
-      color: #4D4F56;
+      color: #4d4f56;
     }
   }
 
@@ -500,7 +496,7 @@ defineExpose({
     .tips {
       margin-bottom: 12px;
       font-size: 14px;
-      color: #979BA5;
+      color: #979ba5;
     }
   }
 }

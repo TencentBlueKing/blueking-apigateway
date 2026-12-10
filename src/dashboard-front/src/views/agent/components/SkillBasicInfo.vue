@@ -204,7 +204,7 @@ const handleDescriptionMouseLeave = () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '../styles/skill-detail' as *;
 
 .skill-base-info {
   @include surface-card;

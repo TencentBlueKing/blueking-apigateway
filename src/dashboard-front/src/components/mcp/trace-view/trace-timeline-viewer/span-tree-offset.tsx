@@ -12,8 +12,6 @@ import type { ISpan } from '@/types/trace';
 import spanAncestorIds from '@/components/mcp/trace-view/utils/span-ancestor-ids';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
-import './span-tree-offset.scss';
-
 export default defineComponent({
   name: 'SpanTreeOffset',
 
@@ -128,12 +126,12 @@ export default defineComponent({
         'onClick': (e: MouseEvent) => onClick?.(e),
         'role': 'switch',
         'aria-checked': childrenVisible,
-        'class': 'span-tree-offset is-parent',
+        'class': 'span-tree-offset relative color-#313238 cursor-pointer',
         // 动态绑定左间距
         'style': { paddingLeft: indentWidth },
       }
       : {
-        class: 'span-tree-offset',
+        class: 'span-tree-offset relative color-#313238',
         // 无子节点也强制偏移，永远层级缩进
         style: { paddingLeft: indentWidth },
       };

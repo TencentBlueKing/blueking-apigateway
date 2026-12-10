@@ -25,7 +25,7 @@
     :before-close="handleBeforeClose"
   >
     <template #header>
-      <span class="slider-title">{{ t('变更角色') }}</span>
+      <span class="text-14px">{{ t('变更角色') }}</span>
     </template>
     <div class="member-change-slider">
       <div class="member-info">
@@ -58,7 +58,7 @@
         <div class="summary-title">
           {{ t('权限内容') }}
         </div>
-        <div class="summary-list">
+        <div>
           {{ summaryText }}
         </div>
       </div>
@@ -237,10 +237,6 @@ const handleConfirm = async () => {
 </script>
 
 <style lang="scss" scoped>
-.slider-title {
-  font-size: 14px;
-}
-
 .member-change-slider {
   padding: 20px 24px 8px;
   font-size: 14px;

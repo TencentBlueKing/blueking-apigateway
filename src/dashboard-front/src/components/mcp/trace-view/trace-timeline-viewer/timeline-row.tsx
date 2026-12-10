@@ -29,7 +29,7 @@ const TimelineRow = (
 
   return (
     <div
-      class={`flex-row flex-grow-0 flex-shrink-1 flex-basis-auto ${className}`}
+      class={`flex flex-grow-0 flex-shrink-1 flex-basis-auto ${className}`}
       {...rest}
     >
       {slots?.default?.()}

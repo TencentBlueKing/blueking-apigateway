@@ -24,7 +24,6 @@
       class="primary-table-wrapper"
       :class="{
         'primary-table-no-data': !renderRows.length,
-        'primary-table-no-border': !bordered,
         'primary-table-show-pagination': showPagination && renderRows.length > 0,
         'primary-table-hide-pagination': !showPagination && renderRows.length > 0
       }"
@@ -75,7 +74,7 @@
               <span class="m-r4px">,</span>
             </span>
             <span
-              class="hight-light-text"
+              class="highlight-text"
               @click="handleResetSelection"
             >
               {{ t('清除选择') }}
@@ -104,7 +103,6 @@
         <!-- 列设置按钮也占一个单元格，只为数据列补占位符。 -->
         <span
           v-else-if="!slotProps?.col?.colKey?.includes('__col_setting__')"
-          class="empty-placeholder"
         >--</span>
       </template>
       <template #loading>
@@ -360,5 +358,5 @@ defineExpose<IAgTableExpose<TRow>>({
 });
 </script>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 外部共享表格样式，含 TDesign 弹层与筛选器全局覆盖 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- PrimaryTable 根节点不携带 scopeId，需保持非 scoped -->
 <style lang="scss" src="./table.scss"></style>

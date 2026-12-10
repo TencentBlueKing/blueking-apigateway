@@ -75,7 +75,7 @@
             />
           </div>
         </div>
-        <div class="main-encoding">
+        <div class="flex-1 h-full">
           <AgCodeEditor
             v-model="logBody"
             read-only
@@ -294,7 +294,7 @@ defineExpose({ showSideslider });
   .title-publish-info {
     margin-left: 16px;
     font-size: 12px;
-    color: #63656E;
+    color: #63656e;
 
     span {
       color: #2c2e35;
@@ -358,11 +358,6 @@ defineExpose({ showSideslider });
         height: 9px;
       }
     }
-  }
-
-  .main-encoding {
-    flex: 1;
-    height: 100%;
   }
 }
 </style>

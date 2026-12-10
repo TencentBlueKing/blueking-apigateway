@@ -258,9 +258,9 @@ export default defineComponent({
     return (
       <div
         key={this.traceTree?.request_id}
-        class="p-16px box-border trace-chain-view"
+        class="p-16px box-border"
       >
-        <div class="min-h-52px trace-page-content">
+        <div class="min-h-52px">
           <TraceTimelineViewer ref="traceTimelineViewer" />
         </div>
       </div>

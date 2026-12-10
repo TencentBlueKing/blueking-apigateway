@@ -43,16 +43,16 @@
         @collapse-change="handleCollapseChange"
       >
         <template #main>
-          <div class="p-24px flex-column h-100px">
+          <div class="p-24px flex flex-col h-full">
             <div
-              class="operate flex justify-between mb-16px"
+              class="flex justify-between mb-16px"
               :class="{'flex-col gap-y-16px': !isCollapsed}"
             >
               <div class="flex-grow-1 flex items-center">
                 <BkButton
                   v-show="!showBatch && !isAIGateway"
                   class="w-142px mr-8px"
-                  :class="{ 'super-big-button': !isCollapsed }"
+                  :class="{ 'create-btn-wide': !isCollapsed }"
                   theme="primary"
                   @click="handleCreateResource"
                 >
@@ -64,11 +64,11 @@
                   placement="bottom-start"
                   :text="t('新建')"
                 >
-                  <div class="px-8px py-3px w-250px add-resource-list">
+                  <div class="px-8px py-3px w-250px">
                     <div
                       v-for="item of RESOURCE_TYPE_LIST"
                       :key="item.value"
-                      class="hover-bg-#f5f7fa cursor-pointer p-8px add-resource-item"
+                      class="hover-bg-#f5f7fa cursor-pointer p-8px"
                       @click.stop="() => handleCreateResource(item)"
                     >
                       <div class="color-#313238 lh-20px font-700">
@@ -465,7 +465,7 @@
       :width="diffSliderConf.width"
     >
       <template #default>
-        <div class="p-20px pure-diff">
+        <div class="p-20px">
           <VersionDiff
             :source-id="diffSourceId"
             :target-id="diffTargetId"
@@ -784,10 +784,7 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
     fixed: 'left',
     cell: (_h, { row }) => (
       <div
-        class={[
-          'name color-#3a84ff cursor-pointer flex items-center gap-x-6px w-full',
-          { 'name-updated': row.has_updated },
-        ]}
+        class="color-#3a84ff cursor-pointer flex items-center gap-x-6px w-full"
         onClick={() => handleShowInfo(row.id)}
       >
         {row.has_updated
@@ -1838,7 +1835,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.super-big-button {
+.create-btn-wide {
   padding: 5px 58px;
 }
 
@@ -1849,13 +1846,6 @@ onMounted(() => {
 
   :deep(.bk-tab-content) {
     background: #fff;
-  }
-}
-
-.doc-sides {
-  :deep(.bk-modal-content) {
-    max-height: calc(100vh - 52px);
-    overflow: hidden;
   }
 }
 
@@ -1883,10 +1873,6 @@ onMounted(() => {
   }
 }
 
-.h-100px {
-  height: 100%;
-}
-
 .resource-setting-layout {
   :deep(.bk-resize-layout-aside-content) {
     background-color: #fff;
@@ -1905,20 +1891,5 @@ onMounted(() => {
   :deep(.bk-form-error) {
     position: relative;
   }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的筛选弹层与确认气泡样式 -->
-<style lang="scss">
-.content-footer {
-  justify-content: flex-end;
-
-  .btn-filter-save.disabled {
-    display: none !important;
-  }
-}
-
-.bk-pop-confirm-title {
-  overflow-wrap: break-word;
 }
 </style>

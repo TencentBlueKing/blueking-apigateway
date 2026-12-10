@@ -34,7 +34,7 @@
       class="link-item"
       :href="basics?.doc_maintainers?.service_account?.link"
     >
-      <i class="ag-doc-icon doc-qw text-16px apigateway-icon icon-ag-qw" />
+      <i class="ag-doc-icon doc-wecom text-16px apigateway-icon icon-ag-qw" />
       {{ t('联系') }} {{ basics?.doc_maintainers?.service_account?.name }}
     </a>
   </aside>
@@ -84,7 +84,7 @@ const chatContent = computed(() => `${t('网关API文档')}:${location.href}`);
 
 .link-item {
   font-size: 12px;
-  color: #3A84FF;
+  color: #3a84ff;
 
   i {
     margin-right: 3px;

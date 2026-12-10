@@ -1,9 +1,9 @@
 <template>
-  <div class="tab-content quick-start">
-    <div class="tab-description">
+  <div class="quick-start">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('三步完成从安装到第一次 API 调用，Agent 即刻获得蓝鲸 API 能力。') }}
     </div>
-    <div class="section-divider" />
+    <div class="h-1px bg-#eaebf0" />
 
     <div class="quick-start-content-wrapper">
       <!-- 1. 安装 CLI -->
@@ -17,7 +17,7 @@
           <div class="install-columns">
             <div class="install-column">
               <div class="install-column-header">
-                <span class="install-column-title">{{ t('npm 安装') }}</span>
+                <span class="text-12px lh-20px color-#4d4f56">{{ t('npm 安装') }}</span>
                 <BkTag
                   size="small"
                   theme="info"
@@ -29,7 +29,7 @@
             </div>
             <div class="install-column">
               <div class="install-column-header">
-                <span class="install-column-title">{{ t('从源码安装') }}</span>
+                <span class="text-12px lh-20px color-#4d4f56">{{ t('从源码安装') }}</span>
               </div>
               <AgCodeBlock :code="installSourceCode" />
             </div>
@@ -228,17 +228,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
   flex-direction: column;
   gap: 16px;
 
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
-
-  .section-divider {
-    height: 1px;
-    background: #eaebf0;
-  }
-
   .quick-start-content-wrapper {
     display: flex;
     flex-direction: column;
@@ -314,12 +303,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
             align-items: center;
             height: 20px;
             margin-bottom: 16px;
-
-            .install-column-title {
-              font-size: 12px;
-              line-height: 20px;
-              color: #4d4f56;
-            }
 
             :deep(.bk-tag) {
               height: 16px;

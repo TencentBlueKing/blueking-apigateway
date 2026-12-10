@@ -25,7 +25,7 @@
       :model="pair"
       :rules="rules"
       v-bind="$attrs"
-      class="key-value-form"
+      class="w-full"
     >
       <div class="pair-row">
         <BkFormItem
@@ -213,10 +213,6 @@ defineExpose({
   width: 100%;
 }
 
-.key-value-form {
-  width: 100%;
-}
-
 .pair-row {
   display: flex;
   gap: 12px;
@@ -238,7 +234,7 @@ defineExpose({
   gap: 8px;
   min-width: 80px;
 
-  // 外层可通过 --key-value-pairs-actions-padding-top 调整操作按钮与输入框的垂直对齐
+  /* 外层可通过 --key-value-pairs-actions-padding-top 调整操作按钮与输入框的垂直对齐 */
   padding-top: var(--key-value-pairs-actions-padding-top, 4px);
 }
 

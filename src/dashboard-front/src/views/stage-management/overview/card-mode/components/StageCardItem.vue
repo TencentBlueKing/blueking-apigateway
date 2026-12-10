@@ -174,7 +174,7 @@
               {{ stage.status === 0 ? t('尚未发布，无数据') : requestCount }}
             </div>
           </div>
-          <div class="item-chart-wrapper">
+          <div class="flex-1 min-w-0">
             <StageCardLineChart
               :data="isUnreleased ? EMPTY_CHART_DATA : data"
               :mount-id="chartMountId"
@@ -559,11 +559,6 @@ const handleChartClick = () => {
           white-space: nowrap;
         }
       }
-    }
-
-    .item-chart-wrapper {
-      flex: 1;
-      min-width: 0;
     }
   }
 }

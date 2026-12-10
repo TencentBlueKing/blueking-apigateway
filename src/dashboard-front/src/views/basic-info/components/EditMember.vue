@@ -66,20 +66,19 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
-      <main class="edit-member-wrap">
+      <main class="flex items-center">
         <UserSelector
           ref="memberSelectorRef"
           v-model="displayValue"
-          class="edit-selector w-500px"
+          class="w-500px"
           :class="[{ [isErrorClass]: isShowError }]"
           :placeholder="placeholder"
           has-delete-icon
           @change="handleChange"
           @keydown="handleEnter"
         />
-        <aside class="edit-member-actions">
+        <aside class="flex gap-4px items-center ml-4px">
           <BkPopConfirm
             v-if="!displayValue?.includes(userInfoStore.info.username) && excludeSelfTips"
             width="288"
@@ -122,7 +121,7 @@
       </main>
       <p
         v-if="isShowError"
-        class="validate-error-tips"
+        class="text-12px color-#ff4d4d"
       >
         {{ errorTips }}
       </p>
@@ -314,24 +313,6 @@ defineExpose({
         }
       }
     }
-
-    .edit-selector {
-      width: 100%;
-    }
-  }
-
-  .edit-mode-content {
-    .edit-member-wrap {
-      display: flex;
-      align-items: center;
-
-      .edit-member-actions {
-        display: flex;
-        gap: 4px;
-        align-items: center;
-        margin-left: 4px;
-      }
-    }
   }
 }
 
@@ -343,7 +324,7 @@ defineExpose({
   .icon-ag-edit-small {
     display: none;
     font-size: 26px;
-    color: #979BA5;
+    color: #979ba5;
     cursor: pointer;
 
     &:hover {
@@ -355,26 +336,6 @@ defineExpose({
 :deep(.maintainers-error-tip) {
   .bk-tag-input-trigger {
     border-color: red;
-  }
-}
-
-.validate-error-tips {
-  font-size: 12px;
-  color: #ff4d4d;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 InfoBox 确认弹窗按钮全局样式 -->
-<style lang="scss">
-.confirm-custom-btn {
-  .bk-button.bk-button-primary {
-    background-color: #E71818;
-    border-color: #E71818;
-
-    &:hover {
-      background-color: #ff5656;
-      border-color: #ff5656;
-    }
   }
 }
 </style>

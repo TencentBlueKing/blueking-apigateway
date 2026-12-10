@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="edit-container">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       width="960"

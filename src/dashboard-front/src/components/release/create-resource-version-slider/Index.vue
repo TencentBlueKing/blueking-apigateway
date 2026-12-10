@@ -41,7 +41,7 @@
           </div>
           <div>
             <template v-if="stepsConfig.curStep === 1">
-              <div class="resource-diff-main">
+              <div class="pt-18px px-24px pb-24px">
                 <VersionDiff
                   :source-id="diffSourceId"
                   :target-id="diffTargetId"
@@ -53,11 +53,6 @@
             </template>
             <template v-else>
               <div class="main">
-                <!-- <BkAlert
-                  theme="info"
-                  :title="t('尚未发布')"
-                  v-if="!versionList?.length"
-                  class="mt-15px mb15" /> -->
                 <BkAlert
                   v-if="versionList.length && versionList[0].version"
                   theme="info"
@@ -122,7 +117,7 @@
                 </BkForm>
               </div>
             </template>
-            <div :class="stepsConfig.curStep === 1 ? 'operate2' : 'operate1'">
+            <div :class="stepsConfig.curStep === 1 ? 'step-actions-compact' : 'step-actions-indented'">
               <BkButton
                 v-if="stepsConfig.curStep === 1"
                 theme="primary"
@@ -163,7 +158,6 @@
         >
           <div
             v-if="loading"
-            class="create-status"
           >
             <Spinner
               class="status-icon"
@@ -179,7 +173,6 @@
 
           <div
             v-if="!loading && !createError"
-            class="create-status"
           >
             <Success
               class="status-icon large-icon"
@@ -191,7 +184,7 @@
             <p class="create-status-subtitle">
               {{ t('接下来你可以直接发布至环境，或跳转资源版本') }}
             </p>
-            <div class="create-status-btns">
+            <div>
               <BkButton
                 theme="primary"
                 @click="handlePublish"
@@ -548,28 +541,15 @@ defineExpose({ showReleaseSideslider });
     .delete {
       color: #ff5656;
     }
-
-    .ft12 {
-      color: #63656e;
-    }
   }
 
-  .resource-diff-main {
-    padding: 18px 24px 24px;
-  }
-
-  .operate1 {
+  .step-actions-indented {
     padding: 0 100px 24px;
   }
 
-  .operate2 {
+  .step-actions-compact {
     padding: 0 24px 24px;
   }
-}
-
-.form-tips {
-  font-size: 12px;
-  color: #63656e;
 }
 
 .form-item-version {
@@ -609,33 +589,11 @@ defineExpose({ showReleaseSideslider });
 }
 </style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的弹窗与下拉弹层样式 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉滚动样式 -->
 <style lang="scss">
-.custom-option-disabled {
-  color: #c4c6cc !important;
-  cursor: not-allowed !important;
-}
-
 .scroll {
   .bk-modal-content {
     overflow-y: auto;
-  }
-}
-
-.version-publish-error-infobox {
-  .bk-modal-wrapper .bk-modal-footer {
-    background-color: #fff;
-    border: none;
-  }
-
-  .bk-modal-wrapper .bk-dialog-footer {
-    padding-bottom: 24px;
-    background-color: #fff;
-    border: none;
-
-    .bk-dialog-cancel {
-      display: none;
-    }
   }
 }
 </style>

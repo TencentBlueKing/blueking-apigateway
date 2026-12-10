@@ -22,7 +22,7 @@
         {{ t('权限审批') }}
       </div>
     </div>
-    <div class="flex items-center top-right-wrapper">
+    <div class="flex items-center text-12px">
       <BkButton
         text
         theme="primary"
@@ -65,10 +65,6 @@ const handleNavRecordPage = () => {
       font-size: 16px;
       color: #313238;
     }
-  }
-
-  .top-right-wrapper {
-    font-size: 12px;
   }
 }
 </style>

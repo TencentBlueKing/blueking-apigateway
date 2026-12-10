@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding alarm-history-container">
+  <div class="p-24px">
     <div class="header flex justify-between">
       <BkForm
         class="flex gap-16px"
@@ -81,7 +81,7 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="alarm-history-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -106,7 +106,7 @@
       quick-close
     >
       <template #default>
-        <div class="history-form p-30px">
+        <div class="p-30px">
           <section class="ag-kv-list">
             <div class="item">
               <div class="key">
@@ -160,7 +160,7 @@
                   class="mr-4px ag-outline-dot"
                   :class="[sliderConfig.data?.status]"
                 />
-                <span class="status-text">
+                <span>
                   {{ getAlarmStatusText(sliderConfig.data?.status) }}
                 </span>
               </div>
@@ -322,7 +322,6 @@ const tableColumns = computed<ITableColumn<IAlarmRecordListOutput>[]>(() => ([
               content: row.comment || '--',
               disabled: !['skipped'].includes(row.status ?? ''),
             }}
-            class="status-text"
           >
             { getAlarmStatusText(row.status) }
           </span>
@@ -430,37 +429,6 @@ const handleClearFilter = () => {
 </script>
 
 <style lang="scss" scoped>
-.w300 {
-  width: 300px;
-}
-
-.w80 {
-  width: 80px;
-}
-
-.w88 {
-  width: 88px;
-}
-
-:deep(.alarm-history-table) {
-  .bk-table-body {
-    table {
-      tbody {
-        tr {
-          cursor: pointer;
-
-          td {
-            .cell {
-              height: auto !important;
-              line-height: normal;
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
 .ag-kv-list {
   padding: 10px 20px;
   background-color: #fafbfd;
@@ -564,14 +532,5 @@ const handleClearFilter = () => {
   &.received {
     border-color: #3a84ff;
   }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的 tooltip 弹层样式 -->
-<style lang="scss">
-.bk-popper.monitor-tooltips {
-  width: 520px;
-  word-break: break-all;
-  white-space: pre-wrap;
 }
 </style>

@@ -166,6 +166,7 @@ export default defineConfig({
             '@blueking/login-modal',
             '@blueking/platform-config',
             '@blueking/xss-filter',
+            '@vueuse/components',
             'axios',
             'bkui-vue',
             'dayjs',

@@ -381,43 +381,6 @@ onUnmounted(() => {
       }
     }
   }
-
-  .banner-create {
-    max-width: 400px;
-    padding-right: 48px;
-    margin-left: auto;
-
-    &-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: #313238;
-    }
-
-    &-command {
-      display: flex;
-      gap: 4px;
-      align-items: center;
-      padding: 6px 8px;
-      margin-top: 6px;
-      font-size: 12px;
-      background: #fff;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
-
-      code {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: #313238;
-        white-space: nowrap;
-      }
-    }
-
-    &-tip {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #63656e;
-    }
-  }
 }
 
 .agent-market-home {

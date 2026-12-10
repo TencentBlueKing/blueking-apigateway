@@ -18,16 +18,16 @@
 
 body {
   overflow: hidden;
-  font-family: "PingFang SC", "Microsoft Yahei", Helvetica, Arial, sans-serif;
+  font-family: 'PingFang SC', 'Microsoft Yahei', Helvetica, Arial, sans-serif;
   line-height: 1.5;
 }
 
 .mac {
-  font-family: "PingFang SC", "Microsoft Yahei", Helvetica, Arial, sans-serif !important;
+  font-family: 'PingFang SC', 'Microsoft Yahei', Helvetica, Arial, sans-serif !important;
 }
 
 .win {
-  font-family: "Microsoft Yahei", Helvetica, Arial, sans-serif !important;
+  font-family: 'Microsoft Yahei', Helvetica, Arial, sans-serif !important;
 }
 
 p,
@@ -41,10 +41,6 @@ li {
 a {
   -webkit-touch-callout: none;
   text-decoration: none;
-}
-
-.page-wrapper-padding {
-  padding: 24px;
 }
 
 .ag-strong,
@@ -182,5 +178,36 @@ a {
   &.rejected {
     background-color: #ffe6e6;
     border: 1px solid #ea3636;
+  }
+}
+
+// 供多页面复用的渐变文字样式
+.gradient-text-color {
+  background-image: linear-gradient(#235dfa, #b881f0);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+// 供多页面侧滑抽屉复用的标题栏样式
+.custom-side-header {
+  display: flex;
+  align-items: center;
+
+  .title {
+    font-size: 16px;
+    font-weight: 400;
+    color: #313238;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: #979ba5;
+  }
+
+  span {
+    width: 1px;
+    height: 14px;
+    margin: 0 8px;
+    background: #dcdee5;
   }
 }

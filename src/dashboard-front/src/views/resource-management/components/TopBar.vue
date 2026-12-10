@@ -85,7 +85,7 @@
                   @selection-change="handleResourceSelect"
                 />
               </div>
-              <div class="h-42px bg-#FAFBFD mx--12px mb--12px border-t-1px border-t-solid border-t-#DCDEE5;">
+              <div class="h-42px bg-#FAFBFD mx--12px mb--12px border-t-1px border-t-solid border-t-#dcdee5">
                 <div class="flex items-center justify-end w-100% h-100% pr-14px">
                   <BkButton
                     class="h-26px"
@@ -236,7 +236,7 @@ const handleCancelClick = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
+  background: #fff;
 
   .top-title-wrapper {
     display: flex;
@@ -258,29 +258,19 @@ const handleCancelClick = () => {
         padding: 4px 8px;
         margin-right: 4px;
         font-size: 12px;
-        color: #3A84FF;
-        background: #EDF4FF;
+        color: #3a84ff;
+        background: #edf4ff;
         border-radius: 2px;
       }
 
       .current-resource {
         padding: 4px 8px;
         font-size: 12px;
-        color: #4D4F56;
-        background: #F0F1F5;
+        color: #4d4f56;
+        background: #f0f1f5;
         border-radius: 2px;
       }
     }
   }
-}
-
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 供气泡提示与全局标题复用的渐变文字样式 -->
-<style lang="scss">
-.gradient-text-color {
-  background-image: linear-gradient(#235DFA, #B881F0);
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 </style>

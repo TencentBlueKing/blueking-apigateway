@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="mcp-server-table-wrapper">
+  <div>
     <AgTable
       ref="tableRef"
       v-model:table-data="tableData"

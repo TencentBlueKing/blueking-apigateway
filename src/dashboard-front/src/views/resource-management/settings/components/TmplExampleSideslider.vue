@@ -17,13 +17,12 @@
  */
 
 <template>
-  <div class="tmpl-example-sideslider-wrapper">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       quick-close
       :title="t('模板示例')"
       width="660"
-      ext-cls="stage-sideslider-cls"
       @hidden="handleHidden"
     >
       <div class="tmpl-example-monaco-editor">

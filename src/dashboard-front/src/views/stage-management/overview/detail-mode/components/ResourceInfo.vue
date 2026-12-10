@@ -28,7 +28,7 @@
   </template>
 
   <template v-else>
-    <div class="resource-info">
+    <div>
       <BkInput
         v-model="filterValue.keyword"
         class="w-520px mb-16px"
@@ -309,7 +309,7 @@ const columns = computed<ITableColumn<IVersionResource>[]>(() => {
                   </div>
                 ),
                 content: () => (
-                  <div class="plugins_header_tip">
+                  <div>
                     <div class="mb-16px break-all">
                       { t('当环境与资源同时启用同一个插件时，资源的优先级将高于环境')}
                     </div>
@@ -569,14 +569,6 @@ defineExpose({ reload: init });
 
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的 TDesign 表头筛选弹层样式 -->
 <style lang="scss">
-.content-footer {
-  justify-content: flex-end;
-
-  .btn-filter-save.disabled {
-    display: none !important;
-  }
-}
-
 .resource-info-filter-wrapper {
   .t-table__filter-pop-wrapper {
     max-height: 300px !important;

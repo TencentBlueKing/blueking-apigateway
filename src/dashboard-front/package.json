@@ -27,6 +27,7 @@
     "stylelint:fix": "stylelint \"src/**/*.{vue,scss,css}\" --fix",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:conventions": "node scripts/check-conventions.mjs",
+    "check:classes": "node scripts/check-dead-classes.mjs",
     "report:components": "node scripts/report-component-reuse.mjs"
   },
   "dependencies": {
@@ -78,7 +79,6 @@
     "@types/lodash-es": "^4.17.12",
     "@types/node": "^24.19.2",
     "@types/semver": "^7.8.0",
-    "@unocss/preset-wind3": "^66.12.0",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-vue": "^6.0.10",
     "@vitejs/plugin-vue-jsx": "^5.1.6",
@@ -115,7 +115,7 @@
     "vue-tsc": "~3.2.9"
   },
   "simple-git-hooks": {
-    "pre-commit": "cd src/dashboard-front && npx lint-staged --relative --max-arg-length 4096 && npm run check:i18n && npm run check:conventions && npm run type-check",
+    "pre-commit": "cd src/dashboard-front && npx lint-staged --relative --max-arg-length 4096 && npm run check:i18n && npm run check:conventions && npm run check:classes && npm run type-check",
     "commit-msg": "cd src/dashboard-front && npx commitlint --edit $1"
   },
   "lint-staged": {

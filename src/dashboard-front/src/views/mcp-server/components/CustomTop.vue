@@ -97,7 +97,7 @@ const handleBack = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
+  background: #fff;
 
   .top-title-wrapper {
     display: flex;
@@ -119,7 +119,7 @@ const handleBack = () => {
     }
 
     .history {
-      color: #3A84FF;
+      color: #3a84ff;
       cursor: pointer;
 
       span {

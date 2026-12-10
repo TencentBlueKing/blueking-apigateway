@@ -54,7 +54,7 @@
             />
           </BkButton>
         </header>
-        <main class="editor-main-content">
+        <main class="flex-1 min-h-0">
           <AgCodeEditor
             ref="editorRef"
             :minimap="false"
@@ -207,7 +207,7 @@ const handleFormat = () => {
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: #1E1E1E;
+  background: #1e1e1e;
   border-radius: 3px;
 
   .editor-toolbar {
@@ -220,22 +220,17 @@ const handleFormat = () => {
     height: 40px;
     padding: 0 12px 0 20px;
     font-size: 12px;
-    color: #CCC;
-    background: #2E2E2E;
+    color: #ccc;
+    background: #2e2e2e;
     box-shadow: 0 2px 4px rgb(0 0 0 / 20%);
 
     :deep(.bk-button) {
       color: #999;
 
       &:hover {
-        color: #CCC;
+        color: #ccc;
       }
     }
-  }
-
-  .editor-main-content {
-    flex: 1;
-    min-height: 0;
   }
 }
 </style>

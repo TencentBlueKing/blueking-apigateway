@@ -26,7 +26,7 @@
   <svg
     v-else
     :style="{ width: `${size}px`, height: `${size}px` }"
-    class="icon svg-icon"
+    class="icon"
   >
     <use
       :xlink:href="`#icon-ag-${name}`"

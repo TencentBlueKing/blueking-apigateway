@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding member-management-page">
+  <div class="p-24px">
     <div class="member-toolbar">
       <div class="toolbar-left">
         <BkButton
@@ -55,7 +55,7 @@
       </div>
       <BkInput
         v-model="keyword"
-        class="search-input"
+        class="w-240px"
         clearable
         :placeholder="t('搜索用户名')"
         right-icon="bk-icon icon-search"
@@ -393,10 +393,6 @@ onUnmounted(() => {
       background: #fff;
     }
   }
-}
-
-.search-input {
-  width: 240px;
 }
 
 :deep(.member-actions) {

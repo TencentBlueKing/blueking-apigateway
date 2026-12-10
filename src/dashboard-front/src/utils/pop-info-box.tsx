@@ -76,14 +76,14 @@ export function popInfoBox(props: Partial<IPopInfoBoxProps>) {
             <AgIcon name={iconName} size="42" svg />
           </div>
         )}
-        <div class="break-all info-box-title">{ isFunction(props.title) ? props.title() : props.title }</div>
+        <div class="break-all">{ isFunction(props.title) ? props.title() : props.title }</div>
       </div>
     );
   };
 
   const renderContent = () => {
     const displayContent = props.subTitle ?? props.content;
-    return <div class="break-all info-box-content">{isFunction(displayContent) ? displayContent() : displayContent }</div>;
+    return <div class="break-all">{isFunction(displayContent) ? displayContent() : displayContent }</div>;
   };
 
   const renderInfoBox = () => {

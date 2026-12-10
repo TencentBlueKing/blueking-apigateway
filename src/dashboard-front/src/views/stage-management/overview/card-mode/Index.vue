@@ -47,7 +47,7 @@
           class="card-item add-stage"
           @click="handleAddStage"
         >
-          <div class="flex flex-column add-stage-text">
+          <div class="flex flex-col add-stage-text">
             <AgIcon
               name="add-small"
               size="40"
@@ -347,88 +347,6 @@ onUnmounted(() => {
     box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
   }
 
-  .title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 52px;
-    border-bottom: 1px solid #DCDEE5;
-
-    .title-lf {
-      display: flex;
-      align-items: center;
-      font-size: 14px;
-      font-weight: 700;
-      color: #313238;
-
-      span {
-        margin-right: 8px;
-      }
-    }
-
-    .title-rg {
-      display: flex;
-    }
-  }
-
-  .content {
-    padding-top: 16px;
-    font-size: 12px;
-    cursor: pointer;
-
-    .apigw-form-item {
-      display: flex;
-      align-items: center;
-      line-height: 32px;
-      color: #63656e;
-
-      .label {
-        width: 120px;
-        padding-right: 8px;
-        text-align: right;
-
-        &.en {
-          width: 158px;
-        }
-      }
-
-      .value {
-        flex-shrink: 0;
-        max-width: 220px;
-        color: #313238;
-
-        &.url {
-          display: flex;
-          align-items: center;
-          max-width: 280px;
-
-          .link {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            color: #313238;
-            white-space: nowrap;
-          }
-
-          i {
-            padding: 3px;
-            margin-left: 3px;
-            font-size: 12px;
-            color: #3A84FF;
-            cursor: pointer;
-          }
-        }
-      }
-    }
-
-    .unrelease {
-      display: inline-block;
-      padding: 2px 5px;
-      font-size: 10px;
-      line-height: 1;
-      border-radius: 2px;
-    }
-  }
-
   &.add-stage {
     display: flex;
     align-items: center;
@@ -457,23 +375,23 @@ onUnmounted(() => {
     border-radius: 50%;
 
     &.success {
-      background: #E5F6EA;
-      border: 1px solid #3FC06D;
+      background: #e5f6ea;
+      border: 1px solid #3fc06d;
     }
 
     &.unreleased {
-      background: #F0F1F5;
-      border: 1px solid #C4C6CC;
+      background: #f0f1f5;
+      border: 1px solid #c4c6cc;
     }
 
     &.delist {
-      background: #F0F1F5;
-      border: 1px solid #C4C6CC;
+      background: #f0f1f5;
+      border: 1px solid #c4c6cc;
     }
 
     &.failure {
-      background: #FFE6E6;
-      border: 1px solid #EA3636;
+      background: #ffe6e6;
+      border: 1px solid #ea3636;
     }
   }
 }

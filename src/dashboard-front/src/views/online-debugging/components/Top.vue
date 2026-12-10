@@ -29,7 +29,7 @@
         class="history"
         @click="showHistory"
       >
-        <i class="apigateway-icon icon-ag-cc-history history-icon" />
+        <i class="apigateway-icon icon-ag-cc-history text-16px" />
         <span>{{ t('请求记录') }}</span>
       </div>
     </div>
@@ -67,7 +67,7 @@ const showHistory = () => {
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
+  background: #fff;
 
   .top-title-wrapper {
     display: flex;
@@ -82,12 +82,8 @@ const showHistory = () => {
     }
 
     .history {
-      color: #3A84FF;
+      color: #3a84ff;
       cursor: pointer;
-
-      .history-icon {
-        font-size: 16px;
-      }
 
       span {
         font-size: 12px;

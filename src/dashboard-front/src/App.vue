@@ -32,7 +32,7 @@
       />
       <BkNavigation
         class="navigation-content"
-        :class="[`${String(route.name)}-navigation-content`]"
+        :class="[`${String(route.name)}-navigation-content`, navigationLayoutClasses]"
         navigation-type="top-bottom"
         :need-menu="false"
         default-open
@@ -237,6 +237,13 @@ const showMicroGatewayNav = computed(() => envStore.env.EDITION === 'te' && envS
 
 const showDevCenterNav = computed(() => !!envStore.env.PAAS_DEVELOPER_CENTER_LINK);
 
+// 按当前路由补充语义化 kebab-case 布局修饰类（保留原有动态类名以兼容跨组件 DOM 查询）
+const navigationLayoutClasses = computed(() => ({
+  'is-api-docs-layout': route.name === 'ApiDocs',
+  'is-toolbox-layout': route.name === 'PlatformToolsToolbox',
+  'is-notice-height-limited': route.name === 'Home' || route.name === 'McpMarketDetails',
+}));
+
 const fetchInitData = async () => {
   await getUserInfo();
   await getFlagList();
@@ -415,7 +422,7 @@ const handleDeveloperCenterClick = () => {
     .header {
       width: 100%;
       font-size: 14px;
-      color: #96A2B9;
+      color: #96a2b9;
 
       .header-nav {
         padding: 0;
@@ -423,7 +430,7 @@ const handleDeveloperCenterClick = () => {
 
         .header-nav-item {
           position: relative;
-          color: #96a2B9;
+          color: #96a2b9;
           list-style: none;
 
           &.item-active {
@@ -462,8 +469,7 @@ const handleDeveloperCenterClick = () => {
       }
     }
 
-    /* stylelint-disable-next-line selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
-    &.ApiDocs-navigation-content {
+    &.is-api-docs-layout {
       :deep(.bk-navigation-wrapper) {
         .container-content {
           overflow: hidden;
@@ -471,8 +477,7 @@ const handleDeveloperCenterClick = () => {
       }
     }
 
-    /* stylelint-disable-next-line selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
-    &.PlatformToolsToolbox-navigation-content {
+    &.is-toolbox-layout {
       :deep(.bk-navigation-wrapper) {
         .container-content,
         .default-header-view {
@@ -483,12 +488,7 @@ const handleDeveloperCenterClick = () => {
   }
 
   &.show-notice-wrapper {
-
-    /* stylelint-disable selector-class-pattern -- 类名由 PascalCase 路由名动态拼接 */
-    .Home-navigation-content,
-    .McpMarketDetails-navigation-content {
-      /* stylelint-enable selector-class-pattern */
-
+    .is-notice-height-limited {
       :deep(.bk-navigation-wrapper) {
         .container-content {
           max-height: calc(100vh - 92px) !important;

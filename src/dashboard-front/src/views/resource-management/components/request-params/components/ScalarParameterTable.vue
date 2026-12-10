@@ -26,24 +26,24 @@
         <!-- 基础参数表头：名称、类型、必填、默认值、说明，以及编辑态操作列。 -->
         <thead>
           <tr>
-            <th class="name-column">
+            <th class="w-190px">
               {{ t('参数名') }}
             </th>
             <th class="type-column">
               {{ t('类型') }}
             </th>
-            <th class="required-column">
+            <th class="w-78px text-center">
               {{ t('必填') }}
             </th>
             <th class="default-column">
               {{ t('默认值') }}
             </th>
-            <th class="description-column">
+            <th class="w-auto">
               {{ t('schema说明') }}
             </th>
             <th
               v-if="!readonly"
-              class="operation-column"
+              class="w-92px"
             >
               {{ t('操作') }}
             </th>
@@ -58,7 +58,7 @@
           >
             <!-- 参数名：查看态显示文本，编辑态显示输入框及校验错误。 -->
             <td
-              class="name-column"
+              class="w-190px"
               :class="{ 'control-cell': !readonly }"
             >
               <span
@@ -125,7 +125,7 @@
             </td>
 
             <!-- 必填状态：Path 参数固定必填，其他位置允许编辑。 -->
-            <td class="required-column">
+            <td class="w-78px text-center">
               <span
                 v-if="readonly"
                 class="readonly-value"
@@ -173,7 +173,7 @@
 
             <!-- Schema 说明在查看态展示文本，编辑态可直接输入。 -->
             <td
-              class="description-column"
+              class="w-auto"
               :class="{ 'control-cell': !readonly }"
             >
               <span
@@ -192,7 +192,7 @@
             <!-- 操作列仅在编辑态展示字段设置和删除入口。 -->
             <td
               v-if="!readonly"
-              class="operation-column"
+              class="w-92px"
             >
               <div class="row-actions">
                 <FieldSettingsPopover
@@ -363,7 +363,7 @@ const removeRow = (id: string) => {
 
 <style lang="scss" scoped>
 .scalar-parameter-table {
-  border: 1px solid #DCDEE5;
+  border: 1px solid #dcdee5;
 
   &__scroll {
     overflow-x: auto;
@@ -386,8 +386,8 @@ const removeRow = (id: string) => {
     padding: 0 12px;
     font-size: 12px;
     text-align: left;
-    border-right: 1px solid #EAEBF0;
-    border-bottom: 1px solid #EAEBF0;
+    border-right: 1px solid #eaebf0;
+    border-bottom: 1px solid #eaebf0;
 
     &:last-child {
       border-right: 0;
@@ -396,41 +396,24 @@ const removeRow = (id: string) => {
 
   th {
     font-weight: 400;
-    color: #63656E;
-    background: #F5F7FA;
+    color: #63656e;
+    background: #f5f7fa;
   }
 
   tbody tr:last-child td {
     border-bottom: 0;
   }
 
-  .name-column {
-    width: 190px;
-  }
-
   .type-column {
     width: 130px;
-  }
-
-  .required-column {
-    width: 78px;
-    text-align: center;
   }
 
   .default-column {
     width: 180px;
   }
 
-  .description-column {
-    width: auto;
-  }
-
-  .operation-column {
-    width: 92px;
-  }
-
   .field-error-icon {
-    color: #EA3636;
+    color: #ea3636;
   }
 
   .field-error-icon-wrapper {
@@ -454,24 +437,24 @@ const removeRow = (id: string) => {
     align-items: center;
     height: 22px;
     padding: 0 8px;
-    color: #3A84FF;
-    background: #EDF4FF;
+    color: #3a84ff;
+    background: #edf4ff;
     border-radius: 11px;
 
     &--integer,
     &--number {
-      color: #B95D06;
-      background: #FFF3E1;
+      color: #b95d06;
+      background: #fff3e1;
     }
 
     &--boolean {
-      color: #087F5B;
-      background: #E6F6F0;
+      color: #087f5b;
+      background: #e6f6f0;
     }
 
     &--schema {
-      color: #63656E;
-      background: #F0F1F5;
+      color: #63656e;
+      background: #f0f1f5;
     }
   }
 
@@ -486,17 +469,17 @@ const removeRow = (id: string) => {
     min-width: 28px;
     height: 28px;
     padding: 0;
-    color: #63656E;
+    color: #63656e;
 
     &:hover {
-      color: #EA3636;
-      background: #FFF0F0;
+      color: #ea3636;
+      background: #fff0f0;
     }
   }
 
   .empty-cell {
     height: 88px;
-    color: #979BA5;
+    color: #979ba5;
     text-align: center;
   }
 
@@ -505,7 +488,7 @@ const removeRow = (id: string) => {
     align-items: center;
     height: 42px;
     padding-left: 12px;
-    border-top: 1px solid #DCDEE5;
+    border-top: 1px solid #dcdee5;
   }
 
   .control-cell {
@@ -520,7 +503,7 @@ const removeRow = (id: string) => {
     }
 
     :deep(.bk-select-trigger .angle-down) {
-      // 固定箭头的旋转区域，避免末行旋转时产生纵向溢出。
+      /* 固定箭头的旋转区域，避免末行旋转时产生纵向溢出。 */
       top: calc(50% - 10px);
       width: 20px;
       height: 20px;
@@ -532,13 +515,13 @@ const removeRow = (id: string) => {
       border-radius: 0;
 
       &.is-focused:not(.is-readonly) {
-        border-color: #A3C5FD;
+        border-color: #a3c5fd;
         box-shadow: none;
       }
 
       &.is-error,
       &.is-error.is-focused:not(.is-readonly) {
-        border-color: #EA3636;
+        border-color: #ea3636;
         box-shadow: none;
       }
     }

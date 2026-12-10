@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="sdk-section-body">
+  <div>
     <p
       v-if="!curSdk"
       class="sdk-empty-tip"
@@ -73,7 +73,7 @@
       >
         <BkCollapsePanel name="sdk-doc">
           <template #header>
-            <div class="sdk-doc-header">
+            <div class="flex items-center">
               <AgIcon
                 name="down-shape"
                 class="sdk-doc-icon"
@@ -85,7 +85,7 @@
           <template #content>
             <div
               v-bkloading="{ loading: isLoading }"
-              class="sdk-doc-body"
+              class="min-h-48px"
             >
               <div
                 v-if="markdownHtml"
@@ -292,11 +292,6 @@ watch(
   }
 }
 
-.sdk-doc-header {
-  display: flex;
-  align-items: center;
-}
-
 .sdk-doc-icon {
   margin-right: 8px;
   font-size: 12px;
@@ -338,10 +333,6 @@ watch(
     padding: 16px;
     background: #fafbfd;
   }
-}
-
-.sdk-doc-body {
-  min-height: 48px;
 }
 
 :deep(.ag-markdown-view) {

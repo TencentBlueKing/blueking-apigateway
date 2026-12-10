@@ -68,7 +68,6 @@
             v-model:table-data="row.resources"
             v-model:selected-row-keys="curPermission.resource_ids"
             size="small"
-            class="ag-expand-table"
             local-page
             :max-height="378"
             :show-first-full-row="isShowSelection && curPermission.resource_ids?.length > 0"

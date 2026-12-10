@@ -164,7 +164,7 @@
         size="small"
         theme="primary"
         text
-        class="auth-doc-link text-12px!"
+        class="inline-flex items-center text-12px!"
         @click.stop="handleViewAuthDoc"
       >
         {{ t('查看认证详细说明文档') }}
@@ -344,11 +344,6 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
 
 .auth-doc-row {
   display: flex;
-  align-items: center;
-}
-
-.auth-doc-link {
-  display: inline-flex;
   align-items: center;
 }
 

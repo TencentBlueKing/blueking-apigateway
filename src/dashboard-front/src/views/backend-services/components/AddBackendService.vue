@@ -47,20 +47,20 @@
                 '发布可编程网关后，系统将在蓝鲸开发者中心部署一个 SaaS 以提供 API 后端服务，并自动获取其访问地址。'
               )
             "
-            class="service-tips"
+            class="mb-12px"
           />
           <BkAlert
             v-if="editId && isPublish"
             :title="
               t('如果环境和资源已经发布，服务配置修改后，将立即对所有已发布资源生效')
             "
-            class="service-tips"
+            class="mb-12px"
             theme="warning"
           />
 
           <BkCollapse
             v-model="activeKey"
-            class="bk-collapse-service"
+            class="service-collapse"
           >
             <BkCollapsePanel name="base-info">
               <template #header>
@@ -229,8 +229,7 @@
                             :label="t('后端服务地址')"
                             :rules="configRules.host"
                             :property="`configs.hosts.${i}.host`"
-                            class="backend-item-cls"
-                            :class="[{ 'form-item-special': i !== 0 }]"
+                            :class="[{ 'form-item-compact': i !== 0 }]"
                             required
                           >
                             <div class="flex items-center host-item">
@@ -243,7 +242,7 @@
                                 <template #prefix>
                                   <BkSelect
                                     v-model="hostItem.scheme"
-                                    class="scheme-select-cls w-80px"
+                                    class="scheme-select w-80px"
                                     :filterable="false"
                                     :clearable="false"
                                     :disabled="disabled"
@@ -276,7 +275,7 @@
                                     <BkInput
                                       v-model="hostItem.weight"
                                       :disabled="disabled"
-                                      class="suffix-slot-cls weights-input"
+                                      class="input-suffix-slot"
                                       :placeholder="t('权重')"
                                       type="number"
                                       :min="1"
@@ -290,7 +289,7 @@
                                 @click="() => handleAddServiceAddress(stage.name)"
                               />
                               <i
-                                class="delete-host-btn apigateway-icon icon-ag-minus-circle-shape"
+                                class="apigateway-icon icon-ag-minus-circle-shape"
                                 :class="{ disabled: stage.configs.hosts.length < 2 }"
                                 @click="() => handleDeleteServiceAddress(stage.name, i)"
                               />
@@ -312,11 +311,10 @@
                               :max="300"
                               :precision="0"
                               :disabled="disabled"
-                              class="time-input"
                             >
                               <template #suffix>
                                 <div
-                                  class="group-text group-text-style"
+                                  class="group-text"
                                   :class="locale === 'en' ? 'long' : ''"
                                 >
                                   {{ t('秒') }}
@@ -935,10 +933,6 @@ defineExpose({ show });
     }
   }
 
-  .service-tips {
-    margin-bottom: 12px;
-  }
-
   .host-item {
     i {
       margin-left: 10px;
@@ -965,7 +959,7 @@ defineExpose({ show });
     }
   }
 
-  .form-item-special {
+  .form-item-compact {
     :deep(.bk-form-label) {
       display: none;
     }
@@ -976,7 +970,7 @@ defineExpose({ show });
     border-left: 1px solid #c4c6cc !important;
   }
 
-  .suffix-slot-cls {
+  .input-suffix-slot {
     width: 80px;
     height: 28px;
     font-size: 12px;
@@ -991,7 +985,7 @@ defineExpose({ show });
     }
   }
 
-  .scheme-select-cls {
+  .scheme-select {
     overflow: hidden;
     color: #63656e;
 
@@ -1032,30 +1026,7 @@ defineExpose({ show });
   }
 }
 
-.backend-config-item {
-  .item-content {
-    padding: 20px 32px;
-    background: #f5f7fa;
-
-    .host-item {
-      i {
-        font-size: 14px;
-        color: #979ba5;
-        cursor: pointer;
-
-        &.disabled {
-          color: #dcdee5;
-        }
-      }
-
-      :deep(.bk-form-error) {
-        position: relative;
-      }
-    }
-  }
-}
-
-.bk-collapse-service {
+.service-collapse {
   .panel-header {
     margin-bottom: 16px;
     cursor: pointer;
@@ -1085,12 +1056,6 @@ defineExpose({ show });
 
   .stage {
     margin-left: 20px;
-
-    .stage-name {
-      font-size: 14px;
-      font-weight: 700;
-      color: #63656e;
-    }
 
     :deep(.bk-collapse-title) {
       margin-left: 20px;

@@ -49,10 +49,10 @@
             <BkDropdown :popover-options="{ boundary: 'body', placement: 'bottom-start' }">
               <div class="dropdown-trigger-btn">
                 <span>{{ curTargetName }}</span>
-                <i class="ag-doc-icon doc-down-shape apigateway-icon icon-ag-down-shape" />
+                <i class="ag-doc-icon apigateway-icon icon-ag-down-shape" />
               </div>
               <template #content>
-                <BkDropdownMenu class="dropdown-trigger-content bk-dropdown-list">
+                <BkDropdownMenu class="dropdown-trigger-content">
                   <BkDropdownItem
                     v-for="system in allSystemList"
                     :key="system.name"
@@ -216,7 +216,7 @@
             <AgTableEmpty
               v-else
               empty-type="empty"
-              class="empty-wrapper"
+              class="h-full"
             />
           </div>
         </template>
@@ -229,7 +229,7 @@
       ext-cls="gateway-detail-sideslider"
       quick-close
     >
-      <div class="gateway-detail-slider">
+      <div class="p-0 bg-#f5f7fa">
         <DocDetailSideContent
           v-if="curTargetBasics"
           :basics="curTargetBasics"
@@ -786,7 +786,7 @@ onBeforeMount(() => {
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .page-wrap {
   display: flex;
@@ -874,27 +874,6 @@ onBeforeMount(() => {
           white-space: nowrap;
         }
       }
-    }
-  }
-
-  .detail-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    color: #63656e;
-    cursor: pointer;
-    background: #fff;
-    border-radius: 2px;
-
-    &:hover {
-      background: #f0f1f5;
-    }
-
-    &.active {
-      color: #3a84ff;
-      background: #e1ecff;
     }
   }
 }
@@ -1048,49 +1027,6 @@ onBeforeMount(() => {
         :deep(.bk-collapse-content) {
           padding: 0;
         }
-
-        .component-list {
-          padding: 0;
-          margin: 0;
-          list-style: none;
-
-          >li {
-            position: relative;
-            padding: 6px 36px 6px 56px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            font-size: 12px;
-            white-space: nowrap;
-            cursor: pointer;
-
-            &:hover,
-            &.active {
-              background: #f0f5ff;
-
-              .name,
-              .label {
-                color: #3a84ff;
-              }
-            }
-          }
-
-          .name {
-            font-weight: 700;
-            color: #63656e;
-          }
-
-          .label {
-            color: #979ba5;
-          }
-
-          .name,
-          .label {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            line-height: 20px;
-            white-space: nowrap;
-          }
-        }
       }
 
       .resource-item {
@@ -1141,49 +1077,30 @@ onBeforeMount(() => {
     padding-right: 8px;
   }
 
-  .empty-wrapper {
-    height: 100%;
-  }
-
-  .aside-right {
-    padding-top: 16px;
-
-    .apigw-desc-wrap {
-      height: calc(100vh - 144px);
-      overflow-y: scroll;
-      background-color: #fff;
-    }
-  }
-
-  // 去掉左侧伸缩栏的拉伸线
+  /* 去掉左侧伸缩栏的拉伸线 */
 
   :deep(.bk-resize-layout-left > .bk-resize-layout-aside) {
     padding-right: 8px;
     border-right: none;
   }
 
-  // 去掉右侧伸缩栏的拉伸线
+  /* 去掉右侧伸缩栏的拉伸线 */
 
   :deep(.bk-resize-layout-right > .bk-resize-layout-aside) {
     border-left: none;
     transition: none !important;
   }
 
-  // 隐藏的折叠按钮
+  /* 隐藏的折叠按钮 */
 
   :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
-    // 避免折叠按钮溢出制造横向滚动条
+    /* 避免折叠按钮溢出制造横向滚动条 */
 
     svg {
       width: 16px !important;
       height: 16px !important;
     }
   }
-}
-
-.gateway-detail-slider {
-  padding: 0;
-  background: #f5f7fa;
 }
 
 .custom-scroll-bar {

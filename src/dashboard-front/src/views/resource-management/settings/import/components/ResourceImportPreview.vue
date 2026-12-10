@@ -397,7 +397,7 @@ const clearFilterInput = (action: ActionType) => {
     height: 40px;
     padding: 0 24px 0 12px;
     margin-bottom: 16px;
-    background: #FFF;
+    background: #fff;
     border-radius: 2px;
     box-shadow: 0 2px 4px 0 #1919290d;
   }

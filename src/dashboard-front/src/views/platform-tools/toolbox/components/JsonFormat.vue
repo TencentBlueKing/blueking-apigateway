@@ -30,7 +30,7 @@
         <BkInput
           ref="jsonInputRef"
           v-model="jsonString"
-          class="encoded-input-comp"
+          class="encoded-input-wrapper"
           type="textarea"
           :placeholder="t('请输入')"
           clearable
@@ -59,7 +59,7 @@
           <span class="header-title">{{ t('转化结果') }}</span>
           <span class="header-subtitle">{{ t('（以下是转化的结果）') }}</span>
         </div>
-        <div class="header-operate">
+        <div>
           <BkButton
             theme="primary"
             text
@@ -172,7 +172,7 @@ const highlightJson = (value: string) => {
       flex-grow: 1;
       margin-bottom: 16px;
 
-      .encoded-input-comp {
+      .encoded-input-wrapper {
         position: relative;
         height: 100%;
 
@@ -228,7 +228,7 @@ const highlightJson = (value: string) => {
     .decode-result {
       height: 100%;
       padding: 12px 28px;
-      background: #FAFBFD;
+      background: #fafbfd;
 
       pre {
         white-space: pre-wrap;

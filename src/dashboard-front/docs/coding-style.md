@@ -17,12 +17,12 @@
 
 ## 2. Linter 与格式约定
 
-代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`）** 共同强制执行：
+代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`、`scripts/check-dead-classes.mjs`）** 共同强制执行：
 
 - Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue`、`import` 插件，负责 `no-explicit-any`、`consistent-type-imports`、`import/no-cycle`（禁循环依赖）与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
-- Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验及纯排版规范（最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
+- Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验、类名 kebab-case/BEM 约束及纯排版规范（单引号、十六进制色值小写、最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
 - ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
-- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）与 `check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:components` 统计 `src/components/` 跨模块复用度。
+- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）、`check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）与 `check:classes`（校验模板/TSX 中不存在未生效的死 `class` 声明）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:components` 统计 `src/components/` 跨模块复用度。
 
 ### 通用格式规则
 
@@ -323,6 +323,11 @@ function handleOpenDialog() {
 - 优先使用 **UnoCSS 原子类**处理常规间距、排版与 Flex/Grid 布局（如 `flex items-center gap-16px mb-16px`），禁止在模板书写静态行内 `style`（`vue/no-static-inline-styles`）。
 - 组件局部样式**必须**写在 `<style lang="scss" scoped>` 中；确需覆盖挂载在 `body` 下的弹层/弹窗/消息全局样式时，须单独使用 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->` 显式豁免。
 - scoped CSS 中优先使用**类选择器**而非元素选择器（减少属性选择器匹配开销）；克制使用 `:deep()`，避免滥用 `!important`。
+- 自定义 `class` 命名须表意清晰（由 Stylelint `selector-class-pattern` 强制 kebab-case / BEM `__`），遵守以下反模式底线：
+  - **禁止**无意义流水号（如 `operate1`/`operate2`）、冗余后缀（`-cls`/`-class`/`-style`）、冒用第三方库前缀（如业务自定义 `bk-*`）、拼音及晦涩缩写（如 `lf`/`rg`/`tb`/`cat`/`opt`）或第一人称/口语命名（如 `my-menu`、`super-big-button`）；
+  - **禁止**用 HTML 标签名（如 `.li`）或纯动词原形（如 `.describe`、`.explain`、`.respond`）充当容器/名词类名；
+  - 状态类统一使用 `is-*` / `has-*` 前缀（如 `.is-active`、`.is-collapsed`、`.has-top-border`），但**避免**拼成 `(is|has)-<CSS 伪类>-<UnoCSS 原子类>` 三段式（如 `is-disabled-hidden`、`has-focus-border`），因 UnoCSS 变体同时支持 `-` 分隔符，会将其误编译为 `:is(...)` / `:has(...)` 规则（`not-*`、`hover-*`、`focus-*` 等前缀同理）；常见合理词根变体（如 `btn`/`button`、`wrap`/`wrapper`、`desc`/`description`）在同一组件内保持一致即可，不强制全仓替换存量命名。
+- 禁止保留无样式、无 UnoCSS 命中且无 DOM/测试引用的“死 `class`”声明：由 `pnpm check:classes`（`scripts/check-dead-classes.mjs`）在 CI 与 pre-commit 阶段基于 Vue SFC/TSX AST 与项目实时 `uno.config.ts` 自动校验静态 `class` 及确定性 `:class` 表达式；极少数依赖第三方运行时动态注入的钩子类可在上一行使用 `<!-- check-classes-ignore -->`（TSX 用 `// check-classes-ignore`）显式豁免。
 - SCSS 样式中的业务注释统一使用 `//`（静默注释，编译期剥离），紧贴下方对应的选择器或声明书写；`/* ... */` 仅用于文件顶部版权声明及 `/* stylelint-disable ... */` 等工具指令。
 - Stylelint 已启用 `declaration-property-value-no-unknown` 校验 CSS 属性值合法性（拦截如 `align-items: items-center`、负 `padding`、带引号的颜色/字重等无效声明），并通过 `stylelint.config.js` 的 `ignoreProperties` 正则白名单默认放行 SCSS 变量（`$`）、插值（`#{...}`）、Sass 内置模块函数（`color.*`、`math.*`、`map.*` 等）及 Vue `v-bind()`。若后续新增无命名空间的自定义 `@function` 触发误报，优先改用标准 CSS `var()` / `calc()` 或 Sass 模块命名空间；确需保留时，在 `stylelint.config.js` 的 `declaration-property-value-no-unknown` -> `ignoreProperties['/.+/']` 中追加对应正则（如 `'/\\bmy-fn\\(/'`），不要全局关闭该规则。
 
@@ -601,7 +606,7 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions` 与 `npm run type-check`（`vue-tsc --build`）。
+Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes` 与 `npm run type-check`（`vue-tsc --build`）。
 
 ---
 

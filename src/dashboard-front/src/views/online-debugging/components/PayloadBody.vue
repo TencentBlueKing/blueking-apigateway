@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="body-payload">
+  <div class="h-full">
     <div class="table-header">
       <div class="body-type">
         <div class="body-type-item active">
@@ -25,7 +25,7 @@
         </div>
         <BkSelect
           v-model="rawType"
-          class="raw-select"
+          class="w-120px"
           :clearable="false"
           :filterable="false"
         >
@@ -112,10 +112,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.body-payload {
-  height: 100%;
-}
-
 .table-header {
   display: flex;
   align-items: center;
@@ -131,9 +127,9 @@ defineExpose({
     .body-type-item {
       padding: 4px 8px;
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
       cursor: pointer;
-      background: #F0F1F5;
+      background: #f0f1f5;
       border-radius: 11px;
 
       &:not(:nth-last-child(1)) {
@@ -142,22 +138,18 @@ defineExpose({
 
       &.active {
         position: relative;
-        color: #FFF;
-        background: #3A84FF;
+        color: #fff;
+        background: #3a84ff;
       }
     }
   }
 }
 
-.raw-select {
-  width: 120px;
-}
-
 .raw-content {
   width: 100%;
   height: calc(100% - 50px);
-  background: #FFF;
-  border: 1px solid #DCDEE5;
+  background: #fff;
+  border: 1px solid #dcdee5;
   border-radius: 2px;
 }
 </style>

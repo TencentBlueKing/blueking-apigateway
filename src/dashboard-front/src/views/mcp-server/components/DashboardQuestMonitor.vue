@@ -354,21 +354,6 @@ defineExpose({ syncParamsToCharts });
       box-shadow: 0 2px 4px 0 #1919290d;
     }
   }
-
-  // 全屏容器样式
-
-  .full-line {
-    padding-bottom: 12px;
-    margin-bottom: 16px;
-    background-color: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
-
-    .full-box {
-      width: 100%;
-      height: 100%;
-    }
-  }
 }
 
 // 响应式适配

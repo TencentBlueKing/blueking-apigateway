@@ -208,7 +208,7 @@ const handleConfirm = async () => {
       title: t('权限申请已提交'),
       confirmText: t('完成'),
       content: () => (
-        <div class="permission-apply-result">
+        <div>
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
             {getSuccessMessage(appName)}
           </div>

@@ -24,7 +24,6 @@
     >
       <BkFormItem
         :label="t('起止时间')"
-        class="ag-form-item-datepicker"
       >
         <DatePicker
           :key="dateKey"
@@ -89,7 +88,6 @@
       </BkFormItem>
       <BkFormItem
         :label="t('查询语句')"
-        class="ag-form-item-inline"
       >
         <QueryStatement
           v-model:local-value="searchParams.query"

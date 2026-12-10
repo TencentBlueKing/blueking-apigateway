@@ -47,7 +47,7 @@
             :value="item.id"
             :label="item.name"
           >
-            <div class="service-select-item">
+            <div class="flex">
               <span>{{ item.name }}</span>
               <template v-if="item.description">
                 <span
@@ -555,7 +555,7 @@ const renderTimeOutLabel = () => {
           trigger={'manual' as const}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
-          extCls="back-config-timeout-popover"
+          extCls="back-config-timeout-popover p-16px!"
           is-show={isShowPopConfirm.value}
           onConfirm={() => handleConfirmTime()}
           onCancel={() => handleCancelTime()}
@@ -859,10 +859,6 @@ defineExpose({
     margin: 0 0 8px 180px;
   }
 
-  .public-switch {
-    height: 32px;
-  }
-
   .item-service {
     :deep(.bk-form-content) {
       display: block;
@@ -890,25 +886,9 @@ defineExpose({
   :deep(.bk-checkbox-label) {
     white-space: nowrap;
   }
-
-  .time-wrapper {
-    position: relative;
-
-    .edit-icon {
-      position: absolute;
-      top: -2px;
-      font-size: 24px;
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
 }
 
 .service-select-popover {
-  .service-select-item {
-    display: flex;
-  }
-
   .desc {
     display: inline-block;
     width: 560px;
@@ -931,62 +911,6 @@ defineExpose({
     color: #3a84ff;
     cursor: pointer;
   }
-
-  // .refresh-icon {
-  //   margin-left: 15px;
-  // }
-}
-
-.time-out-input-error {
-  border-color: #ff5656;
-}
-
-.time-input-error {
-  margin-bottom: 10px;
-  line-height: 1;
-  color: #ea3636;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的超时配置与下拉扩展弹层样式 -->
-<style lang="scss">
-.back-config-timeout-wrapper {
-  margin-bottom: 16px;
-
-  .back-config-timeout-content {
-    display: flex;
-    align-items: center;
-
-    .back-config-timeout-input {
-      display: flex;
-      align-items: center;
-      min-width: 182px;
-
-      .bk-input {
-        width: 100%;
-      }
-
-      .bk-input--number-control {
-        display: none;
-      }
-    }
-
-    .back-config-timeout-tip {
-      min-width: fit-content;
-      margin-left: 10px;
-      font-size: 12px;
-      color: #63656e;
-    }
-  }
-
-  .time-empty-error {
-    color: #ea3636;
-    border-color: #ea3636;
-  }
-}
-
-.back-config-timeout-popover {
-  padding: 16px !important;
 }
 
 .model-service-extension {

@@ -43,7 +43,7 @@
               <div @click.stop>
                 <BkSelect
                   v-model="language"
-                  class="sdk-lang-select"
+                  class="w-140px"
                   size="small"
                   filterable
                   :clearable="false"
@@ -179,10 +179,6 @@ watch(isShow, (visible) => {
   flex-shrink: 0;
   margin-left: 12px;
   font-weight: 400;
-}
-
-.sdk-lang-select {
-  width: 140px;
 }
 
 .detail-block-collapse {

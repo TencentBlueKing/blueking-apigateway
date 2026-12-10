@@ -45,7 +45,7 @@
             class="legend-icon"
             :style="{ background: color }"
           />
-          <div class="legend-name">
+          <div>
             {{ name }}
           </div>
         </div>
@@ -54,7 +54,7 @@
 
     <div
       v-show="isEmpty"
-      class="ap-nodata basic-height"
+      class="chart-empty basic-height"
     >
       <AgTableEmpty
         :empty-type="tableEmptyConf.emptyType"
@@ -581,7 +581,7 @@ defineExpose({ syncParams });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use 'sass:color';
 
 .chart-wrapper {
   position: relative;
@@ -657,7 +657,7 @@ defineExpose({ syncParams });
   .custom-scroll-bar {
     &::-webkit-scrollbar {
       width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
+      background-color: color.scale(#c4c6cc, $lightness: 80%);
     }
 
     &::-webkit-scrollbar-thumb {
@@ -683,7 +683,7 @@ defineExpose({ syncParams });
   }
 }
 
-.ap-nodata {
+.chart-empty {
   .api-gateways-exception {
     position: absolute;
     top: 0;

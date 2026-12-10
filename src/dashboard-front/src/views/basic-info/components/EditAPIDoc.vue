@@ -75,7 +75,7 @@
             width="600px"
             @on-change="handleContactsChange"
           />
-          <div class="form-item-tip lh-32px">
+          <div class="text-12px color-#979ba5 lh-32px">
             <span>{{ t('文档页面上展示出来的文档咨询接口人') }}</span>
           </div>
         </BkFormItem>
@@ -123,7 +123,7 @@
         </BkButton>
         <template #content>
           <div class="preview-content">
-            <div class="header li">
+            <div class="flex justify-between preview-item">
               <div class="title text-14px font-700">
                 {{ t('网关详情') }}
               </div>
@@ -134,18 +134,18 @@
                   theme: 'light',
                   placement: 'bottom',
                 }"
-                class="opt"
+                class="wecom-chat-trigger"
               >
                 <AgIcon
                   name="qiye-weixin"
                   size="16"
-                  class="doc-qw icon-ag-qw"
+                  class="doc-wecom icon-ag-qw"
                 />
                 {{ docForm.type === 'user' ? t('一键拉群') : docForm.service_account.name }}
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关展示名') }}
               </div>
@@ -154,7 +154,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关 ID') }}
               </div>
@@ -163,7 +163,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关描述') }}
               </div>
@@ -172,7 +172,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关负责人') }}
               </div>
@@ -196,7 +196,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('文档联系人') }}
               </div>
@@ -226,7 +226,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关访问地址') }}
               </div>
@@ -450,11 +450,6 @@ const handleContactsChange = (data: Record<string, string[]>) => {
 </script>
 
 <style lang="scss" scoped>
-.form-item-tip {
-  font-size: 12px;
-  color: #979BA5;
-}
-
 .doc-form {
   :deep(.bk-form-item) {
     margin-bottom: 16px;
@@ -467,7 +462,7 @@ const handleContactsChange = (data: Record<string, string[]>) => {
       position: absolute;
       top: 2px;
       left: 62px;
-      color: #EA3636;
+      color: #ea3636;
       content: '*';
     }
 
@@ -481,12 +476,7 @@ const handleContactsChange = (data: Record<string, string[]>) => {
 .preview-content {
   padding: 4px;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .li {
+  .preview-item {
     &:not(:nth-last-child(1)) {
       margin-bottom: 16px;
     }
@@ -502,9 +492,9 @@ const handleContactsChange = (data: Record<string, string[]>) => {
     }
   }
 
-  .opt {
+  .wecom-chat-trigger {
     font-size: 12px;
-    color: #3A84FF;
+    color: #3a84ff;
     cursor: pointer;
   }
 }

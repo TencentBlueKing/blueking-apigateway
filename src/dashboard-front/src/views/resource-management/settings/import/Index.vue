@@ -105,7 +105,7 @@
           {{ t('确认导入资源？') }}
         </div>
         <div class="dialog-main">
-          <header class="mb-16px apigateway-name">
+          <header class="mb-16px">
             {{ t('网关：') }}
             <span class="color-#313238 font-700">{{ getGatewayDisplayName(gatewayStore.currentGateway) }}</span>
             <span
@@ -119,7 +119,7 @@
             {{ t('将新增') }}
             <span class="font-bold color-#34b97b">{{ previewGroups.add.length }}</span>
             {{ t('条资源，更新覆盖') }}
-            <span class="font-bold color-#ffb400-c">{{ previewGroups.update.length }}</span>
+            <span class="font-bold color-#ffb400">{{ previewGroups.update.length }}</span>
             {{ t('条资源') }}
           </main>
         </div>
@@ -424,14 +424,14 @@ onBeforeRouteLeave((to, from, next) => {
     display: flex;
     align-items: center;
     height: 52px;
-    background: #FFF;
+    background: #fff;
   }
 
   .steps-indicator-wrap {
     position: sticky;
     top: 0;
     justify-content: center;
-    border-bottom: 1px solid #DCDEE5;
+    border-bottom: 1px solid #dcdee5;
 
     .steps-indicator {
       width: 360px;
@@ -444,7 +444,7 @@ onBeforeRouteLeave((to, from, next) => {
     bottom: 0;
     left: 0;
     padding-left: 48px;
-    border-top: 1px solid #DCDEE5;
+    border-top: 1px solid #dcdee5;
 
     .page-actions {
       display: flex;
@@ -464,13 +464,6 @@ onBeforeRouteLeave((to, from, next) => {
   }
 
   .dialog-content {
-    .publish-icon {
-      margin-bottom: 18px;
-      font-size: 42px;
-      line-height: 32px;
-      text-align: center;
-    }
-
     .dialog-title {
       margin-bottom: 16px;
       font-size: 20px;
@@ -482,8 +475,8 @@ onBeforeRouteLeave((to, from, next) => {
       .import-tips {
         padding: 12px 16px;
         margin-bottom: 25px;
-        color: #63656E;
-        background: #F5F6FA;
+        color: #63656e;
+        background: #f5f6fa;
         border-radius: 2px;
 
         span {

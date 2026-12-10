@@ -35,7 +35,7 @@
         class="relative"
       >
         <template #label>
-          <span class="flex align-items-center">
+          <span class="flex items-center">
             {{ t('选择应用') }}
             <span class="color-#ea3636 pl-4px">*</span>
             <AgIcon
@@ -63,7 +63,7 @@
           />
         </BkSelect>
         <div
-          class="new-application flex align-items-center cursor-pointer"
+          class="new-application flex items-center cursor-pointer"
           @click="handleCreateNewApp"
         >
           <AgIcon
@@ -194,7 +194,7 @@ const handleApplyConfirm = async () => {
       title: t('权限申请已提交'),
       confirmText: t('完成'),
       content: () => (
-        <div class="permission-apply-result">
+        <div>
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
             {t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。',
               {

@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-instance-name-list">
+  <div class="min-w-0 py-2px px-0">
     <div
       v-for="instance in instanceList"
       :key="instance.key"
@@ -7,7 +7,7 @@
     >
       <BkTag
         size="small"
-        class="role-tag"
+        class="shrink-0"
         :theme="instance.role === 'primary' ? 'info' : 'warning'"
       >
         {{ instance.role === 'primary' ? t('主') : t('备') }}
@@ -40,20 +40,11 @@ const instanceList = computed(() => getAIBackendInstanceDisplayList(config));
 </script>
 
 <style lang="scss" scoped>
-.ai-instance-name-list {
-  min-width: 0;
-  padding: 2px 0;
-}
-
 .instance-row {
   display: flex;
   gap: 8px;
   align-items: center;
   line-height: 20px;
-}
-
-.role-tag {
-  flex-shrink: 0;
 }
 
 .instance-name {

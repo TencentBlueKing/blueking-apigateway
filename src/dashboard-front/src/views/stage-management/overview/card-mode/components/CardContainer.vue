@@ -19,7 +19,7 @@
 <template>
   <div
     class="card-container"
-    :class="{'has-hover-shadow': hoverShadow}"
+    :class="{'card-hover-shadow': hoverShadow}"
   >
     <slot />
   </div>
@@ -36,7 +36,7 @@ const { hoverShadow = true } = defineProps<IProps>();
   border-radius: 2px;
   box-shadow: 0 2px 4px 0 #1919290d;
 
-  &.has-hover-shadow:hover {
+  &.card-hover-shadow:hover {
     box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
   }
 }

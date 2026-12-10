@@ -139,10 +139,6 @@ const routerViewWrapperClass = computed(() => {
 .navigation-main {
   @include nav.navigation-main-base;
 
-  .navigation-main-radio {
-    margin: 10px 0 20px;
-  }
-
   :deep(.navigation-nav) {
     .bk-menu {
       .bk-menu-item {
@@ -237,14 +233,6 @@ const routerViewWrapperClass = computed(() => {
           height: calc(100vh - 144px);
         }
       }
-    }
-  }
-
-  :deep(.header-select) {
-    width: 240px;
-
-    .bk-input--text {
-      background: rgb(245 247 250);
     }
   }
 }

@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="app-exception">
+  <div class="flex items-center justify-center w-full h-full">
     <BkException
       :title="t('页面不存在')"
       type="404"
@@ -28,13 +28,3 @@
 <script setup lang="ts">
 const { t } = useI18n();
 </script>
-
-<style lang="scss" scoped>
-.app-exception {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-}
-</style>

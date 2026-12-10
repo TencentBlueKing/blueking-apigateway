@@ -21,7 +21,7 @@
     <div class="page-header">
       <BkInput
         v-model.trim="requestId"
-        class="header-input"
+        class="w-640px mr-8px"
         clearable
         :placeholder="t('请输入 X-Bkapi-Request-ID 进行查询')"
         @enter="getDetailData"
@@ -42,7 +42,7 @@
           {{ t('查询结果') }}
         </div>
 
-        <div class="body-copy-btn">
+        <div class="text-12px">
           <BkButton
             v-show="!isEmpty"
             theme="primary"
@@ -53,7 +53,7 @@
               class="icon"
               name="copy-shape"
             />
-            <span class="copy-text">
+            <span class="ml-2px">
               {{ t('复制日志链接') }}
             </span>
           </BkButton>
@@ -91,7 +91,7 @@
                 <dd class="value">
                   <span
                     v-if="field === 'response_body' && details.result?.status === '200'"
-                    class="respond"
+                    class="response-status"
                   >
                     <!-- <info-line class="respond-icon" /> -->
                     <span>{{ t('状态码为 200 时不记录响应正文') }}</span>
@@ -102,11 +102,11 @@
 
                   <span
                     v-if="details.result[field]"
-                    class="opt-btns"
+                    class="action-btns"
                   >
                     <AgIcon
                       v-bk-tooltips="t('复制')"
-                      class="opt-copy"
+                      class="text-14px"
                       name="copy-shape"
                       @click="() => handleRowCopy(field, details.result)"
                     />
@@ -119,7 +119,7 @@
 
         <div
           v-show="isEmpty"
-          class="empty-wrapper"
+          class="pt-126px"
         >
           <AgTableEmpty
             :empty-type="tableEmptyConf.emptyType"
@@ -272,11 +272,6 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
     align-items: center;
     justify-content: center;
     margin-bottom: 24px;
-
-    .header-input {
-      width: 640px;
-      margin-right: 8px;
-    }
   }
 
   .query-log-body {
@@ -292,15 +287,7 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
         font-size: 14px;
         font-weight: bold;
         line-height: 22px;
-        color: #4D4F56;
-      }
-
-      .body-copy-btn {
-        font-size: 12px;
-
-        .copy-text {
-          margin-left: 2px;
-        }
+        color: #4d4f56;
       }
     }
 
@@ -309,29 +296,7 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       height: calc(100vh - 276px);
       padding: 24px;
       overflow-y: auto;
-      border: 1px solid #DCDEE5;
-    }
-  }
-
-  .empty-wrapper {
-    padding-top: 126px;
-
-    .exception-part {
-      :deep(.bk-exception-img) {
-        width: 220px;
-        height: 112px;
-      }
-
-      :deep(.bk-exception-title) {
-        margin-top: -8px;
-        font-size: 14px;
-        color: #4D4F56;
-      }
-
-      :deep(.bk-exception-description) {
-        font-size: 12px;
-        color: #979BA5;
-      }
+      border: 1px solid #dcdee5;
     }
   }
 }
@@ -352,11 +317,11 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       width: 212px;
       margin-right: 12px;
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
       text-align: right;
 
       .fields {
-        color: #979BA5;
+        color: #979ba5;
 
         .fields-main {
           cursor: pointer;
@@ -366,19 +331,6 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
           }
         }
       }
-
-      .copy-btn {
-        position: absolute;
-        top: 4px;
-        right: -18px;
-        font-size: 12px;
-        color: #c4c6cc;
-        cursor: pointer;
-
-        &:hover {
-          color: #3a84ff;
-        }
-      }
     }
 
     .value {
@@ -386,36 +338,27 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       flex: none;
       align-items: center;
       width: calc(100% - 400px);
-      font-family: "Courier New", Courier, monospace;
+      font-family: 'Courier New', Courier, monospace;
       line-height: 20px;
       color: #313238;
       overflow-wrap: break-word;
       white-space: pre-wrap;
 
-      .respond {
+      .response-status {
         display: flex;
         align-items: center;
         font-size: 12px;
-        color: #FF9C01;
-
-        .respond-icon {
-          margin-top: -2px;
-          margin-right: 4px;
-        }
+        color: #ff9c01;
       }
 
-      .opt-btns {
+      .action-btns {
         padding-top: 3px;
         margin-left: 10px;
         font-size: 16px;
-        color: #979BA5;
+        color: #979ba5;
 
         &:hover {
-          color: #1768EF;
-        }
-
-        .opt-copy {
-          font-size: 14px;
+          color: #1768ef;
         }
 
         span {

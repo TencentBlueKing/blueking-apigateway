@@ -16,16 +16,16 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding backend-service-container">
+  <div class="p-24px backend-service-container">
     <div class="flex justify-between items-center header">
-      <div class="header-btn">
+      <div>
         <BkButton
           v-if="!gatewayStore.isProgrammableGateway"
           v-bk-tooltips="{
             content: t('当前有版本正在发布，请稍后再进行后端服务修改'),
             disabled: !hasPublishingStage,
           }"
-          class="new-btn"
+          class="min-w-80px mr-5px"
           :disabled="hasPublishingStage"
           theme="primary"
           @click="handleAdd"
@@ -44,7 +44,7 @@
       </div>
     </div>
     <!-- 表格区域 -->
-    <div class="backend-service-content">
+    <div>
       <AgTable
         ref="tableRef"
         cache-identifier="BackendService"
@@ -360,11 +360,6 @@ onBeforeMount(() => {
 .backend-service-container {
   overflow: hidden;
 
-  .new-btn {
-    min-width: 80px;
-    margin-right: 5px;
-  }
-
   .header {
     margin-bottom: 15px;
 
@@ -372,10 +367,6 @@ onBeforeMount(() => {
       min-width: 500px;
       max-width: calc(100vw - 400px);
     }
-  }
-
-  :deep(.new-created) {
-    background-color: #f1fcf5 !important;
   }
 }
 </style>

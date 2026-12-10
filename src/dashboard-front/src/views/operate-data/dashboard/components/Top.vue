@@ -30,7 +30,7 @@
       <div class="refresh-time mr-12px">
         <BkSelect
           v-model="step"
-          class="group-select refresh-time-select"
+          class="group-select"
           :input-search="false"
           :clearable="false"
           :filterable="false"
@@ -67,7 +67,7 @@
       <div class="refresh-time">
         <BkSelect
           v-model="interval"
-          class="group-select refresh-time-select"
+          class="group-select"
           :input-search="false"
           :clearable="false"
           :filterable="false"
@@ -246,7 +246,7 @@ defineExpose({ reset });
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
+  background: #fff;
 
   .top-left-wrapper {
     display: flex;
@@ -267,7 +267,7 @@ defineExpose({ reset });
         display: flex;
         align-items: center;
         cursor: pointer;
-        border: 1px solid #C4C6CC;
+        border: 1px solid #c4c6cc;
         border-radius: 2px;
 
         .label {
@@ -277,7 +277,7 @@ defineExpose({ reset });
           line-height: 32px;
           color: #737987;
           text-align: center;
-          border-right: 1px solid #C4C6CC;
+          border-right: 1px solid #c4c6cc;
         }
 
         .value {
@@ -294,7 +294,7 @@ defineExpose({ reset });
 
           .icon-ag-down-small {
             font-size: 20px;
-            color: #979BA5;
+            color: #979ba5;
           }
         }
       }

@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding app-content">
+  <div class="p-24px pb-24px">
     <div class="mb-24px">
       <BkForm
         class="search-form"
@@ -96,7 +96,7 @@
         </div>
         <BkRadioGroup
           v-model="searchParams.time_dimension"
-          class="time-radio"
+          class="bg-#fff"
           @change="handleSearchChange()"
         >
           <BkRadioButton label="day">
@@ -112,10 +112,10 @@
       </div>
 
       <div class="charts-wrapper">
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_total')"
             >
               <AgIcon name="refresh-line" />
@@ -134,10 +134,10 @@
             </BkLoading>
           </div>
         </div>
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_failed_total')"
             >
               <AgIcon name="refresh-line" />
@@ -488,37 +488,29 @@ init();
 </script>
 
 <style lang="scss" scoped>
-.app-content {
-  padding-bottom: 24px;
-}
-
 .page-content {
   min-height: calc(100vh - 268px);
 
   .time-dimension {
-    // margin-bottom: -16px;
+    /* margin-bottom: -16px; */
 
     .title {
       margin-bottom: 8px;
       font-size: 14px;
-      color: #4D4F56;
+      color: #4d4f56;
 
       .title-tips {
         margin-left: 8px;
         font-size: 12px;
-        color: #979BA5;
+        color: #979ba5;
       }
-    }
-
-    .time-radio {
-      background: #FFF;
     }
   }
 
   .charts-wrapper {
     display: flex;
 
-    .charts-item-outbox {
+    .chart-card {
       position: relative;
       box-sizing: border-box;
       flex: 1;
@@ -549,13 +541,13 @@ init();
           width: 28px;
           height: 28px;
           cursor: pointer;
-          background: #FAFBFD;
-          border: 1px solid #DCDEE5;
+          background: #fafbfd;
+          border: 1px solid #dcdee5;
           border-radius: 2px;
 
           i {
             font-size: 16px;
-            color: #979BA5;
+            color: #979ba5;
           }
 
           &:not(:nth-last-child(1)) {
@@ -563,11 +555,11 @@ init();
           }
 
           &:hover {
-            background: #E1ECFF;
-            border: 1px solid #3A84FF;
+            background: #e1ecff;
+            border: 1px solid #3a84ff;
 
             i {
-              color: #3A84FF;
+              color: #3a84ff;
             }
           }
         }
@@ -577,7 +569,7 @@ init();
     .charts-item {
       width: 100%;
       height: 380px;
-      background: #FFF;
+      background: #fff;
       border-radius: 2px;
       box-shadow: 0 2px 4px 0 #1919290d;
     }
@@ -611,8 +603,7 @@ init();
       line-height: normal;
 
       .bk-input,
-      .bk-user-selector,
-      .member-selector {
+      .bk-user-selector {
         width: 100%;
       }
     }

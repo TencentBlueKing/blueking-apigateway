@@ -381,11 +381,11 @@ defineExpose({
     .tool-icon {
       margin-left: 12px;
       font-size: 16px;
-      color: #979BA5;
+      color: #979ba5;
       cursor: pointer;
 
       &:hover {
-        color: #3A84FF;
+        color: #3a84ff;
       }
     }
   }

@@ -1,4 +1,3 @@
-/* stylelint-disable selector-class-pattern -- trace-view 沿用上游 TSX 驼峰状态类名 */
 $resizer-border-color: #808;
 $resizer-border-light: #999;
 $resizer-hover-bg: rgb(0 0 0 / 30%);
@@ -17,7 +16,7 @@ $resizer-grip-color: rgb(136 0 136 / 50%);
   }
 
   // 左侧拖拽
-  &.isDraggingLeft > .vertical-resizer-dragger {
+  &.is-dragging-left > .vertical-resizer-dragger {
     width: unset;
     background: $resizer-drag-bg;
     border-right: 1px solid $resizer-border-light;
@@ -30,7 +29,7 @@ $resizer-grip-color: rgb(136 0 136 / 50%);
   }
 
   // 右侧拖拽
-  &.isDraggingRight > .vertical-resizer-dragger {
+  &.is-dragging-right > .vertical-resizer-dragger {
     width: unset;
     background: $resizer-drag-bg;
     border-right: 2px solid $resizer-border-color;
@@ -43,21 +42,15 @@ $resizer-grip-color: rgb(136 0 136 / 50%);
   }
 
   // 拖拽中图标样式统一处理
-  &.isDraggingLeft,
-  &.isDraggingRight {
-    > .vertical-resizer-gripIcon {
+  &.is-dragging-left,
+  &.is-dragging-right {
+    > .vertical-resizer-grip-icon {
       &::before,
       &::after {
         border-right: 1px solid $resizer-grip-color;
       }
     }
   }
-}
-
-.vertical-resizer-wrapper {
-  position: absolute;
-  top: 0;
-  bottom: 0;
 }
 
 .vertical-resizer-dragger {
@@ -75,11 +68,11 @@ $resizer-grip-color: rgb(136 0 136 / 50%);
   &::before {
     position: absolute;
     inset: 0 0 0 -8px;
-    content: " ";
+    content: ' ';
   }
 }
 
-.vertical-resizer-gripIcon {
+.vertical-resizer-grip-icon {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -90,7 +83,7 @@ $resizer-grip-color: rgb(136 0 136 / 50%);
     top: 20px;
     right: 9px;
     height: 9px;
-    content: " ";
+    content: ' ';
   }
 
   &::after {

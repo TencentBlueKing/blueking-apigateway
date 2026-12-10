@@ -133,12 +133,12 @@
                           ]"
                           @click.stop="() => handleVersionChange(item)"
                         >
-                          <span class="version-name">
+                          <span>
                             {{ item.version }}
                           </span>
                           <span
                             v-if="item.schema_version === '1.0'"
-                            class="version-tips"
+                            class="ml-4px color-#979ba5"
                           >
                             ({{ t('老版本，未包含后端服务等信息，发布可能会导致数据不一致，请新建版本再发布') }})
                           </span>
@@ -179,7 +179,7 @@
                         </div>
                       </template>
                     </BkSelect>
-                    <p class="change-msg">
+                    <p class="text-12px color-#63656e">
                       <span>
                         {{ t("新增") }}
                         <span class="font-bold color-#2dcb56">{{ diffData.add.length }}</span>
@@ -214,7 +214,7 @@
 
                 <div
                   v-show="mcpCheckData?.has_related_changes"
-                  class="del-mcp-confirm"
+                  class="mcp-delete-risk"
                 >
                   <div class="title">
                     {{ t('确认删除风险') }}
@@ -226,7 +226,7 @@
                               { count: mcpCheckData?.deleted_resource_count } )"
                     closable
                   />
-                  <div class="table-layout">
+                  <div class="h-215px overflow-y-auto">
                     <BkTable
                       :data="mcpCheckData?.details || []"
                       show-overflow-tooltip
@@ -238,7 +238,7 @@
               </div>
             </template>
             <template v-else>
-              <div class="resource-diff-main">
+              <div class="pt-18px px-24px pb-24px">
                 <VersionDiff
                   page-type="publishEnvironment"
                   :source-id="chooseAssets?.resource_version?.id || currentAssets?.resource_version?.id || 'current'"
@@ -248,7 +248,7 @@
                 />
               </div>
             </template>
-            <div :class="stepsConfig.curStep === 1 ? 'operate1' : 'operate2'">
+            <div class="pt-8px px-24px pb-24px">
               <BkButton
                 v-if="stepsConfig.curStep === 1"
                 v-bk-tooltips="{
@@ -596,7 +596,7 @@ const handlePublish = async () => {
           overview: msg,
           suggestion: '',
         },
-        extCls: 'customize-error-message-cls',
+        extCls: 'form-item-error-inline',
       });
     }
     else {
@@ -769,81 +769,38 @@ defineExpose({ showReleaseSideslider });
         color: #ff5656;
       }
     }
-
-    .resource-diff-main {
-      padding: 18px 24px 24px;
-    }
-
-    .operate1 {
-      padding: 8px 24px 24px;
-    }
-
-    .operate2 {
-      padding: 8px 24px 24px;
-    }
-
-    .change-msg {
-      font-size: 12px;
-      color: #63656e;
-    }
   }
 }
 
-.custom-main-dialog {
-  :deep(.bk-dialog-title) {
-    display: none;
+.publish-version-tips {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  color: #63656e;
+
+  span {
+    color: #ff9c01;
+  }
+}
+
+.mcp-delete-risk {
+  margin-bottom: 24px;
+
+  .title {
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #4d4f56;
   }
 
-  :deep(.bk-dialog-footer) {
-    display: none;
-  }
-
-  .dialog-content {
-    .dialog-icon {
-      margin-bottom: 18px;
-      text-align: center;
-
-      .apigateway-icon {
-        font-size: 42px;
-        color: #ff9c01;
-      }
-    }
-
-    .dialog-main {
-      .dialog-title {
-        margin-bottom: 8px;
-        font-size: 20px;
-        line-height: 32px;
-        color: #313238;
-        text-align: center;
-      }
-
-      .dialog-subtitle {
-        font-size: 14px;
-        line-height: 22px;
-        color: #63656E;
-        text-align: center;
-      }
-    }
-
-    .dialog-footer {
-      margin-top: 24px;
-      text-align: center;
-    }
+  :deep(.tips) {
+    margin-bottom: 12px;
   }
 }
 </style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的消息提示与下拉弹层样式 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的版本选择下拉弹层样式 -->
 <style lang="scss">
-.customize-error-message-cls .bk-message-content .overview .tools {
-  .assistant,
-  .details,
-  .fix {
-    display: none !important;
-  }
-}
-
 .custom-version-list {
   .bk-select-content {
     .bk-select-dropdown {
@@ -881,50 +838,14 @@ defineExpose({ showReleaseSideslider });
       display: flex;
       align-items: center;
       font-size: 12px;
-      color: #63656E;
+      color: #63656e;
 
       .add-resource-btn {
         margin-right: 5px;
         font-size: 16px;
-        color: #979BA5;
+        color: #979ba5;
       }
     }
-  }
-}
-
-.publish-version-tips {
-  margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 400;
-  color: #63656e;
-
-  span {
-    color: #FF9C01;
-  }
-}
-
-.version-tips {
-  margin-left: 4px;
-  color: #979ba5;
-}
-
-.del-mcp-confirm {
-  margin-bottom: 24px;
-
-  .title {
-    margin-bottom: 12px;
-    font-size: 14px;
-    font-weight: bold;
-    color: #4D4F56;
-  }
-
-  .tips {
-    margin-bottom: 12px;
-  }
-
-  .table-layout {
-    height: 215px;
-    overflow-y: auto;
   }
 }
 </style>

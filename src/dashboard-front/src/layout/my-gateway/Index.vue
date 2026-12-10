@@ -19,7 +19,7 @@
 <template>
   <div class="navigation-main">
     <BkNavigation
-      class="navigation-main-content apigw-navigation"
+      class="navigation-main-content"
       :class="{ 'custom-height-navigation': route.meta?.hideHeaderBorder }"
       default-open
       :need-menu="needMenu"
@@ -525,12 +525,12 @@ const needBkuiTablePage = computed(() => {
 
 const routerViewWrapperClass = computed(() => {
   const initClass = 'default-header-view';
-  const displayBkuiTable = needBkuiTablePage.value.includes(route.name as string) ? 'need-bkui-table-wrapper' : '';
+  const displayBkuiTable = needBkuiTablePage.value.includes(route.name as string) ? 'is-overflow-hidden' : '';
   if (route.meta.customHeader) {
     return `custom-header-view ${displayBkuiTable}`;
   }
   if (stageStore.getNotUpdatedStages?.length > 0 && isShowNoticeAlert.value) {
-    return `${initClass} has-stage-bar-show-notice ${displayBkuiTable}`;
+    return `${initClass} has-stage-bar-and-notice ${displayBkuiTable}`;
   }
   if (isShowNoticeAlert.value) {
     return `${initClass} show-notice ${displayBkuiTable}`;
@@ -929,10 +929,6 @@ onMounted(() => {
 .navigation-main {
   @include nav.navigation-main-base(false);
 
-  .navigation-main-radio {
-    margin: 10px 0 20px;
-  }
-
   :deep(.navigation-nav) {
     .nav-slider {
       .bk-navigation-title {
@@ -1074,12 +1070,12 @@ onMounted(() => {
           height: calc(100vh - 145px);
         }
 
-        &.has-stage-bar-show-notice {
+        &.has-stage-bar-and-notice {
           height: calc(100vh - 187px);
         }
       }
 
-      .need-bkui-table-wrapper {
+      .is-overflow-hidden {
         overflow-y: hidden;
 
         :deep(.bk-table-body) {
@@ -1145,7 +1141,7 @@ onMounted(() => {
 }
 </style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的网关选择器弹层与导航布局样式 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的网关选择器弹层样式 -->
 <style lang="scss">
 .bk-popover.bk-pop2-content.gateway-select-popover .bk-select-content-wrapper {
   .bk-select-option {
@@ -1164,35 +1160,6 @@ onMounted(() => {
 
   .bk-select-extension {
     height: 32px;
-  }
-}
-
-.custom-height-navigation {
-  .content-header {
-    border-bottom: none !important;
-  }
-}
-
-.custom-side-header {
-  display: flex;
-  align-items: center;
-
-  .title {
-    font-size: 16px;
-    font-weight: 400;
-    color: #313238;
-  }
-
-  .subtitle {
-    font-size: 14px;
-    color: #979BA5;
-  }
-
-  span {
-    width: 1px;
-    height: 14px;
-    margin: 0 8px;
-    background: #DCDEE5;
   }
 }
 </style>

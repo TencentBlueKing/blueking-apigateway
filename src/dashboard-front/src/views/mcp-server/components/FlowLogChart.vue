@@ -17,14 +17,14 @@
  */
 
 <template>
-  <div class="flow-log-request">
+  <div class="box-border w-full">
     <BkLoading :loading="chartLoading">
-      <div class="chart">
-        <div class="chart-box">
+      <div>
+        <div class="relative w-full h-160px bg-#fff">
           <div
             v-show="isDisplayChart && !chartLoading"
             ref="chartBoxRef"
-            class="chart-el"
+            class="w-full h-full min-h-100px"
           />
           <AgTableEmpty
             v-show="!isDisplayChart && !chartLoading"
@@ -419,23 +419,3 @@ defineExpose({
   chartInstance,
 });
 </script>
-
-<style lang="scss" scoped>
-.flow-log-request {
-  box-sizing: border-box;
-  width: 100%;
-
-  .chart-box {
-    position: relative;
-    width: 100%;
-    height: 160px;
-    background: #fff;
-
-    .chart-el {
-      width: 100%;
-      height: 100%;
-      min-height: 100px;
-    }
-  }
-}
-</style>
