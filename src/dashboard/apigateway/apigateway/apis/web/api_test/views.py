@@ -33,6 +33,7 @@ from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.biz.released_resource import get_released_resource_data
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.models import Stage
 from apigateway.utils.curlify import to_curl
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
@@ -65,7 +66,12 @@ class APITestApi(generics.CreateAPIView):
             raise Http404
 
         authorization = data.get("authorization", {})
-        if data.get("use_test_app") and released_resource.resource_perm_required:
+        if (
+            data.get("use_test_app")
+            and authorization.get("bk_app_code", "").strip()
+            and authorization.get("bk_app_secret", "").strip()
+            and released_resource.resource_perm_required
+        ):
             # 为测试账号临时授权
             ResourcePermissionHandler().grant_or_renewal_expire_soon(
                 request.gateway, released_resource.id, authorization["bk_app_code"], TEST_PERMISSION_EXPIRE_DAYS, 300
@@ -74,6 +80,9 @@ class APITestApi(generics.CreateAPIView):
         prepared_request_headers = PreparedRequestHeaders()
         prepared_request_headers.prepare_headers(
             headers=data["headers"],
+            allow_tenant_header=(
+                settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode == TenantModeEnum.GLOBAL.value
+            ),
             authorization=authorization,
             authorization_from_cookies=self._get_authorization_from_cookies()
             if data.get("use_user_from_cookies")
