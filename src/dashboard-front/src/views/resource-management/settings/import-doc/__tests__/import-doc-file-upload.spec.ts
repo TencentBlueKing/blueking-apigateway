@@ -239,12 +239,25 @@ describe('views/resource-management/settings/import-doc 文件导入与校验', 
     expect(wrapper.find('.ag-code-editor-stub').attributes('data-content')).toBe('existing-doc-content');
     expect(setValueMock).not.toHaveBeenCalled();
 
-    // 再次点击上传并重选同一文件名文件，验证可重置输入并继续导入
+    // 模拟上次选完文件后输入框残留非空路径，验证点击触发器会在打开选择器前主动清空旧值
     const inputEl = wrapper.find('input[type="file"]').element as HTMLInputElement;
-    const inputClickSpy = vi.spyOn(inputEl, 'click').mockImplementation(() => undefined);
+    let mockInputValue = 'C:\\fakepath\\api.json';
+    const triggerActions: string[] = [];
+    Object.defineProperty(inputEl, 'value', {
+      configurable: true,
+      get: () => mockInputValue,
+      set: (nextValue: string | null) => {
+        mockInputValue = nextValue ?? '';
+        triggerActions.push(`set:${mockInputValue}`);
+      },
+    });
+    const inputClickSpy = vi.spyOn(inputEl, 'click').mockImplementation(() => {
+      triggerActions.push(`click:${mockInputValue}`);
+    });
     await wrapper.find('.bk-upload-trigger').trigger('click');
     expect(inputClickSpy).toHaveBeenCalledTimes(1);
-    expect(inputEl.value).toBe('');
+    expect(mockInputValue).toBe('');
+    expect(triggerActions).toEqual(['set:', 'click:']);
 
     const retrySameNameFile = new File(['{"swagger":"2.0"}'], 'api.json', { type: 'application/json' });
     await selectFileInUpload(wrapper, retrySameNameFile);

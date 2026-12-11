@@ -334,11 +334,8 @@ import {
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
-import {
-  IMPORT_TEXT_FILE_ACCEPT,
-  getImportTextFileErrorMessage,
-  readImportTextFile,
-} from '../import-file';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../import-file';
+import { useImportTextFile } from '../use-import-text-file';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
 import { useEnv } from '@/stores/useEnv';
@@ -394,17 +391,6 @@ const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('res
 
 // 上传文件大小限制，单位 mb
 const uploadMaxSize = 10;
-let fileReadSeq = 0;
-let isUnmounted = false;
-
-watch([docType, curView], () => {
-  fileReadSeq += 1;
-});
-
-onBeforeUnmount(() => {
-  isUnmounted = true;
-  fileReadSeq += 1;
-});
 
 // 资源新建条数
 const createNum = computed(() => {
@@ -419,43 +405,24 @@ const updateNum = computed(() => {
 });
 
 // 自定义上传方法
-const handleReq = async ({ file }: UploadRequestOptions) => {
-  const currentSeq = ++fileReadSeq;
-  const result = await readImportTextFile(file);
-  if (isUnmounted || currentSeq !== fileReadSeq) {
-    return {
-      code: 0,
-      data: null,
-    };
-  }
+const {
+  handleTextFileUpload: handleReq,
+  invalidatePendingRead,
+} = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    // 读取文件内容并赋值给编辑器
+    editorText.value = content;
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+  },
+});
 
-  if (!result.ok) {
-    const message = getImportTextFileErrorMessage(result.reason, t);
-    Message({
-      theme: 'error',
-      message,
-    });
-    return {
-      code: -1,
-      message,
-    };
-  }
-
-  // 读取文件内容并赋值给编辑器
-  editorText.value = result.content;
-  await nextTick();
-  if (isUnmounted || currentSeq !== fileReadSeq) {
-    return {
-      code: 0,
-      data: null,
-    };
-  }
-  resourceEditorRef.value?.setValue(result.content);
-  return {
-    code: 0,
-    data: null,
-  };
-};
+watch([docType, curView], () => {
+  invalidatePendingRead();
+});
 
 // 通过统一请求层上传，每次请求时读取最新的 CSRF Token
 const handleArchiveUpload = async ({ file }: UploadRequestOptions): Promise<IArchiveUploadResponse> => {

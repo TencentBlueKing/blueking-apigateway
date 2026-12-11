@@ -279,18 +279,14 @@
 
 <script setup lang="ts">
 import { Message, type ResizeLayout } from 'bkui-vue';
-import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { useEnv } from '@/stores/useEnv';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
-import {
-  IMPORT_TEXT_FILE_ACCEPT,
-  getImportTextFileErrorMessage,
-  readImportTextFile,
-} from '../../import-file';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../../import-file';
+import { useImportTextFile } from '../../use-import-text-file';
 import { createImportErrorLocator } from '../error-location';
 import type { IImportCheckError, IImportDocConfig, IImportValidationFailure } from '../types';
 
@@ -325,8 +321,6 @@ const isErrorConsoleCollapsed = ref(true);
 const resizeLayoutAsideMax = ref(100);
 const resizeLayoutAsideMin = ref(50);
 const uploadMaxSize = 10;
-let fileReadSeq = 0;
-let isUnmounted = false;
 
 const visibleErrorReasons = computed(() => {
   const level = activeCodeMsgType.value;
@@ -365,50 +359,21 @@ watch(() => validationFailure, (failure) => {
   isErrorConsoleCollapsed.value = errorReasons.value.length === 0;
 });
 
-const handleFileUpload = async ({ file }: UploadRequestOptions) => {
-  const currentSeq = ++fileReadSeq;
-  const result = await readImportTextFile(file);
-  if (isUnmounted || currentSeq !== fileReadSeq) {
-    return {
-      code: 0,
-      data: null,
-    };
-  }
-
-  if (!result.ok) {
-    const message = getImportTextFileErrorMessage(result.reason, t);
-    Message({
-      theme: 'error',
-      message,
-    });
-    return {
-      code: -1,
-      message,
-    };
-  }
-
-  editorText.value = result.content;
-  await nextTick();
-  if (isUnmounted || currentSeq !== fileReadSeq) {
-    return {
-      code: 0,
-      data: null,
-    };
-  }
-  resourceEditorRef.value?.setValue(result.content);
-  await nextTick();
-  if (isUnmounted || currentSeq !== fileReadSeq) {
-    return {
-      code: 0,
-      data: null,
-    };
-  }
-  emit('validate');
-  return {
-    code: 0,
-    data: null,
-  };
-};
+const { handleTextFileUpload: handleFileUpload } = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    editorText.value = content;
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    emit('validate');
+  },
+});
 
 const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
   if (error?.message === 'invalid file size') {
@@ -564,11 +529,6 @@ onMounted(() => {
   // 更改编辑器主题和行号左边的提示列(glyph margin)
   resourceEditorRef.value?.setTheme('import-theme');
   resourceEditorRef.value?.updateOptions({ glyphMargin: true });
-});
-
-onBeforeUnmount(() => {
-  isUnmounted = true;
-  fileReadSeq += 1;
 });
 
 defineExpose({ getSourceSnapshot });
