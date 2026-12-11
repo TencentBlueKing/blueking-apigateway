@@ -60,11 +60,6 @@ bk_error_codes_conf = {
             "and if the certificates are valid"
         ),
     },
-    "REQUEST_GSE_ERROR": {
-        "code": "1306204",
-        "reason": "An error occurred while accessing the system GSE interface",
-        "solution": "Check if the GSE system interface is normal",
-    },
     "REQUEST_SMTP_ERROR": {
         "code": "1306205",
         "reason": "An error occurred while accessing the SMTP email service",

@@ -59,15 +59,6 @@ class ESBApiChannelForAPIS(ApiChannel):
     ]
 
 
-class FTAApiChannelForAPIS(ApiChannel):
-    request_loggers = [
-        BasicRequestLogger(),
-    ]
-    request_validators = [
-        APIGatewayAdapter(),
-    ]
-
-
 class Component(BaseComponent):
     """Component class"""
 
