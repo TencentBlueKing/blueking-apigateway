@@ -98,4 +98,49 @@ var _ = Describe("HTTP request handling", func() {
 			}
 		}
 	})
+
+	DescribeTable("records the stored server name for database-equivalent path spellings",
+		func(appCode, status, suffix string) {
+			token, err := client.GenerateJWT(appCode, "test-user")
+			Expect(err).NotTo(HaveOccurred())
+			httpClient := &http.Client{Timeout: 5 * time.Second}
+			names := []string{"TEST-http-server", "Test-HTTP-server", "TEST-HTTP-SERVER"}
+			for _, name := range names {
+				request, err := http.NewRequest(http.MethodGet, client.BaseURL+"/"+name+suffix, nil)
+				Expect(err).NotTo(HaveOccurred())
+				request.Header.Set("X-Bkapi-Jwt", token)
+				response, err := httpClient.Do(request)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(response.Body.Close()).To(Succeed())
+				Expect(fmt.Sprint(response.StatusCode)).To(Equal(status))
+			}
+			output, err := fetchMetrics(client.BaseURL)
+			Expect(err).NotTo(HaveOccurred())
+			for _, metricName := range []string{
+				"bk_apigateway_mcp_proxy_requests_total",
+				"bk_apigateway_mcp_proxy_request_duration_milliseconds_count",
+			} {
+				Expect(containsMetricLine(output, metricName, map[string]string{
+					"mcp_server_name": "test-http-server",
+					"path":            "/:name" + suffix,
+					"status":          status,
+				})).To(BeTrue())
+				for _, line := range strings.Split(output, "\n") {
+					if strings.HasPrefix(line, metricName+"{") {
+						for _, name := range names {
+							Expect(
+								line,
+							).NotTo(
+								ContainSubstring(`mcp_server_name="` + name + `"`),
+							)
+						}
+					}
+				}
+			}
+		},
+		Entry("user permission denied", "name-metric-ungranted", "403", "/mcp"),
+		Entry("application permission denied", "name-metric-ungranted", "403", "/application/mcp"),
+		Entry("user handler rejects an alias", "test-app", "400", "/mcp"),
+		Entry("application handler rejects an alias", "test-app", "400", "/application/mcp"),
+	)
 })

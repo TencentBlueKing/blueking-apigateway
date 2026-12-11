@@ -36,6 +36,9 @@ import (
 	"gorm.io/gorm"
 
 	"mcp_proxy/pkg/cacheimpls"
+	"mcp_proxy/pkg/config"
+	"mcp_proxy/pkg/entity/model"
+	"mcp_proxy/pkg/infra/logging"
 	"mcp_proxy/pkg/metric"
 	"mcp_proxy/pkg/middleware"
 	"mcp_proxy/pkg/util"
@@ -146,5 +149,98 @@ var _ = Describe("Request handling", func() {
 				}
 			}
 		})
+
+		DescribeTable("uses the stored name when path spellings resolve to the same server",
+			func(suffix string, status int) {
+				logging.InitLogger(&config.Config{})
+				serverCache := cacheimpls.GetMCPServerCache()
+				gatewayCache := cacheimpls.GetGatewayIDCache()
+				permissionCache := cacheimpls.GetAppMCPServerPermission()
+				DeferCleanup(func() {
+					cacheimpls.SetMCPServerCache(serverCache)
+					cacheimpls.SetGatewayIDCache(gatewayCache)
+					cacheimpls.SetAppMCPServerPermission(permissionCache)
+				})
+				cacheimpls.SetMCPServerCache(memory.NewCache("server-name-test",
+					func(context.Context, cache.Key) (any, error) {
+						return &model.MCPServer{
+							ID:        42,
+							Name:      "test-http-server",
+							GatewayID: 1,
+						}, nil
+					}, time.Minute, nil))
+				cacheimpls.SetGatewayIDCache(memory.NewCache("gateway-name-test",
+					func(context.Context, cache.Key) (any, error) {
+						return &model.Gateway{ID: 1, Name: "test-gateway"}, nil
+					}, time.Minute, nil))
+				cacheimpls.SetAppMCPServerPermission(memory.NewCache("permission-name-test",
+					func(context.Context, cache.Key) (any, error) {
+						if status == http.StatusForbidden {
+							return nil, gorm.ErrRecordNotFound
+						}
+						return &model.MCPServerAppPermission{
+							Expires: time.Now().Add(time.Hour),
+						}, nil
+					}, time.Minute, nil))
+
+				called := 0
+				router := gin.New()
+				router.Use(middleware.Metrics())
+				router.GET("/:name"+suffix, func(c *gin.Context) {
+					util.SetBkAppCode(c, "test-app")
+					c.Next()
+				}, middleware.APILogger(), middleware.MCPServerPermissionMiddleware(), func(c *gin.Context) {
+					called++
+					c.Status(http.StatusNoContent)
+				})
+				names := []string{
+					"test-http-server",
+					"TEST-http-server",
+					"Test-HTTP-server",
+					"TEST-HTTP-SERVER",
+				}
+				for _, name := range names {
+					response := httptest.NewRecorder()
+					router.ServeHTTP(
+						response,
+						httptest.NewRequest(http.MethodGet, "/"+name+suffix, nil),
+					)
+					Expect(response.Code).To(Equal(status))
+				}
+				if status == http.StatusForbidden {
+					Expect(called).To(BeZero())
+				} else {
+					Expect(called).To(Equal(len(names)))
+				}
+				families, err := registry.Gather()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(families).To(HaveLen(2))
+				for _, family := range families {
+					Expect(family.Metric).To(HaveLen(1))
+					labels := map[string]string{}
+					for _, label := range family.Metric[0].Label {
+						labels[label.GetName()] = label.GetValue()
+					}
+					Expect(labels).To(HaveKeyWithValue("mcp_server_name", "test-http-server"))
+					if family.GetName() == "request_count" {
+						Expect(
+							family.Metric[0].GetCounter().GetValue(),
+						).To(
+							Equal(float64(len(names))),
+						)
+					} else {
+						Expect(
+							family.Metric[0].GetHistogram().GetSampleCount(),
+						).To(
+							Equal(uint64(len(names))),
+						)
+					}
+				}
+			},
+			Entry("user request", "/mcp", http.StatusNoContent),
+			Entry("application request", "/application/mcp", http.StatusNoContent),
+			Entry("user permission denied", "/mcp", http.StatusForbidden),
+			Entry("application permission denied", "/application/mcp", http.StatusForbidden),
+		)
 	})
 })
