@@ -19,12 +19,14 @@
 import { cloneDeep, uniqueId } from 'lodash-es';
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import {
+  canonicalizeSnapshotValue,
   createSchemaSourceMarker,
   getSchemaOptions,
   getSchemaType,
   isRecord,
   normalizeSchema,
   preservedFieldSchema,
+  serializeSchemaFieldRowSnapshot,
 } from '../schema-fields';
 
 import {
@@ -368,6 +370,35 @@ export const requestParamsStateToEditorJson = (state: IRequestParamsState) => {
   return {
     parameters: value.parameters,
     ...(value.requestBody ? { requestBody: value.requestBody } : {}),
+  };
+};
+
+/** 提取请求参数编辑态快照，跳过临时标识且不触发校验或过滤未填完整的草稿字段。 */
+export const requestParamsStateToSnapshot = (state: IRequestParamsState) => {
+  return {
+    parameters: Object.fromEntries(
+      PARAMETER_LOCATIONS.map(location => [
+        location,
+        state.parameters[location].map(row => ({
+          description: row.description,
+          in: row.in,
+          name: row.name,
+          options: canonicalizeSnapshotValue(row.options),
+          required: row.required,
+          ...(row.source !== undefined ? { source: canonicalizeSnapshotValue(row.source) } : {}),
+          ...(row.sourceSchema !== undefined ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) } : {}),
+          type: row.type,
+        })),
+      ]),
+    ),
+    body: state.body
+      ? {
+        mediaType: state.body.mediaType,
+        required: state.body.required,
+        root: serializeSchemaFieldRowSnapshot(state.body.root),
+        ...(state.body.source !== undefined ? { source: canonicalizeSnapshotValue(state.body.source) } : {}),
+      }
+      : null,
   };
 };
 

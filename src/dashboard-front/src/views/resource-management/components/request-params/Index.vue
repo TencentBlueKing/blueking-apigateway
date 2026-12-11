@@ -221,6 +221,7 @@ import {
   flattenRequestFields,
   openApiSchemaToState,
   requestParamsStateToEditorJson,
+  requestParamsStateToSnapshot,
   requestParamsStateToValue,
 } from './utils';
 import RequestParamsJsonSlider from './components/RequestParamsJsonSlider.vue';
@@ -481,6 +482,8 @@ const validate = () => {
 };
 
 defineExpose({
+  /** 采集当前请求参数与请求体的草稿快照，不触发校验或副作用。 */
+  getSnapshot: () => requestParamsStateToSnapshot(state.value),
   /** 校验并返回 OpenAPI 请求参数；无请求参数时返回空结构。 */
   getValue: async () => {
     if (!disabled.value && !validate()) {

@@ -30,7 +30,10 @@ const {
   getResourceDetailMock,
   popInfoBoxMock,
   pushMock,
+  requestParamsSnapshotMock,
   requestParamsValueMock,
+  responseParamsSnapshotMock,
+  responseParamsValueMock,
   routeState,
   triggerAsyncServiceInit,
 } = vi.hoisted(() => ({
@@ -40,7 +43,10 @@ const {
   getResourceDetailMock: vi.fn(),
   popInfoBoxMock: vi.fn(),
   pushMock: vi.fn(),
+  requestParamsSnapshotMock: vi.fn(),
   requestParamsValueMock: vi.fn(),
+  responseParamsSnapshotMock: vi.fn(),
+  responseParamsValueMock: vi.fn(),
   routeState: {
     name: 'ResourceCreate',
     params: {
@@ -214,7 +220,12 @@ vi.mock('../components/Standard.vue', () => ({
           },
         }),
         requestParamsRef: proxyRefs({
+          getSnapshot: requestParamsSnapshotMock,
           getValue: requestParamsValueMock,
+        }),
+        responseParamsRef: proxyRefs({
+          getSnapshot: responseParamsSnapshotMock,
+          getValue: responseParamsValueMock,
         }),
       });
 
@@ -298,11 +309,24 @@ describe('views/resource-management/settings/edit 未保存离开确认', () => 
     pushMock.mockReset();
     popInfoBoxMock.mockReset();
     getResourceDetailMock.mockReset();
+    requestParamsSnapshotMock.mockReset();
+    requestParamsSnapshotMock.mockReturnValue({
+      parameters: {
+        header: [],
+        query: [],
+        path: [],
+      },
+      body: null,
+    });
     requestParamsValueMock.mockReset();
     requestParamsValueMock.mockResolvedValue({
       parameters: [],
       requestBody: null,
     });
+    responseParamsSnapshotMock.mockReset();
+    responseParamsSnapshotMock.mockReturnValue([]);
+    responseParamsValueMock.mockReset();
+    responseParamsValueMock.mockResolvedValue({});
     triggerAsyncServiceInit.current = null;
     routeState.name = 'ResourceCreate';
     routeState.params = {

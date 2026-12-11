@@ -267,13 +267,25 @@ const handleSetFormDataBack = () => {
   });
 };
 
-// 获取最新的各个表单配置项数据
+// 获取最新的各个表单配置项数据（含普通资源的请求/响应协议草稿，不触发保存校验）
 const getFormData = () => {
+  const childComp = childCompRef.value;
+  const isModelProxy = activeComp.value === 'modelProxy';
+  const requestParamsRef = childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined;
+  const responseParamsRef = childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined;
+
   return {
-    baseFormData: childCompRef.value?.baseInfoRef?.formData,
-    authFormData: childCompRef.value?.authConfigRef?.formData,
-    frontFormData: childCompRef.value?.frontConfigRef?.frontConfigData,
-    backFormData: childCompRef.value?.backConfigRef?.backConfigData,
+    baseFormData: childComp?.baseInfoRef?.formData,
+    authFormData: childComp?.authConfigRef?.formData,
+    frontFormData: childComp?.frontConfigRef?.frontConfigData,
+    backFormData: childComp?.backConfigRef?.backConfigData,
+    ...(isModelProxy
+      ? {}
+      : {
+        hasNoRequestParams: hasNoRequestParams.value,
+        requestParams: requestParamsRef?.getSnapshot(),
+        responseParams: responseParamsRef?.getSnapshot(),
+      }),
   };
 };
 

@@ -100,6 +100,16 @@ export interface ISchemaFieldRow<TRow> {
   type: BodyParameterType
 }
 
+export interface ISchemaFieldRowSnapshot {
+  children: ISchemaFieldRowSnapshot[]
+  description: string
+  name: string
+  options: unknown
+  required: boolean
+  sourceSchema?: unknown
+  type: BodyParameterType
+}
+
 export interface IFlatSchemaFieldRow<TRow> {
   depth: number
   isArrayItem: boolean
@@ -182,6 +192,43 @@ const INCOMPATIBLE_KEYS: Record<BodyParameterType, string[]> = {
 /** 判断输入是否为非数组的普通对象。 */
 export const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
+/** 递归规范化快照对象键序并忽略 undefined 属性，确保相同草稿的序列化结果稳定。 */
+export const canonicalizeSnapshotValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(item => canonicalizeSnapshotValue(item));
+  }
+  if (isRecord(value)) {
+    const sorted: Record<string, unknown> = {};
+    Object.keys(value)
+      .sort()
+      .forEach((key) => {
+        if (value[key] !== undefined) {
+          sorted[key] = canonicalizeSnapshotValue(value[key]);
+        }
+      });
+    return sorted;
+  }
+  return value;
+};
+
+/** 序列化参数/响应字段树草稿快照，省略仅用于渲染的临时标识并保留未填完整的草稿节点。 */
+export const serializeSchemaFieldRowSnapshot = <
+  TRow extends ISchemaFieldRow<TRow> & {
+    description: string
+    required: boolean
+  },
+>(row: TRow): ISchemaFieldRowSnapshot => {
+  return {
+    children: (row.children ?? []).map(child => serializeSchemaFieldRowSnapshot(child)),
+    description: row.description,
+    name: row.name,
+    options: canonicalizeSnapshotValue(row.options),
+    required: row.required,
+    ...(row.sourceSchema !== undefined ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) } : {}),
+    type: row.type,
+  };
 };
 
 /** 将未知输入规范化为可安全修改的 Schema 副本。 */

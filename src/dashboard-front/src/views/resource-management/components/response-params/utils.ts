@@ -21,12 +21,14 @@ import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import { inferJsonSchema } from '../infer-json-schema';
 import {
   JSON_SCHEMA_TYPES,
+  canonicalizeSnapshotValue,
   createSchemaSourceMarker,
   getSchemaOptions,
   getSchemaType,
   isRecord,
   normalizeSchema,
   preservedFieldSchema,
+  serializeSchemaFieldRowSnapshot,
 } from '../schema-fields';
 
 import {
@@ -335,6 +337,15 @@ export const responseStatesToValue = (
       responseStateToOpenApi(response),
     ]),
   );
+};
+
+/** 提取响应参数编辑态快照，忽略折叠状态与临时标识，不触发校验或合并重复状态码。 */
+export const responseStatesToSnapshot = (responses: IResponseState[]) => {
+  return responses.map(response => ({
+    code: response.code,
+    root: serializeSchemaFieldRowSnapshot(response.root),
+    ...(response.source !== undefined ? { source: canonicalizeSnapshotValue(response.source) } : {}),
+  }));
 };
 
 export {
