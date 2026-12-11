@@ -48,12 +48,27 @@ from apigateway.apps.permission.constants import (
     OAUTH2_PUBLIC_CLIENT_APP_CODE,
 )
 from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER
+from apigateway.common.error_codes import error_codes
+from apigateway.common.tenant.constants import TENANT_MODE_SINGLE_DEFAULT_TENANT_ID
 from apigateway.core.constants import StageStatusEnum
 from apigateway.core.models import Release, ResourceVersion, Stage
 from apigateway.tests.utils.testing import create_gateway
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def prompt_batch_response(settings, mocker):
+    settings.BKAIDEV_USE_MOCK = False
+    settings.BKAIDEV_URL_PREFIX = "https://aidev.example.com"
+    return mocker.patch("apigateway.components.bkaidev.do_blueking_http_request")
+
+
+def assert_prompt_batch_user_context(prompt_batch_response, settings):
+    headers = prompt_batch_response.call_args.args[4]
+    assert json.loads(headers["X-Bkapi-Authorization"])[settings.BK_LOGIN_TICKET_KEY] == "access_token"
+    assert headers["X-Bk-Tenant-Id"] == TENANT_MODE_SINGLE_DEFAULT_TENANT_ID
 
 
 @pytest.fixture
@@ -646,17 +661,23 @@ class TestMCPServerListCreateApi:
         assert mcp_server.name == data["name"]
         assert mcp_server.description == data["description"]
 
-    def test_create_with_prompts(self, mocker, request_view, fake_gateway, fake_stage, faker):
+    @pytest.mark.parametrize("prompt_available", [True, False])
+    def test_create_with_prompts(
+        self, mocker, request_view, fake_gateway, fake_stage, faker, prompt_batch_response, prompt_available, settings
+    ):
         """测试创建 MCPServer 时同时创建 prompts"""
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
             return_value={"resource1", "resource2"},
         )
-        # mock _fill_prompts_content 避免调用第三方 API
-        mocker.patch(
-            "apigateway.apis.web.mcp_server.serializers._fill_prompts_content",
-            side_effect=lambda x: x,
-        )
+        remote_prompt = {
+            "prompt_id": 1,
+            "prompt_code": "prompt_001",
+            "prompt_name": "代码审查助手",
+            "prompt_content": "提示正文",
+            "is_public": False,
+        }
+        prompt_batch_response.return_value = {"results": [remote_prompt] if prompt_available else []}
 
         data = {
             "name": "test-mcp-server-" + faker.pystr()[:10].lower().replace("_", "-"),
@@ -685,8 +706,13 @@ class TestMCPServerListCreateApi:
             gateway=fake_gateway,
             data=data,
         )
-        result = resp.json()
+        assert_prompt_batch_user_context(prompt_batch_response, settings)
+        if not prompt_available:
+            assert resp.status_code == 400
+            assert not MCPServer.objects.filter(gateway=fake_gateway, name=data["name"]).exists()
+            return
 
+        result = resp.json()
         assert resp.status_code == 201
         assert "id" in result["data"]
 
@@ -701,6 +727,8 @@ class TestMCPServerListCreateApi:
         assert len(saved_prompts) == 1
         assert saved_prompts[0]["id"] == 1
         assert saved_prompts[0]["code"] == "prompt_001"
+        assert saved_prompts[0]["content"] == "提示正文"
+        assert saved_prompts[0]["is_public"] is False
 
 
 class TestMCPServerRetrieveUpdateDestroyApi:
@@ -2142,17 +2170,23 @@ class TestMCPServerRemotePromptsListApi:
 class TestMCPServerPromptsApi:
     """测试 MCPServer Prompts 更新 API"""
 
-    def test_update_prompts(self, mocker, request_view, fake_gateway, fake_mcp_server):
+    def test_update_prompts(self, mocker, request_view, fake_gateway, fake_mcp_server, prompt_batch_response):
         """测试更新 prompts"""
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
             return_value={"resource1", "resource2"},
         )
-        # mock _fill_prompts_content 避免调用第三方 API
-        mocker.patch(
-            "apigateway.apis.web.mcp_server.serializers._fill_prompts_content",
-            side_effect=lambda x: x,
-        )
+        prompt_batch_response.return_value = {
+            "results": [
+                {"prompt_id": 1, "prompt_name": "代码审查助手", "prompt_code": "prompt_001", "space_name": "DevOps"},
+                {
+                    "prompt_id": 2,
+                    "prompt_name": "API 文档生成器",
+                    "prompt_code": "prompt_002",
+                    "updated_by": "developer",
+                },
+            ],
+        }
 
         data = {
             "description": fake_mcp_server.description,
@@ -2285,23 +2319,38 @@ class TestMCPServerPromptsApi:
         assert len(saved_prompts) == 1
         assert saved_prompts[0]["id"] == 1
 
-    def test_update_prompts_fill_content_from_remote(self, mocker, request_view, fake_gateway, fake_mcp_server):
+    @pytest.mark.parametrize("outcome", ["complete", "incomplete", "failed"])
+    def test_update_prompts_fill_content_from_remote(
+        self, mocker, request_view, fake_gateway, fake_mcp_server, prompt_batch_response, outcome, settings
+    ):
         """测试更新 prompts 时自动从第三方获取 content"""
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
             return_value={"resource1", "resource2"},
         )
-        # mock fetch_remote_prompts_by_ids 返回带 content 的数据
-        mocker.patch(
-            "apigateway.biz.mcp_server.prompt.MCPServerPromptHandler.fetch_remote_prompts_by_ids",
-            return_value=[
-                {"id": 1, "content": "远程获取的内容1"},
-                {"id": 2, "content": "远程获取的内容2"},
+        prompt_batch_response.return_value = {
+            "results": [
+                {
+                    "prompt_id": prompt_id,
+                    "prompt_code": f"prompt_{prompt_id:03}",
+                    "prompt_name": f"Prompt {prompt_id}",
+                    "prompt_content": f"远程获取的内容{prompt_id}",
+                }
+                for prompt_id in ([1, 2] if outcome == "complete" else [1])
             ],
-        )
+        }
+        if outcome == "failed":
+            prompt_batch_response.side_effect = error_codes.REMOTE_REQUEST_ERROR
 
+        original_description = fake_mcp_server.description
+        extend = MCPServerExtend.objects.create(
+            mcp_server=fake_mcp_server,
+            type=MCPServerExtendTypeEnum.PROMPTS.value,
+            content='[{"id": 3, "name": "原 Prompt", "code": "prompt_003"}]',
+        )
+        original_content = extend.content
         data = {
-            "description": fake_mcp_server.description,
+            "description": "修改后的描述",
             "prompts": [
                 {
                     "id": 1,
@@ -2326,13 +2375,17 @@ class TestMCPServerPromptsApi:
             data=data,
         )
 
-        assert resp.status_code == 204
+        assert_prompt_batch_user_context(prompt_batch_response, settings)
+        fake_mcp_server.refresh_from_db()
+        extend.refresh_from_db()
+        if outcome != "complete":
+            assert resp.status_code == (400 if outcome == "incomplete" else 500)
+            assert fake_mcp_server.description == original_description
+            assert extend.content == original_content
+            return
 
-        # 验证 content 已被远程数据覆盖
-        extend = MCPServerExtend.objects.get(
-            mcp_server_id=fake_mcp_server.id,
-            type=MCPServerExtendTypeEnum.PROMPTS.value,
-        )
+        assert resp.status_code == 204
+        assert fake_mcp_server.description == data["description"]
         saved_prompts = json.loads(extend.content)
         assert len(saved_prompts) == 2
         assert saved_prompts[0]["content"] == "远程获取的内容1"
@@ -2348,12 +2401,6 @@ class TestMCPServerProtocolType:
             "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
             return_value={"resource1", "resource2"},
         )
-        # mock _fill_prompts_content 避免调用第三方 API
-        mocker.patch(
-            "apigateway.apis.web.mcp_server.serializers._fill_prompts_content",
-            side_effect=lambda x: x,
-        )
-
         data = {
             "name": "test-mcp-server-" + faker.pystr()[:10].lower().replace("_", "-"),
             "description": faker.pystr(),
@@ -2383,12 +2430,6 @@ class TestMCPServerProtocolType:
             "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
             return_value={"resource1", "resource2"},
         )
-        # mock _fill_prompts_content 避免调用第三方 API
-        mocker.patch(
-            "apigateway.apis.web.mcp_server.serializers._fill_prompts_content",
-            side_effect=lambda x: x,
-        )
-
         data = {
             "name": "test-mcp-server-" + faker.pystr()[:10].lower().replace("_", "-"),
             "description": faker.pystr(),
@@ -2537,33 +2578,19 @@ class TestMCPServerProtocolType:
 class TestMCPServerRemotePromptsBatchApi:
     """测试批量获取第三方平台 Prompts 内容的 API"""
 
-    def test_batch_get_prompts(self, mocker, request_view, fake_gateway):
+    def test_batch_get_prompts(self, request_view, fake_gateway, settings, prompt_batch_response):
         """测试批量获取 prompts 内容"""
-        mock_prompts = [
-            {
-                "id": 1,
-                "name": "代码审查助手",
-                "code": "prompt_001",
-                "content": "你是一个代码审查专家...",
-                "updated_time": "2025-12-15T10:00:00Z",
-                "labels": ["代码", "审查"],
-                "is_public": True,
-            },
-            {
-                "id": 2,
-                "name": "API 文档生成器",
-                "code": "prompt_002",
-                "content": "请根据以下代码生成 API 文档...",
-                "updated_time": "2025-12-14T15:30:00Z",
-                "labels": ["文档", "API"],
-                "is_public": True,
-            },
-        ]
-
-        mocker.patch(
-            "apigateway.biz.mcp_server.prompt.MCPServerPromptHandler.fetch_remote_prompts_by_ids",
-            return_value=mock_prompts,
-        )
+        prompt_batch_response.return_value = {
+            "results": [
+                {
+                    "prompt_id": 1,
+                    "prompt_name": "代码审查助手",
+                    "prompt_code": "prompt_001",
+                    "prompt_content": "你是一个代码审查专家...",
+                },
+                {"prompt_id": 2, "prompt_name": "API 文档生成器", "prompt_code": "prompt_002"},
+            ],
+        }
 
         resp = request_view(
             method="POST",
@@ -2580,6 +2607,20 @@ class TestMCPServerRemotePromptsBatchApi:
         assert result["data"]["prompts"][0]["content"] == "你是一个代码审查专家..."
         assert result["data"]["prompts"][1]["id"] == 2
 
+        assert_prompt_batch_user_context(prompt_batch_response, settings)
+
+    def test_batch_get_prompts_without_ticket(
+        self, request_factory, request_to_view, fake_gateway, settings, prompt_batch_response
+    ):
+        prompt_batch_response.return_value = {"results": []}
+        req = request_factory.post("/unused/", data={"ids": [1]})
+        req.COOKIES.pop(settings.BK_LOGIN_TICKET_KEY)
+        resp = request_to_view(req, "mcp_server.remote_prompts_batch", {"gateway_id": fake_gateway.id})
+
+        assert resp.status_code == 401
+        assert json.loads(resp.render().content)["error"]["data"]["login_url"] == settings.BK_LOGIN_URL
+        prompt_batch_response.assert_not_called()
+
     def test_batch_get_prompts_empty_ids(self, mocker, request_view, fake_gateway):
         """测试空 ID 列表返回错误"""
         resp = request_view(
@@ -2592,21 +2633,11 @@ class TestMCPServerRemotePromptsBatchApi:
 
         assert resp.status_code == 400
 
-    def test_batch_get_prompts_partial_found(self, mocker, request_view, fake_gateway):
+    def test_batch_get_prompts_partial_found(self, request_view, fake_gateway, prompt_batch_response):
         """测试部分 ID 找到的情况"""
-        mock_prompts = [
-            {
-                "id": 1,
-                "name": "代码审查助手",
-                "code": "prompt_001",
-                "content": "你是一个代码审查专家...",
-            },
-        ]
-
-        mocker.patch(
-            "apigateway.biz.mcp_server.prompt.MCPServerPromptHandler.fetch_remote_prompts_by_ids",
-            return_value=mock_prompts,
-        )
+        prompt_batch_response.return_value = {
+            "results": [{"prompt_id": 1, "prompt_name": "代码审查助手", "prompt_code": "prompt_001"}],
+        }
 
         resp = request_view(
             method="POST",
