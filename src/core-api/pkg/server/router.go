@@ -47,6 +47,7 @@ func checkDatabase(dbConfig *config.Database) error {
 func NewRouter(cfg *config.Config) *gin.Engine {
 	router := gin.Default()
 
+	router.Use(middleware.RequestBodyLimit())
 	router.Use(middleware.RequestID())
 	// metrics
 	router.Use(middleware.Metrics())
