@@ -38,7 +38,8 @@ type PromptHandler = mcp.PromptHandler
 // MCPServer ...
 type MCPServer struct {
 	Server                *mcp.Server
-	SSEHandler            *mcp.SSEHandler            // SSE 协议 Handler
+	SSEHandler            *mcp.SSEHandler            // 用户态 SSE Handler
+	SSEApplicationHandler *mcp.SSEHandler            // 应用态 SSE Handler
 	StreamableHTTPHandler *mcp.StreamableHTTPHandler // Streamable HTTP 协议 Handler
 	protocolType          string                     // 协议类型: sse 或 streamable_http
 	name                  string
@@ -55,20 +56,22 @@ type MCPServer struct {
 func NewMCPServer(
 	server *mcp.Server,
 	handler *mcp.SSEHandler,
+	applicationHandler *mcp.SSEHandler,
 	name string,
 	resourceVersion int,
 	rawResponseEnabled bool,
 ) *MCPServer {
 	return &MCPServer{
-		Server:             server,
-		SSEHandler:         handler,
-		protocolType:       constant.MCPServerProtocolTypeSSE,
-		tools:              make(map[string]struct{}),
-		prompts:            make(map[string]struct{}),
-		rwLock:             &sync.RWMutex{},
-		name:               name,
-		resourceVersionID:  resourceVersion,
-		rawResponseEnabled: rawResponseEnabled,
+		Server:                server,
+		SSEHandler:            handler,
+		SSEApplicationHandler: applicationHandler,
+		protocolType:          constant.MCPServerProtocolTypeSSE,
+		tools:                 make(map[string]struct{}),
+		prompts:               make(map[string]struct{}),
+		rwLock:                &sync.RWMutex{},
+		name:                  name,
+		resourceVersionID:     resourceVersion,
+		rawResponseEnabled:    rawResponseEnabled,
 	}
 }
 
@@ -181,10 +184,18 @@ func (s *MCPServer) SetRawResponseEnabled(rawResponseEnabled bool) {
 	s.rawResponseEnabled = rawResponseEnabled
 }
 
-// HandleSSE 返回 SSE 连接 Handler
+// HandleSSE 返回用户态 SSE 连接 Handler
 func (s *MCPServer) HandleSSE() http.Handler {
 	if s.SSEHandler != nil {
 		return s.SSEHandler
+	}
+	return nil
+}
+
+// HandleApplicationSSE 返回应用态 SSE 连接 Handler
+func (s *MCPServer) HandleApplicationSSE() http.Handler {
+	if s.SSEApplicationHandler != nil {
+		return s.SSEApplicationHandler
 	}
 	return nil
 }
