@@ -47,8 +47,13 @@ class PreparedRequestHeaders:
         headers: Optional[Dict[str, str]] = None,
         authorization: Optional[Dict[str, Any]] = None,
         authorization_from_cookies: Optional[Dict[str, Any]] = None,
+        *,
+        allow_tenant_header: bool = False,
     ):
         self._headers = CaseInsensitiveDict(headers or {})
+        self._headers.pop("Host", None)
+        if not allow_tenant_header:
+            self._headers.pop("X-Bk-Tenant-Id", None)
 
         if self.bearer_token:
             # bk-access-token-source gives Bearer precedence over the bkapi header.

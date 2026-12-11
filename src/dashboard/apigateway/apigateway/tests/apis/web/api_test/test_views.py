@@ -34,11 +34,77 @@ from django.db import DatabaseError
 from apigateway.apis.web.api_test import views
 from apigateway.apis.web.api_test.data_models import ApiDebugHistoryRequest
 from apigateway.apps.api_debug.models import APIDebugHistory
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.service.utils import get_resource_url
 from apigateway.tests.utils.testing import dummy_time
 
 
 class TestAPITestAPIView:
+    @pytest.mark.parametrize(
+        ("multi_tenant", "tenant_mode", "test_app", "expected_tenant", "should_grant"),
+        [
+            (True, TenantModeEnum.GLOBAL.value, ("test-app", "test-secret"), "test-tenant", True),
+            (True, TenantModeEnum.SINGLE.value, ("test-app", "test-secret"), None, True),
+            (False, TenantModeEnum.GLOBAL.value, ("test-app", "test-secret"), None, True),
+            (False, TenantModeEnum.SINGLE.value, ("", ""), None, False),
+            (False, TenantModeEnum.SINGLE.value, ("test-app", ""), None, False),
+            (False, TenantModeEnum.SINGLE.value, ("", "test-secret"), None, False),
+        ],
+    )
+    @responses.activate
+    def test_request_options(
+        self,
+        settings,
+        request_view,
+        fake_gateway,
+        fake_stage,
+        fake_resource1,
+        fake_released_resource,
+        mocker,
+        multi_tenant,
+        tenant_mode,
+        test_app,
+        expected_tenant,
+        should_grant,
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/{api_name}/{stage_name}/{resource_path}"
+        settings.DEFAULT_TEST_APP = {"bk_app_code": test_app[0], "bk_app_secret": test_app[1]}
+        fake_gateway.tenant_mode = tenant_mode
+        if tenant_mode == TenantModeEnum.GLOBAL.value:
+            fake_gateway.tenant_id = ""
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        grant = mocker.patch(
+            "apigateway.apis.web.api_test.views.ResourcePermissionHandler.grant_or_renewal_expire_soon"
+        )
+
+        url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
+        responses.get(url, body="ok")
+        response = request_view(
+            "POST",
+            "api_test.tests",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "stage_id": fake_stage.id,
+                "resource_id": fake_resource1.id,
+                "method": "GET",
+                "headers": {"hOsT": "example.com", "x-BK-tenant-ID": "test-tenant", "X-Trace": "test-trace"},
+                "path_params": {},
+                "query_params": {},
+                "use_test_app": True,
+            },
+        )
+
+        assert response.status_code == 200, response.json()
+        assert response.json()["data"]["body"] == "ok"
+        assert len(responses.calls) == 1
+        outgoing_headers = responses.calls[0].request.headers
+        assert "Host" not in outgoing_headers
+        assert outgoing_headers.get("X-Bk-Tenant-Id") == expected_tenant
+        assert outgoing_headers["X-Trace"] == "test-trace"
+        assert grant.call_count == int(should_grant)
+
     @pytest.mark.parametrize("history_failure", [None, "database", "history_model"])
     @pytest.mark.parametrize("query_token", ["query-only-token", "query+token/with space="])
     def test_request_failure_does_not_expose_query_credentials(
