@@ -29,7 +29,7 @@ Flags:
 ### 认证配置
 
 - `httpServer.authPassword` 用于资源诊断接口和 `list-apigw`、`list-apisix`。为同一 Operator 部署的各副本配置同一个独立口令。未配置口令或仍使用旧版内置口令时，资源诊断接口关闭，同步、探针和指标继续运行。
-- pprof 在 `debug: false` 时也启用，使用独立的 `httpServer.pprof.username` 和 `httpServer.pprof.password`。两项都留空时，每次进程启动会随机生成一组账密，并打印到该实例的启动日志。需要固定账密时，从部署的凭据配置同时提供两项。
+- pprof 在 `debug: false` 时也启用，使用独立的 `httpServer.pprof.username` 和 `httpServer.pprof.password`。任意一项为空时，每次进程启动会随机生成一组新账密，并打印到该实例的启动日志。需要固定账密时，从部署的凭据配置同时提供两项。
 - 资源查询保留证书、路由、服务和插件名称。响应省略证书私钥、上游 mTLS 客户端私钥和插件配置。
 
 ### list-apigw

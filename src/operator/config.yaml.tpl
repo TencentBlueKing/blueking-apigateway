@@ -55,7 +55,7 @@ httpServer:
   # Set a deployment-specific password to enable resource diagnostics.
   authPassword: ""
   pprof:
-    # Supply both values, or leave both empty to generate per-process credentials at startup.
+    # When either value is empty, a new pair is generated per process at startup.
     username: ""
     password: ""
 

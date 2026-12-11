@@ -101,7 +101,7 @@ func (s *Server) Run(ctx context.Context, config *config.Config) error {
 
 // Register pprof on both listeners, independently of the application debug setting.
 func registerPprof(router *gin.Engine, auth config.PprofAuth) {
-	if auth.Username == "" && auth.Password == "" {
+	if !auth.Configured() {
 		auth = config.PprofAuth{Username: rand.Text(), Password: rand.Text()}
 		// Write ephemeral credentials to the startup log without forwarding them to Sentry.
 		fmt.Printf(

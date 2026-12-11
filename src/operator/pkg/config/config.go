@@ -74,6 +74,11 @@ type PprofAuth struct {
 	Password string
 }
 
+// Configured reports whether both pprof credentials are non-blank.
+func (a PprofAuth) Configured() bool {
+	return strings.TrimSpace(a.Username) != "" && strings.TrimSpace(a.Password) != ""
+}
+
 // ResourceAuthEnabled reports whether a usable resource diagnostics password is set.
 func ResourceAuthEnabled(password string) bool {
 	password = strings.TrimSpace(password)
@@ -301,15 +306,8 @@ func Load(v *viper.Viper) (*Config, error) {
 	}
 
 	pprof := cfg.HttpServer.Pprof
-	if pprof.Username != "" || pprof.Password != "" {
-		if strings.TrimSpace(pprof.Username) == "" || strings.TrimSpace(pprof.Password) == "" {
-			return nil, errors.New(
-				"httpServer.pprof.username and httpServer.pprof.password must be configured together",
-			)
-		}
-		if strings.Contains(pprof.Username, ":") {
-			return nil, errors.New("httpServer.pprof.username cannot contain a colon")
-		}
+	if pprof.Configured() && strings.Contains(pprof.Username, ":") {
+		return nil, errors.New("httpServer.pprof.username cannot contain a colon")
 	}
 
 	cfg.init()

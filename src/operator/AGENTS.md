@@ -127,7 +127,7 @@ and hash suffixes remain compatible.
 - `pkg/server` exposes `/ping`, `/healthz`, and metrics. Open resource diagnostics
   require `httpServer.authPassword` and use BasicAuth account `bk-apigateway`.
   The pprof routes always register and use separate `httpServer.pprof` credentials.
-  Empty pprof credentials are generated per process and printed at startup.
+  If either credential is blank, the process generates a new pair and prints it at startup.
 - Run `./build/micro-gateway-operator --config config.yaml` after building.
   Its `list-apigw`/`list-apisix` subcommands discover the leader via the local
   endpoint, then query that instance. See their Cobra flags before use.

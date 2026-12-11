@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
 	"operator/pkg/config"
@@ -92,8 +93,8 @@ func TestResourceDiagnosticsDisabledWithoutPassword(t *testing.T) {
 func TestPprofGeneratesCredentialsForEachServer(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	first, firstAuth := startServerWithGeneratedPprofAuth(t)
-	second, secondAuth := startServerWithGeneratedPprofAuth(t)
+	first, firstAuth := startServerWithGeneratedPprofAuth(t, &config.Config{})
+	second, secondAuth := startServerWithGeneratedPprofAuth(t, &config.Config{})
 	if firstAuth.Username == secondAuth.Username || firstAuth.Password == secondAuth.Password {
 		t.Fatal("pprof credentials must be generated for each server")
 	}
@@ -113,7 +114,42 @@ func TestPprofGeneratesCredentialsForEachServer(t *testing.T) {
 	}
 }
 
-func startServerWithGeneratedPprofAuth(t *testing.T) (*Server, config.PprofAuth) {
+func TestPprofGeneratesCredentialsForIncompleteConfig(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("ENABLE_KMS", "false")
+
+	for _, tc := range []struct {
+		name     string
+		username string
+		password string
+	}{
+		{name: "username only", username: "test-profiler"},
+		{name: "password only", password: "test-pprof-password"},
+		{name: "blank username", username: "  ", password: "test-pprof-password"},
+		{name: "blank password", username: "test-profiler", password: "  "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := viper.New()
+			v.Set("httpServer.pprof.username", tc.username)
+			v.Set("httpServer.pprof.password", tc.password)
+			cfg, err := config.Load(v)
+			require.NoError(t, err)
+
+			server, auth := startServerWithGeneratedPprofAuth(t, cfg)
+			if auth.Username == tc.username || auth.Password == tc.password {
+				t.Fatal("incomplete configuration should generate a new pair")
+			}
+
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/debug/pprof/", nil)
+			req.SetBasicAuth(auth.Username, auth.Password)
+			server.mux.ServeHTTP(w, req)
+			require.Equal(t, http.StatusOK, w.Code)
+		})
+	}
+}
+
+func startServerWithGeneratedPprofAuth(t *testing.T, cfg *config.Config) (*Server, config.PprofAuth) {
 	t.Helper()
 
 	logFile, err := os.CreateTemp(t.TempDir(), "startup-*.log")
@@ -125,7 +161,7 @@ func startServerWithGeneratedPprofAuth(t *testing.T) (*Server, config.PprofAuth)
 		stdout := os.Stdout
 		os.Stdout = logFile
 		defer func() { os.Stdout = stdout }()
-		require.NoError(t, s.Run(context.Background(), &config.Config{}))
+		require.NoError(t, s.Run(context.Background(), cfg))
 	}()
 
 	data, err := os.ReadFile(logFile.Name())
