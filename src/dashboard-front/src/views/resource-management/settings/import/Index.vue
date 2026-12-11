@@ -786,11 +786,9 @@ import {
   PlayShape,
   Share, Success,
 } from 'bkui-vue/lib/icon';
-import yaml from 'js-yaml';
-import { JSONPath } from 'jsonpath-plus';
-import { escapeRegExp, isObject } from 'lodash-es';
 import type { IPosition } from 'monaco-editor';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
+import { createImportErrorLocator } from './error-location';
 import EditImportResourceSideSlider from './components/EditImportResourceSideSlider.vue';
 import DownloadDialog from './components/DownloadDialog.vue';
 import PluginPreviewSideSlider from './components/PluginPreviewSideSlider.vue';
@@ -1090,6 +1088,7 @@ const handleCheckData = async ({ changeView }: { changeView: boolean }) => {
       message: t('请输入Swagger内容'),
     });
   }
+  const checkedContent = editorText.value;
   try {
     isDataLoading.value = true;
     // 清空编辑器高亮样式和所有下划波浪线
@@ -1099,7 +1098,7 @@ const handleCheckData = async ({ changeView }: { changeView: boolean }) => {
     // 重置可视错误消息类型
     activeCodeMsgType.value = 'All';
     const params: IResourceImportCheckInputSLZ = {
-      content: editorText.value,
+      content: checkedContent,
       allow_overwrite: true,
     };
     if (_changeView) {
@@ -1141,82 +1140,29 @@ const handleCheckData = async ({ changeView }: { changeView: boolean }) => {
     const error = (err as any).error as CodeErrorResponse;
     // 如果是内容错误
     if (error?.code === 'INVALID' && error?.message === 'validate fail') {
-      const editorJsonObj = yaml.load(editorText.value, { json: true }) as object;
+      const model = resourceEditorRef.value?.getModel();
+      // 仅当编辑器内容与本次校验快照一致时解析语法树，避免偏移与编辑态错位
+      const locateError = model?.getValue() === checkedContent
+        ? createImportErrorLocator(checkedContent)
+        : undefined;
       const errData: {
         json_path: string
         message: string
       }[] = error.data ?? [];
-      errorReasons.value = errData.map((err): ErrorReasonType => {
-        if (err.json_path !== '$' && err.json_path !== '') {
-          // 从 jsonpath 提取路径组成数组，去掉开头的 $
-          let paths = JSONPath.toPathArray(err.json_path)
-            .slice(1);
-          // 找到 jsonpath 指向的值
-          let pathValue = JSONPath(err.json_path, editorJsonObj, undefined, undefined)[0] ?? null;
-          // 当获取 json_path 指向的值失败时，检查是不是因为 json_path 中有大写的 http method
-          if (pathValue === null) {
-            const httpMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'];
-            // 把 json_path 中的大写 method 规范化为小写的
-            if (paths.some(item => httpMethods.includes(item))) {
-              paths = paths.map(item => (httpMethods.includes(item) ? item.toLowerCase() : item));
-              pathValue = JSONPath(`$.${paths.join('.')}`, editorJsonObj, undefined, undefined)[0] ?? null;
-            }
-          }
-          // 提取后端错误消息中第一个用引号包起来的字符串，它常常就是代码错误所在
-          const quotedValue = getFirstQuotedValue(err.message);
-          const stringToFind = '';
-          // jsonpath 指向的键名
-          const lastPath = paths[paths.length - 1];
-          // 记录正则匹配到的起始位置，从 0 开始，没有匹配项时为 -1
-          let offset = -1;
-          // 用于搜索的正则
-          let regex: RegExp | null = null;
-          // 匹配项在 editor 中的 Position
-          let position: IPosition | null = null;
-          // 生成用于搜索 jsonpath 所在行的正则
-          // 判断 jsonpath 指向的是否为数组成员，是的话传入倒数第二个 path
-          const isInteger = Number.isInteger(Number(lastPath)) && lastPath.trim() !== '';
-          const objKey = isInteger ? paths[paths.length - 2] : lastPath;
-
-          try {
-            regex = getRegexFromObj({
-              objKey,
-              objValue: pathValue,
-            });
-
-            offset = resourceEditorRef.value?.getValue()
-              ?.search(regex) ?? -1;
-          }
-          catch {
-            return {
-              json_path: err.json_path,
-              message: err.message ?? t('未知错误'),
-              level: 'Error',
-            };
-          }
-          // 用 editor 的 api 找到 Position
-          if (offset > -1) {
-            position = resourceEditorRef.value?.getModel()
-              ?.getPositionAt(offset) ?? null;
-          }
-          return {
-            paths,
-            quotedValue,
-            pathValue,
-            stringToFind,
-            offset,
-            regex,
-            position,
-            json_path: err.json_path,
-            message: err.message,
-            isDecorated: false,
-            level: 'Error',
-          } as any;
-        }
+      errorReasons.value = errData.map((item): ErrorReasonType => {
+        const offsets = typeof item.json_path === 'string'
+          ? locateError?.(item.json_path)
+          : undefined;
+        const position: IPosition | null = model && offsets
+          ? model.getPositionAt(offsets[0])
+          : null;
         return {
-          json_path: err.json_path,
-          message: err.message ?? t('未知错误'),
+          json_path: item.json_path,
+          message: item.message ?? t('未知错误'),
           level: 'Error',
+          offset: offsets?.[0] ?? -1,
+          position,
+          isDecorated: false,
         };
       });
     }
@@ -1370,10 +1316,14 @@ const updateEditorDecorations = () => {
 // 触发编辑器添加下划波浪线
 const updateEditorMarkers = () => {
   resourceEditorRef.value?.clearMarkers();
-  resourceEditorRef.value?.genMarkers(errorReasons.value.map((r: any) => ({
-    position: r.position,
-    message: r.message,
-  })));
+  resourceEditorRef.value?.genMarkers(
+    errorReasons.value
+      .filter(r => r.position)
+      .map(r => ({
+        position: r.position,
+        message: r.message,
+      })),
+  );
   resourceEditorRef.value?.setMarkers();
 };
 
@@ -1394,115 +1344,6 @@ const setEditorCursor = (pos: 'top' | 'bottom') => {
   else {
     resourceEditorRef.value?.setCursorPos({ toBottom: true });
   }
-};
-
-const MAX_LOCATOR_REGEX_DEPTH = 3;
-const MAX_LOCATOR_REGEX_TOKENS = 6;
-const MAX_LOCATOR_REGEX_LENGTH = 512;
-const MAX_LOCATOR_VALUE_LENGTH = 128;
-// 使用有界量词且不包含 {} []，避免与空对象/空数组 token 重叠引发指数级回溯
-const LOCATOR_TOKEN_SEPARATOR = '[-|,\'"\\s\\n\\r]{0,32}?';
-
-// 转义正则元字符并保留连续空白的宽松匹配，首尾去空白避免与外层分隔符形成相邻量词
-const escapeLiteralWithWhitespace = (value: unknown): string => {
-  if (value === null || value === undefined) {
-    return '';
-  }
-  const trimmed = String(value).trim().slice(0, MAX_LOCATOR_VALUE_LENGTH);
-  if (!trimmed) {
-    return '';
-  }
-  return trimmed
-    .split(/\s+/)
-    .map(segment => escapeRegExp(segment))
-    .join('\\s{1,16}');
-};
-
-// 按顺序提取有限数量的已转义定位片段，避免嵌套结构或相邻量词引发 ReDoS
-const collectLocatorTokens = (
-  value: unknown,
-  tokens: string[],
-  depth = 0,
-): void => {
-  if (depth > MAX_LOCATOR_REGEX_DEPTH || tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
-    return;
-  }
-
-  if (isObject(value)) {
-    if (Array.isArray(value)) {
-      if (value.length < 1) {
-        tokens.push('\\[\\]');
-        return;
-      }
-      for (const el of value) {
-        if (tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
-          break;
-        }
-        collectLocatorTokens(el, tokens, depth + 1);
-      }
-      return;
-    }
-
-    const entries = Object.entries(value);
-    if (entries.length < 1) {
-      tokens.push('\\{\\}');
-      return;
-    }
-    for (const [key, val] of entries) {
-      if (tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
-        break;
-      }
-      const normalizedKey = removeStarting$(key);
-      if (normalizedKey) {
-        tokens.push(`${escapeRegExp(normalizedKey)}['"/\\s]{0,16}?:`);
-      }
-      collectLocatorTokens(val, tokens, depth + 1);
-    }
-    return;
-  }
-
-  const escapedValue = escapeLiteralWithWhitespace(value);
-  if (escapedValue) {
-    tokens.push(escapedValue);
-  }
-};
-
-// 把 jsonpath 指向的对象转换成安全正则（所有外部键值均经 escapeRegExp 转义）
-const getRegexFromObj = ({ objKey, objValue }: {
-  objKey: string
-  objValue: any
-}): RegExp => {
-  const normalizedKey = removeStarting$(objKey);
-  if (!normalizedKey) {
-    throw new Error('empty locator key');
-  }
-
-  const tokens = [`${escapeRegExp(normalizedKey)}['"/\\s]{0,16}?:`];
-  collectLocatorTokens(objValue, tokens);
-
-  let exp = tokens[0];
-  for (let i = 1; i < tokens.length; i++) {
-    const nextExp = `${exp}${LOCATOR_TOKEN_SEPARATOR}${tokens[i]}`;
-    if (nextExp.length > MAX_LOCATOR_REGEX_LENGTH) {
-      break;
-    }
-    exp = nextExp;
-  }
-
-  return new RegExp(exp, 'gm');
-};
-
-const removeStarting$ = (str: string): string => {
-  if (str.startsWith('$')) {
-    return str.substring(1);
-  }
-  return str;
-};
-
-// 获取字符串中第一个被 '' 包裹的值
-const getFirstQuotedValue = (str: string) => {
-  const match = str.match(/'([^']*)'/);
-  return match ? match[1] : null;
 };
 
 // 处理右侧错误类型计数器点击事件

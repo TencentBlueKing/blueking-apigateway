@@ -150,7 +150,7 @@ const handleSearch = debounce((payload) => {
     return;
   }
   isFilter.value = true;
-  const normalizedPayload = payload.toLowerCase();
+  const normalizedPayload = String(payload ?? '').toLowerCase();
   curList.value = systemList.value?.filter(({ name, description }: {
     name: string
     description: string

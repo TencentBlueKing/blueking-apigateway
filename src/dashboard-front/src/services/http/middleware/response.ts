@@ -46,7 +46,7 @@ const errorMessageMap = {
 /**
  * 规范化并校验 401 登录跳转地址，避免 c_url 参数注入或非 HTTP(S) 协议跳转
  */
-const buildLoginRedirectUrl = (
+export const buildLoginRedirectUrl = (
   loginUrl: string,
   callbackUrl: string,
   baseOrigin: string = window.location.origin,

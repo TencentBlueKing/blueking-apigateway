@@ -140,6 +140,9 @@ importers:
       vue-router:
         specifier: ^4.6.4
         version: 4.6.4(vue@3.5.34(typescript@5.9.3))
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
     devDependencies:
       '@commitlint/cli':
         specifier: ^19.8.1
@@ -188,13 +191,13 @@ importers:
         version: 66.6.8
       '@vitejs/plugin-basic-ssl':
         specifier: ^2.1.0
-        version: 2.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+        version: 2.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
       '@vitejs/plugin-vue':
         specifier: ^6.0.1
-        version: 6.0.1(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))
+        version: 6.0.1(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))
       '@vitejs/plugin-vue-jsx':
         specifier: ^5.0.1
-        version: 5.0.1(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))
+        version: 5.0.1(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))
       '@vue/eslint-config-typescript':
         specifier: ^14.7.0
         version: 14.7.0(eslint-plugin-vue@10.9.1(@stylistic/eslint-plugin@5.10.0(eslint@9.39.4(jiti@2.7.0)(supports-color@8.1.1)))(@typescript-eslint/parser@8.59.4(eslint@9.39.4(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@9.39.4(jiti@2.7.0)(supports-color@8.1.1))(vue-eslint-parser@10.4.0(eslint@9.39.4(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)))(eslint@9.39.4(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
@@ -251,19 +254,19 @@ importers:
         version: 5.9.3
       unocss:
         specifier: ^66.6.8
-        version: 66.6.8(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+        version: 66.6.8(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
       unplugin-auto-import:
         specifier: ^20.3.0
         version: 20.3.0(@vueuse/core@13.6.0(vue@3.5.34(typescript@5.9.3)))
       unplugin-turbo-console:
         specifier: ^2.3.2
-        version: 2.3.2(esbuild@0.27.7)(rollup@4.60.4)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))
+        version: 2.3.2(esbuild@0.27.7)(rollup@4.60.4)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))
       vite:
         specifier: ^7.3.7
-        version: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+        version: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
       vite-plugin-vue-devtools:
         specifier: ^8.1.2
-        version: 8.1.2(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))
+        version: 8.1.2(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))
       vue-tsc:
         specifier: ^2.2.12
         version: 2.2.12(typescript@5.9.3)
@@ -2898,6 +2901,7 @@ packages:
   image-size@0.5.5:
     resolution: {integrity: sha512-6TDAlDPZxUFCv+fuOkIoXT/V/f3Qbq8e37p+YOiYrUv3v9cc3/6x78VdfPgFVaB9dZYeLUfKgHRebpkm/oP2VQ==}
     engines: {node: '>=0.10.0'}
+    deprecated: Please migrate to image-size@2.x
     hasBin: true
 
   immutable@5.1.5:
@@ -4401,8 +4405,8 @@ packages:
   yallist@3.1.1:
     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
 
-  yaml@2.8.0:
-    resolution: {integrity: sha512-4lLa/EcQCB0cJkyts+FpIRx5G/llPxfP6VQU5KByHEhLxY3IJCH0f0Hy1MHI8sClTvsIb8qwRJ6R/ZdlDJ/leQ==}
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
     engines: {node: '>= 14.6'}
     hasBin: true
 
@@ -5870,7 +5874,7 @@ snapshots:
     dependencies:
       '@unocss/core': 66.6.8
 
-  '@unocss/vite@66.6.8(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))':
+  '@unocss/vite@66.6.8(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@unocss/config': 66.6.8
@@ -5881,27 +5885,27 @@ snapshots:
       pathe: 2.0.3
       tinyglobby: 0.2.16
       unplugin-utils: 0.3.1
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
 
-  '@vitejs/plugin-basic-ssl@2.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))':
+  '@vitejs/plugin-basic-ssl@2.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))':
     dependencies:
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
 
-  '@vitejs/plugin-vue-jsx@5.0.1(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))':
+  '@vitejs/plugin-vue-jsx@5.0.1(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))':
     dependencies:
       '@babel/core': 7.28.0(supports-color@8.1.1)
       '@babel/plugin-transform-typescript': 7.28.0(@babel/core@7.28.0(supports-color@8.1.1))(supports-color@8.1.1)
       '@rolldown/pluginutils': 1.0.0-beta.29
       '@vue/babel-plugin-jsx': 1.4.0(@babel/core@7.28.0(supports-color@8.1.1))(supports-color@8.1.1)
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
       vue: 3.5.34(typescript@5.9.3)
     transitivePeerDependencies:
       - supports-color
 
-  '@vitejs/plugin-vue@6.0.1(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3))':
+  '@vitejs/plugin-vue@6.0.1(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3))':
     dependencies:
       '@rolldown/pluginutils': 1.0.0-beta.29
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
       vue: 3.5.34(typescript@5.9.3)
 
   '@volar/language-core@2.4.15':
@@ -7178,7 +7182,7 @@ snapshots:
       nano-spawn: 1.0.2
       pidtree: 0.6.0
       string-argv: 0.3.2
-      yaml: 2.8.0
+      yaml: 2.9.1
     transitivePeerDependencies:
       - supports-color
 
@@ -8248,7 +8252,7 @@ snapshots:
 
   universalify@2.0.1: {}
 
-  unocss@66.6.8(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)):
+  unocss@66.6.8(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
       '@unocss/cli': 66.6.8
       '@unocss/core': 66.6.8
@@ -8266,7 +8270,7 @@ snapshots:
       '@unocss/transformer-compile-class': 66.6.8
       '@unocss/transformer-directives': 66.6.8
       '@unocss/transformer-variant-group': 66.6.8
-      '@unocss/vite': 66.6.8(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+      '@unocss/vite': 66.6.8(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@emnapi/core'
       - '@emnapi/runtime'
@@ -8283,7 +8287,7 @@ snapshots:
     optionalDependencies:
       '@vueuse/core': 13.6.0(vue@3.5.34(typescript@5.9.3))
 
-  unplugin-turbo-console@2.3.2(esbuild@0.27.7)(rollup@4.60.4)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3)):
+  unplugin-turbo-console@2.3.2(esbuild@0.27.7)(rollup@4.60.4)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3)):
     dependencies:
       alien-signals: 3.2.1
       estree-walker: 3.0.3
@@ -8298,7 +8302,7 @@ snapshots:
     optionalDependencies:
       esbuild: 0.27.7
       rollup: 4.60.4
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
       vue: 3.5.34(typescript@5.9.3)
 
   unplugin-utils@0.3.1:
@@ -8341,17 +8345,17 @@ snapshots:
 
   varint@6.0.0: {}
 
-  vite-dev-rpc@1.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)):
+  vite-dev-rpc@1.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
       birpc: 2.9.0
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
-      vite-hot-client: 2.2.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
+      vite-hot-client: 2.2.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
 
-  vite-hot-client@2.2.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)):
+  vite-hot-client@2.2.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
 
-  vite-plugin-inspect@11.3.3(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)):
+  vite-plugin-inspect@11.3.3(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
       ansis: 4.3.0
       debug: 4.4.3(supports-color@8.1.1)
@@ -8361,26 +8365,26 @@ snapshots:
       perfect-debounce: 2.1.0
       sirv: 3.0.2
       unplugin-utils: 0.3.1
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
-      vite-dev-rpc: 1.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
+      vite-dev-rpc: 1.1.0(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
     transitivePeerDependencies:
       - supports-color
 
-  vite-plugin-vue-devtools@8.1.2(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))(vue@3.5.34(typescript@5.9.3)):
+  vite-plugin-vue-devtools@8.1.2(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))(vue@3.5.34(typescript@5.9.3)):
     dependencies:
       '@vue/devtools-core': 8.1.2(vue@3.5.34(typescript@5.9.3))
       '@vue/devtools-kit': 8.1.2
       '@vue/devtools-shared': 8.1.2
       sirv: 3.0.2
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
-      vite-plugin-inspect: 11.3.3(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
-      vite-plugin-vue-inspector: 6.0.0(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0))
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
+      vite-plugin-inspect: 11.3.3(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
+      vite-plugin-vue-inspector: 6.0.0(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1))
       vue: 3.5.34(typescript@5.9.3)
     transitivePeerDependencies:
       - '@nuxt/kit'
       - supports-color
 
-  vite-plugin-vue-inspector@6.0.0(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)):
+  vite-plugin-vue-inspector@6.0.0(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)):
     dependencies:
       '@babel/core': 7.29.0(supports-color@8.1.1)
       '@babel/plugin-proposal-decorators': 7.29.0(@babel/core@7.29.0(supports-color@8.1.1))(supports-color@8.1.1)
@@ -8391,11 +8395,11 @@ snapshots:
       '@vue/compiler-dom': 3.5.34
       kolorist: 1.8.0
       magic-string: 0.30.21
-      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0)
+      vite: 7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
-  vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.8.0):
+  vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(less@4.4.0)(sass-embedded@1.99.0)(sass@1.99.0)(yaml@2.9.1):
     dependencies:
       esbuild: 0.27.7
       fdir: 6.5.0(picomatch@4.0.4)
@@ -8410,7 +8414,7 @@ snapshots:
       less: 4.4.0
       sass: 1.99.0
       sass-embedded: 1.99.0
-      yaml: 2.8.0
+      yaml: 2.9.1
 
   vscode-uri@3.1.0: {}
 
@@ -8516,7 +8520,7 @@ snapshots:
 
   yallist@3.1.1: {}
 
-  yaml@2.8.0: {}
+  yaml@2.9.1: {}
 
   yargs-parser@21.1.1: {}
 
