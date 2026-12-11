@@ -100,6 +100,18 @@ export interface ISchemaFieldRow<TRow> {
   type: BodyParameterType
 }
 
+export interface ISchemaFieldRowSnapshot {
+  children: ISchemaFieldRowSnapshot[]
+  description: string
+  name: string
+  omitEmptyItems?: true
+  omitEmptyProperties?: true
+  options: unknown
+  required: boolean
+  sourceSchema?: unknown
+  type: BodyParameterType
+}
+
 export interface IFlatSchemaFieldRow<TRow> {
   depth: number
   isArrayItem: boolean
@@ -182,6 +194,68 @@ const INCOMPATIBLE_KEYS: Record<BodyParameterType, string[]> = {
 /** 判断输入是否为非数组的普通对象。 */
 export const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
+/** 递归规范化快照对象键序并忽略 undefined 属性，使用 Object.fromEntries 完整保留 __proto__ 等特殊 JSON 自有键。 */
+export const canonicalizeSnapshotValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(item => canonicalizeSnapshotValue(item));
+  }
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .filter(key => value[key] !== undefined)
+        .map(key => [key, canonicalizeSnapshotValue(value[key])]),
+    );
+  }
+  return value;
+};
+
+/** 排除指定键并规范化剩余属性，用于提取未被当前表单字段覆盖的协议元数据。 */
+export const omitSnapshotKeys = (
+  record: Record<string, unknown> | undefined,
+  omittedKeys: readonly string[],
+): Record<string, unknown> => {
+  if (!record) {
+    return {};
+  }
+  const omitted = new Set(omittedKeys);
+  return Object.fromEntries(
+    Object.keys(record)
+      .sort()
+      .filter(key => !omitted.has(key) && record[key] !== undefined)
+      .map(key => [key, canonicalizeSnapshotValue(record[key])]),
+  );
+};
+
+/** 序列化参数/响应字段树草稿快照，省略临时标识并仅保留影响最终输出的结构存在性标记。 */
+export const serializeSchemaFieldRowSnapshot = <
+  TRow extends ISchemaFieldRow<TRow> & {
+    description: string
+    required: boolean
+  },
+>(row: TRow): ISchemaFieldRowSnapshot => {
+  const omitEmptyProperties = row.type === 'object'
+    && row.sourceSchema !== undefined
+    && !(isRecord(row.sourceSchema) && 'properties' in row.sourceSchema);
+  const omitEmptyItems = row.type === 'array'
+    && row.sourceSchema !== undefined
+    && !(isRecord(row.sourceSchema) && 'items' in row.sourceSchema);
+
+  return {
+    children: (row.children ?? []).map(child => serializeSchemaFieldRowSnapshot(child)),
+    description: row.description,
+    name: row.name,
+    ...(omitEmptyItems ? { omitEmptyItems: true as const } : {}),
+    ...(omitEmptyProperties ? { omitEmptyProperties: true as const } : {}),
+    options: canonicalizeSnapshotValue(row.options),
+    required: row.required,
+    ...(row.type === 'schema' && row.sourceSchema !== undefined
+      ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) }
+      : {}),
+    type: row.type,
+  };
 };
 
 /** 将未知输入规范化为可安全修改的 Schema 副本。 */

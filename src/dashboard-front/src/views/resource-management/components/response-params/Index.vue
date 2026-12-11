@@ -216,6 +216,7 @@ import {
   parseResponseJson,
   responseFieldToSchema,
   responseStateToOpenApi,
+  responseStatesToSnapshot,
   responseStatesToValue,
 } from './utils';
 import type {
@@ -495,6 +496,8 @@ const validate = () => {
 };
 
 defineExpose({
+  /** 采集当前响应参数的草稿快照，不触发校验或展开面板等副作用。 */
+  getSnapshot: () => responseStatesToSnapshot(responseList.value),
   /** 校验并返回以状态码为键的 OpenAPI responses 对象。 */
   getValue: async () => {
     const result = validate();

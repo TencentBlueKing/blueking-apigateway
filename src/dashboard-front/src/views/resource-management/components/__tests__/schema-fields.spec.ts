@@ -19,6 +19,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type ISchemaFieldRow,
+  canonicalizeSnapshotValue,
   flattenSchemaFields,
   getSchemaOptions,
   getSchemaType,
@@ -26,28 +27,35 @@ import {
   normalizeSchema,
   resetSchemaFieldForType,
 } from '../schema-fields';
+import type { IOpenApiOperationSchema as IRequestOpenApiOperationSchema } from '../request-params/types';
 import {
   jsonExampleToBody,
   openApiJsonToState,
 } from '../request-params/import-utils';
 import {
+  createRequestBody,
   createRequestField,
+  createRequestParameter,
   fieldRowToSchema,
   flattenRequestFields,
   openApiSchemaToState,
   requestParamsStateToEditorJson,
+  requestParamsStateToSnapshot,
   requestParamsStateToValue,
   resetFieldForType,
   schemaToFieldRow,
 } from '../request-params/utils';
+import type { IOpenApiOperationSchema as IResponseOpenApiOperationSchema } from '../response-params/types';
 import {
   createResponseField,
   createResponseState,
   flattenResponseFields,
   openApiSchemaToResponses,
+  parseResponseJson,
   resetResponseFieldForType,
   responseFieldToSchema,
   responseJsonToField,
+  responseStatesToSnapshot,
   responseStatesToValue,
   schemaToResponseField,
 } from '../response-params/utils';
@@ -746,6 +754,303 @@ describe('views/resource-management/components/schema-fields', () => {
         'name',
         'tags',
       ]);
+    });
+  });
+
+  describe('草稿快照序列化', () => {
+    it('canonicalizeSnapshotValue 规范化嵌套对象键序、忽略 undefined 并保持数组顺序', () => {
+      const a = canonicalizeSnapshotValue({
+        b: 2,
+        a: {
+          z: 'last',
+          a: 'first',
+          skipped: undefined,
+        },
+        list: [
+          {
+            y: 1,
+            x: 2,
+          },
+          {
+            x: 3,
+            y: 4,
+          },
+        ],
+      });
+      const b = canonicalizeSnapshotValue({
+        list: [
+          {
+            x: 2,
+            y: 1,
+          },
+          {
+            y: 4,
+            x: 3,
+          },
+        ],
+        a: {
+          a: 'first',
+          z: 'last',
+        },
+        b: 2,
+      });
+
+      expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    });
+
+    it('canonicalizeSnapshotValue 完整保留 JSON 解析得到的自有 __proto__ 键且不污染原型', () => {
+      const first = JSON.parse('{"__proto__":{"value":1},"plain":"ok"}') as Record<string, unknown>;
+      const second = JSON.parse('{"__proto__":{"value":2},"plain":"ok"}') as Record<string, unknown>;
+
+      const canonicalFirst = canonicalizeSnapshotValue(first) as Record<string, unknown>;
+      const canonicalSecond = canonicalizeSnapshotValue(second) as Record<string, unknown>;
+
+      expect(Object.hasOwn(canonicalFirst, '__proto__')).toBe(true);
+      expect(Object.hasOwn(canonicalSecond, '__proto__')).toBe(true);
+      expect(JSON.stringify(canonicalFirst)).toBe('{"__proto__":{"value":1},"plain":"ok"}');
+      expect(JSON.stringify(canonicalSecond)).toBe('{"__proto__":{"value":2},"plain":"ok"}');
+      expect(JSON.stringify(canonicalFirst)).not.toBe(JSON.stringify(canonicalSecond));
+      expect((Object.prototype as Record<string, unknown>).value).toBeUndefined();
+    });
+
+    it('requestParamsStateToSnapshot 忽略可选元数据缺省时的 OpenAPI JSON 无改动往返，并保留扩展元数据差异', () => {
+      const initialSchema: IRequestOpenApiOperationSchema = {
+        parameters: [
+          {
+            in: 'query',
+            name: 'page',
+            schema: { type: 'integer' },
+          },
+          {
+            'in': 'header',
+            'name': 'X-Trace-Id',
+            'x-custom': 'v1',
+            'schema': { type: 'string' },
+          },
+        ],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                description: '仅 Schema 说明',
+                properties: {
+                  title: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const initialState = openApiSchemaToState(initialSchema);
+      // 模拟打开「导入 OpenAPI 请求参数」后不做任何编辑直接确认
+      const editorJson = requestParamsStateToEditorJson(initialState);
+      const confirmedState = openApiJsonToState(editorJson);
+      expect(JSON.stringify(requestParamsStateToSnapshot(confirmedState)))
+        .toBe(JSON.stringify(requestParamsStateToSnapshot(initialState)));
+
+      // 修改保留的扩展元数据（如 x-custom）应触发快照差异
+      const modifiedJson = requestParamsStateToEditorJson(initialState);
+      modifiedJson.parameters[0]['x-custom'] = 'v2';
+      const modifiedState = openApiJsonToState(modifiedJson);
+      expect(JSON.stringify(requestParamsStateToSnapshot(modifiedState)))
+        .not.toBe(JSON.stringify(requestParamsStateToSnapshot(initialState)));
+    });
+
+    it('responseStatesToSnapshot 在 JSON 修改并由表格恢复后保持快照一致，且捕获 __proto__ 示例与扩展元数据改动', () => {
+      const initialSchema: IResponseOpenApiOperationSchema = {
+        responses: {
+          200: {
+            description: '成功',
+            headers: {
+              'X-Rate-Limit': { schema: { type: 'integer' } },
+            },
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const initialResponses = openApiSchemaToResponses(initialSchema);
+      const editedResponses = openApiSchemaToResponses(initialSchema);
+
+      // 模拟通过响应 JSON 将 id 由 string 改为 integer 并写回 source.content
+      const parsed = parseResponseJson({
+        schema: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer' },
+          },
+        },
+      }, '200');
+      editedResponses[0].root = parsed.root;
+      editedResponses[0].root.description = '成功';
+      editedResponses[0].source = {
+        ...editedResponses[0].source,
+        description: '成功',
+        content: {
+          'application/json': {
+            ...editedResponses[0].source?.content?.['application/json'],
+            schema: parsed.schema,
+          },
+        },
+      };
+      expect(JSON.stringify(responseStatesToSnapshot(editedResponses)))
+        .not.toBe(JSON.stringify(responseStatesToSnapshot(initialResponses)));
+
+      // 在表格中把 id 改回 string 后，尽管历史 source.content 仍存有 integer，快照应恢复一致
+      resetResponseFieldForType(editedResponses[0].root.children![0], 'string');
+      expect(JSON.stringify(responseStatesToSnapshot(editedResponses)))
+        .toBe(JSON.stringify(responseStatesToSnapshot(initialResponses)));
+
+      // 包含自有 __proto__ 键的响应示例值变更应被快照捕获
+      const protoBase = openApiSchemaToResponses({
+        responses: {
+          200: {
+            description: 'ok',
+            content: {
+              'application/json': {
+                schema: JSON.parse('{"type":"object","properties":{},"example":{"__proto__":{"value":1}}}'),
+              },
+            },
+          },
+        },
+      });
+      const protoChanged = openApiSchemaToResponses({
+        responses: {
+          200: {
+            description: 'ok',
+            content: {
+              'application/json': {
+                schema: JSON.parse('{"type":"object","properties":{},"example":{"__proto__":{"value":2}}}'),
+              },
+            },
+          },
+        },
+      });
+      expect(JSON.stringify(responseStatesToSnapshot(protoChanged)))
+        .not.toBe(JSON.stringify(responseStatesToSnapshot(protoBase)));
+    });
+
+    it('requestParamsStateToSnapshot 忽略临时 id 与空 children 差异，并保留未填完整与重名草稿', () => {
+      const schema: IRequestOpenApiOperationSchema = {
+        parameters: [
+          {
+            in: 'query',
+            name: 'page',
+            schema: {
+              type: 'integer',
+              minimum: 1,
+              default: 1,
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      // 同源结构二次解析生成不同 uniqueId，快照应保持一致
+      const first = openApiSchemaToState(schema);
+      const second = openApiSchemaToState(schema);
+      expect(JSON.stringify(requestParamsStateToSnapshot(first)))
+        .toBe(JSON.stringify(requestParamsStateToSnapshot(second)));
+
+      // 调整 options 键写入顺序恢复原值后快照仍保持一致
+      delete second.parameters.query[0].options.default;
+      second.parameters.query[0].options.default = 1;
+      expect(JSON.stringify(requestParamsStateToSnapshot(first)))
+        .toBe(JSON.stringify(requestParamsStateToSnapshot(second)));
+
+      // 新增未填名称的 query 参数与未填名称的 body 子字段均应反映在快照中
+      const withEmptyParam = openApiSchemaToState(schema);
+      withEmptyParam.parameters.query.push(createRequestParameter('query'));
+      expect(JSON.stringify(requestParamsStateToSnapshot(withEmptyParam)))
+        .not.toBe(JSON.stringify(requestParamsStateToSnapshot(first)));
+
+      const withEmptyBodyChild = openApiSchemaToState(schema);
+      withEmptyBodyChild.body?.root.children?.push(createRequestField('string', ''));
+      expect(JSON.stringify(requestParamsStateToSnapshot(withEmptyBodyChild)))
+        .not.toBe(JSON.stringify(requestParamsStateToSnapshot(first)));
+
+      // 新增并删除 body 子字段后（children 由 undefined 变为 []），快照与新建 body 保持一致
+      const bodyA = createRequestBody();
+      const bodyB = createRequestBody();
+      bodyB.root.children = [];
+      expect(JSON.stringify(requestParamsStateToSnapshot({
+        parameters: {
+          header: [],
+          query: [],
+          path: [],
+        },
+        body: bodyA,
+      }))).toBe(JSON.stringify(requestParamsStateToSnapshot({
+        parameters: {
+          header: [],
+          query: [],
+          path: [],
+        },
+        body: bodyB,
+      })));
+    });
+
+    it('responseStatesToSnapshot 忽略折叠态与临时 id，并保留未填完整字段与重复状态码', () => {
+      const schema: IResponseOpenApiOperationSchema = {
+        responses: {
+          200: {
+            description: '成功',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      const initial = openApiSchemaToResponses(schema);
+      const collapsed = openApiSchemaToResponses(schema);
+      collapsed[0].expanded = false;
+      expect(JSON.stringify(responseStatesToSnapshot(collapsed)))
+        .toBe(JSON.stringify(responseStatesToSnapshot(initial)));
+
+      // 新增空名称响应字段应被快照捕获
+      const withEmptyField = openApiSchemaToResponses(schema);
+      withEmptyField[0].root.children?.push(createResponseField('string', ''));
+      expect(JSON.stringify(responseStatesToSnapshot(withEmptyField)))
+        .not.toBe(JSON.stringify(responseStatesToSnapshot(initial)));
+
+      // 重复状态码（两个 200）不应被去重折叠
+      const withDuplicateCode = openApiSchemaToResponses(schema);
+      const duplicated = createResponseState('200', false);
+      withDuplicateCode.push(duplicated);
+      expect(responseStatesToSnapshot(withDuplicateCode)).toHaveLength(2);
+      expect(JSON.stringify(responseStatesToSnapshot(withDuplicateCode)))
+        .not.toBe(JSON.stringify(responseStatesToSnapshot(initial)));
     });
   });
 });

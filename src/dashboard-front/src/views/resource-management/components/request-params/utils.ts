@@ -19,12 +19,15 @@
 import { cloneDeep, uniqueId } from 'lodash-es';
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import {
+  canonicalizeSnapshotValue,
   createSchemaSourceMarker,
   getSchemaOptions,
   getSchemaType,
   isRecord,
   normalizeSchema,
+  omitSnapshotKeys,
   preservedFieldSchema,
+  serializeSchemaFieldRowSnapshot,
 } from '../schema-fields';
 
 import {
@@ -368,6 +371,71 @@ export const requestParamsStateToEditorJson = (state: IRequestParamsState) => {
   return {
     parameters: value.parameters,
     ...(value.requestBody ? { requestBody: value.requestBody } : {}),
+  };
+};
+
+/** 提取参数行中未被表格字段覆盖、仍会影响最终 OpenAPI 输出的扩展元数据。 */
+const getPreservedParameterMeta = (row: IRequestParameterRow) => {
+  if (!row.source) {
+    return {};
+  }
+  const omittedKeys = row.type === 'schema'
+    ? (row.source.content
+      ? ['description', 'in', 'name', 'required']
+      : ['description', 'in', 'name', 'required', 'schema'])
+    : ['content', 'description', 'in', 'name', 'required', 'schema'];
+  return omitSnapshotKeys(row.source, omittedKeys);
+};
+
+/** 计算请求体最终输出的独立 Schema 说明，与 requestParamsStateToValue 保持一致。 */
+const getEffectiveBodySchemaDescription = (body: IRequestBodyState) => {
+  if (body.root.type === 'schema' && typeof body.root.sourceSchema === 'boolean') {
+    return '';
+  }
+  if (body.source?.description) {
+    const sourceSchema = body.source.content?.['application/json']?.schema;
+    return isRecord(sourceSchema) && typeof sourceSchema.description === 'string'
+      ? sourceSchema.description
+      : '';
+  }
+  return body.root.description;
+};
+
+/** 提取请求参数编辑态快照，排除临时标识与已被行/字段树覆盖的历史 source，不触发校验或过滤未填完整草稿。 */
+export const requestParamsStateToSnapshot = (state: IRequestParamsState) => {
+  return {
+    parameters: Object.fromEntries(
+      PARAMETER_LOCATIONS.map(location => [
+        location,
+        state.parameters[location].map(row => ({
+          description: row.description,
+          in: row.in,
+          meta: getPreservedParameterMeta(row),
+          name: row.name,
+          options: canonicalizeSnapshotValue(row.options),
+          required: row.required || row.in === 'path',
+          ...(row.type === 'schema' && !row.source?.content && row.sourceSchema !== undefined
+            ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) }
+            : {}),
+          type: row.type,
+        })),
+      ]),
+    ),
+    body: state.body
+      ? {
+        contentMeta: omitSnapshotKeys(
+          isRecord(state.body.source?.content?.['application/json'])
+            ? state.body.source.content['application/json']
+            : undefined,
+          ['schema'],
+        ),
+        mediaType: state.body.mediaType,
+        meta: omitSnapshotKeys(state.body.source, ['content', 'description', 'required']),
+        required: state.body.required,
+        root: serializeSchemaFieldRowSnapshot(state.body.root),
+        schemaDescription: getEffectiveBodySchemaDescription(state.body),
+      }
+      : null,
   };
 };
 
