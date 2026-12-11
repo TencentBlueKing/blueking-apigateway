@@ -92,6 +92,12 @@ class ConfComponent(BaseComponent, SetupConfMixin):
         if dest_path_var_fields:
             path_vars = self.request.path_vars and self.request.path_vars.val_dict or self.request.kwargs
             try:
+                for field in dest_path_var_fields:
+                    value = str(path_vars[field])
+                    if value in (".", "..") or any(char in value for char in "/?#"):
+                        raise error_codes.ARGUMENT_ERROR.format_prompt(
+                            "param %s must be a single path segment" % field
+                        )
                 path = self.dest_path.format(**path_vars)
             except KeyError as e:
                 raise error_codes.ARGUMENT_ERROR.format_prompt("param %s is required" % e.args[0])
