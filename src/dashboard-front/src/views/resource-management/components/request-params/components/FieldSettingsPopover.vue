@@ -529,8 +529,10 @@ const commitValue = (
 
   try {
     const parsedValue = parseValue(value);
-    const nextSchema = { ...schemaOptions.value,
-      [keyword]: parsedValue };
+    const nextSchema = {
+      ...schemaOptions.value,
+      [keyword]: parsedValue,
+    };
     if (keyword === 'example') {
       delete nextSchema.examples;
     }

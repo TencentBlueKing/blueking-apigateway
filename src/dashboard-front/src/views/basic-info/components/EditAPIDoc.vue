@@ -307,8 +307,10 @@ const InitForm = (): IForm => {
 };
 
 const formRef = useTemplateRef<InstanceType<typeof Form> & { clearValidate: () => void }>('formRef');
-const selectorRef = useTemplateRef<InstanceType<typeof EditMember | typeof TenantUserEditor> & { isShowError: boolean
-  isEditable: boolean }>('selectorRef');
+const selectorRef = useTemplateRef<InstanceType<typeof EditMember | typeof TenantUserEditor> & {
+  isShowError: boolean
+  isEditable: boolean
+}>('selectorRef');
 const loading = ref<boolean>(false);
 const docForm = ref<IForm>(InitForm());
 

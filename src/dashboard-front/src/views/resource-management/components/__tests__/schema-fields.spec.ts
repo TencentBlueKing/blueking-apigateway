@@ -631,15 +631,21 @@ describe('views/resource-management/components/schema-fields', () => {
                     type: 'object',
                     properties: {
                       id: { type: 'integer' },
-                      meta: { type: 'array',
-                        items: true },
+                      meta: {
+                        type: 'array',
+                        items: true,
+                      },
                     },
                   }],
                 },
-                nullableText: { type: ['null', 'string'],
-                  format: 'date-time' },
-                nullableInt: { type: ['integer', 'null'],
-                  minimum: 0 },
+                nullableText: {
+                  type: ['null', 'string'],
+                  format: 'date-time',
+                },
+                nullableInt: {
+                  type: ['integer', 'null'],
+                  minimum: 0,
+                },
               },
             },
           },
