@@ -18,6 +18,7 @@
 import json
 
 import pytest
+from django.core.exceptions import ImproperlyConfigured
 
 from apigateway.apis.web.api_test.prepared_request import PreparedRequestHeaders, PreparedRequestURL, render_path
 from apigateway.common.constants import HEADER_BKAPI_AUTHORIZATION
@@ -259,3 +260,71 @@ class TestPreparedRequestURL:
 
         prepared_request_url = PreparedRequestURL(**params)
         assert prepared_request_url.request_url == expected
+
+    @pytest.mark.parametrize(
+        ("template", "expected"),
+        [
+            (
+                "https://example.com/api/{api_name}/{stage_name}/{resource_path}",
+                "https://example.com/api/reports/prod/archive/daily%20report..json/preview",
+            ),
+            (
+                "https://{api_name}.example.com/{stage_name}/{resource_path}",
+                "https://reports.example.com/prod/archive/daily%20report..json/preview",
+            ),
+        ],
+    )
+    def test_render_address(self, settings, template, expected):
+        settings.API_RESOURCE_URL_TMPL = template
+        request = PreparedRequestURL(
+            resource_path="/archive/{name}",
+            subpath="/preview",
+            match_subpath=True,
+            path_params={"name": "daily report..json"},
+            gateway_name="reports",
+            stage_name="prod",
+        )
+        assert request.request_url == expected
+
+    @pytest.mark.parametrize(
+        "value",
+        [".", "..", "%2E", "%252e", "report\\draft", "report\n", "report%00", "report%2Fdraft"],
+    )
+    @pytest.mark.parametrize("field", ["path_params", "subpath"])
+    def test_invalid_path_segment(self, settings, value, field):
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/api/{api_name}/{stage_name}/{resource_path}"
+        inputs = {"subpath": value} if field == "subpath" else {"path_params": {"name": value}}
+
+        with pytest.raises(ValueError):
+            PreparedRequestURL(
+                resource_path="/archive/{name}",
+                match_subpath=True,
+                gateway_name="reports",
+                stage_name="prod",
+                **inputs,
+            )
+
+    @pytest.mark.parametrize(
+        "candidate_url",
+        [
+            "https://other.example.com/api/reports/prod/archive",
+            "https://example.com:8443/api/reports/prod/archive",
+            "http://example.com/api/reports/prod/archive",
+            "https://example.com/api/reports/prod-preview/archive",
+            "https://example.com/api/other/prod/archive",
+        ],
+    )
+    def test_rendered_address_outside_scope(self, settings, mocker, candidate_url):
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/api/{api_name}/{stage_name}/{resource_path}"
+        mocker.patch(
+            "apigateway.apis.web.api_test.prepared_request.get_resource_url",
+            side_effect=["https://example.com/api/reports/prod/", candidate_url],
+        )
+
+        with pytest.raises(ValueError):
+            PreparedRequestURL(resource_path="/archive", gateway_name="reports", stage_name="prod")
+
+    def test_template_requires_gateway_scope(self, settings):
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/{stage_name}/{resource_path}"
+        with pytest.raises(ImproperlyConfigured):
+            PreparedRequestURL(resource_path="/archive", gateway_name="reports", stage_name="prod")

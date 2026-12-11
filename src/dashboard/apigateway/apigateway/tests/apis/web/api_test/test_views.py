@@ -40,6 +40,39 @@ from apigateway.tests.utils.testing import dummy_time
 
 
 class TestAPITestAPIView:
+    @pytest.mark.parametrize("value", [".", "%2E", "report\n"])
+    def test_invalid_request_path(
+        self, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource, mocker, value
+    ):
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/{api_name}/{stage_name}/{resource_path}"
+        settings.DEFAULT_TEST_APP = {"bk_app_code": "test-app", "bk_app_secret": "test-secret"}
+        fake_released_resource.data["path"] = "/archive/{name}"
+        fake_released_resource.save(update_fields=["data"])
+        grant = mocker.patch(
+            "apigateway.apis.web.api_test.views.ResourcePermissionHandler.grant_or_renewal_expire_soon"
+        )
+        send_request = mocker.patch("apigateway.apis.web.api_test.views.requests.request")
+
+        response = request_view(
+            "POST",
+            "api_test.tests",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "stage_id": fake_stage.id,
+                "resource_id": fake_resource1.id,
+                "method": "GET",
+                "headers": {},
+                "path_params": {"name": value},
+                "query_params": {},
+                "use_test_app": True,
+            },
+        )
+
+        assert response.status_code == 400
+        grant.assert_not_called()
+        send_request.assert_not_called()
+
     @pytest.mark.parametrize(
         ("multi_tenant", "tenant_mode", "test_app", "expected_tenant", "should_grant"),
         [
@@ -120,7 +153,7 @@ class TestAPITestAPIView:
         mocker,
         caplog,
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         history_secret = "history-only-secret"
         query_params = {"access_token": query_token, "page": "2"}
         send_request = mocker.patch(
@@ -209,7 +242,7 @@ class TestAPITestAPIView:
         fake_released_resource,
         mocker,
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         responses.add("GET", url, json={"echo": query_token, "page": "2"})
         history_response = mocker.spy(views, "ApiDebugHistoryResponse")
@@ -281,7 +314,7 @@ class TestAPITestAPIView:
         mocker,
         caplog,
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         send_request = mocker.patch("apigateway.apis.web.api_test.views.requests.request")
         body = ""
         if failure == "invalid_json":
@@ -355,7 +388,7 @@ class TestAPITestAPIView:
         mocker,
         caplog,
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         responses.add("GET", url, json={"message": "gateway responded"})
         if failure == "database":
@@ -408,7 +441,7 @@ class TestAPITestAPIView:
     def test_response_only_credentials_are_hidden_in_all_debug_representations(
         self, source, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         secret = "new-response-only-ticket"
         body = {"echo": secret, "nested": [{"echo": secret}], "count": 1}
         headers = {"Content-Type": "application/json", "X-Echo": f"issued: {secret}"}
@@ -465,7 +498,7 @@ class TestAPITestAPIView:
     def test_short_credentials_preserve_ordinary_debug_fields(
         self, source, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         request_body = {"password": "a", "echo": "a", "name": "application"} if source == "body" else {}
         query = {"token": "a", "name": "application"} if source == "query" else {}
@@ -515,7 +548,7 @@ class TestAPITestAPIView:
     def test_credential_headers_are_sent_but_hidden_from_history(
         self, fails, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://example.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://example.com/{api_name}/{stage_name}/{resource_path}"
         authorization = {
             "bk_app_code": "debug-app",
             "nested": [{"BK_APP_SECRET": "nested-secret", "TOKEN": ["nested-token"]}, "ordinary", 1],
@@ -613,7 +646,7 @@ class TestAPITestAPIView:
     def test_authentication_and_sensitive_history(
         self, mode, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource, mocker
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         fake_resource1.method = "GET"
         settings.DEFAULT_TEST_APP = {"bk_app_code": "debug-app", "bk_app_secret": "test-app-secret"}
         grant = mocker.patch(
@@ -704,7 +737,7 @@ class TestAPITestAPIView:
     def test_json_encoded_auth_header_echo_is_not_returned_or_stored(
         self, secret, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
 
         def respond(req):
@@ -741,7 +774,7 @@ class TestAPITestAPIView:
     def test_ordinary_cookies_preserve_request_metadata_and_response(
         self, cookie, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         body = {"method": "GET", "number": 123, "language": "zh-cn", "message": "dark theme enabled"}
         responses.add("GET", url, json=body)
@@ -774,7 +807,7 @@ class TestAPITestAPIView:
     def test_request_failure_does_not_expose_credentials(
         self, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource
     ):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         fake_resource1.method = "GET"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         responses.add(fake_resource1.method, url, body=requests.ConnectionError("failed with personal-token"))
@@ -802,7 +835,7 @@ class TestAPITestAPIView:
 
     @responses.activate
     def test_post(self, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         fake_resource1.method = "GET"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         responses.add(

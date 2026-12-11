@@ -17,9 +17,13 @@
 #
 import copy
 import json
+import re
 from dataclasses import dataclass, field
+from string import Formatter
 from typing import Any, Dict, Optional
+from urllib.parse import quote, unquote, urlsplit
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 from requests.structures import CaseInsensitiveDict
 
@@ -29,12 +33,36 @@ from apigateway.service.utils import get_resource_url
 
 from .sensitive import SENSITIVE_HEADER_NAMES, SENSITIVE_KEYS, DebugDataSanitizer
 
+_INVALID_PATH_CHARACTERS = re.compile(r"[/\\\x00-\x1f\x7f]")
+_INVALID_URL_CHARACTERS = re.compile(r"[\\?#\x00-\x1f\x7f]")
+_PERCENT_ESCAPE = re.compile(r"%[0-9a-fA-F]{2}")
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _decode_path_segment(value: str) -> str:
+    segment = unquote(value, errors="strict")
+    # A remaining escape could change the segment if another hop decodes it.
+    if segment in {".", ".."} or _INVALID_PATH_CHARACTERS.search(segment) or _PERCENT_ESCAPE.search(segment):
+        raise ValueError("Invalid debug URL path segment")
+    return segment
+
+
+def _request_url_scope(url: str) -> tuple[tuple[str, str, int], list[str]]:
+    if _INVALID_URL_CHARACTERS.search(url):
+        raise ValueError("Invalid debug URL")
+    parsed = urlsplit(url)
+    if parsed.scheme not in _DEFAULT_PORTS or not parsed.hostname or parsed.username is not None:
+        raise ValueError("Invalid debug URL origin")
+    port = parsed.port if parsed.port is not None else _DEFAULT_PORTS[parsed.scheme]
+    segments = [_decode_path_segment(segment) for segment in parsed.path.rstrip("/").split("/")]
+    return (parsed.scheme, parsed.hostname, port), segments
+
 
 def render_path(path, path_params):
     for key, value in path_params.items():
         tpl_key = "{%s}" % key
         if path.find(tpl_key) >= 0:
-            path = path.replace(tpl_key, value)
+            path = path.replace(tpl_key, quote(value, safe=""))
     return path
 
 
@@ -124,7 +152,7 @@ class PreparedRequestURL:
     resource_path: str = ""
     subpath: str = ""
     match_subpath: bool = False
-    path_params: Dict[str, Any] = field(default_factory=dict)
+    path_params: Dict[str, str] = field(default_factory=dict)
     gateway_name: str = ""
     stage_name: str = ""
     request_url: str = field(init=False)
@@ -133,17 +161,26 @@ class PreparedRequestURL:
         self.request_url = self._prepare_request_url()
 
     def _prepare_request_url(self) -> str:
-        resource_path = self._merge_subpath()
+        resource_url_tmpl = get_resource_url_tmpl()
+        try:
+            fields = {name for _, name, _, _ in Formatter().parse(resource_url_tmpl)}
+            if not {"api_name", "stage_name", "resource_path"} <= fields or not resource_url_tmpl.endswith(
+                "/{resource_path}"
+            ):
+                raise ValueError("Debug URL template must end with the resource path")
+            base_url = get_resource_url(resource_url_tmpl, self.gateway_name, self.stage_name, "")
+            base_origin, base_path = _request_url_scope(base_url)
+        except IndexError, KeyError, ValueError:
+            raise ImproperlyConfigured("Invalid API_RESOURCE_URL_TMPL for online debugging") from None
 
-        if self.path_params:
-            resource_path = render_path(resource_path, self.path_params)
-
-        return get_resource_url(
-            resource_url_tmpl=get_resource_url_tmpl(),
-            gateway_name=self.gateway_name,
-            stage_name=self.stage_name,
-            resource_path=resource_path,
-        )
+        for value in self.path_params.values():
+            _decode_path_segment(value)
+        resource_path = render_path(self._merge_subpath(), self.path_params)
+        request_url = get_resource_url(resource_url_tmpl, self.gateway_name, self.stage_name, resource_path)
+        origin, path = _request_url_scope(request_url)
+        if origin != base_origin or path[: len(base_path)] != base_path:
+            raise ValueError("Debug URL is outside the selected gateway or stage")
+        return request_url
 
     def _merge_subpath(self):
         """
