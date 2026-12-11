@@ -346,7 +346,9 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
                 ValidationMessage(
                     file,
                     f"orchestration.steps[{index}].uses",
-                    _("只能调用当前网关 {gateway} 的接口：{uses}").format(gateway=gateway.name, uses=step.uses),
+                    _("不支持跨网关调用：当前网关为 {gateway}，配置中为网关 {step_gateway}（{uses}）").format(
+                        gateway=gateway.name, step_gateway=step.gateway, uses=step.uses
+                    ),
                 )
             )
     stages = sorted({step.stage for step in declaration.orchestration.steps})
@@ -355,7 +357,7 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
             ValidationMessage(
                 file,
                 "orchestration.steps",
-                _("所有步骤应使用同一个环境：{stages}").format(stages=", ".join(stages)),
+                _("所有步骤应使用同一个环境，但配置中使用了多个环境：{stages}").format(stages=", ".join(stages)),
             )
         )
     return errors

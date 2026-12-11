@@ -3761,13 +3761,14 @@ msgstr ""
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
-msgid "版本号应为 major.minor.patch，如 1.0.0：{value}"
-msgstr "version should be major.minor.patch, such as 1.0.0: {value}"
+msgid "版本号应为 major.minor.patch（如 1.0.0），当前为：{value}"
+msgstr "version should be major.minor.patch (e.g. 1.0.0), got: {value}"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
-msgid "应为 YYYY-MM-DD 或 YYYY-MM-DD HH:MM:SS（不带时区）：{value}"
-msgstr "should be YYYY-MM-DD or YYYY-MM-DD HH:MM:SS (without time zone): {value}"
+msgid "应为 YYYY-MM-DD 或 YYYY-MM-DD HH:MM:SS（不带时区），当前为：{value}"
+msgstr ""
+"should be YYYY-MM-DD or YYYY-MM-DD HH:MM:SS (without time zone), got: {value}"
 
 #: apigateway/biz/skill/declaration.py
 msgid "为空"
@@ -3792,8 +3793,8 @@ msgstr ""
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
-msgid "应为 <网关>/<资源>@<环境>：{uses}"
-msgstr "should be <gateway>/<resource>@<stage>: {uses}"
+msgid "应为 <网关>/<资源>@<环境>，当前为：{uses}"
+msgstr "should be <gateway>/<resource>@<stage>, got: {uses}"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
@@ -3933,8 +3934,8 @@ msgstr "at least one tag is required"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
-msgid "标签名长度应为 1–{max_length}：{tag}"
-msgstr "tag name length should be 1–{max_length}: {tag}"
+msgid "标签名长度应为 1–{max_length}，当前为：{tag}"
+msgstr "tag name length should be 1–{max_length}, got: {tag}"
 
 #: apigateway/biz/skill/declaration.py
 #, python-brace-format
@@ -3952,23 +3953,23 @@ msgstr "declaration"
 
 #: apigateway/biz/skill/refs.py
 #, python-brace-format
-msgid "`${{{{ }}}}` 必须占满整个字符串，不能和其他文字拼接：{value}"
+msgid "`${{{{ }}}}` 必须占满整个字符串，不能和其他文字拼接，当前为：{value}"
 msgstr ""
 "`${{{{ }}}}` must take up the whole string and cannot be joined with other "
-"text: {value}"
+"text, got: {value}"
 
 #: apigateway/biz/skill/refs.py
 #, python-brace-format
-msgid "只能引用 inputs.<输入名> 或 steps.<步骤 id>.outputs.<字段路径>：{value}"
+msgid "只能引用 inputs.<输入名> 或 steps.<步骤 id>.outputs.<字段路径>，当前为：{value}"
 msgstr ""
 "can only reference inputs.<input name> or steps.<step id>.outputs.<field "
-"path>: {value}"
+"path>, got: {value}"
 
 #: apigateway/biz/skill/refs.py
 #, python-brace-format
-msgid "`${{{{ }}}}` 只能作为整个取值，不能写在对象或数组里：{value}"
+msgid "`${{{{ }}}}` 只能作为整个取值，不能写在对象或数组里，当前为：{value}"
 msgstr ""
-"`${{{{ }}}}` can only be a whole value, not inside an object or array: "
+"`${{{{ }}}}` can only be a whole value, not inside an object or array, got: "
 "{value}"
 
 #: apigateway/biz/skill/renderer.py
@@ -4164,13 +4165,17 @@ msgstr ""
 
 #: apigateway/biz/skill/uploader.py
 #, python-brace-format
-msgid "只能调用当前网关 {gateway} 的接口：{uses}"
-msgstr "only APIs of the current gateway {gateway} can be called: {uses}"
+msgid "不支持跨网关调用：当前网关为 {gateway}，配置中为网关 {step_gateway}（{uses}）"
+msgstr ""
+"cross-gateway calls are not supported: current gateway is {gateway}, but the "
+"configuration uses gateway {step_gateway} ({uses})"
 
 #: apigateway/biz/skill/uploader.py
 #, python-brace-format
-msgid "所有步骤应使用同一个环境：{stages}"
-msgstr "all steps should use the same stage: {stages}"
+msgid "所有步骤应使用同一个环境，但配置中使用了多个环境：{stages}"
+msgstr ""
+"all steps must use the same stage, but the configuration uses multiple "
+"stages: {stages}"
 
 #: apigateway/biz/skill/uploader.py apigateway/biz/skill/writer.py
 #: apigateway/biz/skill/manager.py
@@ -4241,8 +4246,10 @@ msgstr ""
 
 #: apigateway/biz/skill/validator.py
 #, python-brace-format
-msgid "{step}：逐个调用的参数须取自同一个数组：{arrays}"
-msgstr "{step}: per-item parameters must come from the same array: {arrays}"
+msgid "{step}：逐个调用的参数须取自同一个数组，当前取自多个数组：{arrays}"
+msgstr ""
+"{step}: per-item parameters must come from the same array, got multiple "
+"arrays: {arrays}"
 
 #: apigateway/biz/skill/validator.py
 #, python-brace-format

@@ -130,7 +130,7 @@ class TestValidateDeclaration:
         result = _validate(job_plan_data, StaticResourceProvider.from_dict(resources_data))
 
         assert result.errors == [
-            "collect-log：逐个调用的参数须取自同一个数组："
+            "collect-log：逐个调用的参数须取自同一个数组，当前取自多个数组："
             "steps.wait-result.outputs.data.other_list, steps.wait-result.outputs.data.step_instance_list"
         ]
 
