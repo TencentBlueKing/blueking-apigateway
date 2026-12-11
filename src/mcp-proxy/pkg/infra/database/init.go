@@ -119,9 +119,9 @@ func InitDBClient(cfg *config.Database) {
 	initOnce.Do(func() {
 		var err error
 		if db, err = newClient(cfg); err != nil {
-			log.Fatalf("failed to connect database %s: %s", cfg.DSN(), err)
+			log.Fatalf("failed to connect database %s: %s", cfg.MaskedDSN(), err)
 		} else {
-			log.Printf("database: %s connected\n", cfg.DSN())
+			log.Printf("database: %s connected\n", cfg.MaskedDSN())
 		}
 	})
 }

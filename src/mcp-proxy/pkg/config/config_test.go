@@ -30,6 +30,26 @@ import (
 
 var _ = Describe("Config", func() {
 	Describe("Database", func() {
+		Describe("MaskedDSN", func() {
+			DescribeTable("identifies the database without credentials or connection options",
+				func(user, password string, tlsEnabled bool) {
+					database := config.Database{
+						User:     user,
+						Password: password,
+						Host:     "localhost",
+						Port:     3306,
+						Name:     "testdb",
+						TLS:      config.TLS{Enabled: tlsEnabled},
+					}
+					Expect(database.MaskedDSN()).To(Equal("localhost:3306/testdb"))
+				},
+				Entry("ordinary credentials", "dbuser", "dbpassword", false),
+				Entry("special characters", "user@domain", "p@ss:/?word", false),
+				Entry("empty credentials", "", "", false),
+				Entry("TLS enabled", "dbuser", "dbpassword", true),
+			)
+		})
+
 		Describe("DSN", func() {
 			DescribeTable("generates correct DSN",
 				func(database config.Database, expected string) {
