@@ -124,9 +124,10 @@ and hash suffixes remain compatible.
 - `dashboard.etcd` is the source; `apisix.etcd` is the target. Keep their clients,
   key prefixes, timeouts, and credentials distinct. Timing knobs include agent
   batching, put/delete intervals, and `eventReporter.versionProbe`.
-- `pkg/server` exposes `/ping`, `/healthz`, and metrics. Debug/open APIs use
-  BasicAuth account `bk-apigateway` with `httpServer.authPassword`; routes live
-  in `pkg/apis/open` and server registration.
+- `pkg/server` exposes `/ping`, `/healthz`, and metrics. Open resource diagnostics
+  require `httpServer.authPassword` and use BasicAuth account `bk-apigateway`.
+  The pprof routes always register and use separate `httpServer.pprof` credentials.
+  If either credential is blank, the process generates a new pair and prints it at startup.
 - Run `./build/micro-gateway-operator --config config.yaml` after building.
   Its `list-apigw`/`list-apisix` subcommands discover the leader via the local
   endpoint, then query that instance. See their Cobra flags before use.
