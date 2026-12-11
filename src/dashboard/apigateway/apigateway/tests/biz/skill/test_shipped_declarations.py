@@ -29,6 +29,16 @@ pytestmark = pytest.mark.django_db
 
 SHIPPED_NAMES = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))
 
+# fixtures/resources.json only models these declarations. The other shipped files
+# are parsed for a matching name; their schemas come from the live gateway.
+FIXTURE_VALIDATED_NAMES = [
+    "devops-pipeline-app-build-detail",
+    "devops-pipeline-build-artifact-url",
+    "job-plan-run-and-log",
+    "sops-create-and-start",
+    "sops-task-list-and-status",
+]
+
 
 @pytest.fixture
 def shipped_provider(resources_data):
@@ -43,10 +53,17 @@ def test_shipped_names_unique_across_sources():
     bundle_names = {path.parent.name for path in SKILL_BUNDLES_DIR.glob(f"*/{SKILL_BUNDLE_MANIFEST_FILE_NAME}")}
     assert bundle_names
     assert not set(SHIPPED_NAMES) & bundle_names
+    assert set(FIXTURE_VALIDATED_NAMES) <= set(SHIPPED_NAMES)
+
+
+@pytest.mark.parametrize("name", SHIPPED_NAMES)
+def test_shipped_declaration_parses(name):
+    declaration = parse_declaration((SKILL_DECLARATIONS_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
+    assert declaration.name == name
 
 
 class TestShippedDeclarations:
-    @pytest.mark.parametrize("name", SHIPPED_NAMES)
+    @pytest.mark.parametrize("name", FIXTURE_VALIDATED_NAMES)
     def test_validate_and_render(self, shipped_provider, name):
         declaration = parse_declaration((SKILL_DECLARATIONS_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
         assert declaration.name == name

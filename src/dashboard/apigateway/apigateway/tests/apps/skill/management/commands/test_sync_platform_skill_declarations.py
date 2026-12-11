@@ -126,18 +126,53 @@ class TestSyncPlatformSkillDeclarationsCommand:
         """默认目录：没有已发布资源时声明全部跳过，不写库"""
         names = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))
         assert names == [
+            "bcs-workload-pod",
+            "bkdata-dataquery-sync",
+            "bkflow-batch-states-detail",
+            "bkflow-create-track",
+            "bkflow-operate-track",
+            "bkiam-direct-auth",
+            "costops-gpu-usage",
+            "devops-app-build-list-status-detail",
+            "devops-app-build-variables",
+            "devops-build-artifact-download",
+            "devops-build-list-detail-log",
+            "devops-build-log-download",
+            "devops-codecc-defect-metrics",
+            "devops-codecc-gongfeng-defect",
+            "devops-codecc-task-repos",
             "devops-pipeline-app-build-detail",
             "devops-pipeline-build-artifact-url",
+            "devops-pipeline-recent-builds",
+            "devops-v3-build-list-status-detail",
+            "gse-proc-operate",
+            "iam-group-belong-auth",
+            "iam-policy-query-by-actions",
+            "itsm4-ticket-list-detail",
             "job-plan-run-and-log",
+            "job-plan-status-batch-log",
+            "job-script-status-log",
+            "job-transfer-status-log",
+            "job-v4-status-object-log",
+            "monitor-promql-strategy-alert",
+            "nodeman-install-track",
+            "oncall-incident-post-note",
+            "paasv3-deploy-track",
             "sops-create-and-start",
+            "sops-create-start-track",
+            "sops-node-job-log",
+            "sops-task-diagnose",
             "sops-task-list-and-status",
+            "sops-task-list-batch-status",
+            "sops-task-operate",
+            "sops-template-recent-tasks",
         ]
 
         output = _call()
 
         lines = [line.split(": ", 1)[0] for line in output.splitlines() if line.startswith("[")]
         assert lines == [f"[跳过] {name}" for name in names]
-        assert "total 5: 跳过 5" in output
+        assert "total 40: 跳过 40" in output
         assert not SkillMetadata.objects.exists()
 
     def test_name_not_found(self, declarations_dir):

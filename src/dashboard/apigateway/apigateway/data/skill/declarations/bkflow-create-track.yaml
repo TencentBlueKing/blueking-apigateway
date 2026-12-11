@@ -1,0 +1,87 @@
+name: bkflow-create-track
+display_name: BKFlow 创建任务并查询状态
+display_name_en: Create BKFlow Task and Check State
+description: 写操作。在流程引擎服务（BKFlow、bkflow-eng-svc）的空间里用模板创建任务，再查询任务状态，返回任务 ID、实例 ID 和当前状态。创建后任务处于未执行状态，不会自动开始。用户说“在空间 3 用模板 12 建个流程任务”“创建一个 BKFlow 任务”时使用。要启动、暂停或终止已有任务时用 bkflow-operate-track。
+tags:
+- 流程引擎
+- bkflow
+- 写操作
+- 任务创建
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 create_task → get_task_states。
+orchestration:
+  description: 两步的 `space_id` 相同；create 返回的 `data.id` 是 get-states 的路径参数 `task_id`。
+  inputs:
+    space_id:
+      type: string
+      required: true
+      example: '3'
+    template_id:
+      type: integer
+      required: true
+      example: 12
+    creator:
+      type: string
+      required: true
+      description: 当前用户的用户名
+      example: admin
+    name:
+      type: string
+      required: false
+      description: 用户没给时按「用途-YYYYMMDD」拟一个
+      example: deploy-20261208
+    constants:
+      type: object
+      required: false
+      description: 只填用户明确提到的变量，键写成 `${key}`
+      example:
+        ${version}: 1.2.0
+  outputs:
+    task_id:
+      type: integer
+      description: 任务 ID
+      value: ${{ steps.create.outputs.data.id }}
+    instance_id:
+      type: string
+      description: 任务实例 ID
+      value: ${{ steps.create.outputs.data.instance_id }}
+    state:
+      type: string
+      description: 当前状态，刚创建时为 CREATED
+      value: ${{ steps.get-states.outputs.data.state }}
+  steps:
+  - id: create
+    name: 创建任务
+    uses: bkflow-eng-svc/create_task@prod
+    description: 用输入创建任务。
+    with:
+      space_id: ${{ inputs.space_id }}
+      template_id: ${{ inputs.template_id }}
+      creator: ${{ inputs.creator }}
+      name: ${{ inputs.name }}
+      constants: ${{ inputs.constants }}
+  - id: get-states
+    name: 查询状态
+    uses: bkflow-eng-svc/get_task_states@prod
+    description: 创建后查询一次，确认任务已存在。
+    with:
+      space_id: ${{ inputs.space_id }}
+      task_id: ${{ steps.create.outputs.data.id }}
+  guide:
+    not_for: |-
+      - 启动、暂停、终止任务：用 bkflow-operate-track。
+      - 标准运维（bk-sops）的任务：用 sops-create-start-track。
+    constraints: |-
+      - create_task 不可重试：重试会再建一个任务。
+      - 回复里提醒用户任务尚未启动。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：在空间 3 用模板 12 建个任务，version 填 1.2.0
+
+      1. create_task -> `data.id = 801`。
+      2. get_task_states -> `data.state = CREATED`。
+      3. 回复：已创建任务 deploy-20261208（ID 801），当前未执行；需要启动时告诉我。

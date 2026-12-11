@@ -1,0 +1,96 @@
+name: sops-task-diagnose
+display_name: 标准运维任务状态与失败节点诊断
+display_name_en: Diagnose SOPS Task
+description: 只读。查询标准运维（SOPS、bk-sops）任务的执行状态和任务详情，再查看指定节点（通常是失败节点）的输入、输出和失败详情，返回任务状态、耗时、失败节点及原因。用户说“任务 9527 跑完了没”“这个标准运维任务为什么失败”“看下哪个节点挂了”时使用。要新建、启动或终止任务时不要使用。
+tags:
+- 标准运维
+- bk-sops
+- 只读
+- 故障排查
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_task_status → get_task_detail → get_task_node_detail。
+orchestration:
+  description: 三步共用同一组 `task_id` 和 `bk_biz_id`。get-status 返回的 `data.ex_data` 的键是失败节点 ID，作为 node-detail 的 `node_id`。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      example: '2'
+    task_id:
+      type: string
+      required: true
+      description: 任务实例 ID，可从任务链接里取 instance_id
+      example: '9527'
+    node_id:
+      type: string
+      required: true
+      description: 用户指定节点时用用户给的；否则在 get-status 之后，取 `data.ex_data` 的第一个键（失败节点 ID）。任务没有失败节点时不调用 node-detail
+      example: n1a2b3c4d5e6f7
+  outputs:
+    state:
+      type: string
+      description: 任务状态：CREATED、RUNNING、FAILED、SUSPENDED、REVOKED、FINISHED
+      value: ${{ steps.get-status.outputs.data.state }}
+    failed_nodes:
+      type: object
+      description: 失败节点 ID 到错误信息的映射
+      value: ${{ steps.get-status.outputs.data.ex_data }}
+    task_name:
+      type: string
+      description: 任务名称
+      value: ${{ steps.get-detail.outputs.data.name }}
+    task_url:
+      type: string
+      description: 任务实例链接
+      value: ${{ steps.get-detail.outputs.data.task_url }}
+    node_state:
+      type: string
+      description: 所查节点最后一次执行状态
+      value: ${{ steps.node-detail.outputs.data.state }}
+    node_error:
+      type: string
+      description: 所查节点的失败详情
+      value: ${{ steps.node-detail.outputs.data.ex_data }}
+  steps:
+  - id: get-status
+    name: 查询任务状态
+    uses: bk-sops/get_task_status@prod
+    description: 带上异常数据查询一次。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+      with_ex_data: true
+  - id: get-detail
+    name: 查询任务详情
+    uses: bk-sops/get_task_detail@prod
+    description: 取任务名称、创建人、执行人、耗时和链接。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+  - id: node-detail
+    name: 查询节点详情
+    uses: bk-sops/get_task_node_detail@prod
+    description: 只在任务状态为 FAILED 或用户指定了节点时调用；`data.ex_data` 为空且用户没指定节点时跳过这一步。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+      node_id: ${{ inputs.node_id }}
+  guide:
+    not_for: |-
+      - 新建并执行任务：用 sops-create-start-track。
+      - 重试、跳过、终止任务：用 sops-task-operate。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 节点的 inputs 可能含敏感变量，回复里只摘要与失败相关的字段。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：业务 2 的任务 9527 为什么失败了？
+
+      1. get_task_status -> `data.state = FAILED`，`data.ex_data` 只有节点 n1a2b3。
+      2. get_task_detail -> `data.name = nginx-reload`，执行人 admin。
+      3. get_task_node_detail（node_id n1a2b3）-> `data.ex_data = 目标主机 10.0.0.1 Agent 异常`。
+      4. 回复：任务 nginx-reload（9527）失败，失败节点 n1a2b3：目标主机 10.0.0.1 Agent 异常。

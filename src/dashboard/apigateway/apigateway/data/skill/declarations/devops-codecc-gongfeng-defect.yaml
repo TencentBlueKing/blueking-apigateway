@@ -1,0 +1,314 @@
+name: devops-codecc-gongfeng-defect
+display_name: 工蜂项目 CodeCC 告警与任务详情
+display_name_en: CodeCC Defects and Tasks for Gongfeng Projects
+description: 只读。按工具和状态列出工蜂（Gongfeng）开源扫描项目在代码检查（CodeCC）中的告警明细，再查询这些任务的详情（代码库、负责人、扫描配置），返回告警列表和任务信息。用户说“列一下任务 1113144 待修复的告警”“这些开源扫描任务是谁负责的”时使用。只看统计数字时用 devops-codecc-defect-metrics。
+tags:
+- 蓝盾
+- CodeCC
+- 只读
+- 开源扫描
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 app_codecc_gongfeng_defect_detail → app_codecc_gongfeng_task_detail。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；文档中的 app_code、app_secret 是凭据，由调用方注入，不写进声明。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步的 `taskIdList` 相同。defect-detail 查告警明细，task-detail 查这些任务的详情。
+  inputs:
+    taskIdList:
+      type: array<integer>
+      required: true
+      example:
+      - 1113144
+    toolName:
+      type: string
+      required: true
+      description: 检查工具名；用户没说时问一次
+      example: COVERITY
+    status:
+      type: array<integer>
+      required: false
+      description: 待修复为 1，已修复为 3，忽略为 5；用户说“没修的”时传 [1]
+      example:
+      - 1
+  outputs:
+    defects:
+      type: array<object>
+      description: 告警明细，含文件、规则、严重级别、作者
+      value: ${{ steps.defect-detail.outputs.data.records }}
+    tasks:
+      type: array<object>
+      description: 任务详情
+      value: ${{ steps.task-detail.outputs.data.records }}
+  steps:
+  - id: defect-detail
+    name: 告警明细
+    uses: devops/app_codecc_gongfeng_defect_detail@prod
+    description: 取第一页 100 条，按严重级别排序。
+    with:
+      taskIdList: ${{ inputs.taskIdList }}
+      toolName: ${{ inputs.toolName }}
+      status: ${{ inputs.status }}
+      pageNum: 1
+      pageSize: 100
+      sortField: severity
+  - id: task-detail
+    name: 任务详情
+    uses: devops/app_codecc_gongfeng_task_detail@prod
+    description: 查询同一批任务的详情。
+    with:
+      taskIdList: ${{ inputs.taskIdList }}
+  resources:
+    devops/app_codecc_gongfeng_defect_detail@prod:
+      parameters:
+      - name: pageNum
+        in: query
+        schema:
+          type: integer
+        description: 页码，默认为1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+        description: 页面尺寸，默认为100
+      - name: sortField
+        in: query
+        schema:
+          type: string
+        description: 排序字段，当前支持按severity,file_path_name,checker_name字段排序
+      - name: sortType
+        in: query
+        schema:
+          type: string
+        description: 排序类型,ASC升序，DESC降序
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - toolName
+              - taskIdList
+              properties:
+                toolName:
+                  type: string
+                  description: 工具名称
+                taskIdList:
+                  type: array
+                  description: 任务id清单
+                  items:
+                    type: integer
+                defectIds:
+                  type: array
+                  description: 告警ID过滤
+                  items:
+                    type: string
+                status:
+                  type: array
+                  description: 待修复（1），已修复（3），忽略（5），路径屏蔽（9），规则屏蔽（17），特殊状态(7，可视为已修复)
+                  items:
+                    type: integer
+                buildId:
+                  type: string
+                  description: 构建id
+      responses:
+        '200':
+          description: 问题列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: object
+                    description: 问题分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总数
+                      page:
+                        type: integer
+                        description: 页码
+                      pageSize:
+                        type: integer
+                        description: 页面尺寸
+                      totalPages:
+                        type: integer
+                        description: 总页数
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 有辨识度的告警标记，任务内工具下唯一
+                            task_id:
+                              type: integer
+                              description: 任务唯一ID
+                            tool_name:
+                              type: string
+                              description: 工具名称
+                            status:
+                              type: integer
+                              description: 问题状态
+                            severity:
+                              type: integer
+                              description: 问题级别：1严重，2一般，3或4提示
+                            checker:
+                              type: string
+                              description: 检查出问题的规则
+                            message:
+                              type: string
+                              description: 问题内容
+                            author:
+                              type: string
+                              description: 问题处理人
+                            file_name:
+                              type: string
+                              description: 文件名(不包含路径)
+                            rel_path:
+                              type: string
+                              description: 文件的相对路径
+                            line_num:
+                              type: integer
+                              description: 问题所在代码行
+                            url:
+                              type: string
+                              description: 对应工蜂代码库路径
+                            branch:
+                              type: string
+                              description: 分支
+                            revision:
+                              type: string
+                              description: 工蜂文件版本号
+    devops/app_codecc_gongfeng_task_detail@prod:
+      parameters:
+      - name: pageNum
+        in: query
+        schema:
+          type: integer
+        description: 页码，默认为1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+        description: 页面尺寸，默认为100
+      - name: sortField
+        in: query
+        schema:
+          type: string
+        description: 排序字段，当前支持按severity,file_path_name,checker_name字段排序
+      - name: sortType
+        in: query
+        schema:
+          type: string
+        description: 排序类型,ASC升序，DESC降序
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                taskIdList:
+                  type: array
+                  description: 任务id清单
+                  items:
+                    type: integer
+                bgId:
+                  type: integer
+                  description: BG id，按事业群查询时传
+      responses:
+        '200':
+          description: 开源扫描任务详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: object
+                    description: 任务分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总数
+                      page:
+                        type: integer
+                        description: 页码
+                      pageSize:
+                        type: integer
+                        description: 页面尺寸
+                      totalPages:
+                        type: integer
+                        description: 总页数
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            task_id:
+                              type: integer
+                              description: 任务ID
+                            name_en:
+                              type: string
+                              description: 任务英文名
+                            name_cn:
+                              type: string
+                              description: 任务中文名
+                            status:
+                              type: integer
+                              description: 任务状态
+                            project_id:
+                              type: string
+                              description: 蓝盾项目id
+                            pipeline_id:
+                              type: string
+                              description: 流水线id
+                            tool_names:
+                              type: string
+                              description: 工具名清单
+                            task_owner:
+                              type: array
+                              description: 任务owner
+                              items:
+                                type: string
+                            latest_scan_result:
+                              type: object
+                              description: 最近一次扫描的错误信息，成功为null
+  guide:
+    not_for: |-
+      - 只看告警统计和质量评分：用 devops-codecc-defect-metrics。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 告警多时按严重级别和规则汇总，最多逐条列 20 条。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：任务 1113144 还有哪些 COVERITY 告警没修？
+
+      1. app_codecc_gongfeng_defect_detail -> 23 条待修复，严重 5 条。
+      2. app_codecc_gongfeng_task_detail -> 代码库 git.xxx.com/asd/fasd，负责人 alice。
+      3. 回复：任务 1113144（负责人 alice）还有 23 条 COVERITY 告警待修复，其中严重 5 条，列表如下。

@@ -1,0 +1,110 @@
+name: sops-create-start-track
+display_name: 创建并启动标准运维任务并跟踪结果
+display_name_en: Create, Start and Track SOPS Task
+description: 写操作。用标准运维（SOPS、bk-sops）的流程模板创建任务并启动，轮询到结束后读取任务详情，返回任务 ID、任务链接、最终状态、失败节点和耗时。会真实执行模板里的变更。用户说“用模板 128 建个任务跑一下”“执行一下标准运维流程”“按这个流程模板把变更做了”时使用。只想查已有任务的状态、不新建任务时不要使用。
+tags:
+- 标准运维
+- bk-sops
+- 写操作
+- 任务执行
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 create_task → start_task → get_task_status → get_task_detail。
+orchestration:
+  description: create-task 返回的 `data.task_id` 是后三步的路径参数 `task_id`；四步的 `bk_biz_id` 必须相同。创建成功不代表开始执行，必须再调用 start_task。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      description: 业务 ID，按用户给的原样传
+      example: '2'
+    template_id:
+      type: string
+      required: true
+      description: 可在标准运维模板列表或模板链接中看到
+      example: '128'
+    task_name:
+      type: string
+      required: true
+      description: 用户没给时按「用途-YYYYMMDD」拟一个并写进回复，不要为拟定的名称再问一次
+      example: nginx-reload-20261208
+    constants:
+      type: object
+      required: false
+      description: 只填用户明确提到的全局变量，键写成 `${key}`；不传时用模板默认值
+      example:
+        ${ip_list}: 10.0.0.1,10.0.0.2
+  outputs:
+    task_id:
+      type: integer
+      description: 任务实例 ID
+      value: ${{ steps.create-task.outputs.data.task_id }}
+    task_url:
+      type: string
+      description: 任务实例链接，交给用户在页面查看
+      value: ${{ steps.create-task.outputs.data.task_url }}
+    state:
+      type: string
+      description: 最终状态：FINISHED、FAILED、SUSPENDED、REVOKED；轮询到上限仍未结束时为 RUNNING
+      value: ${{ steps.wait-status.outputs.data.state }}
+    failed_nodes:
+      type: object
+      description: 失败节点 ID 到错误信息的映射，只在 FAILED 时有值
+      value: ${{ steps.wait-status.outputs.data.ex_data }}
+    elapsed_time:
+      type: integer
+      description: 任务执行耗时，单位秒
+      value: ${{ steps.task-detail.outputs.data.elapsed_time }}
+  steps:
+  - id: create-task
+    name: 创建任务
+    uses: bk-sops/create_task@prod
+    description: 用输入创建任务。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      template_id: ${{ inputs.template_id }}
+      name: ${{ inputs.task_name }}
+      constants: ${{ inputs.constants }}
+  - id: start-task
+    name: 启动任务
+    uses: bk-sops/start_task@prod
+    description: 用 create-task 返回的 `task_id` 启动任务。启动失败时不要重新创建任务，把错误告诉用户并给出任务链接。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ steps.create-task.outputs.data.task_id }}
+  - id: wait-status
+    name: 轮询任务状态
+    uses: bk-sops/get_task_status@prod
+    description: 每 10 秒查询一次，最多 60 次。`data.state` 为 FINISHED、FAILED、SUSPENDED、REVOKED 时停止轮询；到上限仍为 RUNNING 时停止并告诉用户去任务链接查看。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ steps.create-task.outputs.data.task_id }}
+      with_ex_data: true
+  - id: task-detail
+    name: 读取任务详情
+    uses: bk-sops/get_task_detail@prod
+    description: 轮询结束后调用一次，取执行耗时和任务输出。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ steps.create-task.outputs.data.task_id }}
+  guide:
+    not_for: |-
+      - 只查询已有任务的状态或失败原因：用 sops-task-diagnose。
+      - 暂停、继续、终止已有任务：用 sops-task-operate。
+    constraints: |-
+      - create_task 不可重试：重试会再建一个任务。启动或轮询失败时只重试失败的那一步。
+      - 四步的 bk_biz_id 必须与输入一致。
+      - 回复里不要贴 pipeline_tree 和完整 constants。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 状态为 FAILED：列出 `ex_data` 里的失败节点和错误信息，提示用户到任务链接重试或跳过。
+    example: |-
+      用户：用业务 2 的模板 128 跑一下 nginx 重载，ip_list 填 10.0.0.1
+
+      1. create_task -> `data.task_id = 9527`，`data.task_url` 为任务链接。
+      2. start_task -> `result = true`。
+      3. get_task_status（轮询 3 次）-> `data.state = FINISHED`。
+      4. get_task_detail -> `data.elapsed_time = 42`。
+      5. 回复：任务 nginx-reload-20261208（ID 9527）已执行完成，耗时 42 秒，链接见上。

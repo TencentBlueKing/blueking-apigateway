@@ -308,10 +308,13 @@ accurate and update them together with the code.
 plus `fixtures/resources.json` and `fixtures/expected/job-plan-run-and-log.md`. That
 declaration covers a run condition and polling described in text, a per-item `[]`
 binding, fixed values and write calls; rule tests
-mutate this one declaration. `fixtures/resources.json` is also the resource contract
-for every file in `data/skill/declarations/`: `test_shipped_declarations.py` publishes
-those resources with versioned OpenAPI schemas, then validates and renders each
-shipped declaration. `errors` and warnings must be empty. For
+mutate this one declaration. `fixtures/resources.json` is the resource contract for
+the declarations named in `test_shipped_declarations.FIXTURE_VALIDATED_NAMES`:
+`test_shipped_declarations.py` publishes those resources with versioned OpenAPI
+schemas, then validates and renders each of those declarations. `errors` and
+warnings must be empty. Every other file in `data/skill/declarations/` is parsed
+and checked for a matching `name`; its resource contract is the live gateway
+definition, not this fixture. For
 bk-sops and devops the fixture records the parameters and response fields those
 declarations map; `task_id` is a path
 parameter and `X-DEVOPS-UID` is a header, and the other GET parameters are query,

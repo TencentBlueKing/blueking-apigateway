@@ -1,0 +1,94 @@
+name: paasv3-deploy-track
+display_name: 部署 PaaS 模块并查询结果
+display_name_en: Deploy PaaS Module and Track Result
+description: 写操作。在蓝鲸开发者中心（PaaS、paasv3）把应用模块的指定分支部署到预发布或生产环境，再轮询部署结果，返回部署 ID、最终状态和失败原因。会真实发布应用。用户说“把 my-app 的 master 部署到预发布”“发布一下 default 模块到生产”时使用。只查部署历史时不要使用。
+tags:
+- 开发者中心
+- paasv3
+- 写操作
+- 应用部署
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 deploy_with_module → get_deployment_result。
+orchestration:
+  description: 两步的 `app_code`、`module` 相同；deploy 返回的 `deployment_id` 是 get-result 的路径参数。
+  inputs:
+    app_code:
+      type: string
+      required: true
+      example: my-app
+    module:
+      type: string
+      required: false
+      description: 用户没提模块时用 default
+      example: default
+      default: default
+    env:
+      type: string
+      required: true
+      description: 预发布为 stag，生产为 prod
+      example: stag
+    version_name:
+      type: string
+      required: true
+      description: 要部署的分支名
+      example: master
+    version_type:
+      type: string
+      required: false
+      example: branch
+      default: branch
+  outputs:
+    deployment_id:
+      type: string
+      description: 部署 ID
+      value: ${{ steps.deploy.outputs.deployment_id }}
+    status:
+      type: string
+      description: 部署状态：successful、failed；轮询到上限时为 pending
+      value: ${{ steps.get-result.outputs.status }}
+    error_detail:
+      type: string
+      description: 失败时的错误信息
+      value: ${{ steps.get-result.outputs.error_detail }}
+    possible_reason:
+      type: string
+      description: 失败时平台给出的可能原因
+      value: ${{ steps.get-result.outputs.error_tips.possible_reason }}
+  steps:
+  - id: deploy
+    name: 发起部署
+    uses: paasv3/deploy_with_module@prod
+    description: 按输入发起一次部署。
+    with:
+      app_code: ${{ inputs.app_code }}
+      module: ${{ inputs.module }}
+      env: ${{ inputs.env }}
+      version_name: ${{ inputs.version_name }}
+      version_type: ${{ inputs.version_type }}
+  - id: get-result
+    name: 轮询部署结果
+    uses: paasv3/get_deployment_result@prod
+    description: 每 15 秒查询一次，最多 40 次；`status` 为 successful 或 failed 时停止。
+    with:
+      app_code: ${{ inputs.app_code }}
+      module: ${{ inputs.module }}
+      deployment_id: ${{ steps.deploy.outputs.deployment_id }}
+  guide:
+    not_for: |-
+      - 查看部署历史或应用信息：本 Skill 会发起新部署。
+    constraints: |-
+      - deploy_with_module 不可重试：重试会再发起一次部署。
+      - 部署到 prod 前，回复里先写清应用、模块和分支。
+      - 回复里不要贴完整部署日志，只摘录报错部分。
+    errors: |-
+      - HTTP 状态码 4xx 且有 `detail` 或 `message`：原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - `status = failed`：告诉用户 `error_detail` 和 `error_tips.possible_reason`。
+    example: |-
+      用户：把 my-app 的 master 部署到预发布
+
+      1. deploy_with_module -> `deployment_id = 5f2c...`。
+      2. get_deployment_result（轮询 8 次）-> `status = successful`。
+      3. 回复：my-app default 模块 master 分支已成功部署到预发布环境。

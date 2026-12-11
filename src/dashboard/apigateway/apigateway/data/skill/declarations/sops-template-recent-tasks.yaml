@@ -1,0 +1,86 @@
+name: sops-template-recent-tasks
+display_name: 查看流程模板及其最近任务
+display_name_en: SOPS Template and Recent Tasks
+description: 只读。查询标准运维（SOPS、bk-sops）流程模板的基本信息，列出用这个模板创建的最近任务，并读取最近一次任务的详情，返回模板名称、编辑人、最近任务列表和最近一次执行情况。用户说“模板 128 最近谁跑过”“这个流程最近一次执行结果怎样”时使用。要用模板新建任务时用 sops-create-start-track。
+tags:
+- 标准运维
+- bk-sops
+- 只读
+- 流程模板
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_template_info → get_task_list → get_task_detail。
+orchestration:
+  description: 三步的 `bk_biz_id` 相同；`template_id` 同时用于读取模板和过滤任务列表；recent-tasks 返回的第一条任务 `data[0].id` 是 latest-detail 的 `task_id`。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      example: '2'
+    template_id:
+      type: string
+      required: true
+      example: '128'
+    limit:
+      type: integer
+      required: false
+      description: 默认 5，用户要看更多时加大，不超过 20
+      example: 5
+      default: 5
+  outputs:
+    template_name:
+      type: string
+      description: 模板名称
+      value: ${{ steps.template-info.outputs.data.name }}
+    template_editor:
+      type: string
+      description: 模板最近编辑人
+      value: ${{ steps.template-info.outputs.data.editor }}
+    recent_tasks:
+      type: array<object>
+      description: 最近任务，元素含 id、name、creator、start_time、is_finished
+      value: ${{ steps.recent-tasks.outputs.data }}
+    latest_task:
+      type: object
+      description: 最近一次任务的详情
+      value: ${{ steps.latest-detail.outputs.data }}
+  steps:
+  - id: template-info
+    name: 读取模板
+    uses: bk-sops/get_template_info@prod
+    description: 读取模板基本信息，不需要 pipeline_tree。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      template_id: ${{ inputs.template_id }}
+  - id: recent-tasks
+    name: 列出最近任务
+    uses: bk-sops/get_task_list@prod
+    description: 按模板过滤任务。`data` 为空时停止，告诉用户这个模板还没有任务。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      template_id: ${{ inputs.template_id }}
+      limit: ${{ inputs.limit }}
+  - id: latest-detail
+    name: 最近一次任务详情
+    uses: bk-sops/get_task_detail@prod
+    description: 只取列表第一条任务（最近创建的）。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ steps.recent-tasks.outputs.data[0].id }}
+  guide:
+    not_for: |-
+      - 用模板新建并执行任务：用 sops-create-start-track。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 回复里不要贴 pipeline_tree 和全局变量的值。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：业务 2 的模板 128 最近谁跑过？
+
+      1. get_template_info -> `data.name = nginx 重载`，编辑人 alice。
+      2. get_task_list -> 5 条任务，最近一条 9527 由 bob 创建。
+      3. get_task_detail（9527）-> 已完成，耗时 42 秒。
+      4. 回复：模板「nginx 重载」最近 5 次执行，最近一次是 bob 创建的 9527，已完成，耗时 42 秒。

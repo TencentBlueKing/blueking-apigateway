@@ -1,0 +1,83 @@
+name: nodeman-install-track
+display_name: 节点管理安装 Agent 并跟踪任务
+display_name_en: Install Agent via NodeMan and Track Job
+description: 写操作。通过节点管理（NodeMan、bk-nodeman）提交 Agent 或 Proxy 的安装、重装、升级任务，再轮询任务详情直到结束，返回任务 ID、任务链接、整体状态、各状态主机数和失败主机。会真实在目标主机上执行安装。用户说“给这几台机器装一下 Agent”“重装 10.0.0.1 的 gse agent”时使用。只查 Agent 在线状态时不要使用。
+tags:
+- 节点管理
+- bk-nodeman
+- 写操作
+- Agent 安装
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 job_install_job → job_retrieve_job。
+orchestration:
+  description: install 返回的 `data.job_id` 是 retrieve 的路径参数 `pk`；retrieve 轮询到任务结束。
+  inputs:
+    hosts:
+      type: array
+      required: true
+      description: 每台主机写成对象，至少含 bk_biz_id、bk_cloud_id、os_type、inner_ip；登录信息只用用户明确给出的，不要编造
+      example:
+      - bk_biz_id: 2
+        bk_cloud_id: 0
+        os_type: LINUX
+        inner_ip: 10.0.0.1
+    job_type:
+      type: string
+      required: true
+      description: 安装为 INSTALL_AGENT，重装为 REINSTALL_AGENT，Proxy 为 INSTALL_PROXY
+      example: INSTALL_AGENT
+  outputs:
+    job_id:
+      type: number
+      description: 节点管理任务 ID
+      value: ${{ steps.install.outputs.data.job_id }}
+    job_url:
+      type: string
+      description: 任务详情页面链接
+      value: ${{ steps.install.outputs.data.job_url }}
+    status:
+      type: string
+      description: 任务整体状态：PENDING、RUNNING、SUCCESS、FAILED、PART_FAILED
+      value: ${{ steps.retrieve.outputs.data.status }}
+    statistics:
+      type: object
+      description: 各状态主机数
+      value: ${{ steps.retrieve.outputs.data.statistics }}
+    hosts:
+      type: array<object>
+      description: 每台主机的执行状态和当前步骤
+      value: ${{ steps.retrieve.outputs.data.list }}
+  steps:
+  - id: install
+    name: 提交安装任务
+    uses: bk-nodeman/job_install_job@prod
+    description: 提交任务。`data.ip_filter` 不为空时把被过滤的主机和原因告诉用户。
+    with:
+      hosts: ${{ inputs.hosts }}
+      job_type: ${{ inputs.job_type }}
+  - id: retrieve
+    name: 跟踪任务
+    uses: bk-nodeman/job_retrieve_job@prod
+    description: 每 15 秒查询一次，最多 40 次；`data.status` 为 SUCCESS、FAILED、PART_FAILED 时停止。到上限仍未结束时停止并给出任务链接。
+    with:
+      pk: ${{ steps.install.outputs.data.job_id }}
+      pagesize: 50
+  guide:
+    not_for: |-
+      - 只查 Agent 在线状态：用 GSE 的 list_agent_state。
+      - 卸载 Agent：本 Skill 只覆盖安装类任务。
+    constraints: |-
+      - job_install_job 不可重试：重试会重复下发安装。失败时只重试查询。
+      - 回复里不要回显主机密码或密钥。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - PART_FAILED 或 FAILED：列出失败主机的 IP 和当前步骤，提示到任务链接查看详细日志。
+    example: |-
+      用户：给业务 2 的 10.0.0.1 装一下 Agent
+
+      1. job_install_job -> `data.job_id = 3301`，`data.job_url` 为任务链接。
+      2. job_retrieve_job（轮询 6 次）-> `data.status = SUCCESS`，成功 1 台。
+      3. 回复：10.0.0.1 的 Agent 已安装成功，任务 3301。

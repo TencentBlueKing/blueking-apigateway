@@ -1,0 +1,204 @@
+name: devops-app-build-variables
+display_name: 查看构建详情与构建变量
+display_name_en: Pipeline Build Detail and Variables
+description: 只读。读取蓝盾（DevOps、BK-CI）流水线某次构建的详情，再按变量名查询这次构建的变量值，返回构建状态、耗时和变量值。用户说“b-xxx 这次构建的版本号变量是多少”“看下这次构建传了哪些参数值”时使用。要看构建日志或下载产物时不要使用。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建变量
+version: 1.0.0
+changelog:
+  date: 2026-12-09
+  content: 首个版本（草稿），来自线上调用链 v3_app_build_detail → v3_user_build_variables_value。含声明补充：v3_app_build_detail 没有 OpenAPI schema，参数和响应按资源文档补写；v3_user_build_variables_value 的请求体是变量名字符串数组，按文档补写为数组 requestBody，用 $body 整体传入，响应也按文档补写。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步的 `projectId`、`pipelineId`、`buildId` 相同。build-detail 用应用态接口，需要 `X-DEVOPS-UID`；variables 用用户态接口，请求体整体是变量名数组。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      description: 蓝盾项目英文名，可在流水线链接 /console/pipeline/<projectId>/ 中看到
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      description: p- 开头
+      example: p-0123456789abcdef
+    buildId:
+      type: string
+      required: true
+      description: b- 开头；用户只给了构建号时先问一次构建 ID
+      example: b-0123456789abcdef
+    X-DEVOPS-UID:
+      type: string
+      required: true
+      description: 当前用户的英文名
+      example: alice
+    variable_names:
+      type: array<string>
+      required: true
+      description: 要查询的变量名；用户没说时先从 build-detail 的流水线编排里找出启动参数名再问一次
+      example:
+      - BK_CI_BUILD_NUM
+      - version
+  outputs:
+    detail:
+      type: object
+      description: 构建详情，含 status、startTime、endTime、executeTime、triggerUser
+      value: ${{ steps.build-detail.outputs.data }}
+    variables:
+      type: object
+      description: 变量名到变量值的映射
+      value: ${{ steps.variables.outputs.data }}
+  steps:
+  - id: build-detail
+    name: 读取构建详情
+    uses: devops/v3_app_build_detail@prod
+    description: 读取一次，确认构建存在并取状态。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ inputs.buildId }}
+      X-DEVOPS-UID: ${{ inputs.X-DEVOPS-UID }}
+  - id: variables
+    name: 查询构建变量
+    uses: devops/v3_user_build_variables_value@prod
+    description: 请求体整体是变量名数组。变量 30 天左右过期，返回为空时告诉用户变量可能已过期。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ inputs.buildId }}
+      $body: ${{ inputs.variable_names }}
+  resources:
+    devops/v3_app_build_detail@prod:
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 项目ID(项目英文名)
+      - name: pipelineId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 流水线ID
+      - name: buildId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 构建ID
+      - name: X-DEVOPS-UID
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 用户名，应用态必填
+      responses:
+        '200':
+          description: 构建详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建详情-构建信息
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      pipelineName:
+                        type: string
+                        description: 流水线名称
+                      status:
+                        type: string
+                        description: Build status
+                      triggerUser:
+                        type: string
+                        description: 触发用户
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 执行开始时间
+                      endTime:
+                        type: integer
+                        description: 执行结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                      model:
+                        type: object
+                        description: 流水线编排
+    devops/v3_user_build_variables_value@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              description: 变量名列表
+              items:
+                type: string
+      responses:
+        '200':
+          description: 构建变量
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 变量名到变量值的映射（Map<String, string>），变量 30 天左右过期删除
+  guide:
+    not_for: |-
+      - 看构建日志：用 devops-build-log-download 或 devops-build-list-detail-log。
+      - 下载构建产物：用 devops-build-artifact-download。
+      - 修改变量或重新触发构建：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 变量值可能含账号、地址等信息，只回复给提出请求的用户，不要写进公开文档。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示没有项目或流水线权限：让用户到蓝盾申请项目权限。
+    example: |-
+      用户：demo-project 流水线 p-0123 的构建 b-0456 用的 version 变量是多少？
+
+      1. v3_app_build_detail -> #128，SUCCEED，耗时 6 分钟。
+      2. v3_user_build_variables_value（["version"]）-> `{"version": "1.4.2"}`。
+      3. 回复：构建 #128 成功，version 为 1.4.2。

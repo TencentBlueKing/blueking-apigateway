@@ -1,0 +1,451 @@
+name: monitor-promql-strategy-alert
+display_name: 监控指标、策略与告警排查
+display_name_en: Monitor Metric, Strategy and Alert Check
+description: 只读。在蓝鲸监控（bk-monitor）用 PromQL 查询业务某个指标在一段时间内的曲线，再查该业务下相关的告警策略，最后查同一时间段内的告警，返回指标数据、告警策略和告警列表，用于判断指标异常时有没有配置策略、有没有产生告警。用户说“业务 2 的磁盘使用率最近 6 小时怎么样，有没有配告警”“这个指标涨了，为什么没收到告警”时使用。要改策略、屏蔽或确认告警时不要使用。
+tags:
+- 蓝鲸监控
+- bk-monitor
+- 只读
+- 告警排查
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 graph_promql_query → search_alarm_strategy → search_alert。三个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步围绕同一个业务和时间段。`bk_biz_id` 用于前两步，`bk_biz_ids` 填同一个业务；`start_time`、`end_time` 用于第一步和第三步。
+  inputs:
+    bk_biz_id:
+      type: integer
+      required: true
+      example: 2
+    bk_biz_ids:
+      type: array<integer>
+      required: true
+      description: 只放 bk_biz_id 一个元素
+      example:
+      - 2
+    promql:
+      type: string
+      required: true
+      description: PromQL 语句；用户只说指标名时按 bkmonitor:<表>:<指标> 拼出，拼不出时问用户
+      example: avg(avg_over_time(bkmonitor:system:disk:in_use[1m]))
+    start_time:
+      type: integer
+      required: true
+      description: Unix 时间戳（秒）；用户没给时取 1 小时前
+      example: 1765152000
+    end_time:
+      type: integer
+      required: true
+      description: Unix 时间戳（秒）；用户没给时取当前时间
+      example: 1765173600
+    strategy_conditions:
+      type: array<object>
+      required: false
+      description: '策略筛选条件，元素写成 {"key": "...", "value": [...]}，key 如 metric_id、strategy_name、strategy_status；按 promql 里的指标填 metric_id'
+      example:
+      - key: metric_id
+        value:
+        - bk_monitor.system.disk.in_use
+    alert_conditions:
+      type: array<object>
+      required: false
+      description: '告警过滤条件，元素写成 {"key": "...", "value": [...], "method": "eq"}；有策略时用 key strategy_id 填 search-strategy 返回的策略 ID'
+      example:
+      - key: strategy_id
+        value:
+        - 1001
+        method: eq
+  outputs:
+    series:
+      type: array<object>
+      description: 时序数据，元素含 dimensions、target、datapoints
+      value: ${{ steps.promql-query.outputs.data.series }}
+    strategies:
+      type: array<object>
+      description: 告警策略，元素含 id、name、is_enabled、items
+      value: ${{ steps.search-strategy.outputs.data.strategy_config_list }}
+    alerts:
+      type: array<object>
+      description: 告警，元素含 id、alert_name、severity、status、begin_time、description、assignee
+      value: ${{ steps.search-alert.outputs.data.alerts }}
+  steps:
+  - id: promql-query
+    name: 查询指标曲线
+    uses: bk-monitor/graph_promql_query@prod
+    description: 查询一次。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      promql: ${{ inputs.promql }}
+      start_time: ${{ inputs.start_time }}
+      end_time: ${{ inputs.end_time }}
+      step: auto
+      type: range
+  - id: search-strategy
+    name: 查询告警策略
+    uses: bk-monitor/search_alarm_strategy@prod
+    description: 取前 20 条策略。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      conditions: ${{ inputs.strategy_conditions }}
+      page: 1
+      page_size: 20
+  - id: search-alert
+    name: 查询告警
+    uses: bk-monitor/search_alert@prod
+    description: 查同一时间段的告警，按开始时间倒序取前 50 条。
+    with:
+      bk_biz_ids: ${{ inputs.bk_biz_ids }}
+      conditions: ${{ inputs.alert_conditions }}
+      start_time: ${{ inputs.start_time }}
+      end_time: ${{ inputs.end_time }}
+      ordering:
+      - -begin_time
+      page: 1
+      page_size: 50
+  resources:
+    bk-monitor/graph_promql_query@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - bk_biz_id
+              - start_time
+              - end_time
+              properties:
+                bk_biz_id:
+                  type: integer
+                  description: 业务ID
+                promql:
+                  type: string
+                  description: PromQL语句
+                start_time:
+                  type: integer
+                  description: 开始时间
+                end_time:
+                  type: integer
+                  description: 结束时间
+                step:
+                  type: string
+                  description: 采样步长，默认为1m
+                format:
+                  type: string
+                  description: 输出格式，可选值为time_series(默认)、heatmap、table
+                type:
+                  type: string
+                  description: 查询类型，可选值为instant、range(默认)
+                down_sample_range:
+                  type: string
+                  description: 降采样周期，默认为空
+                time_alignment:
+                  type: boolean
+                  description: 是否保留最后一个数据点，默认为true
+      responses:
+        '200':
+          description: PromQL 查询结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求是否成功
+                  code:
+                    type: integer
+                    description: 返回的状态码
+                  message:
+                    type: string
+                    description: 描述信息
+                  data:
+                    type: object
+                    description: 结果
+                    properties:
+                      series:
+                        type: array
+                        description: 时序数据样本信息
+                        items:
+                          type: object
+                          properties:
+                            dimensions:
+                              type: object
+                              description: 时间序列的维度信息
+                            target:
+                              type: string
+                              description: 查询的目标表达式
+                            metric_field:
+                              type: string
+                              description: 指标字段名称
+                            datapoints:
+                              type: array
+                              description: 时间序列数据点，每个元素为 [值, 时间戳]
+                              items:
+                                type: array
+                                items:
+                                  type: number
+                            alias:
+                              type: string
+                              description: 指标的别名
+                            unit:
+                              type: string
+                              description: 指标的单位
+                      metrics:
+                        type: array
+                        description: 指标信息
+                        items:
+                          type: object
+    bk-monitor/search_alarm_strategy@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - bk_biz_id
+              properties:
+                bk_biz_id:
+                  type: integer
+                  description: 业务ID
+                scenario:
+                  type: string
+                  description: 监控场景
+                conditions:
+                  type: array
+                  description: 查询条件列表，默认为空列表
+                  items:
+                    type: object
+                    required:
+                    - key
+                    - value
+                    properties:
+                      key:
+                        type: string
+                        description: 筛选条件关键字，如 strategy_id、strategy_name、metric_id、IP
+                      value:
+                        type: array
+                        description: 筛选条件值列表
+                        items:
+                          type: string
+                page:
+                  type: integer
+                  description: 页码，默认1
+                page_size:
+                  type: integer
+                  description: 每页条数，默认10
+                with_user_group:
+                  type: boolean
+                  description: 是否补充告警组信息，默认false
+      responses:
+        '200':
+          description: 策略信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求是否成功
+                  code:
+                    type: integer
+                    description: 返回的状态码
+                  message:
+                    type: string
+                    description: 描述信息
+                  data:
+                    type: object
+                    description: 策略信息
+                    properties:
+                      strategy_config_list:
+                        type: array
+                        description: 策略配置列表
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                              description: 策略ID
+                            name:
+                              type: string
+                              description: 策略名
+                            scenario:
+                              type: string
+                              description: 监控对象
+                            is_enabled:
+                              type: boolean
+                              description: 是否启用
+                            items:
+                              type: array
+                              description: 监控项
+                              items:
+                                type: object
+                            detects:
+                              type: array
+                              description: 检测配置
+                              items:
+                                type: object
+                            labels:
+                              type: array
+                              description: 标签
+                              items:
+                                type: string
+                      total:
+                        type: integer
+                        description: 策略总数
+    bk-monitor/search_alert@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - start_time
+              - end_time
+              properties:
+                bk_biz_ids:
+                  type: array
+                  description: 业务ID列表，为空时查询所有有权限的业务
+                  items:
+                    type: integer
+                status:
+                  type: array
+                  description: 状态，可选 MINE, ABNORMAL, CLOSED, RECOVERED
+                  items:
+                    type: string
+                conditions:
+                  type: array
+                  description: 过滤条件
+                  items:
+                    type: object
+                    required:
+                    - key
+                    - value
+                    properties:
+                      key:
+                        type: string
+                        description: 字段名
+                      value:
+                        type: array
+                        description: 可取值的列表
+                        items:
+                          type: string
+                      method:
+                        type: string
+                        description: 匹配方式，可选 eq, neq, include, exclude, gt, gte, lt, lte，默认 eq
+                      condition:
+                        type: string
+                        description: 复合条件，可选 and, or, 空字符串
+                query_string:
+                  type: string
+                  description: 查询字符串
+                ordering:
+                  type: array
+                  description: 排序字段，字段前面加 - 代表倒序
+                  items:
+                    type: string
+                start_time:
+                  type: integer
+                  description: 开始时间（Unix时间戳，单位：秒）
+                end_time:
+                  type: integer
+                  description: 结束时间（Unix时间戳，单位：秒）
+                page:
+                  type: integer
+                  description: 页数，默认1
+                page_size:
+                  type: integer
+                  description: 每页条数（最大5000），默认10
+      responses:
+        '200':
+          description: 告警列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求是否成功
+                  code:
+                    type: integer
+                    description: 返回的状态码
+                  message:
+                    type: string
+                    description: 描述信息
+                  data:
+                    type: object
+                    description: 相关的告警列表数据
+                    properties:
+                      alerts:
+                        type: array
+                        description: 所有的告警列表
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 告警id
+                            alert_name:
+                              type: string
+                              description: 告警名称
+                            status:
+                              type: string
+                              description: 状态
+                            severity:
+                              type: integer
+                              description: 级别
+                            assignee:
+                              type: array
+                              description: 负责人列表
+                              items:
+                                type: string
+                            begin_time:
+                              type: integer
+                              description: 开始时间（Unix时间戳，单位：秒）
+                            end_time:
+                              type: integer
+                              description: 结束时间（Unix时间戳，单位：秒）
+                            bk_biz_id:
+                              type: integer
+                              description: 业务id
+                            description:
+                              type: string
+                              description: 告警内容
+                            ip:
+                              type: string
+                              description: 目标ip
+                            strategy_id:
+                              type: integer
+                              description: 策略ID
+                            is_ack:
+                              type: boolean
+                              description: 是否确认
+                            is_shielded:
+                              type: boolean
+                              description: 是否已屏蔽
+                      total:
+                        type: integer
+                        description: 返回告警列表的条数
+  guide:
+    not_for: |-
+      - 新建、修改、停用策略；屏蔽、确认、分派告警：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 时间范围超过 7 天时先问用户是否缩小，避免数据量过大。
+      - 曲线数据只汇总最大值、最小值、最新值和异常时间段，不要逐点贴出。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示没有业务权限：让用户到蓝鲸监控申请该业务的查看权限。
+    example: |-
+      用户：业务 2 的磁盘使用率最近 6 小时怎么样，有没有告警？
+
+      1. graph_promql_query -> 最高 92%，14:00 起持续超过 90%。
+      2. search_alarm_strategy（metric_id 磁盘使用率）-> 策略「磁盘使用率过高」（ID 1001，阈值 95%）。
+      3. search_alert（strategy_id 1001）-> 无告警。
+      4. 回复：磁盘使用率最高 92%，策略阈值是 95%，所以没有产生告警；需要的话可以把阈值调低到 90%。

@@ -1,0 +1,89 @@
+name: devops-build-artifact-download
+display_name: 获取流水线构建产物下载链接
+display_name_en: Get Pipeline Build Artifact Download URLs
+description: 只读。确认蓝盾（DevOps、BK-CI）流水线某次构建已经结束，列出这次构建的制品，再为每个制品生成第三方下载链接，返回构建状态、制品列表和下载链接。用户说“把 b-xxx 这次构建的包下载链接给我”“流水线产物在哪下载”“拿一下构建出来的安装包”时使用。要触发新构建或看构建日志时不要使用。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建产物
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 v4_user_build_status → v4_user_artifactory_list → user_artifactory_thirdPartyDownloadUrl。
+orchestration:
+  description: 三步的 `projectId` 相同；build-status 与 list-artifacts 的 `buildId` 相同；list-artifacts 返回的 `data.records[]` 逐个传给 download-url，`artifactoryType` 与 `path` 取自同一条记录。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      description: 蓝盾项目英文名，可在流水线链接 /console/pipeline/<projectId>/ 中看到
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      description: p- 开头
+      example: p-0123456789abcdef
+    buildId:
+      type: string
+      required: true
+      description: b- 开头；用户只给构建号时请用户提供构建链接
+      example: b-0123456789abcdef
+  outputs:
+    status:
+      type: string
+      description: 构建状态
+      value: ${{ steps.build-status.outputs.data.status }}
+    artifacts:
+      type: array<object>
+      description: 制品记录，元素含 name、path、size、artifactoryType
+      value: ${{ steps.list-artifacts.outputs.data.records }}
+    download_urls:
+      type: array<array>
+      description: 与 artifacts 顺序对应的下载链接
+      value: ${{ steps.download-url.outputs.data }}
+  steps:
+  - id: build-status
+    name: 确认构建状态
+    uses: devops/v4_user_build_status@prod
+    description: 状态还在 RUNNING 或 QUEUE 时停止，告诉用户构建未结束；失败的构建也继续，可能有部分产物。
+    with:
+      projectId: ${{ inputs.projectId }}
+      buildId: ${{ inputs.buildId }}
+  - id: list-artifacts
+    name: 列出制品
+    uses: devops/v4_user_artifactory_list@prod
+    description: 取第一页 20 条。`data.records` 为空时停止，告诉用户这次构建没有归档制品。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ inputs.buildId }}
+      page: 1
+      pageSize: 20
+  - id: download-url
+    name: 生成下载链接
+    uses: devops/user_artifactory_thirdPartyDownloadUrl@prod
+    description: 对 list-artifacts 返回的每条非目录记录（`folder` 为 false）各调用一次，最多 10 条；链接有效期 1 小时。
+    with:
+      projectId: ${{ inputs.projectId }}
+      artifactoryType: ${{ steps.list-artifacts.outputs.data.records[].artifactoryType }}
+      path: ${{ steps.list-artifacts.outputs.data.records[].path }}
+      ttl: 3600
+  guide:
+    not_for: |-
+      - 触发新构建：本 Skill 只查询。
+      - 看构建日志：用 devops-build-log-download。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 下载链接有时效且可直接下载，只回复给提出请求的用户，不要写进公开文档。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 返回无项目或流水线权限：提示用户到蓝盾申请项目权限。
+    example: |-
+      用户：把 demo-project 流水线 p-0123 这次构建 b-0456 的产物链接给我
+
+      1. v4_user_build_status -> `data.status = SUCCEED`。
+      2. v4_user_artifactory_list -> 2 个制品：app.apk、mapping.txt。
+      3. user_artifactory_thirdPartyDownloadUrl（2 次）-> 各返回 1 个链接。
+      4. 回复：构建成功，产物 app.apk、mapping.txt 的下载链接如下（1 小时内有效）。

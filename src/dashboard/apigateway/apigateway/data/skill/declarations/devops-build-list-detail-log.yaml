@@ -1,0 +1,319 @@
+name: devops-build-list-detail-log
+display_name: 查看最近构建详情与增量日志
+display_name_en: Pipeline Build Detail and Incremental Logs
+description: 只读。列出蓝盾（DevOps、BK-CI）流水线的构建历史，读取最近一次（或指定状态的）构建详情，再分段拉取这次构建的日志，返回构建列表、构建状态、失败信息和日志内容。用户说“流水线 p-xxx 最近一次构建为什么失败”“看下最新构建的日志”“构建跑到哪一步了”时使用。要下载产物时用 devops-build-artifact-download；要触发构建时不要使用。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建日志
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v4_user_build_list → v4_user_build_detail → v4_user_log_after。三个资源的 OpenAPI schema 缺少响应定义，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步的 `projectId`、`pipelineId` 相同；list-builds 返回的第一条构建 `data.records[0].id` 是后两步的 `buildId`。日志按行号分段拉取，`hasMore` 为 true 时用上次最后一行的行号继续。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      description: 蓝盾项目英文名，可在流水线链接 /console/pipeline/<projectId>/ 中看到
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      description: p- 开头
+      example: p-0123456789abcdef
+    status:
+      type: string
+      required: false
+      description: 用户问“失败的那次”时传 FAILED；不传则取最近一次
+      example: FAILED
+  outputs:
+    builds:
+      type: array<object>
+      description: 最近的构建，元素含 id、buildNum、status、startTime、userId
+      value: ${{ steps.list-builds.outputs.data.records }}
+    build_status:
+      type: string
+      description: 所选构建的状态
+      value: ${{ steps.build-detail.outputs.data.status }}
+    error_info:
+      type: array<object>
+      description: 所选构建的任务错误信息
+      value: ${{ steps.build-detail.outputs.data.errorInfoList }}
+    logs:
+      type: array<object>
+      description: 拉取到的日志行
+      value: ${{ steps.build-logs.outputs.data.logs }}
+  steps:
+  - id: list-builds
+    name: 列出构建历史
+    uses: devops/v4_user_build_list@prod
+    description: 取第一页 10 条，按构建号降序。`data.records` 为空时停止，告诉用户流水线还没有构建。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      status: ${{ inputs.status }}
+      page: 1
+      pageSize: 10
+  - id: build-detail
+    name: 读取构建详情
+    uses: devops/v4_user_build_detail@prod
+    description: 读取第一条构建，重点看 status、errorInfoList 和 stageStatus。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+  - id: build-logs
+    name: 拉取日志
+    uses: devops/v4_user_log_after@prod
+    description: 从第 0 行开始拉取；`data.hasMore` 为 true 时以已拉取的最后行号继续，最多拉 5 次。构建还在运行时只拉一次。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+      start: 0
+  resources:
+    devops/v4_user_build_list@prod:
+      responses:
+        '200':
+          description: 构建历史
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建历史-分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总记录行数
+                      page:
+                        type: integer
+                        description: 第几页
+                      pageSize:
+                        type: integer
+                        description: 每页多少条
+                      totalPages:
+                        type: integer
+                        description: 总共多少页
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 构建ID
+                            buildNum:
+                              type: integer
+                              description: 构建号
+                            status:
+                              type: string
+                              description: 状态
+                            startTime:
+                              type: integer
+                              description: 流水线的执行开始时间
+                            endTime:
+                              type: integer
+                              description: 流水线的执行结束时间
+                            totalTime:
+                              type: integer
+                              description: 总耗时(毫秒)
+                            trigger:
+                              type: string
+                              description: 触发条件
+                            userId:
+                              type: string
+                              description: 启动用户
+                            buildMsg:
+                              type: string
+                              description: 构建信息
+    devops/v4_user_build_detail@prod:
+      parameters:
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID
+      - name: pipelineId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 流水线ID
+      - name: executeCount
+        in: query
+        schema:
+          type: integer
+        description: 执行次数
+      responses:
+        '200':
+          description: 构建详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建详情-构建信息
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      pipelineName:
+                        type: string
+                        description: 流水线名称
+                      status:
+                        type: string
+                        description: Build status
+                      triggerUser:
+                        type: string
+                        description: 触发用户
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 执行开始时间
+                      endTime:
+                        type: integer
+                        description: 执行结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                      model:
+                        type: object
+                        description: 流水线编排
+    devops/v4_user_log_after@prod:
+      parameters:
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID (b-开头)
+      - name: pipelineId
+        in: query
+        schema:
+          type: string
+        description: 流水线ID (p-开头)
+      - name: start
+        in: query
+        required: true
+        schema:
+          type: integer
+        description: 起始行号，请分阶段获取构建日志，是否有后续日志需关注返回的hasMore字段
+      - name: tag
+        in: query
+        schema:
+          type: string
+        description: 对应elementId (e-开头)
+      - name: executeCount
+        in: query
+        schema:
+          type: integer
+        description: 执行次数
+      responses:
+        '200':
+          description: 构建日志
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 日志查询结果
+                    properties:
+                      buildId:
+                        type: string
+                        description: 构建ID
+                      finished:
+                        type: boolean
+                        description: 是否结束
+                      hasMore:
+                        type: boolean
+                        description: 是否有后续日志
+                      logs:
+                        type: array
+                        description: 日志列表
+                        items:
+                          type: object
+                          properties:
+                            lineNo:
+                              type: integer
+                              description: 日志行号
+                            message:
+                              type: string
+                              description: 日志消息体
+                            priority:
+                              type: string
+                              description: 日志权重级
+                            tag:
+                              type: string
+                              description: 日志tag
+                            jobId:
+                              type: string
+                              description: 日志jobId
+                            timestamp:
+                              type: integer
+                              description: 日志时间戳
+  guide:
+    not_for: |-
+      - 下载构建产物：用 devops-build-artifact-download。
+      - 触发、重试、取消构建：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 日志很长时只摘录报错附近的 50 行，不要整段贴出。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示没有项目或流水线权限：让用户到蓝盾申请项目权限。
+    example: |-
+      用户：demo-project 的流水线 p-0123 最近一次构建为什么失败？
+
+      1. v4_user_build_list（status FAILED）-> 最近一条 b-0456，#128，FAILED。
+      2. v4_user_build_detail -> `errorInfoList` 显示「编译」步骤退出码 2。
+      3. v4_user_log_after -> 日志里有 `error: undefined reference to foo`。
+      4. 回复：#128 在「编译」步骤失败（退出码 2），日志报 `undefined reference to foo`。

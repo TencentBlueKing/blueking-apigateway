@@ -1,0 +1,260 @@
+name: oncall-incident-post-note
+display_name: On-Call 工单列表与评论
+display_name_en: On-Call Incident List and Notes
+description: 只读。在 On-Call 工单系统（oncall-incident）按时间范围、业务场景、紧急程度、状态、处理人等条件筛选工单，再读取其中一张工单的评论（普通、结单、重指派、关单评论），返回工单列表和评论记录。用户说“最近一周 S1 的故障单有哪些”“看下这张 oncall 单的处理记录”“这个工单是怎么结的”时使用。要建单、接单、结单时不要使用。
+tags:
+- On-Call
+- 工单
+- 只读
+- 故障
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 incident_post_list → incident_get_note。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；incident_post_list 的 Authority 请求头（操作人）由调用方注入，不写进声明。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: list-incidents 返回的 `data.incidents[0].incident_id` 是 get-notes 的 `incident_id`；用户点名某张工单时取对应那条。
+  inputs:
+    start_time:
+      type: string
+      required: true
+      description: 开始时间，格式 YYYY-MM-DD HH:MM:SS；用户没给时取 7 天前
+      example: '2026-12-01 00:00:00'
+    end_time:
+      type: string
+      required: true
+      description: 截止时间，格式同上；用户没给时取当前时间
+      example: '2026-12-08 23:59:59'
+    service_id:
+      type: string
+      required: false
+      description: 业务场景 ID，多个用英文逗号分隔
+      example: '1024'
+    severity:
+      type: string
+      required: false
+      description: 紧急程度 S0、S1、S2，多个用英文逗号分隔
+      example: S0,S1
+    status:
+      type: string
+      required: false
+      description: Triggered、Acknowledged、Resolved，多个用英文逗号分隔
+      example: Resolved
+    incident_ids:
+      type: string
+      required: false
+      description: 用户给了工单 ID 时传，多个用英文逗号分隔
+      example: '123456'
+    assign_by:
+      type: string
+      required: false
+      description: 处理人英文名，多个用英文逗号分隔
+      example: alice
+  outputs:
+    incidents:
+      type: array<object>
+      description: 工单列表，元素含 incident_id、title、status、severity、assign_by、create_at、resolve_at
+      value: ${{ steps.list-incidents.outputs.data.incidents }}
+    notes:
+      type: array<object>
+      description: 所选工单的评论，元素含 username、comment、create_at、type
+      value: ${{ steps.get-notes.outputs.data.notes }}
+  steps:
+  - id: list-incidents
+    name: 筛选工单
+    uses: oncall-incident/incident_post_list@prod
+    description: 取前 50 条。`data.incidents` 为空时停止，告诉用户没有符合条件的工单。
+    with:
+      start_time: ${{ inputs.start_time }}
+      end_time: ${{ inputs.end_time }}
+      service_id: ${{ inputs.service_id }}
+      severity: ${{ inputs.severity }}
+      status: ${{ inputs.status }}
+      incident_ids: ${{ inputs.incident_ids }}
+      assign_by: ${{ inputs.assign_by }}
+      limit: '50'
+      offset: '0'
+  - id: get-notes
+    name: 工单评论
+    uses: oncall-incident/incident_get_note@prod
+    description: 读取第一条（或用户点名的那条）工单的评论。
+    with:
+      incident_id: ${{ steps.list-incidents.outputs.data.incidents[0].incident_id }}
+  resources:
+    oncall-incident/incident_post_list@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - start_time
+              - end_time
+              - limit
+              - offset
+              properties:
+                start_time:
+                  type: string
+                  description: '开始时间，格式: 2026-10-09 00:00:00'
+                end_time:
+                  type: string
+                  description: '截止时间，格式: 2026-10-09 00:00:00'
+                limit:
+                  type: string
+                  description: 返回的个数，最大限制 200
+                offset:
+                  type: string
+                  description: 跳跃值，默认为 0
+                service_id:
+                  type: string
+                  description: 业务场景ID，多个用英文逗号分隔
+                severity:
+                  type: string
+                  description: 工单紧急程度，枚举值：S0、S1、S2，多个用逗号分隔
+                status:
+                  type: string
+                  description: 工单状态，枚举值：Triggered、Acknowledged、Resolved，多个用逗号分隔
+                incident_ids:
+                  type: string
+                  description: 查询指定的工单 ID，多个用英文逗号分隔
+                type:
+                  type: string
+                  description: 工单类型，枚举值：demand、fault
+                assign_by:
+                  type: string
+                  description: 工单处理人英文名，多个用英文逗号分隔
+                create_by:
+                  type: string
+                  description: 工单提单人英文名
+                title:
+                  type: string
+                  description: 工单标题
+      responses:
+        '200':
+          description: 工单列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 返回码，非0表示异常
+                  msg:
+                    type: string
+                    description: 异常描述
+                  data:
+                    type: object
+                    description: 返回的数据
+                    properties:
+                      incidents:
+                        type: array
+                        description: 工单列表
+                        items:
+                          type: object
+                          properties:
+                            incident_id:
+                              type: integer
+                              description: 工单id
+                            status:
+                              type: string
+                              description: 状态
+                            title:
+                              type: string
+                              description: 标题
+                            severity:
+                              type: string
+                              description: 工单紧急程度
+                            create_by:
+                              type: string
+                              description: 创建人
+                            create_at:
+                              type: string
+                              description: 创建时间
+                            ack_by:
+                              type: string
+                              description: 接单人
+                            resolve_at:
+                              type: string
+                              description: 结单时间
+                            assign_by:
+                              type: string
+                              description: 指派人，多人用英文逗号隔开
+                            service:
+                              type: object
+                              description: 包括service_id和service_name
+                            tag:
+                              type: string
+                              description: 工单的标签类别，fault是故障类，demand是需求类
+                            class:
+                              type: string
+                              description: 工单结单的分类
+                            start_at:
+                              type: string
+                              description: 工单故障开始时间
+                            recover_at:
+                              type: string
+                              description: 工单故障恢复时间
+    oncall-incident/incident_get_note@prod:
+      parameters:
+      - name: incident_id
+        in: query
+        required: true
+        schema:
+          type: integer
+        description: 工单ID
+      responses:
+        '200':
+          description: 工单评论
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 返回码，非0表示异常
+                  msg:
+                    type: string
+                    description: 异常描述
+                  data:
+                    type: object
+                    description: 数据
+                    properties:
+                      notes:
+                        type: array
+                        description: 评论列表
+                        items:
+                          type: object
+                          properties:
+                            note_id:
+                              type: integer
+                              description: 评论id
+                            username:
+                              type: string
+                              description: 评论用户
+                            comment:
+                              type: string
+                              description: 评论内容
+                            create_at:
+                              type: string
+                              description: 评论时间
+                            type:
+                              type: string
+                              description: 评论类型：normal 普通评论、resolved 结单评论、reassign 重指派评论、close 关单评论
+  guide:
+    not_for: |-
+      - 建单、接单、转派、结单：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 时间范围最长 31 天；limit 最大 200。
+      - 评论内容是 HTML，回复前去掉标签。
+    errors: |-
+      - `code` 不为 0：把 `msg` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：这周 S1 的故障单里最新那张是怎么处理的？
+
+      1. incident_post_list（本周，S1）-> 3 张，最新一张「登录超时」已结单。
+      2. incident_get_note -> 重指派给 bob，结单评论“回滚配置后恢复”。
+      3. 回复：本周 3 张 S1 单；最新的「登录超时」由 bob 处理，回滚配置后恢复并结单。

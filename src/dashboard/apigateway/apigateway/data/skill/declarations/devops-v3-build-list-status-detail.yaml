@@ -1,0 +1,275 @@
+name: devops-v3-build-list-status-detail
+display_name: 查询构建历史、状态与详情（v3）
+display_name_en: Pipeline Build History, Status and Detail (v3)
+description: 只读。通过蓝盾（DevOps、BK-CI）v3 用户态接口列出流水线构建历史，查询最近一次构建的状态（含构建变量），再读取构建详情，返回构建列表、状态、触发人和耗时。用户说“p-xxx 最近几次构建结果”“最新一次构建是谁触发的，跑了多久”时使用。需要日志时用 devops-build-list-detail-log。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建状态
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v3_user_build_list → v3_user_build_status → v3_user_build_detail。三个资源的 OpenAPI schema 只有路径参数、缺少响应定义，含声明补充：缺的参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步的 `projectId`、`pipelineId` 相同；list-builds 返回的第一条构建 `data.records[0].id` 是后两步的路径参数 `buildId`。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      example: p-0123456789abcdef
+    pageSize:
+      type: integer
+      required: false
+      description: 默认 10，用户要看更多历史时加大，不超过 100
+      example: 10
+      default: 10
+  outputs:
+    builds:
+      type: array<object>
+      description: 构建历史，元素含 id、buildNum、status、startTime、userId
+      value: ${{ steps.list-builds.outputs.data.records }}
+    status:
+      type: string
+      description: 最近一次构建的状态
+      value: ${{ steps.build-status.outputs.data.status }}
+    trigger_user:
+      type: string
+      description: 最近一次构建的触发人
+      value: ${{ steps.build-detail.outputs.data.triggerUser }}
+    execute_time:
+      type: integer
+      description: 最近一次构建的执行耗时（毫秒），构建结束后才有
+      value: ${{ steps.build-detail.outputs.data.executeTime }}
+  steps:
+  - id: list-builds
+    name: 列出构建历史
+    uses: devops/v3_user_build_list@prod
+    description: 取第一页，按构建号降序。`data.records` 为空时停止。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      page: 1
+      pageSize: ${{ inputs.pageSize }}
+  - id: build-status
+    name: 查询构建状态
+    uses: devops/v3_user_build_status@prod
+    description: 查询第一条构建的状态和构建变量。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+  - id: build-detail
+    name: 读取构建详情
+    uses: devops/v3_user_build_detail@prod
+    description: 读取第一条构建的详情。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+  resources:
+    devops/v3_user_build_list@prod:
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+        description: 第几页
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+        description: 每页条数(默认20, 最大100)
+      responses:
+        '200':
+          description: 构建历史
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建历史-分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总记录行数
+                      page:
+                        type: integer
+                        description: 第几页
+                      pageSize:
+                        type: integer
+                        description: 每页多少条
+                      totalPages:
+                        type: integer
+                        description: 总共多少页
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 构建ID
+                            buildNum:
+                              type: integer
+                              description: 构建号
+                            status:
+                              type: string
+                              description: 状态
+                            startTime:
+                              type: integer
+                              description: 流水线的执行开始时间
+                            endTime:
+                              type: integer
+                              description: 流水线的执行结束时间
+                            totalTime:
+                              type: integer
+                              description: 总耗时(毫秒)
+                            trigger:
+                              type: string
+                              description: 触发条件
+                            userId:
+                              type: string
+                              description: 启动用户
+                            buildMsg:
+                              type: string
+                              description: 构建信息
+    devops/v3_user_build_status@prod:
+      responses:
+        '200':
+          description: 构建状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 带构建变量的历史构建
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      status:
+                        type: string
+                        description: 状态
+                      startTime:
+                        type: integer
+                        description: 开始时间
+                      endTime:
+                        type: integer
+                        description: 结束时间
+                      executeTime:
+                        type: integer
+                        description: 运行耗时(毫秒)
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 各阶段状态
+                        items:
+                          type: object
+    devops/v3_user_build_detail@prod:
+      responses:
+        '200':
+          description: 构建详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建详情-构建信息
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      pipelineName:
+                        type: string
+                        description: 流水线名称
+                      status:
+                        type: string
+                        description: Build status
+                      triggerUser:
+                        type: string
+                        description: 触发用户
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 执行开始时间
+                      endTime:
+                        type: integer
+                        description: 执行结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                      model:
+                        type: object
+                        description: 流水线编排
+  guide:
+    not_for: |-
+      - 看构建日志：用 devops-build-list-detail-log。
+      - 触发、重试、取消构建：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 构建变量里可能有密钥，回复里不要原样贴出变量值。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：demo-project 的 p-0123 最近几次构建怎么样？
+
+      1. v3_user_build_list -> 10 条，最近 #128 FAILED，之前 9 次 SUCCEED。
+      2. v3_user_build_status -> #128 `status = FAILED`。
+      3. v3_user_build_detail -> 触发人 bob，耗时 312000 毫秒。
+      4. 回复：最近 10 次构建 9 次成功；最新的 #128 由 bob 触发，运行 5 分 12 秒后失败。

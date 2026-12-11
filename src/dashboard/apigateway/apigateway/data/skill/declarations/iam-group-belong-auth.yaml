@@ -1,0 +1,210 @@
+name: iam-group-belong-auth
+display_name: 校验用户组归属并鉴权
+display_name_en: Check User Group Membership and Authorize
+description: 只读。在权限中心（IAM、bk-iam）先校验用户是否为若干用户组的有效成员（未过期），再对指定操作和资源做一次鉴权，返回各用户组的归属情况和是否有权限。用户说“alice 还在运维组里吗，能不能执行这个作业”“确认下 bob 的用户组有没有过期、有没有权限”时使用。要看策略条件明细时用 iam-policy-query-by-actions。
+tags:
+- 权限中心
+- bk-iam
+- 只读
+- 鉴权
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v2_management_check_user_group_belong → v2_policy_auth（环境 stage）。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources（v2_management_check_user_group_belong 的文档表格把 group_ids 标为 body，但接口是 GET，按文档请求示例补写为 query）；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步的 `system_id` 相同；第一步的 `user_id` 与第二步 `subject.id` 是同一个用户。
+  inputs:
+    system_id:
+      type: string
+      required: true
+      example: bk_job
+    user_id:
+      type: string
+      required: true
+      example: alice
+    group_ids:
+      type: string
+      required: true
+      description: 用户组 ID，多个用英文逗号分隔
+      example: 1,2,3
+    subject:
+      type: object
+      required: true
+      description: '写成 {"type": "user", "id": "<与 user_id 相同>"}'
+      example:
+        type: user
+        id: alice
+    action:
+      type: object
+      required: true
+      description: '写成 {"id": "<操作 ID>"}'
+      example:
+        id: execute
+    resources:
+      type: array<object>
+      required: true
+      description: 资源实例，元素含 system、type、id、attribute；无关资源的操作传空列表
+      example:
+      - system: bk_job
+        type: job
+        id: ping
+        attribute: {}
+  outputs:
+    belong:
+      type: object
+      description: 用户组 ID 到归属情况（belong、expired_at）的映射
+      value: ${{ steps.check-belong.outputs.data }}
+    allowed:
+      type: boolean
+      description: 是否有权限执行该操作
+      value: ${{ steps.policy-auth.outputs.data.allowed }}
+  steps:
+  - id: check-belong
+    name: 校验用户组归属
+    uses: bk-iam/v2_management_check_user_group_belong@stage
+    description: 查询一次。
+    with:
+      system_id: ${{ inputs.system_id }}
+      user_id: ${{ inputs.user_id }}
+      group_ids: ${{ inputs.group_ids }}
+  - id: policy-auth
+    name: 鉴权
+    uses: bk-iam/v2_policy_auth@stage
+    description: 不论归属结果如何都执行一次，权限也可能来自直接授权。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      action: ${{ inputs.action }}
+      resources: ${{ inputs.resources }}
+  resources:
+    bk-iam/v2_management_check_user_group_belong@stage:
+      parameters:
+      - name: system_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 接入系统唯一标识
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 用户 ID
+      - name: group_ids
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 用户组ID 列表，多个以英文逗号分隔
+      responses:
+        '200':
+          description: 用户组成员校验结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 键为用户组 ID，值含 belong（是否属于用户组）、expired_at（过期时间戳）、created_at（创建时间）
+    bk-iam/v2_policy_auth@stage:
+      parameters:
+      - name: system_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 接入系统唯一标识
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - action
+              - resources
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权实体
+                  required:
+                  - type
+                  - id
+                  properties:
+                    type:
+                      type: string
+                      description: 授权对象类型，当前只支持 user
+                    id:
+                      type: string
+                      description: 授权对象 ID
+                action:
+                  type: object
+                  description: 操作
+                  required:
+                  - id
+                  properties:
+                    id:
+                      type: string
+                      description: 操作 ID
+                resources:
+                  type: array
+                  description: 资源实例，资源类型的顺序必须与操作注册时的顺序一致；可以为空列表
+                  items:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                        description: 资源系统 ID
+                      type:
+                        type: string
+                        description: 资源类型 ID
+                      id:
+                        type: string
+                        description: 资源实例 ID
+                      attribute:
+                        type: object
+                        description: 资源属性
+      responses:
+        '200':
+          description: 鉴权结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    properties:
+                      allowed:
+                        type: boolean
+                        description: 是否有权限
+  guide:
+    not_for: |-
+      - 加入用户组或申请权限：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 本 Skill 调用 stage 环境，结果不代表生产环境的权限。
+    errors: |-
+      - `code` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：alice 还在 1、2 号用户组吗？能执行作业 ping 吗？
+
+      1. v2_management_check_user_group_belong -> 组 1 有效，组 2 已过期。
+      2. v2_policy_auth -> `data.allowed = true`。
+      3. 回复：alice 仍在组 1，组 2 已过期；她可以执行作业 ping。

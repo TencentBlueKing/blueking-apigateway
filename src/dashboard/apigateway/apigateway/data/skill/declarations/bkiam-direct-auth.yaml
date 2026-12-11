@@ -1,0 +1,278 @@
+name: bkiam-direct-auth
+display_name: IAM 直接鉴权（按资源、按操作、单次）
+display_name_en: IAM Direct Authorization
+description: 只读。在权限中心 RBAC 开放接口（bkiam）先判断用户对一批资源实例能否执行某个操作，再对其中一个资源判断多个操作的权限，最后对用户真正要执行的操作做一次确认，返回每个资源、每个操作是否有权限。用户说“alice 对这 5 台机器有没有重启权限”“bob 对这个项目能看能改吗”时使用。要申请权限或查策略表达式时不要使用。
+tags:
+- 权限中心
+- bkiam
+- 只读
+- 鉴权
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 direct_auth_by_resources → direct_auth_by_actions → direct_auth。三个资源的 OpenAPI schema 缺请求体和响应定义，含声明补充：按资源文档补写在 orchestration.resources（direct_auth 另补路径参数 system_id）；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步的 `system_id`、`subject` 相同。by-resources 用主操作 `action_id` 查一批资源；by-actions 对 `resource` 查多个操作；final 用 `action_id` 和 `resource` 做最终确认。
+  inputs:
+    system_id:
+      type: string
+      required: true
+      example: bk_cmdb
+    subject:
+      type: object
+      required: true
+      description: '写成 {"type": "user", "id": "<用户名>"}'
+      example:
+        type: user
+        id: alice
+    action_id:
+      type: string
+      required: true
+      description: 用户要执行的主操作
+      example: host_restart
+    resources:
+      type: array<object>
+      required: true
+      description: '资源实例列表，元素写成 {"id": "<资源实例 ID>"}，最多 20 个'
+      example:
+      - id: host-101
+      - id: host-102
+    action_ids:
+      type: array<string>
+      required: true
+      description: 要一起判断的操作，最多 20 个，必须关联同一资源类型
+      example:
+      - host_view
+      - host_edit
+      - host_restart
+    resource:
+      type: object
+      required: true
+      description: '在 by-resources 之后，取用户最关心的一个资源，写成 {"id": "<资源实例 ID>"}'
+      example:
+        id: host-101
+  outputs:
+    by_resources:
+      type: array<object>
+      description: 每个资源是否有主操作权限，元素含 resource_id、allowed
+      value: ${{ steps.by-resources.outputs.data }}
+    by_actions:
+      type: array<object>
+      description: 所选资源上各操作是否有权限，元素含 action_id、allowed
+      value: ${{ steps.by-actions.outputs.data }}
+    allowed:
+      type: boolean
+      description: 所选资源上主操作的最终鉴权结果
+      value: ${{ steps.final.outputs.data.allowed }}
+  steps:
+  - id: by-resources
+    name: 按资源批量鉴权
+    uses: bkiam/direct_auth_by_resources@prod
+    description: 查询一次。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      action_id: ${{ inputs.action_id }}
+      resources: ${{ inputs.resources }}
+  - id: by-actions
+    name: 按操作批量鉴权
+    uses: bkiam/direct_auth_by_actions@prod
+    description: 对所选资源查询多个操作。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      action_ids: ${{ inputs.action_ids }}
+      resource: ${{ inputs.resource }}
+  - id: final
+    name: 最终确认
+    uses: bkiam/direct_auth@prod
+    description: 对所选资源的主操作确认一次；用户只问批量结果时可以跳过。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      action_id: ${{ inputs.action_id }}
+      resource: ${{ inputs.resource }}
+  resources:
+    bkiam/direct_auth_by_resources@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - action_id
+              - resources
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权的用户
+                  properties:
+                    type:
+                      type: string
+                      description: 对象的类型
+                    id:
+                      type: string
+                      description: 对象 ID
+                action_id:
+                  type: string
+                  description: 操作 ID
+                resources:
+                  type: array
+                  description: 鉴权的资源实例列表，最多 20 个
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        description: 资源实例 ID
+      responses:
+        '200':
+          description: 批量资源鉴权结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    description: 响应数据
+                    items:
+                      type: object
+                      properties:
+                        resource_id:
+                          type: string
+                          description: 资源实例唯一标识
+                        allowed:
+                          type: boolean
+                          description: 是否拥有权限
+                  request_id:
+                    type: string
+    bkiam/direct_auth_by_actions@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - action_ids
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权的用户
+                  properties:
+                    type:
+                      type: string
+                      description: 对象的类型
+                    id:
+                      type: string
+                      description: 对象 ID
+                action_ids:
+                  type: array
+                  description: 操作 ID 列表，必须关联相同的资源类型或者均为无关资源类型的操作（最多 20 个）
+                  items:
+                    type: string
+                resource:
+                  type: object
+                  description: 鉴权的资源实例，如操作为无关资源类型的操作，则无需此字段
+                  properties:
+                    id:
+                      type: string
+                      description: 资源实例 ID
+      responses:
+        '200':
+          description: 批量操作鉴权结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    description: 鉴权结果列表
+                    items:
+                      type: object
+                      properties:
+                        action_id:
+                          type: string
+                          description: 操作 ID
+                        allowed:
+                          type: boolean
+                          description: 是否拥有权限
+                  request_id:
+                    type: string
+    bkiam/direct_auth@prod:
+      parameters:
+      - name: system_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 接入系统 ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - action_id
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权的用户
+                  properties:
+                    type:
+                      type: string
+                      description: 对象的类型
+                    id:
+                      type: string
+                      description: 对象 ID
+                action_id:
+                  type: string
+                  description: 操作 ID
+                resource:
+                  type: object
+                  description: 鉴权的资源实例，如操作为无关资源类型的操作，则无需此字段
+                  properties:
+                    id:
+                      type: string
+                      description: 资源实例 ID
+      responses:
+        '200':
+          description: 鉴权结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    description: 响应数据
+                    properties:
+                      allowed:
+                        type: boolean
+                        description: 是否拥有权限
+                  request_id:
+                    type: string
+  guide:
+    not_for: |-
+      - 申请权限：本 Skill 只鉴权。
+      - 查看策略条件表达式：用 iam-policy-query-by-actions。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 三步的 subject 必须是同一个用户。
+    errors: |-
+      - HTTP 状态码 4xx 且有 `message`：原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：alice 能重启 host-101、host-102 吗？host-101 上她还能做什么？
+
+      1. direct_auth_by_resources -> host-101 允许，host-102 不允许。
+      2. direct_auth_by_actions（host-101）-> view、edit、restart 都允许。
+      3. direct_auth（host-101，host_restart）-> `allowed = true`。
+      4. 回复：alice 可以重启 host-101，不能重启 host-102；她对 host-101 有查看、编辑和重启权限。

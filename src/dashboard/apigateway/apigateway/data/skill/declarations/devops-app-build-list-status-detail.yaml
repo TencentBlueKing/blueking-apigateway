@@ -1,0 +1,346 @@
+name: devops-app-build-list-status-detail
+display_name: 应用态查询流水线构建状态与详情
+display_name_en: Pipeline Build Status and Detail (App)
+description: 只读。以应用身份代指定用户列出蓝盾（DevOps、BK-CI）流水线的构建历史，查询最近一次构建的状态，再读取构建详情，返回构建列表、状态、耗时和失败信息。适合机器人、平台类应用代用户查询构建，例如“帮 alice 看下 p-xxx 最新构建状态”“最近一次发布流水线跑完没”。需要用户态查询日志时用 devops-build-list-detail-log；要触发构建时不要使用。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建状态
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v4_app_build_list → v4_app_build_status → v4_app_build_detail。三个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步的 `projectId`、`X-DEVOPS-UID` 相同；list-builds 返回的第一条构建 `data.records[0].id` 是后两步的 `buildId`。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      example: p-0123456789abcdef
+    X-DEVOPS-UID:
+      type: string
+      required: true
+      description: 代哪个用户查询，填该用户的用户名；该用户需有项目权限
+      example: alice
+  outputs:
+    builds:
+      type: array<object>
+      description: 最近的构建，元素含 id、buildNum、status、startTime
+      value: ${{ steps.list-builds.outputs.data.records }}
+    status:
+      type: string
+      description: 最近一次构建的状态
+      value: ${{ steps.build-status.outputs.data.status }}
+    detail:
+      type: object
+      description: 最近一次构建的详情，含 errorInfoList、stageStatus、executeTime
+      value: ${{ steps.build-detail.outputs.data }}
+  steps:
+  - id: list-builds
+    name: 列出构建历史
+    uses: devops/v4_app_build_list@prod
+    description: 取第一页 10 条。`data.records` 为空时停止。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      X-DEVOPS-UID: ${{ inputs.X-DEVOPS-UID }}
+      page: 1
+      pageSize: 10
+  - id: build-status
+    name: 查询构建状态
+    uses: devops/v4_app_build_status@prod
+    description: 查询第一条构建的状态。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+      X-DEVOPS-UID: ${{ inputs.X-DEVOPS-UID }}
+  - id: build-detail
+    name: 读取构建详情
+    uses: devops/v4_app_build_detail@prod
+    description: 状态为 FAILED、CANCELED、TERMINATE 时读取详情找出失败步骤；SUCCEED 时也读取以获得耗时。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.list-builds.outputs.data.records[0].id }}
+      X-DEVOPS-UID: ${{ inputs.X-DEVOPS-UID }}
+  resources:
+    devops/v4_app_build_list@prod:
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 项目ID(项目英文名)
+      - name: pipelineId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 流水线ID
+      - name: page
+        in: query
+        schema:
+          type: integer
+        description: 第几页
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+        description: 每页条数(默认20, 最大100)
+      - name: X-DEVOPS-UID
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 用户名
+      responses:
+        '200':
+          description: 构建历史
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建历史-分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总记录行数
+                      page:
+                        type: integer
+                        description: 第几页
+                      pageSize:
+                        type: integer
+                        description: 每页多少条
+                      totalPages:
+                        type: integer
+                        description: 总共多少页
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 构建ID
+                            buildNum:
+                              type: integer
+                              description: 构建号
+                            status:
+                              type: string
+                              description: 状态
+                            startTime:
+                              type: integer
+                              description: 流水线的执行开始时间
+                            endTime:
+                              type: integer
+                              description: 流水线的执行结束时间
+                            totalTime:
+                              type: integer
+                              description: 总耗时(毫秒)
+                            trigger:
+                              type: string
+                              description: 触发条件
+                            userId:
+                              type: string
+                              description: 启动用户
+                            buildMsg:
+                              type: string
+                              description: 构建信息
+    devops/v4_app_build_status@prod:
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 项目ID(项目英文名)
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID
+      - name: pipelineId
+        in: query
+        schema:
+          type: string
+        description: 流水线ID
+      - name: X-DEVOPS-UID
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 用户名
+      responses:
+        '200':
+          description: 构建状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 带构建变量的历史构建
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      status:
+                        type: string
+                        description: 状态
+                      startTime:
+                        type: integer
+                        description: 开始时间
+                      endTime:
+                        type: integer
+                        description: 结束时间
+                      executeTime:
+                        type: integer
+                        description: 运行耗时(毫秒)
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 各阶段状态
+                        items:
+                          type: object
+    devops/v4_app_build_detail@prod:
+      parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 项目ID(项目英文名)
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID
+      - name: pipelineId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 流水线ID
+      - name: executeCount
+        in: query
+        schema:
+          type: integer
+        description: 执行次数
+      - name: X-DEVOPS-UID
+        in: header
+        required: true
+        schema:
+          type: string
+        description: 用户名
+      responses:
+        '200':
+          description: 构建详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建详情-构建信息
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      pipelineName:
+                        type: string
+                        description: 流水线名称
+                      status:
+                        type: string
+                        description: Build status
+                      triggerUser:
+                        type: string
+                        description: 触发用户
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 执行开始时间
+                      endTime:
+                        type: integer
+                        description: 执行结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                      model:
+                        type: object
+                        description: 流水线编排
+  guide:
+    not_for: |-
+      - 用户自己查询构建日志：用 devops-build-list-detail-log。
+      - 触发、重试、取消构建：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - X-DEVOPS-UID 只填请求者本人或用户明确指定的人，不要替换成管理员账号绕过权限。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示用户没有项目权限：让 X-DEVOPS-UID 对应的用户到蓝盾申请项目权限。
+    example: |-
+      用户：帮 alice 看下 demo-project 的 p-0123 最新构建
+
+      1. v4_app_build_list -> 最近一条 b-0789，#56。
+      2. v4_app_build_status -> `data.status = RUNNING`。
+      3. v4_app_build_detail -> 已执行到「部署」阶段，已耗时 6 分钟。
+      4. 回复：#56 正在运行，当前在「部署」阶段，已运行 6 分钟。

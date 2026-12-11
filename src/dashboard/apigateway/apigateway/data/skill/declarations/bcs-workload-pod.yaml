@@ -1,0 +1,82 @@
+name: bcs-workload-pod
+display_name: BCS 列出 Pod 并查看详情
+display_name_en: List and Inspect BCS Pods
+description: 只读。在容器服务（BCS、bcs-api-gateway）的集群命名空间里按标签或所属工作负载列出 Pod，再读取其中一个 Pod 的详细配置和状态，返回 Pod 列表和所选 Pod 的详情。用户说“看下 BCS-K8S-12345 集群 default 命名空间里 nginx 的 Pod”“这个 Pod 为什么没起来”时使用。要重启、删除或扩缩容时不要使用。
+tags:
+- 容器服务
+- bcs
+- 只读
+- Kubernetes
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 Workload_ListPo → Workload_GetPo（环境 mcp）。
+orchestration:
+  description: 两步的 `projectID`、`clusterID`、`namespace` 相同。从 list-pods 返回的 Pod 列表里选出要看的 Pod 名称传给 get-pod。
+  inputs:
+    projectID:
+      type: string
+      required: true
+      description: 32 位十六进制项目 ID
+      example: 0123456789abcdef0123456789abcdef
+    clusterID:
+      type: string
+      required: true
+      example: BCS-K8S-12345
+    namespace:
+      type: string
+      required: true
+      example: default
+    labelSelector:
+      type: string
+      required: false
+      description: 用户提到应用名时写成 app=<名称>
+      example: app=nginx
+    pod_name:
+      type: string
+      required: true
+      description: 用户指定 Pod 时用用户给的；否则在 list-pods 之后取第一个非 Running 的 Pod，都正常时取第一个
+      example: nginx-7d9f8c6b5-abcde
+  outputs:
+    pods:
+      type: object
+      description: Pod 列表
+      value: ${{ steps.list-pods.outputs.data }}
+    pod:
+      type: object
+      description: 所选 Pod 的配置和状态
+      value: ${{ steps.get-pod.outputs.data }}
+  steps:
+  - id: list-pods
+    name: 列出 Pod
+    uses: bcs-api-gateway/Workload_ListPo@mcp
+    description: 按标签过滤。列表为空时停止，告诉用户没有匹配的 Pod。
+    with:
+      projectID: ${{ inputs.projectID }}
+      clusterID: ${{ inputs.clusterID }}
+      namespace: ${{ inputs.namespace }}
+      labelSelector: ${{ inputs.labelSelector }}
+  - id: get-pod
+    name: 查看 Pod 详情
+    uses: bcs-api-gateway/Workload_GetPo@mcp
+    description: 读取所选 Pod，重点看 status.conditions 和容器状态。
+    with:
+      projectID: ${{ inputs.projectID }}
+      clusterID: ${{ inputs.clusterID }}
+      namespace: ${{ inputs.namespace }}
+      name: ${{ inputs.pod_name }}
+  guide:
+    not_for: |-
+      - 重启、删除 Pod 或扩缩容：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 回复里不要贴环境变量和 Secret 挂载内容。
+    errors: |-
+      - `code` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：看下 BCS-K8S-12345 default 下 nginx 的 Pod
+
+      1. Workload_ListPo -> 3 个 Pod，其中 nginx-...-abcde 为 CrashLoopBackOff。
+      2. Workload_GetPo -> 容器 nginx 最近退出码 1，重启 12 次。
+      3. 回复：nginx 有 3 个 Pod，nginx-...-abcde 反复崩溃（退出码 1，重启 12 次），其余正常。

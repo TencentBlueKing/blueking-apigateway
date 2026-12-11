@@ -1,0 +1,538 @@
+name: job-transfer-status-log
+display_name: 作业平台快速分发文件并查日志
+display_name_en: Transfer Files with Job and Fetch Log
+description: 写操作。在作业平台（JOB、jobv3-cloud）把源主机或第三方文件源上的文件分发到业务下一批目标主机的指定目录，轮询作业状态直到结束，再读取某台目标主机的分发日志，返回作业实例 ID、执行状态和日志。用户说“把 10.0.0.1 上的 /data/pkg.tar.gz 发到这几台机器的 /tmp”“分发配置文件看下有没有失败”时使用。执行脚本时用 job-script-status-log。
+tags:
+- 作业平台
+- jobv3
+- 写操作
+- 文件分发
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 fast_transfer_file → get_job_instance_status → get_job_instance_ip_log。三个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources（接收 job_instance_id 的参数写成 number，与网关给 execute_job_plan 定义的类型一致，其他 Skill 补写同一接口时保持一致）；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: transfer 返回的 `data.job_instance_id` 和 `data.step_instance_id` 用于后两步；三步的 `bk_scope_type`、`bk_scope_id` 相同。
+  inputs:
+    bk_scope_type:
+      type: string
+      required: true
+      description: biz（业务）或 biz_set（业务集）
+      example: biz
+    bk_scope_id:
+      type: string
+      required: true
+      example: '2'
+    file_source_list:
+      type: array<object>
+      required: true
+      description: 源文件，元素含 file_list（绝对路径数组）、account{alias}、server{host_id_list 或 ip_list}、file_type（1 服务器文件，默认）
+      example:
+      - file_list:
+        - /data/pkg.tar.gz
+        account:
+          alias: root
+        server:
+          host_id_list:
+          - 100
+    file_target_path:
+      type: string
+      required: true
+      description: 目标目录，绝对路径
+      example: /tmp/
+    account_alias:
+      type: string
+      required: true
+      description: 目标主机上的执行账号别名
+      example: root
+    target_server:
+      type: object
+      required: true
+      description: '目标主机，推荐写成 {"host_id_list": [...]}'
+      example:
+        host_id_list:
+        - 101
+        - 102
+    task_name:
+      type: string
+      required: false
+      example: dispatch-pkg
+    bk_cloud_id:
+      type: integer
+      required: true
+      description: 要看日志的目标主机的管控区域 ID；用户指定时用用户给的，否则在 get-status 之后取第一台失败（或第一台）主机的
+      example: 0
+    ip:
+      type: string
+      required: true
+      description: 要看日志的目标主机 IP；取法同 bk_cloud_id
+      example: 10.0.0.2
+  outputs:
+    job_instance_id:
+      type: integer
+      description: 作业实例 ID，可在作业平台执行历史中查看
+      value: ${{ steps.transfer.outputs.data.job_instance_id }}
+    finished:
+      type: boolean
+      description: 作业是否已结束
+      value: ${{ steps.get-status.outputs.data.finished }}
+    status:
+      type: integer
+      description: 作业状态码：2 执行中、3 成功、4 失败、9 状态异常
+      value: ${{ steps.get-status.outputs.data.job_instance.status }}
+    file_logs:
+      type: array<object>
+      description: 文件分发日志，元素含 mode（0 上传、1 下载）、src_ip、src_path、dest_ip、dest_path、status、log_content
+      value: ${{ steps.get-log.outputs.data.file_logs }}
+  steps:
+  - id: transfer
+    name: 快速分发文件
+    uses: jobv3-cloud/fast_transfer_file@prod
+    description: 写操作。执行前列出源文件、目标主机数、目标目录和账号，得到用户确认后执行一次。
+    with:
+      bk_scope_type: ${{ inputs.bk_scope_type }}
+      bk_scope_id: ${{ inputs.bk_scope_id }}
+      file_source_list: ${{ inputs.file_source_list }}
+      file_target_path: ${{ inputs.file_target_path }}
+      account_alias: ${{ inputs.account_alias }}
+      target_server: ${{ inputs.target_server }}
+      task_name: ${{ inputs.task_name }}
+  - id: get-status
+    name: 查询作业状态
+    uses: jobv3-cloud/get_job_instance_status@prod
+    description: 每 5 秒查一次，直到 `data.finished` 为 true，最多 60 次；超时后告诉用户作业实例 ID，稍后再查。
+    with:
+      bk_scope_type: ${{ inputs.bk_scope_type }}
+      bk_scope_id: ${{ inputs.bk_scope_id }}
+      job_instance_id: ${{ steps.transfer.outputs.data.job_instance_id }}
+      return_ip_result: true
+  - id: get-log
+    name: 读取主机分发日志
+    uses: jobv3-cloud/get_job_instance_ip_log@prod
+    description: 读取一台目标主机的日志；用户要看多台时对每台各调一次，最多 10 台。
+    with:
+      bk_scope_type: ${{ inputs.bk_scope_type }}
+      bk_scope_id: ${{ inputs.bk_scope_id }}
+      job_instance_id: ${{ steps.transfer.outputs.data.job_instance_id }}
+      step_instance_id: ${{ steps.transfer.outputs.data.step_instance_id }}
+      bk_cloud_id: ${{ inputs.bk_cloud_id }}
+      ip: ${{ inputs.ip }}
+  resources:
+    jobv3-cloud/fast_transfer_file@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - bk_scope_type
+              - bk_scope_id
+              - file_target_path
+              - file_source_list
+              properties:
+                bk_scope_type:
+                  type: string
+                  description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+                bk_scope_id:
+                  type: string
+                  description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+                task_name:
+                  type: string
+                  description: 自定义作业名称，长度不可超过512字符
+                account_alias:
+                  type: string
+                  description: 目标执行账号别名。与account_id必须存在一个
+                account_id:
+                  type: integer
+                  description: 目标执行账号ID。与account_alias必须存在一个，同时存在时account_id优先
+                file_target_path:
+                  type: string
+                  description: 文件传输目标路径
+                file_source_list:
+                  type: array
+                  description: 源文件对象数组
+                  items:
+                    type: object
+                    properties:
+                      file_list:
+                        type: array
+                        description: 源文件的绝对路径数组
+                        items:
+                          type: string
+                      account:
+                        type: object
+                        description: 文件源账号，服务器文件源时必填
+                        properties:
+                          id:
+                            type: integer
+                            description: 源执行账号ID
+                          alias:
+                            type: string
+                            description: 源执行账号别名
+                      server:
+                        type: object
+                        description: 目标服务器
+                        properties:
+                          host_id_list:
+                            type: array
+                            description: 主机ID列表
+                            items:
+                              type: integer
+                          ip_list:
+                            type: array
+                            description: 不推荐使用，建议使用host_id_list参数
+                            items:
+                              type: object
+                              properties:
+                                bk_cloud_id:
+                                  type: integer
+                                  description: 管控区域ID
+                                ip:
+                                  type: string
+                                  description: IP地址
+                          dynamic_group_list:
+                            type: array
+                            description: 动态分组列表
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: string
+                                  description: CMDB动态分组ID
+                          topo_node_list:
+                            type: array
+                            description: 动态 topo 节点列表
+                            items:
+                              type: object
+                              properties:
+                                id:
+                                  type: integer
+                                  description: 动态topo节点ID
+                                node_type:
+                                  type: string
+                                  description: 动态topo节点类型，如module、set
+                      file_type:
+                        type: integer
+                        description: 文件源类型，1：服务器文件，3：第三方文件源文件，不传默认为1
+                timeout:
+                  type: integer
+                  description: 任务超时时间，秒，默认值为7200。取值范围1-86400
+                transfer_mode:
+                  type: integer
+                  description: 传输模式。1-严谨模式，2-强制模式。默认使用强制模式
+                target_server:
+                  type: object
+                  description: 目标服务器
+                  properties:
+                    host_id_list:
+                      type: array
+                      description: 主机ID列表
+                      items:
+                        type: integer
+                    ip_list:
+                      type: array
+                      description: 不推荐使用，建议使用host_id_list参数
+                      items:
+                        type: object
+                        properties:
+                          bk_cloud_id:
+                            type: integer
+                            description: 管控区域ID
+                          ip:
+                            type: string
+                            description: IP地址
+                    dynamic_group_list:
+                      type: array
+                      description: 动态分组列表
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                            description: CMDB动态分组ID
+                    topo_node_list:
+                      type: array
+                      description: 动态 topo 节点列表
+                      items:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            description: 动态topo节点ID
+                          node_type:
+                            type: string
+                            description: 动态topo节点类型，如module、set
+      responses:
+        '200':
+          description: 作业实例
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: integer
+                    description: 错误编码，0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      job_instance_id:
+                        type: integer
+                        description: 作业实例ID
+                      job_instance_name:
+                        type: string
+                        description: 作业实例名称
+                      step_instance_id:
+                        type: integer
+                        description: 步骤实例ID
+    jobv3-cloud/get_job_instance_status@prod:
+      parameters:
+      - name: bk_scope_type
+        in: query
+        required: true
+        schema:
+          type: string
+        description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+      - name: bk_scope_id
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+      - name: job_instance_id
+        in: query
+        required: true
+        schema:
+          type: number
+        description: 作业实例ID
+      - name: return_ip_result
+        in: query
+        schema:
+          type: boolean
+        description: 是否返回每个ip上的任务详情，对应返回结果中的step_ip_result_list。默认值为false
+      responses:
+        '200':
+          description: 作业实例状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: integer
+                    description: 错误编码，0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      finished:
+                        type: boolean
+                        description: 作业是否结束
+                      job_instance:
+                        type: object
+                        description: 作业实例基本信息
+                        properties:
+                          job_instance_id:
+                            type: integer
+                            description: 作业实例ID
+                          name:
+                            type: string
+                            description: 作业实例名称
+                          status:
+                            type: integer
+                            description: '作业状态码: 1.未执行; 2.正在执行; 3.执行成功; 4.执行失败; 5.跳过; 6.忽略错误; 7.等待用户; 8.手动结束; 9.状态异常; 10.步骤强制终止中; 11.步骤强制终止成功'
+                          create_time:
+                            type: integer
+                            description: 作业创建时间，Unix时间戳，单位毫秒
+                          start_time:
+                            type: integer
+                            description: 开始执行时间，Unix时间戳，单位毫秒
+                          end_time:
+                            type: integer
+                            description: 执行结束时间，Unix时间戳，单位毫秒
+                          total_time:
+                            type: integer
+                            description: 总耗时，单位毫秒
+                      step_instance_list:
+                        type: array
+                        description: 作业步骤列表
+                        items:
+                          type: object
+                          properties:
+                            step_instance_id:
+                              type: integer
+                              description: 作业步骤实例ID
+                            type:
+                              type: integer
+                              description: 步骤类型：1.脚本步骤; 2.文件步骤; 4.SQL步骤
+                            name:
+                              type: string
+                              description: 步骤名称
+                            status:
+                              type: integer
+                              description: 作业步骤状态码，取值同作业状态码
+                            total_time:
+                              type: integer
+                              description: 总耗时，单位毫秒
+                            execute_count:
+                              type: integer
+                              description: 步骤重试次数
+                            step_ip_result_list:
+                              type: array
+                              description: 每个主机的任务执行结果
+                              items:
+                                type: object
+                                properties:
+                                  bk_host_id:
+                                    type: integer
+                                    description: 主机ID
+                                  ip:
+                                    type: string
+                                    description: IP
+                                  bk_cloud_id:
+                                    type: integer
+                                    description: 管控区域ID
+                                  status:
+                                    type: integer
+                                    description: 作业执行状态:1.Agent异常; 5.等待执行; 7.正在执行; 9.执行成功; 11.执行失败; 12.任务下发失败
+                                  exit_code:
+                                    type: integer
+                                    description: 脚本任务exit code
+                                  error_code:
+                                    type: integer
+                                    description: 主机任务状态码
+                                  tag:
+                                    type: string
+                                    description: 用户通过job_success/job_fail函数模板自定义输出的结果
+    jobv3-cloud/get_job_instance_ip_log@prod:
+      parameters:
+      - name: bk_scope_type
+        in: query
+        required: true
+        schema:
+          type: string
+        description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+      - name: bk_scope_id
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+      - name: job_instance_id
+        in: query
+        required: true
+        schema:
+          type: number
+        description: 作业实例ID
+      - name: step_instance_id
+        in: query
+        required: true
+        schema:
+          type: integer
+        description: 步骤实例ID
+      - name: bk_cloud_id
+        in: query
+        required: true
+        schema:
+          type: integer
+        description: 目标服务器管控区域ID
+      - name: ip
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 目标服务器IP
+      responses:
+        '200':
+          description: 主机日志
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: integer
+                    description: 错误编码，0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      bk_host_id:
+                        type: integer
+                        description: 主机ID
+                      bk_cloud_id:
+                        type: integer
+                        description: 目标服务器管控区域ID
+                      ip:
+                        type: string
+                        description: 目标服务器IP地址
+                      log_type:
+                        type: integer
+                        description: 日志类型。1-脚本执行任务日志;2-文件分发任务日志
+                      log_content:
+                        type: string
+                        description: 作业脚本输出的日志内容
+                      file_logs:
+                        type: array
+                        description: 文件分发任务日志
+                        items:
+                          type: object
+                          properties:
+                            mode:
+                              type: integer
+                              description: 分发模式，0:上传;1:下载
+                            src_ip:
+                              type: object
+                              description: 文件源主机IP
+                            src_path:
+                              type: string
+                              description: 源文件路径
+                            dest_ip:
+                              type: object
+                              description: 分发目标主机IP，mode=1时有值
+                            dest_path:
+                              type: string
+                              description: 目标路径，mode=1时有值
+                            status:
+                              type: integer
+                              description: 任务状态。1-等待开始;2-上传中;3-下载中;4-成功;5-失败
+                            log_content:
+                              type: string
+                              description: 文件分发日志内容
+  guide:
+    not_for: |-
+      - 执行脚本：用 job-script-status-log。
+    constraints: |-
+      - transfer 是写操作，会覆盖目标目录下的同名文件；必须得到用户确认，失败后不要自动重试。
+      - 目标路径是系统目录（/、/etc、/usr 等）时，确认时单独提醒。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 返回 `permission` 字段：用户缺少作业平台权限，把申请链接告诉用户。
+    example: |-
+      用户：把主机 100 上的 /data/pkg.tar.gz 发到 101、102 的 /tmp
+
+      1. 确认后 fast_transfer_file -> job_instance_id 2002。
+      2. get_job_instance_status 轮询 -> finished，状态 4（失败）。
+      3. get_job_instance_ip_log（102 的 IP）-> “目标目录无写权限”。
+      4. 回复：101 分发成功；102 失败，原因是 /tmp 无写权限，请检查账号。

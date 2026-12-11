@@ -1,0 +1,117 @@
+name: bkdata-dataquery-sync
+display_name: 数据平台查询与同步查询
+display_name_en: BKData Query and Sync Query
+description: 只读。在蓝鲸数据平台（BKData、bk-data）用 SQL 查询结果表数据，再用查询引擎的同步查询接口按指定存储（如 es、tspider）执行同一条 SQL，返回两次查询的结果，便于核对或在默认引擎查不到时换存储查询。用户说“查一下 477_ja_set_login 今天的登录数”“用 es 再查一遍这个 SQL”时使用。不能用于写入或删除数据。
+tags:
+- 数据平台
+- bk-data
+- 只读
+- SQL 查询
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v3_dataquery_query_post → v3_queryengine_query_sync。v3_dataquery_query_post 没有 OpenAPI schema，含声明补充：请求体和响应按资源文档补写在 orchestration.resources；文档中的 bk_app_secret、bkdata_data_token 是凭据，由调用方注入，不写进声明。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步执行同一条 `sql`。dataquery 用默认引擎；query-sync 用 `prefer_storage` 指定的存储。
+  inputs:
+    sql:
+      type: string
+      required: true
+      description: 只写 SELECT 语句，带上时间范围和 LIMIT（默认 LIMIT 100）；用户没给时间范围时问一次
+      example: select thedate, count(*) as cnt from 477_ja_set_login where thedate=20261208 group by thedate limit 100
+    prefer_storage:
+      type: string
+      required: true
+      description: 存储类型，如 es、tspider、hdfs；用户没指定时传空字符串，由平台自选
+      example: es
+  outputs:
+    result:
+      type: object
+      description: 默认引擎的查询结果
+      value: ${{ steps.dataquery.outputs.data }}
+    sync_result:
+      type: object
+      description: 指定存储的查询结果
+      value: ${{ steps.query-sync.outputs.data }}
+  steps:
+  - id: dataquery
+    name: SQL 查询
+    uses: bk-data/v3_dataquery_query_post@prod
+    description: 用默认引擎查询一次。
+    with:
+      sql: ${{ inputs.sql }}
+  - id: query-sync
+    name: 指定存储同步查询
+    uses: bk-data/v3_queryengine_query_sync@prod
+    description: dataquery 失败或结果为空、或用户要求核对时执行；dataquery 已有结果且用户没要求核对时可以跳过。
+    with:
+      sql: ${{ inputs.sql }}
+      prefer_storage: ${{ inputs.prefer_storage }}
+  resources:
+    bk-data/v3_dataquery_query_post@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sql:
+                  type: string
+                  description: 查询SQL
+                prefer_storage:
+                  type: string
+                  description: 可选查询引擎，如es
+      responses:
+        '200':
+          description: 查询结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 返回成功与否
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 返回结果
+                    properties:
+                      totalRecords:
+                        type: integer
+                        description: 记录总数
+                      select_fields_order:
+                        type: array
+                        description: 字段顺序
+                        items:
+                          type: string
+                      list:
+                        type: array
+                        description: 数据行
+                        items:
+                          type: object
+                      timetaken:
+                        type: number
+                        description: 耗时（秒）
+  guide:
+    not_for: |-
+      - 写入、更新、删除数据：只能执行查询。
+    constraints: |-
+      - 只执行 SELECT；SQL 里出现 insert、update、delete、drop 时拒绝执行。
+      - 两步的 sql 必须一致。结果超过 50 行时只汇总，不逐行贴出。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要改 SQL 自行重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示无结果表权限：让用户到数据平台申请该结果表的查询权限。
+    example: |-
+      用户：查一下 477_ja_set_login 今天的登录数，用 es 也查一下
+
+      1. v3_dataquery_query_post -> `data.list` 1 行，cnt 12034。
+      2. v3_queryengine_query_sync（es）-> cnt 12034。
+      3. 回复：今天登录数 12034，默认引擎和 es 结果一致。

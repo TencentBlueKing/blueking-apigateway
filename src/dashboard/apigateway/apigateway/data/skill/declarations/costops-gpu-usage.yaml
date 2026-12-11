@@ -1,0 +1,78 @@
+name: costops-gpu-usage
+display_name: 业务 GPU 使用分布
+display_name_en: Business GPU Usage Distribution
+description: 只读。查询成本运营（CostOps、bk-costops）里某个业务在指定日期按模块的 GPU 负载分布，再按指定维度查看算力使用与额度分布，返回模块利用率、低负载卡数和使用中卡数。用户说“业务 100 昨天 GPU 利用率怎么样”“哪些模块 GPU 低负载”时使用。查成本账单或费用时不要使用。
+tags:
+- 成本运营
+- bk-costops
+- 只读
+- GPU
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_biz_gpu_sm_module_usage_distribution → get_biz_gpu_lm_usage_distribution。
+orchestration:
+  description: 两步的 `biz_id` 和 `date` 必须相同；第一步按模块看负载，第二步按 `dimension` 看使用与额度。
+  inputs:
+    biz_id:
+      type: number
+      required: true
+      example: 100
+    date:
+      type: string
+      required: true
+      description: YYYY-MM-DD；用户说“昨天”时换算成具体日期
+      example: '2026-12-07'
+    dimension:
+      type: string
+      required: true
+      description: 汇聚维度，按用户关心的口径选模块、卡型或应用组；不确定时用 module
+      example: module
+  outputs:
+    module_usage:
+      type: array<object>
+      description: 各模块的日均、周均利用率和低负载卡数
+      value: ${{ steps.module-usage.outputs.data.items }}
+    usage_distribution:
+      type: array<object>
+      description: 按维度的使用中卡数、额度卡数和占比
+      value: ${{ steps.lm-usage.outputs.data.items }}
+  steps:
+  - id: module-usage
+    name: 模块负载分布
+    uses: bk-costops/get_biz_gpu_sm_module_usage_distribution@prod
+    description: 取前 50 个模块。
+    with:
+      biz_id: ${{ inputs.biz_id }}
+      date: ${{ inputs.date }}
+      page:
+        count: true
+        start: 0
+        limit: 50
+  - id: lm-usage
+    name: 使用与额度分布
+    uses: bk-costops/get_biz_gpu_lm_usage_distribution@prod
+    description: 取前 50 条。
+    with:
+      biz_id: ${{ inputs.biz_id }}
+      date: ${{ inputs.date }}
+      dimension: ${{ inputs.dimension }}
+      page:
+        count: true
+        start: 0
+        limit: 50
+  guide:
+    not_for: |-
+      - 成本账单、费用分摊：本 Skill 只看利用率和卡数。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 利用率为 null 表示无数据，回复里写“无数据”，不要当成 0。
+    errors: |-
+      - `code` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：业务 100 昨天 GPU 用得怎么样？
+
+      1. get_biz_gpu_sm_module_usage_distribution -> 8 个模块，训练模块日均 72%，推理模块日均 18%、低负载 12 卡。
+      2. get_biz_gpu_lm_usage_distribution -> 使用中 96 卡，额度 120 卡。
+      3. 回复：昨天使用 96/120 卡；推理模块日均仅 18%，有 12 张低负载卡可回收。

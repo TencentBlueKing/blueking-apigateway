@@ -1,0 +1,81 @@
+name: sops-node-job-log
+display_name: 查看标准运维节点的作业执行日志
+display_name_en: SOPS Node JOB Log
+description: 只读。查询标准运维（SOPS、bk-sops）任务状态，找到失败或指定的节点后，读取该节点在作业平台（JOB）上的执行日志，可按目标 IP 过滤，返回任务状态和节点日志。用户说“看下 9527 失败节点的 JOB 日志”“这个标准运维节点在 10.0.0.1 上输出了什么”时使用。节点不是 JOB 类插件时没有日志，不要使用。
+tags:
+- 标准运维
+- bk-sops
+- 只读
+- 执行日志
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_task_status → get_node_job_executed_log。
+orchestration:
+  description: 两步的 `task_id` 相同；get-status 返回的 `data.ex_data` 的键是失败节点 ID，作为 node-log 的 `node_id`。node-log 的路径参数是项目 ID，不是业务 ID。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      example: '2'
+    project_id:
+      type: string
+      required: true
+      description: 标准运维项目 ID，可在任务链接 /taskflow/execute/<project_id>/ 中看到
+      example: '15'
+    task_id:
+      type: string
+      required: true
+      example: '9527'
+    node_id:
+      type: string
+      required: true
+      description: 用户指定节点时用用户给的；否则在 get-status 之后取 `data.ex_data` 的第一个键
+      example: n1a2b3c4d5e6f7
+    target_ip:
+      type: string
+      required: false
+      description: 用户只关心某台机器时才传
+      example: 10.0.0.1
+  outputs:
+    state:
+      type: string
+      description: 任务状态
+      value: ${{ steps.get-status.outputs.data.state }}
+    logs:
+      type: string
+      description: 节点在 JOB 上的执行日志
+      value: ${{ steps.node-log.outputs.logs }}
+  steps:
+  - id: get-status
+    name: 查询任务状态
+    uses: bk-sops/get_task_status@prod
+    description: 带上异常数据查询一次，用于确定失败节点。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+      with_ex_data: true
+  - id: node-log
+    name: 读取节点作业日志
+    uses: bk-sops/get_node_job_executed_log@prod
+    description: 读取 node_id 对应节点的 JOB 日志；没有失败节点且用户没指定节点时跳过。
+    with:
+      project_id: ${{ inputs.project_id }}
+      task_id: ${{ inputs.task_id }}
+      node_id: ${{ inputs.node_id }}
+      target_ip: ${{ inputs.target_ip }}
+  guide:
+    not_for: |-
+      - 节点不是作业平台类插件：没有 JOB 日志，用 sops-task-diagnose 看节点失败详情。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 日志很长时只摘录报错附近的 30 行。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：看下任务 9527 失败节点在 10.0.0.1 上的日志
+
+      1. get_task_status -> `data.state = FAILED`，失败节点 n1a2b3。
+      2. get_node_job_executed_log -> `logs` 末尾为 `nginx: [emerg] bind() failed`。
+      3. 回复：失败节点在 10.0.0.1 上报 `nginx: [emerg] bind() failed`，端口可能被占用。

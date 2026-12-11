@@ -1,0 +1,76 @@
+name: bkflow-operate-track
+display_name: BKFlow 操作任务并查询状态
+display_name_en: Operate BKFlow Task and Track State
+description: 写操作。对流程引擎服务（BKFlow、bkflow-eng-svc）中的已有任务执行启动、暂停、继续或终止，再轮询任务状态，返回操作后的状态和耗时。用户说“启动 BKFlow 任务 801”“把空间 3 的任务 801 终止掉”时使用。要新建任务时用 bkflow-create-track。
+tags:
+- 流程引擎
+- bkflow
+- 写操作
+- 任务控制
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 operate_task → get_task_states。
+orchestration:
+  description: 两步的 `space_id`、`task_id` 相同。operate 执行操作后，get-states 轮询确认状态。
+  inputs:
+    space_id:
+      type: string
+      required: true
+      example: '3'
+    task_id:
+      type: string
+      required: true
+      example: '801'
+    operation:
+      type: string
+      required: true
+      description: 按用户说法换算：启动为 start，暂停为 pause，继续为 resume，终止为 revoke
+      example: start
+    operator:
+      type: string
+      required: true
+      description: 当前用户的用户名
+      example: admin
+  outputs:
+    state:
+      type: string
+      description: 操作后的任务状态
+      value: ${{ steps.get-states.outputs.data.state }}
+    elapsed_time:
+      type: integer
+      description: 任务耗时，单位秒
+      value: ${{ steps.get-states.outputs.data.elapsed_time }}
+  steps:
+  - id: operate
+    name: 执行操作
+    uses: bkflow-eng-svc/operate_task@prod
+    description: 按 operation 操作任务。
+    with:
+      space_id: ${{ inputs.space_id }}
+      task_id: ${{ inputs.task_id }}
+      operation: ${{ inputs.operation }}
+      operator: ${{ inputs.operator }}
+  - id: get-states
+    name: 轮询状态
+    uses: bkflow-eng-svc/get_task_states@prod
+    description: operation 为 start 或 resume 时每 10 秒查询一次，最多 60 次，状态为 FINISHED、FAILED、SUSPENDED、REVOKED 时停止；其他操作查询一次即可。
+    with:
+      space_id: ${{ inputs.space_id }}
+      task_id: ${{ inputs.task_id }}
+  guide:
+    not_for: |-
+      - 新建任务：用 bkflow-create-track。
+    constraints: |-
+      - revoke 不可恢复，失败后不要自动重试。
+      - 两步的 space_id、task_id 必须与输入一致。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 状态为 FAILED：从 `data.children` 中找出 FAILED 的节点告诉用户。
+    example: |-
+      用户：启动空间 3 的任务 801
+
+      1. operate_task（start）-> `result = true`。
+      2. get_task_states（轮询 4 次）-> `data.state = FINISHED`，耗时 35 秒。
+      3. 回复：任务 801 已执行完成，耗时 35 秒。

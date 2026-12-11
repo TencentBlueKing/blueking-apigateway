@@ -1,0 +1,93 @@
+name: job-v4-status-object-log
+display_name: 查询作业状态与执行对象日志（v4）
+display_name_en: JOB Instance Status and Execute Object Logs (v4)
+description: 只读。查询作业平台（JOB、jobv3）作业实例的执行状态和各步骤结果，再批量读取某个步骤在指定主机或容器上的执行日志，返回作业是否结束、状态码和日志。用户说“作业 1001 跑完了吗，看下 10.0.0.1 上的输出”“看下这个 JOB 实例的执行日志”时使用。要执行新脚本或分发文件时不要使用。
+tags:
+- 作业平台
+- jobv3
+- 只读
+- 执行日志
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 v4_get_job_instance_status → v4_batch_get_job_instance_execute_object_log。
+orchestration:
+  description: 两步的 `bk_scope_type`、`bk_scope_id`、`job_instance_id` 必须相同。get-status 返回的 `data.step_instance_list` 里取要看的步骤的 `step_instance_id` 传给 object-log。
+  inputs:
+    bk_scope_type:
+      type: string
+      required: false
+      description: 业务为 biz，业务集为 biz_set
+      example: biz
+      default: biz
+    bk_scope_id:
+      type: string
+      required: true
+      description: 业务 ID 或业务集 ID
+      example: '2'
+    job_instance_id:
+      type: string
+      required: true
+      description: 原样传数字字符串，不要用科学计数法
+      example: '20001234567'
+    step_instance_id:
+      type: string
+      required: true
+      description: 用户指定步骤时用用户给的；否则在 get-status 之后取 `data.step_instance_list` 中第一个失败的步骤，没有失败时取最后一个步骤
+      example: '20004567890'
+    host_id_list:
+      type: array<number>
+      required: false
+      description: 只看部分主机时传，最多 50 个；不传时返回该步骤全部执行对象的日志
+      example:
+      - 101
+      - 102
+  outputs:
+    finished:
+      type: boolean
+      description: 作业是否结束
+      value: ${{ steps.get-status.outputs.data.finished }}
+    job_status:
+      type: number
+      description: 作业状态码：1 等待、2 执行中、3 成功、4 失败、5 跳过、6 忽略错误、7 等待用户、8 手动结束、9 状态异常
+      value: ${{ steps.get-status.outputs.data.job_instance.status }}
+    logs:
+      type: object
+      description: 所选步骤在各执行对象上的日志
+      value: ${{ steps.object-log.outputs.data }}
+  steps:
+  - id: get-status
+    name: 查询作业状态
+    uses: jobv3-cloud/v4_get_job_instance_status@prod
+    description: 返回每个执行对象的结果，用于确定失败步骤和失败主机。
+    with:
+      bk_scope_type: ${{ inputs.bk_scope_type }}
+      bk_scope_id: ${{ inputs.bk_scope_id }}
+      job_instance_id: ${{ inputs.job_instance_id }}
+      return_execute_object_result: true
+  - id: object-log
+    name: 读取执行对象日志
+    uses: jobv3-cloud/v4_batch_get_job_instance_execute_object_log@prod
+    description: 读取所选步骤的日志。作业还没结束时也可读取已产生的日志，回复里说明尚未结束。
+    with:
+      bk_scope_type: ${{ inputs.bk_scope_type }}
+      bk_scope_id: ${{ inputs.bk_scope_id }}
+      job_instance_id: ${{ inputs.job_instance_id }}
+      step_instance_id: ${{ inputs.step_instance_id }}
+      host_id_list: ${{ inputs.host_id_list }}
+  guide:
+    not_for: |-
+      - 执行脚本或分发文件：用 job-script-status-log、job-transfer-status-log。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 日志很长时每台主机只摘录末尾 30 行。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示无业务权限：让用户到作业平台申请对应业务的权限。
+    example: |-
+      用户：业务 2 的作业 20001234567 跑完了吗？看下失败主机的输出
+
+      1. v4_get_job_instance_status -> `data.finished = true`，`job_instance.status = 4`，第 1 步失败。
+      2. v4_batch_get_job_instance_execute_object_log -> 10.0.0.1 日志末尾 `permission denied`。
+      3. 回复：作业已结束但失败，第 1 步在 10.0.0.1 上报 `permission denied`。

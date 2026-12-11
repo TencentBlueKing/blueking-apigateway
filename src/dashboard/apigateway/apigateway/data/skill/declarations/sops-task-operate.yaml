@@ -1,0 +1,78 @@
+name: sops-task-operate
+display_name: 操作标准运维任务并确认状态
+display_name_en: Operate SOPS Task
+description: 写操作。先读取标准运维（SOPS、bk-sops）任务详情确认是哪个任务，再执行开始、暂停、继续或终止操作，最后查询状态确认生效，返回任务名称和操作后的状态。用户说“把任务 9527 停掉”“暂停这个标准运维任务”“继续执行 9527”时使用。只想看任务状态时不要使用。
+tags:
+- 标准运维
+- bk-sops
+- 写操作
+- 任务控制
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_task_detail → operate_task → get_task_status。
+orchestration:
+  description: 三步共用同一组 `task_id` 和 `bk_biz_id`。get-detail 用于确认任务名称，operate 执行操作，confirm-status 确认结果。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      example: '2'
+    task_id:
+      type: string
+      required: true
+      example: '9527'
+    action:
+      type: string
+      required: true
+      description: 按用户说法换算：开始/执行为 start，暂停为 pause，继续为 resume，终止/停掉/撤销为 revoke
+      example: revoke
+  outputs:
+    task_name:
+      type: string
+      description: 被操作的任务名称
+      value: ${{ steps.get-detail.outputs.data.name }}
+    state:
+      type: string
+      description: 操作后的任务状态
+      value: ${{ steps.confirm-status.outputs.data.state }}
+  steps:
+  - id: get-detail
+    name: 确认任务
+    uses: bk-sops/get_task_detail@prod
+    description: 读取任务名称和执行人，回复时带上，避免操作错任务。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+  - id: operate
+    name: 执行操作
+    uses: bk-sops/operate_task@prod
+    description: 按 action 操作任务。revoke 不可恢复。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+      action: ${{ inputs.action }}
+  - id: confirm-status
+    name: 确认状态
+    uses: bk-sops/get_task_status@prod
+    description: 操作后等 3 秒查询一次；状态还没变化时每 3 秒再查，最多 5 次。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ inputs.task_id }}
+  guide:
+    not_for: |-
+      - 新建任务：用 sops-create-start-track。
+      - 只看状态或失败原因：用 sops-task-diagnose。
+    constraints: |-
+      - revoke（终止）不可恢复，失败后不要自动重试。
+      - 三步的 task_id、bk_biz_id 必须与输入一致。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：把业务 2 的任务 9527 停掉
+
+      1. get_task_detail -> `data.name = db-backup`，执行人 admin。
+      2. operate_task（action revoke）-> `result = true`。
+      3. get_task_status -> `data.state = REVOKED`。
+      4. 回复：任务 db-backup（9527）已终止。

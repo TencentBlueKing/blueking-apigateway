@@ -1,0 +1,70 @@
+name: bkflow-batch-states-detail
+display_name: BKFlow 批量状态与任务详情
+display_name_en: BKFlow Batch States and Task Detail
+description: 只读。批量查询流程引擎服务（BKFlow、bkflow-eng-svc）中多个任务的状态，再读取其中一个任务（通常是失败的）的详情，返回各任务状态和所选任务的创建人、模板、时间等。用户说“看下这几个 BKFlow 任务的状态”“801、802 哪个失败了”时使用。要操作任务时不要使用。
+tags:
+- 流程引擎
+- bkflow
+- 只读
+- 批量查询
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_tasks_states → get_task_detail。
+orchestration:
+  description: 两步的 `space_id` 相同。batch-states 返回的 `data` 以任务 ID 为键，从中选出要看详情的任务 ID 传给 detail。
+  inputs:
+    space_id:
+      type: string
+      required: true
+      example: '3'
+    task_ids:
+      type: array<integer>
+      required: true
+      example:
+      - 801
+      - 802
+    detail_task_id:
+      type: string
+      required: true
+      description: 用户指定任务时用用户给的；否则在 batch-states 之后取第一个状态为 FAILED 的任务 ID，都没失败时取 task_ids 的第一个
+      example: '802'
+  outputs:
+    states:
+      type: object
+      description: 任务 ID 到状态信息的映射
+      value: ${{ steps.batch-states.outputs.data }}
+    detail:
+      type: object
+      description: 所选任务的详情
+      value: ${{ steps.detail.outputs.data }}
+  steps:
+  - id: batch-states
+    name: 批量查询状态
+    uses: bkflow-eng-svc/get_tasks_states@prod
+    description: 一次查询全部任务。
+    with:
+      space_id: ${{ inputs.space_id }}
+      task_ids: ${{ inputs.task_ids }}
+  - id: detail
+    name: 查看任务详情
+    uses: bkflow-eng-svc/get_task_detail@prod
+    description: 查询一次所选任务，不要求返回 pipeline_tree 的内容。
+    with:
+      space_id: ${{ inputs.space_id }}
+      task_id: ${{ inputs.detail_task_id }}
+  guide:
+    not_for: |-
+      - 启动、暂停、终止任务：用 bkflow-operate-track。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 回复里不要贴 pipeline_tree。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：空间 3 的任务 801、802 哪个失败了？
+
+      1. get_tasks_states -> 801 FINISHED，802 FAILED。
+      2. get_task_detail（802）-> 创建人 bob，模板 12，开始于 10:02。
+      3. 回复：802 失败（bob 创建，模板 12），801 已完成。

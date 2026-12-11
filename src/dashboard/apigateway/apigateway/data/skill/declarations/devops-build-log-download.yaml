@@ -1,0 +1,197 @@
+name: devops-build-log-download
+display_name: 构建结束后下载完整日志
+display_name_en: Download Full Build Logs
+description: 只读。确认蓝盾（DevOps、BK-CI）流水线某次构建已经结束，读取构建详情，再把这次构建的完整日志下载成本地文件，返回构建状态、失败信息和日志文件。用户说“把 b-xxx 这次构建的完整日志下载下来”“导出构建日志”时使用。只想看最近几段日志时用 devops-build-list-detail-log；下载产物时用 devops-build-artifact-download。
+tags:
+- 蓝盾
+- devops
+- 只读
+- 构建日志
+version: 1.0.0
+changelog:
+  date: 2026-12-09
+  content: 首个版本（草稿），来自线上调用链 v4_user_build_status → v4_user_build_detail → v4_user_log_download。含声明补充：v4_user_build_detail 缺查询参数和响应定义，按资源文档补写；v4_user_log_download 返回 application/octet-stream 日志文件，按文档补写查询参数和文件响应。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 三步的 `projectId`、`buildId` 相同，build-detail 与 download 的 `pipelineId` 相同。build-status 确认构建已结束后再下载；download 返回文件，按 references/how-to-call-apis.md 的「文件响应」保存。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      description: 蓝盾项目英文名，可在流水线链接 /console/pipeline/<projectId>/ 中看到
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      description: p- 开头
+      example: p-0123456789abcdef
+    buildId:
+      type: string
+      required: true
+      description: b- 开头
+      example: b-0123456789abcdef
+  outputs:
+    status:
+      type: string
+      description: 构建状态，如 SUCCEED、FAILED、RUNNING
+      value: ${{ steps.build-status.outputs.data.status }}
+    error_info:
+      type: array<object>
+      description: 构建的任务错误信息
+      value: ${{ steps.build-detail.outputs.data.errorInfoList }}
+  steps:
+  - id: build-status
+    name: 确认构建状态
+    uses: devops/v4_user_build_status@prod
+    description: 查询一次。`data.status` 为 RUNNING、QUEUE 等未结束状态时告诉用户构建还在运行，停止，不下载。
+    with:
+      projectId: ${{ inputs.projectId }}
+      buildId: ${{ inputs.buildId }}
+  - id: build-detail
+    name: 读取构建详情
+    uses: devops/v4_user_build_detail@prod
+    description: 读取一次，取 errorInfoList 告诉用户失败步骤。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ inputs.buildId }}
+  - id: download
+    name: 下载完整日志
+    uses: devops/v4_user_log_download@prod
+    description: 返回日志文件，保存为 `<buildId>.log`，告诉用户文件路径和大小。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ inputs.buildId }}
+  resources:
+    devops/v4_user_build_detail@prod:
+      parameters:
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID
+      - name: pipelineId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 流水线ID
+      - name: executeCount
+        in: query
+        schema:
+          type: integer
+        description: 执行次数
+      responses:
+        '200':
+          description: 构建详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建详情-构建信息
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      pipelineName:
+                        type: string
+                        description: 流水线名称
+                      status:
+                        type: string
+                        description: Build status
+                      triggerUser:
+                        type: string
+                        description: 触发用户
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 执行开始时间
+                      endTime:
+                        type: integer
+                        description: 执行结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                      model:
+                        type: object
+                        description: 流水线编排
+    devops/v4_user_log_download@prod:
+      parameters:
+      - name: buildId
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 构建ID (b-开头)
+      - name: pipelineId
+        in: query
+        schema:
+          type: string
+        description: 流水线ID (p-开头)
+      - name: executeCount
+        in: query
+        schema:
+          type: integer
+        description: 执行次数
+      - name: tag
+        in: query
+        schema:
+          type: string
+        description: 对应element ID (e-开头)，只下载该插件的日志
+      - name: jobId
+        in: query
+        schema:
+          type: string
+        description: 对应jobId，只下载该 Job 的日志
+      responses:
+        '200':
+          description: 日志文件
+          content:
+            application/octet-stream: {}
+  guide:
+    not_for: |-
+      - 只看最近的日志片段：用 devops-build-list-detail-log。
+      - 下载构建产物：用 devops-build-artifact-download。
+      - 触发、重试、取消构建：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 构建没结束时不下载。日志文件可能很大，只告诉用户保存位置，摘录报错附近的 50 行，不要整段贴出。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 下载返回 JSON 而不是文件：多半是参数或权限错误，把 `message` 原样告诉用户。
+    example: |-
+      用户：把 demo-project 流水线 p-0123 的构建 b-0456 的完整日志下载下来
+
+      1. v4_user_build_status -> `data.status = FAILED`。
+      2. v4_user_build_detail -> `errorInfoList` 显示「编译」步骤退出码 2。
+      3. v4_user_log_download -> 保存为 b-0456.log（2.3 MB）。
+      4. 回复：构建已失败，失败在「编译」步骤；完整日志已保存到 b-0456.log。

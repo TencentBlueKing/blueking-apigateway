@@ -1,0 +1,263 @@
+name: iam-policy-query-by-actions
+display_name: 查询权限策略（按操作批量）
+display_name_en: Query IAM Policies by Actions
+description: 只读。在权限中心（IAM、bk-iam）先拉取用户对某个操作的权限策略表达式，再批量拉取同一批资源上多个操作的策略，返回各操作的条件表达式，用于判断用户能对哪些资源做哪些操作。用户说“alice 在作业平台能不能编辑这个作业”“查一下 bob 对这些主机的 view、edit 权限策略”时使用。只要一个是否有权限的结论时用 iam-group-belong-auth 或 bkiam-direct-auth。
+tags:
+- 权限中心
+- bk-iam
+- 只读
+- 鉴权
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 v2_policy_query → v2_policy_query_by_actions。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步的 `system_id`、`subject`、`resources` 相同；第一步查主操作 `action`，第二步把主操作和其他关心的操作一起放进 `actions` 批量查询。
+  inputs:
+    system_id:
+      type: string
+      required: true
+      description: 接入系统 ID，如 bk_job、bk_cmdb
+      example: bk_job
+    subject:
+      type: object
+      required: true
+      description: '写成 {"type": "user", "id": "<用户名>"}'
+      example:
+        type: user
+        id: alice
+    action:
+      type: object
+      required: true
+      description: '主操作，写成 {"id": "<操作 ID>"}'
+      example:
+        id: edit
+    actions:
+      type: array<object>
+      required: true
+      description: '要一起查的操作列表，元素写成 {"id": "<操作 ID>"}，包含主操作'
+      example:
+      - id: edit
+      - id: view
+    resources:
+      type: array<object>
+      required: true
+      description: 资源实例，元素含 system、type、id、attribute；顺序必须与操作注册时的资源类型顺序一致；无关资源的操作传空列表
+      example:
+      - system: bk_job
+        type: job
+        id: ping
+        attribute: {}
+  outputs:
+    condition:
+      type: object
+      description: 主操作的策略条件表达式
+      value: ${{ steps.policy-query.outputs.data }}
+    conditions:
+      type: array<object>
+      description: 各操作的策略，元素含 action.id 和 condition，顺序与 actions 一致
+      value: ${{ steps.query-by-actions.outputs.data }}
+  steps:
+  - id: policy-query
+    name: 拉取主操作策略
+    uses: bk-iam/v2_policy_query@prod
+    description: 查询一次。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      action: ${{ inputs.action }}
+      resources: ${{ inputs.resources }}
+  - id: query-by-actions
+    name: 批量拉取多个操作的策略
+    uses: bk-iam/v2_policy_query_by_actions@prod
+    description: 同一批资源的资源类型必须一致。
+    with:
+      system_id: ${{ inputs.system_id }}
+      subject: ${{ inputs.subject }}
+      actions: ${{ inputs.actions }}
+      resources: ${{ inputs.resources }}
+  resources:
+    bk-iam/v2_policy_query@prod:
+      parameters:
+      - name: system_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 接入系统唯一标识
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - action
+              - resources
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权实体
+                  required:
+                  - type
+                  - id
+                  properties:
+                    type:
+                      type: string
+                      description: 授权对象类型，当前只支持 user
+                    id:
+                      type: string
+                      description: 授权对象 ID
+                action:
+                  type: object
+                  description: 操作
+                  required:
+                  - id
+                  properties:
+                    id:
+                      type: string
+                      description: 操作 ID
+                resources:
+                  type: array
+                  description: 资源实例，资源类型的顺序必须与操作注册时的顺序一致；可以为空列表
+                  items:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                        description: 资源系统 ID
+                      type:
+                        type: string
+                        description: 资源类型 ID
+                      id:
+                        type: string
+                        description: 资源实例 ID
+                      attribute:
+                        type: object
+                        description: 资源属性
+      responses:
+        '200':
+          description: 策略条件表达式
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 条件表达式，含 field、op、value，组合条件时含 content
+    bk-iam/v2_policy_query_by_actions@prod:
+      parameters:
+      - name: system_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: 接入系统唯一标识
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject
+              - actions
+              - resources
+              properties:
+                subject:
+                  type: object
+                  description: 鉴权实体
+                  required:
+                  - type
+                  - id
+                  properties:
+                    type:
+                      type: string
+                      description: 授权对象类型，当前只支持 user
+                    id:
+                      type: string
+                      description: 授权对象 ID
+                actions:
+                  type: array
+                  description: 操作列表
+                  items:
+                    type: object
+                    description: 操作
+                    required:
+                    - id
+                    properties:
+                      id:
+                        type: string
+                        description: 操作 ID
+                resources:
+                  type: array
+                  description: 资源实例，资源类型的顺序必须与操作注册时的顺序一致；可以为空列表
+                  items:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                        description: 资源系统 ID
+                      type:
+                        type: string
+                        description: 资源类型 ID
+                      id:
+                        type: string
+                        description: 资源实例 ID
+                      attribute:
+                        type: object
+                        description: 资源属性
+      responses:
+        '200':
+          description: 各操作的策略条件表达式
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: array
+                    description: 顺序与请求中的 actions 一致
+                    items:
+                      type: object
+                      properties:
+                        action:
+                          type: object
+                          description: 操作，只有 id
+                          properties:
+                            id:
+                              type: string
+                              description: 操作 ID
+                        condition:
+                          type: object
+                          description: 条件表达式
+  guide:
+    not_for: |-
+      - 申请权限：本 Skill 只查询策略。
+      - 只需要一个是否有权限的结论：用 bkiam-direct-auth。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 条件表达式为 `op: any` 表示对该类资源全部有权限；空结果表示无权限。回复时换成人话，不要只贴表达式。
+    errors: |-
+      - `code` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：alice 在作业平台对作业 ping 有编辑和查看权限吗？
+
+      1. v2_policy_query（edit）-> 条件 `job.id eq ping`。
+      2. v2_policy_query_by_actions（edit、view）-> edit 条件 `job.id eq ping`，view 条件 `op: any`。
+      3. 回复：alice 可以编辑作业 ping，并可查看全部作业。

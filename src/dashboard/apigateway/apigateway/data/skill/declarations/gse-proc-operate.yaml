@@ -1,0 +1,310 @@
+name: gse-proc-operate
+display_name: GSE 进程批量操作
+display_name_en: GSE Batch Process Operation
+description: 写操作。在管控平台（GSE、bk-gse）先查询目标 Agent 是否在线，再对这些 Agent 上的进程批量执行启动、停止、重启、重载、托管、取消托管或状态查询，最后查询每台机器上的操作结果。用户说“把这 10 台机器上的 proc-test 重启一下”“查一下这些 Agent 上进程的状态”“给 xxx 进程注册托管”时使用。只想看 Agent 是否在线时只做第一步。
+tags:
+- 管控平台
+- bk-gse
+- 进程管理
+- 写操作
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 list_agent_state → operate_proc_multi → get_proc_operate_result_v2。三个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: agent-state 用 `agent_id_list` 确认在线；operate 的 `proc_operate_req[].agent_id_list` 只放在线（status_code 为 2）的 Agent；operate 返回的 `data.task_id` 是 operate-result 的 `task_id`。
+  inputs:
+    agent_id_list:
+      type: array<string>
+      required: true
+      description: 目标 Agent ID 列表，最多 1000 个
+      example:
+      - '01000000000000000000000000000000'
+    proc_operate_req:
+      type: array<object>
+      required: true
+      description: 进程操作对象，元素含 meta{namespace, name}、agent_id_list、op_type、spec{identity, control, resource, monitor_policy}；op_type 0 启动、1 停止、2 状态查询、3 注册托管、4 取消托管、7 重启、8 重载、9 杀进程；agent_id_list 只填在 agent-state 里在线的 Agent
+      example:
+      - meta:
+          namespace: gse
+          name: proc-test
+        agent_id_list:
+        - '01000000000000000000000000000000'
+        op_type: 7
+        spec:
+          identity:
+            proc_name: proc-test
+            setup_path: /data/gsetest/
+            pid_path: /data/gsetest/proc-test.pid
+            user: root
+          control:
+            start_cmd: ./start.sh
+            stop_cmd: ./stop.sh
+            restart_cmd: ./restart.sh
+          resource:
+            cpu: 10.0
+            mem: 10.0
+          monitor_policy:
+            auto_type: 1
+  outputs:
+    agents:
+      type: array<object>
+      description: Agent 状态，元素含 bk_agent_id、bk_cloud_id、version、status_code（2 为在线）
+      value: ${{ steps.agent-state.outputs.data }}
+    task_id:
+      type: string
+      description: 进程操作任务 ID，稍后可再查结果
+      value: ${{ steps.operate.outputs.data.task_id }}
+    results:
+      type: object
+      description: 键为 "<agent_id>:<namespace>:<name>"，值含 error_code、error_msg、content；error_code 0 成功、115 执行中、其他为失败
+      value: ${{ steps.operate-result.outputs.data }}
+  steps:
+  - id: agent-state
+    name: 查询 Agent 状态
+    uses: bk-gse/list_agent_state@prod
+    description: 查询一次。全部不在线时停止，告诉用户哪些 Agent 不在线。
+    with:
+      agent_id_list: ${{ inputs.agent_id_list }}
+  - id: operate
+    name: 批量操作进程
+    uses: bk-gse/operate_proc_multi@prod
+    description: 写操作（op_type 为 2 时只读）。执行前列出 Agent 数量、进程名和操作类型，得到用户确认后执行一次。
+    with:
+      proc_operate_req: ${{ inputs.proc_operate_req }}
+  - id: operate-result
+    name: 查询操作结果
+    uses: bk-gse/get_proc_operate_result_v2@prod
+    description: 有 error_code 为 115 的条目时每 5 秒重查，最多 12 次；仍未结束时告诉用户 task_id，稍后再查。
+    with:
+      task_id: ${{ steps.operate.outputs.data.task_id }}
+  resources:
+    bk-gse/list_agent_state@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - agent_id_list
+              properties:
+                agent_id_list:
+                  type: array
+                  description: Agent ID列表，最大支持1000个ID的查询
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Agent 状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: array
+                    description: 查询返回的Agent状态信息（只返回成功查询到的数据）
+                    items:
+                      type: object
+                      properties:
+                        bk_agent_id:
+                          type: string
+                          description: Agent ID
+                        bk_cloud_id:
+                          type: integer
+                          description: Agent所属网络区域ID
+                        version:
+                          type: string
+                          description: 版本信息
+                        run_mode:
+                          type: integer
+                          description: Agent运行模式，0:proxy 1:agent
+                        status_code:
+                          type: integer
+                          description: Agent当前运行状态码，-1:未知 0:初始安装 1:启动中 2:运行中 3:有损状态 4:繁忙状态 5:升级中 6:停止中 7:解除安装
+    bk-gse/operate_proc_multi@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - proc_operate_req
+              properties:
+                proc_operate_req:
+                  type: array
+                  description: 进程对象数组
+                  items:
+                    type: object
+                    required:
+                    - meta
+                    - agent_id_list
+                    - op_type
+                    - spec
+                    properties:
+                      meta:
+                        type: object
+                        description: 进程管理元数据
+                        required:
+                        - namespace
+                        - name
+                        properties:
+                          namespace:
+                            type: string
+                            description: 命名空间，用于进程分组管理
+                          name:
+                            type: string
+                            description: 进程名
+                      agent_id_list:
+                        type: array
+                        description: 目标节点 Agent ID 列表
+                        items:
+                          type: string
+                      op_type:
+                        type: integer
+                        description: 进程操作类型：0启动，1停止，2状态查询，3注册托管，4取消托管，7重启，8重新加载，9杀死进程
+                      spec:
+                        type: object
+                        description: 进程详细信息
+                        properties:
+                          identity:
+                            type: object
+                            description: 进程身份信息
+                            properties:
+                              proc_name:
+                                type: string
+                                description: 进程二进制文件名
+                              setup_path:
+                                type: string
+                                description: 工作路径（绝对路径）
+                              pid_path:
+                                type: string
+                                description: pid文件路径（绝对路径）
+                              config_path:
+                                type: string
+                                description: 配置文件路径（绝对路径）
+                              log_path:
+                                type: string
+                                description: 日志路径（绝对路径）
+                              user:
+                                type: string
+                                description: 进程所属系统账户
+                          control:
+                            type: object
+                            description: 进程控制信息
+                            properties:
+                              start_cmd:
+                                type: string
+                                description: 启动命令
+                              stop_cmd:
+                                type: string
+                                description: 停止命令
+                              restart_cmd:
+                                type: string
+                                description: 重启命令
+                              reload_cmd:
+                                type: string
+                                description: reload命令
+                              kill_cmd:
+                                type: string
+                                description: kill命令
+                          resource:
+                            type: object
+                            description: 进程资源信息
+                            properties:
+                              cpu:
+                                type: number
+                                description: cpu使用率上限百分比
+                              mem:
+                                type: number
+                                description: mem使用率上限百分比
+                          monitor_policy:
+                            type: object
+                            description: 进程存活状态监控策略
+                            properties:
+                              auto_type:
+                                type: integer
+                                description: 托管参数类型，1为常驻进程，2为单次执行进程
+                              start_check_secs:
+                                type: integer
+                                description: 启动后开始检查进程存活的时间，单位秒
+                              op_timeout:
+                                type: integer
+                                description: 命令执行超时时间，单位秒
+      responses:
+        '200':
+          description: 进程操作任务
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 详细结果
+                    properties:
+                      task_id:
+                        type: string
+                        description: 进程操作实例ID
+    bk-gse/get_proc_operate_result_v2@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - task_id
+              properties:
+                task_id:
+                  type: string
+                  description: 进程操作接口返回的任务 ID
+      responses:
+        '200':
+          description: 进程操作结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    description: 错误编码，0表示成功
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 键为 bk_agent_id:namespace:name，值含 error_code（0 成功，115 处理中需继续查询，其他为失败）、error_msg、content
+  guide:
+    not_for: |-
+      - 安装或升级 Agent：用节点管理（nodeman-install-track）。
+      - 在机器上执行任意脚本：用作业平台。
+    constraints: |-
+      - 只有 operate 是写操作；op_type 为 0、1、3、4、7、8、9 时执行前必须得到用户确认，不能重复提交。
+      - 不在线的 Agent 不要放进 proc_operate_req，回复里单独列出。
+    errors: |-
+      - `code` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 结果里 error_code 既不是 0 也不是 115：列出对应 Agent 和 error_msg。
+    example: |-
+      用户：把这 3 台机器上的 proc-test 重启一下
+
+      1. list_agent_state -> 3 台都在线。
+      2. 确认“对 3 个 Agent 重启 gse/proc-test”，用户同意 -> operate_proc_multi -> task_id。
+      3. get_proc_operate_result_v2 -> 首次 2 台 115，5 秒后全部 0。
+      4. 回复：3 台机器上的 proc-test 都已重启成功。

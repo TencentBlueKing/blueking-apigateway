@@ -1,0 +1,316 @@
+name: itsm4-ticket-list-detail
+display_name: ITSM 单据列表与详情
+display_name_en: ITSM Ticket List and Detail
+description: 只读。在流程服务（ITSM、bk-itsm4）按单号、标题、提单人、状态、时间等条件筛选工单，再读取其中一张工单的详情（当前步骤、处理人、表单数据、审批结果），返回工单列表和工单详情。用户说“我提的变更单现在到谁那了”“查一下单号 SN2025 的审批进度”“最近一周处理中的工单”时使用。要审批、转单、撤单时不要使用。
+tags:
+- 流程服务
+- bk-itsm
+- 只读
+- 工单
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 ticket_list → ticket_detail。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: list-tickets 返回的 `data.results[0].id` 是 ticket-detail 的 `id`；用户点名某张工单时取对应那条。
+  inputs:
+    sn__contains:
+      type: string
+      required: false
+      description: 用户给了单号或单号片段时传
+      example: SN20250820
+    title__contains:
+      type: string
+      required: false
+      description: 用户给了标题关键词时传
+      example: 变更
+    creator__in:
+      type: string
+      required: false
+      description: 用户说“我提的”时填当前用户名，多个用英文逗号分隔
+      example: alice
+    status_display__in:
+      type: string
+      required: false
+      description: 状态名，多个用英文逗号分隔，如 处理中、已结束
+      example: 处理中
+    created_at__range:
+      type: string
+      required: false
+      description: 提单时间范围，写成 YYYY-MM-DD,YYYY-MM-DD
+      example: 2026-12-01,2026-12-08
+  outputs:
+    tickets:
+      type: array<object>
+      description: 符合条件的工单，元素含 id、sn、title、status_display、current_processors
+      value: ${{ steps.list-tickets.outputs.data.results }}
+    ticket:
+      type: object
+      description: 所选工单的详情，含 current_steps、current_processors、approve_result、frontend_url
+      value: ${{ steps.ticket-detail.outputs.data }}
+  steps:
+  - id: list-tickets
+    name: 筛选工单
+    uses: bk-itsm4/ticket_list@prod
+    description: 取第一页 20 条。`data.results` 为空时停止，告诉用户没有符合条件的工单。
+    with:
+      sn__contains: ${{ inputs.sn__contains }}
+      title__contains: ${{ inputs.title__contains }}
+      creator__in: ${{ inputs.creator__in }}
+      status_display__in: ${{ inputs.status_display__in }}
+      created_at__range: ${{ inputs.created_at__range }}
+      page: 1
+      page_size: 20
+  - id: ticket-detail
+    name: 工单详情
+    uses: bk-itsm4/ticket_detail@prod
+    description: 读取第一条（或用户点名的那条）工单的详情。
+    with:
+      id: ${{ steps.list-tickets.outputs.data.results[0].id }}
+  resources:
+    bk-itsm4/ticket_list@prod:
+      parameters:
+      - name: view_type
+        in: query
+        schema:
+          type: string
+        description: 视图类别，默认“all”
+      - name: page
+        in: query
+        schema:
+          type: integer
+        description: 页码，默认1
+      - name: page_size
+        in: query
+        schema:
+          type: integer
+        description: 页大小，默认10，最大50
+      - name: workflow_key__in
+        in: query
+        schema:
+          type: string
+        description: 多个流程id，逗号隔开
+      - name: sn__contains
+        in: query
+        schema:
+          type: string
+        description: 单号模糊查询
+      - name: title__contains
+        in: query
+        schema:
+          type: string
+        description: 标题模糊查询
+      - name: creator__in
+        in: query
+        schema:
+          type: string
+        description: 多个username，逗号隔开
+      - name: status_display__in
+        in: query
+        schema:
+          type: string
+        description: 多个状态名，逗号隔开
+      - name: created_at__range
+        in: query
+        schema:
+          type: string
+        description: 提单时间范围，格式如：2025-08-01,2025-08-20
+      - name: id__in
+        in: query
+        schema:
+          type: string
+        description: 多个工单id，逗号隔开
+      responses:
+        '200':
+          description: 工单列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 是否成功
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 返回信息
+                  data:
+                    type: object
+                    description: 返回数据体
+                    properties:
+                      results:
+                        type: array
+                        description: 工单详情数据
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 工单ID
+                            sn:
+                              type: string
+                              description: 工单编号
+                            title:
+                              type: string
+                              description: 工单标题
+                            created_at:
+                              type: string
+                              description: 创建时间（格式：YYYY-MM-DD HH:mm:ss）
+                            updated_at:
+                              type: string
+                              description: 更新时间（格式：YYYY-MM-DD HH:mm:ss）
+                            end_at:
+                              type: string
+                              description: 结束时间（未结束为null）
+                            status:
+                              type: string
+                              description: 工单状态标识
+                            status_display:
+                              type: string
+                              description: 工单状态展示
+                            workflow_id:
+                              type: string
+                              description: 流程ID
+                            current_processors:
+                              type: array
+                              description: 当前处理人列表
+                              items:
+                                type: object
+                                properties:
+                                  processor:
+                                    type: string
+                                    description: 处理人标识
+                                  processor_type:
+                                    type: string
+                                    description: 处理人类型：user、group、organization
+                            current_steps:
+                              type: array
+                              description: 当前步骤列表
+                              items:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                    description: 步骤名称
+                            frontend_url:
+                              type: string
+                              description: 前端跳转链接
+                            form_data:
+                              type: object
+                              description: 表单数据，key为字段标识，value为值
+                            approve_result:
+                              type: boolean
+                              description: 审批结果（全部通过为true，否则false）
+                      page:
+                        type: integer
+                        description: 页码
+                      page_size:
+                        type: integer
+                        description: 页大小
+                      count:
+                        type: integer
+                        description: 总数
+    bk-itsm4/ticket_detail@prod:
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 工单ID（ticket_id）
+      responses:
+        '200':
+          description: 工单详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 是否成功
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 返回信息
+                  data:
+                    type: object
+                    description: 工单详情数据
+                    properties:
+                      id:
+                        type: string
+                        description: 工单ID
+                      sn:
+                        type: string
+                        description: 工单编号
+                      title:
+                        type: string
+                        description: 工单标题
+                      created_at:
+                        type: string
+                        description: 创建时间（格式：YYYY-MM-DD HH:mm:ss）
+                      updated_at:
+                        type: string
+                        description: 更新时间（格式：YYYY-MM-DD HH:mm:ss）
+                      end_at:
+                        type: string
+                        description: 结束时间（未结束为null）
+                      status:
+                        type: string
+                        description: 工单状态标识
+                      status_display:
+                        type: string
+                        description: 工单状态展示
+                      workflow_id:
+                        type: string
+                        description: 流程ID
+                      current_processors:
+                        type: array
+                        description: 当前处理人列表
+                        items:
+                          type: object
+                          properties:
+                            processor:
+                              type: string
+                              description: 处理人标识
+                            processor_type:
+                              type: string
+                              description: 处理人类型：user、group、organization
+                      current_steps:
+                        type: array
+                        description: 当前步骤列表
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              description: 步骤名称
+                      frontend_url:
+                        type: string
+                        description: 前端跳转链接
+                      form_data:
+                        type: object
+                        description: 表单数据，key为字段标识，value为值
+                      approve_result:
+                        type: boolean
+                        description: 审批结果（全部通过为true，否则false）
+  guide:
+    not_for: |-
+      - 审批、转单、撤单、催办：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 表单数据可能有敏感字段，回复里只摘要与问题相关的字段，并附上工单链接。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：我这周提的变更单到谁那了？
+
+      1. ticket_list（creator alice，时间本周）-> 2 张，最近一张「机房变更」处理中。
+      2. ticket_detail -> 当前步骤「运维审批」，处理人 bob。
+      3. 回复：你本周提了 2 张单；「机房变更」在「运维审批」步骤，等待 bob 处理，链接见上。

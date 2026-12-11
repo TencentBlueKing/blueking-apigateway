@@ -1,0 +1,158 @@
+name: devops-codecc-task-repos
+display_name: CodeCC 任务链接与代码库
+display_name_en: CodeCC Tasks by Repository URL
+description: 只读。根据工蜂代码库地址查出对应的代码检查（CodeCC）任务 ID，再查询这些任务关联的代码库、分支和版本，返回任务 ID 和代码库信息。用户说“这个仓库在 CodeCC 里对应哪些任务”“git.xxx.com/a/b 的检查任务是哪个”时使用。看告警时用 devops-codecc-defect-metrics。
+tags:
+- 蓝盾
+- CodeCC
+- 只读
+- 代码库
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 app_codecc_task_url_query → app_codecc_coderepo_list。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources；文档中的 app_code、app_secret 是凭据，由调用方注入，不写进声明。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: url-query 返回的 `data.taskIds` 整体作为 repo-list 的 `taskIdList`。
+  inputs:
+    url:
+      type: string
+      required: true
+      description: 工蜂仓库地址，用户给网页地址时补成 .git 结尾
+      example: http://git.xxx.com/asd/fasd.git
+  outputs:
+    task_ids:
+      type: array<integer>
+      description: 对应的 CodeCC 任务 ID
+      value: ${{ steps.url-query.outputs.data.taskIds }}
+    repos:
+      type: array<object>
+      description: 每个任务关联的代码库、分支和版本
+      value: ${{ steps.repo-list.outputs.data }}
+  steps:
+  - id: url-query
+    name: 按仓库查任务
+    uses: devops/app_codecc_task_url_query@prod
+    description: 查询一次。`data.taskIds` 为空时停止，告诉用户该仓库没有接入 CodeCC。
+    with:
+      url: ${{ inputs.url }}
+  - id: repo-list
+    name: 查询代码库信息
+    uses: devops/app_codecc_coderepo_list@prod
+    description: 一次查询全部任务，任务超过 500 个时只取前 500 个。
+    with:
+      taskIdList: ${{ steps.url-query.outputs.data.taskIds }}
+  resources:
+    devops/app_codecc_task_url_query@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - url
+              properties:
+                url:
+                  type: string
+                  description: 工蜂Url
+      responses:
+        '200':
+          description: 任务ID列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        description: 工蜂Url
+                      taskIds:
+                        type: array
+                        description: taskId列表
+                        items:
+                          type: integer
+    devops/app_codecc_coderepo_list@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - taskIdList
+              properties:
+                taskIdList:
+                  type: array
+                  description: 任务id清单（清单长度不大于500）
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: 代码库信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: array
+                    description: 各任务的代码库
+                    items:
+                      type: object
+                      properties:
+                        task_id:
+                          type: integer
+                          description: 任务ID
+                        code_repo_list:
+                          type: array
+                          description: 代码库列表
+                          items:
+                            type: object
+                            properties:
+                              url:
+                                type: string
+                                description: 代码库地址
+                              branch:
+                                type: string
+                                description: 分支
+                              version:
+                                type: string
+                                description: 版本
+                              createDate:
+                                type: integer
+                                description: 创建时间
+  guide:
+    not_for: |-
+      - 查看告警：用 devops-codecc-defect-metrics。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：git.xxx.com/asd/fasd 在 CodeCC 里是哪个任务？
+
+      1. app_codecc_task_url_query -> `data.taskIds = [1113144, 1231231]`。
+      2. app_codecc_coderepo_list -> 1113144 检查 master，1231231 检查 release。
+      3. 回复：该仓库对应 2 个任务：1113144（master）、1231231（release）。

@@ -1,0 +1,90 @@
+name: sops-task-list-batch-status
+display_name: 批量查看标准运维任务状态
+display_name_en: List SOPS Tasks with Status
+description: 只读。按业务列出标准运维（SOPS、bk-sops）任务，批量查询这些任务的执行状态，再逐个查看失败任务的详情，返回任务列表、状态和失败任务信息。用户说“业务 2 最近的标准运维任务有没有失败的”“列一下今天的 SOPS 任务和状态”时使用。只关心单个任务时用 sops-task-diagnose。
+tags:
+- 标准运维
+- bk-sops
+- 只读
+- 批量查询
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本，来自线上调用链 get_task_list → get_tasks_status → get_task_detail。
+orchestration:
+  description: list-tasks 返回的 `data[].id` 收集成数组传给 batch-status 的 `task_id_list`；batch-status 中状态为 FAILED 的任务逐个调用 failed-detail。三步的 `bk_biz_id` 必须相同。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      example: '2'
+    keyword:
+      type: string
+      required: false
+      description: 用户提到任务名关键词时才传
+      example: nginx
+    create_time_start:
+      type: string
+      required: false
+      description: 用户说“今天”“最近一周”时换算成 YYYY-MM-DD
+      example: '2026-12-08'
+    limit:
+      type: integer
+      required: false
+      description: 默认 20，不超过 50（批量状态接口一次最多 50 个）
+      example: 20
+      default: 20
+  outputs:
+    tasks:
+      type: array<object>
+      description: 列出的任务，元素含 id、name、creator、start_time
+      value: ${{ steps.list-tasks.outputs.data }}
+    states:
+      type: array<object>
+      description: 各任务状态，元素含 id、name、status.state、url
+      value: ${{ steps.batch-status.outputs.data }}
+    failed_details:
+      type: array<object>
+      description: 失败任务的详情，与失败任务一一对应
+      value: ${{ steps.failed-detail.outputs.data }}
+  steps:
+  - id: list-tasks
+    name: 列出任务
+    uses: bk-sops/get_task_list@prod
+    description: 按输入过滤任务。`data` 为空时停止，告诉用户没有符合条件的任务。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      keyword: ${{ inputs.keyword }}
+      create_time_start: ${{ inputs.create_time_start }}
+      limit: ${{ inputs.limit }}
+  - id: batch-status
+    name: 批量查询状态
+    uses: bk-sops/get_tasks_status@prod
+    description: 一次查询 list-tasks 返回的全部任务 ID。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id_list: ${{ steps.list-tasks.outputs.data[].id }}
+  - id: failed-detail
+    name: 逐个查看失败任务
+    uses: bk-sops/get_task_detail@prod
+    description: 只对 batch-status 中 `status.state` 为 FAILED 的任务各调用一次，最多 10 个；没有失败任务时跳过。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      task_id: ${{ steps.batch-status.outputs.data[].id }}
+  guide:
+    not_for: |-
+      - 单个任务的失败节点诊断：用 sops-task-diagnose。
+      - 新建或操作任务：本 Skill 只查询。
+    constraints: |-
+      - 三个接口都只读，不需要向用户确认。
+      - 回复按状态分组汇总，不要逐条贴原始 JSON。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：业务 2 今天的标准运维任务有失败的吗？
+
+      1. get_task_list -> 6 个任务。
+      2. get_tasks_status -> 5 个 FINISHED，1 个 FAILED（9531 db-backup）。
+      3. get_task_detail（9531）-> 执行人 admin，耗时 310 秒。
+      4. 回复：今天共 6 个任务，5 个已完成，1 个失败：db-backup（9531），执行人 admin。

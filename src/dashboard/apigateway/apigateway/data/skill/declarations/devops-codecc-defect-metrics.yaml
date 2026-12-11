@@ -1,0 +1,280 @@
+name: devops-codecc-defect-metrics
+display_name: CodeCC 告警统计与任务度量
+display_name_en: CodeCC Defect Statistics and Task Metrics
+description: 只读。查询代码检查（CodeCC）任务在指定工具下的告警统计（新增、遗留、按作者和规则分布），再读取任务的质量度量（规范、安全、缺陷等得分和问题密度），返回告警统计和质量评分。用户说“CodeCC 任务 11318 的告警情况”“这个仓库代码质量评分多少”时使用。要逐条看告警详情时用 devops-codecc-gongfeng-defect。
+tags:
+- 蓝盾
+- CodeCC
+- 只读
+- 代码质量
+version: 1.0.0
+changelog:
+  date: 2026-12-08
+  content: 首个版本（草稿），来自线上调用链 app_codecc_defect_statistic → app_codecc_task_metrics。两个资源都没有 OpenAPI schema，含声明补充：参数和响应按资源文档补写在 orchestration.resources（路径参数 taskId 按文档示例和返回的 task_id 写成 integer）；文档中的 app_code、app_secret 是凭据，由调用方注入，不写进声明。网关补齐 schema 后应删除补充并重新核对。
+orchestration:
+  description: 两步针对同一个 CodeCC 任务；statistic 的 `taskIdList` 只放这一个任务，metrics 的路径参数 `taskId` 与它相同；指定构建时两步的 `buildId` 相同。
+  inputs:
+    taskIdList:
+      type: array<integer>
+      required: true
+      description: 只放一个任务 ID
+      example:
+      - 11318
+    taskId:
+      type: integer
+      required: true
+      description: 与 taskIdList 里的任务 ID 相同
+      example: 11318
+    toolName:
+      type: string
+      required: true
+      description: 检查工具名，如 CPPLINT、ESLINT、CCN、DUPC；用户没说时问一次
+      example: CPPLINT
+    buildId:
+      type: string
+      required: false
+      description: 用户指定某次构建时传；不传则取最近一次分析
+      example: b-58ae21717f1c4c4fa663fd2e341afc96
+  outputs:
+    statistic:
+      type: array<object>
+      description: 告警统计，含新增和遗留告警数、按作者和规则的分布
+      value: ${{ steps.defect-statistic.outputs.data.records }}
+    metrics:
+      type: object
+      description: 质量度量，含各项得分和问题密度
+      value: ${{ steps.task-metrics.outputs.data }}
+  steps:
+  - id: defect-statistic
+    name: 告警统计
+    uses: devops/app_codecc_defect_statistic@prod
+    description: 查询一次。
+    with:
+      taskIdList: ${{ inputs.taskIdList }}
+      toolName: ${{ inputs.toolName }}
+      buildId: ${{ inputs.buildId }}
+  - id: task-metrics
+    name: 质量度量
+    uses: devops/app_codecc_task_metrics@prod
+    description: 查询同一任务的质量度量。
+    with:
+      taskId: ${{ inputs.taskId }}
+      buildId: ${{ inputs.buildId }}
+  resources:
+    devops/app_codecc_defect_statistic@prod:
+      parameters:
+      - name: pageNum
+        in: query
+        schema:
+          type: integer
+        description: 页码，默认为1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+        description: 页面尺寸，默认为100
+      - name: sortField
+        in: query
+        schema:
+          type: string
+        description: 排序字段，当前支持按severity,file_path_name,checker_name字段排序
+      - name: sortType
+        in: query
+        schema:
+          type: string
+        description: 排序类型,ASC升序，DESC降序
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - toolName
+              - taskIdList
+              properties:
+                toolName:
+                  type: string
+                  description: 工具名称
+                taskIdList:
+                  type: array
+                  description: 任务id清单
+                  items:
+                    type: integer
+                buildId:
+                  type: string
+                  description: 构建id
+                startTime:
+                  type: integer
+                  description: 开始时间，13位时间戳
+                endTime:
+                  type: integer
+                  description: 结束时间，13位时间戳
+      responses:
+        '200':
+          description: 告警统计
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: object
+                    description: 告警统计分页数据
+                    properties:
+                      count:
+                        type: integer
+                        description: 总数
+                      page:
+                        type: integer
+                        description: 页码
+                      pageSize:
+                        type: integer
+                        description: 页面尺寸
+                      totalPages:
+                        type: integer
+                        description: 总页数
+                      records:
+                        type: array
+                        description: 数据
+                        items:
+                          type: object
+                          properties:
+                            tool_name:
+                              type: string
+                              description: 工具名称
+                            task_id:
+                              type: integer
+                              description: 任务唯一id
+                            build_id:
+                              type: string
+                              description: 构建id
+                            time:
+                              type: integer
+                              description: 最近触发检查的时间
+                            defect_count:
+                              type: integer
+                              description: 本次检查问题数
+                            defect_change:
+                              type: integer
+                              description: 本次检查问题数变化值
+                            new_defect_count:
+                              type: integer
+                              description: 新问题数量
+                            history_defect_count:
+                              type: integer
+                              description: 历史问题数量
+                            author_statistic:
+                              type: array
+                              description: 处理人名下的问题分布
+                              items:
+                                type: object
+                            checker_statistic:
+                              type: array
+                              description: 规则的问题分布
+                              items:
+                                type: object
+    devops/app_codecc_task_metrics@prod:
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: CodeCC 任务ID
+      - name: buildId
+        in: query
+        schema:
+          type: string
+        description: 指定构建id(不传则查询最近分析成功的记录)
+      responses:
+        '200':
+          description: 任务质量度量
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    description: 返回码
+                  message:
+                    type: string
+                    description: 错误信息
+                  status:
+                    type: integer
+                    description: 状态码
+                  data:
+                    type: object
+                    description: 度量信息
+                    properties:
+                      task_id:
+                        type: integer
+                        description: CodeCC全局唯一任务ID
+                      build_id:
+                        type: string
+                        description: 构建ID
+                      is_open_scan:
+                        type: boolean
+                        description: 当前度量计算是否符合开源扫描要求
+                      rd_indicators_score:
+                        type: number
+                        description: 综合评分
+                      code_style_score:
+                        type: number
+                        description: 代码规范得分
+                      code_security_score:
+                        type: number
+                        description: 代码安全得分
+                      code_measure_score:
+                        type: number
+                        description: 代码度量得分
+                      code_ccn_score:
+                        type: number
+                        description: 圈复杂度得分
+                      code_defect_score:
+                        type: number
+                        description: Coverity缺陷得分
+                      code_style_serious_defect_count:
+                        type: integer
+                        description: 代码规范严重告警数(待修复)
+                      code_style_normal_defect_count:
+                        type: integer
+                        description: 代码规范一般告警数(待修复)
+                      code_defect_serious_defect_count:
+                        type: integer
+                        description: 代码缺陷严重告警数(待修复)
+                      code_defect_normal_defect_count:
+                        type: integer
+                        description: 代码缺陷一般告警数(待修复)
+                      code_security_serious_defect_count:
+                        type: integer
+                        description: 安全漏洞严重告警数(待修复)
+                      code_security_normal_defect_count:
+                        type: integer
+                        description: 安全漏洞一般告警数(待修复)
+  guide:
+    not_for: |-
+      - 逐条查看告警：用 devops-codecc-gongfeng-defect。
+      - 触发代码检查：本 Skill 只查询。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 不要把 app_code、app_secret 放进请求参数或回复。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+    example: |-
+      用户：CodeCC 任务 11318 的 CPPLINT 告警和质量评分？
+
+      1. app_codecc_defect_statistic -> 新增 151 条（严重 97），主要来自 liuyudi。
+      2. app_codecc_task_metrics -> 综合评分 45.13，代码规范 80.53。
+      3. 回复：任务 11318 本次新增 151 条 CPPLINT 告警（严重 97）；综合评分 45.13，代码规范 80.53。
