@@ -27,7 +27,7 @@ class APIDocTypeEnum(StructuredEnum):
 
 BKAPI_AUTHORIZATION_DESCRIPTION_ZH = """
 {%- if verified_app_required or verified_user_required %}
-### 公共请求参数
+### X-Bkapi-Authorization 认证
 {%- if settings.ENABLE_MULTI_TENANT_MODE %}
 
 公共请求参数是用于标识租户、应用和用户的参数，如果云 API 接口需要识别租户，认证应用或用户，则请求时需要携带这些参数，才能正常发起请求。
@@ -122,7 +122,7 @@ curl -H 'Authorization: Bearer <token>'{% if settings.ENABLE_MULTI_TENANT_MODE %
 
 BKAPI_AUTHORIZATION_DESCRIPTION_EN = """
 {%- if verified_app_required or verified_user_required %}
-### Public Request Parameters
+### X-Bkapi-Authorization Authentication
 {%- if settings.ENABLE_MULTI_TENANT_MODE %}
 
 Public request parameters are parameters used to identify the tenant, application, and user. If the cloud API requires identifying the tenant, authenticating the application or user, the request needs to carry these parameters in order to initiate the request properly.
