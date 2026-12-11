@@ -328,6 +328,7 @@ function handleOpenDialog() {
   - 全站常用视觉值统一在 `src/styles/tokens.scss` 的 `:root` 下以 `--ag-*` CSS 自定义属性维护（覆盖品牌/状态色、文字/表面/边框中性色、字体栈与字号阶梯、圆角、阴影、顶栏/通知栏高度与过渡时长），通过 `src/styles/index.scss` 全局注入，所有 `.vue` 与 `.scss` 可直接零导入使用 `var(--ag-*)`；
   - `uno.config.ts` 保持轻量零自定义色板，UnoCSS 专注布局、间距与字号原子类；需要复用主题色/语义色时，优先在 `<style lang="scss" scoped>` 中使用 `var(--ag-*)`（原生支持 IDE 色块预览与跳转定义）；
   - SCSS 仅用于可复用样式块 `@mixin`（如 `src/styles/mixins.scss` 的 `surface-card`、`custom-scrollbar` 与 `src/styles/navigation-layout.scss`）及单个复杂组件私有配色（如调用链拖拽器），不再新增跨模块分散的局部通用色 SCSS 变量；
+  - 原生滚动条基础由 `src/styles/scrollbar.scss` 在应用与显式 Teleport scope 内加载；透明/深色变体通过滚动拥有者上的变量设置，第三方与系统原生边界排除整个子树。范围、机制降级与第一阶段限制见 [滚动条基础](scrollbar.md)；
   - 避免保留未使用的 CSS/SCSS 变量或引用未定义且无默认回退值的 `var(--*)`，由 `pnpm report:tokens`（`scripts/report-style-tokens.mjs`）在 pre-commit 与 CI 阶段输出非阻断提示（加 `--strict` 可作严格检查）；极少数外部运行时消费的变量可在声明或引用上一行用 `// report-tokens-ignore`（或 `/* report-tokens-ignore */`）显式豁免。
 - 组件局部样式**必须**写在 `<style lang="scss" scoped>` 中；确需覆盖挂载在 `body` 下的弹层/弹窗/消息全局样式时，须单独使用 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->` 显式豁免。
 - scoped CSS 中优先使用**类选择器**而非元素选择器（减少属性选择器匹配开销）；克制使用 `:deep()`，避免滥用 `!important`。

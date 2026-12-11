@@ -51,6 +51,8 @@ import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import 'highlight.js/styles/github.css';
 // 多租户组件样式
 import '@blueking/bk-user-selector/vue3/vue3.css';
+// 仅滚动条基础在 reset、组件库和高亮主题之后加载，保留其他全局样式的级联顺序
+import './styles/scrollbar.scss';
 
 const app = createApp(App);
 
