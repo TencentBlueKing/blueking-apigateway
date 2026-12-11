@@ -198,10 +198,12 @@
         </template>
         <!--  中间栏，当前 API 文档内容  -->
         <template #main>
-          <div class="main-content-wrap">
+          <div
+            v-bkloading="{ loading: isLoading }"
+            class="main-content-wrap"
+          >
             <DocDetailMainContent
               v-if="apiList.length && curApi"
-              v-bkloading="{ loading: isLoading }"
               :api="curApi"
               :basics="curTargetBasics"
               :nav-list="navList"
@@ -214,7 +216,7 @@
               @show-apply-permission="handleShowApplyPermission"
             />
             <AgTableEmpty
-              v-else
+              v-else-if="!isLoading"
               empty-type="empty"
               class="h-full"
             />
@@ -268,7 +270,7 @@ import type { IDocsEsbBoardsSystemsListResponse as IBoard, ISystemSLZ as ISystem
 import type { IDocsGatewaysStagesListResponse as IStage } from '@/services/types/docs/gateway.ts';
 import type { INavItem } from '../components/DocDetailSideNav.vue';
 import type { ISdkItem } from '../components/DocSdkSection.vue';
-import { type DocTab, docTabKey } from '../utils/doc-context';
+import { API_DOC_DETAIL_ROUTE_NAME, type DocTab, docTabKey } from '../utils/doc-context';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import DocDetailMainContent, { type IDocApi, type IDocContent } from '../components/DocDetailMainContent.vue';
 import DocDetailSideContent, { type IDocBasics } from '../components/DocDetailSideContent.vue';
@@ -299,7 +301,19 @@ interface ISelectedApiContext extends IListContext {
   apiName: string
 }
 
+interface IRequestScope {
+  isLoaded: (key: string) => boolean
+  isPending: (key: string) => boolean
+  isLatest: (seq: number) => boolean
+  begin: (key: string) => number
+  complete: (seq: number, key: string) => boolean
+  fail: (seq: number) => boolean
+  invalidate: () => void
+}
+
 type TemplateElement = Element | ComponentPublicInstance | null;
+
+const DEFAULT_STAGE_NAME = 'prod';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -466,7 +480,7 @@ const normalizeRouteParam = (value: unknown): string => {
 
 // 从当前路由提取文档上下文，统一作为详情页加载的数据源
 const routeContext = computed(() => ({
-  isDetailRoute: !route.name || route.name === 'ApiDocDetail',
+  isDetailRoute: !route.name || route.name === API_DOC_DETAIL_ROUTE_NAME,
   tab: (route.params.curTab === 'component' ? 'component' : 'gateway') as DocTab,
   boardName: normalizeRouteParam(route.params.board) || 'default',
   targetName: normalizeRouteParam(route.params.targetName),
@@ -475,16 +489,49 @@ const routeContext = computed(() => ({
 }));
 
 // --- 路由同步与异步请求竞态控制开始 ---
-let targetRequestSeq = 0;
-let listRequestSeq = 0;
-let docRequestSeq = 0;
+// 轻量收拢单级异步请求的状态：统一维护递增序号、已加载键与在途键，避免分散重置漏同步
+const createRequestScope = (): IRequestScope => {
+  let seq = 0;
+  let loadedKey = '';
+  let pendingKey = '';
 
-let initializedTargetKey = '';
-let pendingTargetKey = '';
-let loadedListKey = '';
-let pendingListKey = '';
-let loadedDocKey = '';
-let pendingDocKey = '';
+  return {
+    isLoaded: (key: string) => loadedKey === key,
+    isPending: (key: string) => pendingKey === key,
+    isLatest: (token: number) => token === seq,
+    begin: (key: string) => {
+      seq += 1;
+      loadedKey = '';
+      pendingKey = key;
+      return seq;
+    },
+    complete: (token: number, key: string) => {
+      if (token !== seq) {
+        return false;
+      }
+      loadedKey = key;
+      pendingKey = '';
+      return true;
+    },
+    fail: (token: number) => {
+      if (token !== seq) {
+        return false;
+      }
+      loadedKey = '';
+      pendingKey = '';
+      return true;
+    },
+    invalidate: () => {
+      seq += 1;
+      loadedKey = '';
+      pendingKey = '';
+    },
+  };
+};
+
+const targetScope = createRequestScope();
+const listScope = createRequestScope();
+const docScope = createRequestScope();
 
 const buildTargetKey = ({ tab, boardName, targetName }: ITargetContext) =>
   `${tab}::${boardName}::${targetName}`;
@@ -505,18 +552,12 @@ const clearDocState = () => {
   authMarkdownHtml.value = '';
   updatedTime.value = null;
   navList.value = [];
-  loadedDocKey = '';
-  pendingDocKey = '';
 };
 
-const invalidateDocRequests = () => {
-  docRequestSeq += 1;
-  pendingDocKey = '';
-};
-
-const invalidateListRequests = () => {
-  listRequestSeq += 1;
-  pendingListKey = '';
+const invalidateAllRequests = () => {
+  targetScope.invalidate();
+  listScope.invalidate();
+  docScope.invalidate();
 };
 
 const resolveStageName = (requestedStage: string, stages: IStage[]): string => {
@@ -527,7 +568,7 @@ const resolveStageName = (requestedStage: string, stages: IStage[]): string => {
   if (requested) {
     return requested.name;
   }
-  const prodStage = stages.find(stage => stage.name === 'prod');
+  const prodStage = stages.find(stage => stage.name === DEFAULT_STAGE_NAME);
   return prodStage?.name || stages[0]?.name || '';
 };
 
@@ -545,7 +586,7 @@ const fetchTargetBasics = async (
   try {
     if (tab === 'gateway') {
       const { sdks: sdksResponse, ...restResponse } = await getDocsGatewayDetail(targetName);
-      if (targetSeq !== targetRequestSeq) {
+      if (!targetScope.isLatest(targetSeq)) {
         return;
       }
       curTargetBasics.value = restResponse;
@@ -553,14 +594,14 @@ const fetchTargetBasics = async (
     }
     else if (tab === 'component') {
       const response = await getComponentSystemDetail(boardName, targetName);
-      if (targetSeq !== targetRequestSeq) {
+      if (!targetScope.isLatest(targetSeq)) {
         return;
       }
       curTargetBasics.value = response;
     }
   }
   catch {
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return;
     }
     curTargetBasics.value = null;
@@ -570,7 +611,7 @@ const fetchTargetBasics = async (
 const fetchEsbSdks = async (boardName: string, targetSeq: number) => {
   try {
     const response = await getESBSDKDetail(boardName, { language: 'python' });
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return;
     }
     sdks.value = [{
@@ -579,7 +620,7 @@ const fetchEsbSdks = async (boardName: string, targetSeq: number) => {
     }];
   }
   catch {
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return;
     }
     sdks.value = [];
@@ -592,7 +633,7 @@ const fetchApigwStages = async (targetName: string, targetSeq: number): Promise<
       limit: 10000,
       offset: 0,
     });
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return [];
     }
     return stages ?? [];
@@ -605,13 +646,13 @@ const fetchApigwStages = async (targetName: string, targetSeq: number): Promise<
 const fetchBoardList = async (boardName: string, targetSeq: number) => {
   try {
     const response = await getComponentSystemList(boardName);
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return;
     }
     boardList.value = response ?? [];
   }
   catch {
-    if (targetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(targetSeq)) {
       return;
     }
     boardList.value = [];
@@ -620,14 +661,13 @@ const fetchBoardList = async (boardName: string, targetSeq: number) => {
 
 const loadResourceDoc = async (api: IDocApi, context: IListContext) => {
   const docKey = buildDocKey(context, api.name);
-  if (loadedDocKey === docKey || pendingDocKey === docKey) {
+  if (docScope.isLoaded(docKey) || docScope.isPending(docKey)) {
     return;
   }
 
-  const currentDocSeq = ++docRequestSeq;
+  const currentDocSeq = docScope.begin(docKey);
   // 切换文档时先清空旧正文与调用地址，避免在途或失败场景残留上一资源的展示内容
   clearDocState();
-  pendingDocKey = docKey;
   isLoading.value = true;
 
   try {
@@ -639,7 +679,7 @@ const loadResourceDoc = async (api: IDocApi, context: IListContext) => {
       res = await getSystemComponentDoc(context.boardName, context.targetName, api.name);
     }
 
-    if (currentDocSeq !== docRequestSeq) {
+    if (!docScope.isLatest(currentDocSeq)) {
       return;
     }
 
@@ -683,17 +723,16 @@ const loadResourceDoc = async (api: IDocApi, context: IListContext) => {
       navList.value = renderedMarkdown.headings;
     }
 
-    loadedDocKey = docKey;
-    pendingDocKey = '';
+    docScope.complete(currentDocSeq, docKey);
   }
   catch {
-    if (currentDocSeq !== docRequestSeq) {
+    if (!docScope.fail(currentDocSeq)) {
       return;
     }
     clearDocState();
   }
   finally {
-    if (currentDocSeq === docRequestSeq) {
+    if (docScope.isLatest(currentDocSeq)) {
       isLoading.value = false;
     }
   }
@@ -704,7 +743,7 @@ const syncSelectedApiAndDoc = async (context: ISelectedApiContext) => {
   curApi.value = nextApi;
 
   if (!nextApi) {
-    invalidateDocRequests();
+    docScope.invalidate();
     clearDocState();
     isLoading.value = false;
     return;
@@ -715,14 +754,14 @@ const syncSelectedApiAndDoc = async (context: ISelectedApiContext) => {
 
 const loadApiList = async (context: IListContext) => {
   const listKey = buildListKey(context);
-  if (loadedListKey === listKey || pendingListKey === listKey) {
+  if (listScope.isLoaded(listKey) || listScope.isPending(listKey)) {
     return;
   }
 
-  const currentListSeq = ++listRequestSeq;
-  pendingListKey = listKey;
-  loadedListKey = '';
-  invalidateDocRequests();
+  const currentListSeq = listScope.begin(listKey);
+  docScope.invalidate();
+  // 切换环境或重新拉取列表时同步清空旧选中资源，避免在途窗口用目标环境名拼接旧资源 path/method
+  curApi.value = null;
   clearDocState();
   isLoading.value = true;
 
@@ -739,7 +778,7 @@ const loadApiList = async (context: IListContext) => {
       res = await getSystemAPIList(context.boardName, context.targetName);
     }
 
-    if (currentListSeq !== listRequestSeq) {
+    if (!listScope.complete(currentListSeq, listKey)) {
       return;
     }
 
@@ -748,8 +787,6 @@ const loadApiList = async (context: IListContext) => {
       ...api,
       labels: api.labels?.length ? api.labels : [{ ...defaultApiCategory.value }],
     }));
-    loadedListKey = listKey;
-    pendingListKey = '';
 
     await syncSelectedApiAndDoc({
       ...context,
@@ -757,14 +794,12 @@ const loadApiList = async (context: IListContext) => {
     });
   }
   catch {
-    if (currentListSeq !== listRequestSeq) {
+    if (!listScope.fail(currentListSeq)) {
       return;
     }
-    pendingListKey = '';
-    loadedListKey = '';
     apiList.value = [];
     curApi.value = null;
-    invalidateDocRequests();
+    docScope.invalidate();
     clearDocState();
     isLoading.value = false;
   }
@@ -772,14 +807,11 @@ const loadApiList = async (context: IListContext) => {
 
 const initTarget = async (context: ITargetContext) => {
   const targetKey = buildTargetKey(context);
-  const currentTargetSeq = ++targetRequestSeq;
+  const currentTargetSeq = targetScope.begin(targetKey);
   const prevBoard = board.value;
 
-  initializedTargetKey = '';
-  pendingTargetKey = targetKey;
-  loadedListKey = '';
-  invalidateListRequests();
-  invalidateDocRequests();
+  listScope.invalidate();
+  docScope.invalidate();
 
   curTab.value = context.tab;
   board.value = context.boardName;
@@ -808,7 +840,7 @@ const initTarget = async (context: ITargetContext) => {
   let effectiveStage = '';
   if (context.tab === 'gateway') {
     const stages = await fetchApigwStages(context.targetName, currentTargetSeq);
-    if (currentTargetSeq !== targetRequestSeq) {
+    if (!targetScope.isLatest(currentTargetSeq)) {
       return;
     }
     stageList.value = stages;
@@ -816,12 +848,9 @@ const initTarget = async (context: ITargetContext) => {
     curStageName.value = effectiveStage;
   }
 
-  if (currentTargetSeq !== targetRequestSeq) {
+  if (!targetScope.complete(currentTargetSeq, targetKey)) {
     return;
   }
-
-  initializedTargetKey = targetKey;
-  pendingTargetKey = '';
 
   await Promise.all([
     basicsPromise,
@@ -840,7 +869,7 @@ const handleApiClick = (resId: number, apiName: string) => {
   }
 
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: { ...route.params },
     query: {
       ...route.query,
@@ -853,7 +882,7 @@ const handleStageChange = (stage?: unknown) => {
   const nextStage = typeof stage === 'string' && stage ? stage : curStageName.value;
   curStageName.value = nextStage;
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: { ...route.params },
     query: {
       ...route.query,
@@ -953,7 +982,7 @@ const handleSystemChange = (system: ISystem) => {
     return;
   }
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: {
       curTab: curTab.value,
       board: board.value,
@@ -973,12 +1002,7 @@ watch(
   routeContext,
   (next) => {
     if (!next.isDetailRoute || !next.targetName) {
-      targetRequestSeq += 1;
-      invalidateListRequests();
-      invalidateDocRequests();
-      initializedTargetKey = '';
-      pendingTargetKey = '';
-      loadedListKey = '';
+      invalidateAllRequests();
       isLoading.value = false;
       return;
     }
@@ -989,10 +1013,10 @@ watch(
       targetName: next.targetName,
     };
     const targetKey = buildTargetKey(targetContext);
-    if (pendingTargetKey === targetKey) {
+    if (targetScope.isPending(targetKey)) {
       return;
     }
-    if (initializedTargetKey !== targetKey) {
+    if (!targetScope.isLoaded(targetKey)) {
       void initTarget(targetContext);
       return;
     }
@@ -1009,10 +1033,10 @@ watch(
       stageName: effectiveStage,
     };
     const listKey = buildListKey(listContext);
-    if (pendingListKey === listKey) {
+    if (listScope.isPending(listKey)) {
       return;
     }
-    if (loadedListKey !== listKey) {
+    if (!listScope.isLoaded(listKey)) {
       void loadApiList(listContext);
       return;
     }
@@ -1026,9 +1050,7 @@ watch(
 );
 
 onUnmounted(() => {
-  targetRequestSeq += 1;
-  invalidateListRequests();
-  invalidateDocRequests();
+  invalidateAllRequests();
 });
 </script>
 
@@ -1309,6 +1331,7 @@ onUnmounted(() => {
   }
 
   .main-content-wrap {
+    position: relative;
     box-sizing: border-box;
     height: 100%;
     min-height: 0;

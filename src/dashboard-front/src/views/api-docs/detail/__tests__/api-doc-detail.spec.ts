@@ -17,7 +17,7 @@
  */
 
 import { createPinia } from 'pinia';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { type RouteRecordRaw, createMemoryHistory, createRouter } from 'vue-router';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -239,7 +239,17 @@ const mountApiDocDetail = async (
     routes: [
       {
         path: '/',
-        children: getAPIDocsRoutes(),
+        children: getAPIDocsRoutes().map((record): RouteRecordRaw => {
+          // 列表页仅作为离开详情路由的目标占位，避免测试中动态加载无关重组件树
+          if (record.name === 'ApiDocs') {
+            return {
+              path: record.path,
+              name: record.name,
+              component: { template: '<div />' },
+            };
+          }
+          return record;
+        }),
       },
     ],
   });
@@ -310,7 +320,7 @@ const mountApiDocDetail = async (
     wrapper,
     router,
     getMainContent: () => wrapper.find('.content-wrap'),
-    isDocLoading: () => wrapper.find('.content-wrap').attributes('data-loading') === 'true',
+    isDocLoading: () => wrapper.find('.main-content-wrap').attributes('data-loading') === 'true',
     getMethodText: () => wrapper.find('.method-badge').text().trim(),
     getResourceUrlText: () => wrapper.find('.url-text').text().trim(),
     getMarkdownText: () => wrapper.find('#resMarkdown').exists() ? wrapper.find('#resMarkdown').text() : '',
@@ -642,11 +652,17 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     const page = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod');
     expect(page.getResourceUrlText()).toBe('https://api.example.com/demo-gw/prod/prod_api');
 
-    // 先切到 test（慢列表），再立刻切到 staging（快列表）
+    // 先切到 test（慢列表），列表返回前不应向详情组件暴露旧资源与新环境的混合方法/调用地址，也不闪现空态
     await page.selectStage('test');
     expect(page.isDocLoading()).toBe(true);
+    expect(page.getMainContent().exists()).toBe(false);
+    expect(page.wrapper.find('[data-test="empty-state"]').exists()).toBe(false);
+
+    // 再立刻切到 staging（快列表），同样保持加载态且不渲染混合值
     await page.selectStage('staging');
     expect(page.isDocLoading()).toBe(true);
+    expect(page.getMainContent().exists()).toBe(false);
+    expect(page.wrapper.find('[data-test="empty-state"]').exists()).toBe(false);
 
     // staging 列表先返回
     stagingListDeferred.resolve(stagingResources);
@@ -960,5 +976,124 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     expect(getSystemComponentDoc).toHaveBeenCalledWith('default', 'JOB', 'execute_script');
     expect(page.getMarkdownText()).toContain('JOB-execute_script 正文');
     expect(page.getNavItems()).toEqual(['JOB-execute_script 标题']);
+  });
+
+  it('资源列表请求失败时应清空列表与旧文档并结束加载态，且过期列表失败不得影响最新环境', async () => {
+    const prodResources = [createGatewayResource(1, 'prod_api', 'GET', '/prod')];
+    const stagingResources = [createGatewayResource(2, 'staging_api', 'POST', '/staging')];
+    const failingTestList = createDeferred<IDocsGatewaysResourcesListResponse[]>();
+
+    let shouldRejectTest = true;
+    vi.mocked(getDocsResourceList).mockImplementation((_gw, query) => {
+      if (query.stage_name === 'test') {
+        if (shouldRejectTest) {
+          return Promise.reject(new Error('list load failed'));
+        }
+        return failingTestList.promise;
+      }
+      if (query.stage_name === 'staging') {
+        return Promise.resolve(stagingResources);
+      }
+      return Promise.resolve(prodResources);
+    });
+    vi.mocked(getDocsResourceDoc).mockImplementation(async (_gw, resourceName, query) => createGatewayDoc({
+      method: query.stage_name === 'staging' ? 'POST' : 'GET',
+      resourceUrl: `https://api.example.com/demo-gw/${query.stage_name}/${resourceName}`,
+      heading: `${query.stage_name} 章节`,
+      body: `${query.stage_name} 正文`,
+    }));
+
+    const page = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod');
+    expect(page.getResourceUrlText()).toBe('https://api.example.com/demo-gw/prod/prod_api');
+
+    // 切换到列表请求报错的 test 环境：清空列表与旧详情、不发文档请求、结束 loading 并展示空态
+    vi.mocked(getDocsResourceDoc).mockClear();
+    await page.selectStage('test');
+    expect(getDocsResourceDoc).not.toHaveBeenCalled();
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.getResourceItems()).toHaveLength(0);
+    expect(page.getMainContent().exists()).toBe(false);
+    expect(page.wrapper.find('[data-test="empty-state"]').exists()).toBe(true);
+
+    // 切回 prod 应能正常重新加载列表与文档
+    await page.selectStage('prod');
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.getResourceUrlText()).toBe('https://api.example.com/demo-gw/prod/prod_api');
+
+    // 再次切到 test（挂起后报错）并迅速切到 staging，过期 test 列表报错不得清空 staging
+    shouldRejectTest = false;
+    await page.selectStage('test');
+    expect(page.isDocLoading()).toBe(true);
+    await page.selectStage('staging');
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.getResourceUrlText()).toBe('https://api.example.com/demo-gw/staging/staging_api');
+
+    failingTestList.reject(new Error('stale list failed'));
+    await flushPromises();
+
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.getResourceItems().map(item => item.find('.res-item-name').text())).toEqual(['staging_api']);
+    expect(page.getResourceUrlText()).toBe('https://api.example.com/demo-gw/staging/staging_api');
+    expect(page.getMarkdownText()).toContain('staging 正文');
+  });
+
+  it('离开详情路由或卸载组件后，在途列表与文档响应晚到时不得回写状态或触发后续请求', async () => {
+    const prodResources = [
+      createGatewayResource(1, 'prod_api', 'GET', '/prod'),
+      createGatewayResource(2, 'slow_api', 'POST', '/slow'),
+    ];
+    const pendingTestList = createDeferred<IDocsGatewaysResourcesListResponse[]>();
+    const pendingDoc = createDeferred<IDocsGatewaysResourcesDocReadResponse>();
+
+    vi.mocked(getDocsResourceList).mockImplementation((_gw, query) => {
+      if (query.stage_name === 'test') {
+        return pendingTestList.promise;
+      }
+      return Promise.resolve(prodResources);
+    });
+    vi.mocked(getDocsResourceDoc).mockImplementation((_gw, resourceName, query) => {
+      if (resourceName === 'slow_api') {
+        return pendingDoc.promise;
+      }
+      return Promise.resolve(createGatewayDoc({
+        method: 'GET',
+        resourceUrl: `https://api.example.com/demo-gw/${query.stage_name}/${resourceName}`,
+        heading: `${resourceName} 章节`,
+        body: `${resourceName} 正文`,
+      }));
+    });
+
+    // 场景 1：列表请求在途时离开详情路由，随后列表晚到不得再发文档请求或污染列表
+    const leavePage = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod');
+    await leavePage.selectStage('test');
+    expect(leavePage.isDocLoading()).toBe(true);
+
+    vi.mocked(getDocsResourceDoc).mockClear();
+    await leavePage.router.push({
+      name: 'ApiDocs',
+      params: { curTab: 'gateway' },
+    });
+    await flushPromises();
+    expect(leavePage.isDocLoading()).toBe(false);
+
+    pendingTestList.resolve([createGatewayResource(99, 'test_api', 'POST', '/test')]);
+    await flushPromises();
+    expect(getDocsResourceDoc).not.toHaveBeenCalled();
+    expect(leavePage.getResourceItems().map(item => item.find('.res-item-name').text())).toEqual(['prod_api', 'slow_api']);
+    leavePage.wrapper.unmount();
+
+    // 场景 2：文档请求在途时卸载组件，随后响应晚到应静默忽略且不抛错
+    const unmountPage = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod');
+    await unmountPage.clickResource('slow_api');
+    expect(unmountPage.isDocLoading()).toBe(true);
+
+    unmountPage.wrapper.unmount();
+    pendingDoc.resolve(createGatewayDoc({
+      method: 'POST',
+      resourceUrl: 'https://api.example.com/demo-gw/prod/slow',
+      heading: '卸载后晚到章节',
+      body: '卸载后晚到正文',
+    }));
+    await flushPromises();
   });
 });
