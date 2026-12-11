@@ -209,13 +209,13 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 				server, httpHandler, config.Name, config.ResourceVersionID, config.RawResponseEnabled,
 			)
 		} else {
-			// 默认使用 SSE Handler
-			sseHandler := mcp.NewSSEHandler(func(r *http.Request) *mcp.Server {
+			getServer := func(_ *http.Request) *mcp.Server {
 				return server
-			}, nil)
+			}
 			mcpServer = NewMCPServer(
 				server,
-				sseHandler,
+				mcp.NewSSEHandler(getServer, nil),
+				mcp.NewSSEHandler(getServer, nil),
 				config.Name,
 				config.ResourceVersionID,
 				config.RawResponseEnabled,
@@ -287,15 +287,17 @@ func (m *MCPProxy) UpdateMCPServerFromOpenApiSpec(
 
 // SseHandler 用户态 SSE（/:name/sse）。
 func (m *MCPProxy) SseHandler() gin.HandlerFunc {
-	return m.sseHandlerWithPrefix(m.sseUserPublicPathPrefix)
+	return m.sseHandlerWithPrefix(m.sseUserPublicPathPrefix, (*MCPServer).HandleSSE)
 }
 
 // SseHandlerApplication 应用态 SSE（/:name/application/sse）。
 func (m *MCPProxy) SseHandlerApplication() gin.HandlerFunc {
-	return m.sseHandlerWithPrefix(m.sseAppPublicPathPrefix)
+	return m.sseHandlerWithPrefix(m.sseAppPublicPathPrefix, (*MCPServer).HandleApplicationSSE)
 }
 
-func (m *MCPProxy) sseHandlerWithPrefix(publicPathPrefix string) gin.HandlerFunc {
+func (m *MCPProxy) sseHandlerWithPrefix(
+	publicPathPrefix string, getHandler func(*MCPServer) http.Handler,
+) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		name := c.Param("name")
 		mcpServer := m.GetMCPServer(name)
@@ -304,7 +306,7 @@ func (m *MCPProxy) sseHandlerWithPrefix(publicPathPrefix string) gin.HandlerFunc
 			logging.GetLogger().Warnf("mcp server name %s does not exist", name)
 			return
 		}
-		handler := mcpServer.HandleSSE()
+		handler := getHandler(mcpServer)
 		if handler == nil {
 			util.BadRequestErrorJSONResponse(
 				c,
