@@ -16,6 +16,8 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import { copy } from './copy';
+
 /**
  * @desc DOM 元素 offset
  * @param { DomElement } target
@@ -94,4 +96,25 @@ export const getParentByClass = (node: Element, className: string) => {
     parentNode = parentNode.parentNode as Element;
   }
   return parentNode;
+};
+
+/**
+ * @desc 创建代码块复制按钮（使用 DOM API 组装，避免 innerHTML 拼接图标）
+ * @param { String } code 需要复制的代码文本
+ * @param { String } title 按钮提示文案
+ * @returns { HTMLButtonElement }
+ */
+export const createCodeCopyButton = (code: string, title = '复制'): HTMLButtonElement => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ag-copy-btn';
+  btn.title = title;
+
+  const icon = document.createElement('i');
+  icon.className = 'apigateway-icon icon-ag-copy-info';
+  btn.appendChild(icon);
+
+  btn.addEventListener('click', () => copy(code));
+
+  return btn;
 };

@@ -16,8 +16,6 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-<!-- eslint-disable vue/no-v-html -->
-
 <template>
   <BkLoading
     :loading="isDataLoading"

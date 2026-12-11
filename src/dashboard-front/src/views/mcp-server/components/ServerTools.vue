@@ -265,7 +265,7 @@ import {
 } from '@/services/source/mcp-server';
 import type { IMCPServerToolOutput } from '@/services/types/responses/gateways.ts';
 import { getMcpServerToolDoc } from '@/services/source/mcp-market';
-import { copy } from '@/utils';
+import { createCodeCopyButton } from '@/utils';
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js';
 import ResponseParams from '@/views/resource-management/components/response-params-v2/Index.vue';
@@ -479,38 +479,29 @@ const getDoc = async () => {
 const initMarkdownHtml = (box: string) => {
   nextTick(() => {
     const markdownDom = document.getElementById(box);
-    // 复制代码
-    markdownDom?.querySelectorAll('a')?.forEach((item) => {
+    if (!markdownDom) return;
+
+    // 链接统一在新窗口打开
+    markdownDom.querySelectorAll('a').forEach((item) => {
       item.target = '_blank';
     });
-    markdownDom?.querySelectorAll('pre')?.forEach((item) => {
+
+    // 代码块补充复制按钮
+    markdownDom.querySelectorAll('pre').forEach((item) => {
       const parentDiv = document.createElement('div');
-      const btn = document.createElement('button');
       const codeBox = document.createElement('div');
-      const code = item?.querySelector('code')?.innerText;
+      const codeEl = item.querySelector('code');
+      const code = codeEl?.innerText ?? '';
+
       parentDiv.className = 'pre-wrapper';
-      btn.className = 'ag-copy-btn';
       codeBox.className = 'code-box';
-      btn.innerHTML = '<span title="复制"><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-      btn.setAttribute('data-copy', code!);
-      parentDiv?.appendChild(btn);
-      codeBox?.appendChild(item?.querySelector('code') as Node);
-      item?.appendChild(codeBox);
-      item?.parentNode?.replaceChild(parentDiv, item);
-      parentDiv?.appendChild(item);
+      parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
+
+      if (codeEl) codeBox.appendChild(codeEl);
+      item.appendChild(codeBox);
+      item.parentNode?.replaceChild(parentDiv, item);
+      parentDiv.appendChild(item);
     });
-
-    setTimeout(() => {
-      const copyDoms = Array.from(document.getElementsByClassName('ag-copy-btn'));
-
-      const handleCopy = function (this: any) {
-        copy(this.dataset?.copy);
-      };
-
-      copyDoms.forEach((dom: any) => {
-        dom.onclick = handleCopy;
-      });
-    }, 1000);
   });
 };
 

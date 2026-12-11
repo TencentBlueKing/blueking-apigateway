@@ -135,6 +135,7 @@
                   :is-hljs="hljs"
                   :tab-size="4"
                   :toolbars="toolbars"
+                  :xss-options="MARKDOWN_XSS_OPTIONS"
                   @full-screen="handleFullscreen"
                 />
               </div>
@@ -206,10 +207,11 @@ import {
   Message,
 } from 'bkui-vue';
 // import mitt from '@/common/event-bus';
-import { copy } from '@/utils';
+import { createCodeCopyButton } from '@/utils';
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai-seek/AiBluekingButton.vue';
 import LazyMavonEditor from '@/components/LazyMavonEditor';
+import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import { getAICompletion } from '@/services/source/ai.ts';
 import hljs from 'highlight.js';
 import { useFeatureFlag } from '@/stores';
@@ -543,31 +545,16 @@ const handleDocDataWithLanguage = () => {
         markdownDom.querySelectorAll('pre')?.forEach((preEl) => {
           const parentDiv = document.createElement('div');
           const codeBox = document.createElement('div');
-          const btn = document.createElement('button');
-          const code = preEl.querySelector('code')?.innerText || '';
+          const codeEl = preEl.querySelector('code');
+          const code = codeEl?.innerText ?? '';
           parentDiv.className = 'pre-wrapper';
-          btn.className = 'ag-copy-btn';
           codeBox.className = 'code-box';
-          btn.innerHTML = '<span title="复制"><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-          btn.setAttribute('data-copy', code);
-          parentDiv.appendChild(btn);
-          codeBox.appendChild(preEl.querySelector('code')!);
+          parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
+          if (codeEl) codeBox.appendChild(codeEl);
           preEl.appendChild(codeBox);
           preEl.parentNode?.replaceChild(parentDiv, preEl);
           parentDiv.appendChild(preEl);
         });
-
-        setTimeout(() => {
-          const copyBtnEls = Array.from(document.getElementsByClassName('ag-copy-btn'));
-
-          const handleCopy = function (this: any) {
-            copy(this.dataset?.copy);
-          };
-
-          copyBtnEls.forEach((dom: any) => {
-            dom.onclick = handleCopy;
-          });
-        }, 500);
       }
     });
   }

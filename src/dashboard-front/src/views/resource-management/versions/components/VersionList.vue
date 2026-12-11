@@ -175,6 +175,11 @@ const filterData = ref({ keyword: version });
 const diffDisabled = ref(true);
 const tableData = ref<any[]>([]);
 const selections = ref<any[]>([]);
+// 数量文案占位符：先以占位符取到完整文案，再拆出前后缀，使数量可用 <strong> 单独渲染
+const SELECTED_COUNT_PLACEHOLDER = '__COUNT__';
+const selectedCountText = computed(
+  () => t('已选择以下 {0} 个版本', [SELECTED_COUNT_PLACEHOLDER]).split(SELECTED_COUNT_PLACEHOLDER),
+);
 const versionCount = ref(0);
 const isFirstRequest = ref(true);
 
@@ -629,7 +634,11 @@ const handleBatchDelete = () => {
         </div>
         <div class="remove-version-list-wrapper">
           <div class="remove-version-counter">
-            <span innerHTML={t('已选择以下 {0} 个版本', [`<strong>${selections.value.length}</strong>`])}></span>
+            <span>
+              {selectedCountText.value[0]}
+              <strong>{selections.value.length}</strong>
+              {selectedCountText.value[1]}
+            </span>
           </div>
           <div class="detail-list">
             {

@@ -248,7 +248,6 @@
 <script lang="tsx" setup>
 import { Input, TagInput } from 'bkui-vue';
 import { InfoLine } from 'bkui-vue/lib/icon';
-import { escape } from 'lodash-es';
 import type { IMCPFormData, IMCPServerCategory } from '@/services/source/mcp-server';
 import type { IStageListItem } from '@/services/source/stage.ts';
 import { MCP_PROTOCOL_TYPE } from '@/constants';
@@ -323,25 +322,48 @@ const handleStageSelectChange = (value: number) => {
   emit('stage-change', value);
 };
 
+/** 分类下拉的搜索关键字，用于渲染匹配文本的高亮片段 */
+const categorySearchKeyword = ref('');
+
+/**
+ * 将文本按搜索关键字拆分为普通文本与高亮节点，由 Vue 渲染文本时自动转义，避免使用 innerHTML
+ */
+const renderHighlightedText = (text: string, keyword: string, renderH: typeof h): Array<string | VNode> => {
+  if (!keyword || !text.toLocaleLowerCase().includes(keyword.toLocaleLowerCase())) return [text];
+
+  const pattern = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const nodes: Array<string | VNode> = [];
+  let lastIndex = 0;
+
+  for (const match of text.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (index > lastIndex) {
+      nodes.push(text.slice(lastIndex, index));
+    }
+    nodes.push(renderH('strong', { class: 'highlight-text' }, match[0]));
+    lastIndex = index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+};
+
 /**
  * TagInput下拉选项渲染模板
  */
 const renderCategoryTpl = (
   node: IMCPServerCategory,
-  highlightKeyword: (text: string) => string,
+  _highlightKeyword: (text: string) => string,
   renderH: typeof h,
 ): VNode => {
-  // 先转义原始内容，再执行高亮（确保高亮后的 HTML 仅包含安全标签）
-  const escapedName = escape(node.name);
-  const escapedDisplayName = escape(node.display_name);
-  const highlightedName = highlightKeyword(escapedName);
-  const innerHTML = `${highlightedName} (${escapedDisplayName})`;
-
   return renderH('div', { class: 'bk-selector-node' }, [
-    renderH('span', {
-      class: 'text',
-      innerHTML,
-    }),
+    renderH('span', { class: 'text' }, [
+      ...renderHighlightedText(node.name ?? '', categorySearchKeyword.value, renderH),
+      ` (${node.display_name ?? ''})`,
+    ]),
   ]);
 };
 
@@ -352,24 +374,22 @@ const renderCategoryTagTpl = (
   node: IMCPServerCategory,
   renderH: typeof h,
 ): VNode => {
-  // 转义所有用户输入内容，避免恶意代码执行
-  const escapedName = escape(node.name);
-  const escapedDisplayName = escape(node.display_name);
-  const innerHTML = `<span>${escapedName}</span> (${escapedDisplayName})`;
-
+  // 使用文本子节点渲染，由 Vue 自动转义，避免 innerHTML 引发的 XSS 风险
   return renderH('div', { class: 'tag' }, [
-    renderH('span', {
-      class: 'text',
-      innerHTML,
-    }),
+    renderH('span', { class: 'text' }, [
+      renderH('span', node.name),
+      ` (${node.display_name ?? ''})`,
+    ]),
   ]);
 };
 
-const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) =>
-  list.filter((cg: IMCPServerCategory) => {
+const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) => {
+  categorySearchKeyword.value = tagValue;
+  return list.filter((cg: IMCPServerCategory) => {
     if (!tagValue) return list;
     return cg.name?.toLowerCase().indexOf(tagValue) > -1 || (cg as Record<string, any>)[tagKey].indexOf(tagValue) > -1;
   });
+};
 
 const handleCategoryFocus = () => {
   isCategoryFocus.value = true;
