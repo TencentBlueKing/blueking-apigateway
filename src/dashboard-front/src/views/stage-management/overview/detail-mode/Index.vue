@@ -352,8 +352,8 @@ const showDropdown = ref(false);
 // 当前激活name
 const active = ref('resourceInfo');
 
-// 是否正在删除
-const isDeleteLoading = ref(false);
+// 正在执行下架的环境锁（按 网关 ID:环境 ID 隔离，避免跨环境误拦截或误释放）
+const pendingUnlistKeys = new Set<string>();
 const isStageLoading = ref(false);
 
 // tab 选项卡
@@ -547,7 +547,7 @@ const handleRelease = () => {
 };
 
 // 下架环境
-const handleStageUnlist = async () => {
+const handleStageUnlist = () => {
   showDropdown.value = false;
   popInfoBox({
     isShow: true,
@@ -557,25 +557,39 @@ const handleStageUnlist = async () => {
     confirmText: t('确认'),
     cancelText: t('取消'),
     onConfirm: async () => {
-      if (isDeleteLoading.value) {
+      if (!currentStage.value) {
         return;
       }
-      isDeleteLoading.value = true;
+      const targetGatewayId = gatewayId.value;
+      const targetStageId = currentStage.value.id;
+      const lockKey = `${targetGatewayId}:${targetStageId}`;
+      if (pendingUnlistKeys.has(lockKey)) {
+        return;
+      }
+      pendingUnlistKeys.add(lockKey);
       const data = { status: 0 };
       try {
-        await updateStageStatus(gatewayId.value, currentStage.value!.id, data);
+        await updateStageStatus(targetGatewayId, targetStageId, data);
         Message({
           message: t('下架成功'),
           theme: 'success',
         });
         // 获取网关列表
-        emit('updated');
-        currentStage.value = await getStageDetail(gatewayId.value, stageId);
-        tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
-          component.reload?.();
-        });
+        if (gatewayId.value === targetGatewayId) {
+          emit('updated');
+        }
+        if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
+          const detail = await getStageDetail(targetGatewayId, targetStageId);
+          if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
+            currentStage.value = detail;
+            tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
+              component.reload?.();
+            });
+          }
+        }
       }
       finally {
+        pendingUnlistKeys.delete(lockKey);
         showDropdown.value = false;
       }
     },
