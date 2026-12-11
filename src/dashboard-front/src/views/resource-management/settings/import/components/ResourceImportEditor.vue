@@ -26,7 +26,8 @@
           theme="button"
           :custom-request="handleFileUpload"
           class="upload-cls"
-          accept=".yaml,.json,.yml"
+          :accept="IMPORT_TEXT_FILE_ACCEPT"
+          :multiple="false"
           :size="uploadMaxSize"
           @error="handleUploadError"
         >
@@ -284,6 +285,8 @@ import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { useEnv } from '@/stores/useEnv';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../../import-file';
+import { useImportTextFile } from '../../use-import-text-file';
 import { createImportErrorLocator } from '../error-location';
 import type { IImportCheckError, IImportDocConfig, IImportValidationFailure } from '../types';
 
@@ -356,23 +359,24 @@ watch(() => validationFailure, (failure) => {
   isErrorConsoleCollapsed.value = errorReasons.value.length === 0;
 });
 
-const handleFileUpload = async ({ file }: { file: File }) => {
-  if (!/\.(json|yaml|yml)/.test(file.name)) {
-    Message({
-      theme: 'error',
-      message: t('仅支持 json, yaml 格式'),
-    });
-    return;
-  }
-  editorText.value = await file.text();
-  await nextTick();
-  resourceEditorRef.value?.setValue(editorText.value);
-  await nextTick();
-  emit('validate');
-};
+const { handleTextFileUpload: handleFileUpload } = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    editorText.value = content;
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    emit('validate');
+  },
+});
 
-const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
-  if (error.message === 'invalid file size') {
+const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
+  if (error?.message === 'invalid file size') {
     Message({
       theme: 'error',
       message: t('文件大小超过{size}MB', { size: uploadMaxSize }),

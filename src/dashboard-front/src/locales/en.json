@@ -1448,7 +1448,6 @@
   "离开": "Leave",
   "绑定成功，绑定插件 5 分钟内生效，请稍候...": "Binding succeeded, the plugin will take effect within 5 minutes, please wait...",
   "添加标签": "Add tag",
-  "仅支持 json, yaml 格式": "Only supports json, yaml format",
   "输入SDK版本号、资源版本进行搜索": "Enter the SDK version or resource version to search",
   "添加文档": "Add document",
   "请输入关键字搜索": "Please input keyword",
@@ -3094,5 +3093,7 @@
   "复制提示词": "Copy prompt",
   "环境后端配置": "Stage Backend Config",
   "MCP Server 应用权限": "MCP Server App Permissions",
-  "网关标签": "Gateway Label"
+  "网关标签": "Gateway Label",
+  "仅支持 .json、.yaml、.yml 格式的文件": "Only .json, .yaml, and .yml files are supported",
+  "文件读取失败，请检查文件后重新选择": "Failed to read the file. Please check the file and select it again."
 }

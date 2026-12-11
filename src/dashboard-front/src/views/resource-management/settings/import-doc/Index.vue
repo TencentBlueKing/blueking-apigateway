@@ -105,7 +105,8 @@
             theme="button"
             :custom-request="handleReq"
             class="upload-cls"
-            accept=".yaml,.json,.yml"
+            :accept="IMPORT_TEXT_FILE_ACCEPT"
+            :multiple="false"
             :size="uploadMaxSize"
             @error="handleUploadError"
           >
@@ -333,6 +334,8 @@ import {
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../import-file';
+import { useImportTextFile } from '../use-import-text-file';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
 import { useEnv } from '@/stores/useEnv';
@@ -402,29 +405,24 @@ const updateNum = computed(() => {
 });
 
 // 自定义上传方法
-const handleReq = (res: UploadRequestOptions) => {
-  const { file } = res;
-  const reg = '.*\\.(json|yaml|yml)';
-  if (!file.name.match(reg)) {
-    Message({
-      theme: 'error',
-      message: t('仅支持 json, yaml 格式'),
-    });
-    return;
-  }
-  // 读取文件内容并赋值给编辑器
-  file.text().then((content) => {
+const {
+  handleTextFileUpload: handleReq,
+  invalidatePendingRead,
+} = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    // 读取文件内容并赋值给编辑器
     editorText.value = content;
-    setEditValue();
-  });
-};
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+  },
+});
 
-// 设置editor的内容
-const setEditValue = () => {
-  nextTick(() => {
-    resourceEditorRef.value?.setValue(editorText.value);
-  });
-};
+watch([docType, curView], () => {
+  invalidatePendingRead();
+});
 
 // 通过统一请求层上传，每次请求时读取最新的 CSRF Token
 const handleArchiveUpload = async ({ file }: UploadRequestOptions): Promise<IArchiveUploadResponse> => {
@@ -451,8 +449,8 @@ const handleArchiveUploadSuccess = (response: IArchiveUploadResponse, file: File
   });
 };
 
-const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
-  if (error.message === 'invalid file size') {
+const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
+  if (error?.message === 'invalid file size') {
     Message({
       theme: 'error',
       message: t('文件大小超过{size}MB', { size: uploadMaxSize }),
