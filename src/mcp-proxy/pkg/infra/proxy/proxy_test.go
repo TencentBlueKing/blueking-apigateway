@@ -19,6 +19,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -371,6 +372,96 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
+
+		It("should serve the application SSE endpoint independently", func() {
+			proxy := NewMCPProxy("/public", "/public")
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}})).To(Succeed())
+			proxy.GetMCPServer("test-server").SSEHandler = nil
+
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel() // The SSE handler writes the endpoint before waiting for the request to end.
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/test-server/application/sse",
+				nil,
+			)
+			c.Params = gin.Params{{Key: "name", Value: "test-server"}}
+
+			proxy.SseHandlerApplication()(c)
+
+			Expect(w.Code).To(Equal(http.StatusOK))
+			Expect(w.Body.String()).To(ContainSubstring("/public/test-server/application/sse?"))
+		})
+
+		DescribeTable("should deliver SSE messages on the connection route",
+			func(connectionPath, otherPath string) {
+				Expect(
+					proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}}),
+				).To(
+					Succeed(),
+				)
+				router := gin.New()
+				router.GET("/:name/sse", proxy.SseHandler())
+				router.POST("/:name/sse", proxy.SseHandler())
+				router.GET("/:name/application/sse", proxy.SseHandlerApplication())
+				router.POST("/:name/application/sse", proxy.SseHandlerApplication())
+				server := httptest.NewServer(router)
+				DeferCleanup(server.Close)
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				DeferCleanup(cancel)
+				req, err := http.NewRequestWithContext(
+					ctx,
+					http.MethodGet,
+					server.URL+connectionPath,
+					nil,
+				)
+				Expect(err).NotTo(HaveOccurred())
+				client := server.Client()
+				stream, err := client.Do(req)
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(stream.Body.Close)
+				Expect(stream.StatusCode).To(Equal(http.StatusOK))
+
+				reader := bufio.NewReader(stream.Body)
+				event, err := reader.ReadString('\n')
+				Expect(err).NotTo(HaveOccurred())
+				Expect(strings.TrimSpace(event)).To(Equal("event: endpoint"))
+				data, err := reader.ReadString('\n')
+				Expect(err).NotTo(HaveOccurred())
+				Expect(data).To(HavePrefix("data: "))
+				endpoint, err := url.Parse(strings.TrimSpace(strings.TrimPrefix(data, "data: ")))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(endpoint.Path).To(Equal(connectionPath))
+
+				postStatus := func(path string, body io.Reader) int {
+					message := *endpoint
+					message.Path = path
+					post, err := http.NewRequestWithContext(
+						ctx,
+						http.MethodPost,
+						server.URL+message.RequestURI(),
+						body,
+					)
+					Expect(err).NotTo(HaveOccurred())
+					post.Header.Set("Content-Type", "application/json")
+					response, err := client.Do(post)
+					Expect(err).NotTo(HaveOccurred())
+					defer response.Body.Close()
+					return response.StatusCode
+				}
+
+				// An empty body checks routing without dispatching a message.
+				Expect(postStatus(otherPath, nil)).To(Equal(http.StatusNotFound))
+				ping := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`)
+				Expect(postStatus(connectionPath, ping)).To(Equal(http.StatusAccepted))
+			},
+			Entry("user route", "/test-server/sse", "/test-server/application/sse"),
+			Entry("application route", "/test-server/application/sse", "/test-server/sse"),
+		)
 	})
 
 	Describe("StreamableHTTPHandler", func() {
