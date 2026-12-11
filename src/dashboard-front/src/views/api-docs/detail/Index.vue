@@ -285,6 +285,20 @@ interface IApiGroup {
   apiList: IDocApi[]
 }
 
+interface ITargetContext {
+  tab: DocTab
+  boardName: string
+  targetName: string
+}
+
+interface IListContext extends ITargetContext {
+  stageName: string
+}
+
+interface ISelectedApiContext extends IListContext {
+  apiName: string
+}
+
 type TemplateElement = Element | ComponentPublicInstance | null;
 
 const { t } = useI18n();
@@ -305,7 +319,6 @@ const curTargetName = ref(''); // 当前文档所属的网关或组件名称
 const curTargetBasics = ref<IDocBasics | null>(null); // 当前文档所属的target主要信息
 const apiList = ref<IDocApi[]>([]); // 当前target下的所有api
 const boardList = ref<IBoard[]>([]);
-const curComponentApiName = ref(''); // 当前组件api名称，路由用
 const curApi = ref<IDocApi | null>(null); // 当前选中的 api
 const curDoc = ref<IDocContent | null>(null);
 const curApiMarkdownHtml = ref('');
@@ -441,153 +454,195 @@ watch([filteredApiList, debouncedKeyword], async () => {
   checkOverflow();
 });
 
-watch(() => route.query, async () => {
-  if (route.query?.stage) {
-    curStageName.value = String(route.query.stage);
-    await fetchApiList();
-  }
+// 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开、### 标题收集导航
+const { renderMarkdown } = createMarkdownRenderer({ withHeadingIds: true });
 
-  const apiName = String(route.query.apiName ?? '');
+const normalizeRouteParam = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return value[0] ? String(value[0]) : '';
+  }
+  return value ? String(value) : '';
+};
+
+// 从当前路由提取文档上下文，统一作为详情页加载的数据源
+const routeContext = computed(() => ({
+  isDetailRoute: !route.name || route.name === 'ApiDocDetail',
+  tab: (route.params.curTab === 'component' ? 'component' : 'gateway') as DocTab,
+  boardName: normalizeRouteParam(route.params.board) || 'default',
+  targetName: normalizeRouteParam(route.params.targetName),
+  stage: normalizeRouteParam(route.query.stage),
+  apiName: normalizeRouteParam(route.query.apiName) || normalizeRouteParam(route.params.componentName),
+}));
+
+// --- 路由同步与异步请求竞态控制开始 ---
+let targetRequestSeq = 0;
+let listRequestSeq = 0;
+let docRequestSeq = 0;
+
+let initializedTargetKey = '';
+let pendingTargetKey = '';
+let loadedListKey = '';
+let pendingListKey = '';
+let loadedDocKey = '';
+let pendingDocKey = '';
+
+const buildTargetKey = ({ tab, boardName, targetName }: ITargetContext) =>
+  `${tab}::${boardName}::${targetName}`;
+
+const buildListKey = ({ tab, boardName, targetName, stageName }: IListContext) =>
+  `${buildTargetKey({
+    tab,
+    boardName,
+    targetName,
+  })}::${tab === 'gateway' ? stageName : ''}`;
+
+const buildDocKey = (context: IListContext, apiName: string) =>
+  `${buildListKey(context)}::${apiName}`;
+
+const clearDocState = () => {
+  curDoc.value = null;
+  curApiMarkdownHtml.value = '';
+  authMarkdownHtml.value = '';
+  updatedTime.value = null;
+  navList.value = [];
+  loadedDocKey = '';
+  pendingDocKey = '';
+};
+
+const invalidateDocRequests = () => {
+  docRequestSeq += 1;
+  pendingDocKey = '';
+};
+
+const invalidateListRequests = () => {
+  listRequestSeq += 1;
+  pendingListKey = '';
+};
+
+const resolveStageName = (requestedStage: string, stages: IStage[]): string => {
+  if (!stages.length) {
+    return requestedStage;
+  }
+  const requested = stages.find(stage => stage.name === requestedStage);
+  if (requested) {
+    return requested.name;
+  }
+  const prodStage = stages.find(stage => stage.name === 'prod');
+  return prodStage?.name || stages[0]?.name || '';
+};
+
+const resolveSelectedApi = (list: IDocApi[], apiName: string): IDocApi | null => {
   if (apiName) {
-    curComponentApiName.value = apiName;
-    curApi.value = apiList.value.find(api => api.name === curComponentApiName.value) ?? null;
-    navList.value = [];
-
-    if (curApi.value) {
-      await getApigwResourceDoc();
-    }
+    return list.find(api => api.name === apiName) ?? null;
   }
-}, { deep: true });
+  return list[0] ?? null;
+};
 
-const fetchTargetBasics = async () => {
+const fetchTargetBasics = async (
+  { tab, boardName, targetName }: ITargetContext,
+  targetSeq: number,
+) => {
   try {
-    if (curTab.value === 'gateway') {
-      const { sdks: sdksResponse, ...restResponse } = await getDocsGatewayDetail(curTargetName.value);
+    if (tab === 'gateway') {
+      const { sdks: sdksResponse, ...restResponse } = await getDocsGatewayDetail(targetName);
+      if (targetSeq !== targetRequestSeq) {
+        return;
+      }
       curTargetBasics.value = restResponse;
       sdks.value = Array.isArray(sdksResponse) ? sdksResponse : [];
     }
-    else if (curTab.value === 'component') {
-      curTargetBasics.value = await getComponentSystemDetail(board.value, curTargetName.value);
+    else if (tab === 'component') {
+      const response = await getComponentSystemDetail(boardName, targetName);
+      if (targetSeq !== targetRequestSeq) {
+        return;
+      }
+      curTargetBasics.value = response;
     }
   }
   catch {
+    if (targetSeq !== targetRequestSeq) {
+      return;
+    }
     curTargetBasics.value = null;
   }
 };
 
-const fetchEsbSdks = async () => {
-  if (curTab.value !== 'component') {
-    return;
-  }
+const fetchEsbSdks = async (boardName: string, targetSeq: number) => {
   try {
-    const response = await getESBSDKDetail(board.value, { language: 'python' });
+    const response = await getESBSDKDetail(boardName, { language: 'python' });
+    if (targetSeq !== targetRequestSeq) {
+      return;
+    }
     sdks.value = [{
       language: 'python',
       ...response,
     }];
   }
   catch {
+    if (targetSeq !== targetRequestSeq) {
+      return;
+    }
     sdks.value = [];
   }
 };
 
-const fetchApigwStages = async () => {
+const fetchApigwStages = async (targetName: string, targetSeq: number): Promise<IStage[]> => {
   try {
-    const query = {
+    const stages = await getDocsStageList(targetName, {
       limit: 10000,
       offset: 0,
-    };
-
-    stageList.value = await getDocsStageList(curTargetName.value, query);
-
-    const requestedStage = stageList.value.find((stage: IStage) => stage.name === route.query?.stage);
-    if (requestedStage) {
-      curStageName.value = requestedStage.name;
-    }
-    else {
-      const prodStage = stageList.value.find((stage: IStage) => stage.name === 'prod');
-      curStageName.value = prodStage?.name || stageList.value[0]?.name || '';
-    }
-  }
-  catch {
-    stageList.value = [];
-  }
-};
-
-const fetchApiList = async () => {
-  try {
-    let res: IDocApi[] = [];
-    navList.value = [];
-    if (curTab.value === 'gateway') {
-      const query = {
-        limit: 10000,
-        offset: 0,
-        stage_name: curStageName.value,
-      };
-      res = await getDocsResourceList(curTargetName.value, query);
-    }
-    else if (curTab.value === 'component') {
-      res = await getSystemAPIList(board.value, curTargetName.value);
-    }
-    apiList.value = res ?? [];
-    // 为 api 添加默认分类
-    apiList.value.forEach((api) => {
-      if (!api.labels?.length) {
-        api.labels = [{ ...defaultApiCategory.value }];
-      }
     });
-
-    if (route.query?.apiName) {
-      curComponentApiName.value = String(route.query.apiName);
+    if (targetSeq !== targetRequestSeq) {
+      return [];
     }
-
-    if (curComponentApiName.value) {
-      curApi.value = apiList.value.find(api => api.name === curComponentApiName.value)
-        ?? null;
-    }
-    else {
-      curApi.value = apiList.value[0] ?? null;
-    }
-    if (curApi.value) {
-      await getApigwResourceDoc();
-    }
+    return stages ?? [];
   }
   catch {
-    apiList.value = [];
+    return [];
   }
 };
 
-const handleApiClick = (resId: number, apiName: string) => {
-  if (curApi.value?.id === resId) return;
-
-  router.replace({
-    name: 'ApiDocDetail',
-    params: { ...route.params },
-    query: {
-      ...route.query,
-      apiName,
-    },
-  });
-};
-
-// 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开、### 标题收集导航
-const { renderMarkdown } = createMarkdownRenderer({ withHeadingIds: true });
-
-const getApigwResourceDoc = async () => {
+const fetchBoardList = async (boardName: string, targetSeq: number) => {
   try {
-    isLoading.value = true;
-    const api = curApi.value;
-    if (!api) {
+    const response = await getComponentSystemList(boardName);
+    if (targetSeq !== targetRequestSeq) {
       return;
     }
+    boardList.value = response ?? [];
+  }
+  catch {
+    if (targetSeq !== targetRequestSeq) {
+      return;
+    }
+    boardList.value = [];
+  }
+};
+
+const loadResourceDoc = async (api: IDocApi, context: IListContext) => {
+  const docKey = buildDocKey(context, api.name);
+  if (loadedDocKey === docKey || pendingDocKey === docKey) {
+    return;
+  }
+
+  const currentDocSeq = ++docRequestSeq;
+  // 切换文档时先清空旧正文与调用地址，避免在途或失败场景残留上一资源的展示内容
+  clearDocState();
+  pendingDocKey = docKey;
+  isLoading.value = true;
+
+  try {
     let res: IDocContent | undefined;
-    if (curTab.value === 'gateway') {
-      const query = { stage_name: curStageName.value };
-      res = await getDocsResourceDoc(curTargetName.value, api.name, query);
+    if (context.tab === 'gateway') {
+      res = await getDocsResourceDoc(context.targetName, api.name, { stage_name: context.stageName });
     }
-    else if (curTab.value === 'component') {
-      res = await getSystemComponentDoc(board.value, curTargetName.value, api.name);
+    else if (context.tab === 'component') {
+      res = await getSystemComponentDoc(context.boardName, context.targetName, api.name);
     }
+
+    if (currentDocSeq !== docRequestSeq) {
+      return;
+    }
+
     const {
       content,
       updated_time,
@@ -597,9 +652,8 @@ const getApigwResourceDoc = async () => {
     } = res || {};
     curDoc.value = res ?? null;
     updatedTime.value = updated_time ?? null;
-    navList.value = [];
 
-    if (curTab.value === 'gateway' && (auth_content || body_content || resource_url)) {
+    if (context.tab === 'gateway' && (auth_content || body_content || resource_url)) {
       // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
       const renderedAuth = renderMarkdown(auth_content || '');
       const renderedBody = renderMarkdown(body_content || '');
@@ -628,23 +682,186 @@ const getApigwResourceDoc = async () => {
       curApiMarkdownHtml.value = renderedMarkdown.html;
       navList.value = renderedMarkdown.headings;
     }
+
+    loadedDocKey = docKey;
+    pendingDocKey = '';
+  }
+  catch {
+    if (currentDocSeq !== docRequestSeq) {
+      return;
+    }
+    clearDocState();
   }
   finally {
+    if (currentDocSeq === docRequestSeq) {
+      isLoading.value = false;
+    }
+  }
+};
+
+const syncSelectedApiAndDoc = async (context: ISelectedApiContext) => {
+  const nextApi = resolveSelectedApi(apiList.value, context.apiName);
+  curApi.value = nextApi;
+
+  if (!nextApi) {
+    invalidateDocRequests();
+    clearDocState();
+    isLoading.value = false;
+    return;
+  }
+
+  await loadResourceDoc(nextApi, context);
+};
+
+const loadApiList = async (context: IListContext) => {
+  const listKey = buildListKey(context);
+  if (loadedListKey === listKey || pendingListKey === listKey) {
+    return;
+  }
+
+  const currentListSeq = ++listRequestSeq;
+  pendingListKey = listKey;
+  loadedListKey = '';
+  invalidateDocRequests();
+  clearDocState();
+  isLoading.value = true;
+
+  try {
+    let res: IDocApi[] = [];
+    if (context.tab === 'gateway') {
+      res = await getDocsResourceList(context.targetName, {
+        limit: 10000,
+        offset: 0,
+        stage_name: context.stageName,
+      });
+    }
+    else if (context.tab === 'component') {
+      res = await getSystemAPIList(context.boardName, context.targetName);
+    }
+
+    if (currentListSeq !== listRequestSeq) {
+      return;
+    }
+
+    // 为未配置标签的资源补充默认分类，避免原地修改响应对象
+    apiList.value = (res ?? []).map(api => ({
+      ...api,
+      labels: api.labels?.length ? api.labels : [{ ...defaultApiCategory.value }],
+    }));
+    loadedListKey = listKey;
+    pendingListKey = '';
+
+    await syncSelectedApiAndDoc({
+      ...context,
+      apiName: routeContext.value.apiName,
+    });
+  }
+  catch {
+    if (currentListSeq !== listRequestSeq) {
+      return;
+    }
+    pendingListKey = '';
+    loadedListKey = '';
+    apiList.value = [];
+    curApi.value = null;
+    invalidateDocRequests();
+    clearDocState();
     isLoading.value = false;
   }
 };
 
-const handleStageChange = () => {
+const initTarget = async (context: ITargetContext) => {
+  const targetKey = buildTargetKey(context);
+  const currentTargetSeq = ++targetRequestSeq;
+  const prevBoard = board.value;
+
+  initializedTargetKey = '';
+  pendingTargetKey = targetKey;
+  loadedListKey = '';
+  invalidateListRequests();
+  invalidateDocRequests();
+
+  curTab.value = context.tab;
+  board.value = context.boardName;
+  curTargetName.value = context.targetName;
+  curTargetBasics.value = null;
+  sdks.value = [];
+  stageList.value = [];
+  curStageName.value = '';
+  apiList.value = [];
+  curApi.value = null;
+  keyword.value = '';
+  clearDocState();
+  isLoading.value = true;
+  if (context.tab !== 'component' || prevBoard !== context.boardName) {
+    boardList.value = [];
+  }
+
+  const basicsPromise = fetchTargetBasics(context, currentTargetSeq);
+  const esbSdksPromise = context.tab === 'component'
+    ? fetchEsbSdks(context.boardName, currentTargetSeq)
+    : Promise.resolve();
+  const boardListPromise = context.tab === 'component'
+    ? fetchBoardList(context.boardName, currentTargetSeq)
+    : Promise.resolve();
+
+  let effectiveStage = '';
+  if (context.tab === 'gateway') {
+    const stages = await fetchApigwStages(context.targetName, currentTargetSeq);
+    if (currentTargetSeq !== targetRequestSeq) {
+      return;
+    }
+    stageList.value = stages;
+    effectiveStage = resolveStageName(routeContext.value.stage, stages);
+    curStageName.value = effectiveStage;
+  }
+
+  if (currentTargetSeq !== targetRequestSeq) {
+    return;
+  }
+
+  initializedTargetKey = targetKey;
+  pendingTargetKey = '';
+
+  await Promise.all([
+    basicsPromise,
+    esbSdksPromise,
+    boardListPromise,
+    loadApiList({
+      ...context,
+      stageName: effectiveStage,
+    }),
+  ]);
+};
+
+const handleApiClick = (resId: number, apiName: string) => {
+  if (curApi.value?.id === resId) {
+    return;
+  }
+
   router.replace({
     name: 'ApiDocDetail',
     params: { ...route.params },
     query: {
       ...route.query,
-      stage: curStageName.value,
+      apiName,
     },
   });
-  // await fetchApiList();
 };
+
+const handleStageChange = (stage?: unknown) => {
+  const nextStage = typeof stage === 'string' && stage ? stage : curStageName.value;
+  curStageName.value = nextStage;
+  router.replace({
+    name: 'ApiDocDetail',
+    params: { ...route.params },
+    query: {
+      ...route.query,
+      stage: nextStage,
+    },
+  });
+};
+// --- 路由同步与异步请求竞态控制结束 ---
 
 const getHighlightedHtml = (value: string = '') => {
   const keyword = debouncedKeyword.value;
@@ -731,41 +948,18 @@ const checkOverflow = () => {
   });
 };
 
-const fetchBoardList = async () => {
-  try {
-    boardList.value = await getComponentSystemList(board.value);
+const handleSystemChange = (system: ISystem) => {
+  if (system.name === curTargetName.value) {
+    return;
   }
-  catch {
-    boardList.value = [];
-  }
-};
-
-const handleSystemChange = async (system: ISystem) => {
-  if (system.name === curTargetName.value) return;
-  curTargetName.value = system.name;
-  curComponentApiName.value = '';
   router.replace({
     name: 'ApiDocDetail',
     params: {
-      ...route.params,
-      targetName: curTargetName.value,
+      curTab: curTab.value,
+      board: board.value,
+      targetName: system.name,
     },
   });
-  await init();
-};
-
-const init = async () => {
-  if (curTab.value === 'gateway') {
-    await fetchApigwStages();
-  }
-  await Promise.all([
-    fetchTargetBasics(),
-    fetchEsbSdks(),
-    fetchApiList(),
-  ]);
-  if (curTab.value === 'component') {
-    await fetchBoardList();
-  }
 };
 
 const handleGoBack = () => {
@@ -775,13 +969,66 @@ const handleGoBack = () => {
   });
 };
 
-onBeforeMount(() => {
-  const { params } = route;
-  curTab.value = params.curTab === 'component' ? 'component' : 'gateway';
-  curTargetName.value = String(params.targetName ?? '');
-  curComponentApiName.value = String(params.componentName ?? '');
-  board.value = String(params.board || 'default');
-  init();
+watch(
+  routeContext,
+  (next) => {
+    if (!next.isDetailRoute || !next.targetName) {
+      targetRequestSeq += 1;
+      invalidateListRequests();
+      invalidateDocRequests();
+      initializedTargetKey = '';
+      pendingTargetKey = '';
+      loadedListKey = '';
+      isLoading.value = false;
+      return;
+    }
+
+    const targetContext: ITargetContext = {
+      tab: next.tab,
+      boardName: next.boardName,
+      targetName: next.targetName,
+    };
+    const targetKey = buildTargetKey(targetContext);
+    if (pendingTargetKey === targetKey) {
+      return;
+    }
+    if (initializedTargetKey !== targetKey) {
+      void initTarget(targetContext);
+      return;
+    }
+
+    const effectiveStage = next.tab === 'gateway'
+      ? resolveStageName(next.stage, stageList.value)
+      : '';
+    if (next.tab === 'gateway') {
+      curStageName.value = effectiveStage;
+    }
+
+    const listContext: IListContext = {
+      ...targetContext,
+      stageName: effectiveStage,
+    };
+    const listKey = buildListKey(listContext);
+    if (pendingListKey === listKey) {
+      return;
+    }
+    if (loadedListKey !== listKey) {
+      void loadApiList(listContext);
+      return;
+    }
+
+    void syncSelectedApiAndDoc({
+      ...listContext,
+      apiName: next.apiName,
+    });
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  targetRequestSeq += 1;
+  invalidateListRequests();
+  invalidateDocRequests();
 });
 </script>
 
