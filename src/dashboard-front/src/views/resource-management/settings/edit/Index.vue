@@ -129,14 +129,18 @@ const getResourceDetails = async () => {
   resourceDetail.value = res;
 };
 
+const getProtocolRefs = (childComp: ChildCompInstance | null) => ({
+  requestParamsRef: childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined,
+  responseParamsRef: childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined,
+});
+
 const handleSubmit = async () => {
   const childComp = childCompRef.value;
   const authConfigRef = childComp?.authConfigRef;
   const baseInfoRef = childComp?.baseInfoRef;
   const backConfigRef = childComp?.backConfigRef;
   const frontConfigRef = childComp?.frontConfigRef;
-  const requestParamsRef = childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined;
-  const responseParamsRef = childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined;
+  const { requestParamsRef, responseParamsRef } = getProtocolRefs(childComp);
 
   try {
     await Promise.all([
@@ -271,8 +275,7 @@ const handleSetFormDataBack = () => {
 const getFormData = () => {
   const childComp = childCompRef.value;
   const isModelProxy = activeComp.value === 'modelProxy';
-  const requestParamsRef = childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined;
-  const responseParamsRef = childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined;
+  const { requestParamsRef, responseParamsRef } = getProtocolRefs(childComp);
 
   return {
     baseFormData: childComp?.baseInfoRef?.formData,

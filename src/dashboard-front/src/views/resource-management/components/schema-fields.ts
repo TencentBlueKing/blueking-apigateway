@@ -104,6 +104,8 @@ export interface ISchemaFieldRowSnapshot {
   children: ISchemaFieldRowSnapshot[]
   description: string
   name: string
+  omitEmptyItems?: true
+  omitEmptyProperties?: true
   options: unknown
   required: boolean
   sourceSchema?: unknown
@@ -194,39 +196,64 @@ export const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
 
-/** 递归规范化快照对象键序并忽略 undefined 属性，确保相同草稿的序列化结果稳定。 */
+/** 递归规范化快照对象键序并忽略 undefined 属性，使用 Object.fromEntries 完整保留 __proto__ 等特殊 JSON 自有键。 */
 export const canonicalizeSnapshotValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map(item => canonicalizeSnapshotValue(item));
   }
   if (isRecord(value)) {
-    const sorted: Record<string, unknown> = {};
-    Object.keys(value)
-      .sort()
-      .forEach((key) => {
-        if (value[key] !== undefined) {
-          sorted[key] = canonicalizeSnapshotValue(value[key]);
-        }
-      });
-    return sorted;
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .filter(key => value[key] !== undefined)
+        .map(key => [key, canonicalizeSnapshotValue(value[key])]),
+    );
   }
   return value;
 };
 
-/** 序列化参数/响应字段树草稿快照，省略仅用于渲染的临时标识并保留未填完整的草稿节点。 */
+/** 排除指定键并规范化剩余属性，用于提取未被当前表单字段覆盖的协议元数据。 */
+export const omitSnapshotKeys = (
+  record: Record<string, unknown> | undefined,
+  omittedKeys: readonly string[],
+): Record<string, unknown> => {
+  if (!record) {
+    return {};
+  }
+  const omitted = new Set(omittedKeys);
+  return Object.fromEntries(
+    Object.keys(record)
+      .sort()
+      .filter(key => !omitted.has(key) && record[key] !== undefined)
+      .map(key => [key, canonicalizeSnapshotValue(record[key])]),
+  );
+};
+
+/** 序列化参数/响应字段树草稿快照，省略临时标识并仅保留影响最终输出的结构存在性标记。 */
 export const serializeSchemaFieldRowSnapshot = <
   TRow extends ISchemaFieldRow<TRow> & {
     description: string
     required: boolean
   },
 >(row: TRow): ISchemaFieldRowSnapshot => {
+  const omitEmptyProperties = row.type === 'object'
+    && row.sourceSchema !== undefined
+    && !(isRecord(row.sourceSchema) && 'properties' in row.sourceSchema);
+  const omitEmptyItems = row.type === 'array'
+    && row.sourceSchema !== undefined
+    && !(isRecord(row.sourceSchema) && 'items' in row.sourceSchema);
+
   return {
     children: (row.children ?? []).map(child => serializeSchemaFieldRowSnapshot(child)),
     description: row.description,
     name: row.name,
+    ...(omitEmptyItems ? { omitEmptyItems: true as const } : {}),
+    ...(omitEmptyProperties ? { omitEmptyProperties: true as const } : {}),
     options: canonicalizeSnapshotValue(row.options),
     required: row.required,
-    ...(row.sourceSchema !== undefined ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) } : {}),
+    ...(row.type === 'schema' && row.sourceSchema !== undefined
+      ? { sourceSchema: canonicalizeSnapshotValue(row.sourceSchema) }
+      : {}),
     type: row.type,
   };
 };

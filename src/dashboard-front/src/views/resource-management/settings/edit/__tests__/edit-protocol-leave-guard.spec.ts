@@ -308,10 +308,16 @@ vi.mock('@/views/resource-management/components/BackConfig.vue', () => ({
   },
 }));
 
-// 避免加载 Monaco 重型依赖
+// 避免加载 Monaco 重型依赖，保留 source 透传以复现 JSON 导入与编辑往返
 vi.mock('@/views/resource-management/components/request-params/components/RequestParamsJsonSlider.vue', () => ({
   default: {
     name: 'RequestParamsJsonSlider',
+    props: {
+      source: {
+        type: String,
+        default: '{}',
+      },
+    },
     template: '<div class="request-json-slider-stub" />',
   },
 }));
@@ -319,6 +325,12 @@ vi.mock('@/views/resource-management/components/request-params/components/Reques
 vi.mock('@/views/resource-management/components/response-params/components/ResponseParamsJsonSlider.vue', () => ({
   default: {
     name: 'ResponseParamsJsonSlider',
+    props: {
+      source: {
+        type: String,
+        default: '{}',
+      },
+    },
     template: '<div class="response-json-slider-stub" />',
   },
 }));
@@ -476,7 +488,10 @@ const mountEditPage = async (options: { isAIGateway?: boolean } = {}) => {
       plugins: [pinia],
       directives: { 'bk-tooltips': {} },
       stubs: {
-        AgDropdown: { template: '<div class="ag-dropdown-stub" />' },
+        AgDropdown: {
+          name: 'AgDropdown',
+          template: '<div class="ag-dropdown-stub" />',
+        },
         AgIcon: { template: '<i class="ag-icon-stub" />' },
         AgIconButton: {
           emits: ['click'],
@@ -780,6 +795,139 @@ describe('views/resource-management/settings/edit 协议改动离开确认', () 
     await clickCancelButton(wrapper);
     expect(popInfoBoxMock).not.toHaveBeenCalled();
     expect(backMock).toHaveBeenCalledTimes(1);
+
+    wrapper.unmount();
+  });
+
+  it('打开「导入 OpenAPI 请求参数」未修改直接确认时，取消不会因缺省 description/required 补全而误弹窗', async () => {
+    routeState.name = 'ResourceEdit';
+    routeState.params.resourceId = '101';
+    getResourceDetailMock.mockResolvedValueOnce({
+      ...DETAIL_WITH_SCHEMA,
+      schema: {
+        version: '3.0.3',
+        none_schema: false,
+        parameters: [
+          {
+            in: 'query',
+            name: 'page',
+            schema: { type: 'integer' },
+          },
+        ],
+      },
+    });
+
+    const wrapper = await mountEditPage();
+    triggerAsyncServiceInit.current!();
+    await nextTick();
+    await nextTick();
+
+    // 触发打开 OpenAPI 导入侧栏并原样确认其回填 JSON
+    wrapper.findComponent({ name: 'AgDropdown' }).vm.$emit('on-change', { value: 'openapi' });
+    await nextTick();
+    const requestSlider = wrapper.findComponent({ name: 'RequestParamsJsonSlider' });
+    const rawJson = JSON.parse(requestSlider.props('source') as string) as unknown;
+    requestSlider.vm.$emit('confirm', rawJson);
+    await nextTick();
+
+    await clickCancelButton(wrapper);
+    expect(popInfoBoxMock).not.toHaveBeenCalled();
+    expect(backMock).toHaveBeenCalledTimes(1);
+
+    wrapper.unmount();
+  });
+
+  it('响应通过 JSON 改类型后再在表格改回原类型，取消不再误报未保存', async () => {
+    routeState.name = 'ResourceEdit';
+    routeState.params.resourceId = '101';
+    getResourceDetailMock.mockResolvedValueOnce(DETAIL_WITH_SCHEMA);
+
+    const wrapper = await mountEditPage();
+    triggerAsyncServiceInit.current!();
+    await nextTick();
+    await nextTick();
+
+    // 打开响应 JSON 侧栏，将 id 类型由 string 改为 integer 并确认
+    const generateBtn = wrapper.findAll('.response-card__toolbar button')
+      .find(btn => btn.text().includes('通过 JSON 生成'))!;
+    await generateBtn.trigger('click');
+    await nextTick();
+    const responseSlider = wrapper.findComponent({ name: 'ResponseParamsJsonSlider' });
+    responseSlider.vm.$emit('confirm', {
+      schema: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'integer',
+            description: '订单 ID',
+          },
+        },
+      },
+    });
+    await nextTick();
+
+    // 确认修改态取消会弹离开提示
+    cancelLeaveOnce();
+    await clickCancelButton(wrapper);
+    expect(popInfoBoxMock).toHaveBeenCalledTimes(1);
+    expect(backMock).not.toHaveBeenCalled();
+
+    // 在响应表格中把 id 的类型恢复为 string
+    popInfoBoxMock.mockClear();
+    const responseSelects = wrapper.find('.response-params').findAllComponents({ name: 'BkSelect' });
+    // 第 0 个是根节点类型（object），第 1 个是 id 字段类型
+    responseSelects[1].vm.$emit('update:modelValue', 'string');
+    await nextTick();
+
+    await clickCancelButton(wrapper);
+    expect(popInfoBoxMock).not.toHaveBeenCalled();
+    expect(backMock).toHaveBeenCalledTimes(1);
+
+    wrapper.unmount();
+  });
+
+  it('响应示例包含自有 __proto__ 键且通过 JSON 修改其内部值后，取消能正常确认离开', async () => {
+    routeState.name = 'ResourceEdit';
+    routeState.params.resourceId = '101';
+    getResourceDetailMock.mockResolvedValueOnce({
+      ...DETAIL_WITH_SCHEMA,
+      schema: {
+        version: '3.0.3',
+        none_schema: false,
+        responses: {
+          200: {
+            description: '成功',
+            content: {
+              'application/json': {
+                schema: JSON.parse('{"type":"object","properties":{},"example":{"__proto__":{"value":1}}}'),
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const wrapper = await mountEditPage();
+    triggerAsyncServiceInit.current!();
+    await nextTick();
+    await nextTick();
+
+    const generateBtn = wrapper.findAll('.response-card__toolbar button')
+      .find(btn => btn.text().includes('通过 JSON 生成'))!;
+    await generateBtn.trigger('click');
+    await nextTick();
+    const responseSlider = wrapper.findComponent({ name: 'ResponseParamsJsonSlider' });
+    responseSlider.vm.$emit(
+      'confirm',
+      JSON.parse('{"schema":{"type":"object","properties":{},"example":{"__proto__":{"value":2}}}}'),
+    );
+    await nextTick();
+
+    confirmLeaveOnce();
+    await clickCancelButton(wrapper);
+    expect(popInfoBoxMock).toHaveBeenCalledTimes(1);
+    expect(backMock).toHaveBeenCalledTimes(1);
+    expect(messageMock).not.toHaveBeenCalled();
 
     wrapper.unmount();
   });

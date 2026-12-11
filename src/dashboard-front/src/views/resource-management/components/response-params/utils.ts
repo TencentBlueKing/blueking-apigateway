@@ -21,12 +21,12 @@ import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import { inferJsonSchema } from '../infer-json-schema';
 import {
   JSON_SCHEMA_TYPES,
-  canonicalizeSnapshotValue,
   createSchemaSourceMarker,
   getSchemaOptions,
   getSchemaType,
   isRecord,
   normalizeSchema,
+  omitSnapshotKeys,
   preservedFieldSchema,
   serializeSchemaFieldRowSnapshot,
 } from '../schema-fields';
@@ -339,13 +339,39 @@ export const responseStatesToValue = (
   );
 };
 
-/** 提取响应参数编辑态快照，忽略折叠状态与临时标识，不触发校验或合并重复状态码。 */
+/** 计算响应体最终输出的独立 Schema 说明，与 responseStateToOpenApi 保持一致。 */
+const getEffectiveResponseSchemaDescription = (
+  response: IResponseState,
+  includeContent: boolean,
+) => {
+  if (!includeContent || (response.root.type === 'schema' && typeof response.root.sourceSchema === 'boolean')) {
+    return '';
+  }
+  if (response.source) {
+    const sourceSchema = getResponseSchema(response.source);
+    return isRecord(sourceSchema) && typeof sourceSchema.description === 'string'
+      ? sourceSchema.description
+      : '';
+  }
+  return response.root.description;
+};
+
+/** 提取响应参数编辑态快照，忽略折叠状态、临时标识与已被字段树覆盖的历史 source，不触发校验或合并重复状态码。 */
 export const responseStatesToSnapshot = (responses: IResponseState[]) => {
-  return responses.map(response => ({
-    code: response.code,
-    root: serializeSchemaFieldRowSnapshot(response.root),
-    ...(response.source !== undefined ? { source: canonicalizeSnapshotValue(response.source) } : {}),
-  }));
+  return responses.map((response) => {
+    const includeContent = (response.source !== undefined && getResponseSchema(response.source) !== undefined)
+      || shouldIncludeContent(response.root);
+    const jsonMedia = response.source?.content?.['application/json'];
+
+    return {
+      code: response.code,
+      contentMeta: includeContent && isRecord(jsonMedia) ? omitSnapshotKeys(jsonMedia, ['schema']) : {},
+      includeContent,
+      meta: omitSnapshotKeys(response.source, ['content', 'description']),
+      root: serializeSchemaFieldRowSnapshot(response.root),
+      schemaDescription: getEffectiveResponseSchemaDescription(response, includeContent),
+    };
+  });
 };
 
 export {
