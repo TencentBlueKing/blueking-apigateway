@@ -19,10 +19,55 @@
 // Package serializer  ...
 package serializer
 
-// StageScopedApisixResources apisix resource
-type StageScopedApisixResources struct {
-	Routes         map[string]any `json:"routes,omitempty"`
-	Services       map[string]any `json:"services,omitempty"`
-	PluginMetadata map[string]any `json:"plugin_metadata,omitempty"`
-	SSLs           map[string]any `json:"ssls,omitempty"`
+import "operator/pkg/entity"
+
+// ResourceList copies the stage resources for diagnostics and omits private keys
+// and plugin configuration. The data-plane cache shares the nested entities.
+func ResourceList(resources map[string]*entity.ApisixStageResource) map[string]*entity.ApisixStageResource {
+	result := make(map[string]*entity.ApisixStageResource, len(resources))
+	for stageKey, stage := range resources {
+		response := entity.NewEmptyApisixConfiguration()
+		for id, route := range stage.Routes {
+			diagnostic := *route
+			diagnostic.Plugins = pluginNames(route.Plugins)
+			diagnostic.Upstream = diagnosticUpstream(route.Upstream)
+			response.Routes[id] = &diagnostic
+		}
+		for id, service := range stage.Services {
+			diagnostic := *service
+			diagnostic.Plugins = pluginNames(service.Plugins)
+			diagnostic.Upstream = diagnosticUpstream(service.Upstream)
+			response.Services[id] = &diagnostic
+		}
+		for id, ssl := range stage.SSLs {
+			diagnostic := *ssl
+			diagnostic.Key = ""
+			diagnostic.Keys = nil
+			response.SSLs[id] = &diagnostic
+		}
+		result[stageKey] = response
+	}
+	return result
+}
+
+func diagnosticUpstream(upstream *entity.UpstreamDef) *entity.UpstreamDef {
+	if upstream == nil || upstream.TLS == nil {
+		return upstream
+	}
+	diagnostic := *upstream
+	tls := *upstream.TLS
+	tls.ClientKey = ""
+	diagnostic.TLS = &tls
+	return &diagnostic
+}
+
+func pluginNames(plugins map[string]any) map[string]any {
+	if len(plugins) == 0 {
+		return nil
+	}
+	names := make(map[string]any, len(plugins))
+	for name := range plugins {
+		names[name] = struct{}{}
+	}
+	return names
 }
