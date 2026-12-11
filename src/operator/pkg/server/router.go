@@ -47,6 +47,9 @@ func NewRouter(
 	router.GET("/healthz", func(c *gin.Context) {
 		utils.SuccessJSONResponse(c, "ok")
 	})
+	if !config.ResourceAuthEnabled(conf.HttpServer.AuthPassword) {
+		return router
+	}
 	operatorRouter := router.Group("/v1/open")
 	operatorRouter.Use(gin.BasicAuth(gin.Accounts{
 		constant.ApiAuthAccount: conf.HttpServer.AuthPassword,

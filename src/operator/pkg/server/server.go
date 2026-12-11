@@ -21,6 +21,8 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
+	"fmt"
 	"strconv"
 
 	"github.com/gin-contrib/pprof"
@@ -30,7 +32,6 @@ import (
 	"go.uber.org/zap"
 
 	"operator/pkg/config"
-	"operator/pkg/constant"
 	"operator/pkg/core/committer"
 	"operator/pkg/core/registry"
 	"operator/pkg/core/store"
@@ -79,6 +80,7 @@ func (s *Server) RegisterMetric(gatherer prometheus.Gatherer) {
 // Run ...
 func (s *Server) Run(ctx context.Context, config *config.Config) error {
 	router := NewRouter(s.LeaderElector, s.apigwEtcdRegistry, s.committer, s.apisixEtcdStore, s.mux, config)
+	registerPprof(router, config.HttpServer.Pprof)
 	// run http server
 	var addr, addrv6 string
 	if config.HttpServer.BindAddressV6 != "" {
@@ -88,15 +90,6 @@ func (s *Server) Run(ctx context.Context, config *config.Config) error {
 		go MustServeHTTP(ctx, addrv6, "tcp6", router)
 	}
 
-	// register pprof router, not only for debug mode
-	{
-		pprofRouter := router.Group("/debug/pprof")
-		pprofRouter.Use(gin.BasicAuth(gin.Accounts{
-			constant.ApiAuthAccount: config.HttpServer.AuthPassword,
-		}))
-		pprof.Register(pprofRouter, "")
-	}
-
 	if config.HttpServer.BindAddress != "" {
 		addr = config.HttpServer.BindAddress + ":" + strconv.Itoa(
 			config.HttpServer.BindPort,
@@ -104,4 +97,20 @@ func (s *Server) Run(ctx context.Context, config *config.Config) error {
 		go MustServeHTTP(ctx, addr, "tcp4", router)
 	}
 	return nil
+}
+
+// Register pprof on both listeners, independently of the application debug setting.
+func registerPprof(router *gin.Engine, auth config.PprofAuth) {
+	if auth.Username == "" && auth.Password == "" {
+		auth = config.PprofAuth{Username: rand.Text(), Password: rand.Text()}
+		// Write ephemeral credentials to the startup log without forwarding them to Sentry.
+		fmt.Printf(
+			"Generated pprof credentials for this process: username=%s password=%s\n",
+			auth.Username,
+			auth.Password,
+		)
+	}
+
+	pprofRouter := router.Group("/debug/pprof", gin.BasicAuth(gin.Accounts{auth.Username: auth.Password}))
+	pprof.Register(pprofRouter, "")
 }
