@@ -28,6 +28,26 @@ import (
 
 var _ = Describe("Mask Utilities", func() {
 	Describe("MaskSensitiveHeaders", func() {
+		It("matches credential headers in every case and preserves input keys", func() {
+			headers := map[string]string{
+				"authorization": "credential", "AUTHORIZATION": "credential",
+				"cOoKiE": "credential", "Set-Cookie": "credential",
+				"Proxy-Authorization": "credential", "X-Api-Key": "credential",
+				"x-bkapi-jwt": "credential", "X-BKAPI-AUTHORIZATION": "credential",
+				"x-BkApi-Custom": "credential", "X-Bkapi-Timeout": "30",
+			}
+			masked := util.MaskSensitiveHeaders(headers)
+			Expect(masked).To(HaveLen(len(headers)))
+			for name, value := range headers {
+				Expect(headers[name]).To(Equal(value))
+				if name == "X-Bkapi-Timeout" {
+					Expect(masked[name]).To(Equal("***"))
+				} else {
+					Expect(masked[name]).To(Equal("cre***ial"), name)
+				}
+			}
+		})
+
 		It("should mask BkApiAuthorization header", func() {
 			headers := map[string]string{
 				constant.BkApiAuthorizationHeaderKey: "abcdefghijk",

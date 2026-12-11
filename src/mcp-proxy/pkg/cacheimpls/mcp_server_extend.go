@@ -37,7 +37,7 @@ type MCPServerExtendKey struct {
 
 // Key return the key string
 func (k MCPServerExtendKey) Key() string {
-	return strconv.Itoa(k.McpServerID)
+	return strconv.Itoa(k.McpServerID) + ":" + k.Type
 }
 
 func retrieveMCPServerExtendByMcpServerID(ctx context.Context, k cache.Key) (any, error) {
