@@ -19,8 +19,10 @@
 package logredact
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -120,4 +122,71 @@ func TestCoreKeepsResourceIdentity(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(data), "9007199254740993")
 	require.Contains(t, string(data), "resource-1")
+}
+
+func TestCoreCallerAndStack(t *testing.T) {
+	first, firstLogs := observer.New(zap.DebugLevel)
+	second, secondLogs := observer.New(zap.DebugLevel)
+	var hookEntry zapcore.Entry
+	output := zapcore.RegisterHooks(zapcore.NewTee(first, second), func(entry zapcore.Entry) error {
+		hookEntry = entry
+		return nil
+	})
+	logger := zap.New(Core(output), zap.AddCaller(), zap.AddStacktrace(zap.ErrorLevel))
+	checked := logger.Check(zap.ErrorLevel, "sync failed password=caller-fixture")
+	require.NotNil(t, checked)
+	checked.Stack += "\nclient_secret=stack-fixture"
+	checked.Write()
+	for _, logs := range []*observer.ObservedLogs{firstLogs, secondLogs} {
+		require.Len(t, logs.All(), 1)
+		entry := logs.All()[0].Entry
+		require.True(t, entry.Caller.Defined)
+		require.Contains(t, entry.Caller.File, "redact_test.go")
+		require.Positive(t, entry.Caller.Line)
+		require.Contains(t, entry.Stack, "TestCoreCallerAndStack")
+		require.NotContains(t, entry.Stack, "stack-fixture")
+		require.NotContains(t, entry.Message, "caller-fixture")
+		require.Equal(t, entry, hookEntry)
+	}
+}
+
+type failingWriter struct{ writes int }
+
+func (w *failingWriter) Write([]byte) (int, error) {
+	w.writes++
+	return 0, errors.New("fixture output unavailable")
+}
+
+func (w *failingWriter) Sync() error { return nil }
+
+func TestCoreWriteFailure(t *testing.T) {
+	writer := &failingWriter{}
+	var diagnostics bytes.Buffer
+	output, logs := observer.New(zap.DebugLevel)
+	failed := zapcore.NewCore(zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()), writer, zap.DebugLevel)
+	logger := zap.New(Core(zapcore.NewTee(failed, output)), zap.ErrorOutput(zapcore.AddSync(&diagnostics)))
+	logger.Error("sync failed password=write-fixture")
+	require.Equal(t, 1, writer.writes)
+	require.Len(t, logs.All(), 1)
+	require.Contains(t, diagnostics.String(), "write error")
+	require.Contains(t, diagnostics.String(), "fixture output unavailable")
+	require.NotContains(t, logs.All()[0].Message, "write-fixture")
+}
+
+func TestSentryExceptionDiagnostics(t *testing.T) {
+	event := sentry.NewEvent()
+	event.Exception = []sentry.Exception{
+		{Type: "SyncError", Value: "sync failed for gateway=test"},
+		{Type: "SyncError", Value: "sync failed password=exception-fixture"},
+	}
+	event.Extra = map[string]any{"value": "extra-fixture", "nested": map[string]any{"value": "nested-fixture"}}
+	result := BeforeSend(event, nil)
+	require.NotNil(t, result)
+	require.Equal(t, "sync failed for gateway=test", result.Exception[0].Value)
+	require.Equal(t, "sync failed password=[REDACTED]", result.Exception[1].Value)
+	data, err := json.Marshal(result)
+	require.NoError(t, err)
+	for _, fixture := range []string{"exception-fixture", "extra-fixture", "nested-fixture"} {
+		require.NotContains(t, string(data), fixture)
+	}
 }

@@ -140,7 +140,10 @@ func (c *core) Check(entry zapcore.Entry, checked *zapcore.CheckedEntry) *zapcor
 	entry = redactEntry(entry)
 	underlying := c.Core.Check(entry, nil)
 	if underlying != nil {
-		return checked.AddCore(entry, &checkedCore{Core: c.Core, checked: underlying})
+		output := &checkedCore{Core: c.Core, checked: underlying}
+		checked = checked.AddCore(entry, output)
+		output.outer = checked
+		return checked
 	}
 	return checked
 }
@@ -154,10 +157,14 @@ func (c *core) Write(entry zapcore.Entry, values []zapcore.Field) error {
 type checkedCore struct {
 	zapcore.Core
 	checked *zapcore.CheckedEntry
+	outer   *zapcore.CheckedEntry
 }
 
 // Write filters fields before dispatching to checked cores.
-func (c *checkedCore) Write(_ zapcore.Entry, values []zapcore.Field) error {
+func (c *checkedCore) Write(entry zapcore.Entry, values []zapcore.Field) error {
+	// Zap annotates the outer entry after Check; forward those annotations and its error output.
+	c.checked.Entry = redactEntry(entry)
+	c.checked.ErrorOutput = c.outer.ErrorOutput
 	c.checked.Write(fields(values)...)
 	return nil
 }
@@ -166,6 +173,11 @@ func (c *checkedCore) Write(_ zapcore.Entry, values []zapcore.Field) error {
 func BeforeSend(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
 	if event == nil {
 		return nil
+	}
+	// Exception values are diagnostic text, unlike arbitrary values in user data containers.
+	exceptionValues := make([]string, len(event.Exception))
+	for i := range event.Exception {
+		exceptionValues[i] = Text(event.Exception[i].Value)
 	}
 	data, err := json.Marshal(event)
 	if err != nil {
@@ -186,6 +198,7 @@ func BeforeSend(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
 	}
 	event.Attachments = nil
 	for i := range event.Exception {
+		event.Exception[i].Value = exceptionValues[i]
 		stripFrameData(event.Exception[i].Stacktrace)
 	}
 	for i := range event.Threads {

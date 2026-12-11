@@ -1624,3 +1624,15 @@ func TestSchemaErrorOutput(t *testing.T) {
 		})
 	}
 }
+
+func TestSchemaErrorDiagnostics(t *testing.T) {
+	definition := gojsonschema.NewStringLoader(`{"type":"object","properties":{
+		"rate":{"type":"integer","minimum":1},"mode":{"type":"string","enum":["enabled","disabled"]}}}`)
+	result, err := gojsonschema.Validate(definition,
+		gojsonschema.NewStringLoader(`{"rate":0,"mode":"instance-fixture"}`))
+	require.NoError(t, err)
+	message := GetSchemaValidateFailed(result)
+	require.Contains(t, message, "rate: Must be greater than or equal to 1")
+	require.Contains(t, message, "mode: mode must be one of the following: \"enabled\", \"disabled\"")
+	require.NotContains(t, message, "instance-fixture")
+}

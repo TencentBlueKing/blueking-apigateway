@@ -32,6 +32,7 @@ import (
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 	"go.uber.org/zap/zaptest/observer"
+	ctrl "sigs.k8s.io/controller-runtime"
 
 	"operator/pkg/config"
 	"operator/pkg/utils/logredact"
@@ -92,6 +93,8 @@ func TestSentryOutput(t *testing.T) {
 		"message-fixture",
 	)
 	require.Len(t, transport.events, 1)
+	require.Len(t, transport.events[0].Exception, 1)
+	require.Equal(t, "failed password=[REDACTED]", transport.events[0].Exception[0].Value)
 	data, err := json.Marshal(transport.events[0])
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "field-fixture")
@@ -110,11 +113,13 @@ func TestConfiguredLoggerOutput(t *testing.T) {
 	Init(cfg)
 	t.Cleanup(func() { defaultLogger = nil })
 	GetLogger().With("gateway", "test-gateway", "password", "system-fixture").Error("sync failed")
-	GetControllerLogger().With(zap.String("password", "controller-fixture")).Error("controller sync failed")
+	ctrl.Log.WithName("controller").Error(nil, "controller sync failed", "password", "controller-fixture")
 	require.NoError(t, defaultLogger.Sync())
 	data, err := os.ReadFile(filepath.Join(path, "operator.log"))
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "system-fixture")
 	require.NotContains(t, string(data), "controller-fixture")
 	require.Contains(t, string(data), "test-gateway")
+	require.Contains(t, string(data), "init_test.go:")
+	require.Contains(t, string(data), "TestConfiguredLoggerOutput")
 }

@@ -33,6 +33,7 @@ import (
 	"operator/pkg/constant"
 	"operator/pkg/entity"
 	"operator/pkg/logging"
+	"operator/pkg/utils/logredact"
 	"operator/pkg/utils/sslx"
 )
 
@@ -612,7 +613,13 @@ func GetSchemaValidateFailed(ret *gojsonschema.Result) string {
 				continue
 			}
 		}
-		messages = append(messages, fmt.Sprintf("%s: %s", path, validationError.Type()))
+		description := validationError.Description()
+		// These descriptions embed arbitrary property names from the resource instance.
+		switch validationError.Type() {
+		case "additional_property_not_allowed", "invalid_property_pattern", "invalid_property_name":
+			description = validationError.Type()
+		}
+		messages = append(messages, logredact.Text(fmt.Sprintf("%s: %s", path, description)))
 	}
 	return strings.Join(messages, "\n")
 }
