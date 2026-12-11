@@ -24,7 +24,6 @@ python-dateutil = "2.8.1"
 pytz = "2016.6.1"
 six = "1.15.0"
 sqlalchemy = "1.4.29"
-thrift = "0.10.0"
 concurrent-log-handler = "0.9.24"
 gunicorn = "19.9.0"
 PyYAML = "5.4.1"
@@ -86,7 +85,7 @@ force-exclude = '''
 # force_grid_wrap = 0
 # use_parentheses = 'true'
 # line_length = 119
-# skip_glob = ["*/migrations/**", "esb/lib/gse/**"]
+# skip_glob = ["*/migrations/**"]
 # profile = "black"
 # src_paths = ["common", "esb"]
 
@@ -150,7 +149,6 @@ exclude = [
     "node_modules",
     "venv",
     "*/migrations/*",
-    "esb/lib/gse/*",
 ]
 
 # Same as Black.

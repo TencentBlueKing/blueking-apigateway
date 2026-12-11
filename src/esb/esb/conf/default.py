@@ -262,23 +262,6 @@ HOST_JOB = env.str("BK_JOB_URL", "")
 # JOB 是否启用 SSL 验证
 JOB_SSL = env.bool("JOB_SSL", True)
 
-# host for gse, default 80 for http/8443 for https
-HOST_GSE = env.str("BK_GSE_URL", "")
-
-# host for gse proc
-GSE_PROC_HOST = env.str("BK_GSE_PROC_HOST", "")
-GSE_PROC_PORT = env.str("BK_GSE_PROC_PORT", "")
-
-# host for gse cacheapi
-GSE_CACHEAPI_HOST = env.str("BK_GSE_CACHEAPI_HOST", "")
-GSE_CACHEAPI_PORT = env.str("BK_GSE_CACHEAPI_PORT", "")
-
-# host for gse process management service
-GSE_PMS_HOST = env.str("BK_GSE_PMS_URL", "")
-
-# host for gse config
-BK_GSE_CONFIG_ADDR = env.str("BK_GSE_CONFIG_URL", "")
-
 # host for DATA，数据平台监控告警系统，default 80 for http/8443 for https
 HOST_DATA = env.str("BK_DATA_URL", "")
 
@@ -309,9 +292,6 @@ DATAV3_AIOPSAPI_HOST = env.str("BK_DATA_V3_AIOPSAPI_URL", "")
 DATAV3_RESOURCECENTERAPI_HOST = env.str("BK_DATA_V3_RESOURCECENTERAPI_URL", "")
 DATAV3_QUERYENGINEAPI_HOST = env.str("BK_DATA_V3_QUERYENGINEAPI_URL", "")
 DATAV3_LANGSERVER_HOST = env.str("BK_DATA_V3_LANGSERVER_URL", "")
-
-# host for fta,  default 80 for http/8443 for https
-HOST_FTA = env.str("BK_FTA_URL", "")
 
 # devops
 DEVOPS_HOST = env.str("BK_DEVOPS_URL", "")
