@@ -50,3 +50,41 @@ func TestLoadGatewaySyncConcurrency(t *testing.T) {
 		require.Equal(t, 5, cfg.Operator.GatewaySyncConcurrency)
 	})
 }
+
+func TestLoadDiagnosticCredentials(t *testing.T) {
+	t.Setenv("ENABLE_KMS", "false")
+
+	t.Run("no built-in credentials", func(t *testing.T) {
+		cfg, err := Load(viper.New())
+		require.NoError(t, err)
+		require.Empty(t, cfg.HttpServer.AuthPassword)
+		require.Empty(t, cfg.HttpServer.Pprof)
+		require.False(t, ResourceAuthEnabled("  "))
+		require.False(t, ResourceAuthEnabled("DebugModel@bk"))
+	})
+
+	t.Run("separate configured credentials", func(t *testing.T) {
+		v := viper.New()
+		v.Set("httpServer.authPassword", "test-resource-password")
+		v.Set("httpServer.pprof.username", "test-profiler")
+		v.Set("httpServer.pprof.password", "test-pprof-password")
+
+		cfg, err := Load(v)
+		require.NoError(t, err)
+		require.True(t, ResourceAuthEnabled(cfg.HttpServer.AuthPassword))
+		require.Equal(
+			t,
+			PprofAuth{Username: "test-profiler", Password: "test-pprof-password"},
+			cfg.HttpServer.Pprof,
+		)
+	})
+
+	t.Run("invalid username in a complete pair", func(t *testing.T) {
+		v := viper.New()
+		v.Set("httpServer.pprof.username", "test:profiler")
+		v.Set("httpServer.pprof.password", "test-pprof-password")
+
+		_, err := Load(v)
+		require.ErrorContains(t, err, "httpServer.pprof.username cannot contain a colon")
+	})
+}
