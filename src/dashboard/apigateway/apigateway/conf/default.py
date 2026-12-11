@@ -63,8 +63,8 @@ BK_APP_SECRET = env.str("BK_APP_SECRET")
 SECRET_KEY = env.str("SECRET_KEY", BK_APP_SECRET)
 
 DEFAULT_TEST_APP = {
-    "bk_app_code": env.str("DEFAULT_TEST_APP_CODE", BK_APP_CODE),
-    "bk_app_secret": env.str("DEFAULT_TEST_APP_SECRET", BK_APP_SECRET),
+    "bk_app_code": env.str("DEFAULT_TEST_APP_CODE", ""),
+    "bk_app_secret": env.str("DEFAULT_TEST_APP_SECRET", ""),
 }
 
 # ==============================================================================
