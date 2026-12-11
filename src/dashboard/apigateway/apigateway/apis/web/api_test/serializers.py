@@ -49,9 +49,11 @@ class APITestInputSLZ(serializers.Serializer):
     stage_id = serializers.IntegerField(help_text="环境 ID")
     resource_id = serializers.IntegerField(help_text="资源 ID")
     method = serializers.ChoiceField(choices=HTTP_METHOD_CHOICES, help_text="HTTP 方法")
-    subpath = serializers.CharField(allow_blank=True, required=False, help_text="子路径")
+    subpath = serializers.CharField(allow_blank=True, required=False, trim_whitespace=False, help_text="子路径")
     headers = serializers.DictField(child=serializers.CharField(), allow_empty=True, help_text="请求头")
-    path_params = serializers.DictField(child=serializers.CharField(), allow_empty=True, help_text="路径参数")
+    path_params = serializers.DictField(
+        child=serializers.CharField(trim_whitespace=False), allow_empty=True, help_text="路径参数"
+    )
     query_params = serializers.DictField(child=serializers.CharField(), allow_empty=True, help_text="查询参数")
     body = serializers.CharField(allow_blank=True, required=False, help_text="请求体")
     use_test_app = serializers.BooleanField(help_text="是否使用测试应用")

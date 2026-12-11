@@ -31,6 +31,39 @@ from apigateway.tests.utils.testing import dummy_time
 
 
 class TestAPITestAPIView:
+    @pytest.mark.parametrize("value", [".", "%2E", "report\n"])
+    def test_invalid_request_path(
+        self, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource, mocker, value
+    ):
+        settings.API_RESOURCE_URL_TMPL = "https://example.com/{api_name}/{stage_name}/{resource_path}"
+        settings.DEFAULT_TEST_APP = {"bk_app_code": "test-app", "bk_app_secret": "test-secret"}
+        fake_released_resource.data["path"] = "/archive/{name}"
+        fake_released_resource.save(update_fields=["data"])
+        grant = mocker.patch(
+            "apigateway.apis.web.api_test.views.ResourcePermissionHandler.grant_or_renewal_expire_soon"
+        )
+        send_request = mocker.patch("apigateway.apis.web.api_test.views.requests.request")
+
+        response = request_view(
+            "POST",
+            "api_test.tests",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "stage_id": fake_stage.id,
+                "resource_id": fake_resource1.id,
+                "method": "GET",
+                "headers": {},
+                "path_params": {"name": value},
+                "query_params": {},
+                "use_test_app": True,
+            },
+        )
+
+        assert response.status_code == 400
+        grant.assert_not_called()
+        send_request.assert_not_called()
+
     @pytest.mark.parametrize(
         ("multi_tenant", "tenant_mode", "test_app", "expected_tenant", "should_grant"),
         [
@@ -98,7 +131,7 @@ class TestAPITestAPIView:
 
     @responses.activate
     def test_post(self, settings, request_view, fake_gateway, fake_stage, fake_resource1, fake_released_resource):
-        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{stage_name}/{resource_path}"
+        settings.API_RESOURCE_URL_TMPL = "http://bking.com/{api_name}/{stage_name}/{resource_path}"
         fake_resource1.method = "GET"
         url = get_resource_url(settings.API_RESOURCE_URL_TMPL, fake_gateway.name, fake_stage.name, fake_resource1.path)
         responses.add(
