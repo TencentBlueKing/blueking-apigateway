@@ -109,7 +109,8 @@ watch(
     queryList.value = v1;
     pathList.value = v3?.length ? v3 : v2;
   },
-  { deep: true },
+  { deep: true,
+    immediate: true },
 );
 
 watch(
@@ -122,6 +123,7 @@ watch(
       activeIndex.value = [1];
     }
   },
+  { immediate: true },
 );
 
 const validate = async () => {

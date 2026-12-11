@@ -69,10 +69,11 @@ export interface IPresetHeaderOption {
   isEdited: boolean
 }
 
-/** 请求参数区 Schema 结构 */
+export type ResourceDebugKey = `${number}:${number}:${number}`;
+
+/** 请求参数区 Schema 和用户草稿共用的结构 */
 export interface IDebugPayloadSchema {
-  fromDataPayload?: IPayloadRowInput[]
-  rawPayload?: unknown
+  rawPayload?: { text: string }
   queryPayload?: IPayloadRowInput[]
   pathPayload?: IPayloadRowInput[]
   priorityPath?: IPayloadRowInput[]
