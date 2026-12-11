@@ -410,9 +410,10 @@ class MCPServerHandler:
 
         # 1. fetch the app codes in mcp_server_app_permission
         app_codes = MCPServerAppPermission.objects.filter(mcp_server=mcp_server).values_list("bk_app_code", flat=True)
-        if not app_codes:
-            logger.debug("no app_codes, sync the permissions of the mcp_server %d", mcp_server_id)
-            # if no app_codes, cleanup the permissions of the mcp_server
+        resource_names = mcp_server.resource_names
+        if not app_codes or not resource_names:
+            logger.debug("no app_codes or resource_names, sync the permissions of the mcp_server %d", mcp_server_id)
+            # Empty app or resource selections have no desired resource permissions.
             if delete_stale:
                 MCPServerHandler.cleanup_all_resource_permissions(
                     gateway_id=mcp_server.gateway_id,
@@ -422,10 +423,6 @@ class MCPServerHandler:
 
         # 2. resolve resource_ids from the stage's published resource_version snapshot
         # core-api permission checks also use resource_id from the released version, not live Resource
-        resource_names = mcp_server.resource_names
-        if not resource_names:
-            logger.debug("no resource_names, skip sync the permissions of the mcp_server %d", mcp_server_id)
-            return
         resource_version = MCPServerHandler._get_permission_resource_version(mcp_server, resource_version)
         if resource_version is None:
             logger.debug("no release, skip sync the permissions of the mcp_server %d", mcp_server_id)

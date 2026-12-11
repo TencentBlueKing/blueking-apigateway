@@ -86,11 +86,13 @@ capped at 100).
 
 - No active definitions: clean all servers and corresponding cache entries.
   Removed servers must also shut down active sessions.
-- `checkNeedLoad` loads new servers and reloads existing servers when the version,
-  protocol, or raw response mode changes, or a desired tool name is absent from
-  the current tool set. With those other inputs unchanged, removing tools or
-  swapping aliases within the same tool-name set skips reload and only refreshes
-  the description and prompts. Deselection alone does not remove an already loaded tool.
+- `checkNeedLoad` compares desired and current tool sets in both directions.
+  `checkNeedLoadOpenAPISpec` loads new servers and reloads existing servers when
+  the version, protocol, or raw response mode changes, or a desired tool name is
+  absent from the current tool set. With those other inputs unchanged, removing
+  tools reuses the existing configuration and removes deselected tools from the
+  SDK server. Unchanged tool sets refresh the description and prompts; swapping
+  aliases within the same tool-name set retains this existing behavior.
 - `initialize` returns the in-memory MCP Server description in
   `serverInfo.description` when it is nonempty. Proxy keeps up to the first
   2048 Unicode code points when loading or refreshing the value in memory.

@@ -256,6 +256,93 @@ var _ = Describe("MCP Load Functions", func() {
 		})
 	})
 
+	DescribeTable(
+		"reconciles tool selections on the same version",
+		func(protocol string, selected model.ArrayString) {
+			previousPromptCache := cacheimpls.GetMCPServerPromptCache()
+			cacheimpls.SetMCPServerPromptCache(memory.NewCache(
+				"mockPromptCache", func(context.Context, cache.Key) (any, error) {
+					return nil, gorm.ErrRecordNotFound
+				}, time.Minute, nil,
+			))
+			DeferCleanup(func() { cacheimpls.SetMCPServerPromptCache(previousPromptCache) })
+			Expect(mcpProxy.AddMCPServerFromOpenAPISpec(
+				"test-server", "", 1, openapiSpec, []string{"getUsers", "createUser"},
+				map[string]string{"getUsers": "list_users", "createUser": "add_user"}, protocol, false,
+			)).To(Succeed())
+			server := mcpProxy.GetMCPServer("test-server")
+			calls := map[string]int{}
+			for _, name := range []string{"list_users", "add_user"} {
+				server.AddTool(&sdkmcp.Tool{Name: name, InputSchema: map[string]any{"type": "object"}},
+					func(context.Context, *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
+						calls[name]++
+						return &sdkmcp.CallToolResult{
+							Content: []sdkmcp.Content{&sdkmcp.TextContent{Text: "ok"}},
+						}, nil
+					})
+			}
+			callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			DeferCleanup(cancel)
+			serverTransport, clientTransport := sdkmcp.NewInMemoryTransports()
+			serverSession, err := server.GetServer().Connect(callCtx, serverTransport, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = serverSession.Close() })
+			client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "1"}, nil)
+			session, err := client.Connect(callCtx, clientTransport, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = session.Close() })
+			before, err := session.ListTools(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(before.Tools).To(HaveLen(2))
+			for _, name := range []string{"list_users", "add_user"} {
+				result, callErr := session.CallTool(callCtx, &sdkmcp.CallToolParams{Name: name})
+				Expect(callErr).NotTo(HaveOccurred())
+				Expect(result.IsError).To(BeFalse())
+			}
+			definition := &model.MCPServer{
+				ID: 1, Name: "test-server", ResourceNames: selected, ProtocolType: protocol,
+			}
+			release := &model.Release{ResourceVersionID: 1}
+			changed := mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)
+			Expect(changed).To(BeTrue())
+			Expect(mcppkg.CheckNeedLoadOpenAPISpecForTest(mcpProxy, definition, release)).To(BeFalse())
+			// A deletion-only change must succeed without fetching another OpenAPI spec.
+			refresh := mcppkg.NewServerLoadResult(definition, release, nil, nil, !changed, false, changed)
+			stats, _ := mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{refresh})
+			_, updated, skipped, failures := mcppkg.GetLoadStatsValues(stats)
+			Expect(updated).To(Equal(1))
+			Expect(skipped).To(BeZero())
+			Expect(failures).To(BeZero())
+			Expect(mcpProxy.GetMCPServer(definition.Name)).To(BeIdenticalTo(server))
+			listed, err := session.ListTools(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(listed.Tools).To(HaveLen(len(selected)))
+			Expect(server.GetTools()).To(ConsistOf(definition.GetToolNames()))
+			if len(selected) > 0 {
+				Expect(listed.Tools[0].Name).To(Equal("list_users"))
+				result, callErr := session.CallTool(callCtx, &sdkmcp.CallToolParams{Name: "list_users"})
+				Expect(callErr).NotTo(HaveOccurred())
+				Expect(result.IsError).To(BeFalse())
+				Expect(calls["list_users"]).To(Equal(2))
+			}
+			removed := []string{"add_user"}
+			if len(selected) == 0 {
+				removed = append(removed, "list_users")
+			}
+			for _, name := range removed {
+				_, callErr := session.CallTool(callCtx, &sdkmcp.CallToolParams{Name: name})
+				Expect(callErr).To(HaveOccurred())
+				Expect(calls[name]).To(Equal(1))
+			}
+			Expect(mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)).To(BeFalse())
+		},
+		Entry("SSE subset", constant.MCPServerProtocolTypeSSE, model.ArrayString{"getUsers@list_users"}),
+		Entry("SSE empty", constant.MCPServerProtocolTypeSSE, model.ArrayString{}),
+		Entry("Streamable HTTP subset", constant.MCPServerProtocolTypeStreamableHTTP,
+			model.ArrayString{"getUsers@list_users"}),
+		Entry("Streamable HTTP empty", constant.MCPServerProtocolTypeStreamableHTTP, model.ArrayString{}),
+	)
+
 	Describe("cleanupAllMCPServers", func() {
 		It("should remove all MCP servers from proxy", func() {
 			// Add two servers
