@@ -19,7 +19,7 @@ databases:
     host: "127.0.0.1"
     port: 3306
     user: "root"
-    password: "blueking"
+    password: ""
     name: "bk_apigateway"
     maxOpenConns: 200
     maxIdleConns: 50
@@ -74,7 +74,7 @@ mcpServer:
   # Shared HTTP transport config for upstream tool calls
   transport:
     # Skip TLS certificate verification (only for internal networks; set false for public networks)
-    insecureSkipVerify: true
+    insecureSkipVerify: false
     maxIdleConns: 200
     maxIdleConnsPerHost: 20
     idleConnTimeoutSecond: 90
@@ -102,7 +102,7 @@ tracing:
   ## support: "always_on"/"always_off"/"trace_id_ratio"/"parentbased_always_on",if not config,default: "trace_id_ratio"
   sampler: "trace_id_ratio"
   samplerRatio: 0.001
-  token: "blueking"
+  token: ""
   serviceName: "apigateway-mcp-proxy"
   instrument:
     ginAPI: true
