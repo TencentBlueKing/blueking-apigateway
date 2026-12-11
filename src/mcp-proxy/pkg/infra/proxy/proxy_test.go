@@ -1678,6 +1678,7 @@ var _ = Describe("MCPProxy", func() {
 				&HandlerRequest{HeaderParam: StringParamMap{header: value}},
 				nil,
 				zap.New(core),
+				"",
 			)
 
 			Expect(err).To(BeIdenticalTo(request.err))
@@ -1696,7 +1697,7 @@ var _ = Describe("MCPProxy", func() {
 				},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop(), "")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetQueryParams()["related"]).To(Equal([]string{"fields", "storages"}))
 			Expect(req.GetQueryParams().Encode()).To(Equal("related=fields&related=storages"))
@@ -1712,7 +1713,7 @@ var _ = Describe("MCPProxy", func() {
 				},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop(), "")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetQueryParams()["extra"]).To(Equal([]string{"true"}))
 			Expect(req.GetQueryParams()["ratio"]).To(Equal([]string{"1.25"}))
@@ -1726,7 +1727,7 @@ var _ = Describe("MCPProxy", func() {
 				PathParam:   StringParamMap{"bk_biz_id": "2005000002"},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, headerInfo, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, headerInfo, zap.NewNop(), "/{bk_biz_id}")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetHeaderParams().Values("X-Trace-ID")).To(Equal([]string{"2005000002"}))
 			Expect(req.pathParams["bk_biz_id"]).To(Equal("2005000002"))
