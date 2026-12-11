@@ -15,7 +15,10 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import json
+import tarfile
+import zipfile
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -185,4 +188,30 @@ def test_archive_import_reports_parse_error_without_importing(
     )
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
+    importer.assert_not_called()
+
+
+@pytest.mark.parametrize("view_name", ["resource_doc.archive.parse", "resource_doc.import.by_archive"])
+@pytest.mark.parametrize("file_type", ["zip", "tgz"])
+def test_archive_import_limits(request_view, fake_gateway, monkeypatch, mocker, view_name, file_type):
+    monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_SIZE", 5)
+    archive = io.BytesIO()
+    if file_type == "zip":
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zip_:
+            zip_.writestr("zh/doc.md", b"123456")
+    else:
+        with tarfile.open(fileobj=archive, mode="w:gz") as tgz:
+            member = tarfile.TarInfo("zh/doc.md")
+            member.size = 6
+            tgz.addfile(member, io.BytesIO(b"123456"))
+    importer = mocker.patch("apigateway.apis.web.resource_doc.views.DocImporter.import_docs")
+    response = request_view(
+        method="POST",
+        view_name=view_name,
+        path_params={"gateway_id": fake_gateway.id},
+        format="multipart",
+        data={"file": SimpleUploadedFile("docs." + file_type, archive.getvalue()), "selected_resource_docs": "[]"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_ARGUMENT"
     importer.assert_not_called()
