@@ -632,8 +632,6 @@ watch(
   },
 );
 
-/** 转义正则元字符，避免搜索路径含 `[`、`(`、`+` 等符号时触发 RegExp 语法异常 */
-
 const handleToggle = (item: DiffListItem) => {
   item.isExpanded = !item.isExpanded;
 };
