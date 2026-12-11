@@ -17,34 +17,51 @@
  */
 
 import { defineStore } from 'pinia';
+import { cloneDeep } from 'lodash-es';
 import type { IAPITestOutput } from '@/services/types/gateway/api-test';
+import type { IDebugPayloadSchema, ResourceDebugKey } from './types';
 
-interface IDebugPayloadCache {
-  headersPayload?: unknown[]
-  queryPayload?: unknown[]
-  pathPayload?: unknown[]
-  priorityPath?: unknown[]
-  fromDataPayload?: unknown[]
-  rawPayload?: unknown
-}
+export const getResourceDebugKey = (gatewayId: number, stageId: number, resourceId: number): ResourceDebugKey =>
+  `${gatewayId}:${stageId}:${resourceId}`;
 
 interface IResourceDebugSettings {
-  payloadType?: IDebugPayloadCache
-  response?: Partial<IAPITestOutput> | Record<string, unknown>
+  draft?: IDebugPayloadSchema
+  response?: IAPITestOutput
+  requestId?: number
 }
 
 export const useOnlineDebugging = defineStore('useOnlineDebugging', {
-  state: () => ({ resourceDebugList: {} as Record<string, IResourceDebugSettings> }),
+  state: () => ({
+    resourceSettings: {} as Partial<Record<ResourceDebugKey, IResourceDebugSettings>>,
+    requestSequence: 0,
+  }),
   actions: {
-    // 设置资源调试信息
-    setResourceSettings(name: string, settings: IResourceDebugSettings) {
-      this.resourceDebugList[name] = settings;
+    saveDraft(key: ResourceDebugKey, draft: IDebugPayloadSchema) {
+      this.resourceSettings[key] = { ...this.resourceSettings[key],
+        draft: cloneDeep(draft) };
+    },
+    clearResource(key: ResourceDebugKey) {
+      delete this.resourceSettings[key];
+    },
+    startRequest(key: ResourceDebugKey) {
+      const settings = this.resourceSettings[key];
+      if (settings?.requestId !== undefined) return;
+
+      const requestId = ++this.requestSequence;
+      this.resourceSettings[key] = { ...settings,
+        requestId };
+      return requestId;
+    },
+    finishRequest(key: ResourceDebugKey, requestId: number, response?: IAPITestOutput) {
+      const settings = this.resourceSettings[key];
+      // 关闭标签后，旧请求不能更新重新打开的同一资源。
+      if (settings?.requestId !== requestId) return;
+
+      if (response) settings.response = response;
+      delete settings.requestId;
     },
   },
   getters: {
-    // 获取资源调试信息
-    getResourceSettings: state => (name: string): IResourceDebugSettings => {
-      return state.resourceDebugList[name] || {};
-    },
+    getResourceSettings: state => (key: ResourceDebugKey) => state.resourceSettings[key],
   },
 });

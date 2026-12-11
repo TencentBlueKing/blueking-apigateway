@@ -56,12 +56,13 @@
 
 <script lang="ts" setup>
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import type { IDebugPayloadSchema } from '@/views/online-debugging/types';
 
 interface IProps {
-  rawPayload?: unknown
+  rawPayload?: IDebugPayloadSchema['rawPayload']
 }
 
-const { rawPayload = {} } = defineProps<IProps>();
+const { rawPayload = { text: '{}' } } = defineProps<IProps>();
 
 const rawType = ref<string>('JSON');
 const datasource = ref([
@@ -83,7 +84,7 @@ const datasource = ref([
   },
 ]);
 const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
-const editorText = ref(JSON.stringify(rawPayload, null, 2));
+const editorText = ref(rawPayload.text);
 
 // Body 固定为 raw 模式，无需表格校验
 const validate = async () => true;
@@ -98,11 +99,10 @@ const getData = () => {
 
 watch(
   () => rawPayload,
-  (value: unknown) => {
-    editorText.value = JSON.stringify(value, null, 2);
+  (value) => {
+    editorText.value = value.text;
     resourceEditorRef.value?.setValue(editorText.value);
   },
-  { deep: true },
 );
 
 defineExpose({
