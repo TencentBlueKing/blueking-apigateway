@@ -79,23 +79,12 @@ func TestLoadDiagnosticCredentials(t *testing.T) {
 		)
 	})
 
-	for _, tc := range []struct {
-		name     string
-		username string
-		password string
-	}{
-		{name: "username only", username: "test-profiler"},
-		{name: "password only", password: "test-pprof-password"},
-		{name: "blank password", username: "test-profiler", password: "  "},
-		{name: "invalid username", username: "test:profiler", password: "test-pprof-password"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			v := viper.New()
-			v.Set("httpServer.pprof.username", tc.username)
-			v.Set("httpServer.pprof.password", tc.password)
+	t.Run("invalid username in a complete pair", func(t *testing.T) {
+		v := viper.New()
+		v.Set("httpServer.pprof.username", "test:profiler")
+		v.Set("httpServer.pprof.password", "test-pprof-password")
 
-			_, err := Load(v)
-			require.ErrorContains(t, err, "httpServer.pprof.")
-		})
-	}
+		_, err := Load(v)
+		require.ErrorContains(t, err, "httpServer.pprof.username cannot contain a colon")
+	})
 }

@@ -29,7 +29,7 @@ Flags:
 ### Authentication
 
 - Resource diagnostics and the `list-apigw` and `list-apisix` commands use `httpServer.authPassword`. Configure the same deployment-specific password on all replicas. An empty password or the retired built-in password disables resource diagnostics. Synchronization, health probes, and metrics continue to run.
-- pprof remains enabled with `debug: false` and uses its own `httpServer.pprof.username` and `httpServer.pprof.password`. Leaving both empty generates a random pair at each startup and prints it to that instance's startup log. Supply both fields through deployment configuration if you need persistent credentials.
+- pprof remains enabled with `debug: false` and uses its own `httpServer.pprof.username` and `httpServer.pprof.password`. If either field is blank, the process generates a new random pair at startup and prints it to that instance's startup log. Supply both fields through deployment configuration if you need persistent credentials.
 - Resource responses keep certificates, routes, services, and plugin names. They omit certificate private keys, upstream mTLS client private keys, and plugin configuration.
 
 ### list-apigw
