@@ -25,6 +25,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 let eslint: ESLint;
+let eslintFix: ESLint;
 
 async function lintSnippet(code: string, relFilePath: string) {
   const [result] = await eslint.lintText(code, {
@@ -33,15 +34,30 @@ async function lintSnippet(code: string, relFilePath: string) {
   return result.messages;
 }
 
+async function lintAndFixSnippet(code: string, relFilePath: string) {
+  const [result] = await eslintFix.lintText(code, {
+    filePath: path.join(ROOT_DIR, relFilePath),
+  });
+  return result;
+}
+
 describe('eslint.config.ts 关键边界门禁回归', () => {
   // ESLint 首次 lintText 需通过 jiti 编译加载 eslint.config.ts，全量并行测试时可能超过单用例 5s 默认超时；
-  // 在 beforeAll 中预热一次配置加载，确保所有用例在数十毫秒内稳定完成。
+  // 在 beforeAll 中同时预热普通校验与 autofix 实例，确保所有用例在数十毫秒内稳定完成。
   beforeAll(async () => {
     eslint = new ESLint({
       cwd: ROOT_DIR,
     });
+    eslintFix = new ESLint({
+      cwd: ROOT_DIR,
+      fix: true,
+    });
+    const warmupPath = path.join(ROOT_DIR, 'src/views/demo/warmup.ts');
     await eslint.lintText('export const warmup = 1;\n', {
-      filePath: path.join(ROOT_DIR, 'src/views/demo/warmup.ts'),
+      filePath: warmupPath,
+    });
+    await eslintFix.lintText('export const warmup = 1;\n', {
+      filePath: warmupPath,
     });
   }, 30_000);
 
@@ -131,26 +147,24 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
   });
 
   describe('多行对象花括号换行风格（@stylistic/object-curly-newline）', () => {
-    it('拦截半换行对象并在 autofix 时规范为标准多行块，同时兼容单属性换行写法', async () => {
+    it('拦截半换行对象并在 autofix 时规范为标准多行块', async () => {
       const halfWrapped = await lintSnippet(
         'export const opts = { deep: true,\n  immediate: true };\n',
         'src/views/demo/half-wrapped.ts',
       );
       expect(halfWrapped.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toHaveLength(2);
 
-      const eslintFix = new ESLint({
-        cwd: ROOT_DIR,
-        fix: true,
-      });
-      const [fixedResult] = await eslintFix.lintText(
+      const fixedResult = await lintAndFixSnippet(
         'export const opts = { deep: true, immediate: true };\n',
-        { filePath: path.join(ROOT_DIR, 'src/views/demo/autofix-object.ts') },
+        'src/views/demo/autofix-object.ts',
       );
       expect(fixedResult.output).toBe(
         'export const opts = {\n  deep: true,\n  immediate: true,\n};\n',
       );
       expect(fixedResult.messages).toEqual([]);
+    });
 
+    it('兼容单属性单行与单属性多行写法', async () => {
       const singlePropOneLine = await lintSnippet(
         'export const opts = { immediate: true };\n',
         'src/views/demo/single-prop-one-line.ts',
