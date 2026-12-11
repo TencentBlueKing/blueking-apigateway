@@ -123,6 +123,7 @@
             :hljs="hljs"
             :toolbars="toolbars"
             :tab-size="4"
+            :xss-options="MARKDOWN_XSS_OPTIONS"
             @full-screen="handleFullscreen"
           />
         </div>
@@ -238,6 +239,7 @@ import {
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
+import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import { highlightCode } from '@/utils/highlight';
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js/lib/common';
