@@ -486,6 +486,7 @@
 
 <script setup lang="ts">
 // @ts-nocheck
+import { escapeRegExp } from 'lodash-es';
 import ResourceDetail from '@/components/resource-detail/Index.vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import TableEmpty from '@/components/table-empty/Index.vue';
@@ -690,7 +691,7 @@ const checkMatch = (item: any, type: string) => {
 const renderTitle = (item: any) => {
   let { method, path } = item;
   if (searchKeyword.value) {
-    const reg = new RegExp(`(${searchKeyword.value})`, 'ig');
+    const reg = new RegExp(`(${escapeRegExp(searchKeyword.value)})`, 'ig');
     method = method.replace(reg, '<i class="keyword font-bold color-#3a84ff">$1</i>');
     path = path.replace(reg, '<i class="keyword font-bold color-#3a84ff">$1</i>');
   }

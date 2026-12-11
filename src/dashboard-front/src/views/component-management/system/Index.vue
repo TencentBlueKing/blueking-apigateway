@@ -404,10 +404,12 @@ const handleSearch = (payload: string) => {
     offset: 0,
     limit: 10,
   });
-  displayData.value = allData.value.filter((item: any) => {
-    const reg = new RegExp(`(${payload})`, 'gi');
-    return item.name.match(reg) || item.description.match(reg);
-  });
+  const normalizedPayload = String(payload ?? '').toLowerCase();
+  displayData.value = allData.value.filter((item: any) => (
+    !normalizedPayload
+    || Boolean(item.name?.toLowerCase().includes(normalizedPayload))
+    || Boolean(item.description?.toLowerCase().includes(normalizedPayload))
+  ));
   pagination.value.count = displayData.value.length;
   setDelay(500);
 };

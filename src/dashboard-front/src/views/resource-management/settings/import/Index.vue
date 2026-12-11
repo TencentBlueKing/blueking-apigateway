@@ -788,7 +788,7 @@ import {
 } from 'bkui-vue/lib/icon';
 import yaml from 'js-yaml';
 import { JSONPath } from 'jsonpath-plus';
-import { isObject } from 'lodash-es';
+import { escapeRegExp, isObject } from 'lodash-es';
 import type { IPosition } from 'monaco-editor';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
 import EditImportResourceSideSlider from './components/EditImportResourceSideSlider.vue';
@@ -1396,72 +1396,105 @@ const setEditorCursor = (pos: 'top' | 'bottom') => {
   }
 };
 
-// 从把 jsonpath 指向的对象转换成正则
-const getRegexFromObj = ({ objKey, objValue }: {
-  objKey: string
-  objValue: any
-}): RegExp => {
-  const exp = `[\\b/$'"]*?${removeStarting$(objKey)}[\\b\\s/$'"]*?:${getRegexString(objValue)}`;
-  return new RegExp(exp, 'gm');
+const MAX_LOCATOR_REGEX_DEPTH = 3;
+const MAX_LOCATOR_REGEX_TOKENS = 6;
+const MAX_LOCATOR_REGEX_LENGTH = 512;
+const MAX_LOCATOR_VALUE_LENGTH = 128;
+// 使用有界量词且不包含 {} []，避免与空对象/空数组 token 重叠引发指数级回溯
+const LOCATOR_TOKEN_SEPARATOR = '[-|,\'"\\s\\n\\r]{0,32}?';
+
+// 转义正则元字符并保留连续空白的宽松匹配，首尾去空白避免与外层分隔符形成相邻量词
+const escapeLiteralWithWhitespace = (value: unknown): string => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const trimmed = String(value).trim().slice(0, MAX_LOCATOR_VALUE_LENGTH);
+  if (!trimmed) {
+    return '';
+  }
+  return trimmed
+    .split(/\s+/)
+    .map(segment => escapeRegExp(segment))
+    .join('\\s{1,16}');
 };
 
-// 递归地把变量转换成可以生成正则表达式的字符串
-const getRegexString = (value: any): string => {
-  let expStr = '[-|"\\s\\n\\r]*?';
+// 按顺序提取有限数量的已转义定位片段，避免嵌套结构或相邻量词引发 ReDoS
+const collectLocatorTokens = (
+  value: unknown,
+  tokens: string[],
+  depth = 0,
+): void => {
+  if (depth > MAX_LOCATOR_REGEX_DEPTH || tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
+    return;
+  }
 
   if (isObject(value)) {
     if (Array.isArray(value)) {
       if (value.length < 1) {
-        expStr += '[\'"\\s\\n\\r]*?\\[\\][\'"\\s\\n\\r]*?';
+        tokens.push('\\[\\]');
+        return;
       }
-      else {
-        value.forEach((el) => {
-          if (isObject(el)) {
-            expStr += getRegexString(el);
-          }
-          else {
-            expStr += `['"\\s\\n\\r]*?${escapeAsteroidAndSpace(el)}['"\\s\\n\\r]*?`;
-          }
-        });
+      for (const el of value) {
+        if (tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
+          break;
+        }
+        collectLocatorTokens(el, tokens, depth + 1);
       }
+      return;
     }
-    else {
-      if (Object.keys(value).length < 1) {
-        expStr += '[\'"\\s\\n\\r]*?{}[\'"\\s\\n\\r]*?';
-      }
-      else {
-        Object.entries(value)
-          .forEach(([key, val]) => {
-            expStr += `[\\b/$'"]*?${removeStarting$(key)}[\\b\\s/$'"]*?:`;
-            if (isObject(val)) {
-              expStr += getRegexString(val);
-            }
-            else {
-              expStr += `['"\\s\\n\\r]*?${val === null ? '' : escapeAsteroidAndSpace(val)}['"\\s\\n\\r]*?`;
-            }
-          });
-      }
+
+    const entries = Object.entries(value);
+    if (entries.length < 1) {
+      tokens.push('\\{\\}');
+      return;
     }
-  }
-  else {
-    expStr += `${value === null ? '' : escapeAsteroidAndSpace(value)}['"\\s\\n\\r]*?`;
+    for (const [key, val] of entries) {
+      if (tokens.length >= MAX_LOCATOR_REGEX_TOKENS) {
+        break;
+      }
+      const normalizedKey = removeStarting$(key);
+      if (normalizedKey) {
+        tokens.push(`${escapeRegExp(normalizedKey)}['"/\\s]{0,16}?:`);
+      }
+      collectLocatorTokens(val, tokens, depth + 1);
+    }
+    return;
   }
 
-  return expStr;
+  const escapedValue = escapeLiteralWithWhitespace(value);
+  if (escapedValue) {
+    tokens.push(escapedValue);
+  }
+};
+
+// 把 jsonpath 指向的对象转换成安全正则（所有外部键值均经 escapeRegExp 转义）
+const getRegexFromObj = ({ objKey, objValue }: {
+  objKey: string
+  objValue: any
+}): RegExp => {
+  const normalizedKey = removeStarting$(objKey);
+  if (!normalizedKey) {
+    throw new Error('empty locator key');
+  }
+
+  const tokens = [`${escapeRegExp(normalizedKey)}['"/\\s]{0,16}?:`];
+  collectLocatorTokens(objValue, tokens);
+
+  let exp = tokens[0];
+  for (let i = 1; i < tokens.length; i++) {
+    const nextExp = `${exp}${LOCATOR_TOKEN_SEPARATOR}${tokens[i]}`;
+    if (nextExp.length > MAX_LOCATOR_REGEX_LENGTH) {
+      break;
+    }
+    exp = nextExp;
+  }
+
+  return new RegExp(exp, 'gm');
 };
 
 const removeStarting$ = (str: string): string => {
   if (str.startsWith('$')) {
     return str.substring(1);
-  }
-  return str;
-};
-
-// 转义*号符和空格
-const escapeAsteroidAndSpace = (str: string): string => {
-  if (typeof str === 'string') {
-    // 连续空格转成一个空格，用 \s* 匹配
-    return str.split('*').join('\\*').replace(/\s+/g, '\\s*');
   }
   return str;
 };

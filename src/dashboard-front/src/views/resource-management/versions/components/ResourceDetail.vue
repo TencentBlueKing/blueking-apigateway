@@ -484,6 +484,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 import { getGatewayLabels } from '@/services/source/gateway.ts';
 import { getVersionDetail } from '@/services/source/resource.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
@@ -732,7 +733,7 @@ const handleClearSearch = () => {
 const renderTitle = (name: string) => {
   let showName = name;
   if (keywords.value) {
-    const reg = new RegExp(`(${keywords.value})`, 'ig');
+    const reg = new RegExp(`(${escapeRegExp(keywords.value)})`, 'ig');
     showName = showName.replace(reg, '<i class="keyword ag-strong primary">$1</i>');
   }
 

@@ -376,10 +376,10 @@ const handleDeleteDocCategory = async (id: number) => {
 
 const handleSearch = (payload: string) => {
   updateTableEmptyConfig();
-  displayData.value = allData.value.filter((item: any) => {
-    const reg = new RegExp(`(${payload})`, 'gi');
-    return item.name.match(reg);
-  });
+  const normalizedPayload = String(payload ?? '').toLowerCase();
+  displayData.value = allData.value.filter((item: any) => (
+    !normalizedPayload || Boolean(item.name?.toLowerCase().includes(normalizedPayload))
+  ));
   pagination.value.count = displayData.value.length;
   setDelay(500);
 };

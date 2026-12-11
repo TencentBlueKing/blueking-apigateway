@@ -253,7 +253,7 @@
 </template>
 
 <script lang="ts" setup>
-import { truncate } from 'lodash-es';
+import { escapeRegExp, truncate } from 'lodash-es';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
 import { useGateway } from '@/stores';
@@ -325,10 +325,14 @@ const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
 
 const filteredToolList = computed(() => {
-  const regex = new RegExp(keyword.value, 'i');
+  const normalizedKeyword = keyword.value.toLowerCase();
+  if (!normalizedKeyword) {
+    return toolList.value;
+  }
   return toolList.value.filter((tool: any) => {
-    const searchName = tool.tool_name || tool.name;
-    return regex.test(searchName) || regex.test(tool.description);
+    const searchName = (tool.tool_name || tool.name || '').toLowerCase();
+    const description = (tool.description || '').toLowerCase();
+    return searchName.includes(normalizedKeyword) || description.includes(normalizedKeyword);
   });
 });
 // tool 分类列表
@@ -512,7 +516,7 @@ const initMarkdownHtml = (box: string) => {
 
 const getHighlightedHtml = (value: string) => {
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`, 'i'), '<em class="ag-keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`, 'i'), '<em class="ag-keyword">$1</em>');
   }
   return value;
 };
