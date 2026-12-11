@@ -54,7 +54,7 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
-import { copy } from '@/utils/copy';
+import { createCodeCopyButton } from '@/utils/copy';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import { docTabKey } from '../utils/doc-context';
@@ -113,27 +113,17 @@ const initMarkdownHtml = (content: string) => {
     markdownDom?.querySelectorAll('pre')
       ?.forEach((item) => {
         const parentDiv = document.createElement('div');
-        const btn = document.createElement('button');
         const codeBox = document.createElement('div');
-        const code = item?.querySelector('code')?.innerText;
-        parentDiv.className = 'pre-wrapper';
-        btn.className = 'ag-copy-btn';
-        codeBox.className = 'code-box';
-        btn.innerHTML = '<span title="复制"><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-        btn.setAttribute('data-copy', code ?? '');
-        parentDiv?.appendChild(btn);
         const codeEl = item?.querySelector('code');
-        if (codeEl) codeBox?.appendChild(codeEl);
-        item?.appendChild(codeBox);
-        item?.parentNode?.replaceChild(parentDiv, item);
-        parentDiv?.appendChild(item);
+        const code = codeEl?.innerText ?? '';
+        parentDiv.className = 'pre-wrapper';
+        codeBox.className = 'code-box';
+        parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
+        if (codeEl) codeBox.appendChild(codeEl);
+        item.appendChild(codeBox);
+        item.parentNode?.replaceChild(parentDiv, item);
+        parentDiv.appendChild(item);
       });
-    setTimeout(() => {
-      const copyDoms = document.querySelectorAll<HTMLElement>('.ag-copy-btn');
-      copyDoms.forEach((dom) => {
-        dom.onclick = () => copy(dom.dataset.copy ?? '');
-      });
-    }, 1000);
   });
 };
 

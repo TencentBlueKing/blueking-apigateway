@@ -117,7 +117,7 @@ import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
 import type { ISdk, ISdkDoc } from './SDKDetail.vue';
 import { docTabKey } from '../utils/doc-context';
 import DocDetailField from './DocDetailField.vue';
-import { copy } from '@/utils/copy';
+import { createCodeCopyButton } from '@/utils/copy';
 
 // 兼容按环境嵌套的 SDK 数据和历史平铺字段。
 export interface ISdkItem extends ISdk, Partial<ISdkDoc> {
@@ -213,18 +213,12 @@ const bindCopyButtons = () => {
       return;
     }
     const parentDiv = document.createElement('div');
-    const btn = document.createElement('button');
+    const codeEl = item.querySelector('code');
+    const code = codeEl?.innerText ?? '';
     parentDiv.className = 'pre-wrapper';
-    btn.className = 'ag-copy-btn';
-    btn.title = t('复制');
-    btn.innerHTML = '<span><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-    btn.setAttribute('data-copy', item.querySelector('code')?.innerText ?? '');
     item.parentNode?.replaceChild(parentDiv, item);
-    parentDiv.appendChild(btn);
+    parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
     parentDiv.appendChild(item);
-  });
-  markdownDom?.querySelectorAll<HTMLElement>('.ag-copy-btn').forEach((dom) => {
-    dom.onclick = () => copy(dom.dataset.copy || '');
   });
 };
 

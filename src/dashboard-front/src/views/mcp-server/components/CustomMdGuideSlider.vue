@@ -51,6 +51,7 @@
             :language="language"
             :subfield="isSubfield"
             :toolbars="customToolbars"
+            :xss-options="MARKDOWN_XSS_OPTIONS"
             @full-screen="handleFullscreen"
           />
         </BkFormItem>
@@ -82,6 +83,7 @@ import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
 import type MavonEditor from 'mavon-editor';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
+import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import type { IFormMethod, IMavonEditorProps } from '@/types/common';
 import {
   addCustomServerGuideDoc,
