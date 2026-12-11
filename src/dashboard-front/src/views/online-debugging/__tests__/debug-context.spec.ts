@@ -112,8 +112,10 @@ vi.mock('@/views/online-debugging/components/EditTable.vue', () => ({
     },
 
     setup: (props, { expose }) => {
-      const rows = ref<{ name: string
-        value: string }[]>([]);
+      const rows = ref<{
+        name: string
+        value: string
+      }[]>([]);
       watch(
         () => props.list,
         (list) => {
@@ -180,10 +182,14 @@ const schema = (id: number, body: object = {}): IReleaseResourceSchemaOutput => 
   resource_id: id,
   body_example: body,
   parameter_schema: [
-    { name: 'X-Test',
-      in: 'header' },
-    { name: 'tag',
-      in: 'query' },
+    {
+      name: 'X-Test',
+      in: 'header',
+    },
+    {
+      name: 'tag',
+      in: 'query',
+    },
   ],
   response_schema: {},
 });

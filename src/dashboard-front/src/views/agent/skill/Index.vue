@@ -74,7 +74,7 @@
       >
         <template #externalTag>
           <BkTag
-            :theme="item.type === 'gateway' ? 'info' : 'success'"
+            theme="success"
             class="h-18px flex-shrink-0"
           >
             {{ item.type === 'gateway' ? t('网关') : t('平台内置') }}

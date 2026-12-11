@@ -109,8 +109,10 @@ watch(
     queryList.value = v1;
     pathList.value = v3?.length ? v3 : v2;
   },
-  { deep: true,
-    immediate: true },
+  {
+    deep: true,
+    immediate: true,
+  },
 );
 
 watch(

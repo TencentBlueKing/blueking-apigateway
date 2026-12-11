@@ -186,6 +186,15 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     display: flex;
     gap: 8px;
     align-items: center;
+
+    .copy-btn {
+      opacity: 0%;
+      transition: opacity var(--ag-transition-fast);
+    }
+  }
+
+  :deep(.t-table tbody tr:hover .copy-btn) {
+    opacity: 100%;
   }
 
   :deep(.version-dot) {

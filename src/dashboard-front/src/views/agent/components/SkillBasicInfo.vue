@@ -25,7 +25,7 @@
         </div>
         <BkTag
           v-if="showKind"
-          :theme="skill.kind === 'gateway' ? 'info' : 'success'"
+          theme="success"
         >
           {{ skill.kind === 'gateway' ? t('网关') : t('平台内置') }}
         </BkTag>
