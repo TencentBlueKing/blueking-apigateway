@@ -282,7 +282,7 @@ describe('services/http/middleware/response', () => {
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).not.toHaveBeenCalled();
     expect(window.location.href).toBe(
-      'https://login.example.com/plain/?is_from_logout=1&c_url=https://apigw.example.com/gateways',
+      'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fgateways',
     );
 
     // 业务接口成功后标记为已登录，再次 401 改弹登录小窗
@@ -296,8 +296,122 @@ describe('services/http/middleware/response', () => {
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).toHaveBeenCalledWith({
       loginUrl:
-        'https://login.example.com/plain/?is_from_logout=1&c_url=https://apigw.example.com/login-success.html',
+        'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Flogin-success.html',
     });
+  });
+
+  it('401 跳转正确编码带多参数、锚点、%26 注入载荷或畸形百分号的当前地址，并规范化 login_url', async () => {
+    const { runFulfilled, runRejected } = await setupInterceptors();
+    const maliciousHref = 'https://apigw.example.com/gateways?tab=1&stage=prod&next=%26c_url=https://evil.com&raw=%ZZ#frag';
+
+    window.location.href = maliciousHref;
+
+    const unauthError = {
+      response: {
+        status: 401,
+        statusText: 'Unauthorized',
+        config: { payload: {} },
+        data: {
+          error: {
+            code: 'UNAUTHENTICATED',
+            message: 'please login',
+            data: { login_url: 'https://user:pass@login.example.com:8443/plain?legacy=1#old' },
+          },
+        },
+      },
+    };
+
+    await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
+
+    const redirected = new URL(window.location.href);
+    expect(redirected.origin).toBe('https://login.example.com:8443');
+    expect(redirected.pathname).toBe('/plain/');
+    expect(redirected.username).toBe('');
+    expect(redirected.password).toBe('');
+    expect(redirected.hash).toBe('');
+    expect(redirected.searchParams.get('is_from_logout')).toBe('1');
+    expect(redirected.searchParams.get('c_url')).toBe(maliciousHref);
+    expect(Array.from(redirected.searchParams.keys())).toEqual(['is_from_logout', 'c_url']);
+
+    // 已登录态下 BK_DASHBOARD_FE_URL 带尾斜杠和子路径时，不应拼接出双斜杠
+    envState.BK_DASHBOARD_FE_URL = 'https://apigw.example.com/sub///';
+    await runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: { data: [] },
+    });
+
+    await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
+    expect(showLoginModalMock).toHaveBeenCalledTimes(1);
+    const modalUrl = new URL(showLoginModalMock.mock.calls[0][0].loginUrl as string);
+    expect(modalUrl.searchParams.get('is_from_logout')).toBe('1');
+    expect(modalUrl.searchParams.get('c_url')).toBe('https://apigw.example.com/sub/login-success.html');
+  });
+
+  it('401 响应中的 login_url 为非 HTTP(S) 协议、空白或非法地址时拒绝跳转且不弹登录窗', async () => {
+    const { runFulfilled, runRejected } = await setupInterceptors();
+    const initialHref = window.location.href;
+    const invalidLoginUrls = [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '   ',
+      'http://[::1',
+    ];
+
+    for (const loginUrl of invalidLoginUrls) {
+      const errorRes = {
+        response: {
+          status: 401,
+          statusText: 'Unauthorized',
+          config: { payload: {} },
+          data: {
+            error: {
+              code: 'UNAUTHENTICATED',
+              message: 'please login',
+              data: { login_url: loginUrl },
+            },
+          },
+        },
+      };
+
+      await expect(runRejected(errorRes)).rejects.toEqual(errorRes.response.data);
+      expect(window.location.href).toBe(initialHref);
+      expect(showLoginModalMock).not.toHaveBeenCalled();
+    }
+
+    // 登录态下同样拒绝非法 login_url
+    await runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: { data: [] },
+    });
+
+    const jsError = {
+      response: {
+        status: 401,
+        statusText: 'Unauthorized',
+        config: { payload: {} },
+        data: {
+          error: {
+            code: 'UNAUTHENTICATED',
+            message: 'please login',
+            data: { login_url: 'javascript:alert(1)' },
+          },
+        },
+      },
+    };
+    await expect(runRejected(jsError)).rejects.toEqual(jsError.response.data);
+    expect(showLoginModalMock).not.toHaveBeenCalled();
+  });
+
+  it('相对路径 login_url 按当前站点 origin 补全并保留末尾斜杠', async () => {
+    const { buildLoginRedirectUrl } = await import('@/services/http/middleware/response');
+    const url = buildLoginRedirectUrl('/login', 'https://apigw.example.com/gateways?a=1&b=2', 'https://apigw.example.com');
+    expect(url).toBe(
+      'https://apigw.example.com/login/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fgateways%3Fa%3D1%26b%3D2',
+    );
   });
 
   it('普通接口报错默认弹出 Message，开启 catchError 时静默抛给调用方', async () => {

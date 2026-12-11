@@ -228,6 +228,16 @@ const RESTRICTED_SYNTAX_DYNAMIC_MAVON_IMPORT = {
   message: '禁止在业务层直接动态导入 mavon-editor，请统一按需使用 @/components/base/ag-markdown-editor 以保护首屏体积。',
 };
 
+const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG = {
+  selector: ':matches(NewExpression, CallExpression):matches([callee.name="RegExp"], [callee.type="MemberExpression"][callee.property.name="RegExp"])[arguments.length>0]:not([arguments.0.type="Literal"]):not([arguments.0.type="TemplateLiteral"]):not([arguments.0.type="CallExpression"][arguments.0.callee.name="escapeRegExp"])',
+  message: '禁止直接将动态表达式传入 RegExp，请改用字符串包含匹配或先经 lodash-es 的 escapeRegExp 转义。',
+};
+
+const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE = {
+  selector: ':matches(NewExpression, CallExpression):matches([callee.name="RegExp"], [callee.type="MemberExpression"][callee.property.name="RegExp"])[arguments.0.type="TemplateLiteral"] > TemplateLiteral.arguments:first-child > :not(CallExpression[callee.name="escapeRegExp"]).expressions',
+  message: 'RegExp 模板字符串中的所有动态插值必须经 lodash-es 的 escapeRegExp 转义，防止正则注入与 SyntaxError。',
+};
+
 const COMMON_RESTRICTED_SYNTAX = [
   RESTRICTED_SYNTAX_WITH_DEFAULTS,
   RESTRICTED_SYNTAX_AG_TABLE_INSTANCE_TYPE,
@@ -245,6 +255,8 @@ const BASE_NON_TEST_SYNTAX = [
   RESTRICTED_SYNTAX_REACTIVE_DIRECT_DESTRUCTURE,
   RESTRICTED_SYNTAX_DATE_PICKER_FORMAT_TEXT,
   RESTRICTED_SYNTAX_TIME_RANGE_PROP,
+  RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG,
+  RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE,
 ];
 
 const DEFAULT_NON_TEST_SYNTAX = [

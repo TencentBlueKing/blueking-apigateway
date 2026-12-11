@@ -319,7 +319,7 @@ describe('hooks/use-mcp-permission', () => {
     }));
     await handleExport(101, filteredOption, filter);
     expect(window.location.href).toBe(
-      'https://login.example.com/plain/?is_from_logout=1&c_url=https://apigw.example.com/gateways',
+      'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fgateways',
     );
     expect(messageMock).not.toHaveBeenCalled();
 

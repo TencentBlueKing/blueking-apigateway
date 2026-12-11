@@ -24,6 +24,10 @@ function toRel(rootDir, fullPath) {
   return toPosix(path.relative(rootDir, fullPath));
 }
 
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function collectSourceFiles(dirPath, files = []) {
   for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
     const fullPath = path.join(dirPath, entry.name);
@@ -100,7 +104,7 @@ function discoverGlobalComponents(srcDir, units) {
         tagName,
         kebab,
         unit,
-        pattern: new RegExp(`<(${tagName}|${kebab})(?=[\\s/>])`),
+        pattern: new RegExp(`<(${escapeRegExp(tagName)}|${escapeRegExp(kebab)})(?=[\\s/>])`),
       });
     }
   }

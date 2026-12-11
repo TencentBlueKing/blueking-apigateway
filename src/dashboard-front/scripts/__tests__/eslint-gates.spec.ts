@@ -178,4 +178,45 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(singlePropMultiline.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toEqual([]);
     });
   });
+
+  describe('动态 RegExp 构造防注入门禁', () => {
+    it('拦截未经 escapeRegExp 转义的动态 new RegExp / RegExp 与模板插值', async () => {
+      const invalidSnippets = [
+        'export const build = (kw: string) => new RegExp(kw, \'i\');\n',
+        'export const build = (kw: string) => RegExp(kw, \'i\');\n',
+        'export const build = (kw: string) => new globalThis.RegExp(kw);\n',
+        'export const build = (kw: string) => new RegExp(\'(\' + kw + \')\');\n',
+        'export const build = (kw: string) => new RegExp(`(${kw})`, \'ig\');\n',
+        'import { escapeRegExp } from \'lodash-es\';\nexport const build = (a: string, b: string) => new RegExp(`(${escapeRegExp(a)}|${b})`, \'i\');\n',
+      ];
+
+      for (const [index, snippet] of invalidSnippets.entries()) {
+        const messages = await lintSnippet(snippet, `src/views/demo/bad-regexp-${index}.ts`);
+        expect(
+          messages.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('RegExp')),
+          `snippet #${index} should be rejected`,
+        ).toBe(true);
+      }
+    });
+
+    it('放行字面量、escapeRegExp 包装及仅 flags 为模板字符串的 RegExp 构造', async () => {
+      const validSnippets = [
+        'export const build = () => new RegExp(\'abc\', \'i\');\n',
+        'export const build = () => new RegExp(/abc/, \'i\');\n',
+        'export const build = () => new RegExp(`abc`, \'i\');\n',
+        'import { escapeRegExp } from \'lodash-es\';\nexport const build = (kw: string) => new RegExp(escapeRegExp(kw), \'i\');\n',
+        'import { escapeRegExp } from \'lodash-es\';\nexport const build = (kw: string) => new RegExp(`(${escapeRegExp(kw)})`, \'ig\');\n',
+        'import { escapeRegExp } from \'lodash-es\';\nexport const build = (kw: string, flags: string) => new RegExp(`(${escapeRegExp(kw)})`, `${flags}`);\n',
+        'export const build = (flags: string) => new RegExp(\'abc\', `${flags}`);\n',
+      ];
+
+      for (const [index, snippet] of validSnippets.entries()) {
+        const messages = await lintSnippet(snippet, `src/views/demo/good-regexp-${index}.ts`);
+        expect(
+          messages.filter(msg => msg.ruleId === 'no-restricted-syntax'),
+          `snippet #${index} should be allowed`,
+        ).toEqual([]);
+      }
+    });
+  });
 });

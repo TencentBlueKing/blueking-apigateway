@@ -518,6 +518,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 import {
   AngleUpFill,
   CloseLine,
@@ -965,7 +966,7 @@ const getPathParameters = (path: string) => {
 
 const hightlight = (value: string) => {
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`), '<em class="ag-keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="ag-keyword">$1</em>');
   }
   return value;
 };
