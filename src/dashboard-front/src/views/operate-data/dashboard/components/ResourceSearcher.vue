@@ -53,6 +53,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 // import { ResourcesItem } from '@/views/resource/setting/types';
 
 interface IProp {
@@ -80,9 +81,9 @@ const resourceFilterMethod = (searchValue: string, option: any) => {
 };
 
 const getHighlightContent = (item: any, field: string) => {
-  const value = item[field] as string;
+  const value = (item[field] ?? '') as string;
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="keyword">$1</em>');
   }
   return value;
 };

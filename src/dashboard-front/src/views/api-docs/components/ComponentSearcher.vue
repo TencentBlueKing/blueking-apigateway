@@ -106,6 +106,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeRegExp } from 'lodash-es';
 import { searchAPI } from '@/services/source/docs-esb';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import type { IDocsEsbBoardsSystemsListResponse as IBoard } from '@/services/types/responses/docs';
@@ -156,13 +157,16 @@ watch(
 
 const hightlight = (node: ISearchResult) => {
   if (keyword.value) {
-    return node.name.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
+    return node.name.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="keyword">$1</em>');
   }
   return node.name;
 };
 const hightlightSystemName = (node: ISearchResult) => {
   if (keyword.value) {
-    return node.system_name.replace(new RegExp(`(${keyword.value.toUpperCase()})`), '<em class="keyword">$1</em>');
+    return node.system_name.replace(
+      new RegExp(`(${escapeRegExp(keyword.value.toUpperCase())})`),
+      '<em class="keyword">$1</em>',
+    );
   }
   return node.system_name;
 };

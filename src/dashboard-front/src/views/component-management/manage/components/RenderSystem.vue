@@ -98,7 +98,7 @@
 </template>
 
 <script lang="ts" setup>
-import { debounce } from 'lodash-es';
+import { debounce, escapeRegExp } from 'lodash-es';
 import { useFeatureFlag } from '@/stores';
 import { type ISystemItem } from '@/services/source/system';
 import TableEmpty from '@/components/table-empty/Index.vue';
@@ -150,14 +150,15 @@ const handleSearch = debounce((payload) => {
     return;
   }
   isFilter.value = true;
+  const normalizedPayload = String(payload ?? '').toLowerCase();
   curList.value = systemList.value?.filter(({ name, description }: {
     name: string
     description: string
-  }) => {
-    const regex = new RegExp(`(${payload})`, 'gi');
-    return !!name?.match(regex) || !!description?.match(regex);
-  },
-  );
+  }) => (
+    !normalizedPayload
+    || Boolean(name?.toLowerCase().includes(normalizedPayload))
+    || Boolean(description?.toLowerCase().includes(normalizedPayload))
+  ));
   updateTableEmptyConfig();
 });
 
@@ -180,7 +181,10 @@ const highlight = ({ name }: { name: string }) => {
   if (!name) {
     return '--';
   }
-  const regex = new RegExp(`(${searchValue.value})`, 'gi');
+  if (!searchValue.value) {
+    return name;
+  }
+  const regex = new RegExp(`(${escapeRegExp(searchValue.value)})`, 'gi');
   return name?.replace(regex, '<sysmark>$1</sysmark>');
 };
 
@@ -188,11 +192,11 @@ const highlightDesc = ({ description }: { description: string }) => {
   if (!description) {
     return t('暂无描述');
   }
-  if (description) {
-    const regex = new RegExp(`(${searchValue.value})`, 'gi');
-    return description?.replace(regex, '<sysmark>$1</sysmark>');
+  if (!searchValue.value) {
+    return description;
   }
-  return t('暂无描述');
+  const regex = new RegExp(`(${escapeRegExp(searchValue.value)})`, 'gi');
+  return description?.replace(regex, '<sysmark>$1</sysmark>');
 };
 
 const clearFilterKey = () => {
