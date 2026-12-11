@@ -87,3 +87,15 @@ class TestDocListApi:
             gateway=fake_gateway,
         )
         assert resp.status_code == 404
+
+    @pytest.mark.parametrize("source", ["", "api_debug"])
+    def test_private_resource(self, request_view, fake_gateway, fake_stage, fake_released_resource, source):
+        fake_released_resource.is_public = False
+        fake_released_resource.save(update_fields=["is_public"])
+        response = request_view(
+            method="GET",
+            view_name="docs.gateway.resource.doc.retrieve",
+            path_params={"gateway_name": fake_gateway.name, "resource_name": fake_released_resource.resource_name},
+            data={"stage_name": fake_stage.name, "source": source},
+        )
+        assert response.status_code == 404

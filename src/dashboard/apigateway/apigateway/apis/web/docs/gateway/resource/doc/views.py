@@ -49,6 +49,7 @@ class DocRetrieveApi(GatewayDocsPermissionMixin, generics.RetrieveAPIView):
             gateway_id=request.gateway.id,
             stage_name=slz.validated_data["stage_name"],
             resource_name=resource_name,
+            is_public=True,
             language=ResourceDocHandler.get_doc_language(get_current_language_code()),
         )
         if not (resource_data and doc_data):
