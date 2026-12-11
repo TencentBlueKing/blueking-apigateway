@@ -34,6 +34,7 @@ from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.biz.released_resource import get_released_resource_data
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.models import Stage
 from apigateway.utils.curlify import to_curl
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
@@ -74,6 +75,9 @@ class APITestApi(generics.CreateAPIView):
         prepared_request_headers = PreparedRequestHeaders()
         prepared_request_headers.prepare_headers(
             headers=data["headers"],
+            allow_tenant_header=(
+                settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode == TenantModeEnum.GLOBAL.value
+            ),
             authorization=authorization,
             authorization_from_cookies=authorization_from_cookies,
         )
@@ -81,6 +85,8 @@ class APITestApi(generics.CreateAPIView):
         if (
             data.get("use_test_app")
             and not prepared_request_headers.uses_access_token
+            and authorization.get("bk_app_code", "").strip()
+            and authorization.get("bk_app_secret", "").strip()
             and released_resource.resource_perm_required
         ):
             # Token requests use the token's application identity, not the test app.
