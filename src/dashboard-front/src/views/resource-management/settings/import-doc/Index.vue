@@ -105,7 +105,8 @@
             theme="button"
             :custom-request="handleReq"
             class="upload-cls"
-            accept=".yaml,.json,.yml"
+            :accept="IMPORT_TEXT_FILE_ACCEPT"
+            :multiple="false"
             :size="uploadMaxSize"
             @error="handleUploadError"
           >
@@ -333,6 +334,11 @@ import {
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
+import {
+  IMPORT_TEXT_FILE_ACCEPT,
+  getImportTextFileErrorMessage,
+  readImportTextFile,
+} from '../import-file';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
 import { useEnv } from '@/stores/useEnv';
@@ -388,6 +394,17 @@ const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('res
 
 // 上传文件大小限制，单位 mb
 const uploadMaxSize = 10;
+let fileReadSeq = 0;
+let isUnmounted = false;
+
+watch([docType, curView], () => {
+  fileReadSeq += 1;
+});
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
+  fileReadSeq += 1;
+});
 
 // 资源新建条数
 const createNum = computed(() => {
@@ -402,28 +419,42 @@ const updateNum = computed(() => {
 });
 
 // 自定义上传方法
-const handleReq = (res: UploadRequestOptions) => {
-  const { file } = res;
-  const reg = '.*\\.(json|yaml|yml)';
-  if (!file.name.match(reg)) {
+const handleReq = async ({ file }: UploadRequestOptions) => {
+  const currentSeq = ++fileReadSeq;
+  const result = await readImportTextFile(file);
+  if (isUnmounted || currentSeq !== fileReadSeq) {
+    return {
+      code: 0,
+      data: null,
+    };
+  }
+
+  if (!result.ok) {
+    const message = getImportTextFileErrorMessage(result.reason, t);
     Message({
       theme: 'error',
-      message: t('仅支持 json, yaml 格式'),
+      message,
     });
-    return;
+    return {
+      code: -1,
+      message,
+    };
   }
-  // 读取文件内容并赋值给编辑器
-  file.text().then((content) => {
-    editorText.value = content;
-    setEditValue();
-  });
-};
 
-// 设置editor的内容
-const setEditValue = () => {
-  nextTick(() => {
-    resourceEditorRef.value?.setValue(editorText.value);
-  });
+  // 读取文件内容并赋值给编辑器
+  editorText.value = result.content;
+  await nextTick();
+  if (isUnmounted || currentSeq !== fileReadSeq) {
+    return {
+      code: 0,
+      data: null,
+    };
+  }
+  resourceEditorRef.value?.setValue(result.content);
+  return {
+    code: 0,
+    data: null,
+  };
 };
 
 // 通过统一请求层上传，每次请求时读取最新的 CSRF Token
@@ -451,8 +482,8 @@ const handleArchiveUploadSuccess = (response: IArchiveUploadResponse, file: File
   });
 };
 
-const handleUploadError = (_1: unknown, _2: unknown, error: { message: string }) => {
-  if (error.message === 'invalid file size') {
+const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
+  if (error?.message === 'invalid file size') {
     Message({
       theme: 'error',
       message: t('文件大小超过{size}MB', { size: uploadMaxSize }),

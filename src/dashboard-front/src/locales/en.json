@@ -3094,5 +3094,7 @@
   "复制提示词": "Copy prompt",
   "环境后端配置": "Stage Backend Config",
   "MCP Server 应用权限": "MCP Server App Permissions",
-  "网关标签": "Gateway Label"
+  "网关标签": "Gateway Label",
+  "仅支持 .json、.yaml、.yml 格式的文件": "Only .json, .yaml, and .yml files are supported",
+  "文件读取失败，请检查文件后重新选择": "Failed to read the file. Please check the file and select it again."
 }
