@@ -10,6 +10,37 @@ import stylistic from '@stylistic/eslint-plugin';
 
 configureVueProject({ scriptLangs: ['ts', 'tsx'] });
 
+// 安全渲染门禁：禁止绕过 v-bk-xss-html 直接写入 HTML
+const RESTRICTED_SYNTAX_JSX_INNER_HTML = {
+  selector: 'JSXAttribute[name.name="innerHTML"]',
+  message: 'TSX 禁止直接使用 innerHTML，请改用纯 JSX 文本子节点或安全清洗渲染。',
+};
+
+const RESTRICTED_SYNTAX_OBJECT_INNER_HTML = {
+  selector: 'ObjectExpression > Property[key.name="innerHTML"], ObjectExpression > Property[key.value="innerHTML"]',
+  message: '禁止在 render / h() 配置中直接使用 innerHTML，请改用安全文本子节点；确需高亮 HTML 时须先转义并注明豁免原因。',
+};
+
+const RESTRICTED_SYNTAX_DYNAMIC_INNER_HTML = {
+  selector: 'AssignmentExpression[left.type="MemberExpression"][left.property.name="innerHTML"][right.type!="Literal"], AssignmentExpression[left.type="MemberExpression"][left.property.value="innerHTML"][right.type!="Literal"]',
+  message: '禁止将动态表达式直接赋值给 .innerHTML，请改用 textContent、安全 DOM API 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_INSERT_ADJACENT_HTML = {
+  selector: 'CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.value="insertAdjacentHTML"]',
+  message: '禁止使用 insertAdjacentHTML 插入 HTML 字符串，请改用 createElement + textContent 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_DYNAMIC_OUTER_HTML = {
+  selector: 'AssignmentExpression[left.type="MemberExpression"][left.property.name="outerHTML"][right.type!="Literal"], AssignmentExpression[left.type="MemberExpression"][left.property.value="outerHTML"][right.type!="Literal"]',
+  message: '禁止将动态表达式赋值给 .outerHTML，请改用安全 DOM API 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_DOCUMENT_WRITE = {
+  selector: 'CallExpression[callee.object.name="document"][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.name="document"][callee.property.value=/^(write|writeln)$/]',
+  message: '禁止使用 document.write / document.writeln，请改用安全 DOM API。',
+};
+
 export default defineConfigWithVueTs(
   {
     name: 'app/files-to-lint',
@@ -42,6 +73,15 @@ export default defineConfigWithVueTs(
       '@typescript-eslint/ban-ts-comment': 'off',
       // ESLint
       'no-duplicate-imports': 'error',
+      'no-restricted-syntax': [
+        'error',
+        RESTRICTED_SYNTAX_JSX_INNER_HTML,
+        RESTRICTED_SYNTAX_OBJECT_INNER_HTML,
+        RESTRICTED_SYNTAX_DYNAMIC_INNER_HTML,
+        RESTRICTED_SYNTAX_INSERT_ADJACENT_HTML,
+        RESTRICTED_SYNTAX_DYNAMIC_OUTER_HTML,
+        RESTRICTED_SYNTAX_DOCUMENT_WRITE,
+      ],
       'sort-imports': ['error', { ignoreDeclarationSort: true }],
       // ESLint - stylistic
       '@stylistic/semi': ['error', 'always'],
@@ -88,11 +128,13 @@ export default defineConfigWithVueTs(
       'vue/html-comment-indent': 'error',
       'vue/no-empty-component-block': 'off',
       'vue/no-import-compiler-macros': 'error',
+      'vue/no-restricted-v-bind': ['error', '/^innerHTML$/', '/^outerHTML$/'],
       'vue/no-root-v-if': 'error',
       'vue/no-unused-emit-declarations': 'error',
       'vue/no-unused-refs': 'error',
       'vue/no-use-v-else-with-v-for': 'error',
       'vue/no-useless-mustaches': 'error',
+      'vue/no-v-html': 'error',
       'vue/padding-line-between-blocks': 'error',
       'vue/padding-lines-in-component-definition': 'error',
       'vue/prefer-separate-static-class': 'error',

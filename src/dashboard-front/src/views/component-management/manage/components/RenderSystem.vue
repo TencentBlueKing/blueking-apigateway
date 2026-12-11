@@ -61,7 +61,6 @@
             <div class="flex items-center justify-between m-b-4px name">
               <div class="flex items-center">
                 <span class="title-wrapper">
-                  <!-- eslint-disable-next-line vue/no-v-html -->
                   <span v-bk-xss-html="highlight(item)" />
                 </span>
                 <span
@@ -75,7 +74,6 @@
                 {{ item.component_count }}
               </div>
             </div>
-            <!-- eslint-disable-next-line vue/no-v-html -->
             <div
               v-bk-xss-html="highlightDesc(item)"
               class="desc"
