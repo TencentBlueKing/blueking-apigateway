@@ -29,6 +29,7 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
@@ -68,6 +69,18 @@ class APITestApi(generics.CreateAPIView):
         if not released_resource:
             raise Http404
 
+        try:
+            prepared_request_url = PreparedRequestURL(
+                resource_path=released_resource.path,
+                subpath=data.get("subpath", ""),
+                match_subpath=released_resource.match_subpath,
+                path_params=data["path_params"],
+                gateway_name=request.gateway.name,
+                stage_name=stage.name,
+            )
+        except ValueError:
+            raise ValidationError(_("在线调试请求路径无效。")) from None
+
         authorization = data.get("authorization", {})
         authorization_from_cookies = (
             self._get_authorization_from_cookies() if data.get("use_user_from_cookies") else {}
@@ -100,15 +113,6 @@ class APITestApi(generics.CreateAPIView):
         sanitizer.add_headers(data["headers"])
         sanitizer.add_headers(prepared_request_headers.headers)
         sanitizer.add_authorization(data["query_params"])
-
-        prepared_request_url = PreparedRequestURL(
-            resource_path=released_resource.path,
-            subpath=data.get("subpath", ""),
-            match_subpath=released_resource.match_subpath,
-            path_params=data["path_params"],
-            gateway_name=request.gateway.name,
-            stage_name=stage.name,
-        )
 
         # 开始时间
         request_time = timezone.now()
