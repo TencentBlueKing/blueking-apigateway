@@ -26,6 +26,8 @@ import (
 	"runtime"
 
 	"github.com/getsentry/sentry-go"
+
+	"operator/pkg/utils/logredact"
 )
 
 // GoroutineWithRecovery is a wrapper of goroutine that can recover panic
@@ -44,7 +46,7 @@ func reportRecoveredPanic() {
 	buf := make([]byte, 64<<10)
 	n := runtime.Stack(buf, false)
 	buf = buf[:n]
-	msg := fmt.Sprintf("painic err:%s", buf)
+	msg := logredact.Text(fmt.Sprintf("painic err:%s", buf))
 	log.Println(msg)
 	sentry.CaptureMessage(msg)
 }

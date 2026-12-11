@@ -83,10 +83,10 @@ func (as *ApisixConfigSynchronizer) SyncRelease(
 	as.syncMux.RLock()
 	defer as.syncMux.RUnlock()
 
-	as.logger.Debugw("flush changes", append(releaseInfo.LogFields(), "key", key, "config", config)...)
+	as.logger.Debugw("flush changes", append(releaseInfo.LogFields(), "key", key)...)
 	err := as.store.AlterStage(ctx, releaseInfo, config)
 	if err != nil {
-		fields := append(releaseInfo.LogFields(), "err", err, "key", key, "content", config)
+		fields := append(releaseInfo.LogFields(), "err", err, "key", key)
 		as.logger.Errorw(
 			"Failed to sync stage",
 			fields...,
@@ -106,10 +106,10 @@ func (as *ApisixConfigSynchronizer) SyncGlobal(
 ) error {
 	as.syncMux.Lock()
 	defer as.syncMux.Unlock()
-	as.logger.Debugw("flush global changes", "config", config)
+	as.logger.Debug("flush global changes")
 	err := as.store.AlterGlobal(ctx, config)
 	if err != nil {
-		as.logger.Errorw("Failed to sync global resource", "err", err, "content", config)
+		as.logger.Errorw("Failed to sync global resource", "err", err)
 		return err
 	}
 	metric.ReportStageConfigSyncMetric("global", "global")
@@ -121,7 +121,6 @@ func (as *ApisixConfigSynchronizer) SyncGlobal(
 		as.logger.Errorw(
 			"Failed to sync virtual stage",
 			"err", err, "key", cfg.VirtualStageKey,
-			"content", virtualStage.MakeConfiguration(),
 		)
 		return err
 	}

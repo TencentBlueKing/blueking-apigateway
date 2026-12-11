@@ -25,14 +25,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
-	"github.com/apache/apisix-ingress-controller/pkg/log"
 	"github.com/tidwall/gjson"
 	"github.com/xeipuuv/gojsonschema"
-	"go.uber.org/zap/buffer"
 
 	"operator/pkg/constant"
 	"operator/pkg/entity"
+	"operator/pkg/logging"
 	"operator/pkg/utils/sslx"
 )
 
@@ -78,7 +78,7 @@ func NewResourceSchema(
 ) (string, *gojsonschema.Schema, error) {
 	schemaDef := schemaVersionMap[version].Get(jsonPath).String()
 	if schemaDef == "" {
-		log.Warnf("schema validate failed: schema not found, path: %s", jsonPath)
+		logging.GetLogger().Warnf("schema validate failed: schema not found, path: %s", jsonPath)
 		return "", nil, fmt.Errorf("schema 验证失败: 未找到 schema, 路径: %s", jsonPath)
 	}
 
@@ -86,7 +86,7 @@ func NewResourceSchema(
 		// 允许有附加属性
 		schema, err := gojsonschema.NewSchema(gojsonschema.NewStringLoader(schemaDef))
 		if err != nil {
-			log.Warnf("new schema failed: %v", err)
+			logging.GetLogger().Warnf("new schema failed: %v", err)
 			return "", nil, fmt.Errorf("实例化 schema 失败: %w", err)
 		}
 		return schemaDef, schema, nil
@@ -95,7 +95,11 @@ func NewResourceSchema(
 	jsonLoader := gojsonschema.NewStringLoader(schemaDef)
 	schemaObj, err := jsonLoader.LoadJSON()
 	if err != nil {
-		log.Warnf("schema validate failed: schema json decode failed, path: %s, %v", jsonPath, err)
+		logging.GetLogger().Warnf(
+			"schema validate failed: schema json decode failed, path: %s, %v",
+			jsonPath,
+			err,
+		)
 		return "", nil, fmt.Errorf("schema 验证失败: schema json decode 失败, 路径: %s, %w", jsonPath, err)
 	}
 	schemaMap, ok := schemaObj.(map[string]any)
@@ -105,7 +109,7 @@ func NewResourceSchema(
 	schemaMap["additionalProperties"] = false
 	schema, err := gojsonschema.NewSchema(gojsonschema.NewGoLoader(schemaMap))
 	if err != nil {
-		log.Warnf("new schema failed: %v", err)
+		logging.GetLogger().Warnf("new schema failed: %v", err)
 		return "", nil, fmt.Errorf("实例化 schema 失败: %w", err)
 	}
 	return schemaDef, schema, nil
@@ -130,28 +134,20 @@ func NewAPISIXJsonSchemaValidator(version constant.APISIXVersion,
 func getPlugins(conf any) (map[string]any, string) {
 	switch confType := conf.(type) {
 	case *entity.Route:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "schema"
 	case *entity.Service:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "schema"
 	case *entity.Consumer:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "consumer_schema"
 	case *entity.ConsumerGroup:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "consumer_schema"
 	case *entity.PluginConfig:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "schema"
 	case *entity.GlobalRule:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "schema"
 	case *entity.StreamRoute:
-		log.Infof("type of conf: %#v", confType)
 		return confType.Plugins, "stream_schema"
 	case *entity.PluginMetadata:
-		log.Infof("type of conf: %#v", confType)
 		var config map[string]any
 		rawConfig, err := json.Marshal(confType.PluginMetadataConf)
 		if err != nil {
@@ -342,7 +338,6 @@ func (v *APISIXJsonSchemaValidator) checkConf(reqBody any) error {
 	switch bodyType := reqBody.(type) {
 	case *entity.Route:
 		route := bodyType
-		log.Infof("type of reqBody: %#v", bodyType)
 		if err := v.checkUpstream(route.Upstream); err != nil {
 			return err
 		}
@@ -393,13 +388,23 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 	resourceIdentification := GetResourceIdentification(rawConfig)
 	ret, err := v.schema.Validate(gojsonschema.NewBytesLoader(rawConfig))
 	if err != nil {
-		log.Errorf("schema validate failed: %s, config: %s", err, rawConfig)
+		logging.GetLogger().Errorf(
+			"schema validate failed: type=%s, resource=%s, error=%T",
+			v.resourceType,
+			resourceIdentification,
+			err,
+		)
 		return fmt.Errorf("资源: %s schema 验证失败: %w", resourceIdentification, err)
 	}
 
 	if !ret.Valid() {
 		errString := GetSchemaValidateFailed(ret)
-		log.Errorf("schema validate failed:s: %v, config: %s，err: %s", err, rawConfig, errString)
+		logging.GetLogger().Errorf(
+			"schema validate failed: type=%s, resource=%s, errors=%s",
+			v.resourceType,
+			resourceIdentification,
+			errString,
+		)
 		return fmt.Errorf("资源: %s schema 验证失败: %s", resourceIdentification, errString)
 	}
 
@@ -444,7 +449,7 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 	plugins, schemaType := getPlugins(obj)
 	// 判断插件是否为空
 	if constant.PluginsMustResourceMap[v.resourceType] && len(plugins) == 0 {
-		log.Error("schema validate failed: plugins is empty")
+		logging.GetLogger().Error("schema validate failed: plugins is empty")
 		return fmt.Errorf("资源: %s schema 验证失败: 插件为空", resourceIdentification)
 	}
 
@@ -460,7 +465,7 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 			continue
 		}
 		if schemaValue == nil {
-			log.Errorf(
+			logging.GetLogger().Errorf(
 				"schema validate failed: schema not found,  %s, %s",
 				"plugins."+pluginName,
 				schemaType,
@@ -476,7 +481,7 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 		}
 		schemaByte, err := json.Marshal(schemaMap)
 		if err != nil {
-			log.Warnf(
+			logging.GetLogger().Warnf(
 				"schema validate failed: schema json encode failed, path: %s, %v",
 				"plugins."+pluginName,
 				err,
@@ -490,7 +495,7 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 
 		s, err := gojsonschema.NewSchema(gojsonschema.NewBytesLoader(schemaByte))
 		if err != nil {
-			log.Errorf("init schema[pluginName:%s] validate failed: %s", pluginName, err)
+			logging.GetLogger().Errorf("init schema[pluginName:%s] validate failed: %s", pluginName, err)
 			return fmt.Errorf("资源:%s 插件:%s schema 验证失败: %w", resourceIdentification, pluginName,
 				err)
 		}
@@ -513,7 +518,7 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 		// check schema
 		ret, err := s.Validate(gojsonschema.NewGoLoader(conf))
 		if err != nil {
-			log.Errorf("schema validate failed: %s", err)
+			logging.GetLogger().Errorf("schema validate failed: %s", err)
 			return fmt.Errorf("资源:%s 插件:%s schema 验证失败: %w", resourceIdentification, pluginName,
 				err)
 		}
@@ -525,7 +530,13 @@ func (v *APISIXJsonSchemaValidator) Validate(rawConfig json.RawMessage) error { 
 
 		if !ret.Valid() {
 			errString := GetSchemaValidateFailed(ret)
-			log.Errorf("schema validate failed:s: %v, obj: %s", v.schemaDef, rawConfig)
+			logging.GetLogger().Errorf(
+				"schema validate failed: type=%s, resource=%s, plugin=%s, errors=%s",
+				v.resourceType,
+				resourceIdentification,
+				pluginName,
+				errString,
+			)
 			return fmt.Errorf("资源:%s 插件:%s schema 验证失败: %s", resourceIdentification, pluginName,
 				errString)
 		}
@@ -544,13 +555,13 @@ type APISIXSchemaValidator struct {
 func NewApisixSchemaValidator(version constant.APISIXVersion, jsonPath string) (Validator, error) {
 	schemaDef := schemaVersionMap[version].Get(jsonPath).String()
 	if schemaDef == "" {
-		log.Warnf("schema validate failed: schema not found, path: %s", jsonPath)
+		logging.GetLogger().Warnf("schema validate failed: schema not found, path: %s", jsonPath)
 		return nil, fmt.Errorf("schema 验证失败: 未找到 schema, 路径: %s", jsonPath)
 	}
 
 	s, err := gojsonschema.NewSchema(gojsonschema.NewStringLoader(schemaDef))
 	if err != nil {
-		log.Warnf("new schema failed: %v", err)
+		logging.GetLogger().Warnf("new schema failed: %v", err)
 		return nil, fmt.Errorf("实例化 schema 失败: %w", err)
 	}
 	return &APISIXSchemaValidator{
@@ -564,7 +575,7 @@ func (v *APISIXSchemaValidator) Validate(obj json.RawMessage) error {
 	resourceIdentification := GetResourceIdentification(obj)
 	ret, err := v.schema.Validate(gojsonschema.NewBytesLoader(obj))
 	if err != nil {
-		log.Warnf("resource: %s schema validate failed: %v", resourceIdentification, err)
+		logging.GetLogger().Warnf("resource: %s schema validate failed: %v", resourceIdentification, err)
 		return fmt.Errorf("schema 验证失败: %w", err)
 	}
 
@@ -591,12 +602,17 @@ func GetResourceIdentification(config json.RawMessage) string {
 
 // GetSchemaValidateFailed 获取 schema 验证失败的错误信息
 func GetSchemaValidateFailed(ret *gojsonschema.Result) string {
-	errString := buffer.Buffer{}
-	for i, vErr := range ret.Errors() {
-		if i != 0 {
-			errString.AppendString("\n")
+	messages := make([]string, 0, len(ret.Errors()))
+	for _, validationError := range ret.Errors() {
+		path := validationError.Field()
+		if validationError.Type() == "required" {
+			if property, ok := validationError.Details()["property"].(string); ok {
+				path += "." + property
+				messages = append(messages, fmt.Sprintf("%s: %s is required", path, property))
+				continue
+			}
 		}
-		errString.AppendString(vErr.String())
+		messages = append(messages, fmt.Sprintf("%s: %s", path, validationError.Type()))
 	}
-	return errString.String()
+	return strings.Join(messages, "\n")
 }

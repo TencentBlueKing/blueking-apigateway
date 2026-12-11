@@ -115,8 +115,8 @@ func (e *ApisixEtcdRegistry) fullSync(ctx context.Context, syncTimeout time.Dura
 	for i := range ret.Kvs {
 		resource, err := e.parseResource(ret.Kvs[i].Key, ret.Kvs[i].Value)
 		if err != nil {
-			e.logger.Errorf("Parse resource [key=%s,value=%s] from etcd failed: %v",
-				ret.Kvs[i].Key, ret.Kvs[i].Value, err)
+			e.logger.Errorf("Parse resource [key=%s] from etcd failed: %v",
+				ret.Kvs[i].Key, err)
 			continue
 		}
 
@@ -161,9 +161,9 @@ func (e *ApisixEtcdRegistry) parseResource(key, value []byte) (resource entity.A
 		var metadata entity.ResourceMetadata
 		err = json.Unmarshal(value, &metadata)
 		if err != nil {
-			e.logger.Errorf("Unmarshal resource [key=%s,value=%s] from etcd failed: %v",
-				key, value, err)
-			return nil, fmt.Errorf("unmarshal resource from etcd failed: %w", err)
+			e.logger.Errorf("Unmarshal resource [key=%s] from etcd failed: %T",
+				key, err)
+			return nil, fmt.Errorf("unmarshal resource from etcd failed: %T", err)
 		}
 		resource = &entity.PluginMetadata{
 			ResourceMetadata: metadata,
@@ -178,9 +178,9 @@ func (e *ApisixEtcdRegistry) parseResource(key, value []byte) (resource entity.A
 	if resourceType != constant.ApisixResourceTypePluginMetadata {
 		err = json.Unmarshal(value, resource)
 		if err != nil {
-			e.logger.Errorf("Unmarshal resource [key=%s,value=%s] from etcd failed: %v",
-				key, value, err)
-			return nil, fmt.Errorf("unmarshal resource from etcd failed: %w", err)
+			e.logger.Errorf("Unmarshal resource [key=%s] from etcd failed: %T",
+				key, err)
+			return nil, fmt.Errorf("unmarshal resource from etcd failed: %T", err)
 		}
 	}
 	return resource, nil
@@ -265,8 +265,8 @@ func (e *ApisixEtcdRegistry) handlerEvent(event *clientv3.Event) error {
 	case clientv3.EventTypePut:
 		resource, err := e.parseResource(event.Kv.Key, event.Kv.Value)
 		if err != nil {
-			e.logger.Errorf("parse resource[key=%s,value=%s] from etcd failed:%v",
-				event.Kv.Key, event.Kv.Value, err)
+			e.logger.Errorf("parse resource[key=%s] from etcd failed:%v",
+				event.Kv.Key, err)
 			return err
 		}
 
@@ -288,14 +288,14 @@ func (e *ApisixEtcdRegistry) handlerEvent(event *clientv3.Event) error {
 	case clientv3.EventTypeDelete:
 		resource, err := e.parseResource(event.PrevKv.Key, event.PrevKv.Value)
 		if err != nil {
-			e.logger.Errorf("parse resource[key=%s,value=%s] from etcd failed:%v",
-				event.PrevKv.Key, event.PrevKv.Value, err)
+			e.logger.Errorf("parse resource[key=%s] from etcd failed:%v",
+				event.PrevKv.Key, err)
 			return err
 		}
 
 		if resource == nil {
-			return fmt.Errorf("parse resource[key=%s,value=%s] from etcd failed: resource is nil",
-				event.PrevKv.Key, event.PrevKv.Value)
+			return fmt.Errorf("parse resource[key=%s] from etcd failed: resource is nil",
+				event.PrevKv.Key)
 		}
 
 		e.logger.Debugw(

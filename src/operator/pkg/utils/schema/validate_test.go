@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/xeipuuv/gojsonschema"
 
 	"operator/pkg/constant"
@@ -1601,6 +1602,25 @@ func TestGetResourceIdentification(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			result := GetResourceIdentification(json.RawMessage(tt.config))
 			assert.Equal(t, tt.shouldFail, result)
+		})
+	}
+}
+
+func TestSchemaErrorOutput(t *testing.T) {
+	for _, version := range APISIXVersionList {
+		t.Run(string(version), func(t *testing.T) {
+			validator, err := NewAPISIXJsonSchemaValidator(version, constant.SSL, "main.ssl")
+			require.NoError(t, err)
+			err = validator.Validate(
+				json.RawMessage(
+					`{"id":"test-ssl","cert":"certificate","key":"private-fixture","property-fixture":"ignored"}`,
+				),
+			)
+			require.Error(t, err)
+			require.NotContains(t, err.Error(), "private-fixture")
+			require.NotContains(t, err.Error(), "property-fixture")
+			require.Contains(t, err.Error(), "test-ssl")
+			require.Contains(t, err.Error(), "additional_property_not_allowed")
 		})
 	}
 }
