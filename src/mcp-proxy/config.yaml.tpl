@@ -4,8 +4,8 @@ server:
   host: 127.0.0.1
   port: 8000
 
-  readTimeout: 60
-  writeTimeout: 60
+  # Seconds. These limits do not cap active SSE streams or tool calls.
+  readHeaderTimeout: 10
   idleTimeout: 180
 
 sentry:
