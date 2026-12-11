@@ -30,7 +30,7 @@ src/dashboard-front/
 │   ├── locales/                # 国际化翻译（cn.json、en.json）
 │   ├── router/                 # 路由定义与权限守卫
 │   ├── services/
-│   │   ├── http/               # Axios 封装（缓存、CSRF、中间件）
+│   │   ├── http/               # Axios 封装（CSRF、中间件、错误处理）
 │   │   ├── source/             # API 接口函数，按作用域分目录（见「API 服务层」）
 │   │   └── types/              # 按业务模块组织的接口查询、请求体和响应类型
 │   ├── stores/                 # 10 个跨模块共享 Pinia Store（按路径直引，无桶文件）
@@ -134,8 +134,7 @@ src/dashboard-front/
 http.get<T>(url, params?, payload?): Promise<T>
 ```
 
-- **缓存**：仅 GET 请求支持缓存，通过 `payload.cache` 传入 TTL（毫秒）。
-- **CSRF 与取消令牌**：自动从 Cookie 注入 CSRF Token；支持中断进行中的请求；支持上传进度回调。
+- **CSRF 与请求配置透传**：自动从 Cookie 注入 CSRF Token；`payload` 继承 `AxiosRequestConfig`，支持按需透传 `headers`、`responseType`、`signal`（`AbortController` 取消请求，响应拦截器静默转换为 `RequestError('CANCEL', ...)`）等配置。
 - **错误处理**：`payload.permission` 控制策略（`page` 页面级 | `dialog` 弹窗 | `catch` 调用方捕获）。
 - **文件下载**：后端返回 `application/octet-stream` 时，响应拦截器自动下载文件，此时 `http` 的返回值为 `undefined`；导出类接口需传 `responseType: 'blob'`，通常配合 `catchError: true` 由调用方处理错误（错误响应体为 Blob）。
 

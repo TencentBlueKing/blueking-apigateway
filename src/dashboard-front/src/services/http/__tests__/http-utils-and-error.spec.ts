@@ -16,8 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import Cache from '@/services/http/lib/cache';
+import { describe, expect, it } from 'vitest';
 import RequestError from '@/services/http/lib/request-error';
 import { paramsSerializer, withExtraQuery } from '@/services/http/lib/utils';
 
@@ -41,50 +40,6 @@ describe('services/http/lib/utils', () => {
     })).toBe(
       'keyword=a+b&ids%5B%5D=1&ids%5B%5D=2&at=2026-11-24T01:02:03.000Z&filter=%7B%22stage%22:%22prod%22%7D',
     );
-  });
-});
-
-describe('services/http/lib/cache', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('支持写入、读取、删除与清空缓存，且同 key 不覆盖已有缓存值', () => {
-    const cache = new Cache();
-    const first = Promise.resolve('v1');
-    const second = Promise.resolve('v2');
-
-    expect(cache.get('k1')).toBe(false);
-    expect(cache.has('k1')).toBe(false);
-
-    cache.set('k1', first, true);
-    cache.set('k1', second, true);
-    expect(cache.has('k1')).toBe(true);
-    expect(cache.get('k1')).toBe(first);
-
-    expect(cache.delete('k1')).toBe(true);
-    expect(cache.has('k1')).toBe(false);
-    expect(cache.delete('not-exists')).toBe(true);
-
-    cache.set('k2', second, true);
-    expect(cache.clear()).toBe(true);
-    expect(cache.has('k2')).toBe(false);
-  });
-
-  it('带数值 TTL 的缓存过期后自动失效并移除条目', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-24T00:00:00.000Z'));
-
-    const cache = new Cache();
-    cache.set('ttl-key', Promise.resolve('ok'), 1000);
-
-    expect(cache.has('ttl-key')).toBe(true);
-    vi.advanceTimersByTime(1000);
-    expect(cache.has('ttl-key')).toBe(true);
-
-    vi.advanceTimersByTime(1);
-    expect(cache.has('ttl-key')).toBe(false);
-    expect(cache.get('ttl-key')).toBe(false);
   });
 });
 
