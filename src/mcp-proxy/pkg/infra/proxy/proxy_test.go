@@ -371,6 +371,29 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
+
+		It("should serve the application SSE endpoint independently", func() {
+			proxy := NewMCPProxy("/public", "/public")
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}})).To(Succeed())
+			proxy.GetMCPServer("test-server").SSEHandler = nil
+
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel() // The SSE handler writes the endpoint before waiting for the request to end.
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/test-server/application/sse",
+				nil,
+			)
+			c.Params = gin.Params{{Key: "name", Value: "test-server"}}
+
+			proxy.SseHandlerApplication()(c)
+
+			Expect(w.Code).To(Equal(http.StatusOK))
+			Expect(w.Body.String()).To(ContainSubstring("/public/test-server/application/sse?"))
+		})
 	})
 
 	Describe("StreamableHTTPHandler", func() {
