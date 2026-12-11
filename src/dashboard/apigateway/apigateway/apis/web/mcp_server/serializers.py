@@ -16,11 +16,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import logging
-from typing import Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.mcp_server.constants import (
@@ -47,7 +47,8 @@ from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, Stage
 from apigateway.core.models import Release
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from apigateway.common.tenant.user_credentials import UserCredentials
 
 
 def _validate_mcp_tool_resource_names(
@@ -182,35 +183,23 @@ def validate_category_ids_common(category_ids: List[int]) -> List[int]:
     return category_ids
 
 
-def _fill_prompts_content(prompts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    从第三方接口批量获取 prompts 的 content 字段，确保数据与第三方一致
+def fetch_user_prompts_by_ids(prompt_ids: List[int], user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
+    if user_credentials is None:
+        raise NotAuthenticated()
+    return MCPServerPromptHandler.fetch_user_prompts_by_ids(prompt_ids, user_credentials=user_credentials)
 
-    不管本地是否有 content，都会从第三方接口获取最新的 content 进行覆盖。
-    如果第三方接口调用失败，会记录日志但不会阻止操作继续。
-    """
+
+def _resolve_prompts(prompts: List[Dict[str, Any]], user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
     if not prompts:
-        return prompts
+        return []
 
-    # 获取所有 prompt ids
-    prompt_ids = [p["id"] for p in prompts]
+    prompt_ids = [prompt["id"] for prompt in prompts]
+    remote_prompts = fetch_user_prompts_by_ids(prompt_ids, user_credentials)
+    prompts_by_id = {prompt["id"]: prompt for prompt in remote_prompts}
+    if not set(prompt_ids).issubset(prompts_by_id):
+        raise serializers.ValidationError({"prompts": _("部分 Prompt 不可用，请重新选择。")})
 
-    # 批量获取 content
-    try:
-        remote_prompts = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids)
-    except Exception:
-        logger.exception("Failed to fetch prompts content from remote API, prompt_ids=%s", prompt_ids)
-        return prompts
-
-    # 构建 id -> content 映射
-    content_map = {p["id"]: p.get("content", "") for p in remote_prompts}
-
-    # 用第三方的 content 覆盖本地数据
-    for prompt in prompts:
-        if prompt["id"] in content_map:
-            prompt["content"] = content_map[prompt["id"]]
-
-    return prompts
+    return [prompts_by_id[prompt_id] for prompt_id in prompt_ids]
 
 
 class MCPServerPromptItemSLZ(serializers.Serializer):
@@ -337,7 +326,7 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
         return validate_category_ids_common(category_ids)
 
     def create(self, validated_data):
-        prompts = validated_data.pop("prompts", [])
+        prompts = _resolve_prompts(validated_data.pop("prompts", []), self.context.get("user_credentials"))
         resource_names = validated_data.pop("resource_names")
         tool_names = validated_data.pop("tool_names")
         category_ids = validated_data.pop("category_ids", [])
@@ -358,8 +347,6 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
 
         # 保存 prompts
         if prompts:
-            # 确保 content 是最新的
-            prompts = _fill_prompts_content(prompts)
             MCPServerHandler.save_prompts(
                 mcp_server_id=instance.id,
                 prompts=prompts,
@@ -573,6 +560,8 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         prompts = validated_data.pop("prompts", None)
+        if prompts is not None:
+            prompts = _resolve_prompts(prompts, self.context.get("user_credentials"))
         category_ids = validated_data.pop("category_ids", None)
 
         resource_names = validated_data.pop("resource_names", None)
@@ -605,7 +594,6 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
 
         # 如果传入了 prompts，则更新
         if prompts is not None:
-            prompts = _fill_prompts_content(prompts)
             MCPServerHandler.save_prompts(
                 mcp_server_id=instance.id,
                 prompts=prompts,

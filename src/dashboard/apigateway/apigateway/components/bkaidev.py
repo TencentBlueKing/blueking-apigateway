@@ -228,7 +228,9 @@ def fetch_prompts_list(user_credentials: UserCredentials) -> List[Dict[str, Any]
     return _convert_prompts(result)
 
 
-def fetch_prompts_by_ids(prompt_ids: List[int], with_content: bool = True) -> List[Dict[str, Any]]:
+def fetch_prompts_by_ids(
+    prompt_ids: List[int], with_content: bool = True, *, user_credentials: Optional[UserCredentials] = None
+) -> List[Dict[str, Any]]:
     """
     根据 prompt IDs 从 BKAIDev 平台批量获取 prompts 详情
 
@@ -238,6 +240,7 @@ def fetch_prompts_by_ids(prompt_ids: List[int], with_content: bool = True) -> Li
     Args:
         prompt_ids: prompt ID 列表 (整数类型)
         with_content: 是否返回 prompt 内容，默认 True
+        user_credentials: 用户请求携带的凭据与租户上下文
 
     Returns:
         prompts 详情列表（已转换为内部格式）
@@ -256,7 +259,11 @@ def fetch_prompts_by_ids(prompt_ids: List[int], with_content: bool = True) -> Li
     data = {"ids": prompt_ids, "type": "prompt", "with_content": with_content}
 
     resp = _call_bkaidev_api(
-        http_post, "/openapi/aidev/resource/v1/prompts/batch/", data, timeout=settings.BKAIDEV_API_TIMEOUT
+        http_post,
+        "/openapi/aidev/resource/v1/prompts/batch/",
+        data,
+        user_credentials=user_credentials,
+        timeout=settings.BKAIDEV_API_TIMEOUT,
     )
     # 该接口返回 data 是 dict，包含 results 字段
     results = resp.get("results", [])
