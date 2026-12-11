@@ -20,4 +20,6 @@ import type { InjectionKey, Ref } from 'vue';
 
 export type DocTab = 'gateway' | 'component';
 
+export const API_DOC_DETAIL_ROUTE_NAME = 'ApiDocDetail';
+
 export const docTabKey: InjectionKey<Ref<DocTab>> = Symbol('api-docs-tab');

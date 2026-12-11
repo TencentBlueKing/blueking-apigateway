@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 import type { RouteRecordRaw } from 'vue-router';
+import { API_DOC_DETAIL_ROUTE_NAME } from './utils/doc-context';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -29,7 +30,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: 'api-docs/:curTab/:board?/:targetName/:componentName?',
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     component: () => import('./detail/Index.vue'),
     meta: {
       matchRoute: 'Docs',
