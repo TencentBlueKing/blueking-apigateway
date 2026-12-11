@@ -37,6 +37,9 @@ def _validate_archive_members(members: Iterable[Tuple[ArchiveMember, int]]) -> L
     validated: List[ArchiveMember] = []
     total_size = 0
     for member, size in members:
+        # Sparse extents can cause writes beyond the declared size; document imports do not support them.
+        if isinstance(member, tarfile.TarInfo) and member.sparse is not None:
+            raise ArchiveValidationError("Archive contains unsupported members")
         if len(validated) >= MAX_ARCHIVE_MEMBERS:
             raise ArchiveValidationError("Archive contains too many members")
         if size < 0 or size > MAX_ARCHIVE_FILE_SIZE:

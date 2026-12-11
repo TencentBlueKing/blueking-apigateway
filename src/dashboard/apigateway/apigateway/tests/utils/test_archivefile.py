@@ -24,7 +24,7 @@ import zipfile
 
 import pytest
 
-from apigateway.utils.archivefile import TgzArchiveFile, ZipArchiveFile
+from apigateway.utils.archivefile import ArchiveValidationError, TgzArchiveFile, ZipArchiveFile
 
 
 def _make_temp_files(output_dir, faker):
@@ -66,6 +66,32 @@ class TestZipArchiveFile:
 
 
 class TestTgzArchiveFile:
+    @pytest.mark.parametrize("operation", ["extractall", "get_names"])
+    @pytest.mark.parametrize("stored_size, logical_size", [(4096, 1), (4, 4), (0, 0)])
+    def test_rejects_sparse_members_before_writing(self, tmp_path, monkeypatch, operation, stored_size, logical_size):
+        monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_FILE_SIZE", 5)
+        monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_SIZE", 5)
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w:gz", format=tarfile.PAX_FORMAT) as tgz:
+            tgz.addfile(tarfile.TarInfo("zh/ordinary.md"))
+            member = tarfile.TarInfo("zh/sparse.md")
+            member.size = stored_size
+            member.pax_headers = {"GNU.sparse.map": f"0,{stored_size}", "GNU.sparse.realsize": str(logical_size)}
+            tgz.addfile(member, io.BytesIO(b"x" * stored_size))
+        archive.seek(0)
+        with tarfile.open(fileobj=archive, mode="r:gz") as tgz:
+            member = tgz.getmember("zh/sparse.md")
+            assert member.size == logical_size
+            assert member.sparse == [(0, stored_size)]
+
+        destination = tmp_path / "extracted"
+        with pytest.raises(ArchiveValidationError, match="Archive"):
+            if operation == "extractall":
+                TgzArchiveFile().extractall(str(destination), archive)
+            else:
+                TgzArchiveFile().get_names(archive)
+        assert not destination.exists()
+
     def test_archive(self, faker):
         with tempfile.TemporaryDirectory() as output_dir:
             _make_temp_files(output_dir, faker)
