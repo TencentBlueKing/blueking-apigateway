@@ -35,7 +35,7 @@
 - 右侧安装区 `agent/components/SkillGetGuide.vue` 与市场卡片弹出的 `agent/components/SkillInstallDialog.vue` 共用：
   页签为「通用安装」「bk-cli」（不再有「准备身份和权限」步骤）。通用安装只有一步：一段含 `public_download_url`
   的提示词，底部并排「复制提示词」「下载 ZIP 包」两个按钮（不单独展示免登录地址）；
-  bk-cli 只有「安装 Skill」「安装指定版本」两步（带步骤序号，通用安装不带序号）。弹窗标题为「安装「{name}」」，
+  bk-cli 只有一条命令「默认装到当前线上版本」（不传版本与目录，也不再展示步骤序号）。弹窗标题为「安装「{name}」」，
   靠 `showTitle` 隐藏栏目内的同名标题、`flushBody` 由弹窗控制左右内边距；市场卡片按钮是「安装」，
   点击按 skill_id 拉详情后弹窗。
 - 上传/更新统一在 `mcp-server/skill/components/UploadSlider.vue`，列表页通过 ref 调 `show(skill?)`：
@@ -44,7 +44,10 @@
   发布新版本 `POST {skill_id}/versions/`（multipart，新建与更新共用）。
 - 上传仅接受 `.zip` 且 ≤ 2 M，先 `checkSkill` 预检再用 `package` 回填（`applyPackage`）。预检返回
   `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；`errors` 非空或包解析失败时禁止提交；
-  包信息与线上不一致时提示「已按上传包填入，可手动修改」；`existing_skill.status` 为归档时提示先恢复。
+  `existing_skill.status` 为归档时提示先恢复。
+- 解析信息列表在更新态逐字段标「已变更」：基本信息用预检的 `basic_info_diffs` 判定，原值取打开侧滑时的
+  `originInfo`（名称/英文名/描述/标签）并以「原值：」逐行展示；版本差异由前端比较 `currentVersion` 得出
+  （`basic_info_diffs` 不含 version），线上版本与发布版本同一列展示、不再单独成行；标题右侧汇总「N 项信息变更」。
   ID 前缀 `g_{网关名}_` 只读、创建后不可改，总长 ≤ 64。
 - Skill 文件新建与更新都必填；更新时表单内提示「更新需要上传新的 Skill 包，名称、描述和版本以新包为准」。
 - 删除已选文件（`handleRemoveFile`）时基本信息不能原样残留：新建态清空整张表单并清掉 `currentVersion`/`latestVersion`
@@ -66,7 +69,7 @@
   页面下载地址（网关侧下载包内含 `declaration.yaml`，归档后仍可下载）；`public_download_url` 才是免登录地址，
   归档时为 null，npx/bk-cli 获取命令据此隐藏。
 - 下载包名为 `{skill_id}-{version}.zip`，解压目录为 `name`；npx 命令用 `public_download_url`（市场侧下载包
-  不含 `declaration.yaml`），bk-cli 用 `bk-cli apigateway install_skill --skill_id {skill_id}`。
+  不含 `declaration.yaml`），bk-cli 用 `bk-cli skills install skillhub: {skill_id}`（默认装到线上版本）。
   下载失败时响应体是 Blob 包着的 JSON，用 `getRequestErrorMessage` 解析后提示。
 - 前端不做包解析，上传后统一由后端 `-/check/` 预检返回 `package`/`errors`/`warnings`。同一词条须同步
   `locales/cn.json` / `en.json` 两个文件并保持行号一致。

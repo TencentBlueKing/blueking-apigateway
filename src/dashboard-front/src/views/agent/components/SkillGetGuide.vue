@@ -39,9 +39,9 @@
       class="px-16px pt-16px config-body"
       :class="{ 'is-flush': flushBody }"
     >
-      <template v-if="activeTab === 'universal'">
-        <template v-if="canInstall">
-          <div class="guide-step is-plain">
+      <template v-if="canInstall">
+        <template v-if="activeTab === 'universal'">
+          <div class="guide-step">
             <p>{{ t('复制提示词，发送给智能体即可安装「{name}」。', { name: skill.title }) }}</p>
             <div class="code-block">
               {{ installPrompt }}
@@ -74,55 +74,29 @@
             </BkButton>
           </div>
         </template>
+        <!-- bk-cli 只保留一条命令：默认安装到线上版本，版本与目录都由 CLI 决定 -->
         <div
           v-else
-          class="unavailable"
+          class="guide-step"
         >
-          {{ t('Skill 已归档，安装提示词不可用') }}
+          <p>{{ t('默认装到当前线上版本') }}</p>
+          <div class="code-block">
+            {{ cliInstallCommand }}
+            <AgIcon
+              name="copy"
+              size="14"
+              class="copy"
+              @click="copy(cliInstallCommand)"
+            />
+          </div>
         </div>
       </template>
-      <template v-else>
-        <template v-if="canInstall">
-          <div
-            class="guide-step"
-            data-n="1"
-          >
-            <h4>{{ t('安装 Skill') }}</h4>
-            <p>{{ t('默认装到当前线上版本') }}</p>
-            <div class="code-block">
-              {{ cliInstallCommand }}
-              <AgIcon
-                name="copy"
-                size="14"
-                class="copy"
-                @click="copy(cliInstallCommand)"
-              />
-            </div>
-          </div>
-          <div
-            class="guide-step"
-            data-n="2"
-          >
-            <h4>{{ t('安装指定版本') }}</h4>
-            <p>{{ t('指定版本和安装目录') }}</p>
-            <div class="code-block">
-              {{ cliVersionCommand }}
-              <AgIcon
-                name="copy"
-                size="14"
-                class="copy"
-                @click="copy(cliVersionCommand)"
-              />
-            </div>
-          </div>
-        </template>
-        <div
-          v-else
-          class="unavailable"
-        >
-          {{ t('Skill 已归档，安装命令不可用') }}
-        </div>
-      </template>
+      <div
+        v-else
+        class="unavailable"
+      >
+        {{ unavailableText }}
+      </div>
     </div>
   </aside>
 </template>
@@ -172,20 +146,20 @@ const zipFileName = computed(() => `${skill.skillId}-${skill.version}.zip`);
 // 包名可能很长，按钮宽度跟随侧栏，文案超长时省略并保留 title 提示
 const downloadText = computed(() => t('下载 {name}', { name: zipFileName.value }));
 
-// 已归档（或不是使用中）时 public_download_url 为 null，提示词与下载地址都不可展示
+// 已归档（或不是使用中）时 public_download_url 为 null，提示词与下载命令都不可展示
 const canInstall = computed(() => Boolean(skill.publicDownloadUrl));
+const unavailableText = computed(() => (activeTab.value === 'universal'
+  ? t('Skill 已归档，安装提示词不可用')
+  : t('Skill 已归档，安装命令不可用')));
 
 // 通用安装：把免登录下载地址交给智能体，由它解压安装到 Skills 目录
-const installPrompt = computed(() => t('请根据 {url} 安装 Skill「{name}」：{skillId}/', {
+const installPrompt = computed(() => t('请根据 {url} 安装 Skill「{name}」：{skillId}', {
   url: skill.publicDownloadUrl || '',
   name: skill.title,
   skillId: skill.skillId,
 }));
 
-const cliInstallCommand = computed(() => `bk-cli apigateway install_skill --skill_id ${skill.skillId}`);
-const cliVersionCommand = computed(() => (
-  `bk-cli apigateway install_skill --skill_id ${skill.skillId} --version ${skill.version} --dir ~/.claude/skills`
-));
+const cliInstallCommand = computed(() => `bk-cli skills install skillhub: ${skill.skillId}`);
 
 watch(() => skill.skillId, () => {
   activeTab.value = 'universal';
@@ -250,52 +224,14 @@ watch(() => skill.skillId, () => {
     }
   }
 
+  // 通用安装与 bk-cli 都只有一段说明 + 一段命令，不再有步骤序号
   .guide-step {
-    position: relative;
-    padding-left: 28px;
     margin-bottom: 16px;
-
-    &::before {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 20px;
-      height: 20px;
-      font-size: var(--ag-font-size-xs);
-      line-height: 20px;
-      color: var(--ag-color-primary);
-      text-align: center;
-      content: attr(data-n);
-      background: var(--ag-color-primary-light);
-      border-radius: var(--ag-radius-full);
-    }
-
-    h4 {
-      font-size: var(--ag-font-size-base);
-      font-weight: 700;
-      line-height: 22px;
-      color: var(--ag-text-secondary);
-    }
 
     p {
       font-size: var(--ag-font-size-xs);
       line-height: 20px;
       color: var(--ag-text-muted);
-    }
-  }
-
-  // 通用安装没有先后依赖，不展示步骤序号
-
-  .guide-step.is-plain {
-    padding-left: 0;
-
-    &::before {
-      content: none;
-    }
-
-    .code-block {
-      padding-right: 16px;
-      margin-top: 16px;
     }
   }
 
@@ -307,7 +243,7 @@ watch(() => skill.skillId, () => {
   .code-block {
     position: relative;
     padding: 12px 40px 12px 16px;
-    margin-top: 4px;
+    margin-top: 16px;
     font-size: var(--ag-font-size-xs);
     line-height: 20px;
     color: var(--ag-text-primary);

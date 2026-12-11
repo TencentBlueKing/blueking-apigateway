@@ -892,14 +892,18 @@ const groupResources = (resources: IResourceListOutput[]) => {
   resources.forEach((resource) => {
     const labels = resource.labels?.length
       ? resource.labels
-      : [{ id: 'default',
-        name: t('默认') }];
+      : [{
+        id: 'default',
+        name: t('默认'),
+      }];
     labels.forEach((label) => {
       const labelName = typeof label === 'string' ? label : label.name;
       const labelId = typeof label === 'string' ? label : label.id;
-      const group = groups.get(labelName) ?? { labelId,
+      const group = groups.get(labelName) ?? {
+        labelId,
         labelName,
-        resources: [] };
+        resources: [],
+      };
       group.resources.push(resource);
       groups.set(labelName, group);
     });
@@ -1035,10 +1039,12 @@ const activateResource = (resource: IResourceListOutput, draft?: IDebugPayloadSc
     resourceDebuggingStore.clearResource(key);
   }
 
-  const selected = { key,
+  const selected = {
+    key,
     gatewayId: apigwId.value,
     stageId,
-    resource };
+    resource,
+  };
   selectedResource.value = selected;
   autoSelectFirstResource.value = false;
   payloadType.value = draft ?? resourceDebuggingStore.getResourceSettings(key)?.draft;
@@ -1318,9 +1324,11 @@ watch(
     if (requestedStageId) {
       const query = { ...route.query };
       delete query.stage_id;
-      void router.replace({ path: route.path,
+      void router.replace({
+        path: route.path,
         query,
-        hash: route.hash });
+        hash: route.hash,
+      });
     }
   },
 );
@@ -1354,8 +1362,10 @@ watch(stage, async (stageId, _, onCleanup) => {
   if (!stageId || !stageInfo?.resource_version?.version || stageInfo.release?.status === 'unreleased') return;
 
   try {
-    const resources = await getReleasedStageResources(gatewayId, stageId, { limit: 10000,
-      offset: 0 }) ?? [];
+    const resources = await getReleasedStageResources(gatewayId, stageId, {
+      limit: 10000,
+      offset: 0,
+    }) ?? [];
     if (!active || gatewayId !== apigwId.value) return;
 
     originResourceGroup.value = groupResources(resources);

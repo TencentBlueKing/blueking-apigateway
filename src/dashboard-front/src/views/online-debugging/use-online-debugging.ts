@@ -37,8 +37,10 @@ export const useOnlineDebugging = defineStore('useOnlineDebugging', {
   }),
   actions: {
     saveDraft(key: ResourceDebugKey, draft: IDebugPayloadSchema) {
-      this.resourceSettings[key] = { ...this.resourceSettings[key],
-        draft: cloneDeep(draft) };
+      this.resourceSettings[key] = {
+        ...this.resourceSettings[key],
+        draft: cloneDeep(draft),
+      };
     },
     clearResource(key: ResourceDebugKey) {
       delete this.resourceSettings[key];
@@ -48,8 +50,10 @@ export const useOnlineDebugging = defineStore('useOnlineDebugging', {
       if (settings?.requestId !== undefined) return;
 
       const requestId = ++this.requestSequence;
-      this.resourceSettings[key] = { ...settings,
-        requestId };
+      this.resourceSettings[key] = {
+        ...settings,
+        requestId,
+      };
       return requestId;
     },
     finishRequest(key: ResourceDebugKey, requestId: number, response?: IAPITestOutput) {
