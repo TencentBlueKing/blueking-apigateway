@@ -33,34 +33,58 @@ const createResponseMountOptions = () => ({
 describe('response Schema JSON editing', () => {
   it.each([false, {}, { type: ['integer', 'null'] }])('replaces the original schema with %j and preserves response metadata', async (schema) => {
     const wrapper = shallowMount(ResponseParams, {
-      props: { detail: { schema: { responses: { 200: {
-        description: 'success',
-        headers: { trace: { schema: { type: 'integer' } } },
-        content: { 'application/json': { schema: { type: 'integer',
-          description: 'old payload' } } },
-      } } } } },
-      global: { plugins: [createI18n({ legacy: false,
-        locale: 'en',
-        missingWarn: false,
-        fallbackWarn: false })],
-      stubs: { BkInput: true,
-        BkButton: true,
-        AgIcon: true,
-        AgIconButton: { name: 'AgIconButton',
-          emits: ['click'],
-          template: '<button @click="$emit(\'click\')"><slot /></button>' } },
-      directives: { 'bk-tooltips': {} } },
+      props: {
+        detail: {
+          schema: {
+            responses: {
+              200: {
+                description: 'success',
+                headers: { trace: { schema: { type: 'integer' } } },
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'integer',
+                      description: 'old payload',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      global: {
+        plugins: [createI18n({
+          legacy: false,
+          locale: 'en',
+          missingWarn: false,
+          fallbackWarn: false,
+        })],
+        stubs: {
+          BkInput: true,
+          BkButton: true,
+          AgIcon: true,
+          AgIconButton: {
+            name: 'AgIconButton',
+            emits: ['click'],
+            template: '<button @click="$emit(\'click\')"><slot /></button>',
+          },
+        },
+        directives: { 'bk-tooltips': {} },
+      },
     });
     wrapper.findAllComponents({ name: 'AgIconButton' })[0].vm.$emit('click');
     await nextTick();
     wrapper.findComponent({ name: 'ResponseParamsJsonSlider' }).vm.$emit('confirm', { schema });
     await nextTick();
     const saved = await (wrapper.vm as unknown as { getValue: () => Promise<Record<string, unknown>> }).getValue();
-    expect(saved).toEqual({ 200: {
-      description: 'success',
-      headers: { trace: { schema: { type: 'integer' } } },
-      content: { 'application/json': { schema } },
-    } });
+    expect(saved).toEqual({
+      200: {
+        description: 'success',
+        headers: { trace: { schema: { type: 'integer' } } },
+        content: { 'application/json': { schema } },
+      },
+    });
     wrapper.unmount();
   });
 
@@ -308,20 +332,26 @@ describe('request Schema JSON import with backend version format', () => {
 describe('integer field settings', () => {
   it('uses an OpenAPI-compatible example and rejects fractional integer values', async () => {
     const wrapper = shallowMount(FieldSettingsPopover, {
-      props: { type: 'integer',
-        schema: { examples: [2] } },
+      props: {
+        type: 'integer',
+        schema: { examples: [2] },
+      },
       global: {
-        plugins: [createI18n({ legacy: false,
+        plugins: [createI18n({
+          legacy: false,
           locale: 'en',
           missingWarn: false,
-          fallbackWarn: false })],
+          fallbackWarn: false,
+        })],
         renderStubDefaultSlot: true,
         stubs: {
           BkPopover: { template: '<div><slot /><slot name="content" /></div>' },
-          BkInput: { name: 'BkInput',
+          BkInput: {
+            name: 'BkInput',
             props: ['modelValue', 'placeholder'],
             emits: ['update:modelValue', 'blur'],
-            template: '<input />' },
+            template: '<input />',
+          },
           BkButton: true,
           BkSelect: true,
           BkOption: true,

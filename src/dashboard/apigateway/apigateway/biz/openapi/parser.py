@@ -29,6 +29,7 @@ from apigateway.biz.resource import ResourceAuthConfig, ResourceBackendConfig, R
 from apigateway.core.constants import DEFAULT_BACKEND_NAME, HTTP_METHOD_ANY, ProxyTypeEnum, ResourceKindEnum
 from apigateway.core.models import Backend, Gateway, Resource
 from apigateway.utils.openapi import extract_openapi_parameters_from_path
+from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
 from .constants import VALID_METHOD_IN_SWAGGER_PATHITEM, OpenAPIExtensionEnum
 from .schema import (
@@ -63,13 +64,15 @@ class BaseParser:
                         "path": path,
                     }
 
+                operation_id = operation["operationId"]
                 resource = {
                     "kind": kind,
                     "method": method,
                     "path": path,
                     "match_subpath": extension_resource.get("matchSubpath", False),
                     "enable_websocket": extension_resource.get("enableWebsocket", False),
-                    "name": operation["operationId"].replace("-", "_"),  # 避免drf生成的带有-的导入不进去
+                    "operation_id": operation_id,
+                    "name": operation_id.replace("-", "_"),  # 避免drf生成的带有-的导入不进去
                     "description": self._adapt_description(operation.get("summary"), operation.get("description")),
                     "description_en": extension_resource.get("descriptionEn"),
                     "labels": operation.get("tags", []),
@@ -417,13 +420,47 @@ class ResourceDataConvertor:
         resource_objs = list(Resource.objects.filter(gateway=self.gateway))
         resource_id_to_resource_obj = {resource.id: resource for resource in resource_objs}
         resource_key_to_resource_obj = {f"{resource.method}:{resource.path}": resource for resource in resource_objs}
+        resources_by_name: Dict[str, List[Resource]] = defaultdict(list)
+        for resource in resource_objs:
+            resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}
 
-        resource_data_list = []
-        for resource in self.resources:
-            resource_obj = self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
+        # Resolve every ID and exact method/path match before trying parameter renames.
+        # Example with existing resource 42, get_order on GET /orders/{old_id}/.
+        #   1. get_order on GET /orders/{new_id}/
+        #   2. other     on GET /orders/{old_id}/
+        # Entry 2 claims ID 42 in the first pass, even though entry 1 is listed first.
+        # Entry 1 skips that ID in the second pass. Validation reports which entry claimed it.
+        direct_matches = [
+            self._get_resource_obj(resource, resource_id_to_resource_obj, resource_key_to_resource_obj)
+            for resource in self.resources
+        ]
+        claimed_by_id = {
+            match.id: resource
+            for resource, match in zip(self.resources, direct_matches, strict=True)
+            if match is not None
+        }
 
-            metadata = resource.get("metadata", {})
+        resource_data_list = []
+        for resource, direct_match in zip(self.resources, direct_matches, strict=True):
+            metadata = resource.get("metadata", {}).copy()
+            resource_obj = direct_match
+            if resource_obj is None:
+                rename_candidate = self._match_path_parameter_rename(
+                    resource, resources_by_name.get(resource["name"], [])
+                )
+                if rename_candidate is not None:
+                    claimant = claimed_by_id.get(rename_candidate.id)
+                    if claimant is None:
+                        resource_obj = rename_candidate
+                        claimed_by_id[rename_candidate.id] = resource
+                    else:
+                        metadata["path_parameter_rename_conflict"] = {
+                            "operation_id": claimant.get("operation_id", claimant["name"]),
+                            "method": claimant["method"],
+                            "path": claimant["path"],
+                        }
+
             # 是否为新增资源
             metadata["is_created"] = not resource_obj
             # 标签名
@@ -484,3 +521,17 @@ class ResourceDataConvertor:
 
         key = f"{resource['method']}:{resource['path']}"
         return resource_key_to_resource_obj.get(key)
+
+    @staticmethod
+    def _match_path_parameter_rename(resource: Dict[str, Any], candidates: List[Resource]) -> Optional[Resource]:
+        if len(candidates) != 1:
+            return None
+
+        candidate = candidates[0]
+        if candidate.method != resource["method"]:
+            return None
+
+        # Only erase parameter names. Literal text and slashes are part of the import key.
+        candidate_path = PATH_PARAMETER_PATTERN.sub("{}", candidate.path)
+        imported_path = PATH_PARAMETER_PATTERN.sub("{}", resource["path"])
+        return candidate if candidate_path == imported_path else None

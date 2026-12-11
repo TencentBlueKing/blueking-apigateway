@@ -18,11 +18,10 @@
 
 <template>
   <AgSideslider
-    v-model="sliderConfig.isShow"
+    v-model="isShow"
     ext-cls="model-service-slider"
     :init-data="initData"
     render-directive="if"
-    @closed="handleCancel"
     @compare="handleCompare"
   >
     <template #header>
@@ -149,8 +148,8 @@
                       <AIBackendInstancesForm
                         :ref="makeStageFormRefSetter(index)"
                         v-model="stage.config"
-                        :apigw-id="apigwId"
-                        :backend-id="currentServiceId"
+                        :apigw-id="editorTarget?.gatewayId ?? 0"
+                        :backend-id="editorTarget?.serviceId ?? 0"
                         :stage-id="stage.id"
                       />
                     </div>
@@ -168,7 +167,7 @@
         <BkButton
           class="mr-8px w-88px"
           theme="primary"
-          :disabled="!stageConfigs.length"
+          :disabled="!!openingTarget || !stageConfigs.length"
           :loading="isSaveLoading"
           @click="handleConfirm"
         >
@@ -186,7 +185,7 @@
 
   <ServicePublishDialog
     v-model:is-show="publishDialog.isShow"
-    :service-name="baseInfo.name"
+    :service-name="publishDialog.serviceName"
     :stage-names="publishDialog.stageNames"
   />
 </template>
@@ -243,6 +242,11 @@ interface IModelServiceDetail {
   configs: IAIBackendConfigOutput[]
 }
 
+interface IModelServiceTarget {
+  gatewayId: number
+  serviceId: number
+}
+
 interface IEmits {
   done: []
 }
@@ -266,14 +270,13 @@ const baseInfo = ref({
 const stageConfigs = ref<IModelStageConfig[]>([]);
 const stageFormRefs = ref<Array<IAIBackendConfigFormMethod | null>>([]);
 const initData = ref<IModelServiceSnapshot>();
-const isSaveLoading = ref(false);
-const currentServiceId = ref(0);
+const isSaveLoading = shallowRef(false);
+const openingTarget = shallowRef<IModelServiceTarget>();
+const editorTarget = shallowRef<IModelServiceTarget>();
 const publishDialog = ref({
   isShow: false,
+  serviceName: '',
   stageNames: [] as string[],
-});
-const sliderConfig = reactive({
-  isShow: false,
 });
 
 const baseInfoEl = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('baseInfoRef');
@@ -294,8 +297,29 @@ const baseInfoRules = {
   ],
 };
 
-const apigwId = computed(() => gatewayStore.apigwId);
-const isEditing = computed(() => Boolean(currentServiceId.value));
+const gatewayId = computed(() => gatewayStore.apigwId);
+const isEditing = computed(() => Boolean(editorTarget.value?.serviceId));
+const handleCancel = () => {
+  openingTarget.value = undefined;
+  editorTarget.value = undefined;
+  stageFormRefs.value = [];
+  baseInfoEl.value?.clearValidate();
+};
+const isShow = computed({
+  get: () => Boolean(editorTarget.value),
+  set: (visible: boolean) => {
+    if (!visible) {
+      handleCancel();
+    }
+  },
+});
+
+let isUnmounting = false;
+watch(gatewayId, handleCancel, { flush: 'sync' });
+onBeforeUnmount(() => {
+  isUnmounting = true;
+  handleCancel();
+});
 
 const setStageFormRef = (el: IAIBackendConfigFormMethod | null, index: number) => {
   if (el) {
@@ -307,20 +331,23 @@ const makeStageFormRefSetter = (index: number) => (el: Element | ComponentPublic
   setStageFormRef(el as IAIBackendConfigFormMethod | null, index);
 };
 
-const getSnapshot = () => ({
-  baseInfo: baseInfo.value,
-  stageConfigs: stageConfigs.value.map(stage => ({
+const getSnapshot = (info = baseInfo.value, configs = stageConfigs.value) => ({
+  baseInfo: info,
+  stageConfigs: configs.map(stage => ({
     id: stage.id,
     name: stage.name,
     config: getAIBackendFormSnapshot(stage.config),
   })),
 });
 
-const validateForms = async () => {
+const validateForms = async (isCurrent: () => boolean) => {
   try {
     await baseInfoEl.value?.validate();
   }
   catch {
+    return false;
+  }
+  if (!isCurrent()) {
     return false;
   }
 
@@ -336,7 +363,11 @@ const validateForms = async () => {
 
   for (let index = 0; index < stageFormRefs.value.length; index++) {
     const form = stageFormRefs.value[index];
-    if (form && !await form.validate()) {
+    const valid = await form?.validate();
+    if (!isCurrent()) {
+      return false;
+    }
+    if (form && !valid) {
       expandStage(index);
       return false;
     }
@@ -357,64 +388,65 @@ const validateForms = async () => {
 };
 
 const handleConfirm = async () => {
-  if (!await validateForms()) {
+  const target = editorTarget.value;
+  if (!target || isSaveLoading.value || !stageConfigs.value.length) {
     return;
   }
-  if (isEditing.value && isEqual(initData.value, getSnapshot())) {
-    handleCancel();
+  const isCurrent = () => editorTarget.value === target
+    && !openingTarget.value
+    && target.gatewayId === gatewayId.value;
+  if (!isCurrent()) {
     return;
   }
 
-  const params: IBackendInputSLZ = {
-    name: baseInfo.value.name,
-    description: baseInfo.value.description,
-    kind: 'ai',
-    type: 'http',
-    configs: stageConfigs.value.map(stage => buildAIBackendConfig(stage.config, stage.id)),
-  };
   isSaveLoading.value = true;
   try {
-    if (isEditing.value) {
-      // updated_stages 是本次因配置变化而触发发布的环境（环境启用，且已发布版本引用了此服务）。
-      // 返回只代表保存成功，发布结果需去发布记录查看；无响应体时按没有触发发布处理
-      const result = await updateBackendService(
-        apigwId.value,
-        currentServiceId.value,
-        params,
-      );
-      const updatedStages = result?.updated_stages ?? [];
-      if (updatedStages.length) {
-        publishDialog.value = {
-          isShow: true,
-          stageNames: updatedStages.map(stage => stage.name),
-        };
-      }
-      else {
-        Message({
-          message: t('更新成功'),
-          theme: 'success',
-        });
-      }
+    if (!await validateForms(isCurrent) || !isCurrent()) {
+      return;
+    }
+    if (target.serviceId && isEqual(initData.value, getSnapshot())) {
+      handleCancel();
+      return;
+    }
+
+    const params: IBackendInputSLZ = {
+      name: baseInfo.value.name,
+      description: baseInfo.value.description,
+      kind: 'ai',
+      type: 'http',
+      configs: stageConfigs.value.map(stage => buildAIBackendConfig(stage.config, stage.id)),
+    };
+    const result = await (target.serviceId
+      ? updateBackendService(target.gatewayId, target.serviceId, params)
+      : createBackendService(target.gatewayId, params));
+    if (isUnmounting || target.gatewayId !== gatewayId.value) {
+      return;
+    }
+
+    // updated_stages 表示哪些环境触发了发布，发布结果需去发布记录查看
+    const updatedStages = result?.updated_stages ?? [];
+    if (updatedStages.length) {
+      publishDialog.value = {
+        isShow: true,
+        serviceName: params.name,
+        stageNames: updatedStages.map(stage => stage.name),
+      };
     }
     else {
-      await createBackendService(apigwId.value, params);
       Message({
-        message: t('新建成功'),
+        message: target.serviceId ? t('更新成功') : t('新建成功'),
         theme: 'success',
       });
     }
-    sliderConfig.isShow = false;
+
+    if (isCurrent()) {
+      handleCancel();
+    }
     emit('done');
   }
   finally {
     isSaveLoading.value = false;
   }
-};
-
-const handleCancel = () => {
-  sliderConfig.isShow = false;
-  stageFormRefs.value = [];
-  baseInfoEl.value?.clearValidate();
 };
 
 const handleCompare = (callback: (data: IModelServiceSnapshot) => void) => {
@@ -444,39 +476,64 @@ const createDetailStageConfig = (
 };
 
 const initializeAndShow = async (serviceId?: number, isClone = false) => {
-  const detailServiceId = serviceId || 0;
-  currentServiceId.value = isClone ? 0 : detailServiceId;
-  stageFormRefs.value = [];
-  activeKey.value = ['base-info', 'stage-config'];
-  const stages = await getStageList(apigwId.value);
-  activeStageIds.value = stages.map(stage => stage.id);
-  if (detailServiceId) {
-    const detail = await getBackendServiceDetail(
-      apigwId.value,
-      detailServiceId,
-    ) as IModelServiceDetail;
+  // 即使重复打开同一个服务，也只接受最后一次打开操作的响应
+  const target: IModelServiceTarget = {
+    gatewayId: gatewayId.value,
+    serviceId: isClone ? 0 : (serviceId ?? 0),
+  };
+  openingTarget.value = target;
+  const isCurrent = () => openingTarget.value === target && target.gatewayId === gatewayId.value;
+
+  try {
+    const stages = await getStageList(target.gatewayId);
+    if (!isCurrent()) {
+      return;
+    }
+    const detail = serviceId
+      ? await getBackendServiceDetail(target.gatewayId, serviceId) as IModelServiceDetail
+      : undefined;
+    if (!isCurrent()) {
+      return;
+    }
+
     const cloneSuffix = isClone ? '-clone' : '';
-    baseInfo.value = {
-      name: `${detail.name}${cloneSuffix}`,
-      description: `${detail.description || ''}${cloneSuffix}`,
-    };
-    const configMap = new Map(detail.configs.map(config => [getAIBackendConfigStageId(config), config]));
-    stageConfigs.value = stages.map((stage) => {
+    const info = detail
+      ? {
+        name: `${detail.name}${cloneSuffix}`,
+        description: `${detail.description || ''}${cloneSuffix}`,
+      }
+      : {
+        name: '',
+        description: '',
+      };
+    const configMap = new Map(detail?.configs.map(config => [getAIBackendConfigStageId(config), config]));
+    const configs = stages.map((stage) => {
       const config = configMap.get(Number(stage.id));
       return config
         ? createDetailStageConfig(config, stage, isClone)
         : createDefaultStageConfig(stage);
     });
+    const snapshot = cloneDeep(getSnapshot(info, configs));
+
+    stageFormRefs.value = [];
+    baseInfoEl.value?.clearValidate();
+    activeKey.value = ['base-info', 'stage-config'];
+    activeStageIds.value = stages.map(stage => stage.id);
+    baseInfo.value = info;
+    stageConfigs.value = configs;
+    initData.value = snapshot;
+    editorTarget.value = target;
   }
-  else {
-    baseInfo.value = {
-      name: '',
-      description: '',
-    };
-    stageConfigs.value = stages.map(createDefaultStageConfig);
+  catch (error) {
+    if (isCurrent()) {
+      throw error;
+    }
   }
-  initData.value = cloneDeep(getSnapshot());
-  sliderConfig.isShow = true;
+  finally {
+    if (isCurrent()) {
+      openingTarget.value = undefined;
+    }
+  }
 };
 
 const show = (serviceId?: number) => {

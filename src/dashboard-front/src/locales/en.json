@@ -1566,6 +1566,7 @@
   "返回响应": "Return response",
   "调用时间": "Call time",
   "去重试": "Retry",
+  "当前环境找不到该资源，无法重试": "Cannot retry because the resource is unavailable in the current environment",
   "请求记录": "Request record",
   "检索项：": "Search terms:",
   "清除": "Clear away",

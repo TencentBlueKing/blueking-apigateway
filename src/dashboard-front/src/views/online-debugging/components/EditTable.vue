@@ -437,10 +437,12 @@ watch(
       tableData.value = nextList;
     }
 
-    if (type === 'headers' && featureFlagStore.isTenantMode) {
+    const tenantHeader = 'x-bk-tenant-id';
+    if (type === 'headers' && featureFlagStore.isTenantMode
+      && !tableData.value.some(item => item.name.toLowerCase() === tenantHeader)) {
       tableData.value.unshift({
         id: generateUniqueId(),
-        name: 'x-bk-tenant-id',
+        name: tenantHeader,
         value: userStore.info?.tenant_id || '',
         instructions: t('租户id'),
         required: false,

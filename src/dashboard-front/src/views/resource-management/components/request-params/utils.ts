@@ -302,12 +302,16 @@ export const openApiSchemaToState = (
 
 /** 将基础参数表格行序列化为 OpenAPI Parameter。 */
 const parameterRowToOpenApi = (row: IRequestParameterRow): IOpenApiParameter => {
-  const parameter = cloneDeep(row.source) ?? { in: row.in,
-    name: row.name };
+  const parameter = cloneDeep(row.source) ?? {
+    in: row.in,
+    name: row.name,
+  };
   if (row.type !== 'schema') {
     delete parameter.content;
-    parameter.schema = { ...cloneDeep(row.options),
-      type: row.type };
+    parameter.schema = {
+      ...cloneDeep(row.options),
+      type: row.type,
+    };
   }
   else if (!parameter.content) {
     parameter.schema = typeof row.sourceSchema === 'boolean' ? row.sourceSchema : cloneDeep(row.options);

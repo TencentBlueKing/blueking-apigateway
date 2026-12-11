@@ -197,16 +197,22 @@ vi.mock('../components/Standard.vue', () => ({
       );
 
       expose({
-        baseInfoRef: proxyRefs({ formData: baseFormData,
+        baseInfoRef: proxyRefs({
+          formData: baseFormData,
           validate: async () => {
-          } }),
+          },
+        }),
         authConfigRef: proxyRefs({ formData: authFormData }),
-        frontConfigRef: proxyRefs({ frontConfigData,
+        frontConfigRef: proxyRefs({
+          frontConfigData,
           validate: async () => {
-          } }),
-        backConfigRef: proxyRefs({ backConfigData,
+          },
+        }),
+        backConfigRef: proxyRefs({
+          backConfigData,
           validate: async () => {
-          } }),
+          },
+        }),
         requestParamsRef: proxyRefs({
           getValue: requestParamsValueMock,
         }),

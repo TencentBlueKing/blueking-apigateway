@@ -189,8 +189,10 @@ export const jsonExampleToBody = (input: unknown): {
     const nullable = values.length < samples.length ? { nullable: true } : {};
     if (!values.length || types.size !== 1) {
       uncertainPaths.push(path);
-      return { type: 'string',
-        ...nullable };
+      return {
+        type: 'string',
+        ...nullable,
+      };
     }
     if (types.has('object')) {
       const objects = values as Record<string, unknown>[];

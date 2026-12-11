@@ -291,16 +291,22 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
         return '--';
       }
       const gatewayIconConfig = row.kind === 2
-        ? { name: 'apiwendang-ai',
+        ? {
+          name: 'apiwendang-ai',
           color: '#6228FF',
-          bgColor: 'rgba(98, 40, 255, 0.12)' }
+          bgColor: 'rgba(98, 40, 255, 0.12)',
+        }
         : row.kind === 1
-          ? { name: 'apiwendang-biancheng',
+          ? {
+            name: 'apiwendang-biancheng',
             color: '#0E3377',
-            bgColor: 'rgba(14, 51, 119, 0.12)' }
-          : { name: 'apiwendang-wangguan',
+            bgColor: 'rgba(14, 51, 119, 0.12)',
+          }
+          : {
+            name: 'apiwendang-wangguan',
             color: '#3A84FF',
-            bgColor: 'rgba(58, 132, 255, 0.12)' };
+            bgColor: 'rgba(58, 132, 255, 0.12)',
+          };
 
       return (
         <div class="flex items-center">

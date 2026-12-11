@@ -133,7 +133,10 @@ const validate = async () => {
   return false;
 };
 
-const getData = () => {
+const getData = (expectedSchema: IDebugPayloadSchema) => {
+  // 等待新草稿传给编辑器后，才读取该资源的表单。
+  if (schema !== expectedSchema) return;
+
   return {
     body: payloadBodyRef.value?.getData(),
     params: payloadParamsRef.value?.getData(),

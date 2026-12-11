@@ -19,47 +19,46 @@
 package util
 
 import (
-	"encoding/json"
-	"fmt"
-
-	"mcp_proxy/pkg/constant"
+	"strings"
+	"unicode/utf8"
 )
 
-// SensitiveHeaderKeys lists header keys whose values must be masked in logs.
-var SensitiveHeaderKeys = map[string]struct{}{
-	constant.BkApiAuthorizationHeaderKey: {},
-	constant.BkGatewayJWTHeaderKey:       {},
+// SensitiveHeaderMask replaces credential characters in log fields.
+const SensitiveHeaderMask = "***"
+
+// MaskSensitiveHeaderValue preserves three characters at each end when they do not overlap.
+func MaskSensitiveHeaderValue(value string) string {
+	const visibleChars = 3
+	start, end := 0, len(value)
+	for range visibleChars {
+		_, width := utf8.DecodeRuneInString(value[start:end])
+		start += width
+		_, width = utf8.DecodeLastRuneInString(value[start:end])
+		end -= width
+	}
+	if start == end {
+		return SensitiveHeaderMask
+	}
+	return value[:start] + SensitiveHeaderMask + value[end:]
 }
 
-// TruncateJSON 将任意对象序列化为 JSON 并截断到指定长度。
-// 当 json.Marshal 失败时，回退为 fmt.Sprintf 转成 string 后再截断。
-func TruncateJSON(v any, maxLen int) string {
-	if v == nil {
-		return ""
+// IsSensitiveHeader matches known authentication headers regardless of case.
+func IsSensitiveHeader(name string) bool {
+	switch strings.ToLower(name) {
+	case "authorization", "proxy-authorization", "x-bkapi-authorization", "x-bkapi-jwt",
+		"x-api-key", "cookie", "set-cookie":
+		return true
+	default:
+		return false
 	}
-	b, err := json.Marshal(v)
-	var s string
-	if err != nil {
-		s = fmt.Sprintf("%v", v)
-	} else {
-		s = string(b)
-	}
-	if len(s) > maxLen {
-		return s[:maxLen] + "...(truncated)"
-	}
-	return s
 }
 
 // MaskSensitiveHeaders returns a copy of headerInfo with sensitive values masked.
 func MaskSensitiveHeaders(headerInfo map[string]string) map[string]string {
 	masked := make(map[string]string, len(headerInfo))
 	for k, v := range headerInfo {
-		if _, ok := SensitiveHeaderKeys[k]; ok {
-			if len(v) > 6 {
-				masked[k] = v[:3] + "***" + v[len(v)-3:]
-			} else {
-				masked[k] = "***"
-			}
+		if IsSensitiveHeader(k) {
+			masked[k] = MaskSensitiveHeaderValue(v)
 		} else {
 			masked[k] = v
 		}

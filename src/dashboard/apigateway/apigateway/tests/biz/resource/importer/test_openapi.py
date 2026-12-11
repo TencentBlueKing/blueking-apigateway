@@ -33,7 +33,7 @@ from apigateway.biz.openapi import OpenAPIImportManager
 from apigateway.biz.openapi.schema import openapi_validator_mapping
 from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.constants import DEFAULT_BACKEND_NAME
-from apigateway.core.models import Backend, Gateway, Resource
+from apigateway.core.models import Backend, Gateway, Proxy, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
 from apigateway.utils.yaml import yaml_loads
 
@@ -42,18 +42,21 @@ class TestOpenAPIManger:
     @pytest.mark.parametrize("language", ["zh-hans", "en"])
     @pytest.mark.parametrize("delete_unspecified", [False, True])
     @pytest.mark.parametrize(
-        "name, method, path",
+        "name, method, path, existing_path",
         [
-            pytest.param("get_foo", "GET", "/foo/new", id="same-name-changed-path"),
-            pytest.param("getFoo", "GET", "/foo/new", id="normalized-name"),
-            pytest.param("get_foo", "POST", "/foo", id="same-name-changed-method"),
-            pytest.param("get_foo", "POST", "/foo/new", id="same-name-changed-method-and-path"),
+            pytest.param("get_foo", "GET", "/foo/new", "/foo", id="same-name-changed-path"),
+            pytest.param("getFoo", "GET", "/foo/{new}/", "/foo/{old}/", id="normalized-name"),
+            pytest.param("get_foo", "POST", "/foo", "/foo", id="same-name-changed-method"),
+            pytest.param("get_foo", "POST", "/foo/{new}/", "/foo/{old}/", id="changed-method-and-parameter"),
+            pytest.param("get_foo", "GET", "/bar/{new}/", "/foo/{old}/", id="changed-literal-segment"),
+            pytest.param("get_foo", "GET", "/foo/bar/", "/foo/{old}/", id="parameter-replaced-with-literal"),
+            pytest.param("get_foo", "GET", "/foo/{new}", "/foo/{old}/", id="changed-trailing-slash"),
         ],
     )
     def test_resource_name_conflict_explains_possible_causes(
-        self, fake_gateway, fake_default_backend, language, delete_unspecified, name, method, path
+        self, fake_gateway, fake_default_backend, language, delete_unspecified, name, method, path, existing_path
     ):
-        existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path="/foo")
+        existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path=existing_path)
         manager = OpenAPIImportManager(
             fake_gateway,
             {
@@ -89,7 +92,7 @@ class TestOpenAPIManger:
             assert "导入时被识别为新增资源" in messages
             assert "请检查 operationId、method 和 path" in messages
         existing.refresh_from_db()
-        assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", "/foo")
+        assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", existing_path)
 
     @pytest.mark.parametrize("language", ["zh-hans", "en"])
     def test_same_name_and_method_path_import_updates_existing_resource(
@@ -691,6 +694,7 @@ class TestOpenAPIManger:
                         {
                             "method": "GET",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "test",
                             "description_en": "test_en",
@@ -745,6 +749,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "",
                             "description_en": None,
@@ -799,6 +804,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/api/echo/",
+                            "operation_id": "get_echo",
                             "name": "get_echo",
                             "description": "",
                             "description_en": None,
@@ -1835,6 +1841,52 @@ class TestOpenAPIImportManagerValidateRefs:
 
 
 class TestSyncOpenAPIResourcesFromContent:
+    @pytest.mark.parametrize("delete_missing_resources", [False, True])
+    def test_path_parameter_rename_updates_existing_resource(
+        self, fake_gateway, fake_default_backend, delete_missing_resources
+    ):
+        def sync(parameter_name):
+            resource_path = "/copy_template/{" + parameter_name + "}/"
+            parameter = {"name": parameter_name, "in": "path", "required": True, "schema": {"type": "integer"}}
+            content = {
+                "openapi": "3.0.0",
+                "info": {"title": "Templates", "version": "1.0.0"},
+                "paths": {
+                    resource_path: {
+                        "post": {
+                            "operationId": "copy_template",
+                            "parameters": [parameter],
+                            "responses": {"200": {"description": "OK"}},
+                            "x-bk-apigateway-resource": {
+                                "backend": {"method": "post", "path": "/upstream" + resource_path},
+                            },
+                        }
+                    }
+                },
+            }
+            ok, message, result = sync_openapi_resources_from_content(
+                gateway=fake_gateway,
+                username="admin",
+                content=json.dumps(content),
+                delete_missing_resources=delete_missing_resources,
+            )
+            assert ok, message
+            return result
+
+        resource_id = sync("bk_biz_id")["added"][0]["id"]
+        for _ in range(2):
+            assert sync("project_id") == {"added": [], "updated": [{"id": resource_id}], "deleted": []}
+
+        resource = Resource.objects.get(gateway=fake_gateway)
+        assert (resource.id, resource.name, resource.path) == (
+            resource_id,
+            "copy_template",
+            "/copy_template/{project_id}/",
+        )
+        assert Proxy.objects.get(resource=resource).config["path"] == "/upstream/copy_template/{project_id}/"
+        schema = OpenAPIResourceSchema.objects.get(resource=resource).schema
+        assert [parameter["name"] for parameter in schema["parameters"]] == ["project_id"]
+
     PATCH_PREFIX = "apigateway.biz.resource.importer.sync"
 
     @pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])

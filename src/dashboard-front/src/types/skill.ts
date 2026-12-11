@@ -77,8 +77,10 @@ export const isEnglishLocale = (locale: string) => locale.toLowerCase().startsWi
 
 // 网关接口返回中英文名原值，市场接口已按界面语言返回 display_name
 export const getSkillDisplayName = (
-  skill: { display_name: string
-    display_name_en?: string | null },
+  skill: {
+    display_name: string
+    display_name_en?: string | null
+  },
   locale: string,
 ) => (
   isEnglishLocale(locale) && skill.display_name_en
@@ -92,8 +94,10 @@ const normalizeApiGateway = (api: ISkillApiRef): IGatewayRef => ({
 });
 
 // 网关 Skill 的 ID 为 g_{网关名}_{name}，网关接口不返回所属网关时从中还原
-export const getSkillGatewayName = (skill: { skill_id: string
-  name: string }) => {
+export const getSkillGatewayName = (skill: {
+  skill_id: string
+  name: string
+}) => {
   const suffix = `_${skill.name}`;
   return skill.skill_id.startsWith('g_') && skill.skill_id.endsWith(suffix)
     ? skill.skill_id.slice(2, -suffix.length)

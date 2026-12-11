@@ -15,19 +15,18 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import chain, islice
 from typing import Any, DefaultDict, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from apigateway.core.constants import HTTP_METHOD_ANY, HTTP_METHOD_CHOICES
+from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
 # 同一方法、同一归一化路径的资源放在一起，例如 ("GET", "/users/{}") -> [资源1, 资源2]。
 _PathIndex = DefaultDict[Tuple[str, str], List[Dict[str, Any]]]
 _MAX_CONFLICT_GROUPS = 200
 _MAX_GROUP_RESOURCES = 50
-_PATH_PARAMETER = re.compile(r"\{\w+\}")
 
 
 def find_resource_path_conflicts(
@@ -136,7 +135,7 @@ def _normalize_resource(resource: Dict[str, Any]) -> Dict[str, Any]:
         "name": resource.get("name", ""),
         "method": resource["method"],
         "path": resource["path"],
-        "normalized_path": _PATH_PARAMETER.sub("{}", resource["path"].rstrip("/")) or "/",
+        "normalized_path": PATH_PARAMETER_PATTERN.sub("{}", resource["path"].rstrip("/")) or "/",
     }
 
 

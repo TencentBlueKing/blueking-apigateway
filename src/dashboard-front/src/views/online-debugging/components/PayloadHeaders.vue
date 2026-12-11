@@ -434,7 +434,8 @@ watch(
     propsHeaders.value = value;
     presuppose.value = '';
   },
-  { deep: true },
+  { deep: true,
+    immediate: true },
 );
 
 defineExpose({

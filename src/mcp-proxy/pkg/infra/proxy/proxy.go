@@ -599,7 +599,15 @@ func setHandlerRequestParams(
 	if handlerRequest.HeaderParam != nil {
 		for k, value := range handlerRequest.HeaderParam {
 			if err := req.SetHeaderParam(k, value); err != nil {
-				auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
+				if util.IsSensitiveHeader(k) {
+					// A setter error can also include the attempted credential value.
+					auditLog.Error(
+						"set header param err",
+						zap.String(k, util.MaskSensitiveHeaderValue(value)),
+					)
+				} else {
+					auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
+				}
 				return err
 			}
 			headerInfo[k] = value
@@ -1028,13 +1036,13 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				panic(recoveredPanic)
 			}
 		}()
-		requestPayload, err = newToolRequestPayload(arguments)
+		logLimit := max(logTruncate.GetAuditLogMaxBodySize(), logTruncate.GetAPILogRequestSize())
+		requestPayload, err = newToolRequestPayload(arguments, logLimit)
 		if err != nil {
-			requestBody = util.TruncateJSON(arguments, logTruncate.GetAuditLogMaxBodySize())
-			requestBodySize = int64(len(requestBody))
+			requestBodySize = int64(len(arguments))
 			auditLog.Error(
 				"marshal arguments err",
-				zap.Any("arguments", req.Params.Arguments),
+				zap.Int64("request_body_size", requestBodySize),
 				zap.Error(err),
 			)
 			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
@@ -1045,7 +1053,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 		handlerRequest, err := requestPayload.decodeHandlerRequest()
 		if err != nil {
 			auditLog.Error("unmarshal handler request err", zap.String("request",
-				string(requestPayload.rawArguments)), zap.Error(err))
+				requestBody), zap.Error(err))
 			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
@@ -1061,23 +1069,23 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				innerJwtConfig := map[string]string{
 					"inner_jwt": innerJwt,
 				}
-				innerJwtHeaderValue, err := json.Marshal(innerJwtConfig)
+				innerJwtHeader, err := json.Marshal(innerJwtConfig)
 				if err != nil {
 					return err
 				}
-				headerInfo[constant.BkApiAuthorizationHeaderKey] = string(innerJwtHeaderValue)
+				innerJwtHeaderValue := string(innerJwtHeader)
+				headerInfo[constant.BkApiAuthorizationHeaderKey] = innerJwtHeaderValue
 				err = req.SetHeaderParam(
 					constant.BkApiAuthorizationHeaderKey,
-					string(innerJwtHeaderValue),
+					innerJwtHeaderValue,
 				)
 				if err != nil {
 					auditLog.Error(
 						"set header param err",
 						zap.String(
 							constant.BkApiAuthorizationHeaderKey,
-							innerJwt,
+							util.MaskSensitiveHeaderValue(innerJwtHeaderValue),
 						),
-						zap.Error(err),
 					)
 					return err
 				}
@@ -1469,7 +1477,7 @@ func serializeToolCallRequest(
 		return "", 0
 	}
 	requestBodySize := int64(len(paramsBytes))
-	params := stringx.Truncate(string(paramsBytes), logTruncate.GetAPILogRequestSize())
+	params := string(util.ToolArgumentsLogPreview(paramsBytes, logTruncate.GetAPILogRequestSize()))
 	return params, requestBodySize
 }
 
