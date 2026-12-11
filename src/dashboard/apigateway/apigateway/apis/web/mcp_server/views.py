@@ -50,7 +50,7 @@ from apigateway.apps.mcp_server.models import (
 from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
-from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPromptHandler
+from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
@@ -100,6 +100,7 @@ from .serializers import (
     MCPServerUpdateStatusInputSLZ,
     MCPServerUserCustomDocInputSLZ,
     MCPServerUserCustomDocOutputSLZ,
+    fetch_user_prompts_by_ids,
 )
 
 
@@ -213,6 +214,7 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         ctx = {
             "gateway": self.request.gateway,
             "created_by": request.user.username,
+            "user_credentials": get_user_credentials_from_request(request),
             "status": MCPServerStatusEnum.ACTIVE.value,
             "source": CallSourceTypeEnum.Web,
             "valid_resource_names": valid_resource_names,
@@ -324,7 +326,11 @@ class MCPServerRetrieveUpdateDestroyApi(MCPServerQuerySetMixin, generics.Retriev
             instance,
             data=request.data,
             partial=partial,
-            context={"valid_resource_names": valid_resource_names, "username": request.user.username},
+            context={
+                "valid_resource_names": valid_resource_names,
+                "username": request.user.username,
+                "user_credentials": get_user_credentials_from_request(request),
+            },
         )
         slz.is_valid(raise_exception=True)
         slz.save(updated_by=request.user.username)
@@ -1075,8 +1081,7 @@ class MCPServerRemotePromptsBatchApi(generics.CreateAPIView):
 
         prompt_ids = slz.validated_data["ids"]
 
-        # 调用第三方平台批量获取 prompts 内容
-        prompts = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids)
+        prompts = fetch_user_prompts_by_ids(prompt_ids, get_user_credentials_from_request(request))
 
         output_slz = MCPServerRemotePromptsBatchOutputSLZ({"prompts": prompts})
         return OKJsonResponse(data=output_slz.data)
