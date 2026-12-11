@@ -64,7 +64,7 @@ func APILogger() gin.HandlerFunc {
 				return
 			}
 			util.SetMCPServerID(c, mcp.ID)
-			util.SetMCPServerName(c, mcpName)
+			util.SetMCPServerName(c, mcp.Name)
 			util.SetGatewayID(c, mcp.GatewayID)
 
 			// set gateway_name to context for MCP-level metrics
