@@ -479,6 +479,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
@@ -724,7 +725,7 @@ const handleClearSearch = () => {
 const renderTitle = (name: string) => {
   let showName = name;
   if (keywords.value) {
-    const reg = new RegExp(`(${keywords.value})`, 'ig');
+    const reg = new RegExp(`(${escapeRegExp(keywords.value)})`, 'ig');
     showName = showName.replace(reg, '<i class="keyword ag-strong primary">$1</i>');
   }
 

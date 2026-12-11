@@ -472,6 +472,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeRegExp } from 'lodash-es';
 import { Spinner } from 'bkui-vue/lib/icon';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getBackendServiceList } from '@/services/source/gateway/backend';
@@ -632,7 +633,6 @@ watch(
 );
 
 /** 转义正则元字符，避免搜索路径含 `[`、`(`、`+` 等符号时触发 RegExp 语法异常 */
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const handleToggle = (item: DiffListItem) => {
   item.isExpanded = !item.isExpanded;

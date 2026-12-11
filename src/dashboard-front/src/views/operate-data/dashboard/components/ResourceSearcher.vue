@@ -57,6 +57,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 // import { ResourcesItem } from '@/views/resource/setting/types';
 
 interface IResourceOption {
@@ -92,7 +93,7 @@ const resourceFilterMethod = (searchValue: string, option: { name?: string }) =>
 const getHighlightContent = (item: IResourceOption, field: 'name' | 'path') => {
   const value = item[field] ?? '';
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="keyword">$1</em>');
   }
   return value;
 };

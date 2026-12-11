@@ -43,19 +43,62 @@ const errorMessageMap = {
   },
 };
 
-const redirectLogin = (loginUrl: string) => {
-  const { origin, pathname } = new URL(loginUrl, window.location.origin);
-  const domain = `${origin}${pathname.replace(/\/?$/, '/')}`;
+/**
+ * 规范化并校验 401 登录跳转地址，避免 c_url 参数注入或非 HTTP(S) 协议跳转
+ */
+export const buildLoginRedirectUrl = (
+  loginUrl: string,
+  callbackUrl: string,
+  baseOrigin: string = window.location.origin,
+): string | null => {
+  if (typeof loginUrl !== 'string') {
+    return null;
+  }
 
+  const trimmedLoginUrl = loginUrl.trim();
+  if (!trimmedLoginUrl) {
+    return null;
+  }
+
+  let parsedLoginUrl: URL;
+  try {
+    parsedLoginUrl = new URL(trimmedLoginUrl, baseOrigin);
+  }
+  catch {
+    return null;
+  }
+
+  if (parsedLoginUrl.protocol !== 'http:' && parsedLoginUrl.protocol !== 'https:') {
+    return null;
+  }
+
+  // 仅保留 origin 与规范化后的 pathname，剥离原地址上的凭据、查询参数与锚点
+  const targetUrl = new URL(
+    `${parsedLoginUrl.origin}${parsedLoginUrl.pathname.replace(/\/?$/, '/')}`,
+  );
+  targetUrl.searchParams.set('is_from_logout', '1');
+  targetUrl.searchParams.set('c_url', callbackUrl);
+  return targetUrl.toString();
+};
+
+const redirectLogin = (loginUrl: string) => {
   if (hasLoggedIn) {
-    const loginSuccessURL = `${getHttpEnv().BK_DASHBOARD_FE_URL || window.location.origin}/login-success.html`;
+    const baseFeUrl = (getHttpEnv().BK_DASHBOARD_FE_URL || window.location.origin).replace(/\/+$/, '');
+    const loginSuccessURL = `${baseFeUrl}/login-success.html`;
+    const targetLoginUrl = buildLoginRedirectUrl(loginUrl, loginSuccessURL);
+    if (!targetLoginUrl) {
+      return;
+    }
     showLoginModal({
-      loginUrl:
-        `${domain}?is_from_logout=1&c_url=${decodeURIComponent(loginSuccessURL)}`,
+      loginUrl: targetLoginUrl,
     });
   }
   else {
-    window.location.href = `${domain}?is_from_logout=1&c_url=${decodeURIComponent(window.location.href)}`;
+    const targetLoginUrl = buildLoginRedirectUrl(loginUrl, window.location.href);
+    if (!targetLoginUrl) {
+      return;
+    }
+    window.location.href = targetLoginUrl;
   }
 };
 

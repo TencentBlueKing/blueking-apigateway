@@ -1075,29 +1075,32 @@ const filteredPromptList = computed<IMCPServerPrompt[]>(() => {
   const searchConditions = {
     name: filterPromptValues.value.find(item => item.id === 'name')?.values[0]?.id ?? '',
     content: filterPromptValues.value.find(item => item.id === 'content')?.values[0]?.id ?? '',
-    updated_by: filterPromptValues.value.find(item => item.id === 'updated_by')?.values[0]?.id ?? [],
+    updated_by: filterPromptValues.value.find(item => item.id === 'updated_by')?.values[0]?.id ?? '',
     labels: filterPromptValues.value.find(item => item.id === 'labels')?.values.map(v => String(v.id)) ?? [],
   };
+  const nameKeyword = String(searchConditions.name).toLowerCase();
+  const contentKeyword = String(searchConditions.content).toLowerCase();
+  const userKeyword = String(searchConditions.updated_by).toLowerCase();
   const results = promptTableData.value?.filter((item: IMCPServerPrompt) => {
     const { name, code, content, updated_by = '', labels = [] } = item;
     let isMatch = true;
 
     // 匹配中英文名
-    if (searchConditions.name) {
-      const nameRegex = new RegExp(String(searchConditions.name), 'gi');
-      isMatch = isMatch && (!!name?.match(nameRegex) || !!code?.match(nameRegex));
+    if (nameKeyword) {
+      isMatch = isMatch && (
+        Boolean(name?.toLowerCase().includes(nameKeyword))
+        || Boolean(code?.toLowerCase().includes(nameKeyword))
+      );
     }
 
     // 匹配内容
-    if (searchConditions.content) {
-      const contentRegex = new RegExp(String(searchConditions.content), 'gi');
-      isMatch = isMatch && !!content?.match(contentRegex);
+    if (contentKeyword) {
+      isMatch = isMatch && Boolean(content?.toLowerCase().includes(contentKeyword));
     }
 
     // 匹配修改人
-    if (searchConditions.updated_by) {
-      const userRegex = new RegExp(String(searchConditions.updated_by), 'gi');
-      isMatch = isMatch && !!updated_by?.match(userRegex);
+    if (userKeyword) {
+      isMatch = isMatch && Boolean(updated_by?.toLowerCase().includes(userKeyword));
     }
 
     // 匹配标签

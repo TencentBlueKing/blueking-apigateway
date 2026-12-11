@@ -373,8 +373,7 @@ const getStageUrl = (name: string) => {
   let url = envStore.env.BK_API_RESOURCE_URL_TMPL;
 
   for (const name of Object.keys(keys)) {
-    const reg = new RegExp(`{${name}}`);
-    url = url?.replace(reg, keys[name]);
+    url = url?.replace(`{${name}}`, () => keys[name]);
   }
   return url;
 };

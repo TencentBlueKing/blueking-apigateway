@@ -74,7 +74,7 @@ import {
   type LineSeriesOption,
   createChart,
 } from '@/utils/echarts';
-import { merge } from 'lodash-es';
+import { escapeRegExp, merge } from 'lodash-es';
 import dayjs from 'dayjs';
 import { getChartIntervalOption, getColorHue } from '@/utils/chart';
 import type { IChartSeries, ISearchParamsType, ISeriesItemType } from '@/types/metrics';
@@ -180,7 +180,7 @@ const getSeriesLabel = (item: ISeriesItemType, label: string) => {
   if (dimensionValue) {
     return String(dimensionValue);
   }
-  return new RegExp(`${label}="([^"]*)"`).exec(item.target)?.[1] || '';
+  return new RegExp(`${escapeRegExp(label)}="([^"]*)"`).exec(item.target)?.[1] || '';
 };
 
 const getSeriesName = (item: ISeriesItemType) => {
