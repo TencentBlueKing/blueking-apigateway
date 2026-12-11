@@ -138,7 +138,6 @@ class TranslationClient(object):
 
     def parse_translation_info(self):
         self.parse_job_translation_info()
-        # self.parse_gse_translation_info()
         # self.parse_bkpaas_translation_info()
         # self.parse_cc_translation_info()
 
@@ -159,45 +158,6 @@ class TranslationClient(object):
                 self.add_translation_info(func_name, func_name_en)
             else:
                 logger.warning(u"component has no 功能名称 translation, file_path: %s", file_path)
-
-            func_desc_obj = re.search(r"\* +中文：(.*)", content)
-            func_desc_en_obj = re.search(r"\* +英文：(.*)", content)
-            if func_desc_obj and func_desc_en_obj:
-                func_desc = func_desc_obj.group(1).strip()
-                func_desc_en = func_desc_en_obj.group(1).strip()
-                self.add_translation_info(func_desc, func_desc_en)
-            else:
-                logger.warning(u"component has no 中文/英文 translation, file_path: %s", file_path)
-
-            content = content.splitlines()
-            for index, line in enumerate(content):
-                line = line.strip()
-                if not line.startswith("|"):
-                    continue
-                line = line.split("|")
-                line = [x.strip() for x in line if x.strip()]
-                if len(line) >= 5:
-                    self.add_translation_info(line[3], line[4])
-
-    def parse_gse_translation_info(self):
-        include_files = [
-            "get_agent_status.md",
-            "get_agent_info.md",
-        ]
-        file_list = self.get_doc_file_list(
-            os.path.join(self.original_api_doc_path, "gse"), include_files=include_files
-        )
-        for file_path in file_list:
-            content = read_file(file_path)
-
-            func_name_obj = re.search(r"# +(.*)", content)
-            func_name_en_obj = re.search(r"\* English Label: *(.*)", content)
-            if func_name_obj and func_name_en_obj:
-                func_name = func_name_obj.group(1).strip()
-                func_name_en = func_name_en_obj.group(1).strip()
-                self.add_translation_info(func_name, func_name_en)
-            else:
-                logger.warning(u"component has no [#/English Label] translation, file_path: %s", file_path)
 
             func_desc_obj = re.search(r"\* +中文：(.*)", content)
             func_desc_en_obj = re.search(r"\* +英文：(.*)", content)

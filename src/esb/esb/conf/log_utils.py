@@ -72,11 +72,6 @@ def get_logging_config(log_level: str, log_dir: str, log_to_file: bool = False, 
                 "level": "ERROR",
                 "propagate": True,
             },
-            "thrift": {
-                "handlers": ["root"],
-                "level": "ERROR",
-                "propagate": True,
-            },
             # the root logger, for all the project
             "root": {
                 "handlers": ["root"],
