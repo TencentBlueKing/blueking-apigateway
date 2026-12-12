@@ -57,8 +57,13 @@ import (
 	"mcp_proxy/pkg/util"
 )
 
-// maxResponseBodyPreallocateSize limits only the initial allocation; response bodies are always read to EOF.
-const maxResponseBodyPreallocateSize = 10 << 20
+const (
+	maxRequestBodySize             = 50 << 20
+	maxResponseBodySize            = 100 << 20
+	maxResponseBodyPreallocateSize = 10 << 20
+)
+
+var errResponseBodyTooLarge = fmt.Errorf("upstream response body exceeds %d MiB limit", maxResponseBodySize>>20)
 
 // sharedTransport 是所有 tool call 共用的 HTTP Transport，避免每次调用创建新连接池。
 // 通过 InitSharedTransport 从配置初始化，参数可在 config.yaml 的 mcpServer.transport 段调整。
@@ -311,6 +316,9 @@ func (m *MCPProxy) sseHandlerWithPrefix(
 			return
 		}
 		req := util.RequestWithPublicPathPrefix(c.Request, publicPathPrefix)
+		if !limitRequestBody(c, req) {
+			return
+		}
 		handler.ServeHTTP(c.Writer, req)
 	}
 }
@@ -333,8 +341,26 @@ func (m *MCPProxy) StreamableHTTPHandler() gin.HandlerFunc {
 			)
 			return
 		}
+		if !limitRequestBody(c, c.Request) {
+			return
+		}
 		handler.ServeHTTP(c.Writer, c.Request)
 	}
+}
+
+func limitRequestBody(c *gin.Context, req *http.Request) bool {
+	if req.Method != http.MethodPost || req.Body == nil {
+		return true
+	}
+	if req.ContentLength > maxRequestBodySize {
+		c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+			"error": fmt.Sprintf("request body exceeds %d MiB limit", maxRequestBodySize>>20),
+		})
+		return false
+	}
+	// The SDK reads POST bodies for both protocols and reports read errors as HTTP 400.
+	req.Body = http.MaxBytesReader(c.Writer, req.Body, maxRequestBodySize)
+	return true
 }
 
 // Run ...
@@ -1338,13 +1364,22 @@ func recordToolCallMetrics(
 
 func readResponseBody(body io.Reader, contentLength string) ([]byte, error) {
 	size, err := strconv.ParseInt(contentLength, 10, 64)
-	if err != nil || size <= 0 || size > maxResponseBodyPreallocateSize {
-		return io.ReadAll(body)
+	if err == nil && size > maxResponseBodySize {
+		return nil, errResponseBodyTooLarge
 	}
-
-	buffer := bytes.NewBuffer(make([]byte, 0, int(size)+bytes.MinRead))
-	_, err = buffer.ReadFrom(body)
-	return buffer.Bytes(), err
+	limitedBody := io.LimitReader(body, maxResponseBodySize+1)
+	var result []byte
+	if err != nil || size <= 0 || size > maxResponseBodyPreallocateSize {
+		result, err = io.ReadAll(limitedBody)
+	} else {
+		buffer := bytes.NewBuffer(make([]byte, 0, int(size)+bytes.MinRead))
+		_, err = buffer.ReadFrom(limitedBody)
+		result = buffer.Bytes()
+	}
+	if len(result) > maxResponseBodySize {
+		return nil, errResponseBodyTooLarge
+	}
+	return result, err
 }
 
 // logToolCall logs MCP protocol-level request/response for tools/call.
