@@ -178,6 +178,18 @@ var _ = Describe("Context", func() {
 	})
 
 	Describe("BkApiTimeout", func() {
+		DescribeTable("bounds explicit timeout values before duration conversion",
+			func(value int, expected time.Duration) {
+				ctx := context.WithValue(context.Background(), constant.BkApiTimeout, value)
+				Expect(util.GetBkApiTimeout(ctx)).To(Equal(expected))
+			},
+			Entry("negative", -1, time.Second),
+			Entry("minimum", 1, time.Second),
+			Entry("maximum", 300, 5*time.Minute),
+			Entry("above maximum", 301, 5*time.Minute),
+			Entry("large integer", int(^uint(0)>>1), 5*time.Minute),
+		)
+
 		It("should set and get timeout", func() {
 			w := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(w)
