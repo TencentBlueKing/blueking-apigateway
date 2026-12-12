@@ -48,6 +48,11 @@ func CheckNeedLoadForTest(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release 
 	return checkNeedLoad(mcpProxy, s, release)
 }
 
+// CheckNeedLoadOpenAPISpecForTest exposes checkNeedLoadOpenAPISpec for testing.
+func CheckNeedLoadOpenAPISpecForTest(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.Release) bool {
+	return checkNeedLoadOpenAPISpec(mcpProxy, s, release)
+}
+
 // CleanupAllMCPServersForTest exposes cleanupAllMCPServers for testing.
 func CleanupAllMCPServersForTest(ctx context.Context, mcpProxy *proxy.MCPProxy) {
 	cleanupAllMCPServers(ctx, mcpProxy)
