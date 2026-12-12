@@ -519,7 +519,7 @@ class TestOrchestrationRules:
             errors = _errors(job_plan_data)
 
         assert errors == [
-            "version: version should be major.minor.patch, such as 1.0.0: v1",
+            "version: version should be major.minor.patch (e.g. 1.0.0), got: v1",
             "orchestration.steps[0].if: unknown field",
         ]
 
@@ -692,7 +692,7 @@ class TestResourceSupplement:
         job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/execute_job_plan": {"responses": RESPONSES}}
 
         assert _errors(job_plan_data) == [
-            "orchestration.resources: 应为 <网关>/<资源>@<环境>：jobv3-cloud/execute_job_plan"
+            "orchestration.resources: 应为 <网关>/<资源>@<环境>，当前为：jobv3-cloud/execute_job_plan"
         ]
 
     def test_key_not_used_by_steps(self, job_plan_data):

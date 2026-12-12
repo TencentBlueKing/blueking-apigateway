@@ -45,7 +45,7 @@
         "details": [
             {
                 "code": "INVALID_DECLARATION",
-                "message": "版本号应为 major.minor.patch，如 1.0.0：1.0",
+                "message": "版本号应为 major.minor.patch（如 1.0.0），当前为：1.0",
                 "file": "declaration.yaml",
                 "field": "version"
             },
@@ -57,7 +57,7 @@
             },
             {
                 "code": "INVALID_DECLARATION",
-                "message": "应为 <网关>/<资源>@<环境>：bk-sops-get_task_status",
+                "message": "应为 <网关>/<资源>@<环境>，当前为：bk-sops-get_task_status",
                 "file": "declaration.yaml",
                 "field": "orchestration.steps[1].uses"
             }

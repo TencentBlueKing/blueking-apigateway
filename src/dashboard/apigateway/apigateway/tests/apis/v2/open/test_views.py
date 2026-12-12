@@ -2707,7 +2707,7 @@ class TestSkillDeclarationCheckApi:
             ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[0].if"),
             ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[1].uses"),
         ]
-        assert details[0]["message"] == "版本号应为 major.minor.patch，如 1.0.0：1.0"
+        assert details[0]["message"] == "版本号应为 major.minor.patch（如 1.0.0），当前为：1.0"
         assert details[2]["message"].endswith("：bk-sops-get_task_status")
 
     def test_ok(self, request_view):

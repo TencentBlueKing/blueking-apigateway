@@ -45,7 +45,7 @@ Multiple field errors in the declaration (HTTP 400):
         "details": [
             {
                 "code": "INVALID_DECLARATION",
-                "message": "version should be major.minor.patch, such as 1.0.0: 1.0",
+                "message": "version should be major.minor.patch (e.g. 1.0.0), got: 1.0",
                 "file": "declaration.yaml",
                 "field": "version"
             },
@@ -57,7 +57,7 @@ Multiple field errors in the declaration (HTTP 400):
             },
             {
                 "code": "INVALID_DECLARATION",
-                "message": "should be <gateway>/<resource>@<stage>: bk-sops-get_task_status",
+                "message": "should be <gateway>/<resource>@<stage>, got: bk-sops-get_task_status",
                 "file": "declaration.yaml",
                 "field": "orchestration.steps[1].uses"
             }

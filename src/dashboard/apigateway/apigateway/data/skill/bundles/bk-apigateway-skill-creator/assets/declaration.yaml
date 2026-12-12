@@ -20,8 +20,9 @@ changelog:
 orchestration:
   # 步骤之间的关系：哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行
   description: <编排说明>
+  # 必填。没有调用方输入时写成 inputs: {}，不要删掉这个键；固定值写在步骤的 with 里，不要为了凑输入改成输入
   inputs:
-    # 键是输入名；type 能传给绑定参数在资源定义里的类型（见 SKILL.md「第 4 步」）；每个输入都要绑定到某一步的 with
+    # 有输入时：键是输入名；type 能传给绑定参数在资源定义里的类型（见 SKILL.md「第 4 步」）；每个输入都要绑定到某一步的 with
     <输入名>:
       type: <string>
       required: true

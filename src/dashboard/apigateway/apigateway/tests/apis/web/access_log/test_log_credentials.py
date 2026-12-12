@@ -25,9 +25,7 @@ import pytest
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize(
-    "entry", ["access_list", "access_csv", "toolbox", "open", "mcp_list", "mcp_csv", "mcp_chain"]
-)
+@pytest.mark.parametrize("entry", ["access_list", "access_csv", "toolbox", "open", "mcp_list", "mcp_csv", "mcp_chain"])
 @pytest.mark.parametrize(
     "body_kind",
     [

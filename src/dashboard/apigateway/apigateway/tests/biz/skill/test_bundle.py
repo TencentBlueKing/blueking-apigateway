@@ -96,7 +96,7 @@ class TestLoadSkillBundle:
     @pytest.mark.parametrize(
         "manifest, files, expected",
         [
-            ({"version": "1.0"}, None, "skill.yaml: version: 版本号应为 major.minor.patch，如 1.0.0：1.0"),
+            ({"version": "1.0"}, None, "skill.yaml: version: 版本号应为 major.minor.patch（如 1.0.0），当前为：1.0"),
             ({"orchestration": {}}, None, "skill.yaml: orchestration: 未知字段"),
             ({"include": {"x": "data/skill/references"}}, None, "skill.yaml: include: 未知字段"),
             ({"name": "other"}, None, "目录名 demo-bundle 与 skill.yaml 的 name other 不一致"),
