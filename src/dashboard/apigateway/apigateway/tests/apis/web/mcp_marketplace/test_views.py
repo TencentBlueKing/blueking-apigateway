@@ -721,6 +721,77 @@ class TestMCPMarketplaceServerToolDocRetrieveApi:
         assert resp.status_code == 200
         assert "content" in result["data"]
 
+    @pytest.mark.parametrize("is_public", [False, True])
+    @pytest.mark.parametrize("selected", [False, True])
+    def test_released_tool_visibility(
+        self, request_view, fake_public_mcp_server, fake_released_resource, is_public, selected
+    ):
+        fake_released_resource.is_public = is_public
+        fake_released_resource.save(update_fields=["is_public"])
+        fake_public_mcp_server._resource_names = fake_released_resource.resource_name if selected else ""
+        fake_public_mcp_server.save()
+        response = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.tool_doc_retrieve",
+            path_params={
+                "mcp_server_id": fake_public_mcp_server.id,
+                "tool_name": fake_released_resource.resource_name,
+            },
+        )
+        assert response.status_code == (200 if is_public and selected else 404)
+        if is_public and selected:
+            assert response.json()["data"]["content"]
+            assert "schema" in response.json()["data"]
+
+    def test_unselected_tool(self, mocker, request_view, fake_public_mcp_server):
+        get_doc = mocker.patch("apigateway.biz.mcp_server.MCPServerHandler.get_tool_doc", return_value={})
+        response = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.tool_doc_retrieve",
+            path_params={"mcp_server_id": fake_public_mcp_server.id, "tool_name": "resource"},
+        )
+        assert response.status_code == 404
+        get_doc.assert_not_called()
+
+
+class TestMCPMarketplaceTenantVisibility:
+    @pytest.mark.parametrize("endpoint", ["retrieve", "config_list", "tool_doc_retrieve"])
+    @pytest.mark.parametrize(
+        ("tenant_mode", "gateway_tenant", "expected_status"),
+        [("single", "tenant-a", 200), ("single", "tenant-b", 403), ("global", "", 200)],
+    )
+    def test_details(
+        self,
+        settings,
+        request_view,
+        fake_admin_user,
+        fake_public_mcp_server,
+        fake_released_resource,
+        endpoint,
+        tenant_mode,
+        gateway_tenant,
+        expected_status,
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_admin_user.is_superuser = False
+        fake_admin_user.tenant_id = "tenant-a"
+        gateway = fake_public_mcp_server.gateway
+        gateway.tenant_mode = tenant_mode
+        gateway.tenant_id = gateway_tenant
+        gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        fake_public_mcp_server._resource_names = fake_released_resource.resource_name
+        fake_public_mcp_server.save()
+        path_params = {"mcp_server_id": fake_public_mcp_server.id}
+        if endpoint == "tool_doc_retrieve":
+            path_params["tool_name"] = fake_released_resource.resource_name
+        response = request_view(
+            method="GET",
+            view_name=f"mcp_marketplace.server.{endpoint}",
+            path_params=path_params,
+            user=fake_admin_user,
+        )
+        assert response.status_code == expected_status
+
 
 class TestMCPMarketplaceServerConfigListApi:
     def test_retrieve_config_list(self, mocker, request_view, fake_public_mcp_server):

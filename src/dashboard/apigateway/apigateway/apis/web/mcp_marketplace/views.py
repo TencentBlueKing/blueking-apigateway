@@ -236,11 +236,14 @@ class MCPMarketplaceServerToolDocRetrieveApi(generics.RetrieveAPIView):
         check_user_can_access_gateway(instance.gateway.tenant_mode, instance.gateway.tenant_id, user_tenant_id)
 
         resource_name = kwargs.get("tool_name")
+        if resource_name not in instance.resource_names:
+            raise error_codes.NOT_FOUND
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=instance.gateway.id,
             stage_name=instance.stage.name,
             tool_name=resource_name,
+            is_public=True,
         )
 
         slz = MCPServerToolDocOutputSLZ(doc)
