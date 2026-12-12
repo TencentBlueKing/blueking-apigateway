@@ -46,6 +46,32 @@ func TestText(t *testing.T) {
 	require.Equal(t, "gateway=test stage=prod", Text("gateway=test stage=prod"))
 }
 
+func TestJSONErrorText(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{
+			name: "input excerpts",
+			message: `ID: ReadString: expects string, error found in #10 byte of ...|fixture|..., ` +
+				`bigger context ...|private-fixture|...`,
+			want: "ID: ReadString: expects string",
+		},
+		{name: "no excerpts", message: "unexpected EOF", want: "unexpected EOF"},
+		{name: "credential assignment", message: "password=private-fixture", want: "password=[REDACTED]"},
+		{
+			name:    "private key",
+			message: "-----BEGIN PRIVATE KEY-----\nprivate-fixture\n-----END PRIVATE KEY-----",
+			want:    "[REDACTED]",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, JSONErrorText(errors.New(test.message)))
+		})
+	}
+}
+
 func TestCoreOutput(t *testing.T) {
 	output, logs := observer.New(zap.DebugLevel)
 	logger := zap.New(

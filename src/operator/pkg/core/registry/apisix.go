@@ -36,6 +36,7 @@ import (
 	"operator/pkg/constant"
 	"operator/pkg/entity"
 	"operator/pkg/logging"
+	"operator/pkg/utils/logredact"
 )
 
 type ApisixEtcdRegistry struct {
@@ -167,7 +168,7 @@ func (e *ApisixEtcdRegistry) parseResource(key, value []byte) (resource entity.A
 				"errorType",
 				fmt.Sprintf("%T", err),
 			)
-			return nil, fmt.Errorf("unmarshal resource from etcd failed: %T", err)
+			return nil, fmt.Errorf("unmarshal resource from etcd failed: %s", logredact.JSONErrorText(err))
 		}
 		resource = &entity.PluginMetadata{
 			ResourceMetadata: metadata,
@@ -189,7 +190,7 @@ func (e *ApisixEtcdRegistry) parseResource(key, value []byte) (resource entity.A
 				"errorType",
 				fmt.Sprintf("%T", err),
 			)
-			return nil, fmt.Errorf("unmarshal resource from etcd failed: %T", err)
+			return nil, fmt.Errorf("unmarshal resource from etcd failed: %s", logredact.JSONErrorText(err))
 		}
 	}
 	return resource, nil

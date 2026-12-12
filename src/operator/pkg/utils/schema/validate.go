@@ -605,21 +605,18 @@ func GetResourceIdentification(config json.RawMessage) string {
 func GetSchemaValidateFailed(ret *gojsonschema.Result) string {
 	messages := make([]string, 0, len(ret.Errors()))
 	for _, validationError := range ret.Errors() {
-		path := validationError.Field()
+		path := logredact.Text(validationError.Field())
 		if validationError.Type() == "required" {
 			if property, ok := validationError.Details()["property"].(string); ok {
+				property = logredact.Text(property)
 				path += "." + property
 				messages = append(messages, fmt.Sprintf("%s: %s is required", path, property))
 				continue
 			}
 		}
-		description := validationError.Description()
-		// These descriptions embed arbitrary property names from the resource instance.
-		switch validationError.Type() {
-		case "additional_property_not_allowed", "invalid_property_pattern", "invalid_property_name":
-			description = validationError.Type()
-		}
-		messages = append(messages, logredact.Text(fmt.Sprintf("%s: %s", path, description)))
+		// Filter each part before adding the separator, so "key: String ..." is not an assignment.
+		description := logredact.Text(validationError.Description())
+		messages = append(messages, fmt.Sprintf("%s: %s", path, description))
 	}
 	return strings.Join(messages, "\n")
 }

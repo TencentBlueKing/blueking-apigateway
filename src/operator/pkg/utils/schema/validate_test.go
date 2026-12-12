@@ -1618,10 +1618,33 @@ func TestSchemaErrorOutput(t *testing.T) {
 			)
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), "private-fixture")
-			require.NotContains(t, err.Error(), "property-fixture")
+			require.NotContains(t, err.Error(), "ignored")
 			require.Contains(t, err.Error(), "test-ssl")
-			require.Contains(t, err.Error(), "additional_property_not_allowed")
+			require.Contains(t, err.Error(), "Additional property property-fixture is not allowed")
 		})
+	}
+}
+
+func TestSchemaCredentialFieldDiagnostics(t *testing.T) {
+	definition := gojsonschema.NewStringLoader(`{"type":"object","additionalProperties":false,"properties":{
+		"key":{"type":"string","minLength":128},"token":{"type":"string","minLength":128},
+		"secret":{"type":"string","minLength":128},"password":{"type":"string","minLength":128}},
+		"required":["client_key"]}`)
+	result, err := gojsonschema.Validate(definition, gojsonschema.NewStringLoader(
+		`{"key":"private-fixture","token":"plugin-fixture","secret":"secret-fixture","password":"password-fixture",
+		"extra_field":"extra-value","token=property-secret":"ignored"}`,
+	))
+	require.NoError(t, err)
+	message := GetSchemaValidateFailed(result)
+	for _, field := range []string{"key", "token", "secret", "password"} {
+		require.Contains(t, message, field+": String length must be greater than or equal to 128")
+	}
+	require.Contains(t, message, "(root).client_key: client_key is required")
+	require.Contains(t, message, "Additional property extra_field is not allowed")
+	for _, value := range []string{
+		"private-fixture", "plugin-fixture", "secret-fixture", "password-fixture", "extra-value", "property-secret",
+	} {
+		require.NotContains(t, message, value)
 	}
 }
 

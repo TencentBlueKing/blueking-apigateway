@@ -40,6 +40,7 @@ import (
 	"operator/pkg/logging"
 	"operator/pkg/metric"
 	"operator/pkg/trace"
+	"operator/pkg/utils/logredact"
 )
 
 // APIGWEtcdRegistry implements the Register interface using etcd as the main storage.
@@ -254,7 +255,7 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	err := json.Unmarshal(value, &ret)
 	if err != nil {
 		r.logger.Errorw("unmarshal etcd value failed", "key", key, "errorType", fmt.Sprintf("%T", err))
-		return ret, fmt.Errorf("unmarshal resource metadata failed: %T", err)
+		return ret, fmt.Errorf("unmarshal resource metadata failed: %s", logredact.JSONErrorText(err))
 	}
 	if len(key) == 0 {
 		r.logger.Error(nil, "empty key", "key", key)
@@ -389,7 +390,7 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 					"key",
 					string(kv.Key),
 				)
-				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
+				return nil, fmt.Errorf("unmarshal resource failed: %s", logredact.JSONErrorText(err))
 			}
 			route.ResourceMetadata = resourceMetadata
 			route.Status = constant.StatusEnable
@@ -405,7 +406,7 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 					"key",
 					string(kv.Key),
 				)
-				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
+				return nil, fmt.Errorf("unmarshal resource failed: %s", logredact.JSONErrorText(err))
 			}
 			service.ResourceMetadata = resourceMetadata
 			ret.Services[service.GetID()] = &service
@@ -429,7 +430,7 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 					"key",
 					string(kv.Key),
 				)
-				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
+				return nil, fmt.Errorf("unmarshal resource failed: %s", logredact.JSONErrorText(err))
 			}
 			ssl.ResourceMetadata = resourceMetadata
 			ssl.Status = constant.StatusEnable
@@ -606,7 +607,7 @@ func (r *APIGWEtcdRegistry) ValueToStageReleaseInfo(resp *clientv3.GetResponse) 
 			"key",
 			string(resp.Kvs[0].Key),
 		)
-		return nil, fmt.Errorf("unmarshal resource failed: %T", err)
+		return nil, fmt.Errorf("unmarshal resource failed: %s", logredact.JSONErrorText(err))
 	}
 	resourceMetadata, err := r.extractResourceMetadata(string(resp.Kvs[0].Key), resp.Kvs[0].Value)
 	if err != nil {

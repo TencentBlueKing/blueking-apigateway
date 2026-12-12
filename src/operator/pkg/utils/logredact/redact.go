@@ -42,6 +42,7 @@ var (
 			`api[_-]?key|access[_-]?key|access[_-]?token|refresh[_-]?token|token|authorization)["']?\s*[:=]\s*)` +
 			`("(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s,;}]+)`,
 	)
+	numberError = regexp.MustCompile(`(strconv\.[A-Za-z]+: parsing )"(?:\\.|[^"\\])*"`)
 )
 
 // Text removes credential assignments and private key blocks from text.
@@ -49,6 +50,13 @@ func Text(value string) string {
 	value = privateKey.ReplaceAllString(value, replacement)
 	value = bearer.ReplaceAllString(value, "${1}"+replacement)
 	return assignment.ReplaceAllString(value, "${1}"+replacement)
+}
+
+// JSONErrorText preserves the parse reason without json-iterator's raw input excerpts.
+func JSONErrorText(err error) string {
+	message, _, _ := strings.Cut(err.Error(), ", error found in #")
+	message = numberError.ReplaceAllString(message, "${1}"+replacement)
+	return Text(message)
 }
 
 func sensitive(key string) bool {
