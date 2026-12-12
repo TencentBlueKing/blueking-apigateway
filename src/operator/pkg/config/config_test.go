@@ -19,6 +19,8 @@
 package config
 
 import (
+	"io"
+	"os"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -87,4 +89,24 @@ func TestLoadDiagnosticCredentials(t *testing.T) {
 		_, err := Load(v)
 		require.ErrorContains(t, err, "httpServer.pprof.username cannot contain a colon")
 	})
+}
+
+func TestDebugConfigOutput(t *testing.T) {
+	t.Setenv("ENABLE_KMS", "false")
+	v := viper.New()
+	v.Set("debug", true)
+	v.Set("dashboard.etcd.password", "config-fixture")
+	original := os.Stdout
+	reader, writer, err := os.Pipe()
+	require.NoError(t, err)
+	os.Stdout = writer
+	t.Cleanup(func() { os.Stdout = original; _ = reader.Close(); _ = writer.Close() })
+	cfg, err := Load(v)
+	require.NoError(t, err)
+	os.Stdout = original
+	require.NoError(t, writer.Close())
+	output, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.Empty(t, string(output))
+	require.Equal(t, "config-fixture", cfg.Dashboard.Etcd.Password)
 }
