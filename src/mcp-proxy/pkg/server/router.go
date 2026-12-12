@@ -114,8 +114,8 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 	// BkAIDevTraceContextMiddleware is registered at the group level, so it covers
 	// both SSE (/sse) and Streamable HTTP (/mcp) routes within this group.
 	seeRouter := router.Group("/:name")
-	seeRouter.Use(middleware.APILogger())
 	seeRouter.Use(middleware.BkGatewayJWTAuthMiddleware())
+	seeRouter.Use(middleware.APILogger())
 	seeRouter.Use(middleware.MCPServerPermissionMiddleware())
 	seeRouter.Use(middleware.MCPServerHeaderMiddleware())
 	if bkaidevtrace.Enabled() {
@@ -131,8 +131,8 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 	// 应用态路由（共享 MCPProxy 实例）
 	// BkAIDevTraceContextMiddleware covers both /sse and /mcp routes in this group as well.
 	seeAppRouter := router.Group("/:name/application")
-	seeAppRouter.Use(middleware.APILogger())
 	seeAppRouter.Use(middleware.BkGatewayJWTAuthMiddleware())
+	seeAppRouter.Use(middleware.APILogger())
 	seeAppRouter.Use(middleware.MCPServerPermissionMiddleware())
 	seeAppRouter.Use(middleware.MCPServerHeaderMiddleware())
 	if bkaidevtrace.Enabled() {
