@@ -132,7 +132,13 @@ func (r *APIGWEtcdRegistry) Watch(ctx context.Context) <-chan *entity.ResourceMe
 					break
 				}
 
-				r.logger.Debugw("etcd event trigger", "event", event)
+				r.logger.Debugw(
+					"etcd event trigger",
+					"revision",
+					event.Header.Revision,
+					"eventCount",
+					len(event.Events),
+				)
 				err := event.Err()
 				if err != nil {
 					switch {
@@ -186,8 +192,6 @@ func (r *APIGWEtcdRegistry) handleEvent(event *clientv3.Event) (*entity.Resource
 			event.Type,
 			"key",
 			string(event.Kv.Key),
-			"value",
-			string(event.Kv.Value),
 		)
 		// trace
 		metadata, err := r.extractResourceMetadata(string(event.Kv.Key), event.Kv.Value)
@@ -213,8 +217,6 @@ func (r *APIGWEtcdRegistry) handleEvent(event *clientv3.Event) (*entity.Resource
 			event.Type,
 			"key",
 			string(event.PrevKv.Key),
-			"value",
-			string(event.PrevKv.Value),
 		)
 		metadata, err := r.extractResourceMetadata(string(event.PrevKv.Key), event.PrevKv.Value)
 		// trace
@@ -231,8 +233,6 @@ func (r *APIGWEtcdRegistry) handleEvent(event *clientv3.Event) (*entity.Resource
 				"deleted resource key is incorrect, skip it",
 				"key",
 				string(event.PrevKv.Key),
-				"value",
-				string(event.PrevKv.Value),
 				"err",
 				err,
 			)
@@ -253,8 +253,8 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	ret := entity.ResourceMetadata{}
 	err := json.Unmarshal(value, &ret)
 	if err != nil {
-		r.logger.Error(err, "unmarshal etcd value failed", "value", string(value))
-		return ret, err
+		r.logger.Errorw("unmarshal etcd value failed", "key", key, "errorType", fmt.Sprintf("%T", err))
+		return ret, fmt.Errorf("unmarshal resource metadata failed: %T", err)
 	}
 	if len(key) == 0 {
 		r.logger.Error(nil, "empty key", "key", key)
@@ -269,11 +269,19 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	ret.Ctx = context.Background()
 	resourceKind := constant.APISIXResource(matches[len(matches)-2])
 	defer func() {
-		r.logger.Debugw("Extract resource info from etcdkey", "key", key, "resourceInfo", ret)
+		r.logger.Debugw(
+			"Extract resource info from etcdkey",
+			"key",
+			key,
+			"resourceType",
+			resourceKind,
+			"resourceID",
+			ret.ID,
+		)
 	}()
 
 	if !constant.SupportEventResourceTypeMap[resourceKind] {
-		r.logger.Errorf("resource kind %s not support, key: %s", resourceKind, key)
+		r.logger.Errorw("resource kind not support", "resourceKind", resourceKind, "key", key)
 		return ret, eris.Errorf("resource kind %s not support, key: %s", resourceKind, key)
 	}
 
@@ -320,7 +328,7 @@ func (r *APIGWEtcdRegistry) ListStageResources(stageRelease *entity.ReleaseInfo)
 
 	if len(resp.Kvs) == 0 {
 		// 删除操作，返回空资源
-		r.logger.Errorf("empty etcd value, key: %s, stageRelease: %s", etcdKey, stageRelease.GetID())
+		r.logger.Errorw("empty etcd value", "key", etcdKey, "stageRelease", stageRelease.GetID())
 		return entity.NewEmptyApisixConfiguration(), nil
 	}
 	ret, err := r.ValueToStageResource(resp)
@@ -339,11 +347,11 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 		// remove leading /
 		matches := strings.Split(string(kv.Key[1:]), "/")
 		if len(matches) == 0 {
-			r.logger.Errorf("regex match failed, not found, key: %s", kv.Key)
+			r.logger.Errorw("regex match failed, not found", "key", string(kv.Key))
 			return nil, eris.Errorf("regex match failed, not found")
 		}
 		if len(matches) < 7 {
-			r.logger.Errorf("Etcd key segment by slash should larger or equal to 7, key: %s", kv.Key)
+			r.logger.Errorw("Etcd key segment by slash should larger or equal to 7", "key", string(kv.Key))
 			return nil, eris.Errorf(
 				"Etcd key segment by slash should larger or equal to 7, key: %s",
 				kv.Key,
@@ -355,18 +363,18 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 			continue
 		}
 		if !constant.SupportResourceTypeMap[resourceKind] {
-			r.logger.Errorf("resource kind not support, key: %s", kv.Key)
+			r.logger.Errorw("resource kind not support", "key", string(kv.Key))
 			continue
 		}
 		resourceMetadata, err := r.extractResourceMetadata(string(kv.Key), kv.Value)
 		if err != nil {
-			r.logger.Errorf("extract resource metadata failed: %v, key: %s", err, kv.Key)
+			r.logger.Errorw("extract resource metadata failed", "error", err, "key", string(kv.Key))
 			return nil, err
 		}
 		// 校验配置 schema
 		err = validator.ValidateApisixJsonSchema(resourceMetadata.Labels.ApisixVersion, resourceKind, kv.Value)
 		if err != nil {
-			r.logger.Errorf("validate apisix json schema failed: %v, key: %s", err, kv.Key)
+			r.logger.Errorw("validate apisix json schema failed", "error", err, "key", string(kv.Key))
 			return nil, err
 		}
 		switch resourceKind {
@@ -374,8 +382,14 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 			var route entity.Route
 			err := json.Unmarshal(kv.Value, &route)
 			if err != nil {
-				r.logger.Errorf("unmarshal etcd value failed: %v, key: %s", err, kv.Key)
-				return nil, err
+				r.logger.Errorw(
+					"unmarshal etcd value failed",
+					"errorType",
+					fmt.Sprintf("%T", err),
+					"key",
+					string(kv.Key),
+				)
+				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
 			}
 			route.ResourceMetadata = resourceMetadata
 			route.Status = constant.StatusEnable
@@ -384,8 +398,14 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 			var service entity.Service
 			err := json.Unmarshal(kv.Value, &service)
 			if err != nil {
-				r.logger.Errorf("unmarshal etcd value failed: %v, key: %s", err, kv.Key)
-				return nil, err
+				r.logger.Errorw(
+					"unmarshal etcd value failed",
+					"errorType",
+					fmt.Sprintf("%T", err),
+					"key",
+					string(kv.Key),
+				)
+				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
 			}
 			service.ResourceMetadata = resourceMetadata
 			ret.Services[service.GetID()] = &service
@@ -402,8 +422,14 @@ func (r *APIGWEtcdRegistry) ValueToStageResource(resp *clientv3.GetResponse) (*e
 			var ssl entity.SSL
 			err := json.Unmarshal(kv.Value, &ssl)
 			if err != nil {
-				r.logger.Errorf("unmarshal etcd value failed: %v, key: %s", err, kv.Key)
-				return nil, err
+				r.logger.Errorw(
+					"unmarshal etcd value failed",
+					"errorType",
+					fmt.Sprintf("%T", err),
+					"key",
+					string(kv.Key),
+				)
+				return nil, fmt.Errorf("unmarshal resource failed: %T", err)
 			}
 			ssl.ResourceMetadata = resourceMetadata
 			ssl.Status = constant.StatusEnable
@@ -509,7 +535,7 @@ func (r *APIGWEtcdRegistry) GetStageResourceByID(
 		return nil, err
 	}
 	if len(resp.Kvs) == 0 {
-		r.logger.Errorf("empty etcd value key: %s", etcdKey)
+		r.logger.Errorw("empty etcd value", "key", etcdKey)
 		return nil, eris.Errorf("empty etcd value")
 	}
 	ret, err := r.ValueToStageResource(resp)
@@ -556,7 +582,7 @@ func (r *APIGWEtcdRegistry) StageReleaseVersion(stageRelease *entity.ReleaseInfo
 	}
 
 	if len(resp.Kvs) == 0 {
-		r.logger.Errorf("empty etcd value key: %s", etcdKey)
+		r.logger.Errorw("empty etcd value", "key", etcdKey)
 		return nil, eris.Errorf("empty etcd value")
 	}
 	ret, err := r.ValueToStageReleaseInfo(resp)
@@ -573,12 +599,18 @@ func (r *APIGWEtcdRegistry) ValueToStageReleaseInfo(resp *clientv3.GetResponse) 
 	var release *entity.ReleaseInfo
 	err := json.Unmarshal(resp.Kvs[0].Value, &release)
 	if err != nil {
-		r.logger.Errorf("unmarshal etcd value failed:%v, key: %s", err, resp.Kvs[0].Key)
-		return nil, err
+		r.logger.Errorw(
+			"unmarshal etcd value failed",
+			"errorType",
+			fmt.Sprintf("%T", err),
+			"key",
+			string(resp.Kvs[0].Key),
+		)
+		return nil, fmt.Errorf("unmarshal resource failed: %T", err)
 	}
 	resourceMetadata, err := r.extractResourceMetadata(string(resp.Kvs[0].Key), resp.Kvs[0].Value)
 	if err != nil {
-		r.logger.Errorf("extract resource metadata failed:%v, key: %s", err, resp.Kvs[0].Key)
+		r.logger.Errorw("extract resource metadata failed", "error", err, "key", string(resp.Kvs[0].Key))
 		return nil, err
 	}
 	release.ResourceMetadata = resourceMetadata

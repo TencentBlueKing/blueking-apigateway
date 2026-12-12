@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/xeipuuv/gojsonschema"
 
 	"operator/pkg/constant"
@@ -1603,4 +1604,35 @@ func TestGetResourceIdentification(t *testing.T) {
 			assert.Equal(t, tt.shouldFail, result)
 		})
 	}
+}
+
+func TestSchemaErrorOutput(t *testing.T) {
+	for _, version := range APISIXVersionList {
+		t.Run(string(version), func(t *testing.T) {
+			validator, err := NewAPISIXJsonSchemaValidator(version, constant.SSL, "main.ssl")
+			require.NoError(t, err)
+			err = validator.Validate(
+				json.RawMessage(
+					`{"id":"test-ssl","cert":"certificate","key":"private-fixture","property-fixture":"ignored"}`,
+				),
+			)
+			require.Error(t, err)
+			require.NotContains(t, err.Error(), "private-fixture")
+			require.NotContains(t, err.Error(), "property-fixture")
+			require.Contains(t, err.Error(), "test-ssl")
+			require.Contains(t, err.Error(), "additional_property_not_allowed")
+		})
+	}
+}
+
+func TestSchemaErrorDiagnostics(t *testing.T) {
+	definition := gojsonschema.NewStringLoader(`{"type":"object","properties":{
+		"rate":{"type":"integer","minimum":1},"mode":{"type":"string","enum":["enabled","disabled"]}}}`)
+	result, err := gojsonschema.Validate(definition,
+		gojsonschema.NewStringLoader(`{"rate":0,"mode":"instance-fixture"}`))
+	require.NoError(t, err)
+	message := GetSchemaValidateFailed(result)
+	require.Contains(t, message, "rate: Must be greater than or equal to 1")
+	require.Contains(t, message, "mode: mode must be one of the following: \"enabled\", \"disabled\"")
+	require.NotContains(t, message, "instance-fixture")
 }

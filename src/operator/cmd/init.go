@@ -39,6 +39,7 @@ import (
 	"operator/pkg/eventreporter"
 	"operator/pkg/logging"
 	"operator/pkg/trace"
+	"operator/pkg/utils/logredact"
 )
 
 var (
@@ -77,7 +78,8 @@ func initConfig() {
 func initSentry() {
 	if len(globalConfig.Sentry.Dsn) != 0 {
 		err := sentry.Init(sentry.ClientOptions{
-			Dsn: globalConfig.Sentry.Dsn,
+			Dsn:        globalConfig.Sentry.Dsn,
+			BeforeSend: logredact.BeforeSend,
 		})
 		if err != nil {
 			logging.GetLogger().Errorf("init Sentry fail: %s", err)
