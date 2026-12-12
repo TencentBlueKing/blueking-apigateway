@@ -19,15 +19,101 @@
 package server
 
 import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"core/pkg/config"
+	"core/pkg/logging"
+	"core/pkg/middleware"
 )
 
 func TestNewRouter(t *testing.T) {
 	cfg := &config.Config{}
 	router := NewRouter(cfg)
 	assert.NotNil(t, router)
+}
+
+type countingBody struct {
+	io.Reader
+	read int
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	b.read += n
+	return n, err
+}
+
+func TestNewRouterRequestBodyLimit(t *testing.T) {
+	logging.InitLogger(&config.Config{})
+	const limit = 10 * 1024 * 1024
+	for _, unknownLength := range []bool{false, true} {
+		for _, size := range []int{0, limit - 1, limit, limit + 1, 2 * limit} {
+			t.Run(fmt.Sprintf("size=%d/unknown=%t", size, unknownLength), func(t *testing.T) {
+				router := NewRouter(&config.Config{})
+				body := &countingBody{Reader: strings.NewReader(strings.Repeat("a", size))}
+				req := httptest.NewRequest(http.MethodGet,
+					"/api/v1/micro-gateway/test/public_keys/", body)
+				if !unknownLength {
+					req.ContentLength = int64(size)
+				}
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				if size > limit {
+					assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
+					assert.LessOrEqual(t, body.read, limit+1)
+					if !unknownLength {
+						assert.Zero(t, body.read)
+					}
+				} else {
+					assert.Equal(t, http.StatusUnauthorized, w.Code)
+				}
+			})
+		}
+	}
+}
+
+func TestNewRouterRestoresRequestBody(t *testing.T) {
+	logging.InitLogger(&config.Config{})
+	router := NewRouter(&config.Config{})
+	called := false
+	router.POST("/body", middleware.APILogger(), func(c *gin.Context) {
+		called = true
+		body, err := io.ReadAll(c.Request.Body)
+		require.NoError(t, err)
+		assert.Equal(t, strings.Repeat("a", 10*1024*1024), string(body))
+		c.Status(http.StatusNoContent)
+	})
+	req := httptest.NewRequest(http.MethodPost, "/body", strings.NewReader(strings.Repeat("a", 10*1024*1024)))
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.True(t, called)
+	assert.Equal(t, http.StatusNoContent, w.Code)
+}
+
+func TestNewRouterOversizedBodyAbortsHandler(t *testing.T) {
+	logging.InitLogger(&config.Config{})
+	router := NewRouter(&config.Config{})
+	called := false
+	router.POST("/body", middleware.APILogger(), func(c *gin.Context) {
+		called = true
+		c.Status(http.StatusOK)
+	})
+	body := &countingBody{Reader: strings.NewReader(strings.Repeat("a", 20*1024*1024))}
+	req := httptest.NewRequest(http.MethodPost, "/body", body)
+	req.ContentLength = -1
+	req.TransferEncoding = []string{"chunked"}
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
+	assert.False(t, called)
+	assert.LessOrEqual(t, body.read, 10*1024*1024+1)
 }
