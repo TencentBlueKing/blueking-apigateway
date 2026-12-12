@@ -20,6 +20,7 @@ package middleware
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -61,6 +62,10 @@ func logContextFields(c *gin.Context) []zap.Field {
 	var body string
 	requestBody, err := util.ReadRequestBody(c.Request)
 	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			c.AbortWithStatus(http.StatusRequestEntityTooLarge)
+		}
 		body = ""
 	} else {
 		body = util.TruncateBytesToString(requestBody, 1024)

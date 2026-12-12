@@ -75,6 +75,7 @@ func BkGatewayJWTAuthMiddlewareV1() func(c *gin.Context) {
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				util.LegacyErrorJSONResponse(c, util.NotFoundError, http.StatusNotFound, err.Error())
+				c.Abort()
 				return
 			}
 			util.LegacyErrorJSONResponse(c, util.SystemError, http.StatusInternalServerError, err.Error())
@@ -117,6 +118,7 @@ func BkGatewayJWTAuthMiddlewareV2() func(c *gin.Context) {
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				util.NotFoundJSONResponse(c, err.Error())
+				c.Abort()
 				return
 			}
 			util.SystemErrorJSONResponse(c, err)
