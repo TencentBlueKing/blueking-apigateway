@@ -19,6 +19,7 @@
 package util
 
 import (
+	"net/http"
 	"strings"
 	"unicode/utf8"
 )
@@ -42,11 +43,14 @@ func MaskSensitiveHeaderValue(value string) string {
 	return value[:start] + SensitiveHeaderMask + value[end:]
 }
 
-// IsSensitiveHeader matches known authentication headers regardless of case.
+// IsSensitiveHeader matches authentication and gateway headers regardless of case.
 func IsSensitiveHeader(name string) bool {
-	switch strings.ToLower(name) {
-	case "authorization", "proxy-authorization", "x-bkapi-authorization", "x-bkapi-jwt",
-		"x-api-key", "cookie", "set-cookie":
+	name = http.CanonicalHeaderKey(name)
+	if strings.HasPrefix(name, "X-Bkapi-") {
+		return true
+	}
+	switch name {
+	case "Authorization", "Proxy-Authorization", "X-Api-Key", "Cookie", "Set-Cookie":
 		return true
 	default:
 		return false
