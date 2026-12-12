@@ -623,7 +623,11 @@ func setHandlerRequestParams(
 	handlerRequest *HandlerRequest,
 	headerInfo map[string]string,
 	auditLog *zap.Logger,
+	pathPattern string,
 ) error {
+	if err := validatePathParams(pathPattern, handlerRequest.PathParam); err != nil {
+		return err
+	}
 	if handlerRequest.HeaderParam != nil {
 		for k, value := range handlerRequest.HeaderParam {
 			if err := req.SetHeaderParam(k, value); err != nil {
@@ -1145,6 +1149,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 					handlerRequest,
 					headerInfo,
 					auditLog,
+					toolApiConfig.Url,
 				); err != nil {
 					return err
 				}
