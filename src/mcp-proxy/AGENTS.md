@@ -60,7 +60,7 @@ main.main → cmd.Execute → cmd.Start
 HTTP request → Gin default logger/recovery
   → RequestID → Metrics → Sentry recovery → optional OpenTelemetry
   → /:name or /:name/application group
-  → APILogger → BkGatewayJWTAuthMiddleware → MCPServerPermissionMiddleware
+  → BkGatewayJWTAuthMiddleware → APILogger → MCPServerPermissionMiddleware
   → MCPServerHeaderMiddleware → optional BkAIDevTraceContextMiddleware
   → GET/POST /sse or /mcp handler
 ```

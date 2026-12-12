@@ -3,8 +3,8 @@ debug: true
 server:
   host: 0.0.0.0
   port: 8889
-  readTimeout: 60
-  writeTimeout: 60
+  # Seconds. These limits do not cap active SSE streams or tool calls.
+  readHeaderTimeout: 10
   idleTimeout: 180
 
 sentry:
