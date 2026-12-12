@@ -20,7 +20,35 @@
 import os
 import tarfile
 import zipfile
-from typing import IO, AnyStr, Dict, Iterable, List
+from typing import IO, AnyStr, Dict, Iterable, List, Tuple, TypeVar
+
+MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
+MAX_ARCHIVE_FILE_SIZE = 100 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 5000
+ArchiveMember = TypeVar("ArchiveMember")
+
+
+class ArchiveValidationError(ValueError):
+    """The archive exceeds the supported import limits."""
+
+
+def _validate_archive_members(members: Iterable[Tuple[ArchiveMember, int]]) -> List[ArchiveMember]:
+    # Validate all headers before extraction; count directories and duplicate entries too.
+    validated: List[ArchiveMember] = []
+    total_size = 0
+    for member, size in members:
+        # Sparse extents can cause writes beyond the declared size; document imports do not support them.
+        if isinstance(member, tarfile.TarInfo) and member.sparse is not None:
+            raise ArchiveValidationError("Archive contains unsupported members")
+        if len(validated) >= MAX_ARCHIVE_MEMBERS:
+            raise ArchiveValidationError("Archive contains too many members")
+        if size < 0 or size > MAX_ARCHIVE_FILE_SIZE:
+            raise ArchiveValidationError("Archive member size exceeds the limit")
+        total_size += size
+        if total_size > MAX_ARCHIVE_SIZE:
+            raise ArchiveValidationError("Archive size exceeds the limit")
+        validated.append(member)
+    return validated
 
 
 class BaseArchiveFile:
@@ -51,12 +79,13 @@ class ZipArchiveFile(BaseArchiveFile):
         fileobj.seek(0)
 
         with zipfile.ZipFile(fileobj, mode="r") as zip_:  # type: ignore
+            members = _validate_archive_members((item, item.file_size) for item in zip_.infolist())
             zip_.extractall(output_dir)
 
             # 文档对应文档文件的路径，因并非所有文档都需更新，此处不读取文件内容
             return {
                 item.filename: os.path.join(output_dir, item.filename.lstrip("/"))
-                for item in zip_.infolist()
+                for item in members
                 if not item.is_dir()
             }
 
@@ -64,7 +93,8 @@ class ZipArchiveFile(BaseArchiveFile):
         fileobj.seek(0)
 
         with zipfile.ZipFile(fileobj, mode="r") as zip_:  # type: ignore
-            return [item.filename for item in zip_.infolist() if not item.is_dir()]
+            members = _validate_archive_members((item, item.file_size) for item in zip_.infolist())
+            return [item.filename for item in members if not item.is_dir()]
 
 
 class TgzArchiveFile(BaseArchiveFile):
@@ -84,20 +114,18 @@ class TgzArchiveFile(BaseArchiveFile):
         fileobj.seek(0)
 
         with tarfile.open(fileobj=fileobj, mode="r:*") as tgz:  # type: ignore
+            members = _validate_archive_members((item, item.size) for item in tgz)
             # set filter="data" explicitly to fix CVE-2007-4559
             # see https://docs.python.org/3.10/library/tarfile.html#tarfile-extraction-filter
-            tgz.extractall(output_dir, filter="data")
+            tgz.extractall(output_dir, members=members, filter="data")
 
             # 文档对应文档文件的路径，因并非所有文档都需更新，此处不读取文件内容
-            return {
-                item.name: os.path.join(output_dir, item.name.lstrip("/"))
-                for item in tgz.getmembers()
-                if item.isfile()
-            }
+            return {item.name: os.path.join(output_dir, item.name.lstrip("/")) for item in members if item.isfile()}
 
     def get_names(self, fileobj: IO[AnyStr]) -> List[str]:
         # 上传的 tar.gz 文件如果不 seek，读取到的文件内容为空
         fileobj.seek(0)
 
         with tarfile.open(fileobj=fileobj, mode="r:*") as tgz:  # type: ignore
-            return [item.name for item in tgz.getmembers() if item.isfile()]
+            members = _validate_archive_members((item, item.size) for item in tgz)
+            return [item.name for item in members if item.isfile()]

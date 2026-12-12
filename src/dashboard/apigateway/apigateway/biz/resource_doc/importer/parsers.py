@@ -26,9 +26,11 @@ from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIExtensionEnum, OpenAPIImportManager, convert_operation_v3_to_v2
 from apigateway.biz.resource_doc import ArchiveFileFactory, NoResourceDocError
+from apigateway.common.error_codes import error_codes
 from apigateway.common.exceptions import SchemaValidationError
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.resource_version import OpenAPIExportManager
+from apigateway.utils.archivefile import ArchiveValidationError
 
 from .generators import Jinja2ToMarkdownGenerator, OpenAPIToMarkdownGenerator
 from .models import ArchiveDoc, OpenAPIDoc
@@ -74,7 +76,10 @@ class ArchiveParser(BaseParser):
         :param archive_file: 归档文件
         """
         with TemporaryDirectory() as output_dir:
-            files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            try:
+                files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            except ArchiveValidationError as err:
+                raise error_codes.INVALID_ARGUMENT.format(_("归档文件超出导入限制，请减少文件数量或大小。")) from err
             files = self._filter_files(files)
             docs = self._parse(files)
             self._enrich_docs(docs)

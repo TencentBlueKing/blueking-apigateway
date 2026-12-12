@@ -15,13 +15,16 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import os
 import shutil
 import tarfile
 import tempfile
 import zipfile
 
-from apigateway.utils.archivefile import TgzArchiveFile, ZipArchiveFile
+import pytest
+
+from apigateway.utils.archivefile import ArchiveValidationError, TgzArchiveFile, ZipArchiveFile
 
 
 def _make_temp_files(output_dir, faker):
@@ -63,6 +66,32 @@ class TestZipArchiveFile:
 
 
 class TestTgzArchiveFile:
+    @pytest.mark.parametrize("operation", ["extractall", "get_names"])
+    @pytest.mark.parametrize("stored_size, logical_size", [(4096, 1), (4, 4), (0, 0)])
+    def test_rejects_sparse_members_before_writing(self, tmp_path, monkeypatch, operation, stored_size, logical_size):
+        monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_FILE_SIZE", 5)
+        monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_SIZE", 5)
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w:gz", format=tarfile.PAX_FORMAT) as tgz:
+            tgz.addfile(tarfile.TarInfo("zh/ordinary.md"))
+            member = tarfile.TarInfo("zh/sparse.md")
+            member.size = stored_size
+            member.pax_headers = {"GNU.sparse.map": f"0,{stored_size}", "GNU.sparse.realsize": str(logical_size)}
+            tgz.addfile(member, io.BytesIO(b"x" * stored_size))
+        archive.seek(0)
+        with tarfile.open(fileobj=archive, mode="r:gz") as tgz:
+            member = tgz.getmember("zh/sparse.md")
+            assert member.size == logical_size
+            assert member.sparse == [(0, stored_size)]
+
+        destination = tmp_path / "extracted"
+        with pytest.raises(ArchiveValidationError, match="Archive"):
+            if operation == "extractall":
+                TgzArchiveFile().extractall(str(destination), archive)
+            else:
+                TgzArchiveFile().get_names(archive)
+        assert not destination.exists()
+
     def test_archive(self, faker):
         with tempfile.TemporaryDirectory() as output_dir:
             _make_temp_files(output_dir, faker)
@@ -92,3 +121,73 @@ class TestTgzArchiveFile:
 
             result = TgzArchiveFile().get_names(open(os.path.join(output_dir, "test.tgz"), "rb"))
             assert result == ["zh/get_user.md"]
+
+
+@pytest.fixture(params=[ZipArchiveFile, TgzArchiveFile], ids=["zip", "tgz"])
+def archive_case(request):
+    def build(members):
+        archive = io.BytesIO()
+        if request.param is ZipArchiveFile:
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zip_:
+                for name, content in members:
+                    zip_.writestr(name, content)
+        else:
+            with tarfile.open(fileobj=archive, mode="w:gz") as tgz:
+                for name, content in members:
+                    item = tarfile.TarInfo(name)
+                    if name.endswith("/"):
+                        item.type = tarfile.DIRTYPE
+                    else:
+                        item.size = len(content)
+                    tgz.addfile(item, io.BytesIO(content))
+        return request.param(), archive
+
+    return build
+
+
+@pytest.mark.parametrize("operation", ["extractall", "get_names"])
+@pytest.mark.parametrize(
+    "members, limits",
+    [
+        ([("zh/ok.md", b"a"), ("zh/large.md", b"12345")], {"MAX_ARCHIVE_FILE_SIZE": 4}),
+        ([("zh/one.md", b"123"), ("zh/two.md", b"123")], {"MAX_ARCHIVE_SIZE": 5}),
+        ([("zh/one.md", b""), ("zh/two.md", b""), ("zh/three.md", b"")], {"MAX_ARCHIVE_MEMBERS": 2}),
+        ([("one/", b""), ("two/", b""), ("three/", b"")], {"MAX_ARCHIVE_MEMBERS": 2}),
+        ([("zh/doc.md", b"123"), ("zh/doc.md", b"123")], {"MAX_ARCHIVE_SIZE": 5}),
+    ],
+    ids=["file-size", "total-size", "members", "directories", "duplicate-members"],
+)
+def test_archive_rejects_exceeded_limits_before_writing(
+    archive_case, tmp_path, monkeypatch, operation, members, limits
+):
+    for name, value in limits.items():
+        monkeypatch.setattr("apigateway.utils.archivefile." + name, value, raising=False)
+    extractor, archive = archive_case(members)
+    destination = tmp_path / "extracted"
+    with pytest.raises(ValueError, match="Archive"):
+        if operation == "extractall":
+            extractor.extractall(str(destination), archive)
+        else:
+            extractor.get_names(archive)
+    assert not destination.exists()
+
+
+def test_archive_accepts_exact_limits(archive_case, tmp_path, monkeypatch):
+    monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_FILE_SIZE", 3, raising=False)
+    monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_SIZE", 5, raising=False)
+    monkeypatch.setattr("apigateway.utils.archivefile.MAX_ARCHIVE_MEMBERS", 3, raising=False)
+    extractor, archive = archive_case([("zh/", b""), ("zh/one.md", b"123"), ("zh/two.md", b"12")])
+    destination = tmp_path / "extracted"
+    assert extractor.get_names(archive) == ["zh/one.md", "zh/two.md"]
+    assert extractor.extractall(str(destination), archive) == {
+        "zh/one.md": str(destination / "zh/one.md"),
+        "zh/two.md": str(destination / "zh/two.md"),
+    }
+    assert (destination / "zh/one.md").read_bytes() == b"123"
+    assert (destination / "zh/two.md").read_bytes() == b"12"
+
+
+def test_archive_accepts_empty_archive(archive_case, tmp_path):
+    extractor, archive = archive_case([])
+    assert extractor.get_names(archive) == []
+    assert extractor.extractall(str(tmp_path / "extracted"), archive) == {}
