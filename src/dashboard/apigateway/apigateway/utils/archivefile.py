@@ -22,9 +22,9 @@ import tarfile
 import zipfile
 from typing import IO, AnyStr, Dict, Iterable, List, Tuple, TypeVar
 
-MAX_ARCHIVE_SIZE = 50 * 1024 * 1024
-MAX_ARCHIVE_FILE_SIZE = 50 * 1024 * 1024
-MAX_ARCHIVE_MEMBERS = 2000
+MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
+MAX_ARCHIVE_FILE_SIZE = 100 * 1024 * 1024
+MAX_ARCHIVE_MEMBERS = 5000
 ArchiveMember = TypeVar("ArchiveMember")
 
 
