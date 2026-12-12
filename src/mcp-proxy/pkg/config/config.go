@@ -124,6 +124,11 @@ func (d *Database) DSN() string {
 	return dsn
 }
 
+// MaskedDSN identifies the database without credentials or connection options.
+func (d *Database) MaskedDSN() string {
+	return fmt.Sprintf("%s:%d/%s", d.Host, d.Port, d.Name)
+}
+
 // TLSCfgName mysql tls 配置名称
 func (d *Database) TLSCfgName() string {
 	return "custom"
