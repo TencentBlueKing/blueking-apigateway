@@ -8,10 +8,12 @@ requirements. When starting at the repository root, read those descendant guides
 before working in their directories. Do not load sibling components' guides
 unless the task crosses their boundary.
 
-Read [DDD ubiquitous language](docs/ddd-ubiquitous-language.md) once per task for
-shared terms, identity scopes, lifecycles, compatibility mappings, and component
-relationships. Maintain those definitions there; local guides describe development
-and module-specific constraints without copying the glossary.
+Use the relevant sections of [DDD ubiquitous language](docs/ddd-ubiquitous-language.md)
+when interpreting or changing domain terminology, identity scopes, lifecycles,
+compatibility mappings or cross-component contracts. Reuse applicable sections
+while the definitions and task scope remain unchanged. Skip the glossary for
+pure workspace operations that do not depend on those concepts. Maintain shared
+definitions there and keep component-specific constraints in local guides.
 
 ## Component entrypoints
 
