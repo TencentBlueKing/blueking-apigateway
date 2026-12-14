@@ -273,4 +273,4 @@ operator/APISIX 用 gateway.bk.tencent.com/{gateway,stage,publish-id,apisix-vers
 [operator 保留 ID](../src/operator/pkg/constant/event.go)、
 [dashboard 保留 ID](../src/dashboard/apigateway/apigateway/controller/constants.py)、
 [全局下发](../src/dashboard/apigateway/apigateway/controller/tasks/syncing.py)、
-[前端发布映射](../src/dashboard-front/src/services/source/release.ts)。
+[前端发布映射](../src/dashboard-front/src/services/source/gateway/release.ts)。

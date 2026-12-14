@@ -1,55 +1,30 @@
-# Core Module Guide
+# Core models and projections
 
-Keep model-local behavior in `models.py` and reusable single-model queries in
-`managers.py`. Core must not import API DTOs or controller models.
+## AI backends
 
-## Configuration ownership
+[BackendConfig.config](models.py) encrypts AI configuration on write and
+decrypts on read. Use `get_config_for_display()` to mask credential headers.
+For provider changes, check enum choices, the [provider registry](ai_backend.py),
+[normalized configuration](backend_config.py), Web adapters, connectivity,
+publication, tests and API documentation.
 
-- `backend_config.py` defines normalized Pydantic configuration and validation;
-  `ai_backend.py` owns built-in provider metadata for adaptation, connectivity
-  and publication.
-- Persist AI configuration through `BackendConfig.config`: its setter encrypts
-  storage and its getter decrypts it. `_config` is the internal encrypted
-  representation. `get_config_for_display()` masks credential headers.
-- Provider changes must account for enum choices, registry entries, Web adapters,
-  connectivity, publication, tests and API documentation at their owning layers.
-  Verify each producer/consumer against this branch before changing the contract.
+## OAuth2 app access
 
-## OAuth2 app channel storage
+- All Stages releasing a version share its `ReleasedResource` projections.
+  [get_released_resource_oauth2_app_flags](managers.py) derives flags solely
+  from the snapshot for projection writes, refresh and route conversion.
+  Scope and lookup combine them with the current `Gateway.oauth2_app_enabled`.
+- Keep migration `0059` self-contained and retain its database defaults for
+  writes by a rolled-back Dashboard. See the [upgrade and rollback procedures](../../../../../docs/design/resource-oauth2-app-access-design.md)
+  in sections 6 and 7.4.
+- [sync_released_resource](management/commands/sync_released_resource.py)
+  with `--oauth2-app-flags` only visits versions referenced by current Releases.
+  It creates rows only when a version has no projections. If nine of ten rows
+  exist, it refreshes just those nine. This mode returns before normal
+  `--force` handling, which deletes and rebuilds projections.
 
-- `Gateway.oauth2_app_enabled` (`db_default=True`) is the writable gateway
-  switch. `ReleasedResource.oauth2_app_delegated_enabled` (U && A) and
-  `oauth2_app_only_enabled` (!U && A) are projections with `db_default=False`.
-  Both are false when the snapshot's `plugins` bind `bk-access-token-source`
-  with any `source` or `allow_fallback`
-  (`released_resource_binds_access_token_source`). The controller derives
-  `support_app` from the same function. `core`
-  cannot import `apps`, so the plugin type lives in
-  `core.constants.BK_ACCESS_TOKEN_SOURCE_PLUGIN_TYPE`, pinned by a test.
-- The projection columns hold only values derived from the snapshot, never the
-  gateway switch: a `ReleasedResource` row is written once per resource version
-  and shared by every stage that releases it. Consumers AND the switch at query
-  time.
-- `get_released_resource_oauth2_app_flags` is shared by
-  `ReleasedResourceManager.save_released_resource`, the
-  `sync_released_resource --oauth2-app-flags` command and
-  `RouteConvertor._build_oauth2_plugins` (`support_app`). Migration `0059`
-  keeps its snapshot rules in the migration file.
-- The `db_default`s are what lets a rolled-back Dashboard keep `0059`; do not
-  drop them.
-- `0059` checks for each column and index before adding it. It is non-atomic so
-  the backfill commits batch by batch; the backfill pages by primary key and
-  reads only `id` and `data`.
-- After a rollback that kept `0059`, the old Dashboard writes new projections
-  with `false`. On the next upgrade, run
-  `sync_released_resource --all --oauth2-app-flags` (`--dry-run` first). It
-  refreshes rows in place and creates missing ones. Do not use `--force` for
-  this: it deletes rows before rebuilding, so scope and lookup briefly return
-  nothing.
-
-Migration tests (`tests/core/test_migration_*.py`) are excluded from
-`make test-fast`; run them with `make test-migrations` (see `TESTING.md`).
-
-Tests mirror `tests/core/`. Cover model/manager constraints, kinds, configuration,
-encryption and masking as affected; changes to a core contract also need the
-identified API/service/controller consumer tests.
+Cover affected model and manager constraints, kinds, configuration, encryption
+and masking in [core tests](../tests/core/). Contract changes also need the
+affected API, service and controller tests. For migrations run
+`uv run make test-migrations` and check affected ordinary behavior as described
+in [TESTING.md](../../../TESTING.md). Fast tests exclude migrations.

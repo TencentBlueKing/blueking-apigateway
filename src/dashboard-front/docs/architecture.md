@@ -79,29 +79,34 @@ src/dashboard-front/
 
 ## 3. 路由 (`src/router/index.ts`)
 
-每个功能模块导出自己的路由工厂函数（如 `getStageManagementRoutes()`）。主要结构：
-
-| 路径 | 说明 |
-| --- | --- |
-| `/` | 首页（网关列表） |
-| `/:id` | 网关详情布局（`src/layout/my-gateway/`） |
-| `/:id/stage-management` | 环境管理 |
-| `/:id/resource-management` | 资源管理 |
-| `/:id/basic-info` | 基本信息 |
-| `/:id/backend-services` | 后端服务 |
-| `/:id/permission` | 权限管理 |
-| `/:id/operate-data` | 运营数据 |
-| `/:id/online-debugging` | 在线调试 |
-| `/:id/audit-log` | 审计日志 |
-| `/:id/monitor-alarm` | 监控告警 |
-| `/:id/mcp-server` | MCP 服务器 |
-| `/agent` | Agent 集成 |
-| `/platform-tools` | 平台工具 |
-| `/docs` | API 文档 |
+[路由入口](../src/router/index.ts)挂载各模块导出的路由。网关详情以 `/:id` 为前缀，
+子路径见对应视图的 `route.ts` 或 `routes.ts`。例如[资源管理](../src/views/resource-management/route.ts)
+的配置页是 `/:id/resource/setting`，不要从视图目录名推导 URL。
 
 - 路由使用 `createWebHistory(window.BK_SITE_PATH)` 模式，支持自定义基础路径。
 - `src/router/feature-flag-guard.ts` 按路由 `meta.featureFlags` 控制访问，开关关闭时按 `meta.featureFlagFallback` 降级：未声明降级目标时网关内路由回到 `GatewayNotFound`（保留左侧菜单），网关外路由回到 MCP 市场。
 - Agent 相关页面统一在 `/agent` 下（`/agent/mcp-market`、`/agent/skill-market`、`/agent/bk-cli`），顶层 `/mcp-market`、`/mcp-market-details/:id`、`/bk-cli` 只是兼容后端下发链接与旧书签的重定向，必须注册在 `/:id` 之前。
+
+### Skill 管理与市场
+
+两端路由参数 `skillId` 都传完整的 `skill_id`。修改[共享详情](../src/views/agent/components/MarketDetail.vue)时验证两侧。
+
+- [网关管理](../src/views/mcp-server/route.ts)要求 `ENABLE_SKILL` 和 `mcp-skill`，仅网关管理员可用。
+  [管理接口](../src/services/source/gateway/skill.ts)只接受本网关的 `g_{网关名}_{name}`，下载包包含 `declaration.yaml`。
+- [市场](../src/views/agent/routes.ts)按 `ENABLE_SKILL` 和回退路由控制，不要求网关管理权限。
+  [市场接口](../src/services/source/skill.ts)只读，展示使用中的网关和内置（`p_{name}`）Skill。市场包和免登录包都不含 `declaration.yaml`。
+- 删除前先归档。归档后仍能从管理页登录下载，恢复后才能修改或切换版本。
+- [安装区](../src/views/agent/components/SkillGetGuide.vue)与[市场弹窗](../src/views/agent/components/SkillInstallDialog.vue)共用安装说明。
+  通用安装提示词使用 `public_download_url`，bk-cli 默认安装线上版本。地址为空时隐藏提示词和命令。
+
+[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要选择 ZIP，由后端预检通过并解析出包后才能提交。
+新建时向网关 Skill 列表地址发送 `POST`，更新时向 `{skill_id}/versions/` 发送 `POST`。
+打开更新侧栏时只回填不可变的 ID，其他信息从新包解析。
+基本信息差异取预检返回的 `basic_info_diffs`，版本单独与当前版本比较。
+
+- 移除文件时废弃在途预检。未自动回填过就保留手填内容。已回填后若用户又改过基本信息，先确认再撤销。撤销时新建表单清空，更新表单只保留原 ID。
+- 新建和更新的版本号均必填，须为三段非负整数，无前导零、前缀或后缀。
+  新版本须高于已有最高版本。收到 409 `CONFLICT` 时展示冲突版本，用户确认后才能带 `overwrite: true` 重提。
 
 ---
 
@@ -260,7 +265,7 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 ## 10. 时间与日期
 
-后端时间参数一律是 Unix **整数秒**，前端以后端现有行为为准，各接口的开闭区间、成对规则写在 `services/types/` 下对应模块的查询类型注释里；前端不对开闭区间做 ±1 秒补偿。
+时间范围查询的 `time_start`、`time_end` 使用 Unix 整数秒，各接口的开闭区间、成对规则见 `src/services/types/` 的查询类型注释。前端不做 ±1 秒补偿。响应字段按各自类型处理，例如[发布记录](../src/services/types/gateway/release.ts)的 `created_time` 是字符串。
 
 - **转换与校验**：`@/utils/time-range`。`toTimeRangeSeconds` 把 Date、Dayjs、毫秒数或 `YYYY-MM-DD HH:mm:ss` 文本转为秒级区间，无效时返回 `null`；`toTimeRangeQuery` 把筛选状态转为接口参数（两端成对传或都不传）；`getBucketRange` 由柱状图下标计算框选区间。不要用 `new Date(文本)` 解析，也不要从显示文本反推时间。
 - **筛选状态**：时间字段使用 `src/types/common.ts` 的 `ITimeRangeFilter`（秒或空字符串）。
@@ -290,4 +295,4 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 4. **Feature Flag**：通过 `useFeatureFlag` Store 管理功能开关，控制菜单和功能的显隐。
 5. **ECharts 按需引入**：图表实例通过 `@/utils/echarts` 的 `createChart` 创建，不要 `import * as echarts from 'echarts'`（会打入整包，图表页多约 100 KB gzip）。用到新的图表类型或组件时，需在 `src/utils/echarts.ts` 的 `use()` 中注册。默认使用 v5 主题保持 ECharts 5 样式；ECharts 6 会把轴标签收进画布并压缩绘图区，不需要显示的轴标签要显式设置 `axisLabel: { show: false }`。
 6. **首屏体积**：`main.ts` 和顶部导航直接引用的内容都会进首屏；`src/hooks/` 与 `src/utils/` 不再设置桶文件，使用处统一按具体文件路径引入，避免无关模块汇入首屏共享 chunk。只在少数场景用到的大组件或大库（如版本日志 `@blueking/release-note`、`js-yaml`）用动态 `import()` 按需加载或按路径引入。iconcool 的 SVG 雪碧图在空闲时异步加载，`AgIcon` 的 `svg` 模式图标会稍晚出现，首屏立即可见的图标优先用字体模式。
-7. **应忽视的目录**：`src/assets/bk_icon_font` 放置静态图标字体与 SVG 雪碧图文件，不做任何分析和变更。
+7. **图标生成物** `src/assets/bk_icon_font` 包含静态图标字体与 SVG 雪碧图，默认不手改。排查图标引用或构建问题时可查看。
