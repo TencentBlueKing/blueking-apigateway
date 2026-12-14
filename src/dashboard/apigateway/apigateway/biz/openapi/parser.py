@@ -357,7 +357,7 @@ class OpenAPIV3Parser(BaseParser):
 
 
 class ResourceDataConvertor:
-    def __init__(self, gateway: Gateway, resources: List[Dict[str, Any]]):
+    def __init__(self, gateway: Gateway, resources: List[Dict[str, Any]], *, allow_route_change: bool = False):
         """
         将资源数据转换为 ResourceData
 
@@ -395,6 +395,7 @@ class ResourceDataConvertor:
         """
         self.gateway = gateway
         self.resources = resources
+        self.allow_route_change = allow_route_change
 
     def convert(self) -> List[ResourceData]:
         resource_objs = list(Resource.objects.filter(gateway=self.gateway))
@@ -405,7 +406,7 @@ class ResourceDataConvertor:
             resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}
 
-        # Resolve every ID and exact method/path match before trying parameter renames.
+        # Resolve every ID and exact method/path match before trying a same-name fallback.
         # Example with existing resource 42, get_order on GET /orders/{old_id}/.
         #   1. get_order on GET /orders/{new_id}/
         #   2. other     on GET /orders/{old_id}/
@@ -426,19 +427,20 @@ class ResourceDataConvertor:
             metadata = resource.get("metadata", {}).copy()
             resource_obj = direct_match
             if resource_obj is None:
-                rename_candidate = self._match_path_parameter_rename(
-                    resource, resources_by_name.get(resource["name"], [])
-                )
-                if rename_candidate is not None:
-                    claimant = claimed_by_id.get(rename_candidate.id)
+                candidate = self._match_resource_by_name(resource, resources_by_name.get(resource["name"], []))
+                if candidate is not None:
+                    claimant = claimed_by_id.get(candidate.id)
                     if claimant is None:
-                        resource_obj = rename_candidate
-                        claimed_by_id[rename_candidate.id] = resource
+                        resource_obj = candidate
+                        claimed_by_id[candidate.id] = resource
+                        if self.allow_route_change:
+                            metadata["route_change"] = {"old_method": candidate.method, "old_path": candidate.path}
                     else:
-                        metadata["path_parameter_rename_conflict"] = {
+                        metadata["resource_match_conflict"] = {
                             "operation_id": claimant.get("operation_id", claimant["name"]),
                             "method": claimant["method"],
                             "path": claimant["path"],
+                            "allow_route_change": self.allow_route_change,
                         }
 
             # 是否为新增资源
@@ -500,12 +502,14 @@ class ResourceDataConvertor:
         key = f"{resource['method']}:{resource['path']}"
         return resource_key_to_resource_obj.get(key)
 
-    @staticmethod
-    def _match_path_parameter_rename(resource: Dict[str, Any], candidates: List[Resource]) -> Optional[Resource]:
+    def _match_resource_by_name(self, resource: Dict[str, Any], candidates: List[Resource]) -> Optional[Resource]:
         if len(candidates) != 1:
             return None
 
         candidate = candidates[0]
+        if self.allow_route_change:
+            return candidate
+
         if candidate.method != resource["method"]:
             return None
 

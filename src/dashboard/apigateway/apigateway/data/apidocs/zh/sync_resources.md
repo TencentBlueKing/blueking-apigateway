@@ -17,7 +17,18 @@
 | -------- |---------| ---- |------------------------------------------------------------------------|
 | content  | string  | 是   | 网关资源 swagger 描述，可为 yaml 格式文本，具体参考网关资源导出的资源配置                           |
 | delete   | boolean | 否   | 是否删除未指定的资源，如果为 true，则删除网关中未在 content 中指定的资源，以确保网关中资源和 content 中描述的资源一致 |
+| allow_route_change | boolean | 否 | 是否允许按同名 operationId 原地更新请求方法或请求路径，默认 false |
 | doc_language   | string  | 否   | 生成接口文档的语言：en: 英文，zh: 中文，不传不生成                                          |
+
+#### 资源路由迁移
+
+例如，同一 `operationId` 从 `PUT /orders` 改为 `POST /v2/orders` 时，在请求体传入 `"allow_route_change": true`。
+
+导入仍优先匹配精确的请求方法和路径。开启迁移后，未匹配的条目可以按同网关内唯一的同名资源原地更新。若新路由已被占用，或同一旧资源被本批其他条目匹配，则整批请求失败，包括同时使用 `delete: true` 的情况。
+
+迁移时按配置中的方法与路径检查冲突，并考虑 `ANY` 和等价路径模板。环境变量渲染、子路径匹配等产生的重叠需要在目标环境验证。
+
+原地更新保留资源 ID、名称和已有应用授权。导入修改编辑态资源，新路由在发布到相应环境后生效。同一请求重试时，已迁移的资源按精确路由更新，`route_changes` 为空。
 
 #### 资源 YAML 字段说明
 
@@ -143,3 +154,4 @@ result = client.api.sync_resources(
 | added    | array    | 新增的资源，其中数据，id 表示资源ID |
 | updated  | array    | 更新的资源，其中数据，id 表示资源ID |
 | deleted  | array    | 删除的资源，其中数据，id 表示资源ID |
+| route_changes | array | 开启 `allow_route_change` 时返回。每项含资源 `id`、`name`、`old_method`、`old_path`、`new_method`、`new_path` |

@@ -40,23 +40,21 @@ tests {
     }),
   };
 
-  function syncResources(routes) {
-    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId]) => {
-      const path = pathPrefix + '/{' + parameter + '}/';
-      return [path, {
-        get: {
-          operationId,
-          parameters: [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }],
-          responses: { 200: { description: 'OK' } },
-        },
-      }];
+  function syncResources(routes, options = {}, url = req.getUrl()) {
+    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId, method = 'get']) => {
+      const operation = { operationId, responses: { 200: { description: 'OK' } } };
+      if (parameter) {
+        operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
+      }
+      const path = parameter ? pathPrefix + '/{' + parameter + '}/' : pathPrefix;
+      return [path, { [method]: operation }];
     }));
     const content = JSON.stringify({
       openapi: '3.0.0',
       info: { title: 'Path parameter rename', version: '1.0.0' },
       paths,
     });
-    return axios.post(req.getUrl(), { content, delete: false }, {
+    return axios.post(url, { content, delete: false, ...options }, {
       headers, timeout: 15000, validateStatus: () => true,
     });
   }
@@ -95,8 +93,55 @@ tests {
     expect(rename.data.data).to.eql({ added: [], updated: [{ id: ids[0] }], deleted: [] });
   });
 
-  const moved = await syncResources([['/api/v2/sync/moved', 'another_id', name]]);
+  const destination = '/api/v2/sync/moved';
+  const newRoute = [destination, 'another_id', name, 'post'];
+  const disabled = await syncResources([[destination, 'another_id', name]]);
   test('Changing a fixed path segment with the same operationId is rejected', function () {
-    expect(moved.status).to.equal(400);
+    expect(disabled.status).to.equal(400);
+  });
+
+  const options = { allow_route_change: true };
+  const move = await syncResources([newRoute], options);
+  test('V2 route migration preserves the resource ID and reports the new route', function () {
+    expect(move.status).to.equal(200);
+    expect(move.data.data).to.eql({
+      added: [], updated: [{ id: ids[0] }], deleted: [],
+      route_changes: [{
+        id: ids[0], name, old_method: 'GET', old_path: prefix + '/{new_id}/',
+        new_method: 'POST', new_path: destination + '/{another_id}/',
+      }],
+    });
+  });
+
+  const retry = await syncResources([newRoute], options);
+  test('V2 route migration retry reports no route change', function () {
+    expect(retry.status).to.equal(200);
+    expect(retry.data.data.updated).to.eql([{ id: ids[0] }]);
+    expect(retry.data.data.route_changes).to.eql([]);
+  });
+
+  const occupied = await syncResources([['/api/v2/sync/test/', null, name]], options);
+  test('V2 route migration rejects an occupied route', function () {
+    expect(occupied.status).to.equal(400);
+    expect(occupied.data.error.message).to.include(name);
+  });
+
+  // Move the resource back through v1 so the same collection can run again.
+  const v1Url = new URL(req.getUrl());
+  v1Url.pathname = v1Url.pathname.replace(
+    /\/api\/v2\/sync\/gateways\/([^/]+)\/resources\/$/,
+    '/api/v1/apis/$1/resources/sync/',
+  );
+  const v1 = await syncResources([renamed], options, v1Url.toString());
+  test('V1 route migration preserves the resource ID and reports the new route', function () {
+    expect(v1.status).to.equal(200);
+    expect(v1.data.code).to.equal(0);
+    expect(v1.data.data).to.eql({
+      added: [], updated: [{ id: ids[0] }], deleted: [],
+      route_changes: [{
+        id: ids[0], name, old_method: 'POST', old_path: destination + '/{another_id}/',
+        new_method: 'GET', new_path: prefix + '/{new_id}/',
+      }],
+    });
   });
 }
