@@ -303,6 +303,7 @@
                       class="resource-detail"
                       :class="{'show-notice': isShowNoticeAlert}"
                       @done="isComponentLoading = false"
+                      @fetch="handleSuccess"
                       @deleted-success="handleDeleteSuccess"
                       @updated="handleUpdated"
                       @on-jump="(id: number) => handleShowInfo(id)"

@@ -52,7 +52,7 @@
                     :key="item.value"
                     :selected="language === item.value"
                     :disabled="isEdited && language !== item.value"
-                    @click="() => handleSelectLanguage(item.value as 'zh' | 'en')"
+                    @click="selectLanguage(item.value)"
                   >
                     <div>
                       {{ item.label }}
@@ -67,7 +67,7 @@
                       disabled: !isTranslating && hasDocByLanguage(language),
                     }"
                     class="absolute right-0 top-7px flex items-center cursor-pointer"
-                    @click="handleTranslateClick"
+                    @click="translateDoc"
                   >
                     <AiBluekingButton
                       :disabled="isTranslating || !hasDocByLanguage(language)"
@@ -97,7 +97,7 @@
                   v-if="showCreateBtn"
                   class="mt-20px w-120px"
                   theme="primary"
-                  @click="() => handleEditMarkdown('create')"
+                  @click="startEdit('create')"
                 >
                   {{ t('立即创建') }}
                 </BkButton>
@@ -117,21 +117,19 @@
               <div
                 v-show="!isEdited"
                 id="resource-doc-markdown"
+                ref="markdownViewRef"
                 v-bk-xss-html="markdownHtml"
                 class="ag-markdown-view"
               />
-              <div
-                v-if="isEdited"
-              >
+              <div v-if="isEdited">
                 <AgMarkdownEditor
                   ref="markdownRef"
                   v-model="markdownDoc"
                   :language="language"
                   :box-shadow="false"
                   :subfield="false"
-                  :is-hljs="hljs"
                   :tab-size="4"
-                  :toolbars="toolbars"
+                  :toolbars="RESOURCE_DOC_EDITOR_TOOLBARS"
                   :xss-options="MARKDOWN_XSS_OPTIONS"
                 />
               </div>
@@ -150,13 +148,13 @@
               class="mr-8px min-w-88px"
               theme="primary"
               :loading="isSaving"
-              @click="handleSaveMarkdown"
+              @click="saveDoc"
             >
               {{ isUpdate ? t('更新') : t('提交') }}
             </BkButton>
             <BkButton
               class="min-w-88px"
-              @click="handleCancelMarkdown"
+              @click="cancelEdit"
             >
               {{ t('取消') }}
             </BkButton>
@@ -165,7 +163,7 @@
             <BkButton
               class="mr-8px min-w-88px"
               theme="primary"
-              @click="() => handleEditMarkdown('edit')"
+              @click="startEdit('edit')"
             >
               {{ t('修改') }}
             </BkButton>
@@ -174,7 +172,7 @@
               :content="t('将删除相关配置，不可恢复，请确认是否删除')"
               width="288"
               trigger="click"
-              @confirm="handleDeleteMarkdown"
+              @confirm="deleteDoc"
             >
               <BkButton class="min-w-88px">
                 {{ t('删除') }}
@@ -188,55 +186,17 @@
 </template>
 
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
-import { cloneDeep } from 'lodash-es';
-import {
-  createResourceDoc,
-  deleteResourceDoc,
-  getResourceDocs,
-  updateResourceDoc,
-} from '@/services/source/gateway/resource-doc';
-import { getResourceDocPreview } from '@/services/source/gateway/resource';
-import type { IResourceImportDocPreviewInputSLZ } from '@/services/types/gateway/resource.ts';
-import { getAICompletion } from '@/services/source/gateway/ai';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import {
-  InfoBox,
-  Message,
-} from 'bkui-vue';
-// import mitt from '@/common/event-bus';
-import { createCodeCopyButton } from '@/utils/copy';
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
-import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
+import AgMarkdownEditor, { type IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
 import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
-import { highlightCode } from '@/utils/highlight';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
-
-type IDocItem = Omit<IExtractApiReturn<typeof getResourceDocs>[number], 'id'> & {
-  id: number | null
-};
-
-interface IMarkdownEditorInstance {
-  s_fullScreen?: boolean
-}
-
-interface IResourceDocBackend {
-  name?: string
-  config?: object | null
-}
-
-interface IResourceDocTarget {
-  id?: number | null
-  name?: string
-  method?: string
-  path?: string
-  backend?: IResourceDocBackend
-  doc?: unknown
-  _localId?: unknown
-  _unchecked?: unknown
-}
+import {
+  type IResourceDocTarget,
+  RESOURCE_DOC_EDITOR_TOOLBARS,
+  enhanceResourceDocCodeBlocks,
+  useResourceDoc,
+} from '../hooks/use-resource-doc';
 
 interface IProps {
   resource?: IResourceDocTarget
@@ -268,330 +228,61 @@ const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
-const languagesData = ref([{
-  label: t('中文文档'),
-  value: 'zh',
-},
-{
-  label: t('英文文档'),
-  value: 'en',
-}]);
-const isEmpty = ref(false);
-const isUpdate = ref(false);
-const markdownDoc = ref('');
-const markdownHtml = ref('');
-const docData = ref<IDocItem[]>([]);
-const isEdited = ref(false); // 是否是编辑
-const language = ref<'zh' | 'en'>('zh');
-const isSaving = ref(false);
-const isLoading = ref(true);
-const docId = ref<number | string>('');
-const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
-const toolbars = ref<Record<string, boolean>>({
-  bold: true,
-  italic: true,
-  header: true,
-  underline: true,
-  strikethrough: false,
-  mark: true,
-  superscript: false,
-  subscript: false,
-  quote: true,
-  ol: true,
-  ul: true,
-  link: true,
-  imagelink: false,
-  code: true,
-  table: true,
-  fullscreen: true,
-  readmodel: true,
-  htmlcode: false,
-  help: false,
-  /* 1.3.5 */
-  undo: false,
-  redo: false,
-  trash: false,
-  save: false,
-  /* 1.4.2 */
-  navigation: false,
-  /* 2.1.8 */
-  alignleft: true,
-  aligncenter: true,
-  alignright: true,
-  /* 2.2.1 */
-  subfield: true,
-  preview: true,
+const markdownRef = useTemplateRef<IMavonEditorInstance>('markdownRef');
+const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
+
+// --- 共享文档操作与抽屉生命周期开始 ---
+const syncCodeCopyButtons = () => {
+  if (isPreview || isEdited.value) {
+    return;
+  }
+  nextTick(() => {
+    enhanceResourceDocCodeBlocks(markdownViewRef.value, t('复制'));
+  });
+};
+
+const {
+  languagesData,
+  language,
+  hasDoc,
+  hasDocByLanguage,
+  isEmpty,
+  isEdited,
+  isUpdate,
+  isLoading,
+  isSaving,
+  isTranslating,
+  markdownDoc,
+  markdownHtml,
+  loadDocs,
+  reset,
+  selectLanguage,
+  startEdit,
+  cancelEdit,
+  saveDoc,
+  deleteDoc,
+  translateDoc,
+} = useResourceDoc({
+  gatewayId,
+  resource: () => resource,
+  isPreview: () => isPreview,
+  previewLang: () => previewLang,
+  editorRef: markdownRef,
+  onFetch: () => emit('fetch'),
+  onEditStateChange: (type, updated) => emit('on-update', type, updated),
+  onContentChange: syncCodeCopyButtons,
 });
-const isTranslating = ref(false);
-
-const hasDoc = computed(() => {
-  const cnDoc = docData.value.find(e => e.language === 'zh')?.id;
-  const enDoc = docData.value.find(e => e.language === 'en')?.id;
-  return cnDoc || enDoc;
-});
-
-const hasDocByLanguage = (lang: string) => !!docData.value.find(e => e.language === lang)?.id;
-
-// 渲染highlight的markdown
-const renderHljsMd = (content: string) => {
-  const md = new MarkdownIt({
-    linkify: false,
-    html: true,
-    breaks: true,
-    highlight: (str: string, lang: string) => highlightCode(str, lang, true),
-  });
-  markdownHtml.value = md.render(content);
-};
-
-// 编辑markdown
-const handleEditMarkdown = (type: string) => {
-  isEmpty.value = false;
-  isEdited.value = true;
-
-  isUpdate.value = type === 'edit'; // 是否是更新
-  emit('on-update', 'update', isUpdate.value);
-  const docDataItem = cloneDeep(docData.value)
-    .find(e => e.language === language.value);
-  markdownDoc.value = docDataItem!.content ?? '';
-};
-
-// 获取文档信息
-const initData = async () => {
-  isLoading.value = true;
-  if (!isPreview) {
-    docData.value = await getResourceDocs(gatewayId.value, resource.id ?? 0);
-  }
-  else {
-    // 预览资源文档会走到这里
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { backend, doc, _localId, _unchecked, ...restOfCurResource } = resource;
-
-    const params: IResourceImportDocPreviewInputSLZ = {
-      review_resource: {
-        ...restOfCurResource,
-        backend_name: backend?.name,
-        backend_config: { ...backend?.config },
-      },
-      doc_language: previewLang ?? language.value,
-    };
-
-    const res = await getResourceDocPreview(gatewayId.value, params);
-
-    docData.value.push({
-      id: null,
-      language: previewLang ?? language.value,
-      content: res.doc,
-    });
-  }
-  // 根据语言找到是否有文档内容
-  handleDocDataWithLanguage();
-  isLoading.value = false;
-};
-
-const handleTranslateClick = async () => {
-  if (isTranslating.value || !hasDocByLanguage(language.value)) {
-    return;
-  }
-
-  const targetLanguage = language.value === 'zh' ? 'en' : 'zh';
-  const input = docData.value.find(item => item.language === language.value)?.content;
-  if (!input) {
-    return;
-  }
-
-  const targetDocId = docData.value.find(item => item.language === targetLanguage)?.id;
-  const requestGatewayId = gatewayId.value;
-  const resourceId = resource.id ?? 0;
-  const translate = async () => {
-    if (isTranslating.value) {
-      return;
-    }
-    isTranslating.value = true;
-    try {
-      const { content } = await getAICompletion(requestGatewayId, {
-        inputs: {
-          input,
-          type: 'doc_translate',
-          enable_streaming: false,
-          language: targetLanguage,
-        },
-      });
-      if (content === null) {
-        Message({
-          theme: 'warning',
-          message: t('AI 未返回内容，请重试'),
-        });
-        return;
-      }
-
-      const data = {
-        language: targetLanguage,
-        content,
-      };
-      if (targetDocId) {
-        await updateResourceDoc(requestGatewayId, resourceId, data, targetDocId);
-      }
-      else {
-        await createResourceDoc(requestGatewayId, resourceId, data);
-      }
-
-      const lang = targetLanguage === 'zh' ? t('中文') : t('英文');
-      Message({
-        theme: 'success',
-        message: targetDocId ? t('{lang}文档更新成功', { lang }) : t('{lang}文档创建成功', { lang }),
-      });
-      initData();
-      emit('fetch');
-      handleSelectLanguage(targetLanguage);
-    }
-    finally {
-      isTranslating.value = false;
-    }
-  };
-
-  if (targetDocId) {
-    InfoBox({
-      title: t('文档已存在，确定更新吗？'),
-      infoType: 'warning',
-      confirmText: t('更新'),
-      cancelText: t('取消'),
-      onConfirm: translate,
-    });
-    return;
-  }
-
-  Message({
-    theme: 'primary',
-    message: t('获取翻译中'),
-  });
-  await translate();
-};
-
-// 保存markdown
-const handleSaveMarkdown = async () => {
-  if (!markdownDoc.value) {
-    Message({
-      theme: 'error',
-      message: t('请输入文档内容'),
-    });
-    return false;
-  }
-  try {
-    const data = {
-      language: language.value,
-      content: markdownDoc.value,
-    };
-    isSaving.value = true;
-    if (docId.value) {
-      // 更新
-      await updateResourceDoc(gatewayId.value, resource.id ?? 0, data, Number(docId.value));
-    }
-    else {
-      // 新增
-      await createResourceDoc(gatewayId.value, resource.id ?? 0, data);
-    }
-    isEdited.value = false;
-    Message({
-      theme: 'success',
-      message: t('保存成功！'),
-    });
-    initData();
-    // 执行列表的方法
-    emit('fetch');
-  }
-  finally {
-    isSaving.value = false;
-  }
-};
-
-const handleCancelMarkdown = () => {
-  isEdited.value = false;
-  emit('on-update', 'cancel');
-};
-
-// 删除文档
-const handleDeleteMarkdown = async () => {
-  await deleteResourceDoc(gatewayId.value, resource.id ?? 0, Number(docId.value));
-  Message({
-    message: t('删除成功'),
-    theme: 'success',
-  });
-  initData();
-  // 执行列表的方法
-  emit('fetch');
-};
-
-const handleSelectLanguage = (payload: 'zh' | 'en') => {
-  // 如果相同 则return
-  if (payload === language.value) return;
-  language.value = payload;
-  handleDocDataWithLanguage();
-};
-
-// 根据语言找到是否有文档内容
-const handleDocDataWithLanguage = () => {
-  if (!isPreview) {
-    const docDataItem = cloneDeep(docData.value)
-      .find(e => e.language === language.value);
-    docId.value = docDataItem?.id ?? '';
-    isEmpty.value = !docDataItem?.id;
-    markdownDoc.value = docDataItem?.content ?? '';
-    renderHljsMd(docDataItem?.content ?? '');
-    nextTick(() => {
-      const markdownDom = document.getElementById('resource-doc-markdown');
-      if (markdownDom) {
-        markdownDom.querySelectorAll('pre')?.forEach((preEl) => {
-          const parentDiv = document.createElement('div');
-          const codeBox = document.createElement('div');
-          const codeEl = preEl.querySelector('code');
-          const code = codeEl?.innerText ?? '';
-          parentDiv.className = 'pre-wrapper';
-          codeBox.className = 'code-box';
-          parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
-          if (codeEl) codeBox.appendChild(codeEl);
-          preEl.appendChild(codeBox);
-          preEl.parentNode?.replaceChild(parentDiv, preEl);
-          parentDiv.appendChild(preEl);
-        });
-      }
-    });
-  }
-  else {
-    // 预览资源文档会走到这里
-    const doc = docData.value.find(d => d.language === language.value);
-    const content = doc?.content ?? '';
-    markdownDoc.value = content;
-    renderHljsMd(content);
-  }
-};
-
-const escHandler = (e: KeyboardEvent) => {
-  if (e.code === 'Escape') {
-    if (markdownRef.value?.s_fullScreen) {
-      markdownRef.value.s_fullScreen = false;
-    }
-  }
-};
 
 const handleShown = () => {
-  language.value = previewLang as 'zh' | 'en' ?? 'zh';
-  initData();
+  loadDocs({
+    initialLanguage: previewLang ?? 'zh',
+    resetEdit: true,
+    resetSession: true,
+  });
 };
 
 const handleHidden = () => {
-  markdownDoc.value = '';
-  markdownHtml.value = '';
-  docData.value = [];
-  docId.value = '';
+  reset();
 };
-
-onMounted(() => {
-  document.addEventListener('keydown', escHandler);
-});
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', escHandler);
-  // mitt.off('side-toggle');
-});
-
+// --- 共享文档操作与抽屉生命周期结束 ---
 </script>
