@@ -109,6 +109,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
@@ -199,7 +200,7 @@ const md = new MarkdownIt({
 
 const handleDownload = () => {
   if (sdkUrl.value) {
-    window.open(sdkUrl.value);
+    openExternalLink(sdkUrl.value);
   }
 };
 

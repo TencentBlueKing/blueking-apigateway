@@ -518,6 +518,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { escapeRegExp } from 'lodash-es';
 import {
   AngleUpFill,
@@ -1285,7 +1286,7 @@ const openTab = (name?: string) => {
       componentName: name,
     },
   });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleRetry = (row: IRequestRecordRow) => {

@@ -214,6 +214,7 @@
 </template>
 
 <script setup lang="tsx">
+import { openExternalLink } from '@/utils/safe-open';
 import { Button } from 'bkui-vue';
 import { getPermissionRecordList } from '@/services/source/gateway/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -549,7 +550,7 @@ const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
   e.stopPropagation();
   // 如果是itsm单据，跳转去itsm查看详情
   if (isEnabledITSMApply.value && Boolean(data?.itsm_ticket_url) && Boolean(data?.itsm_ticket_id)) {
-    window.open(data.itsm_ticket_url);
+    openExternalLink(data.itsm_ticket_url);
     return;
   }
   const results: IResource[] = [];

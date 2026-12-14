@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import AdvancedUsage from './components/AdvancedUsage.vue';
 import FunctionOverview from './components/FunctionOverview.vue';
 import QuickStart from './components/QuickStart.vue';
@@ -153,7 +154,7 @@ const tabWrapperRef = useTemplateRef<HTMLElement>('tabWrapperRef');
 const activeTab = ref('overview');
 
 const openDetailUrl = () => {
-  window.open(envStore.env.CLI.DETAIL_URL, '_blank');
+  openExternalLink(envStore.env.CLI.DETAIL_URL, '_blank');
 };
 
 // 查找最近的可滚动祖先元素（页面在不同入口下的滚动容器不同）

@@ -53,6 +53,7 @@
           <a
             class="tips-link"
             target="_blank"
+            rel="noopener noreferrer"
             :href="envStore.env.DOC_LINKS.ROUTE_MATCH_RULES"
           >
             {{ t('查看路由匹配规则') }}

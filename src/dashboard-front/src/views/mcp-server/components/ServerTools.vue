@@ -283,6 +283,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { truncate } from 'lodash-es';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
@@ -556,7 +557,7 @@ const handleNavDocDetail = () => {
     },
     query: { apiName: selectedTool.value!.name },
   });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleToolCollapseChange = (isCollapse: boolean) => {

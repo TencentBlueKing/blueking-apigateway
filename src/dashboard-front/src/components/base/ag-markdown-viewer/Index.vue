@@ -32,6 +32,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { t } from '@/locales';
 import { copy } from '@/utils/copy';
 
@@ -56,7 +57,7 @@ const codeContentMap = ref(new Map<HTMLElement, string>());
  * 处理安装按钮点击事件
  */
 const handleInstall = () => {
-  window.open(installUrl, '_blank');
+  openExternalLink(installUrl, '_blank');
 };
 
 /**

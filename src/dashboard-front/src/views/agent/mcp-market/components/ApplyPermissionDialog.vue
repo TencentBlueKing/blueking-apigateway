@@ -93,6 +93,7 @@
 </template>
 
 <script lang="tsx" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import {
   Form,
   InfoBox,
@@ -170,7 +171,7 @@ const handleRefreshApps = async () => {
 const handleCreateNewApp = () => {
   const url = envStore.env.PAAS_APP_CREATE_LINK;
   if (url) {
-    window.open(url, '_blank');
+    openExternalLink(url, '_blank');
   }
 };
 
@@ -207,7 +208,7 @@ const handleApplyConfirm = async () => {
             itsmTicketUrl.value && (
               <div
                 class="color-#3a84ff font-size-14px cursor-pointer"
-                onClick={() => window.open(itsmTicketUrl.value, '_blank')}
+                onClick={() => openExternalLink(itsmTicketUrl.value, '_blank')}
               >
                 {t('查看审批进度')}
                 <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />

@@ -220,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import { snakeCase } from 'lodash-es';
 import { createPlugin, updatePluginConfig } from '@/services/source/gateway/plugin';
 import type { IPluginConfigRetrieveOutput } from '@/services/types/gateway/plugin.ts';
@@ -432,7 +433,7 @@ const handleDocClick = () => {
   const pluginNameInSnakeCase = snakeCase(choosePlugin.value).toUpperCase();
   const link = envStore.env.DOC_LINKS[`PLUGIN_${pluginNameInSnakeCase}` as keyof typeof envStore.env.DOC_LINKS];
   if (link) {
-    window.open(link, '_blank');
+    openExternalLink(link, '_blank');
   }
 };
 

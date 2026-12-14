@@ -166,6 +166,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { copy } from '@/utils/copy';
 import { HelpFill } from 'bkui-vue/lib/icon';
 import type { IDocsEsbBoardsSdksListResponse } from '@/services/types/docs/esb.ts';
@@ -196,7 +197,7 @@ const { t } = useI18n();
 const handleDownload = () => {
   const url = sdk?.url || sdk?.sdk_download_url;
   if (url) {
-    window.open(url);
+    openExternalLink(url);
   }
 };
 </script>

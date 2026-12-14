@@ -587,7 +587,7 @@ describe('ResourceManagement / AuthConfig 浏览器组件测试', () => {
       expect(userExtra!.compareDocumentPosition(docRow!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       findButtonByText(screen.container, '查看认证详细说明文档')!.click();
-      expect(openSpy).toHaveBeenLastCalledWith('https://docs.example.com/authorization.md', '_blank');
+      expect(openSpy).toHaveBeenLastCalledWith('https://docs.example.com/authorization.md', '_blank', 'noopener,noreferrer');
 
       // 切换到「应用认证」和「不认证」时，认证详细说明文档入口依然位于灰色区 / alert 下方
       findOptionCard(screen.container, '应用认证')!.click();
@@ -605,7 +605,7 @@ describe('ResourceManagement / AuthConfig 浏览器组件测试', () => {
       envStore.env.DOC_LINKS.AUTH = '';
       await nextTick();
       findButtonByText(screen.container, '查看认证详细说明文档')!.click();
-      expect(openSpy).toHaveBeenLastCalledWith('https://docs.example.com/general-guide', '_blank');
+      expect(openSpy).toHaveBeenLastCalledWith('https://docs.example.com/general-guide', '_blank', 'noopener,noreferrer');
 
       envStore.env.DOC_LINKS.GUIDE = '';
       await nextTick();
@@ -842,7 +842,7 @@ describe('ResourceManagement / AuthConfig 浏览器组件测试', () => {
       const docBtn = findButtonByText(screen.container, '查看文档');
       expect(docBtn).not.toBeUndefined();
       docBtn!.click();
-      expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/v1-personal-token', '_blank');
+      expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/v1-personal-token', '_blank', 'noopener,noreferrer');
     });
 
     it('同一组件实例切换编辑不同资源（detail 变更）时，前一条资源的 previousResourcePermission 不污染下一条资源', async () => {

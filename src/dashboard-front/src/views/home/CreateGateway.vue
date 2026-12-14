@@ -469,6 +469,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { getEnvVars } from '@/services/source/platform/setting';
 import {
   checkNameAvailable,
@@ -973,7 +974,7 @@ const handleRetryAuthCheck = () => {
 const handleGoToAuth = async () => {
   if (authUrl.value) {
     startAuthPolling();
-    window.open(authUrl.value);
+    openExternalLink(authUrl.value);
     return;
   }
 
@@ -981,7 +982,7 @@ const handleGoToAuth = async () => {
   if (authStatus === 'unauthorized') {
     if (authUrl.value) {
       startAuthPolling();
-      window.open(authUrl.value);
+      openExternalLink(authUrl.value);
     }
     else {
       Message({

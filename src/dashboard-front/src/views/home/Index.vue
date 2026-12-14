@@ -65,6 +65,7 @@
             :href="item.link"
             target="_blank"
             class="describe link"
+            @click.prevent="openExternalLink(item.link)"
           >
             {{ item.describe }}
           </BkLink>
@@ -420,6 +421,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import type { ComponentPublicInstance } from 'vue';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
@@ -802,7 +804,7 @@ const handleGoPage = (routeName: string, gateway: GatewayType) => {
 };
 
 const openTab = (link?: string) => {
-  window.open(link, '_blank');
+  openExternalLink(link, '_blank');
 };
 
 // 列表排序

@@ -53,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import { CollapseLeft } from 'bkui-vue/lib/icon';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
@@ -74,7 +75,7 @@ const userinfo = computed(() => ({
 }));
 
 const handleBkUserClick = () => {
-  window.open(envStore.env.BK_USER_PERSONAL_CENTER_LINK);
+  openExternalLink(envStore.env.BK_USER_PERSONAL_CENTER_LINK);
 };
 
 const handleLogout = () => {

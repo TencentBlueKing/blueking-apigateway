@@ -134,6 +134,7 @@
 </template>
 
 <script lang="tsx" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { cloneDeep } from 'lodash-es';
 import { Button, Form, Message, Popover } from 'bkui-vue';
 import { getPermissionApplyList, updatePermissionStatus } from '@/services/source/gateway/permission';
@@ -407,7 +408,7 @@ const getTableColumns = computed<ITableColumn<IApprovalListItemExt>[]>(() => {
               text
               theme="primary"
               onClick={() => {
-                window.open(row?.itsm_ticket_url);
+                openExternalLink(row?.itsm_ticket_url);
               }}
             >
               {t('审批')}

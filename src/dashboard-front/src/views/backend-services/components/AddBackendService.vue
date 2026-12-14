@@ -180,6 +180,7 @@
                               theme="primary"
                               :href="envStore.env.DOC_LINKS.LOADBALANCE"
                               target="_blank"
+                              @click.prevent="openExternalLink(envStore.env.DOC_LINKS.LOADBALANCE)"
                             >
                               <AgIcon
                                 name="jump"
@@ -388,6 +389,7 @@ import {
 } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';

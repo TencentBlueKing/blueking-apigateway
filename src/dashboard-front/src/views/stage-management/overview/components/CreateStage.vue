@@ -165,6 +165,7 @@
                               theme="primary"
                               :href="envStore.env.DOC_LINKS.LOADBALANCE"
                               target="_blank"
+                              @click.prevent="openExternalLink(envStore.env.DOC_LINKS.LOADBALANCE)"
                             >
                               <AgIcon
                                 name="jump"
@@ -926,6 +927,7 @@ import { getBackendServiceList } from '@/services/source/gateway/backend';
 import { Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
 import KeyFormItem from '@/views/backend-services/components/KeyFormItem.vue';

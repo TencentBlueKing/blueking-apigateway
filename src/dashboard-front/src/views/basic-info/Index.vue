@@ -485,6 +485,7 @@
                     <a
                       :href="envStore.env.DOC_LINKS.JWT"
                       target="_blank"
+                      rel="noopener noreferrer"
                       class="more-detail"
                     >
                       <AgIcon name="link" />
@@ -589,6 +590,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.develop?.length ?? 0) - 1"
@@ -612,6 +614,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.logging?.length ?? 0) - 1"
@@ -635,6 +638,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.more?.length ?? 0) - 1"
@@ -765,6 +769,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import {
   InfoBox,
   Message,
@@ -1226,7 +1231,7 @@ const handleOperate = async (type: string) => {
 
 const handleOpenNav = (url?: string) => {
   if (url) {
-    window.open(url, '_blank');
+    openExternalLink(url, '_blank');
   }
   else {
     Message({
