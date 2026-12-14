@@ -521,6 +521,8 @@ class ResourceDataConvertor:
 
             return resource_id_to_resource_obj[resource["id"]]
 
+        # If a targets b's current GET /b while b moves to GET /c in the same batch,
+        # the exact match assigns a's entry to b first. Validation rejects that batch.
         key = f"{resource['method']}:{resource['path']}"
         return resource_key_to_resource_obj.get(key)
 

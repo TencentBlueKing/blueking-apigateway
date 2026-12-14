@@ -141,8 +141,10 @@ class ResourceImportValidator:
         def route_key(path: str) -> str:
             return PATH_PARAMETER_PATTERN.sub("{}", path.strip("/"))
 
-        # Include existing routes even if delete=true would remove them. A migration must not
-        # take over a different resource's route as a side effect of pruning the gateway.
+        # Check current routes as well as the requested routes. A resource's current
+        # route still counts as occupied if this batch moves it or prunes it with delete=true.
+        # For example, a moving to GET /b/{id} conflicts with b's current GET /b/{bid},
+        # even if the same batch moves b to GET /c.
         routes_by_path: dict[str, list[tuple[int | None, str, str, str]]] = defaultdict(list)
         for pk, name, method, path in Resource.objects.filter(gateway=self.gateway).values_list(
             "id", "name", "method", "path"
