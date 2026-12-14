@@ -244,6 +244,7 @@ class GatewayResourceSyncApi(generics.CreateAPIView):
             username=request.user.username,
             content=slz.validated_data["content"],
             delete_missing_resources=slz.validated_data["delete"],
+            allow_route_change=slz.validated_data["allow_route_change"],
             doc_language=slz.validated_data.get("doc_language", ""),
         )
         if not ok:
