@@ -56,12 +56,13 @@ export interface IOpenApiResponse {
 
 export interface IOpenApiOperationSchema {
   [key: string]: unknown
+  none_schema?: boolean
   responses?: Record<string, IOpenApiResponse>
 }
 
 export interface IResponseParamsDetail {
-  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
-  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
+  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
+  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
 }
 
 export interface IResponseState {

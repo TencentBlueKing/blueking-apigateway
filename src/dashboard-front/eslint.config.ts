@@ -35,6 +35,11 @@ const TRACE_VIEW_INTERNAL_PATTERN = {
   message: 'trace-view 模块外部禁止引用内部子路径，请统一从 @/components/mcp/trace-view 导入。',
 };
 
+const RESOURCE_PROTOCOL_INTERNAL_PATTERN: IRestrictedPattern = {
+  regex: '^(?:@/components/resource-protocol/|\\.\\.?/(?:.+/)?resource-protocol/)',
+  message: 'resource-protocol 模块外部禁止引用内部子路径，请统一从 @/components/resource-protocol 导入组件与共享类型。',
+};
+
 const STAFF_SELECTOR_INTERNAL_PATTERN: IRestrictedPattern = {
   regex: '^(?:@/components/user/staff-selector|\\.\\.?/(?:.+/)?staff-selector)(/|$)',
   message: '业务代码禁止直接导入内部 staff-selector，请使用 @/components/user/user-selector/Index.vue（需独立定制选择器时可直接引入 @blueking/bk-user-selector）。',
@@ -108,6 +113,7 @@ const GLOBAL_RESTRICTED_PATTERNS = [
   AG_TABLE_INTERNAL_PATTERN,
   TDESIGN_DIRECT_PATTERN,
   TRACE_VIEW_INTERNAL_PATTERN,
+  RESOURCE_PROTOCOL_INTERNAL_PATTERN,
   STAFF_SELECTOR_INTERNAL_PATTERN,
   ...HEAVY_EDITOR_PATTERNS,
 ];
@@ -539,6 +545,7 @@ export default [
           ECHARTS_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
@@ -571,6 +578,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
           ...UTILS_PURE_PATTERNS,
@@ -588,6 +596,24 @@ export default [
           ECHARTS_PATTERN,
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
+          STAFF_SELECTOR_INTERNAL_PATTERN,
+          ...HEAVY_EDITOR_PATTERNS,
+        ]),
+      },
+    },
+
+    // resource-protocol 内部允许相互引用子路径
+    {
+      name: 'app/resource-protocol-internal-restricted-imports',
+      files: ['src/components/resource-protocol/**/*.{ts,mts,tsx,vue}'],
+      ignores: TEST_IGNORES,
+      rules: {
+        'no-restricted-imports': buildRestrictedImportsRule([
+          ECHARTS_PATTERN,
+          AG_TABLE_INTERNAL_PATTERN,
+          TDESIGN_DIRECT_PATTERN,
+          TRACE_VIEW_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
@@ -605,6 +631,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
       },
@@ -645,6 +672,7 @@ export default [
         'no-restricted-imports': buildRestrictedImportsRule([
           ECHARTS_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
           ...BASE_ISOLATION_PATTERNS,
@@ -668,6 +696,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           MAVON_DIRECT_PATTERN,
           ...BASE_ISOLATION_PATTERNS,
@@ -691,6 +720,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           MONACO_DIRECT_PATTERN,
           ...BASE_ISOLATION_PATTERNS,

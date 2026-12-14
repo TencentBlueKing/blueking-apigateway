@@ -267,7 +267,7 @@ const openApiResponseToState = (
 
 /** 将 OpenAPI Operation 中的 responses 转换为响应编辑器状态列表。 */
 export const openApiSchemaToResponses = (
-  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | undefined,
+  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | null | undefined,
 ): IResponseState[] => {
   if (!isRecord(operation?.responses)) {
     return [];

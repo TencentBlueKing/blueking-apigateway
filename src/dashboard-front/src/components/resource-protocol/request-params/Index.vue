@@ -278,9 +278,12 @@ const bodyState = computed<IRequestBodyState>({
   },
 });
 
+const isNoneSchema = computed(() => Boolean((detail.schema ?? detail.openapi_schema)?.none_schema));
+
 const isEmpty = computed(() => {
-  return !state.value.body
-    && PARAMETER_LOCATIONS.every(location => !state.value.parameters[location].length);
+  return isNoneSchema.value
+    || (!state.value.body
+      && PARAMETER_LOCATIONS.every(location => !state.value.parameters[location].length));
 });
 
 watch(

@@ -498,8 +498,7 @@ import {
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import RequestParams from '../../components/request-params/Index.vue';
-import ResponseParams from '../../components/response-params/Index.vue';
+import { RequestParams, ResponseParams } from '@/components/resource-protocol';
 import { useInfiniteScroll, useScroll } from '@vueuse/core';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];

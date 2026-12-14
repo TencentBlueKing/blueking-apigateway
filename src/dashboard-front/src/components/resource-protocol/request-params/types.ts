@@ -115,14 +115,15 @@ export interface IOpenApiRequestBody {
 
 export interface IOpenApiOperationSchema {
   version?: string
+  none_schema?: boolean
   parameters?: IOpenApiParameter[]
   requestBody?: IOpenApiRequestBody
   [key: string]: unknown
 }
 
 export interface IRequestParamsDetail {
-  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
-  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
+  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
+  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
 }
 
 export interface IRequestParamsValue {

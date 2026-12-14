@@ -144,9 +144,8 @@ import { t } from '@/locales';
 import AuthConfig from '@/views/resource-management/components/AuthConfig.vue';
 import BaseInfo from '@/views/resource-management/components/BaseInfo.vue';
 import FrontConfig from '@/views/resource-management/components/FrontConfig.vue';
-import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
 import BackConfig from '@/views/resource-management/components/BackConfig.vue';
-import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
+import { RequestParams, ResponseParams } from '@/components/resource-protocol';
 import type { IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
 
 interface IProps {

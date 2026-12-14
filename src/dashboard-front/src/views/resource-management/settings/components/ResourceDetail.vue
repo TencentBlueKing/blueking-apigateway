@@ -936,8 +936,7 @@ import { getMethodTheme } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
 import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
-import RequestParams from '../../components/request-params/Index.vue';
-import ResponseParams from '../../components/response-params/Index.vue';
+import { RequestParams, ResponseParams } from '@/components/resource-protocol';
 import { useGateway } from '@/stores/useGateway';
 import SelectCheckBox from './SelectCheckBox.vue';
 import {
