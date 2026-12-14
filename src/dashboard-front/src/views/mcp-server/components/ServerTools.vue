@@ -216,7 +216,20 @@
             </div>
           </template>
           <!--  API markdown 文档  -->
-          <article class="tool-detail-content">
+          <article
+            v-bkloading="{ loading: isLoading }"
+            class="tool-detail-content min-h-120px"
+          >
+            <div
+              v-if="selectedToolMarkdownHtml"
+              class="mb-24px"
+            >
+              <div
+                id="toolDocMarkdown"
+                v-bk-xss-html="selectedToolMarkdownHtml"
+                class="ag-markdown-view"
+              />
+            </div>
             <div class="schema-wrapper">
               <article class="schema-group">
                 <h3 class="title mt-0!">
@@ -263,7 +276,7 @@ import { useGateway } from '@/stores/useGateway';
 import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
-import { copy } from '@/utils/copy';
+import { createCodeCopyButton } from '@/utils/copy';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
@@ -443,21 +456,44 @@ const handleToolClick = async (resId: number, toolName: string) => {
   // });
 };
 
+/** 文档请求序号：快速切换工具时丢弃过期响应，避免 A 的正文覆盖 B */
+let docRequestSeq = 0;
+
 const getDoc = async () => {
+  const tool = selectedTool.value;
+  if (!tool) return;
+
+  const seq = ++docRequestSeq;
   try {
     isLoading.value = true;
+    // 切换工具时先清空上一工具的正文与参数，避免旧内容滞留
+    selectedToolMarkdownHtml.value = '';
+    selectedToolSchema.value = '';
+    updatedTime.value = null;
 
     const res = page === 'market'
-      ? await getMcpServerToolDoc(server.id, selectedTool.value!.name)
-      : await getServerToolDoc(gatewayId.value, server.id, selectedTool.value!.name);
+      ? await getMcpServerToolDoc(server.id, tool.name)
+      : await getServerToolDoc(gatewayId.value, server.id, tool.name);
+
+    if (seq !== docRequestSeq) return;
 
     const { content, updated_time, schema } = res;
     selectedToolMarkdownHtml.value = md.render(content);
     updatedTime.value = updated_time;
     selectedToolSchema.value = schema || '';
   }
+  catch {
+    // 失败时保持明确的空态，避免展示上一个工具的内容
+    if (seq === docRequestSeq) {
+      selectedToolMarkdownHtml.value = '';
+      selectedToolSchema.value = '';
+      updatedTime.value = null;
+    }
+  }
   finally {
-    isLoading.value = false;
+    if (seq === docRequestSeq) {
+      isLoading.value = false;
+    }
   }
 };
 
@@ -470,30 +506,17 @@ const initMarkdownHtml = (box: string) => {
     });
     markdownDom?.querySelectorAll('pre')?.forEach((item) => {
       const parentDiv = document.createElement('div');
-      const btn = document.createElement('button');
       const codeBox = document.createElement('div');
-      const code = item?.querySelector('code')?.innerText;
+      const codeEl = item.querySelector('code');
+      const code = codeEl?.innerText ?? '';
       parentDiv.className = 'pre-wrapper';
-      btn.className = 'ag-copy-btn';
       codeBox.className = 'code-box';
-      btn.innerHTML = '<span title="复制"><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-      btn.setAttribute('data-copy', code!);
-      parentDiv?.appendChild(btn);
-      codeBox?.appendChild(item?.querySelector('code') as Node);
-      item?.appendChild(codeBox);
-      item?.parentNode?.replaceChild(parentDiv, item);
-      parentDiv?.appendChild(item);
+      parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
+      if (codeEl) codeBox.appendChild(codeEl);
+      item.appendChild(codeBox);
+      item.parentNode?.replaceChild(parentDiv, item);
+      parentDiv.appendChild(item);
     });
-
-    setTimeout(() => {
-      const copyDoms = Array.from(document.getElementsByClassName('ag-copy-btn'));
-
-      copyDoms.forEach((dom) => {
-        if (dom instanceof HTMLElement) {
-          dom.onclick = () => copy(dom.dataset?.copy ?? '');
-        }
-      });
-    }, 1000);
   });
 };
 
