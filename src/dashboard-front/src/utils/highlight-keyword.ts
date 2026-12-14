@@ -30,9 +30,10 @@ export interface IHighlightSegment {
  * - 大小写不敏感、全局匹配
  * - 关键字中的正则元字符经 escapeRegExp 转义，避免 SyntaxError 与误匹配
  * - 未命中时返回单个非高亮片段，保持与原文一致
+ * - 预检统一使用 toLowerCase，与列表筛选的 includes 规则保持一致（避免 locale 差异导致“能筛出但不高亮”）
  */
 export const splitByKeyword = (text: string, keyword: string): IHighlightSegment[] => {
-  if (!keyword || !text.toLocaleLowerCase().includes(keyword.toLocaleLowerCase())) {
+  if (!keyword || !text.toLowerCase().includes(keyword.toLowerCase())) {
     return [{
       text,
       highlight: false,
