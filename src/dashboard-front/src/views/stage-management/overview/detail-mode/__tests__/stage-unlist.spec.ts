@@ -24,7 +24,7 @@ import { createPinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import i18n from '@/locales';
-import { getStageDetail, getStageList, updateStageStatus } from '@/services/source/gateway/stage';
+import { deleteStage, getStageDetail, getStageList, updateStageStatus } from '@/services/source/gateway/stage';
 import type { IStageRetrieveOutput } from '@/services/types/gateway/stage';
 import { useEnv } from '@/stores/useEnv';
 import { useGateway } from '@/stores/useGateway';
@@ -100,6 +100,7 @@ vi.mock('../components/VarManagement.vue', () => ({
   default: createStub({}, '<div data-test="var-management" />'),
 }));
 
+const deleteStageMock = vi.mocked(deleteStage);
 const getStageDetailMock = vi.mocked(getStageDetail);
 const getStageListMock = vi.mocked(getStageList);
 const updateStageStatusMock = vi.mocked(updateStageStatus);
@@ -130,7 +131,13 @@ const createStageDetail = (overrides: Partial<IStageRetrieveOutput> = {}): IStag
   ...overrides,
 });
 
-const mountDetailMode = async (stageId = 10) => {
+const mountDetailMode = async (
+  stageId = 10,
+  extraProps: {
+    stageList?: IStageRetrieveOutput[]
+    stageListVersion?: number
+  } = {},
+) => {
   const pinia = createPinia();
   const gatewayStore = useGateway(pinia);
   gatewayStore.setApigwId(1);
@@ -145,7 +152,10 @@ const mountDetailMode = async (stageId = 10) => {
   envStore.env.BK_API_RESOURCE_URL_TMPL = 'https://example.test/{api_name}/{stage_name}/{resource_path}';
 
   const wrapper = mount(DetailMode, {
-    props: { stageId },
+    props: {
+      stageId,
+      ...extraProps,
+    },
     global: {
       plugins: [pinia, i18n],
       directives: { 'bk-tooltips': {} },
@@ -207,6 +217,7 @@ enableAutoUnmount(afterEach);
 
 beforeEach(() => {
   reactiveRouteGatewayId.value = '1';
+  deleteStageMock.mockReset();
   getStageDetailMock.mockReset();
   getStageListMock.mockReset().mockResolvedValue([]);
   updateStageStatusMock.mockReset();
@@ -617,5 +628,106 @@ describe('stage-management/overview/detail-mode 下架重试与并发锁', () =>
     expect(secondMount.wrapper.text()).not.toContain('网关 1 环境已下架');
     expect(secondMount.wrapper.text()).not.toContain('当前环境已下架，所有内容的更新均不会生效，如需重新启用，需要重新发布');
     expect(resourceReloadMock).not.toHaveBeenCalled();
+  });
+
+  it('从环境 A 切换到环境 B 且 B 详情未返回时，下架/删除严格作用于当前展示的 B 而非旧环境 A', async () => {
+    const stageA = createStageDetail({
+      id: 10,
+      name: 'prod',
+      status: 1,
+    });
+    const stageB = createStageDetail({
+      id: 20,
+      name: 'test',
+      status: 1,
+    });
+    const stageBUnlisted = createStageDetail({
+      id: 20,
+      name: 'test',
+      status: 0,
+    });
+
+    const stageBDetailDeferred = Promise.withResolvers<IStageRetrieveOutput>();
+    getStageDetailMock
+      .mockResolvedValueOnce(stageA)
+      .mockReturnValueOnce(stageBDetailDeferred.promise)
+      .mockResolvedValueOnce(stageBUnlisted);
+    updateStageStatusMock.mockResolvedValueOnce(undefined);
+    deleteStageMock.mockResolvedValueOnce(undefined);
+
+    const { wrapper, findMenuItem, openUnlistConfirm } = await mountDetailMode(10, {
+      stageList: [stageA, stageB],
+      stageListVersion: 1,
+    });
+
+    // 切换到 B，此时 B 详情仍未返回，界面通过共享列表展示 B
+    await wrapper.setProps({ stageId: 20 });
+    await nextTick();
+    expect(wrapper.text()).toContain('test');
+
+    // 点击下架必须作用于 B(id=20)，绝不作用于 A(id=10)
+    const confirmBUnlist = await openUnlistConfirm();
+    await confirmBUnlist();
+    await flushPromises();
+
+    expect(updateStageStatusMock).toHaveBeenCalledTimes(1);
+    expect(updateStageStatusMock).toHaveBeenCalledWith(1, 20, { status: 0 });
+    expect(wrapper.text()).toContain('当前环境已下架，所有内容的更新均不会生效，如需重新启用，需要重新发布');
+
+    // 下架后共享列表仍为旧版本(stageListVersion=1)，展示态以刚取回的新详情为主不闪回在线态
+    expect(findMenuItem('下架').attributes('data-ext-cls')).toBe('disabled');
+    expect(findMenuItem('删除').attributes('data-ext-cls')).toBe('');
+
+    // 在 B 上触发删除，作用于 B(id=20) 而不会误判为 A('prod') 或误删 A
+    await findMenuItem('删除').trigger('click');
+    const deleteConfirm = popInfoBoxMock.mock.calls.at(-1)?.[0]?.onConfirm as () => Promise<void>;
+    await deleteConfirm();
+    await flushPromises();
+
+    expect(deleteStageMock).toHaveBeenCalledTimes(1);
+    expect(deleteStageMock).toHaveBeenCalledWith(1, 20);
+  });
+
+  it('无共享列表且切换后新环境详情失败，以及弹窗停留期间切换环境，均不会误操作旧环境 A', async () => {
+    const stageA = createStageDetail({
+      id: 10,
+      name: 'staging',
+      status: 0,
+    });
+    const stageBOnline = createStageDetail({
+      id: 20,
+      name: 'test',
+      status: 1,
+    });
+
+    // 场景 1：无共享列表且 B 详情失败，旧 A 详情已被清空，点击下架/删除不发请求且不报错
+    getStageDetailMock
+      .mockResolvedValueOnce(stageA)
+      .mockRejectedValueOnce(new Error('detail load failed'));
+
+    const first = await mountDetailMode(10);
+    await first.wrapper.setProps({ stageId: 20 });
+    await flushPromises();
+
+    expect(first.findMenuItem('删除').attributes('data-ext-cls')).toBe('disabled');
+    await first.findMenuItem('删除').trigger('click');
+    expect(popInfoBoxMock).not.toHaveBeenCalled();
+    expect(deleteStageMock).not.toHaveBeenCalled();
+
+    // 场景 2：在 B 打开下架确认弹窗，确认前切回 A，onConfirm 拦截旧目标操作
+    getStageDetailMock.mockReset();
+    popInfoBoxMock.mockReset();
+    updateStageStatusMock.mockReset();
+    getStageDetailMock
+      .mockResolvedValueOnce(stageBOnline)
+      .mockResolvedValueOnce(stageA);
+
+    const second = await mountDetailMode(20);
+    const staleConfirm = await second.openUnlistConfirm();
+    await second.wrapper.setProps({ stageId: 10 });
+    await flushPromises();
+
+    await staleConfirm();
+    expect(updateStageStatusMock).not.toHaveBeenCalled();
   });
 });

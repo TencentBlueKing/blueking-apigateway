@@ -18,17 +18,13 @@
 
 import { defineStore } from 'pinia';
 
-import { type getStageDetail, getStageList } from '@/services/source/gateway/stage';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-
-type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
-
-type IStage = IExtractApiReturn<typeof getStageDetail>;
+import { getStageList } from '@/services/source/gateway/stage';
+import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
 
 interface IState {
-  stageList: IStageListItem[]
+  stageList: IStageWithPaasInfo[]
   notUpdatedStages: string[]
-  curStageData: IStage | IStageListItem | {
+  curStageData: IStageDetailWithPaasInfo | IStageWithPaasInfo | {
     id: null
     name: string
   } | null
@@ -61,7 +57,7 @@ export const useStage = defineStore('useStage', {
   },
   actions: {
     // 设置环境列表
-    setStageList(data: IStageListItem[]) {
+    setStageList(data: IStageWithPaasInfo[]) {
       this.stageList = data;
     },
     // 设置未更新的环境名称列表

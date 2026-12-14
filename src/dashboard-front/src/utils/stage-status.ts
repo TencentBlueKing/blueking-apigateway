@@ -17,22 +17,77 @@
  */
 
 import { t } from '@/locales';
-import type { getStageDetail, getStageList } from '@/services/source/gateway/stage';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
+import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
 
-type IStage = IExtractApiReturn<typeof getStageDetail>;
+type IStageStatusInput = IStageDetailWithPaasInfo | IStageWithPaasInfo;
 
-type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
+const DEPLOYING_STATUSES = new Set(['doing', 'pending']);
 
-/** 计算环境当前展示状态 */
-export const getStageStatus = (stageData?: IStage | IStageListItem | null) => {
+/** 判断环境当前是否处于部署/发布进行中（含普通网关与可编程网关） */
+export const isStageDeploying = (
+  stageData?: IStageStatusInput | null,
+  isProgrammableGateway = false,
+): boolean => {
+  if (!stageData) {
+    return false;
+  }
+
+  if (isProgrammableGateway || stageData.paasInfo) {
+    const candidates = [
+      stageData.paasInfo?.latest_deployment?.status,
+      stageData.paasInfo?.status,
+      stageData.release?.status,
+    ];
+    return candidates.some(status => Boolean(status && DEPLOYING_STATUSES.has(status)));
+  }
+
+  return Boolean(stageData.release?.status && DEPLOYING_STATUSES.has(stageData.release.status));
+};
+
+/** 计算环境当前展示状态（供顶栏、详情模式及插件禁用态使用） */
+export const getStageStatus = (
+  stageData?: IStageStatusInput | null,
+  isProgrammableGateway = false,
+) => {
+  if (isStageDeploying(stageData, isProgrammableGateway)) {
+    return 'doing';
+  }
   if (stageData?.status === 1) {
-    return stageData?.release?.status;
+    if (isProgrammableGateway || stageData.paasInfo) {
+      return stageData.paasInfo?.latest_deployment?.status
+        || stageData.paasInfo?.status
+        || stageData.release?.status;
+    }
+    return stageData.release?.status;
   }
   if (stageData?.release?.status === 'unreleased') { // 未发布
     return 'unreleased';
   }
   return 'delist';
+};
+
+/** 计算环境卡片展示状态（卡片中未发布与已下架统一归为 unreleased 占位） */
+export const getStageCardStatus = (
+  stageData?: IStageStatusInput | null,
+  isProgrammableGateway = false,
+): string => {
+  if (!stageData) {
+    return '';
+  }
+  if (isStageDeploying(stageData, isProgrammableGateway)) {
+    return 'doing';
+  }
+  // 未发布或已下架
+  if (stageData.status === 0 || stageData.release?.status === 'unreleased') {
+    return 'unreleased';
+  }
+  if (isProgrammableGateway || stageData.paasInfo) {
+    return stageData.paasInfo?.latest_deployment?.status
+      || stageData.paasInfo?.status
+      || stageData.release?.status
+      || '';
+  }
+  return stageData.release?.status || '';
 };
 
 /** 获取环境状态对应的展示文案 */

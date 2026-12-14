@@ -76,7 +76,7 @@ import { useStage } from '@/stores/useStage';
 import { METHOD_THEMES } from '@/enums';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { getStageList } from '@/services/source/gateway/stage';
-import type { IStageListItem } from '@/types/stage';
+import type { IStageDetailWithPaasInfo, IStageListItem, IStageWithPaasInfo } from '@/types/stage';
 import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
@@ -109,12 +109,12 @@ interface IProps {
   // 动态 Tab 面板组件公共入参占位，避免透传到根 DOM
   // eslint-disable-next-line vue/no-unused-properties
   versionId: number | undefined
-  // eslint-disable-next-line vue/no-unused-properties
-  stage: IStageListItem | undefined
+  stage: IStageDetailWithPaasInfo | IStageWithPaasInfo | undefined
 }
 const {
   stageAddress,
   stageId,
+  stage,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
@@ -137,7 +137,6 @@ const labels = ref<IGatewayLabelItem[]>([]);
 // 资源信息
 const tableData = ref<IVersionResource[]>([]);
 const initTableData = ref<IVersionResource[]>([]);
-const stageList = ref<IStageListItem[]>([]);
 
 const gatewayId = computed<number>(() => gatewayStore.apigwId);
 
@@ -479,11 +478,16 @@ const resetFilterAndPage = () => {
 };
 
 async function init() {
-  stageList.value = stageStore.stageList;
-  if (!stageStore.stageList.length) {
-    stageList.value = await getStageList(gatewayId.value);
+  if (stage?.id === Number(stageId)) {
+    currentStage.value = stage;
   }
-  currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
+  else {
+    let availableStages = stageStore.stageList;
+    if (!availableStages.length) {
+      availableStages = await getStageList(gatewayId.value);
+    }
+    currentStage.value = availableStages.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
+  }
   if (currentStage.value) {
     await getLabels();
     // 依赖 getLabels() 获取的标签列表，需在这之后请求
