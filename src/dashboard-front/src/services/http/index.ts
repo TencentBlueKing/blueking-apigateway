@@ -18,7 +18,6 @@
 
 import Request, { type IRequestConfig, type Method } from './lib/request';
 
-export { getCancelTokenSource, setCancelTokenSource } from './lib/cancel-token';
 export { withExtraQuery } from './lib/utils';
 
 export type IRequestPayload = IRequestConfig['payload'];
