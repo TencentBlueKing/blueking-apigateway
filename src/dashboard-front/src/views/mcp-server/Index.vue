@@ -409,15 +409,23 @@ const calculateMaxVisibleCards = (): number => {
   return maxCards + cardsPerRow;
 };
 
+// 请求版本号：切换筛选、排序、刷新或视图时递增，用于识别并丢弃过期响应
+let requestSeq = 0;
+// 最近一次发起请求的版本号：与 requestSeq 不一致说明筛选已变化，当时的加载锁随之失效
+let loadingRequestSeq = 0;
+
 // 获取MCPServer列表
 const fetchMcpServerList = async () => {
   const { hasNoMore, current, limit } = pagination.value;
 
-  if (hasNoMore || isLoadMore.value) {
+  // 同一筛选条件下的滚动加载复用加载锁，防止 IntersectionObserver 在加载期间重复触发；
+  // 筛选已切换时旧锁不再拦截，新的第一页必须重新发起
+  if (hasNoMore || (isLoadMore.value && loadingRequestSeq === requestSeq)) {
     return;
   };
 
-  // 统一加载锁：防止 IntersectionObserver 在加载期间重复触发导致并发请求
+  const seq = ++requestSeq;
+  loadingRequestSeq = seq;
   isLoadMore.value = true;
 
   // 首屏加载显示 loading 遮罩；加载更多时不显示，避免滚动闪屏
@@ -436,6 +444,8 @@ const fetchMcpServerList = async () => {
         : filterData.value?.categories,
     };
     const res = await getServers(gatewayId, params as IGatewaysMcpServersListQuery);
+    // 期间已切换条件：旧响应不能改写新筛选的列表、总数与下一页偏移
+    if (seq !== requestSeq) return;
     const { results = [], count = 0 } = res ?? {};
     mcpList.value = current === 1 ? results : [...mcpList.value, ...results];
     pagination.value = {
@@ -446,19 +456,24 @@ const fetchMcpServerList = async () => {
     };
   }
   catch {
+    if (seq !== requestSeq) return;
     if (current === 1) {
       cardEmptyType.value = 'error';
     }
   }
   finally {
-    if (current === 1) {
-      setTimeout(() => {
-        isLoading.value = false;
+    // 过期请求不释放加载状态，交给当前版本的新请求收尾
+    if (seq === requestSeq) {
+      if (current === 1) {
+        setTimeout(() => {
+          if (seq !== requestSeq) return;
+          isLoading.value = false;
+          isLoadMore.value = false;
+        }, 100);
+      }
+      else {
         isLoadMore.value = false;
-      }, 100);
-    }
-    else {
-      isLoadMore.value = false;
+      }
     }
   }
 };
@@ -643,12 +658,17 @@ const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
 };
 
 const resetPagination = () => {
+  // 作废在途请求：旧响应不得再改写新筛选的列表、总数、加载状态与下一页偏移
+  requestSeq += 1;
+  isLoadMore.value = false;
   if (activeStatusTab.value.includes('all')) {
     delete filterData.value.status;
   }
   selections.value.clear();
   // 如果是表格视图, 且不是首次加载
   if (isTableView.value) {
+    // 卡片请求已作废，避免残留的全屏 loading 遮挡表格
+    isLoading.value = false;
     nextTick(() => {
       serverCardTableRef.value?.getList();
     });
