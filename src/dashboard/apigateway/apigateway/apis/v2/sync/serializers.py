@@ -623,6 +623,7 @@ class ResourceSyncOutputSLZ(serializers.Serializer):
     added = serializers.ListField(child=serializers.DictField())
     updated = serializers.ListField(child=serializers.DictField())
     deleted = serializers.ListField(child=serializers.DictField())
+    route_changes = serializers.ListField(child=serializers.DictField(), required=False)
 
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.ResourceSyncOutputSLZ"
@@ -632,6 +633,9 @@ class ResourceImportInputSLZ(serializers.Serializer):
     gateway = serializers.HiddenField(default=CurrentGatewayDefault())
     content = serializers.CharField(allow_blank=False, required=True, help_text="导入内容，yaml/json 格式字符串")
     delete = serializers.BooleanField(required=False, default=False)
+    allow_route_change = serializers.BooleanField(
+        required=False, default=False, help_text="允许按同名 operationId 原地更新请求方法或请求路径"
+    )
     doc_language = serializers.ChoiceField(
         choices=DocLanguageEnum.get_choices(),
         allow_blank=True,

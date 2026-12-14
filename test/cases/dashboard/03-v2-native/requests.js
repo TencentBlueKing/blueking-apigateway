@@ -1,4 +1,5 @@
 module.exports.names = {
+  "POST /apis/{gateway_name}/resources/sync/": "v1-sync-resources",
   "GET /inner/apps/{app_code}/monitor/alarm-records/": "inner-list-app-alarm-records",
   "GET /inner/apps/{app_code}/monitor/request-logs/": "inner-list-app-request-logs",
   "GET /inner/esb/systems/": "GET /esb/systems/",
