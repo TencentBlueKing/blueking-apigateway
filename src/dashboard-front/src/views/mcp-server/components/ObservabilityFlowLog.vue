@@ -106,6 +106,7 @@ import { t } from '@/locales';
 import { useGateway } from '@/stores/useGateway';
 import { getApiErrorInfo } from '@/utils/error';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';
+import { serializeLogFilterQuery } from '@/utils/log-filter-query';
 import {
   exportMcpLogs,
   getMcpLogTimechart,
@@ -171,7 +172,7 @@ const componentRefs = reactive<{
 const apigwId = computed(() => gatewayStore.apigwId);
 const isDisabledDownload = computed(() => pageCount.value === 0 || isDownloadLoading.value);
 
-// 获取查询条件参数
+// 获取查询条件参数：图表、表格、导出共用同一份 include/exclude 序列化结果
 const getSearchParams = () => {
   const params = { ...filterSimpleEmpty(searchParams.value) };
 
@@ -179,14 +180,9 @@ const getSearchParams = () => {
     delete params.status;
   }
 
-  const includeStr = includeQuery.value?.map(item => `include=${item}`).join('&') || '';
-  const excludeStr = excludeQuery.value?.map(item => `exclude=${item}`).join('&') || '';
-
-  const path = [includeStr, excludeStr].filter(Boolean).join('&');
-
   return {
     params,
-    path,
+    path: serializeLogFilterQuery(includeQuery.value, excludeQuery.value),
   };
 };
 
@@ -249,24 +245,10 @@ const getObservabilityLogList = async () => {
   };
 
   try {
-    const { params, path } = getSearchParams();
+    const { params } = getSearchParams();
 
-    let pathParams = new URLSearchParams();
-    if (path && typeof path === 'string' && path.trim() !== '') {
-      pathParams = new URLSearchParams(path);
-    }
-
-    // 获取第一个参数
-    const pathEntries = Array.from(pathParams.entries());
-    const [pathKey, pathValue = ''] = pathEntries[0] || [];
-
-    const requestParams: Record<string, unknown> = { ...params };
-    if (pathKey) {
-      requestParams[pathKey] = pathValue;
-    }
-
-    // 调用实例获取列表
-    await detailInstance.getList(requestParams);
+    // include / exclude 由表格组件按同一份序列化规则追加，保证多条同名条件全部生效
+    await detailInstance.getList(params);
   }
   catch {
     // 异常空状态

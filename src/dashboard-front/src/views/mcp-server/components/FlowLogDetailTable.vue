@@ -136,6 +136,7 @@ import type { IMCPServerLogOutput, IMCPServerLogQuery } from '@/services/types/g
 import type { ICountAndResults } from '@/services/types/utils.ts';
 // 工具函数
 import { copy } from '@/utils/copy';
+import { serializeLogFilterQuery } from '@/utils/log-filter-query';
 import { t } from '@/locales';
 // 组件
 import AgStatusDot from '@/components/base/ag-status-dot/Index.vue';
@@ -445,13 +446,13 @@ const getPagination = () => {
 /**
  * 表格数据请求方法（供AgTable调用）
  * @param params 筛选参数
- * @param extraStr 额外参数
  */
 const getTableData = async (
   params: IMCPServerLogQuery = {},
-  extraStr?: string,
 ): Promise<ICountAndResults<IFlowLogTableUIState>> => {
   try {
+    // 与图表、导出共用同一份 include/exclude 序列化结果，保证多条同名条件全部生效
+    const extraStr = serializeLogFilterQuery(includeQuery.value, excludeQuery.value);
     const res = await getMcpLogList(apiGatewayId as number, params, extraStr);
     const { fields = [], count = 0 } = res ?? {};
     // 更新展开字段配置
