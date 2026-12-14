@@ -59,9 +59,9 @@
 ### 基本原则
 
 - 全面拥抱 **Composition API** 与 **`<script setup lang="ts">`**（Vue 3.5+）。
-- 保持单一数据源（one source of truth），派生状态一律用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
+- 保持单一数据源（one source of truth），派生状态优先用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
 - 数据流默认遵循 **Props Down / Events Up**，双向绑定优先使用 `defineModel`。
-- 逻辑复用区分职责：含响应式状态或生命周期的逻辑抽为 **Composable**（`src/hooks/`），纯无状态计算保持为普通工具函数（`src/utils/`）。
+- 含响应式状态或生命周期的逻辑可抽为 Composable，纯计算用普通函数。模块私有逻辑就近维护，跨模块复用时再提取到 `src/hooks/` 或 `src/utils/`。
 
 ### 3.1 组件文件结构与命名【必须】
 
@@ -244,11 +244,11 @@ watch(() => id, (nextId) => {
 
 ### 3.5 计算属性与监听器【必须】
 
-- 必须使用 `computed` 处理派生状态，**禁止**用 `watch` / `watchEffect` 去同步赋值派生 `ref`。
+- 派生状态优先用 `computed`，避免通过监听器维护需要手动同步的第二份状态。
 - 禁止在 `computed` 中执行副作用（API 请求、修改其他状态、DOM 操作）；对数组排序/反转前先浅拷贝（如 `[...list.value].sort(...)`），避免原地修改源数组。
 - 副作用（异步请求、外部订阅、日志等）放在 `watch` / `watchEffect` 或事件处理器中。
 - 需要“初始化执行 + 依赖变更重跑”时优先使用 `{ immediate: true }`，避免 `onMounted` 与 `watch` 重复调用。
-- **异步 `watch` 必须处理竞态清理**：使用 Vue 3.5+ 的 `onWatcherCleanup`（或 `onCleanup` 参数）取消旧请求或丢弃过期结果。
+- 异步监听应防止旧响应覆盖新结果。例如用 `onWatcherCleanup` 或 `onCleanup` 取消旧请求，也可以丢弃过期结果。
 
 ```typescript
 const query = shallowRef('');
@@ -314,7 +314,7 @@ function handleOpenDialog() {
   - 外部只读消费的状态用 `readonly()` 包装并通过方法修改；
   - 通用复用型入参使用 `MaybeRefOrGetter<T>` 并通过 `toValue()` / `toRef()` 归一化；
   - 内部注册的监听器、定时器、请求必须在 `onUnmounted` / `onScopeDispose` 中清理；
-  - **纯无状态工具函数必须放在 `src/utils/`**，不要包装成 `useXxx`。
+  - 纯计算函数无需包装成 `useXxx`。
 - **Pinia Store（`src/stores/`）**：
   - 默认使用 **Option Store**，复杂场景（需 `watch`、组合多个 Store/Composable、维护内部非响应式 `Map`/Promise 等）允许使用 **Setup Store**；
   - Setup Store 必须 `return` 全部响应式 state（不得隐藏“私有” `ref`），如需重置需显式实现 `$reset()`；
@@ -602,7 +602,7 @@ export default function getXxxRoutes(): RouteRecordRaw[] {
 
 ## 5. 提交规范
 
-使用 Conventional Commits，由 commitlint 强制检查。允许的类型：
+使用 Conventional Commits。安装提交钩子后，`commit-msg` 通过 commitlint 校验提交信息。允许的类型：
 
 `feat`、`fix`、`perf`、`style`、`docs`、`test`、`refactor`、`build`、`ci`、`chore`、`revert`、`wip`、`workflow`、`types`
 
@@ -616,7 +616,7 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
+安装后，`pre-commit` 钩子会对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
 
 ---
 
