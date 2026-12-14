@@ -18,6 +18,7 @@
 
 <template>
   <div
+    ref="editorContainer"
     class="codemirror"
     :class="{ 'with-tools': showFormat || showCopy || showFullScreen }"
   >
@@ -115,33 +116,45 @@ interface IProps {
 interface IFindControllerContribution extends monaco.editor.IEditorContribution {
   getState?: () => {
     isRevealed: boolean
-    onFindReplaceStateChange: (callback: () => void) => void
+    onFindReplaceStateChange: (callback: () => void) => monaco.IDisposable
   }
+}
+
+// 兼容 monaco-editor 0.52.x 内部 WordHighlighter.runDelayer.trigger 未捕获 cancel 拒绝的问题：
+// 在光标或内容变更后 50ms 内销毁编辑器时，Delayer.dispose() 会产生未处理的 Canceled rejection
+interface IWordHighlighterContribution extends monaco.editor.IEditorContribution {
+  wordHighlighter?: {
+    runDelayer?: {
+      completionPromise?: Promise<unknown> | null
+    }
+  } | null
 }
 
 const { t } = useI18n();
 
 let editor: monaco.editor.IStandaloneCodeEditor | null = null; // 编辑器实例
+let ownedModel: monaco.editor.ITextModel | null = null; // 本组件创建并持有的文本模型
+const editorContainer = useTemplateRef('editorContainer');
 const monacoEditor = useTemplateRef('monacoEditor');
 // 编辑器装饰器（高亮效果等）
 let decorations: monaco.editor.IEditorDecorationsCollection | null = null;
+// 当前组件注册的 Monaco 事件订阅
+let editorDisposables: monaco.IDisposable[] = [];
+// 已绑定 fullscreenchange 事件的容器元素
+let fullscreenContainer: HTMLElement | null = null;
+// 全屏开关变量
+const isFullScreen = ref(false);
+const handleFullscreenChange = () => {
+  if (!document.fullscreenElement) {
+    isFullScreen.value = false;
+  }
+};
 // 可切换字号范围
 const fontSizeOptions = [14, 20, 24];
 // 可切换行高范围
 const lineHeight = [24, 30, 34];
 // 当前选中字号的index
 const currentFontSizeIndex = ref(0);
-
-// 挂载
-onMounted(() => {
-  initEditor();
-});
-
-// 卸载
-onBeforeMount(() => {
-  editor?.dispose();
-  editor = null;
-});
 
 const style = computed(() => ({
   width: typeof width === 'number' ? `${width}px` : width,
@@ -172,9 +185,50 @@ const getValue = () => {
   return editor.getValue();
 };
 
+// 释放本组件拥有的编辑器、模型、装饰器及事件监听，不影响外部仍在使用的资源
+const disposeEditor = () => {
+  if (fullscreenContainer) {
+    fullscreenContainer.removeEventListener('fullscreenchange', handleFullscreenChange);
+    fullscreenContainer = null;
+  }
+  isFullScreen.value = false;
+
+  for (const disposable of editorDisposables) {
+    disposable.dispose();
+  }
+  editorDisposables = [];
+
+  decorations?.clear();
+  decorations = null;
+
+  const modelToDispose = ownedModel;
+  ownedModel = null;
+  if (modelToDispose && !modelToDispose.isDisposed()) {
+    // 仅清理本组件自有模型的 markers，避免影响其他编辑器实例
+    monaco.editor.setModelMarkers(modelToDispose, 'owner', []);
+  }
+
+  const editorToDispose = editor;
+  editor = null;
+  // 在编辑器销毁前为挂起的 WordHighlighter 延时任务补充兜底捕获，避免触发未处理的 Canceled rejection
+  const wordHighlighter = editorToDispose
+    ?.getContribution<IWordHighlighterContribution>('editor.contrib.wordHighlighter')
+    ?.wordHighlighter;
+  wordHighlighter?.runDelayer?.completionPromise?.catch(() => undefined);
+  editorToDispose?.dispose();
+
+  // 兜底释放本组件创建且仍存活的自有模型（外部模型不受影响）
+  if (modelToDispose && !modelToDispose.isDisposed()) {
+    modelToDispose.dispose();
+  }
+};
+
 // 初始化编辑器
 const initEditor = () => {
   if (!monacoEditor.value) return;
+  if (editor) {
+    disposeEditor();
+  }
   editor = monaco.editor.create(monacoEditor.value, {
     value: typeof modelValue === 'string' ? modelValue : JSON.stringify(modelValue),
     theme: theme, // 主题
@@ -200,10 +254,11 @@ const initEditor = () => {
     wordWrap: 'on', // 启用 soft-wraps
     contextmenu: false, // 禁用右键菜单
   });
+  ownedModel = editor.getModel();
 
   editorMounted(); // 编辑器初始化后
   // 初始化编辑器装饰
-  decorations = editor!.createDecorationsCollection([]);
+  decorations = editor.createDecorationsCollection([]);
   // 定义一个资源导入导出页要用的主题
   monaco.editor.defineTheme('import-theme', {
     base: 'vs-dark',
@@ -213,31 +268,34 @@ const initEditor = () => {
   });
 
   // 全屏监听
-  const domNode = editor!.getDomNode();
-  const container = (domNode?.parentNode as HTMLElement)?.parentNode as HTMLElement;
+  const container = editorContainer.value;
   if (container) {
-    container.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement) {
-        isFullScreen.value = false;
-      }
-    });
+    fullscreenContainer = container;
+    container.addEventListener('fullscreenchange', handleFullscreenChange);
   }
 };
 
 const editorMounted = () => {
-  editor!.onDidChangeModelContent((event) => {
-    const yamlValue = getValue();
-    emitChange(yamlValue, event);
-  });
+  if (!editor) return;
+
+  editorDisposables.push(
+    editor.onDidChangeModelContent((event) => {
+      const yamlValue = getValue();
+      emitChange(yamlValue, event);
+    }),
+  );
 
   // 监听搜索工具状态变化，把可视状态传递出去
-  const findController = editor!.getContribution<IFindControllerContribution>('editor.contrib.findController');
-  findController
+  const findController = editor.getContribution<IFindControllerContribution>('editor.contrib.findController');
+  const findStateDisposable = findController
     ?.getState?.()
     ?.onFindReplaceStateChange(() => {
       const isVisible = Boolean(findController.getState?.().isRevealed);
       emit('find-state-changed', isVisible);
     });
+  if (findStateDisposable) {
+    editorDisposables.push(findStateDisposable);
+  }
 };
 
 // 修改editor的值
@@ -284,16 +342,16 @@ const setMarkers = (errors: Omit<monaco.editor.IMarkerData, 'severity'>[]) => {
 const getModel = () => editor?.getModel();
 
 const showFindPanel = () => {
-  editor!.trigger('', 'actions.find', null);
+  editor?.trigger('', 'actions.find', null);
 };
 
 const closeFindPanel = () => {
-  editor!.trigger('', 'closeFindWidget', null);
+  editor?.trigger('', 'closeFindWidget', null);
 };
 
 const switchFontSize = () => {
   currentFontSizeIndex.value = (currentFontSizeIndex.value + 1) % fontSizeOptions.length;
-  editor!.updateOptions({
+  editor?.updateOptions({
     fontSize: fontSizeOptions[currentFontSizeIndex.value],
     lineHeight: lineHeight[currentFontSizeIndex.value],
   });
@@ -301,20 +359,19 @@ const switchFontSize = () => {
 
 const handleFormat = () => {
   if (language === 'json') { // 格式化 JSON 文档
-    editor!.trigger('a', 'editor.action.formatDocument', null);
+    editor?.trigger('a', 'editor.action.formatDocument', null);
   }
   // yaml 格式 需 npm i yamljs 拓展支持
 };
 
 const handleCopy = () => {
-  copy(editor!.getValue());
+  if (!editor) return;
+  copy(editor.getValue());
 };
 
-// 全屏开关变量
-const isFullScreen = ref(false);
 const handleFullScreen = () => {
-  const domNode = editor!.getDomNode();
-  const container = (domNode?.parentNode as HTMLElement)?.parentNode as HTMLElement;
+  if (!editor) return;
+  const container = editorContainer.value;
 
   if (isFullScreen.value) {
     document.exitFullscreen();
@@ -324,7 +381,7 @@ const handleFullScreen = () => {
     container?.requestFullscreen();
     isFullScreen.value = true;
   }
-  editor!.layout();
+  editor.layout();
 };
 
 const setTheme = (theme: string) => {
@@ -332,8 +389,18 @@ const setTheme = (theme: string) => {
 };
 
 const updateOptions = (options: Parameters<monaco.editor.IStandaloneCodeEditor['updateOptions']>[0]) => {
-  editor!.updateOptions(options);
+  editor?.updateOptions(options);
 };
+
+// 挂载
+onMounted(() => {
+  initEditor();
+});
+
+// 卸载时释放本组件拥有的编辑器实例、模型、装饰器及事件监听
+onBeforeUnmount(() => {
+  disposeEditor();
+});
 
 defineExpose({
   setValue,
