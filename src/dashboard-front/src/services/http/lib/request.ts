@@ -99,7 +99,11 @@ export default class Request {
     }
 
     if (this.config.payload) {
-      Object.assign(config, this.config.payload);
+      const { headers, ...restPayload } = this.config.payload;
+      Object.assign(config, restPayload);
+      if (headers) {
+        config.headers = Object.assign({}, config.headers, headers) as Record<string, string>;
+      }
     }
     return config;
   }
