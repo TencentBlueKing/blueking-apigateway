@@ -47,7 +47,8 @@ class StaticResourceProvider(ResourceProvider):
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "StaticResourceProvider":
         """`{"resources": [...]}`，每项含 gateway、stage、resource、method、path、description、auth、params、response，
-        可选 request_body（整个 JSON 请求体的 schema）、file_response（第一个 2xx 响应的 content）"""
+        可选 request_body（整个 JSON 请求体的 schema）、file_response（第一个 2xx 响应的 content）；
+        也可以只写 schema（整个 OpenAPI schema），见 fixture_resource_schema"""
         resources = []
         sources = {}
         for index, item in enumerate(data["resources"], start=1):
@@ -99,9 +100,12 @@ def released_resource_payload(item: Dict[str, Any], resource_id: int) -> Dict[st
 
 
 def fixture_resource_schema(resource: Dict[str, Any]) -> Dict[str, Any]:
-    """fixture 的 params / response -> 该资源的 OpenAPI schema。参数写了 schema 时原样使用，否则由 type 生成；
-    style、explode、allowReserved 写在参数上。request_body 是整个 JSON 请求体的 schema，写了就不用 body 参数；
+    """fixture 的 params / response -> 该资源的 OpenAPI schema。资源写了 schema 时整个原样使用，不看 params 等字段；
+    参数写了 schema 时原样使用，否则由 type 生成；style、explode、allowReserved 写在参数上。
+    request_body 是整个 JSON 请求体的 schema，写了就不用 body 参数；
     file_response 是第一个 2xx 响应的 content，写了就不用 response。"""
+    if "schema" in resource:
+        return copy.deepcopy(resource["schema"])
     parameters = []
     body_properties = {}
     body_required = []

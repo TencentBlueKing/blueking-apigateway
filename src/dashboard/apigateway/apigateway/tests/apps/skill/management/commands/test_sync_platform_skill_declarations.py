@@ -126,19 +126,43 @@ class TestSyncPlatformSkillDeclarationsCommand:
         """默认目录：没有已发布资源时声明全部跳过，不写库"""
         names = sorted(path.stem for path in SKILL_DECLARATIONS_DIR.glob("*.yaml"))
         assert names == [
-            "devops-pipeline-app-build-detail",
+            "cmdb-biz-hosts",
+            "devops-build-list-detail-log",
             "devops-pipeline-build-artifact-url",
+            "devops-pipeline-build-start",
+            "itsm4-ticket-list-detail",
             "job-plan-run-and-log",
+            "job-script-status-log",
+            "job-transfer-status-log",
+            "monitor-alert-list-detail",
+            "nodeman-install-track",
+            "paasv3-deploy-track",
             "sops-create-and-start",
             "sops-task-list-and-status",
+            "sops-template-recent-tasks",
         ]
 
         output = _call()
 
         lines = [line.split(": ", 1)[0] for line in output.splitlines() if line.startswith("[")]
         assert lines == [f"[跳过] {name}" for name in names]
-        assert "total 5: 跳过 5" in output
+        assert "total 14: 跳过 14" in output
         assert not SkillMetadata.objects.exists()
+
+    @pytest.mark.parametrize("edition", ["te", "ee"])
+    def test_default_dir_with_shipped_resources(self, settings, edition):
+        """发布声明用到的资源都已发布时，默认目录的声明全部新建；ee 的资源发布在外部网关名下"""
+        settings.EDITION = edition
+        gateway_names = get_edition_gateway_names(edition)
+        resources_data = json.loads((FIXTURES_DIR / "shipped_resources.json").read_text(encoding="utf-8"))
+        for item in resources_data["resources"]:
+            item["gateway"] = gateway_names.get(item["gateway"], item["gateway"])
+        for gateway in sorted({item["gateway"] for item in resources_data["resources"]}):
+            release_fixture_gateway(resources_data, gateway)
+
+        output = _call()
+
+        assert "total 14: 新建 14" in output, output
 
     def test_name_not_found(self, declarations_dir):
         output = _call("--dir", str(declarations_dir), "--name", "missing-skill")

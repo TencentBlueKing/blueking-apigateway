@@ -194,8 +194,9 @@ accurate and update them together with the code.
   `requestBody.required` comes from the definition and is independent of its
   properties: a required body is rendered even when no property is bound, and
   the caller sends `{}`. An `application/json` body whose schema type is set
-  and is not `object` or `object|null` (such as an array) becomes one body
-  parameter named `$body` (`schema_converter.WHOLE_BODY_PARAM`) with
+  and is not `object` or `object|null` (such as an array), or a map with no
+  `properties` and a non-`false` `additionalProperties` (such as a variable
+  name to value map), becomes one body parameter named `$body` (`schema_converter.WHOLE_BODY_PARAM`) with
   `ResourceParam.whole_body` set; `with` binds the whole body to it and the
   snippet writes it as the `requestBody` schema. Only that flag marks the whole
   body: an object property named `$body` is an ordinary body parameter. A body
@@ -308,16 +309,24 @@ accurate and update them together with the code.
 plus `fixtures/resources.json` and `fixtures/expected/job-plan-run-and-log.md`. That
 declaration covers a run condition and polling described in text, a per-item `[]`
 binding, fixed values and write calls; rule tests
-mutate this one declaration. `fixtures/resources.json` is also the resource contract
-for every file in `data/skill/declarations/`: `test_shipped_declarations.py` publishes
-those resources with versioned OpenAPI schemas, then validates and renders each
-shipped declaration. `errors` and warnings must be empty. For
-bk-sops and devops the fixture records the parameters and response fields those
-declarations map; `task_id` is a path
-parameter and `X-DEVOPS-UID` is a header, and the other GET parameters are query,
-POST parameters body. It is not a copy of the live OpenAPI document. A fixture
+mutate this one declaration. `fixtures/resources.json` is not a copy of the live
+OpenAPI document. A fixture
 parameter normally gives `type`; it gives `schema` instead when the golden must
-show a nested published schema (`global_var_list` of `execute_job_plan`). After an
+show a nested published schema (`global_var_list` of `execute_job_plan`).
+
+`fixtures/shipped_resources.json` is the resource contract for every file in
+`data/skill/declarations/`: it uses the same compact `params`/`response`/`request_body`
+format as `resources.json` for the live published fields those declarations bind
+and reference, and keeps explicit `"schema": {}` or `{"none_schema": true}` where
+the gateway still lacks a schema. It lists exactly the resources the
+shipped declarations use. `test_shipped_declarations.py` publishes them, then
+validates and renders each shipped declaration: `errors` must be empty, every
+`orchestration.resources` entry must either fill a definition the te fixture
+lacks or be listed in `EE_ONLY_SUPPLEMENTS` (kept for ee gateways that lack the
+schema, ignored under te), and no other warnings are allowed. When a
+gateway publishes a missing definition, refresh its entry and drop the
+supplement. `test_sync_platform_skill_declarations.py` syncs the default directory
+against these resources under both te and ee gateway names. After an
 intentional template change, regenerate `expected/` from the renderer and review
 the diff; the rendered snippet must stay valid OpenAPI 3.1. Command output is
 covered by `test_sync_platform_skill_declarations.py` and
