@@ -194,7 +194,7 @@
       <div
         v-bk-tooltips="{
           placement:'top',
-          content: previewUrl,
+          content: previewUrlTooltip,
           disabled: !isOverflow,
           extCls: 'max-w-1180px',
         }"
@@ -248,6 +248,7 @@
 <script lang="tsx" setup>
 import { Input, TagInput } from 'bkui-vue';
 import { InfoLine } from 'bkui-vue/lib/icon';
+import { escape, escapeRegExp } from 'lodash-es';
 import type { IMCPFormData, IMCPServerCategory } from '@/services/source/mcp-server';
 import type { IStageListItem } from '@/services/source/stage.ts';
 import { MCP_PROTOCOL_TYPE } from '@/constants';
@@ -314,6 +315,8 @@ const previewUrl = computed(() => {
 
   return `${prefix || ''}/${serverNamePrefix.value}${formData.value.name}/${protocolUrl}`;
 });
+// tooltip 内容以 HTML 形式渲染，地址可能包含用户输入或接口数据，需转义后再传入，防止恶意注入
+const previewUrlTooltip = computed(() => escape(previewUrl.value));
 // 重置表单数据会触发change, formTrigger 用于动态设置表单验证触发事件，isShowSlider 为 true 时使用 'change'，否则使用 'blur'
 const formTrigger = computed(() => (isShowSlider ? 'change' : 'blur'));
 
@@ -331,7 +334,7 @@ const categorySearchKeyword = ref('');
 const renderHighlightedText = (text: string, keyword: string, renderH: typeof h): Array<string | VNode> => {
   if (!keyword || !text.toLocaleLowerCase().includes(keyword.toLocaleLowerCase())) return [text];
 
-  const pattern = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  const pattern = new RegExp(`(${escapeRegExp(keyword)})`, 'gi');
   const nodes: Array<string | VNode> = [];
   let lastIndex = 0;
 
