@@ -40,9 +40,9 @@
         </div>
       </template>
       <table class="match-table">
-        <thead class="table-head">
-          <tr class="table-head-row">
-            <th class="table-head-row-cell arg-on-col">
+        <thead>
+          <tr>
+            <th class="table-head-row-cell no-left-border">
               {{ t('bk-traffic-label.参数位置') }}
               <span class="pl-4px color-#ea3636">*</span>
             </th>
@@ -79,12 +79,12 @@
             class="table-body-row"
           >
             <!-- 参数位置 -->
-            <td class="table-body-row-cell arg-on-col">
+            <td class="table-body-row-cell no-left-border">
               <div
                 v-if="readonly"
                 class="readonly-value-wrapper"
               >
-                {{ argOnList.find((item: any) => item.value === row.operator)?.label || '--' }}
+                {{ argOnList.find(item => item.value === row.operator)?.label || '--' }}
               </div>
               <BkSelect
                 v-else
@@ -125,7 +125,7 @@
                 v-if="readonly"
                 class="readonly-value-wrapper"
               >
-                {{ operatorList.find((item: any) => item.value === row.operator)?.label || '--' }}
+                {{ operatorList.find(item => item.value === row.operator)?.label || '--' }}
               </div>
               <BkSelect
                 v-else
@@ -167,13 +167,13 @@
             >
               <AgIcon
                 v-bk-tooltips="t('添加字段')"
-                class="tb-btn add-btn"
+                class="table-action-btn add-btn"
                 name="plus-circle-shape"
                 @click="() => addMatchRow(row)"
               />
               <AgIcon
                 v-bk-tooltips="t('删除字段')"
-                class="tb-btn delete-btn"
+                class="table-action-btn"
                 :class="{ 'is-disabled': form.match.length <= 1 }"
                 name="minus-circle-shape"
                 @click="() => removeMatchRow(row)"
@@ -237,14 +237,14 @@
           <div>
             <AgIcon
               v-bk-tooltips="t('添加字段')"
-              class="tb-btn add-btn"
+              class="table-action-btn add-btn"
               :class="{ 'is-disabled': form.actions.length == 20 }"
               name="plus-circle-shape"
               @click="() => addActionRow(action)"
             />
             <AgIcon
               v-bk-tooltips="t('删除字段')"
-              class="tb-btn delete-btn"
+              class="table-action-btn"
               :class="{ 'is-disabled': form.actions.length <= 1 }"
               name="minus-circle-shape"
               @click="() => removeActionRow(action)"
@@ -257,7 +257,7 @@
 </template>
 
 <script setup lang="ts">
-import { Form } from 'bkui-vue';
+import type { Form } from 'bkui-vue';
 import {
   sumBy,
   uniqueId,
@@ -297,8 +297,8 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
-const actionFormRefs = useTemplateRef<InstanceType<typeof Form>>('action-form');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
+const actionFormRefs = useTemplateRef<InstanceType<typeof Form> | InstanceType<typeof Form>[]>('action-form');
 
 const form = ref<IFormModel>({
   match: [
@@ -331,7 +331,7 @@ const formRules = {
       trigger: 'change',
     },
     {
-      validator: () => form.value.match.every((item: any) => item.name && item.operator && item.value),
+      validator: () => form.value.match.every(item => item.name && item.operator && item.value),
       message: t('bk-traffic-label.每条 match 的每一项都需要填写'),
       trigger: 'blur',
     },
@@ -434,7 +434,7 @@ watch(() => data, () => {
     if (data.rules[0].match?.length) {
       const match = data.rules[0].match;
       matchRelation.value = typeof match[0] === 'string' ? match[0] : 'AND';
-      form.value.match = match.filter((item: any) => typeof item !== 'string').map((item: any) => {
+      form.value.match = match.filter((item): item is string[] => typeof item !== 'string').map((item) => {
         const [argOnAndName, operator, value] = item;
         const { arg_on, name } = parseArgOnAndName(argOnAndName);
         return {
@@ -449,7 +449,7 @@ watch(() => data, () => {
 
     if (data.rules[0].actions?.length) {
       const actions = data.rules[0].actions;
-      form.value.actions = actions.map((item: any) => ({
+      form.value.actions = actions.map(item => ({
         key: Object.keys(item.set_headers!)[0],
         value: item.set_headers![Object.keys(item.set_headers!)[0]],
         weight: item.weight || 1,
@@ -463,7 +463,7 @@ watch(() => data, () => {
 });
 
 const addMatchRow = (row: IFormModel['match'][number]) => {
-  const index = form.value.match.findIndex((item: any) => item.id === row.id);
+  const index = form.value.match.findIndex(item => item.id === row.id);
   form.value.match.splice(index + 1, 0, {
     arg_on: 'header',
     name: '',
@@ -474,14 +474,14 @@ const addMatchRow = (row: IFormModel['match'][number]) => {
 };
 
 const removeMatchRow = (row: IFormModel['match'][number]) => {
-  const index = form.value.match.findIndex((item: any) => item.id === row.id);
+  const index = form.value.match.findIndex(item => item.id === row.id);
   if (index !== -1) {
     form.value.match.splice(index, 1);
   }
 };
 
 const addActionRow = (action: IFormModel['actions'][number]) => {
-  const index = form.value.actions.findIndex((item: any) => item.id === action.id);
+  const index = form.value.actions.findIndex(item => item.id === action.id);
   form.value.actions.splice(index + 1, 0, {
     key: '',
     value: '',
@@ -491,7 +491,7 @@ const addActionRow = (action: IFormModel['actions'][number]) => {
 };
 
 const removeActionRow = (action: IFormModel['actions'][number]) => {
-  const index = form.value.actions.findIndex((item: any) => item.id === action.id);
+  const index = form.value.actions.findIndex(item => item.id === action.id);
   if (index !== -1) {
     form.value.actions.splice(index, 1);
   }
@@ -499,7 +499,7 @@ const removeActionRow = (action: IFormModel['actions'][number]) => {
 
 const handleWeightInput = () => {
   if (Array.isArray(actionFormRefs.value)) {
-    actionFormRefs.value.forEach((item: any) => {
+    actionFormRefs.value.forEach((item) => {
       item.validate('weight');
     });
   }
@@ -509,14 +509,14 @@ const handleWeightInput = () => {
 };
 
 const genRules = () => {
-  formRef.value.validate();
+  formRef.value?.validate();
   const finalRule: IRules = {
-    match: form.value.match.map((item: any) => [
+    match: form.value.match.map(item => [
       item.arg_on === 'built_in' ? item.name : `${item.arg_on}_${item.name}`,
       item.operator,
       item.value,
     ]),
-    actions: form.value.actions.map((item: any) => ({
+    actions: form.value.actions.map(item => ({
       set_headers: { [item.key]: item.value },
       weight: item.weight,
     })),
@@ -545,7 +545,7 @@ const validateActions = async () => {
 };
 
 const validate = () => Promise.all([
-  formRef.value.validate(),
+  formRef.value?.validate(),
   validateActions(),
 ]);
 
@@ -554,20 +554,19 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
 </script>
 
 <style scoped lang="scss">
-
 .match-table {
   width: 100%;
-  border: 1px solid #dcdee5;
-  border-collapse: collapse;
-  border-bottom: none;
   border-spacing: 0;
+  border-collapse: collapse;
+  border: 1px solid var(--ag-border-color);
+  border-bottom: none;
 
   .table-head-row-cell,
   .table-body-row-cell {
     height: 42px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
 
-    &.arg-on-col {
+    &.no-left-border {
       border-left: none;
     }
 
@@ -591,33 +590,28 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   .table-head-row-cell {
     padding-left: 16px;
     font-weight: normal;
-    color: #313238;
-    background-color: #f0f1f5;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-primary);
+    background-color: var(--ag-bg-hover);
+    border-bottom: 1px solid var(--ag-border-color);
 
     &:hover {
-      background-color: #f0f1f5;
+      background-color: var(--ag-bg-hover);
     }
   }
 
   .table-body {
-
     .readonly-value-wrapper {
       padding-left: 16px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       cursor: auto;
     }
 
     .table-body-row {
-      background-color: #fff;
-      border-bottom: 1px solid #dcdee5;
+      background-color: var(--ag-bg-surface);
+      border-bottom: 1px solid var(--ag-border-color);
 
       .table-body-row-cell {
         height: 42px;
-
-        &.arrow-col {
-          text-align: center;
-        }
 
         &.actions-col {
           width: 110px;
@@ -635,13 +629,12 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
         // 输入框和 placeholder 样式
 
         :deep(.bk-input) {
-
           &:hover {
-            border: 1px solid #a3c5fd;
+            border: 1px solid var(--ag-color-primary-border);
           }
 
           &.is-disabled {
-            background-color: #fff;
+            background-color: var(--ag-bg-surface);
 
             &:hover {
               border: none;
@@ -649,17 +642,17 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
           }
 
           &.is-focused:not(.is-readonly) {
-            border: 1px solid #a3c5fd;
+            border: 1px solid var(--ag-color-primary-border);
             box-shadow: none;
           }
 
           .bk-input--text {
-            font-size: 12px !important;
-            background-color: #fff;
             padding-inline: 16px;
+            font-size: var(--ag-font-size-xs) !important;
+            background-color: var(--ag-bg-surface);
 
             &::placeholder {
-              font-size: 12px !important;
+              font-size: var(--ag-font-size-xs) !important;
             }
           }
         }
@@ -668,13 +661,13 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   }
 }
 
-.tb-btn {
-  font-size: 14px;
-  color: #979ba5;
+.table-action-btn {
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   &.add-btn {
@@ -682,7 +675,7 @@ defineExpose<{ getValue: () => Promise<ITrafficLabelConfig> }>({ getValue: () =>
   }
 
   &.is-disabled {
-    color: #dcdee5;
+    color: var(--ag-border-color);
     pointer-events: none;
   }
 }

@@ -63,11 +63,11 @@ const { loading = false, list = [] } = defineProps<IProps>();
 }
 
 :deep(.custom-configure-wrapper) {
-  border-radius: 0 0 2px 2px;
+  border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
 
   .bk-tab-header {
-    padding-left: 0;
     padding-right: 0;
+    padding-left: 0;
   }
 
   .ag-mcp-agent-guide {

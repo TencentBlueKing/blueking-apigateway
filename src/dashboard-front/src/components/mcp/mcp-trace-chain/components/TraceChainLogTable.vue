@@ -50,7 +50,7 @@
 import dayjs from 'dayjs';
 import { t } from '@/locales';
 import type { ITraceDetail } from '@/types/observability';
-import { useTrace } from '@/stores';
+import { useTrace } from '@/stores/useTrace';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 
 interface IProps { traceChainDetail?: ITraceDetail }
@@ -164,13 +164,12 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .trace-chain-log-table {
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
   box-sizing: border-box;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   :deep(.bk-tab) {
-
     .bk-tab-header {
       padding: 0 24px;
       line-height: 48px !important;
@@ -178,7 +177,7 @@ onMounted(() => {
       &-item {
         padding: 0;
         margin-right: 32px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
 

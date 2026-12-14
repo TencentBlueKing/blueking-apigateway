@@ -8,19 +8,21 @@
 
 ## 1. TypeScript 编码规范
 
-- `interface` 声明的类型**必须**以大写字母 `I` 开头，如 `IProps`、`IEmits`、`IGatewayDetail`、`ITableColumn` 等。
+- `interface` 声明的类型**必须**以大写字母 `I` 开头且紧跟大写字母，如 `IProps`、`IEmits`、`IGatewayDetail`、`ITableColumn` 等（由 ESLint `no-restricted-syntax` 强制检查，`*.d.ts` 第三方模块增强豁免）。
 - 联合类型、交叉类型、映射类型或函数签名别名使用 `type`（如 `type GatewayRoleStatus = 'idle' | 'loading' | 'ready' | 'error'`）。
 - 仅用于类型标注的导入优先使用 `import type`（或内联 `type` 修饰符），由 Oxlint `typescript/consistent-type-imports` 强制检查，避免引入多余的运行时依赖。
-- 尽管 ESLint 为兼容存量代码关闭了 `@typescript-eslint/no-explicit-any`，新增与重构代码仍应避免使用 `any`，优先复用 `src/services/types/` DTO、泛型或 `unknown` 收窄。
+- **禁止使用显式 `any`**（由 Oxlint `typescript/no-explicit-any` 全局强制检查），优先复用 `src/services/types/` DTO、泛型或 `unknown` 收窄。
 
 ---
 
 ## 2. Linter 与格式约定
 
-代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）** 共同强制执行：
+代码质量由 **ESLint 10 扁平化配置（`eslint.config.ts`）+ Oxlint（`.oxlintrc.json`）+ Stylelint（`stylelint.config.js`）+ 静态约定脚本（`scripts/check-i18n.mjs`、`scripts/check-conventions.mjs`、`scripts/check-dead-classes.mjs`）** 共同强制执行，并辅以非阻断巡检脚本（`scripts/report-style-tokens.mjs`、`scripts/report-component-reuse.mjs`）：
 
-- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue` 插件，负责 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
-- ESLint 通过 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重，避免两头落空；CI 门禁 `pnpm lint:ci` 启用 `--max-warnings 0`。
+- Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue`、`import` 插件，负责 `no-explicit-any`、`consistent-type-imports`、`import/no-cycle`（禁循环依赖）与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
+- Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验、类名 kebab-case/BEM 约束及纯排版规范（单引号、十六进制色值小写、最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
+- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
+- 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）、`check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）与 `check:classes`（校验模板/TSX 中不存在未生效的死 `class` 声明）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:tokens`（巡检 CSS/SCSS 死变量与无回退值的未定义 `var(--*)` 引用，默认仅告警不阻断，传入 `--strict` 可作严格检查，已接入 pre-commit 与 CI 提示）与 `pnpm report:components`（统计 `src/components/` 跨模块复用度）。
 
 ### 通用格式规则
 
@@ -32,7 +34,7 @@
 | 行宽 | **120 字符**（注释、URL、字符串、模板字符串、正则除外） |
 | 尾逗号 | **多行时必须**（`@stylistic/comma-dangle: 'always-multiline'`） |
 | 导入排序与去重 | 禁止重复导入；成员排序强制（声明排序忽略）；纯类型用 `import type` |
-| 对象/数组换行 | 多行对象属性必须换行（`object-property-newline`）；花括号与数组方括号换行保持一致；`curly-newline: 'always'` |
+| 对象/数组换行 | 多行对象属性必须换行（`object-property-newline`）；多行花括号首尾强制换行且保持一致（`object-curly-newline: { multiline: true, consistent: true }`）；数组方括号换行保持一致；`curly-newline: 'always'` |
 
 ### ESLint 强制的 Vue 规则速查
 
@@ -46,7 +48,7 @@
 | Emits 与事件名 | 类型字面量成员语法（`type-literal`）；自定义事件名须 `kebab-case`（豁免 `update:*`） |
 | 模板引用 | 强制使用 Vue 3.5+ `useTemplateRef`（`vue/prefer-use-template-ref`） |
 | 响应式与指令 | 无初始值 `ref()` 须标泛型（`vue/require-typed-ref`）；优先 `v-model`、`defineOptions` |
-| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`；强制 PascalCase 组件标签、静态 `class` 分离、布尔属性简写 |
+| 模板与安全 | 禁用 `v-html`、静态行内 `style`、无效 `:bind`、根级 `v-if`、模板内 `.filter()`/`.sort()`（`vue/no-restricted-syntax`）；强制全局 PascalCase 组件标签（`registeredComponentsOnly: false`，豁免 `bk-user-display-name`）、单行超过 1 个属性换行（`vue/max-attributes-per-line`）、静态 `class` 分离、布尔属性简写 |
 | 未使用检查 | 禁止未使用的 emit / ref / props 属性（`no-unused-emit-declarations`、`no-unused-refs`、`no-unused-properties`） |
 | 多词组件名 | 已关闭（兼容 `Index.vue`、`Detail.vue` 等入口组件） |
 
@@ -57,9 +59,9 @@
 ### 基本原则
 
 - 全面拥抱 **Composition API** 与 **`<script setup lang="ts">`**（Vue 3.5+）。
-- 保持单一数据源（one source of truth），派生状态一律用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
+- 保持单一数据源（one source of truth），派生状态优先用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
 - 数据流默认遵循 **Props Down / Events Up**，双向绑定优先使用 `defineModel`。
-- 逻辑复用区分职责：含响应式状态或生命周期的逻辑抽为 **Composable**（`src/hooks/`），纯无状态计算保持为普通工具函数（`src/utils/`）。
+- 含响应式状态或生命周期的逻辑可抽为 Composable，纯计算用普通函数。模块私有逻辑就近维护，跨模块复用时再提取到 `src/hooks/` 或 `src/utils/`。
 
 ### 3.1 组件文件结构与命名【必须】
 
@@ -86,7 +88,7 @@
 
 <style lang="scss" scoped>
 .user-profile {
-  /* 样式代码 */
+  // 样式代码
 }
 </style>
 ```
@@ -187,9 +189,9 @@ watch(() => id, (nextId) => {
   - 指令使用简写：`:` 代替 `v-bind:`、`@` 代替 `v-on:`、`#` 代替 `v-slot:`；
   - 布尔属性必须使用简写（如 `clearable`、`disabled`，禁止 `:disabled="true"`）；
   - 静态 `class` 与动态 `:class` 分离书写；
-  - 超过 3 个属性时每个属性独占一行。
+  - 超过 1 个属性时每个属性独占一行（`vue/max-attributes-per-line`）。
 - **模板保持声明式**：
-  - 避免在模板中书写复杂表达式或直接调用 `.filter()` / `.sort()`，应提取为 `computed`；
+  - 避免在模板中书写复杂表达式，禁止直接调用 `.filter()` / `.sort()`（由 `vue/no-restricted-syntax` 强制拦截），应提取为 `computed` 或辅助函数；
   - `:style` 对象键名推荐使用 camelCase（如 `{ fontSize: `${size}px` }`）。
 - **列表与条件渲染**：
   - `v-for` 必须配稳定的原始值 `:key`（如 `item.id`）；**可增删/重排列表禁止使用数组下标 `index` 作为 `:key`**；
@@ -242,11 +244,11 @@ watch(() => id, (nextId) => {
 
 ### 3.5 计算属性与监听器【必须】
 
-- 必须使用 `computed` 处理派生状态，**禁止**用 `watch` / `watchEffect` 去同步赋值派生 `ref`。
+- 派生状态优先用 `computed`，避免通过监听器维护需要手动同步的第二份状态。
 - 禁止在 `computed` 中执行副作用（API 请求、修改其他状态、DOM 操作）；对数组排序/反转前先浅拷贝（如 `[...list.value].sort(...)`），避免原地修改源数组。
 - 副作用（异步请求、外部订阅、日志等）放在 `watch` / `watchEffect` 或事件处理器中。
 - 需要“初始化执行 + 依赖变更重跑”时优先使用 `{ immediate: true }`，避免 `onMounted` 与 `watch` 重复调用。
-- **异步 `watch` 必须处理竞态清理**：使用 Vue 3.5+ 的 `onWatcherCleanup`（或 `onCleanup` 参数）取消旧请求或丢弃过期结果。
+- 异步监听应防止旧响应覆盖新结果。例如用 `onWatcherCleanup` 或 `onCleanup` 取消旧请求，也可以丢弃过期结果。
 
 ```typescript
 const query = shallowRef('');
@@ -271,7 +273,7 @@ watch(query, async (keyword) => {
 
 - 组件通信优先使用 Props / Emits，仅在聚焦、滚动、表单 `validate()`、表格 `fetchData()` 等命令式操作时使用模板引用，子组件通过 `defineExpose` 仅暴露必要 API。
 - Vue 3.5+ **必须**使用 `useTemplateRef('refName')`：
-  - **泛型组件**（如 `AgTable`）必须显式传入实例接口：`useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，不要用 `InstanceType<typeof GenericComp>`；
+  - **泛型组件**（如 `AgTable`）必须显式传入实例接口：`useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，不要用 `InstanceType<typeof GenericComp>`（`InstanceType<typeof AgTable>` 已由 ESLint 强制拦截）；
   - **`v-for` 列表引用**不适用 `useTemplateRef`，保留 `ref<(HTMLElement | null)[]>([])` 并通过 `// eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref` 显式豁免；
   - 模板引用在挂载前及 `v-if` 销毁后均为 `null`，访问必须使用可选链 `?.`。
 
@@ -283,22 +285,25 @@ watch(query, async (keyword) => {
   3. 业务逻辑代码
   4. `defineExpose`（必须位于 `<script setup>` 最后）
 - **逻辑组织【推荐】**：宏之后**允许并推荐按逻辑关注点（Logical Concern）**聚合同一功能相关的 `ref`/state、`computed`、`watch` 与方法（handlers），保持高内聚，不再机械按语法类别拆散；复杂独立工作流直接抽离为 Composable。
+  按关注点组织时，须在每组开头用注释说明该关注点的职责，并在末尾用对应的注释标记该关注点结束。
 - **函数声明【推荐】**：`<script setup>` 内常规函数可使用 `function handleXxx()`（支持函数提升，配合 `watch(..., { immediate: true })` 无 TDZ 问题）或 `const handleXxx = () => {}`，单文件内保持风格一致即可。
 
 ```typescript
 // 好的示例：宏在顶部，业务代码按关注点聚合
-// --- 关注点 1：搜索筛选 ---
+// --- 搜索筛选开始 ---
 const keyword = shallowRef('');
 const normalizedKeyword = computed(() => keyword.value.trim());
-function handleSearch() {
-  // ...
+function handleSearch(value: string) {
+  keyword.value = value;
 }
+// --- 搜索筛选结束 ---
 
-// --- 关注点 2：新建弹窗 ---
+// --- 新建弹窗开始 ---
 const dialogVisible = shallowRef(false);
 function handleOpenDialog() {
   dialogVisible.value = true;
 }
+// --- 新建弹窗结束 ---
 ```
 
 ### 3.8 Provide/Inject、Composable 与 Store 边界【推荐】
@@ -309,7 +314,7 @@ function handleOpenDialog() {
   - 外部只读消费的状态用 `readonly()` 包装并通过方法修改；
   - 通用复用型入参使用 `MaybeRefOrGetter<T>` 并通过 `toValue()` / `toRef()` 归一化；
   - 内部注册的监听器、定时器、请求必须在 `onUnmounted` / `onScopeDispose` 中清理；
-  - **纯无状态工具函数必须放在 `src/utils/`**，不要包装成 `useXxx`。
+  - 纯计算函数无需包装成 `useXxx`。
 - **Pinia Store（`src/stores/`）**：
   - 默认使用 **Option Store**，复杂场景（需 `watch`、组合多个 Store/Composable、维护内部非响应式 `Map`/Promise 等）允许使用 **Setup Store**；
   - Setup Store 必须 `return` 全部响应式 state（不得隐藏“私有” `ref`），如需重置需显式实现 `$reset()`；
@@ -319,8 +324,20 @@ function handleOpenDialog() {
 ### 3.9 样式规范【推荐】
 
 - 优先使用 **UnoCSS 原子类**处理常规间距、排版与 Flex/Grid 布局（如 `flex items-center gap-16px mb-16px`），禁止在模板书写静态行内 `style`（`vue/no-static-inline-styles`）。
+- **设计令牌与变量约定**：
+  - 全站常用视觉值统一在 `src/styles/tokens.scss` 的 `:root` 下以 `--ag-*` CSS 自定义属性维护（覆盖品牌/状态色、文字/表面/边框中性色、字体栈与字号阶梯、圆角、阴影、顶栏/通知栏高度与过渡时长），通过 `src/styles/index.scss` 全局注入，所有 `.vue` 与 `.scss` 可直接零导入使用 `var(--ag-*)`；
+  - `uno.config.ts` 保持轻量零自定义色板，UnoCSS 专注布局、间距与字号原子类；需要复用主题色/语义色时，优先在 `<style lang="scss" scoped>` 中使用 `var(--ag-*)`（原生支持 IDE 色块预览与跳转定义）；
+  - SCSS 仅用于可复用样式块 `@mixin`（如 `src/styles/mixins.scss` 的 `surface-card`、`custom-scrollbar` 与 `src/styles/navigation-layout.scss`）及单个复杂组件私有配色（如调用链拖拽器），不再新增跨模块分散的局部通用色 SCSS 变量；
+  - 避免保留未使用的 CSS/SCSS 变量或引用未定义且无默认回退值的 `var(--*)`，由 `pnpm report:tokens`（`scripts/report-style-tokens.mjs`）在 pre-commit 与 CI 阶段输出非阻断提示（加 `--strict` 可作严格检查）；极少数外部运行时消费的变量可在声明或引用上一行用 `// report-tokens-ignore`（或 `/* report-tokens-ignore */`）显式豁免。
 - 组件局部样式**必须**写在 `<style lang="scss" scoped>` 中；确需覆盖挂载在 `body` 下的弹层/弹窗/消息全局样式时，须单独使用 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->` 显式豁免。
 - scoped CSS 中优先使用**类选择器**而非元素选择器（减少属性选择器匹配开销）；克制使用 `:deep()`，避免滥用 `!important`。
+- 自定义 `class` 命名须表意清晰（由 Stylelint `selector-class-pattern` 强制 kebab-case / BEM `__`），遵守以下反模式底线：
+  - **禁止**无意义流水号（如 `operate1`/`operate2`）、冗余后缀（`-cls`/`-class`/`-style`）、冒用第三方库前缀（如业务自定义 `bk-*`）、拼音及晦涩缩写（如 `lf`/`rg`/`tb`/`cat`/`opt`）或第一人称/口语命名（如 `my-menu`、`super-big-button`）；
+  - **禁止**用 HTML 标签名（如 `.li`）或纯动词原形（如 `.describe`、`.explain`、`.respond`）充当容器/名词类名；
+  - 状态类统一使用 `is-*` / `has-*` 前缀（如 `.is-active`、`.is-collapsed`、`.has-top-border`），但**避免**拼成 `(is|has)-<CSS 伪类>-<UnoCSS 原子类>` 三段式（如 `is-disabled-hidden`、`has-focus-border`），因 UnoCSS 变体同时支持 `-` 分隔符，会将其误编译为 `:is(...)` / `:has(...)` 规则（`not-*`、`hover-*`、`focus-*` 等前缀同理）；常见合理词根变体（如 `btn`/`button`、`wrap`/`wrapper`、`desc`/`description`）在同一组件内保持一致即可，不强制全仓替换存量命名。
+- 禁止保留无样式、无 UnoCSS 命中且无 DOM/测试引用的“死 `class`”声明：由 `pnpm check:classes`（`scripts/check-dead-classes.mjs`）在 CI 与 pre-commit 阶段基于 Vue SFC/TSX AST 与项目实时 `uno.config.ts` 自动校验静态 `class` 及确定性 `:class` 表达式；极少数依赖第三方运行时动态注入的钩子类可在上一行使用 `<!-- check-classes-ignore -->`（TSX 用 `// check-classes-ignore`）显式豁免。
+- SCSS 样式中的业务注释统一使用 `//`（静默注释，编译期剥离），紧贴下方对应的选择器或声明书写；`/* ... */` 仅用于文件顶部版权声明及 `/* stylelint-disable ... */` 等工具指令。
+- Stylelint 已启用 `declaration-property-value-no-unknown` 校验 CSS 属性值合法性（拦截如 `align-items: items-center`、负 `padding`、带引号的颜色/字重等无效声明），并通过 `stylelint.config.js` 的 `ignoreProperties` 正则白名单默认放行 SCSS 变量（`$`）、插值（`#{...}`）、Sass 内置模块函数（`color.*`、`math.*`、`map.*` 等）及 Vue `v-bind()`。若后续新增无命名空间的自定义 `@function` 触发误报，优先改用标准 CSS `var()` / `calc()` 或 Sass 模块命名空间；确需保留时，在 `stylelint.config.js` 的 `declaration-property-value-no-unknown` -> `ignoreProperties['/.+/']` 中追加对应正则（如 `'/\\bmy-fn\\(/'`），不要全局关闭该规则。
 
 ---
 
@@ -367,6 +384,7 @@ const emit = defineEmits<{
 // 3. 业务逻辑：按关注点聚合相关状态、计算属性、监听与方法（ref、shallowRef、computed、watch、useTemplateRef、useI18n 等已自动导入）
 const { t } = useI18n();
 
+// --- 表单交互开始 ---
 const inputRef = useTemplateRef<{ focus?: () => void }>('inputRef');
 const keyword = shallowRef(name);
 const loading = shallowRef(false);
@@ -403,6 +421,7 @@ function handleSubmit() {
 function focusInput() {
   inputRef.value?.focus?.();
 }
+// --- 表单交互结束 ---
 
 // 4. defineExpose 必须在最后
 defineExpose({
@@ -425,8 +444,8 @@ defineExpose({
 
 - **放置位置**：按 URL 前缀放入 [架构文档](./architecture.md)「API 服务层」中对应的文件。同一个后端接口只定义一次，各页面复用；例如环境列表统一使用 `gateway/stage.ts` 的 `getStageList`，不要在页面所属模块里重复定义。
 - **网关 ID**：作为第一个参数，命名为 `gatewayId: number`。
-- **函数命名**：列表 `get{X}List`、详情 `get{X}Detail`、新建 `create{X}`、更新 `update{X}`（PUT）/ `patch{X}`（PATCH）、删除 `delete{X}`、批量 `batch{Action}{X}`、导出 `export{X}`、校验 `check{X}`；不要使用 `fetch`、`Apigw` 前缀。审批、撤销这类动作接口（POST 到 `.../approval/`、`.../cancel/` 等子路径）按动作语义命名，如 `cancelGatewayApplied`。存量代码中还有部分历史命名（如 `getServers`、`getServer`、`getReleaseHistories`），新增接口按规范命名即可。
-- **写法**：使用箭头函数直接返回 `http.xxx<T>()`，不写 `async`/`await`，GET 请求必须通过泛型声明返回类型；统一从 `@/services/http` 引入 `http`；每个文件用 `const path = '/gateways'` 这类常量定义 URL 前缀，不要在函数里写死。
+- **函数命名**：列表 `get{X}List`、详情 `get{X}Detail`、新建 `create{X}`、更新 `update{X}`（PUT）/ `patch{X}`（PATCH）、删除 `delete{X}`、批量 `batch{Action}{X}`、导出 `export{X}`、校验 `check{X}`；不要使用 `fetch`、`Apigw` 前缀（由 ESLint 强制拦截）。审批、撤销这类动作接口（POST 到 `.../approval/`、`.../cancel/` 等子路径）按动作语义命名，如 `cancelGatewayApplied`。存量代码中还有部分历史命名（如 `getServers`、`getServer`、`getReleaseHistories`），新增接口按规范命名即可。
+- **写法**：使用箭头函数直接返回 `http.xxx<T>()`，不写 `async`/`await`，GET 请求必须通过泛型声明返回类型（上述三项由 ESLint 在 `src/services/source/` 作用域强制检查）；统一从 `@/services/http` 引入 `http`；每个文件用 `const path = '/gateways'` 这类常量定义 URL 前缀，不要在函数里写死。
 - **参数**：查询参数通过 `params` 传递，不要手动拼接查询串。params 无法表达的检索串（如重复出现的 `include` / `exclude`）用 `@/services/http` 导出的 `withExtraQuery(url, extraStr)` 追加，它会在检索串为空时原样返回地址。注意 `http.delete` 会把 params 放进请求体；如果后端从查询串读取参数，需要拼在 URL 上（参考 `gateway/permission.ts` 的 `deleteApiPermission`）。
 - **类型**：在 `services/types/` 对应模块中声明接口出入参，并由服务函数引用。领域类型与视图类型放在 `src/types/`。
 - **无副作用**：不要修改调用方传入的对象，也不要在接口函数里触发下载。`application/octet-stream` 响应由 `http/middleware/response.ts` 统一下载，调用方 `await` 之后提示结果即可。
@@ -465,7 +484,7 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
 - **默认使用 Option Store**（自动追踪全部 state、自带 `$reset()`，与存量多数 Store 一致）。
 - **复杂场景允许使用 Setup Store**（如需要 `watch` 跨 Store 状态、维护内部非响应式 `Map`/在途请求缓存，参考 `src/stores/useGatewayRole.ts`、`src/stores/useTrace.ts`）。
 - **关键约束**：
-  - 文件放在 `src/stores/useXxx.ts`，并在 `src/stores/index.ts` 统一导出；接口请求调用 `src/services/source/` 封装函数，不在 Store 内手写裸 URL；
+  - 跨模块共享 Store 放在 `src/stores/useXxx.ts` 并按具体路径直引（不维护 `src/stores/index.ts` 桶文件）；仅单模块使用的私有 Store 放在所属模块目录下；接口请求调用 `src/services/source/` 封装函数，不在 Store 内手写裸 URL；
   - 使用 Setup Store 时，**必须 `return` 全部响应式 state**（不得省略“私有” `ref`，否则破坏 DevTools 与插件；非响应式内部缓存如 `Map`/Promise 可不返回）；如需重置需显式实现 `$reset()`；
   - 组件内解构 state / getters 必须使用 `storeToRefs(store)`，actions 可直接解构；
   - **禁止在模块顶层调用 `useXxx()`**，仅在组件 setup、函数或路由守卫回调内调用（避免 `getActivePinia()` 错误）。
@@ -499,6 +518,7 @@ export const useXxx = defineStore('useXxx', {
 ### 4.4 新增组合式函数 (Composable)
 
 - `src/hooks/` 仅存放**含响应式状态或生命周期**的 Composable；纯无状态计算函数请放 `src/utils/`。
+- **放置层级**：只在单个模块（含该模块内多个子页面/组件）使用的 Composable 放模块自己的 `hooks/` 目录（如 `src/views/mcp-server/hooks/use-mcp-permission.ts`、`src/views/agent/hooks/use-market-query-filter.ts`），单测同目录 `__tests__/` 下；确认被 2 个以上顶层模块复用后再上提到 `src/hooks/`，并同步 `docs/architecture.md` 第 7 节清单。
 - 返回包含 `ref` 的普通对象（禁止直接返回 `reactive` 对象）；需保护内部状态时用 `readonly()` 包装；通用复用型入参考虑 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`。
 
 ```typescript
@@ -582,7 +602,7 @@ export default function getXxxRoutes(): RouteRecordRaw[] {
 
 ## 5. 提交规范
 
-使用 Conventional Commits，由 commitlint 强制检查。允许的类型：
+使用 Conventional Commits。安装提交钩子后，`commit-msg` 通过 commitlint 校验提交信息。允许的类型：
 
 `feat`、`fix`、`perf`、`style`、`docs`、`test`、`refactor`、`build`、`ci`、`chore`、`revert`、`wip`、`workflow`、`types`
 
@@ -596,4 +616,17 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存的 `.{js,jsx,ts,tsx,vue}` 文件执行 `oxlint` 与 `eslint --fix`，并运行 `npm run type-check`（`vue-tsc --build`）。
+安装后，`pre-commit` 钩子会对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
+
+---
+
+## 6. 人工 Code Review 检查清单（工具无法判定的语义与设计约束）
+
+以下条款依赖业务语境与架构权衡，不适合用静态工具硬拦截，提交 PR 与 Code Review 时按需自查：
+
+| 维度 | Review 重点 |
+| --- | --- |
+| **代码组织与抽象** | `<script setup>` 按逻辑关注点聚合，复杂独立流程抽 Composable；`src/components/` 公共组件是否具备跨模块复用价值（可辅助参考 `pnpm report:components`）；Option Store 与 Setup Store 选型合理；父子通信优先 Props/Events，仅命令式场景用 `defineExpose` |
+| **响应式与模板选型** | 原始值/整块替换大对象用 `shallowRef`、第三方实例（ECharts/Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀；可选 `boolean` prop 需区分三态时显式赋 `undefined`/`null`；`defineModel` 绑定对象变更时整块替换或显式 emit；派生状态优先 `computed`；异步 `watch` 处理竞态（`onWatcherCleanup`）；可变列表 `v-for` 禁用 `index` 作 `:key`；`v-if` 与 `v-show` 按切换频率选型；原生 DOM 回调显式标注事件类型 |
+| **样式与文案质量** | 优先使用 UnoCSS 原子类；scoped CSS 优先类选择器，克制新增 `:deep()` 与 `!important`；SCSS 业务注释使用 `//`（文档注释可用 `/* */`）；中英文词条语义准确自然 |
+| **局部模块业务契约** | 修改对应领域时核对局部指南：`src/views/stage-management/AGENTS.md`、`src/views/resource-management/AGENTS.md`、`src/views/mcp-server/AGENTS.md`（含 Skill 模块）及 `src/components/plugin/plugin-manage/README.md` |

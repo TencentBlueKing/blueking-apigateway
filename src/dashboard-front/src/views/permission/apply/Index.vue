@@ -17,13 +17,13 @@
  */
 <template>
   <CustomHeader />
-  <div class="permission-apply-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex items-center justify-between perm-approval-header">
       <BkButton
         v-bk-tooltips="{ content: t('请选择要审批的权限'), disabled: selections.length }"
         theme="primary"
         :disabled="!selections.length"
-        class="batch-approval"
+        class="shrink-0 w-auto"
         @click="handleBatchApply"
       >
         {{ t("批量审批") }}
@@ -65,16 +65,15 @@
           v-else
           :label="t('申请人')"
         >
-          <BkUserSelector
-            v-model="filterData.applied_by"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="userStore.info.tenant_id || 'default'"
+          <UserSelector
+            v-model="appliedByUsers"
+            :multiple="false"
             :placeholder="t('请输入用户')"
           />
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="apply-content">
+    <div>
       <AgTable
         ref="permissionTableRef"
         v-model:table-data="tableData"
@@ -104,7 +103,6 @@
           <AgTable
             v-model:table-data="row.resources"
             size="small"
-            class="ag-expand-table"
             local-page
             :show-selection="!isITSMApproval(row)"
             :max-height="378"
@@ -140,12 +138,9 @@ import { cloneDeep } from 'lodash-es';
 import { Button, Form, Message, Popover } from 'bkui-vue';
 import { getPermissionApplyList, updatePermissionStatus } from '@/services/source/gateway/permission';
 import { getResourceList } from '@/services/source/gateway/resource';
-import {
-  useEnv,
-  useFeatureFlag,
-  usePermission,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePermission } from '@/stores/usePermission';
 import type { IResource } from '@/types/permission';
 import type { IApplyStatus, IFomDataQuery } from '@/types/personal-workbench.ts';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -153,11 +148,14 @@ import type {
   IAppPermissionApplyApprovalInputSLZ,
   IAppPermissionApplyListOutput,
 } from '@/services/types/gateway/permission.ts';
-import type { IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
-import { sortByKey } from '@/utils';
+import type {
+  IGatewaysResourcesListQuery,
+  IResourceListPageOutput,
+} from '@/services/types/gateway/resource.ts';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_STATUS_MAP } from '@/enums';
-import BkUserSelector from '@blueking/bk-user-selector';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 import BatchApproval from '@/views/permission/apply/components/BatchApproval.vue';
 import CustomHeader from '@/views/permission/apply/components/CustomHeader.vue';
 import ApprovalDialog from '@/views/permission/apply/components/ApprovalDialog.vue';
@@ -165,6 +163,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type RowEventContext,
   type TableRow,
@@ -183,7 +182,6 @@ interface IProps { gatewayId?: number }
 const { gatewayId = 0 } = defineProps<IProps>();
 
 const envStore = useEnv();
-const userStore = useUserInfo();
 const permissionStore = usePermission();
 const featureFlagStore = useFeatureFlag();
 const { t } = useI18n();
@@ -217,8 +215,13 @@ const childrenColumns = shallowRef<ITableColumn<IResource>[]>([
     ellipsis: true,
   },
 ]);
-const filterData = ref<Record<string, any>>({});
-const filterValue = ref<Record<string, any>>({});
+const filterData = ref<{
+  bk_app_code?: string
+  grant_dimension?: string
+  applied_by?: string
+  [key: string]: unknown
+}>({});
+const filterValue = ref<FilterValue>({});
 const curAction = ref<IFomDataQuery>({
   ids: [],
   status: '',
@@ -258,6 +261,13 @@ let applyActionDialogConf = reactive({
 });
 
 const apigwId = computed(() => gatewayId);
+// 将单选用户名字符串桥接为 UserSelector 的 string[]
+const appliedByUsers = computed<string[]>({
+  get: () => (filterData.value.applied_by ? [filterData.value.applied_by] : []),
+  set: (users) => {
+    filterData.value.applied_by = users[0] ?? '';
+  },
+});
 // 批量审批dialog的title
 const batchApplyDialogConfTitle = computed(() => {
   return t(
@@ -466,7 +476,7 @@ const getTableColumns = computed<ITableColumn<IApprovalListItemExt>[]>(() => {
 });
 const isEnabledITSMApply = computed(() => featureFlagStore?.flags?.ENABLE_ITSM4_PERMISSION_APPLY);
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IApprovalListItemExt>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IApprovalListItemExt>> => {
   const results = await getPermissionApplyList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -476,7 +486,7 @@ const getTableData = async (params: Record<string, any> = {}): Promise<ICountAnd
 
 // 获取资源列表数据
 const fetchResourceList = async () => {
-  const pageParams: any = {
+  const pageParams: IGatewaysResourcesListQuery & { no_page?: boolean } = {
     no_page: true,
     order_by: 'name',
     offset: 0,
@@ -591,7 +601,14 @@ const handlePrevent = (e: Event) => {
 // 全部通过/部分通过
 const handleApplyApprove = (e: Event, row: IApprovalListItemExt) => {
   e.stopPropagation();
-  curPermission.value = row as any;
+  curPermission.value = {
+    bk_app_code: row.bk_app_code,
+    resources: row.resources ?? [],
+    selection: row.selection ?? [],
+    grant_dimension: row.grant_dimension,
+    isSelectAll: row.isSelectAll ?? true,
+    resource_ids: row.resource_ids,
+  };
   curAction.value = {
     ids: [row.id],
     status: 'approved',
@@ -610,7 +627,14 @@ const handleApplyApprove = (e: Event, row: IApprovalListItemExt) => {
 // 全部驳回
 const handleApplyReject = (e: Event, row: IApprovalListItemExt) => {
   e.stopPropagation();
-  curPermission.value = row as any;
+  curPermission.value = {
+    bk_app_code: row.bk_app_code,
+    resources: row.resources ?? [],
+    selection: row.selection ?? [],
+    grant_dimension: row.grant_dimension,
+    isSelectAll: row.isSelectAll ?? true,
+    resource_ids: row.resource_ids,
+  };
   curAction.value = {
     ids: [row.id],
     status: 'rejected',
@@ -674,42 +698,31 @@ const handleClearSelection = () => {
 </script>
 
 <style lang="scss" scoped>
-.apply-expand-alert {
-  padding: 20px;
-  line-height: 60px;
-  background-color: #fafafa;
-}
-
 .perm-approval-header {
   display: flex;
-  min-height: 32px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-
-  .batch-approval {
-    flex-shrink: 0;
-    width: auto;
-  }
+  min-height: 32px;
+  margin-bottom: 16px;
 
   .perm-approval-form {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex: 1;
     flex-wrap: wrap;
     gap: 16px;
-    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
 
     :deep(.bk-form-item) {
       display: flex;
-      max-width: fit-content;
-      min-width: 0;
-      margin: 0;
-      align-items: center;
       flex: 1;
+      align-items: center;
+      min-width: 0;
+      max-width: fit-content;
+      margin: 0;
 
       .bk-form-label {
         width: auto;
@@ -722,8 +735,7 @@ const handleClearSelection = () => {
         width: 230px;
 
         .bk-input,
-        .bk-user-selector,
-        .member-selector {
+        .bk-user-selector {
           width: 100%;
         }
       }
@@ -732,15 +744,13 @@ const handleClearSelection = () => {
 }
 
 :deep(.t-table__header) {
-
   .t-table__ellipsis {
     font-weight: 700 !important;
-    color: #63656e !important;
+    color: var(--ag-text-regular) !important;
   }
 }
 
 :deep(.t-table__expanded-row) {
-
   .t-table__row-full-element {
     padding: 0;
   }

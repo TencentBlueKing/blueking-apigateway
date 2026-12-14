@@ -63,14 +63,13 @@ const handleTabChange = (tab: string) => {
   top: 0;
   z-index: 99;
   display: flex;
-  padding: 0 24px;
-  background-color: #fff;
-  box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
   align-items: center;
   justify-content: space-between;
+  padding: 0 24px;
+  background-color: var(--ag-bg-surface);
+  box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
 
   :deep(.bk-tab) {
-
     .bk-tab-header {
       line-height: 36px !important;
       border-bottom: none;
@@ -78,7 +77,7 @@ const handleTabChange = (tab: string) => {
       &-item {
         padding: 0;
         margin-right: 32px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
 

@@ -1,3 +1,5 @@
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
+
 /** /gateways/{gateway_id}/releases/histories/ [GET] */
 export interface IGatewaysReleasesHistoriesListQuery {
   /** Number of results to return per page. */
@@ -110,18 +112,21 @@ export interface IReleaseHistoryEventRetrieveOutput {
  */
 export interface IResourceListOutput {
   id: number
-  name: string | null
+  name: string
+  kind?: string
   description: string | null
   method: string
   path: string
-  created_time: string | null
-  updated_time: string | null
-  backend: string
-  labels: string
-  docs: string
-  has_updated: string
-  plugin_count: string
-  auth_config: string
+  verified_user_required: boolean
+  verified_app_required: boolean
+  resource_perm_required: boolean
+  oauth2_public_client_enabled?: boolean
+  oauth2_personal_client_enabled?: boolean
+  is_public: boolean
+  labels: Array<{
+    id: number
+    name: string
+  } | string>
 }
 
 /**
@@ -129,8 +134,8 @@ export interface IResourceListOutput {
  */
 export interface IReleaseResourceSchemaOutput {
   resource_id: number
-  body_schema: any
-  body_example: any
-  parameter_schema: any
-  response_schema: any
+  body_schema?: IDocsOpenAPISchema['requestBody']
+  body_example?: unknown
+  parameter_schema: NonNullable<IDocsOpenAPISchema['parameters']>
+  response_schema: NonNullable<IDocsOpenAPISchema['responses']>
 }

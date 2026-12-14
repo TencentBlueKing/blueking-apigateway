@@ -29,9 +29,10 @@
 <script lang="ts" setup>
 import AIBluekingLogo from '@/images/ai-blueking.svg';
 import { t } from '@/locales';
+import type { BkTooltipOptions } from '@/types/bkui-extensions';
 
 interface IProps {
-  tooltipOptions?: Record<string, any> | string
+  tooltipOptions?: BkTooltipOptions
   disabled?: boolean
 }
 

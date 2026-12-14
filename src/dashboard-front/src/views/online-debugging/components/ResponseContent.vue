@@ -20,14 +20,14 @@
   <div class="response-container">
     <BkCollapse
       v-model="activeIndex"
-      class="bk-collapse-response"
+      class="response-collapse"
       @update:model-value="handleCollapse"
     >
       <BkCollapsePanel :name="1">
         <template #header>
-          <div class="response-title flex">
+          <div class="response-title flex items-center">
             <div
-              class="response-type flex"
+              class="response-type flex items-center"
               :class="[activeIndex?.includes(1) ? '' : 'fold-header']"
             >
               <AngleUpFill
@@ -42,7 +42,7 @@
                 v-show="activeIndex?.includes(1)"
                 v-model:active="tabActive"
                 type="unborder-card"
-                class="response-type-tab"
+                class="flex-1"
                 @click="stopPropagation"
               >
                 <BkTabPanel
@@ -61,7 +61,7 @@
             </div>
             <div
               v-show="activeIndex?.includes(1)"
-              class="response-status flex"
+              class="response-status flex items-center"
               @click="stopPropagation"
             >
               <div
@@ -92,7 +92,7 @@
             <template v-if="tabActive !== 'headers'">
               <div
                 v-show="tabActive === 'body'"
-                class="response-content-type flex"
+                class="response-content-type flex items-center"
               >
                 <div class="payload-type">
                   <div
@@ -130,7 +130,7 @@
               </div>
               <div
                 v-show="tabActive === 'detail'"
-                class="response-content-type flex"
+                class="response-content-type flex items-center"
               >
                 <div class="payload-type">
                   <div class="payload-type-item active">
@@ -173,7 +173,6 @@
             </template>
             <template v-else>
               <AgTable
-                class="request-header-table"
                 size="small"
                 table-row-key="value"
                 local-page
@@ -198,26 +197,27 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AiChatSlider from '@/components/ai/ai-chat-slider/Index.vue';
 import { createNameValueColumns, objectToKvRows } from '@/views/online-debugging/utils';
+import type { IAPITestOutput } from '@/services/types/gateway/api-test';
 
 type TableDataItem = {
   name: string
-  value: string
+  value: string | null
 };
 
-interface IProps { res?: object }
+interface IProps { res?: Partial<IAPITestOutput> }
 
 const { res = {} } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'response-fold': [data?: any]
-  'response-unfold': [data?: any]
+  'response-fold': []
+  'response-unfold': []
 }>();
 
 const { t } = useI18n();
@@ -253,9 +253,9 @@ const detailsTypeList = ref([
     label: 'cURL',
   },
 ]);
-const editorText = ref<any>('');
-const resourceEditorRef: any = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
-const data = ref<any>({});
+const editorText = ref<string>('');
+const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
+const data = ref<Partial<IAPITestOutput>>({});
 const isAISliderShow = ref(false);
 const aiRequestMessage = ref('');
 
@@ -285,7 +285,7 @@ watch(
 
 watch(
   () => res,
-  (value: any) => {
+  (value) => {
     data.value = value || {};
     tabActive.value = 'body';
     setEditorValue(JSON.stringify(value) === '{}');
@@ -389,7 +389,7 @@ defineExpose({ setInit });
     .response-type {
       flex: 1;
       cursor: pointer;
-      transition: all .2s;
+      transition: all var(--ag-transition-base);
 
       &.fold-header {
         display: flex;
@@ -405,21 +405,17 @@ defineExpose({ setInit });
         margin-top: -18px;
         margin-right: 8px;
         cursor: pointer;
-        transition: all .2s;
+        transition: all var(--ag-transition-base);
 
         &.fold {
           transform: rotate(-90deg);
         }
       }
 
-      .response-type-tab {
-        flex: 1;
-      }
-
       .fold-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -430,32 +426,32 @@ defineExpose({ setInit });
 
       .response-status-item {
         margin-left: 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
 
         .label {
-          color: #63656E;
+          color: var(--ag-text-regular);
         }
 
         .value {
-          color: #1CAB88;
+          color: #1cab88;
         }
 
         .warning {
-          color: #FF9C01;
+          color: var(--ag-color-warning);
         }
 
         .error {
-          color: #EA3636;
+          color: var(--ag-color-danger);
         }
       }
     }
   }
 
   .response-main {
+    box-sizing: border-box;
     height: 100%;
     padding-bottom: 15px;
     overflow-y: auto;
-    box-sizing: border-box;
 
     .response-content-type {
       margin-bottom: 12px;
@@ -468,13 +464,13 @@ defineExpose({ setInit });
     .response-content {
       height: calc(100% - 44px);
       overflow: hidden;
-      background: #FFF;
-      border: 1px solid #DCDEE5;
-      border-radius: 2px;
+      background: var(--ag-bg-surface);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
     }
   }
 
-  .bk-collapse-response {
+  .response-collapse {
     height: 100%;
 
     :deep(.bk-collapse-item) {
@@ -488,35 +484,30 @@ defineExpose({ setInit });
   }
 }
 
-.flex {
-  display: flex;
-  align-items: center;
-}
-
 .payload-type {
   display: flex;
-  padding: 4px;
-  background: #F0F1F5;
-  border-radius: 2px;
   align-items: center;
+  padding: 4px;
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   .payload-type-item {
     display: flex;
-    padding: 1px 10px;
-    font-size: 12px;
-    color: #63656E;
-    cursor: pointer;
     align-items: center;
+    padding: 1px 10px;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
+    cursor: pointer;
 
     .apigateway-icon {
       margin-right: 4px;
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
     }
 
-    &.active  {
-      color: #3A84FF;
-      background-color: #fff;
-      border-radius: 2px;
+    &.active {
+      color: var(--ag-color-primary);
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
     }
   }
 }

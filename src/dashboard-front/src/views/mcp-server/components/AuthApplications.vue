@@ -76,7 +76,7 @@
         <BkForm
           ref="formRef"
           form-type="vertical"
-          class="form-main"
+          class="mt-8px"
           :model="formData"
           :rules="rules"
         >
@@ -120,10 +120,11 @@ import {
   Popover,
 } from 'bkui-vue';
 import type { IDropList, IFormMethod } from '@/types/common';
-import { useFeatureFlag, useGateway } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import type {
   IGatewaysMcpServersPermissionsListQuery,
   IMCPServerAppPermissionCreateInputSLZ,
@@ -269,12 +270,13 @@ const rules = {
 
 const gatewayId = computed(() => gatewayStore.currentGateway?.id ?? 0);
 
+const buildFilterParams = (): IGatewaysMcpServersPermissionsListQuery => ({
+  ...filterData.value,
+  mcp_server_id: mcpServerId,
+});
+
 const getList = () => {
-  const params = {
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
-  };
-  return tableRef.value?.fetchData(filterSimpleEmpty(params), { resetPage: true });
+  return tableRef.value?.fetchData(filterSimpleEmpty(buildFilterParams()), { resetPage: true });
 };
 
 const getTableData = async (params: {
@@ -283,8 +285,7 @@ const getTableData = async (params: {
 }) => {
   const queryParams: IGatewaysMcpServersPermissionsListQuery = {
     ...params,
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
+    ...buildFilterParams(),
   };
   const res = await getMcpAppPermissionList(gatewayId.value, filterSimpleEmpty(queryParams));
   return res ?? {
@@ -300,7 +301,7 @@ const renderDisplayNameColumn = (value: string) => {
 };
 
 const handleExportApp = (payload: IDropList) => {
-  handleExport(gatewayId.value, payload, filterData);
+  handleExport(gatewayId.value, payload, buildFilterParams);
 };
 
 const isDisabledDel = (row: IMCPServerAppPermissionListOutput) => {
@@ -373,18 +374,13 @@ watch(() => filterData, () => {
 <style lang="scss" scoped>
 .auth {
   padding: 16px 24px 24px;
-  background: #ffffff;
+  background: var(--ag-bg-surface);
 }
 
 .auth-dialog {
-
   p {
-    font-size: 14px;
-    color: #4D4F56;
-  }
-
-  .form-main {
-    margin-top: 8px;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-secondary);
   }
 }
 </style>

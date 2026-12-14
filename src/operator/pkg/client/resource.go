@@ -91,6 +91,9 @@ func NewResourceClient(host, apiKey string) *ResourceClient {
 
 // GetLeaderResourceClient get leader resource client
 func GetLeaderResourceClient(apiKey string) (*ResourceClient, error) {
+	if !config.ResourceAuthEnabled(apiKey) {
+		return nil, errors.New("resource diagnostics require a configured httpServer.authPassword")
+	}
 	client := NewResourceClient(serverHost, apiKey)
 	leader, err := client.GetLeader()
 	if err != nil {

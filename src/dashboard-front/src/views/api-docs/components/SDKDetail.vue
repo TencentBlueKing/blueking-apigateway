@@ -80,13 +80,13 @@
         <i
           v-if="sdk?.url || sdk?.sdk_download_url"
           v-bk-tooltips="t('复制')"
-          class="doc-copy  icon-hover apigateway-icon icon-ag-copy ag-doc-icon"
+          class="icon-hover apigateway-icon icon-ag-copy ag-doc-icon"
           @click="copy((sdk?.url || sdk?.sdk_download_url) ?? '')"
         />
         <i
           v-if="sdk?.url || sdk?.sdk_download_url"
           v-bk-tooltips="t('下载')"
-          class="ag-doc-icon doc-download-line  icon-hover apigateway-icon icon-ag-download-line"
+          class="ag-doc-icon icon-hover apigateway-icon icon-ag-download-line"
           @click="handleDownload"
         />
       </aside>
@@ -117,7 +117,7 @@
         <i
           v-if="sdk?.install_command || sdk?.sdk_install_command"
           v-bk-tooltips="t('复制')"
-          class="ag-doc-icon doc-copy icon-hover apigateway-icon icon-ag-copy"
+          class="ag-doc-icon icon-hover apigateway-icon icon-ag-copy"
           @click="() => copy((sdk?.install_command || sdk?.sdk_install_command) ?? '')"
         />
       </aside>
@@ -166,7 +166,7 @@
 </template>
 
 <script lang="ts" setup>
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { HelpFill } from 'bkui-vue/lib/icon';
 import type { IDocsEsbBoardsSdksListResponse } from '@/services/types/docs/esb.ts';
 import type { IDocsGatewaySDK, IDocsGatewaysSdksListResponse } from '@/services/types/docs/gateway.ts';
@@ -204,7 +204,7 @@ const handleDownload = () => {
 <style lang="scss" scoped>
 .data-box {
   padding: 12px 16px;
-  background: #fafbfd;
+  background: var(--ag-bg-subtle);
 
   .row-item {
     display: flex;
@@ -222,40 +222,40 @@ const handleDownload = () => {
 
     .suffix {
       display: flex;
-      width: 50px;
-      padding-left: 4px;
       flex-shrink: 0;
       align-items: center;
+      width: 50px;
+      padding-left: 4px;
     }
   }
 }
 
 .column-key {
   display: flex;
-  font-size: 14px;
-  line-height: 22px;
-  color: #63656E;
   align-items: center;
   justify-content: flex-end;
+  font-size: var(--ag-font-size-base);
+  line-height: 22px;
+  color: var(--ag-text-regular);
 }
 
 .column-value {
   display: -webkit-box;
   overflow: hidden;
-  word-break: break-all;
-  -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
   line-clamp: 1;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
 }
 
 .ag-doc-icon {
   margin-right: 5px;
-  font-size: 16px;
-  color: #979BA5;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-muted);
   cursor: pointer;
 }
 
 .icon-hover:hover {
-  color: #3a84ff;
+  color: var(--ag-color-primary);
 }
 </style>

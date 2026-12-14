@@ -16,13 +16,11 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { CancelTokenSource } from 'axios';
-
-import Request, { type Config, type Method } from './lib/request';
+import Request, { type IRequestConfig, type Method } from './lib/request';
 
 export { withExtraQuery } from './lib/utils';
 
-export type IRequestPayload = Config['payload'];
+export type IRequestPayload = IRequestConfig['payload'];
 
 // type IRequestConfig = Pick<Config, 'params' | 'payload'>
 
@@ -36,29 +34,21 @@ export interface IRequestResponsePaginationData<T> {
 
 const methodList: Array<Method> = ['get', 'delete', 'post', 'put', 'download', 'patch'];
 
-let cancelTokenSource: CancelTokenSource;
-
-export const setCancelTokenSource = (source: CancelTokenSource) => {
-  cancelTokenSource = source;
-};
-
-export const getCancelTokenSource = () => cancelTokenSource;
-
 const handler = {} as {
-  [n in Method]: <T = any>(url: string, params?: Record<string, any>, payload?: IRequestPayload) => Promise<T>;
+  [n in Method]: <T = unknown>(url: string, params?: object, payload?: IRequestPayload) => Promise<T>;
 };
 
 methodList.forEach((method) => {
   Object.defineProperty(handler, method, {
     get() {
-      return function (url: string, params: Record<string, any>, payload: IRequestPayload) {
+      return function <T = unknown>(url: string, params?: object, payload?: IRequestPayload) {
         const handler = new Request({
           url,
           method,
           params,
           payload,
         });
-        return handler.run();
+        return handler.run<T>();
       };
     },
   });

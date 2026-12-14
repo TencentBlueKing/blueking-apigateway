@@ -1,0 +1,33 @@
+meta {
+  name: native-sdk-download
+  type: http
+  seq: 97
+}
+
+get {
+  url: {{download_url}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Downloaded SDK includes the versioned resource implementation": ({ pythonFiles, gunzipSync }, assert, data, v, env, res) => {
+      const raw = res.getDataBuffer();
+      assert(raw).to.not.equal(null);
+      const binary = Buffer.from(raw);
+      assert(binary.length).to.be.greaterThan(0).and.at.most(16777216);
+      const generated = pythonFiles(gunzipSync(binary, {
+        maxOutputLength: 16777216
+      }));
+      for (const resource of ['echo', 'hidden', 'removed', 'snapshot_only']) assert(generated).to.include(resource);
+      assert(generated).to.not.include('draft_only');
+    },
+  });
+}

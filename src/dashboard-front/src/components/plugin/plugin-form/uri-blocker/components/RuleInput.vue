@@ -5,7 +5,6 @@
       :key="index"
       ref="formRefs"
       :model="blockRule"
-      class="form-element"
       :rules="rules"
       v-bind="$attrs"
     >
@@ -15,8 +14,8 @@
         label=""
         property="key"
       >
-        <div class="multi-line-wrapper">
-          <section class="multi-line-item has-suffix">
+        <div class="flex flex-col gap-12px">
+          <section class="flex gap-6px items-center has-suffix">
             <BkInput
               v-model="blockRule.key"
               clearable
@@ -54,6 +53,8 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
+
 interface IProps { blockRules?: string[] }
 
 const { blockRules = [] } = defineProps<IProps>();
@@ -61,7 +62,7 @@ const { blockRules = [] } = defineProps<IProps>();
 const { t } = useI18n();
 
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
-const formRefs = ref();
+const formRefs = ref<InstanceType<typeof Form>[]>([]);
 
 const localBlockRules = ref<{ key: string }[]>([]);
 
@@ -102,7 +103,7 @@ const handleRemoveItem = (index: number) => {
 };
 
 const getValue = () =>
-  Promise.all(formRefs.value.map((formRef: any) => formRef.validate()))
+  Promise.all(formRefs.value.map(formRef => formRef.validate()))
     .then(() => (localBlockRules.value?.filter((item: { key: string }) => !!item.key) || []).map(({ key }) => key));
 
 defineExpose({ getValue });
@@ -110,19 +111,6 @@ defineExpose({ getValue });
 </script>
 
 <style lang="scss" scoped>
-
-.multi-line-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .multi-line-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
 .has-suffix {
   position: relative;
 
@@ -130,14 +118,13 @@ defineExpose({ getValue });
     position: absolute;
     right: -12px;
     display: flex;
+    gap: 12px;
     align-items: center;
     transform: translateX(100%);
-    gap: 12px;
   }
 }
 
 .form-item {
-
   :deep(.bk-form-error) {
     position: relative;
   }

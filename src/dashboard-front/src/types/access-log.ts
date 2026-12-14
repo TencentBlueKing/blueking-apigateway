@@ -28,12 +28,3 @@ export interface ISearchParamsInterface {
   query?: string // 查询字符串，可选
   backend_name?: string // 后端服务名称，可选
 }
-
-export interface ILogDetailInterface {
-  offset?: number // 偏移量，可选
-  limit?: number // 限制数量，可选
-  bk_nonce: string // 随机数，用于安全验证
-  bk_signature: string // 签名，用于安全验证
-  bk_timestamp: string // 时间戳，用于安全验证
-  shared_by: string // 共享者信息
-}

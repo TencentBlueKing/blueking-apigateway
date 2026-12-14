@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="access-log-wrapper page-wrapper-padding">
+  <div class="access-log-wrapper p-24px">
     <div class="ag-top-header">
       <BkForm
         class="search-form"
@@ -25,7 +25,6 @@
       >
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker"
         >
           <BkDatePicker
             :key="dateKey"
@@ -116,9 +115,9 @@
             @change="handleResourceChange"
           />
         </BkFormItem>
-        <BkFormItem class="ag-form-item-inline">
+        <BkFormItem>
           <template #label>
-            <span class="query-statement-label">
+            <span class="inline-flex items-center">
               {{ t('查询语句') }}
               <QueryUsagePopover @choose="handleChoose" />
             </span>
@@ -176,14 +175,14 @@
         </div>
         <BkCollapsePanel
           :name="2"
-          class="collapse-panel mb24"
+          class="collapse-panel mb-24px"
           @change="handlePanelChange"
         >
           <template #header>
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(2) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(2) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('请求数') }}</span>
             </div>
@@ -197,11 +196,11 @@
                 <div
                   v-show="isShowChart"
                   ref="chartContainer"
-                  class="chart-el"
+                  class="w-full h-160px"
                 />
                 <div
                   v-show="!isShowChart && !isPageLoading"
-                  class="no-data-chart"
+                  class="h-280px"
                 >
                   <slot name="empty">
                     <AgTableEmpty
@@ -225,7 +224,7 @@
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(3) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(3) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('日志详情') }}</span>
               <span class="panel-total">
@@ -252,7 +251,7 @@
               </span>
               <BkAlert
                 v-if="pageCount >= 10000"
-                class="flex1"
+                class="flex-1"
                 theme="warning"
                 closable
                 :title="t('每次查询操作最多只会返回 10,000 条记录。如果您未能查看全部需要的日志，请尝试缩小查询的时间范围')"
@@ -303,9 +302,9 @@
                         <dd class="value">
                           <span
                             v-if="field === 'response_body' && Number(row.status) === 200"
-                            class="respond"
+                            class="response-status"
                           >
-                            <InfoLine class="respond-icon" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
+                            <InfoLine class="-mt-2px mr-4px" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
                           </span>
                           <span v-else>
                             {{ formatValue(row[field], field) }}
@@ -313,22 +312,22 @@
 
                           <span
                             v-if="row[field]"
-                            class="opt-btns"
+                            class="action-btns"
                           >
                             <CopyShape
                               v-bk-tooltips="t('复制')"
-                              class="opt-copy opt-icon"
+                              class="text-14px action-icon"
                               @click="() => handleRowCopy(field, row)"
                             />
                             <template v-if="showOpts(field)">
                               <EnlargeLine
                                 v-bk-tooltips="t('添加到本次检索')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleInclude(field, row)"
                               />
                               <NarrowLine
                                 v-bk-tooltips="t('从本次检索中排除')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleExclude(field, row)"
                               />
                             </template>
@@ -343,7 +342,6 @@
                         @click="() => handleAIChatClick(row)"
                       />
                       <BkButton
-                        :loading="isShareLoading"
                         outline
                         theme="primary"
                         @click="() => handleClickCopyLink(row)"
@@ -371,26 +369,34 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import { type ECharts, createChart } from '@/utils/echarts';
+import {
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  type IDataZoomEvent,
+  createChart,
+} from '@/utils/echarts';
 import {
   merge,
   trim,
   uniq,
 } from 'lodash-es';
 
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
+import { getRequestErrorMessage } from '@/utils/error';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import { getChartIntervalOption } from '@/utils/chart';
 import {
   RECENT_DATE_PRESETS,
-  useChartIntervalOption,
   useDatePicker,
-} from '@/hooks';
+} from '@/hooks/use-date-picker';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import {
   exportAccessLogs,
   getAccessLogList,
-  getAccessLogShareLink,
   getAccessLogTimechart,
 } from '@/services/source/gateway/access-log';
 import type { ISearchParamsInterface } from '@/types/access-log';
@@ -414,11 +420,17 @@ import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AiChatSlider from '@/components/ai/ai-chat-slider/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import AgTable, {
+  type BkUiSettings,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type TableRow,
 } from '@/components/base/ag-table';
-import type { IRequestLogOutput } from '@/services/types/gateway/access-log';
+import type {
+  IGatewaysLogsListQuery,
+  IRequestLogOutput,
+  ITimeChartOutput,
+} from '@/services/types/gateway/access-log';
 import type {
   ICountAndResults,
   IExtractApiReturn,
@@ -433,19 +445,20 @@ interface IAccessLogRow extends IRequestLogOutput {
   bk_username?: string | null
   response_size?: number | null
   llm_summary?: Record<string, unknown> | null
-  [key: string]: any
+  [key: string]: unknown
 }
 
 type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
-const { getChartIntervalOption } = useChartIntervalOption();
+const router = useRouter();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 
 // 从localStorage 提取搜索历史
-const queryHistory = useStorage('access-log-query-history', []);
+const queryHistory = useStorage<string[]>('access-log-query-history', []);
 
 const activeIndex = ref<number[]>([1, 2, 3]);
 const keyword = ref('');
@@ -455,11 +468,10 @@ const chartContainer = useTemplateRef<HTMLDivElement>('chartContainer');
 const chartTimeline = shallowRef<number[]>([]);
 const isPageLoading = ref(false);
 const isDataLoading = ref(false);
-const isShareLoading = ref(false);
 const isDownloadLoading = ref(false);
 const dateKey = ref('dateKey');
-const resourceList = ref<any>([]);
-const backend_id = ref('');
+const resourceList = ref<IResourceItem[]>([]);
+const backend_id = ref<number | string>('');
 const searchParams = ref<ISearchParamsInterface>({
   stage_id: 0,
   resource_id: '',
@@ -586,12 +598,12 @@ const settings = shallowRef({
       field: 'response_desc',
     },
   ],
-}) as any;
+} as unknown as BkUiSettings);
 
 const includeObj = ref<string[]>([]);
 const excludeObj = ref<string[]>([]);
 
-const chartData: Record<string, any> = ref({});
+const chartData = ref<Partial<ITimeChartOutput>>({});
 const stageList = ref<IStageItem[]>([]);
 const backendList = ref<IBackendItem[]>([]);
 const standardBackendList = computed(() => backendList.value.filter(item => item?.kind === 'standard'));
@@ -631,21 +643,21 @@ const searchConditions = computed(() => {
 });
 
 const isShowChart = computed(() => {
-  return chartData.value?.series?.length > 0;
+  return (chartData.value?.series?.length ?? 0) > 0;
 });
 
-const formatterValue = (params: Record<string, any>) => {
-  return `${params.value.toLocaleString()}次`;
+const formatterValue = (params: CallbackDataParams) => {
+  return `${Number(params.value ?? 0).toLocaleString()}次`;
 };
 
-const formatValue = (value: any, field: string) => {
+const formatValue = (value: unknown, field: string): string => {
   if (value && ['timestamp'].includes(field)) {
-    return dayjs.unix(value).format('YYYY-MM-DD HH:mm:ss ZZ');
+    return dayjs.unix(Number(value)).format('YYYY-MM-DD HH:mm:ss ZZ');
   }
   if (field === 'llm_summary') {
     return JSON.stringify(value, null, 2);
   }
-  return value || '--';
+  return value ? String(value) : '--';
 };
 
 /**
@@ -654,17 +666,17 @@ const formatValue = (value: any, field: string) => {
  */
 const setSearchTimeRange = () => applySelectedRange();
 
-const handlePanelChange = ({ name }: any) => {
+const handlePanelChange = ({ name }: { name: number | string }) => {
   if (name === 2) {
     chartResize();
   }
 };
 
-const renderChart = (data: Record<string, any>) => {
-  const { series, timeline } = data;
-  chartTimeline.value = timeline ?? [];
+const renderChart = (data: Partial<ITimeChartOutput>) => {
+  const { series = [], timeline = [] } = data;
+  chartTimeline.value = timeline;
   const xAxisData = timeline.map((time: number) => dayjs.unix(time).format('YYYY-MM-DD\nHH:mm:ss'));
-  const options = {
+  const options: EChartsOption = {
     grid: {
       left: 20,
       right: 20,
@@ -707,8 +719,9 @@ const renderChart = (data: Record<string, any>) => {
       },
       padding: [6, 10],
       extraCssText: 'box-shadow: 0 0 12px 4px #31323826;',
-      formatter(params: any) {
-        return `${params.name}<br />${t('请求数')}: ${formatterValue(params)}`;
+      formatter(params: CallbackDataParams | CallbackDataParams[]) {
+        const item = Array.isArray(params) ? params[0] : params;
+        return `${item.name}<br />${t('请求数')}: ${formatterValue(item)}`;
       },
     },
     toolbox: {
@@ -934,7 +947,10 @@ const getBackendServices = async () => {
 };
 
 const getPayload = () => {
-  const params: any = {
+  const params: ISearchParamsInterface & {
+    no_page?: boolean
+    [key: string]: unknown
+  } = {
     ...searchParams.value,
     query: keyword.value,
   };
@@ -959,10 +975,10 @@ const getList = () => {
   tableRef.value?.fetchData(params, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IAccessLogRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAccessLogRow>> => {
   // setSearchTimeRange();
   const { path } = getPayload();
-  const results = await getAccessLogList(apigwId.value, params, path);
+  const results = await getAccessLogList(apigwId.value, params as IGatewaysLogsListQuery, path);
 
   expandedFields.value = results?.fields || [];
   pageCount.value = results?.count || 0;
@@ -975,7 +991,11 @@ const getApigwAccessLogChart = async () => {
   const { params, path } = getPayload();
   params.no_page = true;
 
-  const results = await getAccessLogTimechart(apigwId.value, params, path);
+  const results = await getAccessLogTimechart(
+    apigwId.value,
+    params,
+    path,
+  );
 
   chartData.value = results || {};
   renderChart(chartData.value);
@@ -1113,9 +1133,8 @@ const handleDownload = async (event: Event) => {
     });
   }
   catch (err) {
-    const error = err as Error;
     Message({
-      message: error.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败，请稍后重试或缩小时间范围后重试')),
       theme: 'error',
     });
   }
@@ -1124,19 +1143,11 @@ const handleDownload = async (event: Event) => {
   }
 };
 
-const handleClickCopyLink = async ({ request_id }: IAccessLogRow) => {
-  const params = { request_id: request_id ?? '' };
-  isShareLoading.value = true;
-  try {
-    const { link } = await getAccessLogShareLink(apigwId.value, params);
-    copy(link || '');
+const handleClickCopyLink = ({ request_id }: IAccessLogRow) => {
+  if (!request_id) {
+    return;
   }
-  catch (err) {
-    console.error(err);
-  }
-  finally {
-    isShareLoading.value = false;
-  }
+  copy(buildToolboxLink(router, request_id));
 };
 
 const handlePickerConfirm = () => {
@@ -1151,7 +1162,7 @@ const handleStageChange = () => {
 };
 
 const handleBackendChange = async () => {
-  searchParams.value.backend_name = backendList.value.find((item: any) => item.id === backend_id.value)?.name || '';
+  searchParams.value.backend_name = backendList.value.find(item => item.id === backend_id.value)?.name || '';
   searchParams.value.resource_id = '';
   await getResources();
   await getSearchData();
@@ -1162,8 +1173,8 @@ const handleSearch = (value: string) => {
   searchParams.value.query = keyword.value;
   // 若是非空字符串则写入搜索历史
   if (trim(value) !== '') {
-    (queryHistory.value as unknown as string[]).unshift(value);
-    queryHistory.value = uniq(queryHistory.value as unknown as string[]).slice(0, 10) as any;
+    queryHistory.value.unshift(value);
+    queryHistory.value = uniq(queryHistory.value).slice(0, 10);
   }
   getSearchData();
 };
@@ -1221,9 +1232,12 @@ const initChart = async () => {
   chartInstance.value = markRaw(createChart(chartContainer.value));
   window.addEventListener('resize', chartResize);
 
-  chartInstance.value?.on('datazoom', (event: any) => {
+  chartInstance.value?.on('datazoom', (event: unknown) => {
     // startValue/endValue 为所选柱子的下标
-    const { startValue, endValue } = event?.batch?.[0] ?? {};
+    const { startValue, endValue } = (event as IDataZoomEvent)?.batch?.[0] ?? {};
+    if (typeof startValue !== 'number' || typeof endValue !== 'number') {
+      return;
+    }
     const { time_start, time_end } = searchParams.value;
     const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
       ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
@@ -1243,7 +1257,7 @@ const initChart = async () => {
 };
 
 const handleAIChatClick = (row: IAccessLogRow) => {
-  const res: Record<string, any> = {};
+  const res: Record<string, unknown> = {};
   expandedFields.value.forEach(({ label, field }: {
     label: string
     field: string
@@ -1276,26 +1290,26 @@ onBeforeUnmount(() => {
 
   .collapse-panel {
     padding: 24px;
-    background-color: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background-color: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .collapse-panel-header {
       display: flex;
+      align-items: center;
       margin-bottom: 0;
       cursor: pointer;
-      align-items: center;
 
       .panel-title {
         margin-left: 10px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .panel-total {
         margin: 0 10px;
-        font-size: 12px;
-        color: #63656e;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-regular);
 
         span {
           font-weight: bold;
@@ -1304,25 +1318,25 @@ onBeforeUnmount(() => {
 
       .download-logs {
         margin-right: 14px;
-        font-size: 12px;
-        color: #3A84FF;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-primary);
 
         .icon-ag-download {
           margin-right: -4px;
-          font-size: 16px;
+          font-size: var(--ag-font-size-md);
         }
 
         &.disabled-logs {
-          color: #c4c6cc;
+          color: var(--ag-text-disabled);
           cursor: not-allowed;
         }
       }
 
       .panel-title-icon {
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
 
-      .packUp {
+      .is-collapsed {
         transform: rotate(-90deg);
       }
     }
@@ -1336,24 +1350,39 @@ onBeforeUnmount(() => {
     display: flex;
     flex-wrap: wrap;
     row-gap: 8px;
-    margin-bottom: 24px;
     align-items: center;
+    margin-bottom: 24px;
 
     .icon {
       padding-top: 2px;
       margin-right: 4px;
-      font-size: 16px;
-      color: #979BA5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
     }
 
     .title {
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-tag) {
-      background-color: #EAEBF0;
-      border-radius: 2px;
+      background-color: var(--ag-bg-muted);
+      border-radius: var(--ag-radius-sm);
+
+      .include-equal,
+      .exclude-equal {
+        font-size: var(--ag-font-size-md);
+        font-weight: bold;
+        vertical-align: bottom;
+      }
+
+      .exclude-equal {
+        color: var(--ag-color-danger);
+      }
+
+      .include-equal {
+        color: var(--ag-color-success);
+      }
 
       &:not(:nth-last-child(1)) {
         margin-right: 8px;
@@ -1361,49 +1390,35 @@ onBeforeUnmount(() => {
     }
   }
 
-  .mb16 {
-    margin-bottom: 16px;
-  }
-
-  .mb24 {
-    margin-bottom: 24px;
-  }
-
   .ag-top-header {
     margin-bottom: 16px;
 
-    .query-statement-label {
-      display: inline-flex;
-      align-items: center;
-    }
-
     .search-form {
       display: flex;
-      align-items: center;
+      flex: 1;
       flex-wrap: wrap;
       gap: 12px;
-      flex: 1;
+      align-items: center;
       min-width: 0;
 
       :deep(.bk-form-item) {
         display: flex;
-        max-width: fit-content;
-        min-width: auto;
-        margin: 0;
-        align-items: center;
         flex: 1;
+        align-items: center;
+        min-width: auto;
+        max-width: fit-content;
+        margin: 0;
 
         .bk-form-label {
           width: auto;
+          padding-right: 8px !important;
           text-align: right;
           white-space: nowrap;
-          padding-right: 8px !important;
         }
 
         .bk-form-content {
           .bk-input,
-          .bk-user-selector,
-          .member-selector {
+          .bk-user-selector {
             width: 100%;
           }
         }
@@ -1424,8 +1439,8 @@ onBeforeUnmount(() => {
       position: relative;
       padding: 16px 0;
       padding-left: 55px;
-      font-size: 12px;
-      background-color: #fff;
+      font-size: var(--ag-font-size-xs);
+      background-color: var(--ag-bg-surface);
 
       .item {
         display: flex;
@@ -1434,77 +1449,55 @@ onBeforeUnmount(() => {
 
         .label {
           position: relative;
+          flex: none;
           width: 212px;
           margin-right: 12px;
-          font-size: 12px;
-          color: #63656E;
+          font-size: var(--ag-font-size-xs);
+          color: var(--ag-text-regular);
           text-align: right;
-          flex: none;
 
           .fields {
-            color: #979BA5;
+            color: var(--ag-text-muted);
 
             .fields-main {
               cursor: pointer;
 
               &:hover {
-                background-color: #f0f1f5;
+                background-color: var(--ag-bg-hover);
               }
-            }
-          }
-
-          .copy-btn {
-            position: absolute;
-            top: 4px;
-            right: -18px;
-            font-size: 12px;
-            color: #c4c6cc;
-            cursor: pointer;
-
-            &:hover {
-              color: #3a84ff;
             }
           }
         }
 
         .value {
           display: flex;
-          width: calc(100% - 400px);
-          font-family: "Courier New", Courier, monospace;
-          line-height: 20px;
-          color: #313238;
-          word-break: break-word;
-          white-space: pre-wrap;
           flex: none;
           align-items: center;
+          width: calc(100% - 400px);
+          font-family: var(--ag-font-family-mono);
+          line-height: 20px;
+          color: var(--ag-text-primary);
+          overflow-wrap: break-word;
+          white-space: pre-wrap;
 
-          .respond {
+          .response-status {
             display: flex;
-            font-size: 12px;
-            color: #FF9C01;
             align-items: center;
-
-            .respond-icon {
-              margin-top: -2px;
-              margin-right: 4px;
-            }
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-color-warning);
           }
 
-          .opt-btns {
+          .action-btns {
             padding-top: 3px;
             margin-left: 10px;
-            font-size: 16px;
-            color: #979BA5;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
 
             &:hover {
-              color: #1768EF;
+              color: var(--ag-color-primary-hover);
             }
 
-            .opt-copy {
-              font-size: 14px;
-            }
-
-            .opt-icon {
+            .action-icon {
               margin-right: 4px;
               cursor: pointer;
             }
@@ -1532,7 +1525,6 @@ onBeforeUnmount(() => {
   background: #f9edec;
 
   &:hover {
-
     td {
       background: #f9edec;
     }
@@ -1541,13 +1533,12 @@ onBeforeUnmount(() => {
   td {
     background: #f9edec !important;
     border: none !important;
-    border-bottom: 1px solid var(--table-border-color) !important;
+    border-bottom: 1px solid var(--ag-border-color) !important;
 
     &:nth-child(5),
     &:last-child {
-
       .cell {
-        color: #ff5656;
+        color: var(--ag-color-danger-hover);
       }
     }
   }
@@ -1559,95 +1550,13 @@ onBeforeUnmount(() => {
 
 .chart-container {
   width: 100%;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 
   .chart-title {
     padding: 10px 0 0 10px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     color: #262625;
   }
-
-  .chart-el {
-    width: 100%;
-    height: 160px;
-  }
-}
-
-.search-usage {
-  margin-left: 16px;
-  font-size: 12px;
-  color: #3a84ff;
-}
-
-.access-log-search-usage-content {
-  padding: 4px;
-  font-size: 12px;
-  line-height: 26px;
-
-  .sample {
-
-    .mode {
-      color: #63656e;
-    }
-
-    .value {
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
-
-  .more {
-    padding-top: 8px;
-    margin-top: 10px;
-    color: #63656e;
-    border-top: 1px dashed #c4c6cc;
-
-    .link {
-      color: #3a84ff;
-    }
-  }
-}
-
-.no-data-chart {
-  height: 280px;
-}
-
-:deep(.access-log-table) {
-
-  .head-text {
-    font-weight: 700!important;
-    color: #63656e!important;
-  }
-}
-
-.flex1 {
-  flex: 1;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的表格列设置与气泡弹层样式 -->
-<style lang="scss">
-.hide-table-setting-line-height .setting-body-line-height {
-  display: none !important;
-}
-
-.access-log-popover {
-  top: 10px !important;
-}
-
-.include-equal,
-.exclude-equal {
-  font-size: 16px;
-  font-weight: bold;
-  vertical-align: bottom;
-}
-
-.exclude-equal {
-  color: #EA3636;
-}
-
-.include-equal {
-  color: #2DCB56;
 }
 </style>

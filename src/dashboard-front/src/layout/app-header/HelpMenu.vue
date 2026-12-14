@@ -82,9 +82,17 @@
 import type { Component } from 'vue';
 import semverCompare from 'semver/functions/compare';
 
+import { Message } from 'bkui-vue';
 import { getVersionLog } from '@/services/source/platform/version-log';
-import { useEnv } from '@/stores';
-import { messageError } from '@/utils';
+import type { IExtractApiReturn } from '@/services/types/utils';
+import { useEnv } from '@/stores/useEnv';
+
+type VersionLogItem = IExtractApiReturn<typeof getVersionLog>[number];
+
+interface IReleaseNoteItem extends VersionLogItem {
+  title: string
+  detail: string
+}
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -92,7 +100,7 @@ const envStore = useEnv();
 // 版本日志组件约 26 KB（gzip），首次打开时再加载，不放进首屏
 const ReleaseNote = shallowRef<Component | null>(null);
 const showSyncReleaseNote = ref(false);
-const syncReleaseList = ref<any[]>([]);
+const syncReleaseList = ref<IReleaseNoteItem[]>([]);
 
 // Vite 可能跳过加载失败的样式请求。保留本页的加载结果，刷新后再尝试。
 let releaseNoteLoad: Promise<boolean> | undefined;
@@ -118,7 +126,10 @@ const showVersionLog = async (notifyOnFailure = true) => {
   releaseNoteLoad ??= loadReleaseNote();
   if (!await releaseNoteLoad) {
     if (notifyOnFailure) {
-      messageError(t('静态文件加载失败，请刷新页面重试'));
+      Message({
+        theme: 'error',
+        message: t('静态文件加载失败，请刷新页面重试'),
+      });
     }
     return false;
   }
@@ -128,7 +139,7 @@ const showVersionLog = async (notifyOnFailure = true) => {
 
 onMounted(async () => {
   const list = await getVersionLog();
-  list.forEach((item: any) => {
+  list.forEach((item) => {
     syncReleaseList.value.push({
       title: item.version,
       detail: item.content,
@@ -151,16 +162,16 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .info-icon {
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   cursor: pointer;
-  border-radius: 50%;
-  justify-content: center;
-  align-items: center;
+  border-radius: var(--ag-radius-full);
 }
 
 .info-icon:hover {
-  color: #fff;
+  color: var(--ag-text-inverse);
   background-color: #303d55;
 }
 
@@ -168,13 +179,13 @@ onMounted(async () => {
   display: block;
   padding: 8px 15px;
   margin-top: 5px;
-  font-size: 12px;
-  color: #63656E;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
   cursor: pointer;
   user-select: none;
 
   &:hover {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 }
 

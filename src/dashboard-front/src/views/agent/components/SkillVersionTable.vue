@@ -40,18 +40,17 @@
 </template>
 
 <script setup lang="tsx">
-import type { TableRowData } from '@blueking/tdesign-ui';
 import type { ISkillVersion } from '@/types/skill';
-import type { ITableColumn } from '@/components/base/ag-table/types';
 import { copy } from '@/utils/copy';
-import { useFeatureFlag } from '@/stores';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { compareSkillVersion } from '@/utils/skill';
+import { locale, t } from '@/locales';
+import AgTable, { type ITableColumn, type TableRowData } from '@/components/base/ag-table';
 
 interface IProps {
   versions?: ISkillVersion[]
   loading?: boolean
   canRollback?: boolean
-  selectedVersion?: string
 }
 
 interface IEmits {
@@ -64,31 +63,17 @@ const {
   versions = [],
   loading = false,
   canRollback = false,
-  selectedVersion = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
 
-const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
 
 const currentVersion = computed(() => versions.find(item => item.is_current)?.version || '');
 
-const compareVersion = (left: string, right: string) => {
-  const prev = left.split('.').map(Number);
-  const next = right.split('.').map(Number);
-  for (let index = 0; index < 3; index += 1) {
-    const diff = (prev[index] || 0) - (next[index] || 0);
-    if (diff) {
-      return diff;
-    }
-  }
-  return 0;
-};
+const isNewer = (row: ISkillVersion) => compareSkillVersion(row.version, currentVersion.value) > 0;
 
-const isNewer = (row: ISkillVersion) => compareVersion(row.version, currentVersion.value) > 0;
-
-const getRowClass = ({ row }: { row: TableRowData }) => ((row as ISkillVersion).is_current ? 'is-current-row' : '');
+const getRowClass = ({ row }: { row: TableRowData }) => ((row).is_current ? 'is-current-row' : '');
 
 const renderChangelog = (row: ISkillVersion) => row.changelog?.content || '--';
 
@@ -99,29 +84,24 @@ const renderPublisher = (row: ISkillVersion) => (
     : <span>{row.published_by || '--'}</span>
 );
 
-const renderVersion = (row: ISkillVersion) => {
-  const isViewing = selectedVersion === row.version;
-  return (
-    <div class="version-cell">
-      <span class={row.is_current ? 'version-dot current' : 'version-dot'} />
-      <span
-        class="version-text"
-        title={t('查看内容')}
-        onClick={() => emit('view', row)}
-      >
-        {`v${row.version}`}
-      </span>
-      {row.is_current ? <bk-tag theme="success" class="h-18px">{t('当前版本')}</bk-tag> : null}
-      {isViewing ? <bk-tag theme="info" class="h-18px">{t('正在查看')}</bk-tag> : null}
-      <ag-icon
-        name="copy"
-        size="14"
-        class="copy-btn"
-        onClick={() => copy(`v${row.version}`)}
-      />
-    </div>
-  );
-};
+const renderVersion = (row: ISkillVersion) => (
+  <div class="version-cell">
+    <span class={row.is_current ? 'version-dot current' : 'version-dot'} />
+    <span
+      class="version-text"
+      onClick={() => emit('view', row)}
+    >
+      {`v${row.version}`}
+    </span>
+    {row.is_current ? <bk-tag theme="success" class="h-18px">{t('当前版本')}</bk-tag> : null}
+    <ag-icon
+      name="copy"
+      size="14"
+      class="copy-btn"
+      onClick={() => copy(`v${row.version}`)}
+    />
+  </div>
+);
 
 const renderActions = (row: ISkillVersion) => (
   <div class="action-cell">
@@ -152,21 +132,21 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   {
     colKey: 'version',
     title: t('版本'),
-    minWidth: 150,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderVersion(row as ISkillVersion),
+    width: 260,
+    cell: (_, { row }) => renderVersion(row),
   },
   {
     colKey: 'changelog',
     title: t('更新内容'),
-    minWidth: 200,
+    minWidth: 400,
     ellipsis: true,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderChangelog(row as ISkillVersion),
+    cell: (_, { row }) => renderChangelog(row),
   },
   {
     colKey: 'published_by',
     title: t('发布者'),
-    width: 110,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderPublisher(row as ISkillVersion),
+    width: 160,
+    cell: (_, { row }) => renderPublisher(row),
   },
   {
     colKey: 'published_time',
@@ -177,71 +157,72 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
     colKey: 'actions',
     title: t('操作'),
     // 可切换版本时同时展示「回滚/切换」与「下载」两个按钮，列宽需要更宽
-    width: canRollback ? 150 : 100,
+    width: canRollback ? locale.value.indexOf('en') > -1 ? 260 : 160 : 100,
     fixed: 'right' as const,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderActions(row as ISkillVersion),
+    cell: (_, { row }) => renderActions(row),
   },
 ]);
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
-
 .skill-version-table {
   padding: 24px;
 
   .version-title {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: $color-text-primary;
+    color: var(--ag-text-primary);
   }
 
   .version-desc {
     margin: 4px 0 16px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: $color-text-regular;
+    color: var(--ag-text-secondary);
   }
 
   :deep(.version-cell) {
     display: flex;
     gap: 8px;
     align-items: center;
+
+    .copy-btn {
+      opacity: 0%;
+      transition: opacity var(--ag-transition-fast);
+    }
+  }
+
+  :deep(.t-table tbody tr:hover .copy-btn) {
+    opacity: 100%;
   }
 
   :deep(.version-dot) {
     flex-shrink: 0;
     width: 6px;
     height: 6px;
-    background: #c4c6cc;
-    border-radius: 50%;
+    background: var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-full);
 
     &.current {
-      background: #2caf5e;
+      background: var(--ag-color-success-dark);
     }
   }
 
   :deep(.version-text) {
     font-weight: 700;
-    color: $color-text-primary;
-    cursor: pointer;
-
-    &:hover {
-      color: $color-primary;
-      text-decoration: underline;
-    }
+    color: var(--ag-text-primary);
   }
 
   :deep(.copy-btn) {
     display: inline-flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: $color-primary;
+    color: var(--ag-color-primary);
 
     &:hover {
-      color: $color-primary-hover;
+      color: var(--ag-color-primary-hover);
       cursor: pointer;
     }
   }
@@ -253,7 +234,7 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   }
 
   :deep(.is-current-row) td {
-    background: $color-bg-block;
+    background: var(--ag-bg-page);
   }
 }
 </style>

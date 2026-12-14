@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import BkRateLimitForm from '@/components/plugin/plugin-form/bk-rate-limit/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 
-const mountRateLimit = async (data: Record<string, any> = {}) => {
+const mountRateLimit = async (data: Record<string, unknown> = {}) => {
   const formRef = shallowRef<InstanceType<typeof BkRateLimitForm>>();
   const Host = defineComponent({
     setup: () => () => h(BkRateLimitForm, {

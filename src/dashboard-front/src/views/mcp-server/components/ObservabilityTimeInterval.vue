@@ -18,10 +18,9 @@
 
 <template>
   <div class="observability-time-interval">
-    <div class="refresh-time">
+    <div>
       <BkSelect
         v-model="interval"
-        class="refresh-time-select"
         :input-search="false"
         :clearable="false"
         :filterable="false"
@@ -67,10 +66,9 @@
         />
       </BkSelect>
     </div>
-    <div class="ml-8px refresh-time">
+    <div class="ml-8px">
       <BkSelect
         v-model="searchParams.step"
-        class="refresh-time-select"
         :input-search="false"
         :clearable="false"
         :filterable="false"
@@ -122,7 +120,7 @@
 <script lang="ts" setup>
 import { t } from '@/locales';
 import { INTERVAL_TIME_LIST, PRECISION_STEPS_LIST } from '@/constants';
-import { useObservabilityDashboard } from '@/hooks';
+import { useObservabilityDashboard } from '../observability/use-observability-dashboard';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const {
@@ -158,28 +156,28 @@ defineExpose({ handleResetForm });
 
   .refresh-time-trigger {
     display: flex;
-    cursor: pointer;
-    border: 1px solid #c4c6cc;
-    border-radius: 2px;
     align-items: center;
+    cursor: pointer;
+    border: 1px solid var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
 
     .label {
-      height: 26px;
       min-width: 26px;
-      font-size: 14px;
+      height: 26px;
+      font-size: var(--ag-font-size-base);
       line-height: 26px;
       color: #737987;
       text-align: center;
-      border-right: 1px solid #c4c6cc;
+      border-right: 1px solid var(--ag-border-color-strong);
     }
 
     .value {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       height: 26px;
       line-height: 26px;
       cursor: pointer;
-      align-items: center;
-      justify-content: space-between;
 
       :deep(.bk-input) {
         display: flex;
@@ -187,9 +185,9 @@ defineExpose({ handleResetForm });
       }
 
       :deep(.apigateway-select-icon) {
-        font-size: 20px !important;
-        color: #979ba5;
-        transition: transform .3s;
+        font-size: var(--ag-font-size-xl) !important;
+        color: var(--ag-text-muted);
+        transition: transform var(--ag-transition-slow);
 
         &.is-open {
           transform: rotate(180deg);
@@ -197,7 +195,6 @@ defineExpose({ handleResetForm });
       }
 
       &.is-focus {
-
         :deep(.bk-input--default) {
           box-shadow: none;
         }

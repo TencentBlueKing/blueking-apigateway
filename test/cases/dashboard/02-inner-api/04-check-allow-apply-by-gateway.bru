@@ -14,18 +14,22 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  var item = data.data;
-  test("field allow_apply_by_gateway exists", function() {
-    expect(item).to.have.property('allow_apply_by_gateway');
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Gateway permits gateway-level application": (_context, assert, data) => assert(data.allow_apply_by_gateway).to.equal(true),
   });
-  test("field reason exists", function() {
-    expect(item).to.have.property('reason');
-  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('allow_apply_by_gateway', 'reason');
+    });
+  }
 }

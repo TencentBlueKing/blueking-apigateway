@@ -240,7 +240,7 @@
     <!-- 文档侧边栏 -->
     <ResourceDocSlider
       v-model="isResourceDocSliderVisible"
-      :resource="(editingResource as any)"
+      :resource="editingResource"
       :show-footer="false"
       :show-create-btn="false"
       :is-preview="!editingResource.id"
@@ -248,7 +248,7 @@
     />
     <!--  查看插件侧边栏  -->
     <ResourcePluginPreviewSlider
-      :plugins="(editingResource.plugin_configs as any)"
+      :plugins="editingResource.plugin_configs ?? []"
       :is-slider-show="isPluginsSliderShow"
       @on-hidden="isPluginsSliderShow = false"
     />
@@ -392,14 +392,14 @@ const clearFilterInput = (action: ActionType) => {
 
   .res-counter-banner {
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     height: 40px;
     padding: 0 24px 0 12px;
     margin-bottom: 16px;
-    background: #FFF;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
-    justify-content: space-between;
-    align-items: center;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
 
   .res-content-wrap {
@@ -422,21 +422,19 @@ const clearFilterInput = (action: ActionType) => {
 
       .bk-collapse-item {
         margin-bottom: 16px;
-        background: #fff;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background: var(--ag-bg-surface);
+        box-shadow: var(--ag-shadow-card);
       }
 
       // 折叠让 .panel-header 粘滞固定到顶部
-
       > .bk-collapse-item > :first-child {
         position: sticky;
         top: 0;
         z-index: 3;
-        background-color: #fff;
+        background-color: var(--ag-bg-surface);
       }
 
       // 吸顶标题会遮住表格原有上边框，在标题下沿补画同一条线。
-
       > .unchanged-resources-panel.bk-collapse-item-active > :first-child::after {
         position: absolute;
         right: 24px;
@@ -444,40 +442,41 @@ const clearFilterInput = (action: ActionType) => {
         left: 24px;
         height: 1px;
         pointer-events: none;
-        background-color: #dcdee5;
         content: '';
+        background-color: var(--ag-border-color);
       }
     }
 
     :deep(.bk-collapse-content) {
-      // 将表格固定列和表头的层级限制在内容区内，避免遮挡分区吸顶标题。
-      isolation: isolate;
       padding-top: 0 !important;
       padding-bottom: 0 !important;
+
+      // 将表格固定列和表头的层级限制在内容区内，避免遮挡分区吸顶标题。
+      isolation: isolate;
     }
 
     .panel-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       padding: 19px 24px;
       cursor: pointer;
 
       .title {
         margin-left: 8px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .panel-header-show {
         transform: rotate(0deg);
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
 
       .panel-header-hide {
         transform: rotate(-90deg);
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
     }
   }
@@ -489,8 +488,8 @@ const clearFilterInput = (action: ActionType) => {
 }
 
 :deep(.bk-collapse-header .bk-collapse-title) {
-  flex-grow: 1;
   display: inline-flex;
+  flex-grow: 1;
   align-items: center;
 }
 
@@ -500,6 +499,6 @@ const clearFilterInput = (action: ActionType) => {
 }
 
 :deep(.multi-edit-popconfirm-wrap .auth-config) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 </style>

@@ -75,7 +75,7 @@
             />
           </div>
         </div>
-        <div class="main-encoding">
+        <div class="flex-1 h-full">
           <AgCodeEditor
             v-model="logBody"
             read-only
@@ -90,8 +90,9 @@
 import dayjs from 'dayjs';
 import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import { getReleaseEvents } from '@/services/source/gateway/release';
+import type { IReleaseHistoryEventRetrieveOutput } from '@/services/types/gateway/release';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 
 interface IStep {
@@ -125,7 +126,7 @@ const apigwId = computed(() => +route.params?.id);
 
 const isShow = ref(false);
 
-const logDetails = ref<any>();
+const logDetails = ref<IReleaseHistoryEventRetrieveOutput>();
 const state = reactive({
   objectSteps: [] as IStep[],
   totalDuration: 0,
@@ -292,8 +293,8 @@ defineExpose({ showSideslider });
 
   .title-publish-info {
     margin-left: 16px;
-    font-size: 12px;
-    color: #63656E;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     span {
       color: #2c2e35;
@@ -302,33 +303,33 @@ defineExpose({ showSideslider });
 }
 
 .log-details-main {
-  display: flex;
-  height: calc(100vh - 52px);
-  padding: 24px 8px 24px 24px;
   box-sizing: border-box;
+  display: flex;
   align-items: stretch;
+  height: calc(100vh - var(--ag-header-height));
+  padding: 24px 8px 24px 24px;
 
   .main-process {
+    box-sizing: border-box;
     width: 270px;
     height: 100%;
     padding: 16px;
     margin-right: 24px;
     overflow-y: auto;
-    background-color: #f5f7fa;
-    box-sizing: border-box;
+    background-color: var(--ag-bg-page);
 
     :deep(.bk-timeline .bk-timeline-dot) {
       padding-bottom: 16px !important;
     }
 
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-icon .bk-timeline-icon-inner>:first-child) {
-      font-size: 20px !important;
+      font-size: var(--ag-font-size-xl) !important;
     }
 
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
 
       .bk-timeline-title {
         padding-bottom: 0;
@@ -340,7 +341,7 @@ defineExpose({ showSideslider });
       border-left: 1px dashed #d8d8d8;
 
       &.bk-timeline-large {
-        margin-top: 0px;
+        margin-top: 0;
 
         &::before {
           top: -10px;
@@ -357,11 +358,6 @@ defineExpose({ showSideslider });
         height: 9px;
       }
     }
-  }
-
-  .main-encoding {
-    flex: 1;
-    height: 100%;
   }
 }
 </style>

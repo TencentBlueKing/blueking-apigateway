@@ -16,32 +16,30 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { has } from 'lodash-es';
-import axios, { type AxiosRequestConfig, type CancelTokenSource } from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 import Cookie from 'js-cookie';
 
-import { setCancelTokenSource } from '../index';
 import requestMiddleware from '../middleware/request';
 import responseMiddleware from '../middleware/response';
 
-import Cache, { type CacheExpire, type CacheValue } from './cache';
+import { getHttpEnv } from './env-provider';
 import { paramsSerializer } from './utils';
-import { useEnv } from '@/stores';
-
-const cacheHandler = new Cache();
 
 export type Method = 'get' | 'delete' | 'post' | 'put' | 'download' | 'patch';
-export interface Config {
+export interface IRequestConfig {
   url: string
   method: Method
-  params?: Record<string, any>
+  params?: object
   payload?: {
     timeout?: number
-    cache?: string | number | boolean
-    onUploadProgress?: (params: CancelTokenSource) => void
     permission?: 'page' | 'dialog' | 'catch'
     catchError?: boolean
   } & AxiosRequestConfig
+}
+
+interface IInternalAxiosConfig extends AxiosRequestConfig {
+  headers: Record<string, string>
+  payload?: IRequestConfig['payload']
 }
 
 /* @ts-expect-error */
@@ -50,51 +48,31 @@ if (axios.interceptors.response.handlers.length < 1) {
   responseMiddleware(axios.interceptors.response);
 }
 
-const { CancelToken } = axios;
-
 axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 // if (CSRFToken !== undefined) {
 //   axios.defaults.headers.common['X-CSRFToken'] = CSRFToken;
 // } else {
 //   console.warn('Can not find csrftoken in document.cookie');
 // }
-const defaultConfig: Record<string, any> = {
+const defaultConfig: IInternalAxiosConfig = {
   timeout: 120000,
   headers: {},
   withCredentials: true,
-  paramsSerializer,
+  paramsSerializer: { serialize: paramsSerializer },
 };
 
 export default class Request {
   static supportMethods = ['get', 'post', 'delete', 'put', 'patch'];
-  static willCachedMethods = ['get'];
   static bodyDataMethods = ['post', 'put', 'delete', 'patch'];
 
-  cache: Cache;
-  config: Config;
+  config: IRequestConfig;
 
-  constructor(config = {} as Config) {
-    this.cache = cacheHandler;
+  constructor(config = {} as IRequestConfig) {
     this.config = config;
   }
 
-  get taskKey() {
-    return `${this.config.method}_${this.config.url}_${JSON.stringify(this.config.params)}`;
-  }
-
-  get isCachedable() {
-    if (!Request.willCachedMethods.includes(this.config.method)) {
-      return false;
-    }
-    if (!this.config.payload || !has(this.config.payload, 'cache')) {
-      return false;
-    }
-    return true;
-  }
-
   get axiosConfig() {
-    const envStore = useEnv();
-    const CSRF_TOKEN_KEY = envStore.env?.BK_DASHBOARD_CSRF_COOKIE_NAME || 'bk_apigw_dashboard_csrftoken';
+    const CSRF_TOKEN_KEY = getHttpEnv().BK_DASHBOARD_CSRF_COOKIE_NAME || 'bk_apigw_dashboard_csrftoken';
     const CSRFToken = Cookie.get(CSRF_TOKEN_KEY);
 
     if (!CSRFToken) {
@@ -104,7 +82,7 @@ export default class Request {
       defaultConfig.headers['X-CSRFToken'] = CSRFToken;
     }
 
-    const config: Record<string, any> = Object.assign({}, defaultConfig, {
+    const config: IInternalAxiosConfig = Object.assign({}, defaultConfig, {
       baseURL: window.BK_DASHBOARD_URL,
       url: this.config.url,
       method: this.config.method,
@@ -121,44 +99,16 @@ export default class Request {
     }
 
     if (this.config.payload) {
-      const configPayload = this.config.payload;
-      Object.keys(configPayload).forEach((configExtend) => {
-        config[configExtend] = configPayload[configExtend as keyof Config['payload']];
-      });
+      const { headers, ...restPayload } = this.config.payload;
+      Object.assign(config, restPayload);
+      if (headers) {
+        config.headers = Object.assign({}, config.headers, headers) as Record<string, string>;
+      }
     }
     return config;
   }
 
-  checkCache() {
-    return this.isCachedable && this.cache.has(this.taskKey);
-  }
-
-  setCache(data: CacheValue) {
-    if (this.isCachedable) {
-      this.cache.set(this.taskKey, data, this.config.payload?.cache as CacheExpire);
-    }
-  }
-
-  deleteCache() {
-    this.cache.delete(this.taskKey);
-  }
-
-  run() {
-    if (this.checkCache()) {
-      return this.cache.get(this.taskKey);
-    }
-
-    const source = CancelToken.source();
-    setCancelTokenSource(source);
-
-    const requestHandler = axios({
-      ...this.axiosConfig,
-      cancelToken: source.token,
-    }).then((data) => {
-      this.setCache(requestHandler);
-      return data.data;
-    });
-    this.setCache(requestHandler);
-    return requestHandler;
+  run<T = unknown>(): Promise<T> {
+    return axios(this.axiosConfig).then(data => data?.data as T);
   }
 }

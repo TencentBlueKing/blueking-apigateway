@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { BkUiSettings } from '@blueking/tdesign-ui';
+import type { BkUiSettings, TableRowData } from '@blueking/tdesign-ui';
 import { isEqual } from 'lodash-es';
 import {
   type ITablePreferenceKeys,
@@ -27,18 +27,18 @@ import {
 } from './table-preferences';
 import type { ITableColumn, ITableSettings, TableRowSize } from '../types';
 
-interface ITableSettingsOptions {
+interface ITableSettingsOptions<TRow extends TableRowData = TableRowData> {
   showSettings: () => boolean
   preferenceKeys: ComputedRef<ITablePreferenceKeys>
   initialPreferences: TablePreferences
-  columns: () => ITableColumn<any>[]
+  columns: () => ITableColumn<TRow>[]
   hiddenColumnKeys: () => string[]
   uncheckedColumnKeys: () => string[]
   defaultRowSize: () => TableRowSize
 }
 
-const buildDefaultSettings = (options: ITableSettingsOptions): BkUiSettings => {
-  const columnsWithKeys = options.columns().filter((column): column is ITableColumn<any> & { colKey: string } =>
+const buildDefaultSettings = <TRow extends TableRowData>(options: ITableSettingsOptions<TRow>): BkUiSettings => {
+  const columnsWithKeys = options.columns().filter((column): column is ITableColumn<TRow> & { colKey: string } =>
     typeof column.colKey === 'string');
   const hiddenKeys = options.hiddenColumnKeys();
   const uncheckedKeys = options.uncheckedColumnKeys();
@@ -56,7 +56,10 @@ const buildDefaultSettings = (options: ITableSettingsOptions): BkUiSettings => {
   };
 };
 
-export const useTableSettings = (settingsModel: Ref<BkUiSettings | null>, options: ITableSettingsOptions) => {
+export const useTableSettings = <TRow extends TableRowData = TableRowData>(
+  settingsModel: Ref<BkUiSettings | null>,
+  options: ITableSettingsOptions<TRow>,
+) => {
   const { preferenceKeys } = options;
   const userPreferences = shallowRef(options.initialPreferences);
   const parentSettings = shallowRef(settingsModel.value);

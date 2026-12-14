@@ -21,9 +21,6 @@ package serializer
 
 import "operator/pkg/entity"
 
-// ApigwListInfo apigw 资源列表
-type ApigwListInfo map[string]*StageScopedApisixResources
-
 // ResourceInfo resource
 type ResourceInfo struct {
 	ID   int64  `json:"resource_id"`

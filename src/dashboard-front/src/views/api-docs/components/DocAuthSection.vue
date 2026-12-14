@@ -53,7 +53,7 @@
       <div
         v-show="isExpanded"
         v-bk-xss-html="markdownHtml"
-        class="auth-body"
+        class="mt-12px"
       />
     </article>
   </div>
@@ -97,7 +97,7 @@ watch(() => markdownHtml, () => {
 
     h3 {
       margin: 0 !important;
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
       line-height: 22px;
     }
@@ -106,9 +106,9 @@ watch(() => markdownHtml, () => {
   .auth-toggle-icon {
     flex-shrink: 0;
     margin-right: 8px;
-    font-size: 12px;
-    color: #979ba5;
-    transition: transform .2s;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
+    transition: transform var(--ag-transition-base);
 
     &.fold {
       transform: rotate(-90deg);
@@ -119,16 +119,12 @@ watch(() => markdownHtml, () => {
     display: inline-flex;
     align-items: center;
     margin-left: 8px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
   }
 
   .auth-doc-link-icon {
     margin-left: 4px;
-  }
-
-  .auth-body {
-    margin-top: 12px;
   }
 }
 </style>

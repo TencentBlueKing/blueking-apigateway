@@ -32,7 +32,7 @@ const waitForOverflowCheck = async () => {
 };
 
 const mountInFixedWidth = (
-  props: Record<string, any> | (() => Record<string, any>),
+  props: Record<string, unknown> | (() => Record<string, unknown>),
   text: string,
   widthPx = 220,
 ) => {

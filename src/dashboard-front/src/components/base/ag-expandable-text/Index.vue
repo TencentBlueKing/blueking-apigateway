@@ -117,11 +117,11 @@ const getLineHeightValue = computed(() => {
 
 const descriptionWrapperStyle = computed(() => {
   const styleList = [
-    `--font-size: ${typeof fontSize === 'number' ? `${fontSize}px` : fontSize}`,
-    `--line-height: ${lineHeight}`,
+    `--ag-expandable-font-size: ${typeof fontSize === 'number' ? `${fontSize}px` : fontSize}`,
+    `--ag-expandable-line-height: ${lineHeight}`,
   ];
   if (Number(dynamicMaxHeight) > 0) {
-    styleList.push(`--dynamic-max-height: ${dynamicMaxHeight}px`);
+    styleList.push(`--ag-expandable-max-height: ${dynamicMaxHeight}px`);
   }
   return styleList.join('; ');
 });
@@ -172,33 +172,32 @@ defineExpose({ updateCheckOverflow });
 
 <style scoped lang="scss">
 .description-wrapper {
-  --dynamic-max-height: none;
-  --font-size: 14px;
-  --line-height: 1.5;
-  --single-line-height: calc(var(--font-size) * var(--line-height));
+  --ag-expandable-max-height: none;
+  --ag-expandable-font-size: var(--ag-font-size-base);
+  --ag-expandable-line-height: 1.5;
 
   .description-content {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: v-bind(maxLines);
-    line-height: var(--line-height);
-    font-size: var(--font-size);
-    overflow: hidden;
-    transition: all 0.2s ease;
-    max-height: fit-content;
     box-sizing: border-box;
+    display: -webkit-box;
+    max-height: fit-content;
+    overflow: hidden;
+    -webkit-line-clamp: v-bind(maxLines);
+    font-size: var(--ag-expandable-font-size);
+    line-height: var(--ag-expandable-line-height);
+    transition: all var(--ag-transition-base) ease;
+    -webkit-box-orient: vertical;
 
     // 收起状态 + 设置了dynamicMaxHeight：限制最大高度（优先级高于行数）
     &.has-max-height {
+      max-height: var(--ag-expandable-max-height);
       -webkit-line-clamp: unset !important;
-      max-height: var(--dynamic-max-height);
     }
 
     // 展开状态：完全移除所有限制，高度自适应
     &.expanded {
-      -webkit-line-clamp: unset !important;
       max-height: unset !important;
       overflow: visible !important;
+      -webkit-line-clamp: unset !important;
     }
   }
 

@@ -14,35 +14,22 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.results: isArray
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  // gateway_name matches by substring, so both oauth2-app and oauth2-app-off are in range
-  function findGateway(gatewayName) {
-    return res.getBody().data.results.find(function(item) { return item.name === gatewayName; });
-  }
-
-  function resourceNames(gatewayName) {
-    var gateway = findGateway(gatewayName);
-    expect(gateway, "gateway " + gatewayName + " is listed").to.exist;
-    return gateway.resources.map(function(item) { return item.name; });
-  }
-
-  test("user and app verified resources are listed", function() {
-    expect(resourceNames("oauth2-app")).to.include.members(["ua_p1", "ua_personal"]);
-  });
-
-  test("app-only, user-only, bk-access-token-source and no-auth resources are not listed", function() {
-    var names = resourceNames("oauth2-app");
-    ["app_p1", "u_personal", "ats_apikey", "ats_bearer", "none"].forEach(function(name) {
-      expect(names).to.not.include(name);
-    });
-  });
-
-  test("a gateway with the app channel switched off is not listed", function() {
-    expect(findGateway("oauth2-app-off")).to.be.undefined;
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "OAuth2 scope filters the published resources": ({ byName, g, surface, want, serverName, namesOf }, assert, data, v) => {
+      assert(data.count).to.equal(data.results.length);
+      const found = byName(data.results, g(v, 'oauth'));
+      const field = surface === 'resources' ? 'resources' : 'mcp_servers';
+      const count = surface === 'resources' ? 'resource_count' : 'mcp_server_count';
+      const desired = surface === 'resources' ? want : want.map(short => serverName(v, 'oauth', short));
+      assert(namesOf(found?.[field] || [])).to.have.members(desired);
+      if (desired.length) assert(found[count]).to.equal(desired.length);
+    },
   });
 }

@@ -46,12 +46,14 @@ stages:
           - v2_open_retrieve_gateway_api_details
           - v2_open_list_current_app_permissions
           - v2_open_list_mcp_server
+          - v2_open_check_skill_declaration
         tool_names:
           - list_gateways
           - list_gateway_resources
           - retrieve_gateway_api_details
           - list_current_app_permissions
           - list_mcp_server
+          - check_skill_declaration
         is_public: true
         status: 1
         protocol_type: "streamable_http"

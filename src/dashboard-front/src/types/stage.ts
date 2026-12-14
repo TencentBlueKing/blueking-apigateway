@@ -20,6 +20,17 @@
 * 环境相关类型
 *  */
 
-import type { IStageListOutput } from '@/services/types/gateway/stage.ts';
+import type { IProgrammableStageDeployOutput } from '@/services/types/gateway/programmable.ts';
+import type { IStageListOutput, IStageRetrieveOutput } from '@/services/types/gateway/stage.ts';
 
 export type IStageListItem = IStageListOutput;
+
+export type IProgrammableStageInfo = IProgrammableStageDeployOutput;
+
+export interface IStageWithPaasInfo extends IStageListOutput {
+  paasInfo?: IProgrammableStageInfo
+}
+
+export interface IStageDetailWithPaasInfo extends IStageRetrieveOutput {
+  paasInfo?: IProgrammableStageInfo
+}

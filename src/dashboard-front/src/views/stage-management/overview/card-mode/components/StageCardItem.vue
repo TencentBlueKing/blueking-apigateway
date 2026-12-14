@@ -27,13 +27,13 @@
         >
           <Spinner
             v-if="status === 'doing'"
-            class="text-16px color-#3a84f6"
+            class="text-16px color-#3a84ff"
           />
           <div
             v-else
             v-bk-tooltips="{
-              content: getStatusText(status),
-              disabled: !getStatusText(status),
+              content: getStageStatusText(status),
+              disabled: !getStageStatusText(status),
             }"
             class="dot"
             :class="[status]"
@@ -174,7 +174,7 @@
               {{ stage.status === 0 ? t('尚未发布，无数据') : requestCount }}
             </div>
           </div>
-          <div class="item-chart-wrapper">
+          <div class="flex-1 min-w-0">
             <StageCardLineChart
               :data="isUnreleased ? EMPTY_CHART_DATA : data"
               :mount-id="chartMountId"
@@ -190,25 +190,18 @@
 <script lang="ts" setup>
 import { Spinner } from 'bkui-vue/lib/icon';
 import StageCardLineChart from './StageCardLineChart.vue';
-import { getStatusText } from '@/utils';
+import { getStageCardStatus, getStageStatusText } from '@/utils/stage-status';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
-import type { IStageListItem } from '@/types/stage';
-import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
+import type { IStageWithPaasInfo } from '@/types/stage';
 import dayjs from 'dayjs';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
-import { debounce, uniqueId } from 'lodash-es';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { uniqueId } from 'lodash-es';
 import CardContainer from './CardContainer.vue';
 
-type IPaasInfo = Awaited<ReturnType<typeof getProgrammableStageDetail>>;
-
-interface IStageItem extends IStageListItem { paasInfo?: IPaasInfo }
-
 interface IProps {
-  stage: IStageItem
+  stage: IStageWithPaasInfo
   loading?: boolean
 }
 
@@ -231,40 +224,15 @@ const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
 const EMPTY_CHART_DATA: number[] = [];
-const data = ref<number[]>([]);
-const requestCount = ref(0);
+const data = shallowRef<number[]>([]);
+const requestCount = shallowRef(0);
 const chartMountId = uniqueId('stage-chart-');
 // 未发布环境使用空数组（灰线占位），已发布但无请求量使用全 0 数据（绿线占位）
 const isUnreleased = computed(() => stage.status === 0);
 
-const gatewayId = computed(() => Number(route.params.id));
+const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
 
-const status = computed(() => {
-  if (!stage) {
-    return '';
-  }
-  if (gatewayStore.isProgrammableGateway) {
-    if (stage.paasInfo?.status === 'doing'
-      || stage.paasInfo?.status === 'pending'
-      || stage.paasInfo?.latest_deployment?.status === 'doing'
-      || stage.paasInfo?.latest_deployment?.status === 'pending') {
-      return 'doing';
-    }
-    // 未发布
-    if (stage.status === 0 || stage.release?.status === 'unreleased') {
-      return 'unreleased';
-    }
-    return stage.paasInfo?.status
-      || stage.paasInfo?.latest_deployment?.status
-      || stage.release?.status
-      || '';
-  }
-  // 未发布
-  if (stage.status === 0 || stage.release?.status === 'unreleased') {
-    return 'unreleased';
-  }
-  return stage.release?.status;
-});
+const status = computed(() => getStageCardStatus(stage, gatewayStore.isProgrammableGateway));
 
 // 发布操作是否禁用
 const isActionDisabled = computed(() => {
@@ -292,73 +260,98 @@ const actionTooltipConfig = computed(() => {
   return { disabled: true };
 });
 
-const fetchMetrics = debounce(() => {
-  if (stage.status === 1) {
-    Promise.all([
-      getRequestCount(),
-      getRequestTrend(),
-    ]);
-  }
-}, 300);
+// --- 运行指标独立调度开始 ---
+let metricsRequestSeq = 0;
 
-watch(
-  () => stage,
-  () => {
-    if (!stage || !featureFlagStore.flags.ENABLE_RUN_DATA_METRICS) {
-      return;
-    }
-    fetchMetrics();
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-);
-
-async function getRequestCount() {
+async function fetchStageMetrics(
+  targetGatewayId: number,
+  targetStageId: number,
+  seq: number,
+  isActive: () => boolean,
+) {
   const now = dayjs().unix();
   const sixHoursAgo = now - 6 * 60 * 60;
-  const { instant } = await queryMetricsInstant(gatewayId.value, {
-    stage_id: stage.id,
-    time_start: sixHoursAgo,
-    time_end: now,
-    metrics: 'requests_total',
-  });
-  requestCount.value = instant;
-}
 
-async function getRequestTrend() {
-  if (!featureFlagStore.flags.ENABLE_RUN_DATA_METRICS) {
+  const [countResult, trendResult] = await Promise.allSettled([
+    queryMetricsInstant(targetGatewayId, {
+      stage_id: targetStageId,
+      time_start: sixHoursAgo,
+      time_end: now,
+      metrics: 'requests_total',
+    }),
+    queryMetricsRange(targetGatewayId, {
+      stage_id: targetStageId,
+      time_start: sixHoursAgo,
+      time_end: now,
+      metrics: 'requests',
+    }),
+  ]);
+
+  if (!isActive() || seq !== metricsRequestSeq) {
     return;
   }
-  const now = dayjs().unix();
-  const sixHoursAgo = now - 6 * 60 * 60;
 
-  const { series } = await queryMetricsRange(gatewayId.value, {
-    stage_id: stage.id,
-    time_start: sixHoursAgo,
-    time_end: now,
-    metrics: 'requests',
-  });
-
-  const seriesDataPoints = (series?.[0] as { datapoints?: [number, number][] })?.datapoints as [number, number][] || [];
-  const results = [] as number[];
-  let count = 0;
-
-  seriesDataPoints.forEach((dataPoint, index) => {
-    count += (dataPoint[0] || 0);
-    if (index % 12 === 11) {
-      results.push(count);
-      count = 0;
-    }
-  });
-
-  while (results.length < 6) {
-    results.push(0);
+  if (countResult.status === 'fulfilled') {
+    requestCount.value = Number(countResult.value?.instant ?? 0);
   }
 
-  data.value = results;
+  if (trendResult.status === 'fulfilled') {
+    const seriesDataPoints = trendResult.value?.series?.[0]?.datapoints ?? [];
+    const results: number[] = [];
+    let count = 0;
+
+    seriesDataPoints.forEach((dataPoint, index) => {
+      count += (dataPoint[0] || 0);
+      if (index % 12 === 11) {
+        results.push(count);
+        count = 0;
+      }
+    });
+
+    while (results.length < 6) {
+      results.push(0);
+    }
+
+    data.value = results;
+  }
 }
+
+// 仅在网关、环境 ID、启用态、已发布生效版本 ID 或指标开关变化时取数，部署状态轮询不触发无关卡片指标重查
+watch(
+  [
+    () => gatewayId.value,
+    () => stage.id,
+    () => stage.status,
+    () => stage.resource_version?.id ?? 0,
+    () => featureFlagStore.flags.ENABLE_RUN_DATA_METRICS,
+  ],
+  ([nextGatewayId, nextStageId, nextStatus, , metricsEnabled], prev) => {
+    let active = true;
+    onWatcherCleanup(() => {
+      active = false;
+    });
+
+    const [prevGatewayId, prevStageId] = prev ?? [];
+    const isTargetChanged = prevGatewayId !== nextGatewayId || prevStageId !== nextStageId;
+
+    if (!metricsEnabled || nextStatus !== 1 || !nextGatewayId || !nextStageId) {
+      metricsRequestSeq += 1;
+      requestCount.value = 0;
+      data.value = [];
+      return;
+    }
+
+    if (isTargetChanged) {
+      requestCount.value = 0;
+      data.value = [];
+    }
+
+    const seq = ++metricsRequestSeq;
+    void fetchStageMetrics(nextGatewayId, nextStageId, seq, () => active);
+  },
+  { immediate: true },
+);
+// --- 运行指标独立调度结束 ---
 
 const handleCheckLog = () => {
   emit('check-log');
@@ -366,7 +359,7 @@ const handleCheckLog = () => {
 
 // 访问地址
 const getStageUrl = (name: string) => {
-  const keys: any = {
+  const keys: Record<string, string> = {
     api_name: gatewayStore.currentGateway?.name || '--',
     stage_name: name,
     resource_path: '',
@@ -375,8 +368,7 @@ const getStageUrl = (name: string) => {
   let url = envStore.env.BK_API_RESOURCE_URL_TMPL;
 
   for (const name of Object.keys(keys)) {
-    const reg = new RegExp(`{${name}}`);
-    url = url?.replace(reg, keys[name]);
+    url = url?.replace(`{${name}}`, () => keys[name]);
   }
   return url;
 };
@@ -398,25 +390,23 @@ const handleChartClick = () => {
     },
   });
 };
-
 </script>
 
 <style lang="scss" scoped>
-
 .stage-card-item {
   padding: 16px 24px 8px 44px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   .card-header {
     position: relative;
     margin-bottom: 4px;
 
     .name {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
       line-height: 22px;
+      color: var(--ag-text-primary);
       letter-spacing: 0;
-      color: #313238;
     }
 
     .status-indicator {
@@ -432,57 +422,55 @@ const handleChartClick = () => {
         width: 8px;
         height: 8px;
         cursor: pointer;
-        background: #e5f6ea;
+        background: var(--ag-color-success-light);
         border: 1px solid #3fc06d;
-        border-radius: 50%;
+        border-radius: var(--ag-radius-full);
 
         &.success {
-          background: #e5f6ea;
+          background: var(--ag-color-success-light);
           border: 1px solid #3fc06d;
         }
 
         &.unreleased {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.delist {
-          background: #f0f1f5;
-          border: 1px solid #c4c6cc;
+          background: var(--ag-bg-hover);
+          border: 1px solid var(--ag-border-color-strong);
         }
 
         &.failure {
-          background: #ffe6e6;
-          border: 1px solid #ea3636;
+          background: var(--ag-color-danger-light);
+          border: 1px solid var(--ag-color-danger);
         }
       }
     }
   }
 
   .card-main {
-
     .text-info {
       margin-bottom: 12px;
 
       .row {
         display: flex;
-        font-size: 12px;
-        line-height: 28px;
-        color: #313238;
         align-items: center;
+        font-size: var(--ag-font-size-xs);
+        line-height: 28px;
+        color: var(--ag-text-primary);
 
         .label {
           flex-shrink: 0;
         }
 
         .value {
-
           .suffix {
             margin-left: 4px;
-            color: #979ba5;
+            color: var(--ag-text-muted);
 
             &.failure {
-              color: #ea3636;
+              color: var(--ag-color-danger);
             }
           }
         }
@@ -492,8 +480,8 @@ const handleChartClick = () => {
 
           .value {
             overflow: hidden;
-            color: #313238;
             text-overflow: ellipsis;
+            color: var(--ag-text-primary);
             white-space: nowrap;
           }
         }
@@ -503,8 +491,8 @@ const handleChartClick = () => {
 
           .value {
             overflow: hidden;
-            font-weight: 700;
             text-overflow: ellipsis;
+            font-weight: 700;
             white-space: nowrap;
 
             :deep(.bk-badge-main .bk-badge.pinned.top-right) {
@@ -524,33 +512,33 @@ const handleChartClick = () => {
   .divider {
     height: 1px;
     margin-block: 16px;
-    background-color: #eaebf0;
+    background-color: var(--ag-bg-muted);
   }
 
   .card-chart {
     display: flex;
-    height: 60px;
-    cursor: pointer;
     gap: 16px;
     align-items: stretch;
+    height: 60px;
+    cursor: pointer;
 
     .request-counter {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
       flex-shrink: 0;
+      flex-direction: column;
+      gap: 16px;
+      align-items: center;
 
       .label {
         line-height: 16px;
-        color: #63656e;
+        color: var(--ag-text-regular);
       }
 
       .value {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 18px;
-        color: #313238;
+        color: var(--ag-text-primary);
         text-align: center;
       }
 
@@ -558,17 +546,12 @@ const handleChartClick = () => {
         align-items: flex-start;
 
         .value {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: normal;
-          color: #979ba5;
+          color: var(--ag-text-muted);
           white-space: nowrap;
         }
       }
-    }
-
-    .item-chart-wrapper {
-      min-width: 0;
-      flex: 1;
     }
   }
 }

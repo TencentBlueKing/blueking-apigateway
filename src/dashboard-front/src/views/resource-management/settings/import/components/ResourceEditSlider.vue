@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="edit-container">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       width="960"
@@ -46,7 +46,7 @@
               <template #content>
                 <BaseInfo
                   ref="baseInfoRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                   :is-labels-editable="false"
                 />
               </template>
@@ -85,7 +85,7 @@
               <template #content>
                 <FrontConfig
                   ref="frontConfigRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                 />
               </template>
             </BkCollapsePanel>
@@ -107,7 +107,7 @@
               <template #content>
                 <BackConfig
                   ref="backConfigRef"
-                  :detail="resource"
+                  :detail="resource ?? undefined"
                   :front-config="{
                     path: resource?.path || '',
                     method: resource?.method || 'GET',
@@ -173,7 +173,7 @@ const frontConfigRef = useTemplateRef('frontConfigRef');
 const backConfigRef = useTemplateRef('backConfigRef');
 const renderShow = ref(isSliderShow);
 
-watch(() => isSliderShow, (val: any) => {
+watch(() => isSliderShow, (val: boolean) => {
   renderShow.value = val;
 });
 
@@ -197,7 +197,13 @@ const handleSubmit = async () => {
     ...frontFormData,
     method: frontFormData.method as ILocalImportedResource['method'],
     kind: (baseFormData.kind === 'ai' || baseFormData.kind === 'standard') ? baseFormData.kind : resource.kind,
-    backend: { ...backFormData },
+    backend: {
+      ...backFormData,
+      config: {
+        ...backFormData.config,
+        method: backFormData.config.method as NonNullable<NonNullable<ILocalImportedResource['backend']>['config']>['method'],
+      },
+    },
     _localId: resource._localId,
     _unchecked: resource._unchecked,
   };
@@ -213,9 +219,8 @@ const handleHidden = () => {
 </script>
 
 <style scoped lang="scss">
-
 :deep(.bk-modal-content) {
-  background-color: #f5f7fa;
+  background-color: var(--ag-bg-page);
 }
 
 .collapse-wrap {
@@ -226,8 +231,8 @@ const handleHidden = () => {
 
     .bk-collapse-item {
       margin-bottom: 16px;
-      background: #fff;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
@@ -239,19 +244,19 @@ const handleHidden = () => {
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .panel-header-show {
       transform: rotate(0deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
       transform: rotate(-90deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
   }
 
@@ -263,6 +268,6 @@ const handleHidden = () => {
 
 :deep(.bk-modal-body),
 :deep(.bk-sideslider-footer) {
-  background-color: #f5f7fa;
+  background-color: var(--ag-bg-page);
 }
 </style>

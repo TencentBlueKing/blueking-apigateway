@@ -88,24 +88,16 @@
 import PayloadBody from './PayloadBody.vue';
 import PayloadParams from './PayloadParams.vue';
 import PayloadHeaders from './PayloadHeaders.vue';
-
-interface ISchema {
-  fromDataPayload?: any[]
-  rawPayload?: any
-  queryPayload?: any[]
-  pathPayload?: any[]
-  priorityPath?: any[]
-  headersPayload?: any[]
-}
+import type { IDebugPayloadSchema, IEditTableRow } from '@/views/online-debugging/types';
 
 interface IProps {
   tab?: string
-  schema?: ISchema
+  schema?: IDebugPayloadSchema
 }
 
 const {
   tab = 'Params',
-  schema = {} as ISchema,
+  schema = {} as IDebugPayloadSchema,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{ 'active-change': [tab: string] }>();
@@ -141,7 +133,10 @@ const validate = async () => {
   return false;
 };
 
-const getData = () => {
+const getData = (expectedSchema: IDebugPayloadSchema) => {
+  // 等待新草稿传给编辑器后，才读取该资源的表单。
+  if (schema !== expectedSchema) return;
+
   return {
     body: payloadBodyRef.value?.getData(),
     params: payloadParamsRef.value?.getData(),
@@ -149,18 +144,24 @@ const getData = () => {
   };
 };
 
-const headersList = ref<any>([]);
-const headersChange = (list: any) => {
+const headersList = ref<IEditTableRow[]>([]);
+const headersChange = (list: IEditTableRow[]) => {
   headersList.value = list;
 };
 
-const queryList = ref<any>([]);
-const queryChange = (list: any) => {
+const queryList = ref<IEditTableRow[]>([]);
+const queryChange = (list: IEditTableRow[]) => {
   queryList.value = list;
 };
 
-const bodyData = ref<any>({});
-const handleBodyChange = (data: any) => {
+const bodyData = ref<{
+  list?: unknown[]
+  [key: string]: unknown
+}>({});
+const handleBodyChange = (data: {
+  list?: unknown[]
+  [key: string]: unknown
+}) => {
   bodyData.value = data;
 };
 
@@ -180,30 +181,28 @@ defineExpose({
   }
 
   .tab-label {
-
     .title {
       margin-right: 4px;
-      font-size: 14px;
-      color: #63656E;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
     }
 
     .count {
       padding: 0 8px;
-      font-size: 12px;
-      color: #979BA5;
-      background: #F0F1F5;
-      border-radius: 8px;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
+      background: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-lg);
     }
 
     &.active {
-
       .title {
-        color: #3A84FF;
+        color: var(--ag-color-primary);
       }
 
       .count {
-        color: #3A84FF;
-        background: #E1ECFF;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
   }

@@ -16,16 +16,16 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding backend-service-container">
+  <div class="p-24px backend-service-container">
     <div class="flex justify-between items-center header">
-      <div class="header-btn">
+      <div>
         <BkButton
           v-if="!gatewayStore.isProgrammableGateway"
           v-bk-tooltips="{
             content: t('当前有版本正在发布，请稍后再进行后端服务修改'),
             disabled: !hasPublishingStage,
           }"
-          class="new-btn"
+          class="min-w-80px mr-5px"
           :disabled="hasPublishingStage"
           theme="primary"
           @click="handleAdd"
@@ -44,7 +44,7 @@
       </div>
     </div>
     <!-- 表格区域 -->
-    <div class="backend-service-content">
+    <div>
       <AgTable
         ref="tableRef"
         cache-identifier="BackendService"
@@ -68,14 +68,18 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getStageList } from '@/services/source/gateway/stage';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import AddBackendService from '@/views/backend-services/components/AddBackendService.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
 
 type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
 
@@ -263,7 +267,7 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}) => getBackendServiceList(apigwId.value, {
+const getTableData = async (params: ITableQuery) => getBackendServiceList(apigwId.value, {
   ...params,
   kind: 'standard',
 });
@@ -301,7 +305,7 @@ const handleResource = (id: number) => {
 };
 
 const handleDelete = (row: IBackendListOutput) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t(`确定删除【${row.name}】该服务？`),
@@ -356,22 +360,13 @@ onBeforeMount(() => {
 .backend-service-container {
   overflow: hidden;
 
-  .new-btn {
-    min-width: 80px;
-    margin-right: 5px;
-  }
-
   .header {
     margin-bottom: 15px;
 
     .header-search {
-      max-width: calc(100vw - 400px);
       min-width: 500px;
+      max-width: calc(100vw - 400px);
     }
-  }
-
-  :deep(.new-created){
-    background-color: #f1fcf5 !important;
   }
 }
 </style>

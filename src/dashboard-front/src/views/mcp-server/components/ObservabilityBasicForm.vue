@@ -24,7 +24,6 @@
     >
       <BkFormItem
         :label="t('起止时间')"
-        class="ag-form-item-datepicker"
       >
         <DatePicker
           :key="dateKey"
@@ -89,7 +88,6 @@
       </BkFormItem>
       <BkFormItem
         :label="t('查询语句')"
-        class="ag-form-item-inline"
       >
         <QueryStatement
           v-model:local-value="searchParams.query"
@@ -153,8 +151,8 @@ import { Funnel } from 'bkui-vue/lib/icon';
 import { useStorage } from '@vueuse/core';
 import { t } from '@/locales';
 import { STATUS_LIST } from '@/constants';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import {
   type TimeRangeSeconds,
   intersectTimeRange,
@@ -163,6 +161,7 @@ import {
 import type { IObservabilityBasicForm } from '@/types/observability';
 import { getMcpAppPermissionAppCodes } from '@/services/source/gateway/mcp-server/permission';
 import { getServers } from '@/services/source/gateway/mcp-server/server';
+import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server';
 import QueryStatement from '@/views/mcp-server/components/QueryStatement.vue';
 
 interface IProps {
@@ -176,11 +175,11 @@ const searchParams = defineModel<IObservabilityBasicForm>('searchParams', {
   type: Object,
   default: () => ({}),
 });
-const includeQuery = defineModel('includeQuery', {
+const includeQuery = defineModel<string[]>('includeQuery', {
   type: Array,
   default: () => [],
 });
-const excludeQuery = defineModel('excludeQuery', {
+const excludeQuery = defineModel<string[]>('excludeQuery', {
   type: Array,
   default: () => [],
 });
@@ -203,8 +202,8 @@ const defaultPagination = ref({
 });
 const mcpServerPagination = ref(cloneDeep(defaultPagination.value));
 
-const mcpServerList = shallowRef<any[]>([]);
-const appCodeList = shallowRef<any[]>([]);
+const mcpServerList = shallowRef<IMCPServerListOutput[]>([]);
+const appCodeList = shallowRef<string[]>([]);
 
 const {
   dateValue,
@@ -224,12 +223,12 @@ const {
 // 获取检索项
 const searchConditions = computed(() => {
   const results: string[] = [];
-  includeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  includeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}=${tempArr[1]}`);
   });
-  excludeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  excludeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}!=${tempArr[1]}`);
   });
   return results;
@@ -253,7 +252,7 @@ const fetchMcpServerList = async () => {
     };
     const res = await getServers(apiGatewayId as number, filterSimpleEmpty(params));
     const { results = [], count = 0 } = res ?? {};
-    mcpServerList.value = current === 1 ? results as any : [...mcpServerList.value, ...results as any];
+    mcpServerList.value = current === 1 ? results : [...mcpServerList.value, ...results];
     mcpServerPagination.value = {
       ...mcpServerPagination.value,
       count,
@@ -281,7 +280,7 @@ const fetchMcpAppCodeList = async () => {
   }
 };
 
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 
@@ -442,20 +441,20 @@ defineExpose({
 
 <style lang="scss" scoped>
 .observability-basic-form {
-  padding: 0 24px 0 46px;
   box-sizing: border-box;
+  padding: 0 24px 0 46px;
 
   .collapse-panel-form {
-    display: flex;
-    width: 100%;
     box-sizing: border-box;
+    display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0 16px;
+    align-items: center;
+    width: 100%;
 
     .bk-form-item {
-      flex: 1;
       box-sizing: border-box;
+      flex: 1;
 
       .bk-form-content {
         width: 100%;
@@ -478,31 +477,31 @@ defineExpose({
 
     .icon {
       margin-right: 4px;
-      font-size: 16px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
     }
 
     .title {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       color: #000;
     }
 
     :deep(.search-term-tag) {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       background-color: #eae8f0;
 
       .include-equal,
       .exclude-equal {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
       }
 
       .exclude-equal {
-        color: #ea3636;
+        color: var(--ag-color-danger);
       }
 
       .include-equal {
-        color: #2dcb56;
+        color: var(--ag-color-success);
       }
 
       &:not(:nth-last-child(1)) {

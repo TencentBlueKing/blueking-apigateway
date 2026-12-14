@@ -62,7 +62,6 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     flagsLoaded: false,
   }),
   getters: {
-    apiBaseUrl: () => import.meta.env.VITE_BK_USER_WEB_API_URL || '',
     // 是否开启了多租户模式
     isTenantMode: state => !!state.flags?.ENABLE_MULTI_TENANT_MODE,
     // 是否需要展示display_name

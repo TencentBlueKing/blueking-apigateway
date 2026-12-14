@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="sdk-section-body">
+  <div>
     <p
       v-if="!curSdk"
       class="sdk-empty-tip"
@@ -73,7 +73,7 @@
       >
         <BkCollapsePanel name="sdk-doc">
           <template #header>
-            <div class="sdk-doc-header">
+            <div class="flex items-center">
               <AgIcon
                 name="down-shape"
                 class="sdk-doc-icon"
@@ -85,7 +85,7 @@
           <template #content>
             <div
               v-bkloading="{ loading: isLoading }"
-              class="sdk-doc-body"
+              class="min-h-48px"
             >
               <div
                 v-if="markdownHtml"
@@ -110,15 +110,14 @@
 
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import type { IDocsSdksDocReadQuery } from '@/services/types/docs/gateway.ts';
 import type { ISdk, ISdkDoc } from './SDKDetail.vue';
 import { docTabKey } from '../utils/doc-context';
 import DocDetailField from './DocDetailField.vue';
-import { copy } from '@/utils';
-import 'highlight.js/styles/github.css';
+import { createCodeCopyButton } from '@/utils/copy';
 
 // 兼容按环境嵌套的 SDK 数据和历史平铺字段。
 export interface ISdkItem extends ISdk, Partial<ISdkDoc> {
@@ -195,20 +194,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const handleDownload = () => {
@@ -227,18 +213,12 @@ const bindCopyButtons = () => {
       return;
     }
     const parentDiv = document.createElement('div');
-    const btn = document.createElement('button');
+    const codeEl = item.querySelector('code');
+    const code = codeEl?.innerText ?? '';
     parentDiv.className = 'pre-wrapper';
-    btn.className = 'ag-copy-btn';
-    btn.title = t('复制');
-    btn.innerHTML = '<span><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-    btn.setAttribute('data-copy', item.querySelector('code')?.innerText ?? '');
     item.parentNode?.replaceChild(parentDiv, item);
-    parentDiv.appendChild(btn);
+    parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
     parentDiv.appendChild(item);
-  });
-  markdownDom?.querySelectorAll<HTMLElement>('.ag-copy-btn').forEach((dom) => {
-    dom.onclick = () => copy(dom.dataset.copy || '');
   });
 };
 
@@ -291,31 +271,26 @@ watch(
 <style scoped lang="scss">
 .sdk-empty-tip {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .action-icon {
-  font-size: 16px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-md);
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
-}
-
-.sdk-doc-header {
-  display: flex;
-  align-items: center;
 }
 
 .sdk-doc-icon {
   margin-right: 8px;
-  font-size: 12px;
-  color: #979ba5;
-  transition: transform 0.2s;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-muted);
+  transition: transform var(--ag-transition-base);
 
   &.is-fold {
     transform: rotate(-90deg);
@@ -323,9 +298,9 @@ watch(
 }
 
 .sdk-doc-title {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   font-weight: 700;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .sdk-doc-collapse {
@@ -340,28 +315,24 @@ watch(
 
   :deep(.bk-collapse-item > div:first-child:not(.bk-collapse-content)) {
     display: flex;
+    align-items: center;
     height: 40px;
     padding: 0 16px;
     cursor: pointer;
-    background: #f0f1f5;
-    border-radius: 2px;
-    align-items: center;
+    background: var(--ag-bg-hover);
+    border-radius: var(--ag-radius-sm);
   }
 
   :deep(.bk-collapse-content) {
     padding: 16px;
-    background: #fafbfd;
+    background: var(--ag-bg-subtle);
   }
 }
 
-.sdk-doc-body {
-  min-height: 48px;
-}
-
 :deep(.ag-markdown-view) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
+  color: var(--ag-text-regular);
 
   h1,
   h2,
@@ -371,7 +342,7 @@ watch(
   h6 {
     margin: 16px 0 8px;
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   h1,
@@ -383,12 +354,12 @@ watch(
   h4,
   h5,
   h6 {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 
   p {
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
   }
 
@@ -400,7 +371,7 @@ watch(
 
   li {
     margin-bottom: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
   }
 
@@ -408,14 +379,14 @@ watch(
     padding: 8px 12px;
     margin: 8px 0;
     overflow: auto;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    background: #f5f7fa;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   code {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 }
 </style>

@@ -66,7 +66,7 @@
 
     <template #card="{ item }">
       <McpServerCard
-        :server="skillToServerCard(withDownloadCount(item), locale)"
+        :server="skillToServerCard(item, locale)"
         :show-actions="false"
         :show-public="false"
         :show-checkbox="false"
@@ -74,7 +74,7 @@
       >
         <template #externalTag>
           <BkTag
-            :theme="item.type === 'gateway' ? 'info' : 'success'"
+            theme="success"
             class="h-18px flex-shrink-0"
           >
             {{ item.type === 'gateway' ? t('网关') : t('平台内置') }}
@@ -90,15 +90,6 @@
         </template>
         <template #name>
           <span class="color-#979ba5">ID:<span class="ml-8px">{{ item.skill_id }}</span></span>
-        </template>
-        <template #cardExtra>
-          <div
-            v-if="matchedGateway(item)"
-            class="truncate mt-8px text-12px color-#979ba5"
-          >
-            {{ t('命中关联网关：') }}
-            <span class="color-#3a84ff font-700">{{ matchedGateway(item) }}</span>
-          </div>
         </template>
         <template #footerMeta>
           <BkPopover
@@ -136,24 +127,24 @@
             class="meta-item mr-16px"
           >
             <i class="apigateway-icon icon-ag-download" />
-            <span>{{ withDownloadCount(item).download_count }}</span>
+            <span>{{ item.download_count }}</span>
           </span>
           <BkButton
             text
             theme="primary"
             class="text-12px"
-            @click.stop="handleDownloadSkill(item)"
+            @click.stop="handleInstall(item)"
           >
-            {{ t('下载') }}
+            {{ t('安装') }}
           </BkButton>
         </template>
       </McpServerCard>
     </template>
   </AgentMarketHome>
+  <SkillInstallDialog ref="installDialogRef" />
 </template>
 
 <script lang="ts" setup>
-import { Message } from 'bkui-vue';
 import { debounce } from 'lodash-es';
 import type { ITableEmptyType } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -164,16 +155,18 @@ import type {
   SkillType,
 } from '@/services/types/skill';
 import {
-  downloadSkill,
   getSkillCounts,
   getSkillList,
   getSkillTags,
 } from '@/services/source/skill';
-import { SKILL_MARKET_SOURCE_TAB_LIST } from '@/constants';
-import { locale } from '@/locales';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { locale, t } from '@/locales';
+import {
+  SKILL_MARKET_SORT_LIST,
+  SKILL_MARKET_SOURCE_TAB_LIST,
+} from '@/constants';
 import { skillToServerCard } from '@/types/skill';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import SkillInstallDialog from '@/views/agent/components/SkillInstallDialog.vue';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
 import McpServerToolbar, {
   type IMarketToolbarSortOption,
@@ -181,6 +174,7 @@ import McpServerToolbar, {
 } from '@/components/mcp/mcp-server-toolbar/Index.vue';
 import type { ICategorizeItem } from '@/views/agent/components/AgentMarketCategorize.vue';
 import AgentMarketHome from '@/views/agent/components/AgentMarketHome.vue';
+import { useMarketQueryFilter } from '../hooks/use-market-query-filter';
 
 type SourceFilter = 'all' | SkillType;
 
@@ -189,15 +183,35 @@ interface IFetcherParams {
   limit: number
 }
 
-const { t } = useI18n();
 const router = useRouter();
 
+const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
+
 const bannerVisible = ref(true);
+// 左侧分类面板的搜索只在本地过滤分类，不影响列表结果，因此不写入 URL
 const tagKeyword = ref('');
 const activeTag = ref('all');
 const keyword = ref('');
-const sort = ref<MarketSkillOrderBy>('-published_time');
+const sort = ref('-published_time');
 const source = ref<SourceFilter>('all');
+// 筛选条件同步到 URL：列表与详情是两条独立路由，从详情返回时列表页会重新挂载，
+// 只有把条件写进 URL 才能在返回后恢复搜索词、分类、来源 tab 与排序；
+// 关键词走防抖，来源/排序/分类立即写入，减少「改完立刻点进详情」时丢失状态的窗口
+const { flushQuery } = useMarketQueryFilter({
+  keyword: {
+    value: keyword,
+    debounce: true,
+  },
+  tag: { value: activeTag },
+  source: {
+    value: source,
+    allowed: SKILL_MARKET_SOURCE_TAB_LIST.map(item => item.id),
+  },
+  sort: {
+    value: sort,
+    allowed: SKILL_MARKET_SORT_LIST.map(item => item.id),
+  },
+});
 // 左侧分类：标签接口给的集合与数量作为默认值
 const tagCategories = ref<ICategorizeItem[]>([]);
 // 带当前选中分类的统计，供顶部 tab 与「选中分类 + 关键词」的数量使用
@@ -236,23 +250,19 @@ const visibleCategories = computed<ICategorizeItem[]>(() => {
 // 左侧「全部」= 各分类数量之和，取全量分类而不是标签搜索过滤后的结果：
 // 「全部」代表整个分类集合，搜到「全部」本身时仍应显示总数
 const allCategoryCount = computed(() => categorizeItems.value.reduce((sum, item) => sum + item.count, 0));
-const downloadedIds = ref(new Set<string>());
 
-const sortOptions = computed<IMarketToolbarSortOption[]>(() => [
-  {
-    label: t('发布时间'),
-    value: '-published_time',
-  },
-  {
-    label: t('字母 A-Z'),
-    value: 'name',
-  },
-]);
+const sortOptions = computed<IMarketToolbarSortOption[]>(() => SKILL_MARKET_SORT_LIST.map(item => ({
+  label: item.label,
+  value: item.id,
+})));
+// 排序值来自固定选项与已校验的 URL，这里兜底收窄，避免用 as 断言绕过类型
+const resolveOrderBy = (value: string): MarketSkillOrderBy =>
+  SKILL_MARKET_SORT_LIST.find(item => item.id === value)?.id ?? '-published_time';
 const sources = computed<IMarketToolbarTab[]>(() => {
   const allCount = counts.value.platform + counts.value.gateway;
   return SKILL_MARKET_SOURCE_TAB_LIST.map(tab => ({
     ...tab,
-    count: tab.id === 'all' ? allCount : counts.value[tab.id as keyof ISkillCountsOutput] ?? 0,
+    count: tab.id === 'all' ? allCount : counts.value[tab.id] ?? 0,
   }));
 });
 const cardEmptyType = computed<ITableEmptyType>(() => (
@@ -268,27 +278,12 @@ const filterKey = computed(() => [
   sort.value,
 ].join('|'));
 
-const matchedGateway = (skill: IMarketSkillListItem) => {
-  const word = keyword.value.trim().toLowerCase();
-  if (!word) {
-    return '';
-  }
-  const gateway = (skill.related_gateways || [])
-    .find(item => `${item.name} ${item.display_name}`.toLowerCase().includes(word));
-  return gateway ? getGatewayDisplayName(gateway) : '';
-};
-
-const withDownloadCount = (skill: IMarketSkillListItem): IMarketSkillListItem => ({
-  ...skill,
-  download_count: (skill.download_count || 0) + (downloadedIds.value.has(skill.skill_id) ? 1 : 0),
-});
-
 const fetcher = ({ offset, limit }: IFetcherParams): Promise<ICountAndResults<IMarketSkillListItem>> =>
   getSkillList({
     type: source.value === 'all' ? undefined : source.value,
     tag: activeTag.value === 'all' ? undefined : activeTag.value,
     keyword: keyword.value.trim() || undefined,
-    order_by: sort.value,
+    order_by: resolveOrderBy(sort.value),
     offset,
     limit,
   });
@@ -327,32 +322,24 @@ const clearFilter = () => {
   source.value = 'all';
 };
 
-const handleView = (skill: IMarketSkillListItem) => {
-  router.push({
+const handleView = async (skill: IMarketSkillListItem) => {
+  // 先把待写入的筛选条件落到 URL，否则关键词还在防抖窗口内点进详情，返回后就恢复不出来
+  await flushQuery();
+  await router.push({
     name: 'SkillMarketDetails',
     params: { skillId: skill.skill_id },
   });
 };
 
-const handleDownloadSkill = async (skill: IMarketSkillListItem) => {
-  try {
-    await downloadSkill(skill.skill_id);
-    downloadedIds.value = new Set([...downloadedIds.value, skill.skill_id]);
-    Message({
-      theme: 'success',
-      message: t('已下载 {name}', { name: `${skill.skill_id}-${skill.version}.zip` }),
-    });
-  }
-  catch (error) {
-    Message({
-      theme: 'error',
-      message: await getRequestErrorMessage(error, t('系统错误')),
-    });
-  }
+// 卡片直接打开安装说明弹窗，安装与 zip 下载都在弹窗内完成
+const handleInstall = (skill: IMarketSkillListItem) => {
+  // 带上卡片名称，弹窗标题不用等详情接口就能展示完整
+  installDialogRef.value?.show(skill.skill_id, skill.display_name || skill.name);
 };
 
 const handleSourceChange = (value: string) => {
-  source.value = value as SourceFilter;
+  // tab 只来自固定选项与已校验的 URL，未知取值兜底回退「全部」
+  source.value = SKILL_MARKET_SOURCE_TAB_LIST.find(item => item.id === value)?.id ?? 'all';
 };
 
 const reloadSideData = debounce(loadCounts, 300);
@@ -379,85 +366,44 @@ onUnmounted(() => {
   align-items: center;
   height: 160px;
   padding-left: 51px;
-  background: linear-gradient(90deg, #fff 0%, #e1ecff 100%);
-  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ag-bg-surface) 0%, var(--ag-color-primary-light) 100%);
+  border-radius: var(--ag-radius-sm);
 
   .banner-text {
-
     &-header {
       font-size: 32px;
       font-weight: 600;
-      color: #000000;
+      color: #000;
 
       em {
         font-style: normal;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
-    }
-  }
-
-  .banner-create {
-    max-width: 400px;
-    padding-right: 48px;
-    margin-left: auto;
-
-    &-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: #313238;
-    }
-
-    &-command {
-      display: flex;
-      padding: 6px 8px;
-      margin-top: 6px;
-      font-size: 12px;
-      background: #fff;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
-      align-items: center;
-      gap: 4px;
-
-      code {
-        overflow: hidden;
-        color: #313238;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    }
-
-    &-tip {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #63656e;
     }
   }
 }
 
 .agent-market-home {
-
   :deep(.mcp-server-top-bar) {
-
     .mcp-server-tab .mcp-server-tab-item {
-
       .seg-count {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 16px;
         min-width: 16px;
+        height: 16px;
         padding: 0 4px;
         margin-left: 4px;
         font-size: 10px;
         line-height: 16px;
-        color: #4d4f56;
-        background-color: #fff;
-        border-radius: 8px;
+        color: var(--ag-text-secondary);
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-lg);
       }
 
       &.is-active .seg-count {
-        color: #1768ef;
-        background-color: #e1ecff;
+        color: var(--ag-color-primary-hover);
+        background-color: var(--ag-color-primary-light);
       }
     }
   }
@@ -468,7 +414,7 @@ onUnmounted(() => {
     align-items: center;
 
     .apigateway-icon {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
   }
 }

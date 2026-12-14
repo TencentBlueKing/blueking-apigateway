@@ -47,7 +47,7 @@
           class="card-item add-stage"
           @click="handleAddStage"
         >
-          <div class="flex flex-column add-stage-text">
+          <div class="flex flex-col add-stage-text">
             <AgIcon
               name="add-small"
               size="40"
@@ -61,32 +61,31 @@
     <!-- 新建/编辑环境 -->
     <CreateStage
       ref="stageSidesliderRef"
-      @done="fetchStageList"
+      @done="handleForceStageUpdated"
     />
 
     <!-- 发布普通网关的资源至环境 -->
     <ReleaseStageSlider
       ref="releaseStageRef"
       :current-assets="currentStage"
-      @hidden="handleReleaseSuccess"
-      @release-success="handleReleaseSuccess"
-      @closed-on-publishing="handleSliderHideWhenPending"
+      @release-success="handleStageUpdated"
+      @closed-on-publishing="handleStageUpdated"
     />
 
     <!-- 发布可编程网关的资源至环境 -->
     <ReleaseProgrammable
       ref="releaseProgrammableRef"
       :current-stage="currentStage!"
-      @hidden="handleReleaseSuccess"
-      @release-success="handleReleaseSuccess"
-      @closed-on-publishing="handleSliderHideWhenPending"
+      @release-success="handleStageUpdated"
+      @closed-on-publishing="handleStageUpdated"
     />
 
     <!-- 日志抽屉 -->
     <PublishEventSlider
       ref="logDetailsRef"
       :history-id="historyId"
-      @release-doing="handleSliderHideWhenPending"
+      @release-success="handleStageUpdated"
+      @release-doing="handleStageUpdated"
     />
 
     <!-- 可编程网关日志抽屉 -->
@@ -95,35 +94,40 @@
       :deploy-id="deployId"
       :history-id="historyId"
       :stage="currentStage"
+      @release-success="handleStageUpdated"
       @retry="handleRetry"
-      @hide-when-pending="handleSliderHideWhenPending"
+      @hide-when-pending="handleStageUpdated"
     />
   </div>
 </template>
 
 <script setup lang="ts">
 import StageCardItem from './components/StageCardItem.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { Message } from 'bkui-vue';
-import { getStageList, updateStageStatus } from '@/services/source/gateway/stage';
-import type { IStageListItem } from '@/types/stage';
-import { getGatewayDetail } from '@/services/source/gateway/gateway';
-import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
-import { useTimeoutPoll } from '@vueuse/core';
+import { updateStageStatus } from '@/services/source/gateway/stage';
+import type { IStageWithPaasInfo } from '@/types/stage';
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import ReleaseProgrammable from '../components/ReleaseProgrammable.vue';
 import CreateStage from '../components/CreateStage.vue';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 import ReleaseProgrammableEvent from '../../components/ReleaseProgrammableEvent.vue';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 
-type IPaasInfo = Awaited<ReturnType<typeof getProgrammableStageDetail>>;
+interface IProps {
+  stageList?: IStageWithPaasInfo[]
+  isLoading?: boolean
+  loadingProgrammableStageIds?: number[]
+}
 
-interface ILocalStageItem extends IStageListItem { paasInfo?: IPaasInfo }
+const {
+  stageList = [],
+  isLoading = false,
+  loadingProgrammableStageIds = [],
+} = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'updated': [void]
+  'updated': [force?: boolean]
   'switch-mode': [number]
 }>();
 
@@ -131,104 +135,40 @@ const { t } = useI18n();
 const route = useRoute();
 const gatewayStore = useGateway();
 
-const historyId = ref<number>();
-const deployId = ref<string>();
-const currentStage = ref<IStageListItem>();
+const historyId = shallowRef<number>();
+const deployId = shallowRef<string>();
+const currentStageId = shallowRef<number>();
 
 const releaseStageRef = useTemplateRef('releaseStageRef');
 const releaseProgrammableRef = useTemplateRef('releaseProgrammableRef');
 const logDetailsRef = useTemplateRef('logDetailsRef');
 const programmableEventSliderRef = useTemplateRef('programmableEventSliderRef');
-
-// 当前网关基本信息
-const basicInfoData = ref<IExtractApiReturn<typeof getGatewayDetail>>();
-
-const stageList = ref<ILocalStageItem[]>([]);
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
-const isLoading = ref(false);
-const loadingProgrammableStageIds = ref<number[]>([]);
-
-const {
-  pause: pausePollingStages,
-  resume: startPollingStages,
-} = useTimeoutPoll(fetchStageList, 10000, { immediate: false });
 
 // 网关id
-const gatewayId = computed(() => Number(route.params.id));
+const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
+const currentStage = computed(() => stageList.find(item => item.id === currentStageId.value));
 
-watch(gatewayId, () => {
-  setTimeout(() => {
-    pausePollingStages();
-    if (!gatewayId.value) {
-      return;
-    }
-    fetchStageList();
-    startPollingStages();
-  });
-}, { immediate: true });
+// 通知概览入口统一刷新共享环境状态（由入口按需调度部署轮询与去重）
+const handleStageUpdated = () => {
+  emit('updated');
+};
 
-async function fetchStageList() {
-  isLoading.value = true;
-  const response = await getStageList(gatewayId.value);
-  const _stageList = response as ILocalStageItem[] || [];
-
-  // 获取可编程网关的 stage 详情
-  if (basicInfoData.value?.kind === 1) {
-    const tasks: (ReturnType<typeof getProgrammableStageDetail> | Promise<undefined>)[] = [];
-
-    for (const stage of _stageList) {
-      if (stage.publish_version) {
-        tasks.push(getProgrammableStageDetail(gatewayId.value, stage.id));
-        loadingProgrammableStageIds.value.push(stage.id);
-      }
-      else {
-        tasks.push(Promise.resolve(undefined));
-        const index = loadingProgrammableStageIds.value.findIndex((id: number) => id === stage.id);
-        if (index !== -1) {
-          loadingProgrammableStageIds.value.splice(index, 1);
-        }
-      }
-    }
-
-    const responses = await Promise.all(tasks);
-
-    for (let i = 0; i < _stageList.length; i++) {
-      _stageList[i].paasInfo = responses[i];
-    }
-    loadingProgrammableStageIds.value = [];
-  }
-  stageList.value = _stageList || [];
-  isLoading.value = false;
-
-  // 所有环境都不是 doing 或 pending 状态时，暂停轮询
-  if (stageList.value.every((stage: ILocalStageItem) => {
-    let _status = '';
-    if (stage.paasInfo?.latest_deployment?.status) {
-      _status = stage?.paasInfo.latest_deployment.status;
-    }
-    else if (stage.paasInfo?.status) {
-      _status = stage.paasInfo.status;
-    }
-    else if (stage.release?.status) {
-      _status = stage.release.status;
-    }
-    return _status !== 'doing' && _status !== 'pending';
-  })) {
-    pausePollingStages();
-  }
-}
+const handleForceStageUpdated = () => {
+  emit('updated', true);
+};
 
 // 环境详情
-const handleToDetail = (stage: IStageListItem) => {
-  if (isLoading.value) {
+const handleToDetail = (stage: IStageWithPaasInfo) => {
+  if (isLoading) {
     return;
   }
   emit('switch-mode', stage.id);
 };
 
 // 发布资源
-const handleRelease = async (stage: IStageListItem) => {
-  currentStage.value = stage;
+const handleRelease = (stage: IStageWithPaasInfo) => {
+  currentStageId.value = stage.id;
   // 普通网关
   if (!gatewayStore.isProgrammableGateway) {
     releaseStageRef.value?.showReleaseSideslider();
@@ -239,16 +179,9 @@ const handleRelease = async (stage: IStageListItem) => {
   }
 };
 
-// 发布成功
-const handleReleaseSuccess = () => {
-  // await mitt.emit('get-environment-list-data', loading);
-  emit('updated');
-  fetchStageList();
-};
-
 // 查看日志
-const showLogs = (stage: any) => {
-  currentStage.value = stage;
+const showLogs = (stage: IStageWithPaasInfo) => {
+  currentStageId.value = stage.id;
   // 普通网关
   if (!gatewayStore.isProgrammableGateway) {
     deployId.value = undefined;
@@ -269,8 +202,8 @@ const showLogs = (stage: any) => {
 };
 
 // 下架环境
-const handleStageUnlist = async (id: number) => {
-  usePopInfoBox({
+const handleStageUnlist = (id: number) => {
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认下架环境？'),
@@ -284,10 +217,7 @@ const handleStageUnlist = async (id: number) => {
         message: t('下架成功'),
         theme: 'success',
       });
-      emit('updated');
-      // 获取网关列表
-      await fetchStageList();
-      startPollingStages();
+      emit('updated', true);
     },
   });
 };
@@ -296,42 +226,21 @@ const handleAddStage = () => {
   stageSidesliderRef.value?.handleShowSideslider('add');
 };
 
-// 获取网关基本信息
-const getBasicInfo = async (id: number) => {
-  basicInfoData.value = await getGatewayDetail(id);
-};
-
-const handleRetry = async () => {
-  await fetchStageList();
+const handleRetry = () => {
+  emit('updated');
   releaseProgrammableRef.value?.showReleaseSideslider();
 };
-
-const handleSliderHideWhenPending = () => {
-  pausePollingStages();
-  fetchStageList();
-  startPollingStages();
-};
-
-onBeforeMount(() => {
-  getBasicInfo(gatewayId.value);
-});
-
-onUnmounted(() => {
-  pausePollingStages();
-});
 
 </script>
 
 <style lang="scss" scoped>
-
 .card-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 18px;
 }
 
- @media screen and (max-width: 1919px) {
-
+@media screen and (max-width: 1919px) {
   .card-list {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -340,114 +249,32 @@ onUnmounted(() => {
 .card-item {
   height: 238px;
   padding: 0 24px;
-  font-size: 12px;
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  font-size: var(--ag-font-size-xs);
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &:hover {
-    box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
-  }
-
-  .title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    height: 52px;
-    border-bottom: 1px solid #DCDEE5;
-
-    .title-lf {
-      display: flex;
-      align-items: center;
-      font-size: 14px;
-      font-weight: 700;
-      color: #313238;
-
-      span {
-        margin-right: 8px;
-      }
-    }
-
-    .title-rg {
-      display: flex;
-    }
-  }
-
-  .content {
-    padding-top: 16px;
-    font-size: 12px;
-    cursor: pointer;
-
-    .apigw-form-item {
-      display: flex;
-      align-items: center;
-      line-height: 32px;
-      color: #63656e;
-
-      .label {
-        width: 120px;
-        padding-right: 8px;
-        text-align: right;
-
-        &.en {
-          width: 158px;
-        }
-      }
-
-      .value {
-        max-width: 220px;
-        color: #313238;
-        flex-shrink: 0;
-
-        &.url {
-          display: flex;
-          max-width: 280px;
-          align-items: center;
-
-          .link {
-            overflow: hidden;
-            color: #313238;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-
-          i {
-            padding: 3px;
-            margin-left: 3px;
-            font-size: 12px;
-            color: #3A84FF;
-            cursor: pointer;
-          }
-        }
-      }
-    }
-
-    .unrelease {
-      display: inline-block;
-      padding: 2px 5px;
-      font-size: 10px;
-      line-height: 1;
-      border-radius: 2px;
-    }
+    box-shadow: var(--ag-shadow-elevated);
   }
 
   &.add-stage {
     display: flex;
-    width: 100%;
-    cursor: pointer;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    cursor: pointer;
 
     .add-stage-text {
-      color: #979ba5;
+      color: var(--ag-text-muted);
 
       i {
         font-size: 40px;
       }
 
       &:hover {
+        color: var(--ag-color-primary);
         cursor: pointer;
-        color: #3a84ff;
       }
     }
   }
@@ -456,26 +283,26 @@ onUnmounted(() => {
     width: 8px;
     height: 8px;
     cursor: pointer;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
 
     &.success {
-      background: #E5F6EA;
-      border: 1px solid #3FC06D;
+      background: var(--ag-color-success-light);
+      border: 1px solid #3fc06d;
     }
 
     &.unreleased {
-      background: #F0F1F5;
-      border: 1px solid #C4C6CC;
+      background: var(--ag-bg-hover);
+      border: 1px solid var(--ag-border-color-strong);
     }
 
     &.delist {
-      background: #F0F1F5;
-      border: 1px solid #C4C6CC;
+      background: var(--ag-bg-hover);
+      border: 1px solid var(--ag-border-color-strong);
     }
 
     &.failure {
-      background: #FFE6E6;
-      border: 1px solid #EA3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
   }
 }

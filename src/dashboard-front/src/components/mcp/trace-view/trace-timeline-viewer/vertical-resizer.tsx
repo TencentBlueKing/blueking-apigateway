@@ -135,15 +135,15 @@ export default defineComponent({
         class={[
           'vertical-resizer',
           {
-            isDraggingLeft,
-            isDraggingRight,
+            'is-dragging-left': isDraggingLeft,
+            'is-dragging-right': isDraggingRight,
             'is-flipped': rightSide,
           },
         ]}
       >
         <div
           style={gripStyle}
-          class="vertical-resizer-gripIcon"
+          class="vertical-resizer-grip-icon"
         />
         <div
           style={draggerStyle}

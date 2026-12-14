@@ -29,22 +29,22 @@
         <BkButtonGroup>
           <BkRadioGroup v-model="docType">
             <BkButton
-              class="ag-type-button"
+              class="h-auto! text-left"
               :selected="docType === 'archive'"
             >
               <BkRadio
                 label="archive"
-                class="ag-type-radio"
+                class="w-240px py-5px px-0"
               >
                 <div class="pl-20px">
                   <div
-                    class="ag-type-name"
+                    class="text-12px font-bold"
                     :class="{ 'color-#3A84FF': docType === 'archive' }"
                   >
                     {{ t('压缩包') }}
                   </div>
                   <div
-                    class="ag-type-spec pt-5px"
+                    class="text-12px pt-5px"
                     :class="{ 'color-#3A84FF': docType === 'archive' }"
                   >
                     {{ t('支持 tgz, zip 压缩格式') }}
@@ -53,22 +53,22 @@
               </BkRadio>
             </BkButton>
             <BkButton
-              class="ag-type-button"
+              class="h-auto! text-left"
               :selected="docType === 'swagger'"
             >
               <BkRadio
                 label="swagger"
-                class="ag-type-radio"
+                class="w-240px py-5px px-0"
               >
                 <div class="pl-20px">
                   <div
-                    class="ag-type-name"
+                    class="text-12px font-bold"
                     :class="{ 'color-#3A84FF': docType === 'swagger' }"
                   >
                     Swagger
                   </div>
                   <div
-                    class="ag-type-spec pt-5px"
+                    class="text-12px pt-5px"
                     :class="{ 'color-#3A84FF': docType === 'swagger' }"
                   >
                     {{ t('支持 json, yaml 格式') }}
@@ -105,7 +105,8 @@
             theme="button"
             :custom-request="handleReq"
             class="upload-cls"
-            accept=".yaml,.json,.yml"
+            :accept="IMPORT_TEXT_FILE_ACCEPT"
+            :multiple="false"
             :size="uploadMaxSize"
             @error="handleUploadError"
           >
@@ -174,14 +175,14 @@
 
     <section v-else>
       <div class="flex justify-between">
-        <div class="info">
+        <div>
           {{ t('请确认以下资源变更，资源配置：') }}
-          <span class="add-info">{{ t('新建') }}
+          <span>{{ t('新建') }}
             <span class="font-bold color-#2dcb56 px-5px">
               {{ createNum }}
             </span>{{ t('条') }}
           </span>
-          <span class="add-info">{{ t('覆盖') }}
+          <span>{{ t('覆盖') }}
             <span class="font-bold color-#ea3636 px-5px">{{ updateNum }}</span>
             {{ t('条') }}
           </span>
@@ -193,7 +194,6 @@
         </div>
       </div>
       <BkTable
-        class="table-layout"
         :data="tableData"
         show-overflow-tooltip
         :checked="checkData"
@@ -205,7 +205,7 @@
           width="80"
           type="selection"
           align="center"
-          :explain="{ content: (col: any, row: any) => getColExplainContent(row) }"
+          :explain="selectionExplain"
         />
         <BkTableColumn
           v-if="docType === 'archive'"
@@ -325,7 +325,6 @@
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
-import { getStrFromFile, messageError } from '@/utils';
 import { checkResourceImport } from '@/services/source/gateway/resource';
 import {
   importDocsByArchive,
@@ -333,11 +332,32 @@ import {
   parseDocArchive,
 } from '@/services/source/gateway/resource-doc';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
-import { useSelection } from '@/hooks';
+import { useSelection } from './use-selection-data';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../import-file';
+import { useImportTextFile } from '../use-import-text-file';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+
+interface IImportDocRow {
+  id?: number | null
+  name?: string
+  filename?: string
+  language?: 'zh' | 'en' | string
+  method?: string
+  path?: string
+  description?: string | null
+  resource?: IDocArchiveParseOutput['resource']
+  resource_doc?: IDocArchiveParseOutput['resource_doc']
+  doc?: {
+    id?: number
+    language?: 'zh' | 'en'
+  }[] | {
+    language?: 'zh' | 'en'
+  } | null
+  [key: string]: unknown
+}
 
 interface IArchiveUploadResponse {
   code: number
@@ -356,12 +376,12 @@ const envStore = useEnv();
 const {
   selections,
   handleSelectionChange,
-} = useSelection();
+} = useSelection<IImportDocRow>();
 
 const docType = ref('archive');
 const curView = ref('import'); // 当前页面
-const tableData = ref<any[]>([]);
-const checkData = ref<any[]>([]);
+const tableData = ref<IImportDocRow[]>([]);
+const checkData = ref<IImportDocRow[]>([]);
 const language = ref<'zh' | 'en'>('zh');
 const isDataLoading = ref(false);
 const isImportLoading = ref(false);
@@ -374,40 +394,35 @@ const uploadMaxSize = 10;
 
 // 资源新建条数
 const createNum = computed(() => {
-  const results = deDuplication(selections.value.filter((item: any) => !item.id), 'name');
+  const results = deDuplication(selections.value.filter(item => !item.id), 'name');
   return results.length;
 });
 
 // 资源覆盖条数
 const updateNum = computed(() => {
-  const results = deDuplication(selections.value.filter((item: any) => item.id), 'name');
+  const results = deDuplication(selections.value.filter(item => item.id), 'name');
   return results.length;
 });
 
 // 自定义上传方法
-const handleReq = (res: any) => {
-  const { file } = res;
-  const reg = '.*\\.(json|yaml|yml)';
-  if (!file.name.match(reg)) {
-    Message({
-      theme: 'error',
-      message: t('仅支持 json, yaml 格式'),
-    });
-    return;
-  }
-  // 读取文件内容并赋值给编辑器
-  getStrFromFile(file).then((res: any) => {
-    editorText.value = res;
-    setEditValue();
-  });
-};
+const {
+  handleTextFileUpload: handleReq,
+  invalidatePendingRead,
+} = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    // 读取文件内容并赋值给编辑器
+    editorText.value = content;
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+  },
+});
 
-// 设置editor的内容
-const setEditValue = () => {
-  nextTick(() => {
-    resourceEditorRef.value?.setValue(editorText.value);
-  });
-};
+watch([docType, curView], () => {
+  invalidatePendingRead();
+});
 
 // 通过统一请求层上传，每次请求时读取最新的 CSRF Token
 const handleArchiveUpload = async ({ file }: UploadRequestOptions): Promise<IArchiveUploadResponse> => {
@@ -434,9 +449,12 @@ const handleArchiveUploadSuccess = (response: IArchiveUploadResponse, file: File
   });
 };
 
-const handleUploadError = (_1: any, _2: any, error: { message: string }) => {
-  if (error.message === 'invalid file size') {
-    messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
+const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
+  if (error?.message === 'invalid file size') {
+    Message({
+      theme: 'error',
+      message: t('文件大小超过{size}MB', { size: uploadMaxSize }),
+    });
   }
 };
 
@@ -460,7 +478,7 @@ const handleCheckData = async () => {
       doc_language: language.value,
     };
     const res = await checkResourceImport(gatewayId, params);
-    tableData.value = res;
+    tableData.value = res as unknown as IImportDocRow[];
     curView.value = 'resources';
     checkData.value = tableData.value;
     nextTick(() => {
@@ -478,10 +496,13 @@ const handleImportDoc = async () => {
   try {
     isImportLoading.value = true;
     // swagger需要的参数
-    const resourceDocs = selections.value.map((e: any) => ({
-      language: e.language || e.doc?.language,
-      resource_name: e.resource?.name || e.name,
-    }));
+    const resourceDocs = selections.value.map((e) => {
+      const docLang = e.doc && !Array.isArray(e.doc) ? e.doc.language : undefined;
+      return {
+        language: (e.language || docLang) as 'zh' | 'en' | undefined,
+        resource_name: e.resource?.name || e.name || '',
+      };
+    });
     if (docType.value === 'archive') {
       if (!zipFile.value) return;
       await importDocsByArchive(gatewayId, {
@@ -512,22 +533,26 @@ const handleImportDoc = async () => {
 };
 
 // 没有资源不能导入
-const isRowSelectEnable = (data: any) => {
+const isRowSelectEnable = (data: { row?: IImportDocRow }) => {
   // console.log('row', data);
   if (docType.value === 'swagger') return true; // 如果是swagger 则可以选择
-  return !!data?.row.resource;
+  return !!data?.row?.resource;
 };
 
 // 获取 checkbox 悬浮时的文本
-const getColExplainContent = (row: any) => {
+const getColExplainContent = (row: IImportDocRow) => {
   if (docType.value !== 'swagger' && !row?.resource) {
     return t('文件名需要跟资源名称完全一致才能导入，请检查文件名');
   }
   return t('已匹配到资源');
 };
 
+const selectionExplain = {
+  content: (_col: unknown, row: IImportDocRow) => getColExplainContent(row),
+};
+
 // 为不能选中的行添加类名
-const getRowClass = (data: any) => {
+const getRowClass = (data: IImportDocRow) => {
   if (docType.value !== 'swagger' && !data?.resource) return 'row-disabled';
 };
 
@@ -536,8 +561,8 @@ const goBack = () => {
   router.push({ name: 'ResourceSetting' });
 };
 
-const deDuplication = (data: any[], k: string) => {
-  const map = new Map();
+const deDuplication = <T extends Record<string, unknown>>(data: T[], k: keyof T): T[] => {
+  const map = new Map<unknown, T>();
   for (const item of data) {
     if (!map.has(item[k])) {
       map.set(item[k], item);
@@ -571,33 +596,13 @@ const hasExistedDoc = (data?: {
 </script>
 
 <style scoped lang="scss">
-.import-docs-container{
-
-  .ag-type-button{
-    height: auto;
-    text-align: left;
-
-    .ag-type-radio{
-      width: 240px;
-      padding: 5px 0;
-    }
-
-    .ag-type-name{
-      font-size: 12px;
-      font-weight: bold;
-    }
-
-    .ag-type-spec {
-      font-size: 12px;
-    }
-  }
-
-  .is-selected{
+.import-docs-container {
+  .is-selected {
     position: relative;
     z-index: 1;
-    color: #3a84ff !important;
+    color: var(--ag-color-primary) !important;
     background-color: #f6f9ff;
-    border-color: #3a84ff;
+    border-color: var(--ag-color-primary);
   }
 
   .monaco-editor-wrapper {
@@ -605,23 +610,20 @@ const hasExistedDoc = (data?: {
     height: calc(100vh - 400px);
   }
 
-  .btn-container{
+  .btn-container {
     margin-left: 120px;
   }
 
   :deep(.upload-cls) {
-
-    .bk-upload-list{
+    .bk-upload-list {
       display: none !important;
     }
   }
 
-  // 不能被选中的表格行的样式
-
+  /* 不能被选中的表格行的样式 */
   :deep(.row-disabled) {
-
     td {
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
   }
 }

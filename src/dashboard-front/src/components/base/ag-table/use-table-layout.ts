@@ -133,6 +133,73 @@ const getAncestorScrollTop = (element: HTMLElement) => {
   return scrollTop + window.scrollY;
 };
 
+const isVerticalScrollContainer = (style: CSSStyleDeclaration) =>
+  style.overflowY === 'auto' || style.overflowY === 'scroll' || style.overflowY === 'overlay';
+
+const isNonCollapsingMarginContainer = (style: CSSStyleDeclaration) =>
+  style.display.includes('flex')
+  || style.display.includes('grid')
+  || style.display === 'flow-root'
+  || style.display === 'inline-block'
+  || style.display === 'table'
+  || style.display === 'table-cell'
+  || style.overflowY !== 'visible'
+  || style.overflowX !== 'visible'
+  || style.position === 'absolute'
+  || style.position === 'fixed';
+
+// 按 CSS 外边距折叠规则（CSS 2.1 §8.3.1）合并同组正负外边距：取最大正值与最小负值相加。
+const getCollapsedMargin = (positive: number, negative: number) => positive + negative;
+
+// 向上累加到最近纵向滚动容器（或 fixed 容器 / 视口）之间的底部留白（paddingBottom / borderBottom / marginBottom），
+// 避免表格外层嵌套卡片、Tab 等多层留白时把页面外层滚动容器顶出多余滚动条。
+const getAncestorBottomInset = (element: HTMLElement): number => {
+  // flowBottom 表示当前常规流边界相对表格底边的偏移（允许中间段为负，以便后续外层 padding 精确抵消）；
+  // maxBorderBoxBottom 追踪尚未被裁切的最高 border-box 底边，防止负 margin 误减已突出滚动区域的盒子高度。
+  let flowBottom = 0;
+  let maxBorderBoxBottom = 0;
+  const elementMarginBottom = parseFloat(getComputedStyle(element).marginBottom) || 0;
+  let pendingPositiveMargin = Math.max(0, elementMarginBottom);
+  let pendingNegativeMargin = Math.min(0, elementMarginBottom);
+  let current: HTMLElement | null = element.parentElement;
+
+  while (current && current !== document.body && current !== document.documentElement) {
+    const style = getComputedStyle(current);
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    const borderBottom = parseFloat(style.borderBottomWidth) || 0;
+    const marginBottom = parseFloat(style.marginBottom) || 0;
+    const collapsedPendingMargin = getCollapsedMargin(pendingPositiveMargin, pendingNegativeMargin);
+
+    // 纵向滚动容器（paddingBottom 计入 scrollHeight、borderBottom 缩减 clientHeight）或 fixed 容器（抽屉/弹窗）
+    // 均以自身底边为界，不再累加其外部 marginBottom 或继续向上遍历。
+    // 容器内容可滚动底边不会低于已占位子元素（>= 0），但容器自身的 borderBottom 始终缩减可用高度。
+    if (isVerticalScrollContainer(style) || style.position === 'fixed') {
+      const scrollPaddingBoxBottom = flowBottom + collapsedPendingMargin + paddingBottom;
+      return Math.max(0, maxBorderBoxBottom, scrollPaddingBoxBottom) + borderBottom;
+    }
+
+    if (paddingBottom > 0 || borderBottom > 0 || isNonCollapsingMarginContainer(style)) {
+      flowBottom += collapsedPendingMargin + paddingBottom + borderBottom;
+      // 纵向裁切容器（hidden/clip）会截断越出其底边的子元素溢出区域，其余容器保留最高 border-box。
+      maxBorderBoxBottom = style.overflowY === 'hidden' || style.overflowY === 'clip'
+        ? flowBottom
+        : Math.max(maxBorderBoxBottom, flowBottom);
+      pendingPositiveMargin = Math.max(0, marginBottom);
+      pendingNegativeMargin = Math.min(0, marginBottom);
+    }
+    else {
+      // 普通块级容器无下内边距/下边框时，相邻 margin-bottom 按 CSS 规则分别追踪最大正值与最小负值进行折叠。
+      pendingPositiveMargin = Math.max(pendingPositiveMargin, marginBottom);
+      pendingNegativeMargin = Math.min(pendingNegativeMargin, marginBottom);
+    }
+
+    current = current.parentElement;
+  }
+
+  const finalBottom = flowBottom + getCollapsedMargin(pendingPositiveMargin, pendingNegativeMargin);
+  return Math.max(0, maxBorderBoxBottom, finalBottom);
+};
+
 // 收集表格自身、至多两层父容器以及它们之前的同级节点，捕获上方提示条显隐/筛选栏折行引起的顶部偏移变化。
 const collectLayoutWatchTargets = (element: HTMLElement) => {
   const targets = new Set<Element>([element]);
@@ -243,7 +310,7 @@ export const useTableLayout = (options: ITableLayoutOptions) => {
     const topOffset = Math.max(0, rect.top + getAncestorScrollTop(element));
     const bottomOffset = typeof config?.bottomOffset === 'number' && Number.isFinite(config.bottomOffset)
       ? config.bottomOffset
-      : DEFAULT_BOTTOM_OFFSET;
+      : Math.max(DEFAULT_BOTTOM_OFFSET, Math.ceil(getAncestorBottomInset(element)));
     const rawContentHeight = window.innerHeight - topOffset - bottomOffset - paginationHeight - borderHeight;
     const nextContentHeight = Math.max(MIN_AUTO_CONTENT_HEIGHT, Math.floor(rawContentHeight));
 

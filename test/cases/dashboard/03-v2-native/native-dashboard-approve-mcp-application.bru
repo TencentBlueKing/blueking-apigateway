@@ -1,0 +1,29 @@
+meta {
+  name: native-dashboard-approve-mcp-application
+  type: http
+  seq: 96
+}
+
+put {
+  url: {{scheme}}://{{dashboard_host}}/backend/gateways/{{gateway_id}}/mcp-servers/{{mcp_server_id}}/permissions/app-permission-apply/{{record_id}}/status/
+  body: json
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect);
+}

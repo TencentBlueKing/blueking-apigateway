@@ -29,6 +29,7 @@ import (
 type MCPServerConfig struct {
 	Name               string        `json:"name"`  // 唯一标识name，可以是：gateway_name+stage或者其他id
 	Title              string        `json:"title"` // 标题
+	Description        string        `json:"description,omitempty"`
 	ResourceVersionID  int           `json:"resource_version_id"`
 	Tools              []*ToolConfig `json:"tools"`
 	ProtocolType       string        `json:"protocol_type"`        // 协议类型: sse 或 streamable_http

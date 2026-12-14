@@ -64,9 +64,10 @@
 </template>
 
 <script setup lang="ts">
-import { useNavigationLayout } from '@/hooks';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
-import { useEnv, useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import type { IMenu } from '@/types/common';
 
 const { t } = useI18n();
@@ -138,29 +139,19 @@ const routerViewWrapperClass = computed(() => {
 .navigation-main {
   @include nav.navigation-main-base;
 
-  .navigation-main-radio {
-    margin: 10px 0 20px;
-  }
-
   :deep(.navigation-nav) {
-
     .bk-menu {
-
       .bk-menu-item {
-
         .item-icon {
-
           .default-icon {
-            background-color: #c5c7cd;
+            background-color: var(--ag-border-color-strong);
           }
         }
 
         &.is-active {
-
           .item-icon {
-
             .default-icon {
-              background-color: #3a84ff;
+              background-color: var(--ag-color-primary);
             }
           }
         }
@@ -177,17 +168,15 @@ const routerViewWrapperClass = computed(() => {
 
         .bk-badge {
           width: 6px;
-          height: 6px;
           min-width: 6px;
-          background-color: #ff5656;
+          height: 6px;
+          background-color: var(--ag-color-danger-hover);
         }
       }
     }
 
     .submenu-list {
-
       .bk-menu-item {
-
         .item-content {
           position: relative;
 
@@ -197,12 +186,12 @@ const routerViewWrapperClass = computed(() => {
             left: 56px;
 
             .bk-badge {
-              height: 18px;
               min-width: 18px;
+              height: 18px;
               padding: 0 2px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 14px;
-              background-color: #ff5656;
+              background-color: var(--ag-color-danger-hover);
             }
           }
         }
@@ -219,39 +208,31 @@ const routerViewWrapperClass = computed(() => {
   }
 
   :deep(.navigation-container) {
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
   }
 
   .navigation-main-content {
     @include nav.navigation-content-view;
 
     .content-view {
-      background-color: #f5f7fa;
+      background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - 104px);
+        height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
         overflow: auto;
-        background-color: #f5f7fa;
         scrollbar-gutter: stable;
+        background-color: var(--ag-bg-page);
 
         &.custom-header-view {
           height: 100%;
-          margin-top: 52px;
+          margin-top: var(--ag-content-header-height);
           overflow: auto;
         }
 
         &.show-notice {
-          height: calc(100vh - 144px);
+          height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height) - var(--ag-notice-height));
         }
       }
-    }
-  }
-
-  :deep(.header-select) {
-    width: 240px;
-
-    .bk-input--text {
-      background: rgb(245 247 250);
     }
   }
 }

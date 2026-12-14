@@ -89,14 +89,14 @@
 import { Message } from 'bkui-vue';
 import { Close, InfoLine, Plus } from 'bkui-vue/lib/icon';
 import { USAGE_GUIDE_LIST } from '@/constants';
-import { useFeatureFlag } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { popInfoBox } from '@/utils/pop-info-box';
 import {
   deleteCustomServerGuideDoc,
   getCustomServerGuideDoc,
 } from '@/services/source/gateway/mcp-server/server';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import CustomMdGuideSlider from '@/views/mcp-server/components/CustomMdGuideSlider.vue';
 
@@ -132,20 +132,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return hljs.highlightAuto(str).value;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const isShowGuideSlider = ref(false);
@@ -207,7 +194,7 @@ const handleShowGuide = (mode: string) => {
 };
 
 const handleDeleteGuide = () => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除自定义使用指引？'),
@@ -236,7 +223,7 @@ const handleGuideConfirm = () => {
 <style lang="scss" scoped>
 .guide-line-content {
   padding: 0 24px 40px 48px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
 
   .usage-guide-list {
     box-sizing: border-box;
@@ -244,28 +231,26 @@ const handleGuideConfirm = () => {
     .usage-guide-item {
       position: relative;
       padding: 0 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 32px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       text-align: center;
       cursor: pointer;
-      border: 1px solid #dcdee5;
+      border: 1px solid var(--ag-border-color);
       border-right: 0;
-      border-radius: 0 2px 2px 0;
+      border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm) 0;
 
       &:first-child {
         min-width: 116px;
       }
 
       &:last-child {
-        border-right: 1px solid #dcdee5;
+        border-right: 1px solid var(--ag-border-color);
 
         &:hover {
-
           .edit-action,
           .delete-icon {
             display: block !important;
-
           }
         }
       }
@@ -274,18 +259,18 @@ const handleGuideConfirm = () => {
         position: absolute;
         top: -8px;
         right: -8px;
-        background-color: #fff;
-        border-radius: 50%;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-full);
       }
 
       &.is-active {
-        color: #3a84ff;
-        background-color: #e1ecff;
-        border-color: #3a84ff;
-        border-radius: 2px 0 0 2px;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-color-primary-light);
+        border-color: var(--ag-color-primary);
+        border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
 
         &.is-active + .usage-guide-item {
-          border-left: 1px solid #3a84ff;
+          border-left: 1px solid var(--ag-color-primary);
         }
       }
     }
@@ -293,9 +278,7 @@ const handleGuideConfirm = () => {
 }
 
 :deep(.ag-markdown-view) {
-
   .pre-wrapper {
-
     .ag-copy-btn {
       background-color: transparent;
     }

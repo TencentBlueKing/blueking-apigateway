@@ -104,6 +104,8 @@ def get_plugin_metadata_config(env: Env) -> dict:
                 "timestamp": "$bk_log_request_timestamp",
                 # 临时字段，用于记录请求时，认证参数的位置，便于推动认证参数优化
                 "auth_location": "$auth_params_location",
+                # 网关选择的认证链路
+                "auth_flow": "$bk_auth_flow",
                 # opentelemetry traceparent
                 "traceparent": "$http_traceparent",
             }

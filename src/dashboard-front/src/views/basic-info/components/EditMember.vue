@@ -66,20 +66,19 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
-      <main class="edit-member-wrap">
-        <StaffSelector
+      <main class="flex items-center">
+        <UserSelector
           ref="memberSelectorRef"
           v-model="displayValue"
-          class="edit-selector w-500px"
+          class="w-500px"
           :class="[{ [isErrorClass]: isShowError }]"
           :placeholder="placeholder"
           has-delete-icon
           @change="handleChange"
           @keydown="handleEnter"
         />
-        <aside class="edit-member-actions">
+        <aside class="flex gap-4px items-center ml-4px">
           <BkPopConfirm
             v-if="!displayValue?.includes(userInfoStore.info.username) && excludeSelfTips"
             width="288"
@@ -122,7 +121,7 @@
       </main>
       <p
         v-if="isShowError"
-        class="validate-error-tips"
+        class="text-12px color-#ff4d4d"
       >
         {{ errorTips }}
       </p>
@@ -131,8 +130,9 @@
 </template>
 
 <script lang="ts" setup>
-import StaffSelector from '@/components/user/staff-selector';
-import { useFeatureFlag, useUserInfo } from '@/stores';
+import UserSelector from '@/components/user/user-selector/Index.vue';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 interface IProps {
   field: string
@@ -170,7 +170,7 @@ const { t } = useI18n();
 const userInfoStore = useUserInfo();
 const featureFlagStore = useFeatureFlag();
 
-const memberSelectorRef = useTemplateRef<{ tagInputRef?: { focusInputTrigger?: () => void } }>('memberSelectorRef');
+const memberSelectorRef = useTemplateRef<{ focus?: () => void }>('memberSelectorRef');
 const memberSelectorEditRef = useTemplateRef('memberSelectorEditRef');
 const isShowError = ref(false);
 const isEditable = ref(false);
@@ -191,7 +191,7 @@ const membersText = computed(() => {
 
 watch(
   () => content,
-  (payload: any[]) => {
+  (payload: string[]) => {
     displayValue.value = [...payload];
   },
   { immediate: true },
@@ -209,7 +209,7 @@ const handleEdit = () => {
   document.body.click();
   isEditable.value = true;
   nextTick(() => {
-    memberSelectorRef.value?.tagInputRef?.focusInputTrigger?.();
+    memberSelectorRef.value?.focus?.();
   });
 };
 
@@ -233,7 +233,7 @@ const handleChange = () => {
   }
   isEditable.value = true;
   nextTick(() => {
-    memberSelectorRef.value?.tagInputRef?.focusInputTrigger?.();
+    memberSelectorRef.value?.focus?.();
   });
   emit('on-change', { [field]: displayValue.value });
 };
@@ -279,58 +279,38 @@ defineExpose({
     align-items: center;
 
     &:hover {
-
       .edit-action {
         display: block;
       }
     }
 
     .edit-content {
+      flex: 0 0 auto;
       max-width: calc(100% - 25px);
       overflow: hidden;
-      line-height: 32px;
       text-overflow: ellipsis;
+      line-height: 32px;
       white-space: nowrap;
-      flex: 0 0 auto;
 
       .member-item {
         width: calc(100% - 25px);
         overflow: hidden;
-        font-size: 12px;
-        line-height: 32px;
         text-overflow: ellipsis;
+        font-size: var(--ag-font-size-xs);
+        line-height: 32px;
         white-space: nowrap;
 
         i {
-          font-size: 18px;
-          color: #979ba5;
+          font-size: var(--ag-font-size-lg);
           vertical-align: middle;
+          color: var(--ag-text-muted);
           cursor: pointer;
 
           &.disabled {
-            color: #c4c6cc;
+            color: var(--ag-text-disabled);
             cursor: not-allowed;
           }
         }
-      }
-    }
-
-    .edit-selector {
-      width: 100%;
-    }
-  }
-
-  .edit-mode-content {
-
-    .edit-member-wrap {
-      display: flex;
-      align-items: center;
-
-      .edit-member-actions {
-        display: flex;
-        margin-left: 4px;
-        align-items: center;
-        gap: 4px;
       }
     }
   }
@@ -344,40 +324,18 @@ defineExpose({
   .icon-ag-edit-small {
     display: none;
     font-size: 26px;
-    color: #979BA5;
+    color: var(--ag-text-muted);
     cursor: pointer;
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 }
 
 :deep(.maintainers-error-tip) {
-
   .bk-tag-input-trigger {
     border-color: red;
-  }
-}
-
-.validate-error-tips {
-  font-size: 12px;
-  color: #ff4d4d;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 InfoBox 确认弹窗按钮全局样式 -->
-<style lang="scss">
-.confirm-custom-btn {
-
-  .bk-button.bk-button-primary {
-    background-color: #E71818;
-    border-color: #E71818;
-
-    &:hover {
-      background-color: #ff5656;
-      border-color: #ff5656;
-    }
   }
 }
 </style>

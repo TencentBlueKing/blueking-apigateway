@@ -148,8 +148,8 @@
 </template>
 
 <script setup lang="ts">
-import { isPlainObject } from 'lodash-es';
 import type { Form } from 'bkui-vue';
+import { type PluginConfigData, isPlainRecord } from '../types';
 
 interface IRateLimitRule {
   tokens: number
@@ -167,7 +167,7 @@ interface IFormData {
 }
 
 interface IProps {
-  data: Record<string, any>
+  data: PluginConfigData
 }
 
 const { data } = defineProps<IProps>();
@@ -186,17 +186,19 @@ const createRow = (tokens: unknown = 200, period: unknown = 1, bkAppCode: unknow
 });
 
 // 回显时保留原值，非法值交给表单校验提示，不在初始化时静默修正
-const getFormData = (config: Record<string, any>): IFormData => {
-  const rates = isPlainObject(config.rates) ? config.rates : {};
-  const defaultRule = isPlainObject(rates.default) ? rates.default : {};
+const getFormData = (config: PluginConfigData): IFormData => {
+  const rates = isPlainRecord(config.rates) ? config.rates : {};
+  const defaultRule = isPlainRecord(rates.default) ? rates.default : {};
   const specials = Array.isArray(rates.specials) ? rates.specials : [];
   return {
     default: {
-      tokens: defaultRule.tokens ?? 100,
-      period: defaultRule.period ?? 1,
+      tokens: (defaultRule.tokens ?? 100) as number,
+      period: (defaultRule.period ?? 1) as number,
     },
-    specials: specials.map((item: Record<string, unknown> | null) =>
-      createRow(item?.tokens, item?.period, item?.bk_app_code)),
+    specials: specials.map((item: unknown) => {
+      const record = isPlainRecord(item) ? item : null;
+      return createRow(record?.tokens, record?.period, record?.bk_app_code);
+    }),
   };
 };
 
@@ -339,30 +341,30 @@ defineExpose({
 .rate-limit-card {
   padding: 10px 20px 20px 16px;
   margin-bottom: 24px;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .rate-limit-title {
   display: flex;
+  align-items: center;
   height: 50px;
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 600;
-  color: #63656e;
-  align-items: center;
+  color: var(--ag-text-regular);
 }
 
 .rate-limit-row {
   position: relative;
   display: grid;
-  padding: 10px 56px 10px 10px;
-  margin-bottom: 24px;
   grid-template-columns: 250px 200px;
   gap: 24px;
+  padding: 10px 56px 10px 10px;
+  margin-bottom: 24px;
 
   &.special-rate-limit-row {
-    background: #fff;
     grid-template-columns: 250px 200px 250px;
+    background: var(--ag-bg-surface);
   }
 
   :deep(.bk-form-item) {
@@ -381,11 +383,11 @@ defineExpose({
 }
 
 .row-action {
-  color: #979ba5;
+  color: var(--ag-text-muted);
   cursor: pointer;
 
   &:hover {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 </style>

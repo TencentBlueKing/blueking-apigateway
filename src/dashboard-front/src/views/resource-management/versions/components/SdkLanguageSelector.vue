@@ -18,17 +18,16 @@
 
 <template>
   <!--  sdk语言选择器  -->
-  <div class="lang-selector-wrap bk-button-group">
+  <div class="bk-button-group">
     <BkButton
       v-for="lang in localLangList"
       :key="lang"
       v-bk-tooltips="{ content: getTooltipContent(lang), disabled: isSdkGenerated(lang) }"
-      class="sdk-language-btn"
       :class="{ 'is-selected': lang === language }"
       :disabled="!isSdkGenerated(lang)"
       :style="{
         width: `${width}px`,
-        'margin-bottom': `${marginBottom}px`,
+        marginBottom: `${marginBottom}px`,
       }"
       @click="() => handleSelect(lang)"
     >
@@ -39,7 +38,7 @@
 
 <script setup lang="ts">
 import startCase from 'lodash-es/startCase';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IProps {
   width?: number

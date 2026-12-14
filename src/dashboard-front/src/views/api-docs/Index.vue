@@ -111,7 +111,6 @@
               >
                 <ComponentSearcher
                   v-if="componentSystemList.length > 0"
-                  class="ag-searcher-box"
                   :version-list="componentSystemList"
                 />
                 <BkLink
@@ -185,7 +184,7 @@
                           isActiveNavPanel(systemBoard.board) ? 'panel-header-show' : 'panel-header-hide'
                         ]"
                       />
-                      <div class="title ml4">
+                      <div class="title ml-4px">
                         {{ systemBoard.board_label }}
                       </div>
                     </main>
@@ -196,7 +195,7 @@
                     <article
                       v-for="cat in systemBoard.categories"
                       :key="cat.id"
-                      class="panel-content-cat-item"
+                      class="category-item"
                       :class="{ 'active': curCategoryNavId === cat._navId }"
                       @click="handleNavClick(cat)"
                     >
@@ -241,7 +240,7 @@ import { type DocTab, docTabKey } from './utils/doc-context';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useTemplateRefsList } from '@vueuse/core';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
 
@@ -292,19 +291,25 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
         return '--';
       }
       const gatewayIconConfig = row.kind === 2
-        ? { name: 'apiwendang-ai',
+        ? {
+          name: 'apiwendang-ai',
           color: '#6228FF',
-          bgColor: 'rgba(98, 40, 255, 0.12)' }
+          bgColor: 'rgba(98, 40, 255, 0.12)',
+        }
         : row.kind === 1
-          ? { name: 'apiwendang-biancheng',
+          ? {
+            name: 'apiwendang-biancheng',
             color: '#0E3377',
-            bgColor: 'rgba(14, 51, 119, 0.12)' }
-          : { name: 'apiwendang-wangguan',
+            bgColor: 'rgba(14, 51, 119, 0.12)',
+          }
+          : {
+            name: 'apiwendang-wangguan',
             color: '#3A84FF',
-            bgColor: 'rgba(58, 132, 255, 0.12)' };
+            bgColor: 'rgba(58, 132, 255, 0.12)',
+          };
 
       return (
-        <div class="flex-row items-center">
+        <div class="flex items-center">
           <div
             class="flex items-center justify-center rounded-4px w-32px h-32px mr-8px"
             style={{ backgroundColor: gatewayIconConfig.bgColor }}
@@ -609,22 +614,20 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-$primary-color: #3a84ff;
-
 .docs-main {
-  min-height: calc(100vh - 52px);
-  background: #f5f7fa;
+  min-height: calc(100vh - var(--ag-header-height));
+  background: var(--ag-bg-page);
 
   .page-tabs {
     position: sticky;
     top: 0;
     z-index: 10;
     display: flex;
-    height: 52px;
-    background: #fff;
-    box-shadow: 0 3px 4px 0 #0000000a;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
+    height: 52px;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-header);
 
     .tabs-group {
       display: flex;
@@ -632,21 +635,21 @@ $primary-color: #3a84ff;
 
       .page-tab {
         display: flex;
-        height: 52px;
-        min-width: 135px;
-        cursor: pointer;
-        justify-content: center;
         align-items: center;
+        justify-content: center;
+        min-width: 135px;
+        height: 52px;
         padding-inline: 6px;
+        cursor: pointer;
 
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
 
         &.active {
-          color: #3a84ff;
-          background-color: #f0f5ff;
-          border-top: 3px solid #3a84ff;
+          color: var(--ag-color-primary);
+          background-color: var(--ag-color-primary-lighter);
+          border-top: 3px solid var(--ag-color-primary);
         }
       }
     }
@@ -664,16 +667,15 @@ $primary-color: #3a84ff;
     top: 0;
     z-index: 9;
     display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
     padding: 24px 0 16px;
-    background-color: #f5f7fa;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
+    background-color: var(--ag-bg-page);
   }
 
   &.has-page-tabs {
-
     .title-container {
       top: 52px;
     }
@@ -684,26 +686,26 @@ $primary-color: #3a84ff;
     align-items: center;
     height: 32px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #63656e;
+    color: var(--ag-text-regular);
     white-space: nowrap;
     cursor: pointer;
-    background: #fff;
-    border: 1px solid #c4c6cc;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
 
     &:hover {
-      border-color: #979ba5;
+      border-color: var(--ag-text-muted);
     }
 
     &:has(.is-checked) {
-      color: #3a84ff;
-      background: #f0f5ff;
-      border-color: #3a84ff;
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-lighter);
+      border-color: var(--ag-color-primary);
 
       :deep(.bk-checkbox-label) {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
 
@@ -711,19 +713,18 @@ $primary-color: #3a84ff;
       display: inline-flex;
       align-items: center;
       margin: 0;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
     }
 
     :deep(.bk-checkbox-label) {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
   }
 
   .content-of-apigw {
-
     .docs-list {
       min-height: calc(100vh - 220px);
     }
@@ -745,7 +746,7 @@ $primary-color: #3a84ff;
       }
 
       &::-webkit-scrollbar-thumb {
-        background-color: #dcdee5;
+        background-color: var(--ag-border-color);
         border-radius: 3px;
       }
 
@@ -759,29 +760,29 @@ $primary-color: #3a84ff;
 
         .top-bar {
           display: flex;
+          align-items: center;
+          justify-content: space-between;
           height: 32px;
           margin-bottom: 16px;
-          justify-content: space-between;
-          align-items: center;
 
           .bar-title {
             display: flex;
-            align-items: center;
             gap: 24px;
+            align-items: center;
 
             .title {
-              font-size: 16px;
+              font-size: var(--ag-font-size-md);
               font-weight: 700;
               line-height: 24px;
+              color: var(--ag-text-primary);
               letter-spacing: 0;
-              color: #313238;
             }
           }
 
           .bar-aside {
             display: flex;
-            align-items: center;
             gap: 12px;
+            align-items: center;
           }
         }
 
@@ -796,7 +797,7 @@ $primary-color: #3a84ff;
           }
 
           &::-webkit-scrollbar-thumb {
-            background-color: #dcdee5;
+            background-color: var(--ag-border-color);
             border-radius: 3px;
           }
 
@@ -811,21 +812,21 @@ $primary-color: #3a84ff;
 
             .group-title {
               display: flex;
-              height: 32px;
-              margin-bottom: 16px;
-              background: #eaebf0;
-              border-radius: 2px;
-              padding-inline: 16px;
               align-items: center;
+              height: 32px;
+              padding-inline: 16px;
+              margin-bottom: 16px;
+              background: var(--ag-bg-muted);
+              border-radius: var(--ag-radius-sm);
 
               .name {
                 margin-right: 8px;
-                font-size: 14px;
-                color: #313238;
+                font-size: var(--ag-font-size-base);
+                color: var(--ag-text-primary);
               }
 
               .count {
-                color: #979ba5;
+                color: var(--ag-text-muted);
               }
             }
 
@@ -839,28 +840,27 @@ $primary-color: #3a84ff;
                 width: 238px;
                 height: 80px;
                 padding: 16px;
-                background: #fff;
-                border-radius: 2px;
-                box-shadow: 0 2px 4px 0 #1919290d;
-                transition: box-shadow .2s ease-in-out;
+                background: var(--ag-bg-surface);
+                border-radius: var(--ag-radius-sm);
+                box-shadow: var(--ag-shadow-card);
+                transition: box-shadow var(--ag-transition-base) ease-in-out;
 
                 .title {
-
                   .name,
                   .name-en {
-                    font-size: 14px;
+                    font-size: var(--ag-font-size-base);
                     line-height: 22px;
                     letter-spacing: 0;
                   }
 
                   .name {
                     margin-bottom: 5px;
-                    color: #313238;
-                    transition: color .2s ease-in-out;
+                    color: var(--ag-text-primary);
+                    transition: color var(--ag-transition-base) ease-in-out;
                   }
 
                   .name-en {
-                    color: #c4c6cc;
+                    color: var(--ag-text-disabled);
                   }
                 }
 
@@ -869,21 +869,20 @@ $primary-color: #3a84ff;
                   top: 20px;
                   right: 16px;
                   display: flex;
+                  align-items: center;
                   width: 40px;
                   height: 40px;
                   font-size: 40px;
-                  color: #f0f5ff;
-                  align-items: center;
+                  color: var(--ag-color-primary-lighter);
                 }
 
                 &:hover {
                   cursor: pointer;
-                  box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
+                  box-shadow: var(--ag-shadow-elevated);
 
                   .title {
-
                     .name {
-                      color: $primary-color;
+                      color: var(--ag-color-primary);
                     }
                   }
                 }
@@ -899,7 +898,6 @@ $primary-color: #3a84ff;
       padding-left: 24px;
 
       :deep(.collapse-cls) {
-
         .bk-collapse-item {
           box-shadow: none;
         }
@@ -907,16 +905,16 @@ $primary-color: #3a84ff;
 
       :deep(.bk-collapse-content) {
         padding: 0 !important;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
 
       .panel-header {
         display: flex;
+        align-items: center;
         padding-bottom: 7px;
         padding-left: 9px;
         cursor: pointer;
-        border-left: 1px solid #dcdee5;
-        align-items: center;
+        border-left: 1px solid var(--ag-border-color);
 
         .title {
           height: 22px;
@@ -924,30 +922,29 @@ $primary-color: #3a84ff;
 
         .panel-header-show {
           transform: rotate(0deg);
-          transition: .2s;
+          transition: var(--ag-transition-base);
         }
 
         .panel-header-hide {
           transform: rotate(-90deg);
-          transition: .2s;
+          transition: var(--ag-transition-base);
         }
       }
 
       .panel-content {
-
-        .panel-content-cat-item {
+        .category-item {
+          padding-block: 7px;
           padding-left: 40px;
           line-height: 22px;
           cursor: pointer;
-          border-left: 1px solid #dcdee5;
-          padding-block: 7px;
+          border-left: 1px solid var(--ag-border-color);
 
           &:hover {
-            color: $primary-color;
+            color: var(--ag-color-primary);
           }
 
           &.active {
-            border-color: $primary-color;
+            border-color: var(--ag-color-primary);
           }
         }
       }
@@ -955,7 +952,6 @@ $primary-color: #3a84ff;
   }
 
   :deep(.t-table__body) {
-
     tr > td {
       padding: 7.5px 16px;
     }

@@ -1,9 +1,9 @@
 <template>
-  <div class="tab-content quick-start">
-    <div class="tab-description">
+  <div class="quick-start">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('三步完成从安装到第一次 API 调用，Agent 即刻获得蓝鲸 API 能力。') }}
     </div>
-    <div class="section-divider" />
+    <div class="h-1px bg-#eaebf0" />
 
     <div class="quick-start-content-wrapper">
       <!-- 1. 安装 CLI -->
@@ -17,7 +17,7 @@
           <div class="install-columns">
             <div class="install-column">
               <div class="install-column-header">
-                <span class="install-column-title">{{ t('npm 安装') }}</span>
+                <span class="text-12px lh-20px color-#4d4f56">{{ t('npm 安装') }}</span>
                 <BkTag
                   size="small"
                   theme="info"
@@ -25,13 +25,13 @@
                   {{ t('推荐') }}
                 </BkTag>
               </div>
-              <CodeBlock :code="installNpmCode" />
+              <AgCodeBlock :code="installNpmCode" />
             </div>
             <div class="install-column">
               <div class="install-column-header">
-                <span class="install-column-title">{{ t('从源码安装') }}</span>
+                <span class="text-12px lh-20px color-#4d4f56">{{ t('从源码安装') }}</span>
               </div>
-              <CodeBlock :code="installSourceCode" />
+              <AgCodeBlock :code="installSourceCode" />
             </div>
           </div>
         </div>
@@ -48,7 +48,7 @@
           <div class="step-desc">
             {{ t('初始化 default 上下文，配置蓝鲸网关 URL 模板') }}
           </div>
-          <CodeBlock :code="initContextCode" />
+          <AgCodeBlock :code="initContextCode" />
         </div>
       </div>
 
@@ -73,7 +73,7 @@
               <div class="step-desc">
                 {{ t('初始化 default 上下文，配置蓝鲸网关 URL 模板') }}
               </div>
-              <CodeBlock :code="authAppUserCode" />
+              <AgCodeBlock :code="authAppUserCode" />
             </BkTabPanel>
             <BkTabPanel
               name="accesstoken"
@@ -82,7 +82,7 @@
               <div class="step-desc">
                 {{ t('仅使用访问令牌进行认证。') }}
               </div>
-              <CodeBlock :code="authAccessTokenCode" />
+              <AgCodeBlock :code="authAccessTokenCode" />
             </BkTabPanel>
           </BkTab>
         </div>
@@ -99,7 +99,7 @@
           <div class="step-desc">
             {{ t('使用原始 API 命令调用任意网关 API，支持路径参数、查询参数和请求体。') }}
           </div>
-          <CodeBlock :code="apiCallCode" />
+          <AgCodeBlock :code="apiCallCode" />
         </div>
       </div>
 
@@ -114,7 +114,7 @@
           <div class="step-desc">
             {{ t('使用带命名参数的高层命令，更直观地调用 API。') }}
           </div>
-          <CodeBlock :code="systemCommandCode" />
+          <AgCodeBlock :code="systemCommandCode" />
         </div>
       </div>
     </div>
@@ -122,8 +122,10 @@
 </template>
 
 <script setup lang="ts">
-import CodeBlock from './CodeBlock.vue';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -226,17 +228,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
   flex-direction: column;
   gap: 16px;
 
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
-
-  .section-divider {
-    height: 1px;
-    background: #eaebf0;
-  }
-
   .quick-start-content-wrapper {
     display: flex;
     flex-direction: column;
@@ -244,47 +235,47 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
 
     .step-section {
       position: relative;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
 
       &::before {
         position: absolute;
         top: 32px;
         bottom: 8px;
         left: 12px;
-        border-left: 1px solid #dcdee5;
         content: '';
+        border-left: 1px solid var(--ag-border-color);
       }
 
       .step-header {
         display: flex;
+        gap: 8px;
         align-items: center;
         height: 24px;
-        gap: 8px;
 
         .step-number {
           display: inline-flex;
+          flex-shrink: 0;
           align-items: center;
           justify-content: center;
           width: 24px;
           height: 24px;
           font-family: Arial, sans-serif;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           line-height: 22px;
-          color: #1768ef;
-          background: #e1ecff;
-          border-radius: 50%;
-          flex-shrink: 0;
+          color: var(--ag-color-primary-hover);
+          background: var(--ag-color-primary-light);
+          border-radius: var(--ag-radius-full);
         }
 
         .step-title {
           font-weight: 700;
           line-height: 20px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
 
         .step-subtitle {
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
 
@@ -295,7 +286,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
       .step-desc {
         margin-bottom: 16px;
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
 
       .install-columns {
@@ -308,24 +299,18 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
 
           .install-column-header {
             display: flex;
-            align-items: center;
             gap: 8px;
+            align-items: center;
             height: 20px;
             margin-bottom: 16px;
-
-            .install-column-title {
-              font-size: 12px;
-              line-height: 20px;
-              color: #4d4f56;
-            }
 
             :deep(.bk-tag) {
               height: 16px;
               padding: 0 6px;
               font-size: 10px;
               line-height: 16px;
-              color: #1768ef;
-              background: #e1ecff;
+              color: var(--ag-color-primary-hover);
+              background: var(--ag-color-primary-light);
               border: 0;
             }
           }
@@ -333,7 +318,6 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
       }
 
       .auth-tabs {
-
         :deep(.bk-tab-header) {
           padding: 0 24px;
         }
@@ -341,7 +325,7 @@ $ bk-cli apigateway retrieve_gateway_api_details --gateway_name bk-iam --api_nam
         :deep(.bk-tab-header-item) {
           padding: 0;
           margin-right: 32px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
 
           &:last-child {
             margin-right: 0;

@@ -6,7 +6,6 @@
       v-bind="$attrs"
       ref="formRefs"
       :model="user"
-      class="form-element"
       :rules="rules"
     >
       <BkFormItem
@@ -15,8 +14,8 @@
         label=""
         property="key"
       >
-        <div class="multi-line-wrapper">
-          <section class="multi-line-item has-suffix">
+        <div class="flex flex-col gap-12px">
+          <section class="flex gap-6px items-center has-suffix">
             <BkInput
               v-model="user.key"
               clearable
@@ -54,6 +53,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 
 interface IProps { users?: { key: string }[] }
@@ -63,19 +63,19 @@ const { users = [] } = defineProps<IProps>();
 const { t } = useI18n();
 
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
-const formRefs = ref();
+const formRefs = ref<InstanceType<typeof Form>[]>([]);
 
 const localUsers = ref<{ key: string }[]>([]);
 
 const rules = {
   key: [
     {
-      validator: () => !!localUsers.value?.filter((item: any) => !!item.key).length,
+      validator: () => !!localUsers.value?.filter(item => !!item.key).length,
       message: t('需要至少填写一个用户'),
       trigger: 'blur',
     },
     {
-      validator: (val: string) => !val || localUsers.value.filter((item: any) => item.key === val).length <= 1,
+      validator: (val: string) => !val || localUsers.value.filter(item => item.key === val).length <= 1,
       message: t('用户已存在'),
       trigger: 'blur',
     },
@@ -98,27 +98,14 @@ const handleRemoveItem = (index: number) => {
 };
 
 const getValue = () =>
-  Promise.all(formRefs.value.map((formRef: any) => formRef.validate()))
-    .then(() => localUsers.value?.filter((item: any) => !!item.key) || []);
+  Promise.all(formRefs.value.map(formRef => formRef.validate()))
+    .then(() => localUsers.value?.filter(item => !!item.key) || []);
 
 defineExpose({ getValue });
 
 </script>
 
 <style lang="scss" scoped>
-
-.multi-line-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .multi-line-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
 .has-suffix {
   position: relative;
 
@@ -126,14 +113,13 @@ defineExpose({ getValue });
     position: absolute;
     right: -12px;
     display: flex;
+    gap: 12px;
     align-items: center;
     transform: translateX(100%);
-    gap: 12px;
   }
 }
 
 .form-item {
-
   :deep(.bk-form-error) {
     position: relative;
   }

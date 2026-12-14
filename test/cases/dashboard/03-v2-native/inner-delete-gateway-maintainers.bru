@@ -1,0 +1,27 @@
+meta {
+  name: inner-delete-gateway-maintainers
+  type: http
+  seq: 20
+}
+
+delete {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/{{gateway_name}}/maintainers/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Remove second maintainer": ({ alreadyRemoved }, assert, data, v, e) => assert(data.deleted).to.eql(alreadyRemoved ? [] : [e('v2_second_maintainer')]),
+  });
+}

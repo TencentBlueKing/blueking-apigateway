@@ -101,7 +101,7 @@
 
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const emit = defineEmits<{
   choose: [data: string]
@@ -121,23 +121,21 @@ const handleClickUsageValue = (innerText: string) => {
 <style lang="scss" scoped>
 .query-usage-trigger {
   margin-left: 4px;
+  vertical-align: middle;
   color: inherit;
   cursor: pointer;
-  transition: color .2s;
-  vertical-align: middle;
+  transition: color var(--ag-transition-base);
 
   &:hover {
-    color: #3A84FF;
+    color: var(--ag-color-primary);
   }
 }
 
 .access-log-search-usage-content {
-  padding: 8px 4px -2px;
-
   .sample {
     padding-bottom: 12px;
     margin-bottom: 8px;
-    border-bottom: 1px solid #DCDEE5;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .sample-item:not(:nth-last-child(1)) {
       margin-bottom: 16px;
@@ -145,33 +143,40 @@ const handleClickUsageValue = (innerText: string) => {
 
     .mode {
       margin-bottom: 4px;
-      font-family: MicrosoftYaHei-Bold;
-      font-size: 12px;
+      font-family: MicrosoftYaHei-Bold, sans-serif;
+      font-size: var(--ag-font-size-xs);
       font-weight: bold;
-      color: #63656E;
+      color: var(--ag-text-regular);
     }
 
     .value {
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
 
       span {
         margin-left: 2px;
-        font-size: 14px;
-        color: #3A84FF;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
   }
 
   .more {
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     .link {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
   }
+}
+</style>
+
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的查询示例气泡弹层位置 -->
+<style lang="scss">
+.access-log-popover {
+  top: 10px !important;
 }
 </style>

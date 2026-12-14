@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="mcp-server-table-wrapper">
+  <div>
     <AgTable
       ref="tableRef"
       v-model:table-data="tableData"
@@ -58,14 +58,16 @@ import type {
   IMCPServerFilterOptionsOutput,
   IMCPServerListOutput,
 } from '@/services/types/gateway/mcp-server/server.ts';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
-import { useMcpAuthRisk } from '@/hooks';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { handleTableFilterChange } from '@/utils/table-filter';
+import { useMcpAuthRisk } from '../hooks/use-mcp-auth-risk';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type TableRow,
   type TableSort,
@@ -100,10 +102,10 @@ const mcpSelections = defineModel<Map<number, IMCPServerWithUIState>>('mcpSelect
   required: true,
 });
 
-const filterData = defineModel<Record<string, string | string[]>>('filterData', {
+const filterData = defineModel<IMCPFilterParams>('filterData', {
   required: false,
   type: Object,
-  default: () => ({}),
+  default: () => ({ order_by: '' }),
 });
 
 const {
@@ -116,7 +118,6 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const { handleTableFilterChange } = useTableFilterChange();
 const { hasAppPermissionRisk, getAppPermissionRiskTips } = useMcpAuthRisk();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();
@@ -531,7 +532,7 @@ const getList = () => tableRef.value?.fetchData(filterData.value, { resetPage: t
  * @param params 分页参数与当前筛选条件
  * @returns 分页结果
  */
-const getTableData = async (params: Partial<IMCPFilterParams>): Promise<ICountAndResults<IMCPServerListOutput>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMCPServerListOutput>> => {
   const requestParams = { ...params };
   const fieldsToJoin = ['categories'];
   fieldsToJoin.forEach((field) => {
@@ -626,27 +627,25 @@ defineExpose({ getList });
 
 <style lang="scss" scoped>
 :deep(.no-perm-row) {
-
   .bk-tag {
-    color: #c4c6cc;
-    background-color: #f5f7fa;
+    color: var(--ag-text-disabled);
+    background-color: var(--ag-bg-page);
 
     &:hover {
-      color: #c4c6cc;
-      background-color: #f5f7fa;
+      color: var(--ag-text-disabled);
+      background-color: var(--ag-bg-page);
       border-color: transparent;
     }
   }
 }
 
 :deep(.stage_name) {
-
   .bk-tag {
-    color: #1768ef;
-    background-color: #e1ecff;
+    color: var(--ag-color-primary-hover);
+    background-color: var(--ag-color-primary-light);
 
     &:hover {
-      background-color: #e1ecff;
+      background-color: var(--ag-color-primary-light);
     }
   }
 }

@@ -21,14 +21,14 @@
     v-model="isShow"
     :title="t('调用历史')"
     :scrollbar="false"
-    ext-cls="sutra-scrollbar"
+    ext-cls="request-record-slider"
   >
     <template #default>
       <div class="history-container">
         <div class="history-search">
           <BkInput
             v-model="filterData.resource_name"
-            class="search-input"
+            class="w-420px mr-8px"
             type="search"
             :placeholder="t('请输入资源名称')"
             @enter="getList()"
@@ -38,7 +38,7 @@
             ref="topDatePicker"
             :key="dateKey"
             v-model="dateValue"
-            class="search-date"
+            class="flex-1"
             :placeholder="t('选择日期时间范围')"
             type="datetimerange"
             :shortcuts="shortcutsRange"
@@ -52,7 +52,7 @@
           />
         </div>
 
-        <div class="history-data">
+        <div>
           <AgTable
             ref="tableRef"
             v-model:table-data="tableData"
@@ -72,7 +72,7 @@
             <template #expandedRow="{ row }">
               <div class="details-tab">
                 <div class="tab-header">
-                  <div class="header-title">
+                  <div class="flex items-center">
                     <div
                       v-for="item in tabList"
                       :key="item.id"
@@ -121,7 +121,6 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
                       table-row-key="name"
@@ -170,7 +169,6 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
                       table-row-key="name"
@@ -192,8 +190,8 @@
 </template>
 
 <script lang="tsx" setup>
-import { useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgTable, {
@@ -206,26 +204,13 @@ import { getApiTestHistoryDetail, getApiTestHistoryList } from '@/services/sourc
 import type { IAPIDebugHistoriesListOutput } from '@/services/types/gateway/api-test';
 import { createNameValueColumns, objectToKvRows } from '@/views/online-debugging/utils';
 import { CopyShape } from 'bkui-vue/lib/icon';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import type { ITimeRangeFilter } from '@/types/common';
+import type { IHeaderRow, IRequestRecordRow } from '@/views/online-debugging/types';
 
 interface IRequestRecordFilter extends ITimeRangeFilter {
   resource_name: string
-}
-
-interface IHeaderRow {
-  name: string
-  value: unknown
-}
-
-interface IRequestRecordRow extends IAPIDebugHistoriesListOutput {
-  activeIndex?: string
-  editorText?: string
-  requestBody?: string
-  responseBody?: string
-  requestHeaderList?: IHeaderRow[]
-  responseHeaderList?: IHeaderRow[]
 }
 
 const emit = defineEmits<{ retry: [data: IRequestRecordRow] }>();
@@ -256,7 +241,7 @@ const topDatePicker = useTemplateRef('topDatePicker');
 const tableData = ref<IRequestRecordRow[]>([]);
 const expandedRowKeys = ref<Array<string | number>>([]);
 const tableRef = useTemplateRef<IAgTableInstance<IRequestRecordRow>>('tableRef');
-const resourceEditorRef: any = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
+const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
 const tabList = ref([
   {
     name: t('请求代码'),
@@ -376,7 +361,7 @@ const handleCopyDetails = (row: IRequestRecordRow) => {
   copy(copyValue);
 };
 
-const formatHeaders = (headers?: Record<string, any>): IHeaderRow[] => objectToKvRows(headers ?? {});
+const formatHeaders = (headers?: Record<string, string | null>): IHeaderRow[] => objectToKvRows(headers ?? {});
 
 const getRequestHeader = (row: IAPIDebugHistoriesListOutput): IHeaderRow[] => {
   if (!row) return [];
@@ -513,50 +498,34 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .history-container {
-  height: calc(100vh - 52px);
-  padding: 20px 24px;
   box-sizing: border-box;
+  height: calc(100vh - var(--ag-header-height));
+  padding: 20px 24px;
 
   .history-search {
     display: flex;
     align-items: center;
     margin-bottom: 18px;
-
-    .search-input {
-      width: 420px;
-      margin-right: 8px;
-    }
-
-    .search-date {
-      flex: 1;
-    }
   }
 }
 
-.sutra-scrollbar {
-
+.request-record-slider {
   :deep(.bk-modal-content) {
     scrollbar-gutter: auto;
   }
-
 }
 
 .details-tab {
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 
   .tab-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
 
-    .header-title {
-      display: flex;
-      align-items: center;
-    }
-
     .header-copy {
       margin-right: 18px;
-      color: #4D4F56;
+      color: var(--ag-text-secondary);
       cursor: pointer;
     }
 
@@ -564,21 +533,20 @@ defineExpose({ show });
       position: relative;
       padding: 8px 24px;
       font-family: PingFangSC-Regular, sans-serif;
-      font-size: 12px;
-      font-weight: regular;
-      color: #313238;
+      font-size: var(--ag-font-size-xs);
+      font-weight: normal;
+      color: var(--ag-text-primary);
       cursor: pointer;
 
       &:not(:nth-last-child(1)) {
-
         &::after {
           position: absolute;
           top: 50%;
           right: 0;
           width: 1px;
           height: 10px;
-          background: #DCDEE5;
           content: ' ';
+          background: var(--ag-border-color);
           transform: translateY(-50%);
         }
       }
@@ -586,7 +554,7 @@ defineExpose({ show });
       &.active {
         font-family: PingFangSC-Semibold, sans-serif;
         font-weight: bold;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         &::before {
           position: absolute;
@@ -594,8 +562,8 @@ defineExpose({ show });
           left: 50%;
           width: 96px;
           height: 2px;
-          background: #313238;
           content: ' ';
+          background: var(--ag-bg-dark);
           transform: translateX(-50%);
         }
       }
@@ -603,13 +571,12 @@ defineExpose({ show });
   }
 
   .tab-content {
-
     .code,
     .request-body,
     .response-body {
       width: 100%;
-      max-height: 400px;
       min-height: 100px;
+      max-height: 400px;
       transition: all, .1s;
     }
 
@@ -623,21 +590,21 @@ defineExpose({ show });
       .tag {
         padding: 1px 4px;
         font-size: 10px;
-        color: #299E56;
-        background: #DAF6E5;
-        border-radius: 8px;
+        color: #299e56;
+        background: #daf6e5;
+        border-radius: var(--ag-radius-lg);
       }
 
       .url {
         margin-left: 4px;
-        font-size: 12px;
-        color: #313238;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-primary);
       }
     }
 
     .request-header {
       padding: 12px 24px 24px;
-      border: 1px solid #F0F1F5;
+      border: 1px solid var(--ag-border-color-subtle);
     }
   }
 }
@@ -648,52 +615,38 @@ defineExpose({ show });
   height: 8px;
   margin-right: 2px;
   vertical-align: middle;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 
   &.warning {
-    background: #FFF3E1;
-    border: 1px solid #FF9C01;
+    background: var(--ag-color-warning-light);
+    border: 1px solid var(--ag-color-warning);
   }
 
   &.success {
-    background: #E5F6EA;
-    border: 1px solid #3FC06D;
+    background: var(--ag-color-success-light);
+    border: 1px solid #3fc06d;
   }
 
   &.failure {
-    background: #FFE6E6;
-    border: 1px solid #EA3636;
+    background: var(--ag-color-danger-light);
+    border: 1px solid var(--ag-color-danger);
   }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 Monaco Editor 与请求记录表格全局样式 -->
-<style lang="scss">
-/* .td-highlight-bg {
-  background: #f5f7fa !important;
-} */
-
-.request-header-table.bk-table .bk-table-body table tbody tr td {
-  background: none !important;
 }
 
 .content-item {
-
-  .monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input {
-    background-color: #f5f7fa !important;
+  :deep(.monaco-editor),
+  :deep(.monaco-editor-background),
+  :deep(.monaco-editor .inputarea.ime-input) {
+    background-color: var(--ag-bg-page) !important;
   }
 
-  .monaco-editor .margin {
-    background-color: #f5f7fa !important;
+  :deep(.monaco-editor .margin) {
+    background-color: var(--ag-bg-page) !important;
   }
 
-  .monaco-editor .line-numbers {
-    color: #979BA5 !important;
-  }
-
-  .monaco-editor .current-line ~ .line-numbers {
-    color: #979BA5 !important;
+  :deep(.monaco-editor .line-numbers),
+  :deep(.monaco-editor .current-line ~ .line-numbers) {
+    color: var(--ag-text-muted) !important;
   }
 }
-
 </style>

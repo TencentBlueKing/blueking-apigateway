@@ -1,0 +1,29 @@
+meta {
+  name: native-dashboard-audit
+  type: http
+  seq: 88
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/gateways/{{gateway_id}}/audits/logs/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Member removal records before and after audit state": (_context, assert, data, v, e) => {
+      assert(data.results.some(row => row.data_before?.maintainers?.some(member => member.username === e('v2_second_maintainer')) && row.data_after?.maintainers?.map(member => member.username).join() === e('v2_maintainer', 'admin'))).to.equal(true);
+    },
+  });
+}

@@ -85,7 +85,7 @@
                   @selection-change="handleResourceSelect"
                 />
               </div>
-              <div class="h-42px bg-#FAFBFD mx--12px mb--12px border-t-1px border-t-solid border-t-#DCDEE5;">
+              <div class="h-42px bg-#FAFBFD mx--12px mb--12px border-t-1px border-t-solid border-t-#dcdee5">
                 <div class="flex items-center justify-end w-100% h-100% pr-14px">
                   <BkButton
                     class="h-26px"
@@ -113,15 +113,15 @@
 
 <script setup lang="tsx">
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
-import {
-  useFeatureFlag,
-  useStage,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useStage } from '@/stores/useStage';
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
 } from '@/components/base/ag-table';
+import type { IBkPopoverInstance } from '@/types/bkui-extensions';
 import { getResourceList } from '@/services/source/gateway/resource';
 import type { IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
 import { batchResourceDocAITranslate } from '@/services/source/gateway/ai';
@@ -129,7 +129,10 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { Message } from 'bkui-vue';
 
 interface IProps {
-  currentSource?: any
+  currentSource?: {
+    id?: number
+    name?: string
+  }
   isDetail?: boolean
   showNewTips?: boolean
   gatewayId: number
@@ -148,7 +151,7 @@ const featureFlagStore = useFeatureFlag();
 
 const selectedResources = ref<IResourceListPageOutput[]>([]);
 const tableRef = useTemplateRef<IAgTableInstance<IResourceListPageOutput>>('tableRef');
-const popoverRef = useTemplateRef('popoverRef');
+const popoverRef = useTemplateRef<IBkPopoverInstance>('popoverRef');
 
 const columns = computed<ITableColumn<IResourceListPageOutput>[]>(() => [
   {
@@ -175,7 +178,7 @@ const columns = computed<ITableColumn<IResourceListPageOutput>[]>(() => [
   },
 ]);
 
-const getTableData = async (params: Record<string, any> = {}) => getResourceList(toValue(gatewayId), params);
+const getTableData = async (params: ITableQuery) => getResourceList(toValue(gatewayId), params);
 
 const hasDoc = (resource: IResourceListPageOutput) => resource.docs?.some(item => item.id);
 
@@ -195,7 +198,7 @@ const handleTranslateConfirmClick = async () => {
     }
   });
   await batchResourceDocAITranslate(toValue(gatewayId), { doc_ids: docIds });
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
   Message({
     theme: 'success',
     message: t('已启动翻译任务，请稍后查看翻译结果'),
@@ -205,7 +208,7 @@ const handleTranslateConfirmClick = async () => {
 
 const handleTranslateAllClick = async () => {
   await batchResourceDocAITranslate(toValue(gatewayId), {});
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
   Message({
     theme: 'success',
     message: t('已启动翻译任务，请稍后查看翻译结果'),
@@ -218,7 +221,7 @@ const handleResourceSelect = ({ selections }: ITableSelection<IResourceListPageO
 };
 
 const handleCancelClick = () => {
-  (popoverRef.value as any)?.hide();
+  popoverRef.value?.hide?.();
 };
 
 </script>
@@ -226,20 +229,20 @@ const handleCancelClick = () => {
 <style lang="scss" scoped>
 .resource-top-bar {
   position: absolute;
+  box-sizing: border-box;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: space-between;
+  background: var(--ag-bg-surface);
 
   .top-title-wrapper {
     display: flex;
-    width: 100%;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
 
     .left {
       display: flex;
@@ -247,37 +250,27 @@ const handleCancelClick = () => {
 
       .title {
         margin-right: 8px;
-        font-size: 16px;
-        color: #313238;
+        font-size: var(--ag-font-size-md);
+        color: var(--ag-text-primary);
       }
 
       .is-latest {
         padding: 4px 8px;
         margin-right: 4px;
-        font-size: 12px;
-        color: #3A84FF;
-        background: #EDF4FF;
-        border-radius: 2px;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-primary);
+        background: #edf4ff;
+        border-radius: var(--ag-radius-sm);
       }
 
       .current-resource {
         padding: 4px 8px;
-        font-size: 12px;
-        color: #4D4F56;
-        background: #F0F1F5;
-        border-radius: 2px;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
+        background: var(--ag-bg-hover);
+        border-radius: var(--ag-radius-sm);
       }
     }
   }
-}
-
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 供气泡提示与全局标题复用的渐变文字样式 -->
-<style lang="scss">
-.gradient-text-color {
-  background-image: linear-gradient(#235DFA, #B881F0);
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 </style>

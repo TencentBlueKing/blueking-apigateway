@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="model-proxy-wrapper">
+  <div>
     <!-- 基础信息面板 -->
     <BkCollapsePanel name="baseInfo">
       <template #header>
@@ -107,9 +107,10 @@ import AuthConfig from '@/views/resource-management/components/AuthConfig.vue';
 import BaseInfo from '@/views/resource-management/components/BaseInfo.vue';
 import BackConfig from '@/views/resource-management/components/BackConfig.vue';
 import FrontConfig from '@/views/resource-management/components/FrontConfig.vue';
+import type { IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
 
 interface IProps {
-  resourceDetail?: Record<string, any>
+  resourceDetail?: Partial<IResourceRetrieveOutput>
   isClone?: boolean
   activeIndex?: string[]
   frontConfig?: {

@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-record-container page-wrapper-padding">
+  <div class="permission-record-container p-24px">
     <div class="header">
       <BkForm
         class="flex"
@@ -50,7 +50,7 @@
         </BkFormItem>
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker m-b-15px"
+          class="m-b-15px"
         >
           <BkDatePicker
             :key="dateKey"
@@ -70,7 +70,7 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="record-content">
+    <div>
       <AgTable
         ref="permissionTableRef"
         v-model:table-data="tableData"
@@ -217,13 +217,16 @@
 import { Button } from 'bkui-vue';
 import { getPermissionRecordList } from '@/services/source/gateway/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
+import type { ITimeRangeFilter } from '@/types/common';
+import type { IResource } from '@/types/permission';
 import type {
   IAppPermissionHandledResource,
   IAppPermissionRecordListOutput,
 } from '@/services/types/gateway/permission.ts';
-import { useFeatureFlag, useGateway } from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import { sortByKey } from '@/utils';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP } from '@/enums';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
@@ -231,6 +234,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type RowEventContext,
   type TableRow,
 } from '@/components/base/ag-table';
@@ -240,7 +244,13 @@ interface IRecordRow extends IAppPermissionRecordListOutput {
   isExpand?: boolean
   selection?: unknown[]
   isSelectAll?: boolean
-  resourceList?: any[]
+  resourceList?: IResource[]
+}
+
+interface IRecordFilterData extends ITimeRangeFilter {
+  bk_app_code: string
+  grant_dimension: string
+  [key: string]: unknown
 }
 
 const { t } = useI18n();
@@ -308,14 +318,14 @@ const resourceInfoColumn = shallowRef<ITableColumn<IAppPermissionHandledResource
 ]);
 const tableRef = useTemplateRef<IAgTableInstance<IRecordRow>>('permissionTableRef');
 const tableData = ref<IRecordRow[]>([]);
-const filterData = ref<Record<string, any>>({
+const filterData = ref<IRecordFilterData>({
   bk_app_code: '',
   grant_dimension: '',
   time_start: '',
   time_end: '',
 });
-const filterValue = ref<Record<string, any>>({});
-const resourceList = ref<any[]>([]);
+const filterValue = ref<FilterValue>({});
+const resourceList = ref<IResource[]>([]);
 const expandableConfig = ref({
   expandColumn: false,
   expandedRowKeys: [] as number[],
@@ -478,7 +488,7 @@ function getList() {
   tableRef.value?.fetchData(filterData.value, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IRecordRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IRecordRow>> => {
   const results = await getPermissionRecordList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -542,16 +552,16 @@ const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
     window.open(data.itsm_ticket_url);
     return;
   }
-  const results: any[] = [];
+  const results: IResource[] = [];
   detailSliderConf.title = `${t('申请应用：')}${data.bk_app_code}`;
   curRecord.value = Object.assign({}, {
     ...data,
     resourceList: [],
   });
   curRecord.value.resource_ids.forEach((resourceId) => {
-    resourceList.value.forEach((item: { id: number }) => {
+    resourceList.value.forEach((item) => {
       if (item.id === resourceId) {
-        results.push(item as any);
+        results.push(item);
       }
     });
   });
@@ -561,12 +571,12 @@ const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = Object.assign({}, {
+  filterData.value = {
     bk_app_code: '',
     grant_dimension: '',
     time_start: '',
     time_end: '',
-  });
+  };
   filterValue.value = {};
   resetSelection();
   dateKey.value = String(+new Date());
@@ -575,15 +585,7 @@ const handleClearFilter = () => {
 
 <style lang="scss" scoped>
 .permission-record-container {
-
-  .record-expand-alert {
-    padding: 20px;
-    line-height: 60px;
-    background-color: #fafafa;
-  }
-
   .header {
-
     .bk-form-item {
       margin-bottom: 16px;
     }
@@ -592,15 +594,15 @@ const handleClearFilter = () => {
 
 .ag-kv-list {
   padding: 10px 20px;
-  background: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 40px;
-    border-bottom: 1px dashed #dcdee5;
+    border-bottom: 1px dashed var(--ag-border-color);
 
     &:last-child {
       border-bottom: none;
@@ -609,29 +611,27 @@ const handleClearFilter = () => {
     .key {
       min-width: 130px;
       padding-right: 24px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .value {
+      flex: 1;
       padding-top: 10px;
       line-height: 22px;
-      color: #313238;
-      flex: 1;
+      color: var(--ag-text-primary);
     }
   }
 }
 
 :deep(.t-table__header) {
-
   .t-table__ellipsis {
     font-weight: 700 !important;
-    color: #63656e !important;
+    color: var(--ag-text-regular) !important;
   }
 }
 
 :deep(.t-table__expanded-row) {
-
   .t-table__row-full-element {
     padding: 0;
   }

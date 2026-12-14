@@ -21,7 +21,7 @@
     <div class="card-wrapper intro">
       <div class="header-icon-wrapper">
         <AgIcon
-          class="icon"
+          class="color-#3a84ff"
           name="automate"
           size="64"
         />
@@ -30,7 +30,7 @@
         <div class="title">
           {{ t('自动化接入网关') }}
         </div>
-        <div class="sub-title">
+        <div class="mb-22px text-12px lh-20px color-#4d4f56">
           {{
             t('蓝鲸 API 网关提供了 apigw-manager SDK，它是一个用于管理 API 网关的工具，提供了一套完整的工具和功能，可以帮助您更轻松地管理 API 网关，提高系统的安全性和可靠性。')
           }}
@@ -93,15 +93,14 @@ const handleDetailClick = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .platform-tools-automated-guide-page {
   padding: 24px;
 
   .card-wrapper {
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
-    border-radius: 2px;
     padding: 24px;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
 
     &:not(:last-child) {
       margin-bottom: 16px;
@@ -113,35 +112,24 @@ const handleDetailClick = () => {
     gap: 16px;
 
     .header-icon-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
       width: 80px;
       height: 80px;
-      background: #f0f5ff;
-      border-radius: 8px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-
-      .icon {
-        color: #3a84ff;
-      }
+      background: var(--ag-color-primary-lighter);
+      border-radius: var(--ag-radius-lg);
     }
 
     .header-title-group {
       margin-top: 16px;
 
       .title {
-        font-weight: 700;
-        font-size: 16px;
-        color: #313238;
-        line-height: 24px;
         margin-bottom: 8px;
-      }
-
-      .sub-title {
-        margin-bottom: 22px;
-        font-size: 12px;
-        color: #4d4f56;
-        line-height: 20px;
+        font-size: var(--ag-font-size-md);
+        font-weight: 700;
+        line-height: 24px;
+        color: var(--ag-text-primary);
       }
     }
   }
@@ -152,22 +140,19 @@ const handleDetailClick = () => {
     }
 
     .title {
-      font-weight: 700;
-      font-size: 14px;
-      color: #313238;
-      letter-spacing: 0;
       margin-bottom: 12px;
+      font-size: var(--ag-font-size-base);
+      font-weight: 700;
+      color: var(--ag-text-primary);
+      letter-spacing: 0;
     }
 
     .desc {
-      font-size: 12px;
-      color: #4d4f56;
-      letter-spacing: 0;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
+      color: var(--ag-text-secondary);
+      letter-spacing: 0;
     }
   }
-}
-.w-88px {
-  width: 88px;
 }
 </style>

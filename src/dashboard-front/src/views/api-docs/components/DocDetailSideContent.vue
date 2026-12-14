@@ -109,7 +109,7 @@
             <div @click.stop>
               <BkSelect
                 v-model="sdkLanguage"
-                class="sdk-lang-select"
+                class="w-140px"
                 size="small"
                 filterable
                 :clearable="false"
@@ -145,8 +145,10 @@ import type { IDocsEsbBoardsSystemsReadResponse } from '@/services/types/docs/es
 import type { IDocsGatewaysReadResponse } from '@/services/types/docs/gateway.ts';
 import { docTabKey } from '../utils/doc-context';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useBkUserDisplayName } from '@/hooks';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 // 网关和组件的公共信息必填，各自的详情字段按需提供。
@@ -221,26 +223,26 @@ watch(sdkLangList, (list) => {
 
 <style lang="scss" scoped>
 .intro-side-content-wrap {
-  min-height: calc(100vh - 52px);
+  min-height: calc(100vh - var(--ag-header-height));
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .block-header {
   display: flex;
   flex: 1;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  min-width: 0;
+  font-size: var(--ag-font-size-base);
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .block-header-left {
   display: flex;
-  min-width: 0;
   align-items: center;
+  min-width: 0;
 
   > span {
     overflow: hidden;
@@ -252,9 +254,9 @@ watch(sdkLangList, (list) => {
 .block-header-icon {
   flex-shrink: 0;
   margin-right: 8px;
-  font-size: 12px;
-  color: #63656e;
-  transition: transform 0.2s;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  transition: transform var(--ag-transition-base);
 
   &.is-fold {
     transform: rotate(-90deg);
@@ -267,18 +269,13 @@ watch(sdkLangList, (list) => {
   font-weight: 400;
 }
 
-.sdk-lang-select {
-  width: 140px;
-}
-
 .detail-block-collapse {
-
   :deep(> .bk-collapse-item) {
     margin-bottom: 16px;
     overflow: visible;
-    background: #fff;
+    background: var(--ag-bg-surface);
     border: none;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
     box-shadow: none;
   }
 
@@ -288,10 +285,10 @@ watch(sdkLangList, (list) => {
 
   :deep(> .bk-collapse-item > div:first-child:not(.bk-collapse-content)) {
     display: flex;
+    align-items: center;
     min-height: 48px;
     padding: 0 16px;
     cursor: pointer;
-    align-items: center;
   }
 
   :deep(> .bk-collapse-item > .bk-collapse-content) {

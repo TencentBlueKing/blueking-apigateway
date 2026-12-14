@@ -16,7 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema_serializer
@@ -38,10 +38,12 @@ from apigateway.apps.permission.constants import (
     GrantTypeEnum,
     PermissionApplyExpireDaysEnum,
 )
+from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.biz.constants import BK_USERNAME_PATTERN
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
+from apigateway.biz.skill import SKILL_PACKAGE_MAX_SIZE
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import GatewayKindNameEnum, ResourceKindEnum, convert_gateway_kind_to_name
 from apigateway.core.models import Resource
@@ -873,6 +875,100 @@ class LogSearchByRequestIdOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.LogSearchByRequestIdOutputSLZ"
+
+
+class SkillDeclarationCheckInputSLZ(serializers.Serializer):
+    declaration = serializers.CharField(
+        max_length=SKILL_PACKAGE_MAX_SIZE,
+        trim_whitespace=False,
+        help_text="declaration.yaml 的原文",
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationCheckInputSLZ"
+
+
+class SkillDeclarationErrorDetailOutputSLZ(serializers.Serializer):
+    code = serializers.SerializerMethodField(help_text="错误码，固定为 INVALID_DECLARATION")
+    message = serializers.CharField(read_only=True, help_text="说明")
+    file = serializers.CharField(read_only=True, allow_null=True, help_text="文件名，固定为 declaration.yaml")
+    field = serializers.CharField(
+        read_only=True, allow_null=True, help_text="字段路径，如 orchestration.steps[1].uses；不对应字段时为 null"
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDeclarationErrorDetailOutputSLZ"
+
+    def get_code(self, obj) -> str:
+        return "INVALID_DECLARATION"
+
+
+class SkillListInputSLZ(serializers.Serializer):
+    keyword = serializers.CharField(
+        allow_blank=True,
+        required=False,
+        help_text="搜索关键字，不区分大小写，匹配名称、展示名、描述、标签名，以及线上版本调用的网关名和接口名",
+    )
+    tag = serializers.CharField(allow_blank=True, required=False, help_text="标签名，不区分大小写，精确匹配")
+    type = serializers.ChoiceField(
+        choices=SkillTypeEnum.get_choices(), required=False, help_text="类型：platform 内置，gateway 网关；不传为全部"
+    )
+    order_by = serializers.ChoiceField(
+        choices=["-published_time", "-download_count", "name"],
+        default="-published_time",
+        help_text="排序：-published_time 最近发布在前（默认），-download_count 下载数多的在前，name 按名称",
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillListInputSLZ"
+
+
+class SkillGatewayRefOutputSLZ(serializers.Serializer):
+    name = serializers.CharField(read_only=True, help_text="网关名")
+    display_name = serializers.CharField(read_only=True, help_text="网关展示名，没填时为网关名")
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillGatewayRefOutputSLZ"
+
+
+class SkillListOutputSLZ(serializers.Serializer):
+    skill_id = serializers.CharField(source="code", read_only=True, help_text="Skill 对外 ID，下载时使用")
+    type = serializers.CharField(read_only=True, help_text="类型：platform 内置，gateway 网关")
+    name = serializers.CharField(read_only=True, help_text="规范名，也是下载包的顶层目录名")
+    display_name = SerializerTranslatedField(default_field="display_name_i18n", read_only=True, help_text="展示名")
+    description = serializers.CharField(read_only=True, help_text="描述")
+    tags = serializers.SerializerMethodField(help_text="标签")
+    gateway = serializers.SerializerMethodField(help_text="所属网关，内置 Skill 为 null")
+    version = serializers.CharField(source="current_version.version", read_only=True, help_text="线上版本号")
+    published_time = serializers.DateTimeField(
+        source="current_version.created_time", read_only=True, help_text="线上版本的发布时间"
+    )
+    related_gateways = serializers.SerializerMethodField(help_text="线上版本调用到的网关")
+    download_count = serializers.IntegerField(read_only=True, help_text="下载数")
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillListOutputSLZ"
+
+    def get_tags(self, obj) -> List[str]:
+        return [tag.name for tag in obj.tags.all()]
+
+    def get_gateway(self, obj) -> Optional[Dict[str, str]]:
+        if obj.gateway is None:
+            return None
+        return SkillGatewayRefOutputSLZ(
+            {"name": obj.gateway.name, "display_name": obj.gateway.display_name_or_name}
+        ).data
+
+    def get_related_gateways(self, obj) -> List[Dict[str, str]]:
+        slz = SkillGatewayRefOutputSLZ(self.context["related_gateways"].get(obj.id, []), many=True)
+        return cast("serializers.ListSerializer", slz).data
+
+
+class SkillDownloadInputSLZ(serializers.Serializer):
+    version = serializers.CharField(allow_blank=True, required=False, help_text="版本号，如 1.0.0；不传时下载线上版本")
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.open.serializers.SkillDownloadInputSLZ"
 
 
 class GatewayResourceListInputSLZ(serializers.Serializer):

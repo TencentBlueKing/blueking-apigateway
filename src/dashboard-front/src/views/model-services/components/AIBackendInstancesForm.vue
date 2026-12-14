@@ -31,7 +31,7 @@
         <span class="instance-summary">{{ getInstanceSummary(instance) }}</span>
         <BkTag
           size="small"
-          class="instance-status"
+          class="shrink-0"
           :theme="AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].theme"
         >
           {{ t(AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].text) }}
@@ -53,7 +53,7 @@
         class="instance-body"
       >
         <AIBackendConfigForm
-          :ref="(el: any) => setInstanceFormRef(el, instance.uid)"
+          :ref="makeInstanceFormRefSetter(instance.uid)"
           v-model="config.instances[index]"
           :apigw-id="apigwId"
           :backend-id="backendId"
@@ -134,7 +134,7 @@
               :key="algorithm"
               :label="algorithm"
             >
-              {{ t(text) }}<span class="radio-desc">（{{ t(AI_BACKEND_BALANCER_DESC[algorithm]) }}）</span>
+              {{ t(text) }}<span class="color-#979ba5">（{{ t(AI_BACKEND_BALANCER_DESC[algorithm]) }}）</span>
             </BkRadio>
           </BkRadioGroup>
           <BkAlert
@@ -215,6 +215,7 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { Form } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import type { IFormMethod } from '@/types/common';
@@ -298,6 +299,10 @@ const setInstanceFormRef = (el: IAIBackendConfigFormMethod | null, uid: string) 
   else {
     instanceFormRefs.delete(uid);
   }
+};
+
+const makeInstanceFormRefSetter = (uid: string) => (el: Element | ComponentPublicInstance | null) => {
+  setInstanceFormRef(el as IAIBackendConfigFormMethod | null, uid);
 };
 
 const getInstanceLabel = (index: number) => getAIBackendInstanceLabel(config.value, index);
@@ -387,44 +392,43 @@ defineExpose({
 
 <style lang="scss" scoped>
 .ai-instances-form {
-
   .section-title {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .section-desc {
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: 400;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .instance-card {
     margin-bottom: 12px;
-    background: #fff;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
 
     &.is-failed {
-      border-color: #ea3636;
+      border-color: var(--ag-color-danger);
     }
   }
 
   .instance-header {
     display: flex;
+    gap: 8px;
+    align-items: center;
     height: 40px;
     padding: 0 16px;
     cursor: pointer;
-    align-items: center;
-    gap: 8px;
 
     .toggle-icon {
-      color: #979ba5;
-      transition: transform .2s;
+      color: var(--ag-text-muted);
+      transition: transform var(--ag-transition-base);
 
       &.is-collapsed {
         transform: rotate(-90deg);
@@ -433,35 +437,31 @@ defineExpose({
 
     .instance-name {
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
       white-space: nowrap;
     }
 
     .instance-summary {
-      overflow: hidden;
-      font-size: 12px;
-      color: #979ba5;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       flex: 1;
-    }
-
-    .instance-status {
-      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
+      white-space: nowrap;
     }
 
     .instance-remove {
       display: flex;
-      font-size: 16px;
-      color: #979ba5;
       align-items: center;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
 
       &:hover {
-        color: #ea3636;
+        color: var(--ag-color-danger);
       }
 
       &.is-disabled {
-        color: #dcdee5;
+        color: var(--ag-border-color);
         cursor: not-allowed;
       }
     }
@@ -469,22 +469,22 @@ defineExpose({
 
   .instance-body {
     padding: 16px 24px 20px;
-    border-top: 1px solid #f0f1f5;
+    border-top: 1px solid var(--ag-border-color-subtle);
   }
 
   .add-row {
     display: flex;
-    align-items: center;
     gap: 24px;
+    align-items: center;
   }
 
   .traffic-hint {
     display: flex;
-    margin-top: 8px;
-    font-size: 12px;
-    line-height: 20px;
-    color: #979ba5;
     align-items: center;
+    margin-top: 8px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 20px;
+    color: var(--ag-text-muted);
   }
 
   .common-form {
@@ -498,55 +498,51 @@ defineExpose({
   .traffic-block {
     padding: 16px 24px 0;
     margin-bottom: 24px;
-    background: #fff;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 
   .balancer-radio-group {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 16px;
+    align-items: flex-start;
 
     :deep(.bk-radio ~ .bk-radio) {
       margin-left: 0;
     }
   }
 
-  .radio-desc {
-    color: #979ba5;
-  }
-
-  // bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
+  /* bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中 */
   .chash-alert :deep(.bk-alert-close) {
     display: flex;
+    align-items: center;
     height: 20px;
     padding-top: 0;
     margin-top: 0;
-    align-items: center;
   }
 
   .traffic-title {
     margin-bottom: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .help-text {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .form-error-text {
     margin-top: 4px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #ea3636;
+    color: var(--ag-color-danger);
   }
 
   .timeout-item :deep(.bk-input) {
@@ -555,7 +551,7 @@ defineExpose({
 
   .timeout-unit {
     padding: 0 8px;
-    border-left: 1px solid #c4c6cc;
+    border-left: 1px solid var(--ag-border-color-strong);
   }
 }
 </style>

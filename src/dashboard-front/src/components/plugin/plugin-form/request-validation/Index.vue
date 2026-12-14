@@ -75,6 +75,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 
 interface IFormData {
@@ -90,7 +91,7 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 
 const getDefaultData = () => ({
   body_schema: '',
@@ -117,7 +118,7 @@ watch(() => data, () => {
 
 const validate = async () => {
   try {
-    await (formRef.value as any)?.validate();
+    await formRef.value?.validate();
   }
   catch (error) {
     return Promise.reject(error);

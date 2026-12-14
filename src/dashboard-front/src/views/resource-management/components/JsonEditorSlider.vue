@@ -15,7 +15,7 @@
           {{ t('导入 JSON') }}
         </AgIconButton>
       </div>
-      <bk-alert
+      <BkAlert
         theme="info"
         class="mb-12px"
         :title="alertText"
@@ -78,7 +78,7 @@ const source = defineModel<string>('source', { default: '{}' });
 
 const { type } = defineProps<IProps>();
 
-const emit = defineEmits<{ confirm: [jsonObj: Record<string, any>] }>();
+const emit = defineEmits<{ confirm: [jsonObj: Record<string, unknown>] }>();
 
 interface IProps {
   type: string
@@ -144,29 +144,28 @@ const handleFormat = () => {
 </script>
 
 <style scoped lang="scss">
-
 .editor-layout {
   display: flex;
-  height: 500px;
   flex-direction: column;
+  height: 500px;
 
   .editor-toolbar {
     position: relative;
     z-index: 6;
     display: flex;
+    align-items: center;
+    justify-content: space-between;
     height: 40px;
     margin-bottom: -26px;
     background-color: #2e2e2e;
     box-shadow: 0 2px 4px 0 rgb(0 0 0 / 20%);
-    justify-content: space-between;
-    align-items: center;
 
     .tool-items {
       display: flex;
+      gap: 16px;
+      align-items: center;
       height: 100%;
       padding-right: 16px;
-      align-items: center;
-      gap: 16px;
 
       .tool-item {
         display: flex;
@@ -184,85 +183,6 @@ const handleFormat = () => {
   .editor-main-content {
     display: flex;
     height: calc(100% - 92px);
-
-    .editor-side-bar {
-      display: flex;
-      width: 32px;
-      height: 100%;
-      background-color: #212121;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-
-      .editor-error-counters {
-        display: flex;
-        width: 32px;
-        flex-direction: column;
-        align-items: center;
-
-        .error-count-item {
-          display: flex;
-          width: 100%;
-          height: 34px;
-          font-size: 12px;
-          line-height: 12px;
-          cursor: pointer;
-          border-bottom: 1px solid #222;
-          flex-direction: column;
-          justify-content: center;
-          align-items: center;
-
-          &:last-child {
-            border-bottom: none;
-          }
-
-          &:hover, &.active {
-            background-color: #3e3e3e;
-          }
-
-          .icon {
-            margin-bottom: 2px;
-          }
-
-          .num {
-            font-size: 12px;
-            line-height: 14px;
-          }
-        }
-      }
-
-      .editor-error-shifts {
-        display: flex;
-        width: 100%;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-
-        .shift-btn {
-          display: flex;
-          width: 24px;
-          height: 24px;
-          cursor: pointer;
-          background: #4D4D4D;
-          border-radius: 2px;
-          justify-content: center;
-          align-items: center;
-
-          &:active {
-            background: #666;
-          }
-        }
-
-        .shift-btn.prev {
-          transform: rotate(-90deg);
-        }
-
-        .shift-btn.next {
-          transform: rotate(90deg);
-        }
-      }
-    }
   }
 }
-
 </style>

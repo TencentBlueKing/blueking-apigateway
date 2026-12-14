@@ -28,7 +28,7 @@
   </template>
 
   <template v-else>
-    <div class="resource-info">
+    <div>
       <BkInput
         v-model="filterValue.keyword"
         class="w-520px mb-16px"
@@ -70,12 +70,13 @@
 
 <script setup lang="tsx">
 import { cloneDeep } from 'lodash-es';
-import { copy } from '@/utils';
-import { useGateway, useStage } from '@/stores';
+import { copy } from '@/utils/copy';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import { METHOD_THEMES } from '@/enums';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { getStageList } from '@/services/source/gateway/stage';
-import type { IStageListItem } from '@/types/stage';
+import type { IStageDetailWithPaasInfo, IStageListItem, IStageWithPaasInfo } from '@/types/stage';
 import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
@@ -94,18 +95,26 @@ type IVersionResource = IExtractApiReturn<typeof getVersionDetail>['resources'][
   gateway_label_names?: string[]
 };
 
+interface IResourceFilterValue {
+  keyword?: string
+  method?: string[]
+  kind?: string[]
+  label_ids?: number[]
+  [key: string]: unknown
+}
+
 interface IProps {
   stageAddress: string
   stageId: number
   // 动态 Tab 面板组件公共入参占位，避免透传到根 DOM
   // eslint-disable-next-line vue/no-unused-properties
   versionId: number | undefined
-  // eslint-disable-next-line vue/no-unused-properties
-  stage: Record<string, any> | undefined
+  stage: IStageDetailWithPaasInfo | IStageWithPaasInfo | undefined
 }
 const {
   stageAddress,
   stageId,
+  stage,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
@@ -113,10 +122,10 @@ const { t } = useI18n();
 const gatewayStore = useGateway();
 const stageStore = useStage();
 
-const filterValue = ref<Record<string, any>>({ keyword: '' });
+const filterValue = ref<IResourceFilterValue>({ keyword: '' });
 const resourceTableRef = useTemplateRef<IAgTableInstance<IVersionResource>>('resourceTableRef');
-const currentStage = ref<any>(null);
-const currentResource = ref<any>({});
+const currentStage = ref<IStageListItem | null>(null);
+const currentResource = ref<Partial<IVersionResource>>({});
 const resourceDetailsRef = useTemplateRef('resourceDetailsRef');
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
 // 是否是点击了后端服务
@@ -128,7 +137,6 @@ const labels = ref<IGatewayLabelItem[]>([]);
 // 资源信息
 const tableData = ref<IVersionResource[]>([]);
 const initTableData = ref<IVersionResource[]>([]);
-const stageList = ref<IStageListItem[]>([]);
 
 const gatewayId = computed<number>(() => gatewayStore.apigwId);
 
@@ -300,7 +308,7 @@ const columns = computed<ITableColumn<IVersionResource>[]>(() => {
                   </div>
                 ),
                 content: () => (
-                  <div class="plugins_header_tip">
+                  <div>
                     <div class="mb-16px break-all">
                       { t('当环境与资源同时启用同一个插件时，资源的优先级将高于环境')}
                     </div>
@@ -341,7 +349,7 @@ const columns = computed<ITableColumn<IVersionResource>[]>(() => {
       title: t('是否公开'),
       cell: (_h, { row }) => (
         <span class={{
-          'color-#FE9C00': row.is_public,
+          'color-#ff9c01': row.is_public,
           'color-#63656e': !row.is_public,
         }}
         >
@@ -381,7 +389,7 @@ const labelsList = computed(() => {
     return [];
   }
 
-  return labels.value?.map((item: any) => {
+  return labels.value?.map((item) => {
     return {
       label: item.name,
       value: item.id,
@@ -396,7 +404,7 @@ const currentStageVersionId = computed(() => {
 const tableEmptyType = computed<ITableEmptyType>(() => filterValue.value.keyword ? 'search-empty' : 'empty');
 
 watch(filterValue, () => {
-  tableData.value = initTableData.value.filter((row: any) => {
+  tableData.value = initTableData.value.filter((row) => {
     let result = true;
     if (filterValue.value.keyword) {
       const keywordInLowerCase = filterValue.value.keyword.toLowerCase();
@@ -412,7 +420,7 @@ watch(filterValue, () => {
     }
     if (result && filterValue.value.label_ids && filterValue.value.label_ids.length) {
       result = filterValue.value.label_ids.some(
-        (checkedLabelId: number) => row.gateway_label_ids.some((id: number) => id === checkedLabelId),
+        (checkedLabelId: number) => (row.gateway_label_ids ?? []).some(id => id === checkedLabelId),
       );
     }
     return result;
@@ -439,17 +447,21 @@ const getTableData = async () => {
     { stage_id: currentStage.value.id },
   );
 
-  response.resources?.forEach((item: any) => {
-    item.gateway_label_names = [];
-    item?.gateway_label_ids?.forEach((id: string) => {
-      const tagLabel = labels.value?.find((label: any) => label.id === id);
+  const resources: IVersionResource[] = (response.resources || []).map((item) => {
+    const gatewayLabelNames: string[] = [];
+    item?.gateway_label_ids?.forEach((id) => {
+      const tagLabel = labels.value?.find(label => label.id === Number(id));
       if (tagLabel) {
-        item.gateway_label_names?.push(tagLabel.name);
+        gatewayLabelNames.push(tagLabel.name);
       }
     });
+    return {
+      ...item,
+      gateway_label_names: gatewayLabelNames,
+    };
   });
-  tableData.value = response.resources || [];
-  initTableData.value = cloneDeep(response.resources) || [];
+  tableData.value = resources;
+  initTableData.value = cloneDeep(resources);
   resetFilterAndPage();
 };
 
@@ -466,11 +478,16 @@ const resetFilterAndPage = () => {
 };
 
 async function init() {
-  stageList.value = stageStore.stageList;
-  if (!stageStore.stageList.length) {
-    stageList.value = await getStageList(gatewayId.value);
+  if (stage?.id === Number(stageId)) {
+    currentStage.value = stage;
   }
-  currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId));
+  else {
+    let availableStages = stageStore.stageList;
+    if (!availableStages.length) {
+      availableStages = await getStageList(gatewayId.value);
+    }
+    currentStage.value = availableStages.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
+  }
   if (currentStage.value) {
     await getLabels();
     // 依赖 getLabels() 获取的标签列表，需在这之后请求
@@ -490,12 +507,12 @@ const handleCloseStage = () => {
   highlightRowId.value = 0;
 };
 
-const showDetails = (row: any) => {
+const showDetails = (row: IVersionResource) => {
   currentResource.value = row;
   resourceDetailsRef.value?.showSideslider();
 };
 
-const copyPath = (row: any) => {
+const copyPath = (row: IVersionResource) => {
   copy(stageAddress.replace(/\/$/, '') + row.path);
 };
 
@@ -516,12 +533,15 @@ const handleFilterChange = (filters: FilterValue) => {
   filterValue.value = {
     ...filterValue.value,
     ...filters,
-    method: filters.method?.filter((item: string | undefined) => !!item) || [],
+    method: Array.isArray(filters.method)
+      ? filters.method.filter((item): item is string => typeof item === 'string' && !!item)
+      : [],
   };
 };
 
-const hasNoVerification = (row: any) => {
-  const config = JSON.parse(row.contexts?.resource_auth?.config || '{}');
+const hasNoVerification = (row: IVersionResource) => {
+  const rawConfig = row.contexts?.resource_auth?.config;
+  const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig || '{}') : (rawConfig ?? {});
   return config.auth_verified_required === false && config.app_verified_required === false;
 };
 
@@ -530,15 +550,14 @@ defineExpose({ reload: init });
 </script>
 
 <style lang="scss" scoped>
-
 .exception-empty {
   display: flex;
-  height: 420px;
   align-items: center;
+  height: 420px;
 
   :deep(.bk-exception-description) {
     margin-top: 0;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
   }
 
   :deep(.bk-exception-img) {
@@ -548,22 +567,13 @@ defineExpose({ reload: init });
 }
 
 :deep(.highlight-row) {
-  background-color: #e1ecff;
+  background-color: var(--ag-color-primary-light);
 }
 </style>
 
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的 TDesign 表头筛选弹层样式 -->
 <style lang="scss">
-.content-footer {
-  justify-content: flex-end;
-
-  .btn-filter-save.disabled {
-    display: none !important;
-  }
-}
-
 .resource-info-filter-wrapper {
-
   .t-table__filter-pop-wrapper {
     max-height: 300px !important;
   }

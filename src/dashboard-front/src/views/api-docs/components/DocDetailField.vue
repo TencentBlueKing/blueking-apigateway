@@ -58,7 +58,7 @@ const resolvedLabelWidth = computed(() => {
 .detail-field {
   display: flex;
   margin-bottom: 12px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
 
   &:last-child {
@@ -69,8 +69,9 @@ const resolvedLabelWidth = computed(() => {
 .detail-field-label {
   flex-shrink: 0;
   padding-right: 16px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: right;
+
   // 标签超出列宽时换行，而不是溢出后与取值重叠
   overflow-wrap: anywhere;
   white-space: normal;
@@ -79,12 +80,12 @@ const resolvedLabelWidth = computed(() => {
 .detail-field-value {
   display: flex;
   flex: 1;
-  min-width: 0;
-  color: #313238;
-  word-break: break-all;
-  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--ag-text-primary);
+  word-break: break-all;
 
   :deep(.copy-icon),
   :deep(.action-icon) {

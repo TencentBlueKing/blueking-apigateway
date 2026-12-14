@@ -35,7 +35,7 @@
     >
       <BkFormItem
         :label="t('申请时间')"
-        class="form-item form-item--date"
+        class="form-item--date"
       >
         <DatePicker
           :key="dateKey"
@@ -55,7 +55,6 @@
       </BkFormItem>
       <BkFormItem
         :label="t('蓝鲸应用 ID')"
-        class="form-item"
       >
         <BkInput
           v-model="formData.bk_app_code"
@@ -68,20 +67,11 @@
           :label="t('申请人')"
           property="applied_by"
           :required="false"
-          class="form-item"
         >
-          <BkUserSelector
-            v-if="envStore.useBkUserWeb"
-            v-model="formData.applied_by"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="getTenantId"
+          <UserSelector
+            v-model="appliedByUsers"
+            :class="[{ 'is-exist-member': appliedByUsers.length > 0 }]"
             :multiple="false"
-            :placeholder="t('请输入用户')"
-          />
-          <StaffSelector
-            v-else
-            v-model="formData.applied_by"
-            :class="[{ 'is-exist-member': formData.applied_by?.length > 0 }]"
             :copyable="false"
             :placeholder="t('请输入用户')"
             has-delete-icon
@@ -94,18 +84,12 @@
 
 <script setup lang="tsx">
 import { DatePicker } from 'bkui-vue';
-import { cloneDeep } from 'lodash-es';
-import type { FilterValue } from '@blueking/tdesign-ui';
+import type { FilterValue } from '@/components/base/ag-table';
 import { t } from '@/locales';
-import {
-  useEnv,
-  useUserInfo,
-} from '@/stores';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
 import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
 import type { IPersonalWorkbenchFilter, IPersonalWorkbenchUIState } from '@/types/personal-workbench.ts';
-import BkUserSelector from '@blueking/bk-user-selector';
-import StaffSelector from '@/components/user/staff-selector';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 
 interface IProps {
   isShowSelection?: boolean
@@ -119,8 +103,8 @@ interface IEmits {
 
 const formData = defineModel<FilterValue | IPersonalWorkbenchFilter>('formData', {
   type: Object,
-  // 对象默认值需用工厂函数，避免各实例共享并修改同一个常量；求值推迟到 setup 时，此时 env-vars 已就绪
-  default: () => cloneDeep(getDefaultFormData()),
+  // 对象默认值需用工厂函数，每次返回全新默认筛选对象，避免各实例共享同一引用
+  default: () => getDefaultFormData(),
 });
 
 const {
@@ -131,8 +115,6 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const envStore = useEnv();
-const userStore = useUserInfo();
 const {
   dateValue,
   shortcutsRange,
@@ -148,7 +130,17 @@ const {
 
 const dateKey = ref('dateKey');
 
-const getTenantId = computed(() => (userStore?.info?.tenant_id || 'default') as string);
+// 统一将 applied_by 桥接为 UserSelector 所需的 string[]
+const appliedByUsers = computed<string[]>({
+  get: () => {
+    const raw = formData.value.applied_by;
+    if (Array.isArray(raw)) return raw as string[];
+    return typeof raw === 'string' && raw ? [raw] : [];
+  },
+  set: (users) => {
+    formData.value.applied_by = users;
+  },
+});
 
 /**
  * 设置日期选择：计算本次查询的秒级区间并写入查询参数
@@ -182,12 +174,12 @@ defineExpose({
 <style lang="scss" scoped>
 .personal-workbench-form {
   display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
   min-height: 32px;
-  flex-wrap: wrap;
+  margin-bottom: 16px;
 
   .batch-approval {
     flex-shrink: 0;
@@ -196,26 +188,26 @@ defineExpose({
 
   .search-form {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex: 1;
     flex-wrap: wrap;
     gap: 24px;
-    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
 
     :deep(.bk-form-item) {
-      margin: 0;
       display: flex;
-      align-items: center;
       flex: 1;
+      align-items: center;
       min-width: 0;
       max-width: fit-content;
+      margin: 0;
 
       .bk-form-label {
         width: auto;
-        white-space: nowrap;
-        text-align: right;
         padding-right: 8px;
+        text-align: right;
+        white-space: nowrap;
       }
 
       .bk-form-content {
@@ -223,8 +215,7 @@ defineExpose({
 
         .bk-date-picker,
         .bk-input,
-        .bk-user-selector,
-        .member-selector {
+        .bk-user-selector {
           width: 100%;
         }
       }

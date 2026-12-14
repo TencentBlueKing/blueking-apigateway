@@ -67,12 +67,12 @@ import { type IDropList } from '@/types/common';
 import { AngleRight } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
 
-interface ApigwIDropList extends IDropList { tooltips?: string }
+interface IApigwDropList extends IDropList { tooltips?: string }
 
 interface IProps {
   text?: string
   triggerType?: string
-  dropdownList?: ApigwIDropList[]
+  dropdownList?: IApigwDropList[]
   isDisabled?: boolean
   isText?: boolean
   placement?: string
@@ -103,8 +103,8 @@ const handleDropdownClick = (data: IDropList) => {
 </script>
 
 <style scoped lang="scss">
-.disabled{
-  color: #dcdee5;
+.disabled {
+  color: var(--ag-border-color);
   cursor: not-allowed;
 }
 
@@ -117,7 +117,7 @@ const handleDropdownClick = (data: IDropList) => {
 }
 
 .apigateway-select-icon {
-  font-size: 20px !important;
+  font-size: var(--ag-font-size-xl) !important;
   transition: transform .5s !important;
 
   &.is-open {

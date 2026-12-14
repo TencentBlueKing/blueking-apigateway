@@ -22,7 +22,7 @@
 
 import http from '@/services/http';
 import type { ITenantUserOutput, ITenantUsersQuery, IUserLanguageInput } from '@/services/types/external/bk-user.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 /**
  * 搜索多租户人员

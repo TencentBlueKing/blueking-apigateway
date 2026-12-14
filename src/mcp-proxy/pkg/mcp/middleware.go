@@ -141,7 +141,12 @@ func logMCPRequest(
 	if req != nil {
 		if paramsBytes, marshalErr := json.Marshal(req.GetParams()); marshalErr == nil {
 			requestBodySize = int64(len(paramsBytes))
-			params = stringx.Truncate(string(paramsBytes), logTruncate.GetAPILogRequestSize())
+			limit := logTruncate.GetAPILogRequestSize()
+			if method == "tools/call" {
+				params = string(util.ToolCallParamsLogPreview(paramsBytes, limit))
+			} else {
+				params = stringx.Truncate(string(paramsBytes), limit)
+			}
 		}
 	}
 

@@ -83,7 +83,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { IAuthConfig, IPublicConfig } from '@/types/resource';
 import { DEFAULT_AUTH_CONFIG, canAllowApplyPermission, getUserAuthMethods, normalizeAuthConfig } from '@/utils/auth-config';
 import ResourceAuthSelector from './ResourceAuthSelector.vue';
@@ -147,14 +147,13 @@ defineExpose({ formData });
 
 <style lang="scss" scoped>
 .resource-auth-config {
-
   .public-config {
     display: flex;
     flex-direction: column;
     max-width: 700px;
     padding: 16px;
-    background: #f5f7fa;
-    border-radius: 2px;
+    background: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   .public-switch {
@@ -164,9 +163,9 @@ defineExpose({ formData });
   }
 
   .public-state {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .public-child {
@@ -176,8 +175,8 @@ defineExpose({ formData });
     padding: 10px 12px;
     margin-top: 12px;
     margin-left: 4px;
-    background: #fff;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
   }
 
   .public-child-row {
@@ -189,7 +188,7 @@ defineExpose({ formData });
       flex-shrink: 0;
       font-size: 13px;
       line-height: 20px;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 
@@ -197,10 +196,10 @@ defineExpose({ formData });
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    font-size: 12px;
-    line-height: 18px;
-    color: #979ba5;
     text-overflow: ellipsis;
+    font-size: var(--ag-font-size-xs);
+    line-height: 18px;
+    color: var(--ag-text-muted);
     white-space: nowrap;
   }
 }

@@ -32,9 +32,8 @@
 
 <script setup lang="ts">
 import { isInteger } from 'lodash-es';
-import { Form } from 'bkui-vue';
+import type { Form } from 'bkui-vue';
 import { locale, t } from '@/locales';
-import type { IFormMethod } from '@/types/common';
 
 interface IFormModel {
   uri: string
@@ -45,7 +44,7 @@ interface IProps { data: IFormModel }
 
 const { data } = defineProps<IProps>();
 
-const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 
 const form = ref<IFormModel>({
   uri: '',
@@ -86,6 +85,6 @@ watch(() => data, () => {
   deep: true,
 });
 
-defineExpose({ getValue: () => (formRef.value as any)?.validate().then(() => form.value) });
+defineExpose({ getValue: () => formRef.value?.validate().then(() => form.value) });
 
 </script>

@@ -21,10 +21,8 @@
  * @param {string} tenantId 要覆盖的租户 id
  */
 import BkUserDisplayNameModule from '@blueking/bk-user-display-name';
-import {
-  useEnv,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 // 该包是带 __esModule 标记的 CommonJS 包。Vite 8 按 Node 语义处理默认导入，
 // 拿到的是整个 module.exports，需要再取一次 default；旧的互操作规则下直接就是类本身

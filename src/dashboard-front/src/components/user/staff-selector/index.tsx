@@ -17,15 +17,13 @@
  */
 
 // 引入自定义的 staffStore，用于获取员工数据
-import { useStaff } from '@/stores';
+import { useStaff } from './use-staff';
 // 引入 bkui-vue 组件库中的 Loading 和 TagInput 组件
 import {
   Loading,
   TagInput,
 } from 'bkui-vue';
 import { cloneDeep, debounce } from 'lodash-es';
-// 引入组件的样式文件
-import './member-select.scss';
 import Tpl from './Tpl';
 
 // 员工类型枚举
@@ -83,12 +81,12 @@ export default defineComponent({
 
   emits: ['change', 'input', 'blur', 'focus'],
 
-  setup(props: any, ctx: any) {
+  setup(props, ctx) {
     const tagInputRef = ref(null);
     // 使用 staffStore 获取员工数据
     const staffStore = useStaff();
     const searchKey = ['username'];
-    const userList: any = ref([]);
+    const userList = ref<IStaff[]>([]);
     // 根据 multiple 属性计算最大数据量
     const maxData = computed(() => (!props.multiple
       ? { maxData: 1 }
@@ -98,7 +96,7 @@ export default defineComponent({
     // 监听 staffStore.list 的变化
     watch(
       () => staffStore.list,
-      (list: any) => {
+      (list) => {
         if (list.length) {
           nextTick(() => {
             userList.value = cloneDeep(list);

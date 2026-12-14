@@ -52,8 +52,12 @@ httpServer:
   bindAddress: "127.0.0.1"
   bindAddressV6: "[::1]"
   bindPort: 6004
-# The authentication pwd used to access the API
-  authPassword: DebugModel@bk
+  # Set a deployment-specific password to enable resource diagnostics.
+  authPassword: ""
+  pprof:
+    # When either value is empty, a new pair is generated per process at startup.
+    username: ""
+    password: ""
 
 logger:
   default:

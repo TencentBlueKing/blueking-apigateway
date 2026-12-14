@@ -76,11 +76,12 @@
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import EditTable from '@/views/online-debugging/components/EditTable.vue';
+import type { IEditTableRow, IPayloadRowInput } from '@/views/online-debugging/types';
 
 interface IProps {
-  queryPayload?: any[]
-  pathPayload?: any[]
-  priorityPath?: any[]
+  queryPayload?: IPayloadRowInput[]
+  pathPayload?: IPayloadRowInput[]
+  priorityPath?: IPayloadRowInput[]
 }
 
 const {
@@ -90,30 +91,33 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'query-change': [data: any]
-  'path-change': [data: any]
+  'query-change': [data: IEditTableRow[]]
+  'path-change': [data: IEditTableRow[]]
 }>();
 
 const { t } = useI18n();
 
 const queryRef = useTemplateRef('queryRef');
-const queryList = ref<any[]>([]);
+const queryList = ref<IPayloadRowInput[]>([]);
 const pathRef = useTemplateRef('pathRef');
-const pathList = ref<any[]>([]);
+const pathList = ref<IPayloadRowInput[]>([]);
 const activeIndex = ref<number[]>([1]);
 
 watch(
   () => [queryPayload, pathPayload, priorityPath] as const,
   ([v1, v2, v3]) => {
-    queryList.value = v1 as any[];
-    pathList.value = (v3 as any[])?.length ? v3 as any[] : v2 as any[];
+    queryList.value = v1;
+    pathList.value = v3?.length ? v3 : v2;
   },
-  { deep: true },
+  {
+    deep: true,
+    immediate: true,
+  },
 );
 
 watch(
   () => pathList.value,
-  (value: any) => {
+  (value) => {
     if (value?.length && value[0]?.name) {
       activeIndex.value = [1, 2];
     }
@@ -121,6 +125,7 @@ watch(
       activeIndex.value = [1];
     }
   },
+  { immediate: true },
 );
 
 const validate = async () => {
@@ -140,11 +145,11 @@ const getData = () => {
   };
 };
 
-const handleQueryChange = (list: any) => {
+const handleQueryChange = (list: IEditTableRow[]) => {
   emit('query-change', list);
 };
 
-const handlePathChange = (list: any) => {
+const handlePathChange = (list: IEditTableRow[]) => {
   emit('path-change', list);
 };
 
@@ -165,14 +170,14 @@ defineExpose({
 
   .params-header-title {
     display: flex;
-    font-size: 14px;
-    font-weight: 700;
-    color: #313238;
     align-items: center;
+    font-size: var(--ag-font-size-base);
+    font-weight: 700;
+    color: var(--ag-text-primary);
 
     .params-header-fold {
       margin-right: 8px;
-      transition: all .2s;
+      transition: all var(--ag-transition-base);
 
       &.fold {
         transform: rotate(-90deg);
@@ -182,7 +187,6 @@ defineExpose({
 }
 
 .params-collapse {
-
   :deep(.bk-collapse-content) {
     padding: 0;
   }

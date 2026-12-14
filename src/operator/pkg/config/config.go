@@ -20,7 +20,7 @@
 package config
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -64,7 +64,26 @@ type HttpServer struct {
 	BindAddress   string
 	BindAddressV6 string
 	BindPort      int
-	AuthPassword  string // The authentication pwd used to access the API
+	AuthPassword  string // Optional password for resource diagnostics.
+	Pprof         PprofAuth
+}
+
+// PprofAuth is the credential pair for the profiling endpoints.
+type PprofAuth struct {
+	Username string
+	Password string
+}
+
+// Configured reports whether both pprof credentials are non-blank.
+func (a PprofAuth) Configured() bool {
+	return strings.TrimSpace(a.Username) != "" && strings.TrimSpace(a.Password) != ""
+}
+
+// ResourceAuthEnabled reports whether a usable resource diagnostics password is set.
+func ResourceAuthEnabled(password string) bool {
+	password = strings.TrimSpace(password)
+	// Reject the retired default in existing configuration files too.
+	return password != "" && password != "DebugModel@bk"
 }
 
 // VirtualStage ...
@@ -205,8 +224,7 @@ func newDefaultConfig() *Config {
 	return &Config{
 		Debug: false,
 		HttpServer: HttpServer{
-			BindPort:     6004,
-			AuthPassword: "DebugModel@bk",
+			BindPort: 6004,
 		},
 		Dashboard: Dashboard{
 			Etcd: Etcd{
@@ -287,6 +305,11 @@ func Load(v *viper.Viper) (*Config, error) {
 		return nil, err
 	}
 
+	pprof := cfg.HttpServer.Pprof
+	if pprof.Configured() && strings.Contains(pprof.Username, ":") {
+		return nil, errors.New("httpServer.pprof.username cannot contain a colon")
+	}
+
 	cfg.init()
 
 	return cfg, nil
@@ -306,14 +329,6 @@ func (c *Config) init() {
 
 	c.Apisix.Etcd.KeyPrefix = strings.TrimSuffix(c.Apisix.Etcd.KeyPrefix, "/")
 	c.Dashboard.Etcd.KeyPrefix = strings.TrimSuffix(c.Dashboard.Etcd.KeyPrefix, "/")
-
-	// Do not dump the decrypted configuration when KMS is enabled.
-	if c.Debug && !kmsEnabled() {
-		by, err := json.Marshal(c)
-		if err == nil {
-			fmt.Println(string(by))
-		}
-	}
 }
 
 // GenStagePrimaryKey build apisix configuration stage key from gateway name and stage name

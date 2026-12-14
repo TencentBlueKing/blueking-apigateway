@@ -2454,31 +2454,6 @@ url = "https://mirrors.cloud.tencent.com/pypi/simple"
 reference = "tencent"
 
 [[package]]
-name = "thrift"
-version = "0.10.0"
-description = "Python bindings for the Apache Thrift RPC system"
-category = "main"
-optional = false
-python-versions = "*"
-files = [
-    {file = "thrift-0.10.0.zip", hash = "sha256:b7f6c09155321169af03f9fb20dc15a4a0c7481e7c334a5ba8f7f0d864633209"},
-]
-
-[package.dependencies]
-six = ">=1.7.2"
-
-[package.extras]
-all = ["backports.ssl_match_hostname (>=3.5)", "ipaddress", "tornado (>=4.0)", "twisted"]
-ssl = ["backports.ssl_match_hostname (>=3.5)", "ipaddress"]
-tornado = ["tornado (>=4.0)"]
-twisted = ["twisted"]
-
-[package.source]
-type = "legacy"
-url = "https://mirrors.cloud.tencent.com/pypi/simple"
-reference = "tencent"
-
-[[package]]
 name = "toml"
 version = "0.10.2"
 description = "Python Library for Tom's Obvious, Minimal Language"
@@ -2865,4 +2840,4 @@ reference = "tencent"
 [metadata]
 lock-version = "2.0"
 python-versions = "~3.6.2 || ~3.7"
-content-hash = "b032436104faf0af2dde11242eb30196aaa8d431df6bb424a6912100c6c0d131"
+content-hash = "8377e311eb5e1324f747435cf069243d045c6978ba911f44474e9833a68cf08c"

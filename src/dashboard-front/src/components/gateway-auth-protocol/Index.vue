@@ -94,11 +94,11 @@ const protocols = [
 .protocol-description {
   padding: 8px 12px;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
-  background: #f5f7fa;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 
   p {
     margin: 0;

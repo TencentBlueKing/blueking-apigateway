@@ -51,6 +51,7 @@
             :language="language"
             :subfield="isSubfield"
             :toolbars="customToolbars"
+            :xss-options="MARKDOWN_XSS_OPTIONS"
             @full-screen="handleFullscreen"
           />
         </BkFormItem>
@@ -82,6 +83,7 @@ import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
 import type MavonEditor from 'mavon-editor';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
+import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import type { IFormMethod, IMavonEditorProps } from '@/types/common';
 import {
   addCustomServerGuideDoc,
@@ -170,7 +172,7 @@ watch(() => markdownText, (newVal: string) => {
   setFormData({ content: newVal });
 }, { immediate: true });
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: object) => void) => {
   callback(cloneDeep(formData.value));
 };
 
@@ -219,7 +221,7 @@ const handleCancel = () => {
   margin-right: 24px;
   margin-left: 40px;
   border: 1px solid #e5e5e5;
-  border-radius: 2px;
+  border-radius: var(--ag-radius-sm);
 
   :deep(.bk-form-content) {
     height: 100%;
@@ -229,39 +231,36 @@ const handleCancel = () => {
     height: 100%;
 
     .v-note-op {
-      border-bottom: 1px solid #dcdee5;
+      border-bottom: 1px solid var(--ag-border-color);
 
       .op-icon {
-
         &.selected {
-          color: #3a84ff;
-          background-color: #e1ecff;
+          color: var(--ag-color-primary);
+          background-color: var(--ag-color-primary-light);
         }
 
-         &.fa-mavon-compress {
-            margin: 0 8px;
-          }
+        &.fa-mavon-compress {
+          margin: 0 8px;
+        }
       }
     }
 
     .v-note-panel {
-
       .divarea-wrapper .content-input-wrapper,
       .auto-textarea-wrapper .auto-textarea-input {
-        font-size: 14px;
-        color: #4d4f56 !important;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-secondary) !important;
         background-color: transparent !important;
       }
 
       .v-show-content {
-        background-color: #fafbfd !important;
-        box-shadow: -1px 0 0 0 #dcdee5;
+        background-color: var(--ag-bg-subtle) !important;
+        box-shadow: -1px 0 0 0 var(--ag-border-color);
       }
     }
   }
 
   &.is-error {
-
     :deep(.markdown-body) {
       height: calc(100% - 22px);
     }

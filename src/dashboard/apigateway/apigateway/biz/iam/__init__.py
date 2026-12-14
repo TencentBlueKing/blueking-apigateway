@@ -16,7 +16,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from .auth import (
-    clear_gateway_iam_auth_cache,
     is_iam_auth_active,
     is_iam_gateway_action_allowed,
 )
@@ -56,7 +55,6 @@ __all__ = [
     "build_gateway_authorization",
     "build_gateway_member_snapshot",
     "build_gateway_revoke_authorization",
-    "clear_gateway_iam_auth_cache",
     "grant_gateway_authorizations",
     "is_iam_auth_active",
     "is_iam_gateway_action_allowed",

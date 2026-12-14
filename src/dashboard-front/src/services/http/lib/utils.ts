@@ -19,66 +19,53 @@
 const { toString } = Object.prototype;
 
 /**
- * Determine if a value is an Array
- * @param {Object} val The value to test
- * @returns {boolean} True if value is an Array, otherwise false
+ * 判断值是否为数组
+ * @param val 待判断的值
  */
-function isArray(val: object): boolean {
+function isArray(val: unknown): val is unknown[] {
   return toString.call(val) === '[object Array]';
 }
 
 /**
- * Determine if a value is an Object
- * @param {Object} val The value to test
- * @returns {boolean} True if value is an Object, otherwise false
+ * 判断值是否为非 null 对象
+ * @param val 待判断的值
  */
-function isObject(val: any): boolean {
+function isObject(val: unknown): val is Record<string, unknown> {
   return val !== null && typeof val === 'object';
 }
 
 /**
- * Determine if a value is a Date
- * @param {Object} val The value to test
- * @returns {boolean} True if value is a Date, otherwise false
+ * 判断值是否为 Date 实例
+ * @param val 待判断的值
  */
-function isDate(val: any): boolean {
+function isDate(val: unknown): val is Date {
   return toString.call(val) === '[object Date]';
 }
 
 /**
- * Iterate over an Array or an Object invoking a function for each item.
- *
- * If `obj` is an Array callback will be called passing
- * the value, index, and complete array for each item.
- *
- * If 'obj' is an Object callback will be called passing
- * the value, key, and complete object for each property.
- * @param {Object|Array} obj The object to iterate
- * @param {Function} fn The callback to invoke for each item
+ * 遍历数组或对象并逐项执行回调
+ * @param obj 待遍历的对象或数组
+ * @param fn 遍历回调函数
  */
-function forEach(obj: any, fn: any) {
-  // Don't bother if no value provided
+function forEach(obj: unknown, fn: (value: unknown, key: string | number, target: unknown) => void) {
+  // 空值直接忽略
   if (obj === null || typeof obj === 'undefined') {
     return;
   }
 
-  // Force an array if not already something iterable
-  if (typeof obj !== 'object') {
-    /* eslint no-param-reassign:0 */
-    obj = [obj];
-  }
+  // 非对象值包装为单元素数组统一遍历
+  const iterable = typeof obj !== 'object' ? [obj] : obj;
 
-  if (isArray(obj)) {
-    // Iterate over array values
-    for (let i = 0, l = obj.length; i < l; i++) {
-      /* eslint-disable */
-      fn.call(null, obj[i], i, obj);
+  if (isArray(iterable)) {
+    for (let i = 0, l = iterable.length; i < l; i++) {
+      fn.call(null, iterable[i], i, iterable);
     }
-  } else {
-    // Iterate over object keys
-    for (const key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        fn.call(null, obj[key], key, obj);
+  }
+  else {
+    const record = iterable as Record<string, unknown>;
+    for (const key in record) {
+      if (Object.prototype.hasOwnProperty.call(record, key)) {
+        fn.call(null, record[key], key, record);
       }
     }
   }
@@ -100,27 +87,29 @@ function encode(val: string) {
     .replace(/%2C/gi, ',')
     .replace(/%20/g, '+');
 }
-export const paramsSerializer = (params: any) => {
+export const paramsSerializer = (params: unknown) => {
   const parts: string[] = [];
 
-  forEach(params, function serialize(val: any, key: any) {
+  forEach(params, function serialize(val: unknown, key: string | number) {
     if (val === null || typeof val === 'undefined') {
       return;
     }
 
-    if (isArray(val)) {
-      key = key + '[]';
-    } else {
-      val = [val];
-    }
+    const encodedKey = isArray(val) ? `${key}[]` : String(key);
+    const list = isArray(val) ? val : [val];
 
-    forEach(val, function parseValue(v: any) {
+    forEach(list, function parseValue(v: unknown) {
+      let serialized: string;
       if (isDate(v)) {
-        v = v.toISOString();
-      } else if (isObject(v)) {
-        v = JSON.stringify(v);
+        serialized = v.toISOString();
       }
-      parts.push(encode(key) + '=' + encode(v));
+      else if (isObject(v)) {
+        serialized = JSON.stringify(v);
+      }
+      else {
+        serialized = String(v);
+      }
+      parts.push(`${encode(encodedKey)}=${encode(serialized)}`);
     });
   });
 

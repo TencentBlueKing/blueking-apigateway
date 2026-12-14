@@ -31,8 +31,8 @@
         class="form-item w-630px"
         property="key"
       >
-        <div class="multi-line-wrapper">
-          <section class="multi-line-item has-suffix">
+        <div class="flex flex-col gap-12px">
+          <section class="flex gap-6px items-center has-suffix">
             <BkInput
               v-model="internalValue[index]"
               type="number"
@@ -96,7 +96,7 @@ const formRefs = useTemplateRef<InstanceType<typeof Form>[]>('forms');
 const rules = {
   key: [
     {
-      validator: (value: number) => internalValue.value.filter((item: any) => item === value).length <= 1,
+      validator: (value: number) => internalValue.value.filter(item => item === value).length <= 1,
       message: t('状态码已存在'),
       trigger: 'blur',
     },
@@ -105,7 +105,7 @@ const rules = {
 
 watch(
   () => modelValue,
-  (newVal: any) => {
+  (newVal) => {
     if (JSON.stringify(newVal) !== JSON.stringify(internalValue.value)) {
       internalValue.value = newVal.length > 0 ? cloneDeep(newVal) : [];
     }
@@ -116,7 +116,7 @@ watch(
   },
 );
 
-watch(internalValue, (newVal: any) => {
+watch(internalValue, (newVal) => {
   emit('update:modelValue', newVal);
 }, { deep: true });
 
@@ -135,7 +135,7 @@ const validate = async () => {
   if (!formRefs.value) return Promise.resolve(true);
 
   try {
-    await Promise.all(formRefs.value!.map((formRef: any) => formRef.validate()));
+    await Promise.all(formRefs.value!.map(formRef => formRef.validate()));
     return Promise.resolve(true);
   }
   catch (error) {
@@ -155,19 +155,6 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-
-.multi-line-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .multi-line-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-}
-
 .has-suffix {
   position: relative;
 
@@ -175,14 +162,13 @@ defineExpose({
     position: absolute;
     right: -12px;
     display: flex;
+    gap: 12px;
     align-items: center;
     transform: translateX(100%);
-    gap: 12px;
   }
 }
 
 .form-item {
-
   :deep(.bk-form-error) {
     position: relative;
   }

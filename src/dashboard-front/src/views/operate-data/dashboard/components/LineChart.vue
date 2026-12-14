@@ -45,7 +45,7 @@
             class="legend-icon"
             :style="{ background: color }"
           />
-          <div class="legend-name">
+          <div>
             {{ name }}
           </div>
         </div>
@@ -54,7 +54,7 @@
 
     <div
       v-show="isEmpty"
-      class="ap-nodata basic-height"
+      class="chart-empty basic-height"
     >
       <AgTableEmpty
         :empty-type="tableEmptyConf.emptyType"
@@ -67,18 +67,23 @@
 </template>
 
 <script lang="ts" setup>
-import { createChart } from '@/utils/echarts';
-import { merge } from 'lodash-es';
+import {
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  type LineSeriesOption,
+  createChart,
+} from '@/utils/echarts';
+import { escapeRegExp, merge } from 'lodash-es';
 import dayjs from 'dayjs';
-import { useChartIntervalOption } from '@/hooks';
-import type { ISearchParamsType, ISeriesItemType } from '@/types/metrics';
+import { getChartIntervalOption, getColorHue } from '@/utils/chart';
+import type { IChartSeries, ISearchParamsType, ISeriesItemType } from '@/types/metrics';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
-import { getColorHue } from '@/utils';
 
 interface IProps {
   instanceId?: string
   title?: string
-  chartData?: object
+  chartData?: IChartSeries
 }
 
 const {
@@ -94,20 +99,18 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 
-interface LegendItem {
+interface ILegendItem {
   color: string
   name: string
   selected: string
 };
 
-interface ChartLegend {
-  [key: string]: LegendItem[] | null | undefined
+interface IChartLegend {
+  [key: string]: ILegendItem[] | null | undefined
 }
 
-const { getChartIntervalOption } = useChartIntervalOption();
-
-const myChart = shallowRef();
-const chartLegend = ref<ChartLegend>({});
+const myChart = shallowRef<ECharts | null>(null);
+const chartLegend = ref<IChartLegend>({});
 const searchParams = ref<ISearchParamsType>();
 const isEmpty = ref<boolean>(false);
 const tableEmptyConf = ref<{
@@ -131,7 +134,7 @@ onBeforeUnmount(() => {
 
 watch(
   () => chartData,
-  (data: any) => {
+  (data) => {
     if (!data?.series?.length) {
       isEmpty.value = true;
       updateTableEmptyConfig();
@@ -177,7 +180,7 @@ const getSeriesLabel = (item: ISeriesItemType, label: string) => {
   if (dimensionValue) {
     return String(dimensionValue);
   }
-  return new RegExp(`${label}="([^"]*)"`).exec(item.target)?.[1] || '';
+  return new RegExp(`${escapeRegExp(label)}="([^"]*)"`).exec(item.target)?.[1] || '';
 };
 
 const getSeriesName = (item: ISeriesItemType) => {
@@ -200,14 +203,45 @@ const getSeriesName = (item: ISeriesItemType) => {
   return (item.target?.split('=')[1])?.replace(/"/g, '');
 };
 
-const getChartOption = () => {
-  const baseOption: Record<string, any> = {
-    grid: { right: '8%',
-      bottom: '8%' },
+const formatTooltipContent = (
+  params: CallbackDataParams | CallbackDataParams[],
+  getLabel: (item: CallbackDataParams) => string,
+  unit: string,
+) => {
+  const item = Array.isArray(params) ? params[0] : params;
+  const dataPoint = Array.isArray(item.data) ? item.data : [];
+  const timestamp = dataPoint[0] as number | string | undefined;
+  const rawValue = dataPoint[1];
+  const valueText = rawValue !== null && rawValue !== undefined ? Number(rawValue).toLocaleString() : '0';
+  return `<div>
+      <p>${dayjs(timestamp).format('YYYY-MM-DD HH:mm:ss')}</p>
+      <p><span class="tooltip-icon">${item.marker ?? ''}${getLabel(item)}: </span><span>${valueText} ${unit}</span></p>
+      </div>`;
+};
+
+const getChartOption = (): EChartsOption => {
+  const baseLineSeries: LineSeriesOption = {
+    data: [],
+    type: 'line',
+    connectNulls: true, // 是否连接空数据
+    symbol: 'circle', // 拐点标记的形状
+    symbolSize: 5, // 拐点标记的大小
+    itemStyle: { // 折线拐点标志的样式
+      borderColor: 'rgba(0,0,0,0)', // 边框颜色透明，去除边框
+      borderWidth: 0, // 边框宽度为0
+    },
+    lineStyle: { width: 1 },
+    markPoint: { symbolSize: 12 },
+  };
+
+  const baseOption: EChartsOption = {
+    grid: {
+      right: '8%',
+      bottom: '8%',
+    },
     xAxis: {
       type: 'time',
-      scale: true, // 设置成 true 后坐标刻度不会强制包含零刻度
-      boundaryGap: false,
+      boundaryGap: [0, 0],
       axisLabel: { // 坐标轴刻度标签的相关设置
         color: '#666666',
         fontSize: 12,
@@ -243,34 +277,37 @@ const getChartOption = () => {
         show: false,
       },
     },
-    series: [{
-      data: [],
-      type: 'line',
-      connectNulls: true, // 是否连接空数据
-      symbol: 'circle', // 拐点标记的形状
-      symbolSize: 5, // 拐点标记的大小
-      itemStyle: { // 折线拐点标志的样式
-        normal: {
-          borderColor: 'rgba(0,0,0,0)', // 边框颜色透明，去除边框
-          borderWidth: 0, // 边框宽度为0
-        },
-      },
-      lineStyle: { width: 1 },
-      markPoint: { symbolSize: 12 },
-    }],
+    series: [baseLineSeries],
     legend: { show: false },
   };
 
-  const chartOption: Record<string, any> = {
-    xAxis: {},
-    yAxis: {},
-    series: [],
-    tooltip: {},
+  const seriesList: LineSeriesOption[] = [];
+  const xAxisOption: Record<string, unknown> = {};
+  const yAxisOption: Record<string, unknown> = {};
+  const gridOption: Record<string, unknown> = {};
+  const tooltipOption: NonNullable<EChartsOption['tooltip']> = {};
+  const chartOption: Record<string, unknown> = {
+    xAxis: xAxisOption,
+    yAxis: yAxisOption,
+    series: seriesList,
+    tooltip: tooltipOption,
     legend: {},
-    grid: {},
+    grid: gridOption,
   };
 
-  let moreOption: any = {};
+  let moreOption: {
+    xAxis?: {
+      interval?: number
+      axisLabel?: {
+        formatter?: (value: string) => string
+        interval?: number
+        rotate?: number
+        margin?: number
+        fontSize?: number
+      }
+    }
+    yAxis?: object
+  } = {};
 
   const miniList = ['requests', 'non_20x_status'];
   const middleList = ['ingress', 'egress'];
@@ -284,21 +321,21 @@ const getChartOption = () => {
   ];
 
   // if (instanceId !== 'response_time') {
-  (chartData as any)?.series?.forEach((item: ISeriesItemType) => {
+  chartData?.series?.forEach((item: ISeriesItemType) => {
     let datapoints = item.datapoints || [];
     datapoints = datapoints.filter((value: Array<number>) => !isNaN(Math.round(value[0])));
-    chartOption.series.push(merge({}, (baseOption.series as any[])[0], {
+    seriesList.push(merge({}, baseLineSeries, {
       name: getSeriesName(item),
-      data: datapoints.map((item) => {
+      data: datapoints.map((point) => {
         if (middleList.includes(instanceId)) {
           return [
-            item[1],
-            (item[0] / 1024).toFixed(2),
+            point[1],
+            (point[0] / 1024).toFixed(2),
           ];
         }
         return [
-          item[1],
-          item[0],
+          point[1],
+          point[0],
         ];
       }),
     }));
@@ -306,6 +343,7 @@ const getChartOption = () => {
 
     if (!maxList.includes(instanceId)) {
       const dataLength = datapoints?.length || 0;
+      moreOption.xAxis = moreOption.xAxis ?? {};
       if (miniList.includes(instanceId)) {
         if (dataLength <= 20) {
           moreOption.xAxis.axisLabel = {
@@ -344,81 +382,51 @@ const getChartOption = () => {
   });
 
   // 设置图表颜色
-  chartOption.color = generateChartColor((chartData as any).series ?? []);
+  chartOption.color = generateChartColor(chartData?.series ?? []);
 
   // 设置图表tooltip内容
   if (instanceId === 'requests') {
     // 总请求数
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${t('总请求数')}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, () => t('总请求数'), t('次'));
   }
   else if (maxList.includes(instanceId)) {
     // 资源 xx 响应耗时分布
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ms</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'ms');
   }
   else if (middleList.includes(instanceId)) {
     // ingress 带宽占用 && egress 带宽占用
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} KB</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'KB');
   }
   else if (['llm_token_usage', 'llm_token_95th'].includes(instanceId)) {
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} Token</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', 'Token');
   }
   else if (instanceId === 'llm_active_connections') {
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('个连接')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', t('个连接'));
   }
   else {
     // 默认 tooltip 内容
-    chartOption.tooltip.formatter = (params: any) => {
-      return `<div>
-      <p>${dayjs(params.data[0]).format('YYYY-MM-DD HH:mm:ss')}</p>
-      <p><span class="tooltip-icon">${params.marker}${params.seriesName}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
-      </div>`;
-    };
+    tooltipOption.formatter = params => formatTooltipContent(params, item => item.seriesName ?? '', t('次'));
   }
 
   if (miniList.includes(instanceId)) {
-    chartOption.grid.left = '18%';
-    chartOption.grid.bottom = '12%';
+    gridOption.left = '18%';
+    gridOption.bottom = '12%';
     if (document.body.clientWidth < 1550) {
-      chartOption.xAxis.axisLabel = { rotate: 35 };
+      xAxisOption.axisLabel = { rotate: 35 };
     }
   }
 
   if (middleList.includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} KB' };
+    yAxisOption.axisLabel = { formatter: '{value} KB' };
   }
 
   if (maxList.includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} ms' };
+    yAxisOption.axisLabel = { formatter: '{value} ms' };
   }
   if (['llm_token_usage', 'llm_token_95th'].includes(instanceId)) {
-    chartOption.yAxis.axisLabel = { formatter: '{value} Token' };
+    yAxisOption.axisLabel = { formatter: '{value} Token' };
     // y 轴刻度带 "Token" 单位，文本较长，预留左侧空间避免超出容器（图表随之右移）
-    chartOption.grid.left = 110;
+    gridOption.left = 110;
   }
   // }
   // else {
@@ -492,15 +500,19 @@ const generateChartColor = (chartData: ISeriesItemType[]) => {
 // 业务上为 Top N 类的图表：series 数可能为 1，但仍需展示底部 label
 const MULTI_SERIES_INSTANCES = ['app_requests', 'resource_requests', 'ingress', 'egress'];
 
-const generateChartLegend = () => {
-  const option = myChart.value?.getOption() as any;
+const generateIChartLegend = () => {
+  const option = myChart.value?.getOption() as {
+    series?: Array<{ name?: string }>
+    color?: string[]
+  } | undefined;
+  const series = option?.series ?? [];
   // 固定单系列图表保持原行为（> 1 才显示）；Top N 类（多系列）图表：>= 1 即显示
-  const showLegend = option.series.length > 1
-    || (MULTI_SERIES_INSTANCES.includes(instanceId) && option.series.length > 0);
+  const showLegend = series.length > 1
+    || (MULTI_SERIES_INSTANCES.includes(instanceId) && series.length > 0);
   if (showLegend) {
-    chartLegend.value[instanceId] = option?.series?.map((serie: any, index: number) => ({
-      color: (option.color as string[])[index],
-      name: serie.name,
+    chartLegend.value[instanceId] = series.map((serie, index) => ({
+      color: (option?.color ?? [])[index] ?? '',
+      name: serie.name ?? '',
       selected: 'all',
     }));
   }
@@ -519,17 +531,17 @@ const handleClickLegend = (index: number) => {
   // 实现切换单选显示
   if (selected !== 'selected') {
     // 仅显示选中
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendUnSelect',
-      batch: legend.map(({ name }: LegendItem) => ({ name })),
+      batch: legend.map(({ name }: ILegendItem) => ({ name })),
     });
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendSelect',
       name: currentLegend.name,
     });
 
     // 选中状态设置
-    legend.forEach((item: LegendItem, i: number) => {
+    legend.forEach((item: ILegendItem, i: number) => {
       item.selected = index === i ? 'selected' : 'unselected';
     });
     chartLegend.value = {
@@ -539,12 +551,12 @@ const handleClickLegend = (index: number) => {
   }
   else {
     // 全部显示
-    myChart.value.dispatchAction({
+    myChart.value?.dispatchAction({
       type: 'legendSelect',
-      batch: legend.map(({ name }: LegendItem) => ({ name })),
+      batch: legend.map(({ name }: ILegendItem) => ({ name })),
     });
 
-    legend.forEach((item: LegendItem) => (item.selected = 'all'));
+    legend.forEach((item: ILegendItem) => (item.selected = 'all'));
     chartLegend.value = {
       ...chartLegend.value,
       [instanceId]: legend,
@@ -557,7 +569,7 @@ const renderChart = () => {
     const option = getChartOption();
     myChart.value?.setOption(option, { notMerge: true });
     chartResize();
-    generateChartLegend();
+    generateIChartLegend();
   });
 };
 
@@ -569,21 +581,18 @@ defineExpose({ syncParams });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .chart-wrapper {
   position: relative;
 
   .chart-title {
     padding: 12px 24px 0;
-    font-size: 14px;
-    font-weight: 'bold';
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
-    color: '#313238';
   }
 
   .line-chart {
-
     &.mini {
       height: 286px;
     }
@@ -595,28 +604,26 @@ defineExpose({ syncParams });
 
   .chart-legend {
     display: flex;
+    flex-wrap: wrap;
     height: auto;
     min-height: 22px;
     margin: 0 40px;
+    overflow-y: auto;
 
     &:not(.side-legend) {
       margin: 16px 40px;
     }
 
-    // max-height: 110px;
-    overflow-y: auto;
-    flex-wrap: wrap;
-
     .legend-item {
       display: flex;
+      flex: none;
+      align-items: center;
       margin-right: 12px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 22px;
       color: #777;
       white-space: nowrap;
       cursor: pointer;
-      align-items: center;
-      flex: none;
 
       &:hover,
       &.selected {
@@ -629,12 +636,12 @@ defineExpose({ syncParams });
     }
 
     .legend-icon {
+      flex: none;
       width: 16px;
       height: 4px;
       margin-right: 3px;
       background: #999;
-      border-radius: 2px;
-      flex: none;
+      border-radius: var(--ag-radius-sm);
     }
   }
 
@@ -642,23 +649,13 @@ defineExpose({ syncParams });
     position: absolute;
     top: 10px;
     right: -34px;
+    flex-direction: column;
     height: 220px;
     max-height: 242px;
-    flex-direction: column;
   }
 
   .custom-scroll-bar {
-
-    &::-webkit-scrollbar {
-      width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      height: 5px;
-      background-color: #c4c6cc;
-      border-radius: 2px;
-    }
+    @include custom-scrollbar;
 
     &::-webkit-scrollbar-track {
       background: transparent;
@@ -673,12 +670,11 @@ defineExpose({ syncParams });
     width: 16px !important;
     height: 4px !important;
     vertical-align: middle;
-    border-radius: 2px !important;
+    border-radius: var(--ag-radius-sm) !important;
   }
 }
 
-.ap-nodata {
-
+.chart-empty {
   .api-gateways-exception {
     position: absolute;
     top: 0;

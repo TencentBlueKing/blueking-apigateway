@@ -29,7 +29,7 @@ export type GroupInfo = {
 
 export type KeyValuePair = {
   key: string
-  value: any
+  value: string | number | boolean
 };
 
 export type Log = {
@@ -69,10 +69,17 @@ export type ISpanData = {
   kind?: number
   logs?: Array<Log>
   mark?: string
+  mcp_method?: string
   operation: string
+  process?: Process
   processID?: string
   references?: Array<ISpanReference>
   service: string
+  serviceName?: string
+  service_name?: string
+  cross_relation?: {
+    permission?: boolean
+  }
   source?: string
   span_id: string
   startTime?: number
@@ -102,7 +109,6 @@ export type ISpanReference = {
 export type DirectionType = 'ltr' | 'rtl';
 
 export interface IDetailInfo {
-  [key: string]: any
   app_code?: string
   category?: string // 调用类型
   error?: boolean // 入口服务感叹号
@@ -125,7 +131,6 @@ export interface IDetailInfo {
 }
 
 export interface ISpanListItem {
-  [key: string]: any
   elapsed_time: number | string
   end_time: number | string
   kind: number
@@ -156,31 +161,48 @@ export interface ISpanListItem {
 }
 
 export interface ITraceListItem {
-  [key: string]: any
   appName?: string
   duration?: string
   entryEndpoint?: string
   entryService?: string
+  root_category?: string
+  root_service?: string
+  root_span_name?: string
+  root_status_code?: {
+    type: string
+    value: number
+  }
   status?: string
   statusCode?: number
   time?: number
+  trace_duration?: number
   trace_id: string
   trace_info: IDetailInfo
   type?: string
 }
 
 export interface ITraceTree {
-  [key: string]: any
+  downstream_gateway_log?: unknown
   duration?: number
   endTime?: number
   entryEndpoint?: string
   entryService?: string
+  logList?: unknown[]
   processes?: Record<string, Process>
+  request_id?: string
+  services?: {
+    name: string
+    numberOfSpans: number
+  }[]
   spans: ISpan[]
   startTime?: number
   status?: string
   statusCode?: string
   time?: string
+  total_latency_ms?: number
+  traceName?: number | string
   trace_id?: string
   type?: string
+  upstream_gateway_log?: unknown
+  x_request_id?: string
 }

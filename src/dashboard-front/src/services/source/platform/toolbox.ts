@@ -26,7 +26,7 @@ import type {
   IMCPServerLogChainOutput,
   IMCPServerLogQuerySummaryOutput,
 } from '@/services/types/gateway/mcp-server/log.ts';
-import type { IRequestLogOutput } from '@/services/types/gateway/access-log.ts';
+import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';
 
 const path = '/gateways';
 
@@ -35,7 +35,7 @@ const path = '/gateways';
  * @param requestId 网关请求 ID
  */
 export const queryAccessLogByRequestId = (requestId: string) =>
-  http.get<IRequestLogOutput>(`${path}/logs/query/${requestId}/`);
+  http.get<IRequestLogDetailOutput>(`${path}/logs/query/${requestId}/`);
 
 /**
  *  根据 X-Bkapi-Request-ID 查询 MCP Server 日志（含上下游网关日志）

@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <BkAlert
       v-if="!isFirstRequest && !versionCount && !gatewayStore.isProgrammableGateway"
       theme="warning"
@@ -58,7 +58,7 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"
@@ -132,7 +132,7 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,
@@ -144,11 +144,9 @@ import { getStageList } from '@/services/source/gateway/stage';
 import CreateSDK from './CreateSDK.vue';
 import ResourceDetail from './ResourceDetail.vue';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceVersion,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceVersion } from '../use-resource-version';
 import {
   type IExportDialog,
   type IExportParams,
@@ -156,13 +154,16 @@ import {
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import ExportResourceDialog from '../../components/ExportResourceDialog.vue';
 import { orderBy } from 'lodash-es';
-import type { ICountAndResults } from '@/services/types/utils.ts';
+import type { ICountAndResults, IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version.ts';
 import AgTable, {
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
 } from '@/components/base/ag-table';
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 
 interface IVersionRow extends IResourceVersionListOutput {
   isReleaseMenuShow?: boolean
@@ -207,7 +208,7 @@ const createSdkRef = useTemplateRef('createSdkRef');
 const resourceDetailRef = useTemplateRef('resourceDetailRef');
 
 // 该网关下的环境列表
-const stageList = ref<any>([]);
+const stageList = ref<IStageItem[]>([]);
 // 选择发布的环境
 const stageData = ref();
 const versionData = ref();
@@ -353,7 +354,7 @@ const columns = computed<ITableColumn<IVersionRow>[]>(() => [
                   content: () => (
                     <bk-dropdown-menu>
                       {
-                        stageList.value.map((item: any) => (
+                        stageList.value.map(item => (
                           <bk-dropdown-item
                             key={item.id}
                             v-bk-tooltips={{
@@ -449,7 +450,7 @@ watch(
   { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IVersionRow>> =>
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IVersionRow>> =>
   getVersionList(apigwId.value, params);
 
 const handleSelectionChange = (payload: ITableSelection<IVersionRow>) => {
@@ -496,7 +497,7 @@ const handleExportDownload = async () => {
       });
     }
     else {
-      await exportVersion(apigwId.value, params as any);
+      await exportVersion(apigwId.value, params);
     }
     Message({
       message: t('导出成功'),
@@ -568,7 +569,7 @@ const showRelease = async (row: IVersionRow) => {
 };
 
 // 展示发布弹窗
-const handleClickStage = (stage: any, row: IVersionRow) => {
+const handleClickStage = (stage: IStageItem, row: IVersionRow) => {
   if (getStageStatus(stage) === 'doing') {
     return Message({
       theme: 'warning',
@@ -627,11 +628,20 @@ const handleBatchDelete = () => {
         </div>
         <div class="remove-version-list-wrapper">
           <div class="remove-version-counter">
-            <span innerHTML={t('已选择以下 {0} 个版本', [`<strong>${selections.value.length}</strong>`])}></span>
+            {(() => {
+              const [prefix = '', suffix = ''] = t('已选择以下 {0} 个版本', ['__COUNT__']).split('__COUNT__');
+              return (
+                <span>
+                  {prefix}
+                  <strong>{selections.value.length}</strong>
+                  {suffix}
+                </span>
+              );
+            })()}
           </div>
           <div class="detail-list">
             {
-              selections.value.map((row: any) => (
+              selections.value.map(row => (
                 <div class="detail-item">{row.version}</div>
               ))
             }
@@ -640,7 +650,7 @@ const handleBatchDelete = () => {
       </div>
     ),
     onConfirm: async () => {
-      const ids = selections.value.map((item: any) => item.id);
+      const ids = selections.value.map(item => item.id);
       await batchDeleteResourceVersions(apigwId.value, { ids });
       Message({
         message: t('删除成功'),
@@ -672,16 +682,15 @@ const refresh = () => {
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.menu-item-disabled) {
-  color: #fff;
+  color: var(--ag-text-inverse);
   cursor: not-allowed;
-  background-color: #dcdee5;
+  background-color: var(--ag-border-color);
 
   &:hover {
-    color: #fff;
+    color: var(--ag-text-inverse);
     cursor: not-allowed;
-    background-color: #dcdee5;
+    background-color: var(--ag-border-color);
   }
 }
 
@@ -690,9 +699,7 @@ const refresh = () => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的导出与删除弹窗样式 -->
 <style lang="scss">
 .resource-version-export-dialog {
-
   .bk-form-item {
-
     .bk-form-content {
       margin-left: 0 !important;
     }
@@ -700,16 +707,15 @@ const refresh = () => {
 }
 
 .version-remove-info {
-
   .info-content {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     text-align: left;
 
     .remove-tip {
       padding: 12px 16px;
       margin-top: 16px;
-      background: #f5f6fa;
-      border-radius: 2px;
+      background: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
     }
 
     .remove-version-list-wrapper {
@@ -720,9 +726,9 @@ const refresh = () => {
         align-items: center;
         height: 32px;
         padding-left: 16px;
-        color: #313238;
-        background: #f0f1f5;
-        border-bottom: 1px solid #dcdee5;
+        color: var(--ag-text-primary);
+        background: var(--ag-bg-hover);
+        border-bottom: 1px solid var(--ag-border-color);
       }
 
       .detail-list {
@@ -731,14 +737,14 @@ const refresh = () => {
 
         .detail-item {
           display: flex;
+          align-items: center;
           height: 32px;
           padding-left: 16px;
-          font-size: 12px;
-          align-items: center;
-          border-bottom: 1px solid #dcdee5;
+          font-size: var(--ag-font-size-xs);
+          border-bottom: 1px solid var(--ag-border-color);
 
           &:nth-child(even) {
-            background-color: #fafbfd;
+            background-color: var(--ag-bg-subtle);
           }
         }
       }

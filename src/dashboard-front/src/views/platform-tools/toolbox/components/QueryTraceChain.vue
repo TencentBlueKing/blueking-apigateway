@@ -42,7 +42,7 @@
     <div class="query-trace-chain-body">
       <!-- 查询结果标题 -->
       <div
-        class="body-header lh-22px mb-12px"
+        class="lh-22px mb-12px"
       >
         <span class="color-#4d4f56 font-bold">{{ t('查询结果') }}</span>
       </div>
@@ -82,9 +82,10 @@
 <script lang="ts" setup>
 import { cloneDeep } from 'lodash-es';
 import { Message } from 'bkui-vue';
-import { useTrace } from '@/stores';
+import { useTrace } from '@/stores/useTrace';
+import { parseTraceChainLogs } from '@/utils/trace';
 import { t } from '@/locales';
-import type { IGatewayLog } from '@/types/observability';
+import type { ITraceDetail } from '@/types/observability';
 import {
   queryMcpLogByRequestId,
   queryMcpLogChain,
@@ -99,7 +100,7 @@ const traceStore = useTrace();
 
 const searchKeyword = ref('');
 const componentKey = ref(0);
-const traceData = ref<any>(cloneDeep(DEFAULT_TRACE_DATA));
+const traceData = ref<ITraceDetail>(cloneDeep(DEFAULT_TRACE_DATA) as ITraceDetail);
 
 // 空状态配置
 const emptyConfig = ref<{
@@ -124,14 +125,14 @@ const updateEmptyConfig = () => {
 // 重置清空
 const handleReset = () => {
   searchKeyword.value = '';
-  traceData.value = cloneDeep(DEFAULT_TRACE_DATA);
+  traceData.value = cloneDeep(DEFAULT_TRACE_DATA) as ITraceDetail;
   updateEmptyConfig();
 };
 
 // 并行请求处理
-const getParallelRequestResult = (item: PromiseSettledResult<any>) => {
+function getParallelRequestResult<T>(item: PromiseSettledResult<T>): Partial<T> {
   return item.status === 'fulfilled' ? item.value : {};
-};
+}
 
 // 查询追踪链详情
 const handleQueryTrace = async () => {
@@ -147,29 +148,30 @@ const handleQueryTrace = async () => {
   traceStore.setTraceLoading(true);
 
   try {
-    const promiseList = [
+    const [logInfoRes, logSummaryRes, traceChainRes] = await Promise.allSettled([
       queryMcpLogByRequestId(keyword),
       queryMcpLogSummary(keyword),
       queryMcpLogChain(keyword),
-    ];
-    const results = await Promise.allSettled(promiseList);
+    ]);
 
-    const [logInfo, logSummary, traceChain] = results.map(getParallelRequestResult);
+    const logInfo = getParallelRequestResult(logInfoRes);
+    const logSummary = getParallelRequestResult(logSummaryRes);
+    const traceChain = getParallelRequestResult(traceChainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = parseTraceChainLogs(traceChain);
 
     const logList = [
-      ...(logInfo.results ?? []).filter((logs: IGatewayLog) => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
+      ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
-    ].filter(Boolean);
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     traceData.value = {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
       ...logSummary,
       logList,
-    };
+    } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);
   }
@@ -214,7 +216,7 @@ onMounted(() => {
 
       .ag-trace-chain-info {
         padding: 16px;
-        border: 1px solid #dcdee5;
+        border: 1px solid var(--ag-border-color);
         box-shadow: none;
       }
 
@@ -228,7 +230,6 @@ onMounted(() => {
         box-shadow: none;
 
         .bk-tab {
-
           &-header {
             padding: 0;
           }

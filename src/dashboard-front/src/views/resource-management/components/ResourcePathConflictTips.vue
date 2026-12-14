@@ -31,7 +31,7 @@
       <!-- 资源版本提示与路由冲突汇总合并到同一个提示框内，两者显隐条件各自独立 -->
       <div
         v-if="needNewVersion"
-        class="version-tips"
+        class="lh-20px color-#63656e"
       >
         {{ versionMessage }}
         <BkButton
@@ -89,7 +89,7 @@
           >
             <template #expandedRow="{ row }">
               <div class="conflict-detail">
-                <div class="detail-title">
+                <div class="mb-8px color-#313238">
                   {{ t('可能与以下 {count} 个资源冲突：', { count: row.conflicts.length }) }}
                 </div>
                 <div class="detail-list">
@@ -140,7 +140,7 @@
 <script lang="tsx" setup>
 import type { IResourcePathConflictGroupOutput } from '@/services/types/gateway/resource.ts';
 import { getResourcePathConflicts } from '@/services/source/gateway/resource';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { METHOD_THEMES } from '@/enums';
 import AgTable, { type ExpandOptions, type ITableColumn } from '@/components/base/ag-table';
@@ -374,11 +374,11 @@ defineExpose({ refresh: fetchConflicts });
 .resource-alert-tips {
   display: flex;
   padding: 8px 10px;
-  color: #63656E;
-  font-size: 12px;
-  background-color: #FFF4E2;
-  border: 1px solid #FFDFAC;
-  border-radius: 2px;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  background-color: var(--ag-color-warning-light);
+  border: 1px solid #ffdfac;
+  border-radius: var(--ag-radius-sm);
 
   .tips-icon {
     flex-shrink: 0;
@@ -396,27 +396,22 @@ defineExpose({ refresh: fetchConflicts });
     }
   }
 
-  .version-tips {
-    line-height: 20px;
-    color: #63656e;
-  }
-
   .conflict-title {
     margin-top: 12px;
     font-weight: 700;
-    color: #FF9C01;
     line-height: 20px;
+    color: var(--ag-color-warning);
   }
 
   .conflict-desc {
     margin-top: 4px;
     line-height: 20px;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   .tips-link {
     margin-left: 8px;
-    color: #3A84FF;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 
@@ -424,12 +419,12 @@ defineExpose({ refresh: fetchConflicts });
     display: inline-flex;
     align-items: center;
     margin-left: 8px;
-    color: #3A84FF;
+    color: var(--ag-color-primary);
     cursor: pointer;
 
     .tips-toggle-icon {
       margin-left: 4px;
-      transition: transform .3s;
+      transition: transform var(--ag-transition-slow);
 
       &.is-expanded {
         transform: rotate(180deg);
@@ -440,21 +435,16 @@ defineExpose({ refresh: fetchConflicts });
   .tips-table {
     margin-top: 12px;
     overflow: hidden;
-    background-color: #FFF;
-    border-radius: 2px;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
   }
 
   :deep(.conflict-count) {
-    color: #FF9C01;
+    color: var(--ag-color-warning);
   }
 
   .conflict-detail {
     text-align: left;
-
-    .detail-title {
-      margin-bottom: 8px;
-      color: #313238;
-    }
 
     .detail-list {
       display: flex;
@@ -474,16 +464,16 @@ defineExpose({ refresh: fetchConflicts });
       min-width: 200px;
       max-width: 320px;
       padding: 8px 12px;
-      background-color: #FFF;
-      border: 1px solid #DCDEE5;
-      border-radius: 2px;
+      background-color: var(--ag-bg-surface);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
     }
 
     .detail-item-name {
       overflow: hidden;
-      color: #313238;
-      font-weight: 700;
       text-overflow: ellipsis;
+      font-weight: 700;
+      color: var(--ag-text-primary);
       white-space: nowrap;
     }
 
@@ -496,8 +486,8 @@ defineExpose({ refresh: fetchConflicts });
     .detail-item-path-text {
       margin-left: 4px;
       overflow: hidden;
-      color: #63656E;
       text-overflow: ellipsis;
+      color: var(--ag-text-regular);
       white-space: nowrap;
     }
   }

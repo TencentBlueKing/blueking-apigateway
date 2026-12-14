@@ -31,3 +31,12 @@ def test_file_logger_metadata_includes_request_size_fields(apisix_version):
     assert log_format["request_size"] == "$request_length"
     assert log_format["content_length"] == "$content_length"
     assert log_format["response_size"] == "$body_bytes_sent"
+
+
+def test_file_logger_metadata_includes_auth_fields():
+    metadata = PluginMetadataConvertor(apisix_version="3.18").convert()
+    file_logger = next(item for item in metadata if item.id == "file-logger")
+    log_format = file_logger.model_dump(exclude_none=True)["log_format"]
+
+    assert log_format["auth_location"] == "$auth_params_location"
+    assert log_format["auth_flow"] == "$bk_auth_flow"

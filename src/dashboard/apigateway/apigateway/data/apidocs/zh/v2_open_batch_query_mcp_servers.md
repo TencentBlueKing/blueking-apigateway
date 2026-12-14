@@ -1,8 +1,12 @@
 ### 描述
 
-批量根据 MCPServer ID 或名称查询 MCPServer 展示名称、描述和分类
+**该接口已废弃，即将下线。**
 
-供 BKAuth 等第三方系统根据 ResourceID 中的 mcp_name 批量解析 MCPServer 展示信息。
+批量按 MCPServer ID 或名称查询展示名称、描述和分类。内部调用方请迁移到
+`GET /api/v2/inner/mcp-servers/-/lookup/`。
+
+多租户模式下，请求必须包含 `X-Bk-Tenant-Id`，缺少时返回 HTTP 400。
+查询仅返回全租户网关和当前请求租户网关下的启用 MCP Server。
 
 ### 输入参数
 

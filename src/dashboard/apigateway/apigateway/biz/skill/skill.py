@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-"""Skill 读侧：Skill 市场、网关 Skill 和免登录下载（web 接口，给 npx 临时使用）的查询、统计和下载计数"""
+"""Skill 读侧：Skill 市场、网关 Skill、v2 open 搜索和下载、免登录下载（web 接口，给 npx 临时使用）的查询、统计和下载计数"""
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -275,6 +275,22 @@ class SkillHandler:
         """
         metadata = SkillHandler.get_market_skill(skill_id, user_tenant_id)
         return metadata, SkillHandler.get_version(metadata, version)
+
+    @staticmethod
+    def get_app_market_skill(skill_id: str, app_tenant_id: Optional[str]) -> SkillMetadata:
+        """v2 open 下载按对外 ID 取 Skill：可见范围同 Skill 市场，在查询里按应用租户过滤
+
+        与 get_market_skill 不同，其他租户的网关 Skill 与不存在一样抛 NOT_FOUND，不暴露是否存在。
+
+        例如：应用在租户 a，网关 demo 属于租户 b -> "g_demo_release-check" 返回 404；app_tenant_id 为 None 时不过滤
+        """
+        queryset = SkillMetadata.objects.filter(_market_visible_condition(), **_skill_id_lookup(skill_id))
+        if app_tenant_id:
+            queryset = skill_filter_by_user_tenant_id(queryset, app_tenant_id)
+        metadata = queryset.select_related("gateway", "current_version").first()
+        if metadata is None:
+            raise _skill_not_found(skill_id)
+        return metadata
 
     @staticmethod
     def get_public_skill(skill_id: str) -> SkillMetadata:

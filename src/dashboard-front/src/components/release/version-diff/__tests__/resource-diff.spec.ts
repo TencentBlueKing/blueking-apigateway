@@ -64,14 +64,14 @@ describe('components/release/version-diff/resource-diff', () => {
               path: '/old',
             },
           },
-        } as any,
+        },
         {
           nullable: null,
           emptyObj: {},
           proxy: {
             backend_id: 2,
           },
-        } as any,
+        },
       );
 
       expect(index.has('is_public')).toBe(true);
@@ -95,12 +95,12 @@ describe('components/release/version-diff/resource-diff', () => {
             transform_headers: { set: {} },
           },
         },
-      } as any, null);
+      }, null);
       expect(hasProxyDisplayDiff(hiddenOnly)).toBe(false);
 
       const visibleDiff = createDiffIndex(null, {
         proxy: { config: { timeout: 60 } },
-      } as any);
+      });
       expect(hasProxyDisplayDiff(visibleDiff)).toBe(true);
     });
   });
@@ -112,13 +112,13 @@ describe('components/release/version-diff/resource-diff', () => {
           'bk-cors': { allow_origins: '*' },
           'bk-ip-restriction': { whitelist: '1.1.1.1' },
         },
-      } as any;
+      };
       const targetDiff = {
         plugins: {
           'bk-cors': { allow_origins: 'https://example.com' },
           'bk-rate-limit': { rates: {} },
         },
-      } as any;
+      };
 
       expect(getPluginDiffClass('bk-mock', srcDiff, targetDiff, true)).toBe('no-diff');
       expect(getPluginDiffClass('bk-cors', srcDiff, targetDiff, true)).toBe('item-updated');
@@ -127,14 +127,14 @@ describe('components/release/version-diff/resource-diff', () => {
     });
 
     it('合并两侧键后判定是否仅包含 doc_updated_time 差异', () => {
-      expect(hasOnlyDocTimeDiff({ doc_updated_time: { zh: '2026-01-01' } } as any, null)).toBe(true);
+      expect(hasOnlyDocTimeDiff({ doc_updated_time: { zh: '2026-01-01' } }, null)).toBe(true);
       expect(hasOnlyDocTimeDiff(
-        { doc_updated_time: { zh: '2026-01-01' } } as any,
-        { doc_updated_time: { zh: '2026-01-02' } } as any,
+        { doc_updated_time: { zh: '2026-01-01' } },
+        { doc_updated_time: { zh: '2026-01-02' } },
       )).toBe(true);
       expect(hasOnlyDocTimeDiff(
-        { doc_updated_time: { zh: '2026-01-01' } } as any,
-        { path: '/new' } as any,
+        { doc_updated_time: { zh: '2026-01-01' } },
+        { path: '/new' },
       )).toBe(false);
       expect(hasOnlyDocTimeDiff(null, null)).toBe(false);
     });
@@ -152,7 +152,7 @@ describe('components/release/version-diff/resource-diff', () => {
           type: 'http',
           backend_id: 10,
           config: '{"path":"/v2/users","timeout":45}',
-        } as any,
+        },
       });
       const normalized = normalizeResource(rawStringProxy, backends);
       expect(normalized.proxy.config).toEqual({
@@ -170,7 +170,7 @@ describe('components/release/version-diff/resource-diff', () => {
           type: 'http',
           backend_id: 999,
           config: '{broken-json',
-        } as any,
+        },
       }), backends);
       expect(broken.proxy.config).toEqual({});
       expect(broken.proxy.backend_name).toBe('');
@@ -189,7 +189,7 @@ describe('components/release/version-diff/resource-diff', () => {
           type: 'http',
           backend_id: 10,
           config: '{"path":"/internal/v2/billing"}',
-        } as any,
+        },
       });
 
       expect(matchesResourceKeyword(res, '')).toBe(true);
@@ -221,7 +221,7 @@ describe('components/release/version-diff/resource-diff', () => {
               path: '/backend/orders/',
               timeout: 30,
             },
-          } as any,
+          },
         }),
         isExpanded: false,
       };
@@ -230,12 +230,12 @@ describe('components/release/version-diff/resource-diff', () => {
         source: createResource({
           id: 3,
           name: 'doc_only_user',
-          diff: { doc_updated_time: { zh: 't1' } } as any,
+          diff: { doc_updated_time: { zh: 't1' } },
         }),
         target: createResource({
           id: 3,
           name: 'doc_only_user',
-          diff: { doc_updated_time: { zh: 't2' } } as any,
+          diff: { doc_updated_time: { zh: 't2' } },
         }),
       };
       const realUpdate = {
@@ -252,13 +252,13 @@ describe('components/release/version-diff/resource-diff', () => {
               path: '/backend/legacy/',
               timeout: 30,
             },
-          } as any,
-          diff: { path: '/old' } as any,
+          },
+          diff: { path: '/old' },
         }),
         target: createResource({
           id: 4,
           name: 'renamed_user',
-          diff: { path: '/new' } as any,
+          diff: { path: '/new' },
         }),
       };
 
@@ -310,7 +310,7 @@ describe('components/release/version-diff/resource-diff', () => {
           }),
         },
       },
-    } as any);
+    });
 
     it('不公开资源修改校验应用权限，或无应用权限校验资源修改是否公开时，均不误报允许申请权限差异', () => {
       // 场景 1：不公开资源的 resource_perm_required 从 true 变为 false（两侧有效值均为 false）
@@ -328,10 +328,10 @@ describe('components/release/version-diff/resource-diff', () => {
       });
       expect(hasEffectiveAllowApplyDiff(sourcePrivate, {
         contexts: { resource_auth: { config: { resource_perm_required: false } } },
-      } as any)).toBe(false);
+      })).toBe(false);
       expect(hasEffectiveAllowApplyDiff(targetPrivate, {
         contexts: { resource_auth: { config: { resource_perm_required: true } } },
-      } as any)).toBe(false);
+      })).toBe(false);
 
       // 场景 2：未开启校验应用权限的资源修改 is_public（两侧有效值均为 false）
       const sourceNoPerm = createAuthResource({
@@ -346,8 +346,8 @@ describe('components/release/version-diff/resource-diff', () => {
         appRequired: true,
         permRequired: false,
       });
-      expect(hasEffectiveAllowApplyDiff(sourceNoPerm, { is_public: false } as any)).toBe(false);
-      expect(hasEffectiveAllowApplyDiff(targetNoPerm, { is_public: true } as any)).toBe(false);
+      expect(hasEffectiveAllowApplyDiff(sourceNoPerm, { is_public: false })).toBe(false);
+      expect(hasEffectiveAllowApplyDiff(targetNoPerm, { is_public: true })).toBe(false);
     });
 
     it('有效允许申请权限结果在两侧确实变化时，源侧与目标侧对称返回 true', () => {
@@ -364,8 +364,8 @@ describe('components/release/version-diff/resource-diff', () => {
         appRequired: true,
         permRequired: true,
       });
-      expect(hasEffectiveAllowApplyDiff(sourceAllowed, { allow_apply_permission: false } as any)).toBe(true);
-      expect(hasEffectiveAllowApplyDiff(targetDisallowed, { allow_apply_permission: true } as any)).toBe(true);
+      expect(hasEffectiveAllowApplyDiff(sourceAllowed, { allow_apply_permission: false })).toBe(true);
+      expect(hasEffectiveAllowApplyDiff(targetDisallowed, { allow_apply_permission: true })).toBe(true);
 
       // 场景 2：历史脏快照中两侧 allow_apply_permission 都为 true，但目标侧关闭了 is_public，导致展示值从「是」变为「否」
       const dirtyTarget = createAuthResource({
@@ -374,8 +374,8 @@ describe('components/release/version-diff/resource-diff', () => {
         appRequired: true,
         permRequired: true,
       });
-      expect(hasEffectiveAllowApplyDiff(sourceAllowed, { is_public: false } as any)).toBe(true);
-      expect(hasEffectiveAllowApplyDiff(dirtyTarget, { is_public: true } as any)).toBe(true);
+      expect(hasEffectiveAllowApplyDiff(sourceAllowed, { is_public: false })).toBe(true);
+      expect(hasEffectiveAllowApplyDiff(dirtyTarget, { is_public: true })).toBe(true);
     });
   });
 
@@ -390,7 +390,7 @@ describe('components/release/version-diff/resource-diff', () => {
           }),
         },
       },
-    } as any);
+    });
 
     it('双方均关闭应用认证时，历史快照残留的 resource_perm_required 从 true 变为 false 不误报差异', () => {
       const legacySource = createAuthOnlyResource(false, true);

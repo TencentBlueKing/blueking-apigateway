@@ -25,7 +25,7 @@
     render-directive="if"
     :before-close="handleBeforeClose"
   >
-    <div class="member-add-slider">
+    <div class="pt-20px px-24px pb-8px">
       <!-- 人员选择器内部 input 不支持 autocomplete 配置，在 form 上统一关闭，避免浏览器输入记忆遮挡候选浮层 -->
       <BkForm
         form-type="vertical"
@@ -65,7 +65,7 @@
         <div class="summary-title">
           {{ t('权限内容') }}
         </div>
-        <div class="summary-list">
+        <div>
           {{ summaryText }}
         </div>
       </div>
@@ -98,10 +98,10 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
 import UserSelector from '@/components/user/user-selector/Index.vue';
 import { createGatewayMembers } from '@/services/source/gateway/member';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import PermissionModel from './PermissionModel.vue';
 import {
   getRoleLabel,
@@ -208,25 +208,21 @@ const handleConfirm = async () => {
 </script>
 
 <style lang="scss" scoped>
-.member-add-slider {
-  padding: 20px 24px 8px;
-}
-
 .permission-summary {
   padding: 12px 16px;
   margin-top: -18px;
   margin-bottom: 16px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
-  background: #f5f7fa;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 }
 
 .summary-title {
   margin-bottom: 8px;
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .slider-footer {

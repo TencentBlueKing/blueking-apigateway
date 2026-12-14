@@ -17,13 +17,13 @@
 #
 """网关 Skill 上传：预检和提交共用一套校验，提交在校验通过后写库。
 
-校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加表单值 -> 声明字段 -> 网关规则 -> 资源读取
+校验按顺序执行，前一步有 error 就停止：包结构和大小 -> 叠加覆盖值 -> 声明字段 -> 目录名和网关规则 -> 资源读取
 -> 完整校验 -> 渲染 -> 入库大小 -> 版本号。版本号只在提交时、前面都没有 error 时检查。
-两者的校验输入不同：预检没有表单，按包里的声明原样校验，包里的基本信息（display_name、display_name_en、
-description、tags、version）不合规也是 error；提交时这些字段取表单值、覆盖包里的值后再校验，包里的原值不再校验。
-name、changelog、orchestration 始终取包里的声明。
+两者的校验输入不同：预检没有覆盖值，按包里的声明原样校验，包里的基本信息不合规也是 error；
+提交时调用方传入的覆盖值替换包里同名的顶层字段后再校验，被覆盖的原值不再校验。覆盖哪些字段由调用方决定。
 声明是来源：包里只导入 declaration.yaml，入库的正文是网关按声明和本网关当前发布的资源渲染的结果；
 包里的 SKILL.md、references/ 等其他文件不读取，给一条 warning 列出。
+YAML 和声明字段这一步由 check_declaration_yaml 对外提供，开放接口的轻校验只做这一步，error 和预检相同。
 """
 
 from dataclasses import dataclass, field
@@ -47,7 +47,7 @@ from .declaration import (
 from .renderer import render_skill_body
 from .resource_loader import ReleasedResourceProvider, ResourceProvider
 from .skill import SkillHandler
-from .validator import ValidationResult, validate_declaration
+from .validator import MissingResource, ValidationResult, validate_declaration
 from .writer import SavedSkillVersion, save_skill_version
 
 if TYPE_CHECKING:
@@ -65,27 +65,6 @@ class SkillPackageInvalidError(Exception):
 
 
 @dataclass
-class SkillUploadForm:
-    """上传、发布新版本时表单提交的值，覆盖声明里的同名字段；name、changelog 只取声明"""
-
-    display_name: str
-    display_name_en: Optional[str]
-    description: str
-    tags: List[str]
-    version: str
-
-    def as_declaration_fields(self) -> Dict[str, Any]:
-        """返回表单的展示名、英文名、描述、标签和版本字典，用于覆盖声明中的同名字段"""
-        return {
-            "display_name": self.display_name,
-            "display_name_en": self.display_name_en,
-            "description": self.description,
-            "tags": self.tags,
-            "version": self.version,
-        }
-
-
-@dataclass
 class SkillPackageCheckResult:
     """预检结果：errors 不为空时不能提交；package、existing_skill、basic_info_diffs 给页面预填和提示"""
 
@@ -100,10 +79,25 @@ class SkillPackageCheckResult:
 class _Validation:
     errors: List[ValidationMessage] = field(default_factory=list)
     warnings: List[ValidationMessage] = field(default_factory=list)
-    # 包里原样的声明（未叠加表单值），用于预检预填
-    package_declaration: Optional[SkillDeclaration] = None
+    # 通过字段校验的声明：预检时是包里原样的声明，用于预填；提交时叠加了覆盖值，没有 error 时入库
     declaration: Optional[SkillDeclaration] = None
     body: str = ""
+
+
+def check_declaration_yaml(text: str, file: str = SKILL_DECLARATION_FILE_NAME) -> List[ValidationMessage]:
+    """只校验声明 YAML 和声明字段，不读包、不查网关和资源；返回全部 error，为空表示通过
+
+    和上传预检用同一套 YAML 读取、字段规则和错误转换；字段错误一次全部返回，YAML 解析失败只有一条。
+
+    例如：合规的声明 -> []；
+        version 写成 1.0、步骤多了 if -> [version 的 error, orchestration.steps[0].if 的 error]；
+        缩进错误 -> [ValidationMessage("declaration.yaml", None, "YAML 解析失败：... line 3, column 5 ...")]
+    """
+    try:
+        parse_declaration(text)
+    except SkillDeclarationError as err:
+        return [_to_message(item, file) for item in err.items]
+    return []
 
 
 def check_skill_package(
@@ -114,7 +108,7 @@ def check_skill_package(
 ) -> SkillPackageCheckResult:
     """上传预检：只校验、不写库；skill_name 为更新侧滑的 Skill 的 name，包里的 name 和它不一致时报 error
 
-    不叠加表单值，包里的基本信息和版本格式须合法；不比较版本新旧或检查重复，
+    不叠加覆盖值，包里的基本信息和版本格式须合法；不比较版本新旧或检查重复，
     在 existing_skill 里返回当前版本和已有的最高版本，供页面提示。
     本网关已有的同名 Skill 已归档时报 error，提交时也会被拒绝。
 
@@ -122,10 +116,10 @@ def check_skill_package(
         existing_skill 为 {"skill_id": "g_demo_release-check", "current_version": "1.1.0", ...}；
         同名 Skill 已归档 -> errors 多一条「Skill release-check 已归档，请先恢复」
     """
-    validation = _validate(gateway, fileobj, form=None, skill_name=skill_name, provider=provider)
+    validation = _validate(gateway, fileobj, overrides=None, skill_name=skill_name, provider=provider)
     result = SkillPackageCheckResult(errors=validation.errors, warnings=validation.warnings)
 
-    declaration = validation.package_declaration
+    declaration = validation.declaration
     if declaration is None:
         return result
     result.package = _package_info(declaration)
@@ -154,7 +148,7 @@ def check_skill_package(
 def publish_gateway_skill(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: SkillUploadForm,
+    overrides: Dict[str, Any],
     operator: str,
     overwrite: bool = False,
     skill_name: Optional[str] = None,
@@ -162,16 +156,16 @@ def publish_gateway_skill(
 ) -> SavedSkillVersion:
     """上传或发布新版本：校验通过后写库并设为线上版本；本网关没有包里的 name 就新建
 
-    基本信息和版本号取表单，包里的原值不校验；changelog 只取包里声明的 date、content。
-    包或叠加表单后的声明有 error 时抛 SkillPackageInvalidError；版本格式在声明解析时校验，
+    overrides 为覆盖声明顶层字段的值，替换包里的同名字段后再校验，被覆盖的原值不校验；其余字段取包里的声明。
+    包或叠加覆盖值后的声明有 error 时抛 SkillPackageInvalidError；版本格式在声明解析时校验，
     重复版本和版本新旧在写库时、锁住已有 Skill 后判断，
     已存在且没带 overwrite 抛 SkillVersionExistsError，不大于最高版本抛 SkillVersionNotNewerError，
     同名 Skill 已归档抛 SkillArchivedError。
 
-    例如：表单 display_name 改成「发布核对」、version 1.2.0 -> 入库的展示名和版本号取表单，
+    例如：overrides 为 {"display_name": "发布核对", "version": "1.2.0"} -> 入库的展示名和版本号取覆盖值，
         正文为网关渲染结果，一级标题是「发布核对」
     """
-    validation = _validate(gateway, fileobj, form=form, skill_name=skill_name, provider=provider)
+    validation = _validate(gateway, fileobj, overrides=overrides, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
     # Successful validation always assigns the declaration before returning.
@@ -188,7 +182,7 @@ def publish_gateway_skill(
 def _validate(
     gateway: Gateway,
     fileobj: IO[bytes],
-    form: Optional[SkillUploadForm],
+    overrides: Optional[Dict[str, Any]],
     skill_name: Optional[str],
     provider: Optional[ResourceProvider],
 ) -> _Validation:
@@ -196,29 +190,30 @@ def _validate(
 
     前一步有 error 就停止；全部通过时 declaration、body 为要入库的声明和正文。
 
-    例如：包结构不合规 -> 只有包结构的 error；资源未发布 -> 包、声明都通过，error 列出资源和原因
+    例如：包结构不合规 -> 只有包结构的 error；资源未发布 -> 包、声明都通过，error 列出资源和原因；
+        目录名与声明的 name 不同 -> 一条 error，declaration 仍是解析出的声明
     """
     result = _Validation()
-    loaded = _load_package(result, fileobj, skill_name)
+    loaded = _load_package(result, fileobj)
     if loaded is None:
         return result
     package, data = loaded
     declaration_file = package.path_of(SKILL_DECLARATION_FILE_NAME)
     skill_file = package.path_of(SKILL_FILE_NAME)
 
-    # 发布时用表单值覆盖声明，再校验声明字段
+    # 提交时用覆盖值替换声明的顶层字段，再校验声明字段
     overridden: Tuple[str, ...] = ()
-    if form is not None:
-        form_fields = form.as_declaration_fields()
-        data = {**data, **form_fields}
-        overridden = tuple(form_fields)
+    if overrides is not None:
+        data = {**data, **overrides}
+        overridden = tuple(overrides)
     try:
-        declaration = parse_declaration(data)
+        result.declaration = declaration = parse_declaration(data)
     except SkillDeclarationError as err:
         result.errors += [_to_message(item, declaration_file, overridden) for item in err.items]
         return result
 
-    # 只能调用当前网关，且所有步骤用同一个环境
+    # 目录名等于声明的 name，更新时还要等于当前 Skill 的 name；只能调用当前网关，且所有步骤用同一个环境
+    result.errors += _check_names(package, declaration.name, skill_name, declaration_file)
     result.errors += _check_gateway_rules(declaration, gateway, declaration_file)
     if result.errors:
         return result
@@ -235,20 +230,16 @@ def _validate(
     rendered = render_skill_body(declaration, provider)
     result.warnings += [ValidationMessage(skill_file, None, text) for text in rendered.warnings]
 
-    result.declaration = declaration
     result.body = rendered.body
     return result
 
 
-def _load_package(
-    result: _Validation, fileobj: IO[bytes], skill_name: Optional[str]
-) -> Optional[Tuple[SkillPackage, Dict[str, Any]]]:
-    """读包、解析声明 YAML，并检查目录名；有 error 时写进 result 并返回 None
+def _load_package(result: _Validation, fileobj: IO[bytes]) -> Optional[Tuple[SkillPackage, Dict[str, Any]]]:
+    """读包、解析声明 YAML；有 error 时写进 result 并返回 None
 
-    包里有不导入的文件时加一条 warning，最多列出 _IGNORED_FILES_DISPLAY_LIMIT 个；
-    包里的声明能单独通过字段校验时写入 result.package_declaration，供预检返回包信息。
+    包里有不导入的文件时加一条 warning，最多列出 _IGNORED_FILES_DISPLAY_LIMIT 个。
 
-    例如：合规的包 -> (包, 声明 dict)；目录名与声明的 name 不同 -> None，带一条 error；
+    例如：合规的包 -> (包, 声明 dict)；YAML 缩进错误 -> None，带一条 error；
     包里另有 SKILL.md -> 多一条 warning「只导入 declaration.yaml，以下文件不导入：release-check/SKILL.md」
     """
     try:
@@ -270,46 +261,48 @@ def _load_package(
     except SkillDeclarationError as err:
         result.errors += [_to_message(item, declaration_file) for item in err.items]
         return None
-    try:
-        result.package_declaration = parse_declaration(data)
-    except SkillDeclarationError:
-        pass
-
-    # 目录名等于声明的 name；更新时还要等于当前 Skill 的 name
-    result.errors += _check_names(package, data, skill_name, declaration_file)
-    if result.errors:
-        return None
     return package, data
 
 
 def _validation_errors(validation: ValidationResult, declaration_file: str) -> List[ValidationMessage]:
-    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源，否则报校验返回的其余 error
+    """声明和资源交叉校验的 error：有资源不可编排时只报这些资源（见 _missing_resource_error），否则报校验返回的其余 error
 
-    例如：引用的资源未发布 -> 一条「…不可编排：…；请先发布该资源或补充请求参数和响应定义」；全部通过 -> []
+    例如：引用的资源未发布 -> 一条「…不可编排：当前发布版本中没有资源 …」；全部通过 -> []
     """
     if validation.missing_resources:
         return [
-            ValidationMessage(
-                declaration_file,
-                None,
-                _(
-                    "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；请先发布该资源或补充请求参数和响应定义"
-                ).format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason),
-            )
+            ValidationMessage(declaration_file, None, _missing_resource_error(item))
             for item in validation.missing_resources
         ]
     return [ValidationMessage(declaration_file, None, text) for text in validation.errors]
 
 
+def _missing_resource_error(item: MissingResource) -> str:
+    """不可编排资源的 error 文案：只缺请求参数或响应定义时，提示在网关补上或在声明里补写；
+    未发布、未启用、已禁用、不是普通资源等原因补写解决不了，只给原因
+
+    例如：
+        当前发布版本中没有资源 x -> 「demo.x（环境 prod）不可编排：当前发布版本中没有资源 x」
+        响应未定义字段 -> 「demo.x（环境 prod）不可编排：OpenAPI schema 的响应未定义字段；请在网关补充…，或在声明…中补写」
+    """
+    if item.supplementable:
+        message = _(
+            "{gateway}.{resource}（环境 {stage}）不可编排：{reason}；"
+            "请在网关补充请求参数和响应定义后重新发布，或在声明 orchestration.resources 中补写"
+        )
+    else:
+        message = _("{gateway}.{resource}（环境 {stage}）不可编排：{reason}")
+    return message.format(gateway=item.gateway, resource=item.resource, stage=item.stage, reason=item.reason)
+
+
 def _check_names(
-    package: SkillPackage, data: Dict[str, Any], skill_name: Optional[str], declaration_file: str
+    package: SkillPackage, name: str, skill_name: Optional[str], declaration_file: str
 ) -> List[ValidationMessage]:
     """顶层目录名等于声明的 name；更新侧滑传了 skill_name 时声明的 name 还要等于它
 
     例如：目录 release-check、声明 name release-check -> []；
     更新 g_demo_release-check 却传了 name 为 other 的包 -> 一条 error
     """
-    name = data.get("name")
     errors = []
     if name != package.root:
         errors.append(
@@ -331,7 +324,7 @@ def _check_names(
 
 
 def _to_message(error: DeclarationFieldError, file: str, overridden: Tuple[str, ...] = ()) -> ValidationMessage:
-    """声明的一条错误 -> ValidationMessage；顶层字段被表单覆盖时 file 为空，错误归到表单字段
+    """声明的一条错误 -> ValidationMessage；顶层字段被覆盖时 file 为空，错误归到覆盖值的字段
 
     例如：
         loc ("version",)，overridden 含 version -> ValidationMessage(None, "version", ...)
@@ -355,7 +348,9 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
                 ValidationMessage(
                     file,
                     f"orchestration.steps[{index}].uses",
-                    _("只能调用当前网关 {gateway} 的接口：{uses}").format(gateway=gateway.name, uses=step.uses),
+                    _("不支持跨网关调用：当前网关为 {gateway}，配置中为网关 {step_gateway}（{uses}）").format(
+                        gateway=gateway.name, step_gateway=step.gateway, uses=step.uses
+                    ),
                 )
             )
     stages = sorted({step.stage for step in declaration.orchestration.steps})
@@ -364,7 +359,7 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
             ValidationMessage(
                 file,
                 "orchestration.steps",
-                _("所有步骤应使用同一个环境：{stages}").format(stages=", ".join(stages)),
+                _("所有步骤应使用同一个环境，但配置中使用了多个环境：{stages}").format(stages=", ".join(stages)),
             )
         )
     return errors

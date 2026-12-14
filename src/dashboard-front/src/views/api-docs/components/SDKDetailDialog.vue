@@ -43,7 +43,7 @@
               <div @click.stop>
                 <BkSelect
                   v-model="language"
-                  class="sdk-lang-select"
+                  class="w-140px"
                   size="small"
                   filterable
                   :clearable="false"
@@ -77,7 +77,7 @@
 import { docTabKey } from '../utils/doc-context';
 import DocSdkSection, { type ISdkItem } from './DocSdkSection.vue';
 import { useI18n } from 'vue-i18n';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 interface IProps {
   sdks?: ISdkItem[]
@@ -135,26 +135,26 @@ watch(isShow, (visible) => {
 
 <style scoped lang="scss">
 .intro-side-content-wrap {
-  min-height: calc(100vh - 52px);
+  min-height: calc(100vh - var(--ag-header-height));
   padding: 16px;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .block-header {
   display: flex;
   flex: 1;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  min-width: 0;
+  font-size: var(--ag-font-size-base);
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .block-header-left {
   display: flex;
-  min-width: 0;
   align-items: center;
+  min-width: 0;
 
   > span {
     overflow: hidden;
@@ -166,9 +166,9 @@ watch(isShow, (visible) => {
 .block-header-icon {
   flex-shrink: 0;
   margin-right: 8px;
-  font-size: 12px;
-  color: #63656e;
-  transition: transform 0.2s;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  transition: transform var(--ag-transition-base);
 
   &.is-fold {
     transform: rotate(-90deg);
@@ -181,18 +181,13 @@ watch(isShow, (visible) => {
   font-weight: 400;
 }
 
-.sdk-lang-select {
-  width: 140px;
-}
-
 .detail-block-collapse {
-
   :deep(> .bk-collapse-item) {
     margin-bottom: 16px;
     overflow: visible;
-    background: #fff;
+    background: var(--ag-bg-surface);
     border: none;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
     box-shadow: none;
   }
 
@@ -202,10 +197,10 @@ watch(isShow, (visible) => {
 
   :deep(> .bk-collapse-item > div:first-child:not(.bk-collapse-content)) {
     display: flex;
+    align-items: center;
     min-height: 48px;
     padding: 0 16px;
     cursor: pointer;
-    align-items: center;
   }
 
   :deep(> .bk-collapse-item > .bk-collapse-content) {
@@ -217,7 +212,6 @@ watch(isShow, (visible) => {
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉标题样式 -->
 <style lang="scss">
 .sdk-detail-sideslider {
-
   .bk-sideslider-title {
     display: flex;
     width: 100%;

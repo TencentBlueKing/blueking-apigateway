@@ -16,10 +16,10 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding audit-log-content">
+  <div class="p-24px audit-log-content">
     <div class="ag-top-header">
       <BkForm class="audit-log-header">
-        <BkFormItem class="ag-form-item-datepicker top-form-item-time h-32px! flex items-center">
+        <BkFormItem class="ag-form-item-datepicker h-32px! flex items-center">
           <template #label>
             <div :class="{'w-80px': locale === 'en'}">
               {{ t('选择时间') }}
@@ -96,16 +96,13 @@
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
-import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks';
-import {
-  useAccessLog,
-  useAuditLog,
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useUserInfo,
-} from '@/stores';
+import { handleTableFilterChange } from '@/utils/table-filter';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { AUDIT_OPERATE_STATUS, AUDIT_OPTIONS } from './constants';
 import { getTenantUsers } from '@/services/source/external/bk-user';
 import { getAuditLogList } from '@/services/source/gateway/audit';
 import type { IAuditLog } from '@/types/audit-log';
@@ -113,18 +110,16 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
 } from '@/components/base/ag-table';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import Detail from './detail/Index.vue';
 
 const { t, locale } = useI18n();
-const accessLogStore = useAccessLog();
-const auditLogStore = useAuditLog();
 const userInfoStore = useUserInfo();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();
-const { handleTableFilterChange } = useTableFilterChange();
 
 const orderBy = ref('');
 const dateKey = ref('dateKey');
@@ -167,7 +162,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_object_type',
       placeholder: t('请选择操作对象'),
       onlyRecommendChildren: true,
-      children: accessLogStore.auditOptions.OPObjectType.map(item => ({
+      children: AUDIT_OPTIONS.OPObjectType.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -177,7 +172,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_type',
       placeholder: t('请选择操作类型'),
       onlyRecommendChildren: true,
-      children: accessLogStore.auditOptions.OPType.map(item => ({
+      children: AUDIT_OPTIONS.OPType.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -187,7 +182,7 @@ const searchData = computed<ISearchItem[]>(() => {
       id: 'op_status',
       placeholder: t('请选择操作状态'),
       onlyRecommendChildren: true,
-      children: auditLogStore.operateStatus.map(item => ({
+      children: AUDIT_OPERATE_STATUS.map(item => ({
         id: item.value,
         name: item.name,
       })),
@@ -220,17 +215,17 @@ const {
 } = useDatePicker(filterData, { presets: RECENT_DATE_PRESETS });
 
 const getStatusText = (type: string) => {
-  const name = auditLogStore.operateStatus.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPERATE_STATUS.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 
 const getOpTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPType.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPTIONS.OPType.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 
 const getOpObjectTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPObjectType.find(
+  const name = AUDIT_OPTIONS.OPObjectType.find(
     (item: Record<string, string>) => item.value === type,
   )?.name;
   return name ?? '--';
@@ -252,7 +247,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: accessLogStore.auditOptions.OPObjectType.map((item: Record<string, string>) => ({
+      list: AUDIT_OPTIONS.OPObjectType.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),
@@ -281,7 +276,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: accessLogStore.auditOptions.OPType.map((item: Record<string, string>) => ({
+      list: AUDIT_OPTIONS.OPType.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),
@@ -295,7 +290,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       return (
         <div class="flex items-center">
           <span class={['mr-5px ag-dot', row.op_status]} />
-          <span class="status-text">{ getStatusText(row.op_status) }</span>
+          <span>{ getStatusText(row.op_status) }</span>
         </div>
       );
     },
@@ -303,7 +298,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
       type: 'single',
       showConfirmAndReset: true,
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-      list: auditLogStore.operateStatus.map((item: Record<string, string>) => ({
+      list: AUDIT_OPERATE_STATUS.map((item: Record<string, string>) => ({
         ...item,
         label: item.name,
       })),
@@ -343,7 +338,7 @@ const tableColumns = shallowRef<ITableColumn<IAuditEventLogOutput>[]>([
 
 const getList = () => tableRef.value?.fetchData(filterData.value, { resetPage: true });
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery) => {
   const results = await getAuditLogList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -483,22 +478,7 @@ watch(
         }
       }
 
-      .ag-form-item-inline {
-        margin-top: 0 !important;
-        margin-left: 8px !important;
-
-        .bk-form-content {
-          display: flex !important;
-          font-size: unset;
-        }
-
-        .suffix {
-          margin-left: 4px;
-        }
-      }
-
       .ag-form-item-datepicker {
-
         .bk-form-content {
           max-width: 320px;
         }
@@ -511,7 +491,7 @@ watch(
           width: 100%;
 
           .audit-log-search {
-            background: #fff;
+            background: var(--ag-bg-surface);
           }
         }
       }
@@ -523,14 +503,14 @@ watch(
 
     .label {
       flex: none;
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
 
     .content {
+      flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      flex: 1;
     }
   }
 
@@ -539,36 +519,36 @@ watch(
     width: 8px;
     height: 8px;
     vertical-align: middle;
-    background: #c4c6cc;
-    border-radius: 50%;
+    background: var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-full);
 
     &.default {
-      background: #f0f1f5;
+      background: var(--ag-bg-hover);
       border: 1px solid #c9cad2;
     }
 
     &.primary,
     &.releasing,
     &.pending {
-      background: #f0f1f5;
+      background: var(--ag-bg-hover);
       border: 1px solid #c9cad2;
     }
 
     &.success {
-      background: #e5f6ea;
+      background: var(--ag-color-success-light);
       border: 1px solid #3fc06d;
     }
 
     &.danger,
     &.failure {
-      background: #ffe6e6;
-      border: 1px solid #ea3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
 
     &.failure,
     &.fail {
-      background: #ffe6e6;
-      border: 1px solid #ea3636;
+      background: var(--ag-color-danger-light);
+      border: 1px solid var(--ag-color-danger);
     }
 
     &.skipped,
@@ -579,24 +559,14 @@ watch(
 
     &.received {
       background: rgb(58 132 255 / 16%);
-      border: 1px solid #3a84ff;
+      border: 1px solid var(--ag-color-primary);
     }
   }
 }
 
 @media (max-width: 1660px) {
-
   .audit-log-header {
     width: 870px;
-
-    :deep(.bk-form-item.top-form-item-input) {
-      margin-top: 10px !important;
-    }
-
-    .top-search-button,
-    .top-clear-button {
-      margin-top: 10px;
-    }
   }
 }
 </style>

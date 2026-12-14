@@ -25,7 +25,7 @@
         </div>
         <BkTag
           v-if="showKind"
-          :theme="skill.kind === 'gateway' ? 'info' : 'success'"
+          theme="success"
         >
           {{ skill.kind === 'gateway' ? t('网关') : t('平台内置') }}
         </BkTag>
@@ -123,8 +123,9 @@
             <span
               v-bk-tooltips="{
                 content: skill.description || '--',
-                placement: 'top',
+                placement: 'top-start',
                 disabled: !descriptionOverflow,
+                extCls: 'max-w-[calc(100%-450px)] break-all'
               }"
               class="truncate description"
               @mouseenter="handleDescriptionMouseEnter"
@@ -203,7 +204,7 @@ const handleDescriptionMouseLeave = () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '@/styles/mixins' as *;
 
 .skill-base-info {
   @include surface-card;
@@ -215,12 +216,12 @@ const handleDescriptionMouseLeave = () => {
     display: flex;
     align-items: center;
     padding-bottom: 16px;
-    border-bottom: 1px solid $color-border-light;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .title {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
-      color: $color-text-primary;
+      color: var(--ag-text-primary);
     }
   }
 
@@ -235,7 +236,6 @@ const handleDescriptionMouseLeave = () => {
       display: contents;
 
       &:first-child {
-
         .label {
           grid-column: 1;
         }
@@ -246,7 +246,6 @@ const handleDescriptionMouseLeave = () => {
       }
 
       &:last-child {
-
         .label {
           grid-column: 3;
           padding-left: 24px;
@@ -260,23 +259,23 @@ const handleDescriptionMouseLeave = () => {
 
     .info-item {
       display: contents;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 32px;
 
       .label {
         margin-right: 8px;
-        color: $color-text-regular;
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
       .value {
         display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
         min-width: 0;
         min-height: 32px;
-        color: $color-text-primary;
-        gap: 8px;
-        flex-wrap: wrap;
-        align-items: center;
+        color: var(--ag-text-primary);
       }
 
       // 描述固定单行，超出部分省略并配合 tooltip 展示完整内容
@@ -290,23 +289,23 @@ const handleDescriptionMouseLeave = () => {
     .gateway-list {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       row-gap: 4px;
+      align-items: center;
     }
 
     .gateway-more {
       padding: 0 4px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: $color-primary;
+      color: var(--ag-color-primary);
       cursor: pointer;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
 
     .gateway-pair {
       display: flex;
-      align-items: center;
       gap: 4px;
+      align-items: center;
 
       & + &::before {
         margin-right: 4px;
@@ -315,9 +314,9 @@ const handleDescriptionMouseLeave = () => {
       }
 
       .gateway-id {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: $color-text-placeholder;
+        color: var(--ag-text-muted);
       }
 
       &.gateway-popover-item {
@@ -327,12 +326,12 @@ const handleDescriptionMouseLeave = () => {
     }
 
     .icon-btn {
-      color: $color-primary;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
     .muted {
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
   }
 }

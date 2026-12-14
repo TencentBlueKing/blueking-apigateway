@@ -35,7 +35,7 @@ import { Message } from 'bkui-vue';
 import type { IMarketSkillDetail, ISkillFile, ISkillVersion } from '@/services/types/skill';
 import { downloadSkill, getSkillDetail, getSkillFiles, getSkillVersions } from '@/services/source/skill';
 import { locale } from '@/locales';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { getRequestErrorMessage } from '@/utils/error';
 import { type IMarketSkillView, skillView } from '@/types/skill';
 import MarketDetail from '@/views/agent/components/MarketDetail.vue';
 
@@ -89,8 +89,10 @@ const fetchDetail = async () => {
     ]);
     if (detailResult.status === 'rejected') {
       const reason = detailResult.reason as {
-        error?: { code?: number | string
-          message?: string }
+        error?: {
+          code?: number | string
+          message?: string
+        }
         code?: number | string
         message?: string
       };

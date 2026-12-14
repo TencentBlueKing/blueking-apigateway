@@ -136,7 +136,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getServer } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPServerPrompt } from '@/types/mcp-server';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
@@ -211,34 +211,34 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .mcp-prompt-wrapper {
   flex: 1;
   height: 100%;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  box-shadow: var(--ag-shadow-card);
 
   .left-aside-wrap {
-    background-color: #ffffff;
-    border-radius: 2px;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
 
     .mcp-prompt-list {
       overflow-y: auto;
 
       .prompt-item {
         height: 32px;
-        line-height: 32px;
         padding: 0 24px;
+        line-height: 32px;
 
         &:hover,
         &.active {
-          background-color: #f0f5ff;
           cursor: pointer;
+          background-color: var(--ag-color-primary-lighter);
         }
 
         &.active {
           .prompt-item-name {
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
       }
@@ -246,31 +246,21 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
   }
 
   .main-content-wrap {
-
     .prompt-detail-content {
-      color: #4d4f56;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
+      color: var(--ag-text-secondary);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
 
       &:hover {
-        box-shadow: 0 2px 4px 0 #1919290d;
         cursor: pointer;
+        box-shadow: var(--ag-shadow-card);
       }
     }
   }
 }
 
 .custom-scroll-bar {
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   &::-webkit-scrollbar-track {
     background: transparent;

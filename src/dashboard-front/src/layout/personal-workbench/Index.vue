@@ -79,21 +79,20 @@
 </template>
 
 <script setup lang="ts">
+import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
-import { useNavigationLayout, usePersonalWorkbench } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
 import type { IMenu } from '@/types/common';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
 
 const route = useRoute();
 const featureFlagStore = useFeatureFlag();
-const {
-  pendingCount,
-  isExistPending,
-  getMyPendingData,
-  resetPersonalWorkbenchTab,
-} = usePersonalWorkbench();
+const personalWorkbenchStore = usePersonalWorkbench();
+const { pendingCount, isExistPending } = storeToRefs(personalWorkbenchStore);
+const { getMyPendingData, resetPersonalWorkbenchTab } = personalWorkbenchStore;
 
 const {
   collapse,
@@ -170,9 +169,7 @@ const routerViewWrapperClass = computed(() => {
   @include nav.navigation-main-base;
 
   :deep(.navigation-nav) {
-
     .nav-slider {
-
       .nav-slider-list {
         padding-top: 4px;
 
@@ -181,36 +178,32 @@ const routerViewWrapperClass = computed(() => {
           vertical-align: middle;
 
           .bk-badge.bk-danger {
-            height: 16px;
             min-width: 16px;
+            height: 16px;
             padding: 0 6px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 16px;
-            color: #fff;
+            color: var(--ag-text-inverse);
             text-align: center;
-            background-color: #ff5656;
+            background-color: var(--ag-color-danger-hover);
             border: none;
-            border-radius: 8px;
+            border-radius: var(--ag-radius-lg);
           }
         }
       }
     }
 
     .bk-menu {
-
       .bk-menu-group {
-
         .group-name {
           margin: 0 22px;
           color: #7f889b;
         }
 
         .bk-menu-item {
-
           .item-icon {
-
             .default-icon {
-              background-color: #c5c7cd;
+              background-color: var(--ag-border-color-strong);
             }
           }
 
@@ -224,11 +217,9 @@ const routerViewWrapperClass = computed(() => {
           }
 
           &.is-active {
-
             .item-icon {
-
               .default-icon {
-                background-color: #3a84ff;
+                background-color: var(--ag-color-primary);
               }
             }
           }
@@ -243,10 +234,9 @@ const routerViewWrapperClass = computed(() => {
     border: 1px solid #ddd;
 
     .content-view {
-
       .content-header.content-header-compact {
-        height: 51px;
         flex-basis: 51px;
+        height: 51px;
         box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
       }
 

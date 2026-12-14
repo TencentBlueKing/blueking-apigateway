@@ -16,34 +16,31 @@
  * to the current version of the project delivered to anyone in the future.
  */
 import { useI18n } from 'vue-i18n';
-import { usePopInfoBox } from '@/hooks';
-// import mitt from '@/common/event-bus';
+import { popInfoBox } from '@/utils/pop-info-box';
 
 export function useSidebar() {
   const { t } = useI18n();
   const initDataStr = ref('');
-  // const isBackDialogShow = ref(false);
 
-  const initSidebarFormData = (data?: any) => {
+  const initSidebarFormData = (data?: unknown) => {
     initDataStr.value = JSON.stringify(data);
   };
 
-  const isSidebarClosed = (targetDataStr?: any) => {
+  const isSidebarClosed = (targetDataStr?: string | unknown[]): Promise<boolean> => {
     let isEqual = initDataStr.value === targetDataStr;
     if (typeof targetDataStr !== 'string') {
       // 数组长度对比
-      const initData = JSON.parse(initDataStr.value);
-      isEqual = initData.length === targetDataStr.length;
+      const initData = JSON.parse(initDataStr.value) as unknown[];
+      isEqual = Array.isArray(targetDataStr) && initData.length === targetDataStr.length;
     }
-    return new Promise((resolve) => {
+    return new Promise<boolean>((resolve) => {
       // 未编辑
       if (isEqual) {
         resolve(true);
       }
       else {
-        // isBackDialogShow.value = true;
         // 已编辑
-        usePopInfoBox({
+        popInfoBox({
           type: 'warning',
           isShow: true,
           title: t('确认离开当前页？'),
@@ -52,12 +49,9 @@ export function useSidebar() {
           cancelText: t('取消'),
           onConfirm: () => {
             resolve(true);
-            // mitt.emit('on-leave-page-change', {});
-            // isBackDialogShow.value = false;
           },
           onCancel: () => {
             resolve(false);
-            // isBackDialogShow.value = false;
           },
         });
       }
@@ -67,6 +61,5 @@ export function useSidebar() {
   return {
     initSidebarFormData,
     isSidebarClosed,
-    // isBackDialogShow,
   };
-};
+}

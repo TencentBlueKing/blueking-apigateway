@@ -53,13 +53,10 @@ class SelfAppCodeAppSecretLoginMiddleware:
     """
     此中间件用于支持 APIGW-Dashbord 不通过网关 API 而访问自身 openapi 接口的场景
 
-    使用请求头 X-Bk-App-Code、X-Bk-App-Secret 实现请求来源应用、用户的认证
-    - X-Bk-App-Code、X-Bk-App-Secret 应与 settings 中的 BK_APP_CODE、BK_APP_SECRET 一致，以判断请求来源于 APIGW-Dashboard
-    - 用户为用户名为 "" 的有效用户，以跳过后面的用户认证
+    验证 X-Bkapi-Authorization 中的凭据，匹配 Dashboard 自身凭据时设置 request.app。
     """
 
     App = namedtuple("App", ["app_code"])
-    User = namedtuple("User", ["username", "is_active", "is_authenticated"])
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -70,13 +67,6 @@ class SelfAppCodeAppSecretLoginMiddleware:
             return self.get_response(request)
 
         request.app = self.App(app_code=bk_app_code)
-        # 如果用户未认证，提供一个默认的已认证用户（用户名为""），以通过 DRF 的 SessionAuthentication 验证
-        if hasattr(request, "user") and not request.user.is_authenticated:
-            request.user = self.User(username="", is_active=True, is_authenticated=True)
-
-        # disable csrf checks
-        request._dont_enforce_csrf_checks = True
-
         return self.get_response(request)
 
     def _get_app_code_app_secret_from_header(self, request) -> Tuple[Optional[str], Optional[str]]:

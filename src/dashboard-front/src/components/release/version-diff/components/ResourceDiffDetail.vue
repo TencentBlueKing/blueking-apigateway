@@ -435,7 +435,7 @@
 
 <script setup lang="ts">
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import {
   createDiffIndex,
   getPluginDiffClass,
@@ -567,18 +567,13 @@ const hasMockHeaders = computed(() =>
 </script>
 
 <style lang="scss" scoped>
-.ag-dl {
-  padding: 15px 40px 5px 30px;
-}
-
 .ag-diff {
-
   .ag-value {
-    color: #fe9c00 !important;
+    color: var(--ag-color-warning) !important;
   }
 
   .ag-pre {
-    color: #fe9c00;
+    color: var(--ag-color-warning);
     background: #fbf4e9;
   }
 
@@ -587,111 +582,20 @@ const hasMockHeaders = computed(() =>
   }
 }
 
-.ag-user-type {
-  position: relative;
-  width: 560px;
-  height: 80px;
-  padding: 17px 20px 0;
-  overflow: hidden;
-  background: #fafbfd;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
-
-  .apigateway-icon {
-    position: absolute;
-    top: 15px;
-    right: 20px;
-    z-index: 0;
-    font-size: 80px;
-    color: #ecf2fc;
-  }
-
-  strong {
-    display: block;
-    margin-bottom: 10px;
-    font-size: 13px;
-    line-height: 1;
-  }
-
-  p {
-    font-size: 12px;
-    color: #63656e;
-  }
-}
-
-.detail-wrapper {
-  padding: 10px 20px 10px 10px;
-  margin-top: 6px;
-  background: #f0f1f5;
-  border-radius: 2px;
-
-  &.wrapper-diff {
-    background: #fbf4e9;
-  }
-
-  .content-item {
-    display: flex;
-    font-size: 13px;
-    line-height: 26px;
-  }
-
-  .key {
-    display: inline-block;
-    width: 100px;
-    line-height: 28px;
-    color: #63656e;
-    text-align: right;
-    vertical-align: middle;
-  }
-
-  .value {
-    color: #313238;
-    flex: 1;
-  }
-}
-
 .ag-list {
   font-size: 13px;
-  background: #fff;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   > li {
     display: flex;
     padding: 5px 10px;
     line-height: 22px;
-    background: #fff;
-
-    .ds-key {
-      white-space: nowrap;
-    }
-
-    .ds-value {
-      padding-left: 5px;
-      word-break: break-all;
-      white-space: normal;
-    }
+    background: var(--ag-bg-surface);
 
     & + li {
-      border-top: 1px solid #dcdee5;
-    }
-  }
-}
-
-.ag-tab-button {
-  cursor: default;
-
-  &:hover {
-    color: #63656e;
-    border-color: #c4c6cc;
-  }
-
-  &.is-selected {
-    color: #3a84ff !important;
-    border-color: #3a84ff !important;
-
-    a {
-      color: #3a84ff !important;
+      border-top: 1px solid var(--ag-border-color);
     }
   }
 }
@@ -701,19 +605,6 @@ const hasMockHeaders = computed(() =>
   white-space: normal;
 }
 
-.bk-host-table {
-
-  tr {
-    background: #fff !important;
-  }
-
-  td,
-  th {
-    height: 36px;
-    background: #fff !important;
-  }
-}
-
 .plugin-diff {
   padding: 2px 8px;
   margin: 18px 0;
@@ -721,10 +612,10 @@ const hasMockHeaders = computed(() =>
   .plugin-title {
     padding-bottom: 10px;
     margin-bottom: 17px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   &.item-added {
@@ -741,22 +632,33 @@ const hasMockHeaders = computed(() =>
 }
 
 .ag-kv-box {
+  :deep(.bk-grid-row) {
+    margin-bottom: 12px;
+  }
 
   &.box-diff {
     padding-top: 10px;
     padding-bottom: 10px;
     background: #fbf4e9;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .ag-value,
     .ag-list {
-      color: #fe9c00;
+      color: var(--ag-color-warning);
     }
   }
 
-  .ag-key,
+  .ag-key {
+    display: block;
+    padding-right: 0;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
+    text-align: right;
+  }
+
   .ag-value {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-primary);
   }
 }
 
@@ -767,14 +669,13 @@ const hasMockHeaders = computed(() =>
   .title {
     padding-bottom: 10px;
     margin-bottom: 17px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   &.show-diff {
-
     .title {
       display: none;
 
@@ -794,7 +695,6 @@ const hasMockHeaders = computed(() =>
     }
 
     .box-diff {
-
       .bk-grid-row {
         display: block;
       }
@@ -804,64 +704,29 @@ const hasMockHeaders = computed(() =>
       display: none;
     }
   }
-}
-</style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 跨父子版本对比组件共享差异高亮样式 -->
-<style lang="scss">
-.bk-button-group .readonly-value {
-  height: 32px;
-  font-size: 13px;
-  line-height: 32px;
-  color: #313238;
-}
+  &.source-version {
+    .ag-diff .ag-pre {
+      color: var(--ag-text-inverse);
+      background: var(--ag-bg-dark);
+    }
 
-.source-version {
+    .ag-value,
+    .ag-list {
+      color: var(--ag-text-primary) !important;
+    }
 
-  .detail-wrapper.wrapper-diff {
-    background: #f0f1f5;
-  }
+    .ag-diff .ag-list {
+      background: var(--ag-bg-surface);
+    }
 
-  .ag-diff .ag-pre {
-    color: #fff;
-    background: #313238;
-  }
+    .ag-diff .ag-value {
+      color: var(--ag-text-primary) !important;
+    }
 
-  .ag-value,
-  .ag-list {
-    color: #313238 !important;
-  }
-
-  .ag-diff .ag-list {
-    background: #fff;
-  }
-
-  .ag-diff .ag-value {
-    color: #313238 !important;
-  }
-
-  .ag-kv-box.box-diff {
-    background: #fff;
-  }
-}
-
-.ag-kv-box {
-
-  .bk-grid-row {
-    margin-bottom: 12px;
-  }
-
-  .ag-key {
-    display: block;
-    padding-right: 0;
-    font-size: 14px;
-    color: #63656e;
-    text-align: right;
-  }
-
-  .ag-value {
-    font-size: 14px;
-    color: #313238;
+    .ag-kv-box.box-diff {
+      background: var(--ag-bg-surface);
+    }
   }
 }
 </style>

@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import BkHeaderRewriteForm from '@/components/plugin/plugin-form/bk-header-rewrite/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 
-const mountHeaderRewrite = async (data: Record<string, any> = {}) => {
+const mountHeaderRewrite = async (data: Record<string, unknown> = {}) => {
   const formRef = shallowRef<InstanceType<typeof BkHeaderRewriteForm>>();
   const Host = defineComponent({
     setup: () => () => h(BkHeaderRewriteForm, {

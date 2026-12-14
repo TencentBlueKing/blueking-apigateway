@@ -118,7 +118,7 @@
             >
               <div class="plugin-switch-row">
                 <PluginIcon :code="item.code" />
-                <div class="plugin-switch-info">
+                <div class="flex-1 min-w-0">
                   <div class="plugin-switch-name">
                     {{ item.name }}
                   </div>
@@ -136,7 +136,7 @@
         <PluginFormRenderer
           :key="editorKey"
           ref="editorRef"
-          class="plugin-config-form"
+          class="mt-24px"
           :definition="pluginDefinition"
           :code="choosePlugin"
           :type="type"
@@ -224,7 +224,8 @@ import { snakeCase } from 'lodash-es';
 import { createPlugin, updatePluginConfig } from '@/services/source/gateway/plugin';
 import type { IPluginConfigRetrieveOutput } from '@/services/types/gateway/plugin.ts';
 import { Message } from 'bkui-vue';
-import { useEnv, useStage } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useStage } from '@/stores/useStage';
 import { useElementSize, useWindowSize } from '@vueuse/core';
 import PluginIcon from '../components/PluginIcon.vue';
 import PluginFormRenderer from './components/PluginFormRenderer.vue';
@@ -464,7 +465,7 @@ defineExpose({ clearValidate });
     flex-shrink: 0;
   }
 
-  // 底部示例栏的拖拽辅助线在首次拖拽前也需要定位在容器内。
+  /* 底部示例栏的拖拽辅助线在首次拖拽前也需要定位在容器内。 */
 
   :deep(.bk-resize-proxy.bottom) {
     bottom: 0;
@@ -483,109 +484,104 @@ defineExpose({ clearValidate });
 
 .info-header {
   display: flex;
-  padding: 16px;
-  background-color: #f5f7fa;
-  border-radius: 2px;
-  align-items: flex-start;
   gap: 16px;
+  align-items: flex-start;
+  padding: 16px;
+  background-color: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 
   &.is-switching {
-    background-color: #f0f5ff;
+    background-color: var(--ag-color-primary-lighter);
   }
 }
 
 .plugin-summary {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .plugin-summary-heading,
 .plugin-metadata,
 .plugin-links {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .plugin-summary-heading {
-  min-height: 24px;
   gap: 4px 24px;
+  min-height: 24px;
 }
 
 .plugin-name,
 .plugin-switch-name {
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 700;
   line-height: 24px;
-  color: #313238;
+  color: var(--ag-text-primary);
   overflow-wrap: anywhere;
 }
 
 .plugin-metadata {
-  margin: 0;
-  font-size: 12px;
-  line-height: 20px;
-  color: #979ba5;
   gap: 0 16px;
+  margin: 0;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
+  color: var(--ag-text-muted);
 
   span {
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 }
 
 .plugin-description,
 .plugin-switch-description {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #4d4f56;
+  color: var(--ag-text-secondary);
   overflow-wrap: anywhere;
 }
 
 .plugin-links {
-  margin-top: 8px;
   gap: 4px 16px;
+  margin-top: 8px;
 
   :deep(.bk-button) {
     height: 20px;
     padding: 0;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
   }
 }
 
 .plugin-switch {
-  align-self: center;
   flex: none;
+  align-self: center;
 
   :deep(.bk-button) {
     min-width: 92px;
   }
 }
 
-.plugin-switch-info {
-  min-width: 0;
-  flex: 1;
-}
-
 .plugin-switch-row {
   display: flex;
+  gap: 16px;
+  align-items: center;
   width: 100%;
   min-height: 80px;
   padding: 16px 4px;
-  border-bottom: 1px solid #eaebf0;
-  align-items: center;
-  gap: 16px;
+  border-bottom: 1px solid var(--ag-border-color-light);
 }
 
 .plugin-switch-option.is-selected .plugin-switch-name,
 .plugin-switch-option.is-selected .plugin-switch-description {
-  color: #1768ef;
+  color: var(--ag-color-primary-hover);
 }
 
 .plugin-switch-option.is-disabled .plugin-switch-name,
 .plugin-switch-option.is-disabled .plugin-switch-description {
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .plugin-switch-description {
@@ -595,15 +591,11 @@ defineExpose({ clearValidate });
   white-space: nowrap;
 }
 
-.plugin-config-form {
-  margin-top: 24px;
-}
-
 .plugin-form-actions {
   display: flex;
-  margin-top: 8px;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 
   .bk-button {
     min-width: 88px;
@@ -612,48 +604,47 @@ defineExpose({ clearValidate });
 
 .plugin-example-content {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  background-color: #fff;
-  flex-direction: column;
+  background-color: var(--ag-bg-surface);
 }
 
 .example-content-header {
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
   min-height: 48px;
   padding: 0 24px;
-  font-size: 14px;
-  color: #313238;
-  border-bottom: 1px solid #eaebf0;
-  align-items: center;
-  flex: none;
-  justify-content: space-between;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-primary);
+  border-bottom: 1px solid var(--ag-border-color-light);
 }
 
 .example-close.bk-button {
   padding: 0;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 
   &:hover {
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 }
 
 .example-pre {
+  flex: 1;
   padding: 20px;
   margin: 0;
   overflow: auto;
   font-family: inherit;
   font-size: 13px;
   line-height: 20px;
-  color: #313238;
-  white-space: pre-wrap;
-  flex: 1;
+  color: var(--ag-text-primary);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 @media (width <= 560px) {
-
   .plugin-form-content {
     padding: 16px;
   }

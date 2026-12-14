@@ -42,8 +42,8 @@
 
 <script lang="ts" setup>
 import type { ComponentPublicInstance } from 'vue';
-import { useGateway } from '@/stores';
-import { parseIntervalValue, useObservabilityDashboard } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { parseIntervalValue, useObservabilityDashboard } from '../observability/use-observability-dashboard';
 import DashboardBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
 import DashboardQuestMonitor from '@/views/mcp-server/components/DashboardQuestMonitor.vue';
 
@@ -144,7 +144,7 @@ onUnmounted(() => {
 
   .observability-basic-form {
     padding-left: 24px;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     :deep(.collapse-panel-form) {
       padding: 24px 0;
@@ -158,7 +158,6 @@ onUnmounted(() => {
         &:last-child {
           display: none;
         }
-
       }
     }
   }

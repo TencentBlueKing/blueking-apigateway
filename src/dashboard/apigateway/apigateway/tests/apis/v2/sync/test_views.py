@@ -23,8 +23,11 @@ from types import SimpleNamespace
 import pytest
 from ddf import G
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 from django.utils.translation import override
+from rest_framework.test import APIClient
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
@@ -119,6 +122,95 @@ def _model_backend(name="openai-primary"):
 
 
 class TestSyncApi:
+    def test_stage_sync_accepts_self_app_without_user_session(self, fake_gateway, settings):
+        settings.BK_APP_CODE = "dashboard-app"
+        settings.BK_APP_SECRET = "self-secret"
+        G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code=settings.BK_APP_CODE)
+
+        client = APIClient(enforce_csrf_checks=True)
+        response = client.post(
+            reverse("openapi.v2.sync.gateway.stages.sync", kwargs={"gateway_name": fake_gateway.name}),
+            data={
+                "name": "bootstrap",
+                "backends": [
+                    {
+                        "name": "default",
+                        "config": {
+                            "timeout": 30,
+                            "loadbalance": "roundrobin",
+                            "hosts": [{"host": "http://example.com"}],
+                        },
+                    }
+                ],
+            },
+            format="json",
+            HTTP_X_BKAPI_AUTHORIZATION=json.dumps(
+                {"bk_app_code": settings.BK_APP_CODE, "bk_app_secret": settings.BK_APP_SECRET}
+            ),
+        )
+
+        assert response.status_code == 200, response.json()
+        assert isinstance(response.wsgi_request.user, AnonymousUser)
+        assert Stage.objects.filter(gateway=fake_gateway, name="bootstrap").exists()
+
+    @pytest.mark.parametrize("exact_first", [False, True], ids=["rename-first", "exact-first"])
+    @pytest.mark.parametrize("delete", [False, True])
+    @pytest.mark.parametrize("language", ["zh-hans", "en"])
+    def test_resource_sync_rejects_path_parameter_rename_when_exact_path_is_claimed(
+        self, request_view, fake_resource, fake_default_backend, disable_app_permission, exact_first, delete, language
+    ):
+        resource = fake_resource
+        resource.name = "get_order"
+        resource.method = "GET"
+        resource.path = "/orders/{old_id}/"
+        resource.save(update_fields=["name", "method", "path"])
+        original_proxy = Proxy.objects.get(resource=resource).config
+
+        entries = [("new_id", "get_order"), ("old_id", "other-order")]
+        if exact_first:
+            entries.reverse()
+        content = {
+            "openapi": "3.0.0",
+            "info": {"title": "Orders", "version": "1.0.0"},
+            "paths": {
+                "/orders/{" + parameter + "}/": {
+                    "get": {
+                        "operationId": name,
+                        "parameters": [
+                            {"name": parameter, "in": "path", "required": True, "schema": {"type": "string"}},
+                        ],
+                        "responses": {"200": {"description": "OK"}},
+                    },
+                }
+                for parameter, name in entries
+            },
+        }
+        with override(language):
+            response = request_view(
+                method="POST",
+                gateway=resource.gateway,
+                view_name="openapi.v2.sync.gateway.resources.sync",
+                path_params={"gateway_name": resource.gateway.name},
+                data={"content": json.dumps(content), "delete": delete},
+            )
+
+        assert response.status_code == 400, response.json()
+        error = response.json()["error"]["message"]
+        assert "$.paths./orders/{new_id}/.get.operationId" in error
+        assert "operationId=other-order" in error
+        assert "GET /orders/{old_id}/" in error
+        assert (
+            "already matches the same existing resource" if language == "en" else "已匹配到同一个已有资源"
+        ) in error
+        saved = Resource.objects.get(gateway=resource.gateway)
+        assert (saved.id, saved.name, saved.method, saved.path) == (
+            resource.id,
+            "get_order",
+            "GET",
+            "/orders/{old_id}/",
+        )
+        assert Proxy.objects.get(resource=saved).config == original_proxy
+
     @pytest.mark.parametrize("tags", [["a_bc"], ["a-bc", "a_bc"]])
     def test_resource_sync_preserves_unused_label_with_different_separator(
         self, request_view, fake_gateway, disable_app_permission, tags

@@ -292,7 +292,7 @@ func GetBkApiTimeout(ctx context.Context) time.Duration {
 		// default timeout is 5 minute
 		return 5 * time.Minute
 	}
-	return time.Duration(timeout) * time.Second
+	return time.Duration(min(max(timeout, 1), 300)) * time.Second
 }
 
 // SetBkApiAllowedHeaders ... 设置允许的请求头

@@ -23,7 +23,7 @@
   >
     <div
       v-if="searchable"
-      class="categorize-search"
+      class="pt-12px px-12px pb-8px"
     >
       <BkInput
         v-model="keyword"
@@ -40,7 +40,7 @@
       @click="emit('change', 'all')"
     >
       <div class="categorize-content">
-        <svg class="icon svg-icon all-icon">
+        <svg class="icon all-icon">
           <use xlink:href="#icon-ag-quanbu" />
         </svg>
         <span class="categorize-text">{{ allLabel }}</span>
@@ -146,38 +146,34 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
 .agent-market-categorize {
   position: sticky;
   top: 24px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  align-self: flex-start;
   width: 200px;
   min-width: 200px;
   overflow: hidden auto;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
-  box-sizing: border-box;
-  align-self: flex-start;
-  flex-shrink: 0;
-
-  .categorize-search {
-    padding: 12px 12px 8px;
-  }
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .categorize-item {
-    height: 36px;
-    padding: 0 12px;
-    color: #313238;
-    transition: background-color 0.2s;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    box-sizing: border-box;
+    height: 36px;
+    padding: 0 12px;
+    color: var(--ag-text-primary);
     cursor: pointer;
+    transition: background-color var(--ag-transition-base);
 
     .categorize-content {
       display: flex;
-      height: 36px;
-      min-width: 0;
-      font-size: 14px;
       flex: 1;
       align-items: center;
+      min-width: 0;
+      height: 36px;
+      font-size: var(--ag-font-size-base);
     }
 
     .dot {
@@ -190,7 +186,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
         width: 4px;
         height: 4px;
         background-color: #d9d9d9;
-        border-radius: 50%;
+        border-radius: var(--ag-radius-full);
       }
     }
 
@@ -203,29 +199,29 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     .categorize-text {
       max-width: 120px;
       margin-left: 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
     }
 
     .categorize-count {
       display: flex;
-      align-items: center;
       gap: 0 4px;
-      height: 16px;
+      align-items: center;
       min-width: fit-content;
+      height: 16px;
       padding: 0 6px;
       font-size: 10px;
-      color: #4d4f56;
-      background-color: #f0f1f5;
-      border-radius: 8px;
+      color: var(--ag-text-secondary);
+      background-color: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-lg);
     }
 
     &.categorize-all {
-      border-bottom: 1px solid #eaebf0;
+      border-bottom: 1px solid var(--ag-border-color-light);
     }
 
     &.active {
-      color: #3a84ff;
-      background-color: #e1ecff;
+      color: var(--ag-color-primary);
+      background-color: var(--ag-color-primary-light);
     }
 
     &:hover:not(.active) {

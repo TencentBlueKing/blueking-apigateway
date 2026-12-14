@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding app-content">
+  <div class="p-24px pb-24px">
     <div class="mb-24px">
       <BkForm
         class="search-form"
@@ -30,7 +30,7 @@
             format="YYYY-MM-DD HH:mm:ss"
             class="date-choose"
             :need-timezone="false"
-            :common-use-list="accessLogStore.commonUseList"
+            :common-use-list="REPORT_COMMON_DATE_OPTIONS"
             @update:model-value="handleValueChange"
           />
         </BkFormItem>
@@ -96,7 +96,7 @@
         </div>
         <BkRadioGroup
           v-model="searchParams.time_dimension"
-          class="time-radio"
+          class="bg-#fff"
           @change="handleSearchChange()"
         >
           <BkRadioButton label="day">
@@ -112,10 +112,10 @@
       </div>
 
       <div class="charts-wrapper">
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_total')"
             >
               <AgIcon name="refresh-line" />
@@ -134,10 +134,10 @@
             </BkLoading>
           </div>
         </div>
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_failed_total')"
             >
               <AgIcon name="refresh-line" />
@@ -162,9 +162,9 @@
 </template>
 
 <script lang="ts" setup>
-import dayjs from 'dayjs';
 import { Message } from 'bkui-vue';
-import { useAccessLog, useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { REPORT_COMMON_DATE_OPTIONS } from './constants';
 import DatePicker, { type DateValue } from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
 import {
@@ -172,6 +172,11 @@ import {
   getMetricsSummary,
   getMetricsSummaryCallers,
 } from '@/services/source/gateway/metrics';
+import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
+import type {
+  IExtractApiReturn,
+  IExtractListApiResults,
+} from '@/services/types/utils';
 import { getResourceList } from '@/services/source/gateway/resource';
 import { getStageList } from '@/services/source/gateway/stage';
 import Chart from './components/Chart.vue';
@@ -179,13 +184,14 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';
 import {
   type TimeRangeSeconds,
-  floorToUtcDay,
   getRecentRange,
 } from '@/utils/time-range';
-import { resolveDatePickerRange } from '@/utils/date-picker-range';
+import { alignReportRangeToDailyBuckets, resolveDatePickerRange } from '../utils/date-picker-range';
 
 type SummaryMetrics = Parameters<typeof getMetricsSummary>[1]['metrics'];
 type TimeDimension = Parameters<typeof getMetricsSummary>[1]['time_dimension'];
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 // 报表筛选状态；发送请求前由 getSummaryBaseParams 转为接口参数
 interface IReportSearchParams {
@@ -201,7 +207,6 @@ interface IReportSearchParams {
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
 
 // 日期组件的选择值：相对表达式或绝对毫秒时间戳
 const dateTime = ref<DateValue>(['now-30d', 'now']);
@@ -215,10 +220,10 @@ const searchParams = reactive<IReportSearchParams>({
   time_dimension: 'day',
   bk_app_code: '',
 });
-const stageList = ref<any>([]);
-const resourceList = ref<any>([]);
-const callerOptions = ref<any>([]);
-const chartData = ref<Record<string, any>>({});
+const stageList = ref<IStageItem[]>([]);
+const resourceList = ref<IResourceItem[]>([]);
+const callerOptions = ref<string[]>([]);
+const chartData = ref<Partial<Record<SummaryMetrics, IMetricSummaryOutput>>>({});
 const downloading = ref(false);
 const chartLoading = ref<Record<string, boolean>>({});
 const requestsTotalRef = useTemplateRef('requestsTotalRef');
@@ -279,7 +284,7 @@ const getCallersData = async () => {
 
   try {
     const res = await getMetricsSummaryCallers(apigwId.value, pageParams);
-    callerOptions.value = (res as any)?.app_codes || [];
+    callerOptions.value = res?.app_codes || [];
   }
   catch (err) {
     console.log(err);
@@ -387,7 +392,7 @@ const getChartData = async () => {
   try {
     const res = await Promise.all(requests);
     chartData.value = {};
-    metricsList.value?.forEach((metrics: string, index: number) => {
+    metricsList.value?.forEach((metrics, index) => {
       chartData.value[metrics] = res[index];
     });
   }
@@ -395,7 +400,7 @@ const getChartData = async () => {
     console.log(err);
   }
   finally {
-    metricsList.value?.forEach((metrics: string) => {
+    metricsList.value?.forEach((metrics) => {
       chartLoading.value[metrics] = false;
     });
   }
@@ -406,26 +411,12 @@ const setSearchTimeRange = () => {
 };
 
 /**
- * 对齐到报表的日桶。后端按 UTC 自然日统计，按桶起点过滤，且起点不得早于服务器时间的半年前：
- * - 起点向下取整到 UTC 0 点，使“近 N 天”包含完整的日桶
- * - 起点再与“当前时间 - 6 个月 + 1 小时”取较晚者，为客户端时钟偏差留出余量
- * @returns 对齐后为空区间时返回 null
- */
-const alignToDailyBuckets = (range: TimeRangeSeconds): TimeRangeSeconds | null => {
-  const earliestStart = dayjs().subtract(6, 'month')
-    .add(1, 'hour')
-    .unix();
-  const start = Math.max(floorToUtcDay(range[0]), earliestStart);
-  return start <= range[1] ? [start, range[1]] : null;
-};
-
-/**
  * 按当前时间解析所选范围并更新时间快照；选择无效时提示并保留原快照
  * @returns 快照是否有效
  */
 const updateTimeRange = (value: DateValue | undefined = dateTime.value) => {
   const resolved = resolveDatePickerRange(value);
-  const range = resolved ? alignToDailyBuckets(resolved) : null;
+  const range = resolved ? alignReportRangeToDailyBuckets(resolved) : null;
   if (!range) {
     Message({
       theme: 'error',
@@ -497,49 +488,40 @@ init();
 </script>
 
 <style lang="scss" scoped>
-.app-content {
-  padding-bottom: 24px;
-}
-
 .page-content {
   min-height: calc(100vh - 268px);
 
   .time-dimension {
-    // margin-bottom: -16px;
+    /* margin-bottom: -16px; */
 
     .title {
       margin-bottom: 8px;
-      font-size: 14px;
-      color: #4D4F56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
 
       .title-tips {
         margin-left: 8px;
-        font-size: 12px;
-        color: #979BA5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
-    }
-
-    .time-radio {
-      background: #FFF;
     }
   }
 
   .charts-wrapper {
     display: flex;
 
-    .charts-item-outbox {
+    .chart-card {
       position: relative;
-      height: 396px;
-      padding-top: 16px;
       box-sizing: border-box;
       flex: 1;
+      height: 396px;
+      padding-top: 16px;
 
       &:not(:nth-last-child(1)) {
         margin-right: 16px;
       }
 
       &:hover {
-
         .charts-tools {
           display: flex;
         }
@@ -549,23 +531,23 @@ init();
         position: absolute;
         top: -16px;
         right: 0;
-        align-items: center;
         display: none;
+        align-items: center;
 
         .tool {
           display: flex;
+          align-items: center;
+          justify-content: center;
           width: 28px;
           height: 28px;
           cursor: pointer;
-          background: #FAFBFD;
-          border: 1px solid #DCDEE5;
-          border-radius: 2px;
-          align-items: center;
-          justify-content: center;
+          background: var(--ag-bg-subtle);
+          border: 1px solid var(--ag-border-color);
+          border-radius: var(--ag-radius-sm);
 
           i {
-            font-size: 16px;
-            color: #979BA5;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
           }
 
           &:not(:nth-last-child(1)) {
@@ -573,11 +555,11 @@ init();
           }
 
           &:hover {
-            background: #E1ECFF;
-            border: 1px solid #3A84FF;
+            background: var(--ag-color-primary-light);
+            border: 1px solid var(--ag-color-primary);
 
             i {
-              color: #3A84FF;
+              color: var(--ag-color-primary);
             }
           }
         }
@@ -587,28 +569,28 @@ init();
     .charts-item {
       width: 100%;
       height: 380px;
-      background: #FFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 }
 
 .search-form {
   display: flex;
-  align-items: center;
+  flex: 1;
   flex-wrap: wrap;
   gap: 16px;
-  flex: 1;
+  align-items: center;
   min-width: 0;
 
   :deep(.bk-form-item) {
     display: flex;
-    max-width: fit-content;
-    min-width: auto;
-    margin: 0;
-    align-items: center;
     flex: 1;
+    align-items: center;
+    min-width: auto;
+    max-width: fit-content;
+    margin: 0;
 
     .bk-form-label {
       width: auto;
@@ -621,8 +603,7 @@ init();
       line-height: normal;
 
       .bk-input,
-      .bk-user-selector,
-      .member-selector {
+      .bk-user-selector {
         width: 100%;
       }
     }
@@ -630,8 +611,8 @@ init();
 }
 
 .date-choose {
-  min-width: 154px;
-  background: #fff;
   flex-shrink: 0;
+  min-width: 154px;
+  background: var(--ag-bg-surface);
 }
 </style>

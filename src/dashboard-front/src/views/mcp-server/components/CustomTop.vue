@@ -55,7 +55,8 @@
 </template>
 
 <script setup lang="ts">
-import { useGateway, useStage } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import { getServer } from '@/services/source/gateway/mcp-server/server';
 
 type MCPServerType = Awaited<ReturnType<typeof getServer>>;
@@ -89,16 +90,14 @@ const handleBack = () => {
 <style lang="scss" scoped>
 .resource-top-bar {
   position: absolute;
+  box-sizing: border-box;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   height: 52px;
   padding: 0 24px;
-  background: #FFF;
-  box-sizing: border-box;
-  align-items: center;
-  justify-content: space-between;
-
-  // min-width: 1280px;
+  background: var(--ag-bg-surface);
 
   .top-title-wrapper {
     display: flex;
@@ -108,23 +107,23 @@ const handleBack = () => {
 
     .title {
       display: flex;
-      font-size: 16px;
-      color: #313238;
       align-items: center;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
 
       .icon {
         font-size: 32px;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
 
     .history {
-      color: #3A84FF;
+      color: var(--ag-color-primary);
       cursor: pointer;
 
       span {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
   }

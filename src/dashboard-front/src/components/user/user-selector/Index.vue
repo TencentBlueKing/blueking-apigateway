@@ -24,6 +24,7 @@
 <template>
   <component
     :is="envStore.useBkUserWeb ? BkUserSelector : StaffSelector"
+    ref="selectorRef"
     v-bind="selectorProps"
     @change="handleChange"
   />
@@ -32,7 +33,8 @@
 <script lang="ts" setup>
 import BkUserSelector from '@blueking/bk-user-selector';
 import StaffSelector from '@/components/user/staff-selector';
-import { useEnv, useUserInfo } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 interface IProps {
   multiple?: boolean
@@ -58,6 +60,7 @@ const emit = defineEmits<IEmits>();
 
 const envStore = useEnv();
 const userStore = useUserInfo();
+const selectorRef = useTemplateRef<{ tagInputRef?: { focusInputTrigger?: () => void } }>('selectorRef');
 
 const selectorProps = computed(() => {
   if (envStore.useBkUserWeb) {
@@ -91,4 +94,11 @@ const handleChange = (value: string[] | ISelectedUser | ISelectedUser[] | null) 
   modelValue.value = usernames;
   emit('change', usernames);
 };
+
+// 透传内部 StaffSelector 的输入聚焦能力，避免调用方直接引用底层选择器
+const focus = () => {
+  selectorRef.value?.tagInputRef?.focusInputTrigger?.();
+};
+
+defineExpose({ focus });
 </script>

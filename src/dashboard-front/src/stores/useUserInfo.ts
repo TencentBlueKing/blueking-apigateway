@@ -22,7 +22,7 @@ import { getUserInfo } from '@/services/source/platform/account';
 type InfoType = Awaited<ReturnType<typeof getUserInfo>>;
 
 export const useUserInfo = defineStore('useUserInfo', {
-  state: (): Record<string, InfoType> => ({
+  state: (): { info: InfoType } => ({
     info: {
       avatar_url: '',
       chinese_name: '',

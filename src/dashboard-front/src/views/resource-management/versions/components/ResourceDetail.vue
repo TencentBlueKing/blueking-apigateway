@@ -32,19 +32,19 @@
         :opacity="1"
       >
         <div class="sideslider-content">
-          <div class="sideslider-lf">
+          <div class="sideslider-left">
             <BkInput
               v-model="keywords"
               class="mb-12px"
               type="search"
               clearable
             />
-            <div class="sideslider-lf-ul">
+            <div class="resource-nav-list">
               <template v-if="filteredResources.length">
                 <div
                   v-for="item in filteredResources"
                   :key="item.name"
-                  class="sideslider-lf-li"
+                  class="resource-nav-item"
                   :class="[
                     currentSource.name === item.name ? 'active' : '',
                   ]"
@@ -58,7 +58,6 @@
               </template>
               <BkException
                 v-else
-                class="exception-wrap-item exception-part"
                 :type="exceptionType"
                 scene="part"
                 :description="exceptionDesc"
@@ -66,7 +65,7 @@
                 <div class="search-empty-tips">
                   {{ t('可以尝试 调整关键词 或') }}
                   <span
-                    class="clear-search"
+                    class="color-#3a84ff cursor-pointer"
                     @click="handleClearSearch"
                   >
                     {{ t('清空搜索条件') }}
@@ -77,13 +76,13 @@
           </div>
           <div
             ref="resource-collapse-wrapper"
-            class="sideslider-rg"
+            class="sideslider-right"
           >
-            <div class="sideslider-rg-version-collapse">
+            <div class="version-collapse-wrapper">
               <BkCollapse
                 v-model="openedCollapsePanelNames"
                 header-icon="right-shape"
-                class="bk-collapse-source"
+                class="resource-collapse"
               >
                 <BkCollapsePanel
                   name="fixed"
@@ -107,13 +106,13 @@
                     :data-name="`resource-${resource.name}`"
                     :data-id="resource.id"
                   >
-                    <BkTag :theme="getMethodsTheme(resource.method)">
+                    <BkTag :theme="getMethodTheme(resource.method)">
                       {{ resource.method }}
                     </BkTag>
                     <span class="log-name">{{ resource.name }}</span>
                   </span>
                   <template #content>
-                    <div class="sideslider-rg-content">
+                    <div>
                       <p class="title mt-15px">
                         {{ t('基本信息') }}
                       </p>
@@ -178,10 +177,7 @@
                             <div class="ag-value tags">
                               <template v-if="resource.gateway_label_ids?.length">
                                 <BkTag
-                                  v-for="tag in labels?.filter((label: any) => {
-                                    if (resource.gateway_label_ids?.includes(label.id))
-                                      return true;
-                                  })"
+                                  v-for="tag in getResourceLabels(resource.gateway_label_ids)"
                                   :key="tag.id"
                                 >
                                   {{ tag.name }}
@@ -271,7 +267,7 @@
                           </BkCol>
                           <BkCol :span="10">
                             <div class="ag-value">
-                              <BkTag :theme="getMethodsTheme(resource.method)">
+                              <BkTag :theme="getMethodTheme(resource.method)">
                                 {{ resource.method }}
                               </BkTag>
                             </div>
@@ -308,7 +304,7 @@
                         <div>
                           <BkContainer
                             v-if="!Object.keys(resource.openapi_schema || {}).length
-                              || resource.openapi_schema.none_schema"
+                              || resource.openapi_schema?.none_schema"
                             class="ag-kv-box pb-24px"
                             :col="14"
                             :margin="6"
@@ -362,8 +358,8 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  <BkTag :theme="getMethodsTheme(resource.proxy?.config?.method)">
-                                    {{ resource.proxy?.config?.method }}
+                                  <BkTag :theme="getMethodTheme(getProxyConfig(resource)?.method)">
+                                    {{ getProxyConfig(resource)?.method }}
                                   </BkTag>
                                 </div>
                               </BkCol>
@@ -375,7 +371,7 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  {{ resource.proxy?.config?.timeout }}
+                                  {{ getProxyConfig(resource)?.timeout }}
                                 </div>
                               </BkCol>
                             </BkRow>
@@ -386,7 +382,7 @@
                               </BkCol>
                               <BkCol :span="10">
                                 <div class="ag-value">
-                                  {{ resource.proxy?.config?.path }}
+                                  {{ getProxyConfig(resource)?.path }}
                                 </div>
                               </BkCol>
                             </BkRow>
@@ -483,11 +479,17 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
+import type {
+  IResourceVersionProxyConfig,
+  IResourceVersionRetrieveOutput,
+} from '@/services/types/gateway/resource-version.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { useGateway } from '@/stores';
-import { getMethodsTheme } from '@/utils';
+import { useGateway } from '@/stores/useGateway';
+import { getMethodTheme } from '@/enums';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,
@@ -496,11 +498,18 @@ import {
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import RequestParams from '../../components/request-params-v2/Index.vue';
-import ResponseParams from '../../components/response-params-v2/Index.vue';
+import RequestParams from '../../components/request-params/Index.vue';
+import ResponseParams from '../../components/response-params/Index.vue';
 import { useInfiniteScroll, useScroll } from '@vueuse/core';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
+type IVersionResourceRaw = IResourceVersionRetrieveOutput['resources'][number];
+interface IVersionResourceItem extends Omit<IVersionResourceRaw, 'proxy' | 'openapi_schema'> {
+  proxy?: Omit<IVersionResourceRaw['proxy'], 'config'> & {
+    config?: string | IResourceVersionProxyConfig
+  }
+  openapi_schema?: IDocsOpenAPISchema
+}
 
 interface IProps {
   id: number | undefined
@@ -516,13 +525,21 @@ const route = useRoute();
 const gatewayStore = useGateway();
 
 const openedCollapsePanelNames = ref<string[]>(['fixed']);
-const info = ref<any>({});
-const currentSource = ref<any>({});
-const displayedResources = shallowRef<any[]>([]);
-const rawResources = shallowRef<any[]>([]);
+const info = ref<Partial<Omit<IResourceVersionRetrieveOutput, 'resources'>>>({});
+const currentSource = ref<Partial<IVersionResourceItem>>({});
+const displayedResources = shallowRef<IVersionResourceItem[]>([]);
+const rawResources = shallowRef<IVersionResourceItem[]>([]);
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
+
+// 按资源绑定的标签 ID 筛选对应标签对象
+const getResourceLabels = (labelIds?: number[]) => {
+  if (!labelIds?.length) {
+    return [];
+  }
+  return labels.value.filter(label => labelIds.includes(label.id));
+};
 
 const exceptionType = ref('empty');
 const exceptionDesc = ref(t('暂无数据'));
@@ -541,7 +558,7 @@ let resourceTrunkConfig = {
 
 useScroll(resourceCollapseWrapper, {
   onStop: () => {
-    const panelEls = Array.from(document.querySelectorAll('.sideslider-rg-version-collapse [data-name^="resource-"]'));
+    const panelEls = Array.from(document.querySelectorAll('.version-collapse-wrapper [data-name^="resource-"]'));
     let topPanel = panelEls.find((el) => {
       const top = el.getBoundingClientRect().top;
       return top > 52 && top < window.innerHeight;
@@ -551,10 +568,10 @@ useScroll(resourceCollapseWrapper, {
     }
     if (topPanel) {
       const id = (topPanel as HTMLElement).dataset.id;
-      const topResource = displayedResources.value.find((item: any) => item.id === Number(id));
+      const topResource = displayedResources.value.find(item => item.id === Number(id));
       if (topResource) {
         currentSource.value = topResource;
-        const listItem = document.querySelector(`.sideslider-lf-li[data-resource-id="${id}"]`);
+        const listItem = document.querySelector(`.resource-nav-item[data-resource-id="${id}"]`);
         if (listItem) {
           listItem.scrollIntoView({
             behavior: 'smooth',
@@ -592,7 +609,7 @@ const filteredResources = computed(() => {
     exceptionType.value = 'search-empty';
     exceptionDesc.value = t('搜索结果为空');
   }
-  return rawResources.value.filter((item: any) => item.name?.includes(keywords.value));
+  return rawResources.value.filter(item => item.name?.includes(keywords.value));
 });
 
 watch(
@@ -623,10 +640,10 @@ const renderResourceChunk = () => {
     resourceTrunkConfig.index,
     resourceTrunkConfig.index + resourceTrunkConfig.chunkSize,
   );
-  chunk.forEach((item: any) => {
+  chunk.forEach((item) => {
     if (item?.proxy?.config) {
       if (typeof item?.proxy?.config === 'string') {
-        item.proxy.config = JSON.parse(item?.proxy?.config);
+        item.proxy.config = JSON.parse(item?.proxy?.config) as IResourceVersionProxyConfig;
       }
     }
   });
@@ -644,9 +661,10 @@ const getInfo = async () => {
 
   isLoading.value = true;
   const { resources, ...rest } = await getVersionDetail(apigwId.value, id);
+  const parsedResources = (resources || []) as unknown as IVersionResourceItem[];
   info.value = rest;
-  rawResources.value = resources || [];
-  currentSource.value = resources[0] || {};
+  rawResources.value = parsedResources;
+  currentSource.value = parsedResources[0] || {};
 
   openedCollapsePanelNames.value = ['fixed'].concat(rawResources.value.map(item => item.name));
   isLoading.value = false;
@@ -654,10 +672,10 @@ const getInfo = async () => {
     resourceTrunkConfig.index,
     resourceTrunkConfig.index + resourceTrunkConfig.chunkSize,
   );
-  chunk.forEach((item: any) => {
+  chunk.forEach((item) => {
     if (item?.proxy?.config) {
       if (typeof item?.proxy?.config === 'string') {
-        item.proxy.config = JSON.parse(item?.proxy?.config);
+        item.proxy.config = JSON.parse(item?.proxy?.config) as IResourceVersionProxyConfig;
       }
     }
   });
@@ -666,7 +684,13 @@ const getInfo = async () => {
   resourceTrunkConfig.index += resourceTrunkConfig.chunkSize;
 };
 
-const getAuthConfig = (resource: any) => parseResourceAuthConfig(resource.contexts?.resource_auth?.config);
+const getProxyConfig = (resource: IVersionResourceItem): IResourceVersionProxyConfig | undefined => {
+  const config = resource.proxy?.config;
+  return typeof config === 'object' && config !== null ? config : undefined;
+};
+
+const getAuthConfig = (resource: IVersionResourceItem) =>
+  parseResourceAuthConfig(resource.contexts?.resource_auth?.config);
 
 const getLabels = async () => {
   labels.value = await getLabelList(apigwId.value);
@@ -674,13 +698,15 @@ const getLabels = async () => {
 getLabels();
 
 // 切换资源
-const changeCurrentSource = (source: any) => {
+const changeCurrentSource = (source: IVersionResourceItem) => {
   currentSource.value = source;
 
-  const renderedResource = displayedResources.value.find((item: any) => item.id === source.id);
+  const renderedResource = displayedResources.value.find(item => item.id === source.id);
   if (!renderedResource) {
-    const targetResource = rawResources.value.find((item: any) => item.id === source.id);
-    displayedResources.value.push(targetResource);
+    const targetResource = rawResources.value.find(item => item.id === source.id);
+    if (targetResource) {
+      displayedResources.value.push(targetResource);
+    }
   }
 
   nextTick(() => {
@@ -699,7 +725,7 @@ const handleClearSearch = () => {
 const renderTitle = (name: string) => {
   let showName = name;
   if (keywords.value) {
-    const reg = new RegExp(`(${keywords.value})`, 'ig');
+    const reg = new RegExp(`(${escapeRegExp(keywords.value)})`, 'ig');
     showName = showName.replace(reg, '<i class="keyword ag-strong primary">$1</i>');
   }
 
@@ -717,77 +743,63 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-
 .sideslider-content {
   display: flex;
-  width: 100%;
   align-items: flex-start;
+  width: 100%;
 
-  .sideslider-lf {
-    width: 320px;
-    height: calc(100vh - 52px);
-    padding: 20px 16px 0;
-    background-color: #f5f7fb;
+  .sideslider-left {
     box-sizing: border-box;
+    width: 320px;
+    height: calc(100vh - var(--ag-header-height));
+    padding: 20px 16px 0;
+    background-color: var(--ag-bg-page);
 
-    .sideslider-lf-title {
-      padding: 8px 12px;
-      font-size: 12px;
-      color: #63656e;
-      background-color: #fff;
-      border-radius: 2px;
-    }
-
-    .sideslider-lf-ul {
+    .resource-nav-list {
       height: calc(100% - 94px);
       overflow-y: auto;
 
       .search-empty-tips {
         margin-top: 8px;
-        font-size: 12px;
-        color: #979ba5;
-
-        .clear-search {
-          color: #3a84ff;
-          cursor: pointer;
-        }
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
 
-    .sideslider-lf-li {
+    .resource-nav-item {
+      box-sizing: border-box;
       padding: 8px 12px;
       margin-bottom: 8px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #fff;
-      border: 1px solid #fff;
-      border-radius: 2px;
-      box-sizing: border-box;
+      background: var(--ag-bg-surface);
+      border: 1px solid var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
 
       &:hover {
-        border: 1px solid #3a84ff;
+        border: 1px solid var(--ag-color-primary);
       }
 
       &.active {
         font-weight: 700;
-        color: #3a84ff;
-        border: 1px solid #3a84ff;
+        color: var(--ag-color-primary);
+        border: 1px solid var(--ag-color-primary);
       }
     }
   }
 
-  .sideslider-rg {
-    height: calc(100vh - 52px);
-    padding: 24px 24px 0;
-    overflow-y: auto;
+  .sideslider-right {
     box-sizing: border-box;
     flex: 1;
+    height: calc(100vh - var(--ag-header-height));
+    padding: 24px 24px 0;
+    overflow-y: auto;
 
     .log-name {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .title {
@@ -795,12 +807,11 @@ onMounted(() => {
       margin-bottom: 17px;
       font-size: 13px;
       font-weight: bold;
-      color: #63656e;
-      border-bottom: 1px solid #dcdee5;
+      color: var(--ag-text-regular);
+      border-bottom: 1px solid var(--ag-border-color);
     }
 
     .ag-kv-box {
-
       .bk-grid-row {
         margin-bottom: 12px;
       }
@@ -808,19 +819,19 @@ onMounted(() => {
       .ag-key {
         display: block;
         padding-right: 0;
-        font-size: 14px;
-        color: #63656e;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-regular);
         text-align: right;
       }
 
       .ag-value {
-        font-size: 14px;
-        color: #313238;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-primary);
 
         &.tags {
           display: flex;
-          gap: 4px;
           flex-wrap: wrap;
+          gap: 4px;
         }
       }
     }
@@ -829,15 +840,14 @@ onMounted(() => {
 </style>
 
 <style lang="scss" scoped>
-.sideslider-rg-version-collapse .bk-collapse-source {
-
+.version-collapse-wrapper .resource-collapse {
   :deep(.bk-collapse-header) {
     height: 36px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     font-weight: 700;
     line-height: 36px;
-    color: #63656E;
-    background-color: #f0f1f5;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-hover);
 
     .bk-collapse-icon {
       top: 8px !important;

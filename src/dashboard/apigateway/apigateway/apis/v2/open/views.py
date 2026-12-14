@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import logging
 import operator
 import time
@@ -31,7 +32,7 @@ from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.request_context import get_request_gateway
@@ -55,6 +56,12 @@ from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceD
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.skill import (
+    SkillHandler,
+    build_skill_package_zip,
+    check_declaration_yaml,
+    get_skill_package_filename,
+)
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.query import (
@@ -74,7 +81,7 @@ from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.contexts import ResourceAuthContext
 from apigateway.service.resource import get_resource_id_to_labels, get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
-from apigateway.utils.responses import OKJsonResponse
+from apigateway.utils.responses import DownloadableResponse, FailJsonResponse, OKJsonResponse
 
 from . import serializers
 from .permissions import GatewayAppPermissionApplyPermission
@@ -108,6 +115,8 @@ from .serializers import (
 )
 
 if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
+
     from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 
 # 注意：请使用 OpenAPIV2Permission / OpenAPIV2GatewayNamePermission, 有特殊情况请在类注释中说明
@@ -1193,7 +1202,100 @@ class LogSearchByRequestIdApi(generics.RetrieveAPIView):
 @method_decorator(
     name="post",
     decorator=extend_schema(
-        description="批量根据 MCPServer 名称查询 MCPServer 展示名称、描述和分类(deprecated, remove soon)",
+        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；通过返回 200，"
+        "不通过返回 400，error.details 列出全部错误",
+        request=serializers.SkillDeclarationCheckInputSLZ,
+        responses={
+            status.HTTP_200_OK: None,
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=serializers.SkillDeclarationErrorDetailOutputSLZ(many=True),
+                description="error.details：声明的全部错误",
+            ),
+        },
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDeclarationCheckApi(generics.CreateAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def create(self, request, *args, **kwargs):
+        slz = serializers.SkillDeclarationCheckInputSLZ(data=request.data)
+        slz.is_valid(raise_exception=True)
+
+        errors = check_declaration_yaml(slz.validated_data["declaration"])
+        if errors:
+            details = serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True)
+            return FailJsonResponse(
+                status=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_ARGUMENT",
+                message=_("Skill 声明校验不通过"),
+                details=cast("ListSerializer", details).data,
+            )
+
+        return OKJsonResponse(data={})
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="搜索 Skill 市场：使用中的内置 Skill，以及应用所在租户可见、网关启用中的网关 Skill",
+        parameters=[serializers.SkillListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.SkillListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillListApi(generics.ListAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def list(self, request, *args, **kwargs):
+        slz = serializers.SkillListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        queryset = SkillHandler.list_market_skills(
+            get_request_tenant_id(request),
+            keyword=data.get("keyword"),
+            tag=data.get("tag"),
+            skill_type=data.get("type"),
+            order_by=data["order_by"],
+        )
+
+        page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
+        context = SkillHandler.build_list_context(page)
+        output_slz = serializers.SkillListOutputSLZ(page, many=True, context=context)
+        return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="下载 Skill 的 zip 包，不传 version 时下载线上版本；包内容与 Skill 市场页面下载的相同",
+        parameters=[serializers.SkillDownloadInputSLZ],
+        responses={status.HTTP_200_OK: OpenApiResponse(description="zip 文件")},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDownloadApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def retrieve(self, request, *args, **kwargs):
+        slz = serializers.SkillDownloadInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+
+        metadata = SkillHandler.get_app_market_skill(kwargs["skill_id"], get_request_tenant_id(request))
+        version = SkillHandler.get_version(metadata, slz.validated_data.get("version"))
+        content = build_skill_package_zip(metadata, version)
+        SkillHandler.increase_download_count(metadata.id)
+        return DownloadableResponse(io.BytesIO(content), filename=get_skill_package_filename(metadata, version))
+
+
+@method_decorator(
+    name="post",
+    decorator=extend_schema(
+        description="【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。",
+        deprecated=True,
         request=MCPServerBatchQueryInputSLZ,
         responses={status.HTTP_200_OK: MCPServerBatchQueryOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -1209,6 +1311,9 @@ class MCPServerBatchQueryApi(generics.CreateAPIView):
         queryset = MCPServer.objects.filter(
             status=MCPServerStatusEnum.ACTIVE.value,
         )
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
         if slz.validated_data.get("ids"):
             queryset = queryset.filter(id__in=slz.validated_data["ids"])

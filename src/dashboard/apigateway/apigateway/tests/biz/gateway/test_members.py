@@ -23,7 +23,7 @@ from django.utils import timezone
 from django_dynamic_fixture import G
 from pydantic import ValidationError
 
-from apigateway.apps.rbac.constants import GatewayRoleEnum
+from apigateway.apps.rbac.constants import GATEWAY_ROLE_ACTIONS, GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import (
     GatewayMemberInput,
@@ -37,6 +37,7 @@ from apigateway.biz.gateway import (
     update_gateway_member_role,
 )
 from apigateway.biz.gateway import members as gateway_members
+from apigateway.biz.iam import is_iam_gateway_action_allowed
 from apigateway.common.error_codes import APIError
 from apigateway.core.constants import GatewayKindEnum
 from apigateway.core.models import Gateway
@@ -459,6 +460,84 @@ def test_all_member_writes_apply_iam_deltas(settings, fake_gateway, mocker):
     assert apply_iam.call_count == 6
     assert all(call.args[0] == fake_gateway for call in apply_iam.call_args_list)
     assert all(call.args[3] == "operator-user" for call in apply_iam.call_args_list)
+
+
+class FakeIAM:
+    """按 (username, role) 记录 IAM 授权，鉴权时判断用户已授权角色是否包含该 Action"""
+
+    def __init__(self):
+        self.granted: set[tuple[str, str]] = set()
+        self.grant_errors: list[Exception] = []
+        self.auth_count = 0
+
+    def add_authorization(self, payloads, operated_by, **kwargs) -> int:
+        if self.grant_errors:
+            raise self.grant_errors.pop(0)
+        self.granted.update((payload["subject"]["id"], payload["role_id"]) for payload in payloads)
+        return 0
+
+    def revoke_authorization(self, payloads, operated_by, **kwargs) -> None:
+        self.granted.difference_update((payload["subject"]["id"], payload["role_id"]) for payload in payloads)
+
+    def direct_auth(self, payload, **kwargs) -> bool:
+        self.auth_count += 1
+        return any(
+            payload["action_id"] in GATEWAY_ROLE_ACTIONS[role]
+            for username, role in self.granted
+            if username == payload["subject"]["id"]
+        )
+
+
+@pytest.fixture
+def fake_iam(settings, mocker):
+    settings.BK_IAM_V4_ENABLED = True
+    iam = FakeIAM()
+    mocker.patch("apigateway.biz.iam.authorization.add_authorization", side_effect=iam.add_authorization)
+    mocker.patch("apigateway.biz.iam.authorization.revoke_authorization", side_effect=iam.revoke_authorization)
+    mocker.patch("apigateway.biz.iam.authorization.direct_auth", side_effect=iam.direct_auth)
+    return iam
+
+
+def _add_member(gateway, username: str, role: GatewayRoleEnum) -> GatewayMember:
+    return add_gateway_members(gateway, [GatewayMemberInput(username=username, role=role)], "operator-user").created[0]
+
+
+def test_member_demotion_denies_cached_revoked_action_immediately(fake_iam, fake_gateway):
+    member = _add_member(fake_gateway, "alice", GatewayRoleEnum.ADMINISTRATOR)
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "manage_gateway")
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "operate_gateway")
+
+    update_gateway_member_role(fake_gateway, member.id, GatewayRoleEnum.OPERATOR, "operator-user")
+
+    assert not is_iam_gateway_action_allowed(fake_gateway, "alice", "manage_gateway")
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "operate_gateway")
+
+
+def test_member_deletion_denies_cached_action_immediately(fake_iam, fake_gateway):
+    member = _add_member(fake_gateway, "alice", GatewayRoleEnum.OPERATOR)
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "operate_gateway")
+
+    delete_gateway_member(fake_gateway, member.id, "operator-user")
+
+    assert not is_iam_gateway_action_allowed(fake_gateway, "alice", "operate_gateway")
+
+
+def test_member_demotion_rollback_keeps_permissions(fake_iam, fake_gateway):
+    member = _add_member(fake_gateway, "alice", GatewayRoleEnum.ADMINISTRATOR)
+    _add_member(fake_gateway, "bob", GatewayRoleEnum.ADMINISTRATOR)
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "manage_gateway")
+    assert is_iam_gateway_action_allowed(fake_gateway, "bob", "manage_gateway")
+    fake_iam.grant_errors.append(RuntimeError("grant failed"))
+
+    with pytest.raises(RuntimeError, match="grant failed"):
+        update_gateway_member_role(fake_gateway, member.id, GatewayRoleEnum.OPERATOR, "operator-user")
+
+    member.refresh_from_db()
+    assert member.role == GatewayRoleEnum.ADMINISTRATOR.value
+    assert is_iam_gateway_action_allowed(fake_gateway, "alice", "manage_gateway")
+    auth_count = fake_iam.auth_count
+    assert is_iam_gateway_action_allowed(fake_gateway, "bob", "manage_gateway")
+    assert fake_iam.auth_count == auth_count
 
 
 @pytest.mark.parametrize(

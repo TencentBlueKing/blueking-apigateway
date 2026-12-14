@@ -1,17 +1,16 @@
 name: job-plan-run-and-log
-display_name: 执行作业方案并收集日志
-display_name_en: Run JOB Plan and Collect Logs
+display_name: 作业平台执行方案并批量查日志
+display_name_en: Execute JOB Plan and Batch Fetch Logs
 description: 执行作业平台（JOB、jobv3）的作业执行方案并跟踪到结束；失败时拉取失败主机的执行日志，汇总失败步骤、主机和关键报错。会在方案配置的主机上真实执行。用户给出业务和方案、要求现在执行时使用，例如“执行作业方案 1024”“跑一下 JOB 方案”“用作业平台的发布方案把 version 改成 1.2.3 跑一遍，失败的机器把日志给我”。只想查看已经跑过的作业结果时不要使用。
 tags:
 - 作业平台
 - jobv3-cloud
 - 写操作
 - 故障排查
-version: 1.0.0
+version: 1.1.0
 changelog:
-  date: 2026-11-11 11:00:00
-  content: |-
-    首个官方版本：execute_job_plan → get_job_instance_status → batch_get_job_instance_ip_log。
+  date: 2026-12-14
+  content: 对齐线上接口定义，修正作业实例 ID 的输出类型，并补充作业状态查询与批量日志接口定义。
 orchestration:
   description: run-plan 返回的 `data.job_instance_id` 贯穿后两步；三个接口的 `bk_scope_type`、`bk_scope_id` 必须相同。
   inputs:
@@ -38,7 +37,7 @@ orchestration:
         value: 1.2.3
   outputs:
     job_instance_id:
-      type: integer
+      type: number
       description: 作业实例 ID
       value: ${{ steps.run-plan.outputs.data.job_instance_id }}
     job_status:
@@ -81,10 +80,371 @@ orchestration:
       bk_scope_id: ${{ inputs.bk_scope_id }}
       job_instance_id: ${{ steps.run-plan.outputs.data.job_instance_id }}
       step_instance_id: ${{ steps.wait-result.outputs.data.step_instance_list[].step_instance_id }}
+  resources:
+    # 以下 execute_job_plan 补充用于兼容 ee 环境中 bk-job 网关尚未补齐 OpenAPI schema 的情况；
+    # 在 te 等已定义 schema 的环境中会自动忽略，网关补齐后可移除。
+    jobv3-cloud/execute_job_plan@prod:
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - bk_scope_id
+              - job_plan_id
+              - bk_scope_type
+              properties:
+                bk_scope_type:
+                  type: string
+                  description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+                bk_scope_id:
+                  type: string
+                  description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+                job_plan_id:
+                  type: number
+                  description: 作业执行方案ID
+                global_var_list:
+                  type: array
+                  description: 全局变量。对于作业执行方案中的全局变量值，如果请求参数中包含该变量，则使用传入的变量值；否则使用执行方案当前已配置的默认值。
+                  items:
+                    type: object
+                    description: 单个全局变量，可能为字符、密码、数组、命名空间或主机类型。
+                    properties:
+                      name:
+                        type: string
+                        description: 全局变量名称
+                      value:
+                        type: string
+                        description: 字符、密码、数组、命名空间类型的全局变量的值
+                      server:
+                        type: object
+                        description: 主机类型全局变量的值
+                        properties:
+                          dynamic_group_list:
+                            type: array
+                            description: 动态分组列表
+                            items:
+                              type: object
+                              description: 单个动态分组
+                              properties:
+                                id:
+                                  type: string
+                                  description: CMDB动态分组ID
+                          host_id_list:
+                            type: array
+                            description: 主机ID列表
+                            items:
+                              type: number
+                              description: 主机ID
+                          ip_list:
+                            type: array
+                            description: 静态 IP 列表
+                            items:
+                              type: object
+                              description: 管控区域ID+IP
+                              properties:
+                                bk_cloud_id:
+                                  type: number
+                                  description: 管控区域ID，公司内部直连区域为0，用户未指定情况下可填写0
+                                ip:
+                                  type: string
+                                  description: IP地址
+                          topo_node_list:
+                            type: array
+                            description: 动态topo节点列表
+                            items:
+                              type: object
+                              description: 单个topo节点
+                              properties:
+                                id:
+                                  type: number
+                                  description: 动态topo节点ID，对应CMDB API 中的 bk_inst_id
+                                node_type:
+                                  type: string
+                                  description: 动态topo节点类型，对应CMDB API 中的 bk_obj_id,比如"module","set"
+      responses:
+        '200':
+          description: 作业执行方案启动结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否。true:请求成功；false请求失败
+                  code:
+                    type: number
+                    description: 错误编码。 0表示success，>0表示失败错误
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 数据
+                    properties:
+                      job_instance_id:
+                        type: number
+                        description: 作业实例ID
+                      job_instance_name:
+                        type: string
+                        description: 作业实例名称
+    jobv3-cloud/get_job_instance_status@prod:
+      parameters:
+      - name: bk_scope_type
+        in: query
+        required: true
+        schema:
+          type: string
+        description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+      - name: bk_scope_id
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+      - name: job_instance_id
+        in: query
+        required: true
+        schema:
+          type: number
+        description: 作业实例ID
+      - name: return_ip_result
+        in: query
+        schema:
+          type: boolean
+        description: 是否返回每个ip上的任务详情，对应返回结果中的step_ip_result_list。默认值为false
+      responses:
+        '200':
+          description: 作业实例状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: integer
+                    description: 错误编码，0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      finished:
+                        type: boolean
+                        description: 作业是否结束
+                      job_instance:
+                        type: object
+                        description: 作业实例基本信息
+                        properties:
+                          job_instance_id:
+                            type: integer
+                            description: 作业实例ID
+                          name:
+                            type: string
+                            description: 作业实例名称
+                          status:
+                            type: integer
+                            description: '作业状态码: 1.未执行; 2.正在执行; 3.执行成功; 4.执行失败; 5.跳过; 6.忽略错误; 7.等待用户; 8.手动结束; 9.状态异常; 10.步骤强制终止中; 11.步骤强制终止成功'
+                          create_time:
+                            type: integer
+                            description: 作业创建时间，Unix时间戳，单位毫秒
+                          start_time:
+                            type: integer
+                            description: 开始执行时间，Unix时间戳，单位毫秒
+                          end_time:
+                            type: integer
+                            description: 执行结束时间，Unix时间戳，单位毫秒
+                          total_time:
+                            type: integer
+                            description: 总耗时，单位毫秒
+                      step_instance_list:
+                        type: array
+                        description: 作业步骤列表
+                        items:
+                          type: object
+                          properties:
+                            step_instance_id:
+                              type: integer
+                              description: 作业步骤实例ID
+                            type:
+                              type: integer
+                              description: 步骤类型：1.脚本步骤; 2.文件步骤; 4.SQL步骤
+                            name:
+                              type: string
+                              description: 步骤名称
+                            status:
+                              type: integer
+                              description: 作业步骤状态码，取值同作业状态码
+                            total_time:
+                              type: integer
+                              description: 总耗时，单位毫秒
+                            execute_count:
+                              type: integer
+                              description: 步骤重试次数
+                            step_ip_result_list:
+                              type: array
+                              description: 每个主机的任务执行结果
+                              items:
+                                type: object
+                                properties:
+                                  bk_host_id:
+                                    type: integer
+                                    description: 主机ID
+                                  ip:
+                                    type: string
+                                    description: IP
+                                  bk_cloud_id:
+                                    type: integer
+                                    description: 管控区域ID
+                                  status:
+                                    type: integer
+                                    description: 作业执行状态:1.Agent异常; 5.等待执行; 7.正在执行; 9.执行成功; 11.执行失败; 12.任务下发失败
+                                  exit_code:
+                                    type: integer
+                                    description: 脚本任务exit code
+                                  error_code:
+                                    type: integer
+                                    description: 主机任务状态码
+                                  tag:
+                                    type: string
+                                    description: 用户通过job_success/job_fail函数模板自定义输出的结果
+    jobv3-cloud/batch_get_job_instance_ip_log@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - bk_scope_type
+              - bk_scope_id
+              - job_instance_id
+              - step_instance_id
+              properties:
+                bk_scope_type:
+                  type: string
+                  description: '资源范围类型。可选值: biz - 业务，biz_set - 业务集'
+                bk_scope_id:
+                  type: string
+                  description: 资源范围ID, 与bk_scope_type对应, 表示业务ID或者业务集ID
+                job_instance_id:
+                  type: number
+                  description: 作业实例ID
+                step_instance_id:
+                  type: integer
+                  description: 步骤实例ID
+                host_id_list:
+                  type: array
+                  description: 主机ID列表
+                  items:
+                    type: integer
+                ip_list:
+                  type: array
+                  description: 不推荐使用，建议使用host_id_list参数；与host_id_list同时存在时忽略ip_list
+                  items:
+                    type: object
+                    properties:
+                      bk_cloud_id:
+                        type: integer
+                        description: 管控区域ID
+                      ip:
+                        type: string
+                        description: IP地址
+      responses:
+        '200':
+          description: 主机日志
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: integer
+                    description: 错误编码，0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      log_type:
+                        type: integer
+                        description: 日志类型。1-脚本执行任务日志;2-文件分发任务日志
+                      script_task_logs:
+                        type: array
+                        description: 脚本执行任务日志
+                        items:
+                          type: object
+                          properties:
+                            bk_host_id:
+                              type: integer
+                              description: 主机ID
+                            bk_cloud_id:
+                              type: integer
+                              description: 管控区域ID
+                            ip:
+                              type: string
+                              description: 目标IP地址
+                            log_content:
+                              type: string
+                              description: 脚本执行日志内容
+                      file_task_logs:
+                        type: array
+                        description: 文件分发任务日志
+                        items:
+                          type: object
+                          properties:
+                            bk_host_id:
+                              type: integer
+                              description: 主机ID
+                            bk_cloud_id:
+                              type: integer
+                              description: 管控区域ID
+                            ip:
+                              type: string
+                              description: 源/目标IP地址
+                            file_logs:
+                              type: array
+                              description: 文件分发日志内容
+                              items:
+                                type: object
+                                properties:
+                                  mode:
+                                    type: integer
+                                    description: 分发模式，0:上传;1:下载
+                                  src_ip:
+                                    type: object
+                                    description: 文件源主机IP
+                                  src_path:
+                                    type: string
+                                    description: 源文件路径
+                                  dest_ip:
+                                    type: object
+                                    description: 分发目标主机IP，mode=1时有值
+                                  dest_path:
+                                    type: string
+                                    description: 目标路径，mode=1时有值
+                                  status:
+                                    type: integer
+                                    description: 任务状态。1-等待开始;2-上传中;3-下载中;4-成功;5-失败
+                                  log_content:
+                                    type: string
+                                    description: 文件分发日志内容
   guide:
     not_for: |-
-      - 临时在主机上执行脚本或分发文件（fast_execute_script、fast_transfer_file）：不在本 Skill 范围。
-      - 只查已有作业实例的状态和日志：用「作业执行失败诊断」。
+      - 临时在主机上执行脚本：用 job-script-status-log；分发文件：用 job-transfer-status-log。
+      - 只查已有作业实例的状态和日志、不重新执行：本 Skill 不支持，请用户到作业平台执行历史查看。
       - 不知道方案 ID：先在作业平台查到方案 ID 再使用。
     constraints: |-
       - execute_job_plan 会在方案配置的主机上执行。一次请求只执行一次。执行接口返回后，后续任何失败都不要重新执行方案：重跑会在所有主机上再执行一遍，失败时更需要先看日志。

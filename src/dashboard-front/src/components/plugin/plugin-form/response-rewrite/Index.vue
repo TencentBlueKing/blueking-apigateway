@@ -102,12 +102,12 @@
 </template>
 
 <script lang="ts" setup>
-import { Message } from 'bkui-vue';
+import { type Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import RemoveHeaders from './components/RemoveHeaders.vue';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string
 }
@@ -117,8 +117,8 @@ interface IFormData {
   body: string
   body_base64: boolean
   headers: {
-    add: KeyValuePair[]
-    set: KeyValuePair[]
+    add: IKeyValuePair[]
+    set: IKeyValuePair[]
     remove: { key: string }[]
   }
   vars: string
@@ -130,7 +130,7 @@ const { data } = defineProps<IProps>();
 
 const { t } = useI18n();
 
-const formRef = useTemplateRef('formRef');
+const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const addRef = useTemplateRef('addRef');
 const setRef = useTemplateRef('setRef');
 const removeRef = useTemplateRef('removeRef');
@@ -164,7 +164,7 @@ watch(() => data, () => {
 
 const validate = async () => {
   try {
-    await (formRef.value as any)?.validate();
+    await formRef.value?.validate();
     await addRef.value?.validate();
     await setRef.value?.validate();
     await removeRef.value?.validate();

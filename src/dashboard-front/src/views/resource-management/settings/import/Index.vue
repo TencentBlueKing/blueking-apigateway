@@ -105,7 +105,7 @@
           {{ t('确认导入资源？') }}
         </div>
         <div class="dialog-main">
-          <header class="mb-16px apigateway-name">
+          <header class="mb-16px">
             {{ t('网关：') }}
             <span class="color-#313238 font-700">{{ getGatewayDisplayName(gatewayStore.currentGateway) }}</span>
             <span
@@ -119,7 +119,7 @@
             {{ t('将新增') }}
             <span class="font-bold color-#34b97b">{{ previewGroups.add.length }}</span>
             {{ t('条资源，更新覆盖') }}
-            <span class="font-bold color-#ffb400-c">{{ previewGroups.update.length }}</span>
+            <span class="font-bold color-#ffb400">{{ previewGroups.update.length }}</span>
             {{ t('条资源') }}
           </main>
         </div>
@@ -157,7 +157,7 @@ import { InfoBox, Message } from 'bkui-vue';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { checkResourceImport, importResource } from '@/services/source/gateway/resource';
 import type { IResourceImportCheckInputSLZ } from '@/services/types/gateway/resource.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ActionType, IAuthConfig, ILocalImportedResource, IPublicConfig, ResourceChangeType } from '@/types/resource';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 import { canAllowApplyPermission, normalizeAuthConfig } from '@/utils/auth-config';
@@ -306,13 +306,13 @@ const handleImportResource = async () => {
   }
   try {
     importResult.value = 'loading';
-    const importResources = resourcesToImport.value.map((resource: any) => {
+    const importResources = resourcesToImport.value.map((resource) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { _unchecked, _localId, backend, ...resourceFields } = resource;
       return {
         ...resourceFields,
-        backend_config: backend.config ? { ...backend.config } : null,
-        backend_name: backend.name,
+        backend_config: backend?.config ? { ...backend.config } : null,
+        backend_name: backend?.name ?? '',
       };
     });
     await importResource(gatewayId, {
@@ -422,16 +422,16 @@ onBeforeRouteLeave((to, from, next) => {
   .page-actions-wrap {
     z-index: 100;
     display: flex;
-    height: 52px;
-    background: #FFF;
     align-items: center;
+    height: 52px;
+    background: var(--ag-bg-surface);
   }
 
   .steps-indicator-wrap {
     position: sticky;
     top: 0;
     justify-content: center;
-    border-bottom: 1px solid #DCDEE5;
+    border-bottom: 1px solid var(--ag-border-color);
 
     .steps-indicator {
       width: 360px;
@@ -444,18 +444,17 @@ onBeforeRouteLeave((to, from, next) => {
     bottom: 0;
     left: 0;
     padding-left: 48px;
-    border-top: 1px solid #DCDEE5;
+    border-top: 1px solid var(--ag-border-color);
 
     .page-actions {
       display: flex;
-      align-items: center;
       gap: 8px;
+      align-items: center;
     }
   }
 }
 
 .custom-main-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -465,29 +464,20 @@ onBeforeRouteLeave((to, from, next) => {
   }
 
   .dialog-content {
-
-    .publish-icon {
-      margin-bottom: 18px;
-      font-size: 42px;
-      line-height: 32px;
-      text-align: center;
-    }
-
     .dialog-title {
       margin-bottom: 16px;
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
       text-align: center;
     }
 
     .dialog-main {
-
       .import-tips {
         padding: 12px 16px;
         margin-bottom: 25px;
-        color: #63656E;
-        background: #F5F6FA;
-        border-radius: 2px;
+        color: var(--ag-text-regular);
+        background: var(--ag-bg-page);
+        border-radius: var(--ag-radius-sm);
 
         span {
           font-weight: 700;

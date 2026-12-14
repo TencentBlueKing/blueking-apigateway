@@ -47,20 +47,20 @@
                 '发布可编程网关后，系统将在蓝鲸开发者中心部署一个 SaaS 以提供 API 后端服务，并自动获取其访问地址。'
               )
             "
-            class="service-tips"
+            class="mb-12px"
           />
           <BkAlert
             v-if="editId && isPublish"
             :title="
               t('如果环境和资源已经发布，服务配置修改后，将立即对所有已发布资源生效')
             "
-            class="service-tips"
+            class="mb-12px"
             theme="warning"
           />
 
           <BkCollapse
             v-model="activeKey"
-            class="bk-collapse-service"
+            class="service-collapse"
           >
             <BkCollapsePanel name="base-info">
               <template #header>
@@ -150,7 +150,7 @@
                     >
                       <template #content>
                         <BkForm
-                          :ref="(el:HTMLElement) => getStageConfigRef(el, index)"
+                          :ref="makeStageConfigRefSetter(index)"
                           class="stage-config-form"
                           :model="stage"
                           form-type="vertical"
@@ -229,8 +229,7 @@
                             :label="t('后端服务地址')"
                             :rules="configRules.host"
                             :property="`configs.hosts.${i}.host`"
-                            class="backend-item-cls"
-                            :class="[{ 'form-item-special': i !== 0 }]"
+                            :class="[{ 'form-item-compact': i !== 0 }]"
                             required
                           >
                             <div class="flex items-center host-item">
@@ -243,7 +242,7 @@
                                 <template #prefix>
                                   <BkSelect
                                     v-model="hostItem.scheme"
-                                    class="scheme-select-cls w-80px"
+                                    class="scheme-select w-80px"
                                     :filterable="false"
                                     :clearable="false"
                                     :disabled="disabled"
@@ -276,7 +275,7 @@
                                     <BkInput
                                       v-model="hostItem.weight"
                                       :disabled="disabled"
-                                      class="suffix-slot-cls weights-input"
+                                      class="input-suffix-slot"
                                       :placeholder="t('权重')"
                                       type="number"
                                       :min="1"
@@ -290,7 +289,7 @@
                                 @click="() => handleAddServiceAddress(stage.name)"
                               />
                               <i
-                                class="delete-host-btn apigateway-icon icon-ag-minus-circle-shape"
+                                class="apigateway-icon icon-ag-minus-circle-shape"
                                 :class="{ disabled: stage.configs.hosts.length < 2 }"
                                 @click="() => handleDeleteServiceAddress(stage.name, i)"
                               />
@@ -312,11 +311,10 @@
                               :max="300"
                               :precision="0"
                               :disabled="disabled"
-                              class="time-input"
                             >
                               <template #suffix>
                                 <div
-                                  class="group-text group-text-style"
+                                  class="group-text"
                                   :class="locale === 'en' ? 'long' : ''"
                                 >
                                   {{ t('秒') }}
@@ -378,6 +376,7 @@
 </template>
 
 <script lang="ts" setup>
+import type { ComponentPublicInstance } from 'vue';
 import {
   cloneDeep,
   isEqual,
@@ -388,11 +387,9 @@ import {
   Message,
 } from 'bkui-vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import {
   createBackendService,
@@ -421,6 +418,11 @@ interface ILocalStageConfig {
 type StandardBackendDetail = Omit<IBackendRetrieveOutput, 'configs'> & {
   configs: IStandardBackendConfigOutput[]
 };
+
+interface IStageConfigFormInstance extends IFormMethod {
+  $el: HTMLElement
+  model: ILocalStageConfig & { $index?: number }
+}
 
 interface IProps {
   editId?: number
@@ -453,7 +455,8 @@ const initData = ref();
 const stageConfig = ref<ILocalStageConfig[]>([]);
 const activeIndex = ref<number[]>([]);
 const stageList = ref<IExtractApiReturn<typeof getStageList>>([]);
-const stageConfigRef = ref<any[]>([]);
+
+const stageConfigRef = ref<Array<IStageConfigFormInstance | null>>([]);
 const isPublish = ref(false);
 const isSaveLoading = ref(false);
 const nameRef = useTemplateRef<InstanceType<typeof Input> & { focus: () => void }>('nameRef');
@@ -588,8 +591,14 @@ watch(
 );
 
 // 获取所有stage服务配置的ref
-const getStageConfigRef = (el: any, index: number) => {
-  if (el) stageConfigRef.value[index] = el;
+const getStageConfigRef = (el: Element | ComponentPublicInstance | null, index: number) => {
+  if (el) {
+    stageConfigRef.value[index] = el as unknown as IStageConfigFormInstance;
+  }
+};
+
+const makeStageConfigRefSetter = (index: number) => (el: Element | ComponentPublicInstance | null) => {
+  getStageConfigRef(el, index);
 };
 
 const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
@@ -654,7 +663,7 @@ const handleConfirm = async () => {
       const { hosts, timeout } = item.model.configs;
       const isEmpty = hosts.some((config: { host: string }) => !config.host || !hostReg.test(config.host))
         || !String(timeout);
-      if (isEmpty) {
+      if (isEmpty && typeof item.model.$index === 'number') {
         emptyHostIndex = item.model.$index;
       }
       await item.validate();
@@ -662,7 +671,10 @@ const handleConfirm = async () => {
   }
   catch {
     if (emptyHostIndex > -1) {
-      handleScrollView(stageConfigRef.value[emptyHostIndex]?.$el);
+      const targetEl = stageConfigRef.value[emptyHostIndex]?.$el;
+      if (targetEl) {
+        handleScrollView(targetEl);
+      }
     }
     return;
   }
@@ -775,7 +787,14 @@ const setInit = () => {
   initData.value = cloneDeep(sliderParams);
 };
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: {
+  curServiceDetail: StandardBackendDetail | null
+  stageConfig: ILocalStageConfig[]
+  baseInfo: {
+    name: string
+    description: string
+  }
+}) => void) => {
   const sliderParams = {
     curServiceDetail: curServiceDetail.value,
     stageConfig: stageConfig.value,
@@ -848,9 +867,12 @@ const handleHashOnChange = (value: string, stageId: number) => {
   }
 };
 
-const handleHashOnKeyChange = (config: any) => {
+const handleHashOnKeyChange = (config: {
+  id: number
+  configs?: { key?: string }
+}) => {
   const stage = stageConfig.value.find((item: ILocalStageConfig) => item.id === config.id);
-  if (stage) {
+  if (stage && config.configs) {
     stage.configs.key = config.configs.key;
   }
 };
@@ -877,7 +899,6 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .backend-service-slider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
     scrollbar-gutter: stable;
@@ -888,13 +909,13 @@ defineExpose({ show });
   }
 
   .title {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #323237;
+    color: var(--ag-text-primary);
 
     .icon {
-      font-size: 18px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-lg);
+      color: var(--ag-text-secondary);
     }
   }
 
@@ -906,34 +927,29 @@ defineExpose({ show });
     }
 
     .alert-text {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 22px;
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
   }
 
-  .service-tips {
-    margin-bottom: 12px;
-  }
-
   .host-item {
-
     i {
       margin-left: 10px;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
 
       &.add-host-btn {
         margin-left: 13px;
       }
 
       &:hover {
-        color: #63656e;
+        color: var(--ag-text-regular);
         cursor: pointer;
       }
 
       &.disabled {
-        color: #dcdee5;
+        color: var(--ag-border-color);
         cursor: not-allowed;
       }
     }
@@ -943,8 +959,7 @@ defineExpose({ show });
     }
   }
 
-  .form-item-special {
-
+  .form-item-compact {
     :deep(.bk-form-label) {
       display: none;
     }
@@ -952,15 +967,15 @@ defineExpose({ show });
 
   .weight-input {
     margin-bottom: 0;
-    border-left: 1px solid #c4c6cc !important;
+    border-left: 1px solid var(--ag-border-color-strong) !important;
   }
 
-  .suffix-slot-cls {
+  .input-suffix-slot {
     width: 80px;
     height: 28px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 28px;
-    color: #63656e;
+    color: var(--ag-text-regular);
     text-align: center;
     border: none;
     box-shadow: none !important;
@@ -970,13 +985,13 @@ defineExpose({ show });
     }
   }
 
-  .scheme-select-cls {
+  .scheme-select {
     overflow: hidden;
-    color: #63656e;
+    color: var(--ag-text-regular);
 
     :deep(.bk-input--default) {
       border: none;
-      border-right: 1px solid #c4c6cc;
+      border-right: 1px solid var(--ag-border-color-strong);
     }
   }
 
@@ -1005,55 +1020,29 @@ defineExpose({ show });
 
   .slash {
     padding: 0 10px;
-    color: #63656e;
-    background-color: #fafbfd;
-    border-right: 1px solid #c4c6cc;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-subtle);
+    border-right: 1px solid var(--ag-border-color-strong);
   }
 }
 
-.backend-config-item {
-
-  .item-content {
-    padding: 20px 32px;
-    background: #f5f7fa;
-
-    .host-item {
-
-      i {
-        font-size: 14px;
-        color: #979ba5;
-        cursor: pointer;
-
-        &.disabled {
-          color: #dcdee5;
-        }
-      }
-
-      :deep(.bk-form-error) {
-        position: relative;
-      }
-    }
-  }
-}
-
-.bk-collapse-service {
-
+.service-collapse {
   .panel-header {
     margin-bottom: 16px;
     cursor: pointer;
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .panel-header-show,
     .panel-header-hide {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       transform: rotate(0deg);
-      transition: 0.2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
@@ -1068,30 +1057,24 @@ defineExpose({ show });
   .stage {
     margin-left: 20px;
 
-    .stage-name {
-      font-size: 14px;
-      font-weight: 700;
-      color: #63656e;
-    }
-
     :deep(.bk-collapse-title) {
       margin-left: 20px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     :deep(.bk-collapse-item) {
       margin-bottom: 20px;
-      background-color: #fafbfd;
-      border: 1px solid #dcdee5;
-      border-radius: 2px;
+      background-color: var(--ag-bg-subtle);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
 
       .bk-collapse-header {
         height: 32px;
         padding: 0 12px;
         line-height: 32px;
-        background-color: #eaebf0;
+        background-color: var(--ag-bg-muted);
       }
 
       .bk-collapse-content {
@@ -1107,15 +1090,15 @@ defineExpose({ show });
       top: 10px;
       left: 12px;
       display: flex;
-      color: #979aa2;
+      color: var(--ag-text-muted);
 
       svg {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
 
     :deep(.stage-config-form > .bk-form-item:not(.timeout-item) > .bk-form-label) {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
     }
   }
@@ -1125,7 +1108,6 @@ defineExpose({ show });
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉滚动条样式 -->
 <style lang="scss">
 .backend-service-slider {
-
   .drawer-content {
     scrollbar-gutter: unset;
   }

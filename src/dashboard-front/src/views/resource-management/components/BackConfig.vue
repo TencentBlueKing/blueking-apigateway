@@ -47,7 +47,7 @@
             :value="item.id"
             :label="item.name"
           >
-            <div class="service-select-item">
+            <div class="flex">
               <span>{{ item.name }}</span>
               <template v-if="item.description">
                 <span
@@ -119,7 +119,7 @@
         :resizable="false"
       >
         <template #default="{ data }">
-          <AIInstanceNameList :config="getAIBackendConfigView(data)" />
+          <AIInstanceNameList :config="data" />
         </template>
       </BkTableColumn>
       <BkTableColumn
@@ -148,31 +148,6 @@
         :resizable="false"
       >
         <template #default="{ row }">
-          <!-- <span class="time-wrapper"  v-clickOutSide="(e:Event) => handleClickTableOutSide(e, row)">
-            <template v-if="!row.isEditTime">
-            <span>{{ row.timeout || '0' }}s</span>
-            <BkTag theme="warning" v-if="row.isCustom">{{ t('自定义') }}</BkTag>
-            <i
-            v-show="row?.isTime"
-            class="icon apigateway-icon icon-ag-edit-small edit-icon"
-            @click.stop="handleEditTime(row)"
-            />
-            </template>
-            <div v-else ref="timeInputRef">
-            <BkInput
-            v-model="row.timeout"
-            :max-length="3"
-            :placeholder="t('请输入超时时间')"
-            :class="row.timeout === '' ? 'time-out-input-error' : ''"
-            :autofocus="true"
-            @input="(value:string) => handleTableTimeOutInput(value, row)"
-            @blur="handleTableTimeOutBlur"
-            @keypress="(value:string) => { value = value.replace(/\d/g, '') }"
-            v-bk-tooltips="`${t('初始值')}: ${formatDefaultTime(row)}s`"
-            />
-            <div class='time-input-error' v-if="row.timeout === ''">{{ t('超时时间不能为空') }}</div>
-            </div>
-            </span> -->
           <span>{{ row.timeout || '0' }}s</span>
           <BkTag
             v-if="row.isCustom"
@@ -252,7 +227,7 @@
           >
             <BkTableColumn
               :label="t('环境名称')"
-              :rowspan="({ row }: any) => row.rowSpan"
+              :rowspan="({ row }: { row: IServiceCheckItem }) => row.rowSpan"
             >
               <template #default="{ data }">
                 {{ data.stage?.name }}
@@ -282,24 +257,22 @@
   <AddBackendService
     ref="addBackendServiceRef"
     :base="baseInfo"
-    :edit-id="backConfigData.id"
-    @done="() => handleServiceChange(backConfigData.id)"
-    @close="() => handleServiceChange(backConfigData.id)"
+    :edit-id="Number(backConfigData.id) || undefined"
+    @done="() => handleServiceChange(Number(backConfigData.id))"
+    @close="() => handleServiceChange(Number(backConfigData.id))"
   />
 </template>
 
 <script setup lang="tsx">
+import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import { Input, Message } from 'bkui-vue';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { backendsPathCheck } from '@/services/source/gateway/resource';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
-import {
-  getAIBackendConfigView,
-  isAIBackendConfigChash,
-} from '@/views/model-services/utils/ai-backend-config.ts';
+import { isAIBackendConfigChash } from '@/views/model-services/utils/ai-backend-config.ts';
 import AddBackendService from '@/views/backend-services/components/AddBackendService.vue';
 import { HTTP_METHODS } from '@/constants';
 import type {
@@ -309,10 +282,46 @@ import type {
   IGatewaysBackendsListQuery,
 } from '@/services/types/gateway/backend.ts';
 
-type IServiceConfig = IBackendRetrieveOutput['configs'][number];
+type IServiceConfig = IBackendRetrieveOutput['configs'][number] & {
+  isEditTime?: boolean
+  isCustom?: boolean
+};
+
+interface IServiceCheckItem {
+  stage: {
+    id: number
+    name: string
+  }
+  backend_url: string
+  rowSpan: number
+}
+
+interface IBackConfigDetail {
+  backend?: {
+    id?: number
+    name?: string
+    config?: {
+      path?: string
+      method?: string
+      match_subpath?: boolean
+      timeout?: number
+    } | null
+  }
+}
+
+interface IBackConfigFormData {
+  id: number | string
+  name: string
+  config: {
+    path: string
+    method: string
+    match_subpath: boolean
+    timeout: number
+  }
+}
 
 interface IProps {
-  detail?: any
+  detail?: IBackConfigDetail
   frontConfig: {
     path: string
     method: string
@@ -342,7 +351,7 @@ const router = useRouter();
 const timeOutInputRef = ref<InstanceType<typeof Input> & { focus?: () => void }>();
 const backRef = useTemplateRef('backRef');
 const frontPath = ref('');
-const backConfigData = ref<any>({
+const backConfigData = ref<IBackConfigFormData>({
   id: '',
   name: '',
   config: {
@@ -363,15 +372,9 @@ const servicesConfigs = ref<IServiceConfig[]>([]);
 // 服务详情缓存数据
 const servicesConfigsStorage = ref<IServiceConfig[]>([]);
 // 校验列表
-const servicesCheckData = ref<{
-  stage: {
-    id: number
-    name: string
-  }
-  backend_url: string
-  rowSpan: number
-}[]>([]);
+const servicesCheckData = ref<IServiceCheckItem[]>([]);
 const popoverConfirmRef = ref();
+const timeoutTriggerRef = shallowRef<HTMLElement | null>(null);
 const timeOutValue = ref('');
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
@@ -442,7 +445,12 @@ watch(
       const { backend } = detail;
       backConfigData.value = {
         ...backConfigData.value,
-        ...backend,
+        ...(backend?.id !== undefined ? { id: backend.id } : {}),
+        ...(backend?.name !== undefined ? { name: backend.name } : {}),
+        config: {
+          ...backConfigData.value.config,
+          ...backend?.config,
+        },
       };
       if (backend?.id) {
         handleServiceChange(backend.id);
@@ -464,7 +472,7 @@ watch(
   },
 );
 
-const handleTimeOutTotal = (value: any[]) => {
+const handleTimeOutTotal = (value: IServiceConfig[]) => {
   backConfigData.value.config.timeout = Number(value[0].timeout);
   // backConfigData.value.config.timeout = value.reduce((curr,next) => {
   //   return curr + Number(next.timeout || 0)
@@ -485,7 +493,7 @@ const handleShowPopover = () => {
   setTimeout(() => {
     timeOutInputRef.value?.focus?.();
   }, 200);
-  servicesConfigs.value.forEach((item: any) => {
+  servicesConfigs.value.forEach((item) => {
     item.isEditTime = false;
   });
 };
@@ -495,9 +503,9 @@ const handleConfirmTime = () => {
     isTimeEmpty.value = true;
     return;
   }
-  servicesConfigs.value.forEach((item: any) => {
+  servicesConfigs.value.forEach((item) => {
     item.isCustom = true;
-    item.timeout = timeOutValue.value;
+    item.timeout = Number(timeOutValue.value);
   });
   handleTimeOutTotal(servicesConfigs.value);
   isShowPopConfirm.value = false;
@@ -519,15 +527,15 @@ const handleTimeOutInput = (value: string) => {
   isTimeEmpty.value = !value;
 };
 
-const handleClickOutSide = (e: MouseEvent) => {
-  setTimeout(() => {
-    const target = e?.target as HTMLElement | null;
-    const isInsidePopover = !!target?.closest?.('.back-config-timeout-popover');
-    if (isShowPopConfirm.value && !isInsidePopover) {
+onClickOutside(
+  timeoutTriggerRef,
+  () => {
+    if (isShowPopConfirm.value) {
       handleCancelTime();
     }
-  });
-};
+  },
+  { ignore: ['.back-config-timeout-popover'] },
+);
 
 const renderTimeOutLabel = () => {
   if (isModelProxy) {
@@ -547,7 +555,7 @@ const renderTimeOutLabel = () => {
           trigger={'manual' as const}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
-          extCls="back-config-timeout-popover"
+          extCls="back-config-timeout-popover p-16px!"
           is-show={isShowPopConfirm.value}
           onConfirm={() => handleConfirmTime()}
           onCancel={() => handleCancelTime()}
@@ -555,6 +563,7 @@ const renderTimeOutLabel = () => {
           {{
             default: () => (
               <i
+                ref={timeoutTriggerRef}
                 class="apigateway-icon icon-ag-bulk-edit edit-action"
                 v-bk-tooltips={{
                   content: (
@@ -564,10 +573,6 @@ const renderTimeOutLabel = () => {
                   ),
                 }}
                 onClick={() => handleShowPopover()}
-                v-clickOutSide={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  handleClickOutSide(e);
-                }}
               />
             ),
             content: () => (
@@ -634,11 +639,11 @@ async function handleServiceChange(backendId: number) {
     emitServiceInit();
     return;
   }
-  const resStorage: any = cloneDeep(res);
+  const resStorage = cloneDeep(res);
   const detailTimeout = detail?.backend?.config?.timeout;
   // 模型代理资源没有资源级超时，直接展示模型服务各环境的超时
   if (!isModelProxy && detailTimeout !== 0 && detailTimeout !== undefined && detailTimeout !== null) {
-    res.configs.forEach((item: any) => {
+    res.configs.forEach((item) => {
       item.timeout = detailTimeout;
     });
   }
@@ -678,7 +683,7 @@ const handleCheckPath = async () => {
   try {
     const params = {
       path: frontPath.value,
-      backend_id: backConfigData.value.id,
+      backend_id: Number(backConfigData.value.id),
       backend_path: backConfigData.value.config.path,
     };
     const response = await backendsPathCheck(gatewayId.value, params);
@@ -785,7 +790,7 @@ const init = async () => {
   servicesData.value = res.results;
   // 检查传进来的资源的 backend 有没有 id，没有的话用 name 匹配一下以正确获取服务数据
   if (!detail?.backend?.id) {
-    const backendId = servicesData.value.find((s: any) => s.name === detail?.backend?.name)?.id;
+    const backendId = servicesData.value.find(s => s.name === detail?.backend?.name)?.id;
     if (backendId) {
       backConfigData.value.id = backendId;
       await handleServiceChange(backendId);
@@ -843,7 +848,6 @@ defineExpose({
 
 <style lang="scss" scoped>
 .back-config-container {
-
   .table-layout {
     width: auto !important;
     max-width: 700px !important;
@@ -855,12 +859,7 @@ defineExpose({
     margin: 0 0 8px 180px;
   }
 
-  .public-switch {
-    height: 32px;
-  }
-
   .item-service {
-
     :deep(.bk-form-content) {
       display: block;
     }
@@ -881,39 +880,22 @@ defineExpose({
   }
 
   .ag-primary {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 
   :deep(.bk-checkbox-label) {
     white-space: nowrap;
   }
-
-  .time-wrapper {
-    position: relative;
-
-    .edit-icon {
-      position: absolute;
-      top: -2px;
-      font-size: 24px;
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
 }
 
 .service-select-popover {
-
-  .service-select-item {
-    display: flex;
-  }
-
   .desc {
     display: inline-block;
     width: 560px;
     margin-left: 6px;
     overflow: hidden;
-    color: #979ba5;
     text-overflow: ellipsis;
+    color: var(--ag-text-muted);
     white-space: nowrap;
   }
 }
@@ -924,67 +906,11 @@ defineExpose({
   .edit-action,
   .refresh-icon {
     margin-left: 8px;
-    font-size: 16px;
-    color: #3a84ff;
+    font-size: var(--ag-font-size-md);
     vertical-align: middle;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
-
-  // .refresh-icon {
-  //   margin-left: 15px;
-  // }
-}
-
-.time-out-input-error {
-  border-color: #ff5656;
-}
-
-.time-input-error {
-  margin-bottom: 10px;
-  line-height: 1;
-  color: #ea3636;
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的超时配置与下拉扩展弹层样式 -->
-<style lang="scss">
-.back-config-timeout-wrapper {
-  margin-bottom: 16px;
-
-  .back-config-timeout-content {
-    display: flex;
-    align-items: center;
-
-    .back-config-timeout-input {
-      display: flex;
-      min-width: 182px;
-      align-items: center;
-
-      .bk-input {
-        width: 100%;
-      }
-
-      .bk-input--number-control {
-        display: none;
-      }
-    }
-
-    .back-config-timeout-tip {
-      min-width: fit-content;
-      margin-left: 10px;
-      font-size: 12px;
-      color: #63656e;
-    }
-  }
-
-  .time-empty-error {
-    color: #ea3636;
-    border-color: #ea3636;
-  }
-}
-
-.back-config-timeout-popover {
-  padding: 16px !important;
 }
 
 .model-service-extension {
@@ -994,8 +920,8 @@ defineExpose({
   .model-service-extension-add {
     display: flex;
     align-items: center;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 }
 </style>

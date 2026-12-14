@@ -30,14 +30,6 @@ class _LogDisplayField(TypedDict):
     is_filter: bool
 
 
-class _ToolboxLogFieldMapping(TypedDict):
-    es_field: str
-    output_field: str
-    label: str | Promise
-    is_filter: bool
-    insert_at: int
-
-
 ES_LOG_FIELDS: list[_LogDisplayField] = [
     {
         "label": _("请求ID"),
@@ -203,18 +195,14 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
-# 工具箱 access-log 字段映射（ES 字段 -> 接口返回字段）
-TOOLBOX_LOG_FIELD_MAPPINGS: list[_ToolboxLogFieldMapping] = [
-    {
-        "es_field": "api_name",
-        "output_field": "gateway_name",
-        "label": _("网关名称"),
-        "is_filter": True,
-        "insert_at": 5,
-    }
-]
+
+def _build_toolbox_log_fields() -> list[_LogDisplayField]:
+    """工具箱把 ES 字段 api_name 以 gateway_name 返回，展示在环境字段前"""
+    gateway_name_field: _LogDisplayField = {"label": _("网关名称"), "field": "gateway_name", "is_filter": True}
+    fields = list(ES_LOG_FIELDS)
+    stage_index = next((i for i, field in enumerate(fields) if field["field"] == "stage"), len(fields))
+    fields.insert(stage_index, gateway_name_field)
+    return fields
 
 
-LOG_LINK_EXPIRE_SECONDS = 24 * 60 * 60
-
-LOG_LINK_SHARED_PATH = "/{gateway_id}/access-log/{request_id}/"
+TOOLBOX_LOG_FIELDS = _build_toolbox_log_fields()

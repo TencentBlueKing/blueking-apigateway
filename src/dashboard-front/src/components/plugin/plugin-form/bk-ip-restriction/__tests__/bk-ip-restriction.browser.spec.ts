@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import BkIpRestrictionForm from '@/components/plugin/plugin-form/bk-ip-restriction/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 
-const mountIpForm = async (data: Record<string, any> = {}) => {
+const mountIpForm = async (data: Record<string, unknown> = {}) => {
   const formRef = shallowRef<InstanceType<typeof BkIpRestrictionForm>>();
   const Host = defineComponent({
     setup: () => () => h(BkIpRestrictionForm, {

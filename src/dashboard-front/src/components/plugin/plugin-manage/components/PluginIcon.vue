@@ -33,20 +33,20 @@ const initial = computed(() => code.replace(/^bk-/, '').charAt(0).toUpperCase())
 
 <style lang="scss" scoped>
 .plugin-icon {
+  flex: 0 0 48px;
   width: 48px;
   height: 48px;
-  flex: 0 0 48px;
 }
 
 .plugin-initial {
   display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
   font-size: 24px;
   font-weight: 700;
-  color: #3a84f6;
+  color: var(--ag-color-primary);
   background-color: #e2edfd;
-  border-radius: 50%;
-  place-items: center;
+  border-radius: var(--ag-radius-full);
 }
 </style>

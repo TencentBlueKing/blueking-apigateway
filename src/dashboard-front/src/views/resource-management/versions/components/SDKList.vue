@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between mb-16px">
       <div class="flex grow-1 items-center">
         <div class="mr-10px">
@@ -39,7 +39,7 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"
@@ -64,13 +64,16 @@
 <script setup lang="tsx">
 import { getSDKList } from '@/services/source/gateway/sdk';
 import type { IGatewaySDKListOutput } from '@/services/types/gateway/sdk.ts';
-import { copy } from '@/utils';
-import {
-  useFeatureFlag,
-  useResourceVersion,
-} from '@/stores';
+import { copy } from '@/utils/copy';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from '../use-resource-version';
 import CreateSDK from './CreateSDK.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
+import type { IGatewaysSdksListQuery } from '@/services/types/gateway/sdk';
 
 const emits = defineEmits<{ 'on-show-version': [version: string] }>();
 
@@ -82,7 +85,10 @@ const resourceVersionStore = useResourceVersion();
 const tableRef = useTemplateRef<IAgTableInstance<IGatewaySDKListOutput>>('tableRef');
 const keyword = ref('');
 const createSdkRef = useTemplateRef('createSdkRef');
-const filterData = ref({
+const filterData = ref<{
+  keyword: string
+  resource_version_id: number | string
+}>({
   keyword: '',
   resource_version_id: '',
 });
@@ -171,9 +177,9 @@ const columns = computed<ITableColumn<IGatewaySDKListOutput>[]>(() => [
 
 watch(
   () => resourceVersionStore.getResourceFilter,
-  (value: any) => {
-    keyword.value = value?.version;
-    filterData.value.resource_version_id = value?.id;
+  (value) => {
+    keyword.value = value?.version ?? '';
+    filterData.value.resource_version_id = value?.id ?? '';
   },
   { immediate: true },
 );
@@ -182,7 +188,8 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}) => getSDKList(apigwId.value, params);
+const getTableData = async (params: ITableQuery) =>
+  getSDKList(apigwId.value, params as IGatewaysSdksListQuery);
 
 const handleKeywordChange = () => {
   filterData.value.resource_version_id = '';

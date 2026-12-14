@@ -84,7 +84,7 @@ export interface IMCPServerChainLogItem {
   latency?: string | null
   latency_ms?: number | null
   status?: number | string | null
-  [key: string]: any
+  [key: string]: unknown
 }
 
 /**
@@ -126,6 +126,17 @@ export interface IMCPServerGatewayLogOutput {
   code_name?: string | null
 }
 
+/** MCP Server 调用链耗时分布单项 */
+export interface IMCPServerLatencyDistributionItem {
+  service: string
+  upstream?: string
+  layer: string
+  operation: string
+  latency_ms: number
+  start_offset_ms: number
+  percentage: number
+}
+
 /**
  * MCP Server 调用链路 Span
  */
@@ -140,7 +151,7 @@ export interface IMCPServerLogSpanOutput {
   latency_ms: number | null
   start_offset_ms: number
   status: number | null
-  detail: Record<string, any>
+  detail: Record<string, unknown>
   children: IMCPServerLogSpanOutput[]
 }
 
@@ -156,7 +167,7 @@ export interface IMCPServerLogChainOutput {
   span_count: number
   service_count: number
   status: string
-  latency_distribution: Record<string, any>[]
+  latency_distribution: IMCPServerLatencyDistributionItem[]
   spans: IMCPServerLogSpanOutput[]
   upstream_gateway_log: IMCPServerGatewayLogOutput | null
   downstream_gateway_log: IMCPServerGatewayLogOutput | null
@@ -182,5 +193,5 @@ export interface IMCPServerLogQuerySummaryOutput {
   app_code: string
   client_ip: string
   error: string
-  latency_distribution: Record<string, any>[]
+  latency_distribution: IMCPServerLatencyDistributionItem[]
 }

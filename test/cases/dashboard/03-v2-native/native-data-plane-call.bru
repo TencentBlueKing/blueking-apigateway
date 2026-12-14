@@ -1,0 +1,32 @@
+meta {
+  name: native-data-plane-call
+  type: http
+  seq: 87
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/{{gateway_name}}/{{stage_name}}/{{resource_name}}
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Echo the requested resource version": ({ status, expectedRoute }, assert, data) => {
+      if (status === 200) {
+        assert(data.method).to.equal('GET');
+        assert(expectedRoute(data)).to.equal(true);
+      }
+    },
+  });
+}

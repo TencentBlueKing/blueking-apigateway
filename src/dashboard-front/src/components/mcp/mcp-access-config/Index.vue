@@ -20,7 +20,7 @@
   <div class="custom-configure-wrapper">
     <div
       v-if="showTitle"
-      class="color-#313238 text-16px font-700 pl-24px pt-10px lh-32px configure-title"
+      class="color-#313238 text-16px font-700 pl-24px pt-10px lh-32px"
     >
       {{ t('配置') }}
     </div>
@@ -51,7 +51,7 @@
 import { t } from '@/locales';
 import type { IMCPAIConfig } from '@/types/mcp-server';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 
 interface IProps {
@@ -92,20 +92,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return hljs.highlightAuto(str).value;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 watch(currentTab, (newTab) => {
@@ -115,7 +102,6 @@ watch(currentTab, (newTab) => {
 
 <style lang="scss" scoped>
 :deep(.server-config-tab) {
-
   .bk-tab-header {
     padding-right: 24px;
     padding-left: 16px;
@@ -123,8 +109,8 @@ watch(currentTab, (newTab) => {
     &-nav {
       display: flex;
       gap: 32px;
+      scrollbar-color: var(--ag-border-color) transparent;
       scrollbar-width: thin;
-      scrollbar-color: #dcdee5 transparent;
 
       &::-webkit-scrollbar {
         width: 6px;
@@ -132,7 +118,7 @@ watch(currentTab, (newTab) => {
       }
 
       &::-webkit-scrollbar-thumb {
-        background-color: #dcdee5;
+        background-color: var(--ag-border-color);
         border-radius: 3px;
 
         &:hover {
@@ -147,8 +133,8 @@ watch(currentTab, (newTab) => {
     }
 
     &-item {
-      padding: 0 8px;
       flex-shrink: 0;
+      padding: 0 8px;
     }
   }
 

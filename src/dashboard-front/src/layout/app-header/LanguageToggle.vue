@@ -17,7 +17,7 @@
  */
 
 <template>
-  <bk-popover
+  <BkPopover
     theme="light"
     placement="bottom"
     :arrow="false"
@@ -54,15 +54,13 @@
         <span>English</span>
       </div>
     </template>
-  </bk-popover>
+  </BkPopover>
 </template>
 
 <script setup lang="ts">
 import Cookie from 'js-cookie';
-import {
-  useEnv,
-  useUserInfo,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { updateUserLanguage } from '@/services/source/external/bk-user';
 
 const { locale } = useI18n();
@@ -100,16 +98,16 @@ const getDomain = () => {
 <style lang="scss" scoped>
 .toggle-language-icon {
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
   cursor: pointer;
-  border-radius: 50%;
-  justify-content: center;
-  align-items: center;
+  border-radius: var(--ag-radius-full);
 }
 
 .toggle-language-icon:hover {
-  color: #fff;
+  color: var(--ag-text-inverse);
   background-color: #303d55;
 }
 
@@ -118,8 +116,8 @@ const getDomain = () => {
   align-items: center;
   padding: 4px 12px;
   margin-top: 5px;
-  font-size: 12px;
-  color: #63656e;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
   cursor: pointer;
 }
 

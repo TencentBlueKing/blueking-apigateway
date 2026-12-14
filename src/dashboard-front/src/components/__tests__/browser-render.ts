@@ -20,17 +20,24 @@ import { type Component, type Plugin } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import {
   Button,
+  Checkbox,
+  Dialog,
   Dropdown,
   Exception,
   Form,
   Input,
+  Loading,
+  OverflowTitle,
   Popover,
   Radio,
+  SearchSelect,
   Select,
   Sideslider,
+  Tab,
   Tag,
 } from 'bkui-vue';
 import 'bkui-vue/dist/style.css';
+import '@/styles/tokens.scss';
 import { BkXssFilterDirective } from '@blueking/xss-filter';
 import { render } from 'vitest-browser-vue';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
@@ -43,6 +50,8 @@ import i18n from '@/locales';
 // 后续测试依赖未包含的组件时，可补充到此处或通过 options.global.components 局部传入
 const BKUI_COMPONENTS = {
   BkButton: Button,
+  BkCheckbox: Checkbox,
+  BkDialog: Dialog,
   BkDropdown: Dropdown,
   BkDropdownItem: Dropdown.DropdownItem,
   BkDropdownMenu: Dropdown.DropdownMenu,
@@ -50,14 +59,27 @@ const BKUI_COMPONENTS = {
   BkForm: Form,
   BkFormItem: Form.FormItem,
   BkInput: Input,
+  BkLoading: Loading,
   BkOption: Select.Option,
+  BkOverflowTitle: OverflowTitle,
   BkPopover: Popover,
   BkRadio: Radio,
   BkRadioGroup: Radio.Group,
+  BkSearchSelect: SearchSelect,
   BkSelect: Select,
   BkSideslider: Sideslider,
+  BkTab: Tab,
+  BkTabPanel: Tab.TabPanel,
   BkTag: Tag,
 };
+
+export interface IRenderWithAppOptions extends Record<string, unknown> {
+  global?: {
+    plugins?: Plugin[]
+    components?: Record<string, Component>
+    [key: string]: unknown
+  }
+}
 
 /**
  * 在真实 Chromium 环境中挂载业务/基础组件，
@@ -65,15 +87,15 @@ const BKUI_COMPONENTS = {
  */
 export async function renderWithApp<T extends Component>(
   component: T,
-  options: Record<string, any> = {},
+  options: IRenderWithAppOptions = {},
 ) {
   const pinia = createPinia();
   setActivePinia(pinia);
 
-  const extraPlugins = (options.global?.plugins ?? []) as Plugin[];
+  const extraPlugins = options.global?.plugins ?? [];
   const extraComponents = options.global?.components ?? {};
 
-  const screen = await render(component as any, {
+  const screen = await render(component as Parameters<typeof render>[0], {
     ...options,
     global: {
       ...options.global,

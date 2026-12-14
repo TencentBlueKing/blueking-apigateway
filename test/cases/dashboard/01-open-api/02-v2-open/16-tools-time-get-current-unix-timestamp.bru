@@ -14,7 +14,22 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.unix_timestamp: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Unix time matches current server time": (_context, assert, data) => assert(data.unix_timestamp).to.be.closeTo(Math.floor(Date.now() / 1000), 5),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('unix_timestamp');
+    });
+  }
 }

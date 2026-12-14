@@ -20,19 +20,26 @@
   <div class="py-20px px-24px">
     <!-- 自定义头部 -->
     <TopBar
-      ref="topBarRef"
       v-model:mode="mode"
       :stage-id="stageId"
+      :stage-list="stageList"
       @change-stage="handleStageIdChange"
+      @created="handleStageCreated"
     />
     <CardMode
       v-if="mode === 'card-mode'"
+      :stage-list="stageList"
+      :is-loading="isLoading"
+      :loading-programmable-stage-ids="loadingProgrammableStageIds"
       @updated="handleStageUpdated"
       @switch-mode="handleSwitchMode"
     />
     <DetailMode
       v-if="mode === 'detail-mode'"
       :stage-id="stageId"
+      :stage-list="stageList"
+      :stage-list-version="stageListVersion"
+      :deploy-completed-version="deployCompletedVersion"
       @updated="handleStageUpdated"
       @deleted="handleStageDeleted"
     />
@@ -40,13 +47,64 @@
 </template>
 
 <script lang="ts" setup>
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import TopBar from './components/TopBar.vue';
 import CardMode from './card-mode/Index.vue';
 import DetailMode from './detail-mode/Index.vue';
+import { type OverviewMode, useStageOverview } from './hooks/use-stage-overview';
 
-const mode = ref('card-mode');
-const stageId = ref(0);
-const topBarRef = useTemplateRef('topBarRef');
+const route = useRoute();
+const gatewayStore = useGateway();
+const stageStore = useStage();
+
+const mode = shallowRef<OverviewMode>('card-mode');
+const stageId = shallowRef(0);
+const deployCompletedVersion = shallowRef(0);
+
+const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
+
+const {
+  stageList,
+  stageListVersion,
+  isLoading,
+  loadingProgrammableStageIds,
+  refreshStages,
+} = useStageOverview({
+  gatewayId,
+  mode,
+  isProgrammableGateway: () => gatewayStore.isProgrammableGateway,
+  onDeployCompleted: () => {
+    deployCompletedVersion.value += 1;
+  },
+});
+
+const selectedStage = computed(() => stageList.value.find(item => item.id === stageId.value) ?? null);
+
+watch(
+  stageList,
+  (list) => {
+    if (!list.length) {
+      stageId.value = 0;
+      return;
+    }
+    if (!list.some(item => item.id === stageId.value)) {
+      stageId.value = list[0].id;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  selectedStage,
+  (stage) => {
+    stageStore.curStageData = stage ?? {
+      id: null,
+      name: '',
+    };
+  },
+  { immediate: true },
+);
 
 const handleSwitchMode = (id: number) => {
   stageId.value = id;
@@ -57,11 +115,35 @@ const handleStageIdChange = (id: number) => {
   stageId.value = id;
 };
 
-const handleStageUpdated = () => {
-  topBarRef.value?.reload();
+const handleStageUpdated = (force = false) => {
+  void refreshStages({
+    silent: true,
+    onlyChangedPaas: false,
+    force,
+  });
+};
+
+const handleStageCreated = async () => {
+  const { list, applied } = await refreshStages({
+    silent: true,
+    onlyChangedPaas: false,
+    force: true,
+  });
+  if (!applied) {
+    return;
+  }
+  const lastStage = list[list.length - 1];
+  if (lastStage) {
+    stageId.value = lastStage.id;
+  }
 };
 
 const handleStageDeleted = () => {
   mode.value = 'card-mode';
+  void refreshStages({
+    silent: true,
+    onlyChangedPaas: false,
+    force: true,
+  });
 };
 </script>

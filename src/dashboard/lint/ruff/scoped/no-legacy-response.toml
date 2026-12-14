@@ -1,0 +1,12 @@
+extend = "../../../pyproject.toml"
+include = ["**/apis/web/**/*.py", "**/apis/v2/**/*.py"]
+extend-exclude = ["**/tests/**", "**/migrations/**"]
+respect-gitignore = false
+
+[lint]
+select = ["TID251"]
+per-file-ignores = {}
+
+[lint.flake8-tidy-imports.banned-api]
+"apigateway.utils.responses.V1OKJsonResponse".msg = "Use the Web/v2 API's standard response."
+"apigateway.utils.responses.V1FailJsonResponse".msg = "Use the Web/v2 API's standard response."

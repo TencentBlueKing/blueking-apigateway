@@ -14,8 +14,27 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.issuer: eq APIGW
-  res.body.data.public_key: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Sync public key is DER encoded": (_context, assert, data) => {
+      assert(data.public_key).to.match(/^-----BEGIN PUBLIC KEY-----[\s\S]+-----END PUBLIC KEY-----\s*$/);
+      const bytes = Buffer.from(data.public_key.split('\n').filter(line => !line.startsWith('-----')).join(''), 'base64');
+      assert(bytes[0]).to.equal(0x30);
+      assert(bytes.length).to.be.greaterThan(128);
+    },
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('public_key', 'issuer');
+    });
+  }
 }

@@ -1,0 +1,34 @@
+meta {
+  name: open-mcp-server-app-permissions-apply
+  type: http
+  seq: 63
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/mcp-servers/permissions/apply/
+  body: json
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP Open application on http expects 200": ({ requiredApp, server }, assert, data, v, e) => {
+      assert(data).to.have.length(1);
+      assert([data[0].bk_app_code, data[0].mcp_server_id]).to.eql([requiredApp(e), server(v).id]);
+    },
+  });
+}

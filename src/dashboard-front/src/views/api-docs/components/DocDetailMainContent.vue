@@ -48,12 +48,12 @@
             <BkButton
               text
               theme="primary"
-              class="gateway-detail-btn"
+              class="py-0! px-8px!"
               @click="handleGatewayDetailClick"
             >
               <AgIcon
                 name="info"
-                class="gateway-detail-icon"
+                class="mr-4px text-14px"
               />
               {{ curTab === 'gateway' ? t('网关详情') : t('组件详情') }}
             </BkButton>
@@ -164,7 +164,7 @@
             <div class="url-hero">
               <span
                 class="method-badge"
-                :class="method"
+                :class="method.toLowerCase()"
               >
                 {{ method || '--' }}
               </span>
@@ -177,7 +177,7 @@
               <AgCopyButton
                 v-if="resourceUrl"
                 v-bk-tooltips="t('复制')"
-                class="url-copy"
+                class="shrink-0 mt-3px"
                 :source="resourceUrl"
               />
             </div>
@@ -198,7 +198,7 @@
       </main>
     </main>
     <!--  右侧导航栏  -->
-    <aside class="detail-nav-box">
+    <aside class="pl-12px">
       <DocDetailSideNav
         v-model="activeDocHeadingId"
         :list="navList"
@@ -217,7 +217,7 @@ import type {
 } from '@/services/types/docs/gateway.ts';
 import type { IDocBasics } from './DocDetailSideContent.vue';
 import { docTabKey } from '../utils/doc-context';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { useScroll } from '@vueuse/core';
 
 // 两类 API 的公共字段必填，网关资源或 ESB 组件特有的字段按需提供。
@@ -398,25 +398,20 @@ const handleApplyClick = () => {
 </script>
 
 <style scoped lang="scss">
-@use "sass:color";
-
-$primary-color: #3a84ff;
-$code-color: #63656e;
-
 .content-wrap {
   display: flex;
+  align-items: flex-start;
   height: 100%;
   min-height: 0;
-  align-items: flex-start;
 
   .target-detail {
+    box-sizing: border-box;
+    flex-grow: 1;
     height: 100%;
     min-height: 0;
     padding-right: 8px;
     padding-left: 8px;
     overflow-y: scroll;
-    box-sizing: border-box;
-    flex-grow: 1;
 
     .detail-header {
       margin-bottom: 16px;
@@ -432,24 +427,24 @@ $code-color: #63656e;
       .res-name-main {
         display: flex;
         flex: 1;
-        min-width: 0;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
+        min-width: 0;
       }
 
       .res-name {
-        font-size: 20px;
+        font-size: var(--ag-font-size-xl);
         font-weight: 700;
         line-height: 28px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .res-desc {
         margin: 0;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 22px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .res-header-actions {
@@ -457,15 +452,6 @@ $code-color: #63656e;
         flex-shrink: 0;
         gap: 8px;
         align-items: center;
-      }
-
-      .gateway-detail-btn {
-        padding: 0 8px;
-      }
-
-      .gateway-detail-icon {
-        margin-right: 4px;
-        font-size: 14px;
       }
     }
 
@@ -475,27 +461,27 @@ $code-color: #63656e;
       .res-basics,
       .res-detail-content {
         padding: 24px;
-        background-color: #fff;
-        border-radius: 2px;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
+        box-shadow: var(--ag-shadow-card);
       }
 
       .res-basics {
         display: grid;
-        grid-template-columns: 1fr 1fr;
         grid-template-rows: 40px 40px;
+        grid-template-columns: 1fr 1fr;
         margin-bottom: 16px;
 
         .basic-cell {
           display: flex;
           align-items: center;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
 
           .label {
-            font-size: 14px;
-            color: #63656e;
-            border-bottom: 1px dashed #979ba5;
+            font-size: var(--ag-font-size-base);
+            color: var(--ag-text-regular);
+            border-bottom: 1px dashed var(--ag-text-muted);
           }
 
           &:first-of-type .label {
@@ -504,7 +490,7 @@ $code-color: #63656e;
         }
 
         .perm-extra {
-          border-bottom: 1px dashed #979ba5;
+          border-bottom: 1px dashed var(--ag-text-muted);
 
           &.is-link {
             cursor: pointer;
@@ -517,23 +503,23 @@ $code-color: #63656e;
 
         h3 {
           margin: 0 0 12px;
-          font-size: 16px;
+          font-size: var(--ag-font-size-md);
           font-weight: 700;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 
       .url-hero {
         display: flex;
-        align-items: flex-start;
         gap: 12px;
+        align-items: flex-start;
         min-height: 40px;
         padding: 9px 12px;
         margin-bottom: 0;
-        background: #f5f7fa;
-        border: 1px solid #dcdee5;
-        border-radius: 2px;
+        background: var(--ag-bg-page);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-sm);
       }
 
       .method-badge {
@@ -541,32 +527,32 @@ $code-color: #63656e;
         min-width: 56px;
         padding: 2px 8px;
         margin-top: 1px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         font-weight: 700;
         line-height: 20px;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         text-align: center;
-        background: #e1ecff;
-        border-radius: 2px;
+        background: var(--ag-color-primary-light);
+        border-radius: var(--ag-radius-sm);
 
-        &.GET {
+        &.get {
           color: #14a568;
-          background: #e4f5e9;
+          background: var(--ag-color-success-light);
         }
 
-        &.POST {
-          color: #3a84ff;
-          background: #e1ecff;
+        &.post {
+          color: var(--ag-color-primary);
+          background: var(--ag-color-primary-light);
         }
 
-        &.PUT,
-        &.PATCH {
+        &.put,
+        &.patch {
           color: #e38b02;
-          background: #fff3e0;
+          background: var(--ag-color-warning-light);
         }
 
-        &.DELETE {
-          color: #ea3636;
+        &.delete {
+          color: var(--ag-color-danger);
           background: #feebea;
         }
       }
@@ -574,218 +560,61 @@ $code-color: #63656e;
       .url-text {
         flex: 1;
         min-width: 0;
-        font-family: "Lucida Console", "Courier New", Monaco, monospace;
+        font-family: var(--ag-font-family-mono);
         font-size: 13px;
         line-height: 22px;
-        color: #313238;
-        overflow-wrap: anywhere;
+        color: var(--ag-text-primary);
         word-break: break-all;
+        overflow-wrap: anywhere;
         white-space: normal;
       }
-
-      .url-copy {
-        flex-shrink: 0;
-        margin-top: 3px;
-      }
     }
-
-  }
-
-  .detail-nav-box {
-    padding-left: 12px;
   }
 }
 
 .custom-scroll-bar {
-
   &::-webkit-scrollbar {
     width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
+    background-color: var(--ag-scrollbar-track);
   }
 
   &:hover::-webkit-scrollbar-thumb {
-    background-color: #c4c6cc;
+    background-color: var(--ag-scrollbar-thumb);
   }
 
   &::-webkit-scrollbar-thumb {
     height: 5px;
-    background-color: #f5f7fb;
-    border-radius: 2px;
+    background-color: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   &::-webkit-scrollbar-track {
-    background-color: #f5f7fb;
+    background-color: var(--ag-bg-page);
   }
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 14px;
-  font-style: normal;
-  line-height: 19px;
-  color: $code-color;
-  text-align: left;
-
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    padding: 0;
     margin: 25px 0 10px !important;
-    font-weight: bold;
     line-height: 22px;
-    color: #313238;
-    text-align: left;
   }
 
-  h1 {
-    font-size: 18px;
+  h3:first-of-type {
+    margin-top: 0 !important;
   }
 
-  h2 {
-    font-size: 17px;
-  }
-
-  h3 {
-    font-size: 16px;
-
-    &:first-of-type {
-      margin-top: 0 !important;
-    }
-  }
-
-  h4 {
-    font-size: 13px;
-  }
-
-  h5 {
-    font-size: 12px;
-  }
-
-  h6 {
-    font-size: 12px;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 22px;
-    color: $code-color;
-    word-break: break-all;
-    white-space: normal;
-  }
-
-  ul {
-    padding-left: 17px;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: disc;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  ol {
-    padding-left: 15px;
-    margin: 14px 0;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: decimal;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  a {
-    color: #3a84ff;
-  }
-
-  tt {
-    padding: 0 5px;
-    margin: 0 2px;
-    font-size: 75%;
-    white-space: nowrap;
-    background-color: #f8f8f8;
-    border: 1px solid #eaeaea;
-    border-radius: 3px;
-  }
-
-  table {
-    width: 100%;
-    margin: 10px 0;
-    font-size: 14px;
-    font-style: normal;
-    color: $code-color;
-    text-align: left;
-    border: 1px solid #dcdee5;
-
-    &.field-list {
-
-      th {
-        width: 12%;
-      }
-    }
-
-    em {
-      font-style: normal;
-    }
-
-    th {
-      min-width: 70px;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
-      color: $code-color;
-      background: #f0f1f5;
-      border-bottom: 1px solid #dcdee5;
-
-    }
-
-    th:nth-child(1) {
-      width: 20%;
-    }
-
-    td {
-      max-width: 250px;
-      padding: 10px;
-      font-size: 13px;
-      font-style: normal;
-      color: $code-color;
-      word-break: break-all;
-      border-bottom: 1px solid #dcdee5;
-    }
-  }
-
+  ol,
   pre {
-    position: relative;
-    padding: 10px;
-    margin: 14px 0;
-    overflow: auto;
-    font-size: 14px;
-    line-height: 24px;
-    text-align: left;
+    margin-top: 14px;
+  }
 
-    // background: $code-bc;
-    border-radius: 2px;
-
-    code {
-      font-family: "Lucida Console", "Courier New", Monaco, monospace;
-
-      // color: #dcdcdc;
-      // color: #1f2328;
-    }
-
-    .hljs {
-      margin: -10px;
-    }
+  pre code {
+    font-family: var(--ag-font-family-mono);
   }
 }
 </style>

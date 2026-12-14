@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="skill-doc-shell">
+  <div>
     <div
       class="skill-doc"
       :class="{ 'is-embedded': embedded }"
@@ -76,7 +76,6 @@
                   :versions="versions"
                   :loading="versionsLoading"
                   :can-rollback="canRollback"
-                  :selected-version="selectedVersion"
                   @rollback="item => emit('rollback', item)"
                   @view="item => emit('version-change', item.version)"
                   @download="item => emit('download-version', item.version)"
@@ -91,7 +90,7 @@
 </template>
 
 <script lang="ts" setup>
-import { useMcpConfigDivideRatio } from '@/hooks';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
 import type { IMarketSkillView, ISkillVersion } from '@/types/skill';
 import SkillBasicInfo from '@/views/agent/components/SkillBasicInfo.vue';
 import SkillFiles from '@/views/agent/components/SkillFiles.vue';
@@ -108,7 +107,6 @@ interface IProps {
   canRollback?: boolean
   initialTab?: DetailTab
   showKind?: boolean
-  selectedVersion?: string
 }
 
 interface IEmits {
@@ -126,7 +124,6 @@ const {
   canRollback = false,
   initialTab = 'files',
   showKind = true,
-  selectedVersion = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
@@ -145,7 +142,7 @@ const { divideRatio } = useMcpConfigDivideRatio([
   },
   {
     minWidth: 1679,
-    divide: '30%',
+    divide: '28%',
   },
 ]);
 
@@ -176,39 +173,11 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
+@use '@/styles/mixins' as *;
 
 .skill-doc {
   min-height: 100%;
-  background: $color-bg-page;
-}
-
-.detail-top-bar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  height: 52px;
-  padding: 0 24px;
-  background: #fff;
-  box-shadow: $shadow-header;
-
-  .back {
-    margin-right: 4px;
-    color: $color-primary;
-    cursor: pointer;
-  }
-
-  .title {
-    font-size: 16px;
-    color: $color-text-primary;
-  }
-
-  .public-id {
-    margin-left: 8px;
-    font-size: 14px;
-  }
+  background: var(--ag-bg-page);
 }
 
 .detail-main {
@@ -227,7 +196,6 @@ watch(() => skill?.skillId, () => {
 }
 
 .tab-body {
-
   // BkResizeLayout 的 aside 恒会渲染，历史版本页签没有右侧内容时会残留一条空栏和拖拽手柄，直接隐藏
   :deep(> .bk-resize-layout-aside) {
     display: none;
@@ -236,20 +204,19 @@ watch(() => skill?.skillId, () => {
   :deep(> .bk-resize-layout-main) {
     position: relative;
     display: flex;
-    min-width: 0;
     flex-direction: column;
+    min-width: 0;
     overflow: visible;
   }
 }
 
 // 仅「Skill 内容」页签存在右侧「获取 Skill」栏，才展示 aside 与拖拽手柄
 .skill-detail-files .tab-body {
-
   :deep(> .bk-resize-layout-aside) {
     display: block;
     overflow: hidden;
-    background: $color-bg-white;
-    border-left: 1px solid $color-border-lighter;
+    background: var(--ag-bg-surface);
+    border-left: 1px solid var(--ag-border-color-light);
   }
 
   // 隐藏 aside 自带的拖拽手柄，改画在中间内容区的最右侧内侧
@@ -265,32 +232,32 @@ watch(() => skill?.skillId, () => {
     z-index: 4;
     width: 2px;
     height: 2px;
-    color: #c4c6cc;
-    background: currentcolor;
+    color: var(--ag-text-disabled);
     content: '';
-    transform: translate3d(0, -50%, 0);
+    background: currentcolor;
     box-shadow: 0 4px 0 0 currentcolor, 0 8px 0 0 currentcolor, 0 -4px 0 0 currentcolor, 0 -8px 0 0 currentcolor;
+    transform: translate3d(0, -50%, 0);
   }
 }
 
 .card-tab-header {
   display: flex;
   height: 42px;
-  background: $color-bg-hover;
+  background: var(--ag-bg-hover);
 
   .card-tab-button {
     display: flex;
+    align-items: center;
     height: 42px;
     padding: 0 24px;
-    font-size: 14px;
-    color: $color-text-regular;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-secondary);
     cursor: pointer;
-    border-radius: 4px 0 0;
-    align-items: center;
+    border-radius: var(--ag-radius-md) 0 0;
 
     &.active {
-      color: $color-primary;
-      background: $color-bg-white;
+      color: var(--ag-color-primary);
+      background: var(--ag-bg-surface);
     }
   }
 }
@@ -299,17 +266,17 @@ watch(() => skill?.skillId, () => {
   min-width: 0;
   padding: 0 8px;
   margin-left: 4px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: $color-text-regular;
+  color: var(--ag-text-secondary);
   text-align: center;
-  background: $color-bg-white;
-  border: 1px solid $color-border-lighter;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color-light);
   border-radius: 9px;
 
   &.active {
-    color: $color-primary-hover;
-    background: $color-primary-light;
+    color: var(--ag-color-primary-hover);
+    background: var(--ag-color-primary-light);
   }
 }
 
@@ -317,6 +284,6 @@ watch(() => skill?.skillId, () => {
   display: flex;
   flex: 1;
   flex-direction: column;
-  background: $color-bg-white;
+  background: var(--ag-bg-surface);
 }
 </style>

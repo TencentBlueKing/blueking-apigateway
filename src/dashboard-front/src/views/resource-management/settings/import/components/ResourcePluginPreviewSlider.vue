@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="edit-container">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       width="640"
@@ -48,7 +48,7 @@
                 </div>
               </template>
               <template #content>
-                <article class="p24">
+                <article class="p-24px">
                   {{ parseYaml(plugin.yaml) }}
                 </article>
               </template>
@@ -85,7 +85,7 @@ const emits = defineEmits<{ 'on-hidden': [] }>();
 
 const { t } = useI18n();
 
-const activeIndex = computed(() => plugins.map((plugin: any) => plugin.type));
+const activeIndex = computed(() => plugins.map(plugin => plugin.type));
 const renderShow = ref(isSliderShow);
 
 const handleHidden = () => {
@@ -102,16 +102,15 @@ const parseYaml = (yamlStr: string) => {
   }
 };
 
-watch(() => isSliderShow, (val: any) => {
+watch(() => isSliderShow, (val: boolean) => {
   renderShow.value = val;
 });
 
 </script>
 
 <style scoped lang="scss">
-
 :deep(.bk-modal-content) {
-  background-color: #f5f7fa;
+  background-color: var(--ag-bg-page);
 }
 
 .collapse-wrap {
@@ -122,8 +121,8 @@ watch(() => isSliderShow, (val: any) => {
 
     .bk-collapse-item {
       margin-bottom: 16px;
-      background: #fff;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
@@ -135,19 +134,19 @@ watch(() => isSliderShow, (val: any) => {
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .panel-header-show {
       transform: rotate(0deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
       transform: rotate(-90deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
   }
 
@@ -159,6 +158,6 @@ watch(() => isSliderShow, (val: any) => {
 
 :deep(.bk-modal-body),
 :deep(.bk-sideslider-footer) {
-  background-color: #f5f7fa;
+  background-color: var(--ag-bg-page);
 }
 </style>

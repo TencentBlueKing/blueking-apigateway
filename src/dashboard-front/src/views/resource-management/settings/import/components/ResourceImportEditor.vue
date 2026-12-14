@@ -26,7 +26,8 @@
           theme="button"
           :custom-request="handleFileUpload"
           class="upload-cls"
-          accept=".yaml,.json,.yml"
+          :accept="IMPORT_TEXT_FILE_ACCEPT"
+          :multiple="false"
           :size="uploadMaxSize"
           @error="handleUploadError"
         >
@@ -157,10 +158,7 @@
                 </section>
               </aside>
             </header>
-            <main
-              class="editor-main-content"
-              :class="{ 'show-valid-msg': isCodeValid }"
-            >
+            <main class="editor-main-content">
               <!--  编辑器本体  -->
               <AgCodeEditor
                 ref="resourceEditorRef"
@@ -219,7 +217,7 @@
                   width="14px"
                   height="14px"
                 />
-                <span class="msg-part msg-body">{{ t('校验通过') }}</span>
+                <span class="msg-body">{{ t('校验通过') }}</span>
               </article>
               <article
                 v-else
@@ -252,19 +250,18 @@
               :class="{ 'active': activeVisibleErrorMsgIndex === index }"
               @click="() => handleErrorMsgClick(reason, index)"
             >
-              <span class="msg-part msg-icon">
+              <span>
                 <AgIcon
                   name="exclamation-circle-fill"
                   size="12"
                   class="color-#B34747"
                 />
               </span>
-              <span class="msg-part msg-host" />
-              <span class="msg-part msg-body">{{ reason.message }}</span>
-              <span class="msg-part msg-error-code">{{ reason.json_path }}</span>
+              <span />
+              <span class="msg-body">{{ reason.message }}</span>
+              <span>{{ reason.json_path }}</span>
               <span
                 v-if="reason.range"
-                class="msg-part msgPos"
               >
                 {{ `(${reason.range.startLineNumber}, ${reason.range.startColumn})` }}
               </span>
@@ -285,10 +282,11 @@ import { Message, type ResizeLayout } from 'bkui-vue';
 import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
-import { getStrFromFile, messageError } from '@/utils';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
+import { IMPORT_TEXT_FILE_ACCEPT } from '../../import-file';
+import { useImportTextFile } from '../../use-import-text-file';
 import { createImportErrorLocator } from '../error-location';
 import type { IImportCheckError, IImportDocConfig, IImportValidationFailure } from '../types';
 
@@ -361,24 +359,28 @@ watch(() => validationFailure, (failure) => {
   isErrorConsoleCollapsed.value = errorReasons.value.length === 0;
 });
 
-const handleFileUpload = async ({ file }: { file: File }) => {
-  if (!/\.(json|yaml|yml)/.test(file.name)) {
+const { handleTextFileUpload: handleFileUpload } = useImportTextFile({
+  onSuccess: async (content, isCurrent) => {
+    editorText.value = content;
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    resourceEditorRef.value?.setValue(content);
+    await nextTick();
+    if (!isCurrent()) {
+      return;
+    }
+    emit('validate');
+  },
+});
+
+const handleUploadError = (_1: unknown, _2: unknown, error?: { message?: string }) => {
+  if (error?.message === 'invalid file size') {
     Message({
       theme: 'error',
-      message: t('仅支持 json, yaml 格式'),
+      message: t('文件大小超过{size}MB', { size: uploadMaxSize }),
     });
-    return;
-  }
-  editorText.value = await getStrFromFile(file) as string;
-  await nextTick();
-  resourceEditorRef.value?.setValue(editorText.value);
-  await nextTick();
-  emit('validate');
-};
-
-const handleUploadError = (_1: any, _2: any, error: { message: string }) => {
-  if (error.message === 'invalid file size') {
-    messageError(t('文件大小超过{size}MB', { size: uploadMaxSize }));
   }
 };
 
@@ -536,19 +538,18 @@ defineExpose({ getSourceSnapshot });
 .import-container {
   padding: 20px 24px 18px;
   margin: 20px 24px;
-  background-color: #FFF;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   .import-header {
-
     .icon-ag-add-small {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
     }
 
     .desc {
       margin-left: 12px;
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
     }
   }
 
@@ -557,29 +558,29 @@ defineExpose({ getSourceSnapshot });
     height: calc(100vh - 330px);
     margin-top: 10px;
     overflow: hidden;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     .editor-layout-main {
       display: flex;
-      height: 100%;
       flex-direction: column;
+      height: 100%;
 
       .editor-toolbar {
         position: relative;
         z-index: 6;
         display: flex;
+        align-items: center;
+        justify-content: space-between;
         height: 40px;
         background-color: #2e2e2e;
         box-shadow: 0 2px 4px 0 rgb(0 0 0 / 20%);
-        justify-content: space-between;
-        align-items: center;
 
         .tool-items {
           display: flex;
+          gap: 16px;
+          align-items: center;
           height: 100%;
           padding-right: 16px;
-          align-items: center;
-          gap: 16px;
 
           .tool-item {
             display: flex;
@@ -606,30 +607,30 @@ defineExpose({ getSourceSnapshot });
 
         .editor-side-bar {
           display: flex;
-          width: 32px;
-          height: 100%;
-          background-color: #212121;
           flex-direction: column;
           align-items: center;
           justify-content: space-between;
+          width: 32px;
+          height: 100%;
+          background-color: #212121;
 
           .editor-error-counters {
             display: flex;
-            width: 32px;
             flex-direction: column;
             align-items: center;
+            width: 32px;
 
             .error-count-item {
               display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
               width: 100%;
               height: 34px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 12px;
               cursor: pointer;
               border-bottom: 1px solid #222;
-              flex-direction: column;
-              justify-content: center;
-              align-items: center;
 
               &:last-child {
                 border-bottom: none;
@@ -644,7 +645,7 @@ defineExpose({ getSourceSnapshot });
               }
 
               .num {
-                font-size: 12px;
+                font-size: var(--ag-font-size-xs);
                 line-height: 14px;
               }
             }
@@ -652,20 +653,20 @@ defineExpose({ getSourceSnapshot });
 
           .editor-error-shifts {
             display: flex;
-            width: 100%;
             flex-direction: column;
-            align-items: center;
             gap: 8px;
+            align-items: center;
+            width: 100%;
 
             .shift-btn {
               display: flex;
+              align-items: center;
+              justify-content: center;
               width: 24px;
               height: 24px;
               cursor: pointer;
-              background: #4D4D4D;
-              border-radius: 2px;
-              justify-content: center;
-              align-items: center;
+              background: #4d4d4d;
+              border-radius: var(--ag-radius-sm);
 
               &:active {
                 background: #666;
@@ -690,22 +691,22 @@ defineExpose({ getSourceSnapshot });
 
         .editor-footer-validate-btn {
           display: flex;
+          align-items: center;
           height: 52px;
           padding-left: 24px;
-          align-items: center;
         }
 
         .validation-message {
           display: flex;
+          gap: 8px;
+          align-items: center;
           height: 52px;
           padding-right: 24px;
           padding-left: 24px;
-          font-size: 12px;
-          color: #DCDEE5;
+          font-size: var(--ag-font-size-xs);
+          color: var(--ag-border-color);
           background-color: #212121;
           border-left: 4px solid #34d97b;
-          align-items: center;
-          gap: 8px;
         }
       }
     }
@@ -714,22 +715,22 @@ defineExpose({ getSourceSnapshot });
       position: relative;
       height: 100%;
       padding-top: 16px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       background-color: #212121;
       border-left: 4px solid #1a1a1a;
 
       &.has-error-msg {
-        border-left: 4px solid #B34747;
+        border-left: 4px solid #b34747;
       }
 
       .editor-message {
         display: flex;
+        gap: 4px;
+        align-items: center;
         height: 20px;
         padding: 0 4px 0 12px;
         margin-bottom: 6px;
         cursor: pointer;
-        align-items: center;
-        gap: 4px;
 
         &.active,
         &:hover {
@@ -754,10 +755,10 @@ defineExpose({ getSourceSnapshot });
     :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
       margin-bottom: 9px;
       margin-left: -16px;
-      background: #313238;
+      background: var(--ag-bg-dark);
 
       &:hover {
-        background-color: #63656E;
+        background-color: #63656e;
       }
     }
 
@@ -777,7 +778,6 @@ defineExpose({ getSourceSnapshot });
   }
 
   :deep(.upload-cls) {
-
     .bk-upload-list {
       display: none !important;
     }
@@ -797,44 +797,39 @@ defineExpose({ getSourceSnapshot });
   }
 
   // 让错误消息台的滚动条模仿 monaco editor 风格
-
-  /* 整个滚动条 */
-
+  // 整个滚动条
   ::-webkit-scrollbar {
-    width: 14px; /* 滚动条宽度 */
+    // 滚动条宽度
+    width: 14px;
   }
 
-  /* 滚动条轨道 */
-
+  // 滚动条轨道
   ::-webkit-scrollbar-track {
     background: #1e1e1e;
   }
 
-  /* 滚动条滑块 */
-
+  // 滚动条滑块
   ::-webkit-scrollbar-thumb {
     background: #4f4f4f;
   }
 
-  /* 鼠标悬停时的滚动条滑块 */
-
+  // 鼠标悬停时的滚动条滑块
   ::-webkit-scrollbar-thumb:hover {
     background: #555;
   }
 
-  /* 鼠标按住时的滚动条滑块 */
-
+  // 鼠标按住时的滚动条滑块
   ::-webkit-scrollbar-thumb:active {
     background: #5e5e5e;
   }
 }
 
 :deep(.import-container .import-header .bk-form .bk-checkbox-label) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 
 :deep(.import-container .import-header .bk-form .bk-form-label) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 }
 
 :deep(.import-container .import-header .bk-form .bk-form-content) {

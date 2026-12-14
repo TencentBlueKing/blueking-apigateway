@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding">
+  <div class="p-24px">
     <div class="permission">
       <BkTab
         v-model:active="filterData.state"
@@ -39,7 +39,7 @@
               >
                 <div
                   class="text"
-                  :class="[filterData.state === item.name ? 'on' : 'off']"
+                  :class="[filterData.state === item.name ? 'is-active' : 'is-inactive']"
                 >
                   {{ lastCount }}
                 </div>
@@ -49,7 +49,7 @@
         </BkTabPanel>
       </BkTab>
 
-      <div class="main">
+      <div class="pt-6px px-24px pb-42px">
         <div class="mcp-permission-header">
           <BkForm
             class="flex-grow-1 flex-wrap permission-filter-form"
@@ -200,8 +200,9 @@ import { cloneDeep, debounce } from 'lodash-es';
 import type { IDropList, IFormMethod } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { useFeatureFlag, usePermission } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePermission } from '@/stores/usePermission';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import {
   getMcpAppPermissionApplicants,
   getMcpAppPermissionApplyList,
@@ -217,7 +218,8 @@ import type {
   IMCPServerAppPermissionListOutput,
 } from '@/services/types/gateway/mcp-server/permission.ts';
 import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server.ts';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { getApiErrorInfo } from '@/utils/error';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import { locale, t } from '@/locales';
 import ApprovalDetailSlider from '@/views/mcp-server/permission/components/ApprovalDetailSlider.vue';
 import AgDropdown from '@/components/base/ag-dropdown/Index.vue';
@@ -581,10 +583,18 @@ const getTableData = async (params: {
     };
   }
 
-  // 过滤空值参数
+  // 过滤空值参数，并将 mcp_server_id 与 state 收窄为接口要求的精确类型
+  const {
+    mcp_server_id: rawServerId,
+    state: rawState,
+    ...restFilter
+  } = filterSimpleEmpty(filterData.value);
+  const parsedServerId = rawServerId !== undefined && rawServerId !== '' ? Number(rawServerId) : undefined;
   const queryParams: IGatewaysMcpServersAppPermissionApplyListQuery = {
     ...params,
-    ...filterSimpleEmpty(filterData.value),
+    ...restFilter,
+    ...(rawState ? { state: rawState as IGatewaysMcpServersAppPermissionApplyListQuery['state'] } : {}),
+    ...(parsedServerId !== undefined && !Number.isNaN(parsedServerId) ? { mcp_server_id: parsedServerId } : {}),
   };
 
   if (isAppPerm.value) {
@@ -655,7 +665,7 @@ const getApplicant = async () => {
   applicantList.value = response?.applicants || [];
 };
 
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 
@@ -727,6 +737,7 @@ const handleClearFilter = () => {
     ...filterData.value,
     bk_app_code: '',
     applied_by: '',
+    grant_type: '',
     order_by: '',
     mcp_server_id: '',
   };
@@ -767,9 +778,9 @@ const handleSubmitApprove = async () => {
     refreshPendingCount();
     applyActionDialogConf.isShow = false;
   }
-  catch (e: any) {
+  catch (e: unknown) {
     Message({
-      message: e?.error?.message,
+      message: getApiErrorInfo(e).message,
       theme: 'error',
     });
   }
@@ -799,7 +810,11 @@ watch(
 );
 
 watch(
-  () => [filterData.value.bk_app_code, filterData.value.applied_by],
+  () => [
+    filterData.value.bk_app_code,
+    filterData.value.applied_by,
+    filterData.value.grant_type,
+  ],
   () => {
     getExportDropData(filterFields, filterData);
     getList();
@@ -810,26 +825,20 @@ watch(
 
 <style lang="scss" scoped>
 .permission {
-  background-color: #ffffff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .tab {
     padding-left: 24px;
 
     :deep(.bk-tab-header-nav) {
-
-       .bk-tab-header-item {
-
+      .bk-tab-header-item {
         &:nth-of-type(2) {
           padding-left: 4px;
         }
       }
     }
-  }
-
-  .main {
-    padding: 6px 24px 42px;
   }
 }
 
@@ -840,28 +849,28 @@ watch(
   .text {
     padding: 2px 8px;
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
-    border-radius: 8px;
+    border-radius: var(--ag-radius-lg);
 
-    &.on {
-      color: #3A84FF;
-      background: #E1ECFF;
+    &.is-active {
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-light);
     }
 
-    &.off {
-      color: #979ba5;
-      background-color: #f0f1f5;
+    &.is-inactive {
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-hover);
     }
   }
 }
 
 :deep(.mcp-permission-header) {
   display: grid;
-  align-items: flex-start;
+  flex-wrap: wrap;
   grid-template-columns: repeat(3, 1fr);
   column-gap: 16px;
-  flex-wrap: wrap;
+  align-items: flex-start;
 
   .permission-filter-form {
     display: contents;
@@ -878,8 +887,8 @@ watch(
   }
 
   .export-dropdown {
-    grid-column: 3;
     grid-row: 1;
+    grid-column: 3;
     text-align: right;
   }
 }

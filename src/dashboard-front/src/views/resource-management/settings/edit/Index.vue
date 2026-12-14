@@ -22,7 +22,7 @@
       <BkCollapse
         v-if="resourceReady"
         v-model="activeIndex"
-        class="page-wrapper-padding collapse-cls"
+        class="p-24px collapse-cls"
         use-card-theme
       >
         <Component
@@ -61,9 +61,14 @@
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
 import { useRouteParams } from '@vueuse/router';
-import { useSidebar } from '@/hooks';
-import { useGateway } from '@/stores';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { useGateway } from '@/stores/useGateway';
 import { createResources, getResourceDetail, updateResources } from '@/services/source/gateway/resource';
+import type {
+  IResourceInputSLZ,
+  IResourceOpenApiSchemaInput,
+  IResourceRetrieveOutput,
+} from '@/services/types/gateway/resource.ts';
 import Standard from './components/Standard.vue';
 import ModelProxy from './components/ModelProxy.vue';
 
@@ -86,7 +91,7 @@ const submitLoading = ref(false);
 const hasNoRequestParams = ref(false);
 const resourceId = ref(0);
 const activeIndex = ref<string[]>(['baseInfo', 'authConfig', 'frontConfig', 'backConfig']);
-const resourceDetail = ref<Record<string, any>>({});
+const resourceDetail = ref<Partial<IResourceRetrieveOutput>>({});
 const isDetailLoading = ref(!!route.params.resourceId);
 const frontConfig = ref({
   path: '',
@@ -124,15 +129,18 @@ const getResourceDetails = async () => {
   resourceDetail.value = res;
 };
 
+const getProtocolRefs = (childComp: ChildCompInstance | null) => ({
+  requestParamsRef: childComp && 'requestParamsRef' in childComp ? childComp.requestParamsRef : undefined,
+  responseParamsRef: childComp && 'responseParamsRef' in childComp ? childComp.responseParamsRef : undefined,
+});
+
 const handleSubmit = async () => {
-  const {
-    authConfigRef,
-    baseInfoRef,
-    backConfigRef,
-    frontConfigRef,
-    requestParamsRef,
-    responseParamsRef,
-  } = (childCompRef.value as any) ?? {};
+  const childComp = childCompRef.value;
+  const authConfigRef = childComp?.authConfigRef;
+  const baseInfoRef = childComp?.baseInfoRef;
+  const backConfigRef = childComp?.backConfigRef;
+  const frontConfigRef = childComp?.frontConfigRef;
+  const { requestParamsRef, responseParamsRef } = getProtocolRefs(childComp);
 
   try {
     await Promise.all([
@@ -164,54 +172,69 @@ const handleSubmit = async () => {
   try {
     submitLoading.value = true;
 
-    const baseFormData = baseInfoRef?.formData ?? {};
-    const authFormData = authConfigRef?.formData ?? {};
-    const frontFormData = frontConfigRef?.frontConfigData ?? {};
-    const backFormData = backConfigRef?.backConfigData ?? {};
+    const baseFormData = baseInfoRef?.formData;
+    const authFormData = authConfigRef?.formData;
+    const frontFormData = frontConfigRef?.frontConfigData;
+    const backFormData = backConfigRef?.backConfigData;
     const requestParamsData = hasNoRequestParams.value
-      ? {}
+      ? undefined
       : await requestParamsRef?.getValue();
     const responseParamsData = await responseParamsRef?.getValue();
 
-    const params = {
-      ...baseFormData,
-      ...authFormData,
-      ...frontFormData,
-      backend: backFormData,
-      openapi_schema: {},
-    };
+    const isModelProxy = activeComp.value === 'modelProxy';
+    const openapiSchema: IResourceOpenApiSchemaInput = {};
 
     if (hasNoRequestParams.value) {
-      params.openapi_schema.none_schema = true;
+      openapiSchema.none_schema = true;
     }
     else {
       if (requestParamsData?.parameters?.length) {
-        params.openapi_schema.parameters = requestParamsData.parameters;
+        openapiSchema.parameters = requestParamsData.parameters;
       }
       if (requestParamsData?.requestBody) {
-        params.openapi_schema.request_body = requestParamsData.requestBody;
+        openapiSchema.request_body = requestParamsData.requestBody;
       }
     }
 
     if (Object.keys(responseParamsData || {}).length) {
-      params.openapi_schema.responses = responseParamsData;
-    }
-    // AI网关模型代理不需要这些表单项
-    if (activeComp.value === 'modelProxy') {
-      delete params.enable_websocket;
-      delete params.match_subpath;
-      delete params.openapi_schema;
-      params.backend.config = {};
+      openapiSchema.responses = responseParamsData;
     }
 
-    if (!gatewayStore.isAIGateway) {
-      delete params.kind;
+    const params: IResourceInputSLZ = {
+      name: baseFormData?.name ?? '',
+      description: baseFormData?.description ?? '',
+      label_ids: baseFormData?.label_ids ?? [],
+      auth_config: authFormData?.auth_config ?? {
+        auth_verified_required: false,
+        app_verified_required: false,
+        resource_perm_required: false,
+      },
+      is_public: authFormData?.is_public,
+      allow_apply_permission: authFormData?.allow_apply_permission,
+      method: frontFormData?.method ?? '',
+      path: frontFormData?.path ?? '',
+      backend: {
+        id: Number(backFormData?.id ?? 0),
+        name: backFormData?.name,
+        config: isModelProxy ? {} : { ...backFormData?.config },
+      },
+    };
+
+    // AI网关模型代理不需要这些表单项
+    if (!isModelProxy) {
+      if (Object.keys(openapiSchema).length && resourceDetail.value.schema?.version) {
+        openapiSchema.version = resourceDetail.value.schema.version;
+      }
+      params.enable_websocket = frontFormData?.enable_websocket;
+      params.match_subpath = frontFormData?.match_subpath;
+      params.openapi_schema = openapiSchema;
+    }
+
+    if (gatewayStore.isAIGateway && (baseFormData?.kind === 'standard' || baseFormData?.kind === 'ai')) {
+      params.kind = baseFormData.kind;
     }
 
     if (resourceId.value && !unref(isClone)) {
-      if (activeComp.value !== 'modelProxy') {
-        Object.assign(params.openapi_schema, { version: resourceDetail.value.schema.version });
-      }
       await updateResources(gatewayId.value, resourceId.value, params);
     }
     else {
@@ -248,13 +271,24 @@ const handleSetFormDataBack = () => {
   });
 };
 
-// 获取最新的各个表单配置项数据
+// 获取最新的各个表单配置项数据（含普通资源的请求/响应协议草稿，不触发保存校验）
 const getFormData = () => {
+  const childComp = childCompRef.value;
+  const isModelProxy = activeComp.value === 'modelProxy';
+  const { requestParamsRef, responseParamsRef } = getProtocolRefs(childComp);
+
   return {
-    baseFormData: childCompRef.value?.baseInfoRef?.formData,
-    authFormData: childCompRef.value?.authConfigRef?.formData,
-    frontFormData: childCompRef.value?.frontConfigRef?.frontConfigData,
-    backFormData: childCompRef.value?.backConfigRef?.backConfigData,
+    baseFormData: childComp?.baseInfoRef?.formData,
+    authFormData: childComp?.authConfigRef?.formData,
+    frontFormData: childComp?.frontConfigRef?.frontConfigData,
+    backFormData: childComp?.backConfigRef?.backConfigData,
+    ...(isModelProxy
+      ? {}
+      : {
+        hasNoRequestParams: hasNoRequestParams.value,
+        requestParams: requestParamsRef?.getSnapshot(),
+        responseParams: responseParamsRef?.getSnapshot(),
+      }),
   };
 };
 
@@ -269,7 +303,78 @@ onMounted(async () => {
 });
 </script>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 引入外部表单页共享样式 Index.scss -->
-<style lang="scss">
-@use "./Index.scss" as *;
+<style lang="scss" scoped>
+.resource-config-create-wrapper {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+
+  :deep(.collapse-cls) {
+    margin-bottom: 0;
+
+    .bk-collapse-item {
+      margin-bottom: 16px;
+      background-color: var(--ag-bg-surface);
+      box-shadow: var(--ag-shadow-card);
+    }
+  }
+
+  .edit-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-shrink: 0;
+    height: 52px;
+    margin-top: auto;
+    line-height: 52px;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
+    border-right: 0;
+    border-left: 0;
+  }
+
+  :deep(.panel-header) {
+    display: flex;
+    align-items: center;
+    padding: 24px;
+    cursor: pointer;
+
+    .title {
+      margin-left: 8px;
+      font-size: var(--ag-font-size-base);
+      font-weight: 700;
+      color: var(--ag-text-primary);
+    }
+
+    .sub-title {
+      margin-left: 12px;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
+    }
+
+    .panel-header-show {
+      transform: rotate(0deg);
+      transition: var(--ag-transition-base);
+    }
+
+    .panel-header-hide {
+      transform: rotate(-90deg);
+      transition: var(--ag-transition-base);
+    }
+  }
+
+  :deep(.bk-collapse-content) {
+    padding-top: 0 !important;
+    padding-left: 24px !important;
+
+    .bk-input--text,
+    .bk-select-tag-input {
+      font-size: var(--ag-font-size-base);
+
+      &::placeholder {
+        font-size: var(--ag-font-size-base);
+      }
+    }
+  }
+}
 </style>

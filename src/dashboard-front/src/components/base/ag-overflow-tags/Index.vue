@@ -17,7 +17,7 @@
 */
 
 <template>
-  <div class="render-row-wrapper">
+  <div class="box-border inline-flex gap-4px items-center max-w-full">
     <!-- 第一个标签：自适应宽度，超长省略 -->
     <template v-if="visibleData?.length > 0">
       <UserDisplayTag
@@ -43,7 +43,6 @@
       <template #content>
         <div class="flex flex-col gap-4px">
           <UserDisplayTag
-            :is-enable-display-name="isEnableDisplayName"
             :class="`flex flex-col flex-shrink-0 gap-4px max-w-800px max-h-${popoverMaxHeight}px overflow-y-auto`"
           >
             <template #customDisplayName>
@@ -52,11 +51,11 @@
                 :key="index"
               >
                 <bk-user-display-name
-                  v-if="isEnableDisplayName"
+                  v-if="isEnableDisplayName && item"
                   :user-id="item"
                 />
                 <span v-else>
-                  {{ item }}
+                  {{ item || '--' }}
                 </span>
               </BkTag>
             </template>
@@ -68,39 +67,25 @@
 </template>
 
 <script setup lang="ts">
-import { useFeatureFlag } from '@/stores';
+import type { IBkPopoverProps } from '@/types/bkui-extensions';
 import UserDisplayTag from './components/UserDisplayTag.vue';
 
 interface IProps {
   data: string[]
-  popoverProps?: Record<string, any>
-  isMember?: boolean
+  popoverProps?: IBkPopoverProps
+  isEnableDisplayName?: boolean
   popoverMaxHeight?: number
 }
 
 const {
   data,
   popoverProps = {},
-  isMember = false,
+  isEnableDisplayName = false,
   popoverMaxHeight = 300,
 } = defineProps<IProps>();
-
-const featureFlagStore = useFeatureFlag();
 
 // 只显示第一个
 const visibleData = computed(() => data?.length > 1 ? data.slice(0, 1) : data);
 // 溢出的数据
 const overflowData = computed(() => data?.length > 1 ? data.slice(1) : []);
-// 控制是否展示用户名称组件
-const isEnableDisplayName = computed(() => featureFlagStore.isEnableDisplayName && isMember);
 </script>
-
-<style lang="scss" scoped>
-.render-row-wrapper {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  box-sizing: border-box;
-}
-</style>

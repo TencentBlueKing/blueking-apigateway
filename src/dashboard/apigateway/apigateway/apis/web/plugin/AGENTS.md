@@ -1,95 +1,24 @@
-# Web Plugin Guide
+# Plugin changes
 
-Source paths below start at `apigateway/apigateway/`. This API module is the
-entrypoint for plugin catalog/configuration work across the owning lower layers.
+- For catalog changes, check [codes](../../../apps/plugin/constants.py) and
+  [fixtures](../../../fixtures/plugins.yaml) against the supported APISIX Lua
+  schema and priority. Verify translations, tags, scope, visibility and the
+  schema key `[plugin-code, plugin, '0']` or `schema: null`.
+- Prefer native APISIX YAML. [Web conversion](convertor.py) handles two legacy
+  formats, `bk-rate-limit` and `bk-ip-restriction`. [Updates](views.py) compare
+  parsed YAML, so formatting-only edits may leave stored text unchanged.
+  [Publication conversion](../../../service/plugin/convertor.py) has its own
+  registry. Check scope-specific names in [PluginData](../../../controller/release_data.py).
+- [Validation](../../../service/plugin/validator.py) runs semantic checks first.
+  A nonempty schema validates the converted configuration. Add a checker only
+  for missing semantics or clearer errors.
+- Visibility and [resource compatibility](../../../service/plugin/compatibility.py)
+  are independent. Apply the same kind policy on create, update and import.
+  Stage bindings still validate ownership and configuration. AI Service
+  compilation filters stage plugins at publication.
 
-## Data flow
-
-These diagrams show payload storage, representation, and publishing. Validation
-and scope-specific plugin names follow the rules below.
-
-### Data Flow (new plugins)
-
-```text
-Frontend (raw YAML) ──POST──▶ PluginConfig.yaml (DB storage, as-is)
-
-PluginConfig.yaml (DB) ──GET──▶ Frontend (raw YAML, as-is)
-
-PluginConfig.yaml (DB) ──publish──▶ Service-layer convertor ──▶ APISIX config
-                                    (DefaultPluginConvertor = identity, no conversion)
-```
-
-### Data Flow (legacy plugins only: `bk-rate-limit`, `bk-ip-restriction`)
-
-```text
-Frontend (form) ──POST──▶ PluginConfigYamlConvertor.to_internal_value() ──▶ DB storage
-DB storage ──GET──▶ PluginConfigYamlConvertor.to_representation() ──▶ Frontend (form)
-DB storage ──publish──▶ PluginConvertorFactory convertor ──▶ APISIX config
-```
-
-## Stored YAML and conversion
-
-Web CRUD stores YAML in `PluginConfig.yaml`. `PluginConfigYamlConvertor` in
-`apis/web/plugin/convertor.py` handles the existing `bk-rate-limit` and
-`bk-ip-restriction` compatibility formats; other Web payloads pass through.
-Keep that map limited to the two existing formats.
-
-`PluginConvertorFactory` (`service/plugin/convertor.py`) has several existing
-converters, including `AIProxyConvertor`; unknown enum values are not a generic
-extension mechanism. Unregistered known plugin codes use identity conversion.
-For new plugins, store APISIX-native YAML and use identity conversion rather than
-adding another representation.
-
-## Validation flow
-
-`PluginConfigYamlValidator.validate` checks the stored-format YAML:
-
-```text
-payload → PluginConfigYamlChecker.check
-  nonempty schema → yaml_loads → PluginConvertorFactory convertor → JSON Schema validation
-  no/empty schema → checker-only validation
-```
-
-## Key components
-
-| Component | Source | Role |
-| --- | --- | --- |
-| `PluginTypeCodeEnum` | `apps/plugin/constants.py` | Control-plane plugin codes |
-| Catalog/schema fixtures | `fixtures/plugins.yaml` | Metadata, scope, visibility, schema references |
-| `PluginConfigYamlChecker` | `service/plugin/checker.py` | Registered semantic checks |
-| `PluginConfigYamlValidator` | `service/plugin/validator.py` | Checker and conditional schema validation |
-| `PluginConfigYamlConvertor` | `apis/web/plugin/convertor.py` | Two legacy Web compatibility formats |
-| `PluginConvertorFactory` | `service/plugin/convertor.py` | Stored config to APISIX representation |
-| `PluginData` | `controller/release_data.py` | Scope-specific APISIX plugin-name mapping |
-
-## Catalog and compatibility
-
-- Add the code in `apps/plugin/constants.py` and metadata in
-  `fixtures/plugins.yaml`. Match the supported APISIX Lua schema and priority
-  from `blueking-apigateway-apisix/src/apisix/plugins/`.
-- Fixture records are `schema.schema` and `plugin.plugintype`; link a schema by
-  natural key `[plugin-code, plugin, '0']`, or use `schema: null` when absent.
-  Preserve name translations, `_tags`, scope and intended `is_public` visibility.
-- Add a `BaseChecker` and its registration in `service/plugin/checker.py` only
-  for semantic validation or clearer errors that the schema does not provide.
-  A missing registered checker is a no-op, not a reason to create an empty one.
-- `controller/release_data.py:PluginData` maps names when scope-specific APISIX
-  names differ, such as header rewrite. Generic CRUD/URL code needs no change
-  for a catalog-only addition.
-- Fixture visibility and resource compatibility are separate. Policy is in
-  `service/plugin/compatibility.py`: AI-only plugins require AI resources;
-  AI resources use the compatible set; controller-managed AI and OAuth2 codes
-  cannot be resource-bound. Reuse `is_plugin_compatible_with_resource_kind()`
-  at create, update and import boundaries.
-- Stage validation remains permissive; AI Service filtering at publication is
-  owned by the controller guide. Change compatibility sets only with an explicit
-  product classification and corresponding tests.
-
-## Coverage
-
-Relevant focused targets are `tests/apis/web/plugin/`,
-`tests/service/plugin/test_checkers.py`, `test_validators.py`, `test_convertors.py`,
-`test_compatibility.py` in that service test directory, and controller tests when
-publishing behavior changes. Inspect actual fixture records and their schema
-references for catalog-only edits; do not require a checker/test when no custom
-validation was added. Use the inherited Dashboard wrapper and gates.
+For catalog-only edits inspect actual fixture records and schema references.
+Test affected [Web CRUD](../../../tests/apis/web/plugin/) and
+[service plugin behavior](../../../tests/service/plugin/).
+Changes to compatibility sets need an explicit product classification and tests.
+Include controller tests for publishing changes.

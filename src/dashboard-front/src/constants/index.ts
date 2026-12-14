@@ -371,3 +371,15 @@ export const SKILL_MARKET_SOURCE_TAB_LIST = [
     label: t('网关'),
   },
 ];
+
+// Skill市场 排序选项卡：id 需与后端 order_by 支持的取值保持一致
+export const SKILL_MARKET_SORT_LIST = [
+  {
+    id: '-published_time' as const,
+    label: t('发布时间'),
+  },
+  {
+    id: 'name' as const,
+    label: t('字母 A-Z'),
+  },
+];

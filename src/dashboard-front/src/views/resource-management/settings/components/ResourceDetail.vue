@@ -34,7 +34,7 @@
             <div class="content">
               <div class="value-container">
                 <BkTag
-                  class="value-cls "
+                  class="field-value "
                   :class="[{
                     'color-#63656e!': formData.kind !== 'ai',
                     'color-#3a84ff!': formData.kind === 'ai'
@@ -55,7 +55,7 @@
                 v-if="!nameEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.name }}</span>
+                <span class="field-value">{{ formData.name }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -100,7 +100,7 @@
                     content: formData.description ?? '',
                     disabled: !formData.description || formData.description.length <= 50,
                   }"
-                  class="value-cls"
+                  class="field-value"
                 >
                   {{ truncatedDesc }}
                 </div>
@@ -138,7 +138,7 @@
                 v-if="!labelsEdit"
                 class="value-container"
               >
-                <span class="value-cls">
+                <span class="field-value">
                   <template v-if="formData.labels?.length">
                     <BkTag
                       v-for="item in formData.labels"
@@ -157,7 +157,7 @@
                   />
                   <AgIcon
                     name="copy-info"
-                    @click="() => copy(formData?.labels?.map((item: any) => item.name)?.join(','))"
+                    @click="() => copy(formData?.labels?.map(item => item.name)?.join(','))"
                   />
                 </span>
               </div>
@@ -297,7 +297,7 @@
                 v-if="!frontMethodEdit"
                 class="value-container"
               >
-                <BkTag :theme="(METHOD_THEMES as any)[formData?.method]">
+                <BkTag :theme="getMethodTheme(formData?.method)">
                   {{ formData?.method }}
                 </BkTag>
                 <span
@@ -319,7 +319,6 @@
                   v-model="formData.method"
                   :input-search="false"
                   :clearable="false"
-                  class="method"
                   @change="handleEditSave"
                 >
                   <BkOption
@@ -361,7 +360,6 @@
                   v-model="formData.enable_websocket"
                   theme="primary"
                   size="small"
-                  class="method"
                   @change="handleEditSave"
                 />
               </div>
@@ -379,7 +377,7 @@
                 v-if="!frontPathEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.path }}</span>
+                <span class="field-value">{{ formData.path }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -406,7 +404,7 @@
                   theme="light"
                   width="490"
                 >
-                  <span class="value-cls">{{ formData.path }}</span>
+                  <span class="field-value">{{ formData.path }}</span>
                   <template #content>
                     <div class="p-4px">
                       <BkForm
@@ -533,7 +531,7 @@
                       :show-overflow-tooltip="false"
                     >
                       <template #default="{ data }">
-                        <AIInstanceNameList :config="getAIBackendConfigView(data)" />
+                        <AIInstanceNameList :config="data" />
                       </template>
                     </BkTableColumn>
                     <BkTableColumn
@@ -694,7 +692,7 @@
                     v-if="!backMethodEdit"
                     class="value-container"
                   >
-                    <BkTag :theme="(METHOD_THEMES as any)[formData.backend?.config?.method]">
+                    <BkTag :theme="getMethodTheme(formData.backend?.config?.method)">
                       {{ formData.backend?.config?.method }}
                     </BkTag>
                     <span class="operate-btn">
@@ -713,7 +711,6 @@
                       v-model="formData.backend.config.method"
                       :input-search="false"
                       :clearable="false"
-                      class="method"
                       @change="handleEditSave"
                     >
                       <BkOption
@@ -735,7 +732,7 @@
                     v-if="!backPathEdit"
                     class="value-container"
                   >
-                    <span class="value-cls">{{ formData.backend?.config?.path }}</span>
+                    <span class="field-value">{{ formData.backend?.config?.path }}</span>
                     <span class="operate-btn">
                       <AgIcon
                         name="edit-line"
@@ -762,7 +759,7 @@
                       theme="light"
                       width="740"
                     >
-                      <span class="value-cls">{{ formData.backend?.config?.path_copy }}</span>
+                      <span class="field-value">{{ formData.backend?.config?.path_copy }}</span>
                       <template #content>
                         <div class="p-4px">
                           <BkForm
@@ -796,7 +793,7 @@
                                 {{ t('追加匹配的子路径') }}
                               </BkCheckbox>
                               <div class="text-12px! color-#979ba5!">
-                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在\{\}中") }}
+                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在{'{}'}中") }}
                               </div>
                               <div v-if="servicesCheckData?.length">
                                 <BkAlert
@@ -888,20 +885,22 @@
       >
         {{ t('编辑') }}
       </BkButton>
-      <BkPopConfirm
-        :title="t('确认删除资源{resourceName}？', { resourceName: formData?.name || '' })"
-        :content="t('删除操作无法撤回，请谨慎操作')"
-        width="288"
-        trigger="click"
-        @confirm="handleDeleteResource(formData.id)"
+      <BkButton
+        class="min-w-88px ml-8px"
+        @click="deleteConfirm.isShow = true"
       >
-        <BkButton
-          class="min-w-88px ml-8px"
-        >
-          {{ t('删除') }}
-        </BkButton>
-      </BkPopConfirm>
+        {{ t('删除') }}
+      </BkButton>
     </div>
+    <!-- 资源删除确认 -->
+    <DeleteResourceConfirmDialog
+      v-model:is-show="deleteConfirm.isShow"
+      mode="single"
+      :resources="deleteResourcesToConfirm"
+      :gateway-id="gatewayId"
+      :confirm-loading="deleteLoading"
+      @confirm="handleDeleteResource"
+    />
   </div>
 </template>
 
@@ -914,12 +913,17 @@ import {
 } from '@/services/source/gateway/resource';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
 import { getLabelList } from '@/services/source/gateway/label';
+import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
-import { getAIBackendConfigView } from '@/views/model-services/utils/ai-backend-config.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type { IBackendListOutput, IGatewaysBackendsListQuery } from '@/services/types/gateway/backend.ts';
+import type {
+  IBackendListOutput,
+  IBackendRetrieveOutput,
+  IGatewaysBackendsListQuery,
+} from '@/services/types/gateway/backend.ts';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import {
   canAllowApplyPermission,
   canConfigureResourcePerm,
@@ -928,21 +932,34 @@ import {
   isAuthConfigEmpty,
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
-import { METHOD_THEMES } from '@/enums';
+import { getMethodTheme } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
+import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
-import RequestParams from '../../components/request-params-v2/Index.vue';
-import ResponseParams from '../../components/response-params-v2/Index.vue';
-import { useGateway } from '@/stores';
+import RequestParams from '../../components/request-params/Index.vue';
+import ResponseParams from '../../components/response-params/Index.vue';
+import { useGateway } from '@/stores/useGateway';
 import SelectCheckBox from './SelectCheckBox.vue';
+import {
+  type IResourceDetailBackendConfig,
+  type IResourceDetailForm,
+  buildResourceDetailSavePayload,
+} from './resource-save-payload';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IBackendPathCheckItem = IExtractApiReturn<typeof backendsPathCheck>[number];
+type IServiceConfigItem = IBackendRetrieveOutput['configs'][number] & {
+  isEditTime?: boolean
+  isCustom?: boolean
+  isTime?: boolean
+};
 
 interface IProps {
   resourceId?: number
   gatewayId?: number
-  curResource?: Record<string, any>
+  curResource?: {
+    kind?: 'standard' | 'ai'
+  }
 }
 
 const {
@@ -979,6 +996,7 @@ const nameInputRef = useTemplateRef<{
 // 服务列表下拉框数据
 const backendsList = ref<IBackendListOutput[]>([]);
 const popoverConfirmRef = ref<InstanceType<typeof BkPopConfirm>>();
+const timeoutTriggerRef = shallowRef<HTMLElement | null>(null);
 const timeOutInputRef = ref<InstanceType<typeof BkInput> & { focus: () => void }>();
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
@@ -987,10 +1005,58 @@ const timeOutValue = ref('');
 // 校验列表
 const servicesCheckData = ref<IBackendPathCheckItem[]>([]);
 
-const formData = ref<any>({});
+const formData = ref<IResourceDetailForm>({
+  id: 0,
+  name: '',
+  is_deprecated: false,
+  deprecated_note: '',
+  description: '',
+  description_en: '',
+  kind: 'standard',
+  method: '',
+  path: '',
+  match_subpath: false,
+  enable_websocket: false,
+  is_public: false,
+  allow_apply_permission: false,
+  auth_config: {
+    auth_verified_required: false,
+    app_verified_required: false,
+    resource_perm_required: false,
+  },
+  backend: {
+    id: 0,
+    config: {
+      path: '',
+      path_copy: '',
+      method: '',
+      match_subpath: false,
+      timeout: 0,
+    },
+  },
+  labels: [],
+  label_ids: [],
+  path_copy: '',
+  match_subpath_copy: false,
+  released_stages: [],
+});
+
+// 删除确认弹窗数据
+const deleteConfirm = reactive({ isShow: false });
+const deleteLoading = ref(false);
+const deleteResourcesToConfirm = computed(() => [{
+  id: formData.value.id,
+  name: formData.value.name,
+}]);
 
 // 服务table
-const servicesData = ref<any>({});
+const servicesData = ref<{
+  name: string
+  config: IServiceConfigItem[]
+}>({
+  name: '',
+  config: [],
+});
 
 const truncatedDesc = computed(() => {
   if (!formData.value.description) {
@@ -1011,16 +1077,25 @@ const userAuthMethods = computed(() => getUserAuthMethodLabels(authConfig.value,
 // 资源详情
 const getResourceDetails = async () => {
   const res = await getResourceDetail(gatewayId, resourceId);
-  formData.value = { ...res };
+  const rawConfig = res.backend.config as Partial<IResourceDetailBackendConfig>;
+  formData.value = {
+    ...res,
+    description: res.description ?? '',
+    label_ids: res?.labels?.map(item => item.id) ?? [],
+    path_copy: res?.path ?? '',
+    match_subpath_copy: res?.match_subpath ?? false,
+    backend: {
+      id: res.backend.id,
+      config: {
+        path: '',
+        method: '',
+        ...rawConfig,
+        path_copy: rawConfig.path ?? '',
+      },
+    },
+  };
 
   nextTick(() => {
-    formData.value.label_ids = res?.labels?.map(item => item.id);
-
-    formData.value.path_copy = res?.path;
-    formData.value.match_subpath_copy = res?.match_subpath;
-
-    formData.value.backend.config.path_copy = formData.value.backend.config.path;
-
     formData.value.openapi_schema = cloneDeep(res.schema);
     delete formData.value.schema;
   });
@@ -1079,8 +1154,8 @@ const getServiceData = async (update?: boolean) => {
 
   const resourceDetailTimeout = formData.value?.backend?.config?.timeout;
   // 模型代理资源没有资源级超时，直接展示模型服务各环境的超时
-  if (!isModelProxy && resourceDetailTimeout !== 0) {
-    res.configs.forEach((item: any) => {
+  if (!isModelProxy && resourceDetailTimeout !== 0 && resourceDetailTimeout !== undefined) {
+    res.configs.forEach((item) => {
       item.timeout = resourceDetailTimeout;
     });
   }
@@ -1119,17 +1194,7 @@ const handleMouseLeave = (e: Event, row: Record<string, number | string | boolea
 };
 
 // 服务详情缓存数据
-const servicesConfigsStorage = ref<any[]>([]);
-
-const handleClickOutSide = (e: MouseEvent) => {
-  setTimeout(() => {
-    const target = e?.target as HTMLElement | null;
-    const isInsidePopover = !!target?.closest?.('.back-config-timeout-popover');
-    if (isShowPopConfirm.value && !isInsidePopover) {
-      handleCancelTime();
-    }
-  });
-};
+const servicesConfigsStorage = ref<IServiceConfigItem[]>([]);
 
 const handleShowPopover = () => {
   isShowPopConfirm.value = true;
@@ -1137,7 +1202,7 @@ const handleShowPopover = () => {
   setTimeout(() => {
     timeOutInputRef.value?.focus?.();
   }, 200);
-  servicesData.value.config.forEach((item: any) => {
+  servicesData.value.config.forEach((item) => {
     item.isEditTime = false;
   });
 };
@@ -1146,7 +1211,17 @@ const handleCancelTime = () => {
   isShowPopConfirm.value = false;
   timeOutValue.value = '';
 };
-const handleTimeOutTotal = (value: any[]) => {
+
+onClickOutside(
+  timeoutTriggerRef,
+  () => {
+    if (isShowPopConfirm.value) {
+      handleCancelTime();
+    }
+  },
+  { ignore: ['.back-config-timeout-popover'] },
+);
+const handleTimeOutTotal = (value: IServiceConfigItem[]) => {
   formData.value.backend.config.timeout = Number(value[0].timeout);
 };
 const handleRefreshTime = () => {
@@ -1166,9 +1241,9 @@ const handleConfirmTime = () => {
     isTimeEmpty.value = true;
     return;
   }
-  servicesData.value.config.forEach((item: Record<string, string | boolean>) => {
+  servicesData.value.config.forEach((item) => {
     item.isCustom = true;
-    item.timeout = timeOutValue.value;
+    item.timeout = Number(timeOutValue.value);
   });
   handleTimeOutTotal(servicesData.value.config);
   isShowPopConfirm.value = false;
@@ -1183,10 +1258,10 @@ const renderTimeOutLabel = () => {
         <span>{t('超时时间')}</span>
         <BkPopConfirm
           width="280"
-          trigger={'manual' as any}
+          trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
-          extCls="back-config-timeout-popover"
+          extCls="back-config-timeout-popover p-16px!"
           is-show={isShowPopConfirm.value}
           // @ts-expect-error content 接受 JSX 元素
           content={(
@@ -1228,6 +1303,7 @@ const renderTimeOutLabel = () => {
           onCancel={() => handleCancelTime()}
         >
           <i
+            ref={timeoutTriggerRef}
             class="apigateway-icon icon-ag-bulk-edit edit-action"
             v-bk-tooltips={{
               content: (
@@ -1237,7 +1313,6 @@ const renderTimeOutLabel = () => {
               ),
             }}
             onClick={() => handleShowPopover()}
-            v-clickOutSide={(e: MouseEvent) => handleClickOutSide(e)}
           />
         </BkPopConfirm>
         <i
@@ -1259,25 +1334,14 @@ const handleCheckPath = async () => {
   const params = {
     path: formData.value.path,
     backend_id: formData.value.backend.id,
-    backend_path: formData.value.backend.config.path_copy,
+    backend_path: formData.value.backend.config.path_copy ?? '',
   };
   servicesCheckData.value = await backendsPathCheck(gatewayId, params);
 };
 
 // 修改资源
 const handleEditSave = async () => {
-  const params = { ...formData.value };
-  // AI网关模型代理不需要这些表单项
-  if (params.kind === 'ai') {
-    delete params.enable_websocket;
-    delete params.match_subpath;
-    delete params.openapi_schema;
-    params.backend.config = {};
-  }
-
-  if (!isAIGateway.value) {
-    delete params.kind;
-  }
+  const params = buildResourceDetailSavePayload(formData.value, isAIGateway.value);
   await updateResources(gatewayId, resourceId, params);
   Message({
     message: t('更新成功'),
@@ -1337,7 +1401,7 @@ const frontPathSubmit = () => {
 
 // 后端请求路径修改
 const backPathSubmit = () => {
-  formData.value.backend.config.path = formData.value.backend.config.path_copy;
+  formData.value.backend.config.path = formData.value.backend.config.path_copy ?? '';
   handleEditSave();
 };
 
@@ -1348,13 +1412,20 @@ const backPathCancel = () => {
 };
 
 // 删除资源
-const handleDeleteResource = async (id: number) => {
-  await deleteResources(gatewayId, id);
-  Message({
-    message: t('删除成功'),
-    theme: 'success',
-  });
-  emit('deleted-success');
+const handleDeleteResource = async () => {
+  try {
+    deleteLoading.value = true;
+    await deleteResources(gatewayId, formData.value.id);
+    deleteConfirm.isShow = false;
+    Message({
+      message: t('删除成功'),
+      theme: 'success',
+    });
+    emit('deleted-success');
+  }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 
 const handleServiceNameClick = (service: { name: string }) => {
@@ -1381,41 +1452,40 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     .title {
       margin-bottom: 12px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .label-content-grid {
       display: grid;
-      font-size: 12px;
-      border: 1px solid #DCDEE5;
+      grid-template-columns: repeat(2, 1fr);
+      font-size: var(--ag-font-size-xs);
+      border: 1px solid var(--ag-border-color);
       border-bottom: none;
       border-left: none;
-      grid-template-columns: repeat(2, 1fr);
 
       .label-content-group {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 42px;
-        align-items: center;
-        border-bottom: 1px solid #DCDEE5;
+        border-bottom: 1px solid var(--ag-border-color);
 
         &.wide {
           grid-column: 1 / 3;
         }
 
         &.auth-info {
-          height: auto;
           align-items: stretch;
+          height: auto;
 
           .content {
+            align-items: flex-start;
             width: 100%;
             height: auto;
             padding: 12px 16px;
-            align-items: flex-start;
           }
-
         }
 
         &.service {
@@ -1423,35 +1493,34 @@ const handleServiceNameClick = (service: { name: string }) => {
           height: auto;
 
           .content {
-            padding-left: 0;
             flex-direction: column;
             align-items: flex-start;
+            padding-left: 0;
           }
         }
 
         .label {
           display: flex;
+          flex-shrink: 0;
+          align-items: center;
           width: 170px;
           height: 100%;
           padding-left: 16px;
-          color:#4D4F56;
-          background-color: #fafbfd;
-          border-right: 1px solid #DCDEE5;
-          border-left: 1px solid #DCDEE5;
-          align-items: center;
-          flex-shrink: 0;
+          color: var(--ag-text-secondary);
+          background-color: var(--ag-bg-subtle);
+          border-right: 1px solid var(--ag-border-color);
+          border-left: 1px solid var(--ag-border-color);
         }
 
         .content {
           display: flex;
+          align-items: center;
           height: 100%;
           padding-left: 16px;
-          align-items: center;
 
           .value-container {
-
-            .value-cls {
-              color: #313238;
+            .field-value {
+              color: var(--ag-text-primary);
               cursor: pointer;
             }
 
@@ -1460,9 +1529,8 @@ const handleServiceNameClick = (service: { name: string }) => {
             }
 
             &:hover {
-
-              .value-cls {
-                color: #1768ef;
+              .field-value {
+                color: var(--ag-color-primary-hover);
               }
 
               .operate-btn {
@@ -1470,29 +1538,20 @@ const handleServiceNameClick = (service: { name: string }) => {
               }
             }
           }
-
         }
       }
     }
 
     .apigateway-icon {
       padding: 2px;
-      font-size: 14px;
-      color: #3a84ff;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
     .edit-name {
       display: flex;
       align-items: center;
-
-      .edit-name-icon {
-        padding: 2px;
-        margin-left: 4px;
-        font-size: 16px;
-        color: #3a84ff;
-        cursor: pointer;
-      }
     }
 
     :deep(.back-config-timeout) {
@@ -1501,9 +1560,9 @@ const handleServiceNameClick = (service: { name: string }) => {
       .edit-action,
       .refresh-icon {
         margin-left: 8px;
-        font-size: 16px;
-        color: #3A84FF;
+        font-size: var(--ag-font-size-md);
         vertical-align: middle;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
@@ -1511,84 +1570,23 @@ const handleServiceNameClick = (service: { name: string }) => {
 
   .footer-btn-wrapper {
     display: flex;
-    align-items: center;
     flex-shrink: 0;
+    align-items: center;
     height: 52px;
     padding-left: 24px;
-    background-color: #fff;
 
     // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
     margin-inline: -10px;
-    box-shadow: 0 -1px 0 0 #dcdee5;
+    background-color: var(--ag-bg-surface);
+    box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }
 }
 
 .auth-config {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
-  flex: 1;
   min-width: 0;
-}
-
-.auth-block {
-  padding: 16px;
-  background: #f5f7fa;
-  border-radius: 2px;
-}
-
-.auth-view-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-
-  :deep(.bk-tag) {
-    margin: 0;
-  }
-}
-
-.auth-view-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #313238;
-}
-
-.auth-child-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #63656e;
-}
-
-.auth-hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: #979ba5;
-}
-
-.auth-child {
-  padding: 0 0 0 8px;
-  margin-top: 16px;
-  border-left: 4px solid #dcdee5;
-
-  &.is-disabled .auth-view-row,
-  &.is-disabled .auth-child-row {
-    opacity: 50%;
-  }
-}
-
-.auth-child-row {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-
-.auth-edit-popover {
-  padding: 4px;
-}
-
-.auth-edit-actions {
-  margin-top: 8px;
-  text-align: right;
 }
 </style>

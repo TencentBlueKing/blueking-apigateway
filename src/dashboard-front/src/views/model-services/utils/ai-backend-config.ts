@@ -74,6 +74,13 @@ export interface IAIBackendConfigFormData {
   strategyError: string
 }
 
+// 资源页等只读场景展示模型服务实例所需的最小视图模型
+export interface IAIBackendInstanceDisplayItem {
+  key: string
+  name: string
+  role: AIBackendInstanceRole
+}
+
 interface IOptionsResult {
   data: JsonRecord
   error: string
@@ -875,6 +882,22 @@ const createEditAIBackendInstanceFormData = (
   return result;
 };
 
+const getAIBackendInstancePriority = (instance: Pick<IAIBackendInstanceOutput, 'priority'>) => (
+  instance.priority ?? AI_BACKEND_INSTANCE_PRIORITY.primary
+);
+
+// 按优先级判定主备角色：最高优先级（含并列）为主实例，其余为备用实例；优先级缺省时沿用主实例默认优先级
+const resolveAIBackendInstanceRoles = (
+  instances: readonly Pick<IAIBackendInstanceOutput, 'priority'>[] = [],
+): AIBackendInstanceRole[] => {
+  if (!instances.length) {
+    return [];
+  }
+  const priorities = instances.map(getAIBackendInstancePriority);
+  const topPriority = Math.max(...priorities);
+  return priorities.map(priority => (priority < topPriority ? 'backup' : 'primary'));
+};
+
 // 接口统一返回 Web 结构（instances[]，timeout 单位秒），历史数据也已由后端转换
 export const createEditAIBackendConfigFormData = (
   config: IStageAIBackendConfigOutput,
@@ -885,11 +908,10 @@ export const createEditAIBackendConfigFormData = (
       timeout: config.timeout || 300,
     };
   }
-  const getPriority = (instance: IAIBackendInstanceOutput) => instance.priority ?? AI_BACKEND_INSTANCE_PRIORITY.primary;
-  const topPriority = Math.max(...config.instances.map(getPriority));
-  const instances = config.instances.map(instance => createEditAIBackendInstanceFormData(
+  const roles = resolveAIBackendInstanceRoles(config.instances);
+  const instances = config.instances.map((instance, index) => createEditAIBackendInstanceFormData(
     instance,
-    getPriority(instance) < topPriority ? 'backup' : 'primary',
+    roles[index],
   ));
   const fallbackStrategy = config.fallback_strategy;
   return {
@@ -904,22 +926,33 @@ export const createEditAIBackendConfigFormData = (
   };
 };
 
-// 只读展示（如资源页表格）时按接口返回的对象缓存解析结果，避免每次渲染都重新解析
-const aiBackendConfigViewCache = new WeakMap<object, IAIBackendConfigFormData>();
-
-export const getAIBackendConfigView = (config: IStageAIBackendConfigOutput) => {
-  let view = aiBackendConfigViewCache.get(config);
-  if (!view) {
-    view = createEditAIBackendConfigFormData(config);
-    aiBackendConfigViewCache.set(config, view);
+// 从接口返回值直接构造只读实例展示列表，仅提供稳定列表键、名称和主备角色，不触发编辑表单初始化
+export const getAIBackendInstanceDisplayList = (
+  config?: Pick<IStageAIBackendConfigOutput, 'instances'> | null,
+): IAIBackendInstanceDisplayItem[] => {
+  const instances = config?.instances;
+  if (!instances?.length) {
+    return [];
   }
-  return view;
+  const roles = resolveAIBackendInstanceRoles(instances);
+  return instances.map((instance, index) => {
+    const name = instance.name ?? '';
+    return {
+      // 同环境内实例名唯一，拼接 index 兼顾极端异常数据的键稳定性，且不依赖自增 seed
+      key: `${name}-${index}`,
+      name,
+      role: roles[index],
+    };
+  });
 };
 
 // 至少两个主实例且选了一致性哈希时，才按调用方应用（bk_app_code）分流，资源必须开启应用认证
-export const isAIBackendConfigChash = (config: IStageAIBackendConfigOutput) => {
-  const view = getAIBackendConfigView(config);
-  return shouldShowAIBackendBalancer(view) && view.balancerAlgorithm === 'chash';
+export const isAIBackendConfigChash = (config?: IStageAIBackendConfigOutput | null) => {
+  if (config?.balancer?.algorithm !== 'chash') {
+    return false;
+  }
+  const roles = resolveAIBackendInstanceRoles(config.instances);
+  return roles.filter(role => role === 'primary').length >= 2;
 };
 
 // 克隆为新的模型服务时，原服务的凭据无法恢复，需要重新输入并测试

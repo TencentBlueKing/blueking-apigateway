@@ -33,4 +33,6 @@ export interface IWhitelistFormHandle {
   }
 }
 
+export type PluginConfigData = Record<string, unknown>;
+
 export type PluginFormHandle = IPluginFormHandle | IWhitelistFormHandle;

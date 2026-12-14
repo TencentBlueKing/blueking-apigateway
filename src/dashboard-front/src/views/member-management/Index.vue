@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding member-management-page">
+  <div class="p-24px">
     <div class="member-toolbar">
       <div class="toolbar-left">
         <BkButton
@@ -55,7 +55,7 @@
       </div>
       <BkInput
         v-model="keyword"
-        class="search-input"
+        class="w-240px"
         clearable
         :placeholder="t('搜索用户名')"
         right-icon="bk-icon icon-search"
@@ -92,9 +92,12 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteGatewayMember, getGatewayMemberList } from '@/services/source/gateway/member';
-import { useFeatureFlag, useGateway, useGatewayRoleStore, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useUserInfo } from '@/stores/useUserInfo';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AddMember from './components/AddMember.vue';
 import EditMember from './components/EditMember.vue';
@@ -320,7 +323,7 @@ const handleDelete = (row: IMember) => {
     return true;
   };
 
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => isSelfAdmin ? t('确认移除自己的管理员权限？') : t('确认删除成员？'),
@@ -352,48 +355,44 @@ onUnmounted(() => {
 
 .toolbar-left {
   display: flex;
-  align-items: center;
   gap: 16px;
+  align-items: center;
   min-width: 0;
 }
 
 .role-tabs {
+  box-sizing: border-box;
   display: flex;
+  flex-shrink: 0;
+  align-items: center;
   height: 32px;
   padding: 4px;
-  color: #63656e;
-  background: #f0f1f5;
-  border-radius: 2px;
-  box-sizing: border-box;
-  align-items: center;
-  flex-shrink: 0;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   .role-tab {
     padding: 0 10px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 24px;
     color: inherit;
     white-space: nowrap;
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
 
     &:focus-visible {
-      outline: 2px solid #3a84ff;
+      outline: 2px solid var(--ag-color-primary);
       outline-offset: 2px;
     }
 
     &.active {
-      color: #3a84ff;
-      background: #fff;
+      color: var(--ag-color-primary);
+      background: var(--ag-bg-surface);
     }
   }
-}
-
-.search-input {
-  width: 240px;
 }
 
 :deep(.member-actions) {

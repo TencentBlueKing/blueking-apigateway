@@ -29,6 +29,7 @@ import {
   handleToggleCollapse,
   handleTraceTreeGroup,
   orderTags,
+  parseTraceChainLogs,
   transformTraceTree,
 } from '@/utils/trace';
 
@@ -69,9 +70,11 @@ describe('utils/trace', () => {
         operation: 'op-child',
         startTime: 50,
         references: [{
+          refType: 'CHILD_OF',
+          span: undefined,
           trace_id: 'trace-1',
           span_id: 'root-early',
-        }] as any,
+        }],
       });
 
       expect(_getTraceNameImpl([child, rootLate, rootEarly])).toBe('svc-a: op-early');
@@ -223,7 +226,7 @@ describe('utils/trace', () => {
       expect(tree.spans[1].hasChildren).toBe(false);
       expect(tree.spans[1].relativeStartTime).toBe(15);
       expect(tree.spans[1].color).toBe('#5ab8a8');
-      expect(tree.spans[1].tags.map((tag: KeyValuePair) => tag.key)).toEqual(['a', 'b']);
+      expect(tree.spans[1].tags?.map((tag: KeyValuePair) => tag.key)).toEqual(['a', 'b']);
       expect(tree.spans[1].warnings).toEqual(['Duplicate tag "b:1"']);
 
       expect(tree.services).toEqual([
@@ -245,19 +248,31 @@ describe('utils/trace', () => {
         createSpan({
           span_id: 's1',
           parent_span_id: 'root',
-          group_info: { id: 'g1' } as any,
+          group_info: {
+            id: 'g1',
+            duration: 0,
+            members: [],
+          },
           is_expand: false,
         }),
         createSpan({
           span_id: 's2',
           parent_span_id: 's2',
-          group_info: { id: 'g1' } as any,
+          group_info: {
+            id: 'g1',
+            duration: 0,
+            members: [],
+          },
           is_expand: false,
         }),
         createSpan({
           span_id: 's3',
           parent_span_id: 's3',
-          group_info: { id: 'g2' } as any,
+          group_info: {
+            id: 'g2',
+            duration: 0,
+            members: [],
+          },
           is_expand: true,
         }),
       ];
@@ -279,6 +294,32 @@ describe('utils/trace', () => {
       expect(formatDuration(12.3456, ' ', 2)).toBe('12.35 ms');
       expect(formatDuration(12.3, ' ', 2)).toBe('12.3 ms');
       expect(formatDuration(0, ' ', 2)).toBe('0 ms');
+    });
+  });
+
+  describe('parseTraceChainLogs', () => {
+    it('标准化上下游网关日志并处理空值', () => {
+      expect(parseTraceChainLogs(null)).toEqual({
+        upstream_log: null,
+        downstream_log: null,
+      });
+
+      const parsed = parseTraceChainLogs({
+        upstream_gateway_log: {
+          request_id: 'u-1',
+          status: 200,
+        },
+        downstream_gateway_log: null,
+      });
+
+      expect(parsed).toEqual({
+        upstream_log: {
+          request_id: 'u-1',
+          status: 200,
+          layer: 'gateway_upstream',
+        },
+        downstream_log: null,
+      });
     });
   });
 });

@@ -22,7 +22,7 @@ import { Alert, Checkbox, PopConfirm, Switcher } from 'bkui-vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 import { AG_TABLE_CONTEXT_KEY } from '@/components/base/ag-table/context';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ActionType, ILocalImportedResource, IPublicConfig, IResourceAuthFormConfig } from '@/types/resource';
 import { DEFAULT_AUTH_CONFIG } from '@/utils/auth-config';
 import PendingResourceTable from '../components/PendingResourceTable.vue';

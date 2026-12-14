@@ -91,7 +91,7 @@ export const publishSkillVersion = (gatewayId: number, skillId: string, data: IS
 export const getSkillDetail = (gatewayId: number, skillId: string) =>
   http.get<IGatewaySkillDetail>(skillPath(gatewayId, skillId), {}, { catchError: true });
 
-// 更新侧滑没选文件时调用，只改基本信息，不产生新版本；成功返回 204
+// 只改基本信息，不产生新版本；成功返回 204。当前更新交互要求重新上传 Skill 包，页面暂未使用
 export const updateSkill = (gatewayId: number, skillId: string, data: ISkillBasicInfoInput) =>
   http.put<void>(skillPath(gatewayId, skillId), data, { catchError: true });
 

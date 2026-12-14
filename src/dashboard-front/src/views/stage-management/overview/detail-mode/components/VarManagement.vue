@@ -63,7 +63,7 @@
             <span
               v-if="!row.isEdit"
               v-bk-tooltips="{ content: row.name ?? '', disabled: !row.name }"
-              class="no-edit-value"
+              class="py-0 px-16px lh-42px"
             >
               {{ row?.name }}
             </span>
@@ -112,7 +112,7 @@
             <span
               v-show="!row.isEdit"
               v-bk-tooltips="{ content: row.value ?? '', disabled: !row.value }"
-              class="no-edit-value"
+              class="py-0 px-16px lh-42px"
             >
               {{ row?.value }}
             </span>
@@ -191,38 +191,48 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { getStageVars, updateStageVars } from '@/services/source/gateway/stage';
-import type { IStageListItem } from '@/types/stage';
+import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import {
+  type Form,
   InfoBox,
   Message,
 } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
-import { useGateway } from '@/stores';
+import { getStageStatus } from '@/utils/stage-status';
+import { useGateway } from '@/stores/useGateway';
 import { useRouteParams } from '@vueuse/router';
 
 interface IProps {
   stageId: number
-  stage: IStageListItem
+  stage?: IStageDetailWithPaasInfo | IStageWithPaasInfo
 }
 
 const {
   stageId,
-  stage,
+  stage = undefined,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
+interface IStageVarRow {
+  name: string
+  value: string
+  isEdit: boolean
+  isFocus: boolean
+}
+
 const tableIsEdit = ref(false);
 const isShowVarPopover = ref(false);
 
 const isLoading = ref(false);
-const tableData = ref<any>([]);
+const tableData = ref<IStageVarRow[]>([]);
 
-const formRefs = ref(new Map());
-const formInputRef = ref(new Map());
+const formRefs = ref(new Map<string, InstanceType<typeof Form>>());
+const formInputRef = ref(new Map<string, IBkInputInstance>());
 
 const varRules = {
   name: [
@@ -232,7 +242,7 @@ const varRules = {
       trigger: 'blur',
     },
     {
-      validator(value: any) {
+      validator(value: string) {
         const reg = /^[a-zA-Z][a-zA-Z0-9_]{0,49}$/;
         return reg.test(value);
       },
@@ -240,9 +250,9 @@ const varRules = {
       trigger: 'blur',
     },
     {
-      validator(value: any) {
+      validator(value: string) {
         // 去重
-        const alikeArr: any = tableData.value?.filter((item: any) => item.name === value);
+        const alikeArr = tableData.value?.filter(item => item.name === value);
         return alikeArr?.length <= 1;
       },
       message: t('变量名不可重复'),
@@ -258,16 +268,18 @@ const varRules = {
   ],
 };
 
+// 仅在切换环境时重新拉取环境变量，避免部署状态轮询更新 stage 引用导致重复请求
 watch(
-  () => stage,
-  (stage: IStageListItem) => {
-    if (stage) {
-      getData();
+  () => stageId,
+  (nextStageId, prevStageId) => {
+    if (nextStageId && nextStageId !== prevStageId) {
+      tableIsEdit.value = false;
+      void getData();
     }
   },
 );
 
-const getVars = () => {
+const getVars = (): IStageVarRow => {
   return {
     name: '',
     value: '',
@@ -277,7 +289,7 @@ const getVars = () => {
   };
 };
 
-const getCellClass = (payload: any) => {
+const getCellClass = (payload: { index?: number }) => {
   if (payload.index !== 2) {
     return 'custom-table-cell';
   }
@@ -287,7 +299,7 @@ const getCellClass = (payload: any) => {
 const getData = async () => {
   if (!gatewayId.value || !stageId) return;
   const res = await getStageVars(gatewayId.value, stageId);
-  const list: any = [];
+  const list: IStageVarRow[] = [];
   for (const key of Object.keys(res?.vars)) {
     list.push({
       name: key,
@@ -299,15 +311,15 @@ const getData = async () => {
   tableData.value = list;
 };
 
-const setRefs = (el: any, name: string) => {
+const setRefs = (el: Element | ComponentPublicInstance | null, name: string) => {
   if (el) {
-    formRefs.value?.set(name, el);
+    formRefs.value?.set(name, el as unknown as InstanceType<typeof Form>);
   }
 };
 
-const setInputRefs = (el: any, name: string) => {
+const setInputRefs = (el: Element | ComponentPublicInstance | null, name: string) => {
   if (el) {
-    formInputRef.value?.set(name, el);
+    formInputRef.value?.set(name, el as unknown as IBkInputInstance);
   }
 };
 
@@ -339,11 +351,11 @@ const editTable = () => {
   }
   tableIsEdit.value = true;
   if (tableData.value.length) {
-    tableData.value.forEach((row: any, index: number) => {
+    tableData.value.forEach((row, index) => {
       if (index === 0) {
         row.isEdit = true;
         nextTick(() => {
-          formInputRef.value?.get(`name-input-${index}-0`)?.focus();
+          formInputRef.value?.get(`name-input-${index}-0`)?.focus?.();
         });
       }
     });
@@ -351,7 +363,7 @@ const editTable = () => {
   else {
     tableData.value?.push(getVars());
     nextTick(() => {
-      formInputRef.value?.get('name-input-0-0')?.focus();
+      formInputRef.value?.get('name-input-0-0')?.focus?.();
     });
   }
 };
@@ -369,7 +381,7 @@ const addRow = async (index: number, columnIndex: number) => {
     isFocus: false,
   });
   nextTick(() => {
-    formInputRef.value?.get(`name-input-${nextIndex}-${columnIndex}`)?.focus();
+    formInputRef.value?.get(`name-input-${nextIndex}-${columnIndex}`)?.focus?.();
   });
 };
 
@@ -391,7 +403,14 @@ const handleInputBlur = (index: number) => {
   confirmRowEdit(index);
 };
 
-const handleCellClick = async ({ event, column, rowIndex }: any) => {
+const handleCellClick = async ({ event, column, rowIndex }: {
+  event: Event
+  column: {
+    field?: string
+    index?: number
+  }
+  rowIndex: number
+}) => {
   if (!tableIsEdit.value) return;
 
   event.stopPropagation();
@@ -404,7 +423,7 @@ const handleCellClick = async ({ event, column, rowIndex }: any) => {
     isFocus: true,
   });
   nextTick(() => {
-    formInputRef.value?.get(`${field}-input-${rowIndex}-${index}`)?.focus();
+    formInputRef.value?.get(`${field}-input-${rowIndex}-${index}`)?.focus?.();
   });
 };
 
@@ -424,8 +443,8 @@ const handleSave = async () => {
       confirmText: t('确认修改'),
       cancelText: t('取消'),
       onConfirm: async () => {
-        const data: any = {};
-        tableData.value?.forEach((item: any) => {
+        const data: Record<string, string> = {};
+        tableData.value?.forEach((item) => {
           data[item.name] = item.value;
         });
 
@@ -441,12 +460,6 @@ const handleSave = async () => {
   }
 };
 
-watch(() => stageId, (newVal, oldVal) => {
-  if (newVal && newVal !== oldVal) {
-    tableIsEdit.value = false;
-  }
-});
-
 onMounted(() => {
   getData();
 });
@@ -459,26 +472,22 @@ onMounted(() => {
   align-items: center;
 
   .title-name {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .title-tips {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: normal;
-    color: #979BA5;
+    color: var(--ag-text-muted);
   }
 
   .title-edit {
-    font-size: 18px;
-    color: #3A84FF;
+    font-size: var(--ag-font-size-lg);
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
-}
-
-.tips {
-  padding-top: 12px;
 }
 
 .footer-btn {
@@ -494,10 +503,9 @@ onMounted(() => {
 }
 
 .normal-status {
-
   .apigateway-icon {
-    font-size: 16px;
-    color: #c4c6cc;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-disabled);
     cursor: pointer;
   }
 
@@ -506,30 +514,13 @@ onMounted(() => {
   }
 }
 
-// .table-form-item {
-//   margin-bottom: 12px;
-//   padding-top: 12px;
-// }
-
-// .edit-status {
-//   padding-top: 8px;
-// }
-
-.no-edit-value {
-  padding: 0 16px;
-  line-height: 42px;
-}
-
 :deep(.variable-table) {
-
   .bk-form-error-tips {
     transform: translate(-50%, 4px);
   }
 
   .bk-table-body {
-
     .custom-table-cell {
-
       .cell {
         height: 42px;
         padding: 0;
@@ -553,11 +544,11 @@ onMounted(() => {
                 border: 0;
 
                 &:hover {
-                  border: 1px solid #A3C5FD;
+                  border: 1px solid var(--ag-color-primary-border);
                 }
 
                 &.is-focused {
-                  border: 1px solid #3A84FF;
+                  border: 1px solid var(--ag-color-primary);
                 }
 
                 &--text {
@@ -567,11 +558,9 @@ onMounted(() => {
             }
 
             &.is-error {
-
               .bk-form-content {
-
                 .bk-input--text {
-                  background: #FEE;
+                  background: #fee;
                 }
               }
             }
@@ -583,20 +572,19 @@ onMounted(() => {
 }
 
 .variable-table {
-
   :deep(.bk-table-head) {
-    scrollbar-color: transparent transparent;
     overflow: visible;
+    scrollbar-color: transparent transparent;
   }
 
   :deep(.bk-table-body) {
-    scrollbar-color: transparent transparent;
     overflow: visible;
+    scrollbar-color: transparent transparent;
   }
 
   :deep(.bk-scrollbar .bk__rail-x) {
     display: none;
-    opacity: 0
+    opacity: 0%;
   }
 }
 </style>

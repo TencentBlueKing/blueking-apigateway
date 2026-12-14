@@ -38,6 +38,7 @@ from apigateway.components.bkiam import (
     revoke_authorization,
 )
 
+from .auth_cache import delete_gateway_action_allowed
 from .constants import GATEWAY_MEMBER_EXPIRE_DAYS
 
 if TYPE_CHECKING:
@@ -123,7 +124,13 @@ def revoke_gateway_authorizations(
     authorizations = _filter_excluded_gateway_authorizations(gateway, authorizations, "revoke")
     if not authorizations:
         return
-    revoke_authorization(authorizations, operated_by, tenant_id=_get_gateway_iam_tenant_id(gateway))
+
+    usernames = [authorization["subject"]["id"] for authorization in authorizations]
+    try:
+        revoke_authorization(authorizations, operated_by, tenant_id=_get_gateway_iam_tenant_id(gateway))
+    finally:
+        # revoke 失败时 IAM 侧可能已部分生效，仍需清除缓存
+        delete_gateway_action_allowed(gateway.id, usernames)
 
 
 def iter_gateway_authorization_subjects(

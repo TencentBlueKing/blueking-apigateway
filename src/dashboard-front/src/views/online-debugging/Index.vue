@@ -34,7 +34,6 @@
           filterable
           :clearable="false"
           :prefix="t('环境')"
-          @change="handleStageChange"
         >
           <BkOption
             v-for="item in stageList"
@@ -44,7 +43,7 @@
             :disabled="['unreleased', 'failure'].includes(item?.release?.status)"
           />
         </BkSelect>
-        <div class="search-source">
+        <div class="mt-0 mx-24px mb-16px">
           <BkInput
             v-model="keyword"
             clearable
@@ -53,7 +52,7 @@
         <BkCollapse
           v-if="resourceGroupLength"
           v-model="activeName"
-          class="my-menu"
+          class="resource-menu"
         >
           <template v-for="group of resourceGroup">
             <BkCollapsePanel
@@ -62,12 +61,12 @@
               :name="group.labelName"
             >
               <template #header>
-                <div class="my-menu-header">
+                <div class="resource-menu-header">
                   <AngleUpFill
                     class="menu-header-icon"
                     :class="[!activeName?.includes(group.labelName) ? 'fold' : '']"
                   />
-                  <div class="my-menu-title">
+                  <div class="resource-menu-title">
                     {{ group.labelName }}
                   </div>
                 </div>
@@ -75,12 +74,12 @@
 
               <template #content>
                 <div>
-                  <ul class="component-list list">
+                  <ul class="component-list">
                     <li
                       v-for="component of group.resources"
-                      :key="component.name"
-                      :class="{ 'active': curComponentName === component.name }"
-                      @click="() => handleShowDoc(component)"
+                      :key="component.id"
+                      :class="{ 'active': curResource?.id === component.id }"
+                      @click="openResource(component)"
                     >
                       <div>
                         <div class="flex">
@@ -99,9 +98,9 @@
                         </div>
                       </div>
                       <p
-                        v-bk-xss-html="hightlight(component.description) || t('暂无描述')"
+                        v-bk-xss-html="hightlight(component.description || '') || t('暂无描述')"
                         class="label"
-                        :title="component.description"
+                        :title="component.description || undefined"
                       />
                     </li>
                   </ul>
@@ -120,7 +119,7 @@
     </template>
     <template #main>
       <div
-        v-show="resourceGroupLength && !!curComponentName"
+        v-show="resourceGroupLength && curResource"
         class="resize-main"
       >
         <div
@@ -136,7 +135,7 @@
               class="name"
               :class="{ 'active': curResource?.id === resource?.id }"
               :style="{ flex: `0 0 ${tabWidth}`, width: tabWidth }"
-              @click="handleResourceSwitch(resource)"
+              @click="activateResource(resource)"
             >
               <span
                 :title="resource?.name"
@@ -164,7 +163,7 @@
                 <AgIcon
                   name="add-small"
                   size="24"
-                  class="tool icon-add"
+                  class="tool"
                 />
               </template>
               <template v-for="group in resourceGroup">
@@ -188,7 +187,7 @@
               <AgIcon
                 name="gengduo"
                 size="24"
-                class="tool icon-more"
+                class="tool"
               />
               <template #content>
                 <BkDropdownMenu>
@@ -255,7 +254,7 @@
                         </div>
                         <BkRadioGroup
                           v-model="appAuthorization.appAuth"
-                          class="auth-type"
+                          class="mb-16px"
                         >
                           <BkRadioButton label="use_test_app">
                             {{ t('默认测试应用') }}
@@ -329,7 +328,7 @@
                         </div>
                         <BkRadioGroup
                           v-model="userAuth.userAuthType"
-                          class="auth-type"
+                          class="mb-16px"
                         >
                           <BkRadioButton label="use_cookies">
                             {{ t('当前登录用户') }}
@@ -381,7 +380,7 @@
                           <template #prefix>
                             <div class="personal-token-prefix">
                               <span class="key">Authorization</span>
-                              <span class="bearer">Bearer</span>
+                              <span class="pl-8px color-#979ba5">Bearer</span>
                             </div>
                           </template>
                         </BkInput>
@@ -407,23 +406,23 @@
                 <div class="request-path-box">
                   <BkTag
                     theme="success"
-                    class="method-tag"
+                    class="h-16px lh-16px"
                   >
                     {{ curResource?.method }}
                   </BkTag>
-                  <span class="request-path">{{ curResource?.path }}</span>
+                  <span class="text-12px color-#313238">{{ curResource?.path }}</span>
                 </div>
                 <BkButton
-                  class="fixed-w"
+                  class="w-88px"
                   theme="primary"
                   :loading="isLoading"
-                  :disabled="isLoading"
-                  @click="(e: any) => handleSend(e, curResource?.name)"
+                  :disabled="!payloadType || isLoading"
+                  @click.stop="handleSend"
                 >
                   {{ t('发送') }}
                 </BkButton>
                 <BkButton
-                  class="ml8 fixed-w"
+                  class="ml-8px w-88px"
                   @click="viewDoc"
                 >
                   {{ t('查看文档') }}
@@ -441,7 +440,7 @@
           class="request-resize h-full overflow-hidden"
         >
           <template #aside>
-            <div class="request-response">
+            <div class="h-full bg-#fff">
               <ResponseContent
                 ref="responseContentRef"
                 :res="response"
@@ -467,11 +466,11 @@
       </div>
 
       <div
-        v-show="!resourceGroupLength || !curComponentName"
+        v-show="!resourceGroupLength || !curResource"
         class="exception-part"
       >
         <BkException
-          class="exception-wrap-item"
+          class="justify-center h-full"
           :description="t('暂无数据')"
           scene="part"
           type="empty"
@@ -492,14 +491,14 @@
           {{ curResource?.name }}
         </div>
 
-        <div class="opt-btns">
+        <div class="action-btns">
           <Share
             v-show="curResource?.is_public"
-            class="opt-share"
+            class="action-share"
             @click="() => openTab(curResource?.name)"
           />
           <CloseLine
-            class="opt-close"
+            class="action-close"
             @click="isShowDoc = false"
           />
         </div>
@@ -519,6 +518,7 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 import {
   AngleUpFill,
   CloseLine,
@@ -535,14 +535,47 @@ import Doc from '@/views/online-debugging/components/Doc.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import { kvRowsToObject, objectToKvRows } from '@/views/online-debugging/utils';
-import { useEnv, useGateway, useResourceDebugging } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useGateway } from '@/stores/useGateway';
+import { getResourceDebugKey, useOnlineDebugging } from './use-online-debugging';
 import { getReleasedResourceSchema, getReleasedStageResources } from '@/services/source/gateway/release';
 import { createApiTest } from '@/services/source/gateway/api-test';
-import type { IAPITestAuthorization, IAPITestInputSLZ } from '@/services/types/gateway/api-test.ts';
-import { getGatewayDetail } from '@/services/source/gateway/gateway';
+import type {
+  IAPITestAuthorization,
+  IAPITestInputSLZ,
+  IAPITestOutput,
+} from '@/services/types/gateway/api-test.ts';
+import type { IResourceListOutput } from '@/services/types/gateway/release.ts';
 import { getStageList } from '@/services/source/gateway/stage';
+import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import type { IGatewayRetrieveOutput } from '@/services/types/gateway/gateway.ts';
+import type {
+  IDebugPayloadSchema,
+  IPayloadRowInput,
+  IRequestRecordRow,
+  ResourceDebugKey,
+} from '@/views/online-debugging/types';
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+
+interface IResourceGroup {
+  labelId: number | string
+  labelName: string
+  resources: IResourceListOutput[]
+}
+
+interface ISelectedResource {
+  key: ResourceDebugKey
+  gatewayId: number
+  stageId: number
+  resource: IResourceListOutput
+}
+
+interface IResourceTabSnapshot {
+  gatewayId: number
+  resourceIds: number[]
+  activeResourceId: number
+}
 
 interface IProps { gatewayId?: number }
 
@@ -550,38 +583,27 @@ const { gatewayId = 0 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const resourceDebuggingStore = useResourceDebugging();
+const resourceDebuggingStore = useOnlineDebugging();
 const router = useRouter();
 const route = useRoute();
 const envStore = useEnv();
 
-const isLoading = ref(false);
 const keyword = ref('');
 const isSpread = ref<boolean>(true);
-const stage = ref<number>();
-const stageList = ref<any[]>([]);
-const resourceList = ref<any>([]);
-const activeName = ref<any>([]);
+const apigwId = computed(() => Number(gatewayId));
+const stage = shallowRef<number>();
+const stageList = shallowRef<IStageItem[]>([]);
+const activeName = ref<string[]>([]);
 const testAppCode = ref(envStore.env.BK_DEFAULT_TEST_APP_CODE || 'bk_apigw_test');
-const curApigw = ref<IGatewayRetrieveOutput & {
-  statusBoolean?: boolean
-  statusForFe?: boolean
-  maintainersForFe?: any[]
-  user_auth_type?: string
-}>({
-  name: '',
-  description: '',
-  status: 0,
-  statusBoolean: false,
-  statusForFe: false,
-  is_public: true,
-  user_auth_type: '',
-  maintainers: [],
-  maintainersForFe: [],
-} as any);
-const originResourceGroup = ref<any>({});
-const curComponentName = ref<any>('');
-const curResource = ref<any>({});
+const originResourceGroup = shallowRef<Record<string, IResourceGroup>>({});
+const selectedResource = shallowRef<ISelectedResource>();
+const curResource = computed(() => selectedResource.value?.resource);
+const resourceSettings = computed(() => {
+  const selected = selectedResource.value;
+  return selected && resourceDebuggingStore.getResourceSettings(selected.key);
+});
+const isLoading = computed(() => resourceSettings.value?.requestId !== undefined);
+const response = computed(() => resourceSettings.value?.response);
 const defaultValue = {
   formData: {
     path: '',
@@ -595,48 +617,40 @@ const defaultValue = {
       bk_token: '',
     },
     params: {
-      path: {},
-      query: {},
+      path: {} as Record<string, string>,
+      query: {} as Record<string, string>,
     },
-    headers: {},
+    headers: {} as Record<string, string>,
     // 用户认证：use_cookies | ticket | access_token | personal_token
     userAuthType: 'use_cookies',
     userAuthValue: '',
   },
 };
-const formData = ref<any>({ ...defaultValue.formData });
+const formData = ref({ ...defaultValue.formData });
 const isShowDoc = ref(false);
 const requestPayloadRef = useTemplateRef('requestPayloadRef');
 const responseContentRef = useTemplateRef('responseContentRef');
-const payloadType = reactive<any>({
-  rawPayload: {},
-  queryPayload: [],
-  pathPayload: [],
-  priorityPath: [],
-  headersPayload: [],
-  fromDataPayload: [],
-});
+const payloadType = shallowRef<IDebugPayloadSchema>();
 const tab = ref('Params');
 const docContentRef = useTemplateRef('docContentRef');
 
 // 编辑应用认证
-const appAuthorization = reactive<any>({
+const appAuthorization = reactive({
   isEdit: false,
   appAuth: 'use_test_app',
   bk_app_code: '',
   bk_app_secret: '',
 });
 // 编辑用户认证
-const userAuth = reactive<any>({
+const userAuth = reactive({
   isEdit: false,
   userAuthType: 'use_cookies',
   ticketValue: '',
   accessToken: '',
   personalToken: '',
 });
-const response = ref<any>({});
-
-const resourceTabs = ref<any[]>([]);
+const resourceTabs = ref<IResourceListOutput[]>([]);
+let tabSnapshot: IResourceTabSnapshot | undefined;
 const autoSelectFirstResource = ref(true);
 const dropdownList = ref([
   {
@@ -652,7 +666,7 @@ const dropdownList = ref([
     id: 'close_others',
   },
 ]);
-const selectedResourceId = ref('');
+const selectedResourceId = ref<number | string>('');
 const tabContainerRef = useTemplateRef<HTMLElement>('tabContainerRef');
 const containerWidth = ref(0);
 const toolsWidth = ref(0);
@@ -748,55 +762,6 @@ const updateTabContainerWidth = (entry: ResizeObserverEntry) => {
   }
 };
 
-const clearDebuggingCacheData = (names: string[]) => {
-  if (!names?.length) return;
-
-  names.forEach((name) => {
-    resourceDebuggingStore.setResourceSettings(name, {});
-  });
-};
-
-const handleResourceClose = (type: string) => {
-  switch (type) {
-    case 'close_all':
-      clearDebuggingCacheData(resourceTabs.value.map((item: any) => item.name));
-      resourceTabs.value = [];
-      curResource.value = {};
-      curComponentName.value = '';
-      activeName.value = [];
-      autoSelectFirstResource.value = false;
-      isLoading.value = false;
-      break;
-    case 'close_current':
-      if (curResource.value?.id) {
-        const currentIndex = resourceTabs.value.findIndex((item: any) => item.id === curResource.value.id);
-        if (currentIndex !== -1) {
-          clearDebuggingCacheData([resourceTabs.value[currentIndex].name]);
-          resourceTabs.value.splice(currentIndex, 1);
-          if (resourceTabs.value.length > 0) {
-            const newIndex = currentIndex > 0 ? currentIndex - 1 : 0;
-            const newResource = resourceTabs.value[newIndex];
-            handleDebuggingCacheData(newResource, false);
-          }
-          else {
-            curResource.value = {};
-            curComponentName.value = '';
-            isLoading.value = false;
-          }
-        }
-      }
-      break;
-    case 'close_others':
-      if (curResource.value?.id) {
-        clearDebuggingCacheData
-        (resourceTabs.value.filter((item: any) => item.id !== curResource.value.id).map((item: any) => item.name),
-        );
-        resourceTabs.value = resourceTabs.value.filter((item: any) => item.id === curResource.value.id);
-      }
-      break;
-  }
-};
-
 onMounted(() => {
   if (!tabContainerRef.value) return;
 
@@ -819,26 +784,24 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  saveActiveDraft();
+  selectedResource.value = undefined;
   tabResizeObserver?.disconnect();
   toolsResizeObserver?.disconnect();
 });
-
-const apigwId = computed(() => Number(gatewayId));
 
 const isDefaultAppAuth = computed(() => formData.value.appAuth === 'use_test_app');
 
 const getStageName = computed(() => {
   if (!stage.value) return '';
-  const target = stageList.value?.find((item: any) => item.id === stage.value);
+  const target = stageList.value?.find(item => item.id === stage.value);
   return target?.name;
 });
 
 const curGroup = computed(() => {
   for (const key of Object.keys(originResourceGroup.value)) {
     const cur = originResourceGroup.value[key];
-    const match = cur?.resources?.find((item: any) => {
-      return item.name === curComponentName.value;
-    });
+    const match = cur?.resources?.some(item => item.id === curResource.value?.id);
     if (match) {
       return cur;
     }
@@ -847,7 +810,7 @@ const curGroup = computed(() => {
 });
 
 const resourceGroup = computed(() => {
-  const group: any = {};
+  const group: Record<string, IResourceGroup> = {};
   let keys = Object.keys(originResourceGroup.value).sort();
 
   if (keys.includes(t('默认'))) {
@@ -855,14 +818,13 @@ const resourceGroup = computed(() => {
     keys = [t('默认'), ...list];
   }
   for (const key of keys) {
-    let resources: any = [];
-    const obj: any = {};
+    let resources: IResourceListOutput[] = [];
     const item = originResourceGroup.value[key];
     if (!keyword.value) {
       resources = item?.resources || [];
     }
     else {
-      item?.resources?.forEach((resource: any) => {
+      item?.resources?.forEach((resource) => {
         if ((resource.name || '').indexOf(keyword.value) > -1
           || (resource.description || '').indexOf(keyword.value) > -1) {
           resources.push(resource);
@@ -871,26 +833,11 @@ const resourceGroup = computed(() => {
     }
 
     if (resources.length) {
-      obj.labelId = item.labelId;
-      obj.labelName = item.labelName;
-      obj.resources = resources;
-      group[key] = obj;
-    }
-  }
-
-  // 默认选择：仅页面首次加载时生效
-  if (autoSelectFirstResource.value && !curComponentName.value) {
-    if (Object.keys(group).length > 0) {
-      activeName.value = [Object.keys(group)[0]];
-      const firstResource = group[Object.keys(group)[0]]?.resources[0];
-      if (firstResource) {
-        curResource.value = firstResource;
-        curComponentName.value = firstResource?.name;
-        resourceTabs.value = [firstResource];
-        isLoading.value = false;
-        getResourceParams();
-        autoSelectFirstResource.value = false; // 若选中成功则禁用自动选中
-      }
+      group[key] = {
+        labelId: item.labelId,
+        labelName: item.labelName,
+        resources,
+      };
     }
   }
 
@@ -903,7 +850,7 @@ const resourceGroupLength = computed(() => {
 
 watch(
   () => keyword.value,
-  (val: any) => {
+  (val: string) => {
     const keys = Object.keys(resourceGroup.value);
     if (val) {
       activeName.value = keys;
@@ -912,40 +859,21 @@ watch(
       activeName.value = [curGroup.value?.labelName];
     }
     else {
-      activeName.value = [keys[0]];
+      activeName.value = keys[0] ? [keys[0]] : [];
     }
   },
 );
 
 watch(
   () => curResource.value,
-  (resource: any) => {
-    if (['POST', 'PUT'].includes(resource?.method)) {
+  (resource) => {
+    if (resource?.method && ['POST', 'PUT'].includes(resource.method)) {
       tab.value = 'Body';
     }
     else {
       tab.value = 'Params';
     }
   },
-);
-
-watch(
-  () => route.query?.stage_id,
-  (stageId) => {
-    if (!stageId || route.name !== 'OnlineDebugging') return;
-    stage.value = Number(stageId) || 0;
-    if (stage.value) {
-      handleStageChange(stage.value);
-      const restQuery = { ...route.query };
-      delete restQuery.stage_id;
-      router.replace({
-        path: route.path,
-        query: restQuery,
-        hash: route.hash,
-      });
-    }
-  },
-  { immediate: true },
 );
 
 watch(isShowDoc, () => {
@@ -960,75 +888,31 @@ const handlePayloadActiveChange = (value: string) => {
   tab.value = value;
 };
 
-const getApigwReleaseResources = async () => {
-  if (!stage.value) return;
-
-  try {
-    const query = {
-      limit: 10000,
-      offset: 0,
-    };
-    const res = await getReleasedStageResources(apigwId.value, stage.value, query);
-    const group: any = {};
-    const defaultItem: any = {
-      labelId: 'default',
-      labelName: t('默认'),
-      resources: [],
-    };
-    resourceList.value = res;
-    // 根据标签将资源分类
-    resourceList.value?.forEach((resource: any) => {
-      const { labels } = resource;
-      if (labels?.length) {
-        labels.forEach((label: any) => {
-          if (typeof label === 'object') {
-            if (group[label.id]) {
-              group[label.id]?.resources.push(resource);
-            }
-            else {
-              if (group[label.name]) {
-                group[label.name]?.resources.push(resource);
-              }
-              else {
-                const obj = {
-                  labelId: label.id,
-                  labelName: label.name,
-                  resources: [resource],
-                };
-                group[label.name] = obj;
-              }
-            }
-          }
-          else {
-            if (group[label]) {
-              group[label]?.resources?.push(resource);
-            }
-            else {
-              const obj = {
-                labelId: label,
-                labelName: label,
-                resources: [resource],
-              };
-              group[label] = obj;
-            }
-          }
-        });
-      }
-      else {
-        defaultItem.resources.push(resource);
-      }
+const groupResources = (resources: IResourceListOutput[]) => {
+  const groups = new Map<string, IResourceGroup>();
+  resources.forEach((resource) => {
+    const labels = resource.labels?.length
+      ? resource.labels
+      : [{
+        id: 'default',
+        name: t('默认'),
+      }];
+    labels.forEach((label) => {
+      const labelName = typeof label === 'string' ? label : label.name;
+      const labelId = typeof label === 'string' ? label : label.id;
+      const group = groups.get(labelName) ?? {
+        labelId,
+        labelName,
+        resources: [],
+      };
+      group.resources.push(resource);
+      groups.set(labelName, group);
     });
-    if (defaultItem.resources.length) {
-      group[t('默认')] = defaultItem;
-    }
-    originResourceGroup.value = group;
-  }
-  catch (e) {
-    console.log(e);
-  }
+  });
+  return Object.fromEntries(groups);
 };
 
-const getItemName = (item: any) => {
+const getItemName = (item: IStageItem) => {
   if (!['unreleased', 'failure'].includes(item?.release?.status)) {
     return item.name;
   }
@@ -1043,141 +927,70 @@ const getItemName = (item: any) => {
   }
 };
 
-const handleStageChange = (payload: number) => {
-  const hasData = stageList.value.find((item: Record<string, number>) => item.id === payload);
-  // 未发布则不需要调资源列表（发布失败，但已有生效版本仍需要调资源列表）
-  if (!['unreleased'].includes(hasData?.release?.status) && hasData?.resource_version?.version) {
-    getApigwReleaseResources();
-  }
-};
+const isCurrentSelection = (selected: ISelectedResource) =>
+  selectedResource.value === selected
+  && apigwId.value === selected.gatewayId
+  && stage.value === selected.stageId;
 
-const clearSchema = () => {
-  payloadType.rawPayload = {};
-  payloadType.queryPayload = [];
-  payloadType.pathPayload = [];
-  payloadType.priorityPath = [];
-  payloadType.headersPayload = [];
-  payloadType.fromDataPayload = [];
-};
-
-const getResourceParams = async () => {
-  if (!apigwId.value || !stage.value || !curResource.value?.id) return;
-  const res = await getReleasedResourceSchema(apigwId.value, stage.value, curResource.value?.id);
-
-  clearSchema();
-  if (res?.body_example) {
-    payloadType.rawPayload = res?.body_example;
-  }
-
-  res?.parameter_schema?.forEach((item: any) => {
-    if (item.in === 'query') {
-      payloadType.queryPayload?.push(item);
-    }
-    else if (item.in === 'path') {
-      payloadType.pathPayload?.push(item);
-    }
-    else if (item.in === 'header') {
-      payloadType.headersPayload?.push(item);
-    }
-    else if (item.in === 'fromData') {
-      payloadType.fromDataPayload?.push(item);
-    }
+const loadResourcePayload = async (selected: ISelectedResource) => {
+  const { gatewayId, stageId, resource } = selected;
+  const schema = await getReleasedResourceSchema(gatewayId, stageId, resource.id).catch((error: unknown) => {
+    console.log(error);
+    return undefined;
   });
-  matchPath(curResource.value);
+
+  if (!isCurrentSelection(selected)) return;
+
+  const parameters = schema?.parameter_schema ?? [];
+  payloadType.value = {
+    rawPayload: { text: JSON.stringify(schema?.body_example ?? {}, null, 2) },
+    queryPayload: parameters.filter(item => item.in === 'query'),
+    pathPayload: parameters.filter(item => item.in === 'path'),
+    headersPayload: parameters.filter(item => item.in === 'header'),
+    priorityPath: getPathParameters(resource.path),
+  };
 };
 
-// path 参数
-const matchPath = (resource: any) => {
-  if (!resource) return;
-
-  const { path } = resource;
-  const pathArr: any[] = [];
-
-  if (path?.indexOf('{') !== -1) {
-    path.split('/').forEach((str: string) => {
-      if (str.indexOf('{') !== -1) {
-        const tempStr = str.split('{')[1];
-        pathArr.push({
-          name: tempStr.split('}')[0],
-          description: '',
-          in: 'path',
-          required: true,
-          schema: { type: 'string' },
-        });
-      }
+const getPathParameters = (path: string) => {
+  const parameters: IPayloadRowInput[] = [];
+  for (const match of path.matchAll(/\{([^}]+)\}/g)) {
+    parameters.push({
+      name: match[1],
+      in: 'path',
+      required: true,
+      schema: { type: 'string' },
     });
   }
-
-  payloadType.priorityPath = pathArr;
-};
-
-// 点击资源列表项
-const handleShowDoc = (resource: any) => {
-  if (resource.id === curResource.value?.id) {
-    return;
-  }
-
-  // 如果当前已达到最大 tab 数，且点击的是未打开的资源，则提示并不创建新 tab
-  if (!resourceTabs.value.some((tab: any) => tab.id === resource.id) && willExceedMinWidth(1)) {
-    showTabLimitMessage();
-    return;
-  }
-
-  // 只在当前 tab 列表中不存在时才添加，避免重复
-  if (!resourceTabs.value.some((tab: any) => tab.id === resource.id)) {
-    resourceTabs.value.push(resource);
-  }
-
-  handleDebuggingCacheData(resource, resourceTabs.value?.length !== 1);
+  return parameters;
 };
 
 const hightlight = (value: string) => {
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`), '<em class="ag-keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="ag-keyword">$1</em>');
   }
   return value;
 };
 
-const getApigwStages = async () => {
-  const pageParams: Record<string, any> = {
-    no_page: true,
-    order_by: 'name',
-  };
+watch(apigwId, async (id, _, onCleanup) => {
+  let active = true;
+  onCleanup(() => {
+    active = false;
+  });
+  stage.value = undefined;
+  stageList.value = [];
+  if (!id) return;
 
   try {
-    const res = await getStageList(apigwId.value, pageParams);
-    stageList.value = res || [];
-    if (stageList.value.length) {
-      const effectiveStage = stageList.value.find((item: any) => item.release?.status === 'success' || item.resource_version?.version) || stageList.value[0];
-      const { id, release, resource_version } = effectiveStage;
-
-      if (!stage.value) {
-        stage.value = id;
-      }
-      // 未发布则不需要调资源列表（发布失败，但已有生效版本仍需要调资源列表）
-      if (!['unreleased'].includes(release?.status) && resource_version?.version) {
-        getApigwReleaseResources();
-      }
-    }
+    const stages = await getStageList(id);
+    if (active) stageList.value = stages ?? [];
   }
-  catch (e) {
-    console.log(e);
+  catch (error) {
+    console.log(error);
   }
-};
-
-const getApigwDetail = async () => {
-  try {
-    const res = await getGatewayDetail(apigwId.value);
-    curApigw.value = res;
-    curApigw.value.statusBoolean = Boolean(curApigw.value?.status);
-  }
-  catch (e) {
-    console.log(e);
-  }
-};
+}, { immediate: true });
 
 const setAsideHeight = (height: number) => {
-  const aside: any = document.querySelector('.request-resize .bk-resize-layout-aside');
+  const aside = document.querySelector<HTMLElement>('.request-resize .bk-resize-layout-aside');
 
   if (aside) {
     aside.style.height = `${height}px`;
@@ -1192,147 +1005,117 @@ const handleResponseUnfold = () => {
   setAsideHeight(400);
 };
 
-const handleDebuggingCacheData = (resource: any, save = true) => {
-  // 将当前资源的调试数据保存
-  if (save) {
-    const payload = requestPayloadRef.value?.getData();
-    if (payload) {
-      const { headers } = payload;
-      const { path, query } = payload.params ?? {};
-      const { raw } = payload.body ?? {};
-      const payloadCache = {
-        headersPayload: headers,
-        queryPayload: query,
-        pathPayload: path,
-        rawPayload: raw,
-        priorityPath: [],
-        fromDataPayload: [],
-      };
+const saveActiveDraft = () => {
+  const selected = selectedResource.value;
+  const schema = payloadType.value;
+  if (!selected || !schema) return;
 
-      resourceDebuggingStore.setResourceSettings(
-        curResource.value?.name,
-        {
-          payloadType: payloadCache,
-          response: response.value,
-        },
-      );
-    }
-  }
-  // 将切换资源的调试数据读取到当前界面
-  curResource.value = resource;
-  curComponentName.value = resource?.name;
-  isLoading.value = false;
-  const settings = resourceDebuggingStore.getResourceSettings(resource.name);
-  if (settings && JSON.stringify(settings) !== '{}') {
-    const {
-      rawPayload,
-      queryPayload,
-      pathPayload,
-      priorityPath,
-      headersPayload,
-      fromDataPayload,
-    } = settings.payloadType;
+  const payload = requestPayloadRef.value?.getData(schema);
+  if (!payload) return;
 
-    // 兼容 rawPayload 可能已经是字符串、对象等多种类型
-    let parsedRawPayload: any = rawPayload;
-    if (typeof rawPayload === 'string' && rawPayload.trim() !== '') {
-      try {
-        parsedRawPayload = JSON.parse(rawPayload);
-      }
-      catch (error) {
-        console.log(error);
-        parsedRawPayload = rawPayload; // 保持原样，避免抛错
-      }
-    }
-    payloadType.rawPayload = parsedRawPayload || {};
-    payloadType.queryPayload = queryPayload || [];
-    payloadType.pathPayload = pathPayload || [];
-    payloadType.priorityPath = priorityPath || [];
-    payloadType.headersPayload = headersPayload || [];
-    payloadType.fromDataPayload = fromDataPayload || [];
-    response.value = settings.response || {};
-  }
-  else {
-    getResourceParams();
-    responseContentRef.value?.setInit();
-    response.value = {};
+  resourceDebuggingStore.saveDraft(selected.key, {
+    rawPayload: { text: payload.body?.raw ?? schema.rawPayload?.text ?? '{}' },
+    headersPayload: payload.headers ?? schema.headersPayload,
+    pathPayload: payload.params?.path ?? (schema.priorityPath?.length ? schema.priorityPath : schema.pathPayload),
+    queryPayload: payload.params?.query ?? schema.queryPayload,
+  });
+};
+
+const resetSelection = () => {
+  selectedResource.value = undefined;
+  payloadType.value = undefined;
+  isShowDoc.value = false;
+};
+
+const activateResource = (resource: IResourceListOutput, draft?: IDebugPayloadSchema) => {
+  const stageId = stage.value;
+  if (!stageId) return;
+
+  const key = getResourceDebugKey(apigwId.value, stageId, resource.id);
+  if (selectedResource.value?.key === key && !draft) return;
+
+  saveActiveDraft();
+  if (draft) {
+    // 回填历史草稿时作废该资源此前的响应回写。
+    resourceDebuggingStore.clearResource(key);
   }
 
-  if (JSON.stringify(response.value) === '{}') {
-    handleResponseFold();
-  }
-  else {
-    handleResponseUnfold();
+  const selected = {
+    key,
+    gatewayId: apigwId.value,
+    stageId,
+    resource,
+  };
+  selectedResource.value = selected;
+  autoSelectFirstResource.value = false;
+  payloadType.value = draft ?? resourceDebuggingStore.getResourceSettings(key)?.draft;
+  if (!payloadType.value) void loadResourcePayload(selected);
+
+  const groupName = curGroup.value?.labelName;
+  if (groupName && !activeName.value.includes(groupName)) {
+    activeName.value.push(groupName);
   }
 };
 
-const handleResourceSwitch = (resource: any) => {
-  if (resource.id === curResource.value?.id) {
-    return;
+const openResource = (resource: IResourceListOutput, draft?: IDebugPayloadSchema) => {
+  if (!resourceTabs.value.some(tab => tab.id === resource.id)) {
+    if (willExceedMinWidth(1)) {
+      showTabLimitMessage();
+      return;
+    }
+    resourceTabs.value.push(resource);
   }
-
-  handleDebuggingCacheData(resource);
-  activeName.value = [...activeName.value, curGroup.value?.labelName];
+  activateResource(resource, draft);
 };
 
-const handleCloseTab = (resource: any) => {
-  const index = resourceTabs.value.findIndex((tab: any) => tab.id === resource.id);
-  if (index === -1) return;
+const clearTabCache = (selected: ISelectedResource, tabs: IResourceListOutput[]) => {
+  tabs.forEach(({ id }) => {
+    resourceDebuggingStore.clearResource(getResourceDebugKey(selected.gatewayId, selected.stageId, id));
+  });
+};
 
-  const isCurrent = curResource.value?.id === resource.id;
+const handleCloseTab = (resource: IResourceListOutput) => {
+  const selected = selectedResource.value;
+  const index = resourceTabs.value.findIndex(tab => tab.id === resource.id);
+  if (!selected || index === -1) return;
 
-  // 从 resourceTabs 中移除
-  clearDebuggingCacheData([resourceTabs.value[index].name]);
+  clearTabCache(selected, [resource]);
   resourceTabs.value.splice(index, 1);
+  if (selected.resource.id !== resource.id) return;
 
-  if (isCurrent && resourceTabs.value.length > 0) {
-    // 如果关闭的是当前活跃的 tab，且还有其他 tab，则切换到前一位资源
-    const newIndex = Math.max(0, index - 1);
-    const newResource = resourceTabs.value[newIndex];
-    handleDebuggingCacheData(newResource, false);
-    activeName.value = [curGroup.value?.labelName];
-  }
-  else if (isCurrent && resourceTabs.value.length === 0) {
-    // 如果没有其他 tab，清空当前资源
-    curResource.value = {};
-    curComponentName.value = '';
-    response.value = {};
-    isLoading.value = false;
+  resetSelection();
+  const nextResource = resourceTabs.value[Math.max(0, index - 1)];
+  if (nextResource) activateResource(nextResource);
+};
+
+const handleResourceClose = (type: string) => {
+  const selected = selectedResource.value;
+  if (!selected) return;
+
+  switch (type) {
+    case 'close_all':
+      clearTabCache(selected, resourceTabs.value);
+      resourceTabs.value = [];
+      activeName.value = [];
+      resetSelection();
+      break;
+    case 'close_current':
+      handleCloseTab(selected.resource);
+      break;
+    case 'close_others':
+      clearTabCache(selected, resourceTabs.value.filter(tab => tab.id !== selected.resource.id));
+      resourceTabs.value = [selected.resource];
+      break;
   }
 };
 
 const handleAddResource = () => {
   if (!selectedResourceId.value) return;
 
-  // 从 resourceGroup 中查找对应的资源对象
-  let targetResource = null;
-  for (const groupKey of Object.keys(resourceGroup.value)) {
-    const group = resourceGroup.value[groupKey];
-    targetResource = group.resources.find((resource: any) => resource.id === selectedResourceId.value);
-    if (targetResource) break;
-  }
-
-  if (!targetResource) {
-    selectedResourceId.value = '';
-    return;
-  }
-
-  // 如果新增后会导致每个 tab 宽度低于最小值，则提示并返回
-  if (!resourceTabs.value.some((tab: any) => tab.id === targetResource.id) && willExceedMinWidth(1)) {
-    showTabLimitMessage();
-    selectedResourceId.value = '';
-    return;
-  }
-
-  // 切换到该资源（无论是否已存在于 tabs）
-  handleDebuggingCacheData(targetResource);
-
-  // 如果未在 tabs 中，则添加
-  if (!resourceTabs.value.some((tab: any) => tab.id === targetResource.id)) {
-    resourceTabs.value.push(targetResource);
-  }
-
-  // 清空选择
+  const resource = Object.values(resourceGroup.value)
+    .flatMap(group => group.resources)
+    .find(item => item.id === selectedResourceId.value);
+  if (resource) openResource(resource);
   selectedResourceId.value = '';
 };
 
@@ -1410,33 +1193,28 @@ const checkFormData = (data: IAPITestInputSLZ & { authorization: IAPITestAuthori
   return true;
 };
 
-const formatPayload = () => {
-  const payload = requestPayloadRef.value?.getData();
+const formatPayload = (selected: ISelectedResource, schema: IDebugPayloadSchema) => {
+  const payload = requestPayloadRef.value?.getData(schema);
   if (!payload) return false;
   const { headers = [] } = payload;
   const { path = [], query = [] } = payload.params ?? {};
   const { raw = '' } = payload.body ?? {};
 
-  const stageId = stage.value;
-  const resourceId = curResource.value?.id;
-  const method = curResource.value?.method;
-  if (stageId === undefined || !resourceId || !method) {
-    return false;
-  }
-
+  const { resource, stageId } = selected;
+  if (!resource.method) return false;
   const { userAuthType } = formData.value;
   const userAuthValue = (formData.value.userAuthValue || '').trim();
   const useCookiesAuth = (userAuthType || 'use_cookies') === 'use_cookies';
   const data = {
     stage_id: stageId,
-    resource_id: resourceId,
-    method,
+    resource_id: resource.id,
+    method: resource.method,
     query_params: kvRowsToObject(query),
     path_params: kvRowsToObject(path),
     headers: kvRowsToObject(headers),
     body: raw,
     // 资源未开启用户认证时，不携带 Cookie 认证信息
-    use_user_from_cookies: Boolean(curResource.value?.verified_user_required) && useCookiesAuth,
+    use_user_from_cookies: Boolean(resource.verified_user_required) && useCookiesAuth,
     use_test_app: isDefaultAppAuth.value,
     authorization: { ...formData.value?.authorization },
   } satisfies IAPITestInputSLZ;
@@ -1466,34 +1244,27 @@ const formatPayload = () => {
   return false;
 };
 
-const handleSend = async (e: Event, name: string) => {
-  e?.stopPropagation();
-  const isValidate = await requestPayloadRef.value?.validate();
-  if (!isValidate) return;
-  const data = formatPayload();
-  if (!data) return;
+const handleSend = async () => {
+  const selected = selectedResource.value;
+  const schema = payloadType.value;
+  if (!selected || !schema || !isCurrentSelection(selected)) return;
 
+  const requestId = resourceDebuggingStore.startRequest(selected.key);
+  if (requestId === undefined) return;
+
+  let result: IAPITestOutput | undefined;
   try {
-    isLoading.value = true;
-    const res = await createApiTest(apigwId.value, data);
+    const isValid = await requestPayloadRef.value?.validate();
+    if (!isValid || !isCurrentSelection(selected)) return;
 
-    if (name === curResource.value?.name) {
-      response.value = res;
-      handleResponseUnfold();
-    }
-    else {
-      const cache = resourceDebuggingStore.getResourceSettings(name);
-      if (cache && JSON.stringify(cache) !== '{}') {
-        cache.response = res;
-        resourceDebuggingStore.setResourceSettings(name, cache);
-      }
-    }
+    const data = formatPayload(selected, schema);
+    if (data) result = await createApiTest(selected.gatewayId, data);
   }
   catch (e) {
     console.log(e);
   }
   finally {
-    isLoading.value = false;
+    resourceDebuggingStore.finishRequest(selected.key, requestId, result);
   }
 };
 
@@ -1517,71 +1288,123 @@ const openTab = (name?: string) => {
   window.open(routeData.href, '_blank');
 };
 
-const handleRetry = (row: Record<string, any>) => {
-  const { resource_name } = row;
-
-  if (resource_name === curResource.value?.name) {
+const handleRetry = (row: IRequestRecordRow) => {
+  const groups = row.gateway_id === apigwId.value ? Object.values(originResourceGroup.value) : [];
+  const resource = groups.flatMap(group => group.resources).find(item => item.name === row.resource_name);
+  if (!resource) {
+    Message({
+      theme: 'warning',
+      message: t('当前环境找不到该资源，无法重试'),
+    });
     return;
   }
 
-  for (const key of Object.keys(resourceGroup.value)) {
-    const cur = resourceGroup.value[key];
-    const match = cur?.resources?.find((item: any) => {
-      return item.name === resource_name;
-    });
-    if (match) {
-      // 如果当前已达到最大 tab 数，且当前资源未打开，则提示并退出
-      if (!resourceTabs.value.some((tab: any) => tab.id === match.id) && willExceedMinWidth(1)) {
-        showTabLimitMessage();
-        break;
-      }
+  const { path_params, query_params, headers, body } = row.request;
+  openResource(resource, {
+    pathPayload: objectToKvRows(path_params),
+    queryPayload: objectToKvRows(query_params),
+    headersPayload: objectToKvRows(headers),
+    rawPayload: { text: body ?? '{}' },
+  });
+};
 
-      activeName.value = key;
-      curResource.value = match;
-      curComponentName.value = curResource.value?.name;
-      isLoading.value = false;
+watch(
+  [stageList, () => route.query.stage_id],
+  ([stages, requestedStageId]) => {
+    if (!stages.length || route.name !== 'OnlineDebugging' || Number(route.params.id) !== apigwId.value) return;
 
-      // 如果未在 tabs 中，则添加
-      if (!resourceTabs.value.some((tab: any) => tab.id === match.id)) {
-        resourceTabs.value.push(match);
-      }
-      break;
+    const requestedStage = stages.find(item => item.id === Number(requestedStageId));
+    if (requestedStage) {
+      stage.value = requestedStage.id;
     }
+    else if (!stage.value) {
+      const publishedStage = stages.find(item => item.release?.status === 'success' || item.resource_version?.version);
+      stage.value = (publishedStage ?? stages[0]).id;
+    }
+
+    if (requestedStageId) {
+      const query = { ...route.query };
+      delete query.stage_id;
+      void router.replace({
+        path: route.path,
+        query,
+        hash: route.hash,
+      });
+    }
+  },
+);
+
+watch(stage, async (stageId, _, onCleanup) => {
+  let active = true;
+  onCleanup(() => {
+    active = false;
+  });
+
+  const previous = selectedResource.value;
+  // 加载期间可能再次切换环境，保留清空界面前的页签和选中资源。
+  if (previous) {
+    tabSnapshot = {
+      gatewayId: previous.gatewayId,
+      resourceIds: resourceTabs.value.map(({ id }) => id),
+      activeResourceId: previous.resource.id,
+    };
   }
 
-  const {
-    path_params,
-    query_params,
-    headers,
-    body,
-  } = row.request;
-  const pathList = objectToKvRows(path_params);
-  const queryList = objectToKvRows(query_params);
-  const headersList = objectToKvRows(headers);
+  saveActiveDraft();
+  resetSelection();
+  originResourceGroup.value = {};
+  resourceTabs.value = [];
+  activeName.value = [];
+  autoSelectFirstResource.value = true;
 
-  payloadType.pathPayload = pathList;
-  payloadType.queryPayload = queryList;
-  payloadType.headersPayload = headersList;
-  payloadType.rawPayload = JSON.parse(body || '{}');
+  const gatewayId = apigwId.value;
+  const stageInfo = stageList.value.find(item => item.id === stageId);
+  // 发布失败的环境可能仍有可调试的已生效版本。
+  if (!stageId || !stageInfo?.resource_version?.version || stageInfo.release?.status === 'unreleased') return;
 
-  payloadType.priorityPath = [];
-  payloadType.fromDataPayload = [];
+  try {
+    const resources = await getReleasedStageResources(gatewayId, stageId, {
+      limit: 10000,
+      offset: 0,
+    }) ?? [];
+    if (!active || gatewayId !== apigwId.value) return;
 
-  responseContentRef.value?.setInit();
-  response.value = {};
-};
+    originResourceGroup.value = groupResources(resources);
+    const snapshot = tabSnapshot;
+    tabSnapshot = undefined;
+    if (snapshot?.gatewayId !== gatewayId) return;
 
-const init = async () => {
-  await getApigwDetail();
-  getApigwStages();
-};
+    const byId = new Map(resources.map(resource => [resource.id, resource]));
+    const restoredTabs = snapshot.resourceIds.flatMap((id) => {
+      const resource = byId.get(id);
+      return resource ? [resource] : [];
+    });
+    resourceTabs.value = restoredTabs;
+    const next = restoredTabs.find(({ id }) => id === snapshot.activeResourceId) ?? restoredTabs[0];
+    if (next) activateResource(next);
+  }
+  catch (error) {
+    console.log(error);
+  }
+}, { flush: 'sync' });
 
-init();
+watch(resourceGroup, (groups) => {
+  const firstResource = Object.values(groups)[0]?.resources[0];
+  if (autoSelectFirstResource.value && firstResource) {
+    resourceTabs.value = [firstResource];
+    activateResource(firstResource);
+  }
+});
+
+watch([selectedResource, response], ([, result]) => {
+  if (result) handleResponseUnfold();
+  else responseContentRef.value?.setInit();
+}, { flush: 'post' });
 
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .bk-resize-layout-border {
   border: none;
@@ -1591,45 +1414,40 @@ init();
   height: 100%;
 
   :deep(.bk-resize-trigger:hover) {
-    border-right: 2px solid #3a84ff;
+    border-right: 2px solid var(--ag-color-primary);
   }
 
   &.bk-resize-layout-collapsed {
-
     :deep(.bk-resize-layout-aside) {
       border-right: none;
     }
   }
 
   .resize-aside {
+    box-sizing: border-box;
     display: flex;
+    flex-direction: column;
     height: 100%;
     padding: 24px 0;
-    background: #FFF;
-    box-sizing: border-box;
-    flex-direction: column;
+    background: var(--ag-bg-surface);
 
     .source-title {
       padding: 0 24px;
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .stage-select {
       margin: 0 24px 12px;
     }
-
-    .search-source {
-      margin: 0 24px 16px;
-    }
   }
 
   .request-setting-title {
     padding: 24px 24px 4px;
-    background: #FFF;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .request-source-name {
       display: flex;
@@ -1639,7 +1457,7 @@ init();
 
       .request-source-icon {
         transform: rotate(0deg);
-        transition: all .3s ease;
+        transition: all var(--ag-transition-slow) ease;
 
         &.switch {
           transform: rotate(90deg);
@@ -1648,15 +1466,15 @@ init();
 
       .source-title {
         margin: 0 8px;
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .source-subtitle {
         margin-top: 2px;
-        font-size: 12px;
-        color: #979BA5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
   }
@@ -1664,7 +1482,7 @@ init();
   .request-setting-content {
     max-height: 116px;
     padding: 0 22px 20px;
-    transition: all 0.3s ease;
+    transition: all var(--ag-transition-slow) ease;
 
     &.anim-hidden {
       max-height: 56px;
@@ -1682,26 +1500,22 @@ init();
 
       .request-setting-label {
         margin-right: 4px;
-        font-size: 12px;
-        color: #63656E;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-regular);
         text-align: right;
       }
 
       .request-setting-main {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }
 }
 
-.ml8 {
-  margin-left: 8px;
-}
-
 .edit-auth {
   margin-left: 6px;
-  font-size: 14px;
-  color: #3A84FF;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-color-primary);
   cursor: pointer;
 }
 
@@ -1711,8 +1525,8 @@ init();
 
   .path-title {
     margin-right: 4px;
-    font-size: 12px;
-    color: #63656E;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 
   .source-path {
@@ -1722,13 +1536,8 @@ init();
     .request-path-box {
       padding: 2px 15px 2px 6px;
       margin-right: 8px;
-      background: #F5F7FA;
-      border-radius: 2px;
-    }
-
-    .request-path {
-      font-size: 12px;
-      color: #313238;
+      background: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
     }
   }
 }
@@ -1738,18 +1547,14 @@ init();
 
   .title {
     margin-bottom: 8px;
-    font-size: 12px;
-    color: #63656E;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
 
     span {
       margin-left: 6px;
-      color: #EA3636;
       vertical-align: middle;
+      color: var(--ag-color-danger);
     }
-  }
-
-  .auth-type {
-    margin-bottom: 16px;
   }
 
   .auth-value {
@@ -1761,26 +1566,21 @@ init();
     align-items: center;
     align-self: stretch;
     padding: 0 8px;
-    color: #63656E;
-    background-color: #F5F7FA;
-    border-right: 1px solid #C4C6CC;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-page);
+    border-right: 1px solid var(--ag-border-color-strong);
 
     .key {
       padding-right: 8px;
-      border-right: 1px solid #DCDEE5;
-    }
-
-    .bearer {
-      padding-left: 8px;
-      color: #979BA5;
+      border-right: 1px solid var(--ag-border-color);
     }
   }
 
   .edit-user-tips {
     display: flex;
-    margin-bottom: 8px;
-    font-size: 14px;
     align-items: flex-start;
+    margin-bottom: 8px;
+    font-size: var(--ag-font-size-base);
 
     .icon {
       margin-top: 2px;
@@ -1788,9 +1588,9 @@ init();
 
     .tips {
       margin-left: 6px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #63656E;
+      color: var(--ag-text-regular);
       word-break: break-all;
     }
   }
@@ -1809,21 +1609,17 @@ init();
   }
 }
 
-.seldom-path {
-  padding: 2px 20px 20px;
-}
-
 .request-payload {
+  box-sizing: border-box;
   height: calc(100% - 24px);
   max-height: calc(100% - 16px);
   padding-bottom: 14px;
   padding-left: 24px;
   margin: 16px 24px 8px;
   overflow-y: auto;
-  background: #FFF;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
-  box-sizing: border-box;
+  background: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &.payload-content-height {
     height: auto;
@@ -1831,12 +1627,7 @@ init();
   }
 }
 
-.request-response {
-  height: 100%;
-  background: #FFF;
-}
-
-.my-menu {
+.resource-menu {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -1845,16 +1636,7 @@ init();
     display: none;
   }
 
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#C4C6CC, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #C4C6CC;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   .custom-icon {
     display: inline-block;
@@ -1863,22 +1645,22 @@ init();
     vertical-align: middle;
   }
 
-  .my-menu-header {
+  .resource-menu-header {
     display: flex;
+    align-items: center;
     padding: 0 24px 7px;
     cursor: pointer;
-    align-items: center;
 
-    .my-menu-title {
+    .resource-menu-title {
       margin-left: 8px;
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
     }
 
     .menu-header-icon {
-      font-size: 14px;
-      color: #979BA5;
-      transition: all .2s;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
+      transition: all var(--ag-transition-base);
 
       &.fold {
         transform: rotate(-90deg);
@@ -1899,36 +1681,36 @@ init();
       position: relative;
       padding: 6px 36px 6px 56px;
       overflow: hidden;
-      font-size: 12px;
       text-overflow: ellipsis;
+      font-size: var(--ag-font-size-xs);
       white-space: nowrap;
       cursor: pointer;
 
       &:hover,
       &.active {
-        background: #F0F5FF;
+        background: var(--ag-color-primary-lighter);
 
         .name,
         .label {
-          color: #3A84FF;
+          color: var(--ag-color-primary);
         }
       }
     }
 
     .name {
       font-weight: 700;
-      color: #63656E;
+      color: var(--ag-text-regular);
     }
 
     .label {
-      color: #979BA5;
+      color: var(--ag-text-muted);
     }
 
     .name,
     .label {
       overflow: hidden;
-      line-height: 20px;
       text-overflow: ellipsis;
+      line-height: 20px;
       white-space: nowrap;
     }
   }
@@ -1938,33 +1720,33 @@ init();
   position: relative;
   width: 100%;
 
-  .opt-btns {
+  .action-btns {
     position: absolute;
     top: 50%;
     right: 24px;
     display: flex;
-    transform: translateY(-50%);
     align-items: center;
+    transform: translateY(-50%);
 
-    .opt-share,
-    .opt-close {
+    .action-share,
+    .action-close {
       width: 14px;
       margin: 0;
-      font-size: 14px;
-      color: #979BA5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
       cursor: pointer;
       background: transparent;
 
       &:hover {
-        color: #3A84FF;
+        color: var(--ag-color-primary);
       }
     }
 
-    .opt-share {
+    .action-share {
       margin-right: 26px;
     }
 
-    .opt-close {
+    .action-close {
       width: 16px;
     }
   }
@@ -1974,17 +1756,8 @@ init();
   flex: 1;
 
   :deep(.bk-resize-trigger:hover) {
-    border-top: 2px solid #3a84ff;
+    border-top: 2px solid var(--ag-color-primary);
   }
-}
-
-.fixed-w {
-  width: 88px;
-}
-
-.method-tag {
-  height: 16px;
-  line-height: 16px;
 }
 
 .resize-main {
@@ -1994,21 +1767,16 @@ init();
 }
 
 .exception-part {
+  box-sizing: border-box;
   height: 100%;
   margin: 24px;
-  background-color: #fff;
-  box-sizing: border-box;
-
-  .exception-wrap-item {
-    height: 100%;
-    justify-content: center;
-  }
+  background-color: var(--ag-bg-surface);
 }
 
 .resource-tab {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #DCDEE5;
+  border-bottom: 1px solid var(--ag-border-color);
 
   .resource-list {
     display: flex;
@@ -2016,16 +1784,16 @@ init();
 
     .name {
       position: relative;
+      box-sizing: border-box;
       display: flex;
+      align-items: center;
       min-width: 100px;
       padding: 10px 24px;
       margin-left: 0;
       overflow: hidden;
-      font-size: 14px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
       cursor: pointer;
-      box-sizing: border-box;
-      align-items: center;
 
       .tab-text {
         flex: 1 1 0;
@@ -2043,11 +1811,10 @@ init();
       }
 
       &:hover {
-
         .icon-close {
           display: block;
-          color: #4D4F56;
-          background: #D9D9D9;
+          color: var(--ag-text-secondary);
+          background: #d9d9d9;
           border-radius: 7px;
         }
       }
@@ -2058,25 +1825,24 @@ init();
         right: 0;
         width: 1px;
         height: 12px;
-        background: #D9D9D9;
         content: ' ';
+        background: #d9d9d9;
         transform: translateY(-50%);
       }
 
       &.active {
         margin-bottom: -1px;
         margin-left: -1px;
-        color: #3A84FF;
-        background-color: #FFF;
-        border-top: 2px solid #3A84FF;
-        border-bottom: 1px solid #FFF;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-bg-surface);
+        border-top: 2px solid var(--ag-color-primary);
+        border-bottom: 1px solid var(--ag-bg-surface);
 
         &:hover {
-
           .icon-close {
             display: block;
-            color: #979BA5;
-            background: #FFF;
+            color: var(--ag-text-muted);
+            background: var(--ag-bg-surface);
           }
         }
 
@@ -2092,8 +1858,8 @@ init();
           left: 0;
           width: 1px;
           height: 100%;
-          background: #D9D9D9;
           content: ' ';
+          background: #d9d9d9;
         }
       }
     }
@@ -2101,16 +1867,16 @@ init();
 
   .tools {
     display: flex;
-    margin-left: 6px;
     align-items: center;
+    margin-left: 6px;
 
     .tool {
       margin: 10px 7px;
       cursor: pointer;
 
       &:hover {
-        background-color: #FFF;
-        border-radius: 4px;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-md);
       }
     }
   }

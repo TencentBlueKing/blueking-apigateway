@@ -1,34 +1,20 @@
-# MCP Business Workflows
+# MCP business workflows
 
-Paths below start at `apigateway/apigateway/`. The public package exports
-`MCPServerHandler` and related handlers; `mcp_server.py` owns save/sync, selection,
-permission and client-configuration workflows.
+- [Tool candidates](../../service/resource_version/schema.py) come from the
+  Stage's released standard resources. Legacy `disabled_stages` can leave a
+  valid candidate without a callable [route](../../controller/convertor/route.py).
+- In [sync_permissions](mcp_server.py), resolve resource IDs from
+  `resource_version.data`. An explicit candidate version takes precedence over
+  the current Release. Preserve [two-phase cleanup](../../apps/mcp_server/AGENTS.md)
+  and the mapping from enabled public/personal clients to MCP app grants and
+  from each permitted app to a server-specific virtual app.
+- Share Release loading by gateway and Stage. Key tool-dependent results such
+  as `get_least_privileges_by_server()` by MCP Server ID.
+- For Inner permission lists, callers filter visibility and preload `gateway`
+  before [get_permissions](permission.py). The latest ticket can appear alongside an
+  older handler. Preserve this [compatibility case](../../tests/biz/mcp_server/test_permission.py)
+  and the application, soft-delete and ITSM transitions.
 
-- Resolve tools and permission resource IDs from the Stage's published version,
-  using `service/resource_version/schema.py` and released projections, rather
-  than current editable Resource rows. Coordinate version switches with
-  `apps/mcp_server/tasks.py`; its guide owns asynchronous sequencing.
-- `sync_permissions()` materializes enabled public/personal OAuth2 clients as
-  MCP app permissions, then maps each permitted app to virtual-app resource
-  permissions. Keep server identity in virtual app codes and retain
-  `resource_version` / `delete_stale` semantics used by the release tasks.
-- Candidate validation and API reachability have distinct checks: standard-kind
-  selection does not currently exclude legacy `disabled_stages`; release route
-  compilation still filters them. Do not silently widen candidate behavior.
-- For results that vary by selected tools, key by `mcp_server_id`.
-  `get_least_privileges_by_server()` returns that mapping; the older
-  `get_least_privileges()` has a different gateway/Stage-keyed contract. Share
-  Release loading by gateway/Stage, without sharing per-server privilege results.
-- Permission apply/revoke/delete flows retain their status, soft-delete and ITSM
-  contracts; follow the owning handlers and managers rather than deriving state
-  transitions from UI wording.
-- Inner permission lists use `permission.py`'s `get_permissions()` for batch
-  aggregation by target app and MCP Server ID. Callers own visibility filtering
-  and preload `gateway`; serializers own display names and approval URLs.
-- Preserve the Inner list's legacy selection: status and ticket come from the
-  latest non-deleted application, while older applications overwrite `handled_by`.
-  An empty final handler falls back to gateway approvers. Equal application times
-  have no additional tie-breaker; changing these rules needs a separate decision.
-
-Cover `tests/biz/mcp_server/` and affected API/app task callers, including servers
-sharing a Stage with different tools, version changes and permission cleanup.
+Cover [business tests](../../tests/biz/mcp_server/) and affected API and task
+callers, including servers sharing a Stage with different tools, version
+changes and permission cleanup.

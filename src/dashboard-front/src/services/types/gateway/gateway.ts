@@ -4,6 +4,12 @@ export interface IGatewaysListQuery {
   limit?: number
   /** The initial index from which to return the results. */
   offset?: number
+  /** 关键字搜索 */
+  keyword?: string
+  /** 网关类型 */
+  kind?: string | number
+  /** 排序方式 */
+  ordering?: string
 }
 
 /** /gateways/check-name-available/ [GET] */

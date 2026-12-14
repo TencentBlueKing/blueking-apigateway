@@ -22,6 +22,7 @@ import pytest
 import yaml
 from django.utils.translation import override
 
+from apigateway.biz.skill.constants import SKILL_STEPS_MAX_COUNT
 from apigateway.biz.skill.declaration import (
     SkillDeclarationError,
     load_declaration_yaml,
@@ -277,6 +278,22 @@ class TestOrchestrationRules:
 
         assert any("步骤 id 重复：run-plan" in error for error in errors), errors
 
+    def test_step_count_at_limit(self, job_plan_data):
+        step = job_plan_data["orchestration"]["steps"][0]
+        job_plan_data["orchestration"]["steps"] = [
+            {**copy.deepcopy(step), "id": f"step-{index}"} for index in range(SKILL_STEPS_MAX_COUNT)
+        ]
+
+        parse_declaration(job_plan_data)
+
+    def test_step_count_over_limit(self, job_plan_data):
+        """超过上限时只报步骤数，不再逐步校验"""
+        job_plan_data["orchestration"]["steps"] = [{}] * (SKILL_STEPS_MAX_COUNT + 1)
+
+        errors = _errors(job_plan_data)
+
+        assert errors == [f"orchestration.steps: 步骤不能超过 {SKILL_STEPS_MAX_COUNT} 个"]
+
     @pytest.mark.parametrize("field", ["id", "uses", "description"])
     def test_step_required_field(self, job_plan_data, field):
         job_plan_data["orchestration"]["steps"][0].pop(field)
@@ -505,6 +522,187 @@ class TestOrchestrationRules:
             errors = _errors(job_plan_data)
 
         assert errors == [
-            "version: version should be major.minor.patch, such as 1.0.0: v1",
+            "version: version should be major.minor.patch (e.g. 1.0.0), got: v1",
             "orchestration.steps[0].if: unknown field",
+        ]
+
+
+RUN_PLAN_USES = "jobv3-cloud/execute_job_plan@prod"
+RESPONSES = {"200": {"content": {"application/json": {"schema": {"type": "object"}}}}}
+
+
+class TestResourceSupplement:
+    def test_valid(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {
+            RUN_PLAN_USES: {
+                "parameters": [{"name": "X-Trace", "in": "header", "schema": {"type": "string"}, "description": "x"}],
+                "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
+                # YAML 里不加引号的状态码是整数键
+                "responses": {200: RESPONSES["200"]},
+            }
+        }
+
+        orchestration = parse_declaration(job_plan_data).orchestration
+
+        assert orchestration.get_supplement(RUN_PLAN_USES) == {
+            "parameters": [{"name": "X-Trace", "in": "header", "schema": {"type": "string"}, "description": "x"}],
+            "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
+            "responses": RESPONSES,
+        }
+        assert orchestration.get_supplement("jobv3-cloud/get_job_instance_status@prod") is None
+
+    def test_only_written_parts_exported(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: {"parameters": []}}
+
+        declaration = parse_declaration(job_plan_data)
+
+        assert declaration.orchestration.get_supplement(RUN_PLAN_USES) == {"parameters": []}
+        assert declaration.orchestration_data()["resources"] == {RUN_PLAN_USES: {"parameters": []}}
+
+    def test_not_written_not_exported(self, job_plan_data):
+        assert "resources" not in parse_declaration(job_plan_data).orchestration_data()
+
+    @pytest.mark.parametrize(
+        "supplement, expected",
+        [
+            (
+                {"parameters": [{"name": "x", "in": "body", "schema": {}}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: "
+                "parameters[0] 的 in 应为 path, query, header 之一，请求体写在 requestBody",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query"}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[0] 缺少 schema 或 schema 不是对象",
+            ),
+            (
+                {"parameters": [{"in": "query", "schema": {}}]},
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[0] 缺少 name",
+            ),
+            (
+                {
+                    "parameters": [
+                        {"name": "a", "in": "query", "schema": {}},
+                        {"name": "a", "in": "header", "schema": {}},
+                        {"name": "a", "in": "query", "schema": {"type": "string"}},
+                    ]
+                },
+                f"orchestration.resources.{RUN_PLAN_USES}.parameters: parameters[2] 重复：a（query）前面已经写过",
+            ),
+            (
+                {"requestBody": {"required": True}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
+                {"requestBody": {}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
+                {"requestBody": {"content": {}}},
+                f"orchestration.resources.{RUN_PLAN_USES}.requestBody: requestBody 缺少 content",
+            ),
+            (
+                {"responses": []},
+                f"orchestration.resources.{RUN_PLAN_USES}.responses: 应为对象",
+            ),
+            (
+                {},
+                f"orchestration.resources.{RUN_PLAN_USES}: 至少写 parameters、requestBody、responses 中的一项",
+            ),
+            (
+                {"x-extra": 1},
+                f"orchestration.resources.{RUN_PLAN_USES}.x-extra: 未知字段",
+            ),
+        ],
+    )
+    def test_invalid_structure(self, job_plan_data, supplement, expected):
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: supplement}
+
+        assert _errors(job_plan_data) == [expected]
+
+    @pytest.mark.parametrize(
+        "supplement, expected",
+        [
+            (
+                {"requestBody": {"content": {"application/json": {"schema": "invalid"}}}},
+                "requestBody: requestBody.content.application/json.schema 应为对象",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": "object"}}},
+                "requestBody: requestBody.content.application/json 应为对象",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": {"schema": True}}}},
+                "requestBody: requestBody.content.application/json.schema 应为对象",
+            ),
+            (
+                {"requestBody": {"description": 1, "content": {"application/json": {}}}},
+                "requestBody: requestBody.description 应为字符串",
+            ),
+            (
+                {"requestBody": {"content": {"application/json": {"schema": {"properties": {"id": "integer"}}}}}},
+                "requestBody: requestBody.content.application/json.schema.properties.id 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": "application/json"}}},
+                "responses: responses.200.content 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": {"application/json": {"schema": {"properties": []}}}}}},
+                "responses: responses.200.content.application/json.schema.properties 应为对象",
+            ),
+            (
+                {"responses": {"200": {"content": {"application/json": {"schema": {"items": [{}]}}}}}},
+                "responses: responses.200.content.application/json.schema.items 应为对象",
+            ),
+            (
+                {"parameters": [{"name": "ids", "in": "query", "schema": {"type": "array", "items": {"type": 1}}}]},
+                "parameters: parameters[0].schema.items.type 应为字符串或字符串数组",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query", "schema": {"required": "id"}}]},
+                "parameters: parameters[0].schema.required 应为字符串数组",
+            ),
+            (
+                {"parameters": [{"name": "x", "in": "query", "schema": {}, "description": ["说明"]}]},
+                "parameters: parameters[0].description 应为字符串",
+            ),
+        ],
+    )
+    def test_invalid_inner_structure(self, job_plan_data, supplement, expected):
+        """转换参数和响应字段时读取的内部结构不对，报带补写内位置的字段错误，不留到读取资源时抛异常"""
+        job_plan_data["orchestration"]["resources"] = {RUN_PLAN_USES: supplement}
+
+        assert _errors(job_plan_data) == [f"orchestration.resources.{RUN_PLAN_USES}.{expected}"]
+
+    def test_valid_inner_structure(self, job_plan_data):
+        schema = {
+            "type": ["array", "null"],
+            "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}},
+        }
+        job_plan_data["orchestration"]["resources"] = {
+            RUN_PLAN_USES: {
+                "requestBody": {"required": True, "content": {"application/json; charset=utf-8": {"schema": schema}}},
+                "responses": {"200": {"content": {"application/octet-stream": {}}}, "204": {"description": "无内容"}},
+            }
+        }
+
+        supplement = parse_declaration(job_plan_data).orchestration.get_supplement(RUN_PLAN_USES)
+        assert supplement is not None
+        assert supplement["requestBody"] == {
+            "required": True,
+            "content": {"application/json; charset=utf-8": {"schema": schema}},
+        }
+
+    def test_invalid_key(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/execute_job_plan": {"responses": RESPONSES}}
+
+        assert _errors(job_plan_data) == [
+            "orchestration.resources: 应为 <网关>/<资源>@<环境>，当前为：jobv3-cloud/execute_job_plan"
+        ]
+
+    def test_key_not_used_by_steps(self, job_plan_data):
+        job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/get_job_detail@prod": {"responses": RESPONSES}}
+
+        assert _errors(job_plan_data) == [
+            "orchestration: resources 里的资源没有被任何步骤使用：jobv3-cloud/get_job_detail@prod"
         ]

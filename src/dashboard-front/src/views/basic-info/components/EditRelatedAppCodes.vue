@@ -47,9 +47,8 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
-      <main class="edit-app-codes-wrap">
+      <main class="flex items-center">
         <BkTagInput
           ref="tagInputRef"
           v-model="displayValue"
@@ -61,7 +60,7 @@
           collapse-tags
           @keydown="handleEnter"
         />
-        <aside class="edit-app-codes-actions">
+        <aside class="flex gap-4px items-center ml-4px">
           <BkButton
             class="w-32px"
             @click.stop="handleSubmit"
@@ -183,44 +182,28 @@ defineExpose({
     align-items: center;
 
     &:hover {
-
       .edit-action {
         display: block;
       }
     }
 
     .edit-content {
-      max-width: calc(100% - 25px);
-      min-width: 0;
-      overflow: hidden;
-      line-height: 32px;
-      text-overflow: ellipsis;
-      white-space: nowrap;
       flex: 0 0 auto;
+      min-width: 0;
+      max-width: calc(100% - 25px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 32px;
+      white-space: nowrap;
 
       .app-code-item {
         display: block;
         max-width: 832px;
         overflow: hidden;
-        font-size: 12px;
-        line-height: 32px;
         text-overflow: ellipsis;
+        font-size: var(--ag-font-size-xs);
+        line-height: 32px;
         white-space: nowrap;
-      }
-    }
-  }
-
-  .edit-mode-content {
-
-    .edit-app-codes-wrap {
-      display: flex;
-      align-items: center;
-
-      .edit-app-codes-actions {
-        display: flex;
-        margin-left: 4px;
-        align-items: center;
-        gap: 4px;
       }
     }
   }
@@ -234,11 +217,11 @@ defineExpose({
   .icon-ag-edit-small {
     display: none;
     font-size: 26px;
-    color: #979BA5;
+    color: var(--ag-text-muted);
     cursor: pointer;
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
   }
 }

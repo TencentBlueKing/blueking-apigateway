@@ -174,18 +174,17 @@
 
       <BkCollapse
         v-model="activeIndex"
-        class="collapse-cls"
         use-card-theme
       >
         <!-- 基础信息 -->
         <BkCollapsePanel
           name="baseInfo"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('baseInfo')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('基础信息') }}
                 <div
                   v-if="canEditBasicInfo"
@@ -198,8 +197,8 @@
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
-              <div class="pannel-content-item">
+            <div class="info-panel-content">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('网关展示名')}：` }}
                 </div>
@@ -207,7 +206,7 @@
                   <span>{{ getGatewayDisplayName(basicInfoData) }}</span>
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('网关 ID')}：` }}
                 </div>
@@ -216,7 +215,7 @@
                 </div>
               </div>
               <template v-if="featureFlagStore.isTenantMode">
-                <div class="pannel-content-item">
+                <div class="info-panel-item">
                   <div class="label">
                     {{ `${t('租户模式')}：` }}
                   </div>
@@ -224,11 +223,11 @@
                     <span>{{ TENANT_MODE_TEXT_MAP[basicInfoData.tenant_mode] || '--' }}</span>
                   </div>
                 </div>
-                <div class="pannel-content-item">
+                <div class="info-panel-item">
                   <div class="label">
                     {{ `${t('租户 ID')}：` }}
                   </div>
-                  <div class="value url">
+                  <div class="value">
                     <span>{{ basicInfoData.tenant_id || '--' }}</span>
                     <AgCopyButton :source="basicInfoData.tenant_id" />
                   </div>
@@ -236,7 +235,7 @@
               </template>
               <div
                 v-if="basicInfoData.kind === 1"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('开发语言')}：` }}
@@ -247,7 +246,7 @@
               </div>
               <div
                 v-if="basicInfoData.kind === 1"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('代码仓库')}：` }}
@@ -260,7 +259,7 @@
                   />
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('是否公开')}：` }}
                 </div>
@@ -276,7 +275,7 @@
                   <span v-else>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('认证协议')}：` }}
                 </div>
@@ -284,16 +283,16 @@
                   {{ gatewayStore.isResourceAuthV2 ? t('蓝鲸认证 V2') : t('蓝鲸认证 V1') }}
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('访问域名')}：` }}
                 </div>
-                <div class="value url">
+                <div class="value">
                   <span>{{ basicInfoData.api_domain || '--' }}</span>
                   <AgCopyButton :source="basicInfoData.api_domain" />
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('创建人')}：` }}
                 </div>
@@ -303,7 +302,7 @@
                   </span>
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('创建时间')}：` }}
                 </div>
@@ -313,7 +312,7 @@
               </div>
               <div
                 v-if="featureFlagStore.flags.GATEWAY_APP_BINDING_ENABLED"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('关联蓝鲸应用')}：` }}
@@ -322,7 +321,7 @@
                   <span class="link">{{ basicInfoData.bk_app_codes?.join(',') || '--' }}</span>
                 </div>
               </div>
-              <div class="pannel-content-item app-codes max-w-960px">
+              <div class="info-panel-item app-codes max-w-960px">
                 <div class="label">
                   {{ `${t('管理网关的应用列表')}：` }}
                 </div>
@@ -344,12 +343,12 @@
         <!-- API文档 -->
         <BkCollapsePanel
           name="apiDoc"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('apiDoc')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('API文档') }}
                 <div
                   v-if="canEditBasicInfo"
@@ -362,8 +361,8 @@
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
-              <div class="pannel-content-item">
+            <div class="info-panel-content">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('联系人类型')}：` }}
                 </div>
@@ -374,7 +373,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'user'"
-                class="pannel-content-item contact"
+                class="info-panel-item contact"
               >
                 <div class="label">
                   {{ `${t('联系人')}：` }}
@@ -396,7 +395,7 @@
                       width="600px"
                     />
                   </span>
-                  <div class="sub-explain">
+                  <div class="sub-description">
                     {{ t('文档页面上展示出来的文档咨询接口人') }}
                   </div>
                 </div>
@@ -404,7 +403,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'service_account'"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('服务号名称')}：` }}
@@ -416,7 +415,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'service_account'"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('服务号链接')}：` }}
@@ -426,11 +425,11 @@
                 </div>
               </div>
 
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('文档地址')}：` }}
                 </div>
-                <div class="value url">
+                <div class="value">
                   <span
                     v-bk-tooltips="{
                       content: t('网关未开启或公开，暂无文档地址'),
@@ -457,27 +456,27 @@
         <!-- API公钥（指纹） -->
         <BkCollapsePanel
           name="publicKey"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('publicKey')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('API公钥（指纹）') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <BkAlert
                 theme="warning"
                 class="mb-24px"
               >
                 <template #title>
-                  <div class="warning-header">
+                  <div>
                     {{ t('为确保后端服务接入网关的安全性，必须使用 API 公钥解析 X-Bkapi-JWT 头：') }}
                   </div>
-                  <div class="warning-main">
+                  <div class="my-24px mx-0">
                     <div>- {{ t('验证请求来源：必须确保请求来自合法网关，非网关请求应直接拒绝，以防止非法访问。') }}</div>
                     <div>- {{ t('获取认证信息：提取应用（如 app_code）和用户（如 username）的认证状态，用于业务鉴权逻辑') }}</div>
                   </div>
@@ -494,8 +493,8 @@
                   </div>
                 </template>
               </BkAlert>
-              <div class="pannel-content-item">
-                <div class="label w-0px" />
+              <div class="info-panel-item">
+                <div class="label w-0px min-w-0!" />
                 <div class="value public-key-content">
                   <div class="value-icon-lock">
                     <AgIcon name="lock-fill1" />
@@ -515,7 +514,7 @@
                   </div>
                 </div>
               </div>
-            <!-- <div class="pannel-content-item">
+            <!-- <div class="info-panel-item">
               <div class="label w-0px" />
               <div class="value more-tip">
               <AgIcon name="info" />
@@ -535,18 +534,18 @@
         <BkCollapsePanel
           v-if="basicInfoData.kind === 1"
           name="programProcess"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('programProcess')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('可编程网关工作流') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <img
                 class="process-img"
                 :src="ProgramProcess"
@@ -560,18 +559,18 @@
         <BkCollapsePanel
           v-if="basicInfoData.kind === 1"
           name="relatedOperation"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('relatedOperation')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('关联操作指引') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <div class="explain">
                 {{ t('可编程网关发布后，系统将在蓝鲸开发者中心部署一个 SaaS 来提供 API 的后端服务，与蓝鲸 SaaS 开发相关的操作均可在蓝鲸开发者中心完成') }}
               </div>
@@ -658,7 +657,7 @@
       theme="primary"
       @closed="delApigwDialog.isShow = false"
     >
-      <div class="ps-form">
+      <div>
         <div
           v-bk-xss-html="delTips"
           class="form-tips"
@@ -691,7 +690,7 @@
       theme="primary"
       @closed="deprecatedDialog.isShow = false"
     >
-      <div class="ps-form">
+      <div>
         <BkAlert
           class="mb-16px"
           theme="warning"
@@ -758,7 +757,7 @@
       :title="t('查看开发指引')"
       :width="960"
     >
-      <section class="markdown-box">
+      <section class="py-20px px-24px">
         <AgMarkdownViewer :markdown-html="markdownHtml" />
       </section>
     </AgSideslider>
@@ -784,7 +783,7 @@ import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts
 import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import ProgramProcess from '@/images/program-process.png';
 import EditMember from './components/EditMember.vue';
 import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
@@ -792,20 +791,19 @@ import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-} from '@/stores';
-import { useGatewayRole, usePopInfoBox } from '@/hooks';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { popInfoBox } from '@/utils/pop-info-box';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import EditAPIDoc from '@/views/basic-info/components/EditAPIDoc.vue';
-import { useGatewayReleasingStatus } from '@/hooks/use-gateway-releasing-status';
+import { useGatewayReleasingStatus } from './use-gateway-releasing-status';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
-import { downloadBlob } from '@/utils/downloadFile';
+import { downloadBlob } from '@/utils/download';
 
 interface IBasicInfoType extends IExtractApiReturn<typeof getGatewayDetail> {
   programmable_gateway_git_info?: {
@@ -954,7 +952,7 @@ const delTips = computed(() => {
 
 // 展示名和认证协议在基本信息弹窗中更新，其他入口保存时省略。
 const buildUpdatePayload = (data: object) => {
-  const payload = cloneDeep(data) as Record<string, any>;
+  const payload = cloneDeep(data) as Record<string, unknown>;
   delete payload.display_name;
   delete payload.oauth2_app_enabled;
   return payload as IGatewayUpdateInputSLZ;
@@ -1036,20 +1034,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const showGuide = async () => {
@@ -1138,7 +1123,7 @@ const handleDeprecatedClick = (type: string) => {
     }, 0);
   }
   else if (type === 'undeprecated' && basicInfoData.value.is_deprecated) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       title: t('确认取消弃用标记？'),
       subTitle: t('去除后，API 文档中的“deprecated”标记将被移除'),
@@ -1294,42 +1279,38 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.markdown-box {
-  padding: 20px 24px;
-}
-
 .basic-info-wrapper {
   padding: 24px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   .header-info {
     display: flex;
     padding: 24px;
     margin-bottom: 24px;
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     &-left {
       position: relative;
       display: flex;
-      width: 80px;
-      height: 80px;
-      background: #f0f5ff;
-      border-radius: 8px;
       align-items: center;
       justify-content: center;
+      width: 80px;
+      height: 80px;
+      background: var(--ag-color-primary-lighter);
+      border-radius: var(--ag-radius-lg);
 
       .name {
         font-size: 40px;
         font-weight: 700;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
 
       &-disabled {
-        background: #F0F1F5;
+        background: var(--ag-bg-hover);
 
         .name {
-          color: #C4C6CC;
+          color: var(--ag-text-disabled);
         }
       }
     }
@@ -1337,9 +1318,9 @@ onUnmounted(() => {
     &-right {
       display: flex;
       flex: 1;
+      align-items: center;
       min-width: 0;
       padding: 0 16px;
-      align-items: center;
 
       .header-info-main {
         flex: 1;
@@ -1354,23 +1335,23 @@ onUnmounted(() => {
           flex-direction: column;
 
           .name {
-            font-size: 16px;
+            font-size: var(--ag-font-size-md);
             font-weight: 700;
             line-height: 24px;
-            color: #4d4f56;
+            color: var(--ag-text-secondary);
           }
 
           .gateway-id {
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 20px;
-            color: #979ba5;
+            color: var(--ag-text-muted);
           }
         }
 
         .header-info-tag {
           display: flex;
           margin-left: 8px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
 
           .bk-tag {
             margin: 2px 4px 2px 0;
@@ -1378,28 +1359,23 @@ onUnmounted(() => {
 
           .website {
             padding: 8px;
-            color: #3a84ff;
-            background-color: #EDF4FF;
-          }
-
-          .vip {
-            color: #FE9C00;
-            background-color: #FFF1DB;
+            color: var(--ag-color-primary);
+            background-color: #edf4ff;
           }
 
           .enabling {
-            color: #14A568;
-            background-color: #E4FAF0;
+            color: #14a568;
+            background-color: #e4faf0;
           }
 
           .deactivated {
-            color: #63656E;
-            background-color: #F0F1F5;
+            color: var(--ag-text-regular);
+            background-color: var(--ag-bg-hover);
           }
 
           .icon-ag-yiqiyong,
           .icon-ag-minus-circle {
-            font-size: 14px;
+            font-size: var(--ag-font-size-base);
           }
         }
       }
@@ -1411,9 +1387,9 @@ onUnmounted(() => {
 
       .header-info-button {
         display: flex;
-        margin-left: 16px;
-        align-items: center;
         flex: none;
+        align-items: center;
+        margin-left: 16px;
 
         .operate-btn {
           min-width: 88px;
@@ -1421,33 +1397,32 @@ onUnmounted(() => {
 
           .icon-help {
             margin-right: 2px;
-            color: #c4c6cc;
+            color: var(--ag-text-disabled);
           }
         }
 
         .deactivate-btn {
-
           &:hover {
-            color: #fff;
-            background-color: #ff5656;
-            border-color: #ff5656;
+            color: var(--ag-text-inverse);
+            background-color: var(--ag-color-danger-hover);
+            border-color: var(--ag-color-danger-hover);
           }
 
           &.is-disabled:hover {
-            color: #dcdee5;
+            color: var(--ag-border-color);
             background-color: #f9fafd;
-            border-color: #dcdee5;
+            border-color: var(--ag-border-color);
           }
         }
       }
     }
   }
 
-  .pannel {
+  .info-panel {
     padding: 12px 24px;
     margin-bottom: 24px;
-    background-color: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background-color: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .panel-header {
       cursor: pointer;
@@ -1455,39 +1430,39 @@ onUnmounted(() => {
 
     .panel-header-show {
       transform: rotate(0deg);
-      transition: 0.2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
       transform: rotate(-90deg);
-      transition: 0.2s;
+      transition: var(--ag-transition-base);
     }
 
-    .pannel-title {
+    .info-panel-title {
       display: flex;
-      margin-left: 4px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #313238;
       align-items: center;
+      margin-left: 4px;
+      font-size: var(--ag-font-size-base);
+      font-weight: 700;
+      color: var(--ag-text-primary);
 
       .area-edit {
         margin-left: 14px;
-        color: #979BA5;
+        color: var(--ag-text-muted);
         cursor: pointer;
 
         &:hover {
-          color: #1768ef;
+          color: var(--ag-color-primary-hover);
         }
       }
     }
 
-    .pannel-content {
+    .info-panel-content {
       max-width: 1060px;
       padding-top: 24px;
       padding-left: 100px;
 
-      .pannel-content-item {
+      .info-panel-item {
         display: flex;
         align-items: center;
         line-height: 32px;
@@ -1503,30 +1478,26 @@ onUnmounted(() => {
 
         .label {
           min-width: 120px;
-          color: #63656E;
+          color: var(--ag-text-regular);
           text-align: right;
-
-          &.w-0px {
-            min-width: 0;
-          }
         }
 
         .value {
           display: flex;
-          margin-left: 8px;
-          color: #313238;
-          vertical-align: middle;
-          align-items: center;
           flex: 1;
+          align-items: center;
+          margin-left: 8px;
+          vertical-align: middle;
+          color: var(--ag-text-primary);
 
           &.contact {
             display: block;
 
-            .sub-explain {
+            .sub-description {
               margin-bottom: 6px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 12px;
-              color: #979BA5;
+              color: var(--ag-text-muted);
             }
           }
 
@@ -1534,7 +1505,7 @@ onUnmounted(() => {
           .icon-ag-jump {
             padding: 3px;
             margin-left: 3px;
-            color: #3A84FF;
+            color: var(--ag-color-primary);
             cursor: pointer;
           }
 
@@ -1543,23 +1514,22 @@ onUnmounted(() => {
           }
 
           .more-detail {
-            color: #3A84FF;
+            color: var(--ag-color-primary);
             cursor: pointer;
           }
 
           .apigateway-icon {
-            font-size: 16px;
-            color: #979BA5;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
 
             &:hover {
-              color: #3A84FF;
+              color: var(--ag-color-primary);
               cursor: pointer;
             }
 
             &.icon-ag-lock-fill1 {
-
               &:hover {
-                color: #979BA5;
+                color: var(--ag-text-muted);
                 cursor: default;
               }
             }
@@ -1571,32 +1541,32 @@ onUnmounted(() => {
 
             .icon-ag-info {
               margin-right: 5px;
-              color: #63656E;
+              color: var(--ag-text-regular);
             }
           }
 
           &.public-key-content {
+            flex: none;
             width: 100%;
             height: 40px;
             margin-left: 0;
             line-height: 40px;
-            color: #63656E;
-            background-color: #F5F7FA;
-            flex: none;
+            color: var(--ag-text-regular);
+            background-color: var(--ag-bg-page);
 
             .value-icon-lock {
               width: 40px;
               text-align: center;
-              background-color: #F0F1F5;
-              border-radius: 2px 0 0 2px;
+              background-color: var(--ag-bg-hover);
+              border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
             }
 
             .value-public-key {
               display: flex;
+              justify-content: space-between;
               width: calc(100% - 40px);
               padding-right: 12px;
               padding-left: 32px;
-              justify-content: space-between;
             }
           }
         }
@@ -1604,24 +1574,24 @@ onUnmounted(() => {
 
       .explain {
         margin-bottom: 14px;
-        font-size: 12px;
-        color: #4D4F56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
       }
 
       .guide-wrapper {
-        border-top: 1px solid #DCDEE5;
+        border-top: 1px solid var(--ag-border-color);
 
         .guide-item {
           display: flex;
           height: 42px;
           padding-left: 16px;
           line-height: 42px;
-          border-bottom: 1px solid #DCDEE5;
+          border-bottom: 1px solid var(--ag-border-color);
 
           .item-name {
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             font-weight: bold;
-            color: #4D4F56;
+            color: var(--ag-text-secondary);
           }
 
           .item-values {
@@ -1636,12 +1606,12 @@ onUnmounted(() => {
               width: 1px;
               height: 13px;
               margin: 15px 8px 0;
-              background-color: #C4C6CC;
+              background-color: var(--ag-border-color-strong);
             }
 
             .value {
-              font-size: 12px;
-              color: #3A84FF;
+              font-size: var(--ag-font-size-xs);
+              color: var(--ag-color-primary);
               cursor: pointer;
             }
           }
@@ -1651,7 +1621,7 @@ onUnmounted(() => {
       .process-img {
         width: 100%;
         height: auto;
-        background: #F5F7FA;
+        background: var(--ag-bg-page);
       }
     }
   }
@@ -1661,57 +1631,51 @@ onUnmounted(() => {
   width: 24px;
   height: 24px;
   line-height: 24px;
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
   text-align: center;
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 
   &:hover {
-    background: #EAEBF0;
+    background: var(--ag-bg-muted);
   }
 }
 
 .bk-dropdown-item.is-disabled {
-  color: #dcdee5 !important;
+  color: var(--ag-border-color) !important;
   cursor: not-allowed;
 }
 
 .form-item-name {
-
   :deep(.bk-form-error) {
     position: relative;
   }
 }
 
-.warning-main {
-  margin: 24px 0;
-}
-
 .warning-more .more-detail {
-  color: #3A84FF;
+  color: var(--ag-color-primary);
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
-</style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖 InfoBox 删除确认提示框全局样式 -->
-<style lang="scss">
-.gateway-del-tips {
-  padding: 3px 4px;
-  margin: 0;
-  color: #c7254e;
-  background-color: rgb(0 0 0 / 4%);
-  border-radius: 3px;
+.form-tips {
+  :deep(.gateway-del-tips) {
+    padding: 3px 4px;
+    margin: 0;
+    color: #c7254e;
+    background-color: rgb(0 0 0 / 4%);
+    border-radius: 3px;
+  }
 }
 </style>

@@ -26,9 +26,10 @@ from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIExtensionEnum, OpenAPIImportManager, convert_operation_v3_to_v2
 from apigateway.biz.resource_doc import ArchiveFileFactory, NoResourceDocError
-from apigateway.common.exceptions import SchemaValidationError
+from apigateway.common.exceptions import RequestValidationError, SchemaValidationError
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.resource_version import OpenAPIExportManager
+from apigateway.utils.archivefile import ArchiveValidationError
 
 from .generators import Jinja2ToMarkdownGenerator, OpenAPIToMarkdownGenerator
 from .models import ArchiveDoc, OpenAPIDoc
@@ -77,7 +78,10 @@ class ArchiveParser(BaseParser):
         :param archive_file: 归档文件
         """
         with TemporaryDirectory() as output_dir:
-            files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            try:
+                files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            except ArchiveValidationError as err:
+                raise RequestValidationError(_("归档文件超出导入限制，请减少文件数量或大小。")) from err
             files = self._filter_files(files)
             docs = self._parse(files)
             self._enrich_docs(docs)
@@ -88,11 +92,17 @@ class ArchiveParser(BaseParser):
         过滤文件
         - 只保留 1 ~ 3 级目录的文件，如 en/get_users.md, docs/en/get_users.md,
           docs/en/user/get_users.md
+        - 忽略 .. 开头的目录下的文件，如 Kubernetes ConfigMap 挂载生成的 zh/..data/、zh/..2026_12_08_08_08_00.123/，
+          其中的文件与语言目录下的可见文件是同一份文档
         """
         available_languages = DocLanguageEnum.get_values()
         filtered_files = {}
         for filename, filepath in files.items():
             parts = filename.split("/")
+            # parts[:-1] 为目录段，ConfigMap 挂载生成的目录均以 .. 开头
+            if any(part.startswith("..") for part in parts[:-1]):
+                continue
+
             if len(parts) in [2, 3] or (len(parts) == 4 and parts[1] in available_languages):
                 filtered_files[filename] = filepath
 

@@ -36,7 +36,7 @@
       >
         <BkFormItem
           :label="t('Skill 文件')"
-          :required="!isEditing"
+          required
         >
           <BkUpload
             :key="uploadKey"
@@ -63,6 +63,12 @@
           </BkUpload>
           <div class="skill-form-help">
             {{ t('支持 .zip 类型文件解析处理，单文件大小在 2M 以内') }}
+          </div>
+          <div
+            v-if="isEditing"
+            class="skill-form-help"
+          >
+            {{ t('更新需要上传新的 Skill 包，名称、描述和版本以新包为准，上传后自动填入。') }}
           </div>
 
           <div
@@ -215,21 +221,16 @@
           <template #label>
             {{ t('发布版本') }}（{{ t('线上版本') }}：{{ currentVersion || '--' }}）
           </template>
+          <!-- 更新同样要发新版本，版本号默认取上传包，未回填时可手填 -->
           <BkInput
             v-model="formData.version"
             :placeholder="t('请输入发布版本号')"
           />
           <div
-            v-if="hasFile && latestVersion"
+            v-if="latestVersion"
             class="skill-form-help"
           >
             {{ t('需大于已有的最高版本 {version}，或与已有版本相同（覆盖）', { version: latestVersion }) }}
-          </div>
-          <div
-            v-else-if="isEditing && !hasFile"
-            class="skill-form-help"
-          >
-            {{ t('未选择文件时仅更新基本信息，版本号不会生效') }}
           </div>
         </BkFormItem>
 
@@ -276,8 +277,16 @@ import { cloneDeep } from 'lodash-es';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import semverValid from 'semver/functions/valid';
 import semverCompare from 'semver/functions/compare';
-import { usePopInfoBox } from '@/hooks';
-import { useGateway } from '@/stores';
+import {
+  SKILL_DESCRIPTION_MAX_LENGTH,
+  SKILL_DISPLAY_NAME_MAX_LENGTH,
+  SKILL_NAME_MAX_LENGTH,
+  countUnicodeChars,
+  isValidSkillTags,
+  isValidSkillVersion,
+} from '@/utils/skill';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useGateway } from '@/stores/useGateway';
 import type { IFormMethod } from '@/types/common';
 import type {
   ISkillCheckOutput,
@@ -293,7 +302,6 @@ import {
   checkSkill,
   getSkillVersions,
   publishSkillVersion,
-  updateSkill,
   uploadSkill,
 } from '@/services/source/gateway/skill';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -330,12 +338,6 @@ const gatewayStore = useGateway();
 const { t } = useI18n();
 
 const UPLOAD_MAX_SIZE_MB = 2;
-const SKILL_NAME_MAX_LENGTH = 64;
-const SKILL_DISPLAY_NAME_MAX_LENGTH = 64;
-const SKILL_DESCRIPTION_MAX_LENGTH = 1024;
-// 与后端 SKILL_TAGS_MAX_COUNT 保持一致
-const SKILL_TAGS_MAX_COUNT = 10;
-const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 const DIFF_FIELD_LABELS: Record<string, string> = {
   display_name: '名称',
@@ -405,7 +407,7 @@ const submitDisabledReason = computed(() => {
   if (checkResult.value?.existing_skill?.status === 'archived') {
     return t('该 ID 的 Skill 已归档，请先恢复后再上传新版本。');
   }
-  if (!isEditing.value && !hasFile.value) {
+  if (!hasFile.value) {
     return t('请先上传 Skill 文件');
   }
   if (hasFile.value && !checkResult.value?.package) {
@@ -415,13 +417,11 @@ const submitDisabledReason = computed(() => {
 });
 const canSubmit = computed(() => !submitDisabledReason.value);
 
-const charLength = (value: string) => [...value].length;
-
 const formRules = computed(() => ({
   display_name: [
     {
       validator: (value: string) => {
-        const length = charLength(value?.trim() || '');
+        const length = countUnicodeChars(value?.trim() || '');
         return length >= 1 && length <= SKILL_NAME_MAX_LENGTH;
       },
       message: t('长度应为 1-64'),
@@ -438,7 +438,7 @@ const formRules = computed(() => ({
       validator: (value: string) => {
         // 选填：空白输入视为未填写，不触发「长度应为 1-64」
         const text = value?.trim() || '';
-        return !text || charLength(text) <= SKILL_DISPLAY_NAME_MAX_LENGTH;
+        return !text || countUnicodeChars(text) <= SKILL_DISPLAY_NAME_MAX_LENGTH;
       },
       message: t('长度应为 1-64'),
       trigger: 'blur',
@@ -448,7 +448,7 @@ const formRules = computed(() => ({
     {
       validator: (value: string) => {
         // 与名称口径一致：纯空白不算填写
-        const length = charLength(value?.trim() || '');
+        const length = countUnicodeChars(value?.trim() || '');
         return length >= 1 && length <= SKILL_DESCRIPTION_MAX_LENGTH;
       },
       message: t('长度应为 1-1024'),
@@ -459,30 +459,19 @@ const formRules = computed(() => ({
     {
       // required: true 用于覆盖 BkFormItem 内置的「不能为空」提示
       required: true,
-      // 发布版本默认必填；更新态未选文件时版本号可编辑但不提交，不参与校验（避免阻断只改基本信息）
-      validator: (value: string) => !!value?.trim() || (isEditing.value && !hasFile.value),
+      validator: (value: string) => !!value?.trim(),
       message: t('请输入发布版本号'),
       trigger: 'blur',
     },
     {
-      validator: (value: string) => !hasFile.value || VERSION_PATTERN.test(value?.trim() || ''),
+      validator: (value: string) => isValidSkillVersion(value),
       message: t('版本号格式应为 1.0.0'),
       trigger: 'blur',
     },
   ],
   tags: [
     {
-      validator: (value: string[]) => {
-        if (!value?.length || value.length > SKILL_TAGS_MAX_COUNT) {
-          return false;
-        }
-        const normalized = value.map(tag => tag.trim().toLowerCase());
-        const lengthsValid = value.every((tag) => {
-          const length = charLength(tag.trim());
-          return length >= 1 && length <= SKILL_DISPLAY_NAME_MAX_LENGTH;
-        });
-        return lengthsValid && new Set(normalized).size === normalized.length;
-      },
+      validator: (value: string[]) => isValidSkillTags(value),
       message: t('最多 10 个标签，每个 1-64 个字符且不重复'),
       trigger: ['blur', 'change'],
     },
@@ -524,8 +513,9 @@ const getErrorMessage = (error: unknown) => getErrorBody(error)?.message || '';
 
 const applyPackage = (pkg: ISkillCheckOutput['package']) => {
   formData.value = {
-    // ID 由后端展示为 g_{网关名}_{package.name}，前端只展示 name 部分
-    name: pkg?.name || '',
+    // ID 由后端展示为 g_{网关名}_{package.name}，前端只展示 name 部分；
+    // 更新时 ID 创建后不可改，始终沿用当前 Skill 的 name，包内 name 不一致由预检报错
+    name: isEditing.value ? formData.value.name : (pkg?.name || ''),
     display_name: pkg?.display_name || '',
     display_name_en: pkg?.display_name_en || '',
     description: pkg?.description || '',
@@ -588,7 +578,7 @@ const getFormSnapshot = (): ISkillFormSnapshot => ({
   fileName: fileName.value,
 });
 
-// 列表页通过 ref 调用：不传 = 新建上传，传入 Skill = 更新（可不传文件）
+// 列表页通过 ref 调用：不传 = 新建上传，传入 Skill = 更新（必须重新上传 Skill 包）
 const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
   resetForm();
   if (skill) {
@@ -596,14 +586,10 @@ const show = async (skill?: IGatewaySkillListItem | IGatewaySkillDetail) => {
     isEditing.value = true;
     editingSkillId.value = skill.skill_id;
     currentVersion.value = version;
+    // 更新时名称、描述、版本和标签都以新包为准，打开侧滑只保留不可变的 ID，其余留空
     formData.value = {
+      ...createEmptyForm(),
       name: skill.name,
-      display_name: skill.display_name || '',
-      display_name_en: skill.display_name_en || '',
-      description: skill.description || '',
-      tags: [...(skill.tags || [])],
-      // 没选文件时版本号可编辑但不参与提交，默认回显线上版本
-      version,
     };
     loadVersions(skill.skill_id);
   }
@@ -744,10 +730,9 @@ const removeFile = () => {
     return;
   }
   if (isEditing.value) {
-    // 更新态：撤销本次上传自动填入的内容，回到打开侧滑时的线上信息
+    // 更新态：撤销本次上传自动填入的内容，回到打开侧滑时的状态（仅保留不可变的 ID）
     const snapshot = initData.value?.formData;
     formData.value = snapshot ? cloneDeep(snapshot) : createEmptyForm();
-    formData.value.version = currentVersion.value || formData.value.version;
   }
   else {
     // 新建态：基本信息全部来自上传包，文件删除后一并清空
@@ -766,7 +751,7 @@ const handleRemoveFile = () => {
     removeFile();
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认删除文件？'),
@@ -795,7 +780,7 @@ const confirmOverwrite = (versionItem: ISkillVersionItem, retry: () => void) => 
       user: versionItem.published_by,
     })
     : t('覆盖后，这个版本原有的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复');
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('版本 {version} 已存在，是否覆盖？', { version: versionItem.version }),
@@ -820,31 +805,6 @@ const handleConfirm = async () => {
   }
 
   submitIssues.value = [];
-
-  // 更新且没选文件：只改基本信息，不产生新版本
-  if (isEditing.value && !hasFile.value) {
-    submitting.value = true;
-    try {
-      await updateSkill(gatewayId, editingSkillId.value, getBasicInfo());
-      Message({
-        theme: 'success',
-        message: t('更新成功'),
-      });
-      isShow.value = false;
-      emit('done');
-    }
-    catch (error) {
-      submitIssues.value = (getErrorBody(error)?.data as { errors?: ISkillValidationMessage[] })?.errors || [];
-      Message({
-        theme: 'error',
-        message: getErrorMessage(error) || t('系统错误'),
-      });
-    }
-    finally {
-      submitting.value = false;
-    }
-    return;
-  }
 
   const payload: ISkillVersionPayload = {
     ...getBasicInfo(),
@@ -901,19 +861,18 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .skill-form {
-
   :deep(.bk-upload-list),
   :deep(.bk-upload__list) {
     display: none !important;
   }
 
   // bkui-vue 的标签输入框边框画在 trigger 上，表单的错误态规则没有覆盖
-  :deep(.bk-form-item.is-error) {
 
+  :deep(.bk-form-item.is-error) {
     .bk-tag-input-trigger,
     .bk-tag-input-trigger.active {
-      border-color: #ea3636;
-      transition: all 0.15s;
+      border-color: var(--ag-color-danger);
+      transition: all var(--ag-transition-fast);
     }
   }
 
@@ -923,12 +882,11 @@ defineExpose({ show });
 }
 
 .skill-upload {
-
   :deep(.bk-upload-trigger--draggable) {
     width: 100%;
     height: 104px;
-    border: 1px dashed #c4c6cc;
-    border-radius: 2px;
+    border: 1px dashed var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
   }
 }
 
@@ -937,22 +895,22 @@ defineExpose({ show });
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  color: #313238;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-primary);
 
   .icon {
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   &-text {
     display: flex;
-    align-items: center;
     gap: 4px;
-    color: #63656e;
+    align-items: center;
+    color: var(--ag-text-regular);
   }
 
   &-link {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 
@@ -964,20 +922,20 @@ defineExpose({ show });
     display: inline-flex;
     height: 32px;
     padding: 0 10px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 30px;
-    color: #313238;
+    color: var(--ag-text-primary);
     white-space: nowrap;
-    background: #f5f7fa;
-    border: 1px solid #c4c6cc;
+    background: var(--ag-bg-page);
+    border: 1px solid var(--ag-border-color-strong);
     border-right: 0;
-    border-radius: 2px 0 0 2px;
+    border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
   }
 
   :deep(.bk-input) {
     flex: 1;
     min-width: 0;
-    border-radius: 0 2px 2px 0;
+    border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm) 0;
   }
 }
 
@@ -985,12 +943,12 @@ defineExpose({ show });
 .skill-form-error,
 .skill-form-issues {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
 }
 
 .skill-form-help {
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
 .skill-form-issues {
@@ -1003,14 +961,14 @@ defineExpose({ show });
 
 .skill-file-card {
   display: flex;
+  gap: 8px;
+  align-items: center;
   min-height: 62px;
   padding: 10px 16px;
   margin-top: 12px;
-  background: #ffffff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
   border-radius: 3px;
-  align-items: center;
-  gap: 8px;
 
   &-main {
     display: flex;
@@ -1020,32 +978,32 @@ defineExpose({ show });
   }
 
   &-name {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   &-status {
     display: flex;
     align-items: center;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #2caf5e;
+    color: var(--ag-color-success-dark);
 
     &.is-loading {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
 
     &.is-error {
-      color: #ea3636;
+      color: var(--ag-color-danger);
     }
   }
 
   &-size {
     flex-shrink: 0;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   &-remove {
@@ -1055,8 +1013,8 @@ defineExpose({ show });
 
 .skill-drawer-footer {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
   padding-left: 24px;
 
   :deep(.bk-button) {

@@ -16,13 +16,35 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
+from django.conf import settings
 from django.utils.translation import gettext as _
 
-from .constants import ES_OUTPUT_FIELDS, TOOLBOX_LOG_FIELD_MAPPINGS
-from .data_scrubber import DataScrubber
+from apigateway.common.tenant.query import gateway_filter_by_app_tenant_id
+from apigateway.core.models import Gateway
+
+from .constants import ES_OUTPUT_FIELDS
 from .log_search import LogSearchClient
+
+
+def _get_log_gateway_id(log: dict) -> Optional[int]:
+    gateway_ids = {str(log[field]) for field in ("api_id", "gateway_id") if log.get(field) is not None}
+    if len(gateway_ids) != 1:
+        return None
+    try:
+        return int(gateway_ids.pop())
+    except ValueError:
+        return None
+
+
+def _filter_visible_logs(logs: List[Dict], *, user_tenant_id: str) -> List[Dict]:
+    """按日志所属网关过滤出用户租户可见的日志。"""
+    owned_logs = [(_get_log_gateway_id(log), log) for log in logs]
+    gateways = Gateway.objects.filter(pk__in={owner for owner, _ in owned_logs if owner})
+    visible_ids = set(gateway_filter_by_app_tenant_id(gateways, user_tenant_id).values_list("pk", flat=True))
+
+    return [log for owner, log in owned_logs if owner in visible_ids]
 
 
 class LogHandler:
@@ -48,26 +70,29 @@ class LogHandler:
         client = LogSearchClient(request_id=request_id)
 
         total_count, logs = client.search_logs()
-        # 去除 params、body 中的敏感数据
-        logs = DataScrubber().scrub_sensitive_data(logs)
         logs = LogHandler.add_or_refine_fields(logs)
 
         return total_count, logs
 
     @staticmethod
-    def search_logs_by_request_id_for_toolbox(request_id: str) -> Tuple[int, List[Dict]]:
-        """工具箱按 request_id 查询日志，并按字段映射规则补充展示字段。"""
-        mapping_fields = [item["es_field"] for item in TOOLBOX_LOG_FIELD_MAPPINGS]
-        output_fields = ES_OUTPUT_FIELDS + mapping_fields
+    def search_display_logs_by_request_id(request_id: str, *, user_tenant_id: str) -> Tuple[int, List[Dict]]:
+        """按 request_id 查询工具箱展示的普通网关日志。"""
+        check_tenant = settings.ENABLE_MULTI_TENANT_MODE
+        output_fields = ES_OUTPUT_FIELDS + ["api_name"]
+        if check_tenant:
+            output_fields += ["api_id", "gateway_id"]
         client = LogSearchClient(request_id=request_id, output_fields=output_fields)
 
         total_count, logs = client.search_logs()
-        logs = DataScrubber().scrub_sensitive_data(logs)
-        logs = LogHandler.add_or_refine_fields(logs)
+        if check_tenant:
+            logs = _filter_visible_logs(logs, user_tenant_id=user_tenant_id)
+            total_count = len(logs)
+            for log in logs:
+                log.pop("api_id", None)
+                log.pop("gateway_id", None)
 
+        logs = LogHandler.add_or_refine_fields(logs)
         for log in logs:
-            for mapping in TOOLBOX_LOG_FIELD_MAPPINGS:
-                log[mapping["output_field"]] = log.get(mapping["es_field"])
-                log.pop(mapping["es_field"], None)
+            log["gateway_name"] = log.pop("api_name", None)
 
         return total_count, logs

@@ -23,14 +23,14 @@
     class="gateway-empty"
   >
     <div class="create-guide">
-      <div class="guide-title">
+      <div class="text-20px color-#313238">
         {{ t('当前暂无网关，请先创建') }}
       </div>
-      <div class="guide-describe">
+      <div class="guide-description">
         {{ t('蓝鲸 API 网关（ APIGateway ），是一种高性能、高可用的 API 托管服务，可以帮助开发者创建、发布、维护、监控和保护 API ，') }}
         {{ t('以快速、低成本、低风险地对外开放蓝鲸应用或其他系统的数据或服务。') }}
       </div>
-      <div class="guide-opt">
+      <div>
         <BkButton
           theme="primary"
           class="mr-8px"
@@ -45,13 +45,13 @@
     </div>
 
     <div class="work-progress">
-      <div class="progress-img">
+      <div class="w-589px mr-52px">
         <img
           :src="progressImg"
           :alt="t('网关工作流')"
         >
       </div>
-      <div class="steps">
+      <div>
         <div
           v-for="item in filteredSteps"
           :key="item.name"
@@ -94,7 +94,7 @@
         </BkButton>
       </div>
 
-      <div class="flex flex-grow-1">
+      <div class="flex flex-nowrap items-center flex-grow-1">
         <BkSelect
           v-model="filterData.kind"
           class="min-w-150px"
@@ -116,11 +116,11 @@
         <BkSelect
           v-model="ordering"
           :clearable="false"
-          class="select-cls"
+          class="filter-select"
           @change="handleChange"
         >
           <template #prefix>
-            <div class="prefix-cls">
+            <div class="gateway-prefix">
               <AgIcon
                 name="exchange-line"
                 class="pb-5px"
@@ -140,7 +140,7 @@
     <div class="table-container">
       <section>
         <div class="table-header">
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('网关') }}
           </div>
           <template v-if="featureFlagStore.isTenantMode">
@@ -154,7 +154,7 @@
           <div class="flex-1">
             {{ t('创建者') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('环境列表') }}
           </div>
           <div
@@ -166,7 +166,7 @@
           <div class="flex-1">
             {{ t('资源数量') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('操作') }}
           </div>
         </div>
@@ -191,12 +191,9 @@
               class="table-item"
             >
               <div
-                class="flex-1 flex items-center of2 overflow-hidden"
+                class="flex flex-nowrap items-center flex-[0_0_20%] overflow-hidden"
               >
                 <div
-                  :class="[{
-                    'deact-name': !item.status
-                  }]"
                   class="name-logo"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
@@ -220,9 +217,6 @@
                     placement: 'top',
                     disabled: !overflowMap[item.id]
                   }"
-                  :class="[{
-                    'deact-name': !item.status
-                  }]"
                   class="gateway-name"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
@@ -266,9 +260,9 @@
               </div>
               <div
                 :ref="makeSetEnvContainerRef(item.id)"
-                class="env flex-1 of2"
+                class="env flex-[0_0_20%]"
               >
-                <div class="flex flex-nowrap">
+                <div class="flex flex-nowrap items-center">
                   <span
                     v-for="(envItem, index) in item.stages"
                     :key="envItem.id"
@@ -299,7 +293,7 @@
                       theme: 'light',
                       placement: 'bottom'
                     }"
-                    class="tag-cls"
+                    class="env-tag"
                   >
                     +{{ item.stages.length - (visibleTagCountMap[item.id] ?? DEFAULT_VISIBLE) }}
                   </BkTag>
@@ -309,17 +303,17 @@
                 v-if="enableGatewayOperationStatus"
                 class="flex-1"
               >
-                <bk-tag
+                <BkTag
                   v-if="item.operation_status?.status === 'active'"
                   theme="success"
                 >
                   {{ t('活跃') }}
-                </bk-tag>
+                </BkTag>
                 <div
                   v-if="item.operation_status?.status === 'inactive'"
-                  class="flex items-center cursor-pointer inactive"
+                  class="flex flex-nowrap items-center cursor-pointer inactive"
                 >
-                  <bk-tag
+                  <BkTag
                     v-bk-tooltips="{
                       disabled: item.status === 0,
                       content: item.operation_status?.source === 'apigateway'
@@ -328,7 +322,7 @@
                     class="line-height-20px"
                   >
                     {{ t('闲置') }}
-                  </bk-tag>
+                  </BkTag>
                   <BkButton
                     v-if="item.status !== 0"
                     theme="primary"
@@ -341,7 +335,7 @@
                 </div>
               </div>
               <div
-                class="flex-1 pl-4"
+                class="flex-1 pl-4px"
                 :class="[
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
@@ -358,10 +352,10 @@
                 <!--                </RouterLink> -->
                 </template>
                 <template v-else>
-                  <span class="none">{{ item.resource_count }}</span>
+                  <span class="is-empty-count">{{ item.resource_count }}</span>
                 </template>
               </div>
-              <div class="flex-1 of2">
+              <div class="flex-[0_0_20%]">
                 <template v-if="item.status === 1">
                   <BkButton
                     text
@@ -401,7 +395,7 @@
           </template>
           <div
             v-intersection-observer="onIntersectionObserver"
-            class="h-40px flex items-center justify-center"
+            class="h-40px flex flex-nowrap items-center justify-center"
           >
             <BkLoading :loading="loading" />
           </div>
@@ -419,20 +413,20 @@
       v-bk-xss-html="platformConfigStore.footerInfoHTML"
       class="contact"
     />
-    <p class="copyright">
+    <p>
       {{ platformConfigStore.footerCopyright }}
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  useEnv,
-  useFeatureFlag,
-  usePlatformConfig,
-} from '@/stores';
+import type { ComponentPublicInstance } from 'vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
 import { getGatewayList } from '@/services/source/gateway/gateway';
+import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import GatewayEmpty from '@/images/gateway-empty.png';
@@ -450,6 +444,8 @@ type ConvertedGatewayType = GatewayType & {
     released: boolean
   }[]
 };
+
+type TemplateRefEl = Element | ComponentPublicInstance | null;
 
 const { t } = useI18n();
 const router = useRouter();
@@ -494,8 +490,18 @@ const MAX_VISIBLE_TAGS = 6; // 最大显示数量上限
 const nameRefs = new Map<number, HTMLElement>();
 const overflowMap = reactive<Record<number, boolean>>({});
 
-const setNameRef = (el: any, id: number) => {
-  const node = el instanceof HTMLElement ? el : (el?.$el instanceof HTMLElement ? el.$el : null);
+const resolveHtmlElement = (el: TemplateRefEl): HTMLElement | null => {
+  if (el instanceof HTMLElement) {
+    return el;
+  }
+  if (el && '$el' in el && el.$el instanceof HTMLElement) {
+    return el.$el;
+  }
+  return null;
+};
+
+const setNameRef = (el: TemplateRefEl, id: number) => {
+  const node = resolveHtmlElement(el);
   if (!node) {
     nameRefs.delete(id);
     return;
@@ -624,8 +630,7 @@ const progressImg = computed(() => {
 });
 
 const enableGatewayOperationStatus = computed(() => {
-  const flags: any = featureFlagStore.flags || {};
-  return !!flags.ENABLE_GATEWAY_OPERATION_STATUS;
+  return !!featureFlagStore.flags?.ENABLE_GATEWAY_OPERATION_STATUS;
 });
 
 const shouldShowGuide = computed(() => {
@@ -661,12 +666,13 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
   }
 
   return arr.map((gateway) => {
-    const item: any = { ...gateway };
-    // item.isAfter24h = isAfter24h(item.created_time);
-    item.tagOrder = '3';
-    item.stages?.sort((a: any, b: any) => (b.released - a.released));
-    item.labelTextData = item.stages.reduce((prev: any, label: any, index: number) => {
-      if (index > item.tagOrder - 1) {
+    const tagOrder = '3';
+    const stages = [...(gateway.stages ?? [])].sort((a, b) => Number(b.released) - Number(a.released));
+    const labelTextData = stages.reduce<Array<{
+      name: string
+      released: boolean
+    }>>((prev, label, index) => {
+      if (index > Number(tagOrder) - 1) {
         prev.push({
           name: label.name,
           released: label.released,
@@ -674,7 +680,12 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
       }
       return prev;
     }, []);
-    return item;
+    return {
+      ...gateway,
+      stages,
+      tagOrder,
+      labelTextData,
+    };
   });
 };
 
@@ -689,7 +700,7 @@ const fetchGatewayList = async () => {
   loading.value = true;
 
   try {
-    const params: Record<string, any> = {
+    const params: IGatewaysListQuery = {
       limit,
       offset: limit * (current - 1),
     };
@@ -800,11 +811,14 @@ const handleChange = () => {
   resetAndReload();
 };
 
-const tipsContent = (data: any[]) => {
+const tipsContent = (data: Array<{
+  name: string
+  released?: boolean
+}>) => {
   return h('div', {}, [
-    data.map((item: any) => h('div', {
+    data.map(item => h('div', {
       style: 'display: flex; align-items: center; margin-top: 5px',
-      class: 'tips-cls',
+      class: 'empty-tips',
     }, [h('i', {
       class: `ag-dot ${item.released ? 'success' : ''}`,
       style: 'margin-right: 5px',
@@ -818,31 +832,31 @@ const getHiddenStages = (item: ConvertedGatewayType) => {
   return item?.stages?.slice(start) || [];
 };
 
-const setEnvContainerRef = (el: any, id: number) => {
-  envContainerRefs[id] = (el as HTMLElement) || null;
+const setEnvContainerRef = (el: TemplateRefEl, id: number) => {
+  envContainerRefs[id] = resolveHtmlElement(el);
 };
 
-const setEnvTagRef = (el: any, id: number, index: number) => {
+const setEnvTagRef = (el: TemplateRefEl, id: number, index: number) => {
   if (!envTagRefsMap[id]) {
     envTagRefsMap[id] = [];
   }
-  envTagRefsMap[id][index] = (el as HTMLElement) || undefined;
+  envTagRefsMap[id][index] = resolveHtmlElement(el) ?? undefined;
 };
 
-const setMoreTagRef = (el: any, id: number) => {
-  moreTagRefsMap[id] = (el as HTMLElement) || null;
+const setMoreTagRef = (el: TemplateRefEl, id: number) => {
+  moreTagRefsMap[id] = resolveHtmlElement(el);
 };
 
 const makeSetEnvTagRef = (id: number, index: number) => {
-  return (el: any) => setEnvTagRef(el, id, index);
+  return (el: TemplateRefEl) => setEnvTagRef(el, id, index);
 };
 
 const makeSetMoreTagRef = (id: number) => {
-  return (el: any) => setMoreTagRef(el, id);
+  return (el: TemplateRefEl) => setMoreTagRef(el, id);
 };
 
 const makeSetEnvContainerRef = (id: number) => {
-  return (el: any) => setEnvContainerRef(el, id);
+  return (el: TemplateRefEl) => setEnvContainerRef(el, id);
 };
 
 const handleResize = () => {
@@ -1012,26 +1026,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.create-gw-form {
-
-  .form-item-name {
-
-    :deep(.bk-form-error) {
-      position: relative;
-    }
-  }
-
-  .form-item-name-tips {
-    position: relative;
-    top: -24px;
-  }
-}
-
 .home-container {
   width: 80%;
   min-width: 1200px;
   margin: 0 auto;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
 
   .title-container {
     position: sticky;
@@ -1041,31 +1040,27 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     width: 100%;
     padding: 24px 0;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .left {
-      font-size: 20px;
-      color: #313238;
       flex: 0 0 60%;
       flex-grow: 1;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
     }
   }
 
-  .gateway-kind-sel {
-    width: 150px;
-  }
-
-  .select-cls {
+  .filter-select {
     flex-shrink: 0;
     width: 126px;
 
     :deep(.bk-select-trigger) {
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     :deep(.bk-input) {
       padding: 0 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     :deep(.angle-up) {
@@ -1078,14 +1073,14 @@ onBeforeUnmount(() => {
       padding-right: 4px;
     }
 
-    .prefix-cls {
+    .gateway-prefix {
       display: flex;
-      color: #979ba5;
-      background: #fff;
       align-items: center;
+      color: var(--ag-text-muted);
+      background: var(--ag-bg-surface);
 
       i {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         transform: rotate(90deg);
       }
     }
@@ -1102,8 +1097,8 @@ onBeforeUnmount(() => {
       display: flex;
       width: 100%;
       padding: 0 16px 10px;
-      color: #979ba5;
-      background-color: #f5f7fa;
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-page);
     }
 
     .table-list {
@@ -1111,14 +1106,14 @@ onBeforeUnmount(() => {
 
       .table-item {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 80px;
         padding: 0 16px;
         margin: 12px 0;
-        background: #FFF;
-        border-radius: 2px;
-        box-shadow: 0 2px 4px 0 #1919290d;
-        align-items: center;
+        background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
+        box-shadow: var(--ag-shadow-card);
 
         .name-logo {
           position: relative;
@@ -1129,46 +1124,45 @@ onBeforeUnmount(() => {
           font-size: 26px;
           font-weight: 700;
           line-height: 48px;
-          color: #3A84FF;
+          color: var(--ag-color-primary);
           text-align: center;
           cursor: pointer;
-          background: #F0F5FF;
-          border-radius: 4px;
+          background: var(--ag-color-primary-lighter);
+          border-radius: var(--ag-radius-md);
 
           .kind-program {
             position: absolute;
             top: 0;
             left: 0;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 12px;
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
         .gateway-name {
           display: flex;
+          flex-direction: column;
           min-width: 0;
           margin-right: 10px;
           cursor: pointer;
-          flex-direction: column;
 
           &:hover {
-
             .display-name {
-              color: #3a84ff;
+              color: var(--ag-color-primary);
             }
           }
 
           .display-name {
             font-weight: 700;
             line-height: 22px;
-            color: #4d4f56;
+            color: var(--ag-text-secondary);
           }
 
           .gateway-id {
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 20px;
-            color: #979ba5;
+            color: var(--ag-text-muted);
           }
         }
 
@@ -1178,7 +1172,7 @@ onBeforeUnmount(() => {
         }
 
         .environment-tag,
-        .tag-cls {
+        .env-tag {
           flex-shrink: 0;
         }
 
@@ -1186,63 +1180,19 @@ onBeforeUnmount(() => {
           margin-right: 8px;
         }
 
-        .tag-cls {
+        .env-tag {
           min-width: 40px;
         }
       }
 
       .table-item:nth-of-type(1) {
-        margin-top: 0
-      }
-    }
-
-    .of1 {
-      flex: 0 0 10%;
-    }
-
-    .of2 {
-      flex: 0 0 20%;
-    }
-
-    .of3 {
-      flex: 0 0 30%;
-    }
-
-    .pl-4 {
-      padding-left: 4px;
-    }
-
-    .empty-table {
-
-      :deep(.bk-table-head) {
-        display: none;
-      }
-    }
-
-    .empty-container {
-
-      .table-header {
-        display: flex;
-        margin-bottom: 102px;
+        margin-top: 0;
       }
     }
   }
 
-  .deact {
-    color: #fff !important;
-    background: #eaebf0 !important;
-
-    .deact-name {
-      color: #979ba5 !important;
-    }
-  }
-
-  .default-c {
-    cursor: pointer;
-  }
-
-  .none {
-    color: #C4C6CC;
+  .is-empty-count {
+    color: var(--ag-text-disabled);
     cursor: auto;
   }
 }
@@ -1252,20 +1202,20 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   vertical-align: middle;
-  border: 1px solid #c4c6cc;
-  border-radius: 50%;
+  border: 1px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-full);
 }
 
 .success {
-  background: #e5f6ea;
+  background: var(--ag-color-success-light);
   border: 1px solid #3fc06d;
 }
 
-.tips-cls {
+.empty-tips {
   padding: 3px 8px;
   cursor: default;
-  background: #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   &:hover {
     background: #d7d9e1 !important;
@@ -1276,22 +1226,22 @@ onBeforeUnmount(() => {
   position: relative;
   left: 0;
   display: flex;
-  height: 50px;
-  font-size: 12px;
-  line-height: 20px;
   flex-flow: column;
   align-items: center;
+  height: 50px;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
 
   &.empty {
     height: 58px;
     padding-top: 8px;
-    background: #FFF;
+    background: var(--ag-bg-surface);
   }
 
-  // 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染
+  /* 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染 */
 
   .contact :deep(a) {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
 
     &:hover {
       color: #699df4;
@@ -1301,55 +1251,45 @@ onBeforeUnmount(() => {
 
 .gateway-empty {
   display: flex;
-  height: calc(100vh - 110px);
   flex-direction: column;
   align-items: center;
+  height: calc(100vh - 110px);
 
   &::after {
     width: calc(100% - 48px);
     height: 1px;
-    background: #DCDEE5;
-    content: " ";
+    content: ' ';
+    background: var(--ag-border-color);
   }
 
   .create-guide {
     display: flex;
-    padding: 82px 0;
-    background: #F5F7FA;
     flex-direction: column;
     justify-content: center;
+    padding: 82px 0;
+    background: var(--ag-bg-page);
 
-    .guide-title {
-      font-size: 20px;
-      color: #313238;
-    }
-
-    .guide-describe {
+    .guide-description {
       margin: 12px 0 20px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       color: #4d4f56e6;
     }
   }
 
   .work-progress {
     display: flex;
-    width: 100%;
-    padding-top: 86px;
-    background: #FFF;
     flex: 1;
     justify-content: center;
-
-    .progress-img {
-      width: 589px;
-      margin-right: 52px;
-    }
+    width: 100%;
+    padding-top: 86px;
+    background: var(--ag-bg-surface);
 
     .step {
       position: relative;
       display: flex;
+      align-items: center;
       padding-left: 12px;
       margin-bottom: 12px;
-      align-items: center;
 
       &::before {
         position: absolute;
@@ -1357,24 +1297,24 @@ onBeforeUnmount(() => {
         left: 0;
         width: 4px;
         height: 4px;
-        background: #4D4F56;
-        border-radius: 2px;
-        content: " ";
+        content: ' ';
+        background: #4d4f56;
+        border-radius: var(--ag-radius-sm);
         transform: translateY(-50%);
       }
 
       .name {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .describe {
-        font-size: 12px;
-        color: #4D4F56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
 
         &.link {
-          color: #3A84FF;
+          color: var(--ag-color-primary);
         }
       }
     }
@@ -1389,7 +1329,6 @@ onBeforeUnmount(() => {
   }
 
   &:hover {
-
     .inactive-btn {
       display: inline-block;
     }
@@ -1399,11 +1338,5 @@ onBeforeUnmount(() => {
 .env {
   position: relative;
   overflow: hidden;
-}
-
-.flex {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
 }
 </style>

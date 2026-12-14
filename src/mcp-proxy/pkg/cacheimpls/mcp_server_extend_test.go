@@ -39,14 +39,41 @@ var _ = Describe("MCPServerPrompt", func() {
 				key := cacheimpls.MCPServerExtendKey{McpServerID: mcpServerID}
 				Expect(key.Key()).To(Equal(expectedKey))
 			},
-			Entry("normal id", 123, "123"),
-			Entry("zero id", 0, "0"),
-			Entry("large id", 999999, "999999"),
+			Entry("normal id", 123, "123:"),
+			Entry("zero id", 0, "0:"),
+			Entry("large id", 999999, "999999:"),
 		)
 	})
 
 	Describe("GetMCPServerExtendByMcpServerID", func() {
 		expiration := 5 * time.Minute
+
+		It("caches different extension types independently for the same server", func() {
+			calls := 0
+			mockCache := memory.NewCache(
+				"extendTypes",
+				func(_ context.Context, key cache.Key) (any, error) {
+					calls++
+					k := key.(cacheimpls.MCPServerExtendKey)
+					return &model.MCPServerExtend{McpServerID: k.McpServerID, Type: k.Type}, nil
+				},
+				expiration,
+				nil,
+			)
+			cacheimpls.SetMCPServerPromptCache(mockCache)
+			for range 2 {
+				for _, extendType := range []string{"prompts", "other", ""} {
+					result, err := cacheimpls.GetMCPServerExtendByMcpServerID(
+						context.Background(),
+						123,
+						extendType,
+					)
+					Expect(err).NotTo(HaveOccurred())
+					Expect(result.Type).To(Equal(extendType))
+				}
+			}
+			Expect(calls).To(Equal(3))
+		})
 
 		It("should return MCP server extend successfully", func() {
 			expectedExtend := &model.MCPServerExtend{

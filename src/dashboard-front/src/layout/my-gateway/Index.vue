@@ -19,7 +19,7 @@
 <template>
   <div class="navigation-main">
     <BkNavigation
-      class="navigation-main-content apigw-navigation"
+      class="navigation-main-content"
       :class="{ 'custom-height-navigation': route.meta?.hideHeaderBorder }"
       default-open
       :need-menu="needMenu"
@@ -233,14 +233,12 @@
 </template>
 
 <script setup lang="ts">
-import {
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-  usePermission,
-  useStage,
-  useUserInfo,
-} from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { usePermission } from '@/stores/usePermission';
+import { useStage } from '@/stores/useStage';
+import { useUserInfo } from '@/stores/useUserInfo';
 import { getGatewayList } from '@/services/source/gateway/gateway';
 import { getStageList } from '@/services/source/gateway/stage';
 import { getPermissionApplyList } from '@/services/source/gateway/permission';
@@ -249,7 +247,7 @@ import type { IExtractListApiResults } from '@/services/types/utils';
 import ContentHeader from '@/layout/components/content-header/Index.vue';
 import type { IMenu } from '@/types/common';
 import V113ReleaseNoteDialog from './components/V113ReleaseNoteDialog.vue';
-import { useGatewayRole } from '@/hooks';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
 import { canAccessByRole } from '@/utils/gateway-permission';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
@@ -527,12 +525,12 @@ const needBkuiTablePage = computed(() => {
 
 const routerViewWrapperClass = computed(() => {
   const initClass = 'default-header-view';
-  const displayBkuiTable = needBkuiTablePage.value.includes(route.name as string) ? 'need-bkui-table-wrapper' : '';
+  const displayBkuiTable = needBkuiTablePage.value.includes(route.name as string) ? 'is-overflow-hidden' : '';
   if (route.meta.customHeader) {
     return `custom-header-view ${displayBkuiTable}`;
   }
   if (stageStore.getNotUpdatedStages?.length > 0 && isShowNoticeAlert.value) {
-    return `${initClass} has-stage-bar-show-notice ${displayBkuiTable}`;
+    return `${initClass} has-stage-bar-and-notice ${displayBkuiTable}`;
   }
   if (isShowNoticeAlert.value) {
     return `${initClass} show-notice ${displayBkuiTable}`;
@@ -622,7 +620,7 @@ watch(
     // 设置一下默认展开的菜单项
     for (let i = 0; i < menuList.value.length; i++) {
       const item = menuList.value[i];
-      const menuItem = item.children?.find((child: any) => child.name === activeMenuKey.value);
+      const menuItem = item.children?.find(child => child.name === activeMenuKey.value);
       if (menuItem) {
         openedKeys.value.push(item.name);
       }
@@ -643,7 +641,7 @@ watch(
     }
     // 基本信息保存后会刷新详情，这里同步左上角选择器中的网关名称
     if (newGateway?.id) {
-      syncGatewayListItem(newGateway as Record<string, any>);
+      syncGatewayListItem(newGateway);
     }
   },
   { flush: 'post' },
@@ -729,19 +727,37 @@ const getGatewayData = async () => {
   gatewayList.value = response.results || [];
 };
 
+type SyncableGatewayFields = Partial<Pick<GatewayItemType, 'name' | 'display_name' | 'status'>> & {
+  id?: number
+  kind?: number | null
+};
+
 // 网关基础信息（如展示名）修改成功后同步选择器列表，避免仍展示旧名称
-const syncGatewayListItem = (gateway: Record<string, any>) => {
-  const item = gatewayList.value.find(listItem => listItem.id === gateway.id) as Record<string, any>;
+const syncGatewayListItem = (gateway: SyncableGatewayFields) => {
+  if (!gateway.id) {
+    return;
+  }
+  const item = gatewayList.value.find(listItem => listItem.id === gateway.id);
   if (!item) {
     return;
   }
   let isChanged = false;
-  ['name', 'display_name', 'kind', 'status'].forEach((key) => {
-    if (gateway[key] !== undefined && item[key] !== gateway[key]) {
-      item[key] = gateway[key];
-      isChanged = true;
-    }
-  });
+  if (gateway.name !== undefined && item.name !== gateway.name) {
+    item.name = gateway.name;
+    isChanged = true;
+  }
+  if (gateway.display_name !== undefined && item.display_name !== gateway.display_name) {
+    item.display_name = gateway.display_name;
+    isChanged = true;
+  }
+  if (gateway.kind !== undefined && gateway.kind !== null && item.kind !== gateway.kind) {
+    item.kind = gateway.kind;
+    isChanged = true;
+  }
+  if (gateway.status !== undefined && item.status !== gateway.status) {
+    item.status = gateway.status;
+    isChanged = true;
+  }
   if (isChanged) {
     // 替换数组引用并重建选择器，驱动下拉选项重新渲染
     gatewayList.value = [...gatewayList.value];
@@ -913,14 +929,8 @@ onMounted(() => {
 .navigation-main {
   @include nav.navigation-main-base(false);
 
-  .navigation-main-radio {
-    margin: 10px 0 20px;
-  }
-
   :deep(.navigation-nav) {
-
     .nav-slider {
-
       .bk-navigation-title {
         flex-basis: 51px !important;
         padding: 0 8px;
@@ -928,22 +938,17 @@ onMounted(() => {
     }
 
     .bk-menu {
-
       .bk-menu-item {
-
         .item-icon {
-
           .default-icon {
-            background-color: #c5c7cd;
+            background-color: var(--ag-border-color-strong);
           }
         }
 
         &.is-active {
-
           .item-icon {
-
             .default-icon {
-              background-color: #3a84ff;
+              background-color: var(--ag-color-primary);
             }
           }
         }
@@ -954,7 +959,6 @@ onMounted(() => {
       position: relative;
 
       .submenu-header-content {
-
         .bk-badge-main {
           position: relative;
           top: -6px;
@@ -963,25 +967,22 @@ onMounted(() => {
 
           .bk-badge {
             width: 6px;
-            height: 6px;
             min-width: 6px;
-            background-color: #ff5656;
+            height: 6px;
+            background-color: var(--ag-color-danger-hover);
           }
         }
       }
     }
 
     .submenu-list {
-
       .bk-menu-item {
-
         .item-content {
           position: relative;
           display: flex;
           align-items: center;
           min-width: 0;
           overflow: hidden;
-          align-items: center;
 
           .bk-badge-main {
             position: relative;
@@ -990,12 +991,12 @@ onMounted(() => {
             margin-left: 4px;
 
             .bk-badge {
-              height: 18px;
               min-width: 18px;
+              height: 18px;
               padding: 0 2px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 14px;
-              background-color: #ff5656;
+              background-color: var(--ag-color-danger-hover);
             }
           }
         }
@@ -1003,11 +1004,11 @@ onMounted(() => {
     }
 
     .submenu-header-icon {
-      color: #979ba5;
+      color: var(--ag-text-muted);
     }
 
     .submenu-header-content {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
 
     .submenu-header-collapse {
@@ -1016,11 +1017,11 @@ onMounted(() => {
     }
 
     .bk-menu-submenu .submenu-header.is-collapse {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       background: rgb(225 236 255);
 
       .submenu-header-icon {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }
@@ -1042,12 +1043,12 @@ onMounted(() => {
           width: 1px;
           height: 14px;
           margin-right: 8px;
-          background: #dcdee5;
+          background: var(--ag-border-color);
         }
 
         .name {
-          font-size: 14px;
-          color: #979ba5;
+          font-size: var(--ag-font-size-base);
+          color: var(--ag-text-muted);
         }
       }
 
@@ -1069,18 +1070,16 @@ onMounted(() => {
           height: calc(100vh - 145px);
         }
 
-        &.has-stage-bar-show-notice {
+        &.has-stage-bar-and-notice {
           height: calc(100vh - 187px);
         }
       }
 
-      .need-bkui-table-wrapper {
+      .is-overflow-hidden {
         overflow-y: hidden;
 
         :deep(.bk-table-body) {
-
           &.bk-scrollbar {
-
             .bk__rail-x,
             .bk__rail-y {
               display: none !important;
@@ -1093,11 +1092,11 @@ onMounted(() => {
 }
 
 :deep(.gateway-select) {
+  box-sizing: border-box;
   width: 240px;
   height: 32px;
   border: 1px solid transparent;
-  border-radius: 2px;
-  box-sizing: border-box;
+  border-radius: var(--ag-radius-sm);
 
   .bk-select-trigger {
     display: flex;
@@ -1105,16 +1104,16 @@ onMounted(() => {
   }
 
   .bk-input {
-    height: 100%;
-    background-color: #f0f1f5;
-    border: none;
-    border-radius: 2px;
-    box-shadow: none;
     box-sizing: border-box;
+    height: 100%;
+    background-color: var(--ag-bg-hover);
+    border: none;
+    border-radius: var(--ag-radius-sm);
+    box-shadow: none;
 
     .bk-input--text {
-      font-size: 12px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-secondary);
       background-color: transparent;
     }
 
@@ -1122,16 +1121,15 @@ onMounted(() => {
       display: flex;
       align-items: center;
       justify-content: center;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
     }
 
     &:hover {
-      background-color: #eaebf0;
+      background-color: var(--ag-bg-muted);
     }
   }
 
   &:hover {
-
     .gateway-kind-icon {
       background-color: var(--gateway-kind-bg-hover);
     }
@@ -1143,17 +1141,16 @@ onMounted(() => {
 }
 </style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的网关选择器弹层与导航布局样式 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的网关选择器弹层样式 -->
 <style lang="scss">
 .bk-popover.bk-pop2-content.gateway-select-popover .bk-select-content-wrapper {
-
   .bk-select-option {
     padding: 0 8px;
 
     &.is-hover,
     &.is-selected,
     &:hover {
-      background-color: #f0f1f5;
+      background-color: var(--ag-bg-hover);
 
       .gateway-kind-icon {
         background-color: var(--gateway-kind-bg-hover);
@@ -1163,36 +1160,6 @@ onMounted(() => {
 
   .bk-select-extension {
     height: 32px;
-  }
-}
-
-.custom-height-navigation {
-
-  .content-header {
-    border-bottom: none !important;
-  }
-}
-
-.custom-side-header {
-  display: flex;
-  align-items: center;
-
-  .title {
-    font-size: 16px;
-    font-weight: 400;
-    color: #313238;
-  }
-
-  .subtitle {
-    font-size: 14px;
-    color: #979BA5;
-  }
-
-  span {
-    width: 1px;
-    height: 14px;
-    margin: 0 8px;
-    background: #DCDEE5;
   }
 }
 </style>

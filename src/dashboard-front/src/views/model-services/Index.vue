@@ -17,16 +17,16 @@
  */
 
 <template>
-  <div class="page-wrapper-padding model-service-container">
+  <div class="p-24px model-service-container">
     <BkAlert
       class="model-service-alert"
       closable
       theme="info"
       :title="t('模型服务用于管理你的大模型后端连接信息（如地址、密钥、模型名称等）。配置完成后，即可通过网关统一调用这些模型')"
     />
-    <div class="flex justify-between items-center header">
+    <div class="flex justify-between items-center mb-16px">
       <BkButton
-        class="new-btn"
+        class="min-w-80px"
         theme="primary"
         @click="handleAdd"
       >
@@ -34,7 +34,7 @@
       </BkButton>
       <BkInput
         v-model="filterData.name"
-        class="search-input"
+        class="w-[30%] min-w-300px"
         :placeholder="t('请输入模型服务名称')"
         clearable
         type="search"
@@ -62,11 +62,15 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
-import { usePopInfoBox } from '@/hooks';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import AddModelService from './components/AddModelService.vue';
 
 const { t } = useI18n();
@@ -241,12 +245,13 @@ watch(filterData, () => {
 
 // 不是 AI 网关，跳转到 standard 后端服务页面
 watch(() => gatewayStore.currentGateway, () => {
-  if (([0, 1] as any[]).includes(gatewayStore.currentGateway?.kind)) {
+  const kind = gatewayStore.currentGateway?.kind;
+  if (kind === 0 || kind === 1) {
     router.replace({ name: 'BackendService' });
   }
 }, { deep: true });
 
-const getTableData = (params: Record<string, any> = {}) => getBackendServiceList(gatewayId.value, {
+const getTableData = (params: ITableQuery) => getBackendServiceList(gatewayId.value, {
   ...params,
   kind: 'ai',
 });
@@ -285,7 +290,7 @@ const handleDelete = (row: IBackendListOutput) => {
   if (row.resource_count || row.name === 'default') {
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t(`确定删除【${row.name}】该服务？`),
@@ -329,26 +334,13 @@ watch(() => route.query.mode, (value) => {
   .model-service-alert {
     margin-bottom: 16px;
 
-    // bkui 默认把关闭图标顶在内容顶部，这里让它和 16px 高的标题行垂直居中
+    /* bkui 默认把关闭图标顶在内容顶部，这里让它和 16px 高的标题行垂直居中 */
     :deep(.bk-alert-close) {
       display: flex;
+      align-items: center;
       height: 16px;
       padding-top: 0;
       margin-top: 0;
-      align-items: center;
-    }
-  }
-
-  .header {
-    margin-bottom: 16px;
-
-    .new-btn {
-      min-width: 80px;
-    }
-
-    .search-input {
-      width: 30%;
-      min-width: 300px;
     }
   }
 }

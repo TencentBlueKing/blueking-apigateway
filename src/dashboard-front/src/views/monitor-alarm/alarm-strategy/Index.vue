@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding alarm-strategy-container">
+  <div class="p-24px">
     <div class="header flex justify-between m-b-16px">
-      <div class="header-btn flex ">
+      <div class="flex">
         <span class="m-r-10px">
           <BkButton
             theme="primary"
@@ -29,7 +29,7 @@
           </BkButton>
         </span>
       </div>
-      <div class="header-search">
+      <div>
         <BkInput
           v-model="filterData.keyword"
           class="w-380px search-input"
@@ -39,7 +39,7 @@
       </div>
     </div>
 
-    <div class="alarm-strategy-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -69,8 +69,8 @@
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
 import { Button, Loading, Message, Switcher } from 'bkui-vue';
-import { useGateway } from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { getLabelList } from '@/services/source/gateway/label';
 import {
   deleteStrategy,
@@ -86,6 +86,7 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
 } from '@/components/base/ag-table';
 import AddAlarmStrategy from '@/views/monitor-alarm/alarm-strategy/components/AddAlarmStrategy.vue';
 
@@ -119,7 +120,7 @@ const tableColumns = shallowRef<ITableColumn<IAlarmStrategyTableRow>[]>([
       if (row.gateway_labels?.length) {
         const labels = row.gateway_labels;
         return (
-          <div class="lh-1 single-hide">
+          <div class="lh-1">
             <span
               v-bk-tooltips={{
                 content: labelTooltip(labels),
@@ -262,11 +263,14 @@ const sliderConfig = ref({
   isShow: false,
   title: '',
 });
-let initData = reactive<Record<string, any>>({});
+let initData = reactive<{
+  form?: IAlarmStrategyRow
+  effectiveStage?: string
+}>({});
 
 const apigwId = computed(() => gatewayStore.apigwId);
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IAlarmStrategyTableRow>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAlarmStrategyTableRow>> => {
   const results = await getStrategyList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -309,7 +313,7 @@ const handleAdd = () => {
     name: '',
     alarm_type: 'resource_backend',
     alarm_subtype: '',
-    gateway_label_ids: [] as any,
+    gateway_label_ids: [],
     config: {
       detect_config: {
         duration: 300,
@@ -381,7 +385,7 @@ const handleDelete = (
     id: number
     name: string
   }) => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     title: t(`确定要删除告警策略【${name}】?`),
     type: 'warning',
@@ -426,21 +430,19 @@ onBeforeMount(() => {
 
 <style lang="scss" scoped>
 :deep(.label-box) {
-
   .ag-label {
     display: inline-block;
-    height: 24px;
     max-width: 90px;
+    height: 24px;
     padding: 0 10px;
     margin-right: 4px;
     overflow: hidden;
+    text-overflow: ellipsis;
     line-height: 22px;
     text-align: center;
-    text-overflow: ellipsis;
-    white-space: normal;
     white-space: nowrap;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 }
 </style>

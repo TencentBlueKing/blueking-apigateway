@@ -18,7 +18,6 @@
 
 <template>
   <AgTable
-    ref="tableRef"
     :table-data="tableData"
     :columns="columns"
     table-row-key="name"
@@ -31,8 +30,7 @@
 
 <script setup lang="tsx">
 import { type ILocalImportedResource } from '@/types/resource';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
-import { useTextGetter } from '@/hooks';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import { useResourcePreviewColumns } from '../use-resource-preview-columns';
 
 interface IProps {
@@ -55,67 +53,14 @@ const emit = defineEmits<{
   'toggle-row-unchecked': [row: ILocalImportedResource]
 }>();
 
-const {
-  getAuthConfigText,
-  getPermRequiredText,
-  getPublicSettingText,
-  getAllowApplyPermissionText,
-} = useTextGetter();
-
 const { t } = useI18n();
 
-const tableRef = useTemplateRef<IAgTableInstance<ILocalImportedResource>>('tableRef');
-
-const sharedColumns = useResourcePreviewColumns(() => isAiGateway);
+const sharedColumns = useResourcePreviewColumns({
+  isAiGateway: () => isAiGateway,
+});
 
 const columns = computed<ITableColumn<ILocalImportedResource>[]>(() => [
-  ...sharedColumns.value.identity,
-  {
-    title: t('认证方式'),
-    colKey: 'auth_config',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span
-        v-bk-tooltips={{
-          content: `${getAuthConfigText(row?.auth_config)}`,
-          placement: 'top',
-        }}
-      >
-        {getAuthConfigText(row?.auth_config)}
-      </span>
-    ),
-  },
-  {
-    title: t('校验应用权限'),
-    colKey: 'resource_perm_required',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getPermRequiredText(row?.auth_config) === t('是') }}>
-        {getPermRequiredText(row?.auth_config)}
-      </span>
-    ),
-  },
-  {
-    title: t('是否公开'),
-    colKey: 'is_public',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getPublicSettingText(row.is_public) === t('是') }}>
-        {getPublicSettingText(row.is_public)}
-      </span>
-    ),
-  },
-  {
-    title: t('允许申请权限'),
-    colKey: 'allow_apply_permission',
-    ellipsis: true,
-    cell: (_h, { row }) => (
-      <span class={{ 'color-#ffb400': getAllowApplyPermissionText(row.allow_apply_permission) === t('是') }}>
-        {getAllowApplyPermissionText(row.allow_apply_permission)}
-      </span>
-    ),
-  },
-  ...sharedColumns.value.requestAndBackend,
+  ...sharedColumns.value,
   {
     title: t('资源文档'),
     colKey: 'doc',
@@ -167,17 +112,6 @@ const columns = computed<ITableColumn<ILocalImportedResource>[]>(() => [
     ] satisfies ITableColumn<ILocalImportedResource>[]
     : []),
 ]);
-
-// 恢复导入后，保持原表格在页码越界时回到第一页的行为。
-watch(() => tableData.length, (count) => {
-  const { current = 1, pageSize = 10 } = tableRef.value?.getPagination() ?? {};
-  if (current > Math.max(Math.ceil(count / pageSize), 1)) {
-    tableRef.value?.setPagination({
-      current: 1,
-      pageSize,
-    });
-  }
-});
 
 const handleShowResourceDoc = (row: ILocalImportedResource) => {
   emit('show-row-doc', row);

@@ -25,6 +25,7 @@ import type {
   IGatewaysResourcesListQuery,
   IGatewaysResourcesWithVerifiedUserRequiredListQuery,
   IResourceBatchUpdateInputSLZ,
+  IResourceDeleteCheckOutput,
   IResourceDeprecationUpdateInputSLZ,
   IResourceExportInputSLZ,
   IResourceImportCheckInputSLZ,
@@ -90,6 +91,14 @@ export const deleteResources = (gatewayId: number, resourceId: number) =>
  */
 export const batchDeleteResources = (gatewayId: number, params: IBatchDeleteIdsInput) =>
   http.delete<void>(`${path}/${gatewayId}/resources/batch/`, params);
+
+/**
+ *  删除资源前查询 MCP 工具引用，无引用时返回空列表
+ * @param gatewayId 网关id
+ * @param params.ids 待删除资源id列表
+ */
+export const checkResourceDeleteMcpReferences = (gatewayId: number, params: IBatchDeleteIdsInput) =>
+  http.post<IResourceDeleteCheckOutput[]>(`${path}/${gatewayId}/resources/batch/delete-check/`, params);
 
 /**
  *  批量编辑资源

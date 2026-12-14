@@ -142,9 +142,8 @@
 </template>
 
 <script setup lang="ts">
-import { isPlainObject } from 'lodash-es';
 import type { Form } from 'bkui-vue';
-import { getDuplicateKeys } from '@/utils/duplicateKeys';
+import { type PluginConfigData, isPlainRecord } from '../types';
 
 interface IRegexRow {
   id: number
@@ -162,7 +161,7 @@ interface IFormData {
 }
 
 interface IProps {
-  data: Record<string, any>
+  data: PluginConfigData
 }
 
 const { data } = defineProps<IProps>();
@@ -183,7 +182,7 @@ const createRegexRow = (key = ''): IRegexRow => ({
 
 const toText = (value: unknown) => typeof value === 'string' ? value : '';
 
-const getFormData = (config: Record<string, any>): IFormData => {
+const getFormData = (config: PluginConfigData): IFormData => {
   // 新增时使用推荐的默认值
   if (!Object.keys(config).length) {
     return {
@@ -201,7 +200,7 @@ const getFormData = (config: Record<string, any>): IFormData => {
   return {
     allow_origins: toText(config.allow_origins),
     allow_origins_by_regex: regexList.map((item: unknown) =>
-      createRegexRow(toText(isPlainObject(item) ? (item as Record<string, unknown>).key : item))),
+      createRegexRow(toText(isPlainRecord(item) ? item.key : item))),
     allow_methods: toText(config.allow_methods),
     allow_headers: toText(config.allow_headers),
     expose_headers: toText(config.expose_headers),
@@ -214,11 +213,28 @@ const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const formData = ref<IFormData>(getFormData(data));
 const validatedProps = new Set<string>();
 
+const getDuplicateRegexKeys = (list: IRegexRow[]) => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const item of list) {
+    if (!item.key) {
+      continue;
+    }
+    if (seen.has(item.key)) {
+      duplicates.add(item.key);
+    }
+    else {
+      seen.add(item.key);
+    }
+  }
+  return duplicates;
+};
+
 // allow_origins 与有效的 allow_origins_by_regex 同时存在；正则有重复项时只提示重复
 const hasBothOrigins = () => {
   const { allow_origins: allowOrigins, allow_origins_by_regex: regexList } = formData.value;
   const hasRegex = regexList.some(item => item.key !== '');
-  const hasDuplicateRegex = getDuplicateKeys(regexList, 'key').length > 0;
+  const hasDuplicateRegex = getDuplicateRegexKeys(regexList).size > 0;
   return !!allowOrigins.trim() && hasRegex && !hasDuplicateRegex;
 };
 
@@ -299,7 +315,7 @@ const getRegexRules = (item: IRegexRow) => [
   {
     message: t('{inputKey}存在重复项', { inputKey: item.key }),
     trigger: 'change',
-    validator: () => !getDuplicateKeys(formData.value.allow_origins_by_regex, 'key').includes(item.key),
+    validator: () => !getDuplicateRegexKeys(formData.value.allow_origins_by_regex).has(item.key),
   },
 ];
 
@@ -389,8 +405,8 @@ defineExpose({
 <style lang="scss" scoped>
 .regex-row {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
 
   // 最后一行的错误提示使用外层表单项的下边距展示
   &:last-child .regex-item {
@@ -405,9 +421,9 @@ defineExpose({
 
 .regex-actions {
   display: flex;
-  width: 48px;
-  padding-top: 7px;
   flex-shrink: 0;
   gap: 12px;
+  width: 48px;
+  padding-top: 7px;
 }
 </style>

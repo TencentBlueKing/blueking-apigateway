@@ -27,6 +27,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	jwt "github.com/golang-jwt/jwt/v4"
+	"gorm.io/gorm"
 
 	"mcp_proxy/pkg/biz"
 	"mcp_proxy/pkg/config"
@@ -80,8 +81,9 @@ func BkGatewayJWTAuthMiddleware() func(c *gin.Context) {
 		}
 		jwtInfo, err := biz.GetJWTInfoByGatewayName(c.Request.Context(), constant.OfficialGatewayName)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
+			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, gorm.ErrRecordNotFound) {
 				util.NotFoundJSONResponse(c, err.Error())
+				c.Abort()
 				return
 			}
 			util.SystemErrorJSONResponse(c, err)

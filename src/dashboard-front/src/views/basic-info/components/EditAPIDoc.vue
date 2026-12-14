@@ -61,7 +61,7 @@
             :placeholder="t('请选择联系人')"
             :content="docForm.contacts"
             is-error-class="maintainers-error-tip"
-            @on-change="(e: any) => handleContactsChange(e)"
+            @on-change="handleContactsChange"
           />
           <TenantUserEditor
             v-else
@@ -73,9 +73,9 @@
             field="contacts"
             mode="edit"
             width="600px"
-            @on-change="(e: any) => handleContactsChange(e)"
+            @on-change="handleContactsChange"
           />
-          <div class="form-item-tip lh-32px">
+          <div class="text-12px color-#979ba5 lh-32px">
             <span>{{ t('文档页面上展示出来的文档咨询接口人') }}</span>
           </div>
         </BkFormItem>
@@ -123,7 +123,7 @@
         </BkButton>
         <template #content>
           <div class="preview-content">
-            <div class="header li">
+            <div class="flex justify-between preview-item">
               <div class="title text-14px font-700">
                 {{ t('网关详情') }}
               </div>
@@ -134,18 +134,18 @@
                   theme: 'light',
                   placement: 'bottom',
                 }"
-                class="opt"
+                class="wecom-chat-trigger"
               >
                 <AgIcon
                   name="qiye-weixin"
                   size="16"
-                  class="doc-qw icon-ag-qw"
+                  class="doc-wecom icon-ag-qw"
                 />
                 {{ docForm.type === 'user' ? t('一键拉群') : docForm.service_account.name }}
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关展示名') }}
               </div>
@@ -154,7 +154,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关 ID') }}
               </div>
@@ -163,7 +163,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关描述') }}
               </div>
@@ -172,7 +172,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关负责人') }}
               </div>
@@ -196,7 +196,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('文档联系人') }}
               </div>
@@ -226,7 +226,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关访问地址') }}
               </div>
@@ -254,10 +254,12 @@
 </template>
 
 <script lang="ts" setup>
-import { useEnv, useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
 import { getGatewayDetail, patchGateway } from '@/services/source/gateway/gateway';
+import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
@@ -305,8 +307,10 @@ const InitForm = (): IForm => {
 };
 
 const formRef = useTemplateRef<InstanceType<typeof Form> & { clearValidate: () => void }>('formRef');
-const selectorRef = useTemplateRef<InstanceType<typeof EditMember | typeof TenantUserEditor> & { isShowError: boolean
-  isEditable: boolean }>('selectorRef');
+const selectorRef = useTemplateRef<InstanceType<typeof EditMember | typeof TenantUserEditor> & {
+  isShowError: boolean
+  isEditable: boolean
+}>('selectorRef');
 const loading = ref<boolean>(false);
 const docForm = ref<IForm>(InitForm());
 
@@ -348,9 +352,8 @@ const rules = {
 watch(
   () => modelValue,
   () => {
-    if (modelValue) {
-      const { doc_maintainers } = data as any;
-      docForm.value = cloneDeep(doc_maintainers);
+    if (modelValue && data) {
+      docForm.value = cloneDeep(data.doc_maintainers);
       nextTick(() => {
         if (selectorRef.value) {
           selectorRef.value.isEditable = true;
@@ -387,7 +390,7 @@ const handleCommit = async () => {
 
     loading.value = true;
 
-    const payload: any = { ...data };
+    const payload: Record<string, unknown> = { ...data };
     // 展示名和认证协议在基本信息弹窗中更新，保存文档联系人时省略。
     delete payload.display_name;
     delete payload.oauth2_app_enabled;
@@ -414,7 +417,7 @@ const handleCommit = async () => {
       };
     }
 
-    await patchGateway(data!.id, payload);
+    await patchGateway(data!.id, payload as IGatewayUpdateInputSLZ);
 
     emit('done');
     handleUpdateIsShow(false);
@@ -442,20 +445,14 @@ const handleUpdateIsShow = (value: boolean) => {
   emit('update:modelValue', value);
 };
 
-const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
-  docForm.value.contacts = contacts;
+const handleContactsChange = (data: Record<string, string[]>) => {
+  docForm.value.contacts = data.contacts ?? [];
 };
 
 </script>
 
 <style lang="scss" scoped>
-.form-item-tip {
-  font-size: 12px;
-  color: #979BA5;
-}
-
 .doc-form {
-
   :deep(.bk-form-item) {
     margin-bottom: 16px;
   }
@@ -467,13 +464,13 @@ const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
       position: absolute;
       top: 2px;
       left: 62px;
-      color: #EA3636;
+      color: var(--ag-color-danger);
       content: '*';
     }
 
     .link {
-      font-size: 14px;
-      color: #313238;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-primary);
     }
   }
 }
@@ -481,31 +478,25 @@ const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
 .preview-content {
   padding: 4px;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .li {
-
+  .preview-item {
     &:not(:nth-last-child(1)) {
       margin-bottom: 16px;
     }
 
     .title {
       margin-bottom: 4px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
 
     .value {
-      font-size: 12px;
-      color: #313238;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-primary);
     }
   }
 
-  .opt {
-    font-size: 12px;
-    color: #3A84FF;
+  .wecom-chat-trigger {
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }

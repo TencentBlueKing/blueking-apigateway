@@ -18,7 +18,12 @@
 
 import { h, nextTick, ref, shallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableSelection,
+  type TableRow,
+  type TableRowData,
+} from '@/components/base/ag-table';
 import {
   FIXTURE_ROWS,
   type IFixtureRow,
@@ -52,13 +57,10 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
   });
 
   it('远程分页下支持自定义勾选、跨页保留混合类型 rowKey 与返回恢复勾选态', async () => {
-    const tableRef = shallowRef<any>(null);
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const data = ref<IFixtureRow[]>([]);
     const selectedKeys = ref<Array<string | number>>([]);
-    const selected = ref<{
-      selections: IFixtureRow[]
-      selectionsRowKeys: Array<string | number>
-    }>({
+    const selected = ref<ITableSelection<IFixtureRow>>({
       selections: [],
       selectionsRowKeys: [],
     });
@@ -67,8 +69,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'selectedRowKeys': selectedKeys.value,
       'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
@@ -84,9 +86,9 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       'immediate': true,
       'showSelection': true,
       'columns': createDefaultColumns(),
-      'onSelectionChange': (val: any) => {
+      'onSelectionChange': (val: ITableSelection<TableRowData>) => {
         selectionChangeCount += 1;
-        selected.value = val;
+        selected.value = val as ITableSelection<IFixtureRow>;
       },
     })));
 
@@ -94,7 +96,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     const checkbox = () => fixture.container.querySelector<HTMLInputElement>('tbody input[type=checkbox]');
 
     await waitUntil(() => shows('First row'), fixture.errors);
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 1,
       pageSize: 1,
     });
@@ -111,7 +113,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       && selected.value.selectionsRowKeys.includes(1), fixture.errors);
 
     // 切到第二页并勾选字符串 key 行
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 2,
       pageSize: 1,
     });
@@ -120,26 +122,23 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     await waitUntil(() => selected.value.selectionsRowKeys.join() === '1,second', fixture.errors);
 
     // 切回第一页恢复勾选态，支持 handleResetSelection 清空
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 1,
       pageSize: 1,
     });
     await waitUntil(() => shows('First row') && Boolean(checkbox()?.checked), fixture.errors);
 
-    tableRef.value.handleResetSelection();
+    tableRef.value!.handleResetSelection();
     await waitUntil(() =>
       !selected.value.selections.length && !selected.value.selectionsRowKeys.length, fixture.errors);
     expect(fixture.errors).toEqual([]);
   });
 
   it('本地分页下支持跨页全选、动态禁用规则、未加载 key 解析与视图数据隔离', async () => {
-    const tableRef = shallowRef<any>(null);
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const data = ref<IFixtureRow[]>(FIXTURE_ROWS);
     const selectedKeys = ref<Array<string | number>>([]);
-    const selected = ref<{
-      selections: IFixtureRow[]
-      selectionsRowKeys: Array<string | number>
-    }>({
+    const selected = ref<ITableSelection<IFixtureRow>>({
       selections: [],
       selectionsRowKeys: [],
     });
@@ -149,8 +148,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'selectedRowKeys': selectedKeys.value,
       'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
@@ -159,12 +158,15 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       'localPage': true,
       'showSelection': true,
       'columns': createDefaultColumns(),
-      'disabledCheckSelection': (row: any) => row.id != null && disabledRowKeys.value.includes(row.id),
-      'onRowClick': ({ row }: { row: any }) => {
-        clickedRow = row;
+      'disabledCheckSelection': (row: TableRow<TableRowData>) => {
+        const fixtureRow = row as TableRow<IFixtureRow>;
+        return fixtureRow.id != null && disabledRowKeys.value.includes(fixtureRow.id);
       },
-      'onSelectionChange': (val: any) => {
-        selected.value = val;
+      'onRowClick': ({ row }: { row: TableRow<TableRowData> }) => {
+        clickedRow = row as IFixtureRow;
+      },
+      'onSelectionChange': (val: ITableSelection<TableRowData>) => {
+        selected.value = val as ITableSelection<IFixtureRow>;
       },
     })));
 
@@ -175,14 +177,14 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     await waitUntil(() => shows('Second row'), fixture.errors);
 
     // 1. 本地分页 + 跨页全选
-    tableRef.value.setPagination({
+    tableRef.value!.setPagination({
       current: 2,
       pageSize: 1,
     });
     await waitUntil(() => shows('Second row') && !shows('First row'), fixture.errors);
     headerCheckbox()!.click();
     await waitUntil(() => selected.value.selectionsRowKeys.join() === '1,second', fixture.errors);
-    tableRef.value.handleResetSelection();
+    tableRef.value!.handleResetSelection();
 
     // 2. 动态禁用规则变更后全选立即排除禁用行
     disabledRowKeys.value = ['second'];
@@ -206,7 +208,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       selected.value.selections.map(row => row.name).join() === 'Second row,New resource', fixture.errors);
 
     // 4. setSelectionData 编程选中并在重载源数据后保留调用方附加的 tool_name 别名
-    tableRef.value.setSelectionData([{
+    tableRef.value!.setSelectionData([{
       ...FIXTURE_ROWS[0],
       tool_name: 'edited_alias',
     }]);
@@ -217,7 +219,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
 
     // 5. 渲染行编辑与输入源数据隔离（含嵌套对象），父级原地更新仍能反映到视图行
     disabledRowKeys.value = [];
-    tableRef.value.handleResetSelection();
+    tableRef.value!.handleResetSelection();
     data.value = FIXTURE_ROWS.map(row => ({
       ...row,
       detail: { resources: [row.id!] },
@@ -243,13 +245,10 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       id: 0,
       name: 'Zero key',
     };
-    const tableRef = shallowRef<any>(null);
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const data = ref<IFixtureRow[]>([missingKeyRow, zeroKeyRow]);
     const selectedKeys = ref<Array<string | number>>([]);
-    const selected = ref<{
-      selections: IFixtureRow[]
-      selectionsRowKeys: Array<string | number>
-    }>({
+    const selected = ref<ITableSelection<IFixtureRow>>({
       selections: [],
       selectionsRowKeys: [],
     });
@@ -257,8 +256,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'selectedRowKeys': selectedKeys.value,
       'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
@@ -267,8 +266,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       'localPage': true,
       'showSelection': true,
       'columns': createDefaultColumns(),
-      'onSelectionChange': (val: any) => {
-        selected.value = val;
+      'onSelectionChange': (val: ITableSelection<TableRowData>) => {
+        selected.value = val as ITableSelection<IFixtureRow>;
       },
     })));
 
@@ -281,7 +280,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     headerCheckbox()!.click();
     await waitUntil(() => selectedKeys.value.length === 1 && selectedKeys.value[0] === 0, fixture.errors);
 
-    tableRef.value.setSelectionData([missingKeyRow, zeroKeyRow]);
+    tableRef.value!.setSelectionData([missingKeyRow, zeroKeyRow]);
     await waitUntil(() =>
       selected.value.selections.length === 1
       && selectedKeys.value.length === 1
@@ -313,9 +312,9 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
         colKey: 'name',
         title: 'Name',
       }],
-      disabledCheckSelection: (row: Record<string, any>) => row.status === 'locked',
-      onSelectionChange: (val: any) => {
-        selState.value = val;
+      disabledCheckSelection: (row: TableRow<TableRowData>) => (row as TableRow<IFixtureRow>).status === 'locked',
+      onSelectionChange: (val: ITableSelection<TableRowData>) => {
+        selState.value = val as ITableSelection<IFixtureRow>;
       },
     }, {
       selectionPopoverContent: () => 'Business disabled tip',
@@ -393,13 +392,10 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
   });
 
   it('原生多选列支持行点击选中、保留外部未加载 key 与全选过滤缺 key 行', async () => {
-    const tableRef = shallowRef<any>(null);
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const data = ref<IFixtureRow[]>(FIXTURE_ROWS);
     const selectedKeys = ref<Array<string | number>>([]);
-    const selected = ref<{
-      selections: IFixtureRow[]
-      selectionsRowKeys: Array<string | number>
-    }>({
+    const selected = ref<ITableSelection<IFixtureRow>>({
       selections: [],
       selectionsRowKeys: [],
     });
@@ -407,8 +403,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (val: any) => {
-        data.value = val;
+      'onUpdate:tableData': (val: TableRowData[]) => {
+        data.value = val as IFixtureRow[];
       },
       'selectedRowKeys': selectedKeys.value,
       'onUpdate:selectedRowKeys': (val: Array<string | number>) => {
@@ -424,8 +420,8 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
         },
         ...createDefaultColumns(),
       ],
-      'onSelectionChange': (val: any) => {
-        selected.value = val;
+      'onSelectionChange': (val: ITableSelection<TableRowData>) => {
+        selected.value = val as ITableSelection<IFixtureRow>;
       },
     })));
 
@@ -445,7 +441,7 @@ describe('AgTable 行选择、跨页多选与视图数据隔离', () => {
       && selected.value.selections[0]?.id === 1, fixture.errors);
 
     // 原生全选仅发出具备有效 rowKey 的行
-    tableRef.value.handleResetSelection();
+    tableRef.value!.handleResetSelection();
     data.value = [{ name: 'Missing native key' }, FIXTURE_ROWS[0]];
     await waitUntil(() =>
       fixture.container.querySelector('tbody')?.textContent?.includes('Missing native key'), fixture.errors);

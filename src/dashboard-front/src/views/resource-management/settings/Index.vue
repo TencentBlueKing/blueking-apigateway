@@ -43,16 +43,16 @@
         @collapse-change="handleCollapseChange"
       >
         <template #main>
-          <div class="p-24px flex-column h-100px">
+          <div class="p-24px flex flex-col h-full">
             <div
-              class="operate flex justify-between mb-16px"
+              class="flex justify-between mb-16px"
               :class="{'flex-col gap-y-16px': !isCollapsed}"
             >
               <div class="flex-grow-1 flex items-center">
                 <BkButton
                   v-show="!showBatch && !isAIGateway"
                   class="w-142px mr-8px"
-                  :class="{ 'super-big-button': !isCollapsed }"
+                  :class="{ 'create-btn-wide': !isCollapsed }"
                   theme="primary"
                   @click="handleCreateResource"
                 >
@@ -64,11 +64,11 @@
                   placement="bottom-start"
                   :text="t('新建')"
                 >
-                  <div class="px-8px py-3px w-250px add-resource-list">
+                  <div class="px-8px py-3px w-250px">
                     <div
                       v-for="item of RESOURCE_TYPE_LIST"
                       :key="item.value"
-                      class="hover-bg-#f5f7fa cursor-pointer p-8px add-resource-item"
+                      class="hover-bg-#f5f7fa cursor-pointer p-8px"
                       @click.stop="() => handleCreateResource(item)"
                     >
                       <div class="color-#313238 lh-20px font-700">
@@ -316,7 +316,16 @@
         </template>
       </BkResizeLayout>
     </div>
-    <!-- 批量删除dialog -->
+    <!-- 资源删除确认 -->
+    <DeleteResourceConfirmDialog
+      v-model:is-show="deleteConfirm.isShow"
+      :mode="deleteConfirm.mode"
+      :resources="deleteConfirm.resources"
+      :gateway-id="gatewayId"
+      :confirm-loading="deleteLoading"
+      @confirm="handleDeleteConfirm"
+    />
+    <!-- 批量编辑dialog -->
     <BkDialog
       :is-loading="dialogData.loading"
       :is-show="dialogData.isShow"
@@ -327,24 +336,7 @@
       @closed="handleBatchCancel"
       @confirm="handleBatchConfirm"
     >
-      <div
-        v-if="isBatchDelete"
-        class="delete-content"
-      >
-        <BkTable
-          :columns="deleteTableColumns"
-          :data="selectedRows"
-          max-height="280"
-          row-hover="auto"
-          show-overflow-tooltip
-        />
-        <BkAlert
-          :title="t('删除资源后，需要生成新的版本，并发布到目标环境才能生效')"
-          class="my-10px"
-          theme="warning"
-        />
-      </div>
-      <div v-else>
+      <div>
         <BkForm>
           <BkFormItem :label="t('基本信息')">
             <BkCheckbox
@@ -473,7 +465,7 @@
       :width="diffSliderConf.width"
     >
       <template #default>
-        <div class="p-20px pure-diff">
+        <div class="p-20px">
           <VersionDiff
             :source-id="diffSourceId"
             :target-id="diffTargetId"
@@ -486,6 +478,7 @@
 </template>
 
 <script setup lang="tsx">
+import dayjs from 'dayjs';
 import {
   cloneDeep,
   differenceBy,
@@ -499,17 +492,17 @@ import type {
 } from '@/types/common';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { isAfter24h } from '@/utils';
 import { getAuthKind, getAuthTypeLabel, getUserAuthMethodLabels, isAuthConfigEmpty } from '@/utils/auth-config';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceSetting,
-  useResourceVersion,
-} from '@/stores';
-import { usePopInfoBox } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceSetting } from './use-resource-setting';
+import { popInfoBox } from '@/utils/pop-info-box';
 import type { ICountAndResults } from '@/services/types/utils.ts';
-import type { IGatewaysResourcesListQuery, IResourceListPageOutput } from '@/services/types/gateway/resource.ts';
+import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
+import type {
+  IGatewaysResourcesListQuery,
+  IResourceListPageOutput,
+} from '@/services/types/gateway/resource.ts';
 import { exportDocs } from '@/services/source/gateway/resource-doc';
 import { getLabelList } from '@/services/source/gateway/label';
 import {
@@ -522,6 +515,7 @@ import {
 } from '@/services/source/gateway/resource';
 import { checkNeedNewVersion, getVersionList } from '@/services/source/gateway/resource-version';
 import ResourceDetail from '@/views/resource-management/settings/components/ResourceDetail.vue';
+import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import SelectCheckBox from '@/views/resource-management/settings/components/SelectCheckBox.vue';
 import ResourceDocViewer from '@/views/resource-management/settings/components/ResourceDocViewer.vue';
 import TopBar from '@/views/resource-management/components/TopBar.vue';
@@ -542,7 +536,11 @@ import VersionDiff from '@/components/release/version-diff/Index.vue';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import { useResourceFilters } from './use-resource-filters';
 
-interface ApigwIDropList extends IDropList { tooltips?: string }
+interface IApigwDropList extends IDropList { tooltips?: string }
+
+interface ILabelItem extends IGatewayLabelOutput {
+  isEdited?: boolean
+}
 
 interface IResourceRow extends IResourceListPageOutput {
   isAfter24h?: boolean
@@ -560,7 +558,6 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const gatewayStore = useGateway();
-const resourceVersionStore = useResourceVersion();
 const resourceSettingStore = useResourceSetting();
 const featureFlagStore = useFeatureFlag();
 
@@ -593,7 +590,7 @@ const selectedRowKeys = ref<number[]>([]);
 const selectedRows = ref<IResourceRow[]>([]);
 const deleteLoading = ref(false);
 // 导入下拉
-const importDropData = ref<ApigwIDropList[]>([
+const importDropData = ref<IApigwDropList[]>([
   {
     value: 'config',
     label: t('资源配置'),
@@ -605,7 +602,7 @@ const importDropData = ref<ApigwIDropList[]>([
 ]);
 
 // 导出下拉
-const exportDropData = ref<ApigwIDropList[]>([
+const exportDropData = ref<IApigwDropList[]>([
   {
     value: 'all',
     label: t('全部资源'),
@@ -620,15 +617,12 @@ const exportDropData = ref<ApigwIDropList[]>([
 ]);
 
 const createResourceVersionRef = useTemplateRef('createResourceVersionRef');
-const selectCheckBoxParentRef = ref();
+const selectCheckBoxParentRef = ref<HTMLElement | null>(null);
 // 导出参数
 const exportParams: IExportParams = reactive({
   export_type: '',
   file_type: 'yaml',
 });
-
-// 是否批量
-const isBatchDelete = ref(false);
 
 // 是否展示详情
 const isCollapsed = ref(true);
@@ -637,14 +631,14 @@ const isCollapsed = ref(true);
 const resourceId = ref(0);
 
 // 当前点击的资源
-const curResource = ref<any>({});
+const curResource = ref<Partial<IResourceRow>>({});
 
 const active = ref('resourceInfo');
 
 const isComponentLoading = ref(false);
 
 // 标签数据
-const labelsData = ref<any[]>([]);
+const labelsData = ref<ILabelItem[]>([]);
 
 // 当前点击行的选中的标签
 const curLabelIds = ref<number[]>([]);
@@ -662,7 +656,24 @@ const docSliderConf = reactive({
   isShowDocSide: false,
 });
 
-// 批量删除dialog
+// 资源删除确认（单删 / 批量删）
+interface IDeleteResourceItem {
+  id: number
+  name: string
+  path?: string
+}
+
+const deleteConfirm = reactive<{
+  isShow: boolean
+  mode: 'single' | 'batch'
+  resources: IDeleteResourceItem[]
+}>({
+  isShow: false,
+  mode: 'single',
+  resources: [],
+});
+
+// 批量编辑dialog
 const dialogData = reactive<IDialog>({
   isShow: false,
   title: '',
@@ -724,17 +735,6 @@ const panels = [
   },
 ];
 
-const deleteTableColumns = [
-  {
-    label: t('请求路径'),
-    field: 'path',
-  },
-  {
-    label: t('请求方法'),
-    field: 'method',
-  },
-];
-
 const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
 const isShowSelection = computed(() => showBatch.value);
 const isProgrammableGateway = computed(() => gatewayStore.isProgrammableGateway);
@@ -771,7 +771,7 @@ const labelsList = computed(() => {
     return [];
   }
 
-  return labelsData.value?.map((item: any) => ({
+  return labelsData.value?.map(item => ({
     label: item.name,
     value: item.id,
   }));
@@ -784,10 +784,7 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
     fixed: 'left',
     cell: (_h, { row }) => (
       <div
-        class={[
-          'name color-#3a84ff cursor-pointer flex items-center gap-x-6px w-full',
-          { 'name-updated': row.has_updated },
-        ]}
+        class="color-#3a84ff cursor-pointer flex items-center gap-x-6px w-full"
         onClick={() => handleShowInfo(row.id)}
       >
         {row.has_updated
@@ -1067,7 +1064,7 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
                 cur-select-label-ids={curLabelIds.value}
                 labels-data={labelsData.value}
                 resource-id={resourceId.value}
-                width={(selectCheckBoxParentRef as any)?.offsetWidth}
+                width={selectCheckBoxParentRef.value?.offsetWidth}
                 force-focus
                 onClose={newLabelData => handleCloseSelect(row, newLabelData)}
                 onUpdated={() => handleUpdateLabelSuccess()}
@@ -1171,23 +1168,25 @@ watch(
       });
       showBatch.value = false;
     }
-    resourceVersionStore.setPageStatus({ isCollapsed: isCollapsed.value });
+    resourceSettingStore.setPageStatus({ isCollapsed: isCollapsed.value });
   },
 );
 
 // 监听table数据 如果未点击某行 则设置第一行的id为资源id
 watch(
   tableData,
-  (v: any) => {
+  (v) => {
     if (v.length && resourceId.value === 0) {
       resourceId.value = v[0].id;
-      curResource.value = tableData.value.find((resource: any) => resource.id === resourceId.value);
+      curResource.value = tableData.value.find(resource => resource.id === resourceId.value) ?? {};
     }
     // 设置显示的tag值
-    tableData.value.forEach((item: any) => {
-      item.isAfter24h = isAfter24h(item.created_time);
+    const now = dayjs();
+    tableData.value.forEach((item) => {
+      const createdAt = item.created_time ? dayjs(item.created_time) : null;
+      item.isAfter24h = Boolean(createdAt?.isValid() && now.diff(createdAt, 'hour', true) >= 24);
       item.tagOrder = 1;
-      item.labelText = item.labels?.map((label: any) => {
+      item.labelText = item.labels?.map((label) => {
         return label.name;
       });
       item.isEditLabel = false;
@@ -1272,7 +1271,7 @@ const handleCreateResource = (payload?: Record<string, string>) => {
 // 编辑资源
 const handleEditResource = (id: number, kind: string, type: string) => {
   const name = type === 'edit' ? 'ResourceEdit' : 'ResourceClone';
-  resourceVersionStore.setPageStatus({ isCollapsed: isCollapsed.value });
+  resourceSettingStore.setPageStatus({ isCollapsed: isCollapsed.value });
   router.push({
     name,
     params: {
@@ -1284,32 +1283,43 @@ const handleEditResource = (id: number, kind: string, type: string) => {
   });
 };
 
-// 删除资源
+// 单删
 const handleConfirmDelete = (row: IResourceRow) => {
-  usePopInfoBox({
+  Object.assign(deleteConfirm, {
     isShow: true,
-    title: t('确认删除资源{resourceName}？', { resourceName: row.name || '' }),
-    type: 'warning',
-    subTitle: t('删除操作无法撤回，请谨慎操作'),
-    confirmText: t('删除'),
-    cancelText: t('取消'),
-    confirmButtonTheme: 'danger',
-    onConfirm: async () => {
-      try {
-        deleteLoading.value = true;
-        await deleteResources(gatewayId, row.id);
-        Message({
-          message: t('删除成功'),
-          theme: 'success',
-          width: 'auto',
-        });
-        handleSuccess();
-      }
-      finally {
-        deleteLoading.value = false;
-      }
-    },
+    mode: 'single',
+    resources: [{
+      id: row.id,
+      name: row.name,
+      path: row.path,
+    }],
   });
+};
+
+// 删除确认
+const handleDeleteConfirm = async () => {
+  const { mode, resources } = deleteConfirm;
+  try {
+    deleteLoading.value = true;
+    if (mode === 'single') {
+      await deleteResources(gatewayId, resources[0].id);
+      handleSuccess();
+    }
+    else {
+      await batchDeleteResources(gatewayId, { ids: resources.map(item => item.id) });
+      handleClearSelection();
+      tableRef.value!.fetchData(apiQuery.value);
+    }
+    deleteConfirm.isShow = false;
+    Message({
+      message: t('删除成功'),
+      theme: 'success',
+      width: 'auto',
+    });
+  }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 
 // 标记为弃用 / 取消弃用标记
@@ -1323,7 +1333,7 @@ const deprecationDialog = reactive({
 
 const handleDeprecation = (row: IResourceRow) => {
   if (row.is_deprecated) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       title: t('确认取消弃用标记？'),
       subTitle: t('去除后，API 文档中的“deprecated”标记将被移除'),
@@ -1383,7 +1393,7 @@ const handleDeprecationConfirm = async () => {
 const handleShowInfo = (id: number, curActive = 'resourceInfo') => {
   resourceId.value = id;
   handleOutBatch();
-  tableData.value?.forEach((item: any) => {
+  tableData.value?.forEach((item) => {
     if (item.id === id) {
       curResource.value = item;
       item.highlight = true;
@@ -1470,18 +1480,23 @@ const handleShowDiff = async () => {
 };
 
 // 处理批量编辑或删除
-const handleBatchOperate = async (type: string) => {
-  dialogData.isShow = true;
+const handleBatchOperate = (type: string) => {
   // 批量删除
   if (type === 'delete') {
-    isBatchDelete.value = true;
-    dialogData.title = t('确定要删除以下{count}个资源', { count: selectedRowKeys.value.length });
+    Object.assign(deleteConfirm, {
+      isShow: true,
+      mode: 'batch',
+      resources: selectedRows.value.map(row => ({
+        id: row.id,
+        name: row.name,
+        path: row.path,
+      })),
+    });
+    return;
   }
-  else {
-    // 批量编辑
-    isBatchDelete.value = false;
-    dialogData.title = t('批量编辑资源（共{count}个）', { count: selectedRowKeys.value.length });
-  }
+  // 批量编辑
+  dialogData.isShow = true;
+  dialogData.title = t('批量编辑资源（共{count}个）', { count: selectedRowKeys.value.length });
 };
 
 // 处理导出弹窗显示
@@ -1512,9 +1527,13 @@ const handleExport = async ({ value }: { value: string }) => {
 // 导出下载
 const handleExportDownload = async () => {
   const params = exportParams;
-  const fetchMethod = exportDialogConfig.exportFileDocType === 'resource' ? exportResources : exportDocs;
   try {
-    await fetchMethod(gatewayId, params as any);
+    if (exportDialogConfig.exportFileDocType === 'resource') {
+      await exportResources(gatewayId, params);
+    }
+    else {
+      await exportDocs(gatewayId, params);
+    }
     Message({
       message: t('导出成功'),
       theme: 'success',
@@ -1549,26 +1568,19 @@ const handleExportDownload = async () => {
 // 批量编辑确认
 const handleBatchConfirm = async () => {
   const ids = [...selectedRowKeys.value];
-  if (isBatchDelete.value) {
-    // 批量删除
-    await batchDeleteResources(gatewayId, { ids });
-  }
-  else {
-    const params = {
-      ids,
-      is_public: batchEditData.value.isPublic,
-      allow_apply_permission: batchEditData.value.allowApply,
-      is_update_labels: batchEditData.value.isUpdateLabels,
-      label_ids: batchEditData.value.labelIds,
-    };
-    // 批量编辑
-    await batchEditResources(gatewayId, params);
-  }
+  const params = {
+    ids,
+    is_public: batchEditData.value.isPublic,
+    allow_apply_permission: batchEditData.value.allowApply,
+    is_update_labels: batchEditData.value.isUpdateLabels,
+    label_ids: batchEditData.value.labelIds,
+  };
+  await batchEditResources(gatewayId, params);
   dialogData.isShow = false;
   batchEditData.value.isUpdateLabels = false;
   batchEditData.value.labelIds = [];
   Message({
-    message: t(`${isBatchDelete.value ? '删除' : '编辑'}成功`),
+    message: t('编辑成功'),
     theme: 'success',
     width: 'auto',
   });
@@ -1588,7 +1600,7 @@ const handleImport = (v: IDropList) => {
 };
 
 // 展示文档
-const handleShowDoc = (data: any, languages = 'zh') => {
+const handleShowDoc = (data: IResourceRow, languages = 'zh') => {
   curResource.value = data;
   resourceId.value = data.id; // 资源id
   docSliderConf.title = `${t('文档详情')}【${data.name}】`;
@@ -1620,9 +1632,9 @@ const handleShowVersion = async () => {
     versionConfigs.needNewVersion = res.need_new_version;
     versionConfigs.versionMessage = res.need_new_version ? res.msg : '';
   }
-  catch (error: any) {
+  catch (error: unknown) {
     versionConfigs.needNewVersion = false;
-    versionConfigs.versionMessage = error?.msg;
+    versionConfigs.versionMessage = (error as { msg?: string })?.msg ?? '';
   }
 };
 
@@ -1632,12 +1644,12 @@ const refreshPathConflicts = () => {
 };
 
 // 处理标签点击
-const handleEditLabel = (data: any) => {
+const handleEditLabel = (data: IResourceRow) => {
   resourceId.value = data.id;
-  tableData.value.forEach((item: Record<string, any>) => {
+  tableData.value.forEach((item) => {
     item.isEditLabel = false;
   });
-  curLabelIds.value = data.labels.map((item: any) => item.id);
+  curLabelIds.value = data.labels.map(item => item.id);
   curLabelIdsbackUp.value = cloneDeep(curLabelIds.value);
   data.isEditLabel = true;
 };
@@ -1660,12 +1672,14 @@ const handleCreateResourceVersion = async () => {
 // 获取标签数据
 const getLabelsData = async () => {
   const res = await getLabelList(gatewayId);
-  res.forEach((e: any) => e.isEdited = false);
-  labelsData.value = res;
+  labelsData.value = res.map(e => ({
+    ...e,
+    isEdited: false,
+  }));
 };
 
 // 未做变更关闭select下拉
-const handleCloseSelect = (row: any, newLabelData: any = []) => {
+const handleCloseSelect = (row: IResourceRow, newLabelData: ILabelItem[] = []) => {
   row.isEditLabel = false;
   // 接收新的标签数据，检查标签的 name 是否有变化，有则重新获取列表数据
   // 用于修复标签更改名称后，SelectCheckBox 组件的 updated 不能触发，列表中的标签名没有相应更新的 bug
@@ -1702,7 +1716,7 @@ const handleUpdateLabelsChange = (v: boolean) => {
 };
 
 const recoverPageStatus = () => {
-  isCollapsed.value = resourceVersionStore.getPageStatus.isCollapsed;
+  isCollapsed.value = resourceSettingStore.getPageStatus.isCollapsed;
 };
 
 const handleVersionCreated = () => {
@@ -1775,13 +1789,9 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.bk-popover) {
-
   .bk-pop2-content {
-
     .bk-table-head-filter {
-
       .content-footer {
         display: none;
       }
@@ -1799,8 +1809,8 @@ onMounted(() => {
 
 :deep(.auth-config-col) {
   overflow: visible !important;
-  white-space: normal !important;
   vertical-align: middle;
+  white-space: normal !important;
 
   .t-table__ellipsis,
   .t-text-ellipsis {
@@ -1825,31 +1835,21 @@ onMounted(() => {
   align-items: center;
 }
 
-.super-big-button {
+.create-btn-wide {
   padding: 5px 58px;
 }
 
 .resource-tab-panel {
-
   :deep(.bk-tab-header-item) {
     padding: 0 24px !important;
   }
 
   :deep(.bk-tab-content) {
-    background: #fff;
-  }
-}
-
-.doc-sides {
-
-  :deep(.bk-modal-content) {
-    max-height: calc(100vh - 52px);
-    overflow: hidden;
+    background: var(--ag-bg-surface);
   }
 }
 
 .edit-labels-container {
-
   .select-labels {
     display: inline-block;
     width: 240px;
@@ -1864,24 +1864,18 @@ onMounted(() => {
 }
 
 .operate-btn {
-
   .apigateway-icon {
     margin-right: 8px;
 
     &.icon-ag-chahao {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
   }
 }
 
-.h-100px {
-  height: 100%;
-}
-
 .resource-setting-layout {
-
   :deep(.bk-resize-layout-aside-content) {
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
   }
 }
 
@@ -1894,24 +1888,8 @@ onMounted(() => {
 }
 
 .form-item-name {
-
   :deep(.bk-form-error) {
     position: relative;
   }
-}
-</style>
-
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的筛选弹层与确认气泡样式 -->
-<style lang="scss">
-.content-footer {
-  justify-content: flex-end;
-
-  .btn-filter-save.disabled {
-    display: none !important;
-  }
-}
-
-.bk-pop-confirm-title {
-  overflow-wrap: break-word;
 }
 </style>

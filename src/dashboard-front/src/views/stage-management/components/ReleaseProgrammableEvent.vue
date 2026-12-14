@@ -23,7 +23,7 @@
     quick-close
   >
     <template #header>
-      <div class="log-details-title">
+      <div class="flex items-center">
         <div class="text-14px color-#313238 font-700">
           {{ t('发布日志详情') }}
         </div>
@@ -43,7 +43,7 @@
           v-if="source === 'stage_disable'"
           class="deploying-alert"
         >
-          <div class="main-text">
+          <div class="mr-86px">
             {{ t('已下线') }}
           </div>
         </div>
@@ -54,7 +54,7 @@
           <div class="loading-icon">
             <Spinner />
           </div>
-          <div class="main-text">
+          <div class="mr-86px">
             {{ t('正在发布中，请稍等...') }}
           </div>
           <div class="mr-50px">
@@ -65,7 +65,7 @@
           v-else-if="status === 'fail' || status === 'failed' || status === 'failure'"
           theme="error"
         >
-          <div class="alert-content">
+          <div class="flex items-center">
             <div class="mr-80px">
               <span class="pr-4px">{{ t('版本') }}</span><span
                 class="pr-4px"
@@ -91,7 +91,7 @@
           v-else
           theme="success"
         >
-          <div class="alert-content">
+          <div class="flex items-center">
             <div class="mr-80px">
               <span class="pr-4px">{{ t('版本') }}</span><span
                 class="pr-4px"
@@ -133,7 +133,7 @@
             />
           </div>
         </div>
-        <div class="main-encoding">
+        <div class="flex-1 h-full">
           <AgCodeEditor
             ref="editorRef"
             v-model="eventOutputLines"
@@ -159,12 +159,13 @@ import type {
 } from '@/types/programmable';
 import type { IStageListItem } from '@/types/stage';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import type { VNode } from 'vue';
 import { useTimeoutPoll } from '@vueuse/core';
 import { Divider } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import dayjs from 'dayjs';
 import { sumBy } from 'lodash-es';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
 interface ITimelineItem {
@@ -173,7 +174,7 @@ interface ITimelineItem {
   size?: string
   color?: string
   filled?: boolean
-  tag?: any
+  tag?: string | VNode
   content?: string
   icon?: typeof Spinner
   status?: 'doing' | 'success' | 'failure'
@@ -190,7 +191,7 @@ interface ILocalStageItem extends IStageListItem { paasInfo?: IPaasInfo }
 interface IProps {
   deployId?: string
   historyId?: number
-  stage?: ILocalStageItem
+  stage?: Partial<ILocalStageItem>
   version?: string
   history?: IEventResponse | null
 }
@@ -332,7 +333,7 @@ const gatewayPublishTimeline = computed(() => {
 
   // 生成步骤节点
   list = gatewayEventTemplates.value.map((eventTemplate: IGatewayEventTemplate) => {
-    const step: any = {
+    const step: ITimelineItem = {
       // size: 'large',
       tag: eventTemplate.description,
       isParent: false,
@@ -485,7 +486,7 @@ const isFinished = computed(() => {
   return status.value !== 'pending' && status.value !== 'doing';
 });
 
-const statusStyleMap: Record<string, any> = {
+const statusStyleMap: Record<string, Pick<ITimelineItem, 'color' | 'filled' | 'icon'>> = {
   successful: {
     color: 'green',
     filled: true,
@@ -711,21 +712,6 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
-.log-details-title {
-  display: flex;
-  align-items: center;
-
-  .title-publish-info {
-    margin-left: 32px;
-    font-size: 12px;
-    color: #63656e;
-
-    span {
-      color: #2c2e35;
-    }
-  }
-}
-
 .deploy-status-alert-wrapper {
   padding: 16px 16px 0;
   margin-bottom: 16px;
@@ -734,79 +720,69 @@ defineExpose({ showSideslider });
     align-items: center;
   }
 
-  .alert-content {
-    display: flex;
-    align-items: center;
-  }
-
   .deploying-alert {
     display: flex;
+    align-items: center;
     height: 42px;
     padding: 8px 10px;
-    font-size: 12px;
-    color: #63656e;
-    background: #eaebf0;
-    border-radius: 2px;
-    align-items: center;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-muted);
+    border-radius: var(--ag-radius-sm);
 
     .loading-icon {
       margin-right: 9px;
-      font-size: 20px;
+      font-size: var(--ag-font-size-xl);
 
-      // color: blue;
-      color: #3a84ff;
-    }
-
-    .main-text {
-      margin-right: 86px;
+      /* color: blue; */
+      color: var(--ag-color-primary);
     }
   }
 
   .action {
     display: flex;
-    margin-left: 21px;
     align-items: center;
+    margin-left: 21px;
 
     .divider {
       width: 1px;
       height: 14px;
       margin-right: 21px;
-      background-color: #c4c6cc;
+      background-color: var(--ag-border-color-strong);
     }
   }
 }
 
 .log-details-main {
+  box-sizing: border-box;
   display: flex;
+  align-items: stretch;
   height: calc(100vh - 128px);
   padding: 0 16px;
-  box-sizing: border-box;
-  align-items: stretch;
 
   .main-process {
+    box-sizing: border-box;
     width: 270px;
     height: 100%;
     padding: 16px;
     margin-right: 16px;
     overflow-y: auto;
-    background-color: #f5f7fa;
-    box-sizing: border-box;
+    background-color: var(--ag-bg-page);
 
     .paas-deploy-timeline-wrapper {
-
       :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         padding-bottom: 10px;
 
         .bk-timeline-title {
           padding-bottom: 0;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
 
         .bk-timeline-content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
       }
 
@@ -818,7 +794,7 @@ defineExpose({ showSideslider });
           top: -11px;
         }
 
-        // Spinner 图标
+        /* Spinner 图标 */
 
         svg {
           width: 18px !important;
@@ -828,20 +804,19 @@ defineExpose({ showSideslider });
     }
 
     .gateway-publish-timeline-wrapper {
-
       :deep(.bk-timeline .bk-timeline-dot .bk-timeline-section) {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
         padding-bottom: 10px;
 
         .bk-timeline-title {
           padding-bottom: 0;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
 
         .bk-timeline-content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
         }
       }
 
@@ -853,7 +828,7 @@ defineExpose({ showSideslider });
           top: -11px;
         }
 
-        // Spinner 图标
+        /* Spinner 图标 */
 
         svg {
           width: 18px !important;
@@ -861,11 +836,6 @@ defineExpose({ showSideslider });
         }
       }
     }
-  }
-
-  .main-encoding {
-    flex: 1;
-    height: 100%;
   }
 }
 

@@ -14,8 +14,35 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.count: isDefined
-  res.body.data.results: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Sync lists both owned resource grants": (_context, assert, data) => {
+      assert(data.results.map(row => row.resource_name)).to.have.members(['echo', 'second']);
+    },
+    "Selective revoke leaves only second": (_context, assert, data) => {
+      assert(data.results.map(row => row.resource_name)).to.eql(['second']);
+    },
+    "Invalid revoke leaves the other grant": (_context, assert, data) => {
+      assert(data.results.map(row => row.resource_name)).to.eql(['second']);
+    },
+    "Sync returns the gateway-level grant": (_context, assert, data) => {
+      assert(data.results.map(row => row.grant_dimension)).to.eql(['gateway']);
+    },
+    "No gateway grants after revocation": (_context, assert, data) => assert(data.results).to.eql([]),
+    "Canceled application leaves no resource grant": (_context, assert, data) => assert(data.results).to.eql([]),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('count', 'results');
+    });
+  }
 }

@@ -142,7 +142,6 @@
                   </span>
                   <AgIcon
                     name="down-shape"
-                    class="trigger-label-icon"
                   />
                 </template>
                 <BkOption
@@ -192,7 +191,6 @@
                   {{ localTargetTriggerLabel }}
                   <AgIcon
                     name="down-shape"
-                    class="trigger-label-icon"
                   />
                 </span>
               </template>
@@ -238,7 +236,7 @@
           color="#ffffff"
           :opacity="1"
           :z-index="1000"
-          class="diff-loading"
+          class="min-h-300px py-6px px-0"
         >
           <!-- 新增 -->
           <div
@@ -474,6 +472,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeRegExp } from 'lodash-es';
 import { Spinner } from 'bkui-vue/lib/icon';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getBackendServiceList } from '@/services/source/gateway/backend';
@@ -481,7 +480,7 @@ import { getLabelList } from '@/services/source/gateway/label';
 import { getVersionDiff, getVersionList } from '@/services/source/gateway/resource-version';
 import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
 import type { IResourceVersionDiffResource } from '@/services/types/gateway/resource-version';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import type { ITableEmptyType } from '@/types/common';
 import type { IDiffData, IVersionItem } from '@/types/resource-version';
 import ResourceDiffDetail from './components/ResourceDiffDetail.vue';
@@ -632,9 +631,6 @@ watch(
     await getDiffData();
   },
 );
-
-/** 转义正则元字符，避免搜索路径含 `[`、`(`、`+` 等符号时触发 RegExp 语法异常 */
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const handleToggle = (item: DiffListItem) => {
   item.isExpanded = !item.isExpanded;
@@ -802,25 +798,25 @@ onUnmounted(() => {
   height: 40px;
   padding: 0 16px;
   margin-bottom: 15px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 40px;
-  color: #63656e;
-  background-color: #f5f7fa;
+  color: var(--ag-text-regular);
+  background-color: var(--ag-bg-page);
 }
 
 .tag-list {
-  display: flex;
   float: right;
+  display: flex;
+  align-items: center;
   height: 32px;
   line-height: 32px;
-  align-items: center;
 
   .legend-group {
     display: flex;
     align-items: center;
     margin-left: 10px;
     font-size: 13px;
-    color: #63656e;
+    color: var(--ag-text-regular);
 
     .tag {
       width: 10px;
@@ -848,11 +844,10 @@ onUnmounted(() => {
 .diff-wrapper {
   position: relative;
   min-height: 300px;
-  border: 1px solid #dcdee5;
-  border-radius: 2px;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   &.no-result {
-
     &::after {
       display: none;
     }
@@ -867,20 +862,15 @@ onUnmounted(() => {
     width: 1px;
     height: 100%;
     margin-left: -1px;
-    background: #dbdee4;
-    content: "";
+    content: '';
+    background: var(--ag-border-color);
   }
 }
 
 .diff-main {
-  max-height: calc(100vh - 362px);
   min-height: 300px;
+  max-height: calc(100vh - 362px);
   overflow: hidden auto;
-
-  .diff-loading {
-    min-height: 300px;
-    padding: 6px 0;
-  }
 }
 
 .diff-item {
@@ -896,20 +886,20 @@ onUnmounted(() => {
       height: 36px;
       padding-left: 10px;
 
-      // border: 1px solid #f0f1f5;
-      font-size: 12px;
+      /* border: 1px solid #f0f1f5; */
+      font-size: var(--ag-font-size-xs);
       font-weight: bold;
       line-height: 36px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #f0f1f5;
-      border-radius: 2px;
+      background: var(--ag-bg-hover);
+      border-radius: var(--ag-radius-sm);
 
       .expand-icon {
         position: absolute;
         top: 12px;
         z-index: 1;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .resource-title {
@@ -919,8 +909,8 @@ onUnmounted(() => {
         max-width: 550px;
         margin-left: 18px;
         overflow: hidden;
-        font-weight: 700;
         text-overflow: ellipsis;
+        font-weight: 700;
         white-space: nowrap;
 
         :deep(.bk-tag-text) {
@@ -928,23 +918,29 @@ onUnmounted(() => {
         }
       }
 
-      // .bk-icon {
-      //   display: inline-block;
-      //   transform-origin: center;
-      //   transition: all ease 0.3s;
+      /* .bk-icon { */
 
-      //   &.active {
-      //     transform: rotate(90deg);
-      //   }
-      // }
+      /*   display: inline-block; */
+
+      /*   transform-origin: center; */
+
+      /*   transition: all ease 0.3s; */
+
+      /*   &.active { */
+
+      /*     transform: rotate(90deg); */
+
+      /*   } */
+
+      /* } */
 
       &.danger {
         background: #fef2f2;
 
-        // border-color: #fe9c9c;
+        /* border-color: #fe9c9c; */
 
         .resource-title {
-          color: #ea3636;
+          color: var(--ag-color-danger);
 
           :deep(.title-content) {
             text-decoration: line-through;
@@ -955,20 +951,20 @@ onUnmounted(() => {
       &.success {
         background: #f0fcf4;
 
-        // border-color: #94f5a4;
+        /* border-color: #94f5a4; */
 
         .resource-title {
-          color: #2dcb56;
+          color: var(--ag-color-success);
         }
       }
 
       &.warning {
         background: #fff9ef;
 
-        // border-color: #ffd694;
+        /* border-color: #ffd694; */
 
         .resource-title {
-          color: #ff9c01;
+          color: var(--ag-color-warning);
         }
       }
     }
@@ -986,15 +982,6 @@ onUnmounted(() => {
       transform: translateY(-50%);
     }
   }
-
-  .delete-icon {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    z-index: 10;
-    width: 68px;
-    height: 68px;
-  }
 }
 
 .diff-header {
@@ -1008,15 +995,15 @@ onUnmounted(() => {
     z-index: 110;
     width: 27px;
     height: 27px;
-    color: #63656e;
-    background: #fff;
+    color: var(--ag-text-regular);
+    background: var(--ag-bg-surface);
     border: none;
-    border-radius: 50%;
-    transform: translateY(-50%) translateX(-50%);
+    border-radius: var(--ag-radius-full);
     box-shadow: 0 2px 4px 0 rgb(0 0 0 / 10%);
+    transform: translateY(-50%) translateX(-50%);
 
     &:hover {
-      color: #3a84ff;
+      color: var(--ag-color-primary);
     }
 
     i {
@@ -1032,7 +1019,7 @@ onUnmounted(() => {
     width: 50%;
     height: 42px;
     line-height: 42px;
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
     .choose-version {
       width: 320px;
@@ -1054,68 +1041,68 @@ onUnmounted(() => {
         white-space: nowrap;
       }
 
-      // .trigger-label-icon {
-      //   position: absolute;
-      //   top: 15px;
-      //   right: 0;
-      // }
+      /* .trigger-label-icon { */
+
+      /*   position: absolute; */
+
+      /*   top: 15px; */
+
+      /*   right: 0; */
+
+      /* } */
     }
 
     .marked {
       width: 130px;
       font-size: 13px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
     .version {
       position: relative;
-      text-align: center;
       flex: 1;
+      text-align: center;
     }
 
     .title {
+      flex: 1;
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
-      flex: 1;
     }
   }
 
   .source-header {
-    background-color: #f5f7fa;
-    border-right: 1px solid #dcdee5;
-    border-bottom: 1px solid #dcdee5;
+    background-color: var(--ag-bg-page);
+    border-right: 1px solid var(--ag-border-color);
+    border-bottom: 1px solid var(--ag-border-color);
 
     .marked {
-      border-right: 1px solid #dcdee5;
+      border-right: 1px solid var(--ag-border-color);
     }
   }
 
   .target-header {
-    background-color: #f0f1f5;
+    background-color: var(--ag-bg-hover);
 
-    // border-left: 1px solid #dcdee5;
-    border-bottom: 1px solid #dcdee5;
+    /* border-left: 1px solid #dcdee5; */
+    border-bottom: 1px solid var(--ag-border-color);
 
     .marked {
-      border-left: 1px solid #dcdee5;
+      border-left: 1px solid var(--ag-border-color);
     }
   }
 }
-</style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 跨子组件共享版本差异选择器与提示样式 -->
-<style lang="scss">
 .version {
-
-  .bk-select {
+  :deep(.bk-select) {
     position: absolute;
     left: 50%;
     font-size: 13px;
     font-weight: 700;
-    color: #63656e;
+    color: var(--ag-text-regular);
     border: none;
     transform: translateX(-50%);
 
@@ -1123,7 +1110,7 @@ onUnmounted(() => {
       width: 280px;
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
@@ -1138,7 +1125,7 @@ onUnmounted(() => {
     .bk-input--text::placeholder {
       font-size: 13px;
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: center;
     }
 
@@ -1148,7 +1135,9 @@ onUnmounted(() => {
   }
 }
 
-.diff-tips {
-  color: #63656E;
+.ag-version-diff-box {
+  :deep(.diff-tips) {
+    color: var(--ag-text-regular);
+  }
 }
 </style>

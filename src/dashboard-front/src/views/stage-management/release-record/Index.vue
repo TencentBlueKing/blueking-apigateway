@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding publish-container">
+  <div class="p-24px publish-container">
     <div class="operate">
       <div class="flex items-center">
         <BkDatePicker
@@ -75,18 +75,19 @@
 </template>
 
 <script lang="tsx" setup>
-import { useDatePicker } from '@/hooks';
+import { useDatePicker } from '@/hooks/use-date-picker';
 import { getReleaseHistories } from '@/services/source/gateway/release';
 import { getDeployHistories } from '@/services/source/gateway/programmable';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IReleaseHistoryListOutput } from '@/services/types/gateway/release.ts';
 import type { IDeployHistoryListOutput } from '@/services/types/gateway/programmable.ts';
 import type { IEventResponse } from '@/types/programmable';
-import { useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import PublishEventSlider from '@/components/release/publish-event-slider/Index.vue';
 import ReleaseProgrammableEvent from '../components/ReleaseProgrammableEvent.vue';
-import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import AgTable, { type IAgTableInstance, type ITableColumn, type ITableQuery } from '@/components/base/ag-table';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import type { ITimeRangeFilter } from '@/types/common';
 
@@ -333,7 +334,7 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IReleaseRecordRow>> =>
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IReleaseRecordRow>> =>
   (isProgrammableGateway.value
     ? getDeployHistories(apigwId.value, params)
     : getReleaseHistories(apigwId.value, params)) as Promise<ICountAndResults<IReleaseRecordRow>>;
@@ -402,9 +403,8 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.publish-container{
-
-  .operate{
+.publish-container {
+  .operate {
     display: flex;
     margin-bottom: 16px;
 

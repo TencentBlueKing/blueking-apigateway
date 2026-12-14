@@ -59,14 +59,14 @@ import { Message } from 'bkui-vue';
 import KeyValuePairs from '@/components/plugin/plugin-form/components/KeyValuePairs.vue';
 import KeysInput from '@/components/plugin/plugin-form/components/KeysInput.vue';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string | number
 }
 
 interface IFormData {
-  add: KeyValuePair[]
-  set: KeyValuePair[]
+  add: IKeyValuePair[]
+  set: IKeyValuePair[]
   remove: { key: string }[]
 }
 

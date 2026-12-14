@@ -84,7 +84,7 @@
               <AgIcon
                 :name="tab.name"
                 size="16"
-                class="doc-qw icon-ag-qw"
+                class="doc-wecom icon-ag-qw"
               />
             </div>
           </div>
@@ -217,10 +217,16 @@ import {
   patchServerStatus,
 } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPFilterParams, IMCPServerCategory, IMCPServerWithUIState } from '@/types/mcp-server';
+import type {
+  IGatewaysMcpServersListQuery,
+  IMCPServerFilterOptionsOutput,
+} from '@/services/types/gateway/mcp-server/server';
 import type { ISearchSelect } from '@/types/common.ts';
-import { useFeatureFlag } from '@/stores';
-import { useMcpAuthRisk, useMcpBatchCopyConfig, usePopInfoBox } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
+import { useMcpAuthRisk } from './hooks/use-mcp-auth-risk';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
 import ServerCardTable from '@/views/mcp-server/components/ServerCardTable.vue';
 import McpServerToolbar from '@/components/mcp/mcp-server-toolbar/Index.vue';
@@ -240,7 +246,7 @@ const { hasAppPermissionRisk, getAppPermissionRiskTips } = useMcpAuthRisk();
 const createSliderRef = useTemplateRef<InstanceType<typeof CreateSlider>>('createSliderRef');
 const serverCardTableRef = useTemplateRef<InstanceType<typeof ServerCardTable>>('serverCardTableRef');
 const mcpListRef = useTemplateRef<HTMLDivElement>('mcpListRef');
-const mcpList = ref<any[]>([]);
+const mcpList = ref<IMCPServerWithUIState[]>([]);
 const editingServerId = ref();
 const activeStatusTab = ref('all');
 const activeViewTab = ref('card');
@@ -259,7 +265,7 @@ const filterData = ref<IMCPFilterParams>({
   order_by: '-updated_time',
   status: activeStatusTab.value,
 });
-const mcpFilterOptions = ref<any>({
+const mcpFilterOptions = ref<IMCPServerFilterOptionsOutput>({
   stages: [],
   labels: [],
   categories: [],
@@ -289,7 +295,10 @@ const searchData = computed<ISearchItem[]>(() => [
     name: t('环境'),
     id: 'stage_id',
     placeholder: t('请选择环境'),
-    children: mcpFilterOptions.value.stages,
+    children: (mcpFilterOptions.value.stages ?? []).map(stage => ({
+      name: stage.name,
+      id: String(stage.id),
+    })),
     multiple: false,
   },
   {
@@ -426,7 +435,7 @@ const fetchMcpServerList = async () => {
         ? filterData.value.categories.join()
         : filterData.value?.categories,
     };
-    const res = await getServers(gatewayId, params as any);
+    const res = await getServers(gatewayId, params as IGatewaysMcpServersListQuery);
     const { results = [], count = 0 } = res ?? {};
     mcpList.value = current === 1 ? results : [...mcpList.value, ...results];
     pagination.value = {
@@ -456,23 +465,22 @@ const fetchMcpServerList = async () => {
 
 // 获取 MCPServer 搜索过滤选项（环境、标签、分类）
 const fetchMcpServerFilterOptions = async () => {
-  const res: any = await getMcpServerFilterOptions(gatewayId);
-  if (res?.categories?.length) {
+  const res = await getMcpServerFilterOptions(gatewayId);
+  const categories = res?.categories?.length
     // MCPServer筛选掉官方和精选分类
-    res.categories = res?.categories.filter((cg: IMCPServerCategory) => !['Official', 'Featured'].includes(cg.name));
-  }
-  if (res?.stages?.length) {
-    res.stages = res?.stages.map((stage: {
-      name: string
-      id: number
-    }) => {
-      return {
-        ...stage,
-        id: String(stage.id),
-      };
-    });
-  }
-  mcpFilterOptions.value = res ?? {};
+    ? res.categories.filter(cg => !['Official', 'Featured'].includes(cg.name))
+    : [];
+  const stages = res?.stages?.length
+    ? res.stages.map(stage => ({
+      ...stage,
+      id: String(stage.id),
+    }))
+    : [];
+  mcpFilterOptions.value = {
+    ...res,
+    categories,
+    stages,
+  };
 };
 
 const handleStatusTabChange = ({ id }: { id: string }) => {
@@ -531,7 +539,7 @@ const handleEdit = (id: number) => {
 
 const handleSuspend = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => t('确认停用 {n}？', { n: server?.name }),
@@ -561,7 +569,7 @@ const handleEnable = async (id: number) => {
 const handleDelete = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
   if (server) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: () => t('确认停用 {n}？', { n: server.name }),
@@ -596,7 +604,7 @@ const handleChecked = (isChecked: boolean, row: IMCPServerWithUIState) => {
   }
 };
 
-const handleSelectionChange = (selection: any[]) => {
+const handleSelectionChange = (selection: IMCPServerWithUIState[]) => {
   selections.value.clear();
   selection.forEach(item => selections.value.set(item.id, item));
 };
@@ -713,40 +721,35 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .page-wrapper {
-  padding: 24px;
   box-sizing: border-box;
-
-  .mcp-server-tab-item.preview-tab-item {
-    padding: 0;
-  }
+  padding: 24px;
 
   :deep(.ag-dot) {
     display: inline-block;
-    height: 8px;
     min-width: 8px;
+    height: 8px;
     border-style: solid;
     border-width: 1px;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
   }
 
   .mcp-server-list {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
     box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
 
     .add-server-card {
-      min-height: 280px;
-      color: #3a84ff;
-      cursor: pointer;
-      background-color: #f0f5ff;
-      border: 1px dashed #699df4;
-      border-radius: 2px;
       box-sizing: border-box;
+      min-height: 280px;
+      color: var(--ag-color-primary);
+      cursor: pointer;
+      background-color: var(--ag-color-primary-lighter);
+      border: 1px dashed #699df4;
+      border-radius: var(--ag-radius-sm);
     }
 
     :deep(.ag-mcp-card-wrapper) {
-
       .mcp-footer-content {
         right: 24px;
         left: 24px;
@@ -756,7 +759,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 767px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: 100%;
@@ -764,7 +766,6 @@ onUnmounted(() => {
 }
 
 @media (min-width: 1280px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: calc(33.3333% - 10.6667px);
@@ -772,7 +773,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1320px) {
-
   :deep(.mcp-card-title) {
     min-width: 30px;
   }

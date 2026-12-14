@@ -60,9 +60,11 @@ def search_all_layers(
     es_time_field_name: str,
     request_id: str = "",
     x_request_id: str = "",
+    *,
+    gateway_id: Optional[int] = None,
 ) -> List[Dict]:  # noqa: C901, PLR0912
     """从 ES 中查询同一 request_id 或 x_request_id 的所有层级日志"""
-    s = Search()
+    s = filter_search_by_gateway_id(Search(), gateway_id)
 
     # 根据传入的参数决定查询条件
     # BKLog 中 __ext_json 是 flattened 类型，request_id/x_request_id 同时搜索顶层和 __ext_json
@@ -127,13 +129,15 @@ def search_all_layers(
         len(hits),
     )
 
-    return _parse_hits(hits)
+    return _parse_hits(hits, gateway_id=gateway_id)
 
 
 def search_by_upstream_request_id(
     es_client: BKLogESClient,
     es_time_field_name: str,
     upstream_request_id: str,
+    *,
+    gateway_id: Optional[int] = None,
 ) -> List[Dict]:
     """从 ES 中查询 upstream_request_id 匹配的日志
 
@@ -144,7 +148,7 @@ def search_by_upstream_request_id(
     if not upstream_request_id:
         return []
 
-    s = Search()
+    s = filter_search_by_gateway_id(Search(), gateway_id)
 
     s = s.filter(
         "bool",
@@ -188,10 +192,10 @@ def search_by_upstream_request_id(
         len(hits),
     )
 
-    return _parse_hits(hits, log_prefix="[upstream_request_id]")
+    return _parse_hits(hits, log_prefix="[upstream_request_id]", gateway_id=gateway_id)
 
 
-def _parse_hits(hits: list, log_prefix: str = "") -> List[Dict]:
+def _parse_hits(hits: list, log_prefix: str = "", *, gateway_id: Optional[int] = None) -> List[Dict]:
     """解析 ES 查询结果，提取字段并过滤无效日志"""
     result = []
     for hit in hits:
@@ -215,6 +219,9 @@ def _parse_hits(hits: list, log_prefix: str = "") -> List[Dict]:
 
         # 合并 __ext_json 中的字段到顶层（Filebeat 提取的字段）
         log = _merge_ext_json(log)
+        # ES 匹配任一存储位置即可命中。两处值冲突时以已有的顶层 gateway_id 为准，因此合并后需复核归属。
+        if gateway_id is not None and str(log.get("gateway_id")) != str(gateway_id):
+            continue
 
         # 清理 Filebeat 注入的日志文件路径：MCP 协议层日志（旧版本）可能没有输出 path 字段，
         # 导致顶层 path 保留了 Filebeat 写入的日志文件物理路径（如 /app/logs/mcp_proxy_api.log）。

@@ -134,7 +134,17 @@ export interface ISpan {
   status: number | null
   detail: ITraceDetail
   children: ISpan[]
-  [key: string]: any
+  // 以下为瀑布图转换阶段按需附加的可选展示字段
+  startTime?: number
+  duration?: number
+  relativeStartTime?: number
+  color?: string
+  serviceName?: string
+  tags?: Array<{
+    key: string
+    value: string | number | boolean
+  }>
+  warnings?: string[]
 }
 
 //  耗时分布

@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-app-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between">
-      <div class="flex items-center header-btn">
+      <div class="flex items-center">
         <BkButton
           v-bk-tooltips="{
             content: t('没有选中可续期的权限'),
@@ -77,7 +77,7 @@
       </BkForm>
     </div>
 
-    <div class="mt-24px app-content">
+    <div class="mt-24px">
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
@@ -145,7 +145,7 @@ import { cloneDeep } from 'lodash-es';
 import { Button, Message } from 'bkui-vue';
 import { type ISearchItem, type ISearchValue } from 'bkui-vue/lib/search-select/utils.d';
 import type { IGatewaysResourcesListQuery } from '@/services/types/gateway/resource.ts';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
+import { handleTableFilterChange } from '@/utils/table-filter';
 import {
   batchDeletePermission,
   batchUpdatePermission,
@@ -156,11 +156,12 @@ import {
   getResourcePermissionAppList,
 } from '@/services/source/gateway/permission';
 import { getResourceList } from '@/services/source/gateway/resource';
-import { useFeatureFlag, useGateway, usePermission } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import type { IDropList } from '@/types/common';
 import type { IAuthData, IPermission, IPermissionExportParams, IResource } from '@/types/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
-import { sortByKey } from '@/utils';
+import { getDurationText, getDurationTextColor, sortByKey } from '../utils';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import ProactiveAuthorization from '@/views/permission/app/components/ProactiveAuthorization.vue';
 import RenewalDialog from '@/views/permission/app/components/Renewal.vue';
@@ -171,14 +172,13 @@ import AgTable, {
   type FilterValue,
   type IAgTableInstance,
   type ITableColumn,
+  type ITableQuery,
   type ITableSelection,
   type TableRow,
 } from '@/components/base/ag-table';
 
 const { t } = useI18n();
-const { handleTableFilterChange } = useTableFilterChange();
 const gatewayStore = useGateway();
-const permissionStore = usePermission();
 const featureFlagStore = useFeatureFlag();
 
 const tableRef = useTemplateRef<IAgTableInstance<IPermission>>('tableRef');
@@ -196,7 +196,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     width: 120,
     cell: (_h, { row }) => {
       return (
-        <span class="ag-auto-text">
+        <span>
           { getSearchDimensionText(row.grant_dimension) }
         </span>
       );
@@ -235,8 +235,8 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     width: 100,
     cell: (_h, { row }) => {
       return (
-        <span style={{ color: permissionStore.getDurationTextColor(row.expires) }}>
-          { permissionStore.getDurationText(row.expires) }
+        <span style={{ color: getDurationTextColor(row.expires) }}>
+          { getDurationText(row.expires) }
         </span>
       );
     },
@@ -467,7 +467,7 @@ watch(
   { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}): Promise<ICountAndResults<IPermission>> => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IPermission>> => {
   const results = await getPermissionList(apigwId.value, params);
   return results ?? {
     count: 0,
@@ -549,7 +549,7 @@ const getApigwResources = async () => {
   );
   const response = await getResourceList(apigwId.value, pageParams);
   const resources = response.results || [];
-  const results = resources.map((resource: any) => ({
+  const results = resources.map(resource => ({
     id: resource.id,
     name: resource.name,
     path: resource.path,
@@ -743,36 +743,3 @@ const validateSearchSelect = async (item: ISearchItem, values: {
   }
 };
 </script>
-
-<style lang="scss" scoped>
-.attention-dialog {
-
-  :deep(.bk-dialog-header) {
-    padding: 5px !important;
-  }
-
-  :deep(.bk-modal-footer) {
-    background-color: #fff;
-    border-top: none;
-  }
-
-  .title {
-    font-size: 20px;
-    color: #313238;
-    text-align: center;
-  }
-
-  .sub-title {
-    margin-top: 14px;
-    margin-bottom: 20px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #63656e;
-    text-align: center;
-  }
-
-  .btn {
-    text-align: center;
-  }
-}
-</style>

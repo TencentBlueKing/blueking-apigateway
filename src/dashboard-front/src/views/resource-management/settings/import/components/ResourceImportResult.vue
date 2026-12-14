@@ -79,7 +79,7 @@
           @click="isResourceExportDialogShow = true"
         ><AgIcon
           name="download"
-          class="btn-icon"
+          class="text-18px"
         />{{
           t('下载资源文件')
         }}</span>
@@ -99,7 +99,7 @@
     <!--  导入失败  -->
     <article
       v-else
-      class="content-wrap fail"
+      class="content-wrap"
     >
       <main class="content-main">
         <Close
@@ -128,7 +128,7 @@
       </section>
       <section
         v-if="errorMessage"
-        class="error-msg"
+        class="mt-16px"
       >
         <BkAlert
           theme="error"
@@ -170,56 +170,48 @@ const isResourceExportDialogShow = ref(false);
 <style scoped lang="scss">
 .import-result-wrapper {
   display: flex;
+  align-items: center;
+  justify-content: center;
   height: 400px;
   margin: 20px 24px;
-  background-color: #FFF;
-  box-shadow: 0 2px 4px 0 #1919290d;
-  justify-content: center;
-  align-items: center;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   .content-wrap {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
 
     .content-main {
       display: flex;
-      margin-bottom: 16px;
       flex-direction: column;
-      align-items: center;
       gap: 40px;
+      align-items: center;
+      margin-bottom: 16px;
 
       .title {
         font-size: 24px;
         line-height: 32px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
     .content-footer {
-      color: #63656E;
+      color: var(--ag-text-regular);
 
       .download-btn {
         margin-left: 4px;
-        color: #3A84F6;
+        color: var(--ag-color-primary);
         cursor: pointer;
-
-        .btn-icon {
-          font-size: 18px;
-        }
       }
     }
 
     .actions {
       display: flex;
-      margin-top: 28px;
-      align-items: center;
       gap: 8px;
-    }
-
-    .error-msg {
-      margin-top: 16px;
+      align-items: center;
+      margin-top: 28px;
     }
   }
 }

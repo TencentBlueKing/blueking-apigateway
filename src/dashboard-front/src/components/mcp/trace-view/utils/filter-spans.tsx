@@ -63,10 +63,10 @@ export default function filterSpans(textFilter: string, spans: ISpan[] | TNil) {
 
   const isSpanAMatch = (span: ISpan) =>
     isTextInFilters(includeFilters, span.operation)
-    || isTextInFilters(includeFilters, span.process.serviceName)
+    || isTextInFilters(includeFilters, span.process?.serviceName ?? '')
     || (Array.isArray(span?.tags) && isTextInKeyValues(span.tags))
     || (span?.logs && Array.isArray(span.logs) && span.logs.some(log => isTextInKeyValues(log.fields)))
-    || isTextInKeyValues(span.process.tags)
+    || isTextInKeyValues(span.process?.tags ?? [])
     || includeFilters.some(filter => filter.replace(/^0*/, '') === span.span_id.replace(/^0*/, ''));
 
   // declare as const because need to disambiguate the type

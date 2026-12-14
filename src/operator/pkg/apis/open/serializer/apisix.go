@@ -19,9 +19,6 @@
 // Package serializer ...
 package serializer
 
-// ApisixListInfo apisix 资源列表
-type ApisixListInfo map[string]*StageScopedApisixResources
-
 // ApisixListRequest apisix list api req
 type ApisixListRequest struct {
 	GatewayName string       `json:"gateway_name,omitempty"`

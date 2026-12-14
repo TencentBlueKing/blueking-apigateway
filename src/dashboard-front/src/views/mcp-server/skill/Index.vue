@@ -17,11 +17,11 @@
  */
 
 <template>
-  <div class="page-wrapper-padding gateway-skill-page">
-    <div class="flex justify-between items-center header">
+  <div class="p-24px">
+    <div class="flex justify-between items-center mb-16px">
       <BkButton
         v-if="canManageSkill"
-        class="new-btn"
+        class="min-w-88px"
         theme="primary"
         @click="handleUpload"
       >
@@ -29,7 +29,7 @@
       </BkButton>
       <BkSearchSelect
         v-model="searchValues"
-        class="search-input"
+        class="w-420px bg-#fff"
         clearable
         unique-select
         value-behavior="need-key"
@@ -37,10 +37,11 @@
         :placeholder="t('搜索 Skill 名称、描述、标签')"
       />
     </div>
-    <div class="gateway-skill-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
+        cache-identifier="GatewaySkillList"
         show-settings
         table-row-key="skill_id"
         :api-method="getTableData"
@@ -48,7 +49,7 @@
         :max-limit-config="{ allocatedHeight: 260, mode: 'tdesign' }"
       >
         <template #empty>
-          <div class="gateway-skill-empty">
+          <div class="pb-8px">
             <AgTableEmpty
               :empty-type="hasSearch ? 'search-empty' : 'empty'"
               :title="hasSearch ? t('没有找到匹配的 Skill') : t('暂无 Skill')"
@@ -83,11 +84,11 @@
 import { Message } from 'bkui-vue';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import { locale } from '@/locales';
-import type { ITableColumn } from '@/components/base/ag-table/types';
 import type { ISearchSelect } from '@/types/common';
 import type { IGatewaySkillListItem, ISkillTag, SkillStatus } from '@/services/types/skill';
 import type { IGatewaySkillListQuery } from '@/services/types/gateway/skill';
-import { useGatewayRole, usePopInfoBox } from '@/hooks';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { popInfoBox } from '@/utils/pop-info-box';
 import {
   deleteSkill,
   downloadSkill,
@@ -95,11 +96,11 @@ import {
   getSkillTags,
   setSkillStatus,
 } from '@/services/source/gateway/skill';
-import { useFeatureFlag } from '@/stores';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { getRequestErrorMessage } from '@/utils/error';
 import { getSkillDisplayName } from '@/types/skill';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
 
@@ -409,7 +410,7 @@ const handleDownload = async (skill: IGatewaySkillListItem) => {
 
 const handleArchive = (skill: IGatewaySkillListItem) => {
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定归档【{name}】？', { name }),
@@ -430,7 +431,7 @@ const handleArchive = (skill: IGatewaySkillListItem) => {
 
 const handleRestore = (skill: IGatewaySkillListItem) => {
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定恢复【{name}】？', { name }),
@@ -454,7 +455,7 @@ const handleDelete = (skill: IGatewaySkillListItem) => {
     return;
   }
   const name = getSkillDisplayName(skill, locale.value) || skill.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定删除【{name}】？', { name }),
@@ -497,25 +498,3 @@ onMounted(() => {
   getTagOptions();
 });
 </script>
-
-<style lang="scss" scoped>
-.gateway-skill-page {
-
-  .header {
-    margin-bottom: 16px;
-
-    .new-btn {
-      min-width: 88px;
-    }
-
-    .search-input {
-      width: 420px;
-      background-color: #fff;
-    }
-  }
-}
-
-.gateway-skill-empty {
-  padding-bottom: 8px;
-}
-</style>

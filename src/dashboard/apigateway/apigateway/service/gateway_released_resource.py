@@ -1,7 +1,5 @@
 """Queries for resources referenced by a gateway's current releases."""
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from apigateway.core.constants import StageStatusEnum

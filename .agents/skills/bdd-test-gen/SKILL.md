@@ -48,11 +48,11 @@ bdd-test-gen generate --url <URL> --cookie <COOKIE> [--case <BDD_FILE>] [--all]
 - **Setup script**: `test-bdd/runtime/setup.js` — creates test gateway (runs before tests)
 - **Teardown script**: `test-bdd/runtime/teardown.js` — deletes test gateway (runs after tests)
 - **Playwright config**: `test-bdd/runtime/playwright.config.js` — test runner configuration
-- **Business context**: `test-bdd/AGENTS.md` — module classification, execution order, domain gotchas
-- **BDD format contract**: `specs/002-bdd-test-refactor/contracts/bdd-case-format.md`
-- **Script format contract**: `specs/002-bdd-test-refactor/contracts/test-script-format.md`
+- [Runner and result checks](../../../test-bdd/README.md)
+- [Shared Playwright guard](../../../test-bdd/runtime/bdd-test.js)
 
-**Before starting, read `test-bdd/AGENTS.md`** — it contains critical knowledge about UI patterns, selectors, and gotchas.
+Before starting, read [the BDD guide](../../../test-bdd/AGENTS.md) for setup,
+publication and cleanup boundaries. Even focused runs publish a test version.
 
 ## Workflow
 
@@ -99,7 +99,9 @@ Read the target BDD case file and extract:
 
 For each **页面** (page path) in the BDD case:
 
-1. Navigate to `{{URL}}` + page path (replace `:gatewayId` with a real gateway ID)
+1. Check the route against the deployed UI. Resolve gateway placeholders
+   (`:gatewayId` or gateway-scoped `:id`) with the test gateway ID. Resolve
+   other IDs from the case fixtures.
 2. Use `browser_run_code` with a compact element extraction to understand the page:
 
 ```javascript
@@ -132,28 +134,28 @@ async (page) => {
 
 ### Step 4: Generate the Test Script
 
-Based on the discovered selectors and interactions, generate a `.spec.js` file:
+Generate a `.spec.js` file using the verified route and selectors. In this
+example, use `:gatewayId` in `{{PAGE_PATH}}` for the gateway segment.
 
 ```javascript
 // @generated from: test-bdd/cases/{{MODULE}}/{{CASE}}.md
 // @generated-date: {{DATE}}
 
-const { test, expect } = require('@playwright/test');
-const { login, reAuth, waitForPageReady, selectDropdown, closeSlider, getToastMessage, getTableRowCount } = require('../helpers');
-
-const BASE_URL = process.env.TEST_URL;
-const GATEWAY_ID = process.env.TEST_GATEWAY_ID;
+const { test, expect } = require('../../runtime/bdd-test');
+const { BASE_URL, getGatewayId, reAuth, waitForPageReady } = require('../../runtime/helpers');
 
 test.describe('功能: {{FEATURE_TITLE}}', () => {
 
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/{{PAGE_PATH}}`);
+    const path = '{{PAGE_PATH}}'.replace(':gatewayId', () => getGatewayId());
+    const url = `${BASE_URL.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
+    await page.goto(url);
     await waitForPageReady(page);
 
     // Re-authenticate if session expired
     if (page.url().includes('/login/')) {
       await reAuth(page);
-      await page.goto(`${BASE_URL}/{{PAGE_PATH}}`);
+      await page.goto(url);
       await waitForPageReady(page);
     }
   });
@@ -176,7 +178,7 @@ test.describe('功能: {{FEATURE_TITLE}}', () => {
 1. Run the generated script to confirm it passes:
 
 ```bash
-cd test-bdd/runtime && npx playwright test {{MODULE}}/{{CASE}}.spec.js --reporter=line
+cd test-bdd/runtime && npx playwright test --config=playwright.config.js '../scripts/{{MODULE}}/{{CASE}}.spec.js' --reporter=line
 ```
 
 2. If the script fails:
@@ -200,10 +202,10 @@ The output path mirrors the BDD case path:
 ## Script Generation Rules
 
 1. **Import from helpers.js** — never reimplement login, dropdown, or slider logic inline
-2. **Use environment variables** — `TEST_URL`, `TEST_USER`, `TEST_PASSWORD`, `TEST_COOKIE`, `TEST_GATEWAY_ID`
-3. **Mutating operations** use `GATEWAY_ID` (the test gateway); read-only use any gateway
-4. **BkSelect dropdowns**: Never use `Escape` to close. Use `body.click()` at position (10,10)
-5. **Timeouts**: Use `waitForTimeout(800)` standard, `waitForTimeout(300)` for dropdowns
+2. Import `test` and `expect` from `runtime/bdd-test.js`. Use `BASE_URL` from the shared helpers.
+3. Limit writes to this run's data. Call `getGatewayId()` inside a test or hook after global setup.
+4. Use the shared dropdown and dismissal helpers when applicable.
+5. Wait for the expected response or visible state before checking the outcome.
 6. **Screenshots**: Let Playwright Test capture automatically on failure — do not add manual screenshot code
 7. **One `test.describe` per file**, one `test()` per `## 场景`
 8. **Add `@generated from:` comment** at the top linking to the source BDD case
@@ -228,10 +230,9 @@ When a specific `--case` is provided:
 
 ## Domain Gotchas
 
-**Read `test-bdd/AGENTS.md` for the full list.** Key gotchas:
+Check the following UI behavior against the target deployment and shared helpers.
 
 - **Login form**: Two variants — Chinese (`请输入用户名/请输入密码/立即登录`) and English (`#user/#password/.login-btn`)
-- **BkSelect dropdowns**: Never use `Escape`. Click `body` at (10,10) to dismiss, then click the dropdown to open
 - **Sideslider close**: May trigger a confirmation dialog — handle with `closeSlider()` from helpers
 - **Backend service**: Must be configured before resource creation — backend address cannot be empty
 - **Version generation**: Button is disabled if no resource changes since last version

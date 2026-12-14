@@ -18,7 +18,7 @@
 
 <template>
   <div
-    class="flex items-center ag-trace-chain-traceChainDetail"
+    class="flex items-center ag-trace-chain-detail"
     v-bind="$attrs"
   >
     <AgIcon
@@ -31,7 +31,7 @@
       <div class="color-#313238 lh-20px mb-8px font-700">
         {{ traceChainDetail?.request_id }}
       </div>
-      <div class="flex flex-wrap ag-trace-chain-traceChainDetail-form">
+      <div class="flex flex-wrap ag-trace-chain-detail-form">
         <div class="item">
           <div class="label">
             {{ t('产生时间') }}:
@@ -138,21 +138,20 @@ const renderLatencyDistribution = () => {
 </script>
 
 <style lang="scss" scoped>
-.ag-trace-chain-traceChainDetail {
-  background-color: #ffffff;
-  box-shadow: 0 2px 4px 0 #1919290d;
+.ag-trace-chain-detail {
   box-sizing: border-box;
+  background-color: var(--ag-bg-surface);
+  box-shadow: var(--ag-shadow-card);
 
   &-form {
-
     .item {
       display: flex;
-      color: #313238;
       margin-right: 24px;
       line-height: 20px;
+      color: var(--ag-text-primary);
 
       .label {
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .value {

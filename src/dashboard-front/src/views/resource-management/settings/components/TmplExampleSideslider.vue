@@ -17,13 +17,12 @@
  */
 
 <template>
-  <div class="tmpl-example-sideslider-wrapper">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       quick-close
       :title="t('模板示例')"
       width="660"
-      ext-cls="stage-sideslider-cls"
       @hidden="handleHidden"
     >
       <div class="tmpl-example-monaco-editor">
@@ -65,6 +64,6 @@ watch(() => isShow, (val) => {
 <style scoped lang="scss">
 .tmpl-example-monaco-editor {
   width: 100%;
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--ag-header-height));
 }
 </style>

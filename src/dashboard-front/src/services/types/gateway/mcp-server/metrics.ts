@@ -20,8 +20,8 @@ export interface IMCPServerMetricRangeOutput {
   series: Array<{
     alias: string
     datapoints: Array<Array<number>>
-    dimensions: Record<string, any>
-    dimensions_translation?: Record<string, any>
+    dimensions: Record<string, string | number>
+    dimensions_translation?: Record<string, unknown>
     metric_field: string
     target: string
     unit: string

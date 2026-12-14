@@ -23,8 +23,6 @@
       <template v-if="curBindingPlugins.length === 0">
         <BkException
           v-if="gatewayStore.currentGateway?.kind !== 1"
-          :class="{ 'exception-gray': false }"
-          class="exception-wrap-item"
           type="empty"
         >
           {{ t('尚未添加插件，') }}
@@ -50,7 +48,7 @@
       </template>
       <div
         v-else
-        class="bindding-info p-10px"
+        class="binding-info p-10px"
       >
         <div class="pb-12px pl-12px">
           <BkAlert closable>
@@ -233,17 +231,17 @@
                             </span>
                             <template #content>
                               <BkLoading
-                                class="bingding-scope"
+                                class="binding-scope"
                                 :loading="pluginBindings.get(item.code)?.loading"
                               >
-                                <p class="scope-header font-bold">
+                                <p class="font-bold">
                                   {{ t('已绑环境') }}
                                 </p>
                                 <ul class="scope-list mt-10px">
                                   <li
                                     v-for="stageItem in pluginBindings.get(item.code)?.data?.stages"
                                     :key="stageItem.id"
-                                    class="scope-li mb-5px"
+                                    class="scope-item mb-5px"
                                     @mouseenter="handleScopeHover((stageItem.name))"
                                     @mouseleave="handleScopeLeave"
                                     @click="() => handleJumpStage(stageItem)"
@@ -276,17 +274,17 @@
                             </span>
                             <template #content>
                               <BkLoading
-                                class="bingding-scope"
+                                class="binding-scope"
                                 :loading="pluginBindings.get(item.code)?.loading"
                               >
-                                <p class="scope-header font-bold">
+                                <p class="font-bold">
                                   {{ t('已绑资源') }}
                                 </p>
                                 <ul class="scope-list mt-10px ">
                                   <li
                                     v-for="resourceItem in pluginBindings.get(item.code)?.data?.resources"
                                     :key="resourceItem.id"
-                                    class="scope-li mb-5px"
+                                    class="scope-item mb-5px"
                                     @mouseenter="handleScopeHover((resourceItem.name))"
                                     @mouseleave="handleScopeLeave"
                                     @click="() => handleJumpResource(resourceItem)"
@@ -368,7 +366,7 @@
             v-else
             ref="pluginEditorRef"
             v-model:show-example="isExampleVisible"
-            class="plugin-wizard-editor"
+            class="flex-1 min-h-0"
             :cur-plugin="curChoosePlugin"
             :scope-info="curScopeInfo"
             :edit-plugin="curEditPlugin"
@@ -412,7 +410,7 @@
           <PluginConfigEditor
             ref="pluginEditorRef"
             v-model:show-example="isExampleVisible"
-            class="plugin-wizard-editor"
+            class="flex-1 min-h-0"
             :cur-plugin="curChoosePlugin"
             :scope-info="curScopeInfo"
             :edit-plugin="curEditPlugin"
@@ -433,10 +431,8 @@ import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import {
-  useGateway,
-  useStage,
-} from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
 import {
   deletePluginConfig,
   getPluginBindingsList,
@@ -455,7 +451,7 @@ import type {
   IScopePluginConfigListOutput,
 } from '@/services/types/gateway/plugin.ts';
 import type { ITableEmptyType } from '@/types/common';
-import { getStageStatus } from '@/utils';
+import { getStageStatus } from '@/utils/stage-status';
 import { useRouteParams } from '@vueuse/router';
 import { useWindowSize } from '@vueuse/core';
 
@@ -548,8 +544,8 @@ const isStageReleasing = computed(() => {
 });
 
 const isBound = computed(() => {
-  return function (obj: any) {
-    return curBindingPlugins.value.some((item: { code: string }) => item.code === obj.code);
+  return function (obj: { code: string }) {
+    return curBindingPlugins.value.some(item => item.code === obj.code);
   };
 });
 
@@ -578,7 +574,7 @@ watch([isVisible, gatewayId], () => {
 // 监听是否成功添加
 watch(
   () => isAddSuccess.value,
-  (newVal: any) => {
+  (newVal) => {
     if (newVal) {
       init();
     }
@@ -674,7 +670,7 @@ const handleClearFilterKey = () => {
 };
 
 // 编辑插件
-const handleEditPlugin = async (item: any) => {
+const handleEditPlugin = async (item: IScopePluginConfigListOutput) => {
   if (isStageReleasing.value) {
     return;
   }
@@ -694,7 +690,7 @@ const handleEditPlugin = async (item: any) => {
 };
 
 // 删除插件
-const handleDeletePlugin = (item: any) => {
+const handleDeletePlugin = (item: IScopePluginConfigListOutput) => {
   if (isStageReleasing.value) {
     return;
   }
@@ -734,7 +730,7 @@ const handleDeletePlugin = (item: any) => {
 };
 
 // 跳转stage
-const handleJumpStage = (item: any) => {
+const handleJumpStage = (item: { name: string }) => {
   const { name } = item;
   const isRouteStage = route.path.includes('stage');
   const query = { stage: name };
@@ -751,7 +747,7 @@ const handleJumpStage = (item: any) => {
 };
 
 // 跳转resource
-const handleJumpResource = (item: any) => {
+const handleJumpResource = (item: { id: number }) => {
   const { id } = item;
   const isRouteStage = route.path.includes('stage');
   if (isRouteStage) {
@@ -910,8 +906,8 @@ init();
   overflow-y: auto;
 
   :deep(.bk-exception-page) {
-    height: 420px;
     justify-content: center;
+    height: 420px;
 
     .bk-exception-img {
       width: 220px;
@@ -925,20 +921,19 @@ init();
 }
 
 .plugin-management-slider {
-
   :deep(> .bk-modal-wrapper > .bk-modal-body) {
     display: flex;
     flex-direction: column;
   }
 
   :deep(> .bk-modal-wrapper > .bk-modal-body > .bk-modal-content) {
-    // 让 BKUI 的内联包装层参与 Flex 布局，消除行盒底部的基线间距。
+    /* 让 BKUI 的内联包装层参与 Flex 布局，消除行盒底部的基线间距。 */
     display: flex;
+    flex: 1;
     min-height: 0;
 
-    // 列表、表单和示例各自滚动，覆盖 BKUI 在外层设置的内联样式。
+    /* 列表、表单和示例各自滚动，覆盖 BKUI 在外层设置的内联样式。 */
     overflow: visible !important;
-    flex: 1;
     scrollbar-gutter: auto !important;
 
     .bk-sideslider-content {
@@ -949,66 +944,61 @@ init();
 
 .plugin-wizard {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
-  flex-direction: column;
 }
 
 .plugin-steps-header {
   z-index: 1;
   display: grid;
-  min-height: 52px;
-  padding: 13px 24px;
-  background-color: #fff;
-  border-bottom: 1px solid #eaebf0;
-  box-shadow: 0 2px 4px #1919290a;
   flex: none;
   place-items: center;
+  min-height: 52px;
+  padding: 13px 24px;
+  background-color: var(--ag-bg-surface);
+  border-bottom: 1px solid var(--ag-border-color-light);
+  box-shadow: 0 2px 4px #1919290a;
 }
 
 .plugin-steps {
   width: min(400px, 100%);
 
   :deep(.bk-step:not(:last-child) .bk-step-title::after) {
-    background-color: #3a84ff;
+    background-color: var(--ag-color-primary);
     background-image: none;
   }
 
   :deep(.bk-step:not(.current, .done) .bk-step-indicator) {
-    color: #63656e;
-    background-color: #eaebf0;
-    border-color: #eaebf0;
+    color: var(--ag-text-regular);
+    background-color: var(--ag-bg-muted);
+    border-color: var(--ag-border-color-light);
   }
 
   :deep(.bk-step.done .bk-step-indicator) {
-    color: #3a84ff;
-    background-color: #e1ecff;
-    border-color: #e1ecff;
+    color: var(--ag-color-primary);
+    background-color: var(--ag-color-primary-light);
+    border-color: var(--ag-color-primary-light);
   }
 }
 
 .plugins {
+  flex: 1;
   min-height: 0;
   padding: 16px 24px 24px;
   overflow-y: auto;
-  background-color: #f5f7fa;
-  flex: 1;
-}
-
-.plugin-wizard-editor {
-  min-height: 0;
-  flex: 1;
+  background-color: var(--ag-bg-page);
 }
 
 .plugin-wizard-footer {
   display: flex;
-  min-height: 48px;
-  padding: 8px 24px;
-  background-color: #fafbfd;
-  border-top: 1px solid #eaebf0;
-  align-items: center;
   flex: none;
   gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 24px;
+  background-color: var(--ag-bg-subtle);
+  border-top: 1px solid var(--ag-border-color-light);
 
   .bk-button {
     min-width: 88px;
@@ -1016,9 +1006,9 @@ init();
 }
 
 .plugin-priority-alert {
-  font-size: 14px;
-  background-color: #f0f5ff;
-  box-shadow: 0 2px 4px #1919290d;
+  font-size: var(--ag-font-size-base);
+  background-color: var(--ag-color-primary-lighter);
+  box-shadow: var(--ag-shadow-card);
 
   :deep(.bk-alert-wraper) {
     padding: 12px;
@@ -1028,25 +1018,25 @@ init();
 .plugin-filter {
   padding: 16px;
   margin: 16px 0;
-  background-color: #fff;
-  border-radius: 2px;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
 }
 
 .plugin-filter-heading,
 .plugin-filter-tags,
 .plugin-card-tags {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
 }
 
 .plugin-filter-heading {
-  margin-bottom: 8px;
   justify-content: space-between;
+  margin-bottom: 8px;
 
   > .bk-button {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
   }
 }
 
@@ -1054,30 +1044,30 @@ init();
   border-radius: 3px;
 
   :deep(.bk-input--suffix-icon) {
-    font-size: 16px;
-    color: #979ba5;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-muted);
   }
 }
 
 .plugin-filter-label {
   margin-right: 4px;
-  font-size: 12px;
-  color: #313238;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-primary);
 }
 
 .plugin-filter-tag.bk-button {
   height: 18px;
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 18px;
-  color: #63656e;
-  background-color: #eaebf0;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background-color: var(--ag-bg-muted);
+  border-radius: var(--ag-radius-sm);
 
   &:hover,
   &.is-active {
-    color: #1768ef;
-    background-color: #e1ecff;
+    color: var(--ag-color-primary-hover);
+    background-color: var(--ag-color-primary-light);
   }
 }
 
@@ -1090,29 +1080,29 @@ init();
 .plugin-card {
   position: relative;
   display: flex;
+  gap: 16px;
+  align-items: flex-start;
   padding: 16px;
   cursor: pointer;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
   border: 1px solid transparent;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px #1919290d;
-  align-items: flex-start;
-  gap: 16px;
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   &:hover:not(.is-bound),
   &:focus-within:not(.is-bound) {
-    background-color: #fafbfd;
-    border-color: #a3c5fd;
+    background-color: var(--ag-bg-subtle);
+    border-color: var(--ag-color-primary-border);
   }
 
   &.is-selected:not(.is-bound) {
-    background-color: #f0f5ff;
-    border-color: #a3c5fd;
+    background-color: var(--ag-color-primary-lighter);
+    border-color: var(--ag-color-primary-border);
   }
 
   &.is-bound {
     cursor: not-allowed;
-    background-color: #fafbfd;
+    background-color: var(--ag-bg-subtle);
 
     .plugin-card-content {
       opacity: 60%;
@@ -1121,20 +1111,20 @@ init();
 }
 
 .plugin-card-content {
-  min-width: 0;
   flex: 1;
+  min-width: 0;
 }
 
 .plugin-card-heading,
 .binding-list {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .plugin-card-heading {
-  min-height: 24px;
   gap: 4px 24px;
+  min-height: 24px;
 
   .is-selected & {
     padding-right: 32px;
@@ -1143,50 +1133,50 @@ init();
 
 .plugin-name,
 .plugin-name.bk-button {
-  height: auto;
   max-width: 100%;
+  height: auto;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: 700;
   line-height: 24px;
-  color: #313238;
+  color: var(--ag-text-primary);
   text-align: left;
-  white-space: normal;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .binding-list {
-  margin: 0;
-  font-size: 12px;
-  line-height: 20px;
-  color: #979ba5;
   gap: 0 16px;
+  margin: 0;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
+  color: var(--ag-text-muted);
 
   .binding-empty {
-    color: #63656e;
+    color: var(--ag-text-regular);
   }
 
   .binding-number {
-    color: #3a84ff;
+    color: var(--ag-color-primary);
   }
 }
 
 .plugin-bound-label {
   margin-left: auto;
-  font-size: 12px;
-  color: #979ba5;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-muted);
 }
 
 .plugin-notes {
   display: -webkit-box;
   margin: 8px 0 0;
   overflow: hidden;
-  font-size: 12px;
+  -webkit-line-clamp: 2;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #4d4f56;
+  color: var(--ag-text-secondary);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 :global(.bk-popper.plugin-notes-tooltip) {
@@ -1202,7 +1192,7 @@ init();
     height: 18px;
     margin: 0;
     line-height: 18px;
-    background-color: #eaebf0;
+    background-color: var(--ag-bg-muted);
   }
 }
 
@@ -1212,10 +1202,10 @@ init();
   right: -1px;
   width: 50px;
   height: 50px;
-  color: #fff;
+  color: var(--ag-text-inverse);
   pointer-events: none;
-  background-color: #3a84ff;
-  border-top-right-radius: 2px;
+  background-color: var(--ag-color-primary);
+  border-top-right-radius: var(--ag-radius-sm);
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 
   .choose-icon {
@@ -1225,24 +1215,24 @@ init();
   }
 }
 
-.bingding-scope {
+.binding-scope {
   padding: 5px;
 
   .scope-list {
     margin-left: 17px;
 
-    :deep(.scope-li) {
-      list-style: disc !important;
+    :deep(.scope-item) {
       cursor: pointer;
+      list-style: disc !important;
     }
 
-    .scope-li:hover {
-      color: #4B85E5;
+    .scope-item:hover {
+      color: #4b85e5;
     }
   }
 }
 
-.bindding-info {
+.binding-info {
   min-height: 480px;
 
   .add-plugin-btn {
@@ -1252,18 +1242,15 @@ init();
       font-weight: 700;
     }
   }
-
 }
 
 .binding-plugins {
-
   .apigateway-icon:hover {
-    color: #1768ef;
+    color: var(--ag-color-primary-hover);
   }
 }
 
 :deep(.bk-collapse-icon-left) {
-
   .bk-collapse-icon {
     top: 15px;
     left: 16px;
@@ -1275,33 +1262,18 @@ init();
 }
 
 :deep(.bk-collapse-icon) {
-
   svg {
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
   }
 }
 
 :deep(.bk-collapse-header) {
-
   .bk-collapse-title {
     font-weight: 700;
   }
 }
 
 :deep(.bk-collapse-header):hover {
-  background-color: #fff !important;
-}
-
-.form-key-cls {
-  width: 170px;
-  padding: 5px 0;
-  font-size: 12px;
-  color: #63656E;
-  text-align: right;
-}
-
-.form-val-cls {
-  font-size: 12px;
-  color: #313238;
+  background-color: var(--ag-bg-surface) !important;
 }
 </style>

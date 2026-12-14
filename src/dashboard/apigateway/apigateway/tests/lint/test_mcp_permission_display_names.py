@@ -9,8 +9,9 @@ import pytest
 pytestmark = pytest.mark.no_meta_schema
 
 DASHBOARD_ROOT = Path(__file__).resolve().parents[4]
-CONFIG = DASHBOARD_ROOT / "ruff-mcp-permission-display-names.toml"
-GUARD = runpy.run_path(str(DASHBOARD_ROOT / "scripts/check_mcp_permission_display_names.py"))
+RULE_DIR = DASHBOARD_ROOT / "lint/ruff/scoped"
+CONFIG = RULE_DIR / "mcp-permission-display-names.toml"
+GUARD = runpy.run_path(str(RULE_DIR / "check_mcp_permission_display_names.py"))
 SERIALIZERS = GUARD["SERIALIZERS"]
 SERIALIZER_PATHS = list(SERIALIZERS)
 
@@ -143,7 +144,7 @@ def test_lint_check_runs_the_scoped_guard():
         check=False,
     )
     assert result.returncode == 0, result.stderr or result.stdout
-    assert "scripts/check_mcp_permission_display_names.py" in result.stdout
+    assert "lint/ruff/scoped/check_mcp_permission_display_names.py" in result.stdout
 
 
 @pytest.mark.parametrize(

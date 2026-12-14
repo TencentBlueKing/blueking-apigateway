@@ -53,7 +53,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
 
 interface IProps {
   title?: string
@@ -119,7 +119,7 @@ const handleBeforeClose = async () => {
 
 <style lang="scss" scoped>
 :deep(.bk-modal-content) {
-  height: calc(100vh - 52px) !important;
+  height: calc(100vh - var(--ag-header-height)) !important;
   scrollbar-gutter: auto !important;
 }
 
@@ -141,9 +141,9 @@ const handleBeforeClose = async () => {
 
 .drawer-footer {
   display: flex;
-  height: 54px;
-  align-items: center;
   flex-shrink: 0;
+  align-items: center;
+  height: 54px;
 }
 
 </style>

@@ -60,7 +60,8 @@ if [ "${esb_enabled}" = "true" ]; then
 fi
 
 # 注入内置 Skill
-python manage.py sync_platform_skills
+python manage.py sync_platform_skill_declarations
+python manage.py sync_platform_skill_bundles
 
 # only sync IAM when BK_IAM_V4_ENABLED = true/True
 if [ "${BK_IAM_V4_ENABLED}" = "true" ] || [ "${BK_IAM_V4_ENABLED}" = "True" ]; then

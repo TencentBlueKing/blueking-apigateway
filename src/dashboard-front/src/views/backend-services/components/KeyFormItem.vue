@@ -50,6 +50,12 @@ interface IProps {
   configField?: 'configs' | 'config'
 }
 
+interface IStageHost {
+  scheme: string
+  host: string
+  weight?: number
+}
+
 interface IStageConfig {
   description: string
   id: number
@@ -59,7 +65,7 @@ interface IStageConfig {
     hash_on?: string
     key?: string
     timeout: number
-    hosts: any[]
+    hosts: IStageHost[]
     stage_id: number
   }
   config?: {
@@ -67,7 +73,7 @@ interface IStageConfig {
     hash_on?: string
     key?: string
     timeout: number
-    hosts: any[]
+    hosts: IStageHost[]
     stage_id: number
   }
 }

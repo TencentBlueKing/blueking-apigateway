@@ -45,7 +45,7 @@ const Ticks = (props: TicksProps) => {
   const ticks = [];
   for (let i = 0; i < numTicks; i++) {
     const portion = i / (numTicks - 1);
-    const labelCls = `ticks-tickLabel ${portion >= 1 ? 'isEndAnchor' : ''} ${hideLine ? 'hide-line-label' : ''} ${portion >= 0.75 && portion < 1 ? 'preEndAnchor' : ''}`;
+    const labelCls = `ticks-tick-label ${portion >= 1 ? 'is-end-anchor' : ''} ${hideLine ? 'hide-line-label' : ''} ${portion >= 0.75 && portion < 1 ? 'pre-end-anchor' : ''}`;
     ticks.push(
       <div
         key={portion}

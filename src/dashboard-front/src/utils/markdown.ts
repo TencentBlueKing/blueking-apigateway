@@ -17,7 +17,7 @@
  */
 
 import MarkdownIt, { type Env } from 'markdown-it';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from './highlight';
 
 export interface IMarkdownHeading {
   id: string
@@ -49,20 +49,8 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
     linkify: false,
     html: true,
     breaks: true,
-    highlight(str: string, lang: string) {
-      try {
-        if (lang && hljs.getLanguage(lang)) {
-          return hljs.highlight(str, {
-            language: lang,
-            ignoreIllegals: true,
-          }).value;
-        }
-      }
-      catch {
-        return str;
-      }
-      return str;
-    },
+    // 代码块统一走公共高亮工具：指定语言优先，未标注语言时自动识别
+    highlight: (str: string, lang: string) => highlightCode(str, lang, true),
   });
 
   // 代码块：渲染复制按钮，按钮与代码块一起作为 HTML 字符串输出，不会被 Vue 重绘清掉

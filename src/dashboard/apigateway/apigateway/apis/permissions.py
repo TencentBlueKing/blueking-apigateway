@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy
 from rest_framework import permissions
 
+from apigateway.account.models import AuthUser
 from apigateway.apps.rbac.constants import GATEWAY_ROLE_ACTIONS, GatewayActionEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.iam import is_iam_auth_active, is_iam_gateway_action_allowed
@@ -12,6 +13,17 @@ from apigateway.common.error_codes import APIError
 from apigateway.core.models import Gateway
 
 logger = logging.getLogger(__name__)
+
+
+class IsDashboardUser(permissions.IsAuthenticated):
+    """Require a Dashboard user session for Web log lookups."""
+
+    def has_permission(self, request, view):
+        return (
+            super().has_permission(request, view)
+            and isinstance(request.user, AuthUser)
+            and bool(request.user.username)
+        )
 
 
 class GatewayActionPermission(permissions.BasePermission):

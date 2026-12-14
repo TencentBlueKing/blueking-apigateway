@@ -22,7 +22,6 @@
       <BkForm
         ref="formRef"
         form-type="vertical"
-        class="create-gw-form"
         :model="formData"
         :rules="rules"
       >
@@ -242,7 +241,6 @@
         <template v-if="formData.kind === 1 && envStore.env.EDITION === 'te'">
           <BkFormItem
             :label="t('代码仓库')"
-            class="form-item-name"
             property="extra_info.repository"
             required
           >
@@ -261,8 +259,16 @@
           >
             <template #title>
               <div class="flex items-center justify-between">
-                <span>{{ t('代码仓库未授权') }}</span>
+                <span>{{ isRepoAuthError ? t('代码仓库授权状态检测失败') : t('代码仓库未授权') }}</span>
                 <span
+                  v-if="isRepoAuthError"
+                  class="color-#3A84FF cursor-pointer"
+                  @click="handleRetryAuthCheck"
+                >
+                  {{ t('重新检测') }}
+                </span>
+                <span
+                  v-else
                   class="color-#3A84FF cursor-pointer"
                   @click="handleGoToAuth"
                 >
@@ -470,13 +476,12 @@ import {
   createGateway,
   patchGateway,
 } from '@/services/source/gateway/gateway';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useUserInfo,
-} from '@/stores';
-import { useGatewayDisplayNameCheck, usePopInfoBox } from '@/hooks';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { Form, Message, Tag } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import type { IFormMethod } from '@/types/common';
@@ -490,6 +495,9 @@ import apiIcon from '@/images/api.png';
 import aiIcon from '@/images/ai.png';
 import programmableIcon from '@/images/programmable.png';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
+
+// 代码仓库授权状态：idle=未检测，authorized=已授权，unauthorized=未授权，error=检测失败
+type RepoAuthStatus = 'idle' | 'authorized' | 'unauthorized' | 'error';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -517,14 +525,18 @@ const gatewayKindLabelMap: Record<number, string> = {
   2: 'AI 网关发布流程',
 };
 const gatewayKindLabel = computed(() => t(gatewayKindLabelMap[formData.value.kind] ?? '普通网关发布流程'));
+const AUTH_POLLING_INTERVAL = 3000;
 const submitLoading = ref(false);
 const isShowMemberError = ref(false);
-const repositoryUrl = ref('');
-// 代码仓库授权状态：null=未检测，true=已授权，false=未授权
-const isRepoAuthorized = ref<boolean | null>(null);
-const authUrl = ref('');
-// 授权状态轮询定时器
-let authPollingTimer: ReturnType<typeof setInterval> | null = null;
+const repositoryUrl = shallowRef('');
+const repoAuthStatus = shallowRef<RepoAuthStatus>('idle');
+const authUrl = shallowRef('');
+// 授权状态串行轮询定时器与请求代际控制
+let authPollingTimer: ReturnType<typeof setTimeout> | null = null;
+let authPollingVersion = 0;
+let authRequestVersion = 0;
+let pendingAuthCheck: Promise<RepoAuthStatus | null> | null = null;
+let isUnmounted = false;
 
 const defaultFormData = ref(cloneDeep(formData.value));
 
@@ -644,11 +656,21 @@ const languageList = [
   },
 ];
 
-const isShowRepoAuthAlert = computed(() => isRepoAuthorized.value === false);
-
 const isEdit = computed(() => {
   return !!formData.value?.id;
 });
+
+// 仅 TE 版新建可编程网关需要检查代码仓库授权状态
+const isTeProgrammableCreate = computed(
+  () => envStore.env.EDITION === 'te' && formData.value.kind === 1 && !isEdit.value,
+);
+
+const isShowRepoAuthAlert = computed(
+  () => isTeProgrammableCreate.value
+    && (repoAuthStatus.value === 'unauthorized' || repoAuthStatus.value === 'error'),
+);
+
+const isRepoAuthError = computed(() => repoAuthStatus.value === 'error');
 
 const nameInputPlaceholder = computed(() =>
   formData.value.kind !== 1
@@ -808,27 +830,83 @@ onMounted(() => {
   }
 });
 
-// 检查代码仓库授权状态
-const checkAuthorization = async () => {
-  if (envStore.env.EDITION !== 'te' || formData.value.kind !== 1) return;
-  try {
-    const res = await checkRepoAuthorization();
-    isRepoAuthorized.value = res?.authorized ?? false;
-    authUrl.value = res?.address ?? '';
-  }
-  catch {
-    isRepoAuthorized.value = false;
+// 清除授权状态轮询（递增轮询代际，使在途轮询回调不再继续调度）
+const clearAuthPolling = () => {
+  authPollingVersion += 1;
+  if (authPollingTimer !== null) {
+    clearTimeout(authPollingTimer);
+    authPollingTimer = null;
   }
 };
 
+// 重置仓库授权状态并使在途检测请求失效
+const resetRepoAuthorization = () => {
+  clearAuthPolling();
+  authRequestVersion += 1;
+  pendingAuthCheck = null;
+  repoAuthStatus.value = 'idle';
+  authUrl.value = '';
+};
+
+// 检查代码仓库授权状态（同一周期内复用在途请求，过期响应不回写）
+const checkAuthorization = (): Promise<RepoAuthStatus | null> => {
+  if (isUnmounted || !isTeProgrammableCreate.value) {
+    return Promise.resolve(null);
+  }
+  if (pendingAuthCheck) {
+    return pendingAuthCheck;
+  }
+
+  const requestVersion = authRequestVersion;
+  const request = checkRepoAuthorization()
+    .then<RepoAuthStatus | null>((res) => {
+      if (isUnmounted || requestVersion !== authRequestVersion || !isTeProgrammableCreate.value) {
+        return null;
+      }
+      const authorized = res?.authorized ?? false;
+      const status: RepoAuthStatus = authorized ? 'authorized' : 'unauthorized';
+      repoAuthStatus.value = status;
+      authUrl.value = res?.address ?? '';
+      if (authorized) {
+        clearAuthPolling();
+      }
+      return status;
+    })
+    .catch<RepoAuthStatus | null>(() => {
+      if (isUnmounted || requestVersion !== authRequestVersion || !isTeProgrammableCreate.value) {
+        return null;
+      }
+      repoAuthStatus.value = 'error';
+      return 'error';
+    })
+    .finally(() => {
+      if (pendingAuthCheck === request) {
+        pendingAuthCheck = null;
+      }
+    });
+
+  pendingAuthCheck = request;
+  return request;
+};
+
 const setRepositoryAddress = () => {
-  if (envStore.env.EDITION === 'te' && formData.value.kind === 1) {
-    formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', formData.value.name);
-    // 代码仓库地址变更后清除旧轮询并重新检测授权状态
-    clearAuthPolling();
-    if (formData.value.name) {
-      checkAuthorization();
-    }
+  // 离开 TE 可编程网关新建态（含切换为普通/AI 网关或进入编辑态）时停止轮询并重置授权状态
+  if (!isTeProgrammableCreate.value) {
+    resetRepoAuthorization();
+    return;
+  }
+
+  const gatewayName = formData.value.name.trim();
+  formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', gatewayName);
+
+  if (!gatewayName) {
+    resetRepoAuthorization();
+    return;
+  }
+
+  // 仓库授权属于当前用户维度，与具体网关名无关：仅在尚未检测时发起请求，避免逐字符输入重复请求
+  if (repoAuthStatus.value === 'idle') {
+    void checkAuthorization();
   }
 };
 
@@ -845,38 +923,72 @@ const handleMemberChange = (members: string[]) => {
 
 const getUrlPrefix = async () => {
   const res = await getEnvVars();
-  repositoryUrl.value = res.BK_PAAS_APP_REPO_URL_TMPL;
-};
-
-if (envStore.env.EDITION === 'te') {
-  getUrlPrefix();
-}
-
-// 清除授权状态轮询
-const clearAuthPolling = () => {
-  if (authPollingTimer !== null) {
-    clearInterval(authPollingTimer);
-    authPollingTimer = null;
+  if (isUnmounted) return;
+  repositoryUrl.value = res?.BK_PAAS_APP_REPO_URL_TMPL ?? '';
+  if (isTeProgrammableCreate.value) {
+    formData.value.extra_info.repository = repositoryUrl.value.replace('{{gateway_name}}', formData.value.name.trim());
   }
 };
 
-// 启动授权状态轮询
+if (envStore.env.EDITION === 'te') {
+  void getUrlPrefix();
+}
+
+// 启动授权状态串行轮询，待上次请求完成后再调度下一次，避免慢请求重叠
 const startAuthPolling = () => {
   clearAuthPolling();
-  authPollingTimer = setInterval(async () => {
-    await checkAuthorization();
-    // 已授权则停止轮询
-    if (isRepoAuthorized.value) {
-      clearAuthPolling();
-    }
-  }, 3000);
+  if (isUnmounted || !isTeProgrammableCreate.value) {
+    return;
+  }
+
+  const pollingVersion = authPollingVersion;
+  const scheduleNext = () => {
+    authPollingTimer = setTimeout(async () => {
+      authPollingTimer = null;
+      if (isUnmounted || pollingVersion !== authPollingVersion || !isTeProgrammableCreate.value) {
+        return;
+      }
+      const authStatus = await checkAuthorization();
+      if (
+        isUnmounted
+        || pollingVersion !== authPollingVersion
+        || !isTeProgrammableCreate.value
+        || authStatus === 'authorized'
+      ) {
+        return;
+      }
+      scheduleNext();
+    }, AUTH_POLLING_INTERVAL);
+  };
+
+  scheduleNext();
 };
 
-// 跳转到代码仓库授权页面
-const handleGoToAuth = () => {
+// 重新检测代码仓库授权状态
+const handleRetryAuthCheck = () => {
+  void checkAuthorization();
+};
+
+// 跳转到代码仓库授权页面；授权地址缺失时重新检测并在仍无地址时提示错误
+const handleGoToAuth = async () => {
   if (authUrl.value) {
     startAuthPolling();
     window.open(authUrl.value);
+    return;
+  }
+
+  const authStatus = await checkAuthorization();
+  if (authStatus === 'unauthorized') {
+    if (authUrl.value) {
+      startAuthPolling();
+      window.open(authUrl.value);
+    }
+    else {
+      Message({
+        message: t('获取代码仓库授权地址失败，请稍后重试'),
+        theme: 'error',
+      });
+    }
   }
 };
 
@@ -890,6 +1002,10 @@ const handleTenantModeChange = (tenant_mode: string) => {
 };
 
 const handleConfirmCreate = async () => {
+  if (submitLoading.value) {
+    return;
+  }
+
   try {
     await formRef.value?.validate();
 
@@ -901,23 +1017,32 @@ const handleConfirmCreate = async () => {
       return;
     }
 
-    // 可编程网关在 te 版中需要检测代码仓库授权状态
-    if (formData.value.kind === 1 && envStore.env.EDITION === 'te' && !isEdit.value && isRepoAuthorized.value === false) {
-      usePopInfoBox({
-        isShow: true,
-        type: 'warning',
-        title: t('代码仓库未授权'),
-        subTitle: t('请先完成代码仓库授权后再提交'),
-        confirmText: t('去授权'),
-        cancelText: t('取消'),
-        onConfirm: () => {
-          handleGoToAuth();
-        },
-        onCancel: () => {
-          clearAuthPolling();
-        },
-      });
-      return;
+    // 可编程网关在 te 版中提交前确保代码仓库已授权（复用在途检测，避免检测中/失败/外部已授权导致状态滞后）
+    if (isTeProgrammableCreate.value && repoAuthStatus.value !== 'authorized') {
+      submitLoading.value = true;
+      const authStatus = await checkAuthorization();
+
+      if (authStatus === 'unauthorized') {
+        popInfoBox({
+          isShow: true,
+          type: 'warning',
+          title: t('代码仓库未授权'),
+          subTitle: t('请先完成代码仓库授权后再提交'),
+          confirmText: t('去授权'),
+          cancelText: t('取消'),
+          onConfirm: () => {
+            void handleGoToAuth();
+          },
+          onCancel: () => {
+            clearAuthPolling();
+          },
+        });
+        return;
+      }
+
+      if (authStatus !== 'authorized') {
+        return;
+      }
     }
 
     submitLoading.value = true;
@@ -993,7 +1118,7 @@ const handleConfirmCreate = async () => {
 };
 
 const reset = () => {
-  clearAuthPolling();
+  resetRepoAuthorization();
   formRef?.value?.clearValidate();
   formData.value = cloneDeep(defaultFormData.value);
   isShowMemberError.value = false;
@@ -1004,29 +1129,29 @@ const handleCancel = () => {
   router.back();
 };
 
-// 未取消就离开页面时也要停止授权状态轮询
+// 未取消就离开页面时也要停止授权状态轮询并丢弃在途结果
 onBeforeUnmount(() => {
-  clearAuthPolling();
+  isUnmounted = true;
+  resetRepoAuthorization();
 });
 
 </script>
 
 <style lang="scss" scoped>
 .create-gateway {
+  box-sizing: border-box;
   display: flex;
   width: 1280px;
   padding: 16px 0 24px;
   margin: 0 auto;
-  box-sizing: border-box;
 
   .create-form {
-    padding: 24px;
-    background: #FFF;
-    box-shadow: 0 2px 4px 0 #0000001a;
     flex: 1;
+    padding: 24px;
+    background: var(--ag-bg-surface);
+    box-shadow: 0 2px 4px 0 #0000001a;
 
     .form-item-with-tips {
-
       .common-form-tips {
         margin: 4px 0 0;
         line-height: 18px;
@@ -1039,22 +1164,22 @@ onBeforeUnmount(() => {
     }
 
     .common-form-tips {
-      font-size: 12px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-muted);
     }
 
     .repository-item {
+      box-sizing: border-box;
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       width: 124px;
       min-height: 88px;
       padding: 8px 4px;
       cursor: pointer;
-      border: 1px solid #c4c6cc;
-      border-radius: 2px;
-      box-sizing: border-box;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
+      border: 1px solid var(--ag-border-color-strong);
+      border-radius: var(--ag-radius-sm);
 
       img {
         width: 40px;
@@ -1062,57 +1187,56 @@ onBeforeUnmount(() => {
       }
 
       .text {
-        font-size: 14px;
-        color: #63656E;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-regular);
         text-align: center;
       }
 
       &.active {
         position: relative;
-        border: 1px solid #3A84FF;
+        border: 1px solid var(--ag-color-primary);
 
         .checked-icon {
           position: absolute;
           top: -9px;
           right: -9px;
           display: flex;
-          width: 18px;
-          height: 18px;
-          background-color: #FFF;
           align-items: center;
           justify-content: center;
+          width: 18px;
+          height: 18px;
+          background-color: var(--ag-bg-surface);
 
           .apigateway-icon {
             width: 14px;
             height: 14px;
-            color: #3A84FF;
+            color: var(--ag-color-primary);
           }
         }
       }
     }
 
     .type-wrapper {
-
       .item {
         position: relative;
         display: flex;
-        padding: 16px;
-        background: #fff;
-        border: 1px solid #DCDEE5;
-        border-radius: 4px;
-        box-shadow: 0 2px 4px 0 #1919290d;
         flex-direction: column;
+        padding: 16px;
+        background: var(--ag-bg-surface);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-md);
+        box-shadow: var(--ag-shadow-card);
 
         .check-icon-wrapper {
           position: absolute;
           top: 0;
           right: 0;
           display: none;
-          width: 28px;
-          height: 28px;
           align-items: flex-start;
           justify-content: flex-end;
-          color: #FFF;
+          width: 28px;
+          height: 28px;
+          color: var(--ag-text-inverse);
 
           &::before {
             position: absolute;
@@ -1120,8 +1244,8 @@ onBeforeUnmount(() => {
             right: -1px;
             width: 100%;
             height: 100%;
-            background: #3A84FF;
             content: '';
+            background: var(--ag-color-primary);
             clip-path: polygon(0 0, 100% 0, 100% 100%);
           }
 
@@ -1132,16 +1256,16 @@ onBeforeUnmount(() => {
         }
 
         &:hover {
-          background: #FFF;
-          border: 1px solid #3A84FF;
+          background: var(--ag-bg-surface);
+          border: 1px solid var(--ag-color-primary);
         }
 
         &.active {
-          background: #F0F5FF;
-          border: 1px solid #3A84FF;
+          background: var(--ag-color-primary-lighter);
+          border: 1px solid var(--ag-color-primary);
 
           .scene {
-            background: #FAFBFD;
+            background: var(--ag-bg-subtle);
           }
 
           .check-icon-wrapper {
@@ -1155,7 +1279,6 @@ onBeforeUnmount(() => {
       }
 
       &.disabled {
-
         .item {
           cursor: not-allowed;
           opacity: 50%;
@@ -1171,7 +1294,7 @@ onBeforeUnmount(() => {
           justify-content: center;
           width: 32px;
           height: 32px;
-          border-radius: 4px;
+          border-radius: var(--ag-radius-md);
 
           img {
             display: block;
@@ -1180,7 +1303,7 @@ onBeforeUnmount(() => {
           }
 
           &.icon-api {
-            background: #3a84ff;
+            background: var(--ag-color-primary);
           }
 
           &.icon-ai {
@@ -1193,71 +1316,71 @@ onBeforeUnmount(() => {
         }
 
         .title {
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: bold;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 
       .desc {
         margin-bottom: 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
 
       .scene {
+        box-sizing: border-box;
         width: 240px;
         min-height: 118px;
         padding: 6px 8px;
         margin-top: auto;
-        background: #F5F7FA;
-        border-radius: 4px;
-        box-sizing: border-box;
+        background: var(--ag-bg-page);
+        border-radius: var(--ag-radius-md);
 
         .title {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: bold;
           line-height: 24px;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
 
         .content {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
     }
   }
 
   .progress {
+    box-sizing: border-box;
     width: 360px;
     padding: 24px;
     margin-left: 24px;
-    background: #FFF;
-    box-shadow: 0 2px 4px 0 #1919290d;
-    box-sizing: border-box;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .title {
       padding-bottom: 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: bold;
-      color: #4D4F56;
+      color: var(--ag-text-secondary);
     }
   }
 }
 
 :deep(.timeline-title-with-tag) {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
 }
 
 :deep(.progress-subtitle) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979BA5;
+  color: var(--ag-text-muted);
 }
 
 :deep(.progress-p) {
@@ -1269,37 +1392,34 @@ onBeforeUnmount(() => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
 
 .member-selector-form {
-
   :deep(.bk-form-label) {
-
     &::after {
       position: absolute;
       top: 0;
       width: 14px;
-      color: #ea3636;
+      color: var(--ag-color-danger);
       text-align: center;
-      content: "*";
+      content: '*';
     }
   }
 
   &.is-error {
-
     :deep(.bk-tag-input-trigger),
     :deep(.tags-container) {
-      border-color: #ea3636;
+      border-color: var(--ag-color-danger);
     }
   }
 }

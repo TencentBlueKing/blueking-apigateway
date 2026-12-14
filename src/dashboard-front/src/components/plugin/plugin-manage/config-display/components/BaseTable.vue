@@ -1,5 +1,5 @@
 <template>
-  <div class="config-display-table-wrapper">
+  <div class="min-w-0 overflow-x-auto">
     <table class="config-display-table">
       <thead>
         <tr>
@@ -7,7 +7,6 @@
             v-for="(col, index) in columns"
             :key="index"
             :style="index === 0 ? { width: firstColWidth, minWidth: firstColWidth } : undefined"
-            :rowspan="col.rowspan"
           >
             {{ col.label }}
           </th>
@@ -37,12 +36,12 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="TRow extends IBaseTableRow = IBaseTableRow">
 import type { IBaseTableRow, IColumn } from '../types';
 
 interface IProps {
-  columns: any[]
-  data: any[]
+  columns: IColumn<TRow>[]
+  data: TRow[]
 }
 
 const { columns, data } = defineProps<IProps>();
@@ -56,9 +55,12 @@ const firstColWidth = computed(() => {
   return typeof width === 'number' || /^\d+(\.\d+)?$/.test(width) ? `${width}px` : width;
 });
 
-const renderValue = (row: IBaseTableRow, col: IColumn) => {
-  // @ts-ignore
-  const rowField = row[col.field]?.valueRender?.({ row }) || row[col.field];
+const renderValue = (row: TRow, col: IColumn<TRow>) => {
+  const rawValue = col.field ? (row as Record<string, unknown>)[col.field] : undefined;
+  const cellWithRender = rawValue && typeof rawValue === 'object' && 'valueRender' in rawValue
+    ? (rawValue as { valueRender?: (ctx: { row: TRow }) => unknown })
+    : null;
+  const rowField = cellWithRender?.valueRender?.({ row }) || rawValue;
   if (['boolean', 'number'].includes(typeof rowField)) {
     return String(rowField);
   }
@@ -68,43 +70,38 @@ const renderValue = (row: IBaseTableRow, col: IColumn) => {
 </script>
 
 <style scoped lang="scss">
-.config-display-table-wrapper {
-  min-width: 0;
-  overflow-x: auto;
-}
-
 .config-display-table {
   width: 100%;
-  font-size: 12px;
-  border: 1px solid #dcdee5;
-  border-collapse: collapse;
+  font-size: var(--ag-font-size-xs);
   table-layout: auto;
+  border-collapse: collapse;
+  border: 1px solid var(--ag-border-color);
 
   tr {
     height: 40px;
 
     th {
       font-weight: normal;
-      color: #313238;
+      color: var(--ag-text-primary);
       text-align: left;
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
 
     th:first-of-type, td:first-child {
       text-align: right;
       white-space: nowrap;
-      background-color: #fafbfd;
+      background-color: var(--ag-bg-subtle);
     }
 
     th, td {
-      padding: 0 16px;
-      border: 1px solid #dcdee5;
       box-sizing: border-box;
+      padding: 0 16px;
       overflow-wrap: anywhere;
+      border: 1px solid var(--ag-border-color);
     }
 
     td {
-      color: #63656E;
+      color: var(--ag-text-regular);
     }
   }
 }

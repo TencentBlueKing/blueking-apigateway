@@ -175,4 +175,23 @@ describe('stores/useGatewayRole', () => {
     userStore.info.tenant_id = 't2';
     expect(roleStore.roles).toEqual({});
   });
+
+  it('Setup Store 显式实现 $reset()，可同步清空角色缓存并使在途请求失效', async () => {
+    const userStore = useUserInfo();
+    userStore.info.username = 'alice';
+    const roleStore = useGatewayRoleStore();
+
+    const pending = createDeferred<{ role: string }>();
+    getMyGatewayRoleMock.mockReturnValueOnce(pending.promise);
+
+    const inflight = roleStore.fetchGatewayRole(20);
+    expect(roleStore.roles[20]?.status).toBe('loading');
+
+    roleStore.$reset();
+    expect(roleStore.roles).toEqual({});
+
+    pending.resolve({ role: 'administrator' });
+    expect(await inflight).toBe('');
+    expect(roleStore.roles).toEqual({});
+  });
 });

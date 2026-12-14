@@ -48,7 +48,7 @@
             form-type="vertical"
           >
             <!-- 基础表单组件 -->
-            <div class="bg-white p-16px pb-24px mb-24px server-basic-form">
+            <div class="bg-white p-16px pb-24px mb-24px">
               <ServerBasicForm
                 ref="serverBasicFormRef"
                 v-model:form-data="formData"
@@ -143,7 +143,7 @@
                   ref="resourceRef"
                   class="resource-selector-wrapper"
                   :class="[{
-                    'set-border': ['tool'].includes(activeTab)
+                    'has-top-border': ['tool'].includes(activeTab)
                   }]"
                 >
                   <div class="selector-main">
@@ -434,7 +434,7 @@
     <template #footer>
       <div
         ref="footerRef"
-        class="w-full bg-white px-24px z-999 create-mcp-footer-wrapper"
+        class="w-full bg-white px-24px z-999"
       >
         <OAuthAlert
           v-if="isExistOAuthData"
@@ -485,6 +485,7 @@ import type {
   ISearchSelectFilter,
 } from '@/types/common';
 import type { IAuthConfig } from '@/types/resource';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
 import { getStageList } from '@/services/source/gateway/stage';
 import { getVersionDetail } from '@/services/source/gateway/resource-version';
 import {
@@ -512,13 +513,12 @@ import type {
   IMCPServerRetrieveOutput,
 } from '@/services/types/gateway/mcp-server/server.ts';
 import type { IStageListOutput } from '@/services/types/gateway/stage.ts';
-import { usePopInfoBox, useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { HTTP_METHODS } from '@/constants';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import ServerBasicForm from '@/views/mcp-server/components/ServerBasicForm.vue';
 import OAuthSwitcher from '@/views/mcp-server/components/OAuthSwitcher.vue';
@@ -604,7 +604,10 @@ const activeTab = ref<IMCPTabType>('tool');
 const promptTableEmptyType = ref<ITableEmptyType>('empty');
 const resizePreviewWidth = ref('100%');
 const formData = ref<IMCPFormData>(cloneDeep(defaultFormData.value));
-const toolFilterData = ref<Record<string, any>>({});
+const toolFilterData = ref<{
+  method?: string[]
+  [key: string]: unknown
+}>({});
 const curPromptData = ref<Partial<IMCPServerPrompt>>({});
 const stageList = ref<IStageListOutput[]>([]);
 const resourceList = ref<IMCPServerTool[]>([]);
@@ -656,7 +659,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
       };
 
       return (
-        <div class="flex-row items-center relative overflow-hidden">
+        <div class="flex items-center relative overflow-hidden">
           <div
             v-bk-tooltips={{
               placement: 'top',
@@ -739,7 +742,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
       }
 
       return (
-        <div class="flex-row items-center relative overflow-hidden tool-name">
+        <div class="flex items-center relative overflow-hidden tool-name">
           <div
             v-bk-tooltips={{
               placement: 'top',
@@ -765,10 +768,10 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
             <div class="flex items-center">
               <PopConfirm
                 ref={popoverConfirmRef}
-                trigger={'manual' as any}
+                trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
                 width="400"
                 placement="right"
-                // @ts-expect-error fix later
+                // @ts-expect-error bkui-vue PopConfirm 未声明 extCls
                 extCls="tool-name-popover"
                 arrow={false}
                 is-show={toolNameRowData.value.id === row.id && toolNameRowData.value.isShow}
@@ -779,7 +782,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                   default: () => (
                     <ag-icon
                       name="edit-line"
-                      class="invisible cursor-pointer vertical-mid tool-name-edit-icon"
+                      class="invisible cursor-pointer vertical-mid"
                       onClick={(e: MouseEvent) => {
                         e?.stopPropagation();
                         handleEditToolName(row);
@@ -787,7 +790,7 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                     />
                   ),
                   content: () => (
-                    <div class="w-full break-all tool-name-popover-content">
+                    <div class="w-full break-all">
                       <span class="text-16px color-#313238">
                         <span class="min-w-64px lh-24px">
                           {t('工具名称')}
@@ -811,7 +814,6 @@ const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
                             label={t('工具名称')}
                             required={true}
                             property="tool_name"
-                            class="tool-name-form-item"
                           >
                             <Input
                               v-model={toolNameRowData.value.tool_name}
@@ -916,7 +918,7 @@ const promptTableColumns = shallowRef<ITableColumn<IMCPServerPrompt>[]>([
       }
 
       return (
-        <div class="flex-row">
+        <div class="flex">
           <div
             v-bk-tooltips={{
               content: row.name ?? '',
@@ -1033,7 +1035,7 @@ const sliderTitle = computed<string>(() => {
     : t('创建 MCP Server');
 });
 const toolTableEmptyType = computed<ITableEmptyType>(() => filterKeywordDebounced.value?.trim()?.toLowerCase()
-  || toolFilterData.value?.method?.length > 0
+  || (toolFilterData.value?.method?.length ?? 0) > 0
   ? 'searchEmpty'
   : 'empty');
 const filteredToolList = computed<IMCPServerTool[]>(() => {
@@ -1058,7 +1060,7 @@ const filteredToolList = computed<IMCPServerTool[]>(() => {
         : [];
       if (validMethodsData.length === 0) return true;
 
-      return validMethodsData.includes(resource.method);
+      return Boolean(resource.method && validMethodsData.includes(resource.method));
     })();
 
     return matchKeyword && matchMethods;
@@ -1073,29 +1075,32 @@ const filteredPromptList = computed<IMCPServerPrompt[]>(() => {
   const searchConditions = {
     name: filterPromptValues.value.find(item => item.id === 'name')?.values[0]?.id ?? '',
     content: filterPromptValues.value.find(item => item.id === 'content')?.values[0]?.id ?? '',
-    updated_by: filterPromptValues.value.find(item => item.id === 'updated_by')?.values[0]?.id ?? [],
+    updated_by: filterPromptValues.value.find(item => item.id === 'updated_by')?.values[0]?.id ?? '',
     labels: filterPromptValues.value.find(item => item.id === 'labels')?.values.map(v => String(v.id)) ?? [],
   };
+  const nameKeyword = String(searchConditions.name).toLowerCase();
+  const contentKeyword = String(searchConditions.content).toLowerCase();
+  const userKeyword = String(searchConditions.updated_by).toLowerCase();
   const results = promptTableData.value?.filter((item: IMCPServerPrompt) => {
     const { name, code, content, updated_by = '', labels = [] } = item;
     let isMatch = true;
 
     // 匹配中英文名
-    if (searchConditions.name) {
-      const nameRegex = new RegExp(String(searchConditions.name), 'gi');
-      isMatch = isMatch && (!!name?.match(nameRegex) || !!code?.match(nameRegex));
+    if (nameKeyword) {
+      isMatch = isMatch && (
+        Boolean(name?.toLowerCase().includes(nameKeyword))
+        || Boolean(code?.toLowerCase().includes(nameKeyword))
+      );
     }
 
     // 匹配内容
-    if (searchConditions.content) {
-      const contentRegex = new RegExp(String(searchConditions.content), 'gi');
-      isMatch = isMatch && !!content?.match(contentRegex);
+    if (contentKeyword) {
+      isMatch = isMatch && Boolean(content?.toLowerCase().includes(contentKeyword));
     }
 
     // 匹配修改人
-    if (searchConditions.updated_by) {
-      const userRegex = new RegExp(String(searchConditions.updated_by), 'gi');
-      isMatch = isMatch && !!updated_by?.match(userRegex);
+    if (userKeyword) {
+      isMatch = isMatch && Boolean(updated_by?.toLowerCase().includes(userKeyword));
     }
 
     // 匹配标签
@@ -1360,7 +1365,7 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
     return true;
   }
   return new Promise((resolve) => {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: t('此操作存在风险'),
@@ -1368,7 +1373,7 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
       subTitle: () => {
         return (
           <div>
-            <div class="bg-[#f5f6fa] p-16px pt-12px pb-12px mb-16px">
+            <div class="bg-[#f5f7fa] p-16px pt-12px pb-12px mb-16px">
               { t('以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息') }
             </div>
             <AgTable
@@ -2093,14 +2098,12 @@ defineExpose({
 <!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的提示框与气泡弹层样式 -->
 <style lang="scss">
 .prompt-info-box {
-
   .set-bg-color {
     background-color: transparent;
   }
 }
 
 .tool-name-popover {
-
   .is-error {
     margin-bottom: 36px;
   }
@@ -2109,10 +2112,9 @@ defineExpose({
 
 <style lang="scss" scoped>
 .create-mcp-slider {
-
   :deep(.bk-modal-content) {
     overflow-x: hidden !important;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
   }
 
   .slider-content {
@@ -2120,13 +2122,11 @@ defineExpose({
 
     .main {
       padding: 28px 40px 0;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
     }
 
     :deep(.tool-name) {
-
       &:hover {
-
         .icon-ag-edit-line {
           visibility: visible;
         }
@@ -2134,29 +2134,27 @@ defineExpose({
     }
 
     :deep(.is-disabled-tool) {
-
       td {
-        color: #979ba5;
+        color: var(--ag-text-muted);
 
         .bk-tag {
-          color: #979ba5;
-          background-color: #f0f1f5;
+          color: var(--ag-text-muted);
+          background-color: var(--ag-bg-hover);
         }
       }
     }
 
     :deep(.is-selected-prompt) {
-      background-color: #f0f5ff;
+      background-color: var(--ag-color-primary-lighter);
 
       .prompt-name {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
   }
 
   &.enabled-oauth2-public-client,
   &.app-auth-mcp-slider {
-
     .slider-content {
       margin-bottom: 24px;
     }
@@ -2169,59 +2167,59 @@ defineExpose({
 }
 
 .resource-table-form-item {
-  border: 1px solid #dcdee5;
-  border-radius: 2px 2px 0 0;
   box-sizing: border-box;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm) var(--ag-radius-sm) 0 0;
 
   .resource-form-item-label {
     display: flex;
     align-items: center;
     height: 42px;
     line-height: 42px;
-    background-color: #fafbfd;
-    border-bottom: 1px solid #dcdee5;
+    background-color: var(--ag-bg-subtle);
+    border-bottom: 1px solid var(--ag-border-color);
 
     .label-text {
       position: relative;
       min-width: 92px;
       text-align: center;
       cursor: pointer;
-      border-top: 1px solid #dcdee5;
-      border-right: 1px solid #dcdee5;
-      transition: all 0.2s;
+      border-top: 1px solid var(--ag-border-color);
+      border-right: 1px solid var(--ag-border-color);
+      transition: all var(--ag-transition-base);
 
       .required-mark {
         position: absolute;
         top: 0;
         width: 14px;
-        font-size: 14px;
-        color: #ea3636;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-color-danger);
       }
 
       &:hover,
       &.is-active {
-        color: #3a84ff;
-        background-color: #fff;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-bg-surface);
       }
     }
   }
 
   .resource-tips {
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 16px;
-    color: #979ba5;
+    color: var(--ag-text-muted);
   }
 
   .resource-selector-wrapper {
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .selector-main {
       flex-shrink: 0;
 
       .prompt-row-detail {
-        color: #4d4f56;
-        border: 1px solid #dcdee5;
-        border-radius: 2px;
+        color: var(--ag-text-secondary);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-sm);
       }
     }
 
@@ -2234,11 +2232,11 @@ defineExpose({
         display: flex;
         justify-content: space-between;
         margin-bottom: 16px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
 
         .name {
           font-weight: 700;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
       }
 
@@ -2246,23 +2244,23 @@ defineExpose({
         overflow-y: auto;
 
         .list-main {
-          overflow-y: auto;
           flex: 1;
+          overflow-y: auto;
 
           .list-item {
             height: 32px;
             padding: 6px 10px;
             padding-right: 0;
             margin-bottom: 4px;
-            background-color: #fff;
-            border-radius: 2px;
+            background-color: var(--ag-bg-surface);
+            border-radius: var(--ag-radius-sm);
 
             .delete-icon {
               flex-shrink: 0;
-              color: #c4c6cc;
+              color: var(--ag-text-disabled);
 
               &:hover {
-                color: #3a84ff;
+                color: var(--ag-color-primary);
                 cursor: pointer;
               }
             }
@@ -2271,13 +2269,12 @@ defineExpose({
       }
     }
 
-    &.set-border {
-      border-top: 1px solid #dcdee5;
+    &.has-top-border {
+      border-top: 1px solid var(--ag-border-color);
     }
   }
 
   &.prompt {
-
     :deep(.bk-form-label) {
       margin-bottom: 0;
     }

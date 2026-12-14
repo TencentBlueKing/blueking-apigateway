@@ -77,7 +77,7 @@ declare module '@blueking/platform-config' {
 declare module '@blueking/release-note';
 
 declare module '@blueking/xss-filter' {
-  export const BkXssFilterDirective: any;
+  export const BkXssFilterDirective: import('vue').Plugin;
   export default function xssFilter(str: string): string;
 }
 
@@ -103,5 +103,3 @@ declare var BK_SITE_PATH: string;
 declare var BK_STATIC_URL: string;
 
 declare const __APP_BUILD_ID__: string;
-
-type CustomDirective = import('vue').Directive<HTMLElement, any>;

@@ -113,7 +113,7 @@
 
 <script lang="tsx" setup>
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import { usePermission } from '@/stores';
+import { getDurationText, getDurationTextColor } from '../../utils';
 import { type IPermission } from '@/types/permission';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -148,7 +148,6 @@ const {
 const emits = defineEmits<IEmits>();
 
 const { t } = useI18n();
-const permissionStore = usePermission();
 
 const activeIndex = ref(['resource', 'gateway']);
 const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
@@ -174,8 +173,8 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     cell: (_h, { row }) => {
       return (
         <div>
-          <span style={{ color: permissionStore.getDurationTextColor(row.expires ?? null) }}>
-            { permissionStore.getDurationText(row.expires ?? null) }
+          <span style={{ color: getDurationTextColor(row.expires ?? null) }}>
+            { getDurationText(row.expires ?? null) }
           </span>
         </div>
       );
@@ -185,7 +184,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
 
 const removalSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
+  set: (params: ISliderParams) => {
     emits('update:sliderParams', params);
   },
 });
@@ -205,38 +204,36 @@ const handleCancel = () => {
 
 <style lang="scss" scoped>
 .app-renewal-slider {
-
   .collapse-wrap {
-
     :deep(.collapse-cls) {
       margin-bottom: 24px;
 
       .bk-collapse-item {
         margin-bottom: 16px;
-        background-color: #f0f1f5;
+        background-color: var(--ag-bg-hover);
         box-shadow: none;
       }
     }
 
     .panel-header {
       padding: 10px 12px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       cursor: pointer;
 
       .title {
         margin-left: 8px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
       }
 
       .panel-header-show {
         transform: rotate(0deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
 
       .panel-header-hide {
         transform: rotate(-90deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
     }
 

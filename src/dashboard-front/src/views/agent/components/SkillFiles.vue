@@ -27,7 +27,7 @@
     <template #aside>
       <nav class="file-tree">
         <div
-          class="tree-row dir root"
+          class="tree-row"
           :title="`${skill.name}/`"
           @click="toggleDir(ROOT_PATH)"
         >
@@ -44,7 +44,7 @@
         >
           <div
             v-if="row.type === 'dir'"
-            class="tree-row dir"
+            class="tree-row"
             :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
             @click="toggleDir(row.path)"
           >
@@ -57,7 +57,7 @@
           </div>
           <div
             v-else
-            class="tree-row file"
+            class="tree-row"
             :class="{ active: row.path === selectedPath }"
             :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
             :title="row.path"
@@ -109,10 +109,13 @@
             v-if="isMarkdownFile && fileMode === 'preview'"
             :markdown-html="currentFileHtml"
           />
-          <pre
+          <AgCodeBlock
             v-else
-            class="source"
-          >{{ currentFileContent }}</pre>
+            :code="currentFileContent"
+            :language="sourceLanguage"
+            theme="light"
+            :show-copy="false"
+          />
         </div>
       </div>
     </template>
@@ -123,6 +126,7 @@
 import type { IMarketSkillView } from '@/types/skill';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { copy } from '@/utils/copy';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 
 interface IProps {
@@ -228,6 +232,20 @@ const currentFileHtml = computed(() => {
   return renderMarkdown(body).html;
 });
 
+// 源码视图按扩展名做语法高亮，未命中的文件由代码块组件按纯文本展示
+const SOURCE_LANGUAGES: Record<string, string> = {
+  md: 'markdown',
+  markdown: 'markdown',
+  yaml: 'yaml',
+  yml: 'yaml',
+  json: 'json',
+};
+
+const sourceLanguage = computed(() => {
+  const ext = selectedPath.value.split('.').pop()?.toLowerCase() || '';
+  return SOURCE_LANGUAGES[ext] || '';
+});
+
 const toggleDir = (path: string) => {
   const next = new Set(collapsedDirs.value);
   if (next.has(path)) {
@@ -252,15 +270,13 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/skill-detail' as *;
-
 .skill-files-layout {
   flex: 1;
   min-height: 320px;
 
   :deep(> .bk-resize-layout-aside) {
-    background: $color-bg-white;
-    border-right: 1px solid $color-border-lighter;
+    background: var(--ag-bg-surface);
+    border-right: 1px solid var(--ag-border-color-light);
   }
 
   :deep(> .bk-resize-layout-main) {
@@ -279,43 +295,43 @@ watch(() => skill?.skillId, () => {
       width: 100%;
       height: 32px;
       padding: 0 8px;
-      font-size: 12px;
-      color: $color-text-regular;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-secondary);
       text-align: left;
-      border-radius: 2px;
+      border-radius: var(--ag-radius-sm);
 
       &:hover {
-        background: $color-bg-hover;
         cursor: pointer;
+        background: var(--ag-bg-hover);
       }
 
       &.active,
       &.active:hover {
-        color: $color-primary;
-        background: $color-primary-light;
+        color: var(--ag-color-primary);
+        background: var(--ag-color-primary-light);
       }
     }
 
     .tree-caret {
       flex-shrink: 0;
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
 
     .tree-file-icon {
       flex-shrink: 0;
-      color: $color-text-placeholder;
+      color: var(--ag-text-muted);
     }
 
     .active .tree-file-icon {
-      color: $color-primary;
+      color: var(--ag-color-primary);
     }
   }
 
   .skill-file-view {
     display: flex;
-    height: 100%;
     flex-direction: column;
     min-width: 0;
+    height: 100%;
     min-height: 0;
   }
 
@@ -326,34 +342,34 @@ watch(() => skill?.skillId, () => {
     align-items: center;
     height: 48px;
     padding: 0 24px;
-    border-bottom: 1px solid $color-border-lighter;
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     .path {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
-      color: $color-text-regular;
+      color: var(--ag-text-secondary);
     }
 
     .segmented {
       display: flex;
-      height: 32px;
       min-width: 104px;
+      height: 32px;
       padding: 4px;
       margin-left: auto;
-      background: $color-border-lighter;
-      border-radius: 2px;
+      background: var(--ag-bg-muted);
+      border-radius: var(--ag-radius-sm);
 
       &-item {
         padding: 0 12px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 24px;
-        color: $color-text-regular;
+        color: var(--ag-text-secondary);
         cursor: pointer;
 
         &.active {
-          color: $color-primary;
-          background: #fff;
-          border-radius: 2px;
+          color: var(--ag-color-primary);
+          background: var(--ag-bg-surface);
+          border-radius: var(--ag-radius-sm);
         }
       }
     }
@@ -364,18 +380,51 @@ watch(() => skill?.skillId, () => {
     min-height: 0;
     padding: 20px 32px;
     overflow: auto;
-  }
 
-  .source {
-    padding: 16px;
-    margin: 0;
-    font-size: 12px;
-    line-height: 20px;
-    color: $color-text-primary;
-    word-break: break-all;
-    white-space: pre-wrap;
-    background: $color-bg-block;
-    border-radius: 2px;
+    // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大；
+    // 各级标题保留字号差（18 / 14 / 13 / 12），否则一级与二级标题看起来一样大
+
+    :deep(.ag-markdown-view) {
+      font-size: var(--ag-font-size-xs) !important;
+      line-height: 20px !important;
+
+      h1 {
+        margin-top: 24px !important;
+        margin-bottom: 12px !important;
+        font-size: var(--ag-font-size-lg);
+        line-height: 24px;
+      }
+
+      h2 {
+        margin-top: 20px !important;
+        margin-bottom: 10px !important;
+        font-size: var(--ag-font-size-base);
+        line-height: 22px;
+      }
+
+      h3 {
+        margin-top: 16px !important;
+        margin-bottom: 8px !important;
+        font-size: 13px;
+        line-height: 21px;
+      }
+
+      h4,
+      h5,
+      h6 {
+        margin-top: 16px !important;
+        margin-bottom: 8px !important;
+        font-size: var(--ag-font-size-xs);
+        line-height: 20px;
+      }
+
+      p,
+      li,
+      table {
+        font-size: var(--ag-font-size-xs);
+        line-height: 20px;
+      }
+    }
   }
 }
 </style>

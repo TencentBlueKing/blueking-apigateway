@@ -20,30 +20,65 @@
  * ECharts 按需引入，图表统一通过 createChart 创建实例。
  * - 只注册了项目用到的图表和组件，使用新的图表类型（如饼图）或组件时需在下方 use() 中注册，
  *   否则对应部分不会渲染，开发环境控制台会提示未注册
- * - 不要从 utils/index.ts 导出，避免 ECharts 进入首屏 chunk
+ * - 仅在图表页面按文件路径按需引入，避免 ECharts 进入首屏 chunk
  */
-import { BarChart, LineChart } from 'echarts/charts';
+import {
+  BarChart,
+  type BarSeriesOption,
+  LineChart,
+  type LineSeriesOption,
+} from 'echarts/charts';
 import {
   DataZoomComponent,
+  type DataZoomComponentOption,
   GridComponent,
+  type GridComponentOption,
   LegendComponent,
+  type LegendComponentOption,
   MarkAreaComponent,
+  type MarkAreaComponentOption,
   MarkPointComponent,
+  type MarkPointComponentOption,
   TitleComponent,
+  type TitleComponentOption,
   ToolboxComponent,
+  type ToolboxComponentOption,
   TooltipComponent,
+  type TooltipComponentOption,
 } from 'echarts/components';
 import {
+  type ComposeOption,
   type ECharts,
   type EChartsInitOpts,
   init,
   use,
 } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
+import type { CallbackDataParams } from 'echarts/types/dist/shared';
 // ECharts 6 调整了默认配色、图例位置等，注册 v5 主题保持升级前的样式
 import 'echarts/theme/v5';
 
-export type { ECharts } from 'echarts/core';
+export type EChartsOption = ComposeOption<
+  | BarSeriesOption
+  | LineSeriesOption
+  | GridComponentOption
+  | TooltipComponentOption
+  | LegendComponentOption
+  | DataZoomComponentOption
+  | MarkPointComponentOption
+  | MarkAreaComponentOption
+  | ToolboxComponentOption
+  | TitleComponentOption
+>;
+
+export interface IDataZoomEvent {
+  batch?: Array<{
+    startValue?: number
+    endValue?: number
+  }>
+}
+
+export type { BarSeriesOption, CallbackDataParams, ECharts, LineSeriesOption };
 
 use([
   LineChart,

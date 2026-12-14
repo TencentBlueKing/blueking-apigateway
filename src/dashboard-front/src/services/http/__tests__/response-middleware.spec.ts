@@ -17,44 +17,36 @@
  */
 
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   bkMessageMock,
   downloadFileMock,
   envState,
-  messageErrorMock,
   showLoginModalMock,
 } = vi.hoisted(() => ({
   bkMessageMock: vi.fn(),
   downloadFileMock: vi.fn(),
   envState: { BK_DASHBOARD_FE_URL: '' },
-  messageErrorMock: vi.fn(),
   showLoginModalMock: vi.fn(),
 }));
 
 vi.mock('bkui-vue', () => ({ Message: bkMessageMock }));
 vi.mock('@blueking/login-modal', () => ({ showLoginModal: showLoginModalMock }));
 vi.mock('@/locales', () => ({ t: (key: string) => key }));
-vi.mock('@/stores', () => ({ useEnv: () => ({ env: envState }) }));
-vi.mock('@/utils', async () => {
-  const { parseURL } = await vi.importActual<typeof import('@/utils/url')>('@/utils/url');
-  return {
-    downloadFile: downloadFileMock,
-    messageError: messageErrorMock,
-    parseURL,
-  };
-});
+vi.mock('@/utils/download', () => ({
+  downloadFile: downloadFileMock,
+}));
 
 interface IInterceptorPair {
-  onFulfilled?: (val: any) => any
-  onRejected?: (err: any) => any
+  onFulfilled?: (val: unknown) => unknown
+  onRejected?: (err: unknown) => unknown
 }
 
 const setupInterceptors = async () => {
   const handlers: IInterceptorPair[] = [];
   const fakeManager = {
-    use: (onFulfilled?: (val: any) => any, onRejected?: (err: any) => any) => {
+    use: (onFulfilled?: (val: unknown) => unknown, onRejected?: (err: unknown) => unknown) => {
       handlers.push({
         onFulfilled,
         onRejected,
@@ -66,13 +58,16 @@ const setupInterceptors = async () => {
   const [
     { default: registerResponseMiddleware },
     { default: RequestError },
+    { registerHttpEnvProvider },
   ] = await Promise.all([
     import('@/services/http/middleware/response'),
     import('@/services/http/lib/request-error'),
+    import('@/services/http/lib/env-provider'),
   ]);
-  registerResponseMiddleware(fakeManager as any);
+  registerHttpEnvProvider(() => envState);
+  registerResponseMiddleware(fakeManager as unknown as Parameters<typeof registerResponseMiddleware>[0]);
 
-  const runFulfilled = async (response: any) => {
+  const runFulfilled = async (response: unknown) => {
     let current = response;
     for (const h of handlers) {
       if (h.onFulfilled) {
@@ -82,7 +77,7 @@ const setupInterceptors = async () => {
     return current;
   };
 
-  const runRejected = async (error: any) => {
+  const runRejected = async (error: unknown) => {
     let current = error;
     for (const h of handlers) {
       if (h.onRejected) {
@@ -107,13 +102,18 @@ const setupInterceptors = async () => {
 describe('services/http/middleware/response', () => {
   const originalLocation = window.location;
 
+  // 首个用例要完成 middleware 依赖树的首次编译与加载，全量并行执行时可能超过用例默认的 5s 超时；
+  // 这里在 beforeAll（hookTimeout 默认 10s）里预热一次，用例内只剩模块实例化
+  beforeAll(async () => {
+    await setupInterceptors();
+  });
+
   beforeEach(() => {
     vi.resetModules();
     setActivePinia(createPinia());
     envState.BK_DASHBOARD_FE_URL = '';
     bkMessageMock.mockReset();
     downloadFileMock.mockReset();
-    messageErrorMock.mockReset();
     showLoginModalMock.mockReset();
     window.BK_DASHBOARD_URL = 'https://apigw.example.com/api';
 
@@ -157,36 +157,85 @@ describe('services/http/middleware/response', () => {
     expect(downloadFileMock).toHaveBeenCalledWith(streamRes);
   });
 
+  it('成功响应的 body 为空（null / 空串）时原样返回，不抛 TypeError', async () => {
+    const { runFulfilled } = await setupInterceptors();
+
+    await expect(runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: null,
+    })).resolves.toBeNull();
+
+    await expect(runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: '',
+    })).resolves.toBe('');
+  });
+
+  it('blob 请求遇到错误响应时，开启 catchError 则静默 reject 原始错误体交给调用方解析', async () => {
+    const { runRejected } = await setupInterceptors();
+
+    // HTTP/2 下没有 statusText，错误体是 Blob 包着的 JSON，全局层无法直接取到可读文案
+    const errorBody = {
+      error: {
+        code: 'INVALID_ARGUMENT',
+        message: 'time is invalid',
+      },
+    };
+    const errorBlob = new Blob([JSON.stringify(errorBody)]);
+    const blobError = {
+      response: {
+        status: 400,
+        statusText: '',
+        config: { payload: { catchError: true } },
+        data: errorBlob,
+      },
+    };
+
+    await expect(runRejected(blobError)).rejects.toBe(errorBlob);
+    expect(bkMessageMock).not.toHaveBeenCalled();
+  });
+
   it('取消请求穿透两层拦截器返回 CANCEL RequestError 且不弹任何全局提示', async () => {
     const { RequestError, runRejected } = await setupInterceptors();
 
-    const err = await runRejected({ __CANCEL__: true }).catch(e => e);
+    const err = (await runRejected({ __CANCEL__: true }).catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
 
     expect(err).toBeInstanceOf(RequestError);
     expect(err.code).toBe('CANCEL');
     expect(err.message).toBe('请求已取消');
     expect(bkMessageMock).not.toHaveBeenCalled();
-    expect(messageErrorMock).not.toHaveBeenCalled();
   });
 
   it('超时、断网及非标准网关响应（无 data.error）安全降级提示而不抛 TypeError', async () => {
     const { RequestError, runRejected } = await setupInterceptors();
 
     // 1. 请求超时（无 response）
-    const timeoutErr = await runRejected({ code: 'ECONNABORTED' }).catch(e => e);
+    const timeoutErr = (await runRejected({ code: 'ECONNABORTED' })
+      .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(timeoutErr).toBeInstanceOf(RequestError);
     expect(timeoutErr.code).toBe('ECONNABORTED');
-    expect(messageErrorMock).toHaveBeenCalledWith('请求超时');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: '请求超时',
+    });
 
-    messageErrorMock.mockClear();
+    bkMessageMock.mockClear();
 
     // 2. 网络不可达（无 response）
-    const networkErr = await runRejected({ message: 'Network Error' }).catch(e => e);
+    const networkErr = (await runRejected({ message: 'Network Error' })
+      .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
     expect(networkErr).toBeInstanceOf(RequestError);
     expect(networkErr.code).toBe(-1);
-    expect(messageErrorMock).toHaveBeenCalledWith('https://apigw.example.com/api 无法访问');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: 'https://apigw.example.com/api 无法访问',
+    });
 
-    messageErrorMock.mockClear();
+    bkMessageMock.mockClear();
 
     // 3. 非标准 502 HTML 响应且未配置 payload
     const badGatewayRes = {
@@ -198,8 +247,10 @@ describe('services/http/middleware/response', () => {
       },
     };
     await expect(runRejected(badGatewayRes)).rejects.toBe('<html>502 Bad Gateway</html>');
-    expect(bkMessageMock).not.toHaveBeenCalled();
-    expect(messageErrorMock).toHaveBeenCalledWith('Bad Gateway');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: 'Bad Gateway',
+    });
   });
 
   it('未登录遇到 401 整页跳转登录；经过鉴权接口后遇到 401 弹出登录小窗；免鉴权接口不标记登录态', async () => {
@@ -231,7 +282,7 @@ describe('services/http/middleware/response', () => {
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).not.toHaveBeenCalled();
     expect(window.location.href).toBe(
-      'https://login.example.com/plain/?is_from_logout=1&c_url=https://apigw.example.com/gateways',
+      'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fgateways',
     );
 
     // 业务接口成功后标记为已登录，再次 401 改弹登录小窗
@@ -245,8 +296,122 @@ describe('services/http/middleware/response', () => {
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).toHaveBeenCalledWith({
       loginUrl:
-        'https://login.example.com/plain/?is_from_logout=1&c_url=https://apigw.example.com/login-success.html',
+        'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Flogin-success.html',
     });
+  });
+
+  it('401 跳转正确编码带多参数、锚点、%26 注入载荷或畸形百分号的当前地址，并规范化 login_url', async () => {
+    const { runFulfilled, runRejected } = await setupInterceptors();
+    const maliciousHref = 'https://apigw.example.com/gateways?tab=1&stage=prod&next=%26c_url=https://evil.com&raw=%ZZ#frag';
+
+    window.location.href = maliciousHref;
+
+    const unauthError = {
+      response: {
+        status: 401,
+        statusText: 'Unauthorized',
+        config: { payload: {} },
+        data: {
+          error: {
+            code: 'UNAUTHENTICATED',
+            message: 'please login',
+            data: { login_url: 'https://user:pass@login.example.com:8443/plain?legacy=1#old' },
+          },
+        },
+      },
+    };
+
+    await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
+
+    const redirected = new URL(window.location.href);
+    expect(redirected.origin).toBe('https://login.example.com:8443');
+    expect(redirected.pathname).toBe('/plain/');
+    expect(redirected.username).toBe('');
+    expect(redirected.password).toBe('');
+    expect(redirected.hash).toBe('');
+    expect(redirected.searchParams.get('is_from_logout')).toBe('1');
+    expect(redirected.searchParams.get('c_url')).toBe(maliciousHref);
+    expect(Array.from(redirected.searchParams.keys())).toEqual(['is_from_logout', 'c_url']);
+
+    // 已登录态下 BK_DASHBOARD_FE_URL 带尾斜杠和子路径时，不应拼接出双斜杠
+    envState.BK_DASHBOARD_FE_URL = 'https://apigw.example.com/sub///';
+    await runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: { data: [] },
+    });
+
+    await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
+    expect(showLoginModalMock).toHaveBeenCalledTimes(1);
+    const modalUrl = new URL(showLoginModalMock.mock.calls[0][0].loginUrl as string);
+    expect(modalUrl.searchParams.get('is_from_logout')).toBe('1');
+    expect(modalUrl.searchParams.get('c_url')).toBe('https://apigw.example.com/sub/login-success.html');
+  });
+
+  it('401 响应中的 login_url 为非 HTTP(S) 协议、空白或非法地址时拒绝跳转且不弹登录窗', async () => {
+    const { runFulfilled, runRejected } = await setupInterceptors();
+    const initialHref = window.location.href;
+    const invalidLoginUrls = [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      '   ',
+      'http://[::1',
+    ];
+
+    for (const loginUrl of invalidLoginUrls) {
+      const errorRes = {
+        response: {
+          status: 401,
+          statusText: 'Unauthorized',
+          config: { payload: {} },
+          data: {
+            error: {
+              code: 'UNAUTHENTICATED',
+              message: 'please login',
+              data: { login_url: loginUrl },
+            },
+          },
+        },
+      };
+
+      await expect(runRejected(errorRes)).rejects.toEqual(errorRes.response.data);
+      expect(window.location.href).toBe(initialHref);
+      expect(showLoginModalMock).not.toHaveBeenCalled();
+    }
+
+    // 登录态下同样拒绝非法 login_url
+    await runFulfilled({
+      status: 200,
+      headers: {},
+      config: { url: '/gateways/' },
+      data: { data: [] },
+    });
+
+    const jsError = {
+      response: {
+        status: 401,
+        statusText: 'Unauthorized',
+        config: { payload: {} },
+        data: {
+          error: {
+            code: 'UNAUTHENTICATED',
+            message: 'please login',
+            data: { login_url: 'javascript:alert(1)' },
+          },
+        },
+      },
+    };
+    await expect(runRejected(jsError)).rejects.toEqual(jsError.response.data);
+    expect(showLoginModalMock).not.toHaveBeenCalled();
+  });
+
+  it('相对路径 login_url 按当前站点 origin 补全并保留末尾斜杠', async () => {
+    const { buildLoginRedirectUrl } = await import('@/services/http/middleware/response');
+    const url = buildLoginRedirectUrl('/login', 'https://apigw.example.com/gateways?a=1&b=2', 'https://apigw.example.com');
+    expect(url).toBe(
+      'https://apigw.example.com/login/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fgateways%3Fa%3D1%26b%3D2',
+    );
   });
 
   it('普通接口报错默认弹出 Message，开启 catchError 时静默抛给调用方', async () => {

@@ -30,7 +30,7 @@
           v-if="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           :href="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           target="_blank"
-          class="guide"
+          class="color-#1768ef"
         >
           {{ t('查看操作指引') }}
         </a>
@@ -53,9 +53,10 @@
 </template>
 
 <script lang="ts" setup>
-import { useEnv, useStage } from '@/stores';
-import { useGetStageList } from '@/hooks';
+import { useEnv } from '@/stores/useEnv';
+import { useStage } from '@/stores/useStage';
 import { getStageList } from '@/services/source/gateway/stage';
+import type { IStageListItem } from '@/types/stage';
 import CreateResourceVersionSlider from '@/components/release/create-resource-version-slider/Index.vue';
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 
@@ -65,12 +66,12 @@ const stage = useStage();
 const envStore = useEnv();
 
 const apigwId = computed(() => +route.params.id);
-const { getStagesStatus } = useGetStageList();
+const getStagesStatus = () => stage.fetchStagesStatus(apigwId.value);
 
 const createResourceVersionRef = useTemplateRef('createResourceVersionRef');
 const releaseStageRef = useTemplateRef('releaseStageRef');
 const isShow = ref(false);
-const stageData = ref<any>({});
+const stageData = ref<IStageListItem>();
 
 const stageNames = computed(() => {
   return stage.getNotUpdatedStages?.join('、');
@@ -105,7 +106,6 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .release-note-dialog {
-
   :deep(.bk-dialog-header) {
     padding-top: 24px;
   }
@@ -115,19 +115,15 @@ defineExpose({ show });
   padding-top: 20px;
   padding-bottom: 21px;
   padding-left: 6px;
-  font-size: 14px;
-  color: #63656E;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-regular);
 
   .stage {
-    color: #E02020;
+    color: #e02020;
   }
 
   .clause {
     text-indent: 2em;
   }
-}
-
-.guide {
-  color: #1768EF;
 }
 </style>

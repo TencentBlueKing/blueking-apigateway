@@ -187,7 +187,7 @@
       <BkRadioGroup
         v-model="config.optionMode"
         type="capsule"
-        class="option-mode"
+        class="mb-8px"
         @change="handleOptionModeChange"
       >
         <BkRadioButton label="table">
@@ -653,15 +653,15 @@ defineExpose({ validate });
 <style lang="scss" scoped>
 .help-text {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979ba5;
+  color: var(--ag-text-muted);
 }
 
 .form-error-text {
   margin-top: 4px;
-  font-size: 12px;
-  color: #ea3636;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-danger);
 }
 
 .endpoint-scheme {
@@ -670,16 +670,16 @@ defineExpose({ validate });
 
   :deep(.bk-input) {
     border: none;
-    border-right: 1px solid #c4c6cc;
+    border-right: 1px solid var(--ag-border-color-strong);
     box-shadow: none;
   }
 }
 
 .slash {
   padding: 0 10px;
-  color: #63656e;
-  background: #fafbfd;
-  border-right: 1px solid #c4c6cc;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-subtle);
+  border-right: 1px solid var(--ag-border-color-strong);
 }
 
 .auth-header-row {
@@ -688,56 +688,51 @@ defineExpose({ validate });
   gap: 8px;
 }
 
-.option-mode {
-  margin-bottom: 8px;
-}
-
 .option-table {
   padding: 12px;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 }
 
 .option-row {
   display: grid;
-  margin-bottom: 8px;
   grid-template-columns: 1fr 1.6fr 28px;
   gap: 8px;
   align-items: center;
+  margin-bottom: 8px;
 }
 
 .options-editor {
-
   :deep(textarea) {
     min-height: 88px;
-    font-family: Consolas, Monaco, monospace;
+    font-family: var(--ag-font-family-mono);
   }
 }
 
 .danger-text {
-  color: #F59500;
+  color: #f59500;
 }
 
 .test-row {
   display: flex;
-  margin-top: 8px;
-  align-items: center;
   gap: 12px;
+  align-items: center;
+  margin-top: 8px;
 }
 
 .test-tip {
   display: flex;
-  font-size: 12px;
-  align-items: center;
   gap: 4px;
+  align-items: center;
+  font-size: var(--ag-font-size-xs);
 }
 
-// bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中
+/* bkui 默认把关闭图标顶在内容顶部，这里让它和 20px 高的首行文字垂直居中 */
 .test-result-alert :deep(.bk-alert-close) {
   display: flex;
+  align-items: center;
   height: 20px;
   padding-top: 0;
   margin-top: 0;
-  align-items: center;
 }
 </style>

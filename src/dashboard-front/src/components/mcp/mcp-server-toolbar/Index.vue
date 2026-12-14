@@ -78,7 +78,6 @@
     <!-- 发布时间 -->
     <div
       v-if="isShowPublishTime"
-      class="mcp-publish-time"
     >
       <BkSelect
         v-model="publishTime"
@@ -219,36 +218,35 @@ const handleBatchCopy = () => {
 
 <style lang="scss" scoped>
 .mcp-server-top-bar {
-  line-height: 32px;
   box-sizing: border-box;
+  line-height: 32px;
 
   :deep(.mcp-server-tab) {
     display: flex;
+    align-items: center;
     height: 32px;
     padding: 4px;
-    background-color: #eaebf0;
-    border-radius: 2px;
-    align-items: center;
+    background-color: var(--ag-bg-muted);
+    border-radius: var(--ag-radius-sm);
 
     .mcp-server-tab-item {
       position: relative;
-      height: 24px;
       display: flex;
       align-items: center;
       justify-content: center;
+      height: 24px;
       padding: 0 12px;
-      font-size: 12px;
-      color: #4d4f56;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-secondary);
       cursor: pointer;
 
       .seg-count {
         margin-left: 4px;
         font-size: 11px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       &:not(:first-of-type) {
-
         &::before {
           position: absolute;
           top: 50%;
@@ -257,15 +255,15 @@ const handleBatchCopy = () => {
           width: 1px;
           height: 12px;
           margin-top: -6px;
-          background-color: #c4c6cc;
           content: '';
+          background-color: var(--ag-border-color-strong);
         }
       }
 
       &.is-active {
-        color: #3a84ff;
-        background-color: #fff;
-        border-radius: 2px;
+        color: var(--ag-color-primary);
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
         box-shadow: 1px 1px 4px 0 #0000001a;
 
         &::before,
@@ -277,8 +275,8 @@ const handleBatchCopy = () => {
   }
 
   :deep(.apigateway-select-icon) {
-    font-size: 20px !important;
-    transition: transform .3s;
+    font-size: var(--ag-font-size-xl) !important;
+    transition: transform var(--ag-transition-slow);
 
     &.is-open {
       transform: rotate(180deg);

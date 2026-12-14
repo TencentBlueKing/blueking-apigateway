@@ -23,7 +23,29 @@ body:json {
   }
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.version: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Release version and target stages": ({ status, value, stages, errorField }, assert, data) => {
+      if (status === 200) {
+        assert(data.version).to.equal(value);
+        assert(data.stage_names).to.have.members(stages);
+      } else {
+        assert(JSON.stringify(data)).to.include(errorField);
+      }
+    },
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('version');
+    });
+  }
 }

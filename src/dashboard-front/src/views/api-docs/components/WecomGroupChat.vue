@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="chat-box">
+  <div class="inline-block">
     <a
       href="javascript: void(0);"
       class="support-btn"
@@ -26,7 +26,7 @@
       <AgIcon
         name="qiye-weixin"
         size="16"
-        class="doc-qw icon-ag-qw mr-3px"
+        class="doc-wecom icon-ag-qw mr-3px"
       /> {{ t('一键拉群') }}
     </a>
 
@@ -40,13 +40,13 @@
       @confirm="handleConfirm"
       @closed="handleCancel"
     >
-      <div class="chat-dialog">
+      <div class="pb-32px">
         <div class="flex items-center header">
           <div class="icon">
             <AgIcon
               name="qiye-weixin"
               size="50"
-              class="ag-doc-icon doc-qw apigateway-icon icon-ag-qw"
+              class="ag-doc-icon doc-wecom apigateway-icon icon-ag-qw"
             />
           </div>
           <div class="desc">
@@ -71,7 +71,7 @@
 
 <script lang="ts" setup>
 import { createChat, sendChat } from '@/services/source/external/chat';
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import { Message } from 'bkui-vue';
 
 interface IProps {
@@ -94,7 +94,7 @@ const { t } = useI18n();
 const stageStore = useStage();
 
 const renderKey = ref<number>(0);
-const chatDialog = reactive<any>({ visible: false });
+const chatDialog = reactive({ visible: false });
 const userlist = ref([...defaultUserList]);
 
 const curStage = computed(() => stageStore.curStageData?.id);
@@ -150,7 +150,7 @@ const handleConfirm = async () => {
 watch(
   () => defaultUserList,
   () => {
-    defaultUserList?.forEach((user: any) => {
+    defaultUserList?.forEach((user) => {
       if (!userlist.value?.includes(user)) {
         userlist.value.push(user);
       }
@@ -162,16 +162,7 @@ watch(
 </script>
 
 <style lang="scss" scoped>
-.chat-dialog {
-  padding-bottom: 32px;
-}
-
-.chat-box {
-  display: inline-block;
-}
-
 :deep(.chat-selector) {
-
   .bk-tag-input {
     min-height: 100px;
   }
@@ -187,8 +178,8 @@ watch(
 
 .support-btn {
   display: inline-block;
-  font-size: 12px;
-  color: #3A84FF;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-primary);
 }
 
 .header {
@@ -196,9 +187,9 @@ watch(
 
   .icon {
     width: 60px;
-    text-align: left;
     font-size: 50px;
     line-height: 1;
+    text-align: left;
   }
 
   .desc {
@@ -207,7 +198,7 @@ watch(
 
     p {
       margin-bottom: 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 1;
     }
   }

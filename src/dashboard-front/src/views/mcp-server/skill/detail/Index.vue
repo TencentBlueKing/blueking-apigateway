@@ -18,12 +18,12 @@
 
 <template>
   <BkLoading :loading="loading">
-    <div class="gateway-skill-detail">
+    <div class="min-h-full">
       <Teleport
         v-if="headerActionsRef"
         :to="headerActionsRef"
       >
-        <div class="detail-actions">
+        <div class="flex gap-8px items-center">
           <BkButton
             v-if="isPublished"
             size="small"
@@ -63,7 +63,6 @@
         :can-rollback="isPublished"
         :show-kind="false"
         :initial-tab="initialTab"
-        :selected-version="selectedVersion"
         @rollback="handleRollback"
         @version-change="handleVersionChange"
         @download-version="handleDownloadVersion"
@@ -80,8 +79,8 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
-import { useGateway } from '@/stores';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useGateway } from '@/stores/useGateway';
 import { locale } from '@/locales';
 import type { IGatewaySkillDetail, ISkillFile, ISkillVersion } from '@/services/types/skill';
 import {
@@ -92,7 +91,7 @@ import {
   setCurrentVersion,
   setSkillStatus,
 } from '@/services/source/gateway/skill';
-import { getRequestErrorMessage } from '@/utils/downloadFile';
+import { getRequestErrorMessage } from '@/utils/error';
 import { type IMarketSkillView, getSkillDisplayName, skillView } from '@/types/skill';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
 import { headerActionsRef } from '@/layout/components/content-header/keys';
@@ -188,7 +187,7 @@ const handleRollback = (target: ISkillVersion) => {
     return;
   }
   const current = skill.value.current_version?.version || '';
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     class: 'skill-version-rollback-infobox',
@@ -243,7 +242,7 @@ const handleArchive = () => {
     return;
   }
   const name = getSkillDisplayName(skill.value, locale.value) || skill.value.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定归档【{name}】？', { name }),
@@ -267,7 +266,7 @@ const handleRestore = () => {
     return;
   }
   const name = getSkillDisplayName(skill.value, locale.value) || skill.value.name;
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定恢复【{name}】？', { name }),
@@ -288,20 +287,3 @@ const handleRestore = () => {
 
 watch([gatewayId, skillId], fetchSkillDetail, { immediate: true });
 </script>
-
-<style lang="scss" scoped>
-.gateway-skill-detail {
-  min-height: 100%;
-}
-
-.detail-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-
-  .more-btn {
-    min-width: 32px;
-    padding: 0 8px;
-  }
-}
-</style>

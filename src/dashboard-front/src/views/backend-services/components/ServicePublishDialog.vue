@@ -71,7 +71,6 @@ const handleViewReleaseRecord = () => {
 
 <style lang="scss" scoped>
 .service-publish-dialog {
-
   :deep(.bk-dialog-title) {
     display: none;
   }
@@ -81,7 +80,6 @@ const handleViewReleaseRecord = () => {
   }
 
   .dialog-content {
-
     .publish-icon {
       margin-bottom: 18px;
       font-size: 42px;
@@ -91,21 +89,21 @@ const handleViewReleaseRecord = () => {
 
     .dialog-title {
       margin-bottom: 16px;
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
       text-align: center;
     }
 
     .dialog-main {
       padding: 12px 16px 18px;
       margin-bottom: 25px;
-      background-color: #f5f6fa;
-      border-radius: 2px;
+      background-color: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
 
       .publish-tips {
         margin-bottom: 10px;
-        font-size: 14px;
-        color: #63656e;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-regular);
 
         span {
           font-weight: 700;
@@ -113,13 +111,12 @@ const handleViewReleaseRecord = () => {
       }
 
       .publish-stages {
-
         .stage-item {
           position: relative;
           width: 33%;
           padding-left: 12px;
-          font-size: 14px;
-          color: #63656e;
+          font-size: var(--ag-font-size-base);
+          color: var(--ag-text-regular);
 
           &::after {
             position: absolute;
@@ -127,9 +124,9 @@ const handleViewReleaseRecord = () => {
             left: 0;
             width: 4px;
             height: 4px;
+            content: ' ';
             background-color: #63656e;
-            border-radius: 50%;
-            content: " ";
+            border-radius: var(--ag-radius-full);
           }
         }
       }

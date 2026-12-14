@@ -98,13 +98,13 @@
             </div>
           </div>
 
-          <div class="permission-guide">
-            <bk-button
+          <div>
+            <BkButton
               theme="primary"
               @click="handleApplyPermission"
             >
               {{ t('申请权限') }}
-            </bk-button>
+            </BkButton>
           </div>
         </div>
         <div class="info-content">
@@ -142,7 +142,7 @@
                 v-bk-tooltips="{
                   content: mcpDetails?.description ?? '',
                   disabled: !mcpDetails?.isOverflow,
-                  extCls: 'max-w-[calc(100%-100px)] break-all'
+                  extCls: 'max-w-[calc(100%-450px)] break-all'
                 }"
                 class="truncate value"
                 @mouseenter="(e: MouseEvent) => handleMouseenter(e, mcpDetails)"
@@ -241,7 +241,7 @@
             <!-- 配置 -->
             <McpAccessConfig
               :list="mcpConfigList"
-              class="h-full bg-white mcp-detail-config"
+              class="h-full bg-white"
             />
           </template>
           <template #main>
@@ -254,12 +254,12 @@
                 name="tools"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     {{ t('工具') }}
                     <div
                       v-if="toolsCount > 0"
                       class="count"
-                      :class="[active === 'tools' ? 'on' : 'off']"
+                      :class="[active === 'tools' ? 'is-active' : 'is-inactive']"
                     >
                       {{ toolsCount }}
                     </div>
@@ -277,12 +277,12 @@
                 name="prompts"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     Prompts
                     <div
                       v-if="promptCount"
                       class="count"
-                      :class="[active === 'prompts' ? 'on' : 'off']"
+                      :class="[active === 'prompts' ? 'is-active' : 'is-inactive']"
                     >
                       {{ promptCount }}
                     </div>
@@ -299,7 +299,7 @@
                 name="guide"
               >
                 <template #label>
-                  <div class="flex-row items-center">
+                  <div class="flex items-center">
                     {{ t('使用指引') }}
                   </div>
                 </template>
@@ -349,9 +349,9 @@
 </template>
 
 <script lang="tsx" setup>
-import { copy } from '@/utils';
-import { useMcpConfigDivideRatio } from '@/hooks';
-import { useFeatureFlag } from '@/stores';
+import { copy } from '@/utils/copy';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { getMarketplaceServerConfigs, getMcpServerDetails } from '@/services/source/mcp-marketplace';
 import type { IMCPMarketCategory } from '@/types/mcp-marketplace';
@@ -476,68 +476,63 @@ watch(
     z-index: 999;
     height: 52px;
     padding: 0 24px;
-    background-color: #fff;
-    box-shadow: 0 3px 4px 0 #0000000a;
+    background-color: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-header);
 
     .icon {
       margin-right: 4px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
-    }
-
-    .top-bar-title {
-      font-size: 16px;
-      color: #313238;
     }
   }
 
   .main {
+    box-sizing: border-box;
     padding: 0 24px;
     margin: 24px auto;
-    background-color: #f5f7fa;
-    box-sizing: border-box;
+    background-color: var(--ag-bg-page);
 
     .base-info {
+      box-sizing: border-box;
       padding: 16px 16px 7px;
       margin-bottom: 16px;
-      background-color: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
-      box-sizing: border-box;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
 
       .header {
         height: auto;
         padding-bottom: 11px;
-        border-bottom: 1px solid #eaebf0;
+        border-bottom: 1px solid var(--ag-border-color-light);
 
         .title {
-          font-size: 16px;
+          font-size: var(--ag-font-size-md);
           font-weight: 700;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 
       .info-content {
         display: grid;
-        align-items: start;
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: 24px;
+        align-items: start;
         padding-top: 3px;
         padding-left: 8px;
 
         .info-column {
           display: grid;
-          align-items: start;
-          align-content: start;
           grid-template-columns: max-content minmax(0, 1fr);
+          align-content: start;
+          align-items: start;
           min-width: 0;
         }
 
         .info-item {
           display: contents;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           line-height: 22px;
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
 
           .label {
             padding: 9px 0;
@@ -551,7 +546,7 @@ watch(
             line-height: 22px;
 
             .icon {
-              color: #3a84ff;
+              color: var(--ag-color-primary);
               cursor: pointer;
             }
 
@@ -560,7 +555,6 @@ watch(
               line-height: 22px !important;
             }
           }
-
         }
       }
     }
@@ -579,30 +573,30 @@ watch(
   .count {
     padding: 2px 8px;
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
-    border-radius: 8px;
+    border-radius: var(--ag-radius-lg);
 
-    &.on {
-      color: #3a84ff;
+    &.is-active {
+      color: var(--ag-color-primary);
       background-color: #cce0ff;
     }
 
-    &.off {
-      color: #4d4f56;
-      background-color: #dcdee5;
+    &.is-inactive {
+      color: var(--ag-text-secondary);
+      background-color: var(--ag-border-color);
     }
   }
 
   .tab-wrapper {
-    border-radius: 0 0 2px 2px;
+    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
 
     .mcp-tab {
       height: 100%;
 
       :deep(.bk-tab-content) {
         padding: 0;
-        background-color: #fff;
+        background-color: var(--ag-bg-surface);
 
         .panel-content {
           height: 100%;
@@ -615,7 +609,6 @@ watch(
     }
 
     .bk-resize-layout-right {
-
       :deep(>.bk-resize-layout-aside) {
         display: none;
       }
@@ -626,18 +619,17 @@ watch(
       width: 100%;
 
       .bk-resize-layout-right {
-
         :deep(>.bk-resize-layout-aside) {
           display: block;
-          box-shadow: 0 2px 4px 0 #1919290d;
+          box-shadow: var(--ag-shadow-card);
 
           .bk-resize-trigger {
-            background-color: #fff;
+            background-color: var(--ag-bg-surface);
           }
         }
 
         :deep(>.bk-resize-layout-main) {
-          box-shadow: 0 2px 4px 0 #1919290d;
+          box-shadow: var(--ag-shadow-card);
         }
       }
     }
@@ -645,13 +637,13 @@ watch(
 
   :deep(.external-oauth-tag) {
     position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     font-size: 0;
     line-height: 1;
-    border-radius: 2px;
-    box-sizing: border-box;
-    flex-shrink: 0;
+    border-radius: var(--ag-radius-sm);
 
     .apigateway-icon {
       position: absolute;

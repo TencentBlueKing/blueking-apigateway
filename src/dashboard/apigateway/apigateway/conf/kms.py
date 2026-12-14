@@ -182,6 +182,11 @@ def get_env() -> Env:
         value = credentials
         for part in path:
             value = value.get(part) if isinstance(value, dict) else None
+        if name in {"DEFAULT_TEST_APP_CODE", "DEFAULT_TEST_APP_SECRET"} and (
+            value is None or (isinstance(value, str) and not value.strip())
+        ):
+            values[name] = ""
+            continue
         if not isinstance(value, str) or not value.strip():
             raise ImproperlyConfigured(f"KMS requires a non-empty string at {'.'.join(path)}")
         values[name] = value

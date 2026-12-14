@@ -25,7 +25,7 @@
       :model="pair"
       :rules="rules"
       v-bind="$attrs"
-      class="key-value-form"
+      class="w-full"
     >
       <div class="pair-row">
         <BkFormItem
@@ -89,7 +89,7 @@
 import { Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 
-interface KeyValuePair {
+interface IKeyValuePair {
   key: string
   value: string | number
 }
@@ -101,24 +101,24 @@ interface IKeyRule {
 }
 
 interface IProps {
-  modelValue?: KeyValuePair[]
+  modelValue?: IKeyValuePair[]
   // 键名格式规则，不传时只允许字母、数字、下划线和连字符
   keyRule?: IKeyRule
 }
 
 const { modelValue = [], keyRule = undefined } = defineProps<IProps>();
 
-const emit = defineEmits<{ 'update:modelValue': [KeyValuePair[]] }>();
+const emit = defineEmits<{ 'update:modelValue': [IKeyValuePair[]] }>();
 
 const { t } = useI18n();
 
 const formRefs = useTemplateRef<InstanceType<typeof Form>[]>('forms');
 
-const internalValue = ref<KeyValuePair[]>([]);
+const internalValue = ref<IKeyValuePair[]>([]);
 
 watch(
   () => modelValue,
-  (newVal: any) => {
+  (newVal) => {
     if (JSON.stringify(newVal) !== JSON.stringify(internalValue.value)) {
       internalValue.value = newVal.length > 0 ? cloneDeep(newVal) : [];
     }
@@ -129,7 +129,7 @@ watch(
   },
 );
 
-watch(internalValue, (newVal: any) => {
+watch(internalValue, (newVal) => {
   emit('update:modelValue', newVal);
 }, { deep: true });
 
@@ -151,7 +151,7 @@ const rules = computed(() => ({
       trigger: 'blur',
     },
     {
-      validator: (value: string) => internalValue.value.filter((item: any) => item.key === value).length <= 1,
+      validator: (value: string) => internalValue.value.filter(item => item.key === value).length <= 1,
       message: t('键名已存在'),
       trigger: 'blur',
     },
@@ -183,7 +183,7 @@ const validate = async (): Promise<boolean> => {
   if (!formRefs.value) return Promise.resolve(true);
 
   try {
-    await Promise.all(formRefs.value!.map((formRef: any) => formRef.validate()));
+    await Promise.all(formRefs.value!.map(formRef => formRef.validate()));
     return Promise.resolve(true);
   }
   catch (error) {
@@ -193,7 +193,7 @@ const validate = async (): Promise<boolean> => {
 
 const getValue = (): Record<string, string | number> => {
   const result: Record<string, string | number> = {};
-  internalValue.value.forEach((pair: any) => {
+  internalValue.value.forEach((pair) => {
     if (pair.key && pair.value) {
       result[pair.key] = pair.value;
     }
@@ -213,14 +213,10 @@ defineExpose({
   width: 100%;
 }
 
-.key-value-form {
-  width: 100%;
-}
-
 .pair-row {
   display: flex;
-  align-items: flex-start;
   gap: 12px;
+  align-items: flex-start;
   margin-bottom: 24px;
 }
 
@@ -238,7 +234,7 @@ defineExpose({
   gap: 8px;
   min-width: 80px;
 
-  // 外层可通过 --key-value-pairs-actions-padding-top 调整操作按钮与输入框的垂直对齐
+  /* 外层可通过 --key-value-pairs-actions-padding-top 调整操作按钮与输入框的垂直对齐 */
   padding-top: var(--key-value-pairs-actions-padding-top, 4px);
 }
 

@@ -1,0 +1,30 @@
+meta {
+  name: sync-lookup-resource-versions
+  type: http
+  seq: 80
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/resource_versions/-/lookup/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Version lookup by snapshot ID": (_context, assert, data) => assert(data[0].version).to.equal('1.0.0'),
+    "Version lookup by label": (_context, assert, data, v) => assert(data[0].id).to.equal(v.v2),
+    "Version lookup intersects filters": (_context, assert, data) => assert(data).to.eql([]),
+    "Foreign gateway snapshot does not leak into lookup": (_context, assert, data) => assert(data).to.eql([]),
+  });
+}

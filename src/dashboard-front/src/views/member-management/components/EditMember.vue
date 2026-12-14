@@ -25,7 +25,7 @@
     :before-close="handleBeforeClose"
   >
     <template #header>
-      <span class="slider-title">{{ t('变更角色') }}</span>
+      <span class="text-14px">{{ t('变更角色') }}</span>
     </template>
     <div class="member-change-slider">
       <div class="member-info">
@@ -58,7 +58,7 @@
         <div class="summary-title">
           {{ t('权限内容') }}
         </div>
-        <div class="summary-list">
+        <div>
           {{ summaryText }}
         </div>
       </div>
@@ -91,9 +91,12 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox, useSidebar } from '@/hooks';
+import { useSidebar } from '@/hooks/use-sidebar';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { patchGatewayMember } from '@/services/source/gateway/member';
-import { useFeatureFlag, useGateway, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useUserInfo } from '@/stores/useUserInfo';
 import PermissionModel from './PermissionModel.vue';
 import type { IMember } from '../types';
 import {
@@ -216,7 +219,7 @@ const handleConfirm = async () => {
 
   const memberId = member.id;
   if (username === currentUsername.value && role !== 'administrator') {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: () => t('确认移除自己的管理员权限？'),
@@ -234,13 +237,9 @@ const handleConfirm = async () => {
 </script>
 
 <style lang="scss" scoped>
-.slider-title {
-  font-size: 14px;
-}
-
 .member-change-slider {
   padding: 20px 24px 8px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
 
   :deep(.permission-matrix) {
     font-size: inherit;
@@ -252,9 +251,9 @@ const handleConfirm = async () => {
   padding: 8px 16px;
   margin-bottom: 24px;
   line-height: 22px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   overflow-wrap: anywhere;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 }
 
 .permission-summary {
@@ -262,15 +261,15 @@ const handleConfirm = async () => {
   margin: 8px 0 16px;
   font-size: inherit;
   line-height: 20px;
-  color: #63656e;
-  background: #f5f7fa;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 }
 
 .summary-title {
   margin-bottom: 8px;
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .slider-footer {

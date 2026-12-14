@@ -34,11 +34,11 @@
         @change="handleChecked"
       />
     </section>
-    <div class="p-23px card-header-wrapper">
+    <div class="p-23px">
       <header class="w-full flex items-center justify-between lh-1 card-header">
         <!-- mcp启用、停用、精选状态 -->
         <slot name="mcpStatus" />
-        <div class="flex items-baseline header-title-wrapper">
+        <div class="flex items-baseline">
           <div class="w-full flex items-center gap-8px">
             <AgExpandableText
               class="color-#313238 text-16px font-700 break-all mcp-card-title"
@@ -82,7 +82,7 @@
           v-if="showActions"
           class="header-actions"
         >
-          <div class="mx-8px button-group">
+          <div class="mx-8px">
             <BkButton
               v-if="server.status"
               size="small"
@@ -250,7 +250,7 @@
 
       <div class="divider" />
 
-      <div class="mb-57px card-main">
+      <div class="mb-57px">
         <AgExpandableText
           v-if="server?.description"
           class="color-#4d4f56 text-12px lh-20px break-all"
@@ -268,13 +268,13 @@
       </div>
 
       <div class="text-14px lh-20px color-#979ba5 absolute bottom-24px left-24px right-24px mcp-footer-content">
-        <div class="flex items-center justify-between text-12px content-item">
+        <div class="flex items-center justify-between text-12px">
           <div
             v-bk-tooltips="{
               content: `${t('发布于')} ${getUtcTimeAgo(server?.updated_time as string)}`,
               disabled: !isOverflow,
             }"
-            class="flex items-baseline gap-4px min-w-100px item-label"
+            class="flex items-baseline gap-4px min-w-100px"
             :style="{ maxWidth: `calc(100% - ${operateIconWidth}px)` }"
           >
             <i class="apigateway-icon icon-ag-time-circle color-#979ba5 text-14px" />
@@ -288,7 +288,7 @@
           </div>
           <div
             :ref="(el: Element | ComponentPublicInstance | null) => setMapRefs(el, operateIconRefs, 'item-value-')"
-            class="flex items-center item-value"
+            class="flex items-center"
           >
             <slot name="mcpCopyConfig" />
             <slot name="footerMeta">
@@ -327,8 +327,8 @@
 <script lang="ts" setup>
 import { locale, t } from '@/locales';
 import type { IMCPServer, IMCPServerCategory, IMCPServerWithUIState } from '@/types/mcp-server';
-import { useFeatureFlag } from '@/stores';
-import { getUtcTimeAgo, setupDayjsLocale } from '@/utils/dayUtc';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { getUtcTimeAgo, setupDayjsLocale } from './day-utc';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
 
 interface IProps {
@@ -454,24 +454,23 @@ onUnmounted(() => {
 <style lang="scss" scoped>
 .ag-mcp-card-wrapper {
   position: relative;
-  isolation: isolate;
-  background-color: #ffffff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
   box-sizing: border-box;
   cursor: pointer;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
+  isolation: isolate;
 
   .ag-mcp-card-checkbox {
     position: absolute;
     top: 8px;
     left: 8px;
     z-index: 10;
-    opacity: 0;
-    transition: opacity 0.2s ease;
+    opacity: 0%;
+    transition: opacity var(--ag-transition-base) ease;
   }
 
   .card-header {
-
     .header-actions {
       display: flex;
       align-items: center;
@@ -481,14 +480,14 @@ onUnmounted(() => {
         margin-right: 12px;
 
         &-icon {
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
-          border: none;
+          width: 24px;
+          height: 24px;
           cursor: pointer;
+          border: none;
+          border-radius: var(--ag-radius-full);
 
           &:hover {
             background-color: #e5e6eb;
@@ -498,36 +497,36 @@ onUnmounted(() => {
     }
 
     :deep(.bk-tag-text) {
-      font-size: 12px !important;
+      font-size: var(--ag-font-size-xs) !important;
     }
   }
 
   .operate-icon {
-    font-size: 12px;
-    color: #979ba5;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-muted);
   }
 
   .divider {
     width: 100%;
     height: 1px;
-    background-color: #eaebf0;
     margin-block: 16px;
+    background-color: var(--ag-bg-muted);
   }
 
   :deep(.card-header-status) {
-    min-width: 52px;
-    height: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 6px 1px 6px;
-    gap: 8px;
     position: absolute;
     top: 0;
     right: 0;
-    font-size: 12px;
-    color: #ffffff;
-    border-radius: 0 2px 0 99px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 52px;
+    height: 22px;
+    padding: 0 6px 1px;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-inverse);
+    border-radius: 0 var(--ag-radius-sm) 0 99px;
 
     &.featured {
       min-width: 44px;
@@ -535,37 +534,36 @@ onUnmounted(() => {
   }
 
   :deep(.external-oauth-tag) {
+    position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px !important;
     height: 18px !important;
-    position: relative;
     font-size: 0;
     line-height: 1;
-    flex-shrink: 0;
-    border-radius: 2px;
-    box-sizing: border-box;
+    border-radius: var(--ag-radius-sm);
 
     .apigateway-icon {
       position: absolute;
-      left: 50%;
       top: 50%;
+      left: 50%;
       transform: translate(-50%, -50%);
     }
   }
 
   &:hover,
   &.is-checked {
-    background: linear-gradient(149deg, #d7e8ff 0%, #ffffff 57.14%);
+    background: linear-gradient(149deg, #d7e8ff 0%, var(--ag-bg-surface) 57.14%);
+    border-radius: 0 var(--ag-radius-sm) var(--ag-radius-sm);
     box-shadow: 0 4px 6px 0 #1919291f;
-    border-radius: 0 2px 2px 2px;
 
     .operate-icon {
-      color: #1768ef;
+      color: var(--ag-color-primary-hover);
     }
 
     &.is-open {
-
       .ag-mcp-card-checkbox {
-        opacity: 1;
+        opacity: 100%;
       }
     }
   }
@@ -575,13 +573,13 @@ onUnmounted(() => {
 
     // 选中态描边需要盖在右上角状态标签之上，否则标签会遮住 border
     &::after {
-      content: "";
       position: absolute;
       inset: 0;
-      border: 1px solid #3a84ff;
-      border-radius: inherit;
-      pointer-events: none;
       z-index: 20;
+      pointer-events: none;
+      content: '';
+      border: 1px solid var(--ag-color-primary);
+      border-radius: inherit;
     }
   }
 }

@@ -52,6 +52,7 @@ interface IBaseTableRow {
   key?: string // 行键值，可选
   value?: unknown // 行值，可选
   rowSpan?: number // 行跨度，可选
+  rowspan?: number // 兼容模板小写属性访问，可选
 }
 
 /**

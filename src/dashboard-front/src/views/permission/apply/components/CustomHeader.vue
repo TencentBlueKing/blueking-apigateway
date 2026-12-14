@@ -22,7 +22,7 @@
         {{ t('权限审批') }}
       </div>
     </div>
-    <div class="flex items-center top-right-wrapper">
+    <div class="flex items-center text-12px">
       <BkButton
         text
         theme="primary"
@@ -53,22 +53,18 @@ const handleNavRecordPage = () => {
 <style lang="scss" scoped>
 .top-bar {
   position: absolute;
+  top: -1px;
+  box-sizing: border-box;
   width: 100%;
   height: 52px;
-  box-sizing: border-box;
   padding: 0 24px;
-  background: #ffffff;
-  top: -1px;
+  background: var(--ag-bg-surface);
 
   .top-left-wrapper {
     .title {
-      font-size: 16px;
-      color: #313238;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
-  }
-
-  .top-right-wrapper {
-    font-size: 12px;
   }
 }
 </style>

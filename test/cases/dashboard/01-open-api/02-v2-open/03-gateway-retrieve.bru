@@ -14,11 +14,22 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.id: isDefined
-  res.body.data.name: isDefined
-  res.body.data.description: isDefined
-  res.body.data.maintainers: isDefined
-  res.body.data.doc_maintainers: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "open gateway matches the created ID": ({ g }, assert, data, v) => assert([data.id, data.name]).to.eql([v.gateways.release, g(v, 'release')]),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('id', 'name', 'description', 'maintainers', 'doc_maintainers');
+    });
+  }
 }

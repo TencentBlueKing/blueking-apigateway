@@ -30,12 +30,12 @@
         class="content-wrapper"
       >
         <div class="msg-list">
-          <div class="msg-item in">
+          <div class="msg-item msg-user">
             {{ message }}
           </div>
           <div
             v-if="response && !loading"
-            class="msg-item out"
+            class="msg-item msg-assistant"
           >
             <div v-bk-xss-html="markdownHTML" />
           </div>
@@ -51,12 +51,12 @@
 
 <script lang="ts" setup>
 import { getAICompletion } from '@/services/source/gateway/ai';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { onClickOutside } from '@vueuse/core';
 import { Message } from 'bkui-vue';
 import MarkdownIt from 'markdown-it';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
-import hljs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 
 interface IProps {
   title?: string
@@ -87,20 +87,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const apigwId = computed(() => gatewayStore.apigwId);
@@ -147,7 +134,6 @@ onClickOutside(target, () => {
 
 <style lang="scss" scoped>
 :deep(.bk-sideslider-header) {
-
   // 隐藏关闭按钮
   .bk-sideslider-close {
     display: none;
@@ -163,22 +149,22 @@ onClickOutside(target, () => {
 
   .msg-list {
     .msg-item {
-      margin: 0 0 24px 0;
       padding: 10px 12px;
-      font-size: 14px;
+      margin: 0 0 24px;
+      font-size: var(--ag-font-size-base);
       line-height: 1.5;
-      color: #313238;
+      color: var(--ag-text-primary);
       word-break: break-all;
       white-space: pre-wrap;
-      border-radius: 4px;
+      border-radius: var(--ag-radius-md);
 
-      &.in {
-        background: #e1ecff;
+      &.msg-user {
+        background: var(--ag-color-primary-light);
       }
 
-      &.out {
-        background: #fafbfd;
+      &.msg-assistant {
         white-space: break-spaces;
+        background: var(--ag-bg-subtle);
       }
     }
   }

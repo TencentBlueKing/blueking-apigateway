@@ -18,10 +18,16 @@
 
 import { computed, h, nextTick, ref, shallowRef } from 'vue';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import AgTable from '@/components/base/ag-table/Index.vue';
+import AgTable, {
+  type BkUiSettings,
+  type IAgTableInstance,
+  type ITableQuery,
+  type TableRowData,
+} from '@/components/base/ag-table';
 import { pruneTablePreferences } from '@/components/base/ag-table/settings/table-preferences';
 import {
   FIXTURE_ROWS,
+  type IFixtureRow,
   type IMountedFixture,
   cleanupFixtures,
   createDefaultColumns,
@@ -30,6 +36,8 @@ import {
   mountIsolated,
   waitUntil,
 } from './helpers';
+
+type ITableSettingsDraft = Partial<BkUiSettings>;
 
 describe('AgTable 布局自适应、列设置与偏好缓存', () => {
   const fixtures: IMountedFixture[] = [];
@@ -59,22 +67,22 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       rowSize: 'mini',
     }));
 
-    const tableRef = shallowRef<any>(null);
-    const data = ref<any[]>([]);
-    const settings = ref<any>(null);
-    const requests: any[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const data = ref<IFixtureRow[]>([]);
+    const settings = ref<ITableSettingsDraft | null>(null);
+    const requests: ITableQuery[] = [];
 
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'tableData': data.value,
-      'onUpdate:tableData': (value: any) => {
-        data.value = value;
+      'onUpdate:tableData': (value: TableRowData[]) => {
+        data.value = value as IFixtureRow[];
       },
       'settings': settings.value,
-      'onUpdate:settings': (value: any) => {
+      'onUpdate:settings': (value: ITableSettingsDraft | null) => {
         settings.value = value;
       },
-      'apiMethod': async (params: any) => {
+      'apiMethod': async (params: ITableQuery) => {
         requests.push({ ...params });
         return {
           count: FIXTURE_ROWS.length,
@@ -93,14 +101,14 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     // 仅发一次请求，且使用自适应计算的默认 limit
     expect(requests).toHaveLength(1);
     expect(requests[0].offset).toBe(0);
-    expect(requests[0].limit).toBe(tableRef.value.getPagination().pageSize);
+    expect(requests[0].limit).toBe(tableRef.value!.getPagination().pageSize);
     expect(requests[0].limit).toBeGreaterThan(10);
 
     // 废弃列与非法值已过滤，渲染函数标题取 displayTitle
-    expect(settings.value.rowSize).toBe('mini');
-    expect(settings.value.fontSize).toBe('large');
-    expect(settings.value.checked).toEqual(['name', 'status', 'optional']);
-    expect(settings.value.fields.find((col: any) => col.field === 'name')?.label).toBe('Name setting');
+    expect(settings.value?.rowSize).toBe('mini');
+    expect(settings.value?.fontSize).toBe('large');
+    expect(settings.value?.checked).toEqual(['name', 'status', 'optional']);
+    expect(settings.value?.fields?.find(col => col.field === 'name')?.label).toBe('Name setting');
 
     // 父级重置 settings 为 null 后，应从缓存恢复行高
     settings.value = null;
@@ -125,10 +133,14 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       large: 't-size-l',
     };
 
-    const verifyLayout = async (props: Record<string, any>, expectedRowSize: string, expectedPageSize: number) => {
+    const verifyLayout = async (
+      props: Record<string, unknown>,
+      expectedRowSize: string,
+      expectedPageSize: number,
+    ) => {
       let firstLimit: number | undefined;
-      let appliedSettings = props.settings;
-      const tableRef = shallowRef<any>(null);
+      let appliedSettings = props.settings as ITableSettingsDraft | null | undefined;
+      const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
 
       const fixture = mountIsolated(() => h(AgTable, {
         'ref': tableRef,
@@ -147,13 +159,13 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
             results: FIXTURE_ROWS,
           };
         },
-        'onUpdate:settings': (value: any) => {
+        'onUpdate:settings': (value: ITableSettingsDraft | null) => {
           appliedSettings = value;
         },
         ...props,
       }));
 
-      let snapshotSettings: any;
+      let snapshotSettings: ITableSettingsDraft | null | undefined;
       try {
         await waitUntil(() =>
           appliedSettings?.rowSize === expectedRowSize
@@ -212,12 +224,12 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         className: 'old-layout',
       },
     }, 'mini', 18);
-    expect(legacySettings.checked).toContain('name');
+    expect(legacySettings?.checked).toContain('name');
   });
 
   it('支持固定 maxHeight 反推 small 行高条数、真实 DOM 高度动态更新、手动 fetchData 及隐藏显露补测', async () => {
     // 1. 固定 maxHeight=378 + small（表头 36 + 行高 36）-> floor((378 - 36) / 36) = 9
-    const subtableRef = shallowRef<any>(null);
+    const subtableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const subtable = track(mountIsolated(() => h(AgTable, {
       ref: subtableRef,
       tableData: FIXTURE_ROWS,
@@ -236,8 +248,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 2. 默认 autoHeight 测量真实 DOM top；上方占位增高时更新 maxHeight，不重置 pageSize 也不重发请求
     const spacerHeight = ref(200);
-    const domRequests: any[] = [];
-    const domTableRef = shallowRef<any>(null);
+    const domRequests: ITableQuery[] = [];
+    const domTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const domFixture = track(mountIsolated(() => h('div', [
       h('div', { style: { height: `${spacerHeight.value}px` } }),
       h('div', [
@@ -247,7 +259,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
             colKey: 'name',
             title: 'Name',
           }],
-          apiMethod: async (query: any) => {
+          apiMethod: async (query: ITableQuery) => {
             domRequests.push(query);
             return {
               count: FIXTURE_ROWS.length,
@@ -282,8 +294,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     domFixture.unmount();
 
     // 3. immediate=false 时手动 fetchData 先同步实测 DOM limit 再发请求
-    const manualRequests: any[] = [];
-    const manualTableRef = shallowRef<any>(null);
+    const manualRequests: ITableQuery[] = [];
+    const manualTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const manualFixture = track(mountIsolated(() => h('div', [
       h('div', { style: { height: '240px' } }),
       h(AgTable, {
@@ -293,7 +305,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
           colKey: 'name',
           title: 'Name',
         }],
-        apiMethod: async (query: any) => {
+        apiMethod: async (query: ITableQuery) => {
           manualRequests.push(query);
           return {
             count: FIXTURE_ROWS.length,
@@ -302,7 +314,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         },
       }),
     ])));
-    manualTableRef.value.fetchData({ keyword: 'test' });
+    manualTableRef.value!.fetchData({ keyword: 'test' });
     await waitUntil(() => {
       if (manualRequests.length !== 1) {
         return false;
@@ -315,7 +327,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 4. 隐藏容器挂载的本地表在显露后补测真实 DOM 高度与 pageSize
     const showHiddenWrapper = ref(false);
-    const hiddenTableRef = shallowRef<any>(null);
+    const hiddenTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const hiddenFixture = track(mountIsolated(() => h('div', {
       style: { display: showHiddenWrapper.value ? 'block' : 'none' },
     }, [
@@ -354,9 +366,9 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     const baseColumns = createDefaultColumns();
     const extraColumn = ref(false);
     const cacheIdentifier = ref('');
-    const settings = ref<any>(null);
-    const requests: any[] = [];
-    const tableRef = shallowRef<any>(null);
+    const settings = ref<ITableSettingsDraft | null>(null);
+    const requests: ITableQuery[] = [];
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const tableColumns = computed(() => (extraColumn.value
       ? [
         ...baseColumns,
@@ -370,10 +382,10 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     const fixture = track(mountIsolated(() => h(AgTable, {
       'ref': tableRef,
       'settings': settings.value,
-      'onUpdate:settings': (value: any) => {
+      'onUpdate:settings': (value: ITableSettingsDraft | null) => {
         settings.value = value;
       },
-      'apiMethod': async (params: any) => {
+      'apiMethod': async (params: ITableQuery) => {
         requests.push({ ...params });
         return {
           count: FIXTURE_ROWS.length,
@@ -388,7 +400,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     })));
 
     await waitUntil(() => fixture.container.querySelector('tbody')?.textContent?.includes('First row'), fixture.errors);
-    const { pageSize } = tableRef.value.getPagination();
+    const { pageSize } = tableRef.value!.getPagination();
     const requestCount = requests.length;
 
     // 打开列设置 -> 外观面板 -> 修改行高为 small
@@ -402,15 +414,15 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       findVisible('.appearance-settings')?.querySelector<HTMLInputElement>('input[value=small]')?.checked, fixture.errors);
     fixture.container.querySelector<HTMLElement>('th[data-colkey="__col_setting__"]')!.click();
 
-    await waitUntil(() => settings.value.rowSize === 'small', fixture.errors);
-    expect(tableRef.value.getPagination().pageSize).toBe(pageSize);
+    await waitUntil(() => settings.value?.rowSize === 'small', fixture.errors);
+    expect(tableRef.value!.getPagination().pageSize).toBe(pageSize);
     expect(requests).toHaveLength(requestCount);
     expect(Object.keys(JSON.parse(localStorage.getItem('table-settings-fixture-remote')!)).sort())
       .toEqual(['checked', 'fontSize', 'rowSize']);
 
     // 动态新增列同步至 settings.fields
     extraColumn.value = true;
-    await waitUntil(() => settings.value.fields.some((col: any) => col.field === 'extra'), fixture.errors);
+    await waitUntil(() => settings.value?.fields?.some(col => col.field === 'extra'), fixture.errors);
 
     // 切换 cacheIdentifier 读取另一张表独立偏好并可切回恢复
     localStorage.setItem('table-settings-another-table', JSON.stringify({
@@ -419,23 +431,23 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     }));
     cacheIdentifier.value = 'another-table';
     await waitUntil(() =>
-      settings.value.rowSize === 'large'
-      && settings.value.checked.join() === 'status'
+      settings.value?.rowSize === 'large'
+      && settings.value?.checked?.join() === 'status'
       && fixture.container.querySelector('.t-table')?.classList.contains('t-size-l'), fixture.errors);
 
     cacheIdentifier.value = '';
     extraColumn.value = false;
     await waitUntil(() =>
-      settings.value.rowSize === 'small'
+      settings.value?.rowSize === 'small'
       && fixture.container.querySelector('.t-table')?.classList.contains('t-size-s'), fixture.errors);
 
     // 损坏 JSON 缓存回退默认配置
     localStorage.setItem('table-settings-damaged', '{incomplete');
     cacheIdentifier.value = 'damaged';
     await waitUntil(() =>
-      settings.value.rowSize === 'medium'
-      && settings.value.checked.includes('name')
-      && !settings.value.checked.includes('obsolete'), fixture.errors);
+      settings.value?.rowSize === 'medium'
+      && settings.value?.checked?.includes('name')
+      && !settings.value?.checked?.includes('obsolete'), fixture.errors);
 
     // 调用方自定义 fields 生效，置 null 后恢复默认列
     settings.value = {
@@ -480,8 +492,8 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
 
     // 2. 开启 showSettings 但不传 cacheIdentifier：仅内存生效不碰 localStorage，且 noticeHeight 上下文生效
     const keysBefore = Object.keys(localStorage).sort();
-    const ephemeralSettings = ref<any>(null);
-    const ephemeralTableRef = shallowRef<any>(null);
+    const ephemeralSettings = ref<ITableSettingsDraft | null>(null);
+    const ephemeralTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
     const ephemeral = track(mountIsolated(() => h(AgTable, {
       'ref': ephemeralTableRef,
       'tableData': FIXTURE_ROWS,
@@ -492,7 +504,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
         allocatedHeight: window.innerHeight - 680,
       },
       'settings': ephemeralSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         ephemeralSettings.value = val;
       },
       columns,
@@ -513,7 +525,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     ephemeral.unmount();
 
     // 3. cacheSettingsInLocalStorage=false 下置 null 保留内存编辑
-    const memSettings = ref<any>(null);
+    const memSettings = ref<ITableSettingsDraft | null>(null);
     const memFixture = track(mountIsolated(() => h(AgTable, {
       'tableData': FIXTURE_ROWS,
       'localPage': true,
@@ -521,7 +533,7 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       'cacheSettingsInLocalStorage': false,
       'cacheIdentifier': 'no-cache-table',
       'settings': memSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         memSettings.value = val;
       },
       columns,
@@ -540,21 +552,21 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     memFixture.unmount();
 
     // 4. 调用方传入自定义 settings 对象时，卸载后还原为原对象引用
-    const originalCustomSettings = {
+    const originalCustomSettings: ITableSettingsDraft = {
       fields: [{
         field: 'name',
         label: 'Custom Name',
       }],
       checked: ['name'],
     };
-    const customSettings = shallowRef<any>(originalCustomSettings);
+    const customSettings = shallowRef<ITableSettingsDraft | null>(originalCustomSettings);
     const customFixture = track(mountIsolated(() => h(AgTable, {
       'tableData': FIXTURE_ROWS,
       'localPage': true,
       'showSettings': true,
       'cacheIdentifier': 'custom-settings-table',
       'settings': customSettings.value,
-      'onUpdate:settings': (val: any) => {
+      'onUpdate:settings': (val: ITableSettingsDraft | null) => {
         customSettings.value = val;
       },
       columns,
@@ -585,5 +597,338 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
     expect(localStorage.getItem('table-settings-AuditLog')).toBeNull();
     expect(localStorage.getItem('other-app-key')).toBe('keep-me');
     expect(localStorage.getItem('table-settings:__build_id__')).toBe('build-v2');
+  });
+
+  const createManyRows = (): IFixtureRow[] => Array.from({ length: 40 }, (_, idx) => ({
+    id: idx + 1,
+    name: `Row ${idx + 1}`,
+    status: 'on',
+    optional: `Opt ${idx + 1}`,
+  }));
+
+  const simpleNameCols = [{
+    colKey: 'name',
+    title: 'Name',
+  }];
+
+  it('默认 autoHeight 自动累加嵌套容器多层 padding-bottom 避免撑出外层滚动条', async () => {
+    // 复现环境概览详情页嵌套结构：fixed 视口下滚动容器内包两层 padding-bottom（20px + 24px = 44px）
+    const nestedFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+        display: 'flex',
+        flexDirection: 'column',
+      },
+    }, [
+      h('div', {
+        style: {
+          height: '105px',
+          flexShrink: 0,
+        },
+      }),
+      h('div', {
+        class: 'outer-scroll-view',
+        style: {
+          height: 'calc(100vh - 105px)',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', {
+          style: {
+            padding: '20px 24px',
+            boxSizing: 'border-box',
+          },
+        }, [
+          h('div', {
+            style: {
+              height: '160px',
+              marginBottom: '15px',
+            },
+          }),
+          h('div', {
+            style: {
+              padding: '24px',
+              boxSizing: 'border-box',
+            },
+          }, [
+            h(AgTable, {
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const scrollView = nestedFixture.container.querySelector<HTMLElement>('.outer-scroll-view');
+      const contentEl = nestedFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!scrollView || !contentEl) return false;
+      const expected = getExpectedDomMaxHeight(nestedFixture.container, 44);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, nestedFixture.errors, '嵌套两层 padding-bottom（44px）应精确扣减且不撑出外层滚动条');
+  });
+
+  it('默认 autoHeight 正确处理滚动容器自身留白与正向块级 margin-bottom 折叠', async () => {
+    // 滚动容器自身带 padding-bottom + 块级 margin-bottom 折叠（max(12, 18) = 18）+ 下边框（2px）=> 18 + 2 + 16 = 36px
+    const collapseFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'scroll-with-padding',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { borderBottom: '2px solid transparent' } }, [
+          h('div', { style: { marginBottom: '18px' } }, [
+            h('div', { style: { marginBottom: '12px' } }, [
+              h(AgTable, {
+                tableData: createManyRows(),
+                localPage: true,
+                columns: simpleNameCols,
+              }),
+            ]),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = collapseFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = collapseFixture.container.querySelector<HTMLElement>('.scroll-with-padding');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(collapseFixture.container, 36);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, collapseFixture.errors, '滚动容器 padding-bottom 与块级 margin-bottom 折叠（36px）应准确扣减且无外层滚动条');
+  });
+
+  it('默认 autoHeight 保留负 margin-bottom 符号，抵消外层 padding 时不多扣高度或少算首屏条数', async () => {
+    // 负 margin-bottom 抵消外层 padding-bottom（80 - 56 = 24px），校验限高、首屏 pageSize 与无外层滚动条
+    const offsetTableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const offsetFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'neg-offset-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '80px' } }, [
+          h('div', { style: { marginBottom: '-56px' } }, [
+            h(AgTable, {
+              ref: offsetTableRef,
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = offsetFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = offsetFixture.container.querySelector<HTMLElement>('.neg-offset-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(offsetFixture.container, 24);
+      const expectedPageSize = Math.max(1, Math.floor((expected - 42) / 42));
+      return contentEl.style.maxHeight === `${expected}px`
+        && offsetTableRef.value?.getPagination().pageSize === expectedPageSize
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, offsetFixture.errors, '负 margin-bottom 抵消外层 padding-bottom（80 - 56 = 24px）不应多扣高度或减少首屏条数');
+  });
+
+  it('默认 autoHeight 按 CSS 规则折叠混合正负 margin-bottom（最大正值与最小负值相加）', async () => {
+    // 混合正负 margin-bottom 折叠：max(20, 10) + min(-56) = -36，与外层 padding-bottom 80px 合并为 44px
+    const mixedFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'mixed-collapse-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '80px' } }, [
+          h('div', { style: { marginBottom: '10px' } }, [
+            h('div', { style: { marginBottom: '-56px' } }, [
+              h(AgTable, {
+                style: { marginBottom: '20px' },
+                tableData: createManyRows(),
+                localPage: true,
+                columns: simpleNameCols,
+              }),
+            ]),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = mixedFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = mixedFixture.container.querySelector<HTMLElement>('.mixed-collapse-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(mixedFixture.container, 44);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, mixedFixture.errors, '混合正负 margin-bottom 折叠（80 + 20 - 56 = 44px）应准确扣减且无外层滚动条');
+  });
+
+  it('默认 autoHeight 保留未裁切祖先的最高 border-box，防止负 margin 误减外层滚动留白', async () => {
+    // 中间容器同时有 padding-bottom: 80px 与 margin-bottom: -50px 时，其 border-box 仍突出 80px，
+    // 即使外层再包 padding-bottom: 20px（常规流底边 50px），滚动高度仍由最高 border-box（80px）决定
+    const borderBoxOverflowFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'border-box-overflow-scroll',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '20px' } }, [
+          h('div', {
+            style: {
+              paddingBottom: '80px',
+              marginBottom: '-50px',
+            },
+          }, [
+            h(AgTable, {
+              tableData: createManyRows(),
+              localPage: true,
+              columns: simpleNameCols,
+            }),
+          ]),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = borderBoxOverflowFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = borderBoxOverflowFixture.container.querySelector<HTMLElement>('.border-box-overflow-scroll');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(borderBoxOverflowFixture.container, 80);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, borderBoxOverflowFixture.errors, '负 margin 不得缩减已突出滚动区域的 border-box 留白（80px）');
+  });
+
+  it('默认 autoHeight 在内层负 margin 超过滚动容器 padding 时仍完整扣减滚动容器自身 border-bottom', async () => {
+    // 滚动容器自身 border-bottom: 40px + padding-bottom: 20px + 内层 margin-bottom: -50px：
+    // 内容区下限为 0，但滚动容器自身的 border-bottom（40px）始终缩减 clientHeight
+    const scrollBorderFixture = track(mountIsolated(() => h('div', {
+      style: {
+        position: 'fixed',
+        inset: '0',
+      },
+    }, [
+      h('div', {
+        class: 'scroll-border-neg-margin',
+        style: {
+          height: '100vh',
+          overflowY: 'auto',
+          paddingBottom: '20px',
+          borderBottom: '40px solid transparent',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { marginBottom: '-50px' } }, [
+          h(AgTable, {
+            tableData: createManyRows(),
+            localPage: true,
+            columns: simpleNameCols,
+          }),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = scrollBorderFixture.container.querySelector<HTMLElement>('.t-table__content');
+      const scrollView = scrollBorderFixture.container.querySelector<HTMLElement>('.scroll-border-neg-margin');
+      if (!contentEl || !scrollView) return false;
+      const expected = getExpectedDomMaxHeight(scrollBorderFixture.container, 40);
+      return contentEl.style.maxHeight === `${expected}px`
+        && scrollView.scrollHeight <= scrollView.clientHeight;
+    }, scrollBorderFixture.errors, '滚动容器自身 border-bottom（40px）不得被内层负 margin 抵消');
+  });
+
+  it('默认 autoHeight 遇到 fixed 容器边界时不越界累加外部留白', async () => {
+    const fixedBoundaryFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '120px' },
+    }, [
+      h('div', {
+        style: {
+          position: 'fixed',
+          inset: '0',
+          paddingBottom: '16px',
+          boxSizing: 'border-box',
+        },
+      }, [
+        h('div', { style: { paddingBottom: '20px' } }, [
+          h(AgTable, {
+            tableData: createManyRows(),
+            localPage: true,
+            columns: simpleNameCols,
+          }),
+        ]),
+      ]),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = fixedBoundaryFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!contentEl) return false;
+      // 仅累加 fixed 内部的 20 + 16 = 36px，不累加外部 120px
+      const expected = getExpectedDomMaxHeight(fixedBoundaryFixture.container, 36);
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, fixedBoundaryFixture.errors, 'fixed 边界应仅累加内部 36px 留白而不计入外部 120px');
+  });
+
+  it('显式传入 maxLimitConfig.bottomOffset 的优先级高于祖先留白自动测算', async () => {
+    const overrideFixture = track(mountIsolated(() => h('div', {
+      style: { paddingBottom: '80px' },
+    }, [
+      h(AgTable, {
+        tableData: createManyRows(),
+        localPage: true,
+        maxLimitConfig: { bottomOffset: 12 },
+        columns: simpleNameCols,
+      }),
+    ])));
+
+    await waitUntil(() => {
+      const contentEl = overrideFixture.container.querySelector<HTMLElement>('.t-table__content');
+      if (!contentEl) return false;
+      const expected = getExpectedDomMaxHeight(overrideFixture.container, 12);
+      return contentEl.style.maxHeight === `${expected}px`;
+    }, overrideFixture.errors, '显式 bottomOffset（12px）应覆盖外层 80px 自动测算');
   });
 });

@@ -84,27 +84,27 @@
                   :class="[isFieldExpanded(row, field) ? 'py-4px' : 'truncate']"
                   @click.stop="() => handleToggleFieldExpand(row, field)"
                 >
-                  {{ formatCellValue(row[field], field) }}
+                  {{ formatCellValue(getRowField(row, field), field) }}
                 </span>
                 <!-- 操作按钮组 -->
                 <div
-                  v-if="!(formatCellValue(row[field], field) === '--')"
-                  class="opt-btns"
+                  v-if="!(formatCellValue(getRowField(row, field), field) === '--')"
+                  class="action-btns"
                 >
                   <CopyShape
                     v-bk-tooltips="t('复制')"
-                    class="opt-copy opt-icon"
+                    class="action-icon"
                     @click="() => handleRowCopy(field, row)"
                   />
                   <template v-if="isShowRetrieveBtn(field)">
                     <EnlargeLine
                       v-bk-tooltips="t('添加到本次检索')"
-                      class="opt-icon"
+                      class="action-icon"
                       @click="() => handleInclude(field, row)"
                     />
                     <NarrowLine
                       v-bk-tooltips="t('从本次检索中排除')"
-                      class="opt-icon"
+                      class="action-icon"
                       @click="() => handleExclude(field, row)"
                     />
                   </template>
@@ -135,7 +135,7 @@ import { getMcpLogList } from '@/services/source/gateway/mcp-server/log';
 import type { IMCPServerLogOutput, IMCPServerLogQuery } from '@/services/types/gateway/mcp-server/log.ts';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 // 工具函数
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import { t } from '@/locales';
 // 组件
 import AgStatusDot from '@/components/base/ag-status-dot/Index.vue';
@@ -152,7 +152,6 @@ interface IProps { apiGatewayId: string | number }
 interface IFlowLogTableUIState extends IMCPServerLogOutput {
   isExpand?: boolean
   selection?: unknown[]
-  [key: string]: any
 }
 
 type IFlowLogRow = TableRow<IFlowLogTableUIState>;
@@ -453,7 +452,7 @@ const getTableData = async (
   extraStr?: string,
 ): Promise<ICountAndResults<IFlowLogTableUIState>> => {
   try {
-    const res = await getMcpLogList(apiGatewayId as number, params as any, extraStr);
+    const res = await getMcpLogList(apiGatewayId as number, params, extraStr);
     const { fields = [], count = 0 } = res ?? {};
     // 更新展开字段配置
     expandedFields.value = fields;
@@ -474,12 +473,15 @@ const getTableData = async (
   }
 };
 
+const getRowField = (row: IFlowLogRow, field: string): unknown =>
+  (row as unknown as Record<string, unknown>)[field];
+
 /**
  * 格式化单元格值
  * @param value 原始值
  * @param field 字段名
  */
-const formatCellValue = (value: string | number | null | undefined, field: string) => {
+const formatCellValue = (value: unknown, field: string) => {
   const emptyValueList = [null, '', '{}', '[]'];
 
   if (value === null || value === undefined || emptyValueList.includes(String(value))) {
@@ -494,7 +496,7 @@ const formatCellValue = (value: string | number | null | undefined, field: strin
     return `${value} bytes`;
   }
 
-  return value;
+  return String(value);
 };
 
 // 统一控制字段是否展示
@@ -505,7 +507,7 @@ const isShowField = ({ row, field }: {
   const EXCLUDE_LOG_PATH = '/app/logs/mcp_proxy_api.log';
   // path 字段且不是指定日志路径才显示
   if (field === 'path') {
-    return row?.[field] !== EXCLUDE_LOG_PATH;
+    return getRowField(row, field) !== EXCLUDE_LOG_PATH;
   }
 
   return true;
@@ -556,9 +558,9 @@ const handleToggleFieldExpand = (row: IFlowLogRow, field: string) => {
  * @param row 行数据
  */
 const handleRowCopy = (field: string, row: IFlowLogRow) => {
-  const rowField = row[field];
+  const rowField = getRowField(row, field);
   const copyContent = formatCellValue(rowField, field);
-  copy(copyContent as string);
+  copy(copyContent);
 };
 
 /**
@@ -567,7 +569,7 @@ const handleRowCopy = (field: string, row: IFlowLogRow) => {
  * @param row 行数据
  */
 const handleInclude = (field: string, row: IFlowLogRow) => {
-  const rowField = row[field] as string | number;
+  const rowField = getRowField(row, field) as string | number | undefined;
   if (!rowField) return;
   const fieldStr = `${field}:${rowField}`;
   // 去重后添加
@@ -588,8 +590,9 @@ const handleInclude = (field: string, row: IFlowLogRow) => {
  * @param row 行数据
  */
 const handleExclude = (field: string, row: IFlowLogRow) => {
-  if (!row[field]) return;
-  const fieldStr = `${field}:${row[field]}`;
+  const rowField = getRowField(row, field);
+  if (!rowField) return;
+  const fieldStr = `${field}:${String(rowField)}`;
   // 去重后添加
   if (!excludeQuery.value.includes(fieldStr)) {
     excludeQuery.value.push(fieldStr);
@@ -660,64 +663,64 @@ defineExpose({
 
 <style lang="scss" scoped>
 .flow-log-detail-wrapper {
+  box-sizing: border-box;
   margin-right: 24px;
   margin-left: 46px;
-  box-sizing: border-box;
 
   :deep(.flow-log-detail-table) {
-    border: 1px solid #dcdee5;
     border-collapse: collapse;
+    border: 1px solid var(--ag-border-color);
 
     .t-table__expanded-row {
-      background-color: #f5f7fb;
+      background-color: var(--ag-bg-page);
 
       .t-table__row-full-element {
         padding: 0;
 
         .expand-details {
-          margin: 24px;
-          border-radius: 4px;
           box-sizing: border-box;
+          margin: 24px;
+          border-radius: var(--ag-radius-md);
 
           &-row {
             min-height: 32px;
             padding-left: 24px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 20px;
 
             .label {
               width: 300px;
-              color: #4d4f56;
+              color: var(--ag-text-secondary);
             }
 
             .value {
               display: flex;
+              align-items: center;
               max-width: calc(100% - 332px);
-              color: #313238;
+              color: var(--ag-text-primary);
               word-break: break-all;
               white-space: pre-wrap;
-              align-items: center;
 
-              .opt-btns {
+              .action-btns {
                 display: inline-flex;
                 margin-left: 8px;
-                font-size: 16px;
-                color: #979ba5;
+                font-size: var(--ag-font-size-md);
+                color: var(--ag-text-muted);
 
-                .opt-icon {
+                .action-icon {
                   margin-right: 4px;
-                  color: #3a84ff;
+                  color: var(--ag-color-primary);
                   cursor: pointer;
                 }
               }
             }
 
             &:nth-child(odd) {
-              background-color: #ffffff;
+              background-color: var(--ag-bg-surface);
             }
 
             &:nth-child(even) {
-              background-color: #fafbfd;
+              background-color: var(--ag-bg-subtle);
             }
           }
         }

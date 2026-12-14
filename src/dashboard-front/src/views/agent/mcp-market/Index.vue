@@ -118,9 +118,10 @@ import {
 import { MCP_MARKET_SOURCE_TAB_LIST } from '@/constants';
 import type { ITableEmptyType } from '@/types/common';
 import type { IMCPMarketCategory, IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
+import type { IMCPMarketplaceCategoriesGetQuery, IMCPMarketplaceServersGetQuery } from '@/services/types/mcp-marketplace';
 import type { ICountAndResults } from '@/services/types/utils.ts';
-import { useMcpBatchCopyConfig } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import mcpBanner from '@/images/mcp-banner.jpg';
 import mcpBannerEn from '@/images/mcp-banner-en.jpg';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
@@ -188,14 +189,16 @@ const filterKey = computed(() => [
 ].join('|'));
 
 // 获取筛选条件
-const getFilterParams = computed(() => {
+const getFilterParams = computed<IMCPMarketplaceCategoriesGetQuery>(() => {
   const categorySegments = [
     activeCategoryName.value === 'all' ? undefined : activeCategoryName.value,
     activeStatusTab.value === 'all' ? undefined : activeStatusTab.value,
   ].filter(Boolean);
   const categoryParam = categorySegments.length > 0 ? categorySegments.join(',') : undefined;
+  const cleaned = filterSimpleEmpty(filterData.value);
   return {
-    ...filterSimpleEmpty(filterData.value),
+    ...cleaned,
+    order_by: cleaned.order_by as IMCPMarketplaceServersGetQuery['order_by'],
     ...(categoryParam ? { categories: categoryParam } : {}),
   };
 });
@@ -205,12 +208,16 @@ const fetcher = async (
   {
     offset,
     limit,
-  }: { offset: number
-    limit: number },
+  }: {
+    offset: number
+    limit: number
+  },
 ): Promise<ICountAndResults<IMarketplaceItemWithUIState>> => {
-  const res = await getMcpMarketplace({ limit,
+  const res = await getMcpMarketplace({
+    limit,
     offset,
-    ...getFilterParams.value });
+    ...getFilterParams.value,
+  });
   const { results = [], count = 0 } = res ?? {};
   const list = results as unknown as IMarketplaceItemWithUIState[];
   totalCount.value = count;
@@ -225,8 +232,10 @@ const fetcher = async (
   list.forEach((item) => {
     item.is_checked = selections.value.has(item.id);
   });
-  return { results: list,
-    count };
+  return {
+    results: list,
+    count,
+  };
 };
 
 const fetchCategoryList = async () => {
@@ -310,17 +319,14 @@ onMounted(() => {
 }
 
 .agent-market-home {
-
   :deep(.ag-mcp-card-wrapper) {
-
     .copy-config-btn {
-      color: #979ba5 !important;
+      color: var(--ag-text-muted) !important;
     }
 
     &:hover {
-
       .copy-config-btn {
-        color: #1768ef !important;
+        color: var(--ag-color-primary-hover) !important;
       }
     }
   }

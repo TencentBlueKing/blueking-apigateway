@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/esb/systems/{{esb_system_id}}/permissions/apply/
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/esb/systems/{{system_id}}/permissions/apply/
   body: json
   auth: none
 }
@@ -24,21 +24,22 @@ body:json {
   }
 }
 
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
 tests {
-  var data = res.getBody();
-  var status = res.getStatus();
-  test("status is 201 (new apply) or 400 (already exists)", function() {
-    expect([201, 400]).to.include(status);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Create an isolated ESB component application": (_context, assert, data) => assert(data.record_id).to.be.a('number').greaterThan(0),
   });
-  if (status === 201) {
-    test("response has record_id", function() {
-      expect(data.data).to.have.property('record_id');
-    });
-  }
-  if (status === 400) {
-    test("error indicates existing record", function() {
-      var body = JSON.stringify(data);
-      expect(body).to.contain("INVALID_ARGUMENT");
+
+  if (res.getStatus() === 201) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('record_id');
     });
   }
 }

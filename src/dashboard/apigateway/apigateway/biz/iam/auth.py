@@ -19,31 +19,22 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 
-from apigateway.common.cache import new_region
-
+from .auth_cache import get_or_create_gateway_action_allowed
 from .authorization import check_gateway_authorization
-from .constants import ALLOW_CACHE_TTL
 
 if TYPE_CHECKING:
     from apigateway.core.models import Gateway
-
-# 只缓存允许的结果，避免授权后仍被拒绝；使用独立的 region，以便整体清除；
-# redis 中不多保留过期的结果，避免权限回收后，回源期间仍返回过期的允许结果
-_allow_cache = new_region(ALLOW_CACHE_TTL, redis_expiration_grace=0)
 
 
 def is_iam_auth_active() -> bool:
     return settings.BK_IAM_V4_ENABLED
 
 
-def clear_gateway_iam_auth_cache() -> None:
-    # 与进程内缓存时一样，只清除当前进程的缓存
-    _allow_cache.invalidate()
-
-
 def is_iam_gateway_action_allowed(gateway: Gateway, username: str, action: str) -> bool:
-    return _allow_cache.get_or_create(
-        f"iam_gateway_action_allowed:{gateway.id}:{username}:{action}",
+    return get_or_create_gateway_action_allowed(
+        gateway.id,
+        username,
+        action,
         lambda: check_gateway_authorization(
             gateway,
             {
@@ -52,5 +43,4 @@ def is_iam_gateway_action_allowed(gateway: Gateway, username: str, action: str) 
                 "resource": {"id": str(gateway.id)},
             },
         ),
-        should_cache_fn=bool,
     )

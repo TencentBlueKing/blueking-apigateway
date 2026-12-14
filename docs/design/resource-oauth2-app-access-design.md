@@ -427,7 +427,8 @@ python manage.py sync_released_resource --all --oauth2-app-flags --dry-run   # �
 python manage.py sync_released_resource --all --oauth2-app-flags
 ```
 
-  不用 `--force`：它先删除再重建投影，期间 scope、lookup 会读到空结果，也会与正常发布竞争。
+  补算模式只为整版没有投影的版本建行。已有部分投影时仅刷新现有行，不能补齐缺行。
+  `--oauth2-app-flags` 优先于 `--force`。不要用普通同步的 `--force` 替代补算，它会先删除再重建投影，期间 scope、lookup 会读到空结果，也会与正常发布竞争。
 
   已知限制：补算只扫描当前有环境引用的版本。若旧 Dashboard 在回滚期间写入投影，随后删除最后一个引用环境，保留下来的历史投影会被跳过。该版本后来重新发布时，已有投影仍可能显示为 false。等版本生效后，再用同一命令补算该网关，核验 scope 和 lookup。
 
@@ -546,7 +547,7 @@ challenge_on_missing_credential = support_public or support_personal
 回滚步骤：
 
 1. **暂停新增下发**：Dashboard 停止编辑和发布，暂停运维 CLI 重发，确认在途下发任务结束。时间 T 取新版 Dashboard **最早可能开始下发**的时间（不是升级完成时间）。
-2. **生成数据库候选**（仍在新版 Dashboard 上）：按网关取 `ReleaseHistory.created_time >= T` 与 `Release.updated_time >= T` 的并集。CLI 和部分运维命令不写 `ReleaseHistory`，但成功下发会更新 `Release.updated_time`；`publish_id=-1` 可用于排查来源，两者都不能唯一识别一次 CLI 发布。
+2. **生成数据库候选**（仍在新版 Dashboard 上）。命令只选启用中的网关，传入非空网关名单时再限定到名单内。取满足 `ReleaseHistory.created_time >= T` 或 `Release.updated_time >= T` 的网关。CLI 和部分运维命令不写 `ReleaseHistory`，但成功下发会更新 `Release.updated_time`。`publish_id=-1` 可用于排查来源，两者都不能唯一识别一次 CLI 发布。
 3. **独立扫描 etcd 原始路由**：扫描相关控制面和所有相关数据面 etcd 的原始路由配置，不能只依赖数据库候选。识别路由插件中**显式存在**的 `support_app` 或 `challenge_on_missing_credential`，值为 `false` 也计入；从路由标签取网关和环境，数据面取扫描目标。恢复范围 = 第 2 步候选 ∪ 本步扫描结果。
 4. **回滚 Dashboard 到旧版本**，保留已完成的 `0059`，不执行反向迁移（新列带数据库默认值，见第 6 节）。旧转换器不会生成 `support_app` 和 `challenge_on_missing_credential`。若 bkauth 已接入新 scope 类型，同步暂停新 scope 入口。同一发布中其他保留的迁移也要满足“新列有数据库默认值”，否则旧代码写入失败：例如 `0058_resource_deprecation` 的 `deprecated_note` 只有 Django 侧默认值，回滚到 v1.25.0 后旧 Dashboard 同步或创建资源会报 `Field 'deprecated_note' doesn't have a default value`。
 5. **用旧 Dashboard 重发恢复范围**内各环境的当前生效版本。v1.25.0 镜像使用 Python 3.14，`multiprocessing` 默认启动方式为 forkserver，`sync_releases_to_gateway_parallel` 的子进程会因 `AppRegistryNotReady` 卡住，需按下方片段强制使用 fork。

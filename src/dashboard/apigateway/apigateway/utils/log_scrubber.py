@@ -56,7 +56,6 @@ SENSITIVE_KEYS = frozenset(
 SENSITIVE_KEYS_PART_MATCH_PATTERN = re.compile(
     "password|secret|passwd|api_key|apikey|credentials|mysql_pwd|stripetoken", re.IGNORECASE
 )
-SENSITIVE_KEYS_MATCH_PATTERN = re.compile(r"\b(?:" + "|".join(SENSITIVE_KEYS) + r")\b", re.IGNORECASE)
 MASK = "***"
 MAX_INPUT_LENGTH = 1024 * 1024
 MAX_DEPTH = 32
@@ -327,9 +326,3 @@ class LogDataScrubber:
             value, keep_blank_values=True, strict_parsing=not allow_flags, errors="strict", max_num_fields=MAX_NODES
         )
         return urlencode([(key, self._field(key, item, depth + 1, decodes, budget)) for key, item in pairs])
-
-    def scrub_body(self, value: Any) -> Any:
-        return self._payload(value, 0, 0, [MAX_NODES, MAX_INPUT_LENGTH], allow_form=True)
-
-    def scrub_structure(self, value: Any) -> Any:
-        return self._walk(value, 0, 0, [MAX_NODES, MAX_INPUT_LENGTH])

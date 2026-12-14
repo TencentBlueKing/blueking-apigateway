@@ -1,81 +1,33 @@
-# Dashboard Guide
+# Dashboard
 
-Django control plane. Commands below run from `src/dashboard`; paths are
-relative to it unless marked repository-root. Runtime and dependency versions
-come from `pyproject.toml` and `uv.lock`. `apigateway/` is the Django project
-root; `apigateway/apigateway/` is the importable package.
+Run commands from `src/dashboard` with `uv run` for Python tools. Django runs
+from `apigateway/`. Package paths below are relative to `apigateway/apigateway/`.
 
-## Runtime and commands
+## Verification
 
-Use `uv run` for Python-backed commands. Initialize the locked environment with
-`uv sync --locked --all-extras --dev`; optional `make init` also installs developer
-tools and Git hooks. After dependency changes, use `make uv.lock` and
-`uv lock --check`. Verify the Python version with `uv run python --version`.
+- Follow [TESTING.md](TESTING.md) for setup, test selection, full gates and reuse.
+  To match CI, activate EE with `uv run make edition-ee` before lint and tests.
+  Setting `EDITION` alone does not activate an overlay. Check the interpreter
+  with `uv run python --version` when setting up.
+- Python changes require `uv run make lint-check`. `make lint` modifies files.
+  See the [lint guide](lint/AGENTS.md) for custom rules and check coverage.
+- For dependency changes run `make uv.lock` and `uv lock --check`.
+  The optional `make init` also installs developer tools and Git hooks.
+- Cover affected workflows, permissions, transactions, audit and side effects.
+  For moves between `biz/` and `service/`, run focused tests for both layers
+  and affected callers. Service package or export changes also require
+  [the public API contract tests](apigateway/apigateway/tests/service/test_public_api_contract.py).
 
-`BKPAAS_ENVIRONMENT` selects `apigateway.conf.settings_<environment>` and
-defaults to `dev`; `ENABLE_MULTI_TENANT_MODE` controls tenancy. Local settings
-start from `apigateway/apigateway/conf/.env.tpl`.
+## Ownership
 
-Edition code lives in `apigateway/apigateway/editions/`. CI activates EE before
-lint and tests; use other edition/reset targets only when the task requires them.
-
-```bash
-uv run make edition-ee
-uv run make lint-check
-```
-
-`lint-check` runs Ruff checks, ty, import-linter, and API consistency checks.
-It does not check Ruff formatting; use `uv run ruff format --check` on affected
-Python paths when formatting evidence is needed. `uv run make lint` formats and
-auto-fixes files, so use it only when those changes are intended.
-
-## Test selection
-
-[TESTING.md](TESTING.md) owns the test commands, scope selection, required gates,
-verification reuse policy and database behavior. Follow it for focused tests,
-migration changes and broad/shared changes. Test-fixture contracts are in
-`apigateway/apigateway/tests/AGENTS.md`.
-
-## Architecture and source map
-
-`pyproject.toml` defines import contracts and their explicit exceptions:
-
-```text
-apis -> biz -> controller -> service -> components -> apps -> core -> common -> utils
-```
-
-| Layer | Ownership |
-| --- | --- |
-| `apis/` | HTTP validation, DTOs, request and response shaping; independent API surfaces. |
-| `biz/` | Use-case decisions, transactions, audit and side-effect sequencing. |
-| `controller/` | Release input, APISIX compilation, distribution and publisher tasks. |
-| `service/` | Focused reusable queries, relation operations, snapshots and cleanup. |
-| `components/` | External BlueKing clients. |
-| `apps/` | App models, migrations, admin, commands and Celery entrypoints. |
-| `core/` | Central models, single-model managers and normalized configuration. |
-| `common/`, `utils/` | Middleware, permissions, fields, tenancy and low-level utilities. |
-
-Place API shaping in its surface, workflows in their owning business domain,
-and reusable leaf operations in `service/`. Multi-model business queries do not
-belong in model managers. Read the guide in the layer/module being changed.
-
-Useful paths:
-
-- `apigateway/apigateway/urls.py`: top-level routing.
-- `apigateway/apigateway/conf/`: runtime settings and test environment.
-- `apigateway/apigateway/tests/`: tests mirroring source ownership.
-- `apigateway/apigateway/data/apigw-definitions/` and `data/apidocs/zh/`:
-  gateway resource YAML and OpenAPI Markdown.
-- `scripts/check_api_consistency.py`, `scripts/config.yaml`: API contract checks.
-- Repository-root `docs/design/`: resource
-  authentication policy and OAuth2 app channel (derivation, publishing,
-  scope/lookup, rollout and rollback). Local rules are in `controller/`,
-  `core/` and `apis/v2/` guides; APISIX behavior is in
-  `blueking-apigateway-apisix/src/apisix/AGENTS.md`.
-
-## Credential handling
-
-Responses, logs, exceptions, audit events and publish history must not expose
-plaintext secrets or encrypted credential payloads. Check the owning serializer,
-tenant/permission boundary and downstream handler when assessing a security
-report. Do not bypass model encryption or display masking in a new entrypoint.
+- `apis/` shapes HTTP requests and responses. `biz/` coordinates use cases across
+  domains, including which writes commit together and when side effects run.
+  `controller/` compiles and distributes releases.
+- `service/` provides reusable operations, including multi-model queries. Keep
+  workflow decisions with the use case. `service.release.PublishValidator` is
+  a legacy exception. Model managers own single-model queries.
+- For plugin catalog, binding or conversion changes, see the
+  [plugin checklist](apigateway/apigateway/apis/web/plugin/AGENTS.md).
+- Preserve credential encryption on write and masking on display. Keep both
+  plaintext secrets and encrypted payloads out of responses, logs, exceptions,
+  audit events and publish history.

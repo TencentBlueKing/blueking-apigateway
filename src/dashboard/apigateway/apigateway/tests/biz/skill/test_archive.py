@@ -22,6 +22,7 @@ import zipfile
 import pytest
 
 from apigateway.biz.skill.archive import SkillArchiveError, read_skill_package
+from apigateway.biz.skill.constants import SKILL_PACKAGE_MAX_ENTRIES
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -77,8 +78,8 @@ class TestReadSkillPackage:
         assert _errors(_zip({})) == [(None, "压缩包是空的")]
 
     def test_too_many_entries(self):
-        entries = _package(**{f"assets/{index}.txt": "" for index in range(1000)})
-        assert _errors(_zip(entries)) == [(None, "压缩包里的条目不能超过 1000 个")]
+        entries = _package(**{f"assets/{index}.txt": "" for index in range(SKILL_PACKAGE_MAX_ENTRIES)})
+        assert _errors(_zip(entries)) == [(None, f"压缩包里的条目不能超过 {SKILL_PACKAGE_MAX_ENTRIES} 个")]
 
     def test_missing_declaration(self):
         errors = _errors(_zip(_package(**{"declaration.yaml": None, "SKILL.md": "# 标题\n"})))

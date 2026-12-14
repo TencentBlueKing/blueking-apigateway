@@ -16,108 +16,35 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import _isEqual from 'lodash-es/isEqual';
-import { useTrace } from '@/stores';
-import { useChildrenHiddenInject } from '@/components/mcp/trace-view/hooks';
+import { useTrace } from '@/stores/useTrace';
+import { useChildrenHiddenInject, useIsFullscreenInject } from '@/components/mcp/trace-view/hooks';
 import type { ISpan } from '@/types/trace';
+import type { IToggleStatus } from '@/utils/trace';
 import type { TNil, Trace } from '@/components/mcp/trace-view/typings';
 import ListView from '@/components/mcp/trace-view/trace-timeline-viewer/list-view';
+import { type RowState, generateRowStates } from './row-states';
 
 import './virtualized-trace-view.scss';
 
-type RowState = {
-  bgColorIndex?: number
-  isDetail: boolean
-  span: ISpan
-  spanIndex: number
-};
-
 const VirtualizedTraceViewProps = {
-  registerAccessors: Function as PropType<(accesors: any) => void>,
+  registerAccessors: Function as PropType<(accessors: Record<string, unknown>) => void>,
   setSpanNameColumnWidth: Function as PropType<(width: number) => void>,
   setTrace: Function as PropType<(trace: TNil | Trace, uiFind: string | TNil) => void>,
   focusUiFindMatches: Function as PropType<(trace: Trace, uiFind: string | TNil, allowHide?: boolean) => void>,
   shouldScrollToFirstUiFindMatch: { type: Boolean },
   uiFind: { type: String },
-  detailStates: { type: Object },
+  detailStates: { type: Object as PropType<Map<string, unknown>> },
   hoverIndentGuideIds: { type: Array as PropType<string[]> },
   spanNameColumnWidth: { type: Number },
   trace_id: { type: String },
   handleShowSpanDetail: Function as PropType<(span: ISpan) => void>,
 };
 
-/**
- * 0 1 0 1 循环，无视层级
- */
-export function handleSetBgColorIndex(list: RowState[]): RowState[] {
-  return list.map((item, index) => ({
-    ...item,
-    bgColorIndex: index % 2,
-  }));
-}
-
-// 同步修改 generateRowStates，传入完整 spans 数组
-export function generateRowStates(
-  spans: ISpan[] | TNil,
-  childrenHiddenIDs: Set<unknown>,
-  detailStates: Record<string, any> | undefined,
-): RowState[] {
-  if (!spans) {
-    return [];
-  }
-
-  let collapseDepth = null;
-  let rowStates: RowState[] = [];
-  for (let i = 0; i < spans.length; i++) {
-    const span = spans[i];
-    const { span_id, depth } = span;
-    let hidden = false;
-
-    if (collapseDepth != null) {
-      if (depth >= collapseDepth) {
-        hidden = true;
-      }
-      else {
-        collapseDepth = null;
-      }
-    }
-    if (hidden) {
-      continue;
-    }
-    if (childrenHiddenIDs.has(span_id)) {
-      collapseDepth = depth + 1;
-    }
-    rowStates.push({
-      span,
-      isDetail: false,
-      spanIndex: i,
-    });
-    if (detailStates?.has(span_id)) {
-      rowStates.push({
-        span,
-        isDetail: true,
-        spanIndex: i,
-      });
-    }
-  }
-
-  // 纯 0 1 交替
-  rowStates = handleSetBgColorIndex(rowStates);
-
-  return rowStates;
-}
-
-export const DEFAULT_HEIGHTS = {
-  bar: 28,
-  detail: 161,
-  detailWithLogs: 197,
-};
-
 export default defineComponent({
   name: 'VirtualizedTraceView',
   props: VirtualizedTraceViewProps,
 
-  setup(props: any) {
+  setup(props) {
     const traceStore = useTrace();
 
     const virtualizedTraceViewElm = ref<HTMLElement>();
@@ -129,7 +56,7 @@ export default defineComponent({
     const haveReadSpanIds = ref<string[]>([]);
 
     const childrenHiddenStore = useChildrenHiddenInject();
-    const isFullscreen = inject('isFullscreen', false);
+    const isFullscreen = useIsFullscreenInject();
 
     const traceTree = computed(() => traceStore.traceTree);
     const spans = computed(() => traceStore.spanGroupTree);
@@ -159,7 +86,7 @@ export default defineComponent({
     };
 
     /** 展开分组折叠的节点 */
-    const handleToggleCollapse = (groupID: string, status: string) => {
+    const handleToggleCollapse = (groupID: string, status: IToggleStatus) => {
       nextTick(() => traceStore.updateSpanGroupCollapse(groupID, status));
     };
 
@@ -168,7 +95,7 @@ export default defineComponent({
       // 获取当前spanId, spanIndex
       const curSpanId = spanDetail.value?.span_id;
       const curSpanIndex = spans.value.findIndex(
-        (span: any) => span.span_id === curSpanId,
+        span => span.span_id === curSpanId,
       );
 
       if (curSpanIndex === -1) {
@@ -178,7 +105,7 @@ export default defineComponent({
       if (flag === 'next') {
         // 展开节点
         const hasChildren = spanDetail.value?.hasChildren;
-        const isHidden = childrenHiddenStore?.childrenHiddenIds.value.has(curSpanId);
+        const isHidden = curSpanId ? childrenHiddenStore?.childrenHiddenIds.value.has(curSpanId) : false;
         if (hasChildren && isHidden) {
           childrenHiddenStore?.onChange(curSpanId || '');
         }
@@ -189,7 +116,7 @@ export default defineComponent({
         spanDetail.value = spans.value
           .slice(0, curSpanIndex)
           .reverse()
-          .find(({ depth }: any) => {
+          .find(({ depth }) => {
             if (!spanDetail.value) {
               return false;
             }
@@ -232,7 +159,7 @@ export default defineComponent({
     return (
       <div
         ref="virtualizedTraceViewElm"
-        class="virtualized-trace-view-spans"
+        class="relative pt-32px"
       >
         <ListView
           ref="listViewElmRef"
@@ -240,7 +167,7 @@ export default defineComponent({
           dataLength={this.getRowStates.length}
           detailStates={this.detailStates}
           haveReadSpanIds={this.haveReadSpanIds}
-          itemsWrapperClassName="virtualized-trace-view-rows-wrapper"
+          itemsWrapperClassName="w-full"
           spanNameColumnWidth={spanNameColumnWidth}
           viewBuffer={300}
           viewBufferMin={100}

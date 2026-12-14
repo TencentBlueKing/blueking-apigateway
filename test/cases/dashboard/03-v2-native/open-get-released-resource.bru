@@ -1,0 +1,30 @@
+meta {
+  name: open-get-released-resource
+  type: http
+  seq: 54
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/gateways/{{gateway_name}}/released/stages/{{stage_name}}/resources/{{resource_name}}/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Published echo schema and version marker": ({ namesOf, marker }, assert, data) => {
+      assert([data.name, data.method, data.path]).to.eql(['echo', 'GET', '/echo']);
+      assert(namesOf(data.schema.parameters)).to.eql(['value_' + marker]);
+    },
+  });
+}

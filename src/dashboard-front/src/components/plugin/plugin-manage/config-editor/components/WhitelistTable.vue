@@ -67,10 +67,8 @@
             <div
               v-if="row.dimension !== 'api'"
               class="play-shape"
-              :class="[row.isIconView ? 'icon-view' : 'icon-conceal']"
-            >
-              <i class="bk-icon icon-play-shape" />
-            </div>
+              :class="[row.isIconView ? 'is-expanded' : 'is-collapsed']"
+            />
           </template>
         </BkTableColumn>
         <BkTableColumn
@@ -250,7 +248,7 @@
                   {{ t('全部资源') }}
                   <i
                     v-bk-tooltips.right="t('包括网关下所有资源，包括未来新创建的资源')"
-                    class="apigateway-icon icon-ag-info icon-class"
+                    class="apigateway-icon icon-ag-info expand-icon"
                   />
                 </BkRadio>
                 <br>
@@ -261,7 +259,7 @@
                   {{ t('具体资源') }}
                   <i
                     v-bk-tooltips.right="t('仅包含当前选择的资源')"
-                    class="apigateway-icon icon-ag-info icon-class"
+                    class="apigateway-icon icon-ag-info expand-icon"
                   />
                 </BkRadio>
               </BkRadioGroup>
@@ -301,7 +299,7 @@
                 <p class="tips-text">
                   <AgIcon
                     name="info"
-                    class="icon-class"
+                    class="expand-icon"
                   />
                   {{ t('仅展示需要认证用户的资源') }}
                 </p>
@@ -328,13 +326,40 @@
 </template>
 
 <script lang="ts" setup>
-import { json2Yaml } from '@/utils/json2Yaml';
-import { yaml2Json } from '@/utils/yaml2Json';
+import { json2Yaml, yaml2Json } from '../yaml';
 import { throttle } from 'lodash-es';
-import { InfoBox, Message } from 'bkui-vue';
+import { type Form, InfoBox, Message } from 'bkui-vue';
+import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { useRouteParams } from '@vueuse/router';
 import { getVerifiedUserRequiredResources } from '@/services/source/gateway/resource';
+import type { IResourceWithVerifiedUserRequiredOutput } from '@/services/types/gateway/resource';
+
+type WhitelistDimension = 'api' | 'resource';
+
+interface IWhitelistPolicyItem {
+  bk_app_code: string
+  dimension: WhitelistDimension
+  resource_ids: number[]
+}
+
+interface IWhitelistPolicyRow extends IWhitelistPolicyItem {
+  rowHeight: string
+  isIconView: boolean
+}
+
+interface IWhitelistSearchParams {
+  bk_app_code: string
+  resource_id: string | number
+}
+
+interface IFormRule {
+  required?: boolean
+  regex?: RegExp
+  validator?: (value: string) => boolean
+  message: string
+  trigger: string
+}
 
 interface IProps {
   yamlStr?: string
@@ -349,30 +374,30 @@ const {
 const { t } = useI18n();
 
 const gatewayId = useRouteParams('id', 0, { transform: Number });
-const validateForm1 = useTemplateRef('validateForm1');
+const validateForm1 = useTemplateRef<InstanceType<typeof Form>>('validateForm1');
 const keyword = ref('');
-const dataList = ref<any>([]);
-const pagingList = ref<any>([]);
-const searchList = ref<any>([]);
+const dataList = ref<IWhitelistPolicyRow[]>([]);
+const pagingList = ref<IWhitelistPolicyRow[]>([]);
+const searchList = ref<IWhitelistPolicyRow[]>([]);
 const pagination = reactive({
   current: 1,
   count: 0,
   limit: 10,
 });
-const whiteListPolicyList = ref<any>([]);
+const whiteListPolicyList = ref<IWhitelistPolicyRow[]>([]);
 const resourceSliderConf = reactive({
   isShow: false,
   type: 'add',
   title: t('添加白名单'),
 });
-const resourceTargetList = ref<any>([]);
-const resourceList = ref<any>([]);
-const resourceIds = ref<any>([]);
-const manner = ref('api');
+const resourceTargetList = ref<number[]>([]);
+const resourceList = ref<IResourceWithVerifiedUserRequiredOutput[]>([]);
+const resourceIds = ref<number[]>([]);
+const manner = ref<WhitelistDimension>('api');
 const curResource = reactive({ bkAppCode: '' });
 const isTableLoading = ref(false);
 const confirmLoading = ref(false);
-const searchResourceCondition = reactive<any>([
+const searchResourceCondition = reactive<ISearchItem[]>([
   {
     name: t('蓝鲸应用 ID'),
     id: 'bk_app_code',
@@ -384,13 +409,13 @@ const searchResourceCondition = reactive<any>([
     children: [],
   },
 ]);
-const searchFilters = ref<any>([]);
-const searchParams = ref<any>({
+const searchFilters = ref<ISearchValue[]>([]);
+const searchParams = ref<IWhitelistSearchParams>({
   bk_app_code: '',
   resource_id: '',
 });
 const eleTargetWidth = ref<string | number>('150');
-const rules = reactive<any>({
+const rules = reactive<{ bkAppCode: IFormRule[] }>({
   bkAppCode: [
     {
       required: true,
@@ -411,20 +436,17 @@ const tableEmptyConf = ref<{
   emptyType: undefined,
   isAbnormal: false,
 });
-const sourceEl = ref<any>(null);
+const sourceEl = ref<NodeListOf<Element> | null>(null);
 
 const formattedData = computed(() => {
-  return (resourceIds: any) => {
-    const list = resourceList.value.filter((item: any) => {
-      return !!resourceIds.includes(item.id);
-    });
-    return list.length ? list : '--';
+  return (ids: number[]): IResourceWithVerifiedUserRequiredOutput[] => {
+    return resourceList.value.filter(item => ids.includes(item.id));
   };
 });
 
 watch(
   () => keyword.value,
-  (value: any) => {
+  (value) => {
     if (value === '') {
       getTableData();
     }
@@ -437,8 +459,14 @@ watch(
     nextTick(() => {
       searchParams.value.bk_app_code = '';
       searchParams.value.resource_id = '';
-      searchFilters.value.forEach((item: any) => {
-        searchParams.value[item.id] = item.values[0].id;
+      searchFilters.value.forEach((item) => {
+        const firstValue = item.values?.[0]?.id;
+        if (item.id === 'bk_app_code') {
+          searchParams.value.bk_app_code = firstValue !== undefined ? String(firstValue) : '';
+        }
+        else if (item.id === 'resource_id') {
+          searchParams.value.resource_id = firstValue ?? '';
+        }
       });
     });
   },
@@ -462,24 +490,10 @@ watch(
   },
 );
 
-const handleBeforeClose = async () => {
-  // 添加
-  const initData: any = {
-    ...curResource,
-    manner: manner.value,
-  };
-  // 编辑
-  if (resourceSliderConf.type === 'edit') {
-    initData.resourceIds = resourceIds.value;
-  }
-
-  // isSidebarClosed(JSON.stringify(initData)).then((close) => {
-  //   resourceSliderConf.isShow = !close;
-  // });
-};
+const handleBeforeClose = async () => true;
 
 const removeResourceScroll = () => {
-  sourceEl.value?.forEach((el: any) => {
+  sourceEl.value?.forEach((el) => {
     el.removeEventListener('scroll', hideToolTips);
   });
 };
@@ -487,22 +501,21 @@ const removeResourceScroll = () => {
 const hideToolTips = throttle(() => {
   const tipsEl = document.querySelectorAll('.tippy-popper');
   if (tipsEl.length) {
-    // @ts-ignore
-    tipsEl[0].parentNode.removeChild(tipsEl[tipsEl.length - 1]);
+    tipsEl[0]?.parentNode?.removeChild(tipsEl[tipsEl.length - 1]);
   }
 }, 60);
 
 const handleResourceScroll = async () => {
   nextTick(() => {
     sourceEl.value = document.querySelectorAll('.white-transfer-wrapper ul.content');
-    sourceEl.value.forEach((el: any) => {
+    sourceEl.value.forEach((el) => {
       el.addEventListener('scroll', hideToolTips);
     });
   });
 };
 
 const updateTableEmptyConfig = () => {
-  tableEmptyConf.value.isAbnormal = (pagination as any).abnormal;
+  tableEmptyConf.value.isAbnormal = false;
   if (searchFilters.value?.length || !pagingList.value.length) {
     tableEmptyConf.value.emptyType = 'searchEmpty';
     return;
@@ -523,25 +536,25 @@ const handleClearFilterKey = () => {
 const getResourcesViewWidth = () => {
   nextTick(() => {
     setTimeout(() => {
-      let content: any = document.querySelector('.parent');
-      if (content) {
-        while (content.tagName !== 'BODY') {
-          content = content.parentNode;
-          if (content.className === 'cell') {
-            eleTargetWidth.value = content.clientWidth - 20;
-            break;
-          }
+      let content: Element | null = document.querySelector('.parent');
+      while (content && content.tagName !== 'BODY') {
+        content = content.parentElement;
+        if (content?.className === 'cell') {
+          eleTargetWidth.value = content.clientWidth - 20;
+          break;
         }
       }
     }, 0);
   });
 };
 
-const dragendColumn = (newWidth?: any) => {
-  eleTargetWidth.value = newWidth - 20;
+const dragendColumn = (newWidth?: number) => {
+  if (typeof newWidth === 'number') {
+    eleTargetWidth.value = newWidth - 20;
+  }
 };
 
-const tableRowClick = (_: any, row: any) => {
+const tableRowClick = (_e: MouseEvent, row: IWhitelistPolicyRow) => {
   handlerIcon(row);
 };
 
@@ -549,34 +562,20 @@ const clearSearchFilters = () => {
   getTableData();
 };
 
-const filterSearchList = (key: any) => {
+const filterSearchList = (key: 'all' | 'bk_app_code' | 'resource_id') => {
   isTableLoading.value = true;
   if (key === 'all') {
-    pagingList.value = dataList.value.filter((item: any) => {
-      if (item.bk_app_code === searchParams.value.bk_app_code
-        && item.resource_ids.includes(searchParams.value.resource_id)) {
-        return true;
-      }
-      return false;
-    });
+    pagingList.value = dataList.value.filter(item =>
+      item.bk_app_code === searchParams.value.bk_app_code
+      && item.resource_ids.includes(Number(searchParams.value.resource_id)));
+  }
+  else if (key === 'bk_app_code') {
+    pagingList.value = dataList.value.filter(item =>
+      item.bk_app_code === searchParams.value.bk_app_code);
   }
   else {
-    if (key === 'bk_app_code') {
-      pagingList.value = dataList.value.filter((item: any) => {
-        if (item.bk_app_code === searchParams.value[key]) {
-          return true;
-        }
-        return false;
-      });
-    }
-    else {
-      pagingList.value = dataList.value.filter((item: any) => {
-        if (item.resource_ids.includes(searchParams.value[key])) {
-          return true;
-        }
-        return false;
-      });
-    }
+    pagingList.value = dataList.value.filter(item =>
+      item.resource_ids.includes(Number(searchParams.value.resource_id)));
   }
   searchList.value = pagingList.value;
   pagination.count = pagingList.value.length || 0;
@@ -605,37 +604,33 @@ const getSearchDataList = () => {
 };
 
 const formatFilterData = () => {
-  const map: any = {};
-  searchFilters.value.forEach((filter: any) => {
+  const map: Record<string, ISearchValue> = {};
+  searchFilters.value.forEach((filter) => {
     map[filter.id] = filter;
   });
-  const keys = Object.keys(map);
-  searchFilters.value = [];
-  keys.forEach((key) => {
-    searchFilters.value.push(map[key]);
-  });
+  searchFilters.value = Object.values(map);
 };
 
-const handlerIcon = (data: any) => {
+const handlerIcon = (data: IWhitelistPolicyRow) => {
   if (data.rowHeight === 'auto' || !data.isIconView) {
-    pagingList.value.forEach((item: any) => {
+    pagingList.value.forEach((item) => {
       item.rowHeight = 'auto';
     });
     data.rowHeight = `${data?.resource_ids?.length * 30}px`;
   }
   else {
-    pagingList.value.forEach((item: any) => {
+    pagingList.value.forEach((item) => {
       item.rowHeight = 'auto';
     });
   }
   if (!data.isIconView) {
-    pagingList.value.forEach((item: any) => {
+    pagingList.value.forEach((item) => {
       item.isIconView = false;
     });
     data.isIconView = true;
   }
   else {
-    pagingList.value.forEach((item: any) => {
+    pagingList.value.forEach((item) => {
       item.isIconView = false;
     });
   }
@@ -667,36 +662,31 @@ const handleBindResource = () => {
 };
 
 // 接口数组转换
-const yamlConvertJson = (yamlStr: any) => {
-  const yamlData = yaml2Json(yamlStr).data || { exempted_apps: [] };
-  // @ts-ignore
-  const { exempted_apps: list } = yamlData;
+const yamlConvertJson = (rawYaml: string) => {
+  const parsed = yaml2Json(rawYaml).data;
+  const list = parsed && typeof parsed === 'object' && 'exempted_apps' in parsed && Array.isArray(parsed.exempted_apps)
+    ? (parsed.exempted_apps as IWhitelistPolicyItem[])
+    : [];
   if (list.length) {
-    dataList.value = list.map((item: any) => {
-      return {
-        bk_app_code: item.bk_app_code,
-        dimension: item.dimension,
-        resource_ids: item.resource_ids,
-        rowHeight: 'auto',
-        isIconView: false,
-      };
-    });
+    dataList.value = list.map(item => ({
+      bk_app_code: item.bk_app_code,
+      dimension: item.dimension,
+      resource_ids: item.resource_ids ?? [],
+      rowHeight: 'auto',
+      isIconView: false,
+    }));
     // 排序
-    dataList.value.sort((a: any, b: any) => {
-      return (`${a.bk_app_code}`).localeCompare(b.bk_app_code);
-    });
+    dataList.value.sort((a, b) => (`${a.bk_app_code}`).localeCompare(b.bk_app_code));
   }
   getTableData();
 };
 
 const jsonConvertYaml = () => {
-  const mapList = dataList.value.map((item: any) => {
-    return {
-      bk_app_code: item.bk_app_code,
-      dimension: item.dimension,
-      resource_ids: item.resource_ids,
-    };
-  });
+  const mapList = dataList.value.map(item => ({
+    bk_app_code: item.bk_app_code,
+    dimension: item.dimension,
+    resource_ids: item.resource_ids,
+  }));
   const jsonStr = JSON.stringify({ exempted_apps: mapList });
 
   return json2Yaml(jsonStr);
@@ -707,14 +697,13 @@ const sendPolicyData = () => {
 };
 
 const deleteInBatchesPolicy = () => {
-  dataList.value = dataList.value?.filter((x: any) => {
-    return !whiteListPolicyList.value.some((item: any) => x.bk_app_code === item.bk_app_code);
-  });
+  dataList.value = dataList.value?.filter(x =>
+    !whiteListPolicyList.value.some(item => x.bk_app_code === item.bk_app_code));
   whiteListPolicyList.value = [];
   getTableData();
 };
 
-const handlerDeletePolicy = (data: any) => {
+const handlerDeletePolicy = (data: IWhitelistPolicyRow) => {
   for (let i = 0; i < dataList.value.length; i++) {
     if (dataList.value[i].bk_app_code === data.bk_app_code) {
       dataList.value.splice(i, 1);
@@ -732,7 +721,7 @@ const handlerDeletePolicy = (data: any) => {
 const handlerUpdatePolicy = () => {
   const dimension = manner.value;
   const ids = dimension === 'api' ? [] : resourceIds.value;
-  dataList.value.forEach((item: any) => {
+  dataList.value.forEach((item) => {
     if (item.bk_app_code === curResource.bkAppCode) {
       item.dimension = dimension;
       item.resource_ids = ids;
@@ -766,22 +755,31 @@ const handlerAddPolicy = () => {
   confirmLoading.value = false;
 };
 
-const handleResourceChange = (sourceList: any, targetList: any, targetValueList: any) => {
-  resourceIds.value = targetValueList;
+const handleResourceChange = (
+  _sourceList: IResourceWithVerifiedUserRequiredOutput[],
+  _targetList: IResourceWithVerifiedUserRequiredOutput[],
+  targetValueList: (string | number)[],
+) => {
+  resourceIds.value = targetValueList.map(Number);
 };
 
-const handleResourceSelect = ({ row, checked }: any) => {
+const handleResourceSelect = ({ row, checked }: {
+  row: IWhitelistPolicyRow
+  checked: boolean
+}) => {
   if (checked) { // 选中单行
     whiteListPolicyList.value?.push(row);
   }
   else { // 取消选中
-    whiteListPolicyList.value = whiteListPolicyList.value?.filter((item: any) => {
-      return item?.bk_app_code !== row.bk_app_code;
-    });
+    whiteListPolicyList.value = whiteListPolicyList.value?.filter(item =>
+      item?.bk_app_code !== row.bk_app_code);
   }
 };
 
-const handleSelectAll = ({ checked, data }: any) => {
+const handleSelectAll = ({ checked, data }: {
+  checked: boolean
+  data: IWhitelistPolicyRow[]
+}) => {
   if (checked) {
     whiteListPolicyList.value = data;
   }
@@ -845,12 +843,10 @@ const getTableData = () => {
   );
   pagination.count = tableDataList?.length || 0;
   // 添加子项
-  searchResourceCondition[0].children = tableDataList?.map((item: any) => {
-    return {
-      id: item.bk_app_code,
-      name: item.bk_app_code,
-    };
-  });
+  searchResourceCondition[0].children = tableDataList?.map(item => ({
+    id: item.bk_app_code,
+    name: item.bk_app_code,
+  }));
   setTimeout(() => {
     isTableLoading.value = false;
   }, 300);
@@ -861,23 +857,20 @@ const handleAddResource = () => {
   resourceSliderConf.type = 'add';
   resourceSliderConf.title = t('添加白名单');
   resourceTargetList.value = [];
-  rules.bkAppCode.push({
-    validator: (value: any) => {
-      const filterArr = dataList.value.filter((item: any) => item.bk_app_code === value);
-      return !filterArr.length;
-    },
-    message: t('该蓝鲸应用 ID 白名单已存在'),
-    trigger: 'blur',
-  });
+  if (rules.bkAppCode.length === 2) {
+    rules.bkAppCode.push({
+      validator: (value: string) => {
+        const filterArr = dataList.value.filter(item => item.bk_app_code === value);
+        return !filterArr.length;
+      },
+      message: t('该蓝鲸应用 ID 白名单已存在'),
+      trigger: 'blur',
+    });
+  }
   handleResourceScroll();
-  // const initData = {
-  //   ...curResource,
-  //   manner: manner.value,
-  // };
-  // initSidebarFormData(initData);
 };
 
-const handleEditResource = (data: any) => {
+const handleEditResource = (data: IWhitelistPolicyRow) => {
   resourceSliderConf.isShow = true;
   resourceSliderConf.type = 'edit';
   resourceSliderConf.title = t('编辑白名单');
@@ -888,13 +881,6 @@ const handleEditResource = (data: any) => {
     rules.bkAppCode.pop();
   }
   handleResourceScroll();
-  // 编辑需要添加资源选择对比
-  // const initData = {
-  //   ...curResource,
-  //   manner: manner.value,
-  //   resourceIds: resourceIds.value,
-  // };
-  // initSidebarFormData(initData);
 };
 
 const getResourcesData = async () => {
@@ -903,12 +889,10 @@ const getResourcesData = async () => {
     limit: 10000,
   };
   resourceList.value = await getVerifiedUserRequiredResources(gatewayId.value, query);
-  searchResourceCondition[1].children = resourceList.value.map((item: any) => {
-    return {
-      id: item.id,
-      name: item.name,
-    };
-  });
+  searchResourceCondition[1].children = resourceList.value.map(item => ({
+    id: String(item.id),
+    name: item.name,
+  }));
 };
 
 const init = () => {
@@ -934,14 +918,14 @@ defineExpose({ sendPolicyData });
 
 <style lang="scss" scoped>
 .top-tips {
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   font-weight: bold;
   line-height: 1;
-  color: #63656e;
+  color: var(--ag-text-regular);
 }
 
-.icon-class {
-  font-size: 16px;
+.expand-icon {
+  font-size: var(--ag-font-size-md);
 }
 
 .white-transfer-wrapper {
@@ -950,28 +934,28 @@ defineExpose({ sendPolicyData });
   background-color: rgb(244 247 250);
   border: 1px solid #dde4eb;
 
-  .icon-class {
-    color: #63656e;
+  .expand-icon {
+    color: var(--ag-text-regular);
   }
 
   .tips-text {
     margin-top: 8px;
-    font-size: 12px;
-    color: #63656e;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
   }
 }
 
 .play-shape {
   position: relative;
   display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   height: 100%;
   height: 20px;
-  font-size: 14px;
-  color: #c4c6cc;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-disabled);
   cursor: pointer;
-  align-items: center;
-  justify-content: center;
 
   &::before {
     position: absolute;
@@ -980,14 +964,14 @@ defineExpose({ sendPolicyData });
   }
 }
 
-.icon-view {
+.is-expanded {
   transform: rotate(90deg);
-  transition: all .3s;
+  transition: all var(--ag-transition-slow);
 }
 
-.icon-conceal {
+.is-collapsed {
   transform: rotate(0deg);
-  transition: all .2s;
+  transition: all var(--ag-transition-base);
 }
 
 .parent {
@@ -1001,8 +985,8 @@ defineExpose({ sendPolicyData });
 }
 
 .text-view {
-  display: block;
   float: left;
+  display: block;
   width: 100%;
 }
 

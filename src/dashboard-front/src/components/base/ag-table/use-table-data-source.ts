@@ -19,7 +19,7 @@
 import { cloneDeep } from 'lodash-es';
 import { useRequest } from 'vue-request';
 import type { TableRowData } from '@blueking/tdesign-ui';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import type { ITablePagination, ITableQuery, TableApiMethod, TablePage, TableRow } from './types';
 
 const INITIAL_LOCAL_LOADING_TIMEOUT_MS = 1000;

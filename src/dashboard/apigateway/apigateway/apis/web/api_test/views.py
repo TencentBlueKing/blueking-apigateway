@@ -30,12 +30,14 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.biz.released_resource import get_released_resource_data
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.models import Stage
 from apigateway.utils.curlify import to_curl
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
@@ -69,6 +71,18 @@ class APITestApi(generics.CreateAPIView):
         if not released_resource:
             raise Http404
 
+        try:
+            prepared_request_url = PreparedRequestURL(
+                resource_path=released_resource.path,
+                subpath=data.get("subpath", ""),
+                match_subpath=released_resource.match_subpath,
+                path_params=data["path_params"],
+                gateway_name=request.gateway.name,
+                stage_name=stage.name,
+            )
+        except ValueError:
+            raise ValidationError(_("在线调试请求路径无效。")) from None
+
         authorization = data.get("authorization", {})
         authorization_from_cookies = (
             self._get_authorization_from_cookies() if data.get("use_user_from_cookies") else {}
@@ -76,6 +90,9 @@ class APITestApi(generics.CreateAPIView):
         prepared_request_headers = PreparedRequestHeaders()
         prepared_request_headers.prepare_headers(
             headers=data["headers"],
+            allow_tenant_header=(
+                settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode == TenantModeEnum.GLOBAL.value
+            ),
             authorization=authorization,
             authorization_from_cookies=authorization_from_cookies,
         )
@@ -83,6 +100,8 @@ class APITestApi(generics.CreateAPIView):
         if (
             data.get("use_test_app")
             and not prepared_request_headers.uses_access_token
+            and authorization.get("bk_app_code", "").strip()
+            and authorization.get("bk_app_secret", "").strip()
             and released_resource.resource_perm_required
         ):
             # Token requests use the token's application identity, not the test app.
@@ -96,15 +115,6 @@ class APITestApi(generics.CreateAPIView):
         sanitizer.add_headers(data["headers"])
         sanitizer.add_headers(prepared_request_headers.headers)
         sanitizer.add_authorization(data["query_params"])
-
-        prepared_request_url = PreparedRequestURL(
-            resource_path=released_resource.path,
-            subpath=data.get("subpath", ""),
-            match_subpath=released_resource.match_subpath,
-            path_params=data["path_params"],
-            gateway_name=request.gateway.name,
-            stage_name=stage.name,
-        )
 
         # 开始时间
         request_time = timezone.now()

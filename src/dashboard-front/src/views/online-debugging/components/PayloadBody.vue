@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="body-payload">
+  <div class="h-full">
     <div class="table-header">
       <div class="body-type">
         <div class="body-type-item active">
@@ -25,7 +25,7 @@
         </div>
         <BkSelect
           v-model="rawType"
-          class="raw-select"
+          class="w-120px"
           :clearable="false"
           :filterable="false"
         >
@@ -56,12 +56,13 @@
 
 <script lang="ts" setup>
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import type { IDebugPayloadSchema } from '@/views/online-debugging/types';
 
 interface IProps {
-  rawPayload?: any
+  rawPayload?: IDebugPayloadSchema['rawPayload']
 }
 
-const { rawPayload = {} } = defineProps<IProps>();
+const { rawPayload = { text: '{}' } } = defineProps<IProps>();
 
 const rawType = ref<string>('JSON');
 const datasource = ref([
@@ -83,7 +84,7 @@ const datasource = ref([
   },
 ]);
 const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
-const editorText = ref(JSON.stringify(rawPayload, null, 2));
+const editorText = ref(rawPayload.text);
 
 // Body 固定为 raw 模式，无需表格校验
 const validate = async () => true;
@@ -98,11 +99,10 @@ const getData = () => {
 
 watch(
   () => rawPayload,
-  (value: any) => {
-    editorText.value = JSON.stringify(value, null, 2);
+  (value) => {
+    editorText.value = value.text;
     resourceEditorRef.value?.setValue(editorText.value);
   },
-  { deep: true },
 );
 
 defineExpose({
@@ -112,16 +112,12 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.body-payload {
-  height: 100%;
-}
-
 .table-header {
   display: flex;
-  width: 100%;
-  margin-bottom: 8px;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  margin-bottom: 8px;
 
   .body-type {
     display: flex;
@@ -130,10 +126,10 @@ defineExpose({
 
     .body-type-item {
       padding: 4px 8px;
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       cursor: pointer;
-      background: #F0F1F5;
+      background: var(--ag-bg-hover);
       border-radius: 11px;
 
       &:not(:nth-last-child(1)) {
@@ -142,22 +138,18 @@ defineExpose({
 
       &.active {
         position: relative;
-        color: #FFF;
-        background: #3A84FF;
+        color: var(--ag-text-inverse);
+        background: var(--ag-color-primary);
       }
     }
   }
 }
 
-.raw-select {
-  width: 120px;
-}
-
 .raw-content {
   width: 100%;
   height: calc(100% - 50px);
-  background: #FFF;
-  border: 1px solid #DCDEE5;
-  border-radius: 2px;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 }
 </style>

@@ -21,10 +21,10 @@
 
 import _memoize from 'lodash-es/memoize';
 import { DEFAULT_TRACE_DATA } from '@/constants/trace';
-import type { ITraceLog } from '@/types/observability';
+import type { IGatewayLog, ITraceLog } from '@/types/observability';
 import type { ISpan, KeyValuePair } from '@/types/trace';
 
-type IToggleStatus = 'collpase' | 'expand';
+export type IToggleStatus = 'collpase' | 'expand';
 
 export function _getTraceNameImpl(spans: ISpan[]) {
   let candidateSpan: ISpan | undefined;
@@ -76,7 +76,7 @@ export const getSpanBgColor = (span: ISpan) => {
   const { mcp_method, layer } = span;
 
   if (['mcp'].includes(layer)) {
-    if (['tools/call'].includes(mcp_method)) {
+    if (mcp_method === 'tools/call') {
       return '#92d4f1';
     }
 
@@ -277,4 +277,44 @@ export function formatDuration(duration: number, split: string = '', precision?:
 
   // 直接以 ms 输出，完全不换算、不四舍五入
   return `${duration}${split}ms`;
+}
+
+/**
+ * 标准化处理网关日志项，统一添加 layer 标识
+ */
+function createLogItem<T extends object>(
+  log: T | null | undefined,
+  layer: string,
+): (T & { layer: string }) | null {
+  if (!log) {
+    return null;
+  }
+  return {
+    ...log,
+    layer,
+  };
+}
+
+/**
+ * 解析 TraceChain 数据并标准化上下游日志格式
+ */
+export function parseTraceChainLogs<TLog extends object = IGatewayLog>(
+  traceChain: {
+    upstream_gateway_log?: TLog | null
+    downstream_gateway_log?: TLog | null
+  } | null | undefined,
+) {
+  if (!traceChain) {
+    return {
+      upstream_log: null,
+      downstream_log: null,
+    };
+  }
+
+  const { upstream_gateway_log, downstream_gateway_log } = traceChain;
+
+  return {
+    upstream_log: createLogItem(upstream_gateway_log, 'gateway_upstream'),
+    downstream_log: createLogItem(downstream_gateway_log, 'gateway_downstream'),
+  };
 }

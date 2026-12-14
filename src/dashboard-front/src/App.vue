@@ -32,7 +32,7 @@
       />
       <BkNavigation
         class="navigation-content"
-        :class="[`${String(route.name)}-navigation-content`]"
+        :class="[`${String(route.name)}-navigation-content`, navigationLayoutClasses]"
         navigation-type="top-bottom"
         :need-menu="false"
         default-open
@@ -117,17 +117,14 @@ import DefaultAppLogo from '@/images/APIgateway-logo.png';
 import En from '../node_modules/bkui-vue/dist/locale/en.esm.js';
 import ZhCn from '../node_modules/bkui-vue/dist/locale/zh-cn.esm.js';
 import NoticeComponent from '@blueking/notice-component';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  usePlatformConfig,
-  useUserInfo,
-} from '@/stores';
-import {
-  useBkUserDisplayName,
-  usePersonalWorkbench,
-} from '@/hooks';
+import { storeToRefs } from 'pinia';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import type { IHeaderNav } from '@/types/common';
 import { useScriptTag, useTitle } from '@vueuse/core';
 
@@ -139,7 +136,9 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 const { configure: configureDisplayName } = useBkUserDisplayName();
-const { pendingCount, getMyPendingData } = usePersonalWorkbench();
+const personalWorkbenchStore = usePersonalWorkbench();
+const { pendingCount } = storeToRefs(personalWorkbenchStore);
+const { getMyPendingData } = personalWorkbenchStore;
 const gateway = useGateway();
 
 // 接入访问统计逻辑，只在上云版执行
@@ -237,6 +236,13 @@ const noticeApi = computed(() => `${envStore.env.BK_DASHBOARD_FE_URL}/backend/no
 const showMicroGatewayNav = computed(() => envStore.env.EDITION === 'te' && envStore.env.BK_APISIX_URL);
 
 const showDevCenterNav = computed(() => !!envStore.env.PAAS_DEVELOPER_CENTER_LINK);
+
+// 按当前路由补充语义化 kebab-case 布局修饰类（保留原有动态类名以兼容跨组件 DOM 查询）
+const navigationLayoutClasses = computed(() => ({
+  'is-api-docs-layout': route.name === 'ApiDocs',
+  'is-toolbox-layout': route.name === 'PlatformToolsToolbox',
+  'is-notice-height-limited': route.name === 'Home' || route.name === 'McpMarketDetails',
+}));
 
 const fetchInitData = async () => {
   await getUserInfo();
@@ -381,23 +387,21 @@ const handleDeveloperCenterClick = () => {
 <style lang="scss" scoped>
 #app {
   width: 100%;
-  height: 100vh;
   min-width: 1280px;
+  height: 100vh;
   overflow: hidden;
-  font-size: 14px;
-  color: #63656e;
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-regular);
   text-align: left;
-  background: #f5f7fb;
+  background: var(--ag-bg-page);
 
   .navigation-content {
-
     :deep(.bk-navigation-header) {
       z-index: 999;
       overflow: visible;
     }
 
     :deep(.bk-navigation-wrapper) {
-
       .container-content {
         // 最小宽度应为 1280px 减去左侧菜单栏展开时的宽度 260px，即为 1020px
         min-width: 1020px;
@@ -407,7 +411,7 @@ const handleDeveloperCenterClick = () => {
 
     .content {
       height: 100%;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     :deep(.title-desc) {
@@ -417,8 +421,8 @@ const handleDeveloperCenterClick = () => {
 
     .header {
       width: 100%;
-      font-size: 14px;
-      color: #96A2B9;
+      font-size: var(--ag-font-size-base);
+      color: #96a2b9;
 
       .header-nav {
         padding: 0;
@@ -426,11 +430,11 @@ const handleDeveloperCenterClick = () => {
 
         .header-nav-item {
           position: relative;
-          color: #96a2B9;
+          color: #96a2b9;
           list-style: none;
 
           &.item-active {
-            color: #ffffff !important;
+            color: var(--ag-text-inverse) !important;
           }
 
           &:hover {
@@ -444,8 +448,8 @@ const handleDeveloperCenterClick = () => {
             right: -12px;
             width: 8px;
             height: 8px;
-            background-color: #ea3636;
-            border-radius: 50%;
+            background-color: var(--ag-color-danger);
+            border-radius: var(--ag-radius-full);
           }
         }
 
@@ -460,25 +464,21 @@ const handleDeveloperCenterClick = () => {
 
       .header-aside-wrap {
         display: flex;
-        align-items: center;
         gap: 14px;
+        align-items: center;
       }
     }
 
-    &.ApiDocs-navigation-content {
-
+    &.is-api-docs-layout {
       :deep(.bk-navigation-wrapper) {
-
         .container-content {
           overflow: hidden;
         }
       }
     }
 
-    &.PlatformToolsToolbox-navigation-content {
-
+    &.is-toolbox-layout {
       :deep(.bk-navigation-wrapper) {
-
         .container-content,
         .default-header-view {
           overflow: hidden;
@@ -488,14 +488,10 @@ const handleDeveloperCenterClick = () => {
   }
 
   &.show-notice-wrapper {
-
-    .Home-navigation-content,
-    .McpMarketDetails-navigation-content {
-
+    .is-notice-height-limited {
       :deep(.bk-navigation-wrapper) {
-
         .container-content {
-          max-height: calc(100vh - 92px) !important;
+          max-height: calc(100vh - var(--ag-header-height) - var(--ag-notice-height)) !important;
         }
       }
     }

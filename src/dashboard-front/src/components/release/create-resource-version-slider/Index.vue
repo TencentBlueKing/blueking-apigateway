@@ -41,7 +41,7 @@
           </div>
           <div>
             <template v-if="stepsConfig.curStep === 1">
-              <div class="resource-diff-main">
+              <div class="pt-18px px-24px pb-24px">
                 <VersionDiff
                   :source-id="diffSourceId"
                   :target-id="diffTargetId"
@@ -53,11 +53,6 @@
             </template>
             <template v-else>
               <div class="main">
-                <!-- <BkAlert
-                  theme="info"
-                  :title="t('尚未发布')"
-                  v-if="!versionList?.length"
-                  class="mt-15px mb15" /> -->
                 <BkAlert
                   v-if="versionList.length && versionList[0].version"
                   theme="info"
@@ -122,7 +117,7 @@
                 </BkForm>
               </div>
             </template>
-            <div :class="stepsConfig.curStep === 1 ? 'operate2' : 'operate1'">
+            <div :class="stepsConfig.curStep === 1 ? 'step-actions-compact' : 'step-actions-indented'">
               <BkButton
                 v-if="stepsConfig.curStep === 1"
                 theme="primary"
@@ -163,7 +158,6 @@
         >
           <div
             v-if="loading"
-            class="create-status"
           >
             <Spinner
               class="status-icon"
@@ -179,7 +173,6 @@
 
           <div
             v-if="!loading && !createError"
-            class="create-status"
           >
             <Success
               class="status-icon large-icon"
@@ -191,7 +184,7 @@
             <p class="create-status-subtitle">
               {{ t('接下来你可以直接发布至环境，或跳转资源版本') }}
             </p>
-            <div class="create-status-btns">
+            <div>
               <BkButton
                 theme="primary"
                 @click="handlePublish"
@@ -265,7 +258,7 @@ import {
   getVersionList,
 } from '@/services/source/gateway/resource-version';
 import { getStageList } from '@/services/source/gateway/stage';
-import { useGetStageList } from '@/hooks';
+import { useStage } from '@/stores/useStage';
 import VersionDiff from '@/components/release/version-diff/Index.vue';
 import type {
   IResourceVersionDiffOutput,
@@ -280,7 +273,7 @@ const router = useRouter();
 const apigwId = computed(() => +route.params.id);
 
 const { t } = useI18n();
-const { getStagesStatus } = useGetStageList();
+const stageStore = useStage();
 // const resourceVersion = computed(() => {
 //   let version = '';
 //   versionList.value?.forEach((item: any) => {
@@ -307,13 +300,13 @@ const releaseSidesliderRef = useTemplateRef('releaseSidesliderRef');
 const versionData = ref<IResourceVersionListOutput>();
 const stageData = ref<IStageListItem>();
 
-interface FormData {
+interface IFormData {
   version: string
   comment: string
 }
 
 // 提交数据
-const formData = reactive<FormData>({
+const formData = reactive<IFormData>({
   version: '',
   comment: '',
 });
@@ -347,7 +340,7 @@ const rules = {
     {
       message: t('版本号须符合 Semver 规范'),
       trigger: 'change',
-      validator: (value: any) => {
+      validator: (value: string) => {
         if (value?.indexOf('v') !== -1) {
           return false;
         }
@@ -373,7 +366,7 @@ const handleBuildVersion = async () => {
     await createResourceVersion(apigwId.value, formData);
     dialogShow.value = true;
     emit('done');
-    getStagesStatus();
+    stageStore.fetchStagesStatus(apigwId.value);
     createError.value = false;
     hasDuplicateVersionError.value = false;
     duplicateVersionErrorMsg.value = '';
@@ -501,7 +494,7 @@ const getSuggestionVersion = async () => {
 
 watch(
   isShow,
-  (val: any) => {
+  (val) => {
     if (val) {
       getResourceVersions();
       getSuggestionVersion();
@@ -531,7 +524,7 @@ defineExpose({ showReleaseSideslider });
   .top-steps {
     width: 100%;
     padding: 16px 300px;
-    border-bottom: 1px solid #dcdee5;
+    border-bottom: 1px solid var(--ag-border-color);
   }
 
   .main {
@@ -546,30 +539,17 @@ defineExpose({ showReleaseSideslider });
     }
 
     .delete {
-      color: #ff5656;
-    }
-
-    .ft12 {
-      color: #63656e;
+      color: var(--ag-color-danger-hover);
     }
   }
 
-  .resource-diff-main {
-    padding: 18px 24px 24px;
-  }
-
-  .operate1 {
+  .step-actions-indented {
     padding: 0 100px 24px;
   }
 
-  .operate2 {
+  .step-actions-compact {
     padding: 0 24px 24px;
   }
-}
-
-.form-tips {
-  font-size: 12px;
-  color: #63656e;
 }
 
 .form-item-version {
@@ -582,21 +562,21 @@ defineExpose({ showReleaseSideslider });
 
 .version-create-status {
   display: flex;
-  margin-top: 238px;
-  text-align: center;
   flex-direction: column;
   justify-content: center;
+  margin-top: 238px;
+  text-align: center;
 
   .create-status-title {
     margin-bottom: 16px;
     font-size: 24px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .create-status-subtitle {
     margin-bottom: 28px;
-    font-size: 14px;
-    color: #63656e;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-regular);
   }
 
   .status-icon {
@@ -609,35 +589,11 @@ defineExpose({ showReleaseSideslider });
 }
 </style>
 
-<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的弹窗与下拉弹层样式 -->
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉滚动样式 -->
 <style lang="scss">
-.custom-option-disabled {
-  color: #c4c6cc !important;
-  cursor: not-allowed !important;
-}
-
 .scroll {
-
   .bk-modal-content {
     overflow-y: auto;
-  }
-}
-
-.version-publish-error-infobox {
-
-  .bk-modal-wrapper .bk-modal-footer {
-    background-color: #fff;
-    border: none;
-  }
-
-  .bk-modal-wrapper .bk-dialog-footer {
-    padding-bottom: 24px;
-    background-color: #fff;
-    border: none;
-
-    .bk-dialog-cancel {
-      display: none;
-    }
   }
 }
 </style>

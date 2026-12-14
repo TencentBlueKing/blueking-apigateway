@@ -66,7 +66,7 @@ const tableCols = ref<IColumn[]>([
     field: 'action',
     width: firstColWidth,
     index: 0,
-    rowspan: ({ row }: any) => row.rowSpan || 1,
+    rowspan: ({ row }) => row.rowSpan || 1,
   },
   {
     label: t('键'),
@@ -83,30 +83,24 @@ const tableData = computed(() => {
   const setterData: IHeaderRewriteTableRow[] = [];
   const removerData: IHeaderRewriteTableRow[] = [];
   const { config } = plugin;
-  // @ts-ignore
-  Object.entries(config).forEach(([action, keyValues]: [string, Array<{
-    key: string
-    value?: string
-  }>]) => {
-    if (action === 'set') {
-      keyValues.forEach(({ key, value }: any) => {
-        setterData.push({
-          key,
-          value,
-          action: t('设置'),
-        });
+  if (config.set) {
+    config.set.forEach(({ key, value }) => {
+      setterData.push({
+        key,
+        value,
+        action: t('设置'),
       });
-    }
-    else if (action === 'remove') {
-      keyValues.forEach(({ key }: any) => {
-        removerData.push({
-          key,
-          value: '--',
-          action: t('删除'),
-        });
+    });
+  }
+  if (config.remove) {
+    config.remove.forEach(({ key }) => {
+      removerData.push({
+        key,
+        value: '--',
+        action: t('删除'),
       });
-    }
-  });
+    });
+  }
   if (setterData.length > 0) {
     setterData[0].rowSpan = setterData.length;
   }

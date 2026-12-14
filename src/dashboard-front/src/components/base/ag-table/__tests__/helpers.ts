@@ -187,13 +187,21 @@ export async function waitUntil(
   });
 }
 
+// 与 use-table-layout.ts 保持一致：自适应内容区最小高度、默认底部留白与 TDesign 底部分页区域高度（px）。
+const MIN_AUTO_CONTENT_HEIGHT = 200;
+const DEFAULT_BOTTOM_OFFSET = 24;
+const TDESIGN_PAGINATION_HEIGHT = 64;
+
 /** 计算真实 DOM 中 .t-table 的预期自适应内容区最大高度 */
-export function getExpectedDomMaxHeight(root: ParentNode): number {
+export function getExpectedDomMaxHeight(root: ParentNode, bottomOffset = DEFAULT_BOTTOM_OFFSET): number {
   const tableEl = root.querySelector<HTMLElement>('.t-table')!;
   const top = tableEl.getBoundingClientRect().top;
   const style = getComputedStyle(tableEl);
   const borderHeight = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
-  return Math.max(200, Math.floor(window.innerHeight - top - 24 - 64 - borderHeight));
+  return Math.max(
+    MIN_AUTO_CONTENT_HEIGHT,
+    Math.floor(window.innerHeight - top - bottomOffset - TDESIGN_PAGINATION_HEIGHT - borderHeight),
+  );
 }
 
 export const createDeferred = <T = void>() => {

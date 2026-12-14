@@ -1,3 +1,5 @@
+import type { ISeriesItemType } from '@/types/metrics';
+
 /** /gateways/{gateway_id}/metrics/query-instant/ [GET] */
 export interface IGatewaysMetricsQueryInstantListQuery {
   /** Number of results to return per page. */
@@ -102,7 +104,7 @@ export interface IGatewaysMetricsQuerySummaryExportListQuery {
  * GET /gateways/{gateway_id}/metrics/query-instant/
  */
 export interface IMetricInstantOutput {
-  instant: number
+  instant: number | string
 }
 
 /**
@@ -110,19 +112,22 @@ export interface IMetricInstantOutput {
  */
 export interface IMetricRangeOutput {
   metrics: unknown[]
-  series: unknown[]
+  series: ISeriesItemType[]
 }
 
 /**
  * GET /gateways/{gateway_id}/metrics/query-summary/
  */
 export interface IMetricSummaryOutput {
-  count: number
+  series: Array<{
+    datapoints: Array<[number, string]>
+    target?: string
+  }>
 }
 
 /**
  * GET /gateways/{gateway_id}/metrics/query-summary/caller/
  */
 export interface IMetricSummaryCallerOutput {
-  count: number
+  app_codes: string[]
 }

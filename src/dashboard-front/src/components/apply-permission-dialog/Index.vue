@@ -99,7 +99,7 @@ import {
 } from 'bkui-vue';
 import { getUserApplicationList } from '@/services/source/me/application';
 import type { IUserApplicationOutput } from '@/services/types/me/application.ts';
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {
@@ -208,7 +208,7 @@ const handleConfirm = async () => {
       title: t('权限申请已提交'),
       confirmText: t('完成'),
       content: () => (
-        <div class="permission-apply-result">
+        <div>
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
             {getSuccessMessage(appName)}
           </div>
@@ -249,7 +249,7 @@ watch(isShow, (visible) => {
 
   &.is-loading {
     cursor: not-allowed;
-    opacity: 0.7;
+    opacity: 70%;
     animation: refresh-spin 0.8s linear infinite;
   }
 }

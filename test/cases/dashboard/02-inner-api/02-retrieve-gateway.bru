@@ -14,27 +14,24 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  var item = data.data;
-  test("field id exists", function() {
-    expect(item).to.have.property('id');
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "open gateway matches the created ID": ({ g }, assert, data, v) => assert([data.id, data.name]).to.eql([v.gateways.release, g(v, 'release')]),
+    "Gateway retains the original administrator": (_context, assert, data, v, e) => assert(data.maintainers).to.eql([e('v2_maintainer', 'admin')]),
+    "Protected fixture still exists": (_context, assert, data, v) => assert(data.id).to.equal(v.protectedId),
   });
-  test("field name exists", function() {
-    expect(item).to.have.property('name');
-  });
-  test("field description exists", function() {
-    expect(item).to.have.property('description');
-  });
-  test("field maintainers exists", function() {
-    expect(item).to.have.property('maintainers');
-  });
-  test("field doc_maintainers exists", function() {
-    expect(item).to.have.property('doc_maintainers');
-  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const item = res.getBody().data;
+      expect(item).to.include.all.keys('id', 'name', 'description', 'maintainers', 'doc_maintainers');
+    });
+  }
 }

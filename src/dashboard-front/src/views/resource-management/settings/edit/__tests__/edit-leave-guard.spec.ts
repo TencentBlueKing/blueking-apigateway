@@ -20,21 +20,33 @@ import { defineComponent, h, nextTick, proxyRefs, ref, watch } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
 import { DEFAULT_AUTH_CONFIG } from '@/utils/auth-config';
 
 const {
   backMock,
+  createResourcesMock,
+  updateResourcesMock,
   getResourceDetailMock,
   popInfoBoxMock,
   pushMock,
+  requestParamsSnapshotMock,
+  requestParamsValueMock,
+  responseParamsSnapshotMock,
+  responseParamsValueMock,
   routeState,
   triggerAsyncServiceInit,
 } = vi.hoisted(() => ({
   backMock: vi.fn(),
+  createResourcesMock: vi.fn(),
+  updateResourcesMock: vi.fn(),
   getResourceDetailMock: vi.fn(),
   popInfoBoxMock: vi.fn(),
   pushMock: vi.fn(),
+  requestParamsSnapshotMock: vi.fn(),
+  requestParamsValueMock: vi.fn(),
+  responseParamsSnapshotMock: vi.fn(),
+  responseParamsValueMock: vi.fn(),
   routeState: {
     name: 'ResourceCreate',
     params: {
@@ -70,14 +82,14 @@ vi.mock('vue-i18n', async (importOriginal) => {
   };
 });
 
-vi.mock('@/hooks/use-pop-info-box', () => ({
-  usePopInfoBox: popInfoBoxMock,
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: popInfoBoxMock,
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({
-  createResources: vi.fn(),
+  createResources: createResourcesMock,
   getResourceDetail: getResourceDetailMock,
-  updateResources: vi.fn(),
+  updateResources: updateResourcesMock,
 }));
 
 interface IStubResourceDetail {
@@ -191,10 +203,30 @@ vi.mock('../components/Standard.vue', () => ({
       );
 
       expose({
-        baseInfoRef: proxyRefs({ formData: baseFormData }),
+        baseInfoRef: proxyRefs({
+          formData: baseFormData,
+          validate: async () => {
+          },
+        }),
         authConfigRef: proxyRefs({ formData: authFormData }),
-        frontConfigRef: proxyRefs({ frontConfigData }),
-        backConfigRef: proxyRefs({ backConfigData }),
+        frontConfigRef: proxyRefs({
+          frontConfigData,
+          validate: async () => {
+          },
+        }),
+        backConfigRef: proxyRefs({
+          backConfigData,
+          validate: async () => {
+          },
+        }),
+        requestParamsRef: proxyRefs({
+          getSnapshot: requestParamsSnapshotMock,
+          getValue: requestParamsValueMock,
+        }),
+        responseParamsRef: proxyRefs({
+          getSnapshot: responseParamsSnapshotMock,
+          getValue: responseParamsValueMock,
+        }),
       });
 
       return () => h('div', { class: 'standard-stub' });
@@ -272,9 +304,29 @@ const clickCancelButton = async (wrapper: ReturnType<typeof mount>) => {
 describe('views/resource-management/settings/edit 未保存离开确认', () => {
   beforeEach(() => {
     backMock.mockReset();
+    createResourcesMock.mockReset();
+    updateResourcesMock.mockReset();
     pushMock.mockReset();
     popInfoBoxMock.mockReset();
     getResourceDetailMock.mockReset();
+    requestParamsSnapshotMock.mockReset();
+    requestParamsSnapshotMock.mockReturnValue({
+      parameters: {
+        header: [],
+        query: [],
+        path: [],
+      },
+      body: null,
+    });
+    requestParamsValueMock.mockReset();
+    requestParamsValueMock.mockResolvedValue({
+      parameters: [],
+      requestBody: null,
+    });
+    responseParamsSnapshotMock.mockReset();
+    responseParamsSnapshotMock.mockReturnValue([]);
+    responseParamsValueMock.mockReset();
+    responseParamsValueMock.mockResolvedValue({});
     triggerAsyncServiceInit.current = null;
     routeState.name = 'ResourceCreate';
     routeState.params = {
@@ -282,6 +334,53 @@ describe('views/resource-management/settings/edit 未保存离开确认', () => 
       resourceId: undefined,
     };
     routeState.query = {};
+  });
+
+  it.each(['ResourceCreate', 'ResourceEdit', 'ResourceClone'])('提交 %s 且存在参数时保留已有协议版本，新建使用后端默认版本', async (mode) => {
+    routeState.name = mode;
+    requestParamsValueMock.mockResolvedValue({
+      parameters: [{
+        in: 'query',
+        name: 'page',
+        schema: { type: 'integer' },
+      }],
+      requestBody: null,
+    });
+    if (mode !== 'ResourceCreate') {
+      routeState.params.resourceId = '101';
+      getResourceDetailMock.mockResolvedValueOnce({
+        ...MOCK_DETAIL,
+        schema: { version: 'OpenAPIV3.1' },
+      });
+    }
+    const wrapper = await mountEditPage();
+    await wrapper.findAll('button').find(button => button.text().trim() === '提交')!.trigger('click');
+    await flushPromises();
+    const request = mode === 'ResourceEdit' ? updateResourcesMock.mock.calls[0]?.[2] : createResourcesMock.mock.calls[0]?.[1];
+    expect(request).toBeDefined();
+    if (mode === 'ResourceCreate') {
+      expect(request.openapi_schema).not.toHaveProperty('version');
+    }
+    else {
+      expect(request.openapi_schema.version).toBe('OpenAPIV3.1');
+    }
+    wrapper.unmount();
+  });
+
+  it.each(['ResourceEdit', 'ResourceClone'])('提交 %s 且无任何 Schema 内容时不附带孤立 version 字段', async (mode) => {
+    routeState.name = mode;
+    routeState.params.resourceId = '101';
+    getResourceDetailMock.mockResolvedValueOnce({
+      ...MOCK_DETAIL,
+      schema: { version: 'OpenAPIV3.1' },
+    });
+    const wrapper = await mountEditPage();
+    await wrapper.findAll('button').find(button => button.text().trim() === '提交')!.trigger('click');
+    await flushPromises();
+    const request = mode === 'ResourceEdit' ? updateResourcesMock.mock.calls[0]?.[2] : createResourcesMock.mock.calls[0]?.[1];
+    expect(request).toBeDefined();
+    expect(request.openapi_schema).toEqual({});
+    wrapper.unmount();
   });
 
   it('新建模式：未修改直接取消不弹窗直接返回；修改认证方式后取消弹出确认框并响应取消/离开', async () => {

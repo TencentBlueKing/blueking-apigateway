@@ -1,0 +1,34 @@
+meta {
+  name: open-tools-log-query-by-request-id
+  type: http
+  seq: 66
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/tools/log/query_by_request_id/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Real APISIX request log identity": ({ index }, assert, data, v) => {
+      assert(new Set(v.logCalls.map(row => row.requestId)).size).to.equal(3);
+      assert(data).to.have.lengthOf(1);
+      const call = v.logCalls[index],
+        row = data[0];
+      assert([row.request_id, row.app_code, row.resource_id, row.resource_name, row.stage, row.status]).to.eql([call.requestId, call.app, v.logResource, 'echo', 'prod', 200]);
+    },
+    "Unknown UUID request ID returns no log records": (_context, assert, data) => assert(data).to.eql([]),
+  });
+}
