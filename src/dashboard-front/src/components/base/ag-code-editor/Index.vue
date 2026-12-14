@@ -226,9 +226,6 @@ const disposeEditor = () => {
 // 初始化编辑器
 const initEditor = () => {
   if (!monacoEditor.value) return;
-  if (editor) {
-    disposeEditor();
-  }
   editor = monaco.editor.create(monacoEditor.value, {
     value: typeof modelValue === 'string' ? modelValue : JSON.stringify(modelValue),
     theme: theme, // 主题

@@ -308,4 +308,47 @@ describe('AgCodeEditor 真实浏览器生命周期与资源释放', () => {
     expect(monaco.editor.getEditors().length).toBe(initialEditorCount);
     expect(monaco.editor.getModels().length).toBe(initialModelCount);
   });
+
+  it('编辑或移动光标后立即卸载编辑器时，不触发未处理的 unhandledrejection 异常', async () => {
+    const initialEditorCount = monaco.editor.getEditors().length;
+    const initialModelCount = monaco.editor.getModels().length;
+
+    const unhandledReasons: unknown[] = [];
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      unhandledReasons.push(event.reason);
+    };
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+
+    const { Host, visible, editorRef } = createEditorHost({
+      initialValue: 'key: initial\nnext: value',
+    });
+    const { screen } = await renderWithApp(Host);
+
+    try {
+      await vi.waitFor(() => {
+        expect(editorRef.value?.getModel()).toBeTruthy();
+      });
+
+      // 触发内容变更与光标定位（激活 Monaco WordHighlighter 的 50ms 延时任务），随后立即卸载
+      editorRef.value!.setValue('key: updated\nnext: value');
+      editorRef.value!.setCursorPos({
+        lineNumber: 1,
+        column: 6,
+      });
+
+      visible.value = false;
+      await nextTick();
+
+      // 跨越 WordHighlighter 50ms 延时窗口，确认不存在未捕获的 Canceled rejection
+      await new Promise(resolve => setTimeout(resolve, 80));
+
+      expect(unhandledReasons).toEqual([]);
+      expect(monaco.editor.getEditors().length).toBe(initialEditorCount);
+      expect(monaco.editor.getModels().length).toBe(initialModelCount);
+    }
+    finally {
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+      await screen.unmount();
+    }
+  });
 });

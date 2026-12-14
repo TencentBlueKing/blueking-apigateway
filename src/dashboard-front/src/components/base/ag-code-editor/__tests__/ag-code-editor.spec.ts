@@ -34,6 +34,21 @@ interface IMockModel {
   getLineLastNonWhitespaceColumn: Mock<() => number>
 }
 
+interface IMockFindController {
+  getState: () => {
+    isRevealed: boolean
+    onFindReplaceStateChange: (cb: () => void) => IMockDisposable
+  }
+}
+
+interface IMockWordHighlighterContribution {
+  wordHighlighter: {
+    runDelayer: {
+      completionPromise: Promise<unknown> | null
+    }
+  }
+}
+
 interface IMockEditorRecord {
   editor: {
     getValue: Mock<() => string>
@@ -41,12 +56,7 @@ interface IMockEditorRecord {
     getModel: Mock<() => IMockModel | null>
     getDomNode: Mock<() => HTMLElement>
     onDidChangeModelContent: Mock<(cb: (event: Record<string, unknown>) => void) => IMockDisposable>
-    getContribution: Mock<() => {
-      getState: () => {
-        isRevealed: boolean
-        onFindReplaceStateChange: (cb: () => void) => IMockDisposable
-      }
-    }>
+    getContribution: Mock<(id: string) => IMockFindController | IMockWordHighlighterContribution | null>
     createDecorationsCollection: Mock<() => {
       set: Mock<() => void>
       clear: Mock<() => void>
@@ -67,6 +77,10 @@ interface IMockEditorRecord {
   fireFindStateChange: (revealed: boolean) => void
   replaceCurrentModel: (externalModel: IMockModel) => void
   setDisposeOwnedModelOnEditorDispose: (shouldDispose: boolean) => void
+  schedulePendingWordHighlight: () => {
+    promise: Promise<unknown>
+    catchSpy: ReturnType<typeof vi.spyOn>
+  }
 }
 
 const monacoMockState = vi.hoisted(() => {
@@ -100,6 +114,23 @@ const monacoMockState = vi.hoisted(() => {
     let contentChangeListener: ((event: Record<string, unknown>) => void) | null = null;
     let findStateListener: (() => void) | null = null;
     let isFindRevealed = false;
+    let rejectPendingWordHighlight: ((reason?: unknown) => void) | null = null;
+    const wordHighlighterContribution: IMockWordHighlighterContribution = {
+      wordHighlighter: {
+        runDelayer: {
+          completionPromise: null,
+        },
+      },
+    };
+    const findControllerContribution: IMockFindController = {
+      getState: () => ({
+        isRevealed: isFindRevealed,
+        onFindReplaceStateChange: (cb: () => void) => {
+          findStateListener = cb;
+          return findStateDisposable;
+        },
+      }),
+    };
 
     const contentDisposable: IMockDisposable = {
       dispose: vi.fn(() => {
@@ -129,20 +160,27 @@ const monacoMockState = vi.hoisted(() => {
         contentChangeListener = cb;
         return contentDisposable;
       }),
-      getContribution: vi.fn(() => ({
-        getState: () => ({
-          isRevealed: isFindRevealed,
-          onFindReplaceStateChange: (cb: () => void) => {
-            findStateListener = cb;
-            return findStateDisposable;
-          },
-        }),
-      })),
+      getContribution: vi.fn((id: string) => {
+        if (id === 'editor.contrib.findController') {
+          return findControllerContribution;
+        }
+        if (id === 'editor.contrib.wordHighlighter') {
+          return wordHighlighterContribution;
+        }
+        return null;
+      }),
       createDecorationsCollection: vi.fn(() => decorations),
       trigger: vi.fn(),
       updateOptions: vi.fn(),
       layout: vi.fn(),
       dispose: vi.fn(() => {
+        // 模拟 monaco-editor 0.52.x 销毁时 Delayer.cancel() 拒绝挂起 Promise 的行为
+        if (rejectPendingWordHighlight) {
+          const reject = rejectPendingWordHighlight;
+          rejectPendingWordHighlight = null;
+          wordHighlighterContribution.wordHighlighter.runDelayer.completionPromise = null;
+          reject(new Error('Canceled'));
+        }
         if (disposeOwnedModelWithEditor && currentModel === ownedModel && !ownedModel.disposed) {
           ownedModel.dispose();
         }
@@ -171,6 +209,17 @@ const monacoMockState = vi.hoisted(() => {
       },
       setDisposeOwnedModelOnEditorDispose: (shouldDispose: boolean) => {
         disposeOwnedModelWithEditor = shouldDispose;
+      },
+      schedulePendingWordHighlight: () => {
+        const promise = new Promise<unknown>((_, reject) => {
+          rejectPendingWordHighlight = reject;
+        });
+        const catchSpy = vi.spyOn(promise, 'catch');
+        wordHighlighterContribution.wordHighlighter.runDelayer.completionPromise = promise;
+        return {
+          promise,
+          catchSpy,
+        };
       },
     };
     createdRecords.push(record);
@@ -368,5 +417,34 @@ describe('AgCodeEditor 卸载释放契约单元测试', () => {
 
     reopened.unmount();
     expect(monacoMockState.activeModels.size).toBe(0);
+  });
+
+  it('卸载前存在挂起的 WordHighlighter 延时任务时，会在 editor.dispose 前安装兜底捕获避免未处理拒绝', async () => {
+    const wrapper = mountEditor();
+    const record = monacoMockState.createdRecords[0];
+    const { catchSpy } = record.schedulePendingWordHighlight();
+
+    const unhandledRejections: unknown[] = [];
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      unhandledRejections.push(event.reason);
+    };
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+
+    try {
+      wrapper.unmount();
+
+      expect(record.editor.getContribution).toHaveBeenCalledWith('editor.contrib.wordHighlighter');
+      expect(catchSpy).toHaveBeenCalledTimes(1);
+      expect(catchSpy.mock.invocationCallOrder[0]).toBeLessThan(record.editor.dispose.mock.invocationCallOrder[0]);
+
+      const handledPromise = catchSpy.mock.results[0]?.value as Promise<unknown>;
+      await expect(handledPromise).resolves.toBeUndefined();
+      // 刷新一轮宏任务，确保无未处理拒绝上报
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(unhandledRejections).toEqual([]);
+    }
+    finally {
+      window.removeEventListener('unhandledrejection', onUnhandledRejection);
+    }
   });
 });
