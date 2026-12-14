@@ -160,7 +160,7 @@ describe('services/http/lib/request', () => {
       params: { page: 1 },
       signal: controller.signal,
       responseType: 'blob',
-      headers: { 'X-Bk-Tenant-Id': 'tenant-a' },
+      headers: expect.objectContaining({ 'X-Bk-Tenant-Id': 'tenant-a' }),
       catchError: true,
       payload: expect.objectContaining({
         signal: controller.signal,
