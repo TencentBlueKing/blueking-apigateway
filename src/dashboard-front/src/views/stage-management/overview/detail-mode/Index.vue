@@ -19,7 +19,7 @@
 <template>
   <div class="detail-mode">
     <BkAlert
-      v-if="currentStage?.status === 0 && currentStage?.release.status !== 'unreleased'"
+      v-if="displayStage?.status === 0 && displayStage?.release.status !== 'unreleased'"
       theme="warning"
       :title="t('当前环境已下架，所有内容的更新均不会生效，如需重新启用，需要重新发布')"
       class="mb-16px"
@@ -34,15 +34,15 @@
       <section class="stage-info">
         <div
           class="stage-name"
-          :class="[currentStage?.release.status === 'unreleased' ? 'no-release' : '']"
+          :class="[displayStage?.release.status === 'unreleased' ? 'no-release' : '']"
         >
-          <template v-if="currentStage?.release.status === 'unreleased'">
+          <template v-if="displayStage?.release.status === 'unreleased'">
             <span class="no-release-label">{{ t('未发布') }}</span>
             <span class="no-release-label">{{ t('未发布') }}</span>
             <span class="no-release-dot" />
           </template>
           <span class="name">
-            {{ currentStage?.name || '--' }}
+            {{ displayStage?.name || '--' }}
           </span>
         </div>
         <div class="info">
@@ -53,14 +53,14 @@
               </div>
               <div class="value url">
                 <p
-                  v-bk-tooltips="{ content: getStageAddress(currentStage?.name) }"
+                  v-bk-tooltips="{ content: getStageAddress(displayStage?.name) }"
                   class="link"
                 >
-                  {{ getStageAddress(currentStage?.name) || '--' }}
+                  {{ getStageAddress(displayStage?.name) || '--' }}
                 </p>
                 <AgCopyButton
-                  v-if="getStageAddress(currentStage?.name)"
-                  :source="getStageAddress(currentStage?.name)"
+                  v-if="getStageAddress(displayStage?.name)"
+                  :source="getStageAddress(displayStage?.name)"
                 />
               </div>
             </div>
@@ -70,18 +70,20 @@
               </div>
               <div class="value">
                 <span
-                  v-if="currentStage?.release.status === 'unreleased'"
+                  v-if="displayStage?.release.status === 'unreleased'"
                   class="unreleased-tag"
                 >
                   --
                 </span>
-                <span v-else>{{ currentStage?.resource_version.version || '--' }}</span>
+                <span v-else>{{ displayStage?.resource_version.version || '--' }}</span>
                 <BkTag
-                  v-if="[getStageStatus(currentStage), currentStage?.release?.status].includes('doing')"
+                  v-if="displayStageStatus === 'doing'"
                   class="ml-8px h-16px text-10px"
                   theme="info"
                 >
-                  {{ currentStage?.publish_version }} {{ t('发布中') }}
+                  {{
+                    displayStage?.paasInfo?.latest_deployment?.version || displayStage?.publish_version
+                  }} {{ t('发布中') }}
                 </BkTag>
               </div>
             </div>
@@ -90,7 +92,7 @@
                 {{ `${t('描述')}：` }}
               </div>
               <div class="value">
-                {{ currentStage?.description || '--' }}
+                {{ displayStage?.description || '--' }}
               </div>
             </div>
           </div>
@@ -100,8 +102,8 @@
                 {{ `${t('发布人')}：` }}
               </div>
               <div class="value">
-                <span v-if="!featureFlagStore.isEnableDisplayName">{{ currentStage?.release.created_by || '--' }}</span>
-                <span v-else><bk-user-display-name :user-id="currentStage?.release.created_by" /></span>
+                <span v-if="!featureFlagStore.isEnableDisplayName">{{ displayStage?.release.created_by || '--' }}</span>
+                <span v-else><bk-user-display-name :user-id="displayStage?.release.created_by" /></span>
               </div>
             </div>
             <div class="apigw-form-item">
@@ -109,7 +111,7 @@
                 {{ `${t('发布时间')}：` }}
               </div>
               <div class="value">
-                {{ currentStage?.release.created_time || '--' }}
+                {{ displayStage?.release.created_time || '--' }}
               </div>
             </div>
             <div class="apigw-form-item">
@@ -117,7 +119,7 @@
                 {{ `${t('创建时间')}：` }}
               </div>
               <div class="value">
-                {{ currentStage?.created_time || '--' }}
+                {{ displayStage?.created_time || '--' }}
               </div>
             </div>
           </div>
@@ -138,12 +140,12 @@
             v-bk-tooltips="{
               content: isPublishDisabled
                 ? t('当前有版本正在发布，请稍后再操作')
-                : (currentStage?.publish_validate_msg || '--'),
+                : (displayStage?.publish_validate_msg || '--'),
               disabled: !isPublishDisabled
             }"
             theme="primary"
             class="mr-10px"
-            :disabled="!!currentStage?.publish_validate_msg || getStageStatus(currentStage) === 'doing'"
+            :disabled="!!displayStage?.publish_validate_msg || displayStageStatus === 'doing'"
             @click="handleRelease"
           >
             {{ t('发布资源') }}
@@ -152,10 +154,10 @@
             v-if="!gatewayStore.isProgrammableGateway"
             v-bk-tooltips="{
               content: t('当前有版本正在发布，请稍后再操作'),
-              disabled: getStageStatus(currentStage) !== 'doing'
+              disabled: displayStageStatus !== 'doing'
             }"
             class="mr-10px"
-            :disabled="getStageStatus(currentStage) === 'doing'"
+            :disabled="displayStageStatus === 'doing'"
             @click="handleEditStage"
           >
             {{ t('编辑') }}
@@ -177,21 +179,21 @@
               <BkDropdownMenu ext-cls="stage-more-actions">
                 <BkDropdownItem
                   v-bk-tooltips="
-                    currentStage?.release.status === 'unreleased' ?
+                    displayStage?.release.status === 'unreleased' ?
                       t('尚未发布，不可下架') :
-                      currentStage?.status === 0 && currentStage?.release.status !== 'unreleased' ?
+                      displayStage?.status === 0 && displayStage?.release.status !== 'unreleased' ?
                         t('已下架') :
                         t('下架环境')"
-                  :ext-cls="currentStage?.status !== 1 ? 'disabled' : ''"
-                  @click="currentStage?.status === 1 ? handleStageUnlist() : void 0"
+                  :ext-cls="displayStage?.status !== 1 ? 'disabled' : ''"
+                  @click="displayStage?.status === 1 ? handleStageUnlist() : void 0"
                 >
                   {{ t('下架') }}
                 </BkDropdownItem>
                 <BkDropdownItem
                   v-if="!gatewayStore.isProgrammableGateway"
-                  v-bk-tooltips="currentStage?.status === 1 ? t('环境下架后，才能删除') : t('删除环境')"
-                  :ext-cls="currentStage?.status !== 0 ? 'disabled' : ''"
-                  @click="currentStage?.status === 0 ? handleStageDelete() : void 0"
+                  v-bk-tooltips="displayStage?.status === 1 ? t('环境下架后，才能删除') : t('删除环境')"
+                  :ext-cls="displayStage?.status !== 0 ? 'disabled' : ''"
+                  @click="displayStage?.status === 0 ? handleStageDelete() : void 0"
                 >
                   {{ t('删除') }}
                 </BkDropdownItem>
@@ -249,10 +251,10 @@
           <component
             :is="componentMap[item.name as keyof typeof componentMap]"
             ref="tabComponentRefs"
-            :stage-address="getStageAddress(currentStage?.name)"
-            :version-id="currentStage?.resource_version?.id"
+            :stage-address="getStageAddress(displayStage?.name)"
+            :version-id="displayStage?.resource_version?.id"
             :stage-id="stageId"
-            :stage="currentStage"
+            :stage="displayStage"
           />
         </BkTabPanel>
       </BkTab>
@@ -268,7 +270,7 @@
     <!-- 发布普通网关的资源至环境 -->
     <ReleaseStageSlider
       ref="releaseStageRef"
-      :current-assets="currentStage"
+      :current-assets="displayStage"
       @release-success="handleReleaseSuccess"
       @closed-on-publishing="handleClosedOnPublishing"
     />
@@ -276,8 +278,7 @@
     <!-- 发布可编程网关的资源至环境 -->
     <ReleaseProgrammable
       ref="releaseProgrammableRef"
-      :current-stage="currentStage!"
-      @hidden="handleReleaseSuccess"
+      :current-stage="displayStage!"
       @release-success="handleReleaseSuccess"
       @closed-on-publishing="handleClosedOnPublishing"
     />
@@ -287,38 +288,34 @@
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
 import { getStageStatus } from '@/utils/stage-status';
-import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
 import {
   deleteStage,
   getStageDetail,
-  getStageList,
   updateStageStatus,
 } from '@/services/source/gateway/stage';
+import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
-import { useStage } from '@/stores/useStage';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { useTimeoutPoll } from '@vueuse/core';
 import ReleaseProgrammable from '../components/ReleaseProgrammable.vue';
 import CreateStage from '../components/CreateStage.vue';
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import ResourceInfo from './components/ResourceInfo.vue';
 import PluginManagement from './components/PluginManagement.vue';
 import VarManagement from './components/VarManagement.vue';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
-type IPaasInfo = IExtractApiReturn<typeof getProgrammableStageDetail>;
+interface IProps {
+  stageId: number
+  stageList?: IStageWithPaasInfo[]
+  deployCompletedVersion?: number
+}
 
-type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
-
-interface ILocalStageItem extends IStageListItem { paasInfo?: IPaasInfo }
-
-interface ILocalStageDetail extends IExtractApiReturn<typeof getStageDetail> { paasInfo?: IPaasInfo }
-
-interface IProps { stageId: number }
-
-const { stageId } = defineProps<IProps>();
+const {
+  stageId,
+  stageList = [],
+  deployCompletedVersion = 0,
+} = defineProps<IProps>();
 
 const emit = defineEmits<{
   updated: [void]
@@ -331,30 +328,23 @@ const router = useRouter();
 const gatewayStore = useGateway();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
-const stageStore = useStage();
-const {
-  pause: pausePollingStages,
-  resume: startPollingStages,
-} = useTimeoutPoll(fetchStageList, 3 * 1000, { immediate: false });
 
-const stageList = ref<ILocalStageItem[]>([]);
-const loadingProgrammableStageIds = ref<number[]>([]);
-// 当前环境信息
-const currentStage = ref<ILocalStageDetail>();
+// 当前环境详情
+const currentStage = ref<IStageDetailWithPaasInfo>();
 const releaseStageRef = useTemplateRef('releaseStageRef');
 const releaseProgrammableRef = useTemplateRef('releaseProgrammableRef');
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
 const tabComponentRefs = ref();
 
-const showDropdown = ref(false);
+const showDropdown = shallowRef(false);
 
 // 当前激活name
-const active = ref('resourceInfo');
+const active = shallowRef('resourceInfo');
 
 // 正在执行下架的环境锁（按 网关 ID:环境 ID 隔离，避免跨环境误拦截或误释放）
 const pendingUnlistKeys = new Set<string>();
-const isStageLoading = ref(false);
+const isStageLoading = shallowRef(false);
 
 // tab 选项卡
 const panels = [
@@ -381,27 +371,53 @@ const componentMap = {
 // 网关id
 const gatewayId = computed(() => Number(route.params.id));
 
-const publishStatus = computed(() => {
-  if (!currentStage.value) {
-    return '';
+// 从概览共享列表中查找当前环境，同步部署轮询带来的最新状态与可编程 PaaS 信息
+const stageFromList = computed(() => stageList.find(stage => stage.id === Number(stageId)));
+
+const displayStage = computed<IStageDetailWithPaasInfo | undefined>(() => {
+  const detail = currentStage.value;
+  const listStage = stageFromList.value;
+  if (!detail) {
+    return listStage;
   }
-  // 未发布
-  if (currentStage.value?.status === 0 || currentStage.value?.release?.status === 'unreleased') {
-    return 'unreleased';
+  if (!listStage) {
+    return detail;
   }
-  return currentStage.value?.release?.status;
+  if (listStage.id !== detail.id) {
+    return listStage;
+  }
+  return {
+    ...detail,
+    status: listStage.status,
+    release: listStage.release,
+    resource_version: listStage.resource_version,
+    publish_id: listStage.publish_id,
+    publish_version: listStage.publish_version,
+    publish_validate_msg: listStage.publish_validate_msg,
+    new_resource_version: listStage.new_resource_version,
+    paasInfo: listStage.paasInfo ?? detail.paasInfo,
+  };
 });
 
+const displayStageStatus = computed(() => getStageStatus(displayStage.value, gatewayStore.isProgrammableGateway));
+
 // 发布资源是否禁用
-const isPublishDisabled = computed(() => {
-  return ['doing', 'pending'].includes(publishStatus.value);
-});
+const isPublishDisabled = computed(() => displayStageStatus.value === 'doing');
 
 watch(
   () => stageId,
-  async () => {
-    if (stageId) {
-      currentStage.value = await getStageDetail(gatewayId.value, stageId);
+  async (targetStageId) => {
+    let activeRequest = true;
+    onWatcherCleanup(() => {
+      activeRequest = false;
+    });
+    const targetGatewayId = gatewayId.value;
+    if (!targetGatewayId || !targetStageId) {
+      return;
+    }
+    const detail = await getStageDetail(targetGatewayId, targetStageId);
+    if (activeRequest && gatewayId.value === targetGatewayId && stageId === targetStageId) {
+      currentStage.value = detail;
     }
   },
   { immediate: true },
@@ -417,114 +433,41 @@ watch(
   { immediate: true },
 );
 
-watch(() => stageStore.isDoing, (isPending: boolean) => {
-  if (isPending) {
-    setPollingStatus();
-  }
-  else {
-    pausePollingStages();
-    emit('updated');
-  }
-}, { deep: true });
-
-watch(() => gatewayStore.currentGateway?.id, () => {
-  pausePollingStages();
-  if (gatewayStore.currentGateway?.id) {
-    setRefreshPolling();
-  }
-}, { immediate: true });
-
-// 监听刷新页面，切换stage后是否存在doing
-watch(() => active.value, () => {
-  setRefreshPolling();
-}, { deep: true });
-
-async function fetchStageList() {
-  const response = await getStageList(gatewayId.value);
-  stageList.value = response as ILocalStageItem[] || [];
-  if (stageList.value.length) {
-    // 获取可编程网关的 stage 详情
-    if (gatewayStore.isProgrammableGateway) {
-      const tasks: (ReturnType<typeof getProgrammableStageDetail> | Promise<undefined>)[] = [];
-      for (const stage of stageList.value) {
-        if (stage.publish_version) {
-          tasks.push(getProgrammableStageDetail(gatewayId.value, stage.id));
-          loadingProgrammableStageIds.value.push(stage.id);
-        }
-        else {
-          tasks.push(Promise.resolve(undefined));
-          const index = loadingProgrammableStageIds.value.findIndex((id: number) => id === stage.id);
-          if (index !== -1) {
-            loadingProgrammableStageIds.value.splice(index, 1);
-          }
-        }
-      }
-
-      const taskList = await Promise.all(tasks);
-
-      for (let i = 0; i < stageList.value.length; i++) {
-        stageList.value[i].paasInfo = taskList[i];
-      }
-      loadingProgrammableStageIds.value = [];
+// 概览统一部署轮询检测到部署完成后，同步刷新当前环境详情与子页签
+watch(
+  () => deployCompletedVersion,
+  async (nextVersion, prevVersion) => {
+    if (nextVersion === prevVersion || !gatewayId.value || !stageId) {
+      return;
     }
-    // 所有环境都不是 doing 或 pending 状态时，暂停轮询
-    const isComplete = stageList.value.every((stage: ILocalStageItem) => {
-      const publishStatus = stage?.paasInfo?.latest_deployment?.status
-        || stage?.paasInfo?.status || stage?.release?.status;
-      return !['doing', 'pending'].includes(publishStatus);
-    });
-    const curData = stageList.value.find((stage: ILocalStageItem) => stage.id === Number(stageId));
-    if (curData) {
-      currentStage.value = {
-        ...currentStage.value,
-        ...curData,
-      };
-    }
-    stageStore.setStageList(stageList.value);
-    if (isComplete) {
-      emit('updated');
-      // 列表轮询任务队列完成后抛出事件变更信息
+    const targetGatewayId = gatewayId.value;
+    const targetStageId = stageId;
+    const detail = await getStageDetail(targetGatewayId, targetStageId);
+    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
+      currentStage.value = detail;
       tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
         component.reload?.();
       });
-      pausePollingStages();
+    }
+  },
+);
+
+// 发布成功，重新请求环境详情并通知概览入口同步列表
+const handleReleaseSuccess = () => {
+  void handleClosedOnPublishing();
+};
+
+// 处理在版本还在发布时关闭抽屉的情况（刷新 stage 详情并通知概览入口按需轮询）
+const handleClosedOnPublishing = async () => {
+  const targetGatewayId = gatewayId.value;
+  const targetStageId = stageId;
+  if (targetGatewayId && targetStageId) {
+    const detail = await getStageDetail(targetGatewayId, targetStageId);
+    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
+      currentStage.value = detail;
     }
   }
-}
-
-function setRefreshPolling() {
-  // 刷新页面后如果没找到doing项，不需要开启轮询
-  if (!stageList.value?.length) {
-    getStageList(gatewayId.value).then((res) => {
-      if (res?.length) {
-        const isDoing = res.some(st => ['doing'].includes(st?.release?.status));
-        if (isDoing) {
-          startPollingStages();
-        }
-        else {
-          emit('updated');
-        }
-      }
-    });
-  }
-}
-
-// 轮询stage列表发布状态
-const setPollingStatus = async () => {
-  // 首先先抛出事件发通知，进行第一次doing状态变更
   emit('updated');
-  startPollingStages();
-};
-
-// 发布成功，重新请求环境详情
-const handleReleaseSuccess = () => {
-  handleClosedOnPublishing();
-};
-
-// 处理在版本还在发布时关闭抽屉的情况（刷新 stage 状态）
-const handleClosedOnPublishing = async () => {
-  currentStage.value = await getStageDetail(gatewayId.value, stageId);
-  setPollingStatus();
 };
 
 // 选项卡切换
@@ -637,8 +580,15 @@ const handleEditStage = () => {
 };
 
 const handleCreateStageDone = async () => {
-  currentStage.value = await getStageDetail(gatewayId.value, stageId);
-  setPollingStatus();
+  const targetGatewayId = gatewayId.value;
+  const targetStageId = stageId;
+  if (targetGatewayId && targetStageId) {
+    const detail = await getStageDetail(targetGatewayId, targetStageId);
+    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
+      currentStage.value = detail;
+    }
+  }
+  emit('updated');
 };
 
 // 访问地址

@@ -52,17 +52,17 @@
           @click="() => handleChangeStage(stage)"
         >
           <Spinner
-            v-if="getStageStatus(stage) === 'doing'"
+            v-if="getDisplayStatus(stage) === 'doing'"
             fill="#3A84FF"
           />
           <span
             v-else
             v-bk-tooltips="{
-              content: getStageStatusText(getStageStatus(stage)),
-              disabled: !getStageStatusText(getStageStatus(stage)),
+              content: getStageStatusText(getDisplayStatus(stage)),
+              disabled: !getStageStatusText(getDisplayStatus(stage)),
             }"
             class="dot"
-            :class="[getStageStatus(stage)]"
+            :class="[getDisplayStatus(stage)]"
           />
           <span>{{ stage.name }}</span>
         </li>
@@ -107,37 +107,38 @@
 </template>
 
 <script setup lang="ts">
-import { getStageList } from '@/services/source/gateway/stage';
 import { Spinner } from 'bkui-vue/lib/icon';
 import { getStageStatus, getStageStatusText } from '@/utils/stage-status';
 import { useGateway } from '@/stores/useGateway';
-import { useStage } from '@/stores/useStage';
 import CreateStage from '@/views/stage-management/overview/components/CreateStage.vue';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
+import type { IStageWithPaasInfo } from '@/types/stage';
+import type { OverviewMode } from '../hooks/use-stage-overview';
 
-type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
+interface IProps {
+  stageId: number | string
+  stageList?: IStageWithPaasInfo[]
+}
 
-interface IProps { stageId: number | string }
+const mode = defineModel<OverviewMode>('mode', { default: 'card-mode' });
 
-const mode = defineModel<string>('mode', { default: 'card-mode' });
+const {
+  stageId,
+  stageList = [],
+} = defineProps<IProps>();
 
-const { stageId } = defineProps<IProps>();
-
-const emit = defineEmits<{ 'change-stage': [stageId: number] }>();
+const emit = defineEmits<{
+  'change-stage': [stageId: number]
+  'created': [void]
+}>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const stageStore = useStage();
 
-const stageList = ref<IStageListItem[]>([]);
-const prevDisabled = ref(false);
-const nextDisabled = ref(true);
+const prevDisabled = shallowRef(false);
+const nextDisabled = shallowRef(true);
 
 // 新建环境
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
-
-// 当前环境
-const curStage = ref <IStageListItem | null>(null);
 
 // 滚动数据
 const scrollState = ref({
@@ -149,20 +150,21 @@ const scrollState = ref({
 });
 
 // 最大偏移量
-const maxScrollLeft = ref(0);
+const maxScrollLeft = shallowRef(0);
 // 单次滚动偏移量
 const curScrollOffset = 200;
-const envContainerElement: Ref<HTMLElement | null> = ref(null);
-const envListElement: Ref<HTMLElement | null> = ref(null);
+const envContainerElement = shallowRef<HTMLElement | null>(null);
+const envListElement = shallowRef<HTMLElement | null>(null);
 // 左侧按钮宽度
 const leftIconWidth = 24;
 // 窗口拖动是否为拖大
-const isWiden = ref(false);
-// 窗口宽度
-// const windowWidth = window?.innerWidth;
+const isWiden = shallowRef(false);
 let isNextClick = false;
 
-const modeList = [
+const modeList: {
+  key: OverviewMode
+  text: string
+}[] = [
   {
     key: 'card-mode',
     text: t('缩略模式'),
@@ -173,36 +175,41 @@ const modeList = [
   },
 ];
 
-const gatewayId = computed(() => gatewayStore.apigwId);
+const getDisplayStatus = (stage: IStageWithPaasInfo) =>
+  getStageStatus(stage, gatewayStore.isProgrammableGateway);
 
-// 监听环境列表是否变化，更新对应DOM数据
-watch(stageList, async () => {
-  await nextTick(() => {
-    // 容器
-    envContainerElement.value = document.querySelector('.stage-list-container') as HTMLElement;
-    scrollState.value.containerWidth = envContainerElement.value?.offsetWidth || 0;
+// 监听环境列表与展示模式变化，在详情模式下更新对应 DOM 滚动尺寸
+watch(
+  [() => stageList, () => mode.value],
+  async ([, currentMode]) => {
+    if (currentMode !== 'detail-mode') {
+      return;
+    }
+    await nextTick(() => {
+      // 容器
+      envContainerElement.value = document.querySelector('.stage-list-container') as HTMLElement;
+      scrollState.value.containerWidth = envContainerElement.value?.offsetWidth || 0;
 
-    // 环境列表元素
-    envListElement.value = document.querySelector('.stage-list-container .stage-list') as HTMLElement;
-    scrollState.value.width = envListElement.value?.offsetWidth || 0;
+      // 环境列表元素
+      envListElement.value = document.querySelector('.stage-list-container .stage-list') as HTMLElement;
+      scrollState.value.width = envListElement.value?.offsetWidth || 0;
 
-    calculateMaxScroll();
-  });
-});
+      calculateMaxScroll();
+    });
+  },
+  { immediate: true },
+);
 
 // 切换模式
 const switchMode = (item: typeof modeList[number]) => {
   mode.value = item.key;
-  const firstStage = stageList.value[0];
-  if (firstStage) {
-    curStage.value = firstStage;
-    // stageId.value = firstStage.id;
+  if (item.key === 'detail-mode' && stageList.length && !stageList.some(stage => stage.id === Number(stageId))) {
+    emit('change-stage', stageList[0].id);
   }
 };
 
 // 切换环境
-const handleChangeStage = async (stage: IStageListItem) => {
-  setStageInfo(stage);
+const handleChangeStage = (stage: IStageWithPaasInfo) => {
   emit('change-stage', stage.id);
 };
 
@@ -211,7 +218,7 @@ const handleAddStage = () => {
 };
 
 // 获取最大偏移量/拖动偏移量
-const calculateMaxScroll = () => {
+function calculateMaxScroll() {
   if (envListElement.value === null) {
     envListElement.value = document.querySelector('.stage-list-container .stage-list') as HTMLElement;
   }
@@ -235,7 +242,7 @@ const calculateMaxScroll = () => {
       scrollState.value.offset = leftIconWidth;
     }
   }
-};
+}
 
 // 左侧点击滚动
 const handlePrev = () => {
@@ -264,35 +271,9 @@ const handleNext = () => {
   }
 };
 
-const handleCreateDone = async () => {
-  stageList.value = await getStageList(gatewayId.value);
-  const lastStage = stageList.value[stageList.value.length - 1];
-  if (lastStage) {
-    handleChangeStage(lastStage);
-  }
+const handleCreateDone = () => {
+  emit('created');
 };
-
-const setStageInfo = (stage: IStageListItem) => {
-  curStage.value = stage;
-  stageStore.curStageData = curStage.value;
-  stageStore.setStageList(stageList.value);
-};
-
-onMounted(() => {
-  setTimeout(async () => {
-    stageList.value = await getStageList(gatewayId.value);
-    if (stageList.value?.length) {
-      setStageInfo(stageList.value[0]);
-      emit('change-stage', curStage.value!.id);
-    }
-  });
-});
-
-defineExpose({
-  reload: async () => {
-    stageList.value = await getStageList(gatewayId.value);
-  },
-});
 </script>
 
 <style lang="scss" scoped>

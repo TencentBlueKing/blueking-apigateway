@@ -109,12 +109,12 @@ interface IProps {
   // 动态 Tab 面板组件公共入参占位，避免透传到根 DOM
   // eslint-disable-next-line vue/no-unused-properties
   versionId: number | undefined
-  // eslint-disable-next-line vue/no-unused-properties
   stage: IStageListItem | undefined
 }
 const {
   stageAddress,
   stageId,
+  stage,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
@@ -479,11 +479,16 @@ const resetFilterAndPage = () => {
 };
 
 async function init() {
-  stageList.value = stageStore.stageList;
-  if (!stageStore.stageList.length) {
-    stageList.value = await getStageList(gatewayId.value);
+  if (stage?.id === Number(stageId)) {
+    currentStage.value = stage;
   }
-  currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
+  else {
+    stageList.value = stageStore.stageList;
+    if (!stageStore.stageList.length) {
+      stageList.value = await getStageList(gatewayId.value);
+    }
+    currentStage.value = stageList.value.find((item: { id: number }) => item.id === Number(stageId)) ?? null;
+  }
   if (currentStage.value) {
     await getLabels();
     // 依赖 getLabels() 获取的标签列表，需在这之后请求
