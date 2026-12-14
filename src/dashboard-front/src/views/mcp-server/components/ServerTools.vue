@@ -79,11 +79,10 @@
                         @click="handleToolClick(tool.id, tool.name)"
                       >
                         <header
-                          v-bk-xss-html="getHighlightedHtml(tool.tool_name || tool.name)"
                           v-bk-tooltips="{
                             placement:'top',
                             content: `${t('名称')}: ${tool.tool_name || tool.name}
-                            ${t('描述')}: ${tool.description}`,
+                            ${t('描述')}: ${tool.description ?? ''}`,
                             disabled: !tool.isOverflow,
                             extCls: 'max-w-480px',
                             delay: 0
@@ -91,13 +90,20 @@
                           class="truncate color-#4d4f56 tool-item-name"
                           @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
                           @mouseleave="() => handleToolMouseleave(tool)"
-                        />
+                        >
+                          <span
+                            v-for="(segment, index) of getHighlightedSegments(tool.tool_name || tool.name)"
+                            :key="`${index}-${segment.text}`"
+                            :class="{ 'ag-keyword': segment.highlight }"
+                          >
+                            {{ segment.text }}
+                          </span>
+                        </header>
                         <main
-                          v-bk-xss-html="getHighlightedHtml(tool.description)"
                           v-bk-tooltips="{
                             placement:'top',
                             content: `${t('名称')}: ${tool.tool_name || tool.name}
-                          ${t('描述')}: ${tool.description}`,
+                          ${t('描述')}: ${tool.description ?? ''}`,
                             disabled: !tool.isOverflow,
                             extCls: 'max-w-480px',
                             delay: 0
@@ -105,7 +111,15 @@
                           class="truncate color-#979ba5 tool-item-desc"
                           @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
                           @mouseleave="() => handleToolMouseleave(tool)"
-                        />
+                        >
+                          <span
+                            v-for="(segment, index) of getHighlightedSegments(tool.description)"
+                            :key="`${index}-${segment.text}`"
+                            :class="{ 'ag-keyword': segment.highlight }"
+                          >
+                            {{ segment.text }}
+                          </span>
+                        </main>
                       </article>
                     </template>
                   </BkCollapsePanel>
@@ -269,7 +283,7 @@
 </template>
 
 <script lang="ts" setup>
-import { escapeRegExp, truncate } from 'lodash-es';
+import { truncate } from 'lodash-es';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
 import { useGateway } from '@/stores/useGateway';
@@ -277,6 +291,7 @@ import { getServer, getServerToolDoc, getServerTools } from '@/services/source/g
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
 import { createCodeCopyButton } from '@/utils/copy';
+import { splitByKeyword } from '@/utils/highlight-keyword';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
@@ -418,6 +433,8 @@ const fetchToolList = async () => {
     else {
       selectedTool.value = toolList.value[0] ?? null;
     }
+    // 工具列表已就绪即解除 loading：工具文档是独立的慢请求，不应阻塞列表展示
+    serverToolLoading.value = false;
     if (selectedTool.value) {
       await getDoc();
     }
@@ -426,6 +443,7 @@ const fetchToolList = async () => {
     toolList.value = [];
   }
   finally {
+    // 兜底：请求异常或提前 return 时也确保 loading 收起（成功路径已在上面提前解除）
     serverToolLoading.value = false;
   }
 };
@@ -520,12 +538,14 @@ const initMarkdownHtml = (box: string) => {
   });
 };
 
-const getHighlightedHtml = (value: string) => {
-  if (keyword.value) {
-    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`, 'i'), '<em class="ag-keyword">$1</em>');
-  }
-  return value;
-};
+/**
+ * 将工具名称/描述按搜索关键字拆分为高亮片段
+ * - 与 filteredToolList 的过滤规则一致：字面量匹配、忽略大小写
+ * - 关键字中的正则元字符（方括号、点号、反斜杠等）由 splitByKeyword 转义，不做正则解析
+ * - 返回片段交由模板文本插值渲染，由 Vue 转义，避免拼接 HTML
+ * - 资源描述可能为 null（后端未填写描述），这里统一兜底为空串，避免渲染期抛错导致列表卡在加载态
+ */
+const getHighlightedSegments = (value?: string | null) => splitByKeyword(value ?? '', keyword.value);
 
 const handleNavDocDetail = () => {
   const routeData = router.resolve({

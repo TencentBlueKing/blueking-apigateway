@@ -100,7 +100,8 @@ export interface IMCPServerToolOutput {
   id: number
   name: string
   tool_name: string
-  description: string
+  /** 资源描述，后端未填写时返回 null */
+  description: string | null
   method: string
   path: string
   verified_user_required: boolean
