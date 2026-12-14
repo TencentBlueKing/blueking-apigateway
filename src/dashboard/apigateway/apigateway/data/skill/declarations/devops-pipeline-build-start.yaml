@@ -1,0 +1,246 @@
+name: devops-pipeline-build-start
+display_name: 启动流水线构建并查询状态
+display_name_en: Start Pipeline Build and Track Status
+description: 启动蓝盾（DevOps、BK-CI）流水线的一次构建（可指定启动变量）并跟踪到结束，返回构建 ID、构建号、最终状态、失败步骤和错误信息。会真实触发构建。用户说“跑一下流水线 p-xxx”“触发一次构建”“用 release 分支构建 p-xxx”“version 填 1.2.0 构建一次”时使用。只想查看已有构建或日志、要下载产物时不要使用。
+tags:
+- 蓝盾
+- devops
+- 写操作
+- 构建
+version: 1.0.0
+changelog:
+  date: 2026-12-14
+  content: 首个官方版本：ai_user_build_start → ai_user_build_status，支持传入启动变量触发流水线构建并跟踪至结束（含部分接口定义补充）。
+orchestration:
+  description: start-build 返回的 `data.id`（b- 开头）是 wait-result 的 `buildId`，两步的 `projectId`、`pipelineId` 相同。两个接口都是用户态，需要用户的蓝盾授权。
+  inputs:
+    projectId:
+      type: string
+      required: true
+      description: 蓝盾项目英文名，可在流水线链接 /console/pipeline/<projectId>/ 中看到
+      example: demo-project
+    pipelineId:
+      type: string
+      required: true
+      description: p- 开头，可在流水线链接中看到
+      example: p-0123456789abcdef
+    variables:
+      type: object
+      required: false
+      description: '启动变量，变量名到变量值的映射，值都写成字符串。只填用户明确提到的变量，例如用户说“version 填 1.2.0”就写 `{"version": "1.2.0"}`；用户没提就用默认值 `{}`，使用流水线默认值'
+      example:
+        version: 1.2.0
+      default: {}
+    branch:
+      type: string
+      required: false
+      description: 仅 PAC 流水线有效，用户指定分支时传入
+      example: release
+    buildNo:
+      type: integer
+      required: false
+      description: 用户明确要求指定构建版本号时传入；没提就不传
+      example: 12
+  outputs:
+    build_id:
+      type: string
+      description: 构建 ID，b- 开头
+      value: ${{ steps.start-build.outputs.data.id }}
+    build_num:
+      type: integer
+      description: 构建号
+      value: ${{ steps.start-build.outputs.data.num }}
+    status:
+      type: string
+      description: 最终状态，常见 SUCCEED、FAILED、CANCELED；轮询到上限仍未结束时为当时的进行中状态
+      value: ${{ steps.wait-result.outputs.data.status }}
+    error_info:
+      type: array<object>
+      description: 失败步骤的错误信息，元素含 taskName、errorCode、errorMsg
+      value: ${{ steps.wait-result.outputs.data.errorInfoList }}
+    stage_status:
+      type: array<object>
+      description: 各阶段的状态，元素含 name、status
+      value: ${{ steps.wait-result.outputs.data.stageStatus }}
+  steps:
+  - id: start-build
+    name: 启动构建
+    uses: devops/ai_user_build_start@prod
+    description: 用输入启动一次构建，请求体整体是启动变量。只调用一次；`status` 不为 0 或请求失败时停止，不要自动重试，否则可能重复触发构建。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      branch: ${{ inputs.branch }}
+      buildNo: ${{ inputs.buildNo }}
+      $body: ${{ inputs.variables }}
+  - id: wait-result
+    name: 轮询构建状态
+    uses: devops/ai_user_build_status@prod
+    description: 每 15 秒查一次，最多 40 次（约 10 分钟）。`data.status` 为 QUEUE、QUEUE_CACHE、PREPARE_ENV、RUNNING 等进行中状态时继续；为 REVIEWING 时停止，告诉用户构建在等待人工审核；其余状态视为已结束。`status` 不为 0 时立即停止。到达次数上限仍未结束时，把当前状态告诉用户，请他到蓝盾页面查看。
+    with:
+      projectId: ${{ inputs.projectId }}
+      pipelineId: ${{ inputs.pipelineId }}
+      buildId: ${{ steps.start-build.outputs.data.id }}
+  resources:
+    devops/ai_user_build_start@prod:
+      responses:
+        '200':
+          description: 构建 ID
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建模型-ID
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      num:
+                        type: integer
+                        description: 构建编号
+                      executeCount:
+                        type: integer
+                        description: 当前执行次数
+                      pipelineId:
+                        type: string
+                        description: 流水线ID
+                      projectId:
+                        type: string
+                        description: 项目ID
+    devops/ai_user_build_status@prod:
+      responses:
+        '200':
+          description: 构建状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: integer
+                    description: 状态码
+                  message:
+                    type: string
+                    description: 错误信息
+                  data:
+                    type: object
+                    description: 构建历史
+                    properties:
+                      id:
+                        type: string
+                        description: 构建ID
+                      buildNum:
+                        type: integer
+                        description: 构建号
+                      status:
+                        type: string
+                        description: 状态
+                      userId:
+                        type: string
+                        description: 启动用户
+                      startTime:
+                        type: integer
+                        description: 开始时间
+                      endTime:
+                        type: integer
+                        description: 结束时间
+                      executeTime:
+                        type: integer
+                        description: 执行耗时（排除系统耗时）
+                      buildMsg:
+                        type: string
+                        description: 构建信息
+                      errorInfoList:
+                        type: array
+                        description: 流水线任务执行错误
+                        items:
+                          type: object
+                          properties:
+                            stageId:
+                              type: string
+                              description: stageId
+                            taskId:
+                              type: string
+                              description: 插件ID
+                            taskName:
+                              type: string
+                              description: 插件名称
+                            atomCode:
+                              type: string
+                              description: 插件编号
+                            errorType:
+                              type: integer
+                              description: 错误类型
+                            errorCode:
+                              type: integer
+                              description: 错误码
+                            errorMsg:
+                              type: string
+                              description: 错误信息
+                      stageStatus:
+                        type: array
+                        description: 已执行stage的状态
+                        items:
+                          type: object
+                          properties:
+                            stageId:
+                              type: string
+                              description: stageId
+                            name:
+                              type: string
+                              description: 名称
+                            status:
+                              type: string
+                              description: 状态
+                            elapsed:
+                              type: integer
+                              description: 耗时
+                      artifactList:
+                        type: array
+                        description: 构件列表
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              description: 文件名
+                            fullPath:
+                              type: string
+                              description: 文件全路径
+                            size:
+                              type: integer
+                              description: 文件大小(byte)
+  guide:
+    not_for: |-
+      - 查看已有构建的详情和日志：用 devops-build-list-detail-log。
+      - 下载构建产物：用 devops-pipeline-build-artifact-url。
+      - 取消、重试已有构建：本 Skill 不支持。
+    constraints: |-
+      - ai_user_build_start 会真实触发构建。调用前向用户确认 projectId、pipelineId、branch 和 variables；用户在同一句里已经明确要求立即执行时可以直接执行。
+      - 一次请求只启动一次构建。start-build 失败或结果不明时不要自动重试，先告诉用户，由用户决定是否重新触发。
+      - variables 只填用户明确提到的变量，不要猜变量名；用户不确定变量名时，请他到流水线的启动参数页面查看。
+      - 不要在输入或参数中写入 Authorization 等认证信息，认证由平台处理。
+    errors: |-
+      - `status` 不为 0：把 `message` 原样告诉用户并停止。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 提示没有项目或流水线执行权限：请用户到蓝盾申请对应权限，不属于网关权限。
+      - 最终状态为 FAILED：按 `errorInfoList` 列出失败步骤（taskName）和 errorMsg；需要日志时改用 devops-build-list-detail-log。
+    example: |-
+      用户：帮我跑一下 demo-project 的流水线 p-0123，version 填 1.2.0，现在就跑。
+
+      用户已要求立即执行，按直接执行。
+
+      1. ai_user_build_start（variables `{"version": "1.2.0"}`）→ `data.id = b-0456`，`data.num = 129`。
+      2. ai_user_build_status 每 15 秒一次，第 8 次返回 `data.status = SUCCEED`。
+      3. 回复：流水线 p-0123 的 #129（b-0456）已构建成功。
+
+      用户若没说现在就跑：不调用接口，列出 projectId、pipelineId 和 variables，等用户确认一次。

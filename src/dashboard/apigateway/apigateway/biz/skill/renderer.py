@@ -350,7 +350,7 @@ def _build_params(orchestration: SkillOrchestration, step: SkillStep, resource: 
 
     例如：with 绑定 body 参数 name、query 参数 limit、path 参数 task_id 时，
     parameters 依次为 task_id（required）、limit，body 为 {"name": {...}}；
-    数组请求体绑定 $body 时 whole_body 为 {"type": "array", "items": {...}, "x-from": "..."}，body 为空；
+    数组请求体绑定 $body 时 whole_body 为 {"type": "array", "items": {...}, "x-from": "..."}，body 为空，映射请求体同理；
     对象请求体的属性 $body 和其他属性一样写进 body
     """
 
@@ -421,7 +421,7 @@ def _render_call(orchestration: SkillOrchestration, step: SkillStep, resource: S
             "required": resource.body_required,
             "content": {"application/json": {"schema": built.whole_body}},
         }
-    # 请求体必须发送时，没有绑定任何属性也要写出 requestBody，调用方发 {}；整体请求体不是对象，不走这里
+    # 请求体必须发送时，没有绑定任何属性也要写出 requestBody，调用方发 {}；整体请求体（数组、映射等）不走这里
     elif built.body or (resource.body_required and resource.whole_body_param is None):
         body_schema: Dict[str, Any] = {"type": "object"}
         if built.body_required:

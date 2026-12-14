@@ -1,0 +1,273 @@
+name: monitor-alert-list-detail
+display_name: 搜索告警并查看详情
+display_name_en: Search Alerts and View Details
+description: 只读。在蓝鲸监控（bk-monitor）里按业务和时间范围搜索告警，再读取用户关心的告警详情，返回告警列表（名称、状态、级别、负责人、开始时间）和告警详情（告警内容、目标、维度、策略、处理阶段）。用户问“业务 2 最近一小时有哪些告警”“现在还有没有未恢复的告警”“这条 CPU 告警是什么情况”时使用。要屏蔽、确认、分派告警或修改策略时不要使用。
+tags:
+- 蓝鲸监控
+- bk-monitor
+- 只读
+- 告警
+version: 1.0.0
+changelog:
+  date: 2026-12-14
+  content: 首个官方版本：list_alerts → get_alert_info，支持按业务和时间范围搜索告警并查看告警详情（含部分接口定义补充）。
+orchestration:
+  description: list-alerts 返回的 `data.alerts[].id` 是 alert-detail 的 `id`，两步的 `bk_biz_id` 相同。`bk_biz_ids` 必须与 `bk_biz_id` 对应，固定写成只含 `bk_biz_id` 的数组。时间都是秒级 Unix 时间戳，写成字符串。
+  inputs:
+    bk_biz_id:
+      type: string
+      required: true
+      description: 业务 ID，写成字符串
+      example: '2'
+    bk_biz_ids:
+      type: array<string>
+      required: true
+      description: 固定写成 `[bk_biz_id]`，与 bk_biz_id 相同
+      example:
+      - '2'
+    start_time:
+      type: string
+      required: true
+      description: 开始时间，秒级时间戳。用户说“最近一小时”就按当前时间减 3600 计算；没提时间默认最近一小时
+      example: '1765677600'
+    end_time:
+      type: string
+      required: true
+      description: 结束时间，秒级时间戳，一般取当前时间
+      example: '1765681200'
+    status:
+      type: array<string>
+      required: false
+      description: 告警状态。ABNORMAL 未恢复，RECOVERED 已恢复，CLOSED 已关闭；用户没提时不传，接口默认只查 ABNORMAL
+      example:
+      - ABNORMAL
+    query_string:
+      type: string
+      required: false
+      description: 用户提到告警名或关键词时传入，例如“CPU 告警”传 `CPU`
+      example: CPU
+    page_size:
+      type: string
+      required: false
+      description: 每页条数，默认 10；用户要看更多时再加大，不超过 100
+      example: '10'
+      default: '10'
+  outputs:
+    total:
+      type: integer
+      description: 符合条件的告警总数，可能大于本次返回的条数
+      value: ${{ steps.list-alerts.outputs.data.total }}
+    alerts:
+      type: array<object>
+      description: 本次返回的告警，元素含 id、alert_name、status、severity、assignee、begin_time、ip
+      value: ${{ steps.list-alerts.outputs.data.alerts }}
+    alert_details:
+      type: array<object>
+      description: 所查告警的详情，元素含 description、target、dimension_message、strategy_name、stage_display、relation_info
+      value: ${{ steps.alert-detail.outputs.data }}
+  steps:
+  - id: list-alerts
+    name: 搜索告警
+    uses: bk-monitor/list_alerts@prod
+    description: 按创建时间倒序取第一页，不要聚合和概览统计。`data.alerts` 为空时停止，告诉用户这段时间没有符合条件的告警。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      bk_biz_ids: ${{ inputs.bk_biz_ids }}
+      start_time: ${{ inputs.start_time }}
+      end_time: ${{ inputs.end_time }}
+      status: ${{ inputs.status }}
+      query_string: ${{ inputs.query_string }}
+      ordering:
+      - -create_time
+      page: '1'
+      page_size: ${{ inputs.page_size }}
+      show_aggs: false
+      show_overview: false
+  - id: alert-detail
+    name: 读取告警详情
+    uses: bk-monitor/get_alert_info@prod
+    description: 只对用户点名的告警，或用户问“是什么情况”时列表里级别最高（severity 最小）的告警逐个调用，最多 5 条。用户只要列表时跳过本步。回复里不要贴 `items`、`graph_panel`、`extra_info`。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      id: ${{ steps.list-alerts.outputs.data.alerts[].id }}
+  resources:
+    bk-monitor/list_alerts@prod:
+      responses:
+        '200':
+          description: 告警列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求是否成功
+                  code:
+                    type: integer
+                    description: 返回的状态码
+                  message:
+                    type: string
+                    description: 描述信息
+                  data:
+                    type: object
+                    description: 告警列表数据
+                    properties:
+                      alerts:
+                        type: array
+                        description: 告警列表
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              description: 告警ID
+                            alert_name:
+                              type: string
+                              description: 告警名称
+                            status:
+                              type: string
+                              description: 状态
+                            severity:
+                              type: integer
+                              description: 级别，1 致命，2 预警，3 提醒
+                            assignee:
+                              type: array
+                              description: 负责人列表
+                              items:
+                                type: string
+                            begin_time:
+                              type: integer
+                              description: 开始时间（Unix时间戳，单位：秒）
+                            end_time:
+                              type: integer
+                              description: 结束时间（Unix时间戳，单位：秒）
+                            bk_biz_id:
+                              type: integer
+                              description: 业务ID
+                            description:
+                              type: string
+                              description: 告警内容
+                            ip:
+                              type: string
+                              description: 目标IP
+                            strategy_id:
+                              type: integer
+                              description: 策略ID
+                            is_ack:
+                              type: boolean
+                              description: 是否确认
+                            is_shielded:
+                              type: boolean
+                              description: 是否已屏蔽
+                      total:
+                        type: integer
+                        description: 告警总数
+    bk-monitor/get_alert_info@prod:
+      responses:
+        '200':
+          description: 告警详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求是否成功
+                  code:
+                    type: integer
+                    description: 返回的状态码
+                  message:
+                    type: string
+                    description: 描述信息
+                  data:
+                    type: object
+                    description: 告警详情
+                    properties:
+                      id:
+                        type: string
+                        description: 告警ID
+                      alert_name:
+                        type: string
+                        description: 告警名称
+                      status:
+                        type: string
+                        description: 状态
+                      severity:
+                        type: integer
+                        description: 级别，1 致命，2 预警，3 提醒
+                      description:
+                        type: string
+                        description: 告警内容
+                      bk_biz_id:
+                        type: integer
+                        description: 业务ID
+                      ip:
+                        type: string
+                        description: 目标IP
+                      assignee:
+                        type: array
+                        description: 负责人列表
+                        items:
+                          type: string
+                      strategy_id:
+                        type: integer
+                        description: 策略ID
+                      strategy_name:
+                        type: string
+                        description: 策略名称
+                      begin_time:
+                        type: integer
+                        description: 开始时间（Unix时间戳，单位：秒）
+                      latest_time:
+                        type: integer
+                        description: 最近异常时间（Unix时间戳，单位：秒）
+                      duration:
+                        type: string
+                        description: 持续时间
+                      target_type:
+                        type: string
+                        description: 告警目标类型
+                      target:
+                        type: string
+                        description: 告警目标
+                      target_key:
+                        type: string
+                        description: 目标显示名称
+                      dimension_message:
+                        type: string
+                        description: 维度摘要信息
+                      relation_info:
+                        type: string
+                        description: 拓扑关系摘要
+                      stage_display:
+                        type: string
+                        description: 当前处理阶段显示文本
+                      is_shielded:
+                        type: boolean
+                        description: 是否已屏蔽
+                      is_handled:
+                        type: boolean
+                        description: 是否已处理
+  guide:
+    not_for: |-
+      - 屏蔽、确认、分派告警，新建或修改告警策略：本 Skill 只查询。
+      - 查指标曲线、按 PromQL 查数据：本 Skill 不支持。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 时间范围超过 7 天时先问用户是否缩小，避免数据量过大。
+      - 回复按状态和级别汇总，每条告警只写名称、级别、目标和开始时间；时间换算成用户所在时区的可读时间。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - HTTP 状态码 403 且响应头 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - `message` 提到没有业务权限：请用户到蓝鲸监控申请该业务的查看权限，不属于网关权限。
+      - 告警列表为空：说明这段时间没有符合条件的告警，并写上实际使用的时间范围和状态。
+    example: |-
+      用户：业务 2 最近一小时有什么告警？那条 CPU 的是什么情况？
+
+      当前时间 1765681200，start_time 取 1765677600。用户没提状态，不传 status。
+
+      1. list_alerts（bk_biz_id `2`，bk_biz_ids `["2"]`）→ `data.total = 2`，其中一条 id 17604957408167089、alert_name「CPU 使用率过高」、severity 2。
+      2. get_alert_info（id 17604957408167089）→ `target_key = 主机 10.0.0.1`，`dimension_message = 目标IP(10.0.0.1)`，`stage_display = 已通知`。
+      3. 回复：最近一小时有 2 条未恢复告警。CPU 那条是主机 10.0.0.1 的「CPU 使用率过高」（预警），当前阶段为已通知。

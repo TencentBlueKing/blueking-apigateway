@@ -1,0 +1,240 @@
+name: cmdb-biz-hosts
+display_name: 按业务查询主机资产
+display_name_en: List Hosts by Business
+description: 只读。在配置平台（CMDB、bk-cmdb）里按业务名找到业务 ID，再列出该业务下的主机，返回主机总数和主机列表（主机 ID、内网 IP、主机名、操作系统、云区域、负责人）。用户问“业务 xxx 下有哪些机器”“业务 2 有多少台主机”“查一下 xxx 业务里 10.0.0.1 这台机器”时使用。要修改主机、转移模块时不要使用。
+tags:
+- 配置平台
+- bk-cmdb
+- 只读
+- 主机
+version: 1.0.0
+changelog:
+  date: 2026-12-14
+  content: 首个官方版本：open_search_business → open_list_biz_hosts，支持按业务名或业务 ID 查询业务下的主机资产（含部分接口定义补充）。
+orchestration:
+  description: search-business 只在用户没有给业务 ID 时调用，用 `data.info[].bk_biz_name` 与用户说的业务名比对，取对应的 `bk_biz_id` 作为 list-hosts 的路径参数。`bk_supplier_account` 固定为 `0`。
+  inputs:
+    bk_biz_id:
+      type: integer
+      required: true
+      description: 业务 ID。用户直接给了业务 ID 时跳过 search-business；只给业务名时，在 search-business 之后取 `data.info` 中业务名一致的那条的 `bk_biz_id`
+      example: 2
+    biz_property_filter:
+      type: object
+      required: false
+      description: '只在用户给业务名时使用，按业务名模糊匹配，例如 `{"condition": "AND", "rules": [{"field": "bk_biz_name", "operator": "contains", "value": "蓝鲸"}]}`'
+      example:
+        condition: AND
+        rules:
+        - field: bk_biz_name
+          operator: contains
+          value: 蓝鲸
+    host_property_filter:
+      type: object
+      required: false
+      description: '用户按 IP、主机名筛选时传入，例如按内网 IP 写 `{"condition": "AND", "rules": [{"field": "bk_host_innerip", "operator": "equal", "value": "10.0.0.1"}]}`；没提筛选条件就不传'
+      example:
+        condition: AND
+        rules:
+        - field: bk_host_innerip
+          operator: equal
+          value: 10.0.0.1
+  outputs:
+    total:
+      type: number
+      description: 符合条件的主机总数，可能大于本次返回的条数
+      value: ${{ steps.list-hosts.outputs.data.count }}
+    hosts:
+      type: array
+      description: 本次返回的主机，元素含 bk_host_id、bk_host_innerip、bk_host_name、bk_os_name、bk_cloud_id、operator
+      value: ${{ steps.list-hosts.outputs.data.info }}
+  steps:
+  - id: search-business
+    name: 按业务名查业务 ID
+    uses: bk-cmdb/open_search_business@prod
+    description: 仅当用户没有给业务 ID 时调用。`data.info` 为空时停止，告诉用户没有找到这个业务；匹配到多个业务且名称都不完全一致时，列出业务名和业务 ID 请用户选择，不要自己挑。
+    with:
+      bk_supplier_account: '0'
+      biz_property_filter: ${{ inputs.biz_property_filter }}
+      page:
+        start: 0
+        limit: 20
+  - id: list-hosts
+    name: 列出业务下的主机
+    uses: bk-cmdb/open_list_biz_hosts@prod
+    description: 取第一页 100 台。`data.count` 大于返回条数时，在回复里说明还有更多，问用户要不要缩小范围（按 IP、主机名筛选），不要自行翻页拉全量。
+    with:
+      bk_biz_id: ${{ inputs.bk_biz_id }}
+      fields:
+      - bk_host_id
+      - bk_host_innerip
+      - bk_host_name
+      - bk_os_name
+      - bk_cloud_id
+      - operator
+      host_property_filter: ${{ inputs.host_property_filter }}
+      page:
+        start: 0
+        limit: 100
+        sort: bk_host_id
+  # 以下补充用于兼容 ee 环境中 bk-cmdb 网关尚未补齐 OpenAPI schema（缺 requestBody 和 200 响应）的情况；
+  # 在 te 等已定义 schema 的环境中会自动忽略，网关补齐后可移除。
+  resources:
+    bk-cmdb/open_search_business@prod:
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                biz_property_filter:
+                  type: object
+                  description: 业务属性组合查询条件
+                page:
+                  type: object
+                  properties:
+                    start:
+                      type: number
+                    limit:
+                      type: number
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                  code:
+                    type: number
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                  data:
+                    type: object
+                    properties:
+                      count:
+                        type: number
+                      info:
+                        type: array
+    bk-cmdb/open_list_biz_hosts@prod:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - page
+              - fields
+              properties:
+                fields:
+                  type: array
+                  description: 主机属性列表，控制返回结果的主机里有哪些字段
+                host_property_filter:
+                  type: object
+                  description: 主机属性组合查询条件，支持 AND/OR 组合，最多嵌套2层。过滤规则为 field、operator、value
+                  properties:
+                    condition:
+                      type: string
+                      description: 组合查询条件，取值为 AND 或 OR
+                    rules:
+                      type: array
+                      description: 过滤规则列表，可嵌套 condition+rules 实现多层组合
+                      items:
+                        type: object
+                        properties:
+                          condition:
+                            type: string
+                            description: 嵌套组合条件
+                          field:
+                            type: string
+                            description: 字段名
+                          operator:
+                            type: string
+                            description: 操作符
+                          value:
+                            type: string
+                            description: 操作数，不同 operator 对应不同格式
+                          rules:
+                            type: array
+                            description: 嵌套规则列表
+                            items:
+                              type: object
+                              properties:
+                                field:
+                                  type: string
+                                operator:
+                                  type: string
+                                value:
+                                  type: string
+                                  description: 操作数
+                page:
+                  type: object
+                  description: 查询条件
+                  required:
+                  - limit
+                  - start
+                  properties:
+                    start:
+                      type: number
+                      description: 记录开始位置
+                    limit:
+                      type: number
+                      description: 每页限制条数,最大500
+                    sort:
+                      type: string
+                      description: 排序字段
+      responses:
+        '200':
+          description: 成功响应
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: boolean
+                    description: 请求成功与否
+                  code:
+                    type: number
+                    description: 错误编码。0表示success
+                  message:
+                    type: string
+                    description: 请求失败返回的错误信息
+                  permission:
+                    type: object
+                  data:
+                    type: object
+                    description: 请求返回的数据
+                    properties:
+                      count:
+                        type: number
+                        description: 记录条数
+                      info:
+                        type: array
+                        description: 主机列表
+  guide:
+    not_for: |-
+      - 修改主机属性、转移主机到其他模块：本 Skill 只查询。
+      - 在主机上执行脚本或分发文件：用 job-script-status-log 或 job-transfer-status-log。
+    constraints: |-
+      - 两个接口都只读，不需要向用户确认。
+      - 回复里主机多于 20 台时只列前 20 台的内网 IP 和主机名，并写明总数，不要整页贴出。
+    errors: |-
+      - `result=false`：把 `message` 原样告诉用户并停止，不要换参数重试。
+      - 外壳 `status` 为 403 且 `headers` 里的 `X-Bkapi-Error-Code` 为 `1640301`：应用没有网关接口权限，按 references/permissions.md 申请。
+      - 返回里有 `permission` 或 `message` 提到无权限：用户缺少该业务的 CMDB 查看权限，请他到配置平台申请，不属于网关权限。
+      - 主机列表为空：说明该业务下没有符合条件的主机，并写上实际使用的筛选条件。
+    example: |-
+      用户：蓝鲸业务下有哪些机器？
+
+      用户只给了业务名，先查业务 ID。
+
+      1. open_search_business（biz_property_filter 按 bk_biz_name 包含「蓝鲸」）→ `data.info` 只有一条，`bk_biz_name = 蓝鲸`，`bk_biz_id = 2`。
+      2. open_list_biz_hosts（bk_biz_id 2）→ `data.count = 12`，返回 12 台主机。
+      3. 回复：业务「蓝鲸」（ID 2）共 12 台主机，逐台列出内网 IP 和主机名。
