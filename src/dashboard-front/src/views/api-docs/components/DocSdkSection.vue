@@ -208,6 +208,7 @@ const bindCopyButtons = () => {
   const markdownDom = document.getElementById(markdownId);
   markdownDom?.querySelectorAll('a').forEach((item) => {
     item.target = '_blank';
+    item.rel = 'noopener noreferrer';
   });
   markdownDom?.querySelectorAll('pre').forEach((item) => {
     if (item.parentElement?.classList.contains('pre-wrapper')) {

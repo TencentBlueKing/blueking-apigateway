@@ -522,6 +522,7 @@ const initMarkdownHtml = (box: string) => {
     // 复制代码
     markdownDom?.querySelectorAll('a')?.forEach((item) => {
       item.target = '_blank';
+      item.rel = 'noopener noreferrer';
     });
     markdownDom?.querySelectorAll('pre')?.forEach((item) => {
       const parentDiv = document.createElement('div');

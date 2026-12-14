@@ -140,6 +140,7 @@ const initMarkdownHtml = (box: string) => {
     });
     markdownDom.querySelectorAll('a').forEach((item) => {
       item.target = '_blank';
+      item.rel = 'noopener noreferrer';
     });
 
     // 添加复制/安装按钮

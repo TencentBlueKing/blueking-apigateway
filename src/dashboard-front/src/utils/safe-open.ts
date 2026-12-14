@@ -25,8 +25,13 @@ const SAFE_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
  */
 export const isSafeExternalUrl = (url?: string): boolean => {
   if (!url) return false;
-  const parsed = new URL(url, window.location.origin);
-  return SAFE_EXTERNAL_PROTOCOLS.has(parsed.protocol);
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return SAFE_EXTERNAL_PROTOCOLS.has(parsed.protocol);
+  }
+  catch {
+    return false;
+  }
 };
 
 /**

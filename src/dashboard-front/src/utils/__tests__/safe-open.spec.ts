@@ -35,9 +35,22 @@ describe('safe-open', () => {
     expect(isSafeExternalUrl('')).toBe(false);
   });
 
+  it('isSafeExternalUrl 对畸形 URL 返回 false 而非抛异常', () => {
+    expect(isSafeExternalUrl('https://')).toBe(false);
+    expect(isSafeExternalUrl('http://[::1')).toBe(false);
+    expect(isSafeExternalUrl('http://a b')).toBe(false);
+    expect(isSafeExternalUrl('http://')).toBe(false);
+  });
+
   it('openExternalLink 对危险协议不调用 window.open', () => {
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     openExternalLink('javascript:alert(1)');
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('openExternalLink 对畸形 URL 不调用 window.open', () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    openExternalLink('http://a b');
     expect(openSpy).not.toHaveBeenCalled();
   });
 
