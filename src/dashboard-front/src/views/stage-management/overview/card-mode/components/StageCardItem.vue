@@ -203,13 +203,11 @@ import CardContainer from './CardContainer.vue';
 interface IProps {
   stage: IStageWithPaasInfo
   loading?: boolean
-  metricsRefreshVersion?: number
 }
 
 const {
   stage,
   loading = false,
-  metricsRefreshVersion = 0,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
@@ -263,7 +261,6 @@ const actionTooltipConfig = computed(() => {
 });
 
 // --- 运行指标独立调度开始 ---
-const localMetricsRefreshVersion = shallowRef(0);
 let metricsRequestSeq = 0;
 
 async function fetchStageMetrics(
@@ -319,17 +316,16 @@ async function fetchStageMetrics(
   }
 }
 
-// 仅在网关、环境 ID、启用态、指标开关或显式刷新版本变化时取数，部署轮询替换 stage 对象不触发
+// 仅在网关、环境 ID、启用态、已发布生效版本 ID 或指标开关变化时取数，部署状态轮询不触发无关卡片指标重查
 watch(
   [
     () => gatewayId.value,
     () => stage.id,
     () => stage.status,
+    () => stage.resource_version?.id ?? 0,
     () => featureFlagStore.flags.ENABLE_RUN_DATA_METRICS,
-    () => metricsRefreshVersion,
-    () => localMetricsRefreshVersion.value,
   ],
-  ([nextGatewayId, nextStageId, nextStatus, metricsEnabled], prev) => {
+  ([nextGatewayId, nextStageId, nextStatus, , metricsEnabled], prev) => {
     let active = true;
     onWatcherCleanup(() => {
       active = false;
@@ -355,10 +351,6 @@ watch(
   },
   { immediate: true },
 );
-
-function refreshMetrics() {
-  localMetricsRefreshVersion.value += 1;
-}
 // --- 运行指标独立调度结束 ---
 
 const handleCheckLog = () => {
@@ -398,8 +390,6 @@ const handleChartClick = () => {
     },
   });
 };
-
-defineExpose({ refreshMetrics });
 </script>
 
 <style lang="scss" scoped>

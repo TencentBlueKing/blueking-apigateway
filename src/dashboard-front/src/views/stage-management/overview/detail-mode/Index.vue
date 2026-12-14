@@ -308,17 +308,19 @@ import VarManagement from './components/VarManagement.vue';
 interface IProps {
   stageId: number
   stageList?: IStageWithPaasInfo[]
+  stageListVersion?: number
   deployCompletedVersion?: number
 }
 
 const {
   stageId,
   stageList = [],
+  stageListVersion = 0,
   deployCompletedVersion = 0,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  updated: [void]
+  updated: [force?: boolean]
   deleted: [void]
 }>();
 
@@ -329,8 +331,11 @@ const gatewayStore = useGateway();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
-// 当前环境详情
+// 当前环境详情及其对应的共享列表快照版本，用于避免旧列表覆盖刚取回的最新详情
 const currentStage = ref<IStageDetailWithPaasInfo>();
+const detailListVersion = shallowRef(0);
+let detailRequestSeq = 0;
+
 const releaseStageRef = useTemplateRef('releaseStageRef');
 const releaseProgrammableRef = useTemplateRef('releaseProgrammableRef');
 const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
@@ -368,24 +373,32 @@ const componentMap = {
   varManagement: VarManagement,
 };
 
-// 网关id
-const gatewayId = computed(() => Number(route.params.id));
+// 网关id（与概览入口及其他视图保持一致）
+const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
 
 // 从概览共享列表中查找当前环境，同步部署轮询带来的最新状态与可编程 PaaS 信息
 const stageFromList = computed(() => stageList.find(stage => stage.id === Number(stageId)));
 
+// 仅当共享列表在当前详情拉取之后产生新快照（例如轮询更新）时，才以列表部署状态覆盖详情
+const isListNewerThanDetail = computed(() => stageListVersion > detailListVersion.value);
+
 const displayStage = computed<IStageDetailWithPaasInfo | undefined>(() => {
   const detail = currentStage.value;
   const listStage = stageFromList.value;
-  if (!detail) {
+  if (!detail || detail.id !== Number(stageId)) {
     return listStage;
   }
-  if (!listStage) {
+  if (!listStage || listStage.id !== detail.id) {
     return detail;
   }
-  if (listStage.id !== detail.id) {
-    return listStage;
+  if (!isListNewerThanDetail.value) {
+    // 刚通过详情接口拿回最新结果（如编辑、下架或关闭发布抽屉），保留详情字段仅补齐 paasInfo
+    return {
+      ...detail,
+      paasInfo: listStage.paasInfo ?? detail.paasInfo,
+    };
   }
+  // 列表快照晚于当前详情时，同步列表的部署/运行状态字段
   return {
     ...detail,
     status: listStage.status,
@@ -404,6 +417,39 @@ const displayStageStatus = computed(() => getStageStatus(displayStage.value, gat
 // 发布资源是否禁用
 const isPublishDisabled = computed(() => displayStageStatus.value === 'doing');
 
+/** 获取并校验与当前 stageId 一致的操作目标，避免展示与破坏性操作目标错位 */
+function getValidatedTargetStage(): IStageDetailWithPaasInfo | null {
+  const target = displayStage.value;
+  if (!target || target.id !== Number(stageId)) {
+    return null;
+  }
+  return target;
+}
+
+/** 拉取指定环境详情，仅当返回时仍处于同一网关、同一环境且为最新请求才回写 */
+async function fetchStageDetailIfCurrent(
+  targetGatewayId: number,
+  targetStageId: number,
+  isActive: () => boolean = () => true,
+): Promise<IStageDetailWithPaasInfo | null> {
+  if (!targetGatewayId || !targetStageId) {
+    return null;
+  }
+  const seq = ++detailRequestSeq;
+  const detail = await getStageDetail(targetGatewayId, targetStageId);
+  if (
+    !isActive()
+    || seq !== detailRequestSeq
+    || gatewayId.value !== targetGatewayId
+    || Number(stageId) !== targetStageId
+  ) {
+    return null;
+  }
+  currentStage.value = detail;
+  detailListVersion.value = stageListVersion;
+  return detail;
+}
+
 watch(
   () => stageId,
   async (targetStageId) => {
@@ -411,13 +457,19 @@ watch(
     onWatcherCleanup(() => {
       activeRequest = false;
     });
+    // 切换环境时立即清空上一环境详情，防止新详情慢返回或失败时残留旧对象
+    if (currentStage.value && currentStage.value.id !== Number(targetStageId)) {
+      currentStage.value = undefined;
+    }
     const targetGatewayId = gatewayId.value;
     if (!targetGatewayId || !targetStageId) {
       return;
     }
-    const detail = await getStageDetail(targetGatewayId, targetStageId);
-    if (activeRequest && gatewayId.value === targetGatewayId && stageId === targetStageId) {
-      currentStage.value = detail;
+    try {
+      await fetchStageDetailIfCurrent(targetGatewayId, targetStageId, () => activeRequest);
+    }
+    catch {
+      // 异常由统一 HTTP 拦截器处理，保持 currentStage 为空避免误操作旧环境
     }
   },
   { immediate: true },
@@ -442,12 +494,16 @@ watch(
     }
     const targetGatewayId = gatewayId.value;
     const targetStageId = stageId;
-    const detail = await getStageDetail(targetGatewayId, targetStageId);
-    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
-      currentStage.value = detail;
-      tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
-        component.reload?.();
-      });
+    try {
+      const detail = await fetchStageDetailIfCurrent(targetGatewayId, targetStageId);
+      if (detail) {
+        tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
+          component.reload?.();
+        });
+      }
+    }
+    catch {
+      // 异常由统一 HTTP 拦截器处理
     }
   },
 );
@@ -457,17 +513,19 @@ const handleReleaseSuccess = () => {
   void handleClosedOnPublishing();
 };
 
-// 处理在版本还在发布时关闭抽屉的情况（刷新 stage 详情并通知概览入口按需轮询）
+// 处理在版本还在发布时关闭抽屉的情况（同步通知概览入口按需轮询/合并去重，并并发刷新当前详情）
 const handleClosedOnPublishing = async () => {
   const targetGatewayId = gatewayId.value;
   const targetStageId = stageId;
-  if (targetGatewayId && targetStageId) {
-    const detail = await getStageDetail(targetGatewayId, targetStageId);
-    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
-      currentStage.value = detail;
-    }
+  if (targetGatewayId) {
+    emit('updated');
   }
-  emit('updated');
+  try {
+    await fetchStageDetailIfCurrent(targetGatewayId, targetStageId);
+  }
+  catch {
+    // 异常由统一 HTTP 拦截器处理
+  }
 };
 
 // 选项卡切换
@@ -492,6 +550,12 @@ const handleRelease = () => {
 // 下架环境
 const handleStageUnlist = () => {
   showDropdown.value = false;
+  const targetStage = getValidatedTargetStage();
+  if (!targetStage) {
+    return;
+  }
+  const targetGatewayId = gatewayId.value;
+  const targetStageId = targetStage.id;
   popInfoBox({
     isShow: true,
     type: 'warning',
@@ -500,11 +564,10 @@ const handleStageUnlist = () => {
     confirmText: t('确认'),
     cancelText: t('取消'),
     onConfirm: async () => {
-      if (!currentStage.value) {
+      // 确认时再次核对目标环境与网关，避免弹窗停留期间切换后误操作原环境
+      if (gatewayId.value !== targetGatewayId || Number(stageId) !== targetStageId) {
         return;
       }
-      const targetGatewayId = gatewayId.value;
-      const targetStageId = currentStage.value.id;
       const lockKey = `${targetGatewayId}:${targetStageId}`;
       if (pendingUnlistKeys.has(lockKey)) {
         return;
@@ -517,14 +580,13 @@ const handleStageUnlist = () => {
           message: t('下架成功'),
           theme: 'success',
         });
-        // 获取网关列表
+        // 通知概览入口强制刷新共享列表
         if (gatewayId.value === targetGatewayId) {
-          emit('updated');
+          emit('updated', true);
         }
-        if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
-          const detail = await getStageDetail(targetGatewayId, targetStageId);
-          if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
-            currentStage.value = detail;
+        if (gatewayId.value === targetGatewayId && Number(stageId) === targetStageId) {
+          const detail = await fetchStageDetailIfCurrent(targetGatewayId, targetStageId);
+          if (detail) {
             tabComponentRefs.value?.forEach((component: InstanceType<typeof ResourceInfo>) => {
               component.reload?.();
             });
@@ -542,12 +604,18 @@ const handleStageUnlist = () => {
 // 删除环境
 const handleStageDelete = async () => {
   showDropdown.value = false;
-  if (currentStage.value!.name === 'prod') {
+  const targetStage = getValidatedTargetStage();
+  if (!targetStage) {
+    return;
+  }
+  if (targetStage.name === 'prod') {
     return Message({
       message: t('prod 环境不可删除'),
       theme: 'warning',
     });
   }
+  const targetGatewayId = gatewayId.value;
+  const targetStageId = targetStage.id;
   popInfoBox({
     isShow: true,
     type: 'warning',
@@ -557,19 +625,17 @@ const handleStageDelete = async () => {
     contentAlign: 'left',
     showContentBgColor: false,
     onConfirm: async () => {
-      await deleteStage(gatewayId.value, currentStage.value!.id);
+      if (gatewayId.value !== targetGatewayId || Number(stageId) !== targetStageId) {
+        return;
+      }
+      await deleteStage(targetGatewayId, targetStageId);
       Message({
         message: t('删除成功'),
         theme: 'success',
       });
-      // 获取网关列表
-      // await mitt.emit('rerun-init', {
-      //   isUpdate: false,
-      //   isDelete: true,
-      // });
-      emit('deleted');
-      // 切换前一个环境, 并且不需要获取当前环境详情
-      // await mitt.emit('switch-stage', true);
+      if (gatewayId.value === targetGatewayId) {
+        emit('deleted');
+      }
     },
   });
 };
@@ -582,13 +648,15 @@ const handleEditStage = () => {
 const handleCreateStageDone = async () => {
   const targetGatewayId = gatewayId.value;
   const targetStageId = stageId;
-  if (targetGatewayId && targetStageId) {
-    const detail = await getStageDetail(targetGatewayId, targetStageId);
-    if (gatewayId.value === targetGatewayId && stageId === targetStageId) {
-      currentStage.value = detail;
-    }
+  try {
+    await fetchStageDetailIfCurrent(targetGatewayId, targetStageId);
   }
-  emit('updated');
+  catch {
+    // 异常由统一 HTTP 拦截器处理
+  }
+  if (gatewayId.value === targetGatewayId) {
+    emit('updated', true);
+  }
 };
 
 // 访问地址

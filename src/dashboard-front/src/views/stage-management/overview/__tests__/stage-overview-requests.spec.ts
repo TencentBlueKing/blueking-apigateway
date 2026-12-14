@@ -32,6 +32,8 @@ import type { IStageListOutput, IStageRetrieveOutput } from '@/services/types/ga
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
+import { useStage } from '@/stores/useStage';
+import CardMode from '../card-mode/Index.vue';
 import StageOverview from '../Index.vue';
 
 const { createStub, routerPushMock } = vi.hoisted(() => ({
@@ -196,6 +198,7 @@ const mountOverview = async (options: {
 
   const featureFlagStore = useFeatureFlag(pinia);
   featureFlagStore.flags.ENABLE_RUN_DATA_METRICS = enableMetrics;
+  const stageStore = useStage(pinia);
 
   const wrapper = mount(StageOverview, {
     global: {
@@ -239,6 +242,7 @@ const mountOverview = async (options: {
     wrapper,
     gatewayStore,
     featureFlagStore,
+    stageStore,
   };
 };
 
@@ -330,24 +334,49 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
     expect(getStageListMock).toHaveBeenCalledTimes(1);
   });
 
-  it('部署状态轮询更新环境对象时，不为启用环境重复发出计数和趋势查询；显式刷新与切换网关仍正确取数', async () => {
+  it('部署状态轮询不重复查指标；仅新版本上线或新启用环境刷新对应卡片指标，切换网关仍正确取数', async () => {
     const prodDoing = createStage({
       id: 10,
       name: 'prod',
       status: 1,
+      resource_version: {
+        id: 101,
+        version: '1.0.0',
+        schema_version: '2.0',
+      },
       release: {
         status: 'doing',
         created_time: '2026-12-10 10:30:00',
         created_by: 'admin',
       },
     });
-    const prodSuccess = createStage({
+    const prodSameVersionSuccess = createStage({
       id: 10,
       name: 'prod',
       status: 1,
+      resource_version: {
+        id: 101,
+        version: '1.0.0',
+        schema_version: '2.0',
+      },
       release: {
         status: 'success',
         created_time: '2026-12-10 10:31:00',
+        created_by: 'admin',
+      },
+    });
+    const prodNewVersionSuccess = createStage({
+      id: 10,
+      name: 'prod',
+      status: 1,
+      resource_version: {
+        id: 102,
+        version: '2.0.0',
+        schema_version: '2.0',
+      },
+      release: {
+        status: 'success',
+        created_time: '2026-12-10 10:32:00',
         created_by: 'admin',
       },
     });
@@ -377,7 +406,7 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
       status: 1,
       release: {
         status: 'success',
-        created_time: '2026-12-10 10:32:00',
+        created_time: '2026-12-10 10:33:00',
         created_by: 'admin',
       },
     });
@@ -397,19 +426,13 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
         createStage(canaryUnreleased),
       ])
       .mockResolvedValueOnce([
-        createStage(prodSuccess),
+        createStage(prodSameVersionSuccess),
         createStage(testActive),
         createStage(stagingActive),
         createStage(canaryUnreleased),
-      ])
-      .mockResolvedValueOnce([
-        createStage(prodSuccess),
-        createStage(testActive),
-        createStage(stagingActive),
-        createStage(canaryOnline),
       ]);
 
-    const { wrapper, gatewayStore } = await mountOverview({
+    const { wrapper, gatewayStore, stageStore } = await mountOverview({
       gatewayId: 1,
       gatewayKind: 0,
       enableMetrics: true,
@@ -428,7 +451,7 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
     expect(queryMetricsInstantMock).toHaveBeenCalledTimes(3);
     expect(queryMetricsRangeMock).toHaveBeenCalledTimes(3);
 
-    // 第 2 轮部署轮询（转为 success 并停轮询）：仅 1 次 getStageList，0 次指标重查
+    // 第 2 轮部署轮询（同版本转为 success 并停轮询）：仅 1 次 getStageList，0 次指标重查
     await vi.advanceTimersByTimeAsync(10_000);
     await flushPromises();
     expect(getStageListMock).toHaveBeenCalledTimes(3);
@@ -436,20 +459,40 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
     expect(queryMetricsRangeMock).toHaveBeenCalledTimes(3);
     expect(wrapper.findAll('[data-test="spinner"]')).toHaveLength(0);
 
-    // 当未发布环境(canary)首次上线(status: 0 -> 1)时，仅对该新增启用环境发 1 次计数 + 1 次趋势
-    await wrapper.vm.refreshStages({ silent: true });
-    await flushPromises();
-    expect(queryMetricsInstantMock).toHaveBeenCalledTimes(4);
-    expect(queryMetricsRangeMock).toHaveBeenCalledTimes(4);
-    expect(queryMetricsInstantMock).toHaveBeenLastCalledWith(1, expect.objectContaining({ stage_id: 40 }));
-    expect(queryMetricsRangeMock).toHaveBeenLastCalledWith(1, expect.objectContaining({ stage_id: 40 }));
+    // 模拟发布日志抽屉先设 doing=true（轮询已停，发 1 次同步），再同时触发 isDoing=false 与 release-success：
+    // 两者在同 tick 自动合并为 1 次 getStageList，且仅新版本上线的 prod(v102) 与首次上线的 canary(status 0->1) 重查指标
+    const releaseDoneDeferred = Promise.withResolvers<IStageListOutput[]>();
+    getStageListMock
+      .mockResolvedValueOnce([
+        createStage(prodDoing),
+        createStage(testActive),
+        createStage(stagingActive),
+        createStage(canaryUnreleased),
+      ])
+      .mockReturnValueOnce(releaseDoneDeferred.promise);
 
-    // 显式刷新指标：4 个启用环境重新拉取最新数据
-    queryMetricsInstantMock.mockResolvedValue({ instant: 99 });
-    wrapper.vm.refreshMetrics();
+    stageStore.setDoing(true);
     await flushPromises();
-    expect(queryMetricsInstantMock).toHaveBeenCalledTimes(8);
-    expect(queryMetricsRangeMock).toHaveBeenCalledTimes(8);
+    expect(getStageListMock).toHaveBeenCalledTimes(4);
+
+    queryMetricsInstantMock.mockResolvedValue({ instant: 99 });
+    stageStore.setDoing(false);
+    wrapper.findComponent(CardMode).findComponent({ ref: 'releaseStageRef' }).vm.$emit('release-success');
+    await flushPromises();
+    // setDoing(false) 与 release-success 并发触发，合并复用为第 5 次（而非第 5+6 次）
+    expect(getStageListMock).toHaveBeenCalledTimes(5);
+
+    releaseDoneDeferred.resolve([
+      createStage(prodNewVersionSuccess),
+      createStage(testActive),
+      createStage(stagingActive),
+      createStage(canaryOnline),
+    ]);
+    await flushPromises();
+
+    // 仅 prod(新版本 v102) 与 canary(新启用 status 0->1) 补查指标，test/staging 保持 0 重查
+    expect(queryMetricsInstantMock).toHaveBeenCalledTimes(5);
+    expect(queryMetricsRangeMock).toHaveBeenCalledTimes(5);
     expect(wrapper.text()).toContain('99');
 
     // 切换网关(1 -> 2)：仅发 1 次新网关 getStageList，并为新网关启用环境重新拉取正确指标
@@ -472,8 +515,8 @@ describe('stage-management/overview 复用环境状态与解耦部署轮询和�
     await flushPromises();
 
     expect(getStageListMock).toHaveBeenLastCalledWith(2);
-    expect(queryMetricsInstantMock).toHaveBeenCalledTimes(9);
-    expect(queryMetricsRangeMock).toHaveBeenCalledTimes(9);
+    expect(queryMetricsInstantMock).toHaveBeenCalledTimes(6);
+    expect(queryMetricsRangeMock).toHaveBeenCalledTimes(6);
     expect(queryMetricsInstantMock).toHaveBeenLastCalledWith(2, expect.objectContaining({ stage_id: 201 }));
     expect(wrapper.text()).toContain('777');
   });

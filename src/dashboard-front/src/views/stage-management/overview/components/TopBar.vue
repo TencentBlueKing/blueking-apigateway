@@ -44,27 +44,27 @@
         :style="{ transform: `translateX(${scrollState.offset}px)` }"
       >
         <li
-          v-for="stage in stageList"
-          :key="stage.id"
+          v-for="item in displayStageList"
+          :key="item.stage.id"
           class="stage-item"
-          :title="stage.name"
-          :class="{ active: stageId === stage.id }"
-          @click="() => handleChangeStage(stage)"
+          :title="item.stage.name"
+          :class="{ active: stageId === item.stage.id }"
+          @click="() => handleChangeStage(item.stage)"
         >
           <Spinner
-            v-if="getDisplayStatus(stage) === 'doing'"
+            v-if="item.status === 'doing'"
             fill="#3A84FF"
           />
           <span
             v-else
             v-bk-tooltips="{
-              content: getStageStatusText(getDisplayStatus(stage)),
-              disabled: !getStageStatusText(getDisplayStatus(stage)),
+              content: item.statusText,
+              disabled: !item.statusText,
             }"
             class="dot"
-            :class="[getDisplayStatus(stage)]"
+            :class="[item.status]"
           />
-          <span>{{ stage.name }}</span>
+          <span>{{ item.stage.name }}</span>
         </li>
       </ul>
 
@@ -175,8 +175,16 @@ const modeList: {
   },
 ];
 
-const getDisplayStatus = (stage: IStageWithPaasInfo) =>
-  getStageStatus(stage, gatewayStore.isProgrammableGateway);
+const displayStageList = computed(() =>
+  stageList.map((stage) => {
+    const status = getStageStatus(stage, gatewayStore.isProgrammableGateway);
+    return {
+      stage,
+      status,
+      statusText: getStageStatusText(status),
+    };
+  }),
+);
 
 // 监听环境列表与展示模式变化，在详情模式下更新对应 DOM 滚动尺寸
 watch(

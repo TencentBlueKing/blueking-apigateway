@@ -34,7 +34,6 @@
             v-for="stage in stageList"
             :key="stage.id"
             :loading="loadingProgrammableStageIds.includes(stage.id)"
-            :metrics-refresh-version="metricsRefreshVersion"
             :stage="stage"
             @click="() => handleToDetail(stage)"
             @delist="() => handleStageUnlist(stage.id)"
@@ -62,7 +61,7 @@
     <!-- 新建/编辑环境 -->
     <CreateStage
       ref="stageSidesliderRef"
-      @done="handleStageUpdated"
+      @done="handleForceStageUpdated"
     />
 
     <!-- 发布普通网关的资源至环境 -->
@@ -85,6 +84,7 @@
     <PublishEventSlider
       ref="logDetailsRef"
       :history-id="historyId"
+      @release-success="handleStageUpdated"
       @release-doing="handleStageUpdated"
     />
 
@@ -94,6 +94,7 @@
       :deploy-id="deployId"
       :history-id="historyId"
       :stage="currentStage"
+      @release-success="handleStageUpdated"
       @retry="handleRetry"
       @hide-when-pending="handleStageUpdated"
     />
@@ -117,18 +118,16 @@ interface IProps {
   stageList?: IStageWithPaasInfo[]
   isLoading?: boolean
   loadingProgrammableStageIds?: number[]
-  metricsRefreshVersion?: number
 }
 
 const {
   stageList = [],
   isLoading = false,
   loadingProgrammableStageIds = [],
-  metricsRefreshVersion = 0,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'updated': [void]
+  'updated': [force?: boolean]
   'switch-mode': [number]
 }>();
 
@@ -150,9 +149,13 @@ const stageSidesliderRef = useTemplateRef('stageSidesliderRef');
 const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
 const currentStage = computed(() => stageList.find(item => item.id === currentStageId.value));
 
-// 通知概览入口统一刷新共享环境状态（由入口按需调度部署轮询）
+// 通知概览入口统一刷新共享环境状态（由入口按需调度部署轮询与去重）
 const handleStageUpdated = () => {
   emit('updated');
+};
+
+const handleForceStageUpdated = () => {
+  emit('updated', true);
 };
 
 // 环境详情
@@ -214,7 +217,7 @@ const handleStageUnlist = (id: number) => {
         message: t('下架成功'),
         theme: 'success',
       });
-      emit('updated');
+      emit('updated', true);
     },
   });
 };

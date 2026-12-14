@@ -140,7 +140,7 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
     scope.stop();
   });
 
-  it('普通网关部署中自动按模式间隔串行轮询，全部完成后停止轮询并触发回调，且不递增指标版本号', async () => {
+  it('普通网关部署中自动按模式间隔串行轮询，全部完成后停止轮询并递增列表版本号', async () => {
     const prodDoing = createStage({
       id: 10,
       name: 'prod',
@@ -182,16 +182,16 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
     }))!;
 
     await flushPromises();
+    const versionAfterInit = overview.stageListVersion.value;
     expect(getStageListMock).toHaveBeenCalledTimes(1);
     expect(overview.isPolling.value).toBe(true);
-    expect(overview.metricsRefreshVersion.value).toBe(0);
 
     // 卡片模式 10s 触发第一轮轮询
     await vi.advanceTimersByTimeAsync(10_000);
     await flushPromises();
     expect(getStageListMock).toHaveBeenCalledTimes(2);
     expect(overview.isPolling.value).toBe(true);
-    expect(overview.metricsRefreshVersion.value).toBe(0);
+    expect(overview.stageListVersion.value).toBe(versionAfterInit + 1);
     expect(onDeployCompleted).not.toHaveBeenCalled();
 
     // 切换到详情模式后改为 3s 频率，切模式本身不额外发请求
@@ -203,21 +203,17 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
     await flushPromises();
     expect(getStageListMock).toHaveBeenCalledTimes(3);
     expect(overview.isPolling.value).toBe(false);
-    expect(overview.metricsRefreshVersion.value).toBe(0);
+    expect(overview.stageListVersion.value).toBe(versionAfterInit + 2);
     expect(onDeployCompleted).toHaveBeenCalledTimes(1);
 
     // 停止轮询后不再发请求
     await vi.advanceTimersByTimeAsync(20_000);
     expect(getStageListMock).toHaveBeenCalledTimes(3);
 
-    // 显式刷新指标才会递增 metricsRefreshVersion
-    overview.refreshMetrics();
-    expect(overview.metricsRefreshVersion.value).toBe(1);
-
     scope.stop();
   });
 
-  it('可编程网关轮询阶段仅按需刷新部署中环境的 PaaS 详情，稳定环境复用已有 paasInfo', async () => {
+  it('可编程网关轮询阶段仅按需刷新部署中环境的 PaaS 详情，且单个环境 PaaS 失败不中断整轮', async () => {
     const stableStage = createStage({
       id: 10,
       name: 'stage',
@@ -230,6 +226,7 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
     });
 
     getStageListMock
+      .mockResolvedValueOnce([stableStage, prodStage])
       .mockResolvedValueOnce([stableStage, prodStage])
       .mockResolvedValueOnce([stableStage, prodStage]);
 
@@ -258,6 +255,9 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
           version: '2.0.0',
         },
       }))
+      // 第 1 轮轮询 prod PaaS 偶发失败，应保留上次 doing 快照并继续轮询
+      .mockRejectedValueOnce(new Error('paas timeout'))
+      // 第 2 轮轮询 prod PaaS 恢复并返回部署成功
       .mockResolvedValueOnce(createPaasInfo({
         version: '2.0.0',
         status: 'success',
@@ -285,30 +285,52 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
     expect(getProgrammableStageDetailMock).toHaveBeenCalledTimes(2);
     expect(overview.isPolling.value).toBe(true);
 
-    // 10s 后轮询：只为部署中的 prod(id=20) 重新拉取 paasInfo，稳定环境 stage(id=10) 复用缓存
+    // 第 1 轮轮询：只查 prod(id=20)，单次 PaaS 失败后保留原 paasInfo 且继续轮询
     await vi.advanceTimersByTimeAsync(10_000);
     await flushPromises();
-
     expect(getStageListMock).toHaveBeenCalledTimes(2);
     expect(getProgrammableStageDetailMock).toHaveBeenCalledTimes(3);
     expect(getProgrammableStageDetailMock).toHaveBeenLastCalledWith(7, 20);
     expect(overview.stageList.value[0].paasInfo?.version).toBe('1.0.0');
+    expect(overview.stageList.value[1].paasInfo?.latest_deployment.status).toBe('doing');
+    expect(overview.isPolling.value).toBe(true);
+
+    // 第 2 轮轮询：prod 恢复成功并自动停止轮询
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(getStageListMock).toHaveBeenCalledTimes(3);
+    expect(getProgrammableStageDetailMock).toHaveBeenCalledTimes(4);
     expect(overview.stageList.value[1].paasInfo?.version).toBe('2.0.0');
     expect(overview.isPolling.value).toBe(false);
 
     scope.stop();
   });
 
-  it('切换网关时丢弃旧网关迟到的响应并停止旧轮询', async () => {
+  it('旧网关迟到的成功或失败响应不会污染新网关状态，也不会终止新网关的部署轮询', async () => {
     const gateway1Deferred = Promise.withResolvers<IStageListOutput[]>();
-    const gateway2Stages = [createStage({
+    const gateway2Doing = [createStage({
       id: 99,
       name: 'gw2-prod',
+      release: {
+        status: 'doing',
+        created_time: '2026-12-10 10:30:00',
+        created_by: 'admin',
+      },
+    })];
+    const gateway2Success = [createStage({
+      id: 99,
+      name: 'gw2-prod',
+      release: {
+        status: 'success',
+        created_time: '2026-12-10 10:31:00',
+        created_by: 'admin',
+      },
     })];
 
     getStageListMock
       .mockReturnValueOnce(gateway1Deferred.promise)
-      .mockResolvedValueOnce(gateway2Stages);
+      .mockResolvedValueOnce(gateway2Doing)
+      .mockResolvedValueOnce(gateway2Success);
 
     const gatewayId = shallowRef(1);
     const mode = shallowRef<OverviewMode>('card-mode');
@@ -319,25 +341,169 @@ describe('stage-management/overview/hooks/use-stage-overview', () => {
       isProgrammableGateway: () => false,
     }))!;
 
+    // 切换到网关 2，网关 2 含 doing 环境并启动轮询
     gatewayId.value = 2;
     await flushPromises();
-
     expect(overview.stageList.value.map(item => item.name)).toEqual(['gw2-prod']);
+    expect(overview.isPolling.value).toBe(true);
 
-    // 旧网关延迟返回不得覆盖新网关列表
-    gateway1Deferred.resolve([createStage({
+    // 网关 1 的旧请求迟到失败，不得影响网关 2 的轮询状态
+    gateway1Deferred.reject(new Error('gateway 1 timeout'));
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    // 10s 后网关 2 的轮询继续正常执行并完成
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(getStageListMock).toHaveBeenCalledTimes(3);
+    expect(getStageListMock).toHaveBeenLastCalledWith(2);
+    expect(overview.isPolling.value).toBe(false);
+
+    scope.stop();
+  });
+
+  it('轮询遇到偶发网络失败会有限次重试，连续失败达上限后停止轮询', async () => {
+    const prodDoing = createStage({
       id: 10,
-      name: 'gw1-stale',
+      name: 'prod',
       release: {
         status: 'doing',
         created_time: '2026-12-10 10:30:00',
         created_by: 'admin',
       },
-    })]);
-    await flushPromises();
+    });
+    const prodSuccess = createStage({
+      id: 10,
+      name: 'prod',
+      release: {
+        status: 'success',
+        created_time: '2026-12-10 10:31:00',
+        created_by: 'admin',
+      },
+    });
 
-    expect(overview.stageList.value.map(item => item.name)).toEqual(['gw2-prod']);
+    // 场景 1：前两次轮询失败后第 3 次恢复成功，不提前冻结
+    getStageListMock
+      .mockResolvedValueOnce([prodDoing])
+      .mockRejectedValueOnce(new Error('502 #1'))
+      .mockRejectedValueOnce(new Error('502 #2'))
+      .mockResolvedValueOnce([prodSuccess]);
+
+    const gatewayId = shallowRef(1);
+    const mode = shallowRef<OverviewMode>('card-mode');
+    const scope = effectScope();
+    const overview = scope.run(() => useStageOverview({
+      gatewayId,
+      mode,
+      isProgrammableGateway: () => false,
+    }))!;
+
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(getStageListMock).toHaveBeenCalledTimes(4);
     expect(overview.isPolling.value).toBe(false);
+
+    // 场景 2：连续失败达上限(3次)后停止轮询，不再继续发包
+    getStageListMock.mockReset();
+    getStageListMock
+      .mockResolvedValueOnce([prodDoing])
+      .mockRejectedValueOnce(new Error('err 1'))
+      .mockRejectedValueOnce(new Error('err 2'))
+      .mockRejectedValueOnce(new Error('err 3'));
+
+    await overview.refreshStages({ force: true });
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flushPromises();
+    expect(overview.isPolling.value).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(getStageListMock).toHaveBeenCalledTimes(4);
+
+    scope.stop();
+  });
+
+  it('同网关全量刷新与 store.isDoing 并发触发时合并为一次请求，被取代的强制请求返回 applied=false', async () => {
+    const firstStage = createStage({
+      id: 10,
+      name: 'prod',
+    });
+    const inFlightDeferred = Promise.withResolvers<IStageListOutput[]>();
+    const forcedDeferred = Promise.withResolvers<IStageListOutput[]>();
+
+    getStageListMock
+      .mockResolvedValueOnce([firstStage])
+      .mockReturnValueOnce(inFlightDeferred.promise)
+      .mockReturnValueOnce(forcedDeferred.promise);
+
+    const gatewayId = shallowRef(1);
+    const mode = shallowRef<OverviewMode>('card-mode');
+    const stageStore = useStage();
+
+    const scope = effectScope();
+    const overview = scope.run(() => useStageOverview({
+      gatewayId,
+      mode,
+      isProgrammableGateway: () => false,
+    }))!;
+
+    await flushPromises();
+    expect(getStageListMock).toHaveBeenCalledTimes(1);
+
+    // 模拟发布日志抽屉同时修改 isDoing 并通过事件触发非强制全量刷新：应合并为 1 次在途请求
+    stageStore.setDoing(true);
+    const eventRefreshPromise = overview.refreshStages({
+      silent: true,
+      onlyChangedPaas: false,
+    });
+    await flushPromises();
+    expect(getStageListMock).toHaveBeenCalledTimes(2);
+
+    // 随后发起强制刷新（如新建/下架写操作完成）取代先前的在途请求
+    const forcedRefreshPromise = overview.refreshStages({
+      silent: true,
+      onlyChangedPaas: false,
+      force: true,
+    });
+    expect(getStageListMock).toHaveBeenCalledTimes(3);
+
+    const newStages = [
+      firstStage,
+      createStage({
+        id: 20,
+        name: 'newly-created',
+      }),
+    ];
+    forcedDeferred.resolve(newStages);
+    const forcedResult = await forcedRefreshPromise;
+    expect(forcedResult.applied).toBe(true);
+    expect(forcedResult.list.map(item => item.name)).toEqual(['prod', 'newly-created']);
+
+    // 被取代的旧请求晚返回时返回 applied=false 且不覆盖新列表
+    inFlightDeferred.resolve([firstStage]);
+    const staleResult = await eventRefreshPromise;
+    expect(staleResult.applied).toBe(false);
+    expect(overview.stageList.value.map(item => item.name)).toEqual(['prod', 'newly-created']);
 
     scope.stop();
   });

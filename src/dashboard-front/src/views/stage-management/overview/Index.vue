@@ -31,7 +31,6 @@
       :stage-list="stageList"
       :is-loading="isLoading"
       :loading-programmable-stage-ids="loadingProgrammableStageIds"
-      :metrics-refresh-version="metricsRefreshVersion"
       @updated="handleStageUpdated"
       @switch-mode="handleSwitchMode"
     />
@@ -39,6 +38,7 @@
       v-if="mode === 'detail-mode'"
       :stage-id="stageId"
       :stage-list="stageList"
+      :stage-list-version="stageListVersion"
       :deploy-completed-version="deployCompletedVersion"
       @updated="handleStageUpdated"
       @deleted="handleStageDeleted"
@@ -66,11 +66,10 @@ const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId
 
 const {
   stageList,
+  stageListVersion,
   isLoading,
   loadingProgrammableStageIds,
-  metricsRefreshVersion,
   refreshStages,
-  refreshMetrics,
 } = useStageOverview({
   gatewayId,
   mode,
@@ -116,20 +115,23 @@ const handleStageIdChange = (id: number) => {
   stageId.value = id;
 };
 
-const handleStageUpdated = () => {
+const handleStageUpdated = (force = false) => {
   void refreshStages({
     silent: true,
     onlyChangedPaas: false,
-  }).catch(() => {
-    // 异常由统一 HTTP 拦截器处理
+    force,
   });
 };
 
 const handleStageCreated = async () => {
-  const list = await refreshStages({
+  const { list, applied } = await refreshStages({
     silent: true,
     onlyChangedPaas: false,
+    force: true,
   });
+  if (!applied) {
+    return;
+  }
   const lastStage = list[list.length - 1];
   if (lastStage) {
     stageId.value = lastStage.id;
@@ -141,13 +143,7 @@ const handleStageDeleted = () => {
   void refreshStages({
     silent: true,
     onlyChangedPaas: false,
-  }).catch(() => {
-    // 异常由统一 HTTP 拦截器处理
+    force: true,
   });
 };
-
-defineExpose({
-  refreshStages,
-  refreshMetrics,
-});
 </script>
