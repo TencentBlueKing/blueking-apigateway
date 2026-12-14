@@ -17,14 +17,14 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import operator
-from typing import List
+from typing import TYPE_CHECKING, List
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import get_request_query_params
 from apigateway.apis.v2.permissions import OpenAPIV2Permission
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem, ESBChannel
 from apigateway.biz.esb import ComponentPermissionManager
@@ -34,6 +34,9 @@ from apigateway.utils.responses import OKJsonResponse
 
 from . import serializers_esb as serializers
 from .serializers import GatewayAppPermissionApplyCreateOutputSLZ
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 
 @method_decorator(
@@ -229,7 +232,7 @@ class EsbAppPermissionApplyRecordListApi(generics.ListAPIView):
         data = slz.validated_data
 
         queryset = AppPermissionApplyRecord.objects.all()
-        queryset = AppPermissionApplyRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionApplyRecord] = AppPermissionApplyRecord.objects.filter_record(
             queryset=queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -240,7 +243,9 @@ class EsbAppPermissionApplyRecordListApi(generics.ListAPIView):
             order_by="-id",
         )
 
-        page = list(self.paginate_queryset(queryset))
+        page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         manager = ComponentPermissionManager.get_manager()
         manager.patch_permission_apply_records(page)
@@ -269,7 +274,7 @@ class EsbAppPermissionApplyRecordRetrieveApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.EsbAppPermissionApplyRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
+        slz = serializers.EsbAppPermissionApplyRecordRetrieveInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 

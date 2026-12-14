@@ -19,8 +19,9 @@ import logging
 from typing import List, Optional
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -145,6 +146,8 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
             queryset = queryset.filter(kind=kind)
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         gateway_ids = [gateway.id for gateway in page]
 
         # if ENABLE_GATEWAY_OPERATION_STATUS is True, add operation_status to the response
@@ -164,7 +167,9 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         return self.get_paginated_response(output_slz.data)
 
-    def _filter_list_queryset(self, gateway_ids: List[int], keyword: Optional[str], order_by: str):
+    def _filter_list_queryset(
+        self, gateway_ids: List[int], keyword: Optional[str], order_by: str
+    ) -> QuerySet[Gateway]:
         queryset = Gateway.objects.filter(id__in=gateway_ids)
 
         if keyword:

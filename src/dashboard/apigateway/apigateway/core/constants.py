@@ -22,6 +22,8 @@ from enum import Enum
 from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 
 class GatewayKindEnum(StructuredEnum):
     NORMAL = EnumField(0, "普通网关")
@@ -110,14 +112,14 @@ class ReleaseHistoryStatusEnum(StructuredEnum):
 class PublishEventEnum(StructuredEnum):
     # dashboard
     # NOTE: typo here, but it been stored in database, so keep it
-    VALIDATE_CONFIGURATION = EnumField("validata_configuration", _("配置校验"))
-    GENERATE_TASK = EnumField("generate_release_task", _("生成发布任务"))
-    DISTRIBUTE_CONFIGURATION = EnumField("distribute_configuration", _("下发配置"))
+    VALIDATE_CONFIGURATION = enum_field("validata_configuration", _("配置校验"))
+    GENERATE_TASK = enum_field("generate_release_task", _("生成发布任务"))
+    DISTRIBUTE_CONFIGURATION = enum_field("distribute_configuration", _("下发配置"))
     # operator
-    PARSE_CONFIGURATION = EnumField("parse_configuration", _("解析配置"))
-    APPLY_CONFIGURATION = EnumField("apply_configuration", _("应用配置"))
+    PARSE_CONFIGURATION = enum_field("parse_configuration", _("解析配置"))
+    APPLY_CONFIGURATION = enum_field("apply_configuration", _("应用配置"))
     # apisix
-    LOAD_CONFIGURATION = EnumField("load_configuration", _("加载配置"))
+    LOAD_CONFIGURATION = enum_field("load_configuration", _("加载配置"))
 
 
 # 因为 get_event_step 依赖字段顺序，所以继承 Enum，以便于 get_event_step 获取 step
@@ -218,9 +220,9 @@ class ProxyTypeEnum(StructuredEnum):
 
 
 class ScopeTypeEnum(StructuredEnum):
-    GATEWAY = EnumField("api", _("网关"))
-    STAGE = EnumField("stage", _("环境"))
-    RESOURCE = EnumField("resource", _("资源"))
+    GATEWAY = enum_field("api", _("网关"))
+    STAGE = enum_field("stage", _("环境"))
+    RESOURCE = enum_field("resource", _("资源"))
 
 
 class ContextScopeTypeEnum(StructuredEnum):

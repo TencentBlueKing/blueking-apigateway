@@ -17,8 +17,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -78,6 +80,9 @@ from .serializers import (
     StageSyncInputSLZ,
     StageSyncOutputSLZ,
 )
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 # 注意：请使用 OpenAPIV2GatewayRelatedAppPermission, 有特殊情况请在类注释中说明
 logger = logging.getLogger(__name__)
@@ -350,7 +355,9 @@ class GatewayPermissionListApi(generics.ListAPIView):
     permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
     serializer_class = serializers.GatewayPermissionListInputSLZ
 
-    def _get_queryset(self, gateway: Gateway, bk_app_code: str, grant_dimension: str):
+    def _get_queryset(
+        self, gateway: Gateway, bk_app_code: str, grant_dimension: str
+    ) -> QuerySet[AppGatewayPermission | AppResourcePermission]:
         if grant_dimension == FormattedGrantDimensionEnum.GATEWAY.value:
             gateway_permissions_queryset = AppGatewayPermission.objects.filter(gateway=gateway)
 
@@ -379,6 +386,8 @@ class GatewayPermissionListApi(generics.ListAPIView):
         queryset = self._get_queryset(request.gateway, bk_app_code, grant_dimension)
 
         paginated_data = self.paginate_queryset(queryset)
+        if paginated_data is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         data = []
         resource_ids = []
         for perm in paginated_data:
@@ -392,12 +401,14 @@ class GatewayPermissionListApi(generics.ListAPIView):
                     }
                 )
             else:
-                resource_ids.append(perm.resource_id)
+                # _get_queryset selects AppResourcePermission for this dimension.
+                resource_perm = cast("AppResourcePermission", perm)
+                resource_ids.append(resource_perm.resource_id)
                 data.append(
                     {
                         "bk_app_code": perm.bk_app_code,
                         # "grant_type": perm.grant_type,
-                        "resource_id": perm.resource_id,
+                        "resource_id": resource_perm.resource_id,
                         "expires": perm.expires,
                         "grant_dimension": FormattedGrantDimensionEnum.RESOURCE.value,
                         "id": perm.id,

@@ -22,8 +22,9 @@ from typing import Any, Dict
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.http import Http404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -31,7 +32,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
-from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -157,6 +158,8 @@ class OAuth2MCPServerScopeListApi(generics.ListAPIView):
             mcp_server_name=data.get("mcp_server_name", ""),
         )
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         scope_map = get_oauth2_mcp_server_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -193,6 +196,8 @@ class OAuth2ResourceScopeListApi(generics.ListAPIView):
             resource_name=data.get("resource_name", ""),
         )
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         scope_map = get_oauth2_resource_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -745,7 +750,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
         data = slz.validated_data
 
         queryset = AppPermissionRecord.objects.select_related("gateway")
-        queryset = AppPermissionRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionRecord] = AppPermissionRecord.objects.filter_record(
             queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -757,6 +762,8 @@ class AppPermissionRecordListApi(generics.ListAPIView):
         )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         gateway_ids = {record.gateway_id for record in page}
         slz = serializers.AppPermissionRecordListOutputSLZ(
             page,
@@ -796,7 +803,7 @@ class AppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.AppPermissionRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
+        slz = serializers.AppPermissionRecordRetrieveInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 
@@ -1142,7 +1149,7 @@ class MCPServerAppPermissionRecordRetrieveDestroyApi(generics.RetrieveAPIView):
     def get_object(self):
         record_id = self.kwargs["record_id"]
 
-        slz = serializers.MCPServerAppPermissionRecordRetrieveInputSLZ(data=get_request_query_params(self.request))
+        slz = serializers.MCPServerAppPermissionRecordRetrieveInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 

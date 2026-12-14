@@ -18,6 +18,8 @@ from apigateway.core.models import Gateway, GatewayRelatedApp
 
 
 class _PermissionRequest(Request):
+    gateway: Gateway
+    tenant_id: str
     app: SimpleNamespace | mock.MagicMock
 
 

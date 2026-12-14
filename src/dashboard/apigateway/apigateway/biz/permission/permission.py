@@ -395,8 +395,8 @@ class ResourcePermissionHandler:
     def convert_applied_by_to_display_name(
         bk_app_code: str,
         applied_by: str,
-        gateway_tenant_mode: str,
-        gateway_tenant_id: str,
+        gateway_tenant_mode: str | None,
+        gateway_tenant_id: str | None,
         force_convert: bool = False,
     ) -> str:
         """

@@ -18,15 +18,16 @@
 #
 from typing import Any, Dict, cast
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import get_request_gateway
+from apigateway.apis.request_context import get_request_gateway, get_request_username
 from apigateway.apis.web.sdk import serializers
 from apigateway.apps.support.models import GatewaySDK
 from apigateway.biz.sdk import SDKFactory, SDKHelper, exceptions
@@ -72,6 +73,8 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
         )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         sdks = [SDKFactory.create(model=i) for i in page]
         slz = self.get_serializer(sdks, many=True)
@@ -86,7 +89,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
         resource_version_id=None,
         fuzzy=False,
         keyword=None,
-    ):
+    ) -> QuerySet[GatewaySDK]:
         queryset = GatewaySDK.objects.filter(gateway=gateway)
 
         if keyword:
@@ -134,7 +137,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
                 info = helper.create(
                     data["language"],
                     version=data["version"],
-                    operator=self.request.user.username,
+                    operator=get_request_username(self.request),
                 )
             except exceptions.ResourcesIsEmpty:
                 raise error_codes.INTERNAL.format(

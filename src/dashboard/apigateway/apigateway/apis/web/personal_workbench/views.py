@@ -23,7 +23,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 
-from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_username
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantDimensionEnum
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
@@ -65,8 +65,9 @@ from .serializers import (
 )
 
 if TYPE_CHECKING:
-    import builtins
     from collections.abc import Iterable
+
+    from django.db.models import QuerySet
 
 
 class WorkbenchPermissionMixin(GenericAPIViewBaseForTyping):
@@ -93,14 +94,14 @@ class WorkbenchPermissionMixin(GenericAPIViewBaseForTyping):
     def _get_pending_gateway_permission_apply_queryset(self):
         """获取当前用户待审批的 API 网关权限申请列表"""
         return ResourcePermissionHandler.get_pending_apply_queryset_for_maintainer(
-            self.request.user.username,
+            get_request_username(self.request),
             get_user_tenant_id(self.request),
         )
 
     def _get_pending_mcp_permission_apply_queryset(self):
         """获取当前用户待审批的 MCP Server 权限申请列表"""
         return MCPServerPermissionHandler.get_pending_apply_queryset_for_gateway_maintainer(
-            self.request.user.username,
+            get_request_username(self.request),
             get_user_tenant_id(self.request),
         )
 
@@ -131,7 +132,7 @@ class ResourcePrefetchMixin(GenericAPIViewBaseForTyping):
         page = self.paginate_queryset(queryset)
         items = page if page is not None else queryset
 
-        context = self.get_serializer_context()
+        context = dict(self.get_serializer_context())
         context["prefetched_resources"] = self._prefetch_resources(items)
         serializer = self.get_serializer(items, many=True, context=context)
 
@@ -159,13 +160,13 @@ class WorkbenchGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.Lis
     """
 
     serializer_class = WorkbenchGatewayFilterOptionSLZ
-    filter_backends: builtins.list[type] = []
+    filter_backends = ()
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
-        username = self.request.user.username
+        username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
 
         if filter_type == WorkbenchFilterTypeEnum.APPLIED.value:
@@ -211,13 +212,13 @@ class WorkbenchMCPServerFilterOptionListApi(WorkbenchPermissionMixin, generics.L
     """
 
     serializer_class = WorkbenchMCPServerFilterOptionSLZ
-    filter_backends: builtins.list[type] = []
+    filter_backends = ()
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
-        username = self.request.user.username
+        username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
 
         if filter_type == WorkbenchFilterTypeEnum.APPLIED.value:
@@ -268,13 +269,13 @@ class WorkbenchMCPGatewayFilterOptionListApi(WorkbenchPermissionMixin, generics.
     """
 
     serializer_class = WorkbenchGatewayFilterOptionSLZ
-    filter_backends: builtins.list[type] = []
+    filter_backends = ()
 
     def get_queryset(self):
-        slz = WorkbenchFilterOptionQueryInputSLZ(data=get_request_query_params(self.request))
+        slz = WorkbenchFilterOptionQueryInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         filter_type = slz.validated_data.get("type", WorkbenchFilterTypeEnum.PENDING.value)
-        username = self.request.user.username
+        username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
 
         if filter_type == WorkbenchFilterTypeEnum.APPLIED.value:
@@ -358,7 +359,7 @@ class WorkbenchPendingGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
     queryset = AppPermissionApply.objects.none()  # Model metadata for schema generation.
     filterset_class = WorkbenchGatewayPendingPermissionApplyFilter
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[AppPermissionApply]:
         return self._get_pending_gateway_permission_apply_queryset().select_related("gateway").order_by("-id")
 
     def list(self, request, *args, **kwargs):
@@ -366,7 +367,7 @@ class WorkbenchPendingGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
         page = self.paginate_queryset(queryset)
         items = page if page is not None else queryset
 
-        context = self.get_serializer_context()
+        context = dict(self.get_serializer_context())
         context["gateway_approvers"] = self._get_gateway_approver_display_names(item.gateway for item in items)
         context["prefetched_resources"] = self._prefetch_resources(items)
         serializer = self.get_serializer(items, many=True, context=context)
@@ -394,7 +395,7 @@ class WorkbenchPendingMCPPermissionListApi(WorkbenchPermissionMixin, generics.Li
     queryset = MCPServerAppPermissionApply.objects.none()  # Model metadata for schema generation.
     filterset_class = WorkbenchMCPPendingPermissionApplyFilter
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[MCPServerAppPermissionApply]:
         return (
             self._get_pending_mcp_permission_apply_queryset()
             .select_related("mcp_server", "mcp_server__gateway")
@@ -406,7 +407,7 @@ class WorkbenchPendingMCPPermissionListApi(WorkbenchPermissionMixin, generics.Li
         page = self.paginate_queryset(queryset)
         items = page if page is not None else queryset
 
-        context = self.get_serializer_context()
+        context = dict(self.get_serializer_context())
         context["gateway_approvers"] = self._get_gateway_approver_display_names(
             item.mcp_server.gateway for item in items
         )
@@ -437,8 +438,8 @@ class WorkbenchMyApplyGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
     serializer_class = WorkbenchGatewayPermissionMyApplyOutputSLZ
     filterset_class = WorkbenchGatewayPermissionRecordFilter
 
-    def get_queryset(self):
-        username = self.request.user.username
+    def get_queryset(self) -> QuerySet[AppPermissionRecord]:
+        username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
         queryset = AppPermissionRecord.objects.filter(applied_by=username).select_related("gateway").order_by("-id")
         return gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
@@ -448,7 +449,7 @@ class WorkbenchMyApplyGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
         page = self.paginate_queryset(queryset)
         items = page if page is not None else queryset
 
-        context = self.get_serializer_context()
+        context = dict(self.get_serializer_context())
         context["gateway_approvers"] = self._get_gateway_approver_display_names(item.gateway for item in items)
         context["prefetched_resources"] = self._prefetch_resources(items)
         serializer = self.get_serializer(items, many=True, context=context)
@@ -518,8 +519,8 @@ class WorkbenchMyApplyMCPPermissionListApi(WorkbenchPermissionMixin, generics.Li
     serializer_class = WorkbenchMCPPermissionMyApplyOutputSLZ
     filterset_class = WorkbenchMCPPermissionApplyFilter
 
-    def get_queryset(self):
-        username = self.request.user.username
+    def get_queryset(self) -> QuerySet[MCPServerAppPermissionApply]:
+        username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
         queryset = (
             MCPServerAppPermissionApply.objects.filter(
@@ -536,7 +537,7 @@ class WorkbenchMyApplyMCPPermissionListApi(WorkbenchPermissionMixin, generics.Li
         page = self.paginate_queryset(queryset)
         items = page if page is not None else queryset
 
-        context = self.get_serializer_context()
+        context = dict(self.get_serializer_context())
         context["gateway_approvers"] = self._get_gateway_approver_display_names(
             item.mcp_server.gateway for item in items
         )
@@ -608,10 +609,10 @@ class WorkbenchHandledGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
     queryset = AppPermissionRecord.objects.none()  # Model metadata for schema generation.
     filterset_class = WorkbenchGatewayPermissionRecordFilter
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[AppPermissionRecord]:
         return (
             WorkbenchPermissionHandler.get_handled_gateway_permission_record_queryset(
-                self.request.user.username,
+                get_request_username(self.request),
                 get_user_tenant_id(self.request),
             )
             .select_related("gateway")
@@ -637,10 +638,10 @@ class WorkbenchHandledMCPPermissionListApi(WorkbenchPermissionMixin, generics.Li
     queryset = MCPServerAppPermissionApply.objects.none()  # Model metadata for schema generation.
     filterset_class = WorkbenchMCPPermissionApplyFilter
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[MCPServerAppPermissionApply]:
         return (
             WorkbenchPermissionHandler.get_handled_mcp_permission_apply_queryset(
-                self.request.user.username,
+                get_request_username(self.request),
                 get_user_tenant_id(self.request),
             )
             .select_related("mcp_server", "mcp_server__gateway")

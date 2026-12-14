@@ -1,20 +1,22 @@
-from blue_krill.data_types.enum import EnumField, StructuredEnum
+from blue_krill.data_types.enum import StructuredEnum
 from django.utils.translation import gettext_lazy as _
+
+from apigateway.utils.enum import enum_field
 
 
 class GatewayResourceTypeEnum(StructuredEnum):
-    GATEWAY = EnumField("gateway", _("网关"))
+    GATEWAY = enum_field("gateway", _("网关"))
 
 
 class GatewayRoleEnum(StructuredEnum):
-    ADMINISTRATOR = EnumField("administrator", _("管理员"))
-    OPERATOR = EnumField("operator", _("运营者"))
+    ADMINISTRATOR = enum_field("administrator", _("管理员"))
+    OPERATOR = enum_field("operator", _("运营者"))
 
 
 class GatewayActionEnum(StructuredEnum):
-    MANAGE_GATEWAY = EnumField("manage_gateway", _("管理网关"))
-    OPERATE_GATEWAY = EnumField("operate_gateway", _("运营网关"))
-    APPROVE_GATEWAY_PERMISSION = EnumField("approve_gateway_permission", _("管理网关权限"))
+    MANAGE_GATEWAY = enum_field("manage_gateway", _("管理网关"))
+    OPERATE_GATEWAY = enum_field("operate_gateway", _("运营网关"))
+    APPROVE_GATEWAY_PERMISSION = enum_field("approve_gateway_permission", _("管理网关权限"))
 
 
 GATEWAY_ROLE_ACTIONS = {

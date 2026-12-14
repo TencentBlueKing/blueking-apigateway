@@ -19,9 +19,11 @@
 import logging
 import operator
 from abc import ABCMeta, abstractmethod
+from typing import TYPE_CHECKING, cast
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
@@ -55,12 +57,17 @@ from apigateway.biz.permission import PermissionDimensionManager, ResourcePermis
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import StandardLimitOffsetPagination
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.models import Gateway, Resource
 from apigateway.utils.responses import V1OKJsonResponse
 
 from . import serializers
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+    from rest_framework.serializers import ListSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -345,7 +352,7 @@ class AppPermissionRecordViewSet(viewsets.GenericViewSet):
         data = slz.validated_data
 
         queryset = AppPermissionRecord.objects.select_related("gateway")
-        queryset = AppPermissionRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionRecord] = AppPermissionRecord.objects.filter_record(
             queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -357,6 +364,8 @@ class AppPermissionRecordViewSet(viewsets.GenericViewSet):
         )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         gateway_ids = {record.gateway_id for record in page}
         slz = serializers.AppPermissionRecordSLZ(
             page,
@@ -365,7 +374,10 @@ class AppPermissionRecordViewSet(viewsets.GenericViewSet):
                 "gateway_approvers_map": GatewayMember.objects.build_gateway_approvers_map(gateway_ids),
             },
         )
-        return V1OKJsonResponse("OK", data=self.paginator.get_paginated_data(slz.data))
+        paginator = self.paginator
+        if not isinstance(paginator, StandardLimitOffsetPagination):
+            raise ImproperlyConfigured("This view requires the standard paginator.")
+        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(cast("ListSerializer", slz).data))
 
     def retrieve(self, request, record_id: int, *args, **kwargs):
         slz = serializers.AppPermissionRecordInputSLZ(data=request.query_params)

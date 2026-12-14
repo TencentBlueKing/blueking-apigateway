@@ -15,6 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Count, Q, QuerySet
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -110,6 +111,8 @@ class MCPMarketplaceServerListApi(generics.ListAPIView):
         # so we don't need to care about is the mcp server stage is correctly published here
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         # 使用 biz 层的通用方法构建上下文
         context = MCPServerHandler.build_list_context(

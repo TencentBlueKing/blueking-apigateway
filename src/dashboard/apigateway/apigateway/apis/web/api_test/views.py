@@ -18,6 +18,7 @@
 #
 import json
 import logging
+from datetime import datetime
 from html import escape as html_escape
 from typing import Dict
 
@@ -242,9 +243,9 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         time_start = None
         time_end = None
         if time_start_stamp:
-            time_start = timezone.datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
+            time_start = datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
         if time_end_stamp:
-            time_end = timezone.datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
+            time_end = datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
 
         # 过滤查询集
         queryset = self.get_queryset()
@@ -255,7 +256,8 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         page = self.paginate_queryset(queryset)
 
         # 序列化查询集
-        serializer = self.serializer_class(page, many=True)
+        serializer_class = self.get_serializer_class()
+        serializer = serializer_class(page, many=True)
 
         # 返回响应
         return OKJsonResponse(data=serializer.data)

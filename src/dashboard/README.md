@@ -21,7 +21,7 @@ make edition-develop
 
 ## 类型检查
 
-Dashboard 使用锁定的 ty 和 django-types。先同步开发依赖并激活 EE，再运行与 CI 相同的类型检查。
+Dashboard 使用锁定的 ty、django-stubs 和 djangorestframework-stubs。先同步开发依赖并激活 EE，再运行与 CI 相同的类型检查。
 
 ```shell
 uv sync --locked --all-extras --dev

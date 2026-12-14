@@ -19,59 +19,60 @@ from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
 from apigateway.core.constants import ScopeTypeEnum
+from apigateway.utils.enum import enum_field
 
 
 class PluginTypeCodeEnum(StructuredEnum):
-    BK_RATE_LIMIT = EnumField("bk-rate-limit", label=_("应用频率控制"))
-    BK_RESOURCE_USER_RATE_LIMIT = EnumField("bk-resource-user-rate-limit", label=_("用户频率限制"))
+    BK_RATE_LIMIT = enum_field("bk-rate-limit", label=_("应用频率控制"))
+    BK_RESOURCE_USER_RATE_LIMIT = enum_field("bk-resource-user-rate-limit", label=_("用户频率限制"))
     BK_CORS = EnumField("bk-cors", label="CORS")
-    BK_HEADER_REWRITE = EnumField("bk-header-rewrite", label=_("Header 转换"))
-    BK_QUERY_STRING_REWRITE = EnumField("bk-query-string-rewrite", label=_("Query 参数转换"))
+    BK_HEADER_REWRITE = enum_field("bk-header-rewrite", label=_("Header 转换"))
+    BK_QUERY_STRING_REWRITE = enum_field("bk-query-string-rewrite", label=_("Query 参数转换"))
     BK_IP_RESTRICTION = EnumField("bk-ip-restriction", label="ip-restriction")
-    BK_STATUS_REWRITE = EnumField("bk-status-rewrite", label=_("网关错误使用HTTP状态码200(不推荐)"))
-    BK_VERIFIED_USER_EXEMPTED_APPS = EnumField(
+    BK_STATUS_REWRITE = enum_field("bk-status-rewrite", label=_("网关错误使用HTTP状态码200(不推荐)"))
+    BK_VERIFIED_USER_EXEMPTED_APPS = enum_field(
         "bk-verified-user-exempted-apps", label=_("免用户认证应用白名单(不推荐)")
     )
-    BK_MOCK = EnumField("bk-mock", label=_("mocking 插件"))
-    API_BREAKER = EnumField("api-breaker", label=_("API 熔断"))
-    REQUEST_VALIDATION = EnumField("request-validation", label=_("请求校验"))
-    FAULT_INJECTION = EnumField("fault-injection", label=_("故障注入"))
-    RESPONSE_REWRITE = EnumField("response-rewrite", label=_("Response 转换"))
-    REDIRECT = EnumField("redirect", label=_("重定向"))
-    BK_ACCESS_TOKEN_SOURCE = EnumField("bk-access-token-source", label=_("AccessToken 来源"))
-    BK_USERNAME_REQUIRED = EnumField("bk-username-required", label=_("UsernameRequired 插件"))
-    BK_REQUEST_BODY_LIMIT = EnumField("bk-request-body-limit", label=_("限制请求大小"))
-    BK_USER_RESTRICTION = EnumField("bk-user-restriction", label=_("用户访问限制"))
-    BK_LEGACY_INVALID_PARAMS = EnumField("bk-legacy-invalid-params", label=_("旧的无效参数兼容"))
-    PROXY_CACHE = EnumField("proxy-cache", label=_("代理缓存"))
-    AI_PROXY = EnumField("ai-proxy", label=_("AI 代理"))
-    AI_RATE_LIMITING = EnumField("ai-rate-limiting", label=_("AI 速率限制"))
-    BK_TRAFFIC_LABEL = EnumField("bk-traffic-label", label=_("流量染色"))
+    BK_MOCK = enum_field("bk-mock", label=_("mocking 插件"))
+    API_BREAKER = enum_field("api-breaker", label=_("API 熔断"))
+    REQUEST_VALIDATION = enum_field("request-validation", label=_("请求校验"))
+    FAULT_INJECTION = enum_field("fault-injection", label=_("故障注入"))
+    RESPONSE_REWRITE = enum_field("response-rewrite", label=_("Response 转换"))
+    REDIRECT = enum_field("redirect", label=_("重定向"))
+    BK_ACCESS_TOKEN_SOURCE = enum_field("bk-access-token-source", label=_("AccessToken 来源"))
+    BK_USERNAME_REQUIRED = enum_field("bk-username-required", label=_("UsernameRequired 插件"))
+    BK_REQUEST_BODY_LIMIT = enum_field("bk-request-body-limit", label=_("限制请求大小"))
+    BK_USER_RESTRICTION = enum_field("bk-user-restriction", label=_("用户访问限制"))
+    BK_LEGACY_INVALID_PARAMS = enum_field("bk-legacy-invalid-params", label=_("旧的无效参数兼容"))
+    PROXY_CACHE = enum_field("proxy-cache", label=_("代理缓存"))
+    AI_PROXY = enum_field("ai-proxy", label=_("AI 代理"))
+    AI_RATE_LIMITING = enum_field("ai-rate-limiting", label=_("AI 速率限制"))
+    BK_TRAFFIC_LABEL = enum_field("bk-traffic-label", label=_("流量染色"))
 
-    BK_OAUTH2_PROTECTED_RESOURCE = EnumField("bk-oauth2-protected-resource", label=_("OAuth2 保护资源"))
-    BK_OAUTH2_VERIFY = EnumField("bk-oauth2-verify", label=_("OAuth2 验证"))
-    BK_OAUTH2_APPCODE_VALIDATE = EnumField("bk-oauth2-appcode-validate", label=_("OAuth2 应用编码验证"))
-    BK_OAUTH2_AUDIENCE_VALIDATE = EnumField("bk-oauth2-audience-validate", label=_("OAuth2 受众验证"))
+    BK_OAUTH2_PROTECTED_RESOURCE = enum_field("bk-oauth2-protected-resource", label=_("OAuth2 保护资源"))
+    BK_OAUTH2_VERIFY = enum_field("bk-oauth2-verify", label=_("OAuth2 验证"))
+    BK_OAUTH2_APPCODE_VALIDATE = enum_field("bk-oauth2-appcode-validate", label=_("OAuth2 应用编码验证"))
+    BK_OAUTH2_AUDIENCE_VALIDATE = enum_field("bk-oauth2-audience-validate", label=_("OAuth2 受众验证"))
 
-    URI_BLOCKER = EnumField("uri-blocker", label=_("URI 阻断"))
+    URI_BLOCKER = enum_field("uri-blocker", label=_("URI 阻断"))
 
 
 class PluginTypeScopeEnum(StructuredEnum):
-    STAGE = EnumField(ScopeTypeEnum.STAGE.value, label=_("环境"))
-    RESOURCE = EnumField(ScopeTypeEnum.RESOURCE.value, label=_("资源"))
-    STAGE_AND_RESOURCE = EnumField("stage_and_resource", label=_("环境和资源"))
+    STAGE = enum_field(ScopeTypeEnum.STAGE.value, label=_("环境"))
+    RESOURCE = enum_field(ScopeTypeEnum.RESOURCE.value, label=_("资源"))
+    STAGE_AND_RESOURCE = enum_field("stage_and_resource", label=_("环境和资源"))
     # maybe more enum: gateway, all
 
 
 class PluginBindingScopeEnum(StructuredEnum):
-    STAGE = EnumField(ScopeTypeEnum.STAGE.value, label=_("环境"))
-    RESOURCE = EnumField(ScopeTypeEnum.RESOURCE.value, label=_("资源"))
+    STAGE = enum_field(ScopeTypeEnum.STAGE.value, label=_("环境"))
+    RESOURCE = enum_field(ScopeTypeEnum.RESOURCE.value, label=_("资源"))
 
 
 class PluginBindingSourceEnum(StructuredEnum):
-    YAML_IMPORT = EnumField("yaml_import", label=_("yaml导入"))
-    USER_CREATE = EnumField("user_create", label=_("用户创建"))
-    USER_UPDATE = EnumField("user_update", label=_("用户更新"))
+    YAML_IMPORT = enum_field("yaml_import", label=_("yaml导入"))
+    USER_CREATE = enum_field("user_create", label=_("用户创建"))
+    USER_UPDATE = enum_field("user_update", label=_("用户更新"))
 
 
 Draft7Schema = {

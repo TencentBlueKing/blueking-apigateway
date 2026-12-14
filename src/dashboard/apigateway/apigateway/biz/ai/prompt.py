@@ -115,7 +115,8 @@ def _build_log_analyze_prompt(log_content: str, language: str) -> str:
 
 def _build_doc_translate_prompt(doc_content: str, language: str) -> str:
     """构建文档翻译提示语句"""
-    prompt_template = doc_translate_language_prompt_template[translation.get_language()]
+    template_language = translation.get_language() or settings.LANGUAGE_CODE
+    prompt_template = doc_translate_language_prompt_template[template_language]
     return prompt_template.format(doc_content=doc_content, language=language)
 
 

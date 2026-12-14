@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, cast
 
 from django.utils.translation import gettext as _
 from rest_framework import serializers
@@ -32,6 +32,9 @@ from apigateway.biz.skill import (
     check_skill_display_name,
     check_skill_tags,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 class SkillChangelogOutputSLZ(serializers.Serializer):
@@ -288,7 +291,8 @@ class SkillRetrieveOutputSLZ(SkillBaseOutputSLZ):
         return self.context["stage"]
 
     def get_apis(self, obj) -> List[dict]:
-        return SkillApiRefOutputSLZ(self.context["apis"], many=True).data
+        slz = SkillApiRefOutputSLZ(self.context["apis"], many=True)
+        return cast("ListSerializer", slz).data
 
     def get_version_count(self, obj) -> int:
         return self.context["version_count"]

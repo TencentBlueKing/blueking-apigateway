@@ -712,12 +712,10 @@ class GatewayPermissionListOutputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.sync.serializers.GatewayPermissionListOutputSLZ"
 
     def get_expires(self, obj):
-        expires = (
-            None
-            if (not obj.get("expires") or NeverExpiresTime.is_never_expired(obj.get("expires")))
-            else obj.get("expires")
-        )
-        return serializers.DateTimeField(allow_null=True, required=False).to_representation(expires)
+        expires = obj.get("expires")
+        if not expires or NeverExpiresTime.is_never_expired(expires):
+            return None
+        return serializers.DateTimeField().to_representation(expires)
 
 
 class GatewayAppPermissionGrantInputSLZ(serializers.Serializer):

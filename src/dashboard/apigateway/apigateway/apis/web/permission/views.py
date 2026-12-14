@@ -19,10 +19,11 @@
 import csv
 import logging
 from io import StringIO
-from typing import Any, List
+from typing import TYPE_CHECKING, Any, List, cast
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -31,7 +32,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -75,6 +76,9 @@ from .serializers import (
     AppPermissionRecordOutputSLZ,
     AppPermissionRenewInputSLZ,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +154,7 @@ class AppPermissionListApi(AppPermissionQuerySetMixin, generics.ListAPIView):
     gateway_action = GatewayActionEnum.APPROVE_GATEWAY_PERMISSION.value
 
     def get_queryset(self):
-        query_params = get_request_query_params(self.request)
+        query_params = self.request.query_params
         app_gateway_permissions = AppGatewayPermissionFilter(self.request.GET, queryset=self.get_gateway_queryset()).qs
         # 查询维度为资源或查询某个资源时，忽略网关维度权限
         if query_params.get("grant_dimension") == GrantDimensionEnum.RESOURCE.value or query_params.get("resource_id"):
@@ -179,8 +183,10 @@ class AppPermissionListApi(AppPermissionQuerySetMixin, generics.ListAPIView):
         slz = AppPermissionQueryInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        queryset = self.get_queryset()
+        queryset: list[dict[str, Any]] = self.get_queryset()
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         resource_ids = [perm["resource_id"] for perm in page if perm.get("resource_id")]
         resources = Resource.objects.filter(id__in=resource_ids)
         serializer = AppPermissionOutputSLZ(
@@ -344,7 +350,7 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         slz = AppPermissionExportOutputSLZ(
             app_permissions, many=True, context={"resource_map": {resource.id: resource for resource in resources}}
         )
-        content = self._get_csv_content(slz.data)
+        content = self._get_csv_content(cast("ListSerializer", slz).data)
 
         # FIXME: change to export excel directly, while the exported csv file copy from mac to windows is not ok now!
         # use utf-8-sig for windows

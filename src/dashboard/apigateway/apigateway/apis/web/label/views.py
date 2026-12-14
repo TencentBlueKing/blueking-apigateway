@@ -63,7 +63,7 @@ class GatewayLabelListCreateApi(generics.ListCreateAPIView):
         slz = self.get_serializer(data=request.data)
         slz.is_valid(raise_exception=True)
 
-        instance = slz.save(
+        instance: APILabel = slz.save(
             created_by=request.user.username,
             updated_by=request.user.username,
         )
@@ -72,10 +72,10 @@ class GatewayLabelListCreateApi(generics.ListCreateAPIView):
             op_type=OpTypeEnum.CREATE,
             username=request.user.username,
             gateway_id=request.gateway.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            instance_id=instance.id,
+            instance_name=instance.name,
             data_before={},
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(instance),
         )
 
         return OKJsonResponse(data=GatewayLabelOutputSLZ(instance).data)
@@ -125,7 +125,7 @@ class GatewayLabelRetrieveUpdateDestroyApi(generics.RetrieveUpdateDestroyAPIView
         slz = self.get_serializer(instance, data=request.data)
         slz.is_valid(raise_exception=True)
 
-        slz.save(
+        saved_instance: APILabel = slz.save(
             updated_by=request.user.username,
         )
 
@@ -133,10 +133,10 @@ class GatewayLabelRetrieveUpdateDestroyApi(generics.RetrieveUpdateDestroyAPIView
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
             gateway_id=request.gateway.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            instance_id=saved_instance.id,
+            instance_name=saved_instance.name,
             data_before=data_before,
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(saved_instance),
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)

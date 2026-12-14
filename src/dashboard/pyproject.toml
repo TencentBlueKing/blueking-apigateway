@@ -97,8 +97,9 @@ dev = [
     "Faker==40.39.0",
     "responses==0.26.3",
     "pre-commit==4.6.2",
-    "ty==1.0.0",
-    "django-types==0.24.0",
+    "ty==1.4.0",
+    "django-stubs==6.1.3",
+    "djangorestframework-stubs==3.18.2",
     "rope==1.14.0",
     "watchdog==6.0.0",
     "ipython==9.17.1",
@@ -122,6 +123,10 @@ default = true
 
 [tool.uv.sources]
 etcd3 = { git = "https://github.com/kragniz/python-etcd3.git", rev = "e58a899579ba416449c4e225b61f039457c8072a" }
+# Temporary fix for ModelSerializer.Meta overrides in ty (djangorestframework-stubs PR #1108).
+# Once a PyPI release includes https://github.com/typeddjango/djangorestframework-stubs/pull/1108,
+# remove this source override and update the dev dependency pin to that release.
+djangorestframework-stubs = { git = "https://github.com/typeddjango/djangorestframework-stubs.git", rev = "04914c20d261ef0e01cdcff20d0e831a6536d565" }
 
 
 [tool.ty.environment]
@@ -153,20 +158,6 @@ include = ["apigateway/apigateway/account/utils.py"]
 # The unused legacy avatar helper references an extension absent from both editions.
 # Remove this entry when the helper is removed.
 allowed-unresolved-imports = ["apigateway.account.utils_ext"]
-
-[[tool.ty.overrides]]
-include = ["apigateway/apigateway/apis/web/ai_backend/serializers.py"]
-
-[tool.ty.overrides.analysis]
-# Django 5.2 provides this constant at runtime, but django-types 0.24 omits it.
-allowed-unresolved-imports = ["django.utils.http.MAX_URL_LENGTH"]
-
-[[tool.ty.overrides]]
-include = ["apigateway/apigateway/account/models.py"]
-
-[tool.ty.overrides.rules]
-# Django exposes AbstractUser.Meta for inheritance, but django-types 0.24 omits it.
-missing-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["apigateway/apigateway/tests/**"]

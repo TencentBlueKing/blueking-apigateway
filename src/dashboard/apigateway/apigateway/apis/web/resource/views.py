@@ -20,9 +20,10 @@ import json
 import operator
 import re
 from html import escape as html_escape
-from typing import Any, Dict, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, cast
 from urllib.parse import urljoin
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -87,6 +88,9 @@ from .serializers import (
     ResourceWithVerifiedUserRequiredOutputSLZ,
 )
 
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
+
 
 class ResourceQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
@@ -128,6 +132,8 @@ class ResourceListCreateApi(ResourceQuerySetMixin, generics.ListCreateAPIView):
         )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         resource_ids = [resource.id for resource in page]
 
         slz = ResourceListOutputSLZ(
@@ -680,7 +686,7 @@ class ResourceImportDocPreviewApi(generics.CreateAPIView):
 
         parser = OpenAPIParser(gateway_id=request.gateway.id)
         docs = parser.parse_resource_data(
-            resources=[slz.data.get("review_resource")],
+            resources=[slz.data["review_resource"]],
             language=DocLanguageEnum(slz.validated_data["doc_language"]),
         )
         return OKJsonResponse(data={"doc": "" if len(docs) == 0 else docs[0].content})
@@ -727,7 +733,7 @@ class ResourceExportApi(generics.CreateAPIView):
 
         file_type = slz.validated_data["file_type"]
         exporter = OpenAPIExportManager()
-        content = exporter.export_openapi(output_slz.data, file_type=file_type)
+        content = exporter.export_openapi(cast("ListSerializer", output_slz).data, file_type=file_type)
 
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
         export_filename = f"bk_apigw_resources_{gateway.name}.{file_type}"

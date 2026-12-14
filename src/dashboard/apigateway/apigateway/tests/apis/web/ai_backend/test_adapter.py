@@ -302,7 +302,10 @@ def test_probe_reports_new_instance_validation_like_save(invalid, field):
         AIBackendWebConfigAdapter.to_internal({"instances": [instance]})
     with pytest.raises(ValidationError) as probed:
         AIBackendWebConfigAdapter.to_connectivity(instance)
-    assert probed.value.detail == {field: saved.value.detail["instances"]}
+    detail = saved.value.detail
+    assert isinstance(detail, dict)
+    assert "instances" in detail
+    assert probed.value.detail == {field: detail.get("instances")}
     assert "已有" not in str(probed.value.detail)
 
 

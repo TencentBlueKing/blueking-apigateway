@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
+from django.db.models import BooleanField
 from django_dynamic_fixture import G
 
 from apigateway.core import models
@@ -132,6 +133,7 @@ class TestResource:
     def test_oauth2_client_fields_are_unindexed_booleans(self, field_name):
         field = models.Resource._meta.get_field(field_name)
 
+        assert isinstance(field, BooleanField)
         assert field.get_internal_type() == "BooleanField"
         assert field.default is False
         assert getattr(field, "db_index", None) is False

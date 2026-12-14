@@ -2,6 +2,7 @@ import json
 
 import pytest
 from django.db import connection
+from django.db.models import Field
 from django_dynamic_fixture import G
 
 from apigateway.core.backend_config import AIBackendConfig, AIBackendInstance, StandardBackendConfig
@@ -33,7 +34,9 @@ def ai_backend(fake_stage):
 
 def test_backend_config_model_uses_private_database_field():
     assert isinstance(BackendConfig.config, property)
-    assert BackendConfig._meta.get_field("_config").column == "config"
+    field = BackendConfig._meta.get_field("_config")
+    assert isinstance(field, Field)
+    assert field.column == "config"
 
 
 def test_backend_config_model_encrypts_entire_ai_config_at_storage_boundary(fake_stage, ai_backend, ai_backend_config):

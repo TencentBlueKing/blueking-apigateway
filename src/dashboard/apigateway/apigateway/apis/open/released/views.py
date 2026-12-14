@@ -17,6 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from typing import TYPE_CHECKING, cast
+
 from django.http import Http404
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -33,6 +35,9 @@ from apigateway.service.resource import get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
 from apigateway.utils.paginator import LimitOffsetPaginator
 from apigateway.utils.responses import V1OKJsonResponse
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 @method_decorator(
@@ -110,4 +115,4 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
                 "stage_name": stage_name,
             },
         )
-        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(slz.data))
+        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(cast("ListSerializer", slz).data))

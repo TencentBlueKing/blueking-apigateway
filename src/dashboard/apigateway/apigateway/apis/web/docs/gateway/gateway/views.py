@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Q
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -81,6 +82,8 @@ class GatewayListApi(generics.ListAPIView):
 
         # id__in 查询不能保证按 id 顺序返回结果，因此要做一层转换
         page = self.paginate_queryset(sorted_candidates)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         page_gateway_ids = [gateway["id"] for gateway in page]
         gateway_map = {gateway.id: gateway for gateway in queryset.filter(id__in=page_gateway_ids)}
         gateways = [gateway_map[gateway_id] for gateway_id in page_gateway_ids]

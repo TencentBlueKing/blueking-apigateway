@@ -72,13 +72,13 @@ class AlarmStrategyListCreateApi(generics.ListCreateAPIView):
 
         gateway_label_ids = slz.validated_data.pop("gateway_label_ids", [])
 
-        slz.save(
+        instance: AlarmStrategy = slz.save(
             created_by=request.user.username,
             schema=SchemaFactory().get_monitor_alarm_strategy_schema(),
         )
 
         # 存储关联的标签
-        slz.instance.api_labels.set(gateway_label_ids)
+        instance.api_labels.set(gateway_label_ids)
 
         return OKJsonResponse(status=status.HTTP_201_CREATED)
 
@@ -140,11 +140,11 @@ class AlarmStrategyRetrieveUpdateDestroyApi(generics.RetrieveUpdateDestroyAPIVie
 
         gateway_label_ids = slz.validated_data.pop("gateway_label_ids", [])
 
-        slz.save(
+        saved_instance: AlarmStrategy = slz.save(
             updated_by=request.user.username,
         )
 
-        slz.instance.api_labels.set(gateway_label_ids)
+        saved_instance.api_labels.set(gateway_label_ids)
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 

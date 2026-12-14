@@ -17,6 +17,7 @@
 #
 import io
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
@@ -69,6 +70,8 @@ class SkillMarketplaceSkillListApi(generics.ListAPIView):
         )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         context = SkillHandler.build_list_context(page)
         return self.get_paginated_response(SkillMarketplaceListOutputSLZ(page, many=True, context=context).data)
 

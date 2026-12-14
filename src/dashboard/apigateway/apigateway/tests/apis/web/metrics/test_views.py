@@ -509,11 +509,11 @@ class TestQuerySummaryExportApi:
         response = self._request_export(request_view, fake_stage, time_start=time_start, time_end=time_end)
 
         assert response.status_code == 200
-        formatted_time_start = timezone.datetime.fromtimestamp(
+        formatted_time_start = datetime.datetime.fromtimestamp(
             time_start,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")
-        formatted_time_end = timezone.datetime.fromtimestamp(
+        formatted_time_end = datetime.datetime.fromtimestamp(
             time_end,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")

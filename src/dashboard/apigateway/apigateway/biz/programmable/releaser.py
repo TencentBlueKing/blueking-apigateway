@@ -19,7 +19,7 @@
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
@@ -65,7 +65,7 @@ class ProgrammableGatewayReleaser:
         time_end=None,
         order_by: Optional[str] = None,
         fuzzy: bool = False,
-    ):
+    ) -> QuerySet[ProgrammableGatewayDeployHistory]:
         queryset = ProgrammableGatewayDeployHistory.objects.filter(gateway=gateway)
         # query 不是模型字段，仅支持模糊匹配，如需精确匹配，可使用具体字段
         if query and fuzzy:

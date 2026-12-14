@@ -18,6 +18,7 @@
 #
 import logging
 
+from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -273,6 +274,8 @@ class ReleaseHistoryListApi(generics.ListAPIView):
             fuzzy=True,
         )
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         slz = self.get_serializer(
             page,
@@ -317,6 +320,8 @@ class DeployHistoryListApi(generics.ListAPIView):
             fuzzy=True,
         )
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         slz = self.get_serializer(
             page,
             many=True,

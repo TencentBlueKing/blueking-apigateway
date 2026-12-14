@@ -17,38 +17,40 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from blue_krill.data_types.enum import EnumField, StructuredEnum
+from blue_krill.data_types.enum import StructuredEnum
 from django.utils.translation import gettext_lazy as _
+
+from apigateway.utils.enum import enum_field
 
 
 class OpTypeEnum(StructuredEnum):
-    CREATE = EnumField("create", label=_("创建"))
-    DELETE = EnumField("delete", label=_("删除"))
-    MODIFY = EnumField("modify", label=_("修改"))
-    QUERY = EnumField("query", label=_("查询"))
+    CREATE = enum_field("create", label=_("创建"))
+    DELETE = enum_field("delete", label=_("删除"))
+    MODIFY = enum_field("modify", label=_("修改"))
+    QUERY = enum_field("query", label=_("查询"))
 
 
 class OpStatusEnum(StructuredEnum):
-    SUCCESS = EnumField("success", label=_("成功"))
-    FAIL = EnumField("fail", label=_("失败"))
-    UNKNOWN = EnumField("unknown", label=_("未知"))
+    SUCCESS = enum_field("success", label=_("成功"))
+    FAIL = enum_field("fail", label=_("失败"))
+    UNKNOWN = enum_field("unknown", label=_("未知"))
 
 
 class OpObjectTypeEnum(StructuredEnum):
-    GATEWAY = EnumField("gateway", label=_("网关"))
-    STAGE = EnumField("stage", label=_("环境"))
-    BACKEND = EnumField("backend", label=_("后端服务"))
-    STAGE_BACKEND = EnumField("stage_backend", label=_("环境后端配置"))
-    RESOURCE = EnumField("resource", label=_("资源"))
-    RESOURCE_VERSION = EnumField("resource_version", label=_("资源版本"))
-    RELEASE = EnumField("release", label=_("发布"))
-    GATEWAY_LABEL = EnumField("gateway_label", label=_("网关标签"))
-    PLUGIN = EnumField("plugin", label=_("插件"))
-    RESOURCE_DOC = EnumField("resource_doc", label=_("资源文档"))
-    MCP_SERVER = EnumField("mcp_server", label=_("MCPServer"))
-    MCP_SERVER_PERMISSION = EnumField("mcp_server_permission", label=_("MCPServer 应用权限"))
-    PERMISSION = EnumField("permission", label=_("应用权限"))
-    SKILL = EnumField("skill", label=_("Skill"))
+    GATEWAY = enum_field("gateway", label=_("网关"))
+    STAGE = enum_field("stage", label=_("环境"))
+    BACKEND = enum_field("backend", label=_("后端服务"))
+    STAGE_BACKEND = enum_field("stage_backend", label=_("环境后端配置"))
+    RESOURCE = enum_field("resource", label=_("资源"))
+    RESOURCE_VERSION = enum_field("resource_version", label=_("资源版本"))
+    RELEASE = enum_field("release", label=_("发布"))
+    GATEWAY_LABEL = enum_field("gateway_label", label=_("网关标签"))
+    PLUGIN = enum_field("plugin", label=_("插件"))
+    RESOURCE_DOC = enum_field("resource_doc", label=_("资源文档"))
+    MCP_SERVER = enum_field("mcp_server", label=_("MCPServer"))
+    MCP_SERVER_PERMISSION = enum_field("mcp_server_permission", label=_("MCPServer 应用权限"))
+    PERMISSION = enum_field("permission", label=_("应用权限"))
+    SKILL = enum_field("skill", label=_("Skill"))
 
 
 # for translation only

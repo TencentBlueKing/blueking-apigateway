@@ -1,6 +1,6 @@
 import pytest
 from django.db import IntegrityError, transaction
-from django.db.models import BigAutoField
+from django.db.models import BigAutoField, CharField, DateTimeField
 from django_dynamic_fixture import G
 
 from apigateway.apps.rbac.constants import GatewayRoleEnum
@@ -18,6 +18,8 @@ class TestGatewayMember:
 
         assert isinstance(id_field, BigAutoField)
         assert getattr(username_field, "db_index", None) is True
+        assert isinstance(role_field, CharField)
+        assert isinstance(expires_field, DateTimeField)
         assert expires_field.null is True
         assert expires_field.blank is True
         choices = role_field.choices

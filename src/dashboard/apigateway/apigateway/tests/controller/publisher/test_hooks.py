@@ -74,7 +74,8 @@ class TestPrePublishCheckIsGatewayReadyForReleasing:
 
     def test_release_is_none(self):
         """Test when release is None"""
-        ok, msg = _pre_publish_check_is_gateway_ready_for_releasing(None, PublishSourceEnum.GATEWAY_ENABLE)
+        # Exercise the fallback for None outside the declared input type.
+        ok, msg = _pre_publish_check_is_gateway_ready_for_releasing(None, PublishSourceEnum.GATEWAY_ENABLE)  # ty: ignore[invalid-argument-type]
         assert not ok
         assert msg == "release is None, ignored"
 

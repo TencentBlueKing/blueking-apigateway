@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Optional
 
 from blue_krill.async_utils.django_utils import delay_on_commit
 
@@ -43,6 +43,8 @@ from .hooks import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
@@ -51,7 +53,7 @@ logger = logging.getLogger(__name__)
 def _trigger_rolling_update(
     source: PublishSourceEnum,
     author: str,
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
 ):
     """触发网关滚动更新，支持多数据面"""
@@ -147,7 +149,7 @@ def _trigger_rolling_update(
 def _trigger_revoke_disable(
     source: PublishSourceEnum,
     author: str,
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
     user_credentials: Optional[UserCredentials] = None,
 ):
@@ -210,7 +212,7 @@ def _trigger_revoke_disable(
 
 
 def _trigger_revoke_deleting(
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
 ):
     """触发删除发布，支持多数据面"""

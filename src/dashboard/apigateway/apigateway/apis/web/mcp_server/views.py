@@ -20,8 +20,9 @@
 import csv
 from io import StringIO
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from django.db.models import Case, DateTimeField, F, OuterRef, Q, Subquery, When
+from django.db.models import Case, DateTimeField, F, OuterRef, Q, QuerySet, Subquery, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -168,6 +169,8 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         queryset = queryset.order_by(*order_fields) if order_fields else queryset.order_by("-status", "-updated_time")
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         stages = {
             stage.id: {
@@ -1246,7 +1249,9 @@ class MCPServerBatchConfigApi(generics.CreateAPIView):
         return OKJsonResponse(data=output_slz.data)
 
 
-def _filter_gateway_app_permissions(queryset, data):
+def _filter_gateway_app_permissions(
+    queryset: QuerySet[MCPServerAppPermission], data
+) -> QuerySet[MCPServerAppPermission]:
     """根据筛选条件过滤网关级 MCPServer 应用权限"""
     mcp_server_id = data.get("mcp_server_id")
     bk_app_code = data.get("bk_app_code")
@@ -1262,7 +1267,9 @@ def _filter_gateway_app_permissions(queryset, data):
     return queryset
 
 
-def _order_gateway_app_permissions(queryset, order_by):
+def _order_gateway_app_permissions(
+    queryset: QuerySet[MCPServerAppPermission], order_by
+) -> QuerySet[MCPServerAppPermission]:
     """网关级 MCPServer 应用权限排序"""
     if order_by not in ["effective_time", "-effective_time"]:
         return queryset.order_by("mcp_server__name", "bk_app_code")
@@ -1313,6 +1320,8 @@ class GatewayMCPServerAppPermissionListApi(generics.ListAPIView):
         queryset = _filter_gateway_app_permissions(queryset, slz.validated_data)
         queryset = _order_gateway_app_permissions(queryset, slz.validated_data.get("order_by"))
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         slz = GatewayMCPServerAppPermissionListOutputSLZ(
             page,

@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import csv
+from datetime import datetime
 from io import StringIO
 from typing import Any, List
 
@@ -239,8 +240,8 @@ class QuerySummaryCallerListApi(generics.ListAPIView):
             StatisticsAppRequestByDay.objects.filter(
                 gateway_id=request.gateway.id,
                 stage_name=stage_name,
-                start_time__gte=timezone.datetime.fromtimestamp(data["time_start"], timezone.get_current_timezone()),
-                start_time__lte=timezone.datetime.fromtimestamp(data["time_end"], timezone.get_current_timezone()),
+                start_time__gte=datetime.fromtimestamp(data["time_start"], timezone.get_current_timezone()),
+                start_time__lte=datetime.fromtimestamp(data["time_end"], timezone.get_current_timezone()),
             )
             .values_list("bk_app_code", flat=True)
             .distinct()
@@ -327,11 +328,11 @@ class QuerySummaryExportApi(generics.CreateAPIView):
         return content.getvalue()
 
     def _get_export_filename(self, gateway_name: str, time_start: int, time_end: int) -> str:
-        formatted_time_start = timezone.datetime.fromtimestamp(
+        formatted_time_start = datetime.fromtimestamp(
             time_start,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")
-        formatted_time_end = timezone.datetime.fromtimestamp(
+        formatted_time_end = datetime.fromtimestamp(
             time_end,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")

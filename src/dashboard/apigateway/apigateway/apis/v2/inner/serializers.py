@@ -18,7 +18,7 @@
 #
 import logging
 import math
-from typing import TYPE_CHECKING, ClassVar, Dict, List
+from typing import TYPE_CHECKING, Dict, List
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -226,9 +226,6 @@ class _SelectableFieldsOutputSLZMixin(SerializerBaseForTyping):
 
 
 class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputSLZ):
-    if TYPE_CHECKING:
-        _declared_fields: ClassVar[dict[str, serializers.Field]]
-
     is_official = serializers.BooleanField(read_only=True)
 
     class Meta:  # ty: ignore[incompatible-attribute-override]

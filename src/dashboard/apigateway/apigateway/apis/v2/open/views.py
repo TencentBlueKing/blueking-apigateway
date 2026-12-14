@@ -20,12 +20,14 @@ import logging
 import operator
 import time
 from datetime import datetime
+from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -104,6 +106,9 @@ from .serializers import (
     UserMCPServerListInputSLZ,
     UserMCPServerListOutputSLZ,
 )
+
+if TYPE_CHECKING:
+    from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 
 # 注意：请使用 OpenAPIV2Permission / OpenAPIV2GatewayNamePermission, 有特殊情况请在类注释中说明
 
@@ -336,7 +341,9 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
         data = slz.validated_data
 
         model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=request.app.app_code)
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=request.app.app_code
+        )
 
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
@@ -351,10 +358,13 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
             )
 
         page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            resource_ids = [perm.resource_id for perm in page]
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
             resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
 
         output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
@@ -381,7 +391,9 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
         data = slz.validated_data
 
         model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=data["target_app_code"])
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=data["target_app_code"]
+        )
 
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
@@ -396,10 +408,13 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
             )
 
         page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            resource_ids = [perm.resource_id for perm in page]
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
             resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
 
         output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
@@ -442,6 +457,8 @@ class MCPServerListApi(generics.ListAPIView):
             )
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
@@ -492,6 +509,8 @@ class MCPServerAppPermissionListApi(generics.ListAPIView):
         if tenant_id:
             queryset = mcp_server_related_filter_by_user_tenant_id(queryset, tenant_id)
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([perm.mcp_server_id for perm in page])
@@ -614,6 +633,8 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
         use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
         page = queryset if use_legacy_response else self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([obj.mcp_server_id for obj in page])
@@ -719,6 +740,8 @@ class UserMCPServerListApi(generics.ListAPIView):
         # so we don't need to care about is the mcp server stage is correctly published here
 
         page = self.paginate_queryset(queryset)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
 
         gateway_ids = list({mcp_server.gateway.id for mcp_server in page})
         gateway_administrators_map = GatewayMember.objects.build_gateway_administrators_map(gateway_ids)

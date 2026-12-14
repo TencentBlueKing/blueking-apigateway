@@ -108,7 +108,6 @@ def pytest_sessionstart(session):
     # DDF 负责生成完整的测试数据，展示名默认值由业务入口处理。
     teach(Gateway, display_name=C("name"))
 
-    TestCase.multi_db = True
     TestCase.databases = "__all__"
 
 

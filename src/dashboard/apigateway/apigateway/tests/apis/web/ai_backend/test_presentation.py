@@ -61,5 +61,8 @@ def test_serialize_ai_backend_config_for_web_maps_expected_errors(config, caplog
     with caplog.at_level(logging.ERROR), pytest.raises(ValidationError) as exc_info:
         serialize_ai_backend_config_for_web(backend_config, error_field="configs")
 
-    assert str(exc_info.value.detail["configs"]) == "已有模型服务配置无法通过 Web 接口编辑。"
+    detail = exc_info.value.detail
+    assert isinstance(detail, dict)
+    assert "configs" in detail
+    assert str(detail.get("configs")) == "已有模型服务配置无法通过 Web 接口编辑。"
     assert "backend_config_id=42" in caplog.text

@@ -177,7 +177,8 @@ class TestItsmPermissionApplyHelper:
             apply_resource_names=["resource-a"],
             applied_by="admin",
             apply_record_id=123,
-            apply_reason=None,
+            # Exercise the fallback for None outside the declared input type.
+            apply_reason=None,  # ty: ignore[invalid-argument-type]
             approvers=["u1"],
         )
 
@@ -667,7 +668,8 @@ class TestItsmPermissionApplyHelper:
         settings.BK_ITSM4_TICKET_URL_TEMPLATE = "http://itsm.example.com/ticket/{ticket_id}"
 
         assert ItsmPermissionApplyHelper.build_ticket_url("") == ""
-        assert ItsmPermissionApplyHelper.build_ticket_url(None) == ""
+        # Exercise the fallback for None outside the declared input type.
+        assert ItsmPermissionApplyHelper.build_ticket_url(None) == ""  # ty: ignore[invalid-argument-type]
 
     def test_build_ticket_title_for_gateway(self):
         title = ItsmPermissionApplyHelper._build_ticket_title(

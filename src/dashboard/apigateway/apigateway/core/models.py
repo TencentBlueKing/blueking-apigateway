@@ -20,7 +20,7 @@ import json
 import logging
 from copy import deepcopy
 from datetime import datetime
-from typing import ClassVar, Dict, List, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, cast
 
 from django.db import models
 from django.utils import timezone
@@ -97,6 +97,9 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
         choices=TenantModeEnum.get_choices(),
     )
     tenant_id = models.CharField(max_length=32, blank=True, null=False)
+    if TYPE_CHECKING:
+        _doc_maintainers: JSONField[dict[str, Any] | None]
+
     _doc_maintainers = JSONField(
         db_column="doc_maintainers", default=dict, dump_kwargs={"indent": None}, blank=True, null=True
     )
@@ -440,6 +443,9 @@ class BackendConfig(TimestampedModelMixin, OperatorModelMixin):
     gateway = models.ForeignKey(Gateway, on_delete=models.PROTECT)
     backend = models.ForeignKey(Backend, on_delete=models.PROTECT)
     stage = models.ForeignKey(Stage, on_delete=models.PROTECT)
+    if TYPE_CHECKING:
+        _config: JSONField[dict[str, Any]]
+
     _config = JSONField(db_column="config", default=dict, dump_kwargs={"indent": None}, blank=True)
 
     @property
@@ -645,6 +651,9 @@ class ReleasedResource(TimestampedModelMixin):
     # 由资源认证配置推导，不含网关开关：用户委托 token 为 U && A，应用 token 为 !U && A
     oauth2_app_delegated_enabled = models.BooleanField(default=False, db_default=False)
     oauth2_app_only_enabled = models.BooleanField(default=False, db_default=False)
+    if TYPE_CHECKING:
+        data: JSONField[dict[str, Any]]
+
     data = JSONField(help_text="resource data in resource version")
 
     objects: ClassVar[managers.ReleasedResourceManager] = managers.ReleasedResourceManager()

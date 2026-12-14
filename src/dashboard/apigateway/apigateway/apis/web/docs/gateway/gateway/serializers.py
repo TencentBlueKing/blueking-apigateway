@@ -58,8 +58,8 @@ class GatewayOutputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.web.docs.gateway.gateway.serializers.GatewayOutputSLZ"
 
     def get_api_url(self, obj):
-        gateway_id_to_bk_api_url_tmpl = self.context.get("gateway_id_to_bk_api_url_tmpl")
-        return gateway_id_to_bk_api_url_tmpl[obj.id].format(api_name=obj.name)
+        url_templates: dict[int, str] = self.context["gateway_id_to_bk_api_url_tmpl"]
+        return url_templates[obj.id].format(api_name=obj.name)
 
     def get_maintainers(self, obj):
         return self.context["gateway_administrators"].get(obj.id, [])

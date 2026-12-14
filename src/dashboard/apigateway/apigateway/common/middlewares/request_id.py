@@ -31,9 +31,9 @@ class RequestIDMiddleware(MiddlewareMixin):
         local.request = request
         try:
             request.request_id = generate_unique_id()
-            # Django constructs this middleware with the next request handler.
-            response = self.get_response(request)  # ty: ignore[not-callable]
-            response["X-Request-Id"] = request.request_id
+            response = self.get_response(request)
+            # Dashboard runs under WSGI, so the downstream handler is synchronous.
+            response["X-Request-Id"] = request.request_id  # ty: ignore[invalid-assignment]
             return response
         finally:
             local.release()

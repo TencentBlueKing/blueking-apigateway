@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from abc import abstractmethod
+from datetime import datetime
 from typing import Any, ClassVar, Dict, List, Optional, Type
 
 from django.conf import settings
@@ -689,8 +690,8 @@ class MetricsSummaryFactory:
     def _build_query_params(self):
         query_params = {
             "gateway_id": self.gateway_id,
-            "start_time__gte": timezone.datetime.fromtimestamp(self.time_start, timezone.get_current_timezone()),
-            "start_time__lte": timezone.datetime.fromtimestamp(self.time_end, timezone.get_current_timezone()),
+            "start_time__gte": datetime.fromtimestamp(self.time_start, timezone.get_current_timezone()),
+            "start_time__lte": datetime.fromtimestamp(self.time_end, timezone.get_current_timezone()),
         }
 
         if self.stage_name:

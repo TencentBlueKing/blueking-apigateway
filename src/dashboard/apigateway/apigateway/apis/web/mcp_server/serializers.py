@@ -123,7 +123,8 @@ class MCPServerListInputSLZ(serializers.Serializer):
         required=False,
         help_text="环境 ID 筛选",
     )
-    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")
+    # DRF collects this declared field before constructing the serializer class.
+    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")  # ty: ignore[invalid-assignment]
     categories = serializers.CharField(
         allow_blank=True, required=False, help_text="分类筛选，支持单个或多个分类名称，多个分类以逗号分隔"
     )

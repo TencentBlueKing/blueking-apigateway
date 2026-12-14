@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
-from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import (
     PLUGIN_TYPE_TAGS,
@@ -84,8 +84,8 @@ class PluginTypeListApi(generics.ListAPIView):
 
     def get_serializer_context(self):
         # 需要返回每个 pluginType 是否已经被当前资源绑定
-        current_scope_type = get_request_query_params(self.request).get("scope_type")
-        current_scope_id = get_request_query_params(self.request).get("scope_id")
+        current_scope_type = self.request.query_params.get("scope_type")
+        current_scope_id = self.request.query_params.get("scope_id")
         type_is_bound_to_current_scope: Dict[int, bool] = {}
 
         # 需要返回每个 pluginType 对应绑定的环境数量/资源数量
@@ -116,7 +116,7 @@ class PluginTypeListApi(generics.ListAPIView):
     def get_queryset(self):
         """默认展示所有公开插件；不展示非公开插件"""
 
-        slz = PluginTypeQueryInputSLZ(data=get_request_query_params(self.request))
+        slz = PluginTypeQueryInputSLZ(data=self.request.query_params)
         slz.is_valid(raise_exception=True)
         data = slz.validated_data
 

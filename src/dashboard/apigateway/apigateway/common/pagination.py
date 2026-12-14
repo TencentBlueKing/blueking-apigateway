@@ -19,6 +19,7 @@
 
 from collections import OrderedDict
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import LimitOffsetPagination
@@ -95,9 +96,12 @@ class BoundedLimitOffsetPagination(StandardLimitOffsetPagination):
                 limit = int(raw_limit)
             except TypeError, ValueError:
                 raise ValidationError({"limit": [_("limit 必须为整数。")]})
-            if not 1 <= limit <= self.max_limit:
+            max_limit = self.max_limit
+            if max_limit is None:
+                raise ImproperlyConfigured("Bounded pagination requires max_limit.")
+            if not 1 <= limit <= max_limit:
                 raise ValidationError(
-                    {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": self.max_limit}]}
+                    {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": max_limit}]}
                 )
         return super().get_limit(request)
 

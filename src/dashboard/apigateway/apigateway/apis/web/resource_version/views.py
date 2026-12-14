@@ -19,13 +19,14 @@
 
 from tempfile import TemporaryDirectory
 
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, serializers, status
 
-from apigateway.apis.request_context import get_request_gateway, get_request_query_params
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
@@ -102,6 +103,8 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
         )
 
         page = self.paginate_queryset(data)
+        if page is None:
+            raise ImproperlyConfigured("This view requires pagination.")
         resource_version_ids = [rv["id"] for rv in page]
 
         slz = ResourceVersionListOutputSLZ(
@@ -118,7 +121,8 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
-        slz = self.serializer_class(data=request.data, context={"gateway": request.gateway})
+        serializer_class = self.get_serializer_class()
+        slz = serializer_class(data=request.data, context={"gateway": request.gateway})
         slz.is_valid(raise_exception=True)
 
         ResourceVersionArtifactHandler.create_resource_version_with_artifacts(
@@ -172,7 +176,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
         }
 
         # 如果传入了stage,返回对应stage的backend_config以及合并资源插件
-        stage_id = get_request_query_params(self.request).get("stage_id")
+        stage_id = self.request.query_params.get("stage_id")
 
         if stage_id:
             backend_configs = BackendHandler.get_backend_configs_by_stage(request.gateway.id, stage_id)
@@ -191,7 +195,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
 
         data = slz.data
         # some specific logical
-        source = get_request_query_params(self.request).get("source")
+        source = self.request.query_params.get("source")
         # sort the resources by has_openapi_schema, for mcp server to show the options of tools
         if source == "mcp_server":
             resources = [

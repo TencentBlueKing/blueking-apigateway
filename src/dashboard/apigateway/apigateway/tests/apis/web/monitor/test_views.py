@@ -151,7 +151,9 @@ class TestAlarmStrategyListCreateApi(TestCase):
         ]
 
         for test in data:
-            request = self.factory.get(f"/apis/{self.gateway.id}/monitors/alarm/strategies/", data=test["params"])
+            params = test["params"]
+            assert isinstance(params, dict)
+            request = self.factory.get(f"/apis/{self.gateway.id}/monitors/alarm/strategies/", data=params)
 
             view = AlarmStrategyListCreateApi.as_view()
             response = view(request, gateway_id=self.gateway.id)
