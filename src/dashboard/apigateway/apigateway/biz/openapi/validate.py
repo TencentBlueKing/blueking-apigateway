@@ -30,6 +30,7 @@ from apigateway.core.constants import HTTP_METHOD_ANY, ResourceKindEnum
 from apigateway.core.models import Backend, Gateway, Resource
 from apigateway.service.plugin import PluginConfigYamlValidator, is_plugin_compatible_with_resource_kind
 from apigateway.utils.list import get_duplicate_items
+from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
 from .schema import SchemaValidateErr
 
@@ -58,6 +59,7 @@ class ResourceImportValidator:
 
     def validate(self):
         self._validate_method_path()
+        self._validate_route_changes()
         self._validate_method()
         self._validate_kind()
         self._validate_name()
@@ -130,6 +132,55 @@ class ResourceImportValidator:
 
             resource_keys.add(key)
 
+    def _validate_route_changes(self):
+        route_changes = [item for item in self.resource_data_list if item.metadata.get("route_change")]
+        if not route_changes:
+            return
+
+        # APISIX route matching ignores parameter names and accepts paths with or without a trailing slash.
+        def route_key(path: str) -> str:
+            return PATH_PARAMETER_PATTERN.sub("{}", path.strip("/"))
+
+        # Check current routes as well as the requested routes. A resource's current
+        # route still counts as occupied if this batch moves it or prunes it with delete=true.
+        # For example, a moving to GET /b/{id} conflicts with b's current GET /b/{bid},
+        # even if the same batch moves b to GET /c.
+        routes_by_path: dict[str, list[tuple[int | None, str, str, str]]] = defaultdict(list)
+        for pk, name, method, path in Resource.objects.filter(gateway=self.gateway).values_list(
+            "id", "name", "method", "path"
+        ):
+            routes_by_path[route_key(path)].append((pk, name, method, path))
+
+        for item in self.resource_data_list:
+            pk = item.resource.id if item.resource else None
+            routes_by_path[route_key(item.path)].append((pk, item.name, item.method, item.path))
+
+        for item in route_changes:
+            resource = item.resource
+            assert resource is not None  # Only a matched resource can have a route change.
+            for pk, name, method, path in routes_by_path[route_key(item.path)]:
+                if pk == resource.id:
+                    continue
+                if method == item.method or HTTP_METHOD_ANY in (method, item.method):
+                    self.schema_validate_result.append(
+                        SchemaValidateErr(
+                            _(
+                                "资源 {name} 无法迁移到 {method} {path}。目标路由与资源 {other_name} 的 "
+                                "{other_method} {other_path} 冲突。"
+                            ).format(
+                                name=item.name,
+                                method=item.method,
+                                path=item.path,
+                                other_name=name,
+                                other_method=method,
+                                other_path=path,
+                            ),
+                            f"$.paths.{item.path}.{item.method.lower()}",
+                            absolute_path=[],
+                        )
+                    )
+                    break
+
     def _validate_method(self):
         """
         校验请求方法
@@ -165,14 +216,21 @@ class ResourceImportValidator:
             lower_resource_names[lower_obj_name].append(obj.id)
 
         for resource_data in self.resource_data_list:
-            rename_conflict = resource_data.metadata.get("path_parameter_rename_conflict")
-            if rename_conflict:
+            match_conflict = resource_data.metadata.get("resource_match_conflict")
+            if match_conflict:
+                if match_conflict["allow_route_change"]:
+                    message = _(
+                        "资源路由迁移冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+                        "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+                    )
+                else:
+                    message = _(
+                        "路径参数改名冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+                        "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+                    )
                 self.schema_validate_result.append(
                     SchemaValidateErr(
-                        _(
-                            "路径参数改名冲突。本次导入的 operationId={operation_id}（{method} {path}）"
-                            "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
-                        ).format(**rename_conflict),
+                        message.format(**match_conflict),
                         f"$.paths.{resource_data.path}.{resource_data.method.lower()}.operationId",
                         absolute_path=[],
                     )

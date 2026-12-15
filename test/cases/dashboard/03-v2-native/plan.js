@@ -287,6 +287,27 @@ syncPathParameters([renamedPath], 'Rename path parameter on the existing resourc
   { name: "Path parameter rename preserves the resource ID" });
 syncPathParameters([['path_parameter_rename', '/moved', 'another_id']],
   'Reject a changed literal path with the same operationId', 400);
+const v1ResourceSync = '/apis/{gateway_name}/resources/sync/';
+function syncRouteChange(endpoint, label, method, path, check, status = 200) {
+  add('POST', endpoint, label, v => {
+    const name = 'path_parameter_rename';
+    const content = document('release', v, 'route-change', [[name]]);
+    const operation = content.paths['/' + name].get;
+    content.paths = { [path]: { [method]: operation } };
+    return {
+      path: gateway(v, 'release'), status,
+      body: { content: JSON.stringify(content), delete: false, allow_route_change: true },
+    };
+  }, check);
+}
+syncRouteChange(s + 'resources/', 'V2 route migration preserves resource identity', 'post', '/path_parameter_moved',
+  { name: 'V2 route change and resource ID' });
+syncRouteChange(s + 'resources/', 'V2 route migration retry does not move the resource again', 'post', '/path_parameter_moved',
+  { name: 'No route change on retry' });
+syncRouteChange(s + 'resources/', 'Reject migration to an occupied route', 'get', '/echo',
+  { name: 'Occupied route rejects migration' }, 400);
+syncRouteChange(v1ResourceSync, 'V1 route migration preserves resource identity', 'put', '/path_parameter_legacy',
+  { name: 'V1 route change and resource ID' });
 for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];

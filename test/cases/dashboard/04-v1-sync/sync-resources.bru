@@ -1,0 +1,33 @@
+meta {
+  name: v1-sync-resources
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v1/apis/{{gateway_name}}/resources/sync/
+  body: json
+  auth: none
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "V1 route change and resource ID": (_context, assert, data, v) => {
+      assert(res.getBody().code).to.equal(0);
+      assert(data.added).to.eql([]);
+      assert(data.deleted).to.eql([]);
+      assert(data.updated).to.eql([{ id: v.pathParameterResourceId }]);
+      assert(data.route_changes).to.eql([{
+        id: v.pathParameterResourceId, name: 'path_parameter_rename',
+        old_method: 'POST', old_path: '/path_parameter_moved',
+        new_method: 'PUT', new_path: '/path_parameter_legacy',
+      }]);
+    },
+  });
+}

@@ -1184,6 +1184,10 @@ paths:
                   type: boolean
                   description: 是否删除未指定的资源
                   example: false
+                allow_route_change:
+                  type: boolean
+                  default: false
+                  description: 允许按同名 operationId 原地更新请求方法或请求路径
                 doc_language:
                   type: string
                   description: 生成接口文档的语言：en 英文，zh 中文，不传不生成
@@ -1235,6 +1239,25 @@ paths:
                             id:
                               type: integer
                         description: 删除的资源
+                      route_changes:
+                        type: array
+                        description: 实际迁移的路由，开启 allow_route_change 时返回
+                        items:
+                          type: object
+                          required: [id, name, old_method, old_path, new_method, new_path]
+                          properties:
+                            id:
+                              type: integer
+                            name:
+                              type: string
+                            old_method:
+                              type: string
+                            old_path:
+                              type: string
+                            new_method:
+                              type: string
+                            new_path:
+                              type: string
               example:
                 code: 0
                 message: OK
@@ -6041,6 +6064,10 @@ paths:
                   type: boolean
                   description: 是否删除未指定的资源
                   example: false
+                allow_route_change:
+                  type: boolean
+                  default: false
+                  description: 允许按同名 operationId 原地更新请求方法或请求路径
                 doc_language:
                   type: string
                   description: 生成接口文档的语言：en 英文，zh 中文，不传不生成
@@ -6086,6 +6113,25 @@ paths:
                             id:
                               type: integer
                         description: 删除的资源
+                      route_changes:
+                        type: array
+                        description: 实际迁移的路由，开启 allow_route_change 时返回
+                        items:
+                          type: object
+                          required: [id, name, old_method, old_path, new_method, new_path]
+                          properties:
+                            id:
+                              type: integer
+                            name:
+                              type: string
+                            old_method:
+                              type: string
+                            old_path:
+                              type: string
+                            new_method:
+                              type: string
+                            new_path:
+                              type: string
       x-bk-apigateway-resource:
         isPublic: true
         allowApplyPermission: false

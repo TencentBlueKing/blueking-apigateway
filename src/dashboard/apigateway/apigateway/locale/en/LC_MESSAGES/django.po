@@ -4285,3 +4285,13 @@ msgstr "{name} already has version {version}"
 #, python-brace-format
 msgid "{name} 的版本 {version} 不高于当前版本 {current}"
 msgstr "version {version} of {name} is not higher than the current version {current}"
+
+#: apigateway/biz/openapi/validate.py
+#, python-brace-format
+msgid "资源 {name} 无法迁移到 {method} {path}。目标路由与资源 {other_name} 的 {other_method} {other_path} 冲突。"
+msgstr "Cannot move resource {name} to {method} {path}. The destination conflicts with {other_method} {other_path} on resource {other_name}."
+
+#: apigateway/biz/openapi/validate.py
+#, python-brace-format
+msgid "资源路由迁移冲突。本次导入的 operationId={operation_id}（{method} {path}）已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+msgstr "Resource route change conflict. Imported operationId={operation_id} ({method} {path}) already matches the same existing resource. Keep only one entry to update it."
