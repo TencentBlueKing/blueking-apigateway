@@ -12,6 +12,7 @@ src/components/base/ag-table/
 ├── context.ts                        # 运行时注入键（通知栏高度，由 main.ts 提供）
 ├── use-table-data-source.ts          # 静态数据、本地分页与远程请求管理
 ├── use-table-layout.ts               # 自适应高度与首屏 pageSize 估算
+├── tdesign-locale.ts                 # TDesign 英文语言包按需懒加载与缓存管理
 ├── use-tdesign-table-adapter.ts      # TDesign 语言、筛选图标、单元格溢出状态适配
 ├── table.scss                        # 组件样式
 ├── selection/
@@ -555,6 +556,11 @@ const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMerg
 - **侧滑抽屉 / 弹窗 / 展开行子表 / 折叠面板内嵌表**：通常不需要按整页视口自适应，建议按场景二选一：
   - 固定限高滚动：传 `max-height="400px"`（或具体数值），组件会按给定高度滚动与估算条数；
   - 完全撑开随外层滚动：传 `:auto-height="false"` 或 `max-height="none"`。
+
+### 国际化语言包按需加载说明
+
+- 默认中文界面同步复用 `tdesign-vue-next` 内置中文语言包，不产生英文语言包 chunk 下载；
+- 英文界面首次渲染表格时通过 `tdesign-locale.ts` 按需懒加载 `tdesign-vue-next/es/locale/en_US`（约 `2.3 kB` gzip）并写入模块级单例缓存；在英文 chunk 返回前的短暂窗口内，TDesign 内置分页/筛选文案会回退展示默认中文，加载完成后自动响应式切换为英文，全站后续表格均直接命中缓存；若加载失败则输出 `console.warn` 并保持中文兜底，下次切换英文时可自动重试。
 
 ### Emits
 

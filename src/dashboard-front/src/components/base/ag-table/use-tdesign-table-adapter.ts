@@ -18,10 +18,8 @@
 
 import { throttle } from 'lodash-es';
 import type { TableRowData } from '@blueking/tdesign-ui';
-import type { GlobalConfigProvider } from 'tdesign-vue-next';
-import cnConfig from 'tdesign-vue-next/es/locale/zh_CN';
-import enConfig from 'tdesign-vue-next/es/locale/en_US';
 import { locale } from '@/locales';
+import { useTDesignLocale } from './tdesign-locale';
 import type { IRowCellOverflowEvent, RowHoverEvent, TableRow } from './types';
 
 const FILTER_PANEL_SELECTOR = '.t-table__filter-pop-content';
@@ -61,22 +59,7 @@ export const clearCellOverflow = <TRow extends TableRowData = TableRowData>({
 export const useTDesignTableAdapter = <TRow extends TableRowData = TableRowData>(
   options: ITDesignTableAdapterOptions<TRow>,
 ) => {
-  const localeConfig = computed<GlobalConfigProvider>(() => {
-    const config = locale.value === 'zh-cn' ? cnConfig : enConfig;
-    return {
-      ...config,
-      datePicker: {
-        ...config.datePicker,
-        months: [...config.datePicker.months],
-        weekdays: [...config.datePicker.weekdays],
-        quarters: [...config.datePicker.quarters],
-      },
-      rate: {
-        ...config.rate,
-        rateText: [...config.rate.rateText],
-      },
-    };
-  });
+  const { localeConfig } = useTDesignLocale(locale);
 
   const handleRowEnter = throttle(({ e, row }: RowHoverEvent<TableRowData>) => {
     options.onRowMouseEnter({
