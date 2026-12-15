@@ -101,7 +101,9 @@ def test_publish_and_recovery_entries_compete_for_the_same_lock(
     def while_locked(*args, **kwargs):
         token = client.get(key)
         assert token is not None
-        assert 0 < client.ttl(key) <= 17
+        ttl = client.ttl(key)
+        assert isinstance(ttl, int)
+        assert 0 < ttl <= 17
         invoke(contender, busy=True)
         actions[contender].assert_not_called()
         assert client.get(key) == token

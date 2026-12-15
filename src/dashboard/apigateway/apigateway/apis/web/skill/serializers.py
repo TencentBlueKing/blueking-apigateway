@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, cast
 
 from django.utils.translation import gettext as _
 from rest_framework import serializers
@@ -32,6 +32,9 @@ from apigateway.biz.skill import (
     check_skill_display_name,
     check_skill_tags,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 class SkillChangelogOutputSLZ(serializers.Serializer):
@@ -215,7 +218,8 @@ class SkillPublishInputSLZ(SkillBasicInfoInputSLZ):
     version = serializers.CharField(help_text="版本号，major.minor.patch")
     overwrite = serializers.BooleanField(default=False, help_text="版本号已存在时是否覆盖")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillPublishInputSLZ"
 
 
@@ -264,7 +268,7 @@ class SkillBaseOutputSLZ(serializers.Serializer):
 class SkillListOutputSLZ(SkillBaseOutputSLZ):
     version = serializers.CharField(source="current_version.version", read_only=True, help_text="线上版本号")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillListOutputSLZ"
 
 
@@ -280,14 +284,15 @@ class SkillRetrieveOutputSLZ(SkillBaseOutputSLZ):
     created_by = serializers.CharField(read_only=True, help_text="第一次上传的人")
     created_time = serializers.DateTimeField(read_only=True, help_text="第一次上传的时间")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill.serializers.SkillRetrieveOutputSLZ"
 
     def get_stage(self, obj) -> Optional[str]:
         return self.context["stage"]
 
     def get_apis(self, obj) -> List[dict]:
-        return SkillApiRefOutputSLZ(self.context["apis"], many=True).data
+        slz = SkillApiRefOutputSLZ(self.context["apis"], many=True)
+        return cast("ListSerializer", slz).data
 
     def get_version_count(self, obj) -> int:
         return self.context["version_count"]

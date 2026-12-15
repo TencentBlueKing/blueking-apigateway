@@ -17,7 +17,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
-import json
 import time
 from unittest import mock
 from unittest.mock import patch
@@ -53,7 +52,7 @@ from apigateway.apps.rbac.models import GatewayMember
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, PublishSourceEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Stage
-from apigateway.tests.utils.testing import get_response_json
+from apigateway.tests.utils.testing import get_response_json, load_required_json
 
 
 class TestPermissionApplyRecordOperateInputSLZ:
@@ -181,13 +180,13 @@ class TestGatewayMaintainerDeleteApi:
             op_object_id=fake_gateway.id,
         )
         assert audit_log.comment == "移除网关维护人(test)"
-        assert json.loads(audit_log.data_before) == {
+        assert load_required_json(audit_log.data_before) == {
             "maintainers": [
                 {"username": "admin", "role": GatewayRoleEnum.ADMINISTRATOR.value},
                 {"username": "second-admin", "role": GatewayRoleEnum.ADMINISTRATOR.value},
             ]
         }
-        assert json.loads(audit_log.data_after) == {
+        assert load_required_json(audit_log.data_after) == {
             "maintainers": [{"username": "admin", "role": GatewayRoleEnum.ADMINISTRATOR.value}]
         }
 

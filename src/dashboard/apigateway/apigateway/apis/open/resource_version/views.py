@@ -16,6 +16,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING, cast
+
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -24,8 +26,10 @@ from rest_framework import generics, status
 from apigateway.apis.open.permissions import (
     OpenAPIGatewayRelatedAppPermission,
 )
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.resource_version import ResourceVersionArtifactHandler
+from apigateway.common.pagination import require_page, require_standard_paginator
 from apigateway.core.models import ResourceVersion, Stage
 from apigateway.utils.responses import V1FailJsonResponse, V1OKJsonResponse
 
@@ -35,6 +39,9 @@ from .serializers import (
     ResourceVersionListV1OutputSLZ,
     ResourceVersionQueryV1InputSLZ,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 @method_decorator(
@@ -60,12 +67,13 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         versions = ResourceVersion.objects.filter_objects_fields(
-            gateway_id=self.request.gateway.id,
+            gateway_id=get_request_gateway(self.request).id,
             version=slz.validated_data.get("version"),
         )
-        page = self.paginate_queryset(versions)
+        page = require_page(self.paginate_queryset(versions))
         slz = ResourceVersionListV1OutputSLZ(page, many=True)
-        return V1OKJsonResponse(data=self.paginator.get_paginated_data(slz.data))
+        paginator = require_standard_paginator(self.paginator)
+        return V1OKJsonResponse(data=paginator.get_paginated_data(cast("ListSerializer", slz).data))
 
     @transaction.atomic
     def create(self, request, gateway_name: str, *args, **kwargs):

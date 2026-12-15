@@ -185,7 +185,7 @@ class TestResourceData:
         data.update(overrides)
 
         with pytest.raises(ValidationError):
-            ResourceData(**data)
+            ResourceData.model_validate(data)
 
     def test_standard_resource_requires_backend_config(self):
         with pytest.raises(ValidationError):

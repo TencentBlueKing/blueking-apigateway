@@ -34,6 +34,7 @@ from apigateway.biz.skill.writer import (
 )
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import create_skill, set_version
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -98,8 +99,8 @@ class TestCheckGatewayVersion:
             check_gateway_version(metadata, "1.2.0")
         assert err.value.version.version == "1.2.0"
 
-        assert check_gateway_version(metadata, "1.2.0", overwrite=True).version == "1.2.0"
-        assert check_gateway_version(metadata, "1.0.0", overwrite=True).version == "1.0.0"
+        assert require_value(check_gateway_version(metadata, "1.2.0", overwrite=True)).version == "1.2.0"
+        assert require_value(check_gateway_version(metadata, "1.0.0", overwrite=True)).version == "1.0.0"
 
     def test_save_rejects_archived(self, metadata):
         SkillMetadata.objects.filter(id=metadata.id).update(status=SkillStatusEnum.ARCHIVED.value)
@@ -220,7 +221,7 @@ class TestSaveSkillVersion:
         first.version.refresh_from_db()
         assert first.version.artifact == {"SKILL.md": "# body\n"}
         metadata = SkillMetadata.objects.get(id=first.metadata.id)
-        assert metadata.current_version.version == "1.1.0"
+        assert require_value(metadata.current_version).version == "1.1.0"
         assert metadata.versions.count() == 2
 
     @pytest.mark.parametrize("version", ["1.0.1", "1.0.10", "0.99.99"])

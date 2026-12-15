@@ -172,6 +172,7 @@ class TestSyncPlatformBundles:
         [result] = check_platform_bundles(bundles_dir)
 
         assert result.status == SkillSyncStatusEnum.CREATED.value
+        assert result.content is not None
         assert result.content.artifact == {"SKILL.md": "# 示例目录型 Skill\n\n正文\n"}
         assert not SkillMetadata.objects.exists()
 

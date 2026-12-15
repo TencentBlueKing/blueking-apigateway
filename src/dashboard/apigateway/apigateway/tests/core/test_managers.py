@@ -242,11 +242,11 @@ class TestResourceVersionManager:
     def test_get_id_by_version(self, unique_id):
         gateway = G(Gateway)
 
-        result = ResourceVersion.objects.get_id_by_version(gateway, unique_id)
+        result = ResourceVersion.objects.get_id_by_version(gateway.id, unique_id)
         assert result is None
 
         resource_version = G(ResourceVersion, gateway=gateway, version=unique_id)
-        result = ResourceVersion.objects.get_id_by_version(gateway, unique_id)
+        result = ResourceVersion.objects.get_id_by_version(gateway.id, unique_id)
         assert result == resource_version.id
 
     def test_get_object_fields(self, fake_resource_version):

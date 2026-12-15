@@ -20,7 +20,7 @@ import json
 import logging
 from copy import deepcopy
 from datetime import datetime
-from typing import ClassVar, Dict, List
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, cast
 
 from django.db import models
 from django.utils import timezone
@@ -97,6 +97,9 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
         choices=TenantModeEnum.get_choices(),
     )
     tenant_id = models.CharField(max_length=32, blank=True, null=False)
+    if TYPE_CHECKING:
+        _doc_maintainers: JSONField[dict[str, Any] | None]
+
     _doc_maintainers = JSONField(
         db_column="doc_maintainers", default=dict, dump_kwargs={"indent": None}, blank=True, null=True
     )
@@ -352,10 +355,14 @@ class Proxy(ConfigModelMixin):
             # "updated_time": time.format(self.updated_time),
         }
 
-        if schemas is None:
-            data["schema"] = self.schema.snapshot(as_dict=True)
-        else:
+        if self.schema_id is None:
+            data["schema"] = {}
+        elif schemas is not None:
             data["schema"] = schemas[self.schema_id]
+        else:
+            # The schema foreign key is set in this branch.
+            schema = cast("Schema", self.schema)
+            data["schema"] = schema.snapshot(as_dict=True)
 
         if as_dict:
             return data
@@ -436,6 +443,9 @@ class BackendConfig(TimestampedModelMixin, OperatorModelMixin):
     gateway = models.ForeignKey(Gateway, on_delete=models.PROTECT)
     backend = models.ForeignKey(Backend, on_delete=models.PROTECT)
     stage = models.ForeignKey(Stage, on_delete=models.PROTECT)
+    if TYPE_CHECKING:
+        _config: JSONField[dict[str, Any]]
+
     _config = JSONField(db_column="config", default=dict, dump_kwargs={"indent": None}, blank=True)
 
     @property
@@ -641,6 +651,9 @@ class ReleasedResource(TimestampedModelMixin):
     # 由资源认证配置推导，不含网关开关：用户委托 token 为 U && A，应用 token 为 !U && A
     oauth2_app_delegated_enabled = models.BooleanField(default=False, db_default=False)
     oauth2_app_only_enabled = models.BooleanField(default=False, db_default=False)
+    if TYPE_CHECKING:
+        data: JSONField[dict[str, Any]]
+
     data = JSONField(help_text="resource data in resource version")
 
     objects: ClassVar[managers.ReleasedResourceManager] = managers.ReleasedResourceManager()
@@ -803,15 +816,17 @@ class PublishEvent(TimestampedModelMixin, OperatorModelMixin):
     def get_release_history_status(self):
         """通过 end event 来返回 release_history 状态"""
         # 如果状态是 Doing 并且该状态已经过去了 10min，这种也认失败
-        now = datetime.now().timestamp()
-        if self.status == PublishEventStatusEnum.DOING.value and now - self.created_time.timestamp() > 600:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+        if self.created_time is not None:
+            age = datetime.now().timestamp() - self.created_time.timestamp()
+            if self.status == PublishEventStatusEnum.DOING.value and age > 600:
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
-        # 如果是成功但不是最后一个节点并且该状态已经过去了 10min，这种也认失败
-        if (
-            self.status == PublishEventStatusEnum.SUCCESS.value and not self.is_last
-        ) and now - self.created_time.timestamp() > EVENT_FAIL_INTERVAL_TIME:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+            if (
+                self.status == PublishEventStatusEnum.SUCCESS.value
+                and not self.is_last
+                and age > EVENT_FAIL_INTERVAL_TIME
+            ):
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
         # 如果还在执行中
         if self.is_running:

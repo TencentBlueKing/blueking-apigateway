@@ -17,9 +17,9 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
-from environ import Env
 
 from apigateway.apis.web.setting.views import EnvVarListApi, FeatureFlagListApi
+from apigateway.common.env import Env
 from apigateway.conf.utils import get_default_feature_flags
 from apigateway.tests.utils.testing import get_response_json
 

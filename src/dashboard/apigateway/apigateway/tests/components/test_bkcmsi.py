@@ -16,13 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import json
 
 import pytest
 import responses
 from bkapi_component.open.client import Client
 
 from apigateway.components.bkcmsi import CMSIComponent
+from apigateway.tests.utils.testing import load_required_json
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -50,7 +50,7 @@ def test_send_im_repeatedly_uses_sdk_operation(cmsi_client, username):
         for params in messages:
             assert CMSIComponent().send_im("default", params, username) == (True, "")
 
-        assert [json.loads(call.request.body) for call in requests.calls] == messages
+        assert [load_required_json(call.request.body) for call in requests.calls] == messages
         assert [call.request.method for call in requests.calls] == ["POST", "POST"]
 
     assert [call.args for call in get_client.call_args_list] == [(username,), (username,)]
@@ -70,4 +70,4 @@ def test_send_im_returns_api_error_and_allows_next_send(cmsi_client):
         assert "发送消息失败" in message
         assert "503" in message
         assert component.send_im("default", params) == (True, "")
-        assert [json.loads(call.request.body) for call in requests.calls] == [params, params]
+        assert [load_required_json(call.request.body) for call in requests.calls] == [params, params]

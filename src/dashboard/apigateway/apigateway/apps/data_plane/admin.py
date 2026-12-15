@@ -106,12 +106,10 @@ class DataPlaneAdmin(DjangoQLSearchMixin, admin.ModelAdmin):
         ("Audit", {"fields": ("created_by", "updated_by", "created_time", "updated_time")}),
     )
 
-    def has_etcd_configs(self, obj):
+    @admin.display(boolean=True, description="Has ETCD Config")
+    def has_etcd_configs(self, obj: DataPlane) -> bool:
         """Display whether the data plane has ETCD configs configured"""
         return bool(obj._encrypted_etcd_configs)
-
-    has_etcd_configs.boolean = True  # type: ignore[attr-defined]
-    has_etcd_configs.short_description = "Has ETCD Config"  # type: ignore[attr-defined]
 
 
 @admin.register(GatewayDataPlaneBinding)

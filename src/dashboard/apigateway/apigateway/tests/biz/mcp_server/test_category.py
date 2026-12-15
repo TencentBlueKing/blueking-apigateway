@@ -66,5 +66,7 @@ class TestMCPServerCategoryHandler:
         )
 
         assert MCPServerCategoryHandler.refresh_official_category() == 501
-        assert set(official.mcp_servers.values_list("id", flat=True)) == {instance.id for instance in instances}
+        assert set(MCPServer.objects.filter(categories=official).values_list("id", flat=True)) == {
+            instance.id for instance in instances
+        }
         assert MCPServerCategoryHandler.refresh_official_category() == 0

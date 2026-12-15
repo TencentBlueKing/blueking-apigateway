@@ -60,7 +60,7 @@ from . import serializers
 )
 class AlarmCallbackApi(generics.CreateAPIView):
     schema_response_envelope = False
-    permission_classes = []  # type: ignore  # 回调接口由 token 校验保护，不需要应用认证
+    permission_classes = []  # 回调接口由 token 校验保护，不需要应用认证
 
     def create(self, request, alarm_type: str, *args, **kwargs):
         slz = serializers.MonitorCallbackInputSLZ(data=request.query_params)

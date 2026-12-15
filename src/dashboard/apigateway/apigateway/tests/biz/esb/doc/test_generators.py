@@ -20,6 +20,7 @@ from ddf import G
 
 from apigateway.apps.esb.bkcore.models import ComponentDoc, ComponentSystem, ESBChannel
 from apigateway.biz.esb.doc import ComponentDocFactory
+from apigateway.tests.utils.testing import require_value
 
 
 class TestComponentDocFactory:
@@ -60,5 +61,5 @@ class TestComponentDocFactory:
 
         doc = helper.get_doc()
 
-        assert doc["type"] == "markdown"
-        assert doc["content"].endswith("test")
+        assert require_value(doc)["type"] == "markdown"
+        assert require_value(doc)["content"].endswith("test")

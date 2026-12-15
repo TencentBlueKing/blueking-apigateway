@@ -144,7 +144,10 @@ class TestStageInputSLZ:
             slz.is_valid(raise_exception=True)
 
         assert "backends" in exc_info.value.detail
-        assert "已有后端配置无法读取" in str(exc_info.value.detail["backends"])
+        detail = exc_info.value.detail
+        assert isinstance(detail, dict)
+        assert "backends" in detail
+        assert "已有后端配置无法读取" in str(detail.get("backends"))
         assert ciphertext not in caplog.text
 
     def test_http_scheme(self, fake_gateway, fake_backend, fake_grpc_backend):

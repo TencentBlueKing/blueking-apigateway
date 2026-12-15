@@ -18,7 +18,7 @@
 
 from typing import TYPE_CHECKING, List
 
-from apigateway.controller.models import BkRelease, GatewayApisixModel
+from apigateway.controller.models import BkRelease
 from apigateway.utils.time import now_str
 
 from .base import GatewayResourceConvertor
@@ -31,7 +31,7 @@ class BkReleaseConvertor(GatewayResourceConvertor):
     def __init__(self, release_data: ReleaseData, publish_id: int, apisix_version: str):
         super().__init__(release_data=release_data, publish_id=publish_id, apisix_version=apisix_version)
 
-    def convert(self) -> List[GatewayApisixModel]:
+    def convert(self) -> List[BkRelease]:
         return [
             BkRelease(
                 id=f"bk.release.{self.gateway_name}.{self.stage_name}",

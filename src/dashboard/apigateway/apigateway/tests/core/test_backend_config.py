@@ -2,11 +2,13 @@ import json
 
 import pytest
 from django.db import connection
+from django.db.models import Field
 from django_dynamic_fixture import G
 
 from apigateway.core.backend_config import AIBackendConfig, AIBackendInstance, StandardBackendConfig
 from apigateway.core.constants import BackendKindEnum
 from apigateway.core.models import Backend, BackendConfig
+from apigateway.tests.utils.testing import require_value
 
 
 @pytest.fixture
@@ -32,7 +34,9 @@ def ai_backend(fake_stage):
 
 def test_backend_config_model_uses_private_database_field():
     assert isinstance(BackendConfig.config, property)
-    assert BackendConfig._meta.get_field("_config").column == "config"
+    field = BackendConfig._meta.get_field("_config")
+    assert isinstance(field, Field)
+    assert field.column == "config"
 
 
 def test_backend_config_model_encrypts_entire_ai_config_at_storage_boundary(fake_stage, ai_backend, ai_backend_config):
@@ -45,7 +49,7 @@ def test_backend_config_model_encrypts_entire_ai_config_at_storage_boundary(fake
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert set(stored_config) == {"encrypted"}
     assert isinstance(stored_config["encrypted"], str)
@@ -116,7 +120,7 @@ def test_backend_config_model_keeps_standard_config_plaintext(fake_stage):
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert stored_config == standard_config
     assert BackendConfig.objects.get(pk=backend_config.pk).config == standard_config
@@ -134,7 +138,7 @@ def test_backend_config_model_uses_backend_kind_for_secret_processing(fake_stage
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert stored_config == ai_backend_config
     assert BackendConfig.objects.get(pk=backend_config.pk).config == ai_backend_config

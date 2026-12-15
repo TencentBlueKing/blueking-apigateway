@@ -194,7 +194,7 @@ def _call_bkaidev_api(
     return do_blueking_http_request("bkaidev", http_func, url, data, headers, timeout)
 
 
-def fetch_prompts_list(user_credentials: UserCredentials) -> List[Dict[str, Any]]:
+def fetch_prompts_list(user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
     """
     从 BKAIDev 平台获取 prompts 列表
 

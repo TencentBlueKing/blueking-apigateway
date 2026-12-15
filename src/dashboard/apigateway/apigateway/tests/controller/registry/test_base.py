@@ -44,7 +44,7 @@ class TestRegistry:
     def test_registry_is_abstract(self):
         """Test that Registry cannot be instantiated directly"""
         with pytest.raises(TypeError) as exc_info:
-            Registry("/test")
+            Registry("/test")  # ty: ignore[abstract-class-instantiation]
         assert "abstract" in str(exc_info.value).lower()
 
     def test_registry_key_prefix_with_trailing_slash(self, test_registry_class):
@@ -84,7 +84,7 @@ class TestRegistry:
                 def delete_resources_by_key_prefix(self):
                     pass
 
-            IncompleteRegistry1("/test")
+            IncompleteRegistry1("/test")  # ty: ignore[abstract-class-instantiation]
 
         # Missing sync_resources_by_key_prefix
         with pytest.raises(TypeError):
@@ -98,7 +98,7 @@ class TestRegistry:
                 def delete_resources_by_key_prefix(self):
                     pass
 
-            IncompleteRegistry2("/test")
+            IncompleteRegistry2("/test")  # ty: ignore[abstract-class-instantiation]
 
     def test_complete_implementation(self):
         """Test a complete implementation of Registry"""

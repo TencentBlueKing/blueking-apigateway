@@ -36,6 +36,7 @@ from apigateway.core.constants import GatewayTypeEnum
 from apigateway.core.models import Gateway, Resource, Stage
 from apigateway.service.contexts import GatewayAuthConfig
 from apigateway.service.gateway_jwt import GatewayJWTHandler
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.crypto import calculate_fingerprint
 
 
@@ -88,8 +89,8 @@ class TestGatewayListOutputSLZ:
                 "is_official": True,
                 "is_deprecated": False,
                 "deprecated_note": None,
-                "created_time": DateTimeField().to_representation(gateway_1.created_time),
-                "updated_time": DateTimeField().to_representation(gateway_1.updated_time),
+                "created_time": DateTimeField().to_representation(require_value(gateway_1.created_time)),
+                "updated_time": DateTimeField().to_representation(require_value(gateway_1.updated_time)),
                 "extra_info": {},
                 "operation_status": {
                     "status": "active",
@@ -113,8 +114,8 @@ class TestGatewayListOutputSLZ:
                 "is_official": False,
                 "is_deprecated": False,
                 "deprecated_note": None,
-                "created_time": DateTimeField().to_representation(gateway_2.created_time),
-                "updated_time": DateTimeField().to_representation(gateway_2.updated_time),
+                "created_time": DateTimeField().to_representation(require_value(gateway_2.created_time)),
+                "updated_time": DateTimeField().to_representation(require_value(gateway_2.updated_time)),
                 "extra_info": {},
                 "operation_status": {
                     "status": "active",

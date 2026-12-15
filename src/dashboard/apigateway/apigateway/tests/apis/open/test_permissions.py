@@ -101,7 +101,7 @@ class TestOpenAPIGatewayIdPermission:
 
     def test_get_gateway_object(self, fake_gateway):
         permission = OpenAPIGatewayIdPermission()
-        view = self.APINameViewSet.as_view({"get": "retrieve"})
+        view = self.APINameViewSet()
 
         view.kwargs = {}
         result = permission.get_gateway_object(view)
@@ -152,7 +152,7 @@ class TestOpenAPIGatewayNamePermission:
 
     def test_get_gateway_object(self, fake_gateway):
         permission = OpenAPIGatewayNamePermission()
-        view = self.APINameViewSet.as_view({"get": "retrieve"})
+        view = self.APINameViewSet()
 
         view.kwargs = {}
         result = permission.get_gateway_object(view)
@@ -169,6 +169,7 @@ class TestOpenAPIGatewayNamePermission:
 
 class TestOpenAPIGatewayRelatedAppPermission:
     class APINameViewSet(viewsets.ViewSet):
+        allow_gateway_not_exist: bool
         permission_classes = [OpenAPIGatewayRelatedAppPermission]
 
         def retrieve(self, request, api_name: str, *args, **kwargs):
@@ -202,7 +203,7 @@ class TestOpenAPIGatewayRelatedAppPermission:
         )
         fake_request.app = mock.MagicMock(app_code="test")
 
-        view = self.APINameViewSet.as_view({"get": "retrieve"})
+        view = self.APINameViewSet()
         view.allow_gateway_not_exist = allow_gateway_not_exist
 
         if expected == Http404:
@@ -214,7 +215,7 @@ class TestOpenAPIGatewayRelatedAppPermission:
 
     def test_get_gateway_object(self, fake_gateway):
         permission = OpenAPIGatewayRelatedAppPermission()
-        view = self.APINameViewSet.as_view({"get": "retrieve"})
+        view = self.APINameViewSet()
 
         view.kwargs = {}
         result = permission.get_gateway_object(view)

@@ -51,7 +51,7 @@ def test_direct_auth_returns_explicit_decision_and_uses_gateway_contract(mocker,
             (True, {"data": {"allowed": False}}),
         ],
     )
-    payload = {
+    payload: bkiam.DirectAuthPayload = {
         "subject": {"type": "user", "id": "alice"},
         "action_id": "manage_gateway",
         "resource": {"id": "42"},
@@ -151,14 +151,13 @@ def test_direct_auth_malformed_success_json_raises(mocker, mock_headers):
 def test_authorization_writes_add_operator_and_enforce_batch_size(mocker, mock_headers):
     mock_post = mocker.patch("apigateway.components.bkiam.http_post", return_value=(True, {"data": None}))
     mock_delete = mocker.patch("apigateway.components.bkiam.http_delete", return_value=(True, {"data": None}))
-    authorization = {
+    revoke: bkiam.RevokeAuthorizationPayload = {
         "subject": {"type": "user", "id": "alice"},
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resources": [{"type": "gateway", "id": "42"}],
-        "expired_at": 1_800_000_000,
     }
-    revoke = {key: value for key, value in authorization.items() if key != "expired_at"}
+    authorization: bkiam.AuthorizationPayload = {**revoke, "expired_at": 1_800_000_000}
 
     bkiam.add_authorization([authorization], operator="admin", tenant_id="tenant-a")
     bkiam.revoke_authorization([revoke], operator="admin", tenant_id="tenant-a")
@@ -179,13 +178,13 @@ def test_authorization_writes_add_operator_and_enforce_batch_size(mocker, mock_h
     with pytest.raises(bkiam.BkIamParameterError, match="at most 20"):
         bkiam.add_authorization([authorization] * 21, operator="admin", tenant_id="tenant-a")
 
-    oversized_resources = dict(authorization)
+    oversized_resources = authorization.copy()
     oversized_resources["resources"] = [{"type": "gateway", "id": str(index)} for index in range(21)]
     with pytest.raises(bkiam.BkIamParameterError, match="resources per authorization"):
         bkiam.add_authorization([oversized_resources], operator="admin", tenant_id="tenant-a")
 
 
-def _user_authorization(username: str) -> dict:
+def _user_authorization(username: str) -> bkiam.AuthorizationPayload:
     return {
         "subject": {"type": "user", "id": username},
         "role_id": "administrator",
@@ -361,14 +360,13 @@ def test_write_endpoints_ignore_success_data(mocker, mock_headers, response):
     mocker.patch("apigateway.components.bkiam.http_put", return_value=(True, response))
     mocker.patch("apigateway.components.bkiam.http_post", return_value=(True, response))
     mocker.patch("apigateway.components.bkiam.http_delete", return_value=(True, response))
-    authorization = {
+    revoke: bkiam.RevokeAuthorizationPayload = {
         "subject": {"type": "user", "id": "alice"},
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resources": [{"type": "gateway", "id": "42"}],
-        "expired_at": 1_800_000_000,
     }
-    revoke = {key: value for key, value in authorization.items() if key != "expired_at"}
+    authorization: bkiam.AuthorizationPayload = {**revoke, "expired_at": 1_800_000_000}
 
     assert bkiam.update_system({"managers": ["admin"]}) is None
     assert bkiam.add_authorization([authorization], operator="admin", tenant_id="tenant-a") == 0
@@ -410,7 +408,7 @@ def test_list_authorization_subject_returns_page(mocker, mock_headers):
             },
         ),
     )
-    payload = {
+    payload: bkiam.AuthorizationSubjectQueryPayload = {
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resource": {"type": "gateway", "id": "42"},
@@ -485,7 +483,7 @@ def test_iter_authorization_subjects_pages_until_count(mocker, mock_headers):
             _authorization_subject_response(3, [_authorization_subject_raw("c")]),
         ],
     )
-    payload = {
+    payload: bkiam.AuthorizationSubjectQueryPayload = {
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resource": {"type": "gateway", "id": "42"},
@@ -510,7 +508,7 @@ def test_iter_authorization_subjects_stops_on_empty_page_when_count_shrinks(mock
             _authorization_subject_response(1, []),
         ],
     )
-    payload = {
+    payload: bkiam.AuthorizationSubjectQueryPayload = {
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resource": {"type": "gateway", "id": "42"},
@@ -535,7 +533,7 @@ def test_iter_authorization_subjects_uses_first_count_as_upper_bound(mocker, moc
             ),
         ],
     )
-    payload = {
+    payload: bkiam.AuthorizationSubjectQueryPayload = {
         "role_id": "administrator",
         "related_resource_type_id": "gateway",
         "resource": {"type": "gateway", "id": "42"},

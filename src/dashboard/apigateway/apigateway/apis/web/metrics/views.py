@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import csv
+from datetime import datetime
 from io import StringIO
 from typing import Any, List
 
@@ -26,6 +27,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.metrics.constants import (
     MetricsInstantEnum,
     MetricsRangeEnum,
@@ -238,8 +240,8 @@ class QuerySummaryCallerListApi(generics.ListAPIView):
             StatisticsAppRequestByDay.objects.filter(
                 gateway_id=request.gateway.id,
                 stage_name=stage_name,
-                start_time__gte=timezone.datetime.fromtimestamp(data["time_start"], timezone.get_current_timezone()),
-                start_time__lte=timezone.datetime.fromtimestamp(data["time_end"], timezone.get_current_timezone()),
+                start_time__gte=datetime.fromtimestamp(data["time_start"], timezone.get_current_timezone()),
+                start_time__lte=datetime.fromtimestamp(data["time_end"], timezone.get_current_timezone()),
             )
             .values_list("bk_app_code", flat=True)
             .distinct()
@@ -264,13 +266,14 @@ class QuerySummaryExportApi(generics.CreateAPIView):
         data = slz.validated_data
 
         stage_name = None
+        gateway = get_request_gateway(self.request)
         if data.get("stage_id") is not None:
-            stage_name = Stage.objects.get_name(request.gateway.id, data["stage_id"])
+            stage_name = Stage.objects.get_name(gateway.id, data["stage_id"])
             if not stage_name:
                 raise Http404
 
         results = MetricsSummaryFactory(
-            gateway_id=request.gateway.id,
+            gateway_id=gateway.id,
             stage_name=stage_name,
             resource_id=data.get("resource_id", 0),
             bk_app_code=data.get("bk_app_code"),
@@ -278,15 +281,14 @@ class QuerySummaryExportApi(generics.CreateAPIView):
             time_end=data["time_end"],
         ).export_list()
 
-        content = self._get_csv_content(request.gateway.name, data["time_start"], data["time_end"], results)
-        response = DownloadableResponse(
-            content,
-            filename=self._get_export_filename(self.request.gateway.name, data["time_start"], data["time_end"]),
-        )
+        content = self._get_csv_content(gateway.name, data["time_start"], data["time_end"], results)
         # use utf-8-sig for windows
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(
+            content,
+            filename=self._get_export_filename(gateway.name, data["time_start"], data["time_end"]),
+            charset=charset,
+        )
 
     def _get_csv_content(self, gateway_name: str, time_start: int, time_end: int, data: List[Any]) -> str:
         headers = [
@@ -326,11 +328,11 @@ class QuerySummaryExportApi(generics.CreateAPIView):
         return content.getvalue()
 
     def _get_export_filename(self, gateway_name: str, time_start: int, time_end: int) -> str:
-        formatted_time_start = timezone.datetime.fromtimestamp(
+        formatted_time_start = datetime.fromtimestamp(
             time_start,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")
-        formatted_time_end = timezone.datetime.fromtimestamp(
+        formatted_time_end = datetime.fromtimestamp(
             time_end,
             timezone.get_current_timezone(),
         ).strftime("%Y%m%d%H%M%S")

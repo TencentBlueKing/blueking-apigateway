@@ -21,6 +21,7 @@ import json
 import pytest
 
 from apigateway.apps.data_plane.constants import DataPlaneApisixVersionEnum
+from apigateway.controller.constants import DELETE_PUBLISH_ID
 from apigateway.controller.convertor import RouteConvertor
 from apigateway.controller.convertor.constants import (
     LABEL_KEY_APISIX_VERSION,
@@ -139,7 +140,7 @@ class TestRouteConvertor:
     def test_init_requires_apisix_version(self, mock_release_data, backend_service_mapping):
         """Test RouteConvertor requires apisix_version."""
         with pytest.raises(TypeError):
-            RouteConvertor(
+            RouteConvertor(  # ty: ignore[missing-argument]
                 release_data=mock_release_data,
                 backend_service_mapping=backend_service_mapping,
                 publish_id=123,
@@ -164,7 +165,7 @@ class TestRouteConvertor:
         convertor = RouteConvertor(
             release_data=mock_release_data,
             backend_service_mapping=backend_service_mapping,
-            publish_id=None,
+            publish_id=DELETE_PUBLISH_ID,
             apisix_version=APISIX_VERSION_3_13,
             revoke_flag=True,
         )
@@ -201,7 +202,7 @@ class TestRouteConvertor:
         )
         route = convertor._get_release_version_detect_route()
 
-        body = json.loads(route.plugins["bk-mock"].response_example)
+        body = json.loads(route.plugins["bk-mock"].model_dump()["response_example"])
         assert body["apisix_version"] == APISIX_VERSION_3_16
         assert route.labels.get_label(LABEL_KEY_APISIX_VERSION) == APISIX_VERSION_3_16
 
@@ -275,6 +276,7 @@ class TestRouteConvertor:
 
         route = convertor._convert_http_route(_ai_resource())
 
+        assert route is not None
         assert route.methods == [HttpMethodEnum.POST]
         assert "kind" not in route.model_dump(mode="json", exclude_none=True)
         assert route.uris == [
@@ -303,6 +305,7 @@ class TestRouteConvertor:
 
         route = convertor._convert_http_route(_ai_resource(path="/v1/chat/{conversation_id}"))
 
+        assert route is not None
         assert route.uris == ["/api/test-gateway/test-stage/v1/chat/:conversation_id/?"]
         assert route.priority is None
 
@@ -319,6 +322,7 @@ class TestRouteConvertor:
 
         route = convertor._convert_http_route(resource)
 
+        assert route is not None
         assert "bk-cors" in route.plugins
 
     def test_convert_ai_route_trusts_resource_plugin_binding(self, mock_release_data):
@@ -334,6 +338,7 @@ class TestRouteConvertor:
 
         route = convertor._convert_http_route(resource)
 
+        assert route is not None
         assert "bk-resource-header-rewrite" in route.plugins
 
     @staticmethod
@@ -572,6 +577,7 @@ class TestRouteConvertor:
 
         route = convertor._convert_http_route(resource)
 
+        assert route is not None
         assert route.service_id == "model-service-id"
 
     def test_convert_http_route_with_any_method(self, convertor, mock_release_data):

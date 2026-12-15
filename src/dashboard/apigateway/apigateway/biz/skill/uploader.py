@@ -27,7 +27,7 @@ YAML 和声明字段这一步由 check_declaration_yaml 对外提供，开放接
 """
 
 from dataclasses import dataclass, field
-from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 from django.utils.translation import gettext as _
 
@@ -130,9 +130,10 @@ def check_skill_package(
         .first()
     )
     if metadata is not None:
+        current_version = metadata.current_version
         result.existing_skill = {
             "skill_id": metadata.code,
-            "current_version": metadata.current_version.version,
+            "current_version": current_version.version if current_version is not None else "",
             "latest_version": SkillHandler.get_latest_version(metadata),
             "status": metadata.status,
         }
@@ -167,8 +168,9 @@ def publish_gateway_skill(
     validation = _validate(gateway, fileobj, overrides=overrides, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
+    # Successful validation always assigns the declaration before returning.
     return save_skill_version(
-        validation.declaration,  # type: ignore[arg-type]
+        cast("SkillDeclaration", validation.declaration),
         validation.body,
         skill_type=SkillTypeEnum.GATEWAY.value,
         gateway=gateway,

@@ -300,7 +300,7 @@ class GatewayHandler:
     ) -> Gateway:
         """Create or update a gateway through the shared sync entrypoint."""
         saver = GatewaySaver(
-            id=gateway and gateway.id,
+            id=gateway.id if gateway is not None else None,
             data=TypeAdapter(GatewayData).validate_python(data),
             bk_app_code=bk_app_code,
             username=username,
@@ -518,7 +518,7 @@ class GatewayHandler:
                 continue
 
             # if created time is after start_time, set the status to active
-            if gateway.created_time > start_time:
+            if gateway.created_time is not None and gateway.created_time > start_time:
                 operation_statuses[gateway.id] = {
                     "status": GatewayOperationStatusEnum.ACTIVE.value,
                     "link": link,
@@ -594,10 +594,11 @@ class GatewaySaver:
     @transaction.atomic
     def save(self) -> Gateway:
         # 网关为 None，则新建网关；非 None，则更新网关
-        if not self._gateway:
+        gateway = self._gateway
+        if gateway is None:
             self._create_gateway()
         else:
-            self._update_gateway()
+            self._update_gateway(gateway)
 
         assert self._gateway
 
@@ -690,8 +691,7 @@ class GatewaySaver:
                 data_plane.name,
             )
 
-    def _update_gateway(self):
-        gateway = self._gateway
+    def _update_gateway(self, gateway: Gateway):
         update_fields = ["display_name_en", "description", "description_en", "is_public", "updated_by", "updated_time"]
 
         if "display_name" in self._gateway_data.model_fields_set:

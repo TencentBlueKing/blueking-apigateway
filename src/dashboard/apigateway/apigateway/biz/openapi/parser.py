@@ -420,7 +420,7 @@ class ResourceDataConvertor:
         resource_objs = list(Resource.objects.filter(gateway=self.gateway))
         resource_id_to_resource_obj = {resource.id: resource for resource in resource_objs}
         resource_key_to_resource_obj = {f"{resource.method}:{resource.path}": resource for resource in resource_objs}
-        resources_by_name: Dict[str, List[Resource]] = defaultdict(list)
+        resources_by_name: Dict[str | None, List[Resource]] = defaultdict(list)
         for resource in resource_objs:
             resources_by_name[resource.name].append(resource)
         backends = {backend.name: backend for backend in Backend.objects.filter(gateway=self.gateway)}

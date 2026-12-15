@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import TYPE_CHECKING, Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List, cast
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -125,7 +125,8 @@ class MCPServerListInputSLZ(serializers.Serializer):
         required=False,
         help_text="环境 ID 筛选",
     )
-    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")
+    # DRF collects this declared field before constructing the serializer class.
+    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")  # ty: ignore[invalid-assignment]
     categories = serializers.CharField(
         allow_blank=True, required=False, help_text="分类筛选，支持单个或多个分类名称，多个分类以逗号分隔"
     )
@@ -451,7 +452,8 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
     prompts_count = serializers.SerializerMethodField(help_text="Prompts 数量")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerListOutputSLZ"
 
     def get_prompts_count(self, obj) -> int:
@@ -462,7 +464,7 @@ class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
 class MCPServerRetrieveOutputSLZ(MCPServerBaseOutputSLZ):
     prompts = serializers.SerializerMethodField(help_text="Prompts 列表")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerRetrieveOutputSLZ"
 
     def get_prompts(self, obj):
@@ -514,11 +516,12 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         if len(resource_names) != len(set(resource_names)):
             raise serializers.ValidationError(_("资源名称列表中不能存在重复的资源名称"))
 
+        instance = cast("MCPServer", self.instance)
         _validate_mcp_tool_resource_names(
             resource_names,
             valid_resource_names,
-            gateway_id=self.instance.gateway_id,
-            stage_id=self.instance.stage_id,
+            gateway_id=instance.gateway_id,
+            stage_id=instance.stage_id,
         )
         return resource_names
 
@@ -607,9 +610,10 @@ class MCPServerUpdateStatusInputSLZ(serializers.ModelSerializer):
 
     def validate_status(self, status):
         if status == MCPServerStatusEnum.ACTIVE.value:
-            if self.instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
+            instance = cast("MCPServer", self.instance)
+            if instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先启用网关，然后再启用 MCPServer。"))
-            if self.instance.stage.status == StageStatusEnum.INACTIVE.value:
+            if instance.stage.status == StageStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先发布资源版本到对应环境，然后再启用 MCPServer。"))
 
         return status
@@ -1073,19 +1077,19 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
         help_text="选中的权限 ID 列表，当 export_type 为 selected 时必填",
     )
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportInputSLZ"
 
-    def validate(self, data):
-        if data["export_type"] == ExportTypeEnum.SELECTED.value and not data.get("selected_ids"):
+    def validate(self, attrs):
+        if attrs["export_type"] == ExportTypeEnum.SELECTED.value and not attrs.get("selected_ids"):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
-        return data
+        return attrs
 
 
 class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
     """网关下 MCPServer 应用权限导出输出序列化器"""
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
 
     def get_applied_by(self, obj):

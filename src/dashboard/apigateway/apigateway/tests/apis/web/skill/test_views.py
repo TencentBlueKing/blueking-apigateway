@@ -46,6 +46,7 @@ from apigateway.tests.biz.skill.conftest import (
     set_version,
 )
 from apigateway.tests.conftest import FAKE_USERNAME
+from apigateway.tests.utils.testing import load_required_json, require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -129,7 +130,7 @@ class TestSkillListCreateApi:
         metadata = SkillMetadata.objects.get(gateway__name="jobv3-cloud", name=NAME)
         assert metadata.display_name == "发布核对"
         assert sorted(metadata.tags.values_list("name", flat=True)) == ["作业", "日志"]
-        assert metadata.current_version.version == "1.0.0"
+        assert require_value(metadata.current_version).version == "1.0.0"
         assert _audit_comments(metadata.id) == [(OpTypeEnum.CREATE.value, "创建 Skill")]
 
     def test_upload_overrides_only_form_fields(self, mocker, upload):
@@ -149,8 +150,8 @@ class TestSkillListCreateApi:
         log = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.SKILL.value, op_object_id=str(skill.id)
         ).latest("id")
-        assert json.loads(log.data_before)["display_name"] == data["display_name"]
-        assert json.loads(log.data_after)["display_name"] == "新版本名称"
+        assert load_required_json(log.data_before)["display_name"] == data["display_name"]
+        assert load_required_json(log.data_after)["display_name"] == "新版本名称"
 
         resp = upload(version="1.0.0")
         assert resp.status_code == 409
@@ -388,8 +389,8 @@ class TestSkillRetrieveUpdateDestroyApi:
         log = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.SKILL.value, op_object_id=str(skill.id)
         ).latest("id")
-        assert json.loads(log.data_before)["tags"] == tags_before
-        assert json.loads(log.data_after)["tags"] == ["新标签"]
+        assert load_required_json(log.data_before)["tags"] == tags_before
+        assert load_required_json(log.data_after)["tags"] == ["新标签"]
 
     def test_update_archived(self, request_view, gateway, skill):
         SkillMetadata.objects.filter(id=skill.id).update(status=SkillStatusEnum.ARCHIVED.value)
@@ -575,7 +576,9 @@ def test_get_requires_manage_gateway(fake_gateway, fake_request, mocker, view_na
     fake_request.user = SimpleNamespace(username=username)
     fake_request.method = "GET"
     match = resolve(reverse(view_name, kwargs={"gateway_id": fake_gateway.id, **extra_params}))
-    view = match.func.view_class()
+    view_class = getattr(match.func, "view_class", None)
+    assert view_class is not None
+    view = view_class()
     view.kwargs = match.kwargs
 
     assert GatewayActionPermission().has_permission(fake_request, view) is allowed

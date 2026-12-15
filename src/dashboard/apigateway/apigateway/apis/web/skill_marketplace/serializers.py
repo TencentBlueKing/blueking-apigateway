@@ -15,7 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional, cast
 
 from rest_framework import serializers
 
@@ -23,6 +23,9 @@ from apigateway.apis.web.skill.serializers import SkillApiRefOutputSLZ, SkillVer
 from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.biz.skill import SkillHandler
 from apigateway.common.i18n.field import SerializerTranslatedField
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 class SkillMarketplaceListInputSLZ(serializers.Serializer):
@@ -100,11 +103,13 @@ class SkillMarketplaceListOutputSLZ(SkillMarketplaceBaseOutputSLZ):
         source="current_version.created_time", read_only=True, help_text="线上版本的发布时间"
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill_marketplace.serializers.SkillMarketplaceListOutputSLZ"
 
     def get_related_gateways(self, obj) -> List[dict]:
-        return SkillGatewayRefOutputSLZ(self.context["related_gateways"].get(obj.id, []), many=True).data
+        slz = SkillGatewayRefOutputSLZ(self.context["related_gateways"].get(obj.id, []), many=True)
+        return cast("ListSerializer", slz).data
 
 
 class SkillMarketplaceRetrieveOutputSLZ(SkillMarketplaceBaseOutputSLZ):
@@ -115,14 +120,15 @@ class SkillMarketplaceRetrieveOutputSLZ(SkillMarketplaceBaseOutputSLZ):
     download_url = serializers.SerializerMethodField(help_text="页面下载地址，需登录")
     public_download_url = serializers.SerializerMethodField(help_text="免登录下载地址，给 npx 临时使用")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.skill_marketplace.serializers.SkillMarketplaceRetrieveOutputSLZ"
 
     def get_stage(self, obj) -> Optional[str]:
         return self.context["stage"]
 
     def get_apis(self, obj) -> List[dict]:
-        return SkillApiRefOutputSLZ(self.context["apis"], many=True).data
+        slz = SkillApiRefOutputSLZ(self.context["apis"], many=True)
+        return cast("ListSerializer", slz).data
 
     def get_version_count(self, obj) -> int:
         return self.context["version_count"]

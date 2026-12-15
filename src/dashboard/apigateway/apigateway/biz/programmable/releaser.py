@@ -19,7 +19,7 @@
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
@@ -65,7 +65,7 @@ class ProgrammableGatewayReleaser:
         time_end=None,
         order_by: Optional[str] = None,
         fuzzy: bool = False,
-    ):
+    ) -> QuerySet[ProgrammableGatewayDeployHistory]:
         queryset = ProgrammableGatewayDeployHistory.objects.filter(gateway=gateway)
         # query 不是模型字段，仅支持模糊匹配，如需精确匹配，可使用具体字段
         if query and fuzzy:
@@ -156,28 +156,32 @@ class ProgrammableGatewayReleaser:
 
     @staticmethod
     def _get_paas_deploy_result(
-        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials
+        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials | None
     ) -> Dict[str, Any]:
         """查询 paas 的 deploy 结果"""
+        deploy_id = deploy_history.deploy_id
+        if not deploy_id:
+            return {}
+
         # 查询 paas 部署结果
         is_offline = deploy_history.source != PublishSourceEnum.VERSION_PUBLISH.value
         if not is_offline:
             return get_paas_deployment_result(
                 app_code=gateway.name,
                 module="default",
-                deploy_id=deploy_history.deploy_id,
+                deploy_id=deploy_id,
                 user_credentials=user_credentials,
             )
         return get_paas_offline_result(
             app_code=gateway.name,
             module="default",
-            deploy_id=deploy_history.deploy_id,
+            deploy_id=deploy_id,
             user_credentials=user_credentials,
         )
 
     @staticmethod
     def _get_paas_deploy_status(
-        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials
+        gateway: Gateway, deploy_history: ProgrammableGatewayDeployHistory, user_credentials: UserCredentials | None
     ) -> str:
         """查询 paas 的 deploy 状态，只缓存已结束的状态"""
         tenant_id = user_credentials.tenant_id if user_credentials else ""
@@ -190,7 +194,9 @@ class ProgrammableGatewayReleaser:
         )
 
     @staticmethod
-    def get_stage_deploy_status(gateway: Gateway, stage_id: int, user_credentials: UserCredentials) -> Dict[str, Any]:
+    def get_stage_deploy_status(
+        gateway: Gateway, stage_id: int, user_credentials: UserCredentials | None
+    ) -> Dict[str, Any]:
         """查询 stage 的 deploy 状态"""
         # 当前生效版本的部署记录，首次发布失败时为该次部署
         current_deploy_history = ProgrammableGatewayDeployHistory()
@@ -269,7 +275,7 @@ class ProgrammableGatewayReleaser:
 
     @staticmethod
     def batch_get_stage_deploy_status(
-        gateway: Gateway, stage_ids: List[int], user_credentials: UserCredentials
+        gateway: Gateway, stage_ids: List[int], user_credentials: UserCredentials | None
     ) -> dict[int, dict[str, Any]]:
         """批量查询 stage 的 deploy 状态"""
         return {

@@ -79,7 +79,7 @@ class TestBkReleaseConvertor:
     def test_init_requires_apisix_version(self, mock_release_data):
         """Test BkReleaseConvertor requires apisix_version."""
         with pytest.raises(TypeError):
-            BkReleaseConvertor(release_data=mock_release_data, publish_id=789)
+            BkReleaseConvertor(release_data=mock_release_data, publish_id=789)  # ty: ignore[missing-argument]
 
     def test_convert_returns_correct_bk_release(self, convertor, mocker):
         """Test that convert method returns correct BkRelease model with all fields"""

@@ -108,7 +108,6 @@ def pytest_sessionstart(session):
     # DDF 负责生成完整的测试数据，展示名默认值由业务入口处理。
     teach(Gateway, display_name=C("name"))
 
-    TestCase.multi_db = True
     TestCase.databases = "__all__"
 
 
@@ -354,10 +353,16 @@ def fake_resource1(faker, fake_resource):
         },
     )
 
-    proxy = deepcopy(Proxy.objects.get(resource_id=fake_resource.id))
-    proxy.pk = None
-    proxy.resource = resource
-    proxy.save()
+    proxy = Proxy.objects.get(resource_id=fake_resource.id)
+    Proxy.objects.create(
+        resource=resource,
+        type=proxy.type,
+        backend_id=proxy.backend_id,
+        schema_id=proxy.schema_id,
+        _config=proxy._config,
+        created_by=proxy.created_by,
+        updated_by=proxy.updated_by,
+    )
 
     return resource
 
@@ -371,10 +376,16 @@ def fake_resource2(faker, fake_resource):
 
     ResourceHandler.save_auth_config(resource.id, {})
 
-    proxy = deepcopy(Proxy.objects.get(resource_id=fake_resource.id))
-    proxy.pk = None
-    proxy.resource = resource
-    proxy.save()
+    proxy = Proxy.objects.get(resource_id=fake_resource.id)
+    Proxy.objects.create(
+        resource=resource,
+        type=proxy.type,
+        backend_id=proxy.backend_id,
+        schema_id=proxy.schema_id,
+        _config=proxy._config,
+        created_by=proxy.created_by,
+        updated_by=proxy.updated_by,
+    )
 
     return resource
 

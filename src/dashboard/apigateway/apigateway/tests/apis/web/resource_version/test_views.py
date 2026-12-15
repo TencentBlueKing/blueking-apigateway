@@ -20,6 +20,7 @@ import datetime
 import json
 import operator
 from copy import deepcopy
+from typing import NotRequired, TypedDict
 
 from django_dynamic_fixture import G
 
@@ -27,9 +28,24 @@ from apigateway.apps.openapi.models import OpenAPIFileResourceSchemaVersion, Ope
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc, ResourceDoc, ResourceDocVersion
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, ResourceKindEnum, ResourceVersionSchemaEnum
-from apigateway.core.models import BackendConfig, Proxy, Release, ReleasedResource, Resource, ResourceVersion, Stage
+from apigateway.core.models import (
+    BackendConfig,
+    Gateway,
+    Proxy,
+    Release,
+    ReleasedResource,
+    Resource,
+    ResourceVersion,
+    Stage,
+)
 from apigateway.tests.utils.testing import create_gateway, dummy_time
 from apigateway.utils.yaml import yaml_loads
+
+
+class _VersionCheckCase(TypedDict):
+    gateway: Gateway
+    expected: NotRequired[dict[str, bool]]
+    will_error: NotRequired[bool]
 
 
 class TestResourceVersionListCreateApi:
@@ -422,7 +438,7 @@ class TestResourceVersionNeedNewVersionRetrieveApi:
             _data=json.dumps([{"id": 1}]),
         )
 
-        data = [
+        data: list[_VersionCheckCase] = [
             {
                 "gateway": gateway_1,
                 "will_error": True,

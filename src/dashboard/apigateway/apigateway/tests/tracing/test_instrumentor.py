@@ -17,6 +17,7 @@
 #
 import json
 
+import pymysql
 import pytest
 import requests
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
@@ -24,6 +25,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
+from requests.adapters import HTTPAdapter
 
 from apigateway.tracing.instrumentor import BKAppInstrumentor, requests_callback
 
@@ -46,8 +48,9 @@ def traced_request(mocker, settings):
     response = requests.Response()
     response.status_code = 200
     response._content = b"{}"
-    mocker.patch.object(requests.adapters.HTTPAdapter, "send", return_value=response)
-    BKAppInstrumentor()._instrument()
+    mocker.patch.object(HTTPAdapter, "send", return_value=response)
+    app = BKAppInstrumentor()
+    app.instrument(skip_dep_check=True)
 
     def send(payload=None, *, body=None, status_code=200, headers=None, stream=False):
         exporter.clear()
@@ -55,7 +58,7 @@ def traced_request(mocker, settings):
         response.headers.clear()
         response.headers.update(headers or {})
         response._content = body if body is not None else json.dumps(payload).encode()
-        response._content_consumed = False
+        response.__dict__["_content_consumed"] = False
         with requests.Session() as session:
             result = session.get("https://component.example.test/api/", stream=stream)
         assert result is response
@@ -66,7 +69,7 @@ def traced_request(mocker, settings):
     try:
         yield send
     finally:
-        RequestsInstrumentor().uninstrument()
+        app.uninstrument()
         provider.shutdown()
 
 
@@ -265,3 +268,31 @@ def test_non_recording_span_does_not_parse_response(mocker):
     requests_callback(span, requests.Request("GET", "https://component.example.test/").prepare(), response)
     response.json.assert_not_called()
     span.set_attribute.assert_not_called()
+
+
+@pytest.mark.parametrize("enable_dbapi", [False, True])
+def test_application_instrumentation_unwraps_owned_libraries(mocker, settings, enable_dbapi):
+    settings.OTEL_INSTRUMENT_REDIS = False
+    settings.OTEL_INSTRUMENT_CELERY = False
+    settings.OTEL_INSTRUMENT_DB_API = enable_dbapi
+    mocker.patch("apigateway.tracing.instrumentor.LoggingInstrumentor")
+    mocker.patch("apigateway.tracing.instrumentor.DjangoInstrumentor")
+    app = BKAppInstrumentor()
+    requests_instrumentor = RequestsInstrumentor()
+    mocker.patch.object(app, "_is_instrumented_by_opentelemetry", False)
+    original_connect = pymysql.connect
+
+    try:
+        app.instrument(skip_dep_check=True)
+        assert requests_instrumentor.is_instrumented_by_opentelemetry
+        if enable_dbapi:
+            assert pymysql.connect is not original_connect
+
+        app.uninstrument()
+
+        assert not requests_instrumentor.is_instrumented_by_opentelemetry
+        assert pymysql.connect is original_connect
+    finally:
+        if requests_instrumentor.is_instrumented_by_opentelemetry:
+            requests_instrumentor.uninstrument()
+        pymysql.connect = original_connect

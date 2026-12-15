@@ -30,7 +30,7 @@ from apigateway.controller.convertor.plugin_metadata import PluginMetadataConver
 from apigateway.controller.release_data import ReleaseData
 
 if TYPE_CHECKING:
-    from apigateway.controller.models import ApisixModel, GatewayApisixModel
+    from apigateway.controller.models import ApisixModel, BkRelease, GatewayApisixModel, PluginMetadata, Route, Service
     from apigateway.core.models import Release
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ class GlobalApisixResourceTransformer(BaseTransformer):
 
     def __init__(self, apisix_version: str):
         self.apisix_version = apisix_version
-        self._converted_plugin_metadata: List[ApisixModel] = []
+        self._converted_plugin_metadata: List[PluginMetadata] = []
 
     def transform(self):
         plugin_metadata_convertor = PluginMetadataConvertor(self.apisix_version)
@@ -91,13 +91,17 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         self.apisix_version = apisix_version
 
         # 转换后的资源
-        self._converted_services: List[GatewayApisixModel] = []
-        self._converted_routes: List[GatewayApisixModel] = []
+        self._converted_services: List[Service] = []
+        self._converted_routes: List[Route] = []
         self._converted_ssls: List[GatewayApisixModel] = []
         self._converted_protos: List[GatewayApisixModel] = []
-        self._converted_bk_releases: List[GatewayApisixModel] = []
+        self._converted_bk_releases: List[BkRelease] = []
 
     def transform(self):
+        publish_id = self.publish_id
+        if publish_id is None:
+            raise ValueError("publish_id is required to transform gateway resources")
+
         # FIXME:
         # 1. should check the proto_id of route plugins are all exists
         # 2. should check the ssl_id of service.upstream are all exists
@@ -105,7 +109,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         service_convertor = ServiceConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -124,7 +128,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         route_convertor = RouteConvertor(
             self._release_data,
             backend_service_mapping,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -142,7 +146,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         bk_release_convertor = BkReleaseConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
         )
         self._converted_bk_releases = bk_release_convertor.convert()

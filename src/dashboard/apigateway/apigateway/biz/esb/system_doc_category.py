@@ -16,13 +16,24 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import copy
+from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 
-from apigateway.apps.esb.bkcore.models import ComponentSystem, ESBChannel
 from apigateway.common.i18n.field import SerializerTranslatedField
 
 from .board_config import BoardConfigManager
+
+if TYPE_CHECKING:
+    # TE supplies categories via settings. Only EE has database-backed categories.
+    from apigateway.editions.ee.apps.esb import constants
+    from apigateway.editions.ee.apps.esb.bkcore import models
+    from apigateway.editions.ee.apps.esb.bkcore.managers import ComponentSystemManager
+    from apigateway.editions.ee.apps.esb.bkcore.models import ComponentSystem, ESBChannel
+else:
+    from apigateway.apps.esb import constants
+    from apigateway.apps.esb.bkcore import models
+    from apigateway.apps.esb.bkcore.models import ComponentSystem, ESBChannel
 
 
 class SystemDocCategoryHandler:
@@ -35,17 +46,15 @@ class SystemDocCategoryHandler:
 
     @staticmethod
     def _get_system_doc_categories_by_db():
-        from apigateway.apps.esb.bkcore.models import DocCategory, SystemDocCategory  # noqa
-        from apigateway.apps.esb.constants import DataTypeEnum  # noqa
-
-        board_to_category_ids = SystemDocCategory.objects.group_category_id_by_board()
-        category_id_to_system_ids = SystemDocCategory.objects.group_system_id_by_category_id()
-        category_id_to_fields_map = DocCategory.objects.get_id_to_fields_map()
-        system_id_to_fields_map = ComponentSystem.objects.get_id_to_fields_map()
+        board_to_category_ids = models.SystemDocCategory.objects.group_category_id_by_board()
+        category_id_to_system_ids = models.SystemDocCategory.objects.group_system_id_by_category_id()
+        category_id_to_fields_map = models.DocCategory.objects.get_id_to_fields_map()
+        system_manager = cast("ComponentSystemManager", ComponentSystem.objects)
+        system_id_to_fields_map = system_manager.get_id_to_fields_map()
 
         # 包含公开组件，且非官方隐藏的系统
-        official_hidden_system_ids = ComponentSystem.objects.filter(
-            data_type=DataTypeEnum.OFFICIAL_HIDDEN.value
+        official_hidden_system_ids = system_manager.filter(
+            data_type=constants.DataTypeEnum.OFFICIAL_HIDDEN.value
         ).values_list("id", flat=True)
         system_ids = ESBChannel.objects.filter_active_and_public_system_ids()
         system_ids = set(system_ids) - set(official_hidden_system_ids)

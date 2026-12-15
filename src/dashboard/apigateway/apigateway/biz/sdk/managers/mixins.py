@@ -37,7 +37,7 @@ class SDKManagerMixin:
 
     def get_version(self, resource_version):
         """根据网关和资源版本，生成SDK版本号"""
-        count = GatewaySDK.objects.get_resource_version_language_sdk_count(  # type: ignore
+        count = GatewaySDK.objects.get_resource_version_language_sdk_count(
             resource_version.id,
             ProgrammingLanguageEnum.PYTHON.value,
         )
@@ -53,7 +53,7 @@ class SDKManagerMixin:
         return f"{created_time_str}{suffix}"
 
     def get_is_latest(self, resource_version):
-        return GatewaySDK.objects.should_be_set_to_public_latest(  # type: ignore
+        return GatewaySDK.objects.should_be_set_to_public_latest(
             resource_version.gateway,
             resource_version.id,
             self.is_public,

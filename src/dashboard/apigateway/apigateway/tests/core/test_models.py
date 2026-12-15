@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
+from django.db.models import BooleanField
 from django_dynamic_fixture import G
 
 from apigateway.core import models
@@ -26,6 +27,7 @@ from apigateway.core.constants import (
     GatewayStatusEnum,
     PublishEventNameTypeEnum,
     PublishEventStatusEnum,
+    ReleaseHistoryStatusEnum,
     ResourceKindEnum,
 )
 
@@ -84,8 +86,8 @@ class TestGateway:
         gateway.extra_info = {"key": "value"}
         assert gateway._extra_info == {}
 
-        # Test setting None
-        gateway.extra_info = None
+        # Exercise the defensive fallback for an invalid value.
+        gateway.extra_info = None  # ty: ignore[invalid-assignment]
         assert gateway._extra_info == {}
 
     def test_extra_info_setter_programmable_gateway(self):
@@ -131,9 +133,10 @@ class TestResource:
     def test_oauth2_client_fields_are_unindexed_booleans(self, field_name):
         field = models.Resource._meta.get_field(field_name)
 
+        assert isinstance(field, BooleanField)
         assert field.get_internal_type() == "BooleanField"
         assert field.default is False
-        assert field.db_index is False
+        assert getattr(field, "db_index", None) is False
 
     def test_kind_default_and_is_ai(self, fake_gateway):
         standard_resource = G(models.Resource, gateway=fake_gateway)
@@ -174,3 +177,23 @@ class TestPublishEvent:
     def test_is_running(self, name, status, expected):
         gateway = G(models.PublishEvent, name=name, status=status)
         assert gateway.is_running == expected
+
+    @pytest.mark.parametrize("status", [PublishEventStatusEnum.DOING.value, PublishEventStatusEnum.SUCCESS.value])
+    def test_running_event_without_creation_time_remains_running(self, status):
+        event = models.PublishEvent(
+            name=PublishEventNameTypeEnum.VALIDATE_CONFIGURATION.value, status=status, created_time=None
+        )
+
+        assert event.get_release_history_status() == ReleaseHistoryStatusEnum.DOING.value
+
+
+class TestProxySnapshot:
+    @pytest.mark.parametrize("schemas", [None, {}])
+    def test_proxy_without_optional_schema_can_be_snapshotted(self, fake_resource, schemas):
+        models.Proxy.objects.filter(resource=fake_resource).update(schema=None)
+        proxy = models.Proxy.objects.get(resource=fake_resource)
+
+        snapshot = proxy.snapshot(as_dict=True, schemas=schemas)
+
+        assert snapshot["id"] == proxy.pk
+        assert snapshot["schema"] == {}

@@ -16,7 +16,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
 
 import pytest
 from django_dynamic_fixture import G
@@ -34,6 +33,7 @@ from apigateway.core.constants import (
     StageStatusEnum,
 )
 from apigateway.core.models import Backend, BackendConfig, Stage
+from apigateway.tests.utils.testing import load_required_json, require_value
 
 
 def _ai_config():
@@ -316,8 +316,8 @@ class TestStageApi:
             op_object_id=str(fake_stage.id),
         )
         assert audit.op_type == OpTypeEnum.MODIFY.value
-        assert json.loads(audit.data_before) == {"description": old_description}
-        assert json.loads(audit.data_after) == data
+        assert load_required_json(audit.data_before) == {"description": old_description}
+        assert load_required_json(audit.data_after) == data
 
     @pytest.mark.parametrize("data", [{}, {"description": "x" * 513}], ids=["missing", "too-long"])
     def test_partial_update_rejects_invalid_description(self, request_view, fake_stage, data):
@@ -465,10 +465,10 @@ class TestStageBackendApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             op_object_id=backend_config.id,
         )
-        assert "Be****et" in audit_log.data_before
-        assert "Be****et" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer secret" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "Be****et" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer secret" not in require_value(audit_log.data_after)
 
     def test_list(self, request_view, fake_stage, fake_backend):
         response = request_view(
@@ -536,7 +536,7 @@ class TestStageStatusUpdateApi:
         assert stage.status == StageStatusEnum.INACTIVE.value
 
         audit_log = AuditEventLog.objects.filter(op_object_id=str(fake_stage.id)).order_by("-id").first()
-        assert audit_log.comment == "下架环境"
+        assert require_value(audit_log).comment == "下架环境"
         mcp_server.refresh_from_db()
         assert mcp_server.status == MCPServerStatusEnum.INACTIVE.value
         mcp_server_audit_log = AuditEventLog.objects.get(

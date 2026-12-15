@@ -183,10 +183,7 @@ class MCPServerHandler:
             .first()
         )
         # 查询哪些资源有配置对应的 schema
-        schema = get_resource_schema(
-            resource_version_id,
-            resource_data.id,
-        )
+        schema = get_resource_schema(resource_version_id, resource_data.id) if resource_version_id is not None else {}
         data["schema"] = schema
 
         return data
@@ -1008,7 +1005,7 @@ class MCPServerHandler:
     # ========== Prompts 相关方法 ==========
 
     @staticmethod
-    def fetch_remote_prompts(user_credentials: UserCredentials) -> List[Dict[str, Any]]:
+    def fetch_remote_prompts(user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
         """从 BKAIDev 平台获取 prompts 列表
 
         Args:

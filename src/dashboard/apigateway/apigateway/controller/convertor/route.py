@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 from apigateway.apps.data_plane.constants import is_apisix_version_supported_for_oauth2_resource
 from apigateway.controller.constants import DELETE_PUBLISH_ID
-from apigateway.controller.models import GatewayApisixModel, Plugin, Route, Timeout
+from apigateway.controller.models import Plugin, Route, Timeout
 from apigateway.controller.models.constants import HttpMethodEnum
 from apigateway.controller.uri_render import UpstreamURIRender, URIRender
 from apigateway.core.constants import ProxyTypeEnum, ResourceKindEnum
@@ -58,8 +58,8 @@ class RouteConvertor(GatewayResourceConvertor):
             raise NameError("stage service not found in registry")
         return service_id
 
-    def convert(self) -> List[GatewayApisixModel]:
-        routes: List[GatewayApisixModel] = []
+    def convert(self) -> List[Route]:
+        routes: List[Route] = []
 
         if not self._revoke_flag:
             for resource in self._release_data.resource_configs:

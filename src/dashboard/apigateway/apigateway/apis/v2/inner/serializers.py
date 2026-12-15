@@ -18,7 +18,7 @@
 #
 import logging
 import math
-from typing import Dict, List
+from typing import TYPE_CHECKING, Dict, List
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -53,6 +53,7 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
+from apigateway.common.mixins.serializers import SerializerBaseForTyping
 from apigateway.core.constants import GatewayKindNameEnum, GatewayStatusEnum, convert_gateway_kind_to_name
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.mcp import (
@@ -63,6 +64,9 @@ from apigateway.service.oauth2_client_scope import OAUTH2_MCP_SERVER_CLIENT_TYPE
 from apigateway.utils import time
 
 from .helpers import build_gateway_permission_approval_url
+
+if TYPE_CHECKING:
+    from collections.abc import Set
 
 logger = logging.getLogger(__name__)
 RELEASED_RESOURCE_FIELDS = frozenset(
@@ -156,7 +160,8 @@ class GatewayBaseOutputSLZ(serializers.Serializer):
 
 
 class GatewayListOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayListOutputSLZ"
 
 
@@ -208,8 +213,8 @@ class GatewayReleasedResourceLookupInputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayReleasedResourceLookupInputSLZ"
 
 
-class _SelectableFieldsOutputSLZMixin:
-    def __init__(self, *args, fields: set[str] | None = None, **kwargs):
+class _SelectableFieldsOutputSLZMixin(SerializerBaseForTyping):
+    def __init__(self, *args, fields: Set[str] | None = None, **kwargs):
         self._output_fields = fields
         super().__init__(*args, **kwargs)
 
@@ -223,7 +228,7 @@ class _SelectableFieldsOutputSLZMixin:
 class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputSLZ):
     is_official = serializers.BooleanField(read_only=True)
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayLookupOutputSLZ"
 
 
@@ -257,7 +262,7 @@ class GatewayReleasedResourceOutputSLZ(_SelectableFieldsOutputSLZMixin, serializ
 
 
 class GatewayRetrieveOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayRetrieveOutputSLZ"
 
 
@@ -306,15 +311,15 @@ class GatewayAppPermissionApplyCreateInputSLZ(serializers.Serializer):
     )
     grant_dimension = serializers.ChoiceField(choices=GrantDimensionEnum.get_choices())
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_ids"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_ids"):
             raise serializers.ValidationError(
                 _("申请权限类型为 {grant_dimension} 时，参数 resource_ids 不能为空。").format(
-                    grant_dimension=data["grant_dimension"]
+                    grant_dimension=attrs["grant_dimension"]
                 )
             )
 
-        return data
+        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayAppPermissionApplyCreateInputSLZ"
@@ -371,14 +376,14 @@ class AppResourcePermissionListOutputBaseSLZ(serializers.Serializer):
 
 
 class AppResourcePermissionListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputSLZ"
 
 
 class GatewayPermissionResourceListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
     approval_url = serializers.SerializerMethodField(help_text="权限审批 URL")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayPermissionResourceListOutputSLZ"
 
     def get_approval_url(self, obj) -> str:

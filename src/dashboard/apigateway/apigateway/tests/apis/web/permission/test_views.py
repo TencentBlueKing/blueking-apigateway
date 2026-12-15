@@ -28,7 +28,14 @@ from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.permission import models
 from apigateway.apps.permission.constants import ApplyStatusEnum
 from apigateway.core.models import Gateway, Resource
-from apigateway.tests.utils.testing import APIRequestFactory, create_gateway, dummy_time, get_response_json
+from apigateway.tests.utils.testing import (
+    APIRequestFactory,
+    create_gateway,
+    dummy_time,
+    get_response_json,
+    load_required_json,
+    require_value,
+)
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -165,8 +172,8 @@ class TestAppPermissionRenewViewSet(TestCase):
 
             audit_log = AuditEventLog.objects.get(op_object_id=str(resource_p1.id), comment="批量续期资源")
             assert audit_log.username == "admin"
-            assert json.loads(audit_log.data_before)[0]["handled_by"] == "old-admin"
-            assert json.loads(audit_log.data_after)[0]["handled_by"] == "admin"
+            assert load_required_json(audit_log.data_before)[0]["handled_by"] == "old-admin"
+            assert load_required_json(audit_log.data_after)[0]["handled_by"] == "admin"
 
     def test_renew_rejects_oauth2_builtin_permissions(self):
         resource = G(Resource, gateway=self.gateway)
@@ -337,9 +344,9 @@ class TestAppPermissionDeleteApi:
         for audit in audit_logs:
             assert audit.username == "admin"
             assert audit.op_object_group == str(fake_gateway.id)
-            assert json.loads(audit.data_before)["bk_app_code"] == "selected-app"
-            assert json.loads(audit.data_before)["id"] == int(audit.op_object_id)
-            assert json.loads(audit.data_after) == {}
+            assert load_required_json(audit.data_before)["bk_app_code"] == "selected-app"
+            assert load_required_json(audit.data_before)["id"] == int(require_value(audit.op_object_id))
+            assert load_required_json(audit.data_after) == {}
 
     @pytest.mark.django_db(transaction=True)
     @pytest.mark.parametrize("dimension", ["resource", "gateway", "mixed"])
@@ -413,20 +420,12 @@ class TestAppResourcePermissionViewSet:
                     "expire_days": 180,
                     "resource_ids": [fake_resource.id],
                 },
-                "expected": {
-                    "expires": dummy_time.time,
-                    "permission_model": models.AppResourcePermission,
-                },
             },
             {
                 "params": {
                     "bk_app_code": "apigw-test",
                     "expire_days": None,
                     "resource_ids": [fake_resource.id],
-                },
-                "expected": {
-                    "expires": None,
-                    "permission_model": models.AppResourcePermission,
                 },
             },
         ]
@@ -441,7 +440,7 @@ class TestAppResourcePermissionViewSet:
             )
             result = response.json()
             assert response.status_code == 201, result
-            permission = test["expected"]["permission_model"].objects.get(
+            permission = models.AppResourcePermission.objects.get(
                 gateway=fake_gateway,
                 bk_app_code=test["params"]["bk_app_code"],
             )
@@ -464,20 +463,12 @@ class TestAppGatewayPermissionViewSet:
                     "expire_days": 180,
                     "resource_ids": None,
                 },
-                "expected": {
-                    "expires": dummy_time.time,
-                    "permission_model": models.AppGatewayPermission,
-                },
             },
             {
                 "params": {
                     "bk_app_code": "apigw-test",
                     "expire_days": None,
                     "resource_ids": None,
-                },
-                "expected": {
-                    "expires": None,
-                    "permission_model": models.AppGatewayPermission,
                 },
             },
         ]
@@ -492,7 +483,7 @@ class TestAppGatewayPermissionViewSet:
             )
             result = response.json()
             assert response.status_code == 201, result
-            permission = test["expected"]["permission_model"].objects.get(
+            permission = models.AppGatewayPermission.objects.get(
                 gateway=fake_gateway,
                 bk_app_code=test["params"]["bk_app_code"],
             )
@@ -517,41 +508,33 @@ class TestAppResourcePermissionBatchViewSet(TestCase):
             handled_by="old-admin",
         )
 
-        data = [
-            {
-                "params": {
-                    "ids": [perm_2.id],
-                    "expire_days": 180,
-                },
-            },
-        ]
+        params = {"ids": [perm_2.id], "expire_days": 180}
 
-        for test in data:
-            request = self.factory.post(
-                f"/gateways/{self.gateway.id}/permissions/app-resource-permissions/renew/", data=test["params"]
-            )
+        request = self.factory.post(
+            f"/gateways/{self.gateway.id}/permissions/app-resource-permissions/renew/", data=params
+        )
 
-            view = views.AppResourcePermissionRenewApi.as_view()
-            response = view(request, gateway_id=self.gateway.id)
+        view = views.AppResourcePermissionRenewApi.as_view()
+        response = view(request, gateway_id=self.gateway.id)
 
-            result = get_response_json(response)
-            self.assertEqual(response.status_code, 201, result)
+        result = get_response_json(response)
+        self.assertEqual(response.status_code, 201, result)
 
-            perm_record = models.AppResourcePermission.objects.filter(
-                gateway=self.gateway,
-                id=test["params"]["ids"][0],
-            ).first()
-            self.assertTrue(
-                (180 + 180) * 24 * 3600 - 10
-                < (perm_record.expires - now_datetime()).total_seconds()
-                < (180 + 180) * 24 * 3600
-            )
-            self.assertEqual(perm_record.handled_by, "admin")
+        perm_record = models.AppResourcePermission.objects.get(
+            gateway=self.gateway,
+            id=perm_2.id,
+        )
+        self.assertTrue(
+            (180 + 180) * 24 * 3600 - 10
+            < (require_value(perm_record.expires) - now_datetime()).total_seconds()
+            < (180 + 180) * 24 * 3600
+        )
+        self.assertEqual(perm_record.handled_by, "admin")
 
-            audit_log = AuditEventLog.objects.get(op_object_id=str(perm_2.id), comment="资源权限续期")
-            self.assertEqual(audit_log.username, "admin")
-            self.assertEqual(json.loads(audit_log.data_before)[0]["handled_by"], "old-admin")
-            self.assertEqual(json.loads(audit_log.data_after)[0]["handled_by"], "admin")
+        audit_log = AuditEventLog.objects.get(op_object_id=str(perm_2.id), comment="资源权限续期")
+        self.assertEqual(audit_log.username, "admin")
+        self.assertEqual(load_required_json(audit_log.data_before)[0]["handled_by"], "old-admin")
+        self.assertEqual(load_required_json(audit_log.data_after)[0]["handled_by"], "admin")
 
     def test_destroy(self):
         resource = G(Resource, gateway=self.gateway)
@@ -604,42 +587,34 @@ class TestAppGatewayPermissionBatchViewSet(TestCase):
             handled_by="old-admin",
         )
 
-        data = [
-            {
-                "params": {
-                    "ids": [perm_1.id],
-                    "expire_days": 180,
-                },
-            },
-        ]
+        params = {"ids": [perm_1.id], "expire_days": 180}
 
-        for test in data:
-            request = self.factory.post(
-                f"/gateways/{self.gateway.id}/permissions/app-gateway-permissions/renew/", data=test["params"]
-            )
+        request = self.factory.post(
+            f"/gateways/{self.gateway.id}/permissions/app-gateway-permissions/renew/", data=params
+        )
 
-            view = views.AppGatewayPermissionRenewApi.as_view()
-            response = view(request, gateway_id=self.gateway.id)
+        view = views.AppGatewayPermissionRenewApi.as_view()
+        response = view(request, gateway_id=self.gateway.id)
 
-            result = get_response_json(response)
-            self.assertEqual(response.status_code, 201, result)
+        result = get_response_json(response)
+        self.assertEqual(response.status_code, 201, result)
 
-            permission_model = models.AppGatewayPermission
-            perm_record = permission_model.objects.filter(
-                gateway=self.gateway,
-                id=test["params"]["ids"][0],
-            ).first()
-            self.assertTrue(
-                (180 + 180) * 24 * 3600 - 10
-                < (perm_record.expires - now_datetime()).total_seconds()
-                < (180 + 180) * 24 * 3600
-            )
-            self.assertEqual(perm_record.handled_by, "admin")
+        permission_model = models.AppGatewayPermission
+        perm_record = permission_model.objects.get(
+            gateway=self.gateway,
+            id=perm_1.id,
+        )
+        self.assertTrue(
+            (180 + 180) * 24 * 3600 - 10
+            < (require_value(perm_record.expires) - now_datetime()).total_seconds()
+            < (180 + 180) * 24 * 3600
+        )
+        self.assertEqual(perm_record.handled_by, "admin")
 
-            audit_log = AuditEventLog.objects.get(op_object_id=str(perm_1.id), comment="网关权限续期")
-            self.assertEqual(audit_log.username, "admin")
-            self.assertEqual(json.loads(audit_log.data_before)[0]["handled_by"], "old-admin")
-            self.assertEqual(json.loads(audit_log.data_after)[0]["handled_by"], "admin")
+        audit_log = AuditEventLog.objects.get(op_object_id=str(perm_1.id), comment="网关权限续期")
+        self.assertEqual(audit_log.username, "admin")
+        self.assertEqual(load_required_json(audit_log.data_before)[0]["handled_by"], "old-admin")
+        self.assertEqual(load_required_json(audit_log.data_after)[0]["handled_by"], "admin")
 
     def test_destroy(self):
         perm_1 = G(
@@ -648,31 +623,21 @@ class TestAppGatewayPermissionBatchViewSet(TestCase):
             bk_app_code="test",
         )
 
-        data = [
-            {
-                "ids": [perm_1.id],
-                "expire_days": 180,
-            },
-        ]
+        ids = str(perm_1.id)
+        request = self.factory.delete(f"/apis/{self.gateway.id}/permissions/app-gateway-permissions/delete/?ids={ids}")
 
-        for test in data:
-            ids = ",".join([str(i) for i in test["ids"]])
-            request = self.factory.delete(
-                f"/apis/{self.gateway.id}/permissions/app-gateway-permissions/delete/?ids={ids}"
-            )
+        view = views.AppGatewayPermissionDeleteApi.as_view()
+        response = view(request, gateway_id=self.gateway.id)
 
-            view = views.AppGatewayPermissionDeleteApi.as_view()
-            response = view(request, gateway_id=self.gateway.id)
+        self.assertEqual(response.status_code, 204)
 
-            self.assertEqual(response.status_code, 204)
-
-            permission_model = models.AppGatewayPermission
-            self.assertFalse(
-                permission_model.objects.filter(
-                    gateway=self.gateway,
-                    id=test["ids"][0],
-                ).exists()
-            )
+        permission_model = models.AppGatewayPermission
+        self.assertFalse(
+            permission_model.objects.filter(
+                gateway=self.gateway,
+                id=perm_1.id,
+            ).exists()
+        )
 
 
 class TestAppPermissionApplyViewSet:
@@ -804,8 +769,8 @@ class TestAppPermissionApplyBatchViewSet:
         assert AuditEventLog.objects.filter(comment="权限申请审批").count() == 2
         audit_log = AuditEventLog.objects.get(op_object_id=str(record_1.id), comment="权限申请审批")
         assert audit_log.username == "admin"
-        assert json.loads(audit_log.data_after)["handled_by"] == "admin"
-        assert json.loads(audit_log.data_after)["bk_app_code"] == "test-api"
+        assert load_required_json(audit_log.data_after)["handled_by"] == "admin"
+        assert load_required_json(audit_log.data_after)["bk_app_code"] == "test-api"
 
     def test_post_skips_non_pending_apply(self, mocker, fake_gateway, request_factory):
         record = G(

@@ -32,6 +32,7 @@ from apigateway.biz.skill import (
     build_skill_package_zip,
     get_skill_package_filename,
 )
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.utils.responses import DownloadableResponse, OKJsonResponse
 
@@ -68,7 +69,7 @@ class SkillMarketplaceSkillListApi(generics.ListAPIView):
             order_by=data["order_by"],
         )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         context = SkillHandler.build_list_context(page)
         return self.get_paginated_response(SkillMarketplaceListOutputSLZ(page, many=True, context=context).data)
 
@@ -197,8 +198,8 @@ class SkillMarketplaceSkillDownloadApi(generics.RetrieveAPIView):
     ),
 )
 class SkillMarketplaceSkillPublicDownloadApi(generics.RetrieveAPIView):
-    authentication_classes = []  # type: ignore
-    permission_classes = []  # type: ignore
+    authentication_classes = []
+    permission_classes = []
 
     def retrieve(self, request, *args, **kwargs):
         metadata = SkillHandler.get_public_skill(kwargs["skill_id"])

@@ -253,11 +253,11 @@ class PublishValidator:
         except RequestValidationError as err:
             raise ReleaseValidationError(err.messages[0]) from err
 
-    def _validate_resource_version_schema(self):
-        if not self.resource_version.is_schema_v2:
+    def _validate_resource_version_schema(self, resource_version: ResourceVersion):
+        if not resource_version.is_schema_v2:
             raise ReleaseValidationError(
                 _("版本【{resource_version}】数据结构已经不兼容，不允许发布，请在【资源配置】中新建版本再发布").format(
-                    resource_version=self.resource_version.object_display
+                    resource_version=resource_version.object_display
                 )
             )
 
@@ -287,6 +287,6 @@ class PublishValidator:
         self._validate_stage_plugins()
 
         if self.resource_version:
-            self._validate_resource_version_schema()
+            self._validate_resource_version_schema(self.resource_version)
             # FIXME: 这里需要遍历所有的资源版本资源，进行校验，比较损耗性能
             self._validate_stage_vars(self.stage, self.resource_version.id)

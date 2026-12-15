@@ -202,7 +202,7 @@ class WorkbenchPermissionHandler:
         record_id: int,
         bk_app_code: str,
         operated_by: str,
-        tenant_id: str,
+        tenant_id: str | None,
     ) -> None:
         """按应用删除已取消 API 网关权限申请"""
         apply = cls._get_gateway_apply_by_record_for_update(record_id, bk_app_code, tenant_id)
@@ -297,7 +297,7 @@ class WorkbenchPermissionHandler:
         record_id: int,
         bk_app_code: str,
         operated_by: str,
-        tenant_id: str,
+        tenant_id: str | None,
     ) -> None:
         """按应用删除已取消 MCP Server 权限申请"""
         apply = cls._get_mcp_apply_by_record_for_update(record_id, bk_app_code, tenant_id)

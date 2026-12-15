@@ -159,6 +159,8 @@ class ResourceImportValidator:
         resource_names = set()
 
         for obj in Resource.objects.filter(gateway=self.gateway):
+            if obj.name is None:
+                continue
             lower_obj_name = shortcuts.to_lower_dash_case(obj.name)
             lower_resource_names[lower_obj_name].append(obj.id)
 
@@ -372,7 +374,7 @@ class ResourceImportValidator:
         for name in conflict_names:
             validate_err = SchemaValidateErr(
                 _("当前配置数据的标签存在大小写冲突：【{import_label_names}】，请使用统一的命名格式。").format(
-                    import_label_names="，".join(label_name_map.get(name))
+                    import_label_names="，".join(label_name_map[name])
                 ),
                 "$.paths.*.tags",
                 absolute_path=[],

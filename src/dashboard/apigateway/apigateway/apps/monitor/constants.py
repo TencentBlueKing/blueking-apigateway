@@ -19,22 +19,24 @@
 from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 
 class AlarmTypeEnum(StructuredEnum):
-    RESOURCE_BACKEND = EnumField("resource_backend", label=_("请求资源后端错误"))
-    APP_REQUEST = EnumField("app_request", label=_("蓝鲸应用请求错误"))
-    NGINX_ERROR = EnumField("nginx_error", label=_("Nginx错误"))
+    RESOURCE_BACKEND = enum_field("resource_backend", label=_("请求资源后端错误"))
+    APP_REQUEST = enum_field("app_request", label=_("蓝鲸应用请求错误"))
+    NGINX_ERROR = enum_field("nginx_error", label=_("Nginx错误"))
 
 
 class ResourceBackendAlarmSubTypeEnum(StructuredEnum):
     """请求后端告警子类型"""
 
     # 后端响应状态码5XX
-    STATUS_CODE_5XX = EnumField("status_code_5xx", label=_("后端响应状态码5xx"))
+    STATUS_CODE_5XX = enum_field("status_code_5xx", label=_("后端响应状态码5xx"))
     # 请求后端超时
-    GATEWAY_TIMEOUT = EnumField("gateway_timeout", label=_("请求后端响应超时"))
+    GATEWAY_TIMEOUT = enum_field("gateway_timeout", label=_("请求后端响应超时"))
     # 请求后端错误
-    BAD_GATEWAY = EnumField("bad_gateway", label=_("请求后端错误"))
+    BAD_GATEWAY = enum_field("bad_gateway", label=_("请求后端错误"))
 
 
 # 请求记录中错误的 code_name 与告警子类型映射关系
@@ -50,10 +52,10 @@ API_ALARM_TYPE_CHOICES = [(AlarmTypeEnum.RESOURCE_BACKEND.value, _("请求资源
 
 
 class AlarmStatusEnum(StructuredEnum):
-    RECEIVED = EnumField("received", label=_("已接收"))
-    SKIPPED = EnumField("skipped", label=_("已忽略"))
-    SUCCESS = EnumField("success", label=_("告警成功"))
-    FAILURE = EnumField("failure", label=_("告警失败"))
+    RECEIVED = enum_field("received", label=_("已接收"))
+    SKIPPED = enum_field("skipped", label=_("已忽略"))
+    SUCCESS = enum_field("success", label=_("告警成功"))
+    FAILURE = enum_field("failure", label=_("告警失败"))
 
 
 class NoticeWayEnum(StructuredEnum):
@@ -63,13 +65,13 @@ class NoticeWayEnum(StructuredEnum):
 
 
 class AlarmFilterTypeEnum(StructuredEnum):
-    BLACK_LIST = EnumField("black_list", label=_("黑名单"))
-    WHITE_LIST = EnumField("white_list", label=_("白名单"))
+    BLACK_LIST = enum_field("black_list", label=_("黑名单"))
+    WHITE_LIST = enum_field("white_list", label=_("白名单"))
 
 
 class AlarmFilterMatchMethodEnum(StructuredEnum):
-    CONTAINS = EnumField("contains", label=_("包含"))
-    REGEX_MATCH = EnumField("regex_match", label=_("正则匹配"))
+    CONTAINS = enum_field("contains", label=_("包含"))
+    REGEX_MATCH = enum_field("regex_match", label=_("正则匹配"))
 
 
 class NoticeRoleEnum(StructuredEnum):

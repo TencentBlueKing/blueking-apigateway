@@ -15,10 +15,22 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING, TypedDict
+
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-ES_LOG_FIELDS = [
+if TYPE_CHECKING:
+    from django.utils.functional import Promise
+
+
+class _LogDisplayField(TypedDict):
+    label: str | Promise
+    field: str
+    is_filter: bool
+
+
+ES_LOG_FIELDS: list[_LogDisplayField] = [
     {
         "label": _("请求ID"),
         "field": "request_id",
@@ -184,9 +196,9 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
 
-def _build_toolbox_log_fields() -> list[dict]:
+def _build_toolbox_log_fields() -> list[_LogDisplayField]:
     """工具箱把 ES 字段 api_name 以 gateway_name 返回，展示在环境字段前"""
-    gateway_name_field = {"label": _("网关名称"), "field": "gateway_name", "is_filter": True}
+    gateway_name_field: _LogDisplayField = {"label": _("网关名称"), "field": "gateway_name", "is_filter": True}
     fields = list(ES_LOG_FIELDS)
     stage_index = next((i for i, field in enumerate(fields) if field["field"] == "stage"), len(fields))
     fields.insert(stage_index, gateway_name_field)

@@ -17,6 +17,7 @@
 #
 import json
 import logging
+from typing import Protocol, cast
 
 from django.db import models
 from jsonschema import ValidationError, validate
@@ -44,6 +45,16 @@ class OperatorModelMixin(models.Model):
         abstract = True
 
 
+class _SchemaData(Protocol):
+    @property
+    def schema(self) -> dict: ...
+
+
+class _SchemaBackedConfig(Protocol):
+    @property
+    def schema(self) -> _SchemaData | None: ...
+
+
 class ConfigFieldModelMixin(models.Model):
     _config = models.TextField(db_column="config")
 
@@ -64,14 +75,14 @@ class ConfigFieldModelMixin(models.Model):
 
         # 允许模型定义中 schema 为 None，此时，直接保存 config 的配置
         # 如果模型定义中不允许 schema 为 None，通过模型 save 时 schema 不能为空的校验，保证非法 config 不会被保存
-        if not self.schema:
+        schema_model = cast("_SchemaBackedConfig", self).schema
+        if schema_model is None:
             self._config = json.dumps(data)
             return
 
-        if not self.schema.schema:
+        schema = schema_model.schema
+        if not schema:
             raise SchemaNotExist("schema is empty!")
-
-        schema = self.schema.schema
 
         try:
             validate(instance=data, schema=schema)

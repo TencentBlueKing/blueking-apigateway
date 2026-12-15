@@ -16,13 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import json
 
 from django.test import TestCase
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.biz.audit import Auditor
+from apigateway.tests.utils.testing import load_required_json
 
 
 def _display_ai_config():
@@ -42,23 +42,19 @@ def _display_ai_config():
 
 class TestRecordAuditLog(TestCase):
     def test_record_audit_log(self):
-        data = [
-            {
-                "username": "admin",
-                "op_type": OpTypeEnum.CREATE,
-                "gateway_id": "1",
-                "instance_id": 123,
-                "instance_name": "gateway: test",
-                "data_before": '{"name": "test"}',
-                "data_after": '{"name": "test"}',
-                "comment": "test",
-            }
-        ]
-        for test in data:
-            Auditor.record_gateway_op_success(**test)
-            logs = AuditEventLog.objects.filter(op_object_id="123")
-            self.assertTrue(logs.exists())
-            self.assertEqual(logs.count(), 1)
+        Auditor.record_gateway_op_success(
+            username="admin",
+            op_type=OpTypeEnum.CREATE,
+            gateway_id=1,
+            instance_id=123,
+            instance_name="gateway: test",
+            data_before='{"name": "test"}',
+            data_after='{"name": "test"}',
+            comment="test",
+        )
+        logs = AuditEventLog.objects.filter(op_object_id="123")
+        self.assertTrue(logs.exists())
+        self.assertEqual(logs.count(), 1)
 
     def test_record_stage_backend_op_records_display_data(self):
         display_config = _display_ai_config()
@@ -77,5 +73,9 @@ class TestRecordAuditLog(TestCase):
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             op_object_id="123",
         )
-        assert json.loads(log.data_before)["config"]["instances"][0]["auth"]["header"]["Authorization"] == ("Be****et")
-        assert json.loads(log.data_after)["config"]["instances"][0]["auth"]["header"]["Authorization"] == ("Be****et")
+        assert load_required_json(log.data_before)["config"]["instances"][0]["auth"]["header"]["Authorization"] == (
+            "Be****et"
+        )
+        assert load_required_json(log.data_after)["config"]["instances"][0]["auth"]["header"]["Authorization"] == (
+            "Be****et"
+        )

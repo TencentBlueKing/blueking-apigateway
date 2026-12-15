@@ -27,13 +27,13 @@ class PluginBindingHandler:
     @staticmethod
     def delete_by_bindings(gateway_id: int, bindings: List[PluginBinding]):
         plugin_binding_ids = [binding.id for binding in bindings]
-        plugin_config_ids = [binding.config.id for binding in bindings]
+        plugin_config_ids = [binding.config_id for binding in bindings if binding.config_id is not None]
 
         PluginBinding.objects.filter(gateway_id=gateway_id, id__in=plugin_binding_ids).delete()
         PluginConfig.objects.filter(gateway_id=gateway_id, id__in=plugin_config_ids).delete()
 
     @staticmethod
-    def get_stage_plugin_bindings(gateway_id: int, stage_id: int) -> dict:
+    def get_stage_plugin_bindings(gateway_id: int, stage_id: int | str) -> dict:
         """获取环境绑定的插件"""
         stage_plugin_bindings = PluginBinding.objects.filter(
             gateway_id=gateway_id, scope_type=PluginBindingScopeEnum.STAGE.value, scope_id=stage_id

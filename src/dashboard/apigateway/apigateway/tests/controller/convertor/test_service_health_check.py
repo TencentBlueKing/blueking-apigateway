@@ -73,6 +73,7 @@ class TestHealthCheckConversion:
         service = services[0]
 
         # Verify checks field is set
+        assert service.upstream is not None
         assert service.upstream.checks is not None
         assert isinstance(service.upstream.checks, Check)
 
@@ -128,6 +129,7 @@ class TestHealthCheckConversion:
         service = services[0]
 
         # Verify checks field is set
+        assert service.upstream is not None
         assert service.upstream.checks is not None
         assert isinstance(service.upstream.checks, Check)
 
@@ -173,6 +175,7 @@ class TestHealthCheckConversion:
         service = services[0]
 
         # Verify checks field is None when not configured
+        assert service.upstream is not None
         assert service.upstream.checks is None
 
     def test_convert_active_check_with_minimal_config(self, fake_release_data, fake_backend):
@@ -199,6 +202,7 @@ class TestHealthCheckConversion:
         assert len(services) == 1
         service = services[0]
 
+        assert service.upstream is not None
         assert service.upstream.checks is not None
         assert service.upstream.checks.active is not None
         assert service.upstream.checks.active.http_path == "/health"
@@ -234,6 +238,10 @@ class TestHealthCheckConversion:
         assert len(services) == 1
         service = services[0]
 
+        assert service.upstream is not None
+        assert service.upstream.checks is not None
+        assert service.upstream.checks.active is not None
+        assert service.upstream.checks.active.unhealthy is not None
         assert service.upstream.checks.active.type.value == "tcp"
         assert service.upstream.checks.active.unhealthy.tcp_failures == 2
 

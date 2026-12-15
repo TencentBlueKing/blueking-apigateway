@@ -42,7 +42,7 @@ class TestHeaderRewriteConvertor:
         assert not PluginBinding.objects.filter(gateway=fake_gateway).exists()
 
         # add
-        scope_id_to_plugin_config = {
+        scope_id_to_plugin_config: dict[int, dict | None] = {
             fake_resource.id: {
                 "set": [{"key": "x-token", "value": "test"}],
                 "remove": [{"key": "x-token"}],

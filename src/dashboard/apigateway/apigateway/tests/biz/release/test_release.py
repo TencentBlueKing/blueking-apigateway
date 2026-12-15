@@ -17,6 +17,7 @@
 #
 import datetime
 import json
+from typing import TypedDict
 from unittest.mock import call
 
 import pytest
@@ -25,9 +26,11 @@ from django.utils import timezone
 
 import apigateway.biz.release as release_biz
 from apigateway.apps.data_plane.models import DataPlane
+from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.release.gateway_releaser import GatewayReleaser, ReleaseError, release_gateway
 from apigateway.core.constants import (
+    GatewayKindEnum,
     GatewayStatusEnum,
     PublishEventNameTypeEnum,
     PublishEventStatusTypeEnum,
@@ -89,6 +92,32 @@ class TestGatewayReleaser:
             "prepare OAuth2 built-in permissions failed: redis unavailable",
         )
         do_release.assert_not_called()
+
+    @pytest.mark.parametrize("deployer, expected", [(None, "publisher"), ("deployer", "deployer")])
+    def test_release_keeps_publisher_when_deploy_history_has_no_creator(
+        self, fake_gateway, fake_stage, fake_resource_version, default_data_plane, mocker, deployer, expected
+    ):
+        fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+        fake_gateway.save(update_fields=["kind"])
+        deploy = G(
+            ProgrammableGatewayDeployHistory,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            version=fake_resource_version.version,
+            created_by=deployer,
+        )
+        releaser = GatewayReleaser(fake_gateway, fake_stage, fake_resource_version, username="publisher")
+        mocker.patch.object(releaser, "_get_active_data_planes", return_value=[default_data_plane])
+        mocker.patch.object(releaser, "_pre_release")
+        mocker.patch.object(releaser, "_do_release")
+        audit = mocker.patch("apigateway.biz.release.gateway_releaser.Auditor.record_release_op_success")
+
+        history = releaser.release()
+
+        deploy.refresh_from_db()
+        assert deploy.publish_id == history.id
+        assert history.created_by == expected
+        assert audit.call_args.kwargs["username"] == expected
 
     def test_release_preserves_permission_preparation_error_when_data_plane_binding_disappears(
         self, fake_gateway, fake_stage, fake_resource_version, mocker, mock_oauth2_reconciler
@@ -218,6 +247,19 @@ class TestGatewayReleaser:
         assert permission_sync.immutable is True
 
 
+class _ReleaseHistoryQuery(TypedDict, total=False):
+    query: str
+    stage_id: int
+    created_by: str
+    time_start: datetime.datetime
+    time_end: datetime.datetime
+
+
+class _ReleaseHistoryCase(TypedDict):
+    params: _ReleaseHistoryQuery
+    expected: dict[str, int]
+
+
 class TestReleaseHandler:
     def test_package_release_gateway_export_is_callable(self):
         assert release_biz.release_gateway is release_gateway
@@ -241,7 +283,7 @@ class TestReleaseHandler:
         )
         G(ReleaseHistory, gateway=gateway, stage=stage_test, resource_version=resource_version_2)
 
-        data = [
+        data: list[_ReleaseHistoryCase] = [
             {
                 "params": {
                     "query": "prod",

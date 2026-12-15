@@ -30,6 +30,7 @@ def build_spans(http_logs: List[Dict], mcp_logs: List[Dict]) -> List[Dict]:
 
     # HTTP 入口 span (如果存在)
     http_entry = None
+    http_children: list[dict] = []
     if http_logs:
         log = http_logs[0]
         latency_ms = parse_latency_ms(log.get("latency", ""))
@@ -58,7 +59,7 @@ def build_spans(http_logs: List[Dict], mcp_logs: List[Dict]) -> List[Dict]:
                 "request_id": log.get("request_id"),
                 "x_request_id": log.get("x_request_id"),
             },
-            "children": [],
+            "children": http_children,
         }
         spans.append(http_entry)
 
@@ -123,7 +124,7 @@ def build_spans(http_logs: List[Dict], mcp_logs: List[Dict]) -> List[Dict]:
         }
 
         if http_entry:
-            http_entry["children"].append(span)
+            http_children.append(span)
         else:
             spans.append(span)
 

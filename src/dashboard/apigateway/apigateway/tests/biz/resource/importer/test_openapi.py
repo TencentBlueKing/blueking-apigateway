@@ -35,6 +35,7 @@ from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.constants import DEFAULT_BACKEND_NAME
 from apigateway.core.models import Backend, Gateway, Proxy, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.yaml import yaml_loads
 
 
@@ -93,6 +94,19 @@ class TestOpenAPIManger:
             assert "请检查 operationId、method 和 path" in messages
         existing.refresh_from_db()
         assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", existing_path)
+
+    def test_name_validation_ignores_legacy_nameless_resources(self, fake_gateway, fake_default_backend):
+        G(Resource, gateway=fake_gateway, name=None, method="GET", path="/old")
+        manager = OpenAPIImportManager(
+            fake_gateway,
+            {
+                "openapi": "3.0.0",
+                "info": {"title": "Resource import", "version": "1.0.0"},
+                "paths": {"/new": {"get": {"operationId": "get_new", "responses": {"200": {"description": "OK"}}}}},
+            },
+        )
+
+        assert manager.validate() == []
 
     @pytest.mark.parametrize("language", ["zh-hans", "en"])
     def test_same_name_and_method_path_import_updates_existing_resource(
@@ -1470,7 +1484,7 @@ class TestOpenAPIExporter:
         )
         exporter = BaseExporter()
         paths = exporter._gen_swagger_paths([resource])
-        operation = paths[resource["path"]][resource["method"].lower()]
+        operation = paths[fake_resource_dict["path"]][fake_resource_dict["method"].lower()]
 
         plugin_configs = operation["x-bk-apigateway-resource"]["pluginConfigs"]
         assert len(plugin_configs) == 1
@@ -1885,6 +1899,7 @@ class TestSyncOpenAPIResourcesFromContent:
         )
         assert Proxy.objects.get(resource=resource).config["path"] == "/upstream/copy_template/{project_id}/"
         schema = OpenAPIResourceSchema.objects.get(resource=resource).schema
+        assert schema is not None
         assert [parameter["name"] for parameter in schema["parameters"]] == ["project_id"]
 
     PATCH_PREFIX = "apigateway.biz.resource.importer.sync"
@@ -1958,7 +1973,7 @@ class TestSyncOpenAPIResourcesFromContent:
         saved_schemas = OpenAPIResourceSchema.objects.filter(resource__gateway=fake_gateway).select_related("resource")
         for saved in saved_schemas:
             resource = saved.resource
-            assert saved.schema.get("parameters") == expected[resource.method.lower()]
+            assert require_value(saved.schema).get("parameters") == expected[resource.method.lower()]
             resources.append(
                 {
                     "path": resource.path,
@@ -1973,8 +1988,8 @@ class TestSyncOpenAPIResourcesFromContent:
         exported = exporter.get_openapi_content(resources)["paths"][path]
         assert {method: operation["parameters"] for method, operation in exported.items()} == expected
         doc = ResourceDoc.objects.get(resource_id=existing.id, language="en")
-        assert "Order identifier" in doc.content
-        assert "JSON filter options" in doc.content
+        assert "Order identifier" in require_value(doc.content)
+        assert "JSON filter options" in require_value(doc.content)
 
     @pytest.mark.parametrize("operation_fields", [{}, {"parameters": []}])
     def test_no_shared_parameters_preserve_legacy_schema(self, fake_gateway, fake_default_backend, operation_fields):

@@ -10,7 +10,7 @@ including ignored TE sources, when changing scope.
 | Entry point | Coverage |
 | --- | --- |
 | [Ruff hook](../../../.pre-commit-config.yaml) | Fixes staged Python files and runs `check.sh`. Only the global runner uses the supplied paths. |
-| `uv run make lint` | Formats and fixes files, runs `check.sh`, mypy, import-linter and OpenAPI checks. |
+| `uv run make lint` | Formats and fixes files, runs `check.sh`, ty, import-linter and OpenAPI checks. |
 | `uv run make lint-check` | CI checks without fixes, including the separate MCP permission display-name check. Use `uv run ruff format --check` on affected paths for formatting evidence. |
 
 The [Makefile](../Makefile) wires the separate checks. OpenAPI exceptions live in
