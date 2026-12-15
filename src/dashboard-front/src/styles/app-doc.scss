@@ -233,15 +233,3 @@
 .pre-wrapper {
   position: relative;
 }
-
-// markdown 样式
-.v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper .content-input-wrapper,
-.auto-textarea-wrapper .auto-textarea-input {
-  color: var(--ag-text-inverse) !important;
-  background: var(--ag-bg-dark) !important;
-}
-
-.v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper .content-input-wrapper {
-  min-height: 300px;
-  border-radius: 0 0 var(--ag-radius-md) var(--ag-radius-md);
-}

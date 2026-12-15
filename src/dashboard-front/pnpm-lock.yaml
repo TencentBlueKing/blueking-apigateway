@@ -89,9 +89,6 @@ importers:
       markdown-it:
         specifier: ^15.0.3
         version: 15.0.3
-      mavon-editor:
-        specifier: 3.0.2
-        version: 3.0.2
       monaco-editor:
         specifier: ^0.52.2
         version: 0.52.2
@@ -3092,9 +3089,6 @@ packages:
 
   mathml-tag-names@4.0.0:
     resolution: {integrity: sha512-aa6AU2Pcx0VP/XWnh8IGL0SYSgQHDT6Ucror2j2mXeFAlN3ahaNs8EZtG1YiticMkSLj3Gt6VPFfZogt7G5iFQ==}
-
-  mavon-editor@3.0.2:
-    resolution: {integrity: sha512-QmmsypznEkru3Gj9u/i3OLs7uWOwrAUDyLAiQnl7bj2lvZZ++J7MPA+Al0G26cQZ8GwzyC69T5l6NQjZ2z1Nuw==}
 
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
@@ -7052,10 +7046,6 @@ snapshots:
   math-intrinsics@1.1.0: {}
 
   mathml-tag-names@4.0.0: {}
-
-  mavon-editor@3.0.2:
-    dependencies:
-      xss: 1.0.15
 
   mdn-data@2.27.1: {}
 

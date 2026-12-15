@@ -18,50 +18,12 @@
 
 import { defineAsyncComponent } from 'vue';
 
-/** mavon-editor 工具栏配置项 */
-export interface IMavonEditorToolbars {
-  bold?: boolean
-  italic?: boolean
-  header?: boolean
-  underline?: boolean
-  strikethrough?: boolean
-  mark?: boolean
-  superscript?: boolean
-  subscript?: boolean
-  quote?: boolean
-  ol?: boolean
-  ul?: boolean
-  link?: boolean
-  imagelink?: boolean
-  code?: boolean
-  table?: boolean
-  fullscreen?: boolean
-  readmodel?: boolean
-  htmlcode?: boolean
-  help?: boolean
-  undo?: boolean
-  redo?: boolean
-  trash?: boolean
-  save?: boolean
-  navigation?: boolean
-  alignleft?: boolean
-  aligncenter?: boolean
-  alignright?: boolean
-  subfield?: boolean
-  preview?: boolean
-}
+export type {
+  IMarkdownEditorExpose,
+  IMarkdownEditorInstance,
+  IMarkdownEditorProps,
+  IMarkdownEditorToolbars,
+  MarkdownFormatAction,
+} from './types';
 
-/** mavon-editor 组件实例常用属性 */
-export interface IMavonEditorInstance {
-  s_fullScreen?: boolean
-  $el?: HTMLElement
-}
-
-export default defineAsyncComponent(async () => {
-  const [{ default: editor }] = await Promise.all([
-    import('mavon-editor'),
-    import('mavon-editor/dist/css/index.css'),
-  ]);
-
-  return editor.mavonEditor;
-});
+export default defineAsyncComponent(async () => (await import('./Index.vue')).default);

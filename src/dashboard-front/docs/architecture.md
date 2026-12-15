@@ -188,7 +188,7 @@ services/source/
 
 ## 6. 组件体系 (`src/components/`)
 
-- **`base/`**：与业务无关的基础组件（常用 `ag-` 前缀但不强制；`ag-` 前缀仅限 `base/` 使用），不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（Monaco）、`ag-markdown-editor`（mavon-editor 懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
+- **`base/`**：与业务无关的基础组件（常用 `ag-` 前缀但不强制；`ag-` 前缀仅限 `base/` 使用），不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（Monaco）、`ag-markdown-editor`（基于 `markdown-it` 的轻量双栏编辑器，懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
 - **`base/ag-table/`**：
   - `use-table-data-source.ts` 统一管理静态数据、本地分页和远程请求；`selection/use-row-selection.ts` 与 `selection/row-selection-column.tsx` 管理行选择；`settings/use-table-settings.ts` 与 `settings/table-preferences.ts` 管理列偏好并兼容旧版行高；`use-table-layout.ts` 根据真实 DOM 剩余高度或外部固定 `maxHeight` 动态计算内容区最大高度并估算首屏条数（传 `:auto-height="false"` 或 `max-height="none"` 可关闭）。
   - `AgTable` 采用 `<script setup generic="TRow extends TableRowData = TableRowData">`，对外统一从 `@/components/base/ag-table` 导入组件与泛型类型（`ITableColumn<TRow>`、`TableRow<TRow>`、`IAgTableInstance<TRow>`、`defineTableColumns` 及筛选/排序/展开/行事件相关类型）；模板引用统一使用 `useTemplateRef<IAgTableInstance<TRow>>('tableRef')`（不要用 `InstanceType<typeof AgTable>`）。完整 API 见 [AgTable README](../src/components/base/ag-table/README.md)。

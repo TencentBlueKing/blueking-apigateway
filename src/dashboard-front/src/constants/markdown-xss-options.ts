@@ -32,7 +32,6 @@ const ALLOWED_TAGS = [
   'cite',
   'code',
   'dd',
-  'div',
   'dl',
   'dt',
   'em',
@@ -80,6 +79,7 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
   colgroup: ['align', 'valign', 'span', 'width'],
   del: ['datetime'],
   details: ['open'],
+  div: ['align'],
   font: ['color', 'size', 'face'],
   img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
   ins: ['datetime'],
@@ -96,14 +96,11 @@ const ALLOWED_ATTRS: Record<string, string[]> = {
 };
 
 /**
- * mavon-editor 预览区 XSS 过滤配置
- * mavon-editor 默认 xssOptions 为 {}（已启用 FilterXSS 默认白名单），此处显式声明以固定行为：
- * - whiteList 为 js-xss 默认标签集的收敛子集，保留标题、列表、表格、代码块与图片等预览必需标签
+ * AgMarkdownEditor 预览区内容过滤配置：
+ * - whiteList 为默认标签集的收敛子集，保留标题、列表、表格、代码块、高亮与对齐等预览必需标签
  * - 所有白名单标签统一允许 class（标题锚点、hljs-* 代码高亮、复制按钮等渲染结果依赖），其余属性见 ALLOWED_ATTRS
- * - 已知取舍：class 未做值校验，预览内容可引用应用内全局 class（如 ag-* / bk-*）造成样式干扰，
- *   但不具备脚本执行能力；如需进一步收紧，可改用 safeAttrValue 按前缀放行 h1-h6 等标签的 class
- * - 非白名单标签沿用 js-xss 默认策略（转义后按文本展示），不静默删除正文内容
- * - script/style/iframe 等危险标签连同内容一并移除
+ * - 非白名单标签转义后按文本展示，不静默丢失正文内容
+ * - script/style/iframe 等非正文标签连同内容一并移除
  */
 export const MARKDOWN_XSS_OPTIONS = {
   whiteList: {

@@ -51,15 +51,8 @@ const MONACO_DIRECT_PATTERN: IRestrictedPattern = {
   message: '禁止在业务层直接运行时导入 monaco-editor，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
 };
 
-const MAVON_DIRECT_PATTERN: IRestrictedPattern = {
-  regex: '^mavon-editor(/|$)',
-  allowTypeImports: true,
-  message: '禁止在业务层直接运行时导入 mavon-editor，请统一按需使用 @/components/base/ag-markdown-editor 以保护首屏体积。',
-};
-
 const HEAVY_EDITOR_PATTERNS: IRestrictedPattern[] = [
   MONACO_DIRECT_PATTERN,
-  MAVON_DIRECT_PATTERN,
 ];
 
 const BKUI_ICON_PATH = {
@@ -244,11 +237,6 @@ const RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT = {
   message: '禁止在业务层直接动态导入 monaco-editor，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
 };
 
-const RESTRICTED_SYNTAX_DYNAMIC_MAVON_IMPORT = {
-  selector: ':matches(ImportExpression[source.type="Literal"][source.value=/^mavon-editor(\\/|$)/], ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0][source.quasis.0.value.raw=/^mavon-editor(\\/|$)/])',
-  message: '禁止在业务层直接动态导入 mavon-editor，请统一按需使用 @/components/base/ag-markdown-editor 以保护首屏体积。',
-};
-
 const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG = {
   selector: ':matches(NewExpression, CallExpression):matches([callee.name="RegExp"], [callee.type="MemberExpression"][callee.property.name="RegExp"])[arguments.length>0]:not([arguments.0.type="Literal"]):not([arguments.0.type="TemplateLiteral"]):not([arguments.0.type="CallExpression"][arguments.0.callee.name="escapeRegExp"])',
   message: '禁止直接将动态表达式传入 RegExp，请改用字符串包含匹配或先经 lodash-es 的 escapeRegExp 转义。',
@@ -286,7 +274,6 @@ const BASE_NON_TEST_SYNTAX = [
 const DEFAULT_NON_TEST_SYNTAX = [
   ...BASE_NON_TEST_SYNTAX,
   RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT,
-  RESTRICTED_SYNTAX_DYNAMIC_MAVON_IMPORT,
 ];
 
 const HOOKS_COMPOSABLE_SYNTAX = [
@@ -689,7 +676,6 @@ export default [
         'no-restricted-syntax': [
           'error',
           ...BASE_NON_TEST_SYNTAX,
-          RESTRICTED_SYNTAX_DYNAMIC_MAVON_IMPORT,
         ],
         'no-restricted-imports': buildRestrictedImportsRule([
           ECHARTS_PATTERN,
@@ -698,31 +684,6 @@ export default [
           TRACE_VIEW_INTERNAL_PATTERN,
           RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
-          MAVON_DIRECT_PATTERN,
-          ...BASE_ISOLATION_PATTERNS,
-        ]),
-      },
-    },
-
-    // AgMarkdownEditor 内部允许静态与动态懒加载 mavon-editor，仍保持 base 隔离约束
-    {
-      name: 'app/ag-markdown-editor-restricted-imports',
-      files: ['src/components/base/ag-markdown-editor/**/*.{ts,mts,tsx,vue}'],
-      ignores: TEST_IGNORES,
-      rules: {
-        'no-restricted-syntax': [
-          'error',
-          ...BASE_NON_TEST_SYNTAX,
-          RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT,
-        ],
-        'no-restricted-imports': buildRestrictedImportsRule([
-          ECHARTS_PATTERN,
-          AG_TABLE_INTERNAL_PATTERN,
-          TDESIGN_DIRECT_PATTERN,
-          TRACE_VIEW_INTERNAL_PATTERN,
-          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
-          STAFF_SELECTOR_INTERNAL_PATTERN,
-          MONACO_DIRECT_PATTERN,
           ...BASE_ISOLATION_PATTERNS,
         ]),
       },

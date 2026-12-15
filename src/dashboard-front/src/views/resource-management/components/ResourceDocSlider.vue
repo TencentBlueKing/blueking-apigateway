@@ -123,14 +123,11 @@
               />
               <div v-if="isEdited">
                 <AgMarkdownEditor
-                  ref="markdownRef"
                   v-model="markdownDoc"
-                  :language="language"
-                  :box-shadow="false"
                   :subfield="false"
                   :tab-size="4"
+                  theme="dark"
                   :toolbars="RESOURCE_DOC_EDITOR_TOOLBARS"
-                  :xss-options="MARKDOWN_XSS_OPTIONS"
                 />
               </div>
             </div>
@@ -188,8 +185,7 @@
 <script setup lang="ts">
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
-import AgMarkdownEditor, { type IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
-import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
+import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useResourceDoc } from '../hooks/use-resource-doc';
 import {
@@ -228,7 +224,6 @@ const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
-const markdownRef = useTemplateRef<IMavonEditorInstance>('markdownRef');
 const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
 
 // --- 共享文档操作与抽屉生命周期开始 ---
@@ -269,7 +264,6 @@ const {
   resource: () => resource,
   isPreview: () => isPreview,
   previewLang: () => previewLang,
-  editorRef: markdownRef,
   onFetch: () => emit('fetch'),
   onEditStateChange: (type, updated) => emit('on-update', type, updated),
   onContentChange: syncCodeCopyButtons,

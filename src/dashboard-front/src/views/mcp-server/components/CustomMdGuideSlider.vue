@@ -44,15 +44,10 @@
             v-model="formData.content"
             default-open="preview"
             toolbars-flag
-            scroll-style
-            :box-shadow="false"
             :tab-size="4"
             font-size="14"
-            :language="language"
             :subfield="isSubfield"
             :toolbars="customToolbars"
-            :xss-options="MARKDOWN_XSS_OPTIONS"
-            @full-screen="handleFullscreen"
           />
         </BkFormItem>
       </BkForm>
@@ -81,10 +76,11 @@
 <script setup lang="ts">
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
-import type MavonEditor from 'mavon-editor';
-import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
-import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
-import type { IFormMethod, IMavonEditorProps } from '@/types/common';
+import AgMarkdownEditor, {
+  type IMarkdownEditorInstance,
+  type IMarkdownEditorToolbars,
+} from '@/components/base/ag-markdown-editor';
+import type { IFormMethod } from '@/types/common';
 import {
   addCustomServerGuideDoc,
   updateCustomServerGuideDoc,
@@ -124,11 +120,9 @@ const route = useRoute();
 const { t } = useI18n();
 
 const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
-const markdownRef = useTemplateRef<InstanceType<typeof MavonEditor>>('markdownRef');
+const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
 const submitLoading = ref(false);
 const isSubfield = ref(true);
-const isFullscreen = ref(false);
-const language = ref<'zh' | 'en'>('zh');
 const defaultFormData = ref({ content: '' });
 const rules = reactive({
   content: [
@@ -141,7 +135,7 @@ const rules = reactive({
 });
 
 // 自定义工具栏配置
-const customToolbars: IMavonEditorProps['toolbars'] = {
+const customToolbars: IMarkdownEditorToolbars = {
   bold: true,
   italic: true,
   header: true,
@@ -176,10 +170,6 @@ const handleCompare = (callback: (data: object) => void) => {
   callback(cloneDeep(formData.value));
 };
 
-const handleFullscreen = (isFull: boolean) => {
-  isFullscreen.value = isFull;
-};
-
 const handleConfirm = async () => {
   try {
     await formRef.value?.validate();
@@ -204,12 +194,9 @@ const handleConfirm = async () => {
 
 const handleCancel = () => {
   nextTick(() => {
-    if (isFullscreen.value) {
-      markdownRef.value?.$el.querySelector('.fa-mavon-compress')?.click();
-    }
+    markdownRef.value?.exitFullscreen();
     setFormData(defaultFormData.value);
     formRef.value?.clearValidate();
-    isFullscreen.value = false;
     isShow.value = false;
   });
 };
@@ -220,48 +207,13 @@ const handleCancel = () => {
   height: calc(100vh - 124px);
   margin-right: 24px;
   margin-left: 40px;
-  border: 1px solid #e5e5e5;
-  border-radius: var(--ag-radius-sm);
 
   :deep(.bk-form-content) {
     height: 100%;
   }
 
-  :deep(.markdown-body) {
-    height: 100%;
-
-    .v-note-op {
-      border-bottom: 1px solid var(--ag-border-color);
-
-      .op-icon {
-        &.selected {
-          color: var(--ag-color-primary);
-          background-color: var(--ag-color-primary-light);
-        }
-
-        &.fa-mavon-compress {
-          margin: 0 8px;
-        }
-      }
-    }
-
-    .v-note-panel {
-      .divarea-wrapper .content-input-wrapper,
-      .auto-textarea-wrapper .auto-textarea-input {
-        font-size: var(--ag-font-size-base);
-        color: var(--ag-text-secondary) !important;
-        background-color: transparent !important;
-      }
-
-      .v-show-content {
-        background-color: var(--ag-bg-subtle) !important;
-        box-shadow: -1px 0 0 0 var(--ag-border-color);
-      }
-    }
-  }
-
   &.is-error {
-    :deep(.markdown-body) {
+    :deep(.ag-md-editor) {
       height: calc(100% - 22px);
     }
   }

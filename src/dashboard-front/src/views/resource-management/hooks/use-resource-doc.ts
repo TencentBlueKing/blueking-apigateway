@@ -16,12 +16,11 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
+import type { MaybeRefOrGetter, ShallowRef } from 'vue';
 import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import type { IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
 import { t } from '@/locales';
 import { getAICompletion } from '@/services/source/gateway/ai';
 import { getResourceDocPreview } from '@/services/source/gateway/resource';
@@ -72,8 +71,6 @@ export interface IUseResourceDocOptions {
   onEditStateChange?: (type: 'update' | 'cancel', isUpdate?: boolean) => void
   /** 渲染内容或视图模式变化后的回调（用于增强代码块复制或重算吸底按钮） */
   onContentChange?: () => void
-  /** Markdown 编辑器实例引用，用于监听 Esc 退出全屏 */
-  editorRef?: Readonly<Ref<IMavonEditorInstance | null>>
 }
 
 interface ILoadedDocContext {
@@ -503,20 +500,6 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
       requestSeq += 1;
       currentSession.value += 1;
     });
-  }
-
-  if (options.editorRef && typeof document !== 'undefined') {
-    const handleEscKeydown = (event: KeyboardEvent) => {
-      if (event.code === 'Escape' && options.editorRef?.value?.s_fullScreen) {
-        options.editorRef.value.s_fullScreen = false;
-      }
-    };
-    document.addEventListener('keydown', handleEscKeydown);
-    if (getCurrentScope()) {
-      onScopeDispose(() => {
-        document.removeEventListener('keydown', handleEscKeydown);
-      });
-    }
   }
 
   return {
