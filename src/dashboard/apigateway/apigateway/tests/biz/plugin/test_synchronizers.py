@@ -102,6 +102,17 @@ def test_invalid_batch_preserves_existing_bindings(fake_gateway):
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
+        (r"uri: /echo\n", "uri: /echo\n"),
+        (r"uri: /echo\r\n", "uri: /echo\n"),
+        (r"label: 中文\n", "label: 中文\n"),
+        (r"label: first\ncount: 2\n", "label: first\ncount: 2\n"),
+        (r"pattern: foo\\n", r"pattern: foo\\n"),
+        (r"pattern: foo\\r\n", r"pattern: foo\\r\n"),
+        (r"label: 'first\n'\n", "label: 'first\\n'\n"),
+        (r"label: 'first\n'\ncount: 2\n", "label: 'first\\n'\ncount: 2\n"),
+        (r'pattern: "foo\n"\r\ncount: 2\r\n', 'pattern: "foo\\n"\ncount: 2\n'),
+        (r"pattern: foo\\n\ncount: 2\n", "pattern: foo\\\\n\ncount: 2\n"),
+        (r"label: don't\ncount: 'two'\n", "label: don't\ncount: 'two'\n"),
         (r"label: first\ncount: 2", "label: first\ncount: 2"),
         (r"flags:\n  enabled: true\n", "flags:\n  enabled: true\n"),
         (r"label: '中文\n'", r"label: '中文\n'"),
