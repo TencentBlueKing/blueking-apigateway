@@ -23,6 +23,8 @@ import pytest
 
 from apigateway.apis.web.api_test.sensitive import DebugDataSanitizer, sanitize_history
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.mark.parametrize("secret", ["personal-token", "token'with\"quotes", "token+with/slashes="])
 def test_scrub_echoes_and_curl_body(secret):

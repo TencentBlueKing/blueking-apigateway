@@ -17,8 +17,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from copy import deepcopy
-from functools import cache
-from pathlib import Path
 
 import jsonschema
 import pytest
@@ -28,13 +26,10 @@ from apigateway.core.models import BackendConfig
 from apigateway.utils.yaml import yaml_loads
 
 
-@cache
-def _sync_request_schema(operation_id):
-    path = Path(__file__).resolve().parents[4] / "data/apigw-definitions/bk-apigateway-resources.yaml"
-    definition = yaml_loads(path.read_text())
+def _sync_request_schema(paths, operation_id):
     return next(
         operation["requestBody"]["content"]["application/json"]["schema"]
-        for methods in definition["paths"].values()
+        for methods in paths.values()
         for operation in methods.values()
         if isinstance(operation, dict) and operation.get("operationId") == operation_id
     )
@@ -44,7 +39,7 @@ def _sync_request_schema(operation_id):
 @pytest.mark.parametrize("weight", [None, 0, 1, 80])
 @pytest.mark.parametrize("provider", ["openai", "openai-compatible"])
 def test_existing_single_instance_yaml_can_be_imported_repeatedly(
-    request_view, fake_gateway, mocker, route, weight, provider
+    request_view, fake_gateway, mocker, route, weight, provider, registered_resource_paths
 ):
     mocker.patch(
         "apigateway.apis.open.stage.views.OpenAPIGatewayRelatedAppPermission.has_permission", return_value=True
@@ -88,7 +83,7 @@ ai_backends:
     expected["instances"][0].setdefault("weight", 0)
     original_payload = deepcopy(payload)
     operation_id = "sync_stage" if route == "openapi.stage.sync" else "v2_sync_stages"
-    jsonschema.validate(payload, _sync_request_schema(operation_id))
+    jsonschema.validate(payload, _sync_request_schema(registered_resource_paths, operation_id))
 
     for _ in range(2):
         response = request_view(
@@ -105,8 +100,8 @@ ai_backends:
 
 @pytest.mark.parametrize("operation_id", ["sync_stage", "v2_sync_stages"])
 @pytest.mark.parametrize("algorithm", ["roundrobin", "chash"])
-def test_registered_sync_schema_accepts_main_pool_and_backup(operation_id, algorithm):
-    schema = _sync_request_schema(operation_id)
+def test_registered_sync_schema_accepts_main_pool_and_backup(operation_id, algorithm, registered_resource_paths):
+    schema = _sync_request_schema(registered_resource_paths, operation_id)
     instances = [
         {"name": "primary-a", "priority": 10, "provider": "openai", "weight": 1},
         {"name": "primary-b", "priority": 10, "provider": "deepseek", "weight": 1},

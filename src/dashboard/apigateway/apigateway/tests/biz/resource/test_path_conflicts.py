@@ -21,6 +21,8 @@ import pytest
 from apigateway.biz.resource import find_resource_path_conflicts, path_conflicts
 from apigateway.tests.utils.testing import require_value
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.mark.parametrize("count", [199, 200, 201])
 @pytest.mark.parametrize("literal", [False, True])
