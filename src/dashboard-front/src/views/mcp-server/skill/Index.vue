@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="tsx">
-import { Message } from 'bkui-vue';
+import { Message, SearchSelect } from 'bkui-vue';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import { locale } from '@/locales';
 import type { ISearchSelect } from '@/types/common';
@@ -102,7 +102,11 @@ import { getSkillDisplayName } from '@/types/skill';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
 import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import type { Component } from 'vue';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const { t } = useI18n();
 const route = useRoute();

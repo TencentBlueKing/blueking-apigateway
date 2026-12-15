@@ -39,8 +39,9 @@ vi.mock('vue-i18n', async (importOriginal) => {
   };
 });
 
-vi.mock('bkui-vue', () => ({
+vi.mock('bkui-vue', async () => ({
   Message: messageMock,
+  Upload: (await import('bkui-vue/lib/upload')).default,
 }));
 
 vi.mock('@/components/base/ag-code-editor/Index.vue', () => ({

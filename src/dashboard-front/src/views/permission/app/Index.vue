@@ -142,7 +142,7 @@
 
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
-import { Button, Message } from 'bkui-vue';
+import { Button, Message, SearchSelect } from 'bkui-vue';
 import { type ISearchItem, type ISearchValue } from 'bkui-vue/lib/search-select/utils.d';
 import type { IGatewaysResourcesListQuery } from '@/services/types/gateway/resource.ts';
 import { getRequestErrorMessage } from '@/utils/error';
@@ -169,6 +169,7 @@ import RenewalDialog from '@/views/permission/app/components/Renewal.vue';
 import BatchRenewal from '@/views/permission/app/components/BatchRenewal.vue';
 import BatchRemove from '@/views/permission/app/components/BatchRemove.vue';
 import DeletePermission from '@/views/permission/app/components/DeletePermission.vue';
+import type { Component } from 'vue';
 import AgTable, {
   type FilterValue,
   type IAgTableInstance,
@@ -177,6 +178,9 @@ import AgTable, {
   type ITableSelection,
   type TableRow,
 } from '@/components/base/ag-table';
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const { t } = useI18n();
 const gatewayStore = useGateway();

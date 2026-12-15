@@ -267,7 +267,7 @@
 import { openExternalLink } from '@/utils/safe-open';
 import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
-import { Input, Message } from 'bkui-vue';
+import { Table as BkTable, Input, Message } from 'bkui-vue';
 import { useGateway } from '@/stores/useGateway';
 import { t } from '@/locales';
 import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
@@ -345,6 +345,8 @@ const {
 
 // 获取到服务数据后抛出一个事件
 const emit = defineEmits(['service-init']);
+
+const BkTableColumn = BkTable.Column;
 
 const gatewayStore = useGateway();
 const router = useRouter();

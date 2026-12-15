@@ -114,6 +114,11 @@ import AgTable, {
 } from '@/components/base/ag-table';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import Detail from './detail/Index.vue';
+import type { Component } from 'vue';
+import { DatePicker as BkDatePicker, SearchSelect } from 'bkui-vue';
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const { t, locale } = useI18n();
 const userInfoStore = useUserInfo();

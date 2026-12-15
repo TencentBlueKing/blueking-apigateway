@@ -922,7 +922,7 @@ import type {
   IGatewaysBackendsListQuery,
 } from '@/services/types/gateway/backend.ts';
 import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
-import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
+import { Input as BkInput, PopConfirm as BkPopConfirm, Table as BkTable, Message } from 'bkui-vue';
 import { copy } from '@/utils/copy';
 import {
   canAllowApplyPermission,
@@ -972,6 +972,8 @@ const emit = defineEmits<{
   'deleted-success': [void]
   'updated': [void]
 }>();
+
+const BkTableColumn = BkTable.Column;
 
 const { t } = useI18n();
 const route = useRoute();

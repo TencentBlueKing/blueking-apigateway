@@ -215,7 +215,7 @@
 
 <script setup lang="tsx">
 import { openExternalLink } from '@/utils/safe-open';
-import { Button } from 'bkui-vue';
+import { DatePicker as BkDatePicker, Button } from 'bkui-vue';
 import { getPermissionRecordList } from '@/services/source/gateway/permission';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { ITimeRangeFilter } from '@/types/common';

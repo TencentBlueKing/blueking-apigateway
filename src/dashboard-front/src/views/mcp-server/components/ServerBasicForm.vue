@@ -255,6 +255,7 @@ import { useEnv } from '@/stores/useEnv';
 import { useGateway } from '@/stores/useGateway';
 import { copy } from '@/utils/copy';
 import { splitByKeyword } from '@/utils/highlight-keyword';
+import type { Component } from 'vue';
 import { t } from '@/locales';
 
 interface IProps {
@@ -285,6 +286,9 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTagInput: Component = TagInput;
 
 const envStore = useEnv();
 const gatewayStore = useGateway();

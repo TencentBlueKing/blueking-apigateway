@@ -175,7 +175,7 @@
 </template>
 
 <script lang="ts" setup>
-import { Form, Transfer } from 'bkui-vue';
+import { Transfer as BkTransfer, Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
 import type { IBkInputInstance } from '@/types/bkui-extensions';
@@ -246,7 +246,7 @@ const route = useRoute();
 const authFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('authFormRef');
 const appCodeRef = useTemplateRef<IBkInputInstance>('appCodeRef');
 const expireTypeRef = useTemplateRef<IBkInputInstance>('expireTypeRef');
-const dimensionRef = useTemplateRef<InstanceType<typeof Transfer>>('dimensionRef');
+const dimensionRef = useTemplateRef<InstanceType<typeof BkTransfer>>('dimensionRef');
 const transferIsAllEl = ref<Element | null>(null);
 const transferInputEl = ref<HTMLInputElement | null>(null);
 const clearIconEl = ref<Element | null>(null);

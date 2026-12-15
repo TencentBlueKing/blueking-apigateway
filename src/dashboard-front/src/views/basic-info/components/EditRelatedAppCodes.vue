@@ -88,6 +88,7 @@
 
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
+import { TagInput as BkTagInput } from 'bkui-vue';
 
 interface IProps {
   field: string

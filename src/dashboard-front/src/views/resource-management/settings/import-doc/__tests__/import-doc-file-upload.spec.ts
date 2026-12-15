@@ -54,8 +54,21 @@ vi.mock('vue-i18n', async (importOriginal) => {
   };
 });
 
-vi.mock('bkui-vue', () => ({
+vi.mock('bkui-vue', async () => ({
   Message: messageMock,
+  Table: Object.assign(
+    {
+      name: 'BkTable',
+      template: '<table><slot /></table>',
+    },
+    {
+      Column: {
+        name: 'BkTableColumn',
+        template: '<td />',
+      },
+    },
+  ),
+  Upload: (await import('bkui-vue/lib/upload')).default,
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({

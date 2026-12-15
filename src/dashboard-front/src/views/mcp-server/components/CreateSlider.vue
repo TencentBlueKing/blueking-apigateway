@@ -468,16 +468,7 @@
 <script lang="tsx" setup>
 import { openExternalLink } from '@/utils/safe-open';
 import { cloneDeep, uniq } from 'lodash-es';
-import {
-  Tag as BkTag,
-  Divider,
-  Form,
-  Input,
-  Message,
-  PopConfirm,
-  Popover,
-  ResizeLayout,
-} from 'bkui-vue';
+import { Tag as BkTag, Divider, Form, Input, Message, PopConfirm, Popover, ResizeLayout, SearchSelect } from 'bkui-vue';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils.d';
 import type { IOptions } from 'bkui-vue/lib/directives';
 import type {
@@ -508,7 +499,7 @@ import type {
   ToolNameRowType,
 } from '@/types/mcp-server';
 import { refDebounced, useElementSize } from '@vueuse/core';
-import type { ComponentPublicInstance } from 'vue';
+import type { Component, ComponentPublicInstance } from 'vue';
 import type {
   IMCPServerRemotePromptsOutput,
   IMCPServerRetrieveOutput,
@@ -553,6 +544,9 @@ interface IProps { serverId?: number }
 const { serverId = 0 } = defineProps<IProps>();
 
 const emit = defineEmits<{ updated: [] }>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const router = useRouter();
 const gatewayStore = useGateway();

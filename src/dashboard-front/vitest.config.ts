@@ -25,6 +25,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { chromium } from 'playwright';
 import AutoImport from 'unplugin-auto-import/vite';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { createBkuiCollapseIconTrimPlugin } from './scripts/vite-bkui-collapse-icons.mjs';
 
 const rootDir = fileURLToPath(new URL('./', import.meta.url));
 
@@ -77,6 +78,7 @@ export default defineConfig({
     __APP_BUILD_ID__: JSON.stringify('test'),
   },
   plugins: [
+    createBkuiCollapseIconTrimPlugin(),
     vue({
       template: {
         compilerOptions: {

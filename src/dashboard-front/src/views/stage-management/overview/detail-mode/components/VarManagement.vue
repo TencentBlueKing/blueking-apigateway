@@ -191,15 +191,11 @@
 </template>
 
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue';
+import type { Component, ComponentPublicInstance } from 'vue';
 import { getStageVars, updateStageVars } from '@/services/source/gateway/stage';
 import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
 import type { IBkInputInstance } from '@/types/bkui-extensions';
-import {
-  type Form,
-  InfoBox,
-  Message,
-} from 'bkui-vue';
+import { type Form, InfoBox, Message, Table } from 'bkui-vue';
 import { getStageStatus } from '@/utils/stage-status';
 import { useGateway } from '@/stores/useGateway';
 import { useRouteParams } from '@vueuse/router';
@@ -213,6 +209,10 @@ const {
   stageId,
   stage = undefined,
 } = defineProps<IProps>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
+const BkTableColumn: Component = Table.Column;
 
 const { t } = useI18n();
 const gatewayStore = useGateway();

@@ -304,7 +304,7 @@
 <script setup lang="ts">
 import { openExternalLink } from '@/utils/safe-open';
 import dayjs from 'dayjs';
-import { Divider, Message } from 'bkui-vue';
+import { Steps as BkSteps, Table as BkTable, Divider, Message } from 'bkui-vue';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { getApiErrorInfo } from '@/utils/error';
 import { getStageList } from '@/services/source/gateway/stage';

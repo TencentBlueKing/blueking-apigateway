@@ -153,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { InfoBox, Message } from 'bkui-vue';
+import { Steps as BkSteps, InfoBox, Message } from 'bkui-vue';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 import { checkResourceImport, importResource } from '@/services/source/gateway/resource';
 import type { IResourceImportCheckInputSLZ } from '@/services/types/gateway/resource.ts';

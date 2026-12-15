@@ -199,10 +199,11 @@
 <script lang="ts" setup>
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useUserInfo } from '@/stores/useUserInfo';
-import { Message } from 'bkui-vue';
+import { Message, Table } from 'bkui-vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import headersNames from '@/constants/headers-name';
 import headersValues from '@/constants/headers-value';
+import type { Component } from 'vue';
 import type { IEditTableRow, IPayloadRowInput } from '@/views/online-debugging/types';
 
 interface IProps {
@@ -230,6 +231,10 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<{ change: [data: IRowType[]] }>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
+const BkTableColumn: Component = Table.Column;
 
 const { t } = useI18n();
 const userStore = useUserInfo();

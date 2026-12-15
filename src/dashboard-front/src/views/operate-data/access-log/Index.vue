@@ -412,7 +412,7 @@ import {
   NarrowLine,
   Spinner,
 } from 'bkui-vue/lib/icon';
-import { Message } from 'bkui-vue';
+import { DatePicker as BkDatePicker, Message } from 'bkui-vue';
 import { useStorage } from '@vueuse/core';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';

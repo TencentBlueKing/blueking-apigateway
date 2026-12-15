@@ -54,6 +54,10 @@ vi.mock('vue-i18n', async (importOriginal) => {
 vi.mock('bkui-vue', () => ({
   InfoBox: vi.fn(),
   Message: vi.fn(),
+  Steps: {
+    name: 'BkSteps',
+    template: '<div />',
+  },
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({

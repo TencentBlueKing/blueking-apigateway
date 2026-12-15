@@ -328,7 +328,14 @@
 <script lang="ts" setup>
 import { json2Yaml, yaml2Json } from '../yaml';
 import { throttle } from 'lodash-es';
-import { type Form, InfoBox, Message } from 'bkui-vue';
+import {
+  SearchSelect as BkSearchSelect,
+  Table as BkTable,
+  Transfer as BkTransfer,
+  type Form,
+  InfoBox,
+  Message,
+} from 'bkui-vue';
 import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { useRouteParams } from '@vueuse/router';
@@ -370,6 +377,8 @@ const {
   yamlStr = '',
   type = 'create',
 } = defineProps<IProps>();
+
+const BkTableColumn = BkTable.Column;
 
 const { t } = useI18n();
 

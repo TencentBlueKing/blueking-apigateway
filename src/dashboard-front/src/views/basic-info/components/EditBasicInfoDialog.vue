@@ -184,7 +184,7 @@
 </template>
 
 <script lang="ts" setup>
-import { Form, Message } from 'bkui-vue';
+import { TagInput as BkTagInput, Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { patchGateway } from '@/services/source/gateway/gateway';
 import GatewayAuthProtocol from '@/components/gateway-auth-protocol/Index.vue';

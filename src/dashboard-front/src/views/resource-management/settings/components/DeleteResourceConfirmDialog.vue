@@ -155,8 +155,9 @@
 </template>
 
 <script setup lang="tsx">
-import { Message } from 'bkui-vue';
+import { Message, Table } from 'bkui-vue';
 import { checkResourceDeleteMcpReferences } from '@/services/source/gateway/resource';
+import type { Component } from 'vue';
 import type { IResourceDeleteCheckOutput } from '@/services/types/gateway/resource.ts';
 
 interface IResourceToDelete {
@@ -195,6 +196,9 @@ const {
   confirmLoading = false,
 } = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
 
 const { t } = useI18n();
 

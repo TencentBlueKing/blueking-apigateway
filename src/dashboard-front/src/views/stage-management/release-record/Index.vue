@@ -90,6 +90,7 @@ import ReleaseProgrammableEvent from '../components/ReleaseProgrammableEvent.vue
 import AgTable, { type IAgTableInstance, type ITableColumn, type ITableQuery } from '@/components/base/ag-table';
 import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import type { ITimeRangeFilter } from '@/types/common';
+import { DatePicker as BkDatePicker } from 'bkui-vue';
 
 type IReleaseRecordRow = IReleaseHistoryListOutput | IDeployHistoryListOutput;
 

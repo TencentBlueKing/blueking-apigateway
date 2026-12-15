@@ -208,6 +208,7 @@ import { copy } from '@/utils/copy';
 import { toTimeRangeQuery } from '@/utils/time-range';
 import type { ITimeRangeFilter } from '@/types/common';
 import type { IHeaderRow, IRequestRecordRow } from '@/views/online-debugging/types';
+import { DatePicker as BkDatePicker } from 'bkui-vue';
 
 interface IRequestRecordFilter extends ITimeRangeFilter {
   resource_name: string

@@ -484,7 +484,7 @@ import {
   cloneDeep,
   differenceBy,
 } from 'lodash-es';
-import { Divider, Message } from 'bkui-vue';
+import { SearchSelect as BkSearchSelect, Divider, Message } from 'bkui-vue';
 import type {
   IDialog,
   IDropList,

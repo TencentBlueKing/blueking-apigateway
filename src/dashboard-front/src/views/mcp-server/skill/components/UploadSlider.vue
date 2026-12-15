@@ -271,7 +271,7 @@
 </template>
 
 <script setup lang="ts">
-import { Form, Message } from 'bkui-vue';
+import { TagInput as BkTagInput, Upload as BkUpload, Form, Message } from 'bkui-vue';
 import { ArchiveFill, Done } from 'bkui-vue/lib/icon';
 import { cloneDeep } from 'lodash-es';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
