@@ -113,6 +113,11 @@ export default defineConfig({
         find: /^bkui-vue$/,
         replacement: 'bkui-vue/lib/index.js',
       },
+      // 与 vite.config.ts 保持一致：将 bkui-vue 的 lodash/* 子路径统一映射至 lodash-es/*
+      {
+        find: /^lodash\/(.+)$/,
+        replacement: 'lodash-es/$1',
+      },
     ],
   },
   test: {

@@ -551,6 +551,10 @@
                 class="process-img"
                 :src="ProgramProcess"
                 :alt="t('可编程网关的流程图')"
+                width="1824"
+                height="446"
+                loading="lazy"
+                decoding="async"
               >
             </div>
           </template>
@@ -789,7 +793,7 @@ import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
-import ProgramProcess from '@/images/program-process.png';
+import ProgramProcess from '@/images/program-process.webp';
 import EditMember from './components/EditMember.vue';
 import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
