@@ -15,11 +15,15 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
+
+import pytest
 from ddf import G
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
 from apigateway.biz.plugin import PluginConfigData, PluginSynchronizer
+from apigateway.utils.yaml import yaml_loads
 
 
 class TestPluginSynchronizer:
@@ -79,3 +83,46 @@ class TestPluginSynchronizer:
 
         assert PluginConfig.objects.filter(gateway=fake_gateway).count() == 1
         assert PluginBinding.objects.filter(gateway=fake_gateway).count() == 1
+
+
+def test_invalid_batch_preserves_existing_bindings(fake_gateway):
+    valid = G(PluginType, schema=None, scope="stage", is_public=False)
+    invalid = G(PluginType, schema=None, scope="resource")
+    sync = PluginSynchronizer()
+    sync.sync(fake_gateway.id, PluginBindingScopeEnum.STAGE, {1: [PluginConfigData(type=valid.code, yaml="{}")]})
+    with pytest.raises(ValueError, match=invalid.code):
+        sync.sync(
+            fake_gateway.id,
+            PluginBindingScopeEnum.STAGE,
+            {1: [], 2: [PluginConfigData(type=invalid.code, yaml="{}")]},
+        )
+    assert PluginBinding.objects.get(gateway=fake_gateway).scope_id == 1
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (r"label: first\ncount: 2", "label: first\ncount: 2"),
+        (r"flags:\n  enabled: true\n", "flags:\n  enabled: true\n"),
+        (r"label: '中文\n'", r"label: '中文\n'"),
+        (r"pattern: '^\d+\\test$'", r"pattern: '^\d+\\test$'"),
+    ],
+)
+def test_imported_plugin_yaml(fake_gateway, raw, expected):
+    plugin = G(PluginType, schema=None, scope="resource")
+    config = PluginConfigData(type=plugin.code, yaml=raw)
+    PluginSynchronizer().sync(fake_gateway.id, PluginBindingScopeEnum.RESOURCE, {1: [config]})
+    assert PluginConfig.objects.get(gateway=fake_gateway).yaml == expected
+
+
+def test_legacy_mock_response_example():
+    config = PluginConfigData(type="bk-mock", yaml=r"""response_example: '{\"hello\": \"world\"}'""")
+    assert config.yaml == """response_example: '{"hello": "world"}'"""
+
+
+def test_legacy_mock_preserves_json_escapes():
+    body = {"msg": '中文 "quote"', "text": "don't", "path": r"foo\bar"}
+    example = json.dumps(body, ensure_ascii=False)
+    escaped = json.dumps(example, ensure_ascii=False)[1:-1].replace("'", "''")
+    config = PluginConfigData(type="bk-mock", yaml=f"response_example: '{escaped}'")
+    assert json.loads(yaml_loads(config.yaml)["response_example"]) == body

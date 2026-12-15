@@ -49,12 +49,15 @@ function create(group, config = () => ({})) {
     body: { description: 'Native Bruno ' + group, is_public: true, maintainers: [e('v2_maintainer', 'admin')], ...config(v, e) },
   }), { name: "Synced gateway identity", context: { g, group } }, (data, v) => { v.gateways[group] = data.id; });
 }
-function stage(group, stageName) {
+function stageBody(stageName, e) {
+  return { name: stageName, description: 'Bruno ' + stageName, backends: [
+    { name: 'default', config: { timeout: 30, loadbalance: 'roundrobin', hosts: [{ host: e('v2_backend_url'), weight: 100 }] } },
+  ] };
+}
+function stage(group, stageName, options = {}) {
   add('POST', s + 'stages/', 'Sync ' + group + '/' + stageName, (v, e) => ({
     path: gateway(v, group),
-    body: { name: stageName, description: 'Bruno ' + stageName, backends: [
-      { name: 'default', config: { timeout: 30, loadbalance: 'roundrobin', hosts: [{ host: e('v2_backend_url'), weight: 100 }] } },
-    ] },
+    body: { ...stageBody(stageName, e), ...options },
   }), { name: "Synced stage identity", context: { stageName, group } }, (data, v) => { if (group === 'release' && stageName === 'prod') v.prodStage = data.id; });
 }
 function sync(group, marker, list, check, save) {
@@ -127,7 +130,19 @@ add('POST', s + 'related-apps/', 'Link the managing application', (v, e) => ({
   path: gateway(v, 'release'), body: { related_app_codes: [e('bk_app_code')] }, status: 201,
 }));
 stage('release', 'prod');
-stage('release', 'test');
+add('POST', s + 'stages/', 'Reject a resource-only plugin on a stage', (v, e) => ({
+  path: gateway(v, 'release'),
+  body: { ...stageBody('test', e), plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }] },
+  status: 400,
+}), { name: 'Resource-only plugin rejected on stage' });
+stage('release', 'test', { plugin_configs: [{ type: 'bk-legacy-invalid-params', yaml: '{}' }] });
+add('POST', s + 'resources/', 'Reject a stage-only plugin on a resource', v => {
+  const spec = document('release', v, 'v1', [['echo']]);
+  spec.paths['/echo'].get['x-bk-apigateway-resource'].pluginConfigs = [
+    { type: 'bk-legacy-invalid-params', yaml: '{}' },
+  ];
+  return { path: gateway(v, 'release'), body: { content: JSON.stringify(spec), delete: false }, status: 400 };
+}, { name: 'Stage-only plugin rejected on resource' });
 const original = [['echo'], ['hidden', false], ['removed']];
 sync('release', 'v1', original, { name: "Sync release v1 resources" }, (data, v) => { v.added = data.added.map(item => item.id); });
 sync('release', 'v1', original, { name: "Sync release v1 resources response" });

@@ -605,9 +605,7 @@ paths:
           path: /get
           matchSubpath: false
           timeout: 0
-        pluginConfigs:
-        - type: bk-legacy-invalid-params
-          yaml: '{}'
+        pluginConfigs: []
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: false

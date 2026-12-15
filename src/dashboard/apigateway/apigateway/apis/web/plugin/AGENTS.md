@@ -14,7 +14,8 @@
   for missing semantics or clearer errors.
 - Visibility and [resource compatibility](../../../service/plugin/compatibility.py)
   are independent. Apply the same kind policy on create, update and import.
-  Stage bindings still validate ownership and configuration. AI Service
+  Use [binding rules](../../../service/plugin/binding.py) for scope, controller ownership
+  and tenant restrictions. Automation may bind hidden plugins. AI Service
   compilation filters stage plugins at publication.
 
 For catalog-only edits inspect actual fixture records and schema references.

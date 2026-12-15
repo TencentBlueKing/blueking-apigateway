@@ -80,10 +80,7 @@ def classify_resource_import_changes(gateway: Gateway, resources: List[ResourceD
             if binding.source != PluginBindingSourceEnum.YAML_IMPORT.value
         }
         imported_plugins.update(
-            {
-                plugin.type: yaml_loads(plugin.yaml.encode().decode("unicode_escape"))
-                for plugin in resource_data.plugin_configs or []
-            }
+            {plugin.type: yaml_loads(plugin.yaml) for plugin in resource_data.plugin_configs or []}
         )
         current = ResourceConfigurationDiffer.model_validate(
             {
