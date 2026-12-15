@@ -2,7 +2,7 @@
 // @generated-date: 2026-03-31
 
 const { test, expect } = require('../../runtime/bdd-test');
-const { dismissFloatingLayers, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
+const { dismissFloatingLayers, navigateToGatewayPage, getGatewayId, listStages, pageApiGet } = require("../../runtime/helpers");
 
 
 test.describe('功能: 统计报表 - 运行数据统计', () => {
@@ -62,4 +62,25 @@ test.describe('功能: 统计报表 - 运行数据统计', () => {
     await expect(dashboardArea).toBeVisible({ timeout: 10000 });
   });
 
+  test('场景: 网关和 MCP 监控筛选条件校验', async ({ page }) => {
+    const gatewayId = getGatewayId();
+    const [stage] = await listStages(page, gatewayId);
+    expect(stage?.id).toBeTruthy();
+    const filters = [
+      ['metrics', 'backend_name', 'legacy_backend', { stage_id: stage.id }],
+      ['mcp-servers/-/metrics', 'mcp_server_name', 'demo-1', {}],
+      ['mcp-servers/-/metrics', 'app_code', 'Legacy_App', {}],
+    ];
+    for (const [path, field, value, params] of filters) {
+      for (const [query, metrics, key] of [['query-range', 'requests', 'series'], ['query-instant', 'requests_total', 'instant']]) {
+        const url = `/gateways/${gatewayId}/${path}/${query}/`;
+        const base = { ...params, metrics, time_range: 300 };
+        const result = await pageApiGet(page, url, { ...base, [field]: value });
+        expect(result.data.data, `${query} ${field}`).toHaveProperty(key);
+        const invalidValue = 'x'.repeat(field === 'app_code' ? 33 : 65);
+        const invalid = await pageApiGet(page, url, { ...base, [field]: invalidValue }, { allowFailure: true });
+        expect(invalid.status, `${query} ${field}`).toBe(400);
+      }
+    }
+  });
 });

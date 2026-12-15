@@ -325,6 +325,20 @@ class GatewayAPIDocMaintainerValidator:
                 raise serializers.ValidationError(_("服务号链接格式不正确，必须以 wxwork:// 开头。"))
 
 
+def validate_metrics_label_value(value: str) -> None:
+    # 同步接口允许自定义后端名称和应用编码，查询历史数据时保留可打印字符。
+    if not value.isprintable():
+        raise serializers.ValidationError(_("监控筛选值不能包含不可打印字符"))
+
+
+def validate_mcp_server_name_format(name: str) -> None:
+    """名称字符格式校验"""
+    if not re.match(r"^[a-z0-9-]+$", name):
+        raise serializers.ValidationError(_("MCPServer 名称只能包含小写字母、数字和短横线"))
+    if name.endswith("-"):
+        raise serializers.ValidationError(_("MCPServer 名称不能以短横线结尾"))
+
+
 class MCPServerValidator(GetGatewayFromContextMixin):
     """
     MCPServer Serializer 校验器
@@ -382,7 +396,7 @@ class MCPServerValidator(GetGatewayFromContextMixin):
         """名称多规则校验"""
         self._validate_name_not_empty(name)
         self._validate_name_prefix(name, gateway, stage, source)
-        self._validate_name_format(name)
+        validate_mcp_server_name_format(name)
         self._validate_name_unique(name, source)
 
     def _validate_name_not_empty(self, name: str):
@@ -398,13 +412,6 @@ class MCPServerValidator(GetGatewayFromContextMixin):
         expected_prefix = f"{gateway.name}-{stage.name}-"
         if not name.startswith(expected_prefix):
             raise serializers.ValidationError(_("MCPServer 名称格式错误，前缀应该为 ") + expected_prefix)
-
-    def _validate_name_format(self, name: str):
-        """名称字符格式校验"""
-        if not re.match(r"^[a-z0-9-]+$", name):
-            raise serializers.ValidationError(_("MCPServer 名称只能包含小写字母、数字和短横线"))
-        if name.endswith("-"):
-            raise serializers.ValidationError(_("MCPServer 名称不能以短横线结尾"))
 
     def _validate_name_unique(self, name: str, source: CallSourceTypeEnum):
         """名称唯一性校验"""
