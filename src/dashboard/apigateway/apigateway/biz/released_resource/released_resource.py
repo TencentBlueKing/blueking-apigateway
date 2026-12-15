@@ -208,7 +208,9 @@ class ReleasedResourceHandler:
         return [resource for resource in resources if resource.kind == ResourceKindEnum.STANDARD.value]
 
     @staticmethod
-    def get_released_resource(gateway_id: int, stage_name: str, resource_name: str) -> Optional[ReleasedResource]:
+    def get_released_resource(
+        gateway_id: int, stage_name: str, resource_name: str, is_public: Optional[bool] = None
+    ) -> Optional[ReleasedResource]:
         resource_version_id = (
             Release.objects.filter(
                 gateway_id=gateway_id,
@@ -220,11 +222,14 @@ class ReleasedResourceHandler:
         if not resource_version_id:
             return None
 
-        resource = ReleasedResource.objects.filter(
+        queryset = ReleasedResource.objects.filter(
             gateway_id=gateway_id,
             resource_version_id=resource_version_id,
             resource_name=resource_name,
-        ).first()
+        )
+        if is_public is not None:
+            queryset = queryset.filter(is_public=is_public)
+        resource = queryset.first()
         if not resource:
             return None
 

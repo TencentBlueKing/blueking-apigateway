@@ -1046,6 +1046,26 @@ class TestMCPServerToolDocRetrieveApi:
         assert resp.status_code == 200
         assert "content" in result["data"]
 
+    def test_private_resource(self, request_view, fake_gateway, fake_mcp_server, fake_released_resource):
+        fake_released_resource.is_public = False
+        fake_released_resource.save(update_fields=["is_public"])
+        resource_names = [fake_released_resource.resource_name]
+        fake_mcp_server.update_resource_names(resource_names, resource_names)
+        fake_mcp_server.save(update_fields=["_resource_names"])
+
+        response = request_view(
+            method="GET",
+            view_name="mcp_server.tool_doc_retrieve",
+            path_params={
+                "gateway_id": fake_gateway.id,
+                "mcp_server_id": fake_mcp_server.id,
+                "tool_name": fake_released_resource.resource_name,
+            },
+            gateway=fake_gateway,
+        )
+        assert response.status_code == 200
+        assert response.json()["data"]["content"]
+
 
 class TestMCPServerUserCustomDocApi:
     def test_retrieve_empty(self, request_view, fake_gateway, fake_mcp_server):

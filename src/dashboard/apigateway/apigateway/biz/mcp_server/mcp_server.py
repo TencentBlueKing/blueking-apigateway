@@ -152,11 +152,12 @@ class MCPServerHandler:
                 )
 
     @staticmethod
-    def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:
+    def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str, is_public: Optional[bool] = None) -> Dict:
         resource_data, doc_data = ReleasedResourceDocHandler.get_released_resource_doc_data(
             gateway_id=gateway_id,
             stage_name=stage_name,
             resource_name=tool_name,
+            is_public=is_public,
             language=ResourceDocHandler.get_doc_language(get_current_language_code()),
         )
         if not (resource_data and doc_data):

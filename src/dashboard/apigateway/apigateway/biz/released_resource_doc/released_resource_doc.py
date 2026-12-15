@@ -55,11 +55,13 @@ class ReleasedResourceDocHandler:
         stage_name: str,
         resource_name: str,
         language: str = DocLanguageEnum.ZH.value,
+        is_public: Optional[bool] = None,
     ) -> Tuple[Optional[ReleasedResourceData], Optional[ResourceDocData]]:
         released_resource = ReleasedResourceHandler.get_released_resource(
             gateway_id=gateway_id,
             stage_name=stage_name,
             resource_name=resource_name,
+            is_public=is_public,
         )
         if not released_resource:
             return None, None

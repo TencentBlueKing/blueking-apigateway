@@ -25,6 +25,7 @@ from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceD
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.core.constants import GatewaySourceEnum
 from apigateway.utils.responses import OKJsonResponse
 
 from .serializers import DocInputSLZ, DocOutputSLZ
@@ -44,11 +45,13 @@ class DocRetrieveApi(GatewayDocsPermissionMixin, generics.RetrieveAPIView):
         """获取网关资源的文档"""
         slz = DocInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
+        is_debug = request.query_params.get("source") == GatewaySourceEnum.API_DEBUG.value
 
         resource_data, doc_data = ReleasedResourceDocHandler.get_released_resource_doc_data(
             gateway_id=request.gateway.id,
             stage_name=slz.validated_data["stage_name"],
             resource_name=resource_name,
+            is_public=None if is_debug else True,
             language=ResourceDocHandler.get_doc_language(get_current_language_code()),
         )
         if not (resource_data and doc_data):
