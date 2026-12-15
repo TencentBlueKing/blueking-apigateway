@@ -19,7 +19,6 @@
 import operator
 from typing import TYPE_CHECKING, List
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -29,6 +28,7 @@ from apigateway.apis.v2.permissions import OpenAPIV2Permission
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem, ESBChannel
 from apigateway.biz.esb import ComponentPermissionManager
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.models import Gateway
 from apigateway.utils.responses import OKJsonResponse
 
@@ -243,9 +243,7 @@ class EsbAppPermissionApplyRecordListApi(generics.ListAPIView):
             order_by="-id",
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         manager = ComponentPermissionManager.get_manager()
         manager.patch_permission_apply_records(page)

@@ -20,7 +20,6 @@
 import csv
 from io import StringIO
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Case, DateTimeField, F, OuterRef, Q, QuerySet, Subquery, When
 from django.db.models.functions import Coalesce
@@ -56,6 +55,7 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.core.models import Stage
@@ -169,9 +169,7 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         order_fields = [field.strip() for field in order_by.split(",") if field.strip()]
         queryset = queryset.order_by(*order_fields) if order_fields else queryset.order_by("-status", "-updated_time")
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         stages = {
             stage.id: {
@@ -1324,9 +1322,7 @@ class GatewayMCPServerAppPermissionListApi(generics.ListAPIView):
 
         queryset = _filter_gateway_app_permissions(queryset, slz.validated_data)
         queryset = _order_gateway_app_permissions(queryset, slz.validated_data.get("order_by"))
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         slz = GatewayMCPServerAppPermissionListOutputSLZ(
             page,

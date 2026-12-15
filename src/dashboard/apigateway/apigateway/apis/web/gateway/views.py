@@ -19,7 +19,6 @@ import logging
 from typing import List, Optional
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.template.loader import render_to_string
@@ -45,6 +44,7 @@ from apigateway.biz.release import ReleaseHandler
 from apigateway.common.constants import UserAuthTypeEnum
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TENANT_MODE_GLOBAL_DEFAULT_TENANT_ID,
@@ -145,9 +145,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
         if kind is not None:
             queryset = queryset.filter(kind=kind)
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         gateway_ids = [gateway.id for gateway in page]
 
         # if ENABLE_GATEWAY_OPERATION_STATUS is True, add operation_status to the response

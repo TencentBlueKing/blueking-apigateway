@@ -17,7 +17,6 @@
 #
 import io
 
-from django.core.exceptions import ImproperlyConfigured
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
@@ -33,6 +32,7 @@ from apigateway.biz.skill import (
     build_skill_package_zip,
     get_skill_package_filename,
 )
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.utils.responses import DownloadableResponse, OKJsonResponse
 
@@ -69,9 +69,7 @@ class SkillMarketplaceSkillListApi(generics.ListAPIView):
             order_by=data["order_by"],
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         context = SkillHandler.build_list_context(page)
         return self.get_paginated_response(SkillMarketplaceListOutputSLZ(page, many=True, context=context).data)
 

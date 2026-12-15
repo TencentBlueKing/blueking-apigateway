@@ -15,7 +15,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Count, Q, QuerySet
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -33,6 +32,7 @@ from apigateway.apps.mcp_server.constants import (
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerCategory
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import gateway_mcp_server_filter_by_user_tenant_id
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.validators import check_user_can_access_gateway
@@ -110,9 +110,7 @@ class MCPMarketplaceServerListApi(generics.ListAPIView):
         # the stage publish will update the mcp server resource_names,
         # so we don't need to care about is the mcp server stage is correctly published here
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         # 使用 biz 层的通用方法构建上下文
         context = MCPServerHandler.build_list_context(

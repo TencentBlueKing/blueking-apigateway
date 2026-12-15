@@ -23,7 +23,6 @@ from html import escape as html_escape
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, cast
 from urllib.parse import urljoin
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -53,6 +52,7 @@ from apigateway.biz.resource.importer import ResourcesImporter
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_doc.importer import DocImporter, OpenAPIParser
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.common.pagination import require_page
 from apigateway.core.constants import STAGE_VAR_PATTERN
 from apigateway.core.models import BackendConfig, Proxy, Resource, Stage
 from apigateway.service.backend import get_backend_id_to_instance
@@ -131,9 +131,7 @@ class ResourceListCreateApi(ResourceQuerySetMixin, generics.ListCreateAPIView):
             condition=slz.validated_data,
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         resource_ids = [resource.id for resource in page]
 
         slz = ResourceListOutputSLZ(

@@ -19,7 +19,6 @@
 
 from tempfile import TemporaryDirectory
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -44,6 +43,7 @@ from apigateway.biz.resource_version import (
 )
 from apigateway.biz.sdk import GatewaySDKHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.constants import PublishSourceEnum, ResourceKindEnum
 from apigateway.core.models import Release, Resource, ResourceVersion
 from apigateway.service.backend import get_backend_id_to_instance
@@ -102,9 +102,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
             "-id"
         )
 
-        page = self.paginate_queryset(data)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(data))
         resource_version_ids = [rv["id"] for rv in page]
 
         slz = ResourceVersionListOutputSLZ(

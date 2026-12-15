@@ -18,7 +18,6 @@
 #
 from typing import TYPE_CHECKING, cast
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -30,7 +29,7 @@ from apigateway.apis.open.permissions import (
 from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.resource_version import ResourceVersionArtifactHandler
-from apigateway.common.pagination import StandardLimitOffsetPagination
+from apigateway.common.pagination import require_page, require_standard_paginator
 from apigateway.core.models import ResourceVersion, Stage
 from apigateway.utils.responses import V1FailJsonResponse, V1OKJsonResponse
 
@@ -71,13 +70,9 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
             gateway_id=get_request_gateway(self.request).id,
             version=slz.validated_data.get("version"),
         )
-        page = self.paginate_queryset(versions)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(versions))
         slz = ResourceVersionListV1OutputSLZ(page, many=True)
-        paginator = self.paginator
-        if not isinstance(paginator, StandardLimitOffsetPagination):
-            raise ImproperlyConfigured("This view requires the standard paginator.")
+        paginator = require_standard_paginator(self.paginator)
         return V1OKJsonResponse(data=paginator.get_paginated_data(cast("ListSerializer", slz).data))
 
     @transaction.atomic

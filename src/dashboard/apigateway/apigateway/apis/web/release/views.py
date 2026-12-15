@@ -18,7 +18,6 @@
 #
 import logging
 
-from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -34,6 +33,7 @@ from apigateway.biz.programmable import ProgrammableGatewayReleaser
 from apigateway.biz.released_resource import ReleasedResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.components.bkpaas import (
     get_paas_deploy_phases_framework,
@@ -273,9 +273,7 @@ class ReleaseHistoryListApi(generics.ListAPIView):
             order_by="-created_time",
             fuzzy=True,
         )
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         slz = self.get_serializer(
             page,
@@ -319,9 +317,7 @@ class DeployHistoryListApi(generics.ListAPIView):
             order_by="-created_time",
             fuzzy=True,
         )
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         slz = self.get_serializer(
             page,
             many=True,

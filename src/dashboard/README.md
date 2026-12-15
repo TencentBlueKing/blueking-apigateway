@@ -29,7 +29,7 @@ uv run make edition-ee
 uv run make type-check
 ```
 
-检查覆盖业务代码和测试。配置目录、历史迁移和 edition overlay 目录单独处理。ty 的诊断基线记录迁移时仍存在的诊断，新的错误会使类型检查失败。
+类型检查覆盖业务代码和测试，排除 `conf/`、`migrations/` 和 `editions/` 目录。当前诊断基线为空。类型错误会使检查失败，测试代码中的部分诊断以警告形式报告。
 
 ```shell
 # 查看原始诊断，包括基线内的条目

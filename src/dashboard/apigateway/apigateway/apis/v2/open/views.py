@@ -26,7 +26,6 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404, JsonResponse
@@ -64,6 +63,7 @@ from apigateway.biz.skill import (
 )
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
@@ -366,9 +366,7 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
                 Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
             )
 
-        page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
@@ -416,9 +414,7 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
                 Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
             )
 
-        page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
@@ -465,9 +461,7 @@ class MCPServerListApi(generics.ListAPIView):
                 | Q(_resource_names__icontains=keyword)
             )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
@@ -517,9 +511,7 @@ class MCPServerAppPermissionListApi(generics.ListAPIView):
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = mcp_server_related_filter_by_user_tenant_id(queryset, tenant_id)
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([perm.mcp_server_id for perm in page])
@@ -641,9 +633,7 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
         use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
-        page = queryset if use_legacy_response else self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = queryset if use_legacy_response else require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([obj.mcp_server_id for obj in page])
@@ -748,9 +738,7 @@ class UserMCPServerListApi(generics.ListAPIView):
         # the stage publish will update the mcp server resource_names,
         # so we don't need to care about is the mcp server stage is correctly published here
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         gateway_ids = list({mcp_server.gateway.id for mcp_server in page})
         gateway_administrators_map = GatewayMember.objects.build_gateway_administrators_map(gateway_ids)
@@ -1260,9 +1248,7 @@ class SkillListApi(generics.ListAPIView):
             order_by=data["order_by"],
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         context = SkillHandler.build_list_context(page)
         output_slz = serializers.SkillListOutputSLZ(page, many=True, context=context)
         return self.get_paginated_response(output_slz.data)

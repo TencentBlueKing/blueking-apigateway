@@ -22,7 +22,6 @@ from typing import Any, Dict
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.http import Http404
@@ -60,7 +59,7 @@ from apigateway.biz.personal_workbench import WorkbenchPermissionHandler
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.common.pagination import BoundedLimitOffsetPagination
+from apigateway.common.pagination import BoundedLimitOffsetPagination, require_page
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
@@ -157,9 +156,7 @@ class OAuth2MCPServerScopeListApi(generics.ListAPIView):
             gateway_name=data.get("gateway_name", ""),
             mcp_server_name=data.get("mcp_server_name", ""),
         )
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         scope_map = get_oauth2_mcp_server_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -195,9 +192,7 @@ class OAuth2ResourceScopeListApi(generics.ListAPIView):
             gateway_name=data.get("gateway_name", ""),
             resource_name=data.get("resource_name", ""),
         )
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         scope_map = get_oauth2_resource_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -761,9 +756,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
             order_by="-id",
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         gateway_ids = {record.gateway_id for record in page}
         slz = serializers.AppPermissionRecordListOutputSLZ(
             page,

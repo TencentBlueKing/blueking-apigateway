@@ -18,7 +18,6 @@
 #
 from typing import Any, Dict, cast
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
@@ -32,6 +31,7 @@ from apigateway.apis.web.sdk import serializers
 from apigateway.apps.support.models import GatewaySDK
 from apigateway.biz.sdk import SDKFactory, SDKHelper, exceptions
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.models import ResourceVersion
 from apigateway.utils.responses import OKJsonResponse
 
@@ -72,9 +72,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
             keyword=slz.validated_data.get("keyword"),
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         sdks = [SDKFactory.create(model=i) for i in page]
         slz = self.get_serializer(sdks, many=True)

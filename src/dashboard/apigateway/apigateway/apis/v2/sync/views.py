@@ -20,7 +20,6 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -51,6 +50,7 @@ from apigateway.biz.resource_version import ResourceVersionArtifactHandler, Reso
 from apigateway.biz.sdk import generate_sdks_for_resource_version
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
 from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
@@ -385,9 +385,7 @@ class GatewayPermissionListApi(generics.ListAPIView):
 
         queryset = self._get_queryset(request.gateway, bk_app_code, grant_dimension)
 
-        paginated_data = self.paginate_queryset(queryset)
-        if paginated_data is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        paginated_data = require_page(self.paginate_queryset(queryset))
         data = []
         resource_ids = []
         for perm in paginated_data:

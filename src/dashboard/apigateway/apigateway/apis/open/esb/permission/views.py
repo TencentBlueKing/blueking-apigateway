@@ -20,7 +20,6 @@ import logging
 import operator
 from typing import TYPE_CHECKING, cast
 
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
@@ -36,7 +35,7 @@ from apigateway.apps.esb.bkcore.models import (
 )
 from apigateway.biz.esb import ComponentPermissionManager
 from apigateway.common.error_codes import error_codes
-from apigateway.common.pagination import StandardLimitOffsetPagination
+from apigateway.common.pagination import require_page, require_standard_paginator
 from apigateway.utils.responses import V1OKJsonResponse
 
 if TYPE_CHECKING:
@@ -181,17 +180,13 @@ class AppPermissionApplyRecordViewSet(viewsets.GenericViewSet):
             order_by="-id",
         )
 
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
 
         manager = ComponentPermissionManager.get_manager()
         manager.patch_permission_apply_records(page)
 
         slz = serializers.AppPermissionApplyRecordV1SLZ(page, many=True)
-        paginator = self.paginator
-        if not isinstance(paginator, StandardLimitOffsetPagination):
-            raise ImproperlyConfigured("This view requires the standard paginator.")
+        paginator = require_standard_paginator(self.paginator)
         return V1OKJsonResponse("OK", data=paginator.get_paginated_data(cast("ListSerializer", slz).data))
 
     def retrieve(self, request, record_id: int, *args, **kwargs):

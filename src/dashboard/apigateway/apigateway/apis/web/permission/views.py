@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any, List, cast
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -52,6 +51,7 @@ from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
 from apigateway.biz.resource import ResourceHandler
+from apigateway.common.pagination import require_page
 from apigateway.core.models import Resource
 from apigateway.utils.csv import sanitize_csv_cell
 from apigateway.utils.django import get_model_dict
@@ -184,9 +184,7 @@ class AppPermissionListApi(AppPermissionQuerySetMixin, generics.ListAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset: list[dict[str, Any]] = self.get_queryset()
-        page = self.paginate_queryset(queryset)
-        if page is None:
-            raise ImproperlyConfigured("This view requires pagination.")
+        page = require_page(self.paginate_queryset(queryset))
         resource_ids = [perm["resource_id"] for perm in page if perm.get("resource_id")]
         resources = Resource.objects.filter(id__in=resource_ids)
         serializer = AppPermissionOutputSLZ(

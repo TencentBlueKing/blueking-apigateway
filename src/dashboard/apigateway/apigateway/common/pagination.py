@@ -22,7 +22,7 @@ from collections import OrderedDict
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError
-from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.pagination import BasePagination, LimitOffsetPagination
 from rest_framework.response import Response
 
 from apigateway.utils.conv import str_bool
@@ -81,6 +81,18 @@ class StandardLimitOffsetPagination(LimitOffsetPagination):
 
         # NOTE: new api should not call this func, use return `self.get_paginated_response(serializer.data)`
         raise NotImplementedError
+
+
+def require_page[T](page: T | None) -> T:
+    if page is None:
+        raise ImproperlyConfigured("This view requires pagination.")
+    return page
+
+
+def require_standard_paginator(paginator: BasePagination | None) -> StandardLimitOffsetPagination:
+    if not isinstance(paginator, StandardLimitOffsetPagination):
+        raise ImproperlyConfigured("This view requires the standard paginator.")
+    return paginator
 
 
 class BoundedLimitOffsetPagination(StandardLimitOffsetPagination):
