@@ -22,6 +22,7 @@ from apigateway.biz.resource import ResourcesSaver
 from apigateway.biz.resource_version import ResourceDifferHandler, ResourceVersionHandler
 from apigateway.core.models import Backend, Release, Resource, ResourceVersion, Stage
 from apigateway.service.resource import snapshot_resource
+from apigateway.tests.utils.testing import require_value
 
 
 def set_deprecation(request_view, resource, **data):
@@ -92,7 +93,9 @@ def test_deprecation_requires_manage_gateway(fake_gateway, fake_request, role, a
     fake_request.user = SimpleNamespace(username=username)
     fake_request.method = "PATCH"
     match = resolve(reverse("resource.deprecation.update", kwargs={"gateway_id": fake_gateway.id, "resource_id": 1}))
-    view = match.func.view_class()
+    view_class = getattr(match.func, "view_class", None)
+    assert view_class is not None
+    view = view_class()
     view.kwargs = match.kwargs
     assert GatewayActionPermission().has_permission(fake_request, view) is allowed
 
@@ -218,7 +221,7 @@ def test_regular_write_does_not_accept_deprecation(request_view, fake_resource, 
         "method": "GET",
         "path": "/normal/",
         "label_ids": [],
-        "backend": {"id": backend.id, "config": {"method": "GET", "path": "/normal/", "timeout": 30}},
+        "backend": {"id": require_value(backend).id, "config": {"method": "GET", "path": "/normal/", "timeout": 30}},
         "auth_config": {"auth_verified_required": True, "app_verified_required": True, "resource_perm_required": True},
         "is_deprecated": create,
         "deprecated_note": "Must be ignored",

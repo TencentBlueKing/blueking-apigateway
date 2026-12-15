@@ -89,6 +89,7 @@
           <a
             class="link"
             target="_blank"
+            rel="noopener noreferrer"
             :href="envStore.env.DOC_LINKS.QUERY_USE"
           >
             {{ t("“请求流水查询规则”") }}

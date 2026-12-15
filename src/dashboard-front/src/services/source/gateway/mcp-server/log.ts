@@ -75,5 +75,8 @@ export const exportMcpLogs = (gatewayId: number, params: IMCPServerLogQuery, ext
   http.get<void>(
     withExtraQuery(`${path}/${gatewayId}/mcp-servers/-/logs/export/`, extraStr),
     params,
-    { responseType: 'blob' },
+    {
+      responseType: 'blob',
+      catchError: true,
+    },
   );

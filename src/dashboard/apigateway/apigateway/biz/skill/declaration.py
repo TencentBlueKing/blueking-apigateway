@@ -27,7 +27,7 @@
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Annotated, Any, Dict, List, Optional, Set, Tuple, Type, TypeVar, Union
+from typing import TYPE_CHECKING, Annotated, Any, Dict, List, Optional, Set, Tuple, Type, TypeVar, Union
 
 import yaml
 from django.utils.translation import gettext as _
@@ -60,6 +60,9 @@ from apigateway.core.constants import RESOURCE_NAME_PATTERN, STAGE_NAME_PATTERN
 from .constants import SKILL_NAME_PATTERN, SKILL_STEPS_MAX_COUNT
 from .refs import INPUT_NAME, parse_ref
 from .schema_converter import TYPE_NAMES, SchemaType
+
+if TYPE_CHECKING:
+    from pydantic_core import ErrorDetails
 
 _ERROR_MESSAGES = {
     "extra_forbidden": gettext_lazy("未知字段"),
@@ -162,7 +165,7 @@ def _check_version(value: str) -> str:
     例如：合规 "1.10.0"；不合规 "1.0"、"v1.0.0"、"01.0.0"、"1.0.0-rc1"
     """
     if len(value) > SKILL_VERSION_MAX_LENGTH or not SKILL_VERSION_PATTERN.fullmatch(value):
-        raise ValueError(_("版本号应为 major.minor.patch，如 1.0.0：{value}").format(value=value))
+        raise ValueError(_("版本号应为 major.minor.patch（如 1.0.0），当前为：{value}").format(value=value))
     return value
 
 
@@ -197,7 +200,7 @@ def _check_date(value: str) -> str:
         datetime.datetime.fromisoformat(value)
     except ValueError:
         raise ValueError(
-            _("应为 YYYY-MM-DD 或 YYYY-MM-DD HH:MM:SS（不带时区）：{value}").format(value=value)
+            _("应为 YYYY-MM-DD 或 YYYY-MM-DD HH:MM:SS（不带时区），当前为：{value}").format(value=value)
         ) from None
     return value.replace("T", " ")
 
@@ -247,7 +250,9 @@ def check_skill_tags(value: List[str]) -> List[str]:
     for tag, name in zip(value, normalized):
         if not 1 <= len(name) <= SKILL_TAG_NAME_MAX_LENGTH:
             raise ValueError(
-                _("标签名长度应为 1–{max_length}：{tag}").format(max_length=SKILL_TAG_NAME_MAX_LENGTH, tag=repr(tag))
+                _("标签名长度应为 1–{max_length}，当前为：{tag}").format(
+                    max_length=SKILL_TAG_NAME_MAX_LENGTH, tag=repr(tag)
+                )
             )
     for index, name in enumerate(normalized):
         if name in normalized[:index]:
@@ -341,7 +346,7 @@ def split_uses(uses: str) -> Tuple[str, str, str]:
     """
     match = _USES_PATTERN.match(uses)
     if not match:
-        raise ValueError(_("应为 <网关>/<资源>@<环境>：{uses}").format(uses=uses))
+        raise ValueError(_("应为 <网关>/<资源>@<环境>，当前为：{uses}").format(uses=uses))
     gateway, resource, stage = match.groups()
     if not GATEWAY_NAME_PATTERN.fullmatch(gateway):
         raise ValueError(_("网关名不合规：{gateway}").format(gateway=gateway))
@@ -772,7 +777,7 @@ def parse_declaration(data: Union[str, Dict[str, Any]]) -> SkillDeclaration:
 
     例如：
         data/skill/declarations/ 下的声明文本 -> SkillDeclaration
-        version 写成 "1.0" -> errors 为 ["version: 版本号应为 major.minor.patch，如 1.0.0：1.0"]
+        version 写成 "1.0" -> errors 为 ["version: 版本号应为 major.minor.patch（如 1.0.0），当前为：1.0"]
     """
     if isinstance(data, str):
         data = load_declaration_yaml(data)
@@ -795,13 +800,13 @@ def parse_model(model: Type[ModelT], data: Dict[str, Any]) -> ModelT:
         raise SkillDeclarationError([_to_field_error(item) for item in err.errors()]) from None
 
 
-def _to_field_error(error: Dict[str, Any]) -> DeclarationFieldError:
+def _to_field_error(error: ErrorDetails) -> DeclarationFieldError:
     """pydantic 的一条错误 -> DeclarationFieldError；自定义校验取 ValueError 原文，内置错误按 _ERROR_MESSAGES 翻译
 
     例如：
         loc 为 ("orchestration", "steps", 0, "if")、type 为 extra_forbidden
             -> DeclarationFieldError(("orchestration", "steps", 0, "if"), "未知字段")
-        version 的 ValueError -> DeclarationFieldError(("version",), "版本号应为 major.minor.patch，如 1.0.0：1.0")
+        version 的 ValueError -> DeclarationFieldError(("version",), "版本号应为 major.minor.patch（如 1.0.0），当前为：1.0")
     """
     if error["type"] == "value_error":
         message = str(error["ctx"]["error"])

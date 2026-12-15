@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
+from typing import NotRequired, TypedDict
 
 import pytest
 from ddf import G
@@ -28,6 +29,20 @@ from apigateway.core.models import Gateway, Release, ReleaseHistory, ResourceVer
 from apigateway.tests.utils.testing import dummy_time
 
 pytestmark = pytest.mark.django_db
+
+
+class _DeployHistoryFilters(TypedDict, total=False):
+    query: str
+    stage_id: int
+    created_by: str
+    time_start: datetime.datetime
+    time_end: datetime.datetime
+
+
+class _DeployHistoryCase(TypedDict):
+    params: _DeployHistoryFilters
+    expected: dict[str, int]
+    fuzzy: NotRequired[bool]
 
 
 class TestProgrammableGatewayReleaser:
@@ -53,7 +68,7 @@ class TestProgrammableGatewayReleaser:
         )
         G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage_test, version="2.0.0")
 
-        data = [
+        data: list[_DeployHistoryCase] = [
             {
                 "params": {
                     "query": "prod",
@@ -139,6 +154,23 @@ class TestProgrammableGatewayReleaser:
         assert result["latest_deploy_history"] is not None
         assert result["latest_deploy_history"].pk is None
 
+    @pytest.mark.parametrize(
+        "source", [PublishSourceEnum.VERSION_PUBLISH.value, PublishSourceEnum.STAGE_DISABLE.value]
+    )
+    def test_get_stage_deploy_status_skips_paas_without_deploy_id(self, mocker, source):
+        deploy = mocker.patch("apigateway.biz.programmable.releaser.get_paas_deployment_result")
+        offline = mocker.patch("apigateway.biz.programmable.releaser.get_paas_offline_result")
+        gateway = G(Gateway)
+        stage = G(Stage, gateway=gateway)
+        G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage, source=source, deploy_id=None)
+
+        result = ProgrammableGatewayReleaser.get_stage_deploy_status(gateway, stage.id, None)
+
+        deploy.assert_not_called()
+        offline.assert_not_called()
+        assert result["current_publish_status"] == ""
+        assert result["latest_publish_status"] == ReleaseHistoryStatusEnum.DOING.value
+
     def test_get_stage_deploy_status_skips_paas_when_deploy_is_stable(self, mocker):
         mock_paas_result = mocker.patch("apigateway.biz.programmable.releaser.get_paas_deployment_result")
         mocker.patch("apigateway.biz.programmable.releaser.ReleaseHandler.get_release_status", return_value="success")
@@ -167,7 +199,14 @@ class TestProgrammableGatewayReleaser:
         resource_version = G(ResourceVersion, gateway=gateway, version="1.0.0")
         G(Release, gateway=gateway, stage=stage, resource_version=resource_version)
         G(ReleaseHistory, gateway=gateway, stage=stage, resource_version=resource_version)
-        G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage, version="2.0.0", publish_id=None)
+        G(
+            ProgrammableGatewayDeployHistory,
+            gateway=gateway,
+            stage=stage,
+            version="2.0.0",
+            publish_id=None,
+            deploy_id="deploy-upgrade",
+        )
         user_credentials = UserCredentials(credentials="token", tenant_id="default")
 
         result = ProgrammableGatewayReleaser.get_stage_deploy_status(gateway, stage.id, user_credentials)
@@ -182,7 +221,7 @@ class TestProgrammableGatewayReleaser:
         )
         gateway = G(Gateway)
         stage = G(Stage, gateway=gateway, status=1)
-        G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage, version="1.0.0")
+        G(ProgrammableGatewayDeployHistory, gateway=gateway, stage=stage, version="1.0.0", deploy_id="deploy-first")
         user_credentials = UserCredentials(credentials="token", tenant_id="default")
 
         result = ProgrammableGatewayReleaser.get_stage_deploy_status(gateway, stage.id, user_credentials)

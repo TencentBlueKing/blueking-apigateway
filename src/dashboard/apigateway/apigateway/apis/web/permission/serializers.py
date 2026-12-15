@@ -89,12 +89,10 @@ class AppPermissionOutputSLZ(serializers.Serializer):
         return resource.method if resource else ""
 
     def get_expires(self, obj):
-        expires = (
-            None
-            if (not obj.get("expires") or NeverExpiresTime.is_never_expired(obj.get("expires")))
-            else obj.get("expires")
-        )
-        return serializers.DateTimeField(allow_null=True, required=False).to_representation(expires)
+        expires = obj.get("expires")
+        if not expires or NeverExpiresTime.is_never_expired(expires):
+            return None
+        return serializers.DateTimeField().to_representation(expires)
 
     def get_renewable(self, obj):
         return bool(obj.get("expires") and obj.get("expires") < to_datetime_from_now(days=RENEWABLE_EXPIRE_DAYS))
@@ -116,14 +114,14 @@ class AppPermissionRenewInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionRenewInputSLZ"
 
-    def validate(self, data):
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
+    def validate(self, attrs):
+        gateway_dimension_ids = attrs.get("gateway_dimension_ids", [])
+        resource_dimension_ids = attrs.get("resource_dimension_ids", [])
 
         if not gateway_dimension_ids and not resource_dimension_ids:
             raise serializers.ValidationError("must select one permission")
 
-        return data
+        return attrs
 
 
 class AppPermissionDeleteInputSLZ(serializers.Serializer):
@@ -137,14 +135,14 @@ class AppPermissionDeleteInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionDeleteInputSLZ"
 
-    def validate(self, data):
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
+    def validate(self, attrs):
+        gateway_dimension_ids = attrs.get("gateway_dimension_ids", [])
+        resource_dimension_ids = attrs.get("resource_dimension_ids", [])
 
         if not gateway_dimension_ids and not resource_dimension_ids:
             raise serializers.ValidationError("must select one permission")
 
-        return data
+        return attrs
 
 
 class AppPermissionInputSLZ(serializers.Serializer):
@@ -208,19 +206,20 @@ class AppPermissionExportInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionExportInputSLZ"
 
-    def validate(self, data):
-        if data["export_type"] == ExportTypeEnum.SELECTED.value and (
-            not data.get("gateway_permission_ids") and not data.get("resource_permission_ids")
+    def validate(self, attrs):
+        if attrs["export_type"] == ExportTypeEnum.SELECTED.value and (
+            not attrs.get("gateway_permission_ids") and not attrs.get("resource_permission_ids")
         ):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
-        return data
+        return attrs
 
 
 class AppPermissionExportOutputSLZ(AppPermissionOutputSLZ):
     grant_type = serializers.SerializerMethodField(help_text="过期时间")
     grant_dimension = serializers.SerializerMethodField(help_text="过期时间")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.permission.serializers.AppPermissionExportOutputSLZ"
 
     def get_grant_type(self, obj):

@@ -17,7 +17,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { getApiErrorInfo, getRequestErrorMessage } from '@/utils/error';
+import {
+  formatHttpStatusErrorMessage,
+  getApiErrorInfo,
+  getRequestErrorMessage,
+  getStructuredApiError,
+  parseBlobJsonError,
+} from '@/utils/error';
 
 describe('utils/error', () => {
   describe('getApiErrorInfo', () => {
@@ -46,7 +52,51 @@ describe('utils/error', () => {
       });
 
       expect(getApiErrorInfo('纯文本错误')).toEqual({ message: '纯文本错误' });
+      expect(getApiErrorInfo('<html>504 Gateway Time-out</html>')).toEqual({ message: '' });
+      expect(getApiErrorInfo(new Blob(['{}']))).toEqual({ message: '' });
       expect(getApiErrorInfo(null)).toEqual({ message: '' });
+    });
+  });
+
+  describe('getStructuredApiError', () => {
+    it('仅提取标准结构化 error 对象，排除 HTML 字符串、Blob 与非对象值', () => {
+      expect(getStructuredApiError({
+        error: {
+          code: 'INVALID_ARGUMENT',
+          message: '参数错误',
+        },
+      })).toEqual({
+        code: 'INVALID_ARGUMENT',
+        message: '参数错误',
+      });
+      expect(getStructuredApiError('<html>502</html>')).toBeUndefined();
+      expect(getStructuredApiError(new Blob(['{}']))).toBeUndefined();
+      expect(getStructuredApiError({ error: 'plain' })).toBeUndefined();
+      expect(getStructuredApiError(null)).toBeUndefined();
+    });
+  });
+
+  describe('formatHttpStatusErrorMessage', () => {
+    it('按常见代理与服务端状态码返回友好文案，兼容 HTTP/2 空 statusText', () => {
+      expect(formatHttpStatusErrorMessage(408, '')).toBe('请求超时（HTTP 408），请稍后重试');
+      expect(formatHttpStatusErrorMessage(413, '')).toBe('请求内容过大（HTTP 413），请缩减数据量后重试');
+      expect(formatHttpStatusErrorMessage(500, '')).toBe('服务器内部错误（HTTP 500），请稍后重试');
+      expect(formatHttpStatusErrorMessage(502, '')).toBe('网关错误（HTTP 502），请稍后重试');
+      expect(formatHttpStatusErrorMessage(503, '')).toBe('服务暂不可用（HTTP 503），请稍后重试');
+      expect(formatHttpStatusErrorMessage(504, '')).toBe('网关超时（HTTP 504），请稍后重试');
+      expect(formatHttpStatusErrorMessage(429, 'Too Many Requests')).toBe('请求失败（HTTP 429 Too Many Requests）');
+      expect(formatHttpStatusErrorMessage(429, '')).toBe('请求失败（HTTP 429）');
+      expect(formatHttpStatusErrorMessage(undefined, '')).toBe('系统错误');
+    });
+  });
+
+  describe('parseBlobJsonError', () => {
+    it('安全解析 JSON Blob，遇到 HTML、空 Blob 或非 JSON 返回 null', async () => {
+      const jsonBlob = new Blob([JSON.stringify({ error: { message: 'boom' } })], { type: 'application/json' });
+      expect(await parseBlobJsonError(jsonBlob)).toEqual({ error: { message: 'boom' } });
+      expect(await parseBlobJsonError(new Blob(['<html>504</html>'], { type: 'text/html' }))).toBeNull();
+      expect(await parseBlobJsonError(new Blob([]))).toBeNull();
+      expect(await parseBlobJsonError('not-a-blob')).toBeNull();
     });
   });
 

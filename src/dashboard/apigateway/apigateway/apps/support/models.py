@@ -51,7 +51,7 @@ class ResourceDoc(TimestampedModelMixin, OperatorModelMixin):
     content = models.TextField(blank=True, null=True, default="")
 
     def __self__(self):
-        return f"<ResourceDoc: {self.resource}>"
+        return f"<ResourceDoc: {self.resource_id}>"
 
     class Meta:
         verbose_name = _("资源文档")

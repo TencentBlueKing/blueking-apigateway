@@ -144,6 +144,33 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       );
       expect(officialOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
     });
+
+    it('业务层拦截 resource-protocol 内部子路径，允许从公共入口导入及模块内部互引', async () => {
+      const aliasInternalErr = await lintSnippet(
+        'import RequestParams from \'@/components/resource-protocol/request-params/Index.vue\';\nexport const C = RequestParams;\n',
+        'src/views/demo/bad-protocol.ts',
+      );
+      expect(aliasInternalErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('resource-protocol'))).toBe(true);
+
+      const relativeInternalErr = await lintSnippet(
+        'import RequestParams from \'../../components/resource-protocol/request-params/Index.vue\';\nexport const C = RequestParams;\n',
+        'src/views/demo/bad-relative-protocol.ts',
+      );
+      expect(relativeInternalErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('resource-protocol'))).toBe(true);
+
+      const publicOk = await lintSnippet(
+        'import { RequestParams, type ResourceProtocolSchema } from \'@/components/resource-protocol\';\nexport type S = ResourceProtocolSchema;\nexport const C = RequestParams;\n',
+        'src/views/demo/good-protocol.ts',
+      );
+      expect(publicOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
+
+      // 使用命中 RESOURCE_PROTOCOL_INTERNAL_PATTERN 的别名路径，确保 app/resource-protocol-internal-restricted-imports 放行规则真正生效
+      const selfInternalOk = await lintSnippet(
+        'import FieldSettingsPopover from \'@/components/resource-protocol/request-params/components/FieldSettingsPopover.vue\';\nexport const C = FieldSettingsPopover;\n',
+        'src/components/resource-protocol/response-params/components/Demo.ts',
+      );
+      expect(selfInternalOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
+    });
   });
 
   describe('多行对象花括号换行风格（@stylistic/object-curly-newline）', () => {

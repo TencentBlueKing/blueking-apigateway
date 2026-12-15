@@ -18,7 +18,7 @@
 
 import logging
 from abc import ABCMeta, abstractmethod
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from celery import signature
@@ -51,6 +51,9 @@ from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
 
 from .permission import ResourcePermissionHandler
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +120,7 @@ class PermissionDimensionManager(metaclass=ABCMeta):
         gateway: Gateway,
         apply: AppPermissionApply,
         status: str,
-        resources: List[Resource],
+        resources: Iterable[Resource],
     ):
         """保存权限申请状态"""
 
@@ -149,7 +152,7 @@ class PermissionDimensionManager(metaclass=ABCMeta):
         reason: str,
         expire_days: int,
         username: str,
-    ) -> AppPermissionRecord:
+    ) -> AppPermissionApply:
         """校验并创建权限申请，按 ITSM 建单结果触发邮件通知。"""
         allow, conflict_reason = self.allow_apply_permission(
             gateway.id,
@@ -495,7 +498,7 @@ class ResourcePermissionDimensionManager(PermissionDimensionManager):
         gateway: Gateway,
         apply: AppPermissionApply,
         status: str,
-        resources=None,
+        resources: Iterable[Resource],
     ):
         for resource in resources:
             AppPermissionApplyStatus.objects.update_or_create(

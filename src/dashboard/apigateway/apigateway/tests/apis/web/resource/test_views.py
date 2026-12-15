@@ -48,6 +48,7 @@ from apigateway.core.models import (
     Stage,
 )
 from apigateway.service.contexts import ResourceAuthContext
+from apigateway.tests.utils.testing import require_value
 
 
 class TestResourceListCreateApi:
@@ -361,7 +362,7 @@ class TestResourceListCreateApi:
         assert resource.oauth2_personal_client_enabled is False
 
         proxy = Proxy.objects.get(resource=resource)
-        assert proxy.backend_id == backend.id
+        assert proxy.backend_id == require_value(backend).id
 
         context = Context.objects.get(
             scope_type=constants.ContextScopeTypeEnum.RESOURCE.value,
@@ -424,6 +425,21 @@ class TestResourceRetrieveUpdateDestroyApi:
             },
             "auth_config": auth_config,
         }
+
+    def test_update_recovers_a_proxy_without_a_backend(self, request_view, fake_resource):
+        self._prepare_update_target(fake_resource)
+        data = self._make_update_data(fake_resource, ResourceAuthContext().get_config_for_resource(fake_resource))
+        Proxy.objects.filter(resource=fake_resource).update(backend=None)
+
+        response = request_view(
+            method="PUT",
+            view_name="resource.retrieve_update_destroy",
+            path_params={"gateway_id": fake_resource.gateway_id, "id": fake_resource.id},
+            data=data,
+        )
+
+        assert response.status_code == 204, response.data
+        assert Proxy.objects.get(resource=fake_resource).backend_id == data["backend"]["id"]
 
     def test_create_and_update_ai_resource_without_standard_transport_fields(self, request_view, fake_gateway):
         fake_gateway.kind = GatewayKindEnum.AI.value
@@ -592,7 +608,7 @@ class TestResourceRetrieveUpdateDestroyApi:
             "path": "/echo/",
             "label_ids": [],
             "backend": {
-                "id": backend.id,
+                "id": require_value(backend).id,
                 "config": {
                     "method": "GET",
                     "path": "/echo/",
@@ -618,7 +634,7 @@ class TestResourceRetrieveUpdateDestroyApi:
         assert resp.status_code == 204
 
         proxy = Proxy.objects.get(resource=fake_resource)
-        assert proxy.backend_id == backend.id
+        assert proxy.backend_id == require_value(backend).id
 
         auth_config = ResourceAuthContext().get_config(fake_resource.id)
         assert auth_config == {
@@ -1645,7 +1661,7 @@ class TestResourceImportApi:
         saved_doc = ResourceDoc.objects.get(gateway=fake_gateway, resource_id=resource.id, language=language)
         assert saved_doc.content == preview.json()["data"]["doc"]
         for text in ("List users", "username", "result"):
-            assert text in saved_doc.content
+            assert text in require_value(saved_doc.content)
 
     def test_post_ai_resource(self, request_view, fake_gateway, mocker):
         fake_gateway.kind = GatewayKindEnum.AI.value

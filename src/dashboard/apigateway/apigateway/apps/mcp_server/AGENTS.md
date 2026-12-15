@@ -1,24 +1,19 @@
-# MCP App Persistence and Tasks
+# MCP persistence and release tasks
 
-Paths below start at `apigateway/apigateway/`. Models, migrations, management
-commands and asynchronous entrypoints live here; use-case behavior is owned by
-`biz/mcp_server/` and its guide.
+- Use `MCPServer.update_resource_names()` and `delete_resource_names()` to
+  preserve resource/tool alias pairs. Direct assignment to `resource_names` fails.
+- [Publication](../../biz/release/gateway_releaser.py) chains distribution,
+  an attempt to add candidate permissions (`delete_stale=False`), then the
+  [callback](../../controller/tasks/release.py) that waits for final success.
+  The first publish can precreate a Release. The Stage lock serializes permission
+  tasks, but a logged failure can leave grants incomplete.
+- After success, [tasks.py](tasks.py) reconciles against the current Release.
+  Keep the version and newer-publish checks before removing stale grants.
+- `sync_mcp_server_after_release()` waits for
+  [wait_release_ready](../../service/release/wait.py). After the success event,
+  the Release must match the expected version and the Stage must be active.
+  Failure or timeout skips the write.
 
-- Update selected tools through `MCPServer.update_resource_names()` /
-  `delete_resource_names()`. The `resource_names` setter rejects assignment;
-  `_resource_names` preserves resource/tool alias pairs. Do not write a list
-  directly to the private storage field.
-- In `tasks.py`, publish permission sync is serialized by a Stage-scoped Redis
-  lock. Before Release changes, add permissions with `delete_stale=False`;
-  after publication, reconcile against the current version with stale-task and
-  newer-publish checks before deleting old permissions. Preserve both phases.
-- `sync_mcp_server_after_release()` uses `service.release.wait_release_ready()`;
-  a success event alone is insufficient. Write MCP definitions only after the
-  Release matches the expected version and Stage is active; failure/timeout
-  skips the write through the existing status path.
-- Task imports into business/service layers are explicit import-linter
-  entrypoint exceptions in `pyproject.toml`; models do not inherit that freedom.
-
-Cover `tests/apps/mcp_server/` for model parsing, task sequencing, lock behavior,
-readiness and stale reconciliation. Changes to permission mapping also need the
-owning `tests/biz/mcp_server/` coverage.
+Cover alias parsing, locking, sequencing, readiness and stale tasks across version
+changes in [app tests](../../tests/apps/mcp_server/). Permission mapping changes
+also need [business tests](../../tests/biz/mcp_server/).

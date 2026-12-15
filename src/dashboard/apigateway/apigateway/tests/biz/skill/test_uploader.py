@@ -190,14 +190,16 @@ class TestCheckSkillPackage:
             (
                 DECLARATION_FILE,
                 "orchestration.steps[1].uses",
-                "只能调用当前网关 jobv3-cloud 的接口：bk-sops/get_task_status@prod",
+                "不支持跨网关调用：当前网关为 jobv3-cloud，配置中为网关 bk-sops（bk-sops/get_task_status@prod）",
             )
         ]
 
     def test_multiple_stages(self, gateway, data):
         data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud/get_job_instance_status@test"
         result = _check(gateway, build_skill_zip(data))
-        assert _errors(result) == [(DECLARATION_FILE, "orchestration.steps", "所有步骤应使用同一个环境：prod, test")]
+        assert _errors(result) == [
+            (DECLARATION_FILE, "orchestration.steps", "所有步骤应使用同一个环境，但配置中使用了多个环境：prod, test")
+        ]
 
     def test_missing_resource(self, gateway, data):
         data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud/not_released@prod"
@@ -301,6 +303,20 @@ class TestCheckSkillPackage:
             "status": SkillStatusEnum.PUBLISHED.value,
         }
         assert result.basic_info_diffs == ["description", "tags"]
+
+    def test_existing_skill_without_current_version(self, gateway, data):
+        saved = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")
+        SkillMetadata.objects.filter(id=saved.metadata.id).update(current_version=None)
+
+        result = _check(gateway, build_skill_zip(data), skill_name=NAME)
+
+        assert result.errors == []
+        assert result.existing_skill == {
+            "skill_id": f"g_jobv3-cloud_{NAME}",
+            "current_version": "",
+            "latest_version": saved.version.version,
+            "status": SkillStatusEnum.PUBLISHED.value,
+        }
 
     def test_existing_skill_archived(self, gateway, data):
         saved = publish_gateway_skill(gateway, build_skill_zip(data), _overrides(data), operator="admin")

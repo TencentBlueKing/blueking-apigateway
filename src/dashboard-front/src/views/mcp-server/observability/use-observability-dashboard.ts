@@ -121,6 +121,16 @@ const createObservabilityDashboard = () => {
   const isOpenInterval = ref(false);
   // 查询条件参数
   const searchParams = ref<IObservabilitySearchParams>(createDefaultSearchParams());
+  // 是否有轮次在途：定时刷新据此跳过本次调度，避免轮次叠加
+  const isRoundInFlight = ref(false);
+
+  // 轮次令牌：每发起新一轮查询自增，旧轮完成后凭令牌判定是否仍然有效
+  let roundToken = 0;
+
+  /**
+   * 判断轮次是否仍为最新一轮（旧轮次返回的结果、错误与加载状态一律丢弃）
+   */
+  const isRoundActive = (token: number) => token === roundToken;
 
   /**
    * 统一设置所有指标的加载状态
@@ -139,6 +149,7 @@ const createObservabilityDashboard = () => {
     fetchFn: (apigwId: number, params: IMCPServerMetricsRangeQuery) => Promise<T>,
     params: IMCPServerMetricsRangeQuery,
     errorMsg: string,
+    token: number,
   ): Promise<T | null> => {
     try {
       const result = await fetchFn(gatewayId.value, {
@@ -148,15 +159,17 @@ const createObservabilityDashboard = () => {
       return result;
     }
     catch (error) {
-      console.error(errorMsg, error);
+      // 旧轮次的错误不再上报，避免干扰当前轮次的错误状态
+      if (isRoundActive(token)) console.error(errorMsg, error);
       return null;
     }
   };
 
   /**
    * 获取单指标时序图数据
+   * 仅由 fetchInitData 在令牌自增后的同一同步 tick 内调用，入口无需再校验令牌
    */
-  const fetchSingleMetricsData = async ({ metrics }: { metrics: MetricsType }) => {
+  const fetchSingleMetricsData = async (metrics: MetricsType, token: number) => {
     const hasValidParams = gatewayId.value && searchParams.value.time_start;
     if (!hasValidParams) return;
 
@@ -171,18 +184,23 @@ const createObservabilityDashboard = () => {
         queryMcpMetricsRange,
         params,
         `时序图指标${metrics}请求失败:`,
+        token,
       );
+      // 旧轮次结果丢弃，避免覆盖新一轮走势图
+      if (!isRoundActive(token)) return;
       chartData.value[metrics] = res ?? {};
     }
     finally {
-      chartLoading.value[metrics] = false;
+      // 旧轮次不再改写加载状态，由其接替者统一收尾
+      if (isRoundActive(token)) chartLoading.value[metrics] = false;
     }
   };
 
   /**
    * 获取单指标瞬时统计数据
+   * 仅由 fetchInitData 在令牌自增后的同一同步 tick 内调用，入口无需再校验令牌
    */
-  const fetchSingleInstantData = async ({ metrics }: { metrics: StatisticsType }) => {
+  const fetchSingleInstantData = async (metrics: StatisticsType, token: number) => {
     const hasValidParams = gatewayId.value && searchParams.value.time_start;
     if (!hasValidParams) return;
 
@@ -197,20 +215,23 @@ const createObservabilityDashboard = () => {
         queryMcpMetricsInstant,
         params,
         `[瞬时统计] ${metrics} 请求失败：`,
+        token,
       );
+      // 旧轮次结果丢弃，避免覆盖新一轮统计值
+      if (!isRoundActive(token)) return;
       statistics.value[metrics] = res ?? {};
     }
     finally {
-      chartLoading.value[metrics as keyof IChartDataLoading] = false;
+      if (isRoundActive(token)) chartLoading.value[metrics] = false;
     }
   };
 
   /**
    * 批量获取页面所有时序图数据
    */
-  const fetchPageMetricsData = () => {
+  const fetchPageMetricsData = (token: number) => {
     const requests = METRICS_LIST.map(metrics =>
-      fetchSingleMetricsData({ metrics }),
+      fetchSingleMetricsData(metrics, token),
     );
     return Promise.all(requests);
   };
@@ -218,27 +239,36 @@ const createObservabilityDashboard = () => {
   /**
    * 批量获取瞬时统计数据
    */
-  const fetchInstantMetricsData = () => {
+  const fetchInstantMetricsData = (token: number) => {
     const requests = STATISTICS_TYPES.map(metrics =>
-      fetchSingleInstantData({ metrics }),
+      fetchSingleInstantData(metrics, token),
     );
     return Promise.all(requests);
   };
 
   /**
    * 按当前查询参数请求全部数据（自动刷新时触发 loading）
+   * @returns 本轮结束时是否仍为最新一轮；被新一轮取代时返回 false
    */
-  const fetchInitData = async () => {
+  const fetchInitData = async (): Promise<boolean> => {
+    // 新一轮开始：令牌自增，此前所有在途轮次的结果将不再写入任何状态
+    const token = ++roundToken;
+    isRoundInFlight.value = true;
     // 自动刷新/初始化时，统一开启所有 loading
     setAllLoading(true);
 
     try {
-      await Promise.all([fetchPageMetricsData(), fetchInstantMetricsData()]);
+      await Promise.all([fetchPageMetricsData(token), fetchInstantMetricsData(token)]);
     }
     finally {
-      // 所有请求完成后，统一关闭 loading
-      setAllLoading(false);
+      // 仅最新一轮负责统一关闭 loading，避免旧轮次提前熄灭新一轮的加载态
+      if (isRoundActive(token)) {
+        setAllLoading(false);
+        isRoundInFlight.value = false;
+      }
     }
+
+    return isRoundActive(token);
   };
 
   /**
@@ -269,6 +299,9 @@ const createObservabilityDashboard = () => {
    * 恢复初始状态：停止自动刷新、清空图表数据，查询参数回到默认的最近 24 小时
    */
   const resetDashboard = () => {
+    // 作废在途轮次，避免离开页面后旧结果继续写入图表与统计值
+    roundToken += 1;
+    isRoundInFlight.value = false;
     interval.value = 'off';
     searchParams.value = createDefaultSearchParams();
     chartData.value = {};
@@ -280,6 +313,7 @@ const createObservabilityDashboard = () => {
     interval,
     isOpenStep,
     isOpenInterval,
+    isRoundInFlight,
     searchParams,
     chartLoading,
     chartData,
@@ -288,9 +322,7 @@ const createObservabilityDashboard = () => {
     handleRefreshTimeChange,
     handleResetTime,
     resetDashboard,
-    fetchPageMetricsData,
-    fetchInstantMetricsData,
-    fetchSingleMetricsData,
+    // 对外只暴露按整轮请求的入口：单指标请求需要内部轮次令牌，不能直接从外部调用
     fetchInitData,
   };
 };

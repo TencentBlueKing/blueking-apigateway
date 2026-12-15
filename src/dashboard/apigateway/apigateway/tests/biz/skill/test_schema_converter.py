@@ -29,11 +29,25 @@ from apigateway.biz.skill.schema_converter import (
     has_non_json_body,
     has_non_json_response,
 )
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.no_meta_schema
 
 T = SchemaType.from_schema
 
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "result": {"type": "boolean"},
+        "data": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"id": {"type": ["integer", "string"], "description": "任务 ID"}},
+            },
+        },
+    },
+}
 SCHEMA = {
     "parameters": [
         {"name": "bk_biz_id", "in": "path", "required": True, "schema": {"type": "integer"}, "description": "业务 ID"},
@@ -60,23 +74,7 @@ SCHEMA = {
         "201": {"description": "created"},
         "200": {
             "description": "ok",
-            "content": {
-                "application/json": {
-                    "schema": {
-                        "type": "object",
-                        "properties": {
-                            "result": {"type": "boolean"},
-                            "data": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {"id": {"type": ["integer", "string"], "description": "任务 ID"}},
-                                },
-                            },
-                        },
-                    }
-                }
-            },
+            "content": {"application/json": {"schema": RESPONSE_SCHEMA}},
         },
     },
 }
@@ -248,6 +246,8 @@ def test_has_non_json_body(content, expected):
         {"type": "array", "items": {"type": "string"}, "description": "变量名列表"},
         {"type": "string", "description": "变量名列表"},
         {"type": ["array", "null"], "items": {"type": "integer"}, "description": "变量名列表"},
+        {"type": "object", "additionalProperties": {"type": "string"}, "description": "变量名列表"},
+        {"additionalProperties": True, "description": "变量名列表"},
     ],
 )
 def test_non_object_json_body_is_whole_body_param(body_schema):
@@ -277,6 +277,28 @@ def test_non_object_json_body_is_whole_body_param(body_schema):
     ],
 )
 def test_untyped_or_nullable_json_body_is_still_object(body_schema):
+    schema = {"requestBody": {"content": {"application/json": {"schema": body_schema}}}}
+
+    assert convert_schema_params(schema) == [ResourceParam(name="id", location="body", schema={"type": "integer"})]
+
+
+@pytest.mark.parametrize(
+    "body_schema",
+    [
+        {"type": "object"},
+        {"type": "object", "additionalProperties": False},
+        {},
+    ],
+)
+def test_object_json_body_without_map_has_no_body_param(body_schema):
+    """只写 type: object 不算映射：网关常这样占位，声明补充靠它判断请求体没定义"""
+    schema = {"requestBody": {"required": True, "content": {"application/json": {"schema": body_schema}}}}
+
+    assert convert_schema_params(schema) == []
+
+
+def test_object_json_body_with_properties_and_additional_properties():
+    body_schema = {"type": "object", "properties": {"id": {"type": "integer"}}, "additionalProperties": True}
     schema = {"requestBody": {"content": {"application/json": {"schema": body_schema}}}}
 
     assert convert_schema_params(schema) == [ResourceParam(name="id", location="body", schema={"type": "integer"})]
@@ -317,7 +339,7 @@ def test_convert_schema_responses():
 
 
 def test_get_response_schema_is_published_schema():
-    response = SCHEMA["responses"]["200"]["content"]["application/json"]["schema"]
+    response = RESPONSE_SCHEMA
 
     assert get_response_schema(SCHEMA) is response
 
@@ -419,7 +441,9 @@ class TestSchemaType:
         assert T({"type": "array", "items": {"type": "integer"}}) != T({"type": "array"})
 
     def test_array_of(self):
-        assert SchemaType.array_of(T({"type": "integer"})) == T({"type": "array", "items": {"type": "integer"}})
+        assert SchemaType.array_of(require_value(T({"type": "integer"}))) == T(
+            {"type": "array", "items": {"type": "integer"}}
+        )
 
     @pytest.mark.parametrize(
         "schema, value, expected",
@@ -438,4 +462,4 @@ class TestSchemaType:
         ],
     )
     def test_matches(self, schema, value, expected):
-        assert T(schema).matches(value) is expected
+        assert require_value(T(schema)).matches(value) is expected

@@ -19,7 +19,7 @@
 import logging
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
 import redis_lock
 from celery import shared_task
@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Iterator[None]:
+def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Generator[None]:
     lock = redis_lock.Lock(
         get_default_redis_client(),
         get_redis_lock_name(f"bk_apigw:mcp_server_permission_sync:{stage_id}"),
@@ -131,7 +131,7 @@ def reconcile_stage_mcp_server_permissions_after_release(
         with _stage_mcp_server_permission_sync_lock(stage_id):
             release = Release.objects.filter(stage_id=stage_id).select_related("resource_version").first()
             current_resource_version_id = release.resource_version_id if release else None
-            if current_resource_version_id != expected_resource_version_id:
+            if release is None or current_resource_version_id != expected_resource_version_id:
                 logger.info(
                     "skip stale mcp server permission reconciliation, stage_id=%d, "
                     "expected_resource_version_id=%d, current_resource_version_id=%s",

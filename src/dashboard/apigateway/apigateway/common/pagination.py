@@ -19,9 +19,10 @@
 
 from collections import OrderedDict
 
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError
-from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.pagination import BasePagination, LimitOffsetPagination
 from rest_framework.response import Response
 
 from apigateway.utils.conv import str_bool
@@ -82,6 +83,18 @@ class StandardLimitOffsetPagination(LimitOffsetPagination):
         raise NotImplementedError
 
 
+def require_page[T](page: T | None) -> T:
+    if page is None:
+        raise ImproperlyConfigured("This view requires pagination.")
+    return page
+
+
+def require_standard_paginator(paginator: BasePagination | None) -> StandardLimitOffsetPagination:
+    if not isinstance(paginator, StandardLimitOffsetPagination):
+        raise ImproperlyConfigured("This view requires the standard paginator.")
+    return paginator
+
+
 class BoundedLimitOffsetPagination(StandardLimitOffsetPagination):
     """Limit/offset pagination that rejects non-integer or out-of-range query params."""
 
@@ -95,9 +108,12 @@ class BoundedLimitOffsetPagination(StandardLimitOffsetPagination):
                 limit = int(raw_limit)
             except TypeError, ValueError:
                 raise ValidationError({"limit": [_("limit 必须为整数。")]})
-            if not 1 <= limit <= self.max_limit:
+            max_limit = self.max_limit
+            if max_limit is None:
+                raise ImproperlyConfigured("Bounded pagination requires max_limit.")
+            if not 1 <= limit <= max_limit:
                 raise ValidationError(
-                    {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": self.max_limit}]}
+                    {"limit": [_("limit 必须在 1 到 %(max_limit)s 之间。") % {"max_limit": max_limit}]}
                 )
         return super().get_limit(request)
 

@@ -21,18 +21,20 @@ import logging
 import operator
 import time
 from datetime import datetime
+from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
@@ -61,6 +63,7 @@ from apigateway.biz.skill import (
 )
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
@@ -110,6 +113,11 @@ from .serializers import (
     UserMCPServerListInputSLZ,
     UserMCPServerListOutputSLZ,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
+
+    from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 
 # 注意：请使用 OpenAPIV2Permission / OpenAPIV2GatewayNamePermission, 有特殊情况请在类注释中说明
 
@@ -342,7 +350,9 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
         data = slz.validated_data
 
         model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=request.app.app_code)
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=request.app.app_code
+        )
 
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
@@ -356,11 +366,12 @@ class CurrentAppPermissionListApi(generics.ListAPIView):
                 Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
             )
 
-        page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            resource_ids = [perm.resource_id for perm in page]
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
             resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
 
         output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
@@ -387,7 +398,9 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
         data = slz.validated_data
 
         model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
-        queryset = model.objects.filter(bk_app_code=data["target_app_code"])
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=data["target_app_code"]
+        )
 
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
@@ -401,11 +414,12 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
                 Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
             )
 
-        page = self.paginate_queryset(queryset.select_related("gateway").order_by("id"))
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
 
         resource_names = {}
         if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            resource_ids = [perm.resource_id for perm in page]
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
             resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
 
         output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
@@ -447,7 +461,7 @@ class MCPServerListApi(generics.ListAPIView):
                 | Q(_resource_names__icontains=keyword)
             )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
@@ -497,7 +511,7 @@ class MCPServerAppPermissionListApi(generics.ListAPIView):
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = mcp_server_related_filter_by_user_tenant_id(queryset, tenant_id)
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([perm.mcp_server_id for perm in page])
@@ -619,7 +633,7 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
         use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
-        page = queryset if use_legacy_response else self.paginate_queryset(queryset)
+        page = queryset if use_legacy_response else require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([obj.mcp_server_id for obj in page])
@@ -724,7 +738,7 @@ class UserMCPServerListApi(generics.ListAPIView):
         # the stage publish will update the mcp server resource_names,
         # so we don't need to care about is the mcp server stage is correctly published here
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         gateway_ids = list({mcp_server.gateway.id for mcp_server in page})
         gateway_administrators_map = GatewayMember.objects.build_gateway_administrators_map(gateway_ids)
@@ -1005,19 +1019,18 @@ class GatewayReleasedResourceRetrieveApi(generics.RetrieveAPIView):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
 
     def get_object(self):
-        if not self.request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(self.request.gateway.id, stage_name)
+        resource_version_id = Release.objects.get_released_resource_version_id(gateway.id, stage_name)
         if not resource_version_id:
             raise Http404
 
-        resource = ReleasedResource.objects.get_released_resource(
-            self.request.gateway.id, resource_version_id, resource_name
-        )
+        resource = ReleasedResource.objects.get_released_resource(gateway.id, resource_version_id, resource_name)
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:
             raise Http404
@@ -1199,11 +1212,12 @@ class SkillDeclarationCheckApi(generics.CreateAPIView):
 
         errors = check_declaration_yaml(slz.validated_data["declaration"])
         if errors:
+            details = serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True)
             return FailJsonResponse(
                 status=status.HTTP_400_BAD_REQUEST,
                 code="INVALID_ARGUMENT",
                 message=_("Skill 声明校验不通过"),
-                details=serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True).data,
+                details=cast("ListSerializer", details).data,
             )
 
         return OKJsonResponse(data={})
@@ -1234,7 +1248,7 @@ class SkillListApi(generics.ListAPIView):
             order_by=data["order_by"],
         )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         context = SkillHandler.build_list_context(page)
         output_slz = serializers.SkillListOutputSLZ(page, many=True, context=context)
         return self.get_paginated_response(output_slz.data)
@@ -1342,7 +1356,7 @@ class OAuthProtectedResourceApi(generics.RetrieveAPIView):
 
     schema_response_envelope = False
 
-    permission_classes = []  # type: ignore  # No permission check required
+    permission_classes = []  # No permission check required
 
     def retrieve(self, request, *args, **kwargs):
         slz = OAuthProtectedResourceInputSLZ(data=request.query_params)

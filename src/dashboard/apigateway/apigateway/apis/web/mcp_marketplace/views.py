@@ -32,6 +32,7 @@ from apigateway.apps.mcp_server.constants import (
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerCategory
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import gateway_mcp_server_filter_by_user_tenant_id
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.validators import check_user_can_access_gateway
@@ -109,7 +110,7 @@ class MCPMarketplaceServerListApi(generics.ListAPIView):
         # the stage publish will update the mcp server resource_names,
         # so we don't need to care about is the mcp server stage is correctly published here
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         # 使用 biz 层的通用方法构建上下文
         context = MCPServerHandler.build_list_context(
@@ -235,7 +236,7 @@ class MCPMarketplaceServerToolDocRetrieveApi(generics.RetrieveAPIView):
         user_tenant_id = get_user_tenant_id(request)
         check_user_can_access_gateway(instance.gateway.tenant_mode, instance.gateway.tenant_id, user_tenant_id)
 
-        resource_name = kwargs.get("tool_name")
+        resource_name = kwargs["tool_name"]
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=instance.gateway.id,
@@ -312,8 +313,11 @@ class MCPMarketplaceCategoryListApi(generics.ListAPIView):
             .order_by("sort_order", "id")
         )
 
-        # 构建统计数据字典
-        category_stats = {cat.id: cat.mcp_server_count for cat in queryset}
+        # Count adds mcp_server_count to each category at query time.
+        category_stats = {
+            category.id: category.mcp_server_count  # ty: ignore[missing-attribute]
+            for category in queryset
+        }
 
         # 未分类按语义统计（没有任何启用的常规分类），与按未分类筛选列表的结果保持一致
         for cat in queryset:

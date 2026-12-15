@@ -376,22 +376,20 @@ import type {
   IResourceVersionRetrieveOutput,
 } from '@/services/types/gateway/resource-version';
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
-import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
+import {
+  RequestParams,
+  type ResourceProtocolSchema,
+  ResponseParams,
+} from '@/components/resource-protocol';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IVersionResourceItem = IResourceVersionRetrieveOutput['resources'][number];
-
-type IRequestDetailProp = NonNullable<InstanceType<typeof RequestParams>['$props']['detail']>;
-type IOpenApiSchemaWithFlag = NonNullable<IRequestDetailProp['openapi_schema']> & {
-  none_schema?: boolean
-};
 
 interface IParsedResourceDetail extends Omit<Partial<IVersionResourceItem>, 'proxy' | 'openapi_schema'> {
   proxy?: Omit<IVersionResourceItem['proxy'], 'config'> & {
     config?: IResourceVersionProxyConfig
   }
-  openapi_schema?: IOpenApiSchemaWithFlag
+  openapi_schema?: ResourceProtocolSchema | null
 }
 
 interface IProps {
@@ -453,7 +451,7 @@ const getInfo = () => {
   }
   currentSource.value = {
     ...info,
-    openapi_schema: info.openapi_schema as unknown as IOpenApiSchemaWithFlag | undefined,
+    openapi_schema: info.openapi_schema as unknown as ResourceProtocolSchema | null | undefined,
     proxy: rawProxy
       ? {
         ...rawProxy,

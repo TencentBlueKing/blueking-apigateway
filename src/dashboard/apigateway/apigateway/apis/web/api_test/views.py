@@ -18,8 +18,9 @@
 #
 import json
 import logging
+from datetime import datetime
 from html import escape as html_escape
-from typing import Any, Dict
+from typing import Dict
 
 import requests
 from django.conf import settings
@@ -31,6 +32,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
@@ -197,7 +199,7 @@ class APITestApi(generics.CreateAPIView):
             data=response_data_dict,
         )
 
-    def _get_response_data(self, response, headers_without_sensitive=Dict[str, Any], verify=False):
+    def _get_response_data(self, response, headers_without_sensitive, verify=False):
         # 去掉 curl 字符串的换行
         original_curl = to_curl(
             response.request,
@@ -224,10 +226,10 @@ class APITestApi(generics.CreateAPIView):
         }
 
 
-class APIDebugHistoriesQuerySetMixin:
+class APIDebugHistoriesQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         queryset = super().get_queryset()
-        return queryset.filter(gateway=self.request.gateway)
+        return queryset.filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(
@@ -251,9 +253,9 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         time_start = None
         time_end = None
         if time_start_stamp:
-            time_start = timezone.datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
+            time_start = datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
         if time_end_stamp:
-            time_end = timezone.datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
+            time_end = datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
 
         # 过滤查询集
         queryset = self.get_queryset()
@@ -264,7 +266,8 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         page = self.paginate_queryset(queryset)
 
         # 序列化查询集
-        serializer = self.serializer_class(page, many=True)
+        serializer_class = self.get_serializer_class()
+        serializer = serializer_class(page, many=True)
 
         # 返回响应
         return OKJsonResponse(data=serializer.data)

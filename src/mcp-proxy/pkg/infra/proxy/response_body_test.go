@@ -21,9 +21,12 @@ package proxy
 import (
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -59,7 +62,81 @@ var _ = Describe("readResponseBody", func() {
 		Expect(result).To(Equal([]byte("partial-body")))
 		Expect(err).To(MatchError(readErr))
 	})
+
+	DescribeTable("accepts responses at the 100 MiB boundary",
+		func(contentLength string) {
+			reader := &sizedBodyReader{remaining: 100 << 20}
+			result, err := readResponseBody(reader, contentLength)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result).To(HaveLen(100 << 20))
+			Expect(reader.remaining).To(BeZero())
+		},
+		Entry("declared length", strconv.Itoa(100<<20)),
+		Entry("unknown length", ""),
+	)
+
+	DescribeTable("rejects oversized responses and stops reading at the boundary",
+		func(contentLength string) {
+			reader := &sizedBodyReader{remaining: (100 << 20) + 4096}
+			result, err := readResponseBody(reader, contentLength)
+			Expect(err).To(MatchError("upstream response body exceeds 100 MiB limit"))
+			Expect(result).To(BeNil())
+			Expect(reader.remaining).To(Equal(int64(4095)))
+		},
+		Entry("unknown length", ""),
+		Entry("invalid length", "invalid"),
+		Entry("underestimated length", "1"),
+	)
+
+	It("rejects a declared response over 100 MiB before reading", func() {
+		reader := &sizedBodyReader{remaining: 1}
+		result, err := readResponseBody(reader, strconv.Itoa((100<<20)+1))
+		Expect(err).To(MatchError("upstream response body exceeds 100 MiB limit"))
+		Expect(result).To(BeNil())
+		Expect(reader.remaining).To(Equal(int64(1)))
+	})
 })
+
+var _ = Describe("tool response body limits", func() {
+	DescribeTable("returns a tool error for an oversized upstream response",
+		func(status int, rawResponseEnabled bool) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/plain")
+				w.WriteHeader(status)
+				w.(http.Flusher).Flush() // Force a response without a Content-Length hint.
+				_, _ = io.Copy(w, &sizedBodyReader{remaining: (100 << 20) + 4096})
+			}))
+			DeferCleanup(upstream.Close)
+
+			result := callTestToolHandler(upstream.URL, rawResponseEnabled)
+			Expect(result.IsError).To(BeTrue())
+			Expect(result.Content).To(HaveLen(1))
+			Expect(result.Content[0].(*mcp.TextContent).Text).
+				To(ContainSubstring("upstream response body exceeds 100 MiB limit"))
+		},
+		Entry("successful envelope response", http.StatusOK, false),
+		Entry("successful raw response", http.StatusOK, true),
+		Entry("failed envelope response", http.StatusServiceUnavailable, false),
+		Entry("failed raw response", http.StatusServiceUnavailable, true),
+	)
+})
+
+// sizedBodyReader supplies whitespace without allocating a large input body.
+type sizedBodyReader struct {
+	remaining int64
+}
+
+func (r *sizedBodyReader) Read(p []byte) (int, error) {
+	if r.remaining == 0 {
+		return 0, io.EOF
+	}
+	n := min(int64(len(p)), r.remaining)
+	for i := range p[:n] {
+		p[i] = ' '
+	}
+	r.remaining -= n
+	return int(n), nil
+}
 
 type errorResponseReader struct {
 	body []byte

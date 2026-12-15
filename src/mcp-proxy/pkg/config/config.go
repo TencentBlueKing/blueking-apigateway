@@ -40,9 +40,26 @@ type Server struct {
 
 	GraceTimeout int64
 
-	ReadTimeout  int
-	WriteTimeout int
-	IdleTimeout  int
+	ReadTimeout       int // Retained for configuration compatibility; not applied to streaming requests.
+	WriteTimeout      int // Retained for configuration compatibility; not applied to streaming responses.
+	ReadHeaderTimeout int // Seconds allowed to read request headers; defaults to 10.
+	IdleTimeout       int // Seconds to wait between keep-alive requests; defaults to 180.
+}
+
+// GetReadHeaderTimeout returns the header read timeout with its default.
+func (s Server) GetReadHeaderTimeout() time.Duration {
+	if s.ReadHeaderTimeout <= 0 {
+		return 10 * time.Second
+	}
+	return time.Duration(s.ReadHeaderTimeout) * time.Second
+}
+
+// GetIdleTimeout returns the keep-alive idle timeout with its default.
+func (s Server) GetIdleTimeout() time.Duration {
+	if s.IdleTimeout <= 0 {
+		return 180 * time.Second
+	}
+	return time.Duration(s.IdleTimeout) * time.Second
 }
 
 // LogConfig is the detail config for a logger
@@ -122,6 +139,11 @@ func (d *Database) DSN() string {
 	}
 
 	return dsn
+}
+
+// MaskedDSN identifies the database without credentials or connection options.
+func (d *Database) MaskedDSN() string {
+	return fmt.Sprintf("%s:%d/%s", d.Host, d.Port, d.Name)
 }
 
 // TLSCfgName mysql tls 配置名称

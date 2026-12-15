@@ -143,7 +143,10 @@ export const getResourceDocPreview = (gatewayId: number, data: IResourceImportDo
  * @param data 导出参数
  */
 export const exportResources = (gatewayId: number, data: IResourceExportInputSLZ) =>
-  http.post<void>(`${path}/${gatewayId}/resources/export/`, data, { responseType: 'blob' });
+  http.post<void>(`${path}/${gatewayId}/resources/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  * 检测编辑区全部资源的请求路径冲突

@@ -16,7 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, cast
 
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema_serializer
@@ -196,13 +196,13 @@ class GatewayAppPermissionApplyInputSLZ(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
-        data["resource_ids"] = []
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
-            data["resource_ids"] = self._validate_resource_names(data.get("resource_names"))
+    def validate(self, attrs):
+        attrs["resource_ids"] = []
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            attrs["resource_ids"] = self._validate_resource_names(attrs.get("resource_names"))
 
-        self._validate_allow_apply(data["target_app_code"], data["grant_dimension"], data["resource_ids"])
-        return data
+        self._validate_allow_apply(attrs["target_app_code"], attrs["grant_dimension"], attrs["resource_ids"])
+        return attrs
 
     def _validate_resource_names(self, resource_names) -> List[int]:
         """
@@ -271,7 +271,8 @@ class CurrentAppPermissionListInputSLZ(serializers.Serializer):
 class GatewayAppPermissionListInputSLZ(CurrentAppPermissionListInputSLZ):
     target_app_code = serializers.CharField(required=True, validators=[BKAppCodeValidator()], help_text="蓝鲸应用 ID")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.GatewayAppPermissionListInputSLZ"
 
 
@@ -408,7 +409,7 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 
 
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListOutputSLZ"
 
 
@@ -422,14 +423,14 @@ class MCPServerAppPermissionListInputSLZ(serializers.Serializer):
 class MCPServerAppPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerAppPermissionListOutputSLZ"
 
 
 class MCPServerPermissionListOutputSLZ(MCPServerPermissionBaseOutputSLZ):
     mcp_server = MCPServerBaseSLZ()
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerPermissionListOutputSLZ"
 
 
@@ -559,7 +560,7 @@ class UserMCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
     def get_least_privilege(self, obj) -> str:
         return self.context["least_privileges"].get(obj.id, "")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.UserMCPServerListOutputSLZ"
 
 
@@ -959,7 +960,8 @@ class SkillListOutputSLZ(serializers.Serializer):
         ).data
 
     def get_related_gateways(self, obj) -> List[Dict[str, str]]:
-        return SkillGatewayRefOutputSLZ(self.context["related_gateways"].get(obj.id, []), many=True).data
+        slz = SkillGatewayRefOutputSLZ(self.context["related_gateways"].get(obj.id, []), many=True)
+        return cast("serializers.ListSerializer", slz).data
 
 
 class SkillDownloadInputSLZ(serializers.Serializer):
@@ -1070,10 +1072,10 @@ class MCPServerBatchQueryInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerBatchQueryInputSLZ"
 
-    def validate(self, data):
-        if not data.get("ids") and not data.get("names"):
+    def validate(self, attrs):
+        if not attrs.get("ids") and not attrs.get("names"):
             raise serializers.ValidationError("ids 和 names 至少提供一个")
-        return data
+        return attrs
 
 
 class MCPServerBatchQueryOutputSLZ(serializers.Serializer):

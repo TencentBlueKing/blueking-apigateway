@@ -70,6 +70,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { useEnv } from '@/stores/useEnv';
 
@@ -77,7 +78,7 @@ const envStore = useEnv();
 const { t } = useI18n();
 
 const handleDetailClick = () => {
-  window.open(`${envStore.env.BK_APISIX_URL}`);
+  openExternalLink(`${envStore.env.BK_APISIX_URL}`);
 };
 
 </script>

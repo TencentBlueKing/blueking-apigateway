@@ -23,6 +23,7 @@ from ddf import G
 from apigateway.biz.openapi import BaseParser, ResourceDataConvertor
 from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, ResourceKindEnum
 from apigateway.core.models import Backend, Resource
+from apigateway.tests.utils.testing import require_value
 
 
 class TestResourceDataConvertor:
@@ -83,11 +84,11 @@ class TestResourceDataConvertor:
 
         assert result[0].resource == resource_1
         assert result[0].backend == backend_1
-        assert result[0].backend_config.path == "/backend/test1"
+        assert require_value(result[0].backend_config).path == "/backend/test1"
 
         assert result[1].resource == resource_2
         assert result[1].backend == backend_2
-        assert result[1].backend_config.path == "/backend/test2"
+        assert require_value(result[1].backend_config).path == "/backend/test2"
 
     @pytest.mark.parametrize(
         "is_public, auth_config, expected_perm, expected_allow_apply",

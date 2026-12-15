@@ -36,7 +36,7 @@ class EtcdRegistry(Registry):
 
     registry_type: ClassVar[str] = "etcd"
 
-    def __init__(self, key_prefix: str, etcd_client: etcd3.Etcd3Client = None):
+    def __init__(self, key_prefix: str, etcd_client: etcd3.Etcd3Client | None = None):
         super().__init__(key_prefix)
         self._etcd_client = etcd_client or get_etcd_client()
 

@@ -20,7 +20,7 @@ import json
 import operator
 import re
 from html import escape as html_escape
-from typing import Any, Dict, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, cast
 from urllib.parse import urljoin
 
 from django.db import transaction
@@ -30,6 +30,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.label.models import ResourceLabel
@@ -51,6 +52,7 @@ from apigateway.biz.resource.importer import ResourcesImporter
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_doc.importer import DocImporter, OpenAPIParser
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.common.pagination import require_page
 from apigateway.core.constants import STAGE_VAR_PATTERN
 from apigateway.core.models import BackendConfig, Proxy, Resource, Stage
 from apigateway.service.backend import get_backend_id_to_instance
@@ -86,10 +88,13 @@ from .serializers import (
     ResourceWithVerifiedUserRequiredOutputSLZ,
 )
 
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
-class ResourceQuerySetMixin:
+
+class ResourceQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
-        return Resource.objects.filter(gateway=self.request.gateway)
+        return Resource.objects.filter(gateway=get_request_gateway(self.request))
 
 
 class BackendHostIsEmpty(Exception):
@@ -126,7 +131,7 @@ class ResourceListCreateApi(ResourceQuerySetMixin, generics.ListCreateAPIView):
             condition=slz.validated_data,
         )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         resource_ids = [resource.id for resource in page]
 
         slz = ResourceListOutputSLZ(
@@ -231,7 +236,7 @@ class ResourceRetrieveUpdateDestroyApi(ResourceQuerySetMixin, generics.RetrieveU
             return True
 
         proxy = Proxy.objects.get(resource_id=instance.id)
-        current_backend = {"id": proxy.backend.id, "config": proxy.config}
+        current_backend = {"id": proxy.backend_id, "config": proxy.config}
         input_backend = {
             "id": input_data["backend"].id,
             "config": dict(input_data["backend_config"]) if input_data["backend_config"] else {},
@@ -679,7 +684,7 @@ class ResourceImportDocPreviewApi(generics.CreateAPIView):
 
         parser = OpenAPIParser(gateway_id=request.gateway.id)
         docs = parser.parse_resource_data(
-            resources=[slz.data.get("review_resource")],
+            resources=[slz.data["review_resource"]],
             language=DocLanguageEnum(slz.validated_data["doc_language"]),
         )
         return OKJsonResponse(data={"doc": "" if len(docs) == 0 else docs[0].content})
@@ -696,9 +701,10 @@ class ResourceExportApi(generics.CreateAPIView):
         slz = ResourceExportInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
 
+        gateway = get_request_gateway(self.request)
         selected_resource_queryset = self._filter_selected_resources(
             export_type=slz.validated_data["export_type"],
-            gateway_id=request.gateway.id,
+            gateway_id=gateway.id,
             resource_filter_condition=slz.validated_data.get("resource_filter_condition", {}),
             resource_ids=slz.validated_data.get("resource_ids", []),
         )
@@ -708,13 +714,13 @@ class ResourceExportApi(generics.CreateAPIView):
             selected_resource_queryset,
             many=True,
             context={
-                "labels": get_gateway_resource_id_to_labels(request.gateway.id),
-                "backends": get_backend_id_to_instance(gateway_id=request.gateway.id),
+                "labels": get_gateway_resource_id_to_labels(gateway.id),
+                "backends": get_backend_id_to_instance(gateway_id=gateway.id),
                 "proxies": {
                     proxy.resource_id: proxy for proxy in Proxy.objects.filter(resource_id__in=selected_resource_ids)
                 },
                 "resource_id_to_plugin_bindings": PluginBinding.objects.query_scope_id_to_bindings(
-                    gateway_id=request.gateway.id,
+                    gateway_id=gateway.id,
                     scope_type=PluginBindingScopeEnum.RESOURCE,
                     scope_ids=selected_resource_ids,
                 ),
@@ -725,10 +731,10 @@ class ResourceExportApi(generics.CreateAPIView):
 
         file_type = slz.validated_data["file_type"]
         exporter = OpenAPIExportManager()
-        content = exporter.export_openapi(output_slz.data, file_type=file_type)
+        content = exporter.export_openapi(cast("ListSerializer", output_slz).data, file_type=file_type)
 
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{self.request.gateway.name}.{file_type}"
+        export_filename = f"bk_apigw_resources_{gateway.name}.{file_type}"
 
         return DownloadableResponse(content, filename=export_filename)
 
@@ -796,7 +802,9 @@ class BackendPathCheckApi(ResourceQuerySetMixin, generics.RetrieveAPIView):
         if not backend_id:
             return {}
 
-        backend_configs = BackendConfig.objects.filter(gateway=self.request.gateway, backend_id=backend_id)
+        backend_configs = BackendConfig.objects.filter(
+            gateway=get_request_gateway(self.request), backend_id=backend_id
+        )
         backend_hosts = {}
         for backend_config in backend_configs:
             hosts = []

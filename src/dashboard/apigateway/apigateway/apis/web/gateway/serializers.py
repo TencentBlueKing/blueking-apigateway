@@ -226,11 +226,11 @@ class GatewayCreateInputSLZ(serializers.ModelSerializer):
         data = super().to_internal_value(data)
         return self._add_creator_to_maintainers(data)
 
-    def validate(self, data):
-        validate_gateway_name_kind(data["name"], data.get("kind", GatewayKindEnum.NORMAL.value))
-        data.setdefault("display_name", data["name"])
-        validate_gateway_display_name(data)
-        return data
+    def validate(self, attrs):
+        validate_gateway_name_kind(attrs["name"], attrs.get("kind", GatewayKindEnum.NORMAL.value))
+        attrs.setdefault("display_name", attrs["name"])
+        validate_gateway_display_name(attrs)
+        return attrs
 
     @transaction.atomic
     def create(self, validated_data):
@@ -451,12 +451,12 @@ class GatewayUpdateInputSLZ(serializers.ModelSerializer):
             },
         }
 
-    def validate(self, data):
-        validate_gateway_display_name(data, self.instance)
+    def validate(self, attrs):
+        validate_gateway_display_name(attrs, self.instance)
         # Backward compatibility: treat an empty maintainers payload as omitted.
-        if "maintainers" in data and not data["maintainers"]:
-            data.pop("maintainers")
-        return data
+        if "maintainers" in attrs and not attrs["maintainers"]:
+            attrs.pop("maintainers")
+        return attrs
 
     @transaction.atomic
     def update(self, instance, validated_data):

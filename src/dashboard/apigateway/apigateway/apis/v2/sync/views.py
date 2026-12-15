@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.db import transaction
@@ -27,6 +28,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayRelatedAppPermission
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.tasks import sync_mcp_server_after_release
@@ -48,6 +50,7 @@ from apigateway.biz.resource_version import ResourceVersionArtifactHandler, Reso
 from apigateway.biz.sdk import generate_sdks_for_resource_version
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
 from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
@@ -77,6 +80,9 @@ from .serializers import (
     StageSyncInputSLZ,
     StageSyncOutputSLZ,
 )
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 # 注意：请使用 OpenAPIV2GatewayRelatedAppPermission, 有特殊情况请在类注释中说明
 logger = logging.getLogger(__name__)
@@ -227,7 +233,7 @@ class GatewayResourceSyncApi(generics.CreateAPIView):
     permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
 
     def get_queryset(self):
-        return Resource.objects.filter(gateway=self.request.gateway)
+        return Resource.objects.filter(gateway=get_request_gateway(self.request))
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
@@ -244,6 +250,7 @@ class GatewayResourceSyncApi(generics.CreateAPIView):
             username=request.user.username,
             content=slz.validated_data["content"],
             delete_missing_resources=slz.validated_data["delete"],
+            allow_route_change=slz.validated_data["allow_route_change"],
             doc_language=slz.validated_data.get("doc_language", ""),
         )
         if not ok:
@@ -349,7 +356,9 @@ class GatewayPermissionListApi(generics.ListAPIView):
     permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
     serializer_class = serializers.GatewayPermissionListInputSLZ
 
-    def _get_queryset(self, gateway: Gateway, bk_app_code: str, grant_dimension: str):
+    def _get_queryset(
+        self, gateway: Gateway, bk_app_code: str, grant_dimension: str
+    ) -> QuerySet[AppGatewayPermission | AppResourcePermission]:
         if grant_dimension == FormattedGrantDimensionEnum.GATEWAY.value:
             gateway_permissions_queryset = AppGatewayPermission.objects.filter(gateway=gateway)
 
@@ -377,7 +386,7 @@ class GatewayPermissionListApi(generics.ListAPIView):
 
         queryset = self._get_queryset(request.gateway, bk_app_code, grant_dimension)
 
-        paginated_data = self.paginate_queryset(queryset)
+        paginated_data = require_page(self.paginate_queryset(queryset))
         data = []
         resource_ids = []
         for perm in paginated_data:
@@ -391,12 +400,14 @@ class GatewayPermissionListApi(generics.ListAPIView):
                     }
                 )
             else:
-                resource_ids.append(perm.resource_id)
+                # _get_queryset selects AppResourcePermission for this dimension.
+                resource_perm = cast("AppResourcePermission", perm)
+                resource_ids.append(resource_perm.resource_id)
                 data.append(
                     {
                         "bk_app_code": perm.bk_app_code,
                         # "grant_type": perm.grant_type,
-                        "resource_id": perm.resource_id,
+                        "resource_id": resource_perm.resource_id,
                         "expires": perm.expires,
                         "grant_dimension": FormattedGrantDimensionEnum.RESOURCE.value,
                         "id": perm.id,
@@ -406,8 +417,9 @@ class GatewayPermissionListApi(generics.ListAPIView):
             resources = Resource.objects.filter(id__in=resource_ids)
             resource_map = {resource.id: resource for resource in resources}
             for item in data:
-                if item.get("resource_id") and resource_map.get(item["resource_id"]):
-                    item["resource_name"] = resource_map.get(item["resource_id"]).name
+                resource = resource_map.get(item["resource_id"]) if item.get("resource_id") else None
+                if resource is not None:
+                    item["resource_name"] = resource.name
 
         return self.get_paginated_response(data)
 
@@ -532,7 +544,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         versions = ResourceVersion.objects.filter_objects_fields(
-            gateway_id=self.request.gateway.id,
+            gateway_id=get_request_gateway(self.request).id,
             version=slz.validated_data.get("version"),
         ).order_by("id")
         page = self.paginate_queryset(versions)

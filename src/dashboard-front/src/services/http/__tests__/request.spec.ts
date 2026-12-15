@@ -17,13 +17,13 @@
  */
 
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { axiosMock, cancelSource, cookieGetMock } = vi.hoisted(() => {
-  const source = {
+const { axiosMock, cancelTokenSourceMock, cookieGetMock } = vi.hoisted(() => {
+  const sourceMock = vi.fn(() => ({
     token: { reason: undefined },
     cancel: vi.fn(),
-  };
+  }));
   const mockFn = vi.fn();
   Object.assign(mockFn, {
     defaults: { headers: { common: {} as Record<string, string> } },
@@ -38,13 +38,13 @@ const { axiosMock, cancelSource, cookieGetMock } = vi.hoisted(() => {
       },
     },
     CancelToken: {
-      source: vi.fn(() => source),
+      source: sourceMock,
     },
   });
 
   return {
     axiosMock: mockFn,
-    cancelSource: source,
+    cancelTokenSourceMock: sourceMock,
     cookieGetMock: vi.fn(),
   };
 });
@@ -57,7 +57,7 @@ vi.mock('js-cookie', () => ({
 }));
 vi.mock('@/services/http/middleware/response', () => ({ default: vi.fn() }));
 
-import { getCancelTokenSource } from '@/services/http';
+import * as httpModule from '@/services/http';
 import { registerHttpEnvProvider } from '@/services/http/lib/env-provider';
 import Request from '@/services/http/lib/request';
 import { useEnv } from '@/stores/useEnv';
@@ -68,15 +68,12 @@ describe('services/http/lib/request', () => {
     registerHttpEnvProvider(() => useEnv().env);
     window.BK_DASHBOARD_URL = 'https://apigw.example.com/api';
     axiosMock.mockReset();
+    cancelTokenSourceMock.mockClear();
     cookieGetMock.mockReset();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('按方法类型区分 query 参数与 body 数据，并从自定义 CSRF Cookie 注入请求头', async () => {
+  it('按方法类型区分 query 参数与 body 数据，注入 CSRF 请求头，且普通请求不创建无用途的 CancelToken', async () => {
     const envStore = useEnv();
     envStore.env.BK_DASHBOARD_CSRF_COOKIE_NAME = 'custom_csrf_cookie';
     cookieGetMock.mockReturnValue('token-xyz');
@@ -92,16 +89,18 @@ describe('services/http/lib/request', () => {
 
     expect(getResult).toEqual({ items: [1] });
     expect(cookieGetMock).toHaveBeenCalledWith('custom_csrf_cookie');
-    expect(axiosMock).toHaveBeenCalledWith(expect.objectContaining({
+    expect(cancelTokenSourceMock).not.toHaveBeenCalled();
+
+    const firstCallConfig = axiosMock.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(firstCallConfig).toMatchObject({
       baseURL: 'https://apigw.example.com/api',
       url: '/gateways/',
       method: 'get',
       params: { limit: 10 },
       timeout: 5000,
-      cancelToken: cancelSource.token,
       headers: expect.objectContaining({ 'X-CSRFToken': 'token-xyz' }),
-    }));
-    expect(getCancelTokenSource()).toBe(cancelSource);
+    });
+    expect(firstCallConfig).not.toHaveProperty('cancelToken');
 
     // POST 请求应将 params 放入 data 字段
     axiosMock.mockResolvedValue({ data: { id: 99 } });
@@ -117,6 +116,7 @@ describe('services/http/lib/request', () => {
       method: 'post',
       data: { name: 'demo' },
     }));
+    expect(cancelTokenSourceMock).not.toHaveBeenCalled();
   });
 
   it('响应 body 为空（null / 空串）时解包得到 undefined，不抛 TypeError', async () => {
@@ -135,47 +135,44 @@ describe('services/http/lib/request', () => {
     await expect(emptyReq.run()).resolves.toBeUndefined();
   });
 
-  it('仅 GET 请求启用 payload.cache，缓存期内复用 Promise，过期后重新请求', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-11-24T00:00:00.000Z'));
+  it('重复 GET 请求每次都会实际发起请求，且按需透传 signal、responseType、headers 与 catchError', async () => {
+    const http = httpModule.default;
+    const controller = new AbortController();
 
     axiosMock.mockResolvedValueOnce({ data: 'first-response' });
     axiosMock.mockResolvedValueOnce({ data: 'second-response' });
 
-    const createGet = () => new Request({
-      url: '/gateways/1/cached/',
+    const first = await http.get<string>('/gateways/1/items/', { page: 1 }, {
+      signal: controller.signal,
+      responseType: 'blob',
+      headers: { 'X-Bk-Tenant-Id': 'tenant-a' },
+      catchError: true,
+    });
+    const second = await http.get<string>('/gateways/1/items/', { page: 1 });
+
+    expect(first).toBe('first-response');
+    expect(second).toBe('second-response');
+    expect(axiosMock).toHaveBeenCalledTimes(2);
+    expect(cancelTokenSourceMock).not.toHaveBeenCalled();
+    expect(axiosMock).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      url: '/gateways/1/items/',
       method: 'get',
       params: { page: 1 },
-      payload: { cache: 5000 },
-    });
-
-    const r1 = createGet();
-    expect(r1.isCachedable).toBe(true);
-    expect(await r1.run()).toBe('first-response');
-
-    // 缓存有效期内直接命中缓存，不再触发 axios
-    const r2 = createGet();
-    expect(r2.checkCache()).toBe(true);
-    expect(await r2.run()).toBe('first-response');
-    expect(axiosMock).toHaveBeenCalledTimes(1);
-
-    // 超过 TTL 后重新发起请求
-    vi.advanceTimersByTime(5001);
-    const r3 = createGet();
-    expect(r3.checkCache()).toBe(false);
-    expect(await r3.run()).toBe('second-response');
-    expect(axiosMock).toHaveBeenCalledTimes(2);
-
-    r3.deleteCache();
+      signal: controller.signal,
+      responseType: 'blob',
+      headers: expect.objectContaining({ 'X-Bk-Tenant-Id': 'tenant-a' }),
+      catchError: true,
+      payload: expect.objectContaining({
+        signal: controller.signal,
+        responseType: 'blob',
+        catchError: true,
+      }),
+    }));
   });
 
-  it('POST 等写请求即使传了 payload.cache 也不启用缓存', () => {
-    const postReq = new Request({
-      url: '/gateways/1/',
-      method: 'post',
-      payload: { cache: 5000 },
-    });
-    expect(postReq.isCachedable).toBe(false);
-    expect(postReq.checkCache()).toBe(false);
+  it('公共入口已移除全局取消令牌导出并保留 withExtraQuery', () => {
+    expect('getCancelTokenSource' in httpModule).toBe(false);
+    expect('setCancelTokenSource' in httpModule).toBe(false);
+    expect(typeof httpModule.withExtraQuery).toBe('function');
   });
 });

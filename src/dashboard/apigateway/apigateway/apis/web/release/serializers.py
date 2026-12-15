@@ -17,9 +17,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from django.http import Http404
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
@@ -34,6 +36,9 @@ from apigateway.core.constants import (
     ResourceKindEnum,
 )
 from apigateway.core.models import PublishEvent, ReleaseHistory, ResourceVersion, Stage
+
+if TYPE_CHECKING:
+    from django.utils.functional import Promise
 
 
 class ReleaseInputSLZ(serializers.Serializer):
@@ -127,7 +132,8 @@ class ReleaseHistoryOutputSLZ(serializers.Serializer):
     resource_version_display = serializers.SerializerMethodField(read_only=True, help_text="发布资源版本")
     created_time = serializers.DateTimeField(read_only=True, help_text="发布创建事件")
     created_by = serializers.CharField(read_only=True, help_text="发布人")
-    source = serializers.CharField(read_only=True, help_text="发布来源")
+    # DRF collects this declared field before constructing the serializer class.
+    source = serializers.CharField(read_only=True, help_text="发布来源")  # ty: ignore[invalid-assignment]
     duration = serializers.SerializerMethodField(read_only=True, help_text="发布耗时 (s)")
     status = serializers.SerializerMethodField(read_only=True, help_text="发布状态")
     data_plane = serializers.SerializerMethodField(read_only=True, help_text="数据面信息")
@@ -183,7 +189,8 @@ class ReleaseHistoryEventInfoSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.release.serializers.ReleaseHistoryEventInfoSLZ"
 
-    def get_name(self, obj: PublishEvent) -> str:
+    @extend_schema_field(str)
+    def get_name(self, obj: PublishEvent) -> Promise:
         return _(obj.name)
 
 
@@ -191,12 +198,13 @@ class ReleaseHistoryEventRetrieveOutputSLZ(ReleaseHistoryOutputSLZ):
     events = serializers.ListField(child=ReleaseHistoryEventInfoSLZ(), allow_empty=True, help_text="发布事件列表")
     events_template = serializers.SerializerMethodField(read_only=True, help_text="发布事件模板")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.release.serializers.ReleaseHistoryEventRetrieveOutputSLZ"
 
-    def to_representation(self, obj):
-        obj.events = self.context["release_history_events"]
-        return super().to_representation(obj)
+    def to_representation(self, instance):
+        instance.events = self.context["release_history_events"]
+        return super().to_representation(instance)
 
     def get_events_template(self, obj):
         events_template = []
@@ -211,7 +219,8 @@ class DeployHistoryOutputSLZ(serializers.Serializer):
     history_id = serializers.IntegerField(source="publish_id", read_only=True, help_text="网关发布历史id")
     commit_id = serializers.CharField(read_only=True, help_text="commit_id")
     branch = serializers.CharField(read_only=True, help_text="分支")
-    source = serializers.CharField(read_only=True, help_text="发布来源")
+    # DRF collects this declared field before constructing the serializer class.
+    source = serializers.CharField(read_only=True, help_text="发布来源")  # ty: ignore[invalid-assignment]
     stage = ReleaseStageSLZ()
     status = serializers.SerializerMethodField(read_only=True, help_text="paas部署状态")
     created_time = serializers.DateTimeField(read_only=True, help_text="paas部署创建时间")
@@ -229,7 +238,7 @@ class DeployHistoryOutputSLZ(serializers.Serializer):
         # 还在paas那边还没到网关发布阶段
         now = datetime.now().timestamp()
         # todo: 这里最好是返回paas状态
-        if now - obj.created_time.timestamp() > 300:
+        if obj.created_time is not None and now - obj.created_time.timestamp() > 300:
             return ReleaseHistoryStatusEnum.FAILURE.value
 
         return ReleaseHistoryStatusEnum.DOING.value
@@ -246,17 +255,17 @@ class ProgrammableDeployCreateInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.release.serializers.ProgrammableDeployCreateInputSLZ"
 
-    def validate(self, data):
+    def validate(self, attrs):
         gateway = self.context["gateway"]
         # 判断该版本是否已经发布过
         if ProgrammableGatewayDeployHistory.objects.filter(
             gateway=gateway,
-            stage_id=data["stage_id"],
+            stage_id=attrs["stage_id"],
             source=PublishSourceEnum.VERSION_PUBLISH.value,
-            version=data["version"],
+            version=attrs["version"],
         ).exists():
             raise serializers.ValidationError(_("编程网关每个版本只允许发布一次，请修改版本号后再发布"))
-        return data
+        return attrs
 
 
 class ProgrammableDeployEventGetOutputSLZ(ReleaseHistoryEventRetrieveOutputSLZ):
@@ -270,5 +279,5 @@ class ProgrammableDeployEventGetOutputSLZ(ReleaseHistoryEventRetrieveOutputSLZ):
             "events_framework": self.context["events_framework"],
         }
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.deploy.ProgrammableDeployEventGetOutputSLZ"

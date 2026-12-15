@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from datetime import timedelta
+from typing import TypedDict
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
@@ -54,6 +55,11 @@ from apigateway.core.models import (
     Stage,
 )
 from apigateway.tests.biz.skill.conftest import create_skill
+
+
+class _ResourceCountCase(TypedDict):
+    gateway_ids: list[int]
+    expected: dict[int, int]
 
 
 class TestGatewayHandler:
@@ -141,7 +147,8 @@ class TestGatewayHandler:
         assert unreleased.id not in gateway_ids
         assert inactive.id not in gateway_ids
 
-    def test_get_operation_statuses_checks_recent_start_time_only(self):
+    @pytest.mark.parametrize("has_created_time", [True, False])
+    def test_get_operation_statuses_checks_recent_start_time_only(self, has_created_time):
         now = timezone.now()
         gateway = G(
             Gateway,
@@ -156,6 +163,10 @@ class TestGatewayHandler:
             stage_name="prod",
             resource_id=1,
         )
+
+        if not has_created_time:
+            Gateway.objects.filter(pk=gateway.pk).update(created_time=None)
+            gateway.refresh_from_db()
 
         result = GatewayHandler.get_operation_statuses([gateway])
 
@@ -599,7 +610,7 @@ class TestGatewayHandler:
         G(Resource, gateway=gateway_1)
         G(Resource, gateway=gateway_2)
 
-        data = [
+        data: list[_ResourceCountCase] = [
             {
                 "gateway_ids": [gateway_1.id, gateway_2.id, gateway_3.id],
                 "expected": {

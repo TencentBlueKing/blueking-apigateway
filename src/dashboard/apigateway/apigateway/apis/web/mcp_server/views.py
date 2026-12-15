@@ -21,7 +21,7 @@ import csv
 from io import StringIO
 
 from django.db import transaction
-from django.db.models import Case, DateTimeField, F, OuterRef, Q, Subquery, When
+from django.db.models import Case, DateTimeField, F, OuterRef, Q, QuerySet, Subquery, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -29,6 +29,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
@@ -54,6 +55,7 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.core.models import Stage
@@ -129,11 +131,8 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         slz = MCPServerListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        queryset = (
-            MCPServer.objects.filter(gateway=self.request.gateway)
-            .select_related("stage")
-            .prefetch_related("categories")
-        )
+        gateway = get_request_gateway(self.request)
+        queryset = MCPServer.objects.filter(gateway=gateway).select_related("stage").prefetch_related("categories")
 
         # 关键词搜索
         keyword = slz.validated_data.get("keyword")
@@ -170,14 +169,14 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         order_fields = [field.strip() for field in order_by.split(",") if field.strip()]
         queryset = queryset.order_by(*order_fields) if order_fields else queryset.order_by("-status", "-updated_time")
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         stages = {
             stage.id: {
                 "id": stage.id,
                 "name": stage.name,
             }
-            for stage in Stage.objects.filter(gateway=self.request.gateway)
+            for stage in Stage.objects.filter(gateway=gateway)
         }
 
         # 获取 prompts_count
@@ -208,11 +207,12 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
+        gateway = get_request_gateway(self.request)
         valid_resource_names = MCPServerHandler().get_valid_resource_names(
-            gateway_id=self.request.gateway.id, stage_id=request.data["stage_id"]
+            gateway_id=gateway.id, stage_id=request.data["stage_id"]
         )
         ctx = {
-            "gateway": self.request.gateway,
+            "gateway": gateway,
             "created_by": request.user.username,
             "user_credentials": get_user_credentials_from_request(request),
             "status": MCPServerStatusEnum.ACTIVE.value,
@@ -222,28 +222,28 @@ class MCPServerListCreateApi(generics.ListCreateAPIView):
         slz = MCPServerCreateInputSLZ(data=request.data, context=ctx)
         slz.is_valid(raise_exception=True)
 
-        slz.save()
+        mcp_server: MCPServer = slz.save()
 
         # sync permissions (including OAuth2 built-in client permissions)
-        MCPServerHandler.sync_permissions(slz.instance.id)
+        MCPServerHandler.sync_permissions(mcp_server.id)
 
         # record audit log
         Auditor.record_mcp_server_op_success(
             op_type=OpTypeEnum.CREATE,
             username=request.user.username,
-            gateway_id=self.request.gateway.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            gateway_id=gateway.id,
+            instance_id=mcp_server.id,
+            instance_name=mcp_server.name,
             data_before={},
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(mcp_server),
         )
 
-        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": slz.instance.id})
+        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": mcp_server.id})
 
 
-class MCPServerQuerySetMixin:
+class MCPServerQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
-        return super().get_queryset().filter(gateway=self.request.gateway)
+        return super().get_queryset().filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(
@@ -318,8 +318,9 @@ class MCPServerRetrieveUpdateDestroyApi(MCPServerQuerySetMixin, generics.Retriev
         instance = self.get_object()
         data_before = get_model_dict(instance)
 
+        gateway = get_request_gateway(self.request)
         valid_resource_names = MCPServerHandler().get_valid_resource_names(
-            gateway_id=self.request.gateway.id, stage_id=instance.stage.id
+            gateway_id=gateway.id, stage_id=instance.stage.id
         )
 
         slz = MCPServerUpdateInputSLZ(
@@ -341,7 +342,7 @@ class MCPServerRetrieveUpdateDestroyApi(MCPServerQuerySetMixin, generics.Retriev
         Auditor.record_mcp_server_op_success(
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
-            gateway_id=self.request.gateway.id,
+            gateway_id=gateway.id,
             instance_id=instance.id,
             instance_name=instance.name,
             data_before=data_before,
@@ -361,8 +362,9 @@ class MCPServerRetrieveUpdateDestroyApi(MCPServerQuerySetMixin, generics.Retriev
         MCPServerHandler.delete_prompts(instance.id)
 
         # Delete resource permission records created by sync_permissions
+        gateway = get_request_gateway(self.request)
         MCPServerHandler.cleanup_all_resource_permissions(
-            gateway_id=self.request.gateway.id,
+            gateway_id=gateway.id,
             mcp_server_id=instance.id,
         )
 
@@ -371,7 +373,7 @@ class MCPServerRetrieveUpdateDestroyApi(MCPServerQuerySetMixin, generics.Retriev
         Auditor.record_mcp_server_op_success(
             op_type=OpTypeEnum.DELETE,
             username=request.user.username,
-            gateway_id=self.request.gateway.id,
+            gateway_id=gateway.id,
             instance_id=instance.id,
             instance_name=instance.name,
             data_before=data_before,
@@ -408,7 +410,7 @@ class MCPServerUpdateStatusApi(MCPServerQuerySetMixin, generics.UpdateAPIView):
         Auditor.record_mcp_server_op_success(
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
-            gateway_id=self.request.gateway.id,
+            gateway_id=get_request_gateway(self.request).id,
             instance_id=instance.id,
             instance_name=instance.name,
             data_before=data_before,
@@ -522,7 +524,7 @@ class MCPServerToolDocRetrieveApi(MCPServerQuerySetMixin, generics.RetrieveAPIVi
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        resource_name = kwargs.get("tool_name")
+        resource_name = kwargs["tool_name"]
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=request.gateway.id,
@@ -741,18 +743,18 @@ class MCPServerStageReleaseCheckApi(generics.RetrieveAPIView):
         return OKJsonResponse(data=output_slz.data)
 
 
-class MCPServerAppPermissionQuerySetMixin:
+class MCPServerAppPermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return MCPServerAppPermission.objects.filter(
             mcp_server_id=self.kwargs["mcp_server_id"],
-            mcp_server__gateway=self.request.gateway,
+            mcp_server__gateway=get_request_gateway(self.request),
         )
 
 
-class MCPServerAppPermissionApplyQuerySetMixin:
+class MCPServerAppPermissionApplyQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         queryset = MCPServerAppPermissionApply.objects.filter(
-            mcp_server__gateway=self.request.gateway,
+            mcp_server__gateway=get_request_gateway(self.request),
         ).exclude(status=MCPServerAppPermissionApplyStatusEnum.CANCELED.value)
         mcp_server_id = self.kwargs.get("mcp_server_id")
         if mcp_server_id is not None:
@@ -1010,12 +1012,14 @@ class MCPServerAppPermissionApplyUpdateStatusApi(MCPServerAppPermissionApplyQuer
 
         slz = MCPServerAppPermissionApplyUpdateInputSLZ(instance, data=request.data)
         slz.is_valid(raise_exception=True)
-        slz.save(handled_by=request.user.username, handled_time=now_datetime())
+        updated_apply: MCPServerAppPermissionApply = slz.save(
+            handled_by=request.user.username, handled_time=now_datetime()
+        )
 
-        if slz.instance.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value:
+        if updated_apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value:
             MCPServerAppPermission.objects.save_permission(
-                mcp_server_id=slz.instance.mcp_server.id,
-                bk_app_code=slz.instance.bk_app_code,
+                mcp_server_id=updated_apply.mcp_server.id,
+                bk_app_code=updated_apply.bk_app_code,
                 grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
                 expire_days=None,
                 operator=request.user.username,
@@ -1027,10 +1031,10 @@ class MCPServerAppPermissionApplyUpdateStatusApi(MCPServerAppPermissionApplyQuer
             op_type=OpTypeEnum.MODIFY,
             username=request.user.username,
             gateway_id=request.gateway.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.bk_app_code,
+            instance_id=updated_apply.id,
+            instance_name=updated_apply.bk_app_code,
             data_before=data_before,
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(updated_apply),
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
@@ -1129,7 +1133,7 @@ class MCPServerFilterOptionsApi(generics.ListAPIView):
     serializer_class = MCPServerFilterOptionsOutputSLZ
 
     def list(self, request, *args, **kwargs):
-        gateway = self.request.gateway
+        gateway = get_request_gateway(self.request)
 
         # 获取环境列表
         stages = [
@@ -1248,7 +1252,9 @@ class MCPServerBatchConfigApi(generics.CreateAPIView):
         return OKJsonResponse(data=output_slz.data)
 
 
-def _filter_gateway_app_permissions(queryset, data):
+def _filter_gateway_app_permissions(
+    queryset: QuerySet[MCPServerAppPermission], data
+) -> QuerySet[MCPServerAppPermission]:
     """根据筛选条件过滤网关级 MCPServer 应用权限"""
     mcp_server_id = data.get("mcp_server_id")
     bk_app_code = data.get("bk_app_code")
@@ -1264,7 +1270,9 @@ def _filter_gateway_app_permissions(queryset, data):
     return queryset
 
 
-def _order_gateway_app_permissions(queryset, order_by):
+def _order_gateway_app_permissions(
+    queryset: QuerySet[MCPServerAppPermission], order_by
+) -> QuerySet[MCPServerAppPermission]:
     """网关级 MCPServer 应用权限排序"""
     if order_by not in ["effective_time", "-effective_time"]:
         return queryset.order_by("mcp_server__name", "bk_app_code")
@@ -1309,20 +1317,19 @@ class GatewayMCPServerAppPermissionListApi(generics.ListAPIView):
         slz = GatewayMCPServerAppPermissionListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        queryset = MCPServerAppPermission.objects.filter(mcp_server__gateway=self.request.gateway).select_related(
-            "mcp_server"
-        )
+        gateway = get_request_gateway(self.request)
+        queryset = MCPServerAppPermission.objects.filter(mcp_server__gateway=gateway).select_related("mcp_server")
 
         queryset = _filter_gateway_app_permissions(queryset, slz.validated_data)
         queryset = _order_gateway_app_permissions(queryset, slz.validated_data.get("order_by"))
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         slz = GatewayMCPServerAppPermissionListOutputSLZ(
             page,
             many=True,
             context={
-                "gateway_tenant_mode": self.request.gateway.tenant_mode,
-                "gateway_tenant_id": self.request.gateway.tenant_id,
+                "gateway_tenant_mode": gateway.tenant_mode,
+                "gateway_tenant_id": gateway.tenant_id,
                 "apply_record_map": MCPServerHandler.get_app_permission_apply_record_map(page),
             },
         )
@@ -1346,9 +1353,8 @@ class GatewayMCPServerAppPermissionExportApi(generics.CreateAPIView):
         slz.is_valid(raise_exception=True)
 
         data = slz.validated_data
-        queryset = MCPServerAppPermission.objects.filter(mcp_server__gateway=self.request.gateway).select_related(
-            "mcp_server"
-        )
+        gateway = get_request_gateway(self.request)
+        queryset = MCPServerAppPermission.objects.filter(mcp_server__gateway=gateway).select_related("mcp_server")
 
         if data["export_type"] == ExportTypeEnum.FILTERED.value:
             queryset = _filter_gateway_app_permissions(queryset, data)
@@ -1376,8 +1382,8 @@ class GatewayMCPServerAppPermissionExportApi(generics.CreateAPIView):
                         if apply_record
                         else permission.created_by or permission.updated_by or ""
                     ],
-                    "tenant_mode": self.request.gateway.tenant_mode,
-                    "tenant_id": self.request.gateway.tenant_id,
+                    "tenant_mode": gateway.tenant_mode,
+                    "tenant_id": gateway.tenant_id,
                 }
             )
         permission_display_names = ResourcePermissionHandler.build_permission_display_names(
@@ -1387,19 +1393,18 @@ class GatewayMCPServerAppPermissionExportApi(generics.CreateAPIView):
             permissions,
             many=True,
             context={
-                "gateway_tenant_mode": self.request.gateway.tenant_mode,
-                "gateway_tenant_id": self.request.gateway.tenant_id,
+                "gateway_tenant_mode": gateway.tenant_mode,
+                "gateway_tenant_id": gateway.tenant_id,
                 "apply_record_map": apply_record_map,
                 "permission_display_names": permission_display_names,
             },
         )
 
         content = self._get_csv_content(slz.data)
-        filename = f"{self.request.gateway.name}-mcp_server_app_permissions.csv"
+        filename = f"{gateway.name}-mcp_server_app_permissions.csv"
 
-        response = DownloadableResponse(content, filename=filename)
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(content, filename=filename, charset=charset)
 
     def _get_export_grant_type_display(self, grant_type: str) -> str:
         if grant_type == MCPServerAppPermissionGrantTypeEnum.GRANT.value:

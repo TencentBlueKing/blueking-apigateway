@@ -286,7 +286,7 @@ describe('home/CreateGateway 代码仓库授权与轮询', () => {
     await goToAuth.trigger('click');
     await goToAuth.trigger('click');
     expect(openSpy).toHaveBeenCalledTimes(2);
-    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/oauth');
+    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/oauth', '_blank', 'noopener,noreferrer');
 
     // 第一个 3 秒轮询仍未授权
     await vi.advanceTimersByTimeAsync(3000);
@@ -563,7 +563,7 @@ describe('home/CreateGateway 代码仓库授权与轮询', () => {
     expect(findGoToAuthTrigger(wrapper)).toBeDefined();
 
     await findGoToAuthTrigger(wrapper)!.trigger('click');
-    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/oauth');
+    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/oauth', '_blank', 'noopener,noreferrer');
 
     // 轮询授权成功后恢复可提交状态
     await vi.advanceTimersByTimeAsync(3000);
@@ -727,7 +727,7 @@ describe('home/CreateGateway 代码仓库授权与轮询', () => {
     await findGoToAuthTrigger(wrapper)!.trigger('click');
     await flushPromises();
     expect(checkRepoAuthorizationMock).toHaveBeenCalledTimes(3);
-    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/recovered');
+    expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/recovered', '_blank', 'noopener,noreferrer');
 
     wrapper.unmount();
   });

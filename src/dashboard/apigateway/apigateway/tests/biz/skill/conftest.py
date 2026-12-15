@@ -39,6 +39,8 @@ from apigateway.tests.biz.skill.static_provider import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from apigateway.apps.skill.models import SkillMetadata
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -79,7 +81,7 @@ def build_skill_zip(
     data: dict,
     root: Optional[str] = None,
     declaration_text: Optional[str] = None,
-    extra_files: Optional[Dict[str, Union[str, bytes]]] = None,
+    extra_files: Mapping[str, str | bytes] | None = None,
     exclude: Tuple[str, ...] = (),
 ) -> io.BytesIO:
     """按声明 data 打一个上传包：默认只有 declaration.yaml，extra_files 加其他文件；root 默认为声明的 name"""

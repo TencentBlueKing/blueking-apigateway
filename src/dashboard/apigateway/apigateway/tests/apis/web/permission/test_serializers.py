@@ -107,7 +107,6 @@ class TestAppPermissionOutputSLZ(TestCase):
             expires=dummy_time.time,
             grant_type="apply",
         )
-        app_resource_permission.resource = resource
 
         api_permissions = AppGatewayPermission.objects.filter(gateway=gateway).order_by("-id")
         resource_permissions = AppResourcePermission.objects.filter(gateway=gateway).order_by("-id")

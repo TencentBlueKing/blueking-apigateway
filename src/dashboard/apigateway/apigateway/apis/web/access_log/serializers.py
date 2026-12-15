@@ -40,10 +40,10 @@ class RequestLogQueryInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.access_log.serializers.RequestLogQueryInputSLZ"
 
-    def validate(self, data):
-        if not (data.get("time_start") and data.get("time_end") or data.get("time_range")):
+    def validate(self, attrs):
+        if not (attrs.get("time_start") and attrs.get("time_end") or attrs.get("time_range")):
             raise serializers.ValidationError(_("参数 time_start+time_end, time_range 必须一组有效。"))
-        return data
+        return attrs
 
     def to_internal_value(self, data):
         data = super().to_internal_value(data)

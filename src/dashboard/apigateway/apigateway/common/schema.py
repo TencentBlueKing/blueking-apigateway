@@ -38,7 +38,7 @@ class BkAutoSchema(AutoSchema):
             return super()._get_request_for_media_type(serializer, direction)
         # Some PATCH handlers validate a full serializer instead of passing partial=True.
         component = self.resolve_serializer(force_instance(serializer), direction)
-        if not component:
+        if not component or component.schema is None:
             return None, False
         readonly = {name for name, field in component.schema.get("properties", {}).items() if field.get("readOnly")}
         required = any(name not in readonly for name in component.schema.get("required", []))

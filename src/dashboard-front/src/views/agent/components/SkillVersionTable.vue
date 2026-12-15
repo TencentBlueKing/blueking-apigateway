@@ -51,6 +51,8 @@ interface IProps {
   versions?: ISkillVersion[]
   loading?: boolean
   canRollback?: boolean
+  // 正在查看的历史版本号，为空表示查看线上版本
+  selectedVersion?: string
 }
 
 interface IEmits {
@@ -63,6 +65,7 @@ const {
   versions = [],
   loading = false,
   canRollback = false,
+  selectedVersion = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
@@ -84,16 +87,31 @@ const renderPublisher = (row: ISkillVersion) => (
     : <span>{row.published_by || '--'}</span>
 );
 
+// 版本号点击查看内容需要键盘可达：Enter / 空格与鼠标点击等价
+const handleVersionKeydown = (event: KeyboardEvent, row: ISkillVersion) => {
+  if (event.key !== 'Enter' && event.key !== ' ') {
+    return;
+  }
+  event.preventDefault();
+  emit('view', row);
+};
+
+// 「当前版本」标线上版本；`selectedVersion` 命中的历史版本标「正在查看」，
+// 便于从内容区切回版本列表后确认当前预览的是哪个版本（查看线上版本时为空，不展示该标签）
 const renderVersion = (row: ISkillVersion) => (
   <div class="version-cell">
     <span class={row.is_current ? 'version-dot current' : 'version-dot'} />
     <span
       class="version-text"
+      role="button"
+      tabindex={0}
       onClick={() => emit('view', row)}
+      onKeydown={(event: KeyboardEvent) => handleVersionKeydown(event, row)}
     >
       {`v${row.version}`}
     </span>
     {row.is_current ? <bk-tag theme="success" class="h-18px">{t('当前版本')}</bk-tag> : null}
+    {row.version === selectedVersion ? <bk-tag theme="info" class="h-18px">{t('正在查看')}</bk-tag> : null}
     <ag-icon
       name="copy"
       size="14"
@@ -212,6 +230,16 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
   :deep(.version-text) {
     font-weight: 700;
     color: var(--ag-text-primary);
+
+    &:hover {
+      cursor: pointer;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ag-color-primary);
+      outline-offset: 2px;
+      border-radius: var(--ag-radius-sm);
+    }
   }
 
   :deep(.copy-btn) {

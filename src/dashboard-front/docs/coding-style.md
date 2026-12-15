@@ -21,7 +21,7 @@
 
 - Oxlint 已启用 `typescript`、`unicorn`、`oxc`、`vue`、`import` 插件，负责 `no-explicit-any`、`consistent-type-imports`、`import/no-cycle`（禁循环依赖）与 Vue 核心 `correctness` 规则（`no-side-effects-in-computed-properties`、`no-lifecycle-after-await`、`no-watch-after-await`、`no-expose-after-await`、`valid-define-props` 等）。
 - Stylelint（`stylelint-config-standard-scss` + `stylelint-config-recess-order` + `@stylistic/stylelint-plugin`）负责 SCSS/CSS 属性排序、属性值合法性校验、类名 kebab-case/BEM 约束及纯排版规范（单引号、十六进制色值小写、最多 1 个连续空行、2 空格缩进、禁首行空行与行尾空格、冒号/花括号空格与尾分号）。
-- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
+- ESLint 在 `defineConfigWithVueTs(...)` 之外末尾挂载 `pluginOxlint.buildFromOxlintConfigFile('./.oxlintrc.json')` 精准去重（避免重复执行或误触 `projectService`），同时通过分层 `no-restricted-imports`、`no-restricted-syntax` 与 `vue/no-restricted-syntax` 守护 ECharts、AgTable（含 `show-settings` 必传 `cache-identifier` 或显式关闭持久化）、TDesign、trace-view、resource-protocol、内部 `staff-selector`、重型编辑器（`monaco-editor`/`mavon-editor`）、`base/` 与 `utils/` 纯函数隔离、`views/stores` 接口封装、`:style` camelCase 键名、`provide`/`inject` 强类型 `InjectionKey`、TSX/`h()`/动态 `.innerHTML` 安全边界、禁直接解构或 Composable 直接返回 `reactive()` 以及禁 `time_range`/`formatText` 等约定；CI 门禁 `pnpm lint:ci` 与 `pnpm stylelint:ci` 均启用 `--max-warnings 0`。注意：Oxlint 接管的规则以 `.oxlintrc.json` 为准，升级 `oxlint` 时需核对 `correctness` 类别是否新增与 ESLint 自定义选项冲突的同名规则。
 - 静态脚本 `check:i18n`（含源码静态 `t()`/`$t()` key 存在性校验）、`check:conventions`（含目录/命名/禁桶文件、路径别名同步、非 `<script setup>` 模块顶层 Store 调用及 API 重复定义/`gatewayId: number` 首参校验）与 `check:classes`（校验模板/TSX 中不存在未生效的死 `class` 声明）在本地 pre-commit 与 CI 共同兜底；另提供非阻断巡检命令 `pnpm report:tokens`（巡检 CSS/SCSS 死变量与无回退值的未定义 `var(--*)` 引用，默认仅告警不阻断，传入 `--strict` 可作严格检查，已接入 pre-commit 与 CI 提示）与 `pnpm report:components`（统计 `src/components/` 跨模块复用度）。
 
 ### 通用格式规则
@@ -59,9 +59,9 @@
 ### 基本原则
 
 - 全面拥抱 **Composition API** 与 **`<script setup lang="ts">`**（Vue 3.5+）。
-- 保持单一数据源（one source of truth），派生状态一律用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
+- 保持单一数据源（one source of truth），派生状态优先用 `computed`，副作用集中在 `watch` / `watchEffect` 与事件处理器中。
 - 数据流默认遵循 **Props Down / Events Up**，双向绑定优先使用 `defineModel`。
-- 逻辑复用区分职责：含响应式状态或生命周期的逻辑抽为 **Composable**（`src/hooks/`），纯无状态计算保持为普通工具函数（`src/utils/`）。
+- 含响应式状态或生命周期的逻辑可抽为 Composable，纯计算用普通函数。模块私有逻辑就近维护，跨模块复用时再提取到 `src/hooks/` 或 `src/utils/`。
 
 ### 3.1 组件文件结构与命名【必须】
 
@@ -204,6 +204,10 @@ watch(() => id, (nextId) => {
   - 原生 DOM 事件回调必须显式标注事件类型（如 `event: MouseEvent`、`event: Event`）。
 - **XSS 安全**：
   - 禁止对不可信或用户输入的 HTML 直接使用 `v-html`（`vue/no-v-html`），需使用本仓在 `src/main.ts` 注册的 `v-bk-xss-html` 指令（如 `<div v-bk-xss-html="content" />`）或经清洗后再渲染。
+- **外部链接与新窗口打开**：
+  - 脚本中打开新窗口链接统一使用 `@/utils/safe-open` 的 `openExternalLink(url, target?)`，不要直接调用 `window.open`；
+  - 模板中的原生 `<a target="_blank">` 及 Markdown 渲染产出的外链 `<a>` 须附带 `rel="noopener noreferrer"`；
+  - `<BkLink target="_blank">` 未声明 `rel` 属性，需配合 `@click.prevent="openExternalLink(url)"` 接管点击；详细说明与示例见 [4.7 外部链接与新窗口打开](#47-外部链接与新窗口打开)。
 
 ```vue
 <!-- 好的示例 -->
@@ -244,11 +248,11 @@ watch(() => id, (nextId) => {
 
 ### 3.5 计算属性与监听器【必须】
 
-- 必须使用 `computed` 处理派生状态，**禁止**用 `watch` / `watchEffect` 去同步赋值派生 `ref`。
+- 派生状态优先用 `computed`，避免通过监听器维护需要手动同步的第二份状态。
 - 禁止在 `computed` 中执行副作用（API 请求、修改其他状态、DOM 操作）；对数组排序/反转前先浅拷贝（如 `[...list.value].sort(...)`），避免原地修改源数组。
 - 副作用（异步请求、外部订阅、日志等）放在 `watch` / `watchEffect` 或事件处理器中。
 - 需要“初始化执行 + 依赖变更重跑”时优先使用 `{ immediate: true }`，避免 `onMounted` 与 `watch` 重复调用。
-- **异步 `watch` 必须处理竞态清理**：使用 Vue 3.5+ 的 `onWatcherCleanup`（或 `onCleanup` 参数）取消旧请求或丢弃过期结果。
+- 异步监听应防止旧响应覆盖新结果。例如用 `onWatcherCleanup` 或 `onCleanup` 取消旧请求，也可以丢弃过期结果。
 
 ```typescript
 const query = shallowRef('');
@@ -314,7 +318,7 @@ function handleOpenDialog() {
   - 外部只读消费的状态用 `readonly()` 包装并通过方法修改；
   - 通用复用型入参使用 `MaybeRefOrGetter<T>` 并通过 `toValue()` / `toRef()` 归一化；
   - 内部注册的监听器、定时器、请求必须在 `onUnmounted` / `onScopeDispose` 中清理；
-  - **纯无状态工具函数必须放在 `src/utils/`**，不要包装成 `useXxx`。
+  - 纯计算函数无需包装成 `useXxx`。
 - **Pinia Store（`src/stores/`）**：
   - 默认使用 **Option Store**，复杂场景（需 `watch`、组合多个 Store/Composable、维护内部非响应式 `Map`/Promise 等）允许使用 **Setup Store**；
   - Setup Store 必须 `return` 全部响应式 state（不得隐藏“私有” `ref`），如需重置需显式实现 `$reset()`；
@@ -598,11 +602,81 @@ export default function getXxxRoutes(): RouteRecordRaw[] {
 }
 ```
 
+### 4.7 外部链接与新窗口打开
+
+统一通过 [src/utils/safe-open.ts](../src/utils/safe-open.ts)（单测见 [safe-open.spec.ts](../src/utils/__tests__/safe-open.spec.ts)）封装外链校验与新窗口打开行为，避免在业务代码中裸调 `window.open`：
+
+- **`isSafeExternalUrl(url?: string): boolean`**：空值返回 `false`；以 `window.location.origin` 为基准通过 `new URL(url, window.location.origin)` 解析，仅放行 `http:` 与 `https:` 协议（同时兼容 `/gateway/create`、`router.resolve(...).href` 等站内相对路径）；遇到格式异常的 URL 时内部捕获解析错误并返回 `false`，不向上抛出异常。
+- **`openExternalLink(url?: string, target = '_blank'): Window | null`**：先经 `isSafeExternalUrl(url)` 校验，未通过时返回 `null` 且不调用 `window.open`；通过后调用 `window.open(url, target, 'noopener,noreferrer')` 打开窗口并返回窗口句柄（`target` 默认为 `'_blank'`）。
+
+按调用场景遵循以下约定：
+
+- **脚本 / 回调中打开链接**：统一导入并调用 `openExternalLink(url)`（或按需显式传入 `target`），涵盖文档链接、工单/授权页以及 `router.resolve(...)` 生成的 `routeData.href`。
+- **`<BkLink target="_blank">`**（BKUI 3.0 注意事项）：`BkLink` 未声明 `rel` prop，保留 `:href` 与 `target="_blank"` 以维持链接语义与样式，并增加 `@click.prevent="openExternalLink(url)"` 接管打开逻辑。
+- **原生 `<a target="_blank">`**（静态模板）：统一显式声明 `rel="noopener noreferrer"`；若链接来自动态或外部输入，建议先通过 `isSafeExternalUrl` 校验或改用 `openExternalLink`。
+- **Markdown 渲染生成的 `<a>`**：在 DOM 后处理遍历设置 `item.target = '_blank'` 时，同步设置 `item.rel = 'noopener noreferrer'`（参考 `src/components/base/ag-markdown-viewer/Index.vue`）。
+- **单测断言**：在测试中 spy `window.open` 校验 `openExternalLink` 调用时，预期参数为 `(url, target, 'noopener,noreferrer')`。
+
+```vue
+<template>
+  <!-- 1. BkLink 新窗口打开：保留 href/target，通过 @click.prevent 走 openExternalLink -->
+  <BkLink
+    theme="primary"
+    :href="docUrl"
+    target="_blank"
+    @click.prevent="openExternalLink(docUrl)"
+  >
+    {{ t('产品文档') }}
+  </BkLink>
+
+  <!-- 2. 原生 <a target="_blank">：补充 rel="noopener noreferrer" -->
+  <a
+    :href="guideUrl"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    {{ t('使用指引') }}
+  </a>
+
+  <!-- 3. 事件回调或站内路由新窗口打开：直接调用 openExternalLink -->
+  <BkButton
+    theme="primary"
+    text
+    @click="handleOpenDetail"
+  >
+    {{ t('新窗口查看') }}
+  </BkButton>
+</template>
+
+<script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
+
+const { t } = useI18n();
+const router = useRouter();
+
+const docUrl = 'https://bk.tencent.com/docs/';
+const guideUrl = 'https://bk.tencent.com/docs/guide';
+
+const handleOpenDetail = () => {
+  const routeData = router.resolve({ name: 'ResourceSetting' });
+  openExternalLink(routeData.href, '_blank');
+};
+</script>
+```
+
+```typescript
+// 4. Markdown 渲染后的 DOM 链接后处理
+markdownDom.querySelectorAll('a').forEach((item) => {
+  item.target = '_blank';
+  item.rel = 'noopener noreferrer';
+});
+```
+
 ---
 
 ## 5. 提交规范
 
-使用 Conventional Commits，由 commitlint 强制检查。允许的类型：
+使用 Conventional Commits。安装提交钩子后，`commit-msg` 通过 commitlint 校验提交信息。允许的类型：
 
 `feat`、`fix`、`perf`、`style`、`docs`、`test`、`refactor`、`build`、`ci`、`chore`、`revert`、`wip`、`workflow`、`types`
 
@@ -616,7 +690,7 @@ fix(permission): 修复权限列表分页异常
 refactor(hooks): 重构 use-query-list 支持自定义排序
 ```
 
-Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
+安装后，`pre-commit` 钩子会对暂存文件执行 `oxlint`、`eslint --fix`、`stylelint`（`*.vue` 串行），并运行 `npm run check:i18n`、`npm run check:conventions`、`npm run check:classes`、`npm run report:tokens`（非阻断提示）与 `npm run type-check`（`vue-tsc --build`）。
 
 ---
 
@@ -629,4 +703,5 @@ Pre-commit 钩子会自动对暂存文件执行 `oxlint`、`eslint --fix`、`sty
 | **代码组织与抽象** | `<script setup>` 按逻辑关注点聚合，复杂独立流程抽 Composable；`src/components/` 公共组件是否具备跨模块复用价值（可辅助参考 `pnpm report:components`）；Option Store 与 Setup Store 选型合理；父子通信优先 Props/Events，仅命令式场景用 `defineExpose` |
 | **响应式与模板选型** | 原始值/整块替换大对象用 `shallowRef`、第三方实例（ECharts/Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀；可选 `boolean` prop 需区分三态时显式赋 `undefined`/`null`；`defineModel` 绑定对象变更时整块替换或显式 emit；派生状态优先 `computed`；异步 `watch` 处理竞态（`onWatcherCleanup`）；可变列表 `v-for` 禁用 `index` 作 `:key`；`v-if` 与 `v-show` 按切换频率选型；原生 DOM 回调显式标注事件类型 |
 | **样式与文案质量** | 优先使用 UnoCSS 原子类；scoped CSS 优先类选择器，克制新增 `:deep()` 与 `!important`；SCSS 业务注释使用 `//`（文档注释可用 `/* */`）；中英文词条语义准确自然 |
+| **外链与新窗口打开** | 脚本打开新窗口是否统一使用 `@/utils/safe-open` 的 `openExternalLink`（未裸调 `window.open`）；原生 `<a target="_blank">` 与 Markdown 渲染生成的 `<a>` 是否补齐 `rel="noopener noreferrer"`；`<BkLink target="_blank">` 是否通过 `@click.prevent="openExternalLink(...)"` 接管 |
 | **局部模块业务契约** | 修改对应领域时核对局部指南：`src/views/stage-management/AGENTS.md`、`src/views/resource-management/AGENTS.md`、`src/views/mcp-server/AGENTS.md`（含 Skill 模块）及 `src/components/plugin/plugin-manage/README.md` |

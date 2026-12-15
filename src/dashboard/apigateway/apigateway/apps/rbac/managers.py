@@ -36,8 +36,11 @@ if TYPE_CHECKING:
 
 
 class _GatewayMemberInput(Protocol):
-    username: str
-    role: GatewayRoleEnum
+    @property
+    def username(self) -> str: ...
+
+    @property
+    def role(self) -> GatewayRoleEnum: ...
 
 
 def _roles_with_gateway_action(action: str) -> tuple[str, ...]:

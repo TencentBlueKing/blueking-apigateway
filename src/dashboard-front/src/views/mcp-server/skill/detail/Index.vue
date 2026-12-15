@@ -63,8 +63,11 @@
         :can-rollback="isPublished"
         :show-kind="false"
         :initial-tab="initialTab"
+        :selected-version="selectedVersion"
+        :files-loading="filesLoading"
         @rollback="handleRollback"
         @version-change="handleVersionChange"
+        @back-to-current="handleBackToCurrent"
         @download-version="handleDownloadVersion"
         @download-zip="handleDownloadVersion"
       />
@@ -112,6 +115,7 @@ const skill = ref<IGatewaySkillDetail>();
 const versions = ref<ISkillVersion[]>([]);
 const files = ref<ISkillFile[]>([]);
 const selectedVersion = ref('');
+const filesLoading = ref(false);
 
 const uploadRef = useTemplateRef<InstanceType<typeof UploadSlider>>('uploadRef');
 
@@ -126,16 +130,31 @@ const detailData = computed<IMarketSkillView | undefined>(() => (
     : undefined
 ));
 
+// 文件取数序号：连续切换版本时，迟到的旧响应（成功或失败）都不允许回写当前内容
+let filesRequestSeq = 0;
+
 const loadFiles = async () => {
   if (!skillId.value) {
     return;
   }
+  const requestId = ++filesRequestSeq;
+  // 先清空旧版本文件并进入加载态，避免把上一个版本的内容当成当前版本展示
+  files.value = [];
+  filesLoading.value = true;
   try {
     const result = await getSkillFiles(gatewayId.value, skillId.value, selectedVersion.value || undefined);
+    if (requestId !== filesRequestSeq) return;
     files.value = result.files || [];
   }
   catch {
+    if (requestId !== filesRequestSeq) return;
     files.value = [];
+  }
+  finally {
+    // 仅最新请求可以结束加载态，迟到的旧响应不得取消新请求的 loading
+    if (requestId === filesRequestSeq) {
+      filesLoading.value = false;
+    }
   }
 };
 
@@ -179,6 +198,15 @@ const fetchSkillDetail = async () => {
 
 const handleVersionChange = async (version: string) => {
   selectedVersion.value = version;
+  await loadFiles();
+};
+
+// 回到线上版本：清空版本筛选后重新拉取，避免继续展示历史版本内容
+const handleBackToCurrent = async () => {
+  if (!selectedVersion.value) {
+    return;
+  }
+  selectedVersion.value = '';
   await loadFiles();
 };
 

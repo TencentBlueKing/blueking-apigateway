@@ -35,6 +35,7 @@ from apigateway.biz.esb.permissions import (
     ComponentPermissionByEsbManager,
     ComponentPermissionByGatewayManager,
 )
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.time import to_datetime_from_now
 
 pytestmark = pytest.mark.django_db(databases=["default", "bkcore"])
@@ -215,7 +216,7 @@ class TestComponentPermissionByGatewayManager:
         perm2.refresh_from_db()
 
         assert to_datetime_from_now(days=170) < perm1.expires < to_datetime_from_now(days=190)
-        assert to_datetime_from_now(days=170) < perm2.expires < to_datetime_from_now(days=190)
+        assert to_datetime_from_now(days=170) < require_value(perm2.expires) < to_datetime_from_now(days=190)
 
     def test_list_permissions(self, mocker, unique_id, fake_system, fake_channel, fake_gateway, fake_resource):
         if ComponentResourceBinding is None:
@@ -369,7 +370,7 @@ class TestComponentPermissionByGatewayManager:
         assert esb_record.handled_component_ids == {"approved": [fake_channel.id], "rejected": []}
 
     def test_get_component_id_to_resource_id(self, fake_channel, faker):
-        if not ComponentResourceBinding:  # type: ignore
+        if not ComponentResourceBinding:
             pytest.skip("Component-resource bindings are unavailable in this edition")
 
         resource_id = faker.pyint()

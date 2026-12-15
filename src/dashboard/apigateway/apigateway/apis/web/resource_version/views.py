@@ -25,6 +25,7 @@ from django.utils.translation import gettext as _
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, serializers, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
@@ -42,6 +43,7 @@ from apigateway.biz.resource_version import (
 )
 from apigateway.biz.sdk import GatewaySDKHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.constants import PublishSourceEnum, ResourceKindEnum
 from apigateway.core.models import Release, Resource, ResourceVersion
 from apigateway.service.backend import get_backend_id_to_instance
@@ -87,7 +89,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
     serializer_class = ResourceVersionCreateInputSLZ
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway).order_by("-id")
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request)).order_by("-id")
 
     def list(self, request, *args, **kwargs):
         slz = ResourceVersionListInputSLZ(data=request.query_params)
@@ -100,7 +102,7 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
             "-id"
         )
 
-        page = self.paginate_queryset(data)
+        page = require_page(self.paginate_queryset(data))
         resource_version_ids = [rv["id"] for rv in page]
 
         slz = ResourceVersionListOutputSLZ(
@@ -117,7 +119,8 @@ class ResourceVersionListCreateApi(generics.ListCreateAPIView):
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
-        slz = self.serializer_class(data=request.data, context={"gateway": request.gateway})
+        serializer_class = self.get_serializer_class()
+        slz = serializer_class(data=request.data, context={"gateway": request.gateway})
         slz.is_valid(raise_exception=True)
 
         ResourceVersionArtifactHandler.create_resource_version_with_artifacts(
@@ -133,7 +136,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @method_decorator(
         name="get",
@@ -233,7 +236,7 @@ class ResourceVersionRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
 
 class ResourceVersionNeedNewVersionRetrieveApi(generics.RetrieveAPIView):
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway).order_by("-id")
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request)).order_by("-id")
 
     @method_decorator(
         name="get",
@@ -264,7 +267,7 @@ class ResourceVersionNeedNewVersionRetrieveApi(generics.RetrieveAPIView):
 
 class ResourceVersionDiffRetrieveApi(generics.RetrieveAPIView):
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @method_decorator(
         name="get",
@@ -373,7 +376,7 @@ class ResourceVersionExportApi(generics.CreateAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="导出资源版本",
@@ -386,13 +389,14 @@ class ResourceVersionExportApi(generics.CreateAPIView):
         slz = ResourceVersionExportInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
         file_type = slz.validated_data["file_type"]
+        gateway = get_request_gateway(self.request)
         exporter = OpenAPIExportManager(
             api_version=instance.version,
-            title=f"the openapi of {request.gateway.name}",
+            title=f"the openapi of {gateway.name}",
         )
         content = exporter.export_resource_version_openapi(instance, file_type=file_type)
         # 导出的文件名，需满足规范：bk_产品名_功能名_文件名.后缀
-        export_filename = f"bk_apigw_resources_{self.request.gateway.name}_{instance.version}.{file_type}"
+        export_filename = f"bk_apigw_resources_{gateway.name}_{instance.version}.{file_type}"
         return DownloadableResponse(content, filename=export_filename)
 
 
@@ -400,7 +404,7 @@ class ResourceVersionDocExportApi(generics.CreateAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="导出资源版本对应的文档",
@@ -433,7 +437,7 @@ class ResourceVersionBatchDeleteApi(generics.DestroyAPIView):
     schema_delete_request_body = True
 
     def get_queryset(self):
-        return ResourceVersion.objects.filter(gateway=self.request.gateway)
+        return ResourceVersion.objects.filter(gateway=get_request_gateway(self.request))
 
     @extend_schema(
         description="批量删除资源版本",

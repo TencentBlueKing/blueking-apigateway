@@ -42,22 +42,22 @@ class GatewaySDKGenerateInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.sdk.serializers.GatewaySDKGenerateInputSLZ"
 
-    def validate(self, data):
+    def validate(self, attrs):
         # 用户指定版本号的情况下，需要检查一下版本是否存在
         if (
-            data["version"]
+            attrs["version"]
             and GatewaySDK.objects.filter(
-                gateway=data["gateway"],
-                language=data["language"],
-                version_number=data["version"],
+                gateway=attrs["gateway"],
+                language=attrs["language"],
+                version_number=attrs["version"],
             ).exists()
         ):
             raise serializers.ValidationError(_("版本已存在。"))
 
-        latest_sdk = GatewaySDK.objects.get_latest_sdk(gateway_id=data["gateway"].id, language=data["language"])
+        latest_sdk = GatewaySDK.objects.get_latest_sdk(gateway_id=attrs["gateway"].id, language=attrs["language"])
         if latest_sdk:
             self._validate_generate_too_soon(latest_sdk)
-        return data
+        return attrs
 
     def _validate_generate_too_soon(self, latest_sdk):
         if (now_datetime() - latest_sdk.created_time).total_seconds() <= 10:

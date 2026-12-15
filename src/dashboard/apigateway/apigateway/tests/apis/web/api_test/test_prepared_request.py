@@ -293,7 +293,6 @@ class TestPreparedRequestURL:
     @pytest.mark.parametrize("field", ["path_params", "subpath"])
     def test_invalid_path_segment(self, settings, value, field):
         settings.API_RESOURCE_URL_TMPL = "https://example.com/api/{api_name}/{stage_name}/{resource_path}"
-        inputs = {"subpath": value} if field == "subpath" else {"path_params": {"name": value}}
 
         with pytest.raises(ValueError):
             PreparedRequestURL(
@@ -301,7 +300,8 @@ class TestPreparedRequestURL:
                 match_subpath=True,
                 gateway_name="reports",
                 stage_name="prod",
-                **inputs,
+                subpath=value if field == "subpath" else "",
+                path_params={"name": value} if field == "path_params" else {},
             )
 
     @pytest.mark.parametrize(

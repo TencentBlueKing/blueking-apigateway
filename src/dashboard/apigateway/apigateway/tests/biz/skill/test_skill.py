@@ -28,6 +28,7 @@ from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayStatusEnum
 from apigateway.core.models import Gateway
 from apigateway.tests.biz.skill.conftest import create_skill
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -124,7 +125,7 @@ class TestListFilters:
 
     def test_keyword_only_current_version_relations(self):
         old_version_id = self.platform.current_version_id
-        self.platform.current_version.relations.filter(resource_name="execute_job_plan").update(
+        require_value(self.platform.current_version).relations.filter(resource_name="execute_job_plan").update(
             resource_name="old_resource"
         )
         create_skill("platform-skill", version="2.0.0", tags=["JOB"])

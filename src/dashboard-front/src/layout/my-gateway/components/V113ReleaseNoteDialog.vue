@@ -30,6 +30,7 @@
           v-if="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           :href="envStore.env?.DOC_LINKS?.UPGRADE_TO_113_TIP"
           target="_blank"
+          rel="noopener noreferrer"
           class="color-#1768ef"
         >
           {{ t('查看操作指引') }}

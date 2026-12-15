@@ -24,6 +24,7 @@ from apigateway.apps.plugin.constants import PluginTypeCodeEnum, PluginTypeScope
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
 from apigateway.core.constants import PublishSourceEnum, ResourceKindEnum
 from apigateway.core.models import Gateway
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.yaml import yaml_dumps
 
 AI_ONLY_PLUGIN_CODES = (
@@ -683,7 +684,7 @@ class TestPluginConfigRetrieveUpdateDestroyApi:
             result = response.json()
             plugin = result["data"]
             assert plugin["id"] == fake_plugin_bk_header_rewrite.pk
-            assert binding.source == "user_update"
+            assert require_value(binding).source == "user_update"
 
     def test_update_rejects_incompatible_plugin_for_ai_resource(
         self,

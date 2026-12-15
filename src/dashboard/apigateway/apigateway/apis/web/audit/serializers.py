@@ -66,8 +66,8 @@ class AuditEventLogOutputSLZ(serializers.ModelSerializer):
         read_only_fields = fields
         lookup_field = "id"
 
-    def to_representation(self, value):
-        data = super().to_representation(value)
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
         # translate comment
         if data["comment"]:
             data["comment"] = _(data["comment"])

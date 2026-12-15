@@ -18,6 +18,7 @@
 
 import datetime
 import json
+from typing import TypedDict
 from unittest.mock import patch
 
 import pytest
@@ -46,10 +47,17 @@ from apigateway.common.tenant.constants import (
 )
 from apigateway.core.constants import StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleasedResource, Resource, ResourceVersion, Stage
+from apigateway.tests.utils.testing import load_required_json
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
+
+
+class _GrantCase(TypedDict):
+    gateway: Gateway
+    resource_id: int
+    bk_app_code: str
 
 
 class TestPermissionDisplayNames:
@@ -250,8 +258,8 @@ class TestRevokePermissionsByIds:
             assert audit.op_status == "success"
             assert audit.op_object_type == "permission"
             assert audit.op_object == name
-            assert json.loads(audit.data_before) == json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
-            assert json.loads(audit.data_after) == {}
+            assert load_required_json(audit.data_before) == json.loads(json.dumps(snapshot, cls=DjangoJSONEncoder))
+            assert load_required_json(audit.data_after) == {}
         for permission in retained:
             permission.refresh_from_db()
 
@@ -369,7 +377,7 @@ class TestRevokePermissionsByIds:
 
 class TestResourcePermissionHandler:
     def test_grant_or_renewal_expire_soon(self, fake_gateway, fake_resource):
-        data = [
+        data: list[_GrantCase] = [
             {
                 "gateway": fake_gateway,
                 "resource_id": fake_resource.id,
@@ -425,7 +433,7 @@ class TestResourcePermissionHandler:
         }
         if permission_model is AppResourcePermission:
             kwargs["resource_id"] = fake_resource.id
-        permission = G(permission_model, **kwargs)
+        permission = G(permission_model, n=1, **kwargs)
 
         with pytest.raises(RequestValidationError):
             ResourcePermissionHandler.validate_user_managed_permissions(

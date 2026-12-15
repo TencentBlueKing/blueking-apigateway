@@ -218,7 +218,7 @@ class _RefChecker:
         # 每次调用取同一个元素的各个字段，数组不同就说不清第几次调用取哪个元素
         if len(arrays) > 1:
             self.result.errors.append(
-                _("{step}：逐个调用的参数须取自同一个数组：{arrays}").format(
+                _("{step}：逐个调用的参数须取自同一个数组，当前取自多个数组：{arrays}").format(
                     step=step.id, arrays=", ".join(sorted(arrays))
                 )
             )

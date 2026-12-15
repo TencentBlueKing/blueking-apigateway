@@ -20,6 +20,8 @@ package middleware
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -117,4 +119,54 @@ func TestBkGatewayJWTAuthMiddleware(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, http.StatusOK, w3.Code)
 	assert.Contains(t, string(response), "pong")
+}
+
+func TestBkGatewayJWTAuthMiddlewareNotFoundAborts(t *testing.T) {
+	previousClient := database.DefaultDBClient
+	database.DefaultDBClient = database.NewDBClient(&config.Database{})
+	t.Cleanup(func() { database.DefaultDBClient = previousClient })
+	for _, version := range []struct {
+		name       string
+		middleware gin.HandlerFunc
+	}{
+		{"v1", BkGatewayJWTAuthMiddlewareV1()},
+		{"v2", BkGatewayJWTAuthMiddlewareV2()},
+	} {
+		for _, missingKey := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/missingKey=%t", version.name, missingKey), func(t *testing.T) {
+				patches := gomonkey.NewPatches()
+				defer patches.Reset()
+				patches.ApplyFunc(cacheimpls.GetGatewayByName,
+					func(context.Context, string) (dao.Gateway, error) {
+						if !missingKey {
+							return dao.Gateway{}, fmt.Errorf("gateway lookup: %w", sql.ErrNoRows)
+						}
+						return dao.Gateway{ID: 1}, nil
+					})
+				patches.ApplyFunc(cacheimpls.GetJWTPublicKey,
+					func(context.Context, int64) (string, error) {
+						return "", fmt.Errorf("key lookup: %w", sql.ErrNoRows)
+					})
+				called := false
+				router := gin.New()
+				router.Use(version.middleware)
+				router.GET("/key", func(c *gin.Context) {
+					called = true
+					c.String(http.StatusOK, "handler called")
+				})
+				req := httptest.NewRequest(http.MethodGet, "/key", nil)
+				req.Header.Set(BkGatewayJWTHeaderKey, "token")
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+				assert.Equal(t, http.StatusNotFound, w.Code)
+				assert.False(t, called)
+				assert.NotContains(t, w.Body.String(), "handler called")
+				if version.name == "v1" {
+					assert.Contains(t, w.Body.String(), `"result":false`)
+				} else {
+					assert.Contains(t, w.Body.String(), `"code":"NotFound"`)
+				}
+			})
+		}
+	}
 }

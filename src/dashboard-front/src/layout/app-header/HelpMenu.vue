@@ -36,6 +36,7 @@
         class="info-item"
         :href="envStore.env.DOC_LINKS.GUIDE"
         target="_blank"
+        @click.prevent="openExternalLink(envStore.env.DOC_LINKS.GUIDE)"
       >
         {{ t('产品文档') }}
       </BkLink>
@@ -51,6 +52,7 @@
         class="info-item"
         :href="envStore.env.HELPER.href"
         target="_blank"
+        @click.prevent="openExternalLink(envStore.env.HELPER.href)"
       >
         {{ envStore.env.HELPER.name || 'Helper' }}
       </BkLink>
@@ -58,6 +60,7 @@
         class="info-item"
         href="https://bk.tencent.com/s-mart/community/"
         target="_blank"
+        @click.prevent="openExternalLink('https://bk.tencent.com/s-mart/community/')"
       >
         {{ t('问题反馈') }}
       </BkLink>
@@ -65,6 +68,7 @@
         class="info-item"
         href="https://github.com/TencentBlueKing/blueking-apigateway"
         target="_blank"
+        @click.prevent="openExternalLink('https://github.com/TencentBlueKing/blueking-apigateway')"
       >
         {{ t('开源社区') }}
       </BkLink>
@@ -86,6 +90,7 @@ import { Message } from 'bkui-vue';
 import { getVersionLog } from '@/services/source/platform/version-log';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
 
 type VersionLogItem = IExtractApiReturn<typeof getVersionLog>[number];
 

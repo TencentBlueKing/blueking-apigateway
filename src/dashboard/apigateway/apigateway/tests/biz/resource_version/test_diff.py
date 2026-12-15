@@ -18,7 +18,7 @@
 #
 import json
 from copy import deepcopy
-from typing import Any, Dict, List, Optional, Text, Tuple, Union
+from typing import Any, Optional, Text, Tuple
 from unittest.mock import patch
 
 import pytest
@@ -26,12 +26,10 @@ from pydantic import BaseModel
 
 from apigateway.biz.resource_version import (
     DiffMixin,
-    ResourceContexts,
     ResourceDifferHandler,
     ResourceHTTPProxy,
-    ResourceMockProxy,
-    ResourcePluginConfig,
 )
+from apigateway.tests.utils.testing import require_value
 
 
 class Group(BaseModel, DiffMixin):
@@ -43,7 +41,7 @@ class User(BaseModel, DiffMixin):
     name: Text
     group: Group
 
-    def diff_group(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_group(self, target: "User") -> Tuple[Optional[dict], Optional[dict]]:
         return self.group.diff(target.group)
 
 
@@ -107,7 +105,7 @@ class TestDiffMixin:
         if target_leaf is False:
             assert source_diff == target_diff == {}
         else:
-            assert set(source_diff) == set(target_diff) == {"value"}
+            assert set(require_value(source_diff)) == set(require_value(target_diff)) == {"value"}
 
     @pytest.mark.parametrize(
         "source,target",
@@ -335,19 +333,8 @@ class TestResourceProxyDiffer:
         ],
     )
     def test_diff_proxy(self, source_proxy, target_proxy, expected):
-        class ResourceProxyDiffer(ResourceDifferHandler):
-            id: int = 0
-            name: Text = ""
-            description: Text = ""
-            method: Text = ""
-            path: Text = ""
-            contexts: ResourceContexts = None
-            disabled_stages: List[Text] = []
-            plugins: List[ResourcePluginConfig] = []
-            doc_updated_time: Dict[str, str] = {}
-
-        source_differ = ResourceProxyDiffer(proxy=source_proxy)
-        target_differ = ResourceProxyDiffer(proxy=target_proxy)
+        source_differ = _resource_differ(proxy=source_proxy)
+        target_differ = _resource_differ(proxy=target_proxy)
         result = source_differ.diff_proxy(target_differ)
         assert result == expected
 
@@ -437,21 +424,35 @@ class TestResourceProxyDiffer:
             ],
         )
         def test_diff_plugin(self, source_plugins, target_plugins, expected):
-            class ResourceProxyDiffer(ResourceDifferHandler):
-                id: int = 0
-                name: Text = ""
-                description: Text = ""
-                method: Text = ""
-                path: Text = ""
-                contexts: ResourceContexts = None
-                proxy: Union[ResourceHTTPProxy, ResourceMockProxy] = None
-                disabled_stages: List[Text] = []
-                doc_updated_time: Dict[str, str] = {}
-
-            source_differ = ResourceProxyDiffer(plugins=source_plugins)
-            target_differ = ResourceProxyDiffer(plugins=target_plugins)
+            source_differ = _resource_differ(plugins=source_plugins)
+            target_differ = _resource_differ(plugins=target_plugins)
             result = source_differ.diff_plugins(target_differ)
             assert json.dumps(result) == json.dumps(expected)
+
+
+def _resource_differ(**overrides: object) -> ResourceDifferHandler:
+    return ResourceDifferHandler.model_validate(
+        {
+            "id": 0,
+            "name": "",
+            "method": "",
+            "path": "",
+            "contexts": {
+                "resource_auth": {
+                    "config": json.dumps(
+                        {
+                            "auth_verified_required": False,
+                            "app_verified_required": False,
+                            "resource_perm_required": False,
+                        }
+                    ),
+                },
+            },
+            "proxy": {"type": "mock", "config": json.dumps({"code": 200, "body": "", "headers": {}})},
+            "doc_updated_time": {},
+            **overrides,
+        }
+    )
 
 
 class TestResourceDocUpdatedTimeDiffer:
@@ -568,8 +569,8 @@ def test_resource_auth_diff_includes_oauth2_client_switches(field):
         ResourceDifferHandler.model_validate(target_data)
     )
 
-    assert source_diff["contexts"]["resource_auth"]["config"][field] is False
-    assert target_diff["contexts"]["resource_auth"]["config"][field] is True
+    assert require_value(source_diff)["contexts"]["resource_auth"]["config"][field] is False
+    assert require_value(target_diff)["contexts"]["resource_auth"]["config"][field] is True
 
 
 def test_resource_auth_diff_only_includes_changed_auth_fields():
@@ -598,10 +599,10 @@ def test_resource_auth_diff_only_includes_changed_auth_fields():
         ResourceDifferHandler.model_validate(make_resource(False))
     )
 
-    assert source_diff["contexts"]["resource_auth"]["config"] == {
+    assert require_value(source_diff)["contexts"]["resource_auth"]["config"] == {
         "auth_verified_required": True,
     }
-    assert target_diff["contexts"]["resource_auth"]["config"] == {
+    assert require_value(target_diff)["contexts"]["resource_auth"]["config"] == {
         "auth_verified_required": False,
     }
 
@@ -654,8 +655,8 @@ class TestResourceProxyHTTPConfig:
         source.update(config)
         target.update(config)
 
-        source_differ = ResourceHTTPProxy(type="http", config=json.dumps(source)).config
-        target_differ = ResourceHTTPProxy(type="http", config=json.dumps(target)).config
+        source_differ = ResourceHTTPProxy.model_validate({"type": "http", "config": json.dumps(source)}).config
+        target_differ = ResourceHTTPProxy.model_validate({"type": "http", "config": json.dumps(target)}).config
         result = source_differ.diff(target_differ)
         assert result == expected
 

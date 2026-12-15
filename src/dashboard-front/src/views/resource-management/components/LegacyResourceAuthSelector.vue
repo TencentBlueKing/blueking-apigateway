@@ -108,6 +108,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { useEnv } from '@/stores/useEnv';
 import type { IResourceAuthFormConfig } from '@/types/resource';
 
@@ -182,7 +183,7 @@ const updateAuthConfig = (patch: Partial<IResourceAuthFormConfig>) => {
   };
 };
 
-const openPersonalTokenDoc = () => window.open(personalTokenLink.value, '_blank');
+const openPersonalTokenDoc = () => openExternalLink(personalTokenLink.value, '_blank');
 </script>
 
 <style lang="scss" scoped>

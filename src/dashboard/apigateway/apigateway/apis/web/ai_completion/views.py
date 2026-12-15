@@ -20,6 +20,7 @@ import json
 import logging
 
 from blue_krill.async_utils.django_utils import delay_on_commit
+from django.conf import settings
 from django.http import StreamingHttpResponse
 from django.utils import translation
 from django.utils.decorators import method_decorator
@@ -59,7 +60,7 @@ class AICompletionCreateApi(generics.CreateAPIView):
         enable_streaming = serializer.validated_data["inputs"]["enable_streaming"]
         language = serializer.validated_data["inputs"].get("language")
         if not language:
-            language = translation.get_language()
+            language = translation.get_language() or settings.LANGUAGE_CODE
         if enable_streaming:
             # 流式响应处理
             return self.handle_streaming_response(content_type, user_content, language)

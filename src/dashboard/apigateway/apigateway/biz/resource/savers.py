@@ -298,7 +298,7 @@ class ResourcesSaver:
                     continue
                 # 更新schema
                 old_schema.schema = resource_data.openapi_schema
-                old_schema.update_by = self.username
+                old_schema.updated_by = self.username
                 old_schema.updated_time = now_datetime()
                 update_schemas.append(old_schema)
             else:

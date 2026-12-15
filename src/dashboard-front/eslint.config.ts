@@ -35,6 +35,11 @@ const TRACE_VIEW_INTERNAL_PATTERN = {
   message: 'trace-view 模块外部禁止引用内部子路径，请统一从 @/components/mcp/trace-view 导入。',
 };
 
+const RESOURCE_PROTOCOL_INTERNAL_PATTERN: IRestrictedPattern = {
+  regex: '^(?:@/components/resource-protocol/|\\.\\.?/(?:.+/)?resource-protocol/)',
+  message: 'resource-protocol 模块外部禁止引用内部子路径，请统一从 @/components/resource-protocol 导入组件与共享类型。',
+};
+
 const STAFF_SELECTOR_INTERNAL_PATTERN: IRestrictedPattern = {
   regex: '^(?:@/components/user/staff-selector|\\.\\.?/(?:.+/)?staff-selector)(/|$)',
   message: '业务代码禁止直接导入内部 staff-selector，请使用 @/components/user/user-selector/Index.vue（需独立定制选择器时可直接引入 @blueking/bk-user-selector）。',
@@ -108,6 +113,7 @@ const GLOBAL_RESTRICTED_PATTERNS = [
   AG_TABLE_INTERNAL_PATTERN,
   TDESIGN_DIRECT_PATTERN,
   TRACE_VIEW_INTERNAL_PATTERN,
+  RESOURCE_PROTOCOL_INTERNAL_PATTERN,
   STAFF_SELECTOR_INTERNAL_PATTERN,
   ...HEAVY_EDITOR_PATTERNS,
 ];
@@ -184,13 +190,28 @@ const RESTRICTED_SYNTAX_JSX_INNER_HTML = {
 };
 
 const RESTRICTED_SYNTAX_OBJECT_INNER_HTML = {
-  selector: 'ObjectExpression > Property[key.name="innerHTML"]',
+  selector: 'ObjectExpression > Property[key.name="innerHTML"], ObjectExpression > Property[key.value="innerHTML"]',
   message: '禁止在 render / h() 配置中直接使用 innerHTML，请改用安全文本子节点；确需高亮 HTML 时须先转义并注明豁免原因。',
 };
 
 const RESTRICTED_SYNTAX_DYNAMIC_INNER_HTML = {
-  selector: 'AssignmentExpression[left.type="MemberExpression"][left.property.name="innerHTML"][right.type!="Literal"]',
+  selector: 'AssignmentExpression[left.type="MemberExpression"][left.property.name="innerHTML"][right.type!="Literal"], AssignmentExpression[left.type="MemberExpression"][left.property.value="innerHTML"][right.type!="Literal"]',
   message: '禁止将动态表达式直接赋值给 .innerHTML，请改用 textContent、安全 DOM API 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_INSERT_ADJACENT_HTML = {
+  selector: 'CallExpression[callee.property.name="insertAdjacentHTML"], CallExpression[callee.property.value="insertAdjacentHTML"]',
+  message: '禁止使用 insertAdjacentHTML 插入 HTML 字符串，请改用 createElement + textContent 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_DYNAMIC_OUTER_HTML = {
+  selector: 'AssignmentExpression[left.type="MemberExpression"][left.property.name="outerHTML"][right.type!="Literal"], AssignmentExpression[left.type="MemberExpression"][left.property.value="outerHTML"][right.type!="Literal"]',
+  message: '禁止将动态表达式赋值给 .outerHTML，请改用安全 DOM API 或先经 XSS 清洗。',
+};
+
+const RESTRICTED_SYNTAX_DOCUMENT_WRITE = {
+  selector: 'CallExpression[callee.object.name="document"][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.name="document"][callee.property.value=/^(write|writeln)$/]',
+  message: '禁止使用 document.write / document.writeln，请改用安全 DOM API。',
 };
 
 const RESTRICTED_SYNTAX_REACTIVE_DIRECT_DESTRUCTURE = {
@@ -252,6 +273,9 @@ const BASE_NON_TEST_SYNTAX = [
   RESTRICTED_SYNTAX_JSX_INNER_HTML,
   RESTRICTED_SYNTAX_OBJECT_INNER_HTML,
   RESTRICTED_SYNTAX_DYNAMIC_INNER_HTML,
+  RESTRICTED_SYNTAX_INSERT_ADJACENT_HTML,
+  RESTRICTED_SYNTAX_DYNAMIC_OUTER_HTML,
+  RESTRICTED_SYNTAX_DOCUMENT_WRITE,
   RESTRICTED_SYNTAX_REACTIVE_DIRECT_DESTRUCTURE,
   RESTRICTED_SYNTAX_DATE_PICKER_FORMAT_TEXT,
   RESTRICTED_SYNTAX_TIME_RANGE_PROP,
@@ -521,6 +545,7 @@ export default [
           ECHARTS_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
@@ -553,6 +578,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
           ...UTILS_PURE_PATTERNS,
@@ -570,6 +596,24 @@ export default [
           ECHARTS_PATTERN,
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
+          STAFF_SELECTOR_INTERNAL_PATTERN,
+          ...HEAVY_EDITOR_PATTERNS,
+        ]),
+      },
+    },
+
+    // resource-protocol 内部允许相互引用子路径
+    {
+      name: 'app/resource-protocol-internal-restricted-imports',
+      files: ['src/components/resource-protocol/**/*.{ts,mts,tsx,vue}'],
+      ignores: TEST_IGNORES,
+      rules: {
+        'no-restricted-imports': buildRestrictedImportsRule([
+          ECHARTS_PATTERN,
+          AG_TABLE_INTERNAL_PATTERN,
+          TDESIGN_DIRECT_PATTERN,
+          TRACE_VIEW_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
@@ -587,6 +631,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
         ]),
       },
@@ -627,6 +672,7 @@ export default [
         'no-restricted-imports': buildRestrictedImportsRule([
           ECHARTS_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           ...HEAVY_EDITOR_PATTERNS,
           ...BASE_ISOLATION_PATTERNS,
@@ -650,6 +696,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           MAVON_DIRECT_PATTERN,
           ...BASE_ISOLATION_PATTERNS,
@@ -673,6 +720,7 @@ export default [
           AG_TABLE_INTERNAL_PATTERN,
           TDESIGN_DIRECT_PATTERN,
           TRACE_VIEW_INTERNAL_PATTERN,
+          RESOURCE_PROTOCOL_INTERNAL_PATTERN,
           STAFF_SELECTOR_INTERNAL_PATTERN,
           MONACO_DIRECT_PATTERN,
           ...BASE_ISOLATION_PATTERNS,

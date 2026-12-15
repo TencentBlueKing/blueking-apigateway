@@ -167,7 +167,7 @@ describe('基础通用组件浏览器交互（Sideslider / Dropdown / MarkdownVi
     expect(copiedTexts.at(-1)).toBe('curl https://api.test');
 
     document.querySelector<HTMLButtonElement>('#resMarkdown .ag-markdown-view__install-btn')!.click();
-    expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install', '_blank');
+    expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install', '_blank', 'noopener,noreferrer');
 
     // 更新内容后仅保留一层 .pre-wrapper，不重复嵌套
     html.value = '<pre><code>echo second</code></pre>';

@@ -17,6 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from typing import TYPE_CHECKING, cast
+
 from django.http import Http404
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
@@ -26,12 +28,16 @@ from apigateway.apis.open.permissions import (
     OpenAPIGatewayNamePermission,
 )
 from apigateway.apis.open.released import serializers
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.core.models import Release, ReleasedResource
 from apigateway.service.resource import get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
 from apigateway.utils.paginator import LimitOffsetPaginator
 from apigateway.utils.responses import V1OKJsonResponse
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
 
 
 @method_decorator(
@@ -48,22 +54,21 @@ class ReleasedResourceRetrieveApi(generics.RetrieveAPIView):
     lookup_field = "name"
 
     def get_queryset(self):
-        return ReleasedResource.objects.filter(gateway=self.request.gateway)
+        return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def get_object(self):
-        if not self.request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(self.request.gateway.id, stage_name)
+        resource_version_id = Release.objects.get_released_resource_version_id(gateway.id, stage_name)
         if not resource_version_id:
             raise Http404
 
-        resource = ReleasedResource.objects.get_released_resource(
-            self.request.gateway.id, resource_version_id, resource_name
-        )
+        resource = ReleasedResource.objects.get_released_resource(gateway.id, resource_version_id, resource_name)
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:
             raise Http404
@@ -91,13 +96,14 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return ReleasedResource.objects.filter(gateway=self.request.gateway)
+        return ReleasedResource.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, gateway_name, stage_name, *args, **kwargs):
-        if not request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
-        resources = ResourceVersionHandler.get_released_public_resources(request.gateway.id, stage_name=stage_name)
+        resources = ResourceVersionHandler.get_released_public_resources(gateway.id, stage_name=stage_name)
         paginator = LimitOffsetPaginator(count=len(resources), offset=0, limit=len(resources))
 
         slz = serializers.ReleasedResourceListV1InputSLZ(
@@ -105,8 +111,8 @@ class ReleasedResourceListByGatewayNameApi(generics.ListAPIView):
             many=True,
             context={
                 "resource_url_tmpl": get_resource_url_tmpl(),
-                "api_name": self.request.gateway.name,
+                "api_name": gateway.name,
                 "stage_name": stage_name,
             },
         )
-        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(slz.data))
+        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(cast("ListSerializer", slz).data))

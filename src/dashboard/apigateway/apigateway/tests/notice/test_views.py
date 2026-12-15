@@ -26,7 +26,7 @@ class TestGetCurrentInformation:
         )
 
         assert response.status_code == 200
-        assert user.tenant_id == "system"
+        assert getattr(user, "tenant_id", None) == "system"
         assert response.json()["data"] == [{"id": 1, "title": "announcement"}]
         api_call.assert_called_once_with(
             api_method="announcement_get_current_announcements",

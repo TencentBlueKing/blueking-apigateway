@@ -23,7 +23,7 @@ from typing import Any, Dict
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.http import Http404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -31,6 +31,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.audit.constants import OpTypeEnum
@@ -58,7 +59,7 @@ from apigateway.biz.personal_workbench import WorkbenchPermissionHandler
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.common.pagination import BoundedLimitOffsetPagination
+from apigateway.common.pagination import BoundedLimitOffsetPagination, require_page
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
@@ -155,7 +156,7 @@ class OAuth2MCPServerScopeListApi(generics.ListAPIView):
             gateway_name=data.get("gateway_name", ""),
             mcp_server_name=data.get("mcp_server_name", ""),
         )
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         scope_map = get_oauth2_mcp_server_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -191,7 +192,7 @@ class OAuth2ResourceScopeListApi(generics.ListAPIView):
             gateway_name=data.get("gateway_name", ""),
             resource_name=data.get("resource_name", ""),
         )
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         scope_map = get_oauth2_resource_scope_map(
             gateway_ids=[gateway.id for gateway in page],
             oauth_client_type=data["oauth_client_type"],
@@ -253,7 +254,7 @@ class GatewayReleasedResourcePagination(BoundedLimitOffsetPagination):
     max_limit = INNER_BOUNDED_LIST_MAX_LIMIT
 
 
-class _GatewayReleasedResourceApiMixin:
+class _GatewayReleasedResourceApiMixin(GenericAPIViewBaseForTyping):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
     permission_classes = [OpenAPIV2GatewayNamePermission]
 
@@ -273,7 +274,7 @@ class _GatewayReleasedResourceApiMixin:
         )
 
     def serialize_released_resources(self, resources, fields):
-        oauth2_app_enabled = self.request.gateway.oauth2_app_enabled
+        oauth2_app_enabled = get_request_gateway(self.request).oauth2_app_enabled
         items = [
             {
                 "id": resource.resource_id,
@@ -544,18 +545,19 @@ class GatewayPermissionResourceListApi(generics.ListAPIView):
     permission_classes = [OpenAPIV2GatewayNamePermission]
 
     def list(self, request, *args, **kwargs):
-        if not request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             return OKJsonResponse(data=[])
 
         slz = serializers.AppResourcePermissionListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        resources = ResourceVersionHandler.get_released_public_resources(request.gateway.id)
+        resources = ResourceVersionHandler.get_released_public_resources(gateway.id)
 
         resources = [resource for resource in resources if _is_listed_permission_resource(resource)]
 
         resource_permissions = ResourcePermissionBuilder(
-            self.request.gateway,
+            gateway,
             slz.validated_data["target_app_code"],
         ).build(resources)
 
@@ -743,7 +745,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
         data = slz.validated_data
 
         queryset = AppPermissionRecord.objects.select_related("gateway")
-        queryset = AppPermissionRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionRecord] = AppPermissionRecord.objects.filter_record(
             queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -754,7 +756,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
             order_by="-id",
         )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         gateway_ids = {record.gateway_id for record in page}
         slz = serializers.AppPermissionRecordListOutputSLZ(
             page,

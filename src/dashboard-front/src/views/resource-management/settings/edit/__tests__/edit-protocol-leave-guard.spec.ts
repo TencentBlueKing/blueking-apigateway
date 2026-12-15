@@ -309,7 +309,7 @@ vi.mock('@/views/resource-management/components/BackConfig.vue', () => ({
 }));
 
 // 避免加载 Monaco 重型依赖，保留 source 透传以复现 JSON 导入与编辑往返
-vi.mock('@/views/resource-management/components/request-params/components/RequestParamsJsonSlider.vue', () => ({
+vi.mock('@/components/resource-protocol/request-params/components/RequestParamsJsonSlider.vue', () => ({
   default: {
     name: 'RequestParamsJsonSlider',
     props: {
@@ -322,7 +322,7 @@ vi.mock('@/views/resource-management/components/request-params/components/Reques
   },
 }));
 
-vi.mock('@/views/resource-management/components/response-params/components/ResponseParamsJsonSlider.vue', () => ({
+vi.mock('@/components/resource-protocol/response-params/components/ResponseParamsJsonSlider.vue', () => ({
   default: {
     name: 'ResponseParamsJsonSlider',
     props: {
@@ -335,7 +335,7 @@ vi.mock('@/views/resource-management/components/response-params/components/Respo
   },
 }));
 
-vi.mock('@/views/resource-management/components/request-params/components/FieldSettingsPopover.vue', () => ({
+vi.mock('@/components/resource-protocol/request-params/components/FieldSettingsPopover.vue', () => ({
   default: {
     name: 'FieldSettingsPopover',
     template: '<div class="field-settings-popover-stub" />',

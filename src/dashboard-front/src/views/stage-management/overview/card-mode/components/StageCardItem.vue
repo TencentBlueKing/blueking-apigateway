@@ -190,23 +190,18 @@
 <script lang="ts" setup>
 import { Spinner } from 'bkui-vue/lib/icon';
 import StageCardLineChart from './StageCardLineChart.vue';
-import { getStageStatusText } from '@/utils/stage-status';
+import { getStageCardStatus, getStageStatusText } from '@/utils/stage-status';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
-import type { IStageListItem } from '@/types/stage';
-import { getProgrammableStageDetail } from '@/services/source/gateway/programmable';
+import type { IStageWithPaasInfo } from '@/types/stage';
 import dayjs from 'dayjs';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
-import { debounce, uniqueId } from 'lodash-es';
+import { uniqueId } from 'lodash-es';
 import CardContainer from './CardContainer.vue';
 
-type IPaasInfo = Awaited<ReturnType<typeof getProgrammableStageDetail>>;
-
-interface IStageItem extends IStageListItem { paasInfo?: IPaasInfo }
-
 interface IProps {
-  stage: IStageItem
+  stage: IStageWithPaasInfo
   loading?: boolean
 }
 
@@ -229,40 +224,15 @@ const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
 const EMPTY_CHART_DATA: number[] = [];
-const data = ref<number[]>([]);
-const requestCount = ref(0);
+const data = shallowRef<number[]>([]);
+const requestCount = shallowRef(0);
 const chartMountId = uniqueId('stage-chart-');
 // 未发布环境使用空数组（灰线占位），已发布但无请求量使用全 0 数据（绿线占位）
 const isUnreleased = computed(() => stage.status === 0);
 
-const gatewayId = computed(() => Number(route.params.id));
+const gatewayId = computed(() => Number(route.params.id) || gatewayStore.apigwId);
 
-const status = computed(() => {
-  if (!stage) {
-    return '';
-  }
-  if (gatewayStore.isProgrammableGateway) {
-    if (stage.paasInfo?.status === 'doing'
-      || stage.paasInfo?.status === 'pending'
-      || stage.paasInfo?.latest_deployment?.status === 'doing'
-      || stage.paasInfo?.latest_deployment?.status === 'pending') {
-      return 'doing';
-    }
-    // 未发布
-    if (stage.status === 0 || stage.release?.status === 'unreleased') {
-      return 'unreleased';
-    }
-    return stage.paasInfo?.status
-      || stage.paasInfo?.latest_deployment?.status
-      || stage.release?.status
-      || '';
-  }
-  // 未发布
-  if (stage.status === 0 || stage.release?.status === 'unreleased') {
-    return 'unreleased';
-  }
-  return stage.release?.status;
-});
+const status = computed(() => getStageCardStatus(stage, gatewayStore.isProgrammableGateway));
 
 // 发布操作是否禁用
 const isActionDisabled = computed(() => {
@@ -290,73 +260,98 @@ const actionTooltipConfig = computed(() => {
   return { disabled: true };
 });
 
-const fetchMetrics = debounce(() => {
-  if (stage.status === 1) {
-    Promise.all([
-      getRequestCount(),
-      getRequestTrend(),
-    ]);
-  }
-}, 300);
+// --- 运行指标独立调度开始 ---
+let metricsRequestSeq = 0;
 
-watch(
-  () => stage,
-  () => {
-    if (!stage || !featureFlagStore.flags.ENABLE_RUN_DATA_METRICS) {
-      return;
-    }
-    fetchMetrics();
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-);
-
-async function getRequestCount() {
+async function fetchStageMetrics(
+  targetGatewayId: number,
+  targetStageId: number,
+  seq: number,
+  isActive: () => boolean,
+) {
   const now = dayjs().unix();
   const sixHoursAgo = now - 6 * 60 * 60;
-  const { instant } = await queryMetricsInstant(gatewayId.value, {
-    stage_id: stage.id,
-    time_start: sixHoursAgo,
-    time_end: now,
-    metrics: 'requests_total',
-  });
-  requestCount.value = Number(instant ?? 0);
-}
 
-async function getRequestTrend() {
-  if (!featureFlagStore.flags.ENABLE_RUN_DATA_METRICS) {
+  const [countResult, trendResult] = await Promise.allSettled([
+    queryMetricsInstant(targetGatewayId, {
+      stage_id: targetStageId,
+      time_start: sixHoursAgo,
+      time_end: now,
+      metrics: 'requests_total',
+    }),
+    queryMetricsRange(targetGatewayId, {
+      stage_id: targetStageId,
+      time_start: sixHoursAgo,
+      time_end: now,
+      metrics: 'requests',
+    }),
+  ]);
+
+  if (!isActive() || seq !== metricsRequestSeq) {
     return;
   }
-  const now = dayjs().unix();
-  const sixHoursAgo = now - 6 * 60 * 60;
 
-  const { series } = await queryMetricsRange(gatewayId.value, {
-    stage_id: stage.id,
-    time_start: sixHoursAgo,
-    time_end: now,
-    metrics: 'requests',
-  });
-
-  const seriesDataPoints = series?.[0]?.datapoints ?? [];
-  const results = [] as number[];
-  let count = 0;
-
-  seriesDataPoints.forEach((dataPoint, index) => {
-    count += (dataPoint[0] || 0);
-    if (index % 12 === 11) {
-      results.push(count);
-      count = 0;
-    }
-  });
-
-  while (results.length < 6) {
-    results.push(0);
+  if (countResult.status === 'fulfilled') {
+    requestCount.value = Number(countResult.value?.instant ?? 0);
   }
 
-  data.value = results;
+  if (trendResult.status === 'fulfilled') {
+    const seriesDataPoints = trendResult.value?.series?.[0]?.datapoints ?? [];
+    const results: number[] = [];
+    let count = 0;
+
+    seriesDataPoints.forEach((dataPoint, index) => {
+      count += (dataPoint[0] || 0);
+      if (index % 12 === 11) {
+        results.push(count);
+        count = 0;
+      }
+    });
+
+    while (results.length < 6) {
+      results.push(0);
+    }
+
+    data.value = results;
+  }
 }
+
+// 仅在网关、环境 ID、启用态、已发布生效版本 ID 或指标开关变化时取数，部署状态轮询不触发无关卡片指标重查
+watch(
+  [
+    () => gatewayId.value,
+    () => stage.id,
+    () => stage.status,
+    () => stage.resource_version?.id ?? 0,
+    () => featureFlagStore.flags.ENABLE_RUN_DATA_METRICS,
+  ],
+  ([nextGatewayId, nextStageId, nextStatus, , metricsEnabled], prev) => {
+    let active = true;
+    onWatcherCleanup(() => {
+      active = false;
+    });
+
+    const [prevGatewayId, prevStageId] = prev ?? [];
+    const isTargetChanged = prevGatewayId !== nextGatewayId || prevStageId !== nextStageId;
+
+    if (!metricsEnabled || nextStatus !== 1 || !nextGatewayId || !nextStageId) {
+      metricsRequestSeq += 1;
+      requestCount.value = 0;
+      data.value = [];
+      return;
+    }
+
+    if (isTargetChanged) {
+      requestCount.value = 0;
+      data.value = [];
+    }
+
+    const seq = ++metricsRequestSeq;
+    void fetchStageMetrics(nextGatewayId, nextStageId, seq, () => active);
+  },
+  { immediate: true },
+);
+// --- 运行指标独立调度结束 ---
 
 const handleCheckLog = () => {
   emit('check-log');
@@ -395,7 +390,6 @@ const handleChartClick = () => {
     },
   });
 };
-
 </script>
 
 <style lang="scss" scoped>

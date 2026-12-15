@@ -46,6 +46,7 @@
             :href="envStore.env.DOC_LINKS.SWAGGER"
             target="_blank"
             class="text-12px"
+            @click.prevent="openExternalLink(envStore.env.DOC_LINKS.SWAGGER)"
           >
             <span class="flex items-center">
               <Share
@@ -283,6 +284,7 @@ import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
 import type { CodeErrorMsgType, ErrorReasonType } from '@/types/common';
 import TmplExampleSideslider from '../../components/TmplExampleSideslider.vue';
 import { IMPORT_TEXT_FILE_ACCEPT } from '../../import-file';

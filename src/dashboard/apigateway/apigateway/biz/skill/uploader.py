@@ -27,7 +27,7 @@ YAML 和声明字段这一步由 check_declaration_yaml 对外提供，开放接
 """
 
 from dataclasses import dataclass, field
-from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import IO, TYPE_CHECKING, Any, Dict, List, Optional, Tuple, cast
 
 from django.utils.translation import gettext as _
 
@@ -130,9 +130,10 @@ def check_skill_package(
         .first()
     )
     if metadata is not None:
+        current_version = metadata.current_version
         result.existing_skill = {
             "skill_id": metadata.code,
-            "current_version": metadata.current_version.version,
+            "current_version": current_version.version if current_version is not None else "",
             "latest_version": SkillHandler.get_latest_version(metadata),
             "status": metadata.status,
         }
@@ -167,8 +168,9 @@ def publish_gateway_skill(
     validation = _validate(gateway, fileobj, overrides=overrides, skill_name=skill_name, provider=provider)
     if validation.errors:
         raise SkillPackageInvalidError(validation.errors, validation.warnings)
+    # Successful validation always assigns the declaration before returning.
     return save_skill_version(
-        validation.declaration,  # type: ignore[arg-type]
+        cast("SkillDeclaration", validation.declaration),
         validation.body,
         skill_type=SkillTypeEnum.GATEWAY.value,
         gateway=gateway,
@@ -346,7 +348,9 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
                 ValidationMessage(
                     file,
                     f"orchestration.steps[{index}].uses",
-                    _("只能调用当前网关 {gateway} 的接口：{uses}").format(gateway=gateway.name, uses=step.uses),
+                    _("不支持跨网关调用：当前网关为 {gateway}，配置中为网关 {step_gateway}（{uses}）").format(
+                        gateway=gateway.name, step_gateway=step.gateway, uses=step.uses
+                    ),
                 )
             )
     stages = sorted({step.stage for step in declaration.orchestration.steps})
@@ -355,7 +359,7 @@ def _check_gateway_rules(declaration: SkillDeclaration, gateway: Gateway, file: 
             ValidationMessage(
                 file,
                 "orchestration.steps",
-                _("所有步骤应使用同一个环境：{stages}").format(stages=", ".join(stages)),
+                _("所有步骤应使用同一个环境，但配置中使用了多个环境：{stages}").format(stages=", ".join(stages)),
             )
         )
     return errors

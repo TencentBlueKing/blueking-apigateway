@@ -180,7 +180,7 @@ def build_skill_package_files(
 
     frontmatter 的名称、描述、展示名取 metadata 当前值，版本号、author、datetime 取打包的版本；
     正文取版本冻结的正文，一级标题换成 metadata 当前的 display_name。版本冻结的其他文件按路径顺序原样输出。
-    references 的网关访问地址：网关 Skill 只调本网关，取网关绑定的数据面模板；内置 Skill 跨网关，取全局模板。
+    references 的网关访问地址：网关 Skill 优先取绑定的数据面模板，内置 Skill 和未关联网关的记录使用全局模板。
     with_declaration 为 True 时（网关 Skill 管理页）另带 declaration.yaml，见 render_declaration_yaml。
 
     例如：网关 Skill 版本 1.2.0、由 admin 发布 ->
@@ -190,6 +190,8 @@ def build_skill_package_files(
          ("references/how-to-call-apis.md", ...), ("references/permissions.md", ...)]
     """
     author = PLATFORM_SKILL_AUTHOR if metadata.type == SkillTypeEnum.PLATFORM.value else version.created_by
+    if version.created_time is None:
+        raise ValueError("Skill version is missing its publication time")
     frontmatter = render_frontmatter(
         name=metadata.name,
         description=metadata.description,
@@ -202,11 +204,11 @@ def build_skill_package_files(
         published_at=version.created_time,
     )
     body = replace_title(version.artifact[SKILL_FILE_NAME], metadata.display_name)
-    url_tmpl = (
-        GatewayHandler.get_bk_api_url_tmpl(metadata.gateway_id)
-        if metadata.type == SkillTypeEnum.GATEWAY.value
-        else settings.BK_API_URL_TMPL
-    )
+    gateway_id = metadata.gateway_id
+    if metadata.type == SkillTypeEnum.GATEWAY.value and gateway_id is not None:
+        url_tmpl = GatewayHandler.get_bk_api_url_tmpl(gateway_id)
+    else:
+        url_tmpl = settings.BK_API_URL_TMPL
     files = [(SKILL_FILE_NAME, f"{frontmatter}\n{body}")]
     files += [(path, content) for path, content in sorted(version.artifact.items()) if path != SKILL_FILE_NAME]
     files += load_references(url_tmpl)

@@ -82,12 +82,13 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
 
 const handleDetailClick = () => {
-  window.open('https://github.com/TencentBlueKing/bkpaas-python-sdk/tree/master/sdks/apigw-manager');
+  openExternalLink('https://github.com/TencentBlueKing/bkpaas-python-sdk/tree/master/sdks/apigw-manager');
 };
 
 </script>

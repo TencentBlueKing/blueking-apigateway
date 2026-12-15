@@ -17,16 +17,17 @@
 #
 import json
 import re
+from contextlib import ExitStack
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Collection
 
 from django.conf import settings
-from opentelemetry.instrumentation import dbapi  # type: ignore
-from opentelemetry.instrumentation.django import DjangoInstrumentor  # type: ignore
-from opentelemetry.instrumentation.instrumentor import BaseInstrumentor  # type: ignore
-from opentelemetry.instrumentation.logging import LoggingInstrumentor  # type: ignore
-from opentelemetry.instrumentation.requests import RequestsInstrumentor  # type: ignore
-from opentelemetry.trace import Span, Status, StatusCode, format_trace_id  # type: ignore
+from opentelemetry.instrumentation import dbapi
+from opentelemetry.instrumentation.django import DjangoInstrumentor
+from opentelemetry.instrumentation.instrumentor import BaseInstrumentor
+from opentelemetry.instrumentation.logging import LoggingInstrumentor
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
+from opentelemetry.trace import Span, Status, StatusCode, format_trace_id
 
 if TYPE_CHECKING:
     from requests import PreparedRequest, Response
@@ -160,40 +161,45 @@ class BKAppInstrumentor(BaseInstrumentor):
         return []
 
     def _instrument(self, **kwargs):
-        LoggingInstrumentor().instrument()
-        # print("otel instructment: logging")
+        with ExitStack() as cleanup:
 
-        RequestsInstrumentor().instrument(response_hook=requests_callback)
-        # print("otel instructment: requests")
+            def instrument(instrumentor: BaseInstrumentor, **options):
+                if instrumentor.is_instrumented_by_opentelemetry:
+                    return
+                instrumentor.instrument(**options)
+                if instrumentor.is_instrumented_by_opentelemetry:
+                    cleanup.callback(instrumentor.uninstrument)
 
-        DjangoInstrumentor().instrument(request_hook=django_request_hook, response_hook=django_response_hook)
-        # print("otel instructment: django")
+            instrument(LoggingInstrumentor())
+            instrument(RequestsInstrumentor(), response_hook=requests_callback)
+            instrument(DjangoInstrumentor(), request_hook=django_request_hook, response_hook=django_response_hook)
 
-        if getattr(settings, "OTEL_INSTRUMENT_REDIS", False):
-            from opentelemetry.instrumentation.redis import RedisInstrumentor  # noqa
+            if getattr(settings, "OTEL_INSTRUMENT_REDIS", False):
+                from opentelemetry.instrumentation.redis import RedisInstrumentor  # noqa: PLC0415
 
-            RedisInstrumentor().instrument()
-            print("otel instructment: redis")
+                instrument(RedisInstrumentor())
 
-        if getattr(settings, "OTEL_INSTRUMENT_CELERY", False):
-            from opentelemetry.instrumentation.celery import CeleryInstrumentor  # noqa
+            if getattr(settings, "OTEL_INSTRUMENT_CELERY", False):
+                from opentelemetry.instrumentation.celery import CeleryInstrumentor  # noqa: PLC0415
 
-            CeleryInstrumentor().instrument()
-            print("otel instructment: celery")
+                instrument(CeleryInstrumentor())
 
-        if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
-            import pymysql  # noqa
+            if getattr(settings, "OTEL_INSTRUMENT_DB_API", False):
+                import pymysql  # noqa: PLC0415
 
-            dbapi.wrap_connect(
-                __name__,
-                pymysql.connect,
-                "connect",
-                "mysql",
-                {"database": "db", "port": "port", "host": "host", "user": "user"},
-            )
-            print("otel instructment: database api")
+                # DB-API instrumentation takes the module that owns the connect function.
+                original_connect = pymysql.connect
+                dbapi.wrap_connect(
+                    __name__,
+                    pymysql,  # ty: ignore[invalid-argument-type]
+                    "connect",
+                    "mysql",
+                    {"database": "db", "port": "port", "host": "host", "user": "user"},
+                )
+                if pymysql.connect is not original_connect:
+                    cleanup.callback(dbapi.unwrap_connect, pymysql, "connect")
+
+            self._cleanup = cleanup.pop_all()
 
     def _uninstrument(self, **kwargs):
-        for instrumentor in self.instrumentors:
-            print("otel uninstrument", instrumentor)
-            instrumentor.uninstrument()
+        self._cleanup.close()

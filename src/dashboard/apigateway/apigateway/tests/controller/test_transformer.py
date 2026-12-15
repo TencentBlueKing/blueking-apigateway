@@ -22,6 +22,7 @@ import pytest
 
 from apigateway.apps.data_plane.constants import DataPlaneApisixVersionEnum
 from apigateway.controller.convertor.constants import LABEL_KEY_APISIX_VERSION, LABEL_KEY_BACKEND_ID
+from apigateway.controller.models.base import Route, Service
 from apigateway.controller.release_data import StageBackendConfig
 from apigateway.controller.transformer import (
     BaseTransformer,
@@ -41,7 +42,7 @@ class TestBaseTransformer:
     def test_base_transformer_is_abstract(self):
         """Test that BaseTransformer cannot be instantiated directly"""
         with pytest.raises(TypeError):
-            BaseTransformer()
+            BaseTransformer()  # ty: ignore[abstract-class-instantiation]
 
 
 class TestGlobalApisixResourceConvertor:
@@ -50,7 +51,7 @@ class TestGlobalApisixResourceConvertor:
     def test_initialization_requires_apisix_version(self):
         """Global transformer should get apisix_version from data_plane callers."""
         with pytest.raises(TypeError):
-            GlobalApisixResourceTransformer()
+            GlobalApisixResourceTransformer()  # ty: ignore[missing-argument]
 
     def test_initialization(self):
         """Test GlobalApisixResourceConvertor initialization"""
@@ -216,8 +217,8 @@ class TestGatewayApisixResourceConvertor:
         transformer = GatewayApisixResourceTransformer(mock_release, APISIX_VERSION_3_16, publish_id=123)
         transformer.transform()
         resources = list(transformer.get_transformed_resources())
-        service = next(resource for resource in resources if resource.kind == "service")
-        route = next(resource for resource in resources if resource.kind == "route" and resource.service_id)
+        service = next(resource for resource in resources if isinstance(resource, Service))
+        route = next(resource for resource in resources if isinstance(resource, Route) and resource.service_id)
         service_payload = service.model_dump(mode="json", exclude_none=True)
         route_payload = route.model_dump(mode="json", exclude_none=True)
 
@@ -235,10 +236,19 @@ class TestGatewayApisixResourceConvertor:
         assert route_payload["methods"] == ["POST"]
         assert "bk-proxy-rewrite" not in route_payload["plugins"]
 
+    def test_transform_requires_publish_id_before_converting_resources(self, mock_release, mocker):
+        transform = GatewayApisixResourceTransformer(mock_release, APISIX_VERSION_3_13)
+        convert = mocker.patch("apigateway.controller.transformer.ServiceConvertor")
+
+        with pytest.raises(ValueError, match="publish_id is required"):
+            transform.transform()
+
+        convert.assert_not_called()
+
     def test_initialization_requires_apisix_version(self, mock_release):
         """Gateway transformer should get apisix_version from data_plane callers."""
         with pytest.raises(TypeError):
-            GatewayApisixResourceTransformer(mock_release)
+            GatewayApisixResourceTransformer(mock_release)  # ty: ignore[missing-argument]
 
     def test_initialization(self, mock_release):
         """Test GatewayApisixResourceTransformer initialization with various parameters"""

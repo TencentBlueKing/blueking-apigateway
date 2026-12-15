@@ -119,7 +119,7 @@ bk-cli apigateway retrieve_gateway_api_details --gateway_name <网关名> --api_
 结构参照 GitHub Actions 复合 Action，每步调用一个资源：
 
 - `description`：步骤之间的关系。哪个响应字段贯穿哪些步骤、哪些参数必须一致、哪一步有条件执行。
-- `inputs`：每项必填 `type`、`required`、`example`，可选 `default`、`description`。`description` 只写编排提示（取值策略、怎么从用户原话里拟定），参数本身的说明渲染时取自资源定义。
+- `inputs`：这个键必须保留。没有调用方输入时写 `inputs: {}`，固定值继续放在步骤的 `with` 里，不要为了凑输入把固定值改成输入。有输入时每项必填 `type`、`required`、`example`，可选 `default`、`description`。`description` 只写编排提示（取值策略、怎么从用户原话里拟定），参数本身的说明渲染时取自资源定义。
 - `outputs`：至少一项，每项 `type`、`description`、`value`；`value` 是一个完整的 `${{ }}` 引用。
 - `steps`：顺序即执行顺序，最多 50 步。每步 `id`（小写字母、数字、连字符，不重复）、可选的中文短名 `name`、`uses`、`description`、`with`：
   - `uses`：`<网关名>/<资源名>@<环境名>`，所有步骤是同一个网关（要上传到的网关）、同一个环境。
@@ -256,6 +256,7 @@ orchestration:
 - `uses`：同一个网关、同一个环境；每个资源都读到了定义，并通过了「检查资源」。
 - `resources`：键都是某一步的 `uses`；只补了网关缺的部分；没有认证凭据。
 - `with`：参数名都在资源定义（含补写）里；必填参数和 path 参数都写了；没有认证凭据。
+- `inputs`：键必须在。没有调用方输入时是 `inputs: {}`。固定值留在步骤的 `with` 里。
 - 引用：用到的输入都在 `inputs` 里，每个输入至少绑定到一个步骤的 `with`；`${{ steps.<id>.outputs.<路径> }}` 只引用之前的步骤，路径是该资源响应里有的字段，返回文件的步骤不能引用。
 - 类型：输入的 `type` 能传给绑定参数在资源定义里的类型：相同；`integer` 可以传给 `number`；`integer`、`number` 只在 path、query、header 参数上可以传给 `string`，请求体里不行。`example`、`default` 符合 `type`；必填参数不取自选填又没有默认值的输入；`outputs` 的 `type` 按「类型」推出。
 - 逐个调用：同一步里取自 `[]` 引用的非数组参数，都来自同一个数组。

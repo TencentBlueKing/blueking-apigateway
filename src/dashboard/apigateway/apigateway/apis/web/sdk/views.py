@@ -19,17 +19,19 @@
 from typing import Any, Dict, cast
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway, get_request_username
 from apigateway.apis.web.sdk import serializers
 from apigateway.apps.support.models import GatewaySDK
 from apigateway.biz.sdk import SDKFactory, SDKHelper, exceptions
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.models import ResourceVersion
 from apigateway.utils.responses import OKJsonResponse
 
@@ -61,7 +63,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = self._filter_sdk(
-            gateway=self.request.gateway,
+            gateway=get_request_gateway(self.request),
             language=slz.validated_data.get("language"),
             version_number=slz.validated_data.get("version_number"),
             resource_version_id=slz.validated_data.get("resource_version_id"),
@@ -70,7 +72,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
             keyword=slz.validated_data.get("keyword"),
         )
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         sdks = [SDKFactory.create(model=i) for i in page]
         slz = self.get_serializer(sdks, many=True)
@@ -85,7 +87,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
         resource_version_id=None,
         fuzzy=False,
         keyword=None,
-    ):
+    ) -> QuerySet[GatewaySDK]:
         queryset = GatewaySDK.objects.filter(gateway=gateway)
 
         if keyword:
@@ -133,7 +135,7 @@ class GatewaySDKListCreateApi(generics.ListCreateAPIView):
                 info = helper.create(
                     data["language"],
                     version=data["version"],
-                    operator=self.request.user.username,
+                    operator=get_request_username(self.request),
                 )
             except exceptions.ResourcesIsEmpty:
                 raise error_codes.INTERNAL.format(

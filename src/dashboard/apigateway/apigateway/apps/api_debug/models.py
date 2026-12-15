@@ -15,6 +15,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING, Any
+
 from django.db import models
 from jsonfield import JSONField
 
@@ -23,6 +25,10 @@ from apigateway.core.models import Gateway, Stage
 
 
 class APIDebugHistory(TimestampedModelMixin, OperatorModelMixin):
+    if TYPE_CHECKING:
+        request: JSONField[dict[str, Any]]
+        response: JSONField[dict[str, Any]]
+
     gateway = models.ForeignKey(Gateway, db_column="gateway_id", on_delete=models.CASCADE)
     stage = models.ForeignKey(Stage, db_column="stage_id", on_delete=models.CASCADE)
     resource_name = models.CharField(null=False, blank=False, max_length=256, help_text="资源名称")

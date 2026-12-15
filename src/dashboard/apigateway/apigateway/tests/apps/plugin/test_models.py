@@ -15,7 +15,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from apigateway.apps.plugin.models import PluginConfig
+import pytest
+
+from apigateway.apps.plugin.models import PluginBinding, PluginConfig
 from apigateway.utils.yaml import yaml_dumps
 
 
@@ -32,3 +34,18 @@ class TestPluginBinding:
     def test_get_config_with_plugin_config(self, echo_plugin, echo_plugin_stage_binding):
         assert echo_plugin_stage_binding.get_config() == echo_plugin.config
         assert echo_plugin_stage_binding.get_type() == echo_plugin.type.code
+
+    def test_missing_configuration_is_printable_but_cannot_be_published(self):
+        binding = PluginBinding(pk=9, config=None, scope_type="stage", scope_id=3)
+
+        assert str(binding) == "<PluginBinding 9/stage/3/None>"
+        with pytest.raises(ValueError, match="Plugin binding 9 has no configuration"):
+            binding.snapshot()
+
+    def test_missing_type_is_printable_but_cannot_be_published(self):
+        config = PluginConfig(pk=7, type=None)
+        binding = PluginBinding(config=config, scope_type="stage", scope_id=3)
+
+        assert str(config) == "<PluginConfig 7/None>"
+        with pytest.raises(ValueError, match="Plugin configuration 7 has no type"):
+            binding.snapshot()

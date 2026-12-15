@@ -1,15 +1,9 @@
 # 资源管理
 
-- `settings/edit/Index.vue` 组装提交请求，`Standard.vue` / `ModelProxy.vue` 分别处理普通和
-  AI 资源表单。创建、编辑、克隆共用入口；修改时同时检查路由参数和 `kind`，不能只看网关类别。
-- 请求/响应参数编辑器位于 `components/request-params/`、`components/response-params/`，
-  各自 `utils.ts` 负责表格、JSON 与协议数据转换。变更需检查嵌套对象/数组、空值、媒体类型和
-  编辑后回显，不能只验证表格外观。
-- 编辑页将请求体写为 API 字段 `openapi_schema.request_body`，编辑器内部使用 `requestBody`；
-  `none_schema` 表示无协议数据。更新已有资源时还要保留协议版本；以实际组包分支为准。
-- `settings/import/` 的预览、选择和提交是不同阶段；路由冲突展示使用
-  `components/ResourcePathConflictTips.vue`，不能将预检结果当成已保存。
-- `versions/` 管理版本、文档和 SDK 展示。版本详情与 `settings/` 草稿编辑使用不同 API；
-  SDK 信息复用 `src/services/source/` 返回值，避免在视图自行拼接包名或地址。
-- 涉及上述路径时，页面验证覆盖新增、编辑、克隆/导入中的受影响流程，以及保存后重新打开；
-  通用验证命令沿用组件指引。
+- [编辑页](settings/edit/Index.vue)供创建、编辑和克隆共用。AI 网关也能有普通资源，表单选择还要看路由的 `kind`。
+- `none_schema: true` 表示明确无请求参数，仍可有 `responses`。保存后重新打开时应保留响应定义。
+  普通资源将编辑器的 `requestBody` 写入 `openapi_schema.request_body`，仅当本次协议非空且原有版本存在时带上 `version`。
+  模型代理不提交 `openapi_schema`。
+- 改共享协议组件 `@/components/resource-protocol`（`src/components/resource-protocol/`）及协议转换时检查嵌套对象、数组、空值、媒体类型和保存回显，兼顾[环境详情](../stage-management/overview/detail-mode/components/ResourceDetails.vue)与 [MCP 工具](../mcp-server/components/ServerTools.vue)的只读展示。
+- 导入预检通过后还需选择并提交才会保存。版本详情与草稿编辑使用不同 API，SDK 包名和地址取服务层返回值。
+- 页面验证按改动覆盖新增、编辑、克隆或导入及保存后重新打开的流程。

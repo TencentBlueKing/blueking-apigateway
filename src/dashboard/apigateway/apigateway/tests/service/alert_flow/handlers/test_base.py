@@ -23,6 +23,7 @@ from apigateway.apps.monitor.constants import AlarmTypeEnum
 from apigateway.apps.monitor.models import AlarmRecord
 from apigateway.core.models import Gateway
 from apigateway.service.alert_flow import base as base_handlers
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = [pytest.mark.django_db]
 
@@ -30,7 +31,7 @@ pytestmark = [pytest.mark.django_db]
 class TestAlarmRecordCreator:
     def test_do(self, mocker, faker, mock_event):
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
+        result = require_value(record_creator._do(mock_event))
         assert result.alarm_record_id != 0
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == mock_event.event_dimensions["app_code"]
@@ -42,7 +43,7 @@ class TestAlarmRecordCreator:
         mock_event.event_dimensions["app_code"] = None
 
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
+        result = require_value(record_creator._do(mock_event))
 
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == ""

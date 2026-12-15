@@ -98,7 +98,7 @@ class ResourceVersionHandler:
 
         gateway_label_map = {
             resource_id: [label["id"] for label in labels]
-            for resource_id, labels in get_gateway_resource_id_to_labels(gateway).items()
+            for resource_id, labels in get_gateway_resource_id_to_labels(gateway.id).items()
         }
 
         # plugin
@@ -267,7 +267,7 @@ class ResourceVersionHandler:
         resources_version_schema = OpenAPIResourceSchemaVersion.objects.filter(
             resource_version_id=resource_version_id
         ).first()
-        if resources_version_schema is None:
+        if resources_version_schema is None or resources_version_schema.schema is None:
             return {}
         resource_id_to_name = {
             resource["id"]: resource["name"]

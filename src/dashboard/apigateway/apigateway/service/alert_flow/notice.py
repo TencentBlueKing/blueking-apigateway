@@ -27,7 +27,7 @@ from apigateway.components.bkcmsi import cmsi_component
 
 class BaseNotice(ABC):
     @abstractmethod
-    def send(self, sender: str, receivers: Union[str, List], message: str) -> List:
+    def send(self, tenant_id: str, sender: str, receivers: Union[str, List], message: str) -> List:
         """处理通知逻辑"""
 
 

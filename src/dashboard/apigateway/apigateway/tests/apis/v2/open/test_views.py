@@ -2232,7 +2232,7 @@ class TestMCPServerListApiKeyword:
             "is_public": True,
         }
         fields.update(kwargs)
-        return G(MCPServer, gateway=gateway, stage=stage, name=name, **fields)
+        return G(MCPServer, n=1, gateway=gateway, stage=stage, name=name, **fields)
 
     def _list_ids(self, request_view, data):
         resp = request_view(
@@ -2707,7 +2707,7 @@ class TestSkillDeclarationCheckApi:
             ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[0].if"),
             ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[1].uses"),
         ]
-        assert details[0]["message"] == "版本号应为 major.minor.patch，如 1.0.0：1.0"
+        assert details[0]["message"] == "版本号应为 major.minor.patch（如 1.0.0），当前为：1.0"
         assert details[2]["message"].endswith("：bk-sops-get_task_status")
 
     def test_ok(self, request_view):

@@ -193,7 +193,7 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from 'vue';
 import { getStageVars, updateStageVars } from '@/services/source/gateway/stage';
-import type { IStageListItem } from '@/types/stage';
+import type { IStageDetailWithPaasInfo, IStageWithPaasInfo } from '@/types/stage';
 import type { IBkInputInstance } from '@/types/bkui-extensions';
 import {
   type Form,
@@ -206,12 +206,12 @@ import { useRouteParams } from '@vueuse/router';
 
 interface IProps {
   stageId: number
-  stage: IStageListItem
+  stage?: IStageDetailWithPaasInfo | IStageWithPaasInfo
 }
 
 const {
   stageId,
-  stage,
+  stage = undefined,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
@@ -268,11 +268,13 @@ const varRules = {
   ],
 };
 
+// 仅在切换环境时重新拉取环境变量，避免部署状态轮询更新 stage 引用导致重复请求
 watch(
-  () => stage,
-  (stage: IStageListItem) => {
-    if (stage) {
-      getData();
+  () => stageId,
+  (nextStageId, prevStageId) => {
+    if (nextStageId && nextStageId !== prevStageId) {
+      tableIsEdit.value = false;
+      void getData();
     }
   },
 );
@@ -457,12 +459,6 @@ const handleSave = async () => {
     });
   }
 };
-
-watch(() => stageId, (newVal, oldVal) => {
-  if (newVal && newVal !== oldVal) {
-    tableIsEdit.value = false;
-  }
-});
 
 onMounted(() => {
   getData();

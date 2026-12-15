@@ -30,6 +30,7 @@ from apigateway.biz.skill.declaration import (
     parse_declaration,
 )
 from apigateway.tests.biz.skill.conftest import DECLARATIONS_DIR, GOLDEN_NAMES
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.no_meta_schema
 
@@ -112,8 +113,8 @@ class TestParseDeclaration:
     def test_has_default(self, job_plan_data):
         orchestration = parse_declaration(job_plan_data).orchestration
 
-        assert orchestration.get_input("bk_scope_type").has_default
-        assert not orchestration.get_input("global_var_list").has_default
+        assert require_value(orchestration.get_input("bk_scope_type")).has_default
+        assert not require_value(orchestration.get_input("global_var_list")).has_default
         assert orchestration.is_omittable_input_ref("${{ inputs.global_var_list }}")
         assert not orchestration.is_omittable_input_ref("${{ inputs.bk_scope_id }}")
         assert not orchestration.is_omittable_input_ref("inputs.global_var_list")
@@ -484,12 +485,14 @@ class TestOrchestrationRules:
         item = job_plan_data["orchestration"]["inputs"]["job_plan_id"]
         item.update(type=type_text, example=example)
 
-        assert parse_declaration(job_plan_data).orchestration.get_input("job_plan_id").example == example
+        assert (
+            require_value(parse_declaration(job_plan_data).orchestration.get_input("job_plan_id")).example == example
+        )
 
     def test_input_description_optional(self, job_plan_data):
         assert "description" not in job_plan_data["orchestration"]["inputs"]["bk_scope_id"]
 
-        assert parse_declaration(job_plan_data).orchestration.get_input("bk_scope_id").description == ""
+        assert require_value(parse_declaration(job_plan_data).orchestration.get_input("bk_scope_id")).description == ""
 
     def test_input_must_be_bound(self, job_plan_data):
         job_plan_data["orchestration"]["inputs"]["unused"] = {"type": "integer", "required": False, "example": 1}
@@ -519,7 +522,7 @@ class TestOrchestrationRules:
             errors = _errors(job_plan_data)
 
         assert errors == [
-            "version: version should be major.minor.patch, such as 1.0.0: v1",
+            "version: version should be major.minor.patch (e.g. 1.0.0), got: v1",
             "orchestration.steps[0].if: unknown field",
         ]
 
@@ -683,7 +686,9 @@ class TestResourceSupplement:
             }
         }
 
-        assert parse_declaration(job_plan_data).orchestration.get_supplement(RUN_PLAN_USES)["requestBody"] == {
+        supplement = parse_declaration(job_plan_data).orchestration.get_supplement(RUN_PLAN_USES)
+        assert supplement is not None
+        assert supplement["requestBody"] == {
             "required": True,
             "content": {"application/json; charset=utf-8": {"schema": schema}},
         }
@@ -692,7 +697,7 @@ class TestResourceSupplement:
         job_plan_data["orchestration"]["resources"] = {"jobv3-cloud/execute_job_plan": {"responses": RESPONSES}}
 
         assert _errors(job_plan_data) == [
-            "orchestration.resources: 应为 <网关>/<资源>@<环境>：jobv3-cloud/execute_job_plan"
+            "orchestration.resources: 应为 <网关>/<资源>@<环境>，当前为：jobv3-cloud/execute_job_plan"
         ]
 
     def test_key_not_used_by_steps(self, job_plan_data):

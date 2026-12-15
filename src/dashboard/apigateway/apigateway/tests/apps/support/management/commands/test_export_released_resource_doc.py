@@ -29,6 +29,7 @@ from apigateway.apps.support.constants import DocArchiveTypeEnum
 from apigateway.apps.support.management.commands.export_released_resource_doc import Command
 from apigateway.apps.support.models import ResourceDocVersion
 from apigateway.core.models import ResourceVersion
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db
 
@@ -137,7 +138,7 @@ class TestCommand:
         with tarfile.open(output, "r:gz") as tf:
             names = tf.getnames()
             assert "en/world.md" in names
-            assert tf.extractfile("en/world.md").read().decode("utf-8") == "# World"
+            assert require_value(tf.extractfile("en/world.md")).read().decode("utf-8") == "# World"
 
     def test_export_skip_unknown_resource_id(self, fake_gateway, tmp_path, capsys):
         resource_version = G(

@@ -13,14 +13,14 @@ def test_display_names_migration_backfills_and_indexes():
     latest = executor.loader.graph.leaf_nodes()
     alias = connection.alias
     try:
-        executor.migrate(MIGRATE_FROM)
+        executor.migrate([*MIGRATE_FROM])
         old_gateway = executor.loader.project_state(MIGRATE_FROM).apps.get_model("core", "Gateway")
         ids = [
             old_gateway.objects.using(alias).create(name=name, status=1, tenant_mode="single", tenant_id="").pk
             for name in ("legacy-one", "legacy-two", "legacy-three")
         ]
         executor = MigrationExecutor(connection)
-        executor.migrate(MIGRATE_TO)
+        executor.migrate([*MIGRATE_TO])
         gateway = executor.loader.project_state(MIGRATE_TO).apps.get_model("core", "Gateway")
         rows = gateway.objects.using(alias).filter(pk__in=ids).order_by("pk")
         assert list(rows.values_list("display_name", "display_name_en")) == [

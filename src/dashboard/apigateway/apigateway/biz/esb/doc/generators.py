@@ -101,7 +101,7 @@ class ComponentDocFactory:
 
 
 class ComponentDocBuilder(metaclass=ABCMeta):
-    def __init__(self, board_config: BoardConfig, doc_content: str, component_config: ComponentConfig):
+    def __init__(self, board_config: BoardConfig, doc_content: Optional[str], component_config: ComponentConfig):
         self.board_config = board_config
         self.doc_content = doc_content
         self.component_config = component_config

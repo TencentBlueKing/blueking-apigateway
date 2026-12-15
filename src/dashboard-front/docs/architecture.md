@@ -19,6 +19,7 @@ src/dashboard-front/
 │   │   ├── user/               # 人员选择与成员编辑
 │   │   ├── ai/                 # AI 助手入口与对话侧栏
 │   │   ├── release/            # 生成资源版本、发布、发布事件与版本对比
+│   │   ├── resource-protocol/  # 跨模块共享的请求/响应协议组件与类型（资源管理/环境详情/MCP）
 │   │   ├── mcp/                # MCP Server 卡片、接入配置、调用链
 │   │   └── plugin/             # 插件管理（plugin-manage）与插件表单（plugin-form）
 │   ├── constants/              # 常量定义（插件示例、HTTP 头等）
@@ -30,7 +31,7 @@ src/dashboard-front/
 │   ├── locales/                # 国际化翻译（cn.json、en.json）
 │   ├── router/                 # 路由定义与权限守卫
 │   ├── services/
-│   │   ├── http/               # Axios 封装（缓存、CSRF、中间件）
+│   │   ├── http/               # Axios 封装（CSRF、中间件、错误处理）
 │   │   ├── source/             # API 接口函数，按作用域分目录（见「API 服务层」）
 │   │   └── types/              # 按业务模块组织的接口查询、请求体和响应类型
 │   ├── stores/                 # 10 个跨模块共享 Pinia Store（按路径直引，无桶文件）
@@ -79,29 +80,42 @@ src/dashboard-front/
 
 ## 3. 路由 (`src/router/index.ts`)
 
-每个功能模块导出自己的路由工厂函数（如 `getStageManagementRoutes()`）。主要结构：
-
-| 路径 | 说明 |
-| --- | --- |
-| `/` | 首页（网关列表） |
-| `/:id` | 网关详情布局（`src/layout/my-gateway/`） |
-| `/:id/stage-management` | 环境管理 |
-| `/:id/resource-management` | 资源管理 |
-| `/:id/basic-info` | 基本信息 |
-| `/:id/backend-services` | 后端服务 |
-| `/:id/permission` | 权限管理 |
-| `/:id/operate-data` | 运营数据 |
-| `/:id/online-debugging` | 在线调试 |
-| `/:id/audit-log` | 审计日志 |
-| `/:id/monitor-alarm` | 监控告警 |
-| `/:id/mcp-server` | MCP 服务器 |
-| `/agent` | Agent 集成 |
-| `/platform-tools` | 平台工具 |
-| `/docs` | API 文档 |
+[路由入口](../src/router/index.ts)挂载各模块导出的路由。网关详情以 `/:id` 为前缀，
+子路径见对应视图的 `route.ts` 或 `routes.ts`。例如[资源管理](../src/views/resource-management/route.ts)
+的配置页是 `/:id/resource/setting`，不要从视图目录名推导 URL。
 
 - 路由使用 `createWebHistory(window.BK_SITE_PATH)` 模式，支持自定义基础路径。
 - `src/router/feature-flag-guard.ts` 按路由 `meta.featureFlags` 控制访问，开关关闭时按 `meta.featureFlagFallback` 降级：未声明降级目标时网关内路由回到 `GatewayNotFound`（保留左侧菜单），网关外路由回到 MCP 市场。
 - Agent 相关页面统一在 `/agent` 下（`/agent/mcp-market`、`/agent/skill-market`、`/agent/bk-cli`），顶层 `/mcp-market`、`/mcp-market-details/:id`、`/bk-cli` 只是兼容后端下发链接与旧书签的重定向，必须注册在 `/:id` 之前。
+
+### Skill 管理与市场
+
+路由参数名是 `skillId`，两端都传完整的 `skill_id`（网关侧 `g_{网关名}_{name}`，市场侧还展示使用中的内置 `p_{name}` Skill）。
+修改[共享详情](../src/views/agent/components/MarketDetail.vue)时验证两侧。
+
+- [网关管理](../src/views/mcp-server/route.ts)要求 `ENABLE_SKILL` 和 `mcp-skill`，仅网关管理员可用。
+  [管理接口](../src/services/source/gateway/skill.ts)只接受本网关的 `g_` ID，管理下载包包含 `declaration.yaml`。
+- [市场](../src/views/agent/routes.ts)按 `ENABLE_SKILL` 和回退路由控制，不要求网关管理权限。
+  [市场接口](../src/services/source/skill.ts)只读，展示使用中的网关和内置 Skill。市场包和免登录包都不含 `declaration.yaml`。
+- [安装区](../src/views/agent/components/SkillGetGuide.vue)与[市场弹窗](../src/views/agent/components/SkillInstallDialog.vue)共用安装说明。
+  通用安装只有一步：用 `public_download_url` 生成提示词并提供复制/下载按钮；bk-cli 只有默认安装线上版本的一条命令。
+  地址为空时隐藏提示词和命令；当前没有独立 npx 命令 UI。
+- 共享详情用 `selectedVersion` 标识当前查看的版本，展示历史版本提示并提供「回到线上版本」。复制提示词和 bk-cli
+  始终指向线上版本，下载 ZIP 跟随当前查看的版本。文件加载时清空并展示占位，迟到的旧响应不得结束最新请求的加载态。
+- 删除前先归档。归档后仍能从管理页登录下载，但需恢复后才能修改或切换版本。`download_url` 需登录，
+  `public_download_url` 免登录且归档时为 null。
+
+[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要求 ZIP，由后端 `-/check/` 预检通过并解析出包后才能提交。
+新建时向网关 Skill 列表地址发送 `POST`，更新时向 `{skill_id}/versions/` 发送 `POST`。
+打开更新侧栏时只回填不可变的 ID，其他信息从新包解析。`basic_info_diffs` 只用于“包中信息不同于线上”的汇总提示，
+不含版本，也没有逐字段原值展示。
+
+- 移除文件时废弃在途预检。未自动回填过就保留手填内容。已回填后若用户又改过基本信息，先确认再撤销。
+  撤销时新建表单清空，更新表单只保留原 ID。
+- 新建和更新的版本号均必填，使用 `SKILL_VERSION_PATTERN` 校验严格 `major.minor.patch`（无前导零、无 `v`、无后缀）；
+  `semverValid` / `semverCompare` 只用于计算已有最高版本提示，不用于格式校验。表单提示为“需大于 `latest_version`，
+  或与已有版本相同（覆盖）”，前端不预判同版本提交。收到 409 `CONFLICT` 时用 `error.data` 弹覆盖确认，
+  确认后带 `overwrite: true` 重提。版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。
 
 ---
 
@@ -134,8 +148,7 @@ src/dashboard-front/
 http.get<T>(url, params?, payload?): Promise<T>
 ```
 
-- **缓存**：仅 GET 请求支持缓存，通过 `payload.cache` 传入 TTL（毫秒）。
-- **CSRF 与取消令牌**：自动从 Cookie 注入 CSRF Token；支持中断进行中的请求；支持上传进度回调。
+- **CSRF 与请求配置透传**：自动从 Cookie 注入 CSRF Token；`payload` 继承 `AxiosRequestConfig`，支持按需透传 `headers`、`responseType`、`signal`（`AbortController` 取消请求，响应拦截器静默转换为 `RequestError('CANCEL', ...)`）等配置。
 - **错误处理**：`payload.permission` 控制策略（`page` 页面级 | `dialog` 弹窗 | `catch` 调用方捕获）。
 - **文件下载**：后端返回 `application/octet-stream` 时，响应拦截器自动下载文件，此时 `http` 的返回值为 `undefined`；导出类接口需传 `responseType: 'blob'`，通常配合 `catchError: true` 由调用方处理错误（错误响应体为 Blob）。
 
@@ -183,6 +196,7 @@ services/source/
 - **`user/`**：`user-selector`（人员选择统一入口，按 `useBkUserWeb` 自动切换 `BkUserSelector` / `staff-selector`，`v-model` 统一为用户名数组并暴露 `focus()`）、`staff-selector`（非 `useBkUserWeb` 人员选择，TSX）、`tenant-user-editor`（多租户成员展示与行内编辑）。常规场景优先复用 `user-selector`（禁止在 `src/components/user/` 外直引内部 `staff-selector`，ESLint 强制）；确需独立定制选择器时可直接引入 `@blueking/bk-user-selector`。
 - **`ai/`**：`ai-blueking-button`（「问问 AI」入口）、`ai-chat-slider`（AI 对话侧栏）。
 - **`release/`**：`create-resource-version-slider`、`release-stage-slider`、`publish-event-slider`、`version-diff`，由资源管理、环境管理和网关布局共用。
+- **`resource-protocol/`**：跨模块共享的请求/响应协议组件与类型（`RequestParams`、`ResponseParams`、`ResourceProtocolSchema` 等），由资源管理、环境详情和 MCP 工具详情共用；模块外部只能从入口 `@/components/resource-protocol` 导入（ESLint 强制）。
 - **`mcp/`**：`mcp-server-card`、`mcp-server-toolbar`、`mcp-access-config`、`mcp-access-config-dialog`、`mcp-trace-chain`，以及调用链瀑布图模块 `trace-view`（TSX）。`trace-view` 外部只能引用其入口 `@/components/mcp/trace-view`；瀑布树转换、折叠分组、耗时格式化放在 `@/utils/trace`，默认数据 `DEFAULT_TRACE_DATA` 放在 `@/constants/trace`，类型放在 `@/types/trace`。
 - **`plugin/`**：`plugin-manage`（结构见 [plugin-manage README](../src/components/plugin/plugin-manage/README.md)）与 `plugin-form`（15+ 插件专用表单，按插件 code 分目录）。
 - **全局组件**（`main.ts` 注册，无需导入）：`AgIcon`、`AgIconButton`、`AgCopyButton`。
@@ -261,7 +275,7 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 ## 10. 时间与日期
 
-后端时间参数一律是 Unix **整数秒**，前端以后端现有行为为准，各接口的开闭区间、成对规则写在 `services/types/` 下对应模块的查询类型注释里；前端不对开闭区间做 ±1 秒补偿。
+时间范围查询的 `time_start`、`time_end` 使用 Unix 整数秒，各接口的开闭区间、成对规则见 `src/services/types/` 的查询类型注释。前端不做 ±1 秒补偿。响应字段按各自类型处理，例如[发布记录](../src/services/types/gateway/release.ts)的 `created_time` 是字符串。
 
 - **转换与校验**：`@/utils/time-range`。`toTimeRangeSeconds` 把 Date、Dayjs、毫秒数或 `YYYY-MM-DD HH:mm:ss` 文本转为秒级区间，无效时返回 `null`；`toTimeRangeQuery` 把筛选状态转为接口参数（两端成对传或都不传）；`getBucketRange` 由柱状图下标计算框选区间。不要用 `new Date(文本)` 解析，也不要从显示文本反推时间。
 - **筛选状态**：时间字段使用 `src/types/common.ts` 的 `ITimeRangeFilter`（秒或空字符串）。
@@ -291,4 +305,5 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 4. **Feature Flag**：通过 `useFeatureFlag` Store 管理功能开关，控制菜单和功能的显隐。
 5. **ECharts 按需引入**：图表实例通过 `@/utils/echarts` 的 `createChart` 创建，不要 `import * as echarts from 'echarts'`（会打入整包，图表页多约 100 KB gzip）。用到新的图表类型或组件时，需在 `src/utils/echarts.ts` 的 `use()` 中注册。默认使用 v5 主题保持 ECharts 5 样式；ECharts 6 会把轴标签收进画布并压缩绘图区，不需要显示的轴标签要显式设置 `axisLabel: { show: false }`。
 6. **首屏体积**：`main.ts` 和顶部导航直接引用的内容都会进首屏；`src/hooks/` 与 `src/utils/` 不再设置桶文件，使用处统一按具体文件路径引入，避免无关模块汇入首屏共享 chunk。只在少数场景用到的大组件或大库（如版本日志 `@blueking/release-note`、`js-yaml`）用动态 `import()` 按需加载或按路径引入。iconcool 的 SVG 雪碧图在空闲时异步加载，`AgIcon` 的 `svg` 模式图标会稍晚出现，首屏立即可见的图标优先用字体模式。
-7. **应忽视的目录**：`src/assets/bk_icon_font` 放置静态图标字体与 SVG 雪碧图文件，不做任何分析和变更。
+7. **图标生成物** `src/assets/bk_icon_font` 包含静态图标字体与 SVG 雪碧图，默认不手改。排查图标引用或构建问题时可查看。
+8. **外链与新窗口打开**：`@/utils/safe-open`（[safe-open.ts](../src/utils/safe-open.ts)）提供 `isSafeExternalUrl` 与 `openExternalLink` 两个纯工具函数，作为全站新窗口打开链接的统一入口。`isSafeExternalUrl` 基于当前 `window.location.origin` 解析 URL，仅放行 `http:` / `https:` 协议（兼容站内相对路径与 `router.resolve` 生成的 `href`），格式异常或空值返回 `false` 不抛异常；`openExternalLink(url?, target = '_blank')` 校验通过后调用 `window.open(url, target, 'noopener,noreferrer')`，未通过时返回 `null`。脚本内统一用 `openExternalLink` 替代裸 `window.open`，模板 `<a target="_blank">`、`BkLink` 及 Markdown 渲染链接写法详见 [coding-style.md](./coding-style.md#47-外部链接与新窗口打开)。

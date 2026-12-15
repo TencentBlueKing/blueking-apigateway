@@ -31,23 +31,32 @@ export interface IHttpErrorResponseBody {
   error?: IHttpErrorDetail
 }
 
-export type HttpErrorResponse = Partial<AxiosResponse<IHttpErrorResponseBody>> & {
-  config?: AxiosRequestConfig & {
-    payload?: {
-      catchError?: boolean
-      [key: string]: unknown
-    }
+export type HttpErrorRequestConfig = AxiosRequestConfig & {
+  payload?: {
+    catchError?: boolean
+    [key: string]: unknown
   }
+};
+
+export type HttpErrorResponse = Partial<AxiosResponse<IHttpErrorResponseBody>> & {
+  config?: HttpErrorRequestConfig
 };
 
 export default class RequestError extends Error {
   code: number | string;
   message: string;
   response?: HttpErrorResponse;
-  constructor(code: number | string, message: string, response?: HttpErrorResponse) {
-    super();
+  config?: HttpErrorRequestConfig;
+  constructor(
+    code: number | string,
+    message: string,
+    response?: HttpErrorResponse,
+    config?: HttpErrorRequestConfig,
+  ) {
+    super(message);
     this.code = code;
     this.message = message;
     this.response = response;
+    this.config = config ?? response?.config;
   }
 }

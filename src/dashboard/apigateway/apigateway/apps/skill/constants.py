@@ -17,23 +17,25 @@
 #
 import re
 
-from blue_krill.data_types.enum import EnumField, StructuredEnum
+from blue_krill.data_types.enum import StructuredEnum
 from django.utils.translation import gettext_lazy as _
+
+from apigateway.utils.enum import enum_field
 
 
 class SkillTypeEnum(StructuredEnum):
     """Skill 来源类型"""
 
-    PLATFORM = EnumField("platform", label=_("平台内置"))
-    GATEWAY = EnumField("gateway", label=_("网关"))
+    PLATFORM = enum_field("platform", label=_("平台内置"))
+    GATEWAY = enum_field("gateway", label=_("网关"))
 
 
 class SkillStatusEnum(StructuredEnum):
     """Skill 状态；unpublished 只作模型默认值，写库流程在同一事务里改为 published"""
 
-    UNPUBLISHED = EnumField("unpublished", label=_("未发布"))
-    PUBLISHED = EnumField("published", label=_("使用中"))
-    ARCHIVED = EnumField("archived", label=_("已归档"))
+    UNPUBLISHED = enum_field("unpublished", label=_("未发布"))
+    PUBLISHED = enum_field("published", label=_("使用中"))
+    ARCHIVED = enum_field("archived", label=_("已归档"))
 
 
 SKILL_CODE_PREFIXES = {

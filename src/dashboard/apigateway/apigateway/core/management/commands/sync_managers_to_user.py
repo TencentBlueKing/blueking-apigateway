@@ -20,21 +20,26 @@
 将 settings 中的 APIGW_MANAGERS 同步到 django user 表，并将其设置为超级用户
 """
 
+from typing import TYPE_CHECKING, cast
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from apigateway.utils.string import random_string
 
+if TYPE_CHECKING:
+    from apigateway.account.models import AuthUser
+
 
 class Command(BaseCommand):
     def handle(self, **options):
-        UserModel = get_user_model()  # noqa: N806
+        user_model = cast("type[AuthUser]", get_user_model())
         for username in getattr(settings, "APIGW_MANAGERS", None) or []:
             if not username:
                 continue
 
-            user, created = UserModel.objects.get_or_create(
+            user, created = user_model.objects.get_or_create(
                 username=username,
                 defaults={
                     "is_active": True,

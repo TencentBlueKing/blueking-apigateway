@@ -1228,32 +1228,34 @@ const initData = async () => {
   await getSearchData();
 };
 
+const handleChartDataZoom = (event: unknown) => {
+  // startValue/endValue 为所选柱子的下标
+  const { startValue, endValue } = (event as IDataZoomEvent)?.batch?.[0] ?? {};
+  if (typeof startValue !== 'number' || typeof endValue !== 'number') {
+    return;
+  }
+  const { time_start, time_end } = searchParams.value;
+  const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
+    ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
+    : null;
+  const range = getBucketRange(chartTimeline.value, startValue, endValue, queryRange);
+
+  // 空选择不改变当前查询条件；单个柱子也是有效选择
+  if (!range) {
+    return;
+  }
+
+  shortcutSelectedIndex.value = -1;
+  dateValue.value = [new Date(range[0] * 1000), new Date(range[1] * 1000)];
+  dateKey.value = String(+new Date());
+  handlePickerConfirm();
+};
+
 const initChart = async () => {
   chartInstance.value = markRaw(createChart(chartContainer.value));
   window.addEventListener('resize', chartResize);
 
-  chartInstance.value?.on('datazoom', (event: unknown) => {
-    // startValue/endValue 为所选柱子的下标
-    const { startValue, endValue } = (event as IDataZoomEvent)?.batch?.[0] ?? {};
-    if (typeof startValue !== 'number' || typeof endValue !== 'number') {
-      return;
-    }
-    const { time_start, time_end } = searchParams.value;
-    const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
-      ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
-      : null;
-    const range = getBucketRange(chartTimeline.value, startValue, endValue, queryRange);
-
-    // 空选择不改变当前查询条件；单个柱子也是有效选择
-    if (!range) {
-      return;
-    }
-
-    shortcutSelectedIndex.value = -1;
-    dateValue.value = [new Date(range[0] * 1000), new Date(range[1] * 1000)];
-    dateKey.value = String(+new Date());
-    handlePickerConfirm();
-  });
+  chartInstance.value?.on('datazoom', handleChartDataZoom);
 };
 
 const handleAIChatClick = (row: IAccessLogRow) => {
@@ -1280,6 +1282,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', chartResize);
+  chartInstance.value?.off('datazoom', handleChartDataZoom);
+  chartInstance.value?.dispose();
+  chartInstance.value = null;
 });
 </script>
 

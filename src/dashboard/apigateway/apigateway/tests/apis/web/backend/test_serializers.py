@@ -393,7 +393,10 @@ class TestBackendInputSLZ:
             slz.is_valid(raise_exception=True)
 
         assert "configs" in exc_info.value.detail
-        assert "已有后端配置无法读取" in str(exc_info.value.detail["configs"])
+        detail = exc_info.value.detail
+        assert isinstance(detail, dict)
+        assert "configs" in detail
+        assert "已有后端配置无法读取" in str(detail.get("configs"))
         assert ciphertext not in caplog.text
 
 

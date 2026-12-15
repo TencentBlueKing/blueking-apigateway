@@ -62,22 +62,41 @@
             >
               <SkillGetGuide
                 :skill="skill"
-                @download-zip="emit('download-zip')"
+                :viewing-version="selectedVersion"
+                @download-zip="handleGuideDownloadZip"
               />
             </template>
             <template #main>
               <div class="card-tab-content">
+                <div
+                  v-if="tab === 'files' && selectedVersion"
+                  class="version-notice"
+                >
+                  <span class="version-notice-text">
+                    {{ t('正在查看历史版本 v{version}', { version: selectedVersion }) }}
+                  </span>
+                  <BkButton
+                    text
+                    theme="primary"
+                    class="version-back-btn"
+                    @click="emit('back-to-current')"
+                  >
+                    {{ t('回到线上版本') }}
+                  </BkButton>
+                </div>
                 <SkillFiles
                   v-if="tab === 'files'"
                   :skill="skill"
+                  :loading="filesLoading"
                 />
                 <SkillVersionTable
                   v-else
                   :versions="versions"
                   :loading="versionsLoading"
                   :can-rollback="canRollback"
+                  :selected-version="selectedVersion"
                   @rollback="item => emit('rollback', item)"
-                  @view="item => emit('version-change', item.version)"
+                  @view="handleVersionView"
                   @download="item => emit('download-version', item.version)"
                 />
               </div>
@@ -107,6 +126,9 @@ interface IProps {
   canRollback?: boolean
   initialTab?: DetailTab
   showKind?: boolean
+  // 当前正在查看的历史版本号，为空表示查看线上版本
+  selectedVersion?: string
+  filesLoading?: boolean
 }
 
 interface IEmits {
@@ -114,6 +136,7 @@ interface IEmits {
   'version-change': [version: string]
   'download-version': [version: string]
   'download-zip': []
+  'back-to-current': []
 }
 
 const {
@@ -124,6 +147,8 @@ const {
   canRollback = false,
   initialTab = 'files',
   showKind = true,
+  selectedVersion = '',
+  filesLoading = false,
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
@@ -162,6 +187,28 @@ const tabs = computed(() => [
     count: skill?.versionCount || versions.length,
   },
 ]);
+
+/**
+ * 点击历史版本号：先切回内容页签，再通知外部拉取该版本文件，避免停留在历史页签。
+ * 「当前版本」等价于线上版本，用空版本号表示；已在该版本时不再重复请求
+ */
+const handleVersionView = (version: ISkillVersion) => {
+  tab.value = 'files';
+  const nextVersion = version.is_current ? '' : version.version;
+  if (nextVersion === selectedVersion) {
+    return;
+  }
+  emit('version-change', nextVersion);
+};
+
+/** 「获取 Skill」栏的下载按钮：查看历史版本时下载该版本，避免与内容区展示的版本不一致 */
+const handleGuideDownloadZip = () => {
+  if (selectedVersion) {
+    emit('download-version', selectedVersion);
+    return;
+  }
+  emit('download-zip');
+};
 
 watch(() => initialTab, (value) => {
   tab.value = value;
@@ -285,5 +332,21 @@ watch(() => skill?.skillId, () => {
   flex: 1;
   flex-direction: column;
   background: var(--ag-bg-surface);
+}
+
+// 查看历史版本时的版本标识，避免把历史版本内容误认为线上版本
+.version-notice {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 24px;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
+  background: var(--ag-color-primary-light);
+
+  .version-notice-text {
+    color: var(--ag-text-secondary);
+  }
 }
 </style>

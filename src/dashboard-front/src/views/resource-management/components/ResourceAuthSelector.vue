@@ -179,6 +179,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { createReusableTemplate } from '@vueuse/core';
 import { popInfoBox } from '@/utils/pop-info-box';
 import { useEnv } from '@/stores/useEnv';
@@ -323,7 +324,7 @@ const setResourcePermRequired = (required: boolean) => {
 
 const handleViewAuthDoc = () => {
   if (authDocLink.value) {
-    window.open(authDocLink.value, '_blank');
+    openExternalLink(authDocLink.value, '_blank');
   }
 };
 

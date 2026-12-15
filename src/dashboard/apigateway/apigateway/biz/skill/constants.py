@@ -18,9 +18,11 @@
 import re
 from pathlib import Path
 
-from blue_krill.data_types.enum import EnumField, StructuredEnum
+from blue_krill.data_types.enum import StructuredEnum
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
+
+from apigateway.utils.enum import enum_field
 
 # Agent Skills 规范名：小写字母、数字、单个连字符，1–64，不以连字符开头或结尾；步骤 id 同规则
 SKILL_NAME_PATTERN = re.compile(r"^(?!.*--)[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
@@ -62,14 +64,14 @@ SKILL_DECLARATION_PACKAGE_SUFFIX = "-with-declaration"
 class SkillReferencePlaceholderEnum(StructuredEnum):
     """references 里的占位符，写成 `{{ name }}`，打包时按部署环境用字符串替换填充"""
 
-    GATEWAY_URL_TEMPLATE = EnumField("gateway_url_template", label=_("网关访问地址模板"))
-    EXAMPLE_URL = EnumField("example_url", label=_("curl 示例地址"))
-    DEVELOPER_CENTER_URL = EnumField("developer_center_url", label=_("开发者中心地址"))
+    GATEWAY_URL_TEMPLATE = enum_field("gateway_url_template", label=_("网关访问地址模板"))
+    EXAMPLE_URL = enum_field("example_url", label=_("curl 示例地址"))
+    DEVELOPER_CENTER_URL = enum_field("developer_center_url", label=_("开发者中心地址"))
 
 
 class SkillSyncStatusEnum(StructuredEnum):
     """内置 Skill 单条注入的结果"""
 
-    CREATED = EnumField("created", label=_("新建"))
-    RELEASED = EnumField("released", label=_("发布"))
-    SKIPPED = EnumField("skipped", label=_("跳过"))
+    CREATED = enum_field("created", label=_("新建"))
+    RELEASED = enum_field("released", label=_("发布"))
+    SKIPPED = enum_field("skipped", label=_("跳过"))

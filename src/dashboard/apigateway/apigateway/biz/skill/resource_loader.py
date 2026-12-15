@@ -95,7 +95,7 @@ class SkillResource:
 
     @property
     def whole_body_param(self) -> Optional[ResourceParam]:
-        """整个 JSON 请求体对应的参数（ResourceParam.whole_body）；请求体是对象或没有请求体时为 None"""
+        """整个 JSON 请求体对应的参数（ResourceParam.whole_body）；请求体是有固定属性的对象或没有请求体时为 None"""
         return next((param for param in self.params if param.whole_body), None)
 
     def has_response_field(self, path: str) -> bool:
@@ -174,7 +174,7 @@ def _defines_request_body(schema: Dict[str, Any]) -> bool:
     没有 content、JSON 对象没有属性都算没定义，Swagger 2.0 导入 in: body 时 schema 为空或只有 type: object 就是这样
 
     例如：
-        JSON 对象有属性、JSON 数组、multipart/form-data -> True
+        JSON 对象有属性、JSON 数组、键不固定的 JSON 映射（additionalProperties）、multipart/form-data -> True
         {"description": ""}、JSON schema 为 {"type": "object"} -> False
     """
     return has_non_json_body(schema) or any(param.location == "body" for param in convert_schema_params(schema))

@@ -62,7 +62,7 @@ class ResourceHandler:
         ResourceAuthContext().save(resource_id, auth_config)
 
     @staticmethod
-    def filter_by_resource_filter_condition(gateway_id: int, condition: Dict[str, Any]):
+    def filter_by_resource_filter_condition(gateway_id: int, condition: Dict[str, Any]) -> QuerySet[Resource]:
         """根据前端资源列表筛选条件，筛选出符合条件的资源"""
         queryset = Resource.objects.filter(gateway_id=gateway_id)
 
