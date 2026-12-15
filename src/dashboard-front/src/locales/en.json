@@ -3097,5 +3097,14 @@
   "正在查看历史版本 v{version}": "Viewing history version v{version}",
   "回到线上版本": "Back to the published version",
   "正在加载该版本的文件...": "Loading files of this version...",
-  "安装提示词与安装命令仍指向线上版本 v{version}，下载 ZIP 包下载的是当前查看的版本。": "The install prompt and command still target the published version v{version}; the ZIP package downloads the version you are viewing."
+  "安装提示词与安装命令仍指向线上版本 v{version}，下载 ZIP 包下载的是当前查看的版本。": "The install prompt and command still target the published version v{version}; the ZIP package downloads the version you are viewing.",
+  "请求超时（HTTP 408），请稍后重试": "Request timed out (HTTP 408), please try again later",
+  "请求内容过大（HTTP 413），请缩减数据量后重试": "Request payload too large (HTTP 413), please reduce the data size and try again",
+  "服务器内部错误（HTTP 500），请稍后重试": "Internal server error (HTTP 500), please try again later",
+  "网关错误（HTTP 502），请稍后重试": "Bad gateway (HTTP 502), please try again later",
+  "服务暂不可用（HTTP 503），请稍后重试": "Service unavailable (HTTP 503), please try again later",
+  "网关超时（HTTP 504），请稍后重试": "Gateway timeout (HTTP 504), please try again later",
+  "请求失败（HTTP {status} {statusText}）": "Request failed (HTTP {status} {statusText})",
+  "请求失败（HTTP {status}）": "Request failed (HTTP {status})",
+  "返回内容格式异常，请稍后重试": "Unexpected response format, please try again later"
 }

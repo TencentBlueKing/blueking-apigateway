@@ -145,6 +145,7 @@ import { cloneDeep } from 'lodash-es';
 import { Button, Message } from 'bkui-vue';
 import { type ISearchItem, type ISearchValue } from 'bkui-vue/lib/search-select/utils.d';
 import type { IGatewaysResourcesListQuery } from '@/services/types/gateway/resource.ts';
+import { getRequestErrorMessage } from '@/utils/error';
 import { handleTableFilterChange } from '@/utils/table-filter';
 import {
   batchDeletePermission,
@@ -574,6 +575,12 @@ const handleExport = async () => {
     Message({
       message: t('导出成功'),
       theme: 'success',
+    });
+  }
+  catch (err: unknown) {
+    Message({
+      message: await getRequestErrorMessage(err, t('导出失败')),
+      theme: 'error',
     });
   }
   finally {
