@@ -30,6 +30,17 @@ from apigateway.utils.yaml import yaml_loads
 
 from .binding import PluginBindingHandler
 
+# 旧格式中，字段分隔符和字段值都可能包含字面量 \n。先跳过引号内的内容和已转义的反斜杠。
+_LEGACY_YAML_TOKENS = re.compile(
+    r"""
+    (?<!\w)'(?:[^']|'')*'   # 单引号字符串，两个单引号表示一个单引号
+    | "(?:[^"\\]|\\.)*"    # 双引号字符串
+    | \\\\                   # 显式转义的反斜杠
+    | (?P<newline>\\r\\n|\\n)
+    """,
+    re.VERBOSE,
+)
+
 
 def _unescape_mock_example(match: re.Match[str]) -> str:
     # 只去掉一层 JSON 引号和反斜杠转义，保留响应内容自身的转义。
@@ -56,6 +67,14 @@ class PluginConfigData(BaseModel):
         if r"\n" not in value or "\n" in value:
             return value
 
+        # 旧版单字段配置的行尾转义会被 YAML 当作值的一部分。先还原行尾，保留显式转义的反斜杠。
+        for ending in (r"\r\n", r"\n"):
+            if value.endswith(ending):
+                content = value.removesuffix(ending)
+                if not content.endswith("\\"):
+                    value = content + "\n"
+                break
+
         try:
             parsed = yaml_loads(value)
         except YAMLError:
@@ -63,7 +82,10 @@ class PluginConfigData(BaseModel):
         if isinstance(parsed, dict) and not any(r"\n" in str(key) for key in parsed):
             return value
 
-        normalized = value.replace(r"\r\n", "\n").replace(r"\n", "\n")
+        normalized = _LEGACY_YAML_TOKENS.sub(
+            lambda match: "\n" if match["newline"] else match[0],
+            value,
+        )
         try:
             if isinstance(yaml_loads(normalized), dict):
                 return normalized
