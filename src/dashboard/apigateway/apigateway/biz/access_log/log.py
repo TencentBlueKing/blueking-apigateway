@@ -29,6 +29,20 @@ from .data_scrubber import DataScrubber
 from .log_search import LogSearchClient
 
 
+def _get_log_gateway_ids(logs: List[Dict]) -> set[int]:
+    """从 ES 日志中提取可用于数据库查询的网关 ID。"""
+    gateway_ids = set()
+    for log in logs:
+        raw_id = str(log.get("api_id"))
+        # 有符号 BIGINT 最多 19 位，转换前先排除超长值。
+        if len(raw_id) > 19 or not raw_id.isdecimal():
+            continue
+        gateway_id = int(raw_id)
+        if gateway_id <= 2**63 - 1:
+            gateway_ids.add(gateway_id)
+    return gateway_ids
+
+
 class LogHandler:
     @staticmethod
     def add_or_refine_fields(logs: List[Dict]):
@@ -72,11 +86,7 @@ class LogHandler:
         total_count, logs = client.search_logs()
         if settings.ENABLE_MULTI_TENANT_MODE:
             # 以日志所属网关的租户模式判断可见性，不能用调用者的 bk_tenant_id 代替网关归属。
-            # ES 历史数据可能含有非数字或超出数据库有符号 BIGINT 范围的 ID。
-            ids = {str(log.get("api_id")) for log in logs}
-            gateways = Gateway.objects.filter(
-                pk__in=[int(pk) for pk in ids if len(pk) <= 19 and pk.isdecimal() and int(pk) <= 2**63 - 1]
-            )
+            gateways = Gateway.objects.filter(pk__in=_get_log_gateway_ids(logs))
             visible = gateway_filter_by_app_tenant_id(gateways, user_tenant_id)
             visible_ids = {str(pk) for pk in visible.values_list("pk", flat=True)}
             logs = [log for log in logs if str(log.get("api_id")) in visible_ids]
