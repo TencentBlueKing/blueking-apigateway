@@ -159,6 +159,7 @@ import { checkResourceImport, importResource } from '@/services/source/gateway/r
 import type { IResourceImportCheckInputSLZ } from '@/services/types/gateway/resource.ts';
 import { useGateway } from '@/stores/useGateway';
 import type { ActionType, IAuthConfig, ILocalImportedResource, IPublicConfig, ResourceChangeType } from '@/types/resource';
+import { getApiErrorInfo } from '@/utils/error';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 import { canAllowApplyPermission, normalizeAuthConfig } from '@/utils/auth-config';
 import ResourceImportEditor from './components/ResourceImportEditor.vue';
@@ -277,10 +278,17 @@ const validateEditor = async (showPreview = false) => {
   }
   catch (err: unknown) {
     if (isCurrentRequest()) {
+      const structuredError = (err as { error?: IImportValidationFailure['error'] } | null)?.error;
+      const fallbackMessage = getApiErrorInfo(err).message;
       validationStatus.value = 'invalid';
       validationFailure.value = {
         content: snapshot.content,
-        error: (err as { error?: IImportValidationFailure['error'] } | null)?.error,
+        error: structuredError ?? (fallbackMessage
+          ? {
+            code: '',
+            message: fallbackMessage,
+          }
+          : undefined),
       };
     }
   }
@@ -305,6 +313,7 @@ const handleImportResource = async () => {
     return;
   }
   try {
+    importErrorMsg.value = '';
     importResult.value = 'loading';
     const importResources = resourcesToImport.value.map((resource) => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -322,8 +331,8 @@ const handleImportResource = async () => {
     importResult.value = 'success';
   }
   catch (err: unknown) {
-    const error = err as { message: string };
-    importErrorMsg.value = error?.message ? `${t('失败原因：')}${error.message}` : '';
+    const errorMessage = getApiErrorInfo(err).message;
+    importErrorMsg.value = errorMessage ? `${t('失败原因：')}${errorMessage}` : '';
     importResult.value = 'error';
   }
 };

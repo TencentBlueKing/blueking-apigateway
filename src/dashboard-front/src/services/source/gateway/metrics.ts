@@ -65,7 +65,10 @@ export const getMetricsSummary = (gatewayId: number, params: IGatewaysMetricsQue
  * @param data 导出参数
  */
 export const exportMetricsSummary = (gatewayId: number, data: IGatewaysMetricsQuerySummaryExportListQuery) =>
-  http.get<void>(`${path}/${gatewayId}/metrics/query-summary/export/`, data, { responseType: 'blob' });
+  http.get<void>(`${path}/${gatewayId}/metrics/query-summary/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  *  查询调用方列表

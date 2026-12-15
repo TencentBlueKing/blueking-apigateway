@@ -85,6 +85,7 @@ import { type IDialog } from '@/types/common';
 import { Message } from 'bkui-vue';
 import { exportDocs } from '@/services/source/gateway/resource-doc';
 import { exportResources } from '@/services/source/gateway/resource';
+import { getRequestErrorMessage } from '@/utils/error';
 import { useRouteParams } from '@vueuse/router';
 
 const isShow = defineModel<boolean>({
@@ -124,6 +125,7 @@ const rules = {
 // 下载
 const handleConfirm = async () => {
   await formRef.value?.validate();
+  config.loading = true;
   try {
     const fetchMethod = config.docType === 'resource' ? exportResources : exportDocs;
     await fetchMethod(gatewayId.value, params);
@@ -135,12 +137,14 @@ const handleConfirm = async () => {
     isShow.value = false;
   }
   catch (err: unknown) {
-    const error = err as { message: string };
     Message({
-      message: error?.message ?? t('下载出错，请重试'),
+      message: await getRequestErrorMessage(err, t('下载出错，请重试')),
       theme: 'error',
       width: 'auto',
     });
+  }
+  finally {
+    config.loading = false;
   }
 };
 </script>

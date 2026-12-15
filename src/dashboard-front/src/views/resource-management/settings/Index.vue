@@ -497,6 +497,7 @@ import { getAuthKind, getAuthTypeLabel, getUserAuthMethodLabels, isAuthConfigEmp
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
 import { useResourceSetting } from './use-resource-setting';
+import { getRequestErrorMessage } from '@/utils/error';
 import { popInfoBox } from '@/utils/pop-info-box';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
@@ -1202,18 +1203,12 @@ watch(
   { immediate: true },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  () => exportDialogConfig,
-  (v: IExportDialog) => {
-    if (v.exportFileDocType === 'docs') {
-      exportParams.file_type = 'zip';
-    }
-    else {
-      exportParams.file_type = 'yaml';
-    }
+  () => exportDialogConfig.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
 // 选中的值
@@ -1528,6 +1523,7 @@ const handleExport = async ({ value }: { value: string }) => {
 // 导出下载
 const handleExportDownload = async () => {
   const params = exportParams;
+  exportDialogConfig.loading = true;
   try {
     if (exportDialogConfig.exportFileDocType === 'resource') {
       await exportResources(gatewayId, params);
@@ -1543,26 +1539,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.isShow = false;
   }
   catch (e) {
-    if (exportDialogConfig.exportFileDocType === 'docs') {
-      const fileReader = new FileReader();
-      fileReader.readAsText(e as Blob, 'utf-8');
-      fileReader.onload = function () {
-        const blobError = JSON.parse(fileReader.result as string);
-        Message({
-          message: blobError?.error?.message || t('导出失败'),
-          theme: 'error',
-          width: 'auto',
-        });
-      };
-    }
-    else {
-      const error = e as Error;
-      Message({
-        message: error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    }
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
+  }
+  finally {
+    exportDialogConfig.loading = false;
   }
 };
 

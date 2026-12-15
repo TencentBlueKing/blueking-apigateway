@@ -41,7 +41,10 @@ const path = '/gateways';
  * @param data 导出参数
  */
 export const exportDocs = (gatewayId: number, data: IDocExportInputSLZ) =>
-  http.post<void>(`${path}/${gatewayId}/docs/export/`, data, { responseType: 'blob' });
+  http.post<void>(`${path}/${gatewayId}/docs/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  * 解析资源文档压缩包

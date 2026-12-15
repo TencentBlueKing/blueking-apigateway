@@ -104,7 +104,7 @@ import { Message } from 'bkui-vue';
 import { AngleUpFill, Spinner } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
 import { useGateway } from '@/stores/useGateway';
-import { getApiErrorInfo } from '@/utils/error';
+import { getRequestErrorMessage } from '@/utils/error';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import { serializeLogFilterQuery } from '@/utils/log-filter-query';
 import {
@@ -309,7 +309,7 @@ const handleDownload = async (e: MouseEvent) => {
   }
   catch (err: unknown) {
     Message({
-      message: getApiErrorInfo(err).message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
       theme: 'error',
     });
   }

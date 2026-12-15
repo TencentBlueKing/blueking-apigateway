@@ -164,6 +164,7 @@
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
 import { useGateway } from '@/stores/useGateway';
+import { getRequestErrorMessage } from '@/utils/error';
 import { REPORT_COMMON_DATE_OPTIONS } from './constants';
 import DatePicker, { type DateValue } from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
@@ -359,10 +360,9 @@ const handleDownload = async () => {
     });
   }
   catch (err) {
-    console.log(err);
     Message({
       theme: 'error',
-      message: t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
     });
   }
   finally {
