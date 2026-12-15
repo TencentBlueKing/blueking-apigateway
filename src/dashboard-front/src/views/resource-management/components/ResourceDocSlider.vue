@@ -139,7 +139,7 @@
       </template>
       <!--  底部按钮  -->
       <template
-        v-if="showFooter && !isLoading && !isEmpty"
+        v-if="showFooter && hasLoaded && !isLoading && !isEmpty"
         #footer
       >
         <div>
@@ -191,12 +191,12 @@ import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor, { type IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
 import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceDoc } from '../hooks/use-resource-doc';
 import {
   type IResourceDocTarget,
   RESOURCE_DOC_EDITOR_TOOLBARS,
   enhanceResourceDocCodeBlocks,
-  useResourceDoc,
-} from '../hooks/use-resource-doc';
+} from '../utils/resource-doc';
 
 interface IProps {
   resource?: IResourceDocTarget
@@ -246,6 +246,7 @@ const {
   language,
   hasDoc,
   hasDocByLanguage,
+  hasLoaded,
   isEmpty,
   isEdited,
   isUpdate,
@@ -254,6 +255,7 @@ const {
   isTranslating,
   markdownDoc,
   markdownHtml,
+  prepareLoading,
   loadDocs,
   reset,
   selectLanguage,
@@ -272,6 +274,16 @@ const {
   onEditStateChange: (type, updated) => emit('on-update', type, updated),
   onContentChange: syncCodeCopyButtons,
 });
+
+watch(
+  isShow,
+  (visible) => {
+    if (visible) {
+      prepareLoading(previewLang ?? 'zh');
+    }
+  },
+  { immediate: true },
+);
 
 const handleShown = () => {
   loadDocs({

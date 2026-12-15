@@ -72,11 +72,8 @@ vi.mock('@/utils/highlight', () => ({
   highlightCode: (str: string) => str,
 }));
 
-import {
-  type IResourceDocTarget,
-  enhanceResourceDocCodeBlocks,
-  useResourceDoc,
-} from '../use-resource-doc';
+import type { IResourceDocTarget } from '../../utils/resource-doc';
+import { useResourceDoc } from '../use-resource-doc';
 
 const createDeferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -573,18 +570,185 @@ describe('views/resource-management/hooks/use-resource-doc', () => {
     editorRef.value = { s_fullScreen: true };
     document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     expect(editorRef.value.s_fullScreen).toBe(true);
+  });
 
-    // 代码块复制增强重复执行保持单层包裹
-    const container = document.createElement('div');
-    const pre = document.createElement('pre');
-    const code = document.createElement('code');
-    code.textContent = 'const a = 1;';
-    pre.appendChild(code);
-    container.appendChild(pre);
+  it('M1：旧会话翻译确认与当前会话翻译重叠时，各自独立维护进行中状态且不解除防重入保护', async () => {
+    const translateADeferred = createDeferred<{ content: string }>();
+    const translateBDeferred = createDeferred<{ content: string }>();
 
-    enhanceResourceDocCodeBlocks(container, '复制');
-    enhanceResourceDocCodeBlocks(container, '复制');
-    expect(container.querySelectorAll('.pre-wrapper')).toHaveLength(1);
-    expect(container.querySelectorAll('.ag-copy-btn')).toHaveLength(1);
+    getResourceDocsMock
+      .mockResolvedValueOnce([
+        {
+          id: 1001,
+          language: 'zh',
+          content: '资源 A 中文',
+        },
+        {
+          id: 1002,
+          language: 'en',
+          content: 'Resource A EN',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 2001,
+          language: 'zh',
+          content: '资源 B 中文',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 2001,
+          language: 'zh',
+          content: '资源 B 中文',
+        },
+        {
+          id: 2002,
+          language: 'en',
+          content: 'Resource B EN',
+        },
+      ]);
+
+    const activeResource = ref<IResourceDocTarget>({
+      id: 100,
+      name: 'res_a',
+    });
+    const doc = useResourceDoc({
+      gatewayId: 15,
+      resource: activeResource,
+    });
+
+    // 1. 资源 A 触发覆盖翻译确认框但暂不点确认
+    await doc.loadDocs({ resetSession: true });
+    await doc.translateDoc();
+    const confirmA = infoBoxMock.mock.calls[0][0] as { onConfirm: () => Promise<void> };
+
+    // 2. 切到资源 B 并启动 B 的翻译（保持未完成）
+    activeResource.value = {
+      id: 200,
+      name: 'res_b',
+    };
+    await doc.loadDocs({
+      resetEdit: true,
+      resetSession: true,
+    });
+
+    getAICompletionMock
+      .mockReturnValueOnce(translateBDeferred.promise)
+      .mockReturnValueOnce(translateADeferred.promise);
+    createResourceDocMock.mockResolvedValueOnce({ id: 2002 });
+    updateResourceDocMock.mockResolvedValueOnce(undefined);
+
+    const taskB = doc.translateDoc();
+    expect(doc.isTranslating.value).toBe(true);
+    expect(getAICompletionMock).toHaveBeenCalledTimes(1);
+
+    // 3. B 仍在翻译中时确认旧会话 A：B 的 isTranslating 必须维持 true，且再次点击 B 不会发起重复请求
+    const taskA = confirmA.onConfirm();
+    expect(doc.isTranslating.value).toBe(true);
+    expect(getAICompletionMock).toHaveBeenCalledTimes(2);
+
+    await doc.translateDoc();
+    expect(getAICompletionMock).toHaveBeenCalledTimes(2);
+
+    // 4. A 先完成不应清除 B 的 isTranslating
+    translateADeferred.resolve({ content: 'Updated A EN' });
+    await taskA;
+    expect(updateResourceDocMock).toHaveBeenCalledWith(15, 100, {
+      language: 'en',
+      content: 'Updated A EN',
+    }, 1002);
+    expect(doc.isTranslating.value).toBe(true);
+
+    // 5. B 完成后才恢复 isTranslating 并切到英文文档
+    translateBDeferred.resolve({ content: 'Resource B EN' });
+    await taskB;
+    expect(createResourceDocMock).toHaveBeenCalledWith(15, 200, {
+      language: 'en',
+      content: 'Resource B EN',
+    });
+    expect(doc.isTranslating.value).toBe(false);
+    expect(doc.language.value).toBe('en');
+    expect(doc.docId.value).toBe(2002);
+  });
+
+  it('未完成加载前不判定为空态，prepareLoading 与 reset 正确同步语言和加载状态', async () => {
+    getResourceDocsMock.mockResolvedValue([]);
+
+    const doc = useResourceDoc({
+      gatewayId: 10,
+      resource: {
+        id: 20,
+        name: 'empty_api',
+      },
+    });
+
+    // 尚未加载前不闪空态
+    expect(doc.hasLoaded.value).toBe(false);
+    expect(doc.isEmpty.value).toBe(false);
+
+    // 打开前同步进入 loading 并初始化语言
+    doc.prepareLoading('en');
+    expect(doc.isLoading.value).toBe(true);
+    expect(doc.language.value).toBe('en');
+    expect(doc.isEmpty.value).toBe(false);
+
+    // 加载返回空数组后才展示空态
+    await doc.loadDocs();
+    expect(doc.hasLoaded.value).toBe(true);
+    expect(doc.isEmpty.value).toBe(true);
+
+    // reset 清空已加载上下文并复位默认语言 zh
+    doc.reset();
+    expect(doc.language.value).toBe('zh');
+    expect(doc.hasLoaded.value).toBe(false);
+    expect(doc.isEmpty.value).toBe(false);
+    expect(doc.isLoading.value).toBe(false);
+  });
+
+  it('显式 resourceId 优先于 resource.id，且保存/删除后刷新失败不抛出未处理 rejection', async () => {
+    getResourceDocsMock
+      .mockResolvedValueOnce([
+        {
+          id: 501,
+          language: 'zh',
+          content: '# 旧内容',
+        },
+      ])
+      .mockRejectedValueOnce(new Error('refresh failed after save'))
+      .mockRejectedValueOnce(new Error('refresh failed after delete'));
+    updateResourceDocMock.mockResolvedValue(undefined);
+    deleteResourceDocMock.mockResolvedValue(undefined);
+
+    const onFetch = vi.fn();
+    const doc = useResourceDoc({
+      gatewayId: 10,
+      resourceId: 999,
+      resource: {
+        id: 111,
+        name: 'stale_resource',
+      },
+      onFetch,
+    });
+
+    await doc.loadDocs({ resetSession: true });
+    expect(getResourceDocsMock).toHaveBeenCalledWith(10, 999);
+
+    // 保存成功但刷新失败时仍正常返回 true、退出编辑态且复位 isSaving
+    doc.startEdit('edit');
+    doc.markdownDoc.value = '# 更新内容';
+    await expect(doc.saveDoc()).resolves.toBe(true);
+    expect(updateResourceDocMock).toHaveBeenCalledWith(10, 999, {
+      language: 'zh',
+      content: '# 更新内容',
+    }, 501);
+    expect(doc.isEdited.value).toBe(false);
+    expect(doc.isSaving.value).toBe(false);
+    expect(onFetch).toHaveBeenCalledTimes(1);
+
+    // 删除成功但刷新失败时同样不向上抛错
+    await expect(doc.deleteDoc()).resolves.toBe(true);
+    expect(deleteResourceDocMock).toHaveBeenCalledWith(10, 999, 501);
+    expect(onFetch).toHaveBeenCalledTimes(2);
   });
 });

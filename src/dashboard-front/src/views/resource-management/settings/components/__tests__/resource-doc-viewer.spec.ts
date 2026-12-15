@@ -357,5 +357,36 @@ describe('views/resource-management/settings/components/ResourceDocViewer', () =
       content: '# 资源 301 新内容',
     }, 901);
     expect(wrapper.text()).toContain('资源 301 新内容');
+
+    // 模拟跨页跳转：resourceId 变为 302 但 curResource 仍为旧资源 301，应以 resourceId=302 拉取并更新
+    getResourceDocsMock
+      .mockResolvedValueOnce([
+        {
+          id: 902,
+          language: 'zh',
+          content: '# 跨页资源 302 文档',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 902,
+          language: 'zh',
+          content: '# 跨页资源 302 更新',
+        },
+      ]);
+
+    await wrapper.setProps({ resourceId: 302 });
+    await flushPromises();
+
+    expect(getResourceDocsMock).toHaveBeenLastCalledWith(66, 302);
+    await findButtonByText(wrapper, '修改')!.trigger('click');
+    await wrapper.find('.markdown-editor-stub').setValue('# 跨页资源 302 更新');
+    await findButtonByText(wrapper, '更新')!.trigger('click');
+    await flushPromises();
+
+    expect(updateResourceDocMock).toHaveBeenLastCalledWith(66, 302, {
+      language: 'zh',
+      content: '# 跨页资源 302 更新',
+    }, 902);
   });
 });

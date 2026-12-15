@@ -131,7 +131,7 @@
         </div>
       </BkLoading>
     </section>
-    <template v-if="showFooter && !isLoading && !isEmpty">
+    <template v-if="showFooter && hasLoaded && !isLoading && !isEmpty">
       <div
         v-if="isAdsorb"
         ref="docBtnRef"
@@ -228,11 +228,11 @@ import AgMarkdownEditor, { type IMavonEditorInstance } from '@/components/base/a
 import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useStage } from '@/stores/useStage';
+import { useResourceDoc } from '../../hooks/use-resource-doc';
 import {
   type IResourceDocTarget,
   RESOURCE_DOC_EDITOR_TOOLBARS,
-  useResourceDoc,
-} from '../../hooks/use-resource-doc';
+} from '../../utils/resource-doc';
 
 interface IProps {
   gatewayId?: number
@@ -334,13 +334,15 @@ const destroyEvent = () => {
 
 // --- 共享文档操作逻辑开始 ---
 const effectiveGatewayId = computed(() => gatewayId || routeGatewayId.value);
-const effectiveResourceId = computed(() => curResource.id ?? resourceId ?? 0);
+// 显式传入 resourceId 时优先使用，避免跨页跳转后 curResource 尚未更新导致继续请求旧资源
+const effectiveResourceId = computed(() => resourceId || curResource.id || 0);
 
 const {
   languagesData,
   language,
   hasDoc,
   hasDocByLanguage,
+  hasLoaded,
   isEmpty,
   isEdited,
   isUpdate,

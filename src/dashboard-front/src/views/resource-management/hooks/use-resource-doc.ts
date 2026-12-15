@@ -16,16 +16,12 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { MaybeRefOrGetter, Ref } from 'vue';
-import MarkdownIt from 'markdown-it';
+import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue';
 import {
   InfoBox,
   Message,
 } from 'bkui-vue';
-import type {
-  IMavonEditorInstance,
-  IMavonEditorToolbars,
-} from '@/components/base/ag-markdown-editor';
+import type { IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
 import { t } from '@/locales';
 import { getAICompletion } from '@/services/source/gateway/ai';
 import { getResourceDocPreview } from '@/services/source/gateway/resource';
@@ -35,38 +31,20 @@ import {
   getResourceDocs,
   updateResourceDoc,
 } from '@/services/source/gateway/resource-doc';
-import type { IResourceImportDocPreviewInputSLZ } from '@/services/types/gateway/resource.ts';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import { createCodeCopyButton } from '@/utils/copy';
-import { highlightCode } from '@/utils/highlight';
-
-export type ResourceDocLanguage = 'zh' | 'en';
-export type ResourceDocEditMode = 'create' | 'edit';
+import {
+  type IResourceDocLanguageOption,
+  type IResourceDocTarget,
+  type ResourceDocEditMode,
+  type ResourceDocLanguage,
+  buildResourceDocPreviewParams,
+  normalizeResourceDocLanguage,
+  renderResourceDocMarkdown,
+} from '../utils/resource-doc';
 
 export type IResourceDocItem = Omit<IExtractApiReturn<typeof getResourceDocs>[number], 'id'> & {
   id: number | null
 };
-
-export interface IResourceDocBackend {
-  name?: string
-  config?: object | null
-}
-
-export interface IResourceDocTarget {
-  id?: number | null
-  name?: string
-  method?: string
-  path?: string
-  backend?: IResourceDocBackend
-  doc?: unknown
-  _localId?: unknown
-  _unchecked?: unknown
-}
-
-export interface IResourceDocLanguageOption {
-  label: string
-  value: ResourceDocLanguage
-}
 
 export interface ILoadResourceDocsOptions {
   /** 加载前初始化当前语言（例如导入预览指定默认语言） */
@@ -82,7 +60,7 @@ export interface ILoadResourceDocsOptions {
 export interface IUseResourceDocOptions {
   gatewayId: MaybeRefOrGetter<number>
   resource: MaybeRefOrGetter<IResourceDocTarget | undefined>
-  /** 可选兜底资源 ID，在调用方单独传入 resourceId 时生效 */
+  /** 显式资源 ID；传入时优先于 resource.id，未传时回退至 resource.id */
   resourceId?: MaybeRefOrGetter<number | null | undefined>
   /** 是否为导入预览模式（未落库的新增资源调用预览接口） */
   isPreview?: MaybeRefOrGetter<boolean>
@@ -111,104 +89,25 @@ interface IEditingDocTarget {
   docId: number | null
 }
 
-/** 资源文档 Markdown 编辑器统一工具栏配置 */
-export const RESOURCE_DOC_EDITOR_TOOLBARS: IMavonEditorToolbars = {
-  bold: true,
-  italic: true,
-  header: true,
-  underline: true,
-  strikethrough: false,
-  mark: true,
-  superscript: false,
-  subscript: false,
-  quote: true,
-  ol: true,
-  ul: true,
-  link: true,
-  imagelink: false,
-  code: true,
-  table: true,
-  fullscreen: true,
-  readmodel: true,
-  htmlcode: false,
-  help: false,
-  undo: false,
-  redo: false,
-  trash: false,
-  save: false,
-  navigation: false,
-  alignleft: true,
-  aligncenter: true,
-  alignright: true,
-  subfield: true,
-  preview: true,
+const addActiveSession = (sessionsRef: ShallowRef<ReadonlySet<number>>, sessionId: number) => {
+  const next = new Set(sessionsRef.value);
+  next.add(sessionId);
+  sessionsRef.value = next;
 };
 
-const markdownRenderer = new MarkdownIt({
-  linkify: false,
-  html: true,
-  breaks: true,
-  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
-});
-
-/** 规范化资源文档语言，仅接受 zh / en，默认回退为 zh */
-export const normalizeResourceDocLanguage = (lang?: string | null): ResourceDocLanguage => (
-  lang === 'en' ? 'en' : 'zh'
-);
-
-/** 将资源文档 Markdown 内容渲染为带代码高亮的 HTML */
-export const renderResourceDocMarkdown = (content: string): string => (
-  content ? markdownRenderer.render(content) : ''
-);
-
-/** 为预览容器中的代码块包裹复制按钮，跳过已包裹节点避免重复嵌套 */
-export const enhanceResourceDocCodeBlocks = (container: HTMLElement | null, copyTitle = t('复制')): void => {
-  if (!container) {
+const removeActiveSession = (sessionsRef: ShallowRef<ReadonlySet<number>>, sessionId: number) => {
+  if (!sessionsRef.value.has(sessionId)) {
     return;
   }
-
-  container.querySelectorAll('pre').forEach((preEl) => {
-    if (preEl.parentElement?.classList.contains('pre-wrapper')) {
-      return;
-    }
-
-    const parentDiv = document.createElement('div');
-    const codeBox = document.createElement('div');
-    const codeEl = preEl.querySelector('code');
-    const code = codeEl?.innerText ?? codeEl?.textContent ?? '';
-
-    parentDiv.className = 'pre-wrapper';
-    codeBox.className = 'code-box';
-    parentDiv.appendChild(createCodeCopyButton(code, copyTitle));
-    if (codeEl) {
-      codeBox.appendChild(codeEl);
-    }
-    preEl.appendChild(codeBox);
-    preEl.parentNode?.replaceChild(parentDiv, preEl);
-    parentDiv.appendChild(preEl);
-  });
-};
-
-const buildPreviewParams = (
-  resource: IResourceDocTarget,
-  docLanguage: ResourceDocLanguage,
-): IResourceImportDocPreviewInputSLZ => {
-  const { backend, doc: _doc, _localId, _unchecked, ...restOfResource } = resource;
-
-  return {
-    review_resource: {
-      ...restOfResource,
-      backend_name: backend?.name,
-      backend_config: { ...backend?.config },
-    },
-    doc_language: docLanguage,
-  };
+  const next = new Set(sessionsRef.value);
+  next.delete(sessionId);
+  sessionsRef.value = next;
 };
 
 /**
  * 复用资源文档抽屉与资源详情面板的文档状态与操作逻辑：
  * - 统一管理语言选择、加载/预览、创建、更新、删除与 AI 翻译覆盖确认；
- * - 通过请求代次与会话快照确保资源 ID、语言和目标文档 ID 在异步操作中严格对应。
+ * - 通过请求代次、会话快照与按会话隔离的任务集合，确保资源 ID、语言、目标文档 ID 与加载状态严格对应。
  */
 export function useResourceDoc(options: IUseResourceDocOptions) {
   const docData = shallowRef<IResourceDocItem[]>([]);
@@ -218,21 +117,27 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
   const markdownDoc = shallowRef('');
   const isLoading = shallowRef(false);
   const currentSession = shallowRef(0);
-  const activeSaveSession = shallowRef<number | null>(null);
-  const activeTranslateSession = shallowRef<number | null>(null);
+  const activeSaveSessions = shallowRef<ReadonlySet<number>>(new Set());
+  const activeTranslateSessions = shallowRef<ReadonlySet<number>>(new Set());
 
   const loadedContext = shallowRef<ILoadedDocContext | null>(null);
   const editingTarget = shallowRef<IEditingDocTarget | null>(null);
 
   let requestSeq = 0;
 
-  const isSaving = computed(() => activeSaveSession.value === currentSession.value);
-  const isTranslating = computed(() => activeTranslateSession.value === currentSession.value);
+  const hasLoaded = computed(() => loadedContext.value !== null);
+  const isSaving = computed(() => activeSaveSessions.value.has(currentSession.value));
+  const isTranslating = computed(() => activeTranslateSessions.value.has(currentSession.value));
 
   const resolvedGatewayId = computed(() => Number(toValue(options.gatewayId) ?? 0));
+  // 显式传入 resourceId 时以其为单一来源，未传时回退至 resource.id
   const resolvedResourceId = computed(() => {
+    const explicitId = Number(toValue(options.resourceId) ?? 0);
+    if (explicitId) {
+      return explicitId;
+    }
     const targetResource = toValue(options.resource);
-    return Number(targetResource?.id ?? toValue(options.resourceId) ?? 0);
+    return Number(targetResource?.id ?? 0);
   });
   const resolvedIsPreview = computed(() => Boolean(toValue(options.isPreview)));
 
@@ -254,6 +159,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     !isLoading.value
     && !resolvedIsPreview.value
     && !isEdited.value
+    && hasLoaded.value
     && !docId.value
   ));
   const markdownHtml = computed(() => renderResourceDocMarkdown(currentDoc.value?.content ?? ''));
@@ -267,6 +173,20 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     gatewayId: loadedContext.value?.gatewayId ?? resolvedGatewayId.value,
     resourceId: loadedContext.value?.resourceId ?? resolvedResourceId.value,
   });
+
+  /** 在抽屉展开动画开始前同步置入加载态并初始化语言，避免首帧闪空态或残留旧语言 */
+  const prepareLoading = (initialLanguage?: string | null) => {
+    requestSeq += 1;
+    currentSession.value += 1;
+    docData.value = [];
+    loadedContext.value = null;
+    isEdited.value = false;
+    isUpdate.value = false;
+    editingTarget.value = null;
+    markdownDoc.value = '';
+    language.value = normalizeResourceDocLanguage(initialLanguage);
+    isLoading.value = true;
+  };
 
   const loadDocs = async (loadOptions: ILoadResourceDocsOptions = {}) => {
     if (loadOptions.resetSession) {
@@ -311,7 +231,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
         nextDocs = Array.isArray(res) ? res : [];
       }
       else {
-        const params = buildPreviewParams(reqResource, previewLanguage);
+        const params = buildResourceDocPreviewParams(reqResource, previewLanguage);
         const res = await getResourceDocPreview(reqGatewayId, params);
         nextDocs = [{
           id: null,
@@ -347,11 +267,22 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     }
   };
 
+  /** 写操作成功后的文档刷新兜底：全局 HTTP 拦截器已给出错误提示，避免对外抛出未处理的 rejection */
+  const refreshDocsSafely = async (loadOptions?: ILoadResourceDocsOptions) => {
+    try {
+      await loadDocs(loadOptions);
+    }
+    catch {
+      // 刷新失败由全局 HTTP 响应拦截器统一提示，不覆盖已成功的写操作结果
+    }
+  };
+
   const reset = () => {
     requestSeq += 1;
     currentSession.value += 1;
     docData.value = [];
     loadedContext.value = null;
+    language.value = 'zh';
     isEdited.value = false;
     isUpdate.value = false;
     editingTarget.value = null;
@@ -403,7 +334,8 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
   };
 
   const saveDoc = async (): Promise<boolean> => {
-    if (isSaving.value) {
+    const originSession = currentSession.value;
+    if (activeSaveSessions.value.has(originSession)) {
       return false;
     }
     if (!markdownDoc.value) {
@@ -425,8 +357,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
       return false;
     }
 
-    const originSession = currentSession.value;
-    activeSaveSession.value = originSession;
+    addActiveSession(activeSaveSessions, originSession);
     try {
       const payload = {
         language: target.language,
@@ -449,14 +380,12 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
         isEdited.value = false;
         isUpdate.value = false;
         editingTarget.value = null;
-        await loadDocs();
+        await refreshDocsSafely();
       }
       return true;
     }
     finally {
-      if (activeSaveSession.value === originSession) {
-        activeSaveSession.value = null;
-      }
+      removeActiveSession(activeSaveSessions, originSession);
     }
   };
 
@@ -476,7 +405,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     options.onFetch?.();
 
     if (originSession === currentSession.value) {
-      await loadDocs();
+      await refreshDocsSafely();
     }
     return true;
   };
@@ -502,11 +431,11 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     const originSession = currentSession.value;
 
     const executeTranslate = async () => {
-      if (activeTranslateSession.value === originSession) {
+      if (activeTranslateSessions.value.has(originSession)) {
         return;
       }
 
-      activeTranslateSession.value = originSession;
+      addActiveSession(activeTranslateSessions, originSession);
       try {
         const { content } = await getAICompletion(requestGatewayId, {
           inputs: {
@@ -543,13 +472,11 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
         options.onFetch?.();
 
         if (originSession === currentSession.value) {
-          await loadDocs({ nextLanguage: targetLanguage });
+          await refreshDocsSafely({ nextLanguage: targetLanguage });
         }
       }
       finally {
-        if (activeTranslateSession.value === originSession) {
-          activeTranslateSession.value = null;
-        }
+        removeActiveSession(activeTranslateSessions, originSession);
       }
     };
 
@@ -599,6 +526,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     docId,
     hasDoc,
     hasDocByLanguage,
+    hasLoaded,
     isEmpty,
     isEdited: readonly(isEdited),
     isUpdate: readonly(isUpdate),
@@ -607,6 +535,7 @@ export function useResourceDoc(options: IUseResourceDocOptions) {
     isTranslating,
     markdownDoc,
     markdownHtml,
+    prepareLoading,
     loadDocs,
     reset,
     selectLanguage,

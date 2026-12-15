@@ -348,4 +348,44 @@ describe('views/resource-management/components/ResourceDocSlider', () => {
     expect(findButtonByText(wrapper, '立即创建')).toBeUndefined();
     expect(wrapper.find('.ai-btn-stub').exists()).toBe(false);
   });
+
+  it('抽屉初次打开与重新打开在 @shown 触发前保持加载态，不闪空态、旧语言或底部操作按钮', async () => {
+    getResourceDocsMock.mockResolvedValue([
+      {
+        id: 601,
+        language: 'zh',
+        content: '# 中文内容',
+      },
+    ]);
+
+    const wrapper = mountSlider({ modelValue: true });
+
+    const getEmptySectionDisplay = () => (
+      wrapper.find('.exception-stub').element.parentElement?.parentElement?.style.display
+    );
+
+    // @shown 尚未触发前：应处于 loading 态，不闪空态且不渲染 footer
+    expect(wrapper.find('.loading-stub').attributes('data-loading')).toBe('true');
+    expect(getEmptySectionDisplay()).toBe('none');
+    expect(wrapper.find('.sideslider-footer').text().trim()).toBe('');
+
+    wrapper.findComponent({ name: 'BkSideslider' }).vm.$emit('shown');
+    await flushPromises();
+
+    // 切换到英文（暂无文档）后展示空态；关闭抽屉应复位语言为默认中文
+    await findButtonByText(wrapper, '英文文档')!.trigger('click');
+    expect(findButtonByText(wrapper, '英文文档')!.attributes('data-selected')).toBe('true');
+    expect(getEmptySectionDisplay()).toBe('');
+
+    await wrapper.setProps({ modelValue: false });
+    wrapper.findComponent({ name: 'BkSideslider' }).vm.$emit('hidden');
+    await flushPromises();
+
+    // 重新打开抽屉（@shown 尚未触发）：首帧即复位中文并进入 loading，不闪英文空态
+    await wrapper.setProps({ modelValue: true });
+    expect(wrapper.find('.loading-stub').attributes('data-loading')).toBe('true');
+    expect(findButtonByText(wrapper, '中文文档')!.attributes('data-selected')).toBe('true');
+    expect(getEmptySectionDisplay()).toBe('none');
+    expect(wrapper.find('.sideslider-footer').text().trim()).toBe('');
+  });
 });
