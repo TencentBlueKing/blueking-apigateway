@@ -36,7 +36,7 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 - 可选布尔属性缺省时可能变成 `false`，需区分未设置和显式关闭时保留第三种状态。可重排列表使用稳定业务键。
 - 切换筛选或路由后，旧响应不得覆盖新数据。卸载时清理轮询和订阅。
 - 人员选择用 `user-selector` 适配租户模式。富文本用 `v-bk-xss-html`。图表通过 `@/utils/echarts` 的 `createChart` 按需引入。
-- [新窗口打开链接](docs/coding-style.md#47-外部链接与新窗口打开)统一通过 `@/utils/safe-open` 的 `openExternalLink` 打开，勿直接调用 `window.open`；原生 `<a target="_blank">` 补 `rel="noopener noreferrer"`，`<BkLink target="_blank">` 用 `@click.prevent="openExternalLink(...)"` 接管。
+- [新窗口打开链接](docs/coding-style.md#外部链接与新窗口打开)统一通过 `@/utils/safe-open` 的 `openExternalLink` 打开，勿直接调用 `window.open`；原生 `<a target="_blank">` 补 `rel="noopener noreferrer"`，`<BkLink target="_blank">` 用 `@click.prevent="openExternalLink(...)"` 接管。
 - 文案同步维护 `src/locales/cn.json` 和 `en.json`。图标生成物 `src/assets/bk_icon_font` 默认不手改。
 
 ## 按任务查阅
