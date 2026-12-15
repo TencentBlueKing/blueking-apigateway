@@ -17,109 +17,118 @@
  */
 
 <template>
-  <BkResizeLayout
-    placement="left"
-    :border="false"
-    :max="900"
-    initial-divide="240px"
-    class="skill-files-layout"
-  >
-    <template #aside>
-      <nav class="file-tree">
-        <div
-          class="tree-row"
-          :title="`${skill.name}/`"
-          @click="toggleDir(ROOT_PATH)"
-        >
-          <AgIcon
-            :name="collapsedDirs.has(ROOT_PATH) ? 'right-shape' : 'down-shape'"
-            size="12"
-            class="tree-caret"
-          />
-          <span class="truncate">{{ skill.name }}/</span>
-        </div>
-        <template
-          v-for="row in treeRows"
-          :key="row.key"
-        >
+  <div class="skill-files">
+    <div
+      v-if="loading"
+      class="skill-files-loading"
+    >
+      {{ t('正在加载该版本的文件...') }}
+    </div>
+    <BkResizeLayout
+      v-else
+      placement="left"
+      :border="false"
+      :max="900"
+      initial-divide="240px"
+      class="skill-files-layout"
+    >
+      <template #aside>
+        <nav class="file-tree">
           <div
-            v-if="row.type === 'dir'"
             class="tree-row"
-            :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
-            @click="toggleDir(row.path)"
+            :title="`${skill.name}/`"
+            @click="toggleDir(ROOT_PATH)"
           >
             <AgIcon
-              :name="collapsedDirs.has(row.path) ? 'right-shape' : 'down-shape'"
+              :name="collapsedDirs.has(ROOT_PATH) ? 'right-shape' : 'down-shape'"
               size="12"
               class="tree-caret"
             />
-            <span class="truncate">{{ row.name }}</span>
+            <span class="truncate">{{ skill.name }}/</span>
           </div>
-          <div
-            v-else
-            class="tree-row"
-            :class="{ active: row.path === selectedPath }"
-            :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
-            :title="row.path"
-            @click="selectFile(row.path)"
+          <template
+            v-for="row in treeRows"
+            :key="row.key"
           >
-            <AgIcon
-              name="file"
-              size="14"
-              class="tree-file-icon"
+            <div
+              v-if="row.type === 'dir'"
+              class="tree-row"
+              :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+              @click="toggleDir(row.path)"
+            >
+              <AgIcon
+                :name="collapsedDirs.has(row.path) ? 'right-shape' : 'down-shape'"
+                size="12"
+                class="tree-caret"
+              />
+              <span class="truncate">{{ row.name }}</span>
+            </div>
+            <div
+              v-else
+              class="tree-row"
+              :class="{ active: row.path === selectedPath }"
+              :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
+              :title="row.path"
+              @click="selectFile(row.path)"
+            >
+              <AgIcon
+                name="file"
+                size="14"
+                class="tree-file-icon"
+              />
+              <span class="truncate">{{ row.name }}</span>
+            </div>
+          </template>
+        </nav>
+      </template>
+      <template #main>
+        <div class="skill-file-view">
+          <div class="file-toolbar">
+            <span class="path truncate">{{ skill.name }}/{{ selectedPath }}</span>
+            <div
+              v-if="isMarkdownFile"
+              class="segmented"
+            >
+              <div
+                class="segmented-item"
+                :class="{ active: fileMode === 'preview' }"
+                @click="fileMode = 'preview'"
+              >
+                {{ t('预览') }}
+              </div>
+              <div
+                class="segmented-item"
+                :class="{ active: fileMode === 'source' }"
+                @click="fileMode = 'source'"
+              >
+                {{ t('源码') }}
+              </div>
+            </div>
+            <BkButton
+              class="min-w-64px"
+              :class="{ 'ml-auto': !isMarkdownFile }"
+              @click="copy(currentFileContent)"
+            >
+              {{ t('复制') }}
+            </BkButton>
+          </div>
+          <div class="skill-file-body">
+            <AgMarkdownViewer
+              v-if="isMarkdownFile && fileMode === 'preview'"
+              :markdown-html="currentFileHtml"
             />
-            <span class="truncate">{{ row.name }}</span>
+            <AgCodeBlock
+              v-else
+              :code="currentFileContent"
+              :language="sourceLanguage"
+              theme="light"
+              :show-copy="false"
+            />
           </div>
-        </template>
-      </nav>
-    </template>
-    <template #main>
-      <div class="skill-file-view">
-        <div class="file-toolbar">
-          <span class="path truncate">{{ skill.name }}/{{ selectedPath }}</span>
-          <div
-            v-if="isMarkdownFile"
-            class="segmented"
-          >
-            <div
-              class="segmented-item"
-              :class="{ active: fileMode === 'preview' }"
-              @click="fileMode = 'preview'"
-            >
-              {{ t('预览') }}
-            </div>
-            <div
-              class="segmented-item"
-              :class="{ active: fileMode === 'source' }"
-              @click="fileMode = 'source'"
-            >
-              {{ t('源码') }}
-            </div>
-          </div>
-          <BkButton
-            class="min-w-64px"
-            :class="{ 'ml-auto': !isMarkdownFile }"
-            @click="copy(currentFileContent)"
-          >
-            {{ t('复制') }}
-          </BkButton>
         </div>
-        <div class="skill-file-body">
-          <AgMarkdownViewer
-            v-if="isMarkdownFile && fileMode === 'preview'"
-            :markdown-html="currentFileHtml"
-          />
-          <AgCodeBlock
-            v-else
-            :code="currentFileContent"
-            :language="sourceLanguage"
-            theme="light"
-            :show-copy="false"
-          />
-        </div>
-      </div>
-    </template>
-  </BkResizeLayout>
+      </template>
+    </BkResizeLayout>
+  </div>
 </template>
 
 <script lang="ts" setup>
@@ -131,6 +140,8 @@ import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 
 interface IProps {
   skill: IMarketSkillView
+  // 版本文件请求中：此时列表内容仍是上一个版本，需要整块替换为加载提示
+  loading?: boolean
 }
 
 interface ITreeRow {
@@ -146,7 +157,10 @@ interface ITreeNode {
   files: string[]
 }
 
-const { skill } = defineProps<IProps>();
+const {
+  skill,
+  loading = false,
+} = defineProps<IProps>();
 
 const { t } = useI18n();
 
@@ -270,6 +284,23 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
+.skill-files {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.skill-files-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-muted);
+}
+
 .skill-files-layout {
   flex: 1;
   min-height: 320px;

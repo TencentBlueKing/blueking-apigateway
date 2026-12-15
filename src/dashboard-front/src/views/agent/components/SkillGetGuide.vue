@@ -39,6 +39,14 @@
       class="px-16px pt-16px config-body"
       :class="{ 'is-flush': flushBody }"
     >
+      <BkAlert
+        v-if="viewingVersion"
+        :title="t('正在查看历史版本 v{version}', { version: viewingVersion })"
+        theme="warning"
+        class="guide-version-notice"
+      >
+        {{ t('安装提示词与安装命令仍指向线上版本 v{version}，下载 ZIP 包下载的是当前查看的版本。', { version: skill.version }) }}
+      </BkAlert>
       <template v-if="canInstall">
         <template v-if="activeTab === 'universal'">
           <div class="guide-step">
@@ -111,6 +119,8 @@ interface IProps {
   showTitle?: boolean
   // 弹窗内左右内边距由弹窗容器控制，避免与本组件内边距叠加成双重留白
   flushBody?: boolean
+  // 详情页正在查看的历史版本号，为空表示查看线上版本
+  viewingVersion?: string
 }
 
 interface IEmits {
@@ -121,6 +131,7 @@ const {
   skill,
   showTitle = true,
   flushBody = false,
+  viewingVersion = '',
 } = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
@@ -141,8 +152,9 @@ const installTabs = computed(() => [
   },
 ]);
 
-// 下载包名为 {skill_id}-{version}.zip，解压目录名为 name
-const zipFileName = computed(() => `${skill.skillId}-${skill.version}.zip`);
+// 下载包名为 {skill_id}-{version}.zip，解压目录名为 name；
+// 查看历史版本时下载的也是该版本，包名与内容保持一致
+const zipFileName = computed(() => `${skill.skillId}-${viewingVersion || skill.version}.zip`);
 // 包名可能很长，按钮宽度跟随侧栏，文案超长时省略并保留 title 提示
 const downloadText = computed(() => t('下载 {name}', { name: zipFileName.value }));
 
@@ -222,6 +234,13 @@ watch(() => skill.skillId, () => {
       padding-right: 0;
       padding-left: 0;
     }
+  }
+
+  // 查看历史版本时说明安装动作的版本口径，避免误以为提示词会安装历史版本
+  .guide-version-notice {
+    margin-bottom: 16px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 20px;
   }
 
   // 通用安装与 bk-cli 都只有一段说明 + 一段命令，不再有步骤序号

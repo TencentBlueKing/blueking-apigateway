@@ -3093,5 +3093,9 @@
   "MCP Server 应用权限": "MCP Server App Permissions",
   "网关标签": "Gateway Label",
   "仅支持 .json、.yaml、.yml 格式的文件": "Only .json, .yaml, and .yml files are supported",
-  "文件读取失败，请检查文件后重新选择": "Failed to read the file. Please check the file and select it again."
+  "文件读取失败，请检查文件后重新选择": "Failed to read the file. Please check the file and select it again.",
+  "正在查看历史版本 v{version}": "Viewing history version v{version}",
+  "回到线上版本": "Back to the published version",
+  "正在加载该版本的文件...": "Loading files of this version...",
+  "安装提示词与安装命令仍指向线上版本 v{version}，下载 ZIP 包下载的是当前查看的版本。": "The install prompt and command still target the published version v{version}; the ZIP package downloads the version you are viewing."
 }
