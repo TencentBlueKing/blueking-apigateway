@@ -289,7 +289,11 @@ class ItsmPermissionApplyHelper:
         return ", ".join(normalized_names[:max_display]) + f" 等 {total} 个资源"
 
     def _build_callback_url(self) -> str:
-        """构建 ITSM 回调 URL"""
+        """构建 ITSM 回调 URL。配置了 BK_ITSM4_CALLBACK_URL 时直接使用，否则由网关地址模板拼接。"""
+        callback_url = settings.BK_ITSM4_CALLBACK_URL.strip()
+        if callback_url:
+            return callback_url
+
         bk_apigateway_url = settings.BK_API_URL_TMPL.format(api_name="bk-apigateway")
         return url_join(bk_apigateway_url, settings.BK_ITSM4_CALLBACK_PATH)
 

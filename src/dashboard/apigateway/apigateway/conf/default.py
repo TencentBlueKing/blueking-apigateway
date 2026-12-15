@@ -687,6 +687,8 @@ BK_ITSM4_CALLBACK_PATH = env.str(
     "BK_ITSM4_CALLBACK_PATH",
     f"/{BK_ITSM4_CALLBACK_STAGE}/api/v2/inner/itsm/callback/",
 )
+# 非空时作为 ITSM 回调的完整 URL，优先于 BK_API_URL_TMPL + BK_ITSM4_CALLBACK_PATH
+BK_ITSM4_CALLBACK_URL = env.str("BK_ITSM4_CALLBACK_URL", default="").strip()
 # ITSM 单据中心 URL 模板，使用 {ticket_id} 占位符
 BK_ITSM4_TICKET_URL_TEMPLATE = env.str("BK_ITSM4_TICKET_URL_TEMPLATE", default="")
 # 是否启用 ITSM 权限申请工单（环境变量名保持兼容）
