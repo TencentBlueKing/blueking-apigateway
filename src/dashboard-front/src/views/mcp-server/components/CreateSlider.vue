@@ -170,56 +170,57 @@
                               type="search"
                             />
                           </div>
-                          <BkLoading
-                            ref="toolTableRegion"
-                            :loading="searchLoading"
-                            :z-index="99"
-                          >
-                            <AgTable
-                              ref="toolTableRef"
-                              v-model:table-data="filteredToolList"
-                              cache-identifier="mcp-create-tool-table"
-                              class="mb-16px!"
-                              show-selection
-                              local-page
-                              :auto-height="false"
-                              :show-settings="false"
-                              :show-first-full-row="toolSelections.length > 0"
-                              :disabled-check-selection="isToolSelectionDisabled"
-                              :columns="toolTableColumns"
-                              :table-empty-type="toolTableEmptyType"
-                              :filter-value="toolFilterData"
-                              :row-class-name="handleSetToolRowClass"
-                              @filter-change="handleToolFilterChange"
-                              @clear-filter="handleToolClearFilter"
-                              @clear-selection="handleToolClearSelection"
-                              @selection-change="handleToolSelectionChange"
+                          <div ref="toolTableRegion">
+                            <BkLoading
+                              :loading="searchLoading"
+                              :z-index="99"
                             >
-                              <template #selectionPopoverContent="row">
-                                <div class="flex items-center">
-                                  <div>{{ getToolSelectionTip(row) }}</div>
-                                  <div
-                                    v-if="!row.has_openapi_schema && !isProgrammableGateway"
-                                    class="ml-16px color-#699df4 cursor-pointer"
-                                    @click="handleToolNameClick(row)"
-                                  >
-                                    <AgIcon
-                                      name="jump"
-                                      color="#699df4"
-                                      class="mr-6px"
-                                    />
-                                    {{ t('去配置') }}
+                              <AgTable
+                                ref="toolTableRef"
+                                v-model:table-data="filteredToolList"
+                                cache-identifier="mcp-create-tool-table"
+                                class="mb-16px!"
+                                show-selection
+                                local-page
+                                :auto-height="false"
+                                :show-settings="false"
+                                :show-first-full-row="toolSelections.length > 0"
+                                :disabled-check-selection="isToolSelectionDisabled"
+                                :columns="toolTableColumns"
+                                :table-empty-type="toolTableEmptyType"
+                                :filter-value="toolFilterData"
+                                :row-class-name="handleSetToolRowClass"
+                                @filter-change="handleToolFilterChange"
+                                @clear-filter="handleToolClearFilter"
+                                @clear-selection="handleToolClearSelection"
+                                @selection-change="handleToolSelectionChange"
+                              >
+                                <template #selectionPopoverContent="row">
+                                  <div class="flex items-center">
+                                    <div>{{ getToolSelectionTip(row) }}</div>
+                                    <div
+                                      v-if="!row.has_openapi_schema && !isProgrammableGateway"
+                                      class="ml-16px color-#699df4 cursor-pointer"
+                                      @click="handleToolNameClick(row)"
+                                    >
+                                      <AgIcon
+                                        name="jump"
+                                        color="#699df4"
+                                        class="mr-6px"
+                                      />
+                                      {{ t('去配置') }}
+                                    </div>
+                                    <div
+                                      v-if="requiresShorterToolName(row) && row.has_openapi_schema"
+                                      class="font-700"
+                                    >
+                                      {{ t('请缩短工具名称。') }}
+                                    </div>
                                   </div>
-                                  <div
-                                    v-if="requiresShorterToolName(row) && row.has_openapi_schema"
-                                    class="font-700"
-                                  >
-                                    {{ t('请缩短工具名称。') }}
-                                  </div>
-                                </div>
-                              </template>
-                            </AgTable>
-                          </BkLoading>
+                                </template>
+                              </AgTable>
+                            </BkLoading>
+                          </div>
                         </div>
                         <template v-if="['prompt'].includes(activeTab)">
                           <BkResizeLayout
@@ -239,30 +240,31 @@
                                   unique-select
                                   value-behavior="need-key"
                                 />
-                                <BkLoading
-                                  ref="promptTableRegion"
-                                  :loading="searchLoading"
-                                  :z-index="99"
-                                >
-                                  <AgTable
-                                    ref="promptTableRef"
-                                    v-model:table-data="filteredPromptList"
-                                    cache-identifier="mcp-create-prompt-table"
-                                    resizable
-                                    local-page
-                                    show-selection
-                                    :auto-height="false"
-                                    :show-settings="false"
-                                    :show-first-full-row="promptSelections.length > 0"
-                                    :row-class-name="handleSetPromptRowClass"
-                                    :columns="promptTableColumns"
-                                    :table-empty-type="promptTableEmptyType"
-                                    @clear-filter="handlePromptClearFilter"
-                                    @clear-selection="handlePromptClearSelection"
-                                    @selection-change="handlePromptSelectionChange"
-                                    @row-click="handlePromptRowClick"
-                                  />
-                                </BkLoading>
+                                <div ref="promptTableRegion">
+                                  <BkLoading
+                                    :loading="searchLoading"
+                                    :z-index="99"
+                                  >
+                                    <AgTable
+                                      ref="promptTableRef"
+                                      v-model:table-data="filteredPromptList"
+                                      cache-identifier="mcp-create-prompt-table"
+                                      resizable
+                                      local-page
+                                      show-selection
+                                      :auto-height="false"
+                                      :show-settings="false"
+                                      :show-first-full-row="promptSelections.length > 0"
+                                      :row-class-name="handleSetPromptRowClass"
+                                      :columns="promptTableColumns"
+                                      :table-empty-type="promptTableEmptyType"
+                                      @clear-filter="handlePromptClearFilter"
+                                      @clear-selection="handlePromptClearSelection"
+                                      @selection-change="handlePromptSelectionChange"
+                                      @row-click="handlePromptRowClick"
+                                    />
+                                  </BkLoading>
+                                </div>
                               </div>
                             </template>
                             <template #main>
@@ -334,7 +336,7 @@
                           :style="{ width: resizePreviewWidth }"
                           class="px-24px py-16px result-preview"
                         >
-                          <div class="flex-1">
+                          <div class="min-h-0 flex-1 flex flex-col">
                             <div class="header-title-wrapper">
                               <div class="font-bold color-#4d4f56 text-14px lh-22px">
                                 {{ t('结果预览') }}
@@ -358,53 +360,50 @@
                                 :key="selection.id ?? selection.name"
                                 class="list-main"
                               >
-                                <div class="flex items-center justify-between list-item">
-                                  <div class="w-92% flex items-center">
+                                <div class="list-item">
+                                  <div class="list-item-content">
                                     <div
                                       v-bk-tooltips="{
                                         placement:'top',
                                         content: selection.tool_name || selection.name,
                                         disabled: !isOverflow
                                       }"
-                                      class="min-w-20px color-#4d4f56 text-12px truncate name"
+                                      class="truncate name"
                                       @mouseenter="(e: MouseEvent) => handleMouseenter(e)"
                                       @mouseleave="handleMouseleave"
                                     >
                                       {{ selection.tool_name || selection.name }}
                                     </div>
-                                    <BkTag
-                                      v-if="activeTab === 'prompt'"
-                                      :theme="selection.is_public ? 'success' : 'warning'"
-                                      class="ml-4px"
+                                    <div
+                                      v-if="activeTab === 'prompt' || isEnabledOAuth"
+                                      class="list-tags"
                                     >
-                                      {{ t(selection.is_public ? '公开' : '私有') }}
-                                    </BkTag>
-                                    <template v-if="activeTab === 'tool' && isEnabledOAuth">
                                       <BkTag
-                                        v-if="renderOAuthConfig(selection).auth_verified_required"
-                                        theme="info"
-                                        class="ml-4px"
+                                        v-if="activeTab === 'prompt'"
+                                        :theme="selection.is_public ? 'success' : 'warning'"
                                       >
-                                        {{ t('用户态') }}
+                                        {{ t(selection.is_public ? '公开' : '私有') }}
                                       </BkTag>
-                                      <template v-if="renderOAuthConfig(selection).app_verified_required">
+                                      <template v-if="activeTab === 'tool' && isEnabledOAuth">
                                         <BkTag
-                                          theme="warning"
-                                          class="ml-4px"
+                                          v-if="renderOAuthConfig(selection).auth_verified_required"
+                                          theme="info"
                                         >
-                                          {{ t('应用态') }}
+                                          {{ t('用户态') }}
                                         </BkTag>
-                                        <BkTag
-                                          theme="danger"
-                                          class="ml-4px"
-                                        >
-                                          <template #icon>
-                                            <AgIcon name="zhiming" />
-                                          </template>
-                                          {{ t('风险') }}
-                                        </BkTag>
+                                        <template v-if="renderOAuthConfig(selection).app_verified_required">
+                                          <BkTag theme="warning">
+                                            {{ t('应用态') }}
+                                          </BkTag>
+                                          <BkTag theme="danger">
+                                            <template #icon>
+                                              <AgIcon name="zhiming" />
+                                            </template>
+                                            {{ t('风险') }}
+                                          </BkTag>
+                                        </template>
                                       </template>
-                                    </template>
+                                    </div>
                                   </div>
                                   <AgIcon
                                     class="delete-icon"
@@ -499,7 +498,6 @@ import type {
   ToolNameRowType,
 } from '@/types/mcp-server';
 import { refDebounced, useElementSize } from '@vueuse/core';
-import type { Component, ComponentPublicInstance } from 'vue';
 import type {
   IMCPServerRemotePromptsOutput,
   IMCPServerRetrieveOutput,
@@ -566,8 +564,8 @@ const resourceRef = useTemplateRef<HTMLDivElement>('resourceRef');
 const resizeLayoutRef = useTemplateRef<InstanceType<typeof ResizeLayout>>('resizeLayoutRef');
 const toolTableRef = useTemplateRef<IAgTableInstance<IMCPServerTool>>('toolTableRef');
 const promptTableRef = useTemplateRef<IAgTableInstance<IMCPServerPrompt>>('promptTableRef');
-const toolTableRegion = useTemplateRef<ComponentPublicInstance>('toolTableRegion');
-const promptTableRegion = useTemplateRef<ComponentPublicInstance>('promptTableRegion');
+const toolTableRegion = useTemplateRef<HTMLElement>('toolTableRegion');
+const promptTableRegion = useTemplateRef<HTMLElement>('promptTableRegion');
 const { height: toolTableHeight } = useElementSize(toolTableRegion, undefined, { box: 'border-box' });
 const { height: promptTableHeight } = useElementSize(promptTableRegion, undefined, { box: 'border-box' });
 const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
@@ -1173,9 +1171,11 @@ const remainingToolNameCharacters = computed(() =>
   Math.max(0, toolNameLengthLimit.value - (toolNameRowData.value.tool_name?.length ?? 0)));
 const personalTokenLink = computed(() => envStore?.env?.DOC_LINKS?.AUTH_PERSONAL_TOKEN);
 // 翻页、加载内容或切换页签后，右侧预览按当前表格容器的高度调整。
-const selectionPreviewStyle = computed(() => ({
-  maxHeight: `${(activeTab.value === 'tool' ? toolTableHeight.value : promptTableHeight.value) + 32}px`,
-}));
+// 表格容器高度未测量完成时不下发 max-height，避免把预览列表压缩成只剩滚动条的细条。
+const selectionPreviewStyle = computed(() => {
+  const tableHeight = activeTab.value === 'tool' ? toolTableHeight.value : promptTableHeight.value;
+  return tableHeight > 0 ? { maxHeight: `${tableHeight + 32}px` } : {};
+});
 
 // 选择的工具配置解析
 const renderOAuthConfig = (payload: IMCPSelections): IAuthConfig => {
@@ -2106,6 +2106,8 @@ defineExpose({
 </style>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
 .create-mcp-slider {
   :deep(.bk-modal-content) {
     overflow-x: hidden !important;
@@ -2225,6 +2227,7 @@ defineExpose({
 
       .header-title-wrapper {
         display: flex;
+        align-items: center;
         justify-content: space-between;
         margin-bottom: 16px;
         font-size: var(--ag-font-size-base);
@@ -2236,27 +2239,60 @@ defineExpose({
       }
 
       &-list {
-        overflow-y: auto;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden auto;
+
+        @include custom-scrollbar;
 
         .list-main {
-          flex: 1;
-          overflow-y: auto;
-
           .list-item {
-            height: 32px;
-            padding: 6px 10px;
-            padding-right: 0;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-height: 32px;
+            padding: 6px 8px 6px 10px;
             margin-bottom: 4px;
             background-color: var(--ag-bg-surface);
             border-radius: var(--ag-radius-sm);
 
+            .list-item-content {
+              display: flex;
+              flex: 1;
+              flex-wrap: nowrap;
+              gap: 6px;
+              align-items: center;
+              min-width: 0;
+            }
+
+            .name {
+              flex: 1;
+              min-width: 0;
+              max-width: 100%;
+              overflow: hidden;
+              text-overflow: ellipsis;
+              font-size: var(--ag-font-size-xs);
+              line-height: 20px;
+              color: var(--ag-text-secondary);
+              white-space: nowrap;
+            }
+
+            .list-tags {
+              display: flex;
+              flex-shrink: 0;
+              flex-wrap: nowrap;
+              gap: 4px;
+              align-items: center;
+            }
+
             .delete-icon {
               flex-shrink: 0;
               color: var(--ag-text-disabled);
+              cursor: pointer;
+              transition: color var(--ag-transition-base);
 
               &:hover {
                 color: var(--ag-color-primary);
-                cursor: pointer;
               }
             }
           }

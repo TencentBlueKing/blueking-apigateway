@@ -229,9 +229,10 @@ const columns = computed<ITableColumn<ISkillVersion>[]>(() => [
 
   :deep(.version-text) {
     font-weight: 700;
-    color: var(--ag-text-primary);
+    color: var(--ag-color-primary);
 
     &:hover {
+      color: var(--ag-color-primary-hover);
       cursor: pointer;
     }
 

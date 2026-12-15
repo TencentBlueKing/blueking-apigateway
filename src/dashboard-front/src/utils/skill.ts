@@ -16,31 +16,151 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import type { ISkillCheckPackage, ISkillValidationMessage } from '@/services/types/gateway/skill';
+
+type SkillTranslate = (key: string, params?: Record<string, string>) => string;
+
+export interface ISkillInfoCell {
+  text: string
+  tags: string[]
+  invalid: boolean
+  changed: boolean
+}
+
+export interface ISkillInfoRow {
+  key: string
+  label: string
+  cells: ISkillInfoCell[]
+  // 实际承载的后端错误字段名，用于判定哪些错误已落到表格行
+  errorFields: string[]
+}
+
+export interface ISkillInfoOriginal {
+  skill_id: string
+  name: string
+  display_name: string
+  display_name_en: string
+  description: string
+  tags: string[]
+  version: string
+}
+
+interface IBuildSkillInfoRowsOptions {
+  pkg: ISkillCheckPackage
+  errors: ISkillValidationMessage[]
+  original: ISkillInfoOriginal | null
+  idPrefix: string
+  isEditing: boolean
+  t: SkillTranslate
+}
+
+export const formatSkillIssue = (issue: ISkillValidationMessage): string => {
+  const location = [issue.file, issue.field].filter(Boolean).join(' ');
+  return location ? `${location}: ${issue.message}` : issue.message;
+};
+
+const normalizeText = (value?: string | null) => (value ?? '').trim();
+
+const normalizeTags = (tags?: string[] | null) => [...(tags || [])]
+  .map(tag => tag.trim().toLowerCase())
+  .filter(Boolean)
+  .sort();
+
+const isFieldChanged = (key: string, before: string | string[], after: string | string[]) => {
+  if (key === 'tags') {
+    return normalizeTags(before as string[]).join('\n') !== normalizeTags(after as string[]).join('\n');
+  }
+  return normalizeText(before as string) !== normalizeText(after as string);
+};
+
 /**
- * Skill 模块公共纯校验与版本比较工具（供网关侧管理与市场详情共同复用）
+ * 将预检 package 转为只读表格行，并把同一字段的多条错误全部挂在对应行上。
+ * 后端在声明字段校验失败时可能返回 package: null，此时调用方应改为逐条展示 errors。
  */
+export const buildSkillInfoRows = ({
+  pkg,
+  errors,
+  original,
+  idPrefix,
+  isEditing,
+  t,
+}: IBuildSkillInfoRowsOptions): ISkillInfoRow[] => {
+  const errorsByField = new Map<string, ISkillValidationMessage[]>();
+  errors.forEach((issue) => {
+    if (!issue.field) return;
+    const issues = errorsByField.get(issue.field) || [];
+    issues.push(issue);
+    errorsByField.set(issue.field, issues);
+  });
 
-// 名称与英文名长度上限刻意保持独立常量，不要合并共用
-export const SKILL_NAME_MAX_LENGTH = 64;
-export const SKILL_DISPLAY_NAME_MAX_LENGTH = 64;
-export const SKILL_DESCRIPTION_MAX_LENGTH = 1024;
-export const SKILL_TAG_MAX_LENGTH = 64;
-// 与后端 SKILL_TAGS_MAX_COUNT 保持一致
-export const SKILL_TAGS_MAX_COUNT = 10;
+  const makeCell = (text: string, tags: string[] = [], invalid = false, changed = false): ISkillInfoCell => ({
+    text,
+    tags,
+    invalid,
+    changed,
+  });
+  const buildRow = (
+    key: string,
+    label: string,
+    after: string | string[],
+    before: string | string[] = '',
+    errorField = key,
+    required = true,
+  ): ISkillInfoRow => {
+    const afterText = Array.isArray(after) ? '' : after;
+    const afterTags = Array.isArray(after) ? after : [];
+    const beforeText = Array.isArray(before) ? '' : before;
+    const beforeTags = Array.isArray(before) ? before : [];
+    const fieldIssues = errorsByField.get(errorField) || [];
+    const hasAfter = key === 'id'
+      ? !!pkg.name
+      : Array.isArray(after) ? afterTags.length > 0 : !!afterText.trim();
+    const missingText = t('包内未解析到{field}', { field: label });
+    const invalidText = fieldIssues.length
+      ? (hasAfter ? fieldIssues.map(formatSkillIssue).join('；') : missingText)
+      : (required && !hasAfter ? missingText : '');
+    const changed = isEditing && key !== 'id' && isFieldChanged(key, before, after);
+    const afterCell = invalidText
+      ? makeCell(invalidText, [], true, changed)
+      : makeCell(afterText, afterTags, false, changed);
+    const afterCellForEdit = invalidText || changed
+      ? afterCell
+      : makeCell(t('无变化'));
+    return {
+      key,
+      label,
+      cells: isEditing
+        ? [makeCell(beforeText, beforeTags), afterCellForEdit]
+        : [afterCell],
+      errorFields: [errorField],
+    };
+  };
 
-// 严格三段语义化数字版本（不带 v 前缀、无前导零、无预发布/构建后缀）
-export const SKILL_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+  return [
+    buildRow('id', 'ID', `${idPrefix}${pkg.name || ''}`, original?.skill_id || '', 'name'),
+    buildRow('display_name', t('名称'), pkg.display_name || '', original?.display_name || ''),
+    buildRow('display_name_en', t('英文名'), pkg.display_name_en || '', original?.display_name_en || '', 'display_name_en', false),
+    buildRow('description', t('描述'), pkg.description || '', original?.description || ''),
+    buildRow('version', t('发布版本'), pkg.version || '', original?.version || ''),
+    buildRow('tags', t('标签'), pkg.tags || [], original?.tags || []),
+  ];
+};
 
 /**
- * 按 Unicode 码点统计字符数（避免代理对/emoji 按 UTF-16 length 翻倍计数）
+ * 待修正数量口径：每个无效表格行算 1 项；未落到任何表格行的错误逐条算 1 项。
  */
-export const countUnicodeChars = (value: string): number => [...value].length;
-
-/**
- * 校验 Skill 版本号是否符合严格 major.minor.patch 格式
- */
-export const isValidSkillVersion = (version?: string): boolean =>
-  SKILL_VERSION_PATTERN.test(version?.trim() || '');
+export const getSkillPendingCount = (
+  rows: ISkillInfoRow[],
+  errors: ISkillValidationMessage[],
+): number => {
+  const mappedFields = new Set(rows.flatMap(row => row.errorFields));
+  const invalidRows = rows.filter((row) => {
+    const afterCell = row.cells[row.cells.length - 1];
+    return afterCell?.invalid;
+  }).length;
+  const unmatchedErrors = errors.filter(issue => !issue.field || !mappedFields.has(issue.field));
+  return invalidRows + unmatchedErrors.length;
+};
 
 /**
  * 按 major.minor.patch 三段数值比较两个 Skill 版本号
@@ -55,19 +175,4 @@ export const compareSkillVersion = (left: string, right: string): number => {
     }
   }
   return 0;
-};
-
-/**
- * 校验 Skill 标签数组：1-10 个标签、每项 trim 后 1-64 字符、按 trim + lowercase 去重
- */
-export const isValidSkillTags = (tags?: string[]): boolean => {
-  if (!tags?.length || tags.length > SKILL_TAGS_MAX_COUNT) {
-    return false;
-  }
-  const normalized = tags.map(tag => tag.trim().toLowerCase());
-  const lengthsValid = tags.every((tag) => {
-    const length = countUnicodeChars(tag.trim());
-    return length >= 1 && length <= SKILL_TAG_MAX_LENGTH;
-  });
-  return lengthsValid && new Set(normalized).size === normalized.length;
 };

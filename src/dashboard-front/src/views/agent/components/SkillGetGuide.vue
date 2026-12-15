@@ -50,7 +50,9 @@
       <template v-if="canInstall">
         <template v-if="activeTab === 'universal'">
           <div class="guide-step">
-            <p>{{ t('复制提示词，发送给智能体即可安装「{name}」。', { name: skill.title }) }}</p>
+            <p>
+              {{ t('将提示词发送给智能体安装该 Skill') }}
+            </p>
             <div class="code-block">
               {{ installPrompt }}
             </div>
@@ -248,9 +250,10 @@ watch(() => skill.skillId, () => {
     margin-bottom: 16px;
 
     p {
-      font-size: var(--ag-font-size-xs);
-      line-height: 20px;
-      color: var(--ag-text-muted);
+      font-size: var(--ag-font-size-base);
+      font-weight: 700;
+      line-height: 22px;
+      color: var(--ag-text-secondary);
     }
   }
 
@@ -262,10 +265,10 @@ watch(() => skill.skillId, () => {
   .code-block {
     position: relative;
     padding: 12px 40px 12px 16px;
-    margin-top: 16px;
+    margin-top: 12px;
     font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: var(--ag-text-primary);
+    color: var(--ag-text-muted);
     word-break: break-all;
     white-space: pre-wrap;
     background: var(--ag-bg-page);
