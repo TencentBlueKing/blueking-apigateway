@@ -70,7 +70,7 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(staticErrors.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('monaco-editor'))).toBe(true);
 
       const dynamicMonacoErrors = await lintSnippet(
-        'export const load = () => import(\'monaco-editor/esm/vs/editor/edcore.main\');\n',
+        'export const load = () => import(\'monaco-editor/esm/vs/editor/editor.api\');\n',
         'src/views/demo/dynamic-monaco.ts',
       );
       expect(dynamicMonacoErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
@@ -84,7 +84,7 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
 
     it('放行 ag-code-editor 目录内部静态/动态导入，其他基础组件仍拦截 monaco-editor', async () => {
       const codeEditorValid = await lintSnippet(
-        'export const load = () => import(\'monaco-editor/esm/vs/editor/edcore.main\');\n',
+        'export const load = () => import(\'monaco-editor/esm/vs/editor/editor.api\');\n',
         'src/components/base/ag-code-editor/loader.ts',
       );
       expect(codeEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
