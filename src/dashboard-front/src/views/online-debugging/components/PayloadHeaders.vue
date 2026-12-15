@@ -195,6 +195,7 @@
 import AgIcon from '@/components/ag-icon/Index.vue';
 import { Message } from 'bkui-vue';
 import headersValues from '@/constants/headers-value';
+import { deobfuscateStorageValue, obfuscateStorageValue } from '@/utils/encode';
 import EditTable from '@/views/online-debugging/components/EditTable.vue';
 
 interface IProps { headersPayload?: any[] }
@@ -205,7 +206,11 @@ const emit = defineEmits<{ change: [data: any ] }>();
 
 const { t } = useI18n();
 
-let local = localStorage.getItem('presupposeHeaders');
+const PRESET_STORAGE_KEY = 'presupposeHeaders';
+const readPresets = () => deobfuscateStorageValue(localStorage.getItem(PRESET_STORAGE_KEY) || '');
+const writePresets = (value: string) => localStorage.setItem(PRESET_STORAGE_KEY, obfuscateStorageValue(value));
+
+let local = readPresets();
 if (!local) {
   local = JSON.stringify([{
     name: 'Default JSON Header',
@@ -220,7 +225,7 @@ if (!local) {
     }],
   }]);
 
-  localStorage.setItem('presupposeHeaders', local);
+  writePresets(local);
 }
 
 const activeIndex = ref<number[]>([1]);
@@ -295,10 +300,7 @@ const handleConfirm = async () => {
       list: newHeaders.value,
     }];
     localHeaders.value = [...localHeaders.value, ...current];
-    localStorage.setItem(
-      'presupposeHeaders',
-      JSON.stringify(localHeaders.value),
-    );
+    writePresets(JSON.stringify(localHeaders.value));
     handleClosed();
 
     Message({
@@ -359,10 +361,7 @@ const handleDeleteOptionItemConfirm = async (option: any) => {
     const { value } = option;
 
     localHeaders.value = localHeaders.value.filter((item: any) => item.id !== value);
-    localStorage.setItem(
-      'presupposeHeaders',
-      JSON.stringify(localHeaders.value),
-    );
+    writePresets(JSON.stringify(localHeaders.value));
 
     if (presuppose.value === value) {
       presuppose.value = '';
@@ -395,10 +394,7 @@ const updateOption = async (option: any) => {
       if (found) {
         found.name = name;
       }
-      localStorage.setItem(
-        'presupposeHeaders',
-        JSON.stringify(localHeaders.value),
-      );
+      writePresets(JSON.stringify(localHeaders.value));
 
       Message({
         message: t('修改成功'),

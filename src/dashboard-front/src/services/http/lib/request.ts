@@ -123,7 +123,12 @@ export default class Request {
     if (this.config.payload) {
       const configPayload = this.config.payload;
       Object.keys(configPayload).forEach((configExtend) => {
-        config[configExtend] = configPayload[configExtend as keyof Config['payload']];
+        if (configExtend === 'headers') {
+          config.headers = { ...config.headers, ...configPayload.headers };
+        }
+        else {
+          config[configExtend] = configPayload[configExtend as keyof Config['payload']];
+        }
       });
     }
     return config;
@@ -134,7 +139,9 @@ export default class Request {
   }
 
   setCache(data: CacheValue) {
-    this.isCachedable && this.cache.set(this.taskKey, data, this.config.payload?.cache as CacheExpire);
+    if (this.isCachedable) {
+      this.cache.set(this.taskKey, data, this.config.payload?.cache as CacheExpire);
+    }
   }
 
   deleteCache() {

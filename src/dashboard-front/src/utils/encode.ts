@@ -49,6 +49,46 @@ export const encodeMult = (text: string) => {
 export const escapeHTML = (str: string) =>
   str.replace(/&/g, '&#38;').replace(/"/g, '&#34;').replace(/'/g, '&#39;').replace(/</g, '&#60;');
 
+const STORAGE_OBFUSCATE_PREFIX = 'obf1:';
+const STORAGE_OBFUSCATE_KEY = 'bk-apigw-preset-header';
+
+/**
+ * 对写入 localStorage 的文本做可逆混淆，避免敏感值以明文形式落盘。
+ */
+export const obfuscateStorageValue = (text: string): string => {
+  let xored = '';
+  for (let i = 0; i < text.length; i++) {
+    xored += String.fromCharCode(
+      text.charCodeAt(i) ^ STORAGE_OBFUSCATE_KEY.charCodeAt(i % STORAGE_OBFUSCATE_KEY.length),
+    );
+  }
+  const bytes = new TextEncoder().encode(xored);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return `${STORAGE_OBFUSCATE_PREFIX}${btoa(binary)}`;
+};
+
+/**
+ * 还原被混淆的 localStorage 文本；无前缀的历史明文数据原样返回，保证兼容。
+ */
+export const deobfuscateStorageValue = (text: string): string => {
+  if (!text.startsWith(STORAGE_OBFUSCATE_PREFIX)) {
+    return text;
+  }
+  const binary = atob(text.slice(STORAGE_OBFUSCATE_PREFIX.length));
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+  const xored = new TextDecoder().decode(bytes);
+  let result = '';
+  for (let i = 0; i < xored.length; i++) {
+    result += String.fromCharCode(
+      xored.charCodeAt(i) ^ STORAGE_OBFUSCATE_KEY.charCodeAt(i % STORAGE_OBFUSCATE_KEY.length),
+    );
+  }
+  return result;
+};
+
 /**
  * 转换角色为通用角色名
  * @param { String } str
