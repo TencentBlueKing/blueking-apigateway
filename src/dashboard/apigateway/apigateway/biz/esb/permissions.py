@@ -17,7 +17,7 @@
 #
 import copy
 import math
-from typing import Any, Dict, List, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union, cast
 
 from django.conf import settings
 from django.db import transaction
@@ -46,6 +46,10 @@ from apigateway.apps.permission.models import AppPermissionRecord as GatewayAppP
 from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.utils.time import to_datetime_from_now
+
+if TYPE_CHECKING:
+    # Only EE routes permission applications through the gateway.
+    from apigateway.editions.ee.apps.esb.bkcore.models import AppPermissionApplyRecord as EEGatewayApplyRecord
 
 
 class ComponentPermissionManager:
@@ -184,7 +188,10 @@ class ComponentPermissionByGatewayManager(ComponentPermissionManager):
             )
 
         # 创建组件权限申请单
-        esb_record = super().create_apply_record(bk_app_code, system, component_ids, reason, expire_days, username)
+        esb_record = cast(
+            "EEGatewayApplyRecord",
+            super().create_apply_record(bk_app_code, system, component_ids, reason, expire_days, username),
+        )
 
         # 创建网关 bk-esb 的权限申请单
         manager = PermissionDimensionManager.get_manager(GrantDimensionEnum.RESOURCE.value)
@@ -292,8 +299,9 @@ class ComponentPermissionByGatewayManager(ComponentPermissionManager):
         return self.list_permissions(bk_app_code, None, components)
 
     def patch_permission_apply_records(self, records: List[AppPermissionApplyRecord]):
+        gateway_records = cast("List[EEGatewayApplyRecord]", records)
         gateway_apply_record_ids = []
-        for record in records:
+        for record in gateway_records:
             if not record.gateway_apply_record_id:
                 continue
             gateway_apply_record_ids.append(record.gateway_apply_record_id)
@@ -304,7 +312,7 @@ class ComponentPermissionByGatewayManager(ComponentPermissionManager):
         gateway_apply_records = {
             record.id: record for record in GatewayAppPermissionRecord.objects.filter(id__in=gateway_apply_record_ids)
         }
-        for record in records:
+        for record in gateway_records:
             if not record.gateway_apply_record_id:
                 continue
 
