@@ -64,7 +64,7 @@ interface ITestRow extends ISchemaFieldRow<ITestRow> {
   id: string
 }
 
-describe('views/resource-management/components/schema-fields', () => {
+describe('components/resource-protocol/schema-fields', () => {
   describe('共享工具函数', () => {
     it('isRecord 与 normalizeSchema 准确收窄普通对象并隔离引用', () => {
       expect(isRecord({})).toBe(true);

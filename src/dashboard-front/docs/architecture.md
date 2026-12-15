@@ -19,6 +19,7 @@ src/dashboard-front/
 │   │   ├── user/               # 人员选择与成员编辑
 │   │   ├── ai/                 # AI 助手入口与对话侧栏
 │   │   ├── release/            # 生成资源版本、发布、发布事件与版本对比
+│   │   ├── resource-protocol/  # 跨模块共享的请求/响应协议组件与类型（资源管理/环境详情/MCP）
 │   │   ├── mcp/                # MCP Server 卡片、接入配置、调用链
 │   │   └── plugin/             # 插件管理（plugin-manage）与插件表单（plugin-form）
 │   ├── constants/              # 常量定义（插件示例、HTTP 头等）
@@ -195,6 +196,7 @@ services/source/
 - **`user/`**：`user-selector`（人员选择统一入口，按 `useBkUserWeb` 自动切换 `BkUserSelector` / `staff-selector`，`v-model` 统一为用户名数组并暴露 `focus()`）、`staff-selector`（非 `useBkUserWeb` 人员选择，TSX）、`tenant-user-editor`（多租户成员展示与行内编辑）。常规场景优先复用 `user-selector`（禁止在 `src/components/user/` 外直引内部 `staff-selector`，ESLint 强制）；确需独立定制选择器时可直接引入 `@blueking/bk-user-selector`。
 - **`ai/`**：`ai-blueking-button`（「问问 AI」入口）、`ai-chat-slider`（AI 对话侧栏）。
 - **`release/`**：`create-resource-version-slider`、`release-stage-slider`、`publish-event-slider`、`version-diff`，由资源管理、环境管理和网关布局共用。
+- **`resource-protocol/`**：跨模块共享的请求/响应协议组件与类型（`RequestParams`、`ResponseParams`、`ResourceProtocolSchema` 等），由资源管理、环境详情和 MCP 工具详情共用；模块外部只能从入口 `@/components/resource-protocol` 导入（ESLint 强制）。
 - **`mcp/`**：`mcp-server-card`、`mcp-server-toolbar`、`mcp-access-config`、`mcp-access-config-dialog`、`mcp-trace-chain`，以及调用链瀑布图模块 `trace-view`（TSX）。`trace-view` 外部只能引用其入口 `@/components/mcp/trace-view`；瀑布树转换、折叠分组、耗时格式化放在 `@/utils/trace`，默认数据 `DEFAULT_TRACE_DATA` 放在 `@/constants/trace`，类型放在 `@/types/trace`。
 - **`plugin/`**：`plugin-manage`（结构见 [plugin-manage README](../src/components/plugin/plugin-manage/README.md)）与 `plugin-form`（15+ 插件专用表单，按插件 code 分目录）。
 - **全局组件**（`main.ts` 注册，无需导入）：`AgIcon`、`AgIconButton`、`AgCopyButton`。

@@ -60,8 +60,8 @@ export interface IOpenApiOperationSchema {
 }
 
 export interface IResponseParamsDetail {
-  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
-  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema
+  openapi_schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
+  schema?: IOpenApiOperationSchema | IDocsOpenAPISchema | null
 }
 
 export interface IResponseState {

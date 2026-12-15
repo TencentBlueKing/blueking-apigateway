@@ -270,7 +270,7 @@ const getRequestBodyState = (
 
 /** 将 OpenAPI Operation 转换为请求参数编辑器的内部状态。 */
 export const openApiSchemaToState = (
-  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | undefined,
+  operation: IOpenApiOperationSchema | IDocsOpenAPISchema | null | undefined,
 ): IRequestParamsState => {
   const state = createEmptyRequestParamsState();
 

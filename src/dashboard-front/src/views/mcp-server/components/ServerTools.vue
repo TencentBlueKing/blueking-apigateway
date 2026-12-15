@@ -295,8 +295,11 @@ import { createCodeCopyButton } from '@/utils/copy';
 import { splitByKeyword } from '@/utils/highlight-keyword';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
-import ResponseParams from '@/views/resource-management/components/response-params/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params/Index.vue';
+import {
+  RequestParams,
+  type ResourceProtocolSchema,
+  ResponseParams,
+} from '@/components/resource-protocol';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 
@@ -334,7 +337,7 @@ const activeGroupPanelNames = ref<string[]>([]); // 分类 collapse 展开的 pa
 const selectedTool = ref<IMCPServerToolOutput | null>(null); // 当前选中的 tool
 const selectedToolName = ref('');
 const selectedToolMarkdownHtml = ref('');
-const selectedToolSchema = ref();
+const selectedToolSchema = ref<ResourceProtocolSchema>();
 const updatedTime = ref<string | null>(null);
 const isLoading = ref(false);
 const serverToolLoading = ref(true);
@@ -487,7 +490,7 @@ const getDoc = async () => {
     isLoading.value = true;
     // 切换工具时先清空上一工具的正文与参数，避免旧内容滞留
     selectedToolMarkdownHtml.value = '';
-    selectedToolSchema.value = '';
+    selectedToolSchema.value = undefined;
     updatedTime.value = null;
 
     const res = page === 'market'
@@ -499,13 +502,13 @@ const getDoc = async () => {
     const { content, updated_time, schema } = res;
     selectedToolMarkdownHtml.value = md.render(content);
     updatedTime.value = updated_time;
-    selectedToolSchema.value = schema || '';
+    selectedToolSchema.value = schema && typeof schema === 'object' ? schema : undefined;
   }
   catch {
     // 失败时保持明确的空态，避免展示上一个工具的内容
     if (seq === docRequestSeq) {
       selectedToolMarkdownHtml.value = '';
-      selectedToolSchema.value = '';
+      selectedToolSchema.value = undefined;
       updatedTime.value = null;
     }
   }

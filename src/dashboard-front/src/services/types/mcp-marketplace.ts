@@ -1,3 +1,4 @@
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
 import type { IGatewayLabelOutput } from '@/services/types/gateway/label.ts';
 import type { IMCPServerRemotePromptsBatchOutput } from '@/services/types/gateway/mcp-server/server.ts';
 
@@ -136,7 +137,7 @@ export interface IMCPServerToolDocOutput {
   type: string
   content: string
   updated_time: string
-  schema: Record<string, string | null>
+  schema?: IDocsOpenAPISchema | null
 }
 
 // 发起 MCPServer 权限申请

@@ -1,3 +1,5 @@
+import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway.ts';
+
 /** /gateways/{gateway_id}/mcp-servers/ [GET] */
 export interface IGatewaysMcpServersListQuery {
   /** Number of results to return per page. */
@@ -319,9 +321,7 @@ export interface IMCPServerToolDocOutput {
   type: string
   content: string
   updated_time: string
-  schema: {
-    [key: string]: string | null
-  }
+  schema?: IDocsOpenAPISchema | null
 }
 
 /**
