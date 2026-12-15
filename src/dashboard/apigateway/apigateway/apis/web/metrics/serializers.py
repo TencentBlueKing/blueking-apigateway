@@ -28,11 +28,18 @@ from apigateway.apps.metrics.constants import (
     MetricsSummaryEnum,
     MetricsSummaryTimeDimensionEnum,
 )
+from apigateway.biz.validators import validate_metrics_label_value
 
 
 class MetricsQueryRangeInputSLZ(serializers.Serializer):
     stage_id = serializers.IntegerField(required=True, help_text="环境 id")
-    backend_name = serializers.CharField(allow_blank=True, required=False, help_text="后端服务名称")
+    backend_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="后端服务名称",
+    )
     resource_id = serializers.IntegerField(allow_null=True, required=False, help_text="资源 id")
     metrics = serializers.ChoiceField(choices=MetricsRangeEnum.get_choices(), help_text="metric 类型")
     time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围")
@@ -51,7 +58,13 @@ class MetricsQueryRangeInputSLZ(serializers.Serializer):
 
 class MetricsQueryInstantInputSLZ(serializers.Serializer):
     stage_id = serializers.IntegerField(required=True, help_text="环境 id")
-    backend_name = serializers.CharField(allow_blank=True, required=False, help_text="后端服务名称")
+    backend_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="后端服务名称",
+    )
     resource_id = serializers.IntegerField(allow_null=True, required=False, help_text="资源 id")
     metrics = serializers.ChoiceField(choices=MetricsInstantEnum.get_choices(), help_text="metric 类型")
     time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围")

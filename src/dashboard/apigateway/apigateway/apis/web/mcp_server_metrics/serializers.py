@@ -24,11 +24,24 @@ from apigateway.apps.mcp_server.metrics_constants import (
     MCPServerMetricsRangeEnum,
 )
 from apigateway.apps.metrics.constants import MetricsStepEnum
+from apigateway.biz.validators import validate_mcp_server_name_format, validate_metrics_label_value
 
 
 class MCPServerMetricsQueryRangeInputSLZ(serializers.Serializer):
-    mcp_server_name = serializers.CharField(allow_blank=True, required=False, help_text="MCP Server 名称")
-    app_code = serializers.CharField(allow_blank=True, required=False, help_text="调用方应用编码")
+    mcp_server_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_mcp_server_name_format],
+        allow_blank=True,
+        required=False,
+        help_text="MCP Server 名称",
+    )
+    app_code = serializers.CharField(
+        max_length=32,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="调用方应用编码",
+    )
     metrics = serializers.ChoiceField(choices=MCPServerMetricsRangeEnum.get_choices(), help_text="metric 类型")
     time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围（秒）")
     time_start = serializers.IntegerField(required=False, min_value=0, help_text="开始时间（时间戳）")
@@ -45,8 +58,20 @@ class MCPServerMetricsQueryRangeInputSLZ(serializers.Serializer):
 
 
 class MCPServerMetricsQueryInstantInputSLZ(serializers.Serializer):
-    mcp_server_name = serializers.CharField(allow_blank=True, required=False, help_text="MCP Server 名称")
-    app_code = serializers.CharField(allow_blank=True, required=False, help_text="调用方应用编码")
+    mcp_server_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_mcp_server_name_format],
+        allow_blank=True,
+        required=False,
+        help_text="MCP Server 名称",
+    )
+    app_code = serializers.CharField(
+        max_length=32,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="调用方应用编码",
+    )
     metrics = serializers.ChoiceField(choices=MCPServerMetricsInstantEnum.get_choices(), help_text="metric 类型")
     time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围（秒）")
     time_start = serializers.IntegerField(required=False, min_value=0, help_text="开始时间（时间戳）")
