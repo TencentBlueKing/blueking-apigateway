@@ -156,8 +156,10 @@ class ResourceImportValidator:
             routes_by_path[route_key(item.path)].append((pk, item.name, item.method, item.path))
 
         for item in route_changes:
+            resource = item.resource
+            assert resource is not None  # Only a matched resource can have a route change.
             for pk, name, method, path in routes_by_path[route_key(item.path)]:
-                if pk == item.resource.id:
+                if pk == resource.id:
                     continue
                 if method == item.method or HTTP_METHOD_ANY in (method, item.method):
                     self.schema_validate_result.append(
