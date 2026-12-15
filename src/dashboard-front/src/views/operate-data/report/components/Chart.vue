@@ -113,6 +113,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', chartResize);
+  myChart.value?.dispose();
+  myChart.value = null;
 });
 
 watch(
