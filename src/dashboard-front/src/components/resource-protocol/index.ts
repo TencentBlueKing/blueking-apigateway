@@ -28,22 +28,6 @@ export type RequestParamsInstance = InstanceType<typeof RequestParams>;
 export type ResponseParamsInstance = InstanceType<typeof ResponseParams>;
 
 export type {
-  BodyParameterType,
-  IJsonSchemaObject,
-  IOpenApiParameter,
-  IOpenApiRequestBody,
-  IOpenApiResponse,
-  IRequestOpenApiOperationSchema,
-  IRequestParamsDetail,
-  IRequestParamsValue,
-  IResourceOpenApiOperationSchema,
   IResourceProtocolDetail,
-  IResponseOpenApiOperationSchema,
-  IResponseParamsDetail,
-  IResponseParamsValue,
-  JsonSchema,
-  JsonSchemaType,
-  ParameterLocation,
   ResourceProtocolSchema,
-  ScalarParameterType,
 } from './types';

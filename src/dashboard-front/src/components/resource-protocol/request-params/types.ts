@@ -115,6 +115,7 @@ export interface IOpenApiRequestBody {
 
 export interface IOpenApiOperationSchema {
   version?: string
+  /** 仅表示该资源无请求参数（请求侧只读空态生效），不影响响应参数展示。 */
   none_schema?: boolean
   parameters?: IOpenApiParameter[]
   requestBody?: IOpenApiRequestBody

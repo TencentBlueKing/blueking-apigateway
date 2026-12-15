@@ -308,6 +308,36 @@ describe('components/resource-protocol 共享入口与读写契约', () => {
     expect(responseWrapper.find('.response-card').exists()).toBe(false);
   });
 
+  it('只读模式下 none_schema=true 仅隐藏请求参数，不影响响应参数展示', () => {
+    const detail: IResourceProtocolDetail = {
+      schema: {
+        ...NESTED_PROTOCOL_SCHEMA,
+        none_schema: true,
+      },
+    };
+
+    const requestWrapper = mount(RequestParams, {
+      props: {
+        detail,
+        readonly: true,
+      },
+      global: createMountGlobal(),
+    });
+    expect(requestWrapper.find('.request-params__empty').text()).toContain('该资源无请求参数');
+    expect(requestWrapper.text()).not.toContain('X-Request-Id');
+
+    const responseWrapper = mount(ResponseParams, {
+      props: {
+        detail,
+        readonly: true,
+      },
+      global: createMountGlobal(),
+    });
+    expect(responseWrapper.find('.response-params__empty').exists()).toBe(false);
+    expect(responseWrapper.text()).toContain('200');
+    expect(responseWrapper.text()).toContain('trace_no');
+  });
+
   it('编辑模式下支持通过共享入口双向绑定与导出嵌套协议数据', async () => {
     const isNoParams = ref(false);
     const requestRef = ref<RequestParamsInstance | null>(null);

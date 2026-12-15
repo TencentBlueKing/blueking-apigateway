@@ -145,7 +145,12 @@ import AuthConfig from '@/views/resource-management/components/AuthConfig.vue';
 import BaseInfo from '@/views/resource-management/components/BaseInfo.vue';
 import FrontConfig from '@/views/resource-management/components/FrontConfig.vue';
 import BackConfig from '@/views/resource-management/components/BackConfig.vue';
-import { RequestParams, ResponseParams } from '@/components/resource-protocol';
+import {
+  RequestParams,
+  type RequestParamsInstance,
+  ResponseParams,
+  type ResponseParamsInstance,
+} from '@/components/resource-protocol';
 import type { IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
 
 interface IProps {
@@ -187,9 +192,9 @@ const emits = defineEmits<IEmits>();
 const baseInfoRef = useTemplateRef<InstanceType<typeof BaseInfo>>('baseInfoRef');
 const authConfigRef = useTemplateRef<InstanceType<typeof AuthConfig>>('authConfigRef');
 const frontConfigRef = useTemplateRef<InstanceType<typeof FrontConfig>>('frontConfigRef');
-const requestParamsRef = useTemplateRef<InstanceType<typeof RequestParams>>('requestParamsRef');
+const requestParamsRef = useTemplateRef<RequestParamsInstance>('requestParamsRef');
 const backConfigRef = useTemplateRef<InstanceType<typeof BackConfig>>('backConfigRef');
-const responseParamsRef = useTemplateRef<InstanceType<typeof ResponseParams>>('responseParamsRef');
+const responseParamsRef = useTemplateRef<ResponseParamsInstance>('responseParamsRef');
 
 const getIconClass = (activeCollapse: string) => {
   return activeIndex?.includes(activeCollapse) ? 'panel-header-show' : 'panel-header-hide';

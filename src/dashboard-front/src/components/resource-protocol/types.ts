@@ -17,61 +17,20 @@
  */
 
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
-import type {
-  IOpenApiParameter,
-  IOpenApiRequestBody,
-  IOpenApiOperationSchema as IRequestOpenApiOperationSchema,
-  IRequestParamsDetail,
-  IRequestParamsValue,
-  ParameterLocation,
-} from './request-params/types';
-import type {
-  IOpenApiResponse,
-  IOpenApiOperationSchema as IResponseOpenApiOperationSchema,
-  IResponseParamsDetail,
-  IResponseParamsValue,
-} from './response-params/types';
-import type {
-  BodyParameterType,
-  IJsonSchemaObject,
-  JsonSchema,
-  JsonSchemaType,
-  ScalarParameterType,
-} from './schema-fields';
+import type { IOpenApiOperationSchema as IRequestOpenApiOperationSchema } from './request-params/types';
+import type { IOpenApiOperationSchema as IResponseOpenApiOperationSchema } from './response-params/types';
 
-/** 完整的 OpenAPI Operation 协议结构，同时覆盖请求参数、请求体、响应及空协议标记。 */
-export interface IResourceOpenApiOperationSchema
-  extends IRequestOpenApiOperationSchema, IResponseOpenApiOperationSchema {
-  version?: string
-  none_schema?: boolean
-  parameters?: IOpenApiParameter[]
-  requestBody?: IOpenApiRequestBody
-  responses?: Record<string, IOpenApiResponse>
-}
+/**
+ * 完整的 OpenAPI Operation 协议结构，合并请求与响应协议定义。
+ * 约定：`none_schema` 仅表示该资源无请求参数，不影响响应参数（`responses`）的展示。
+ */
+export type ResourceOpenApiOperationSchema = IRequestOpenApiOperationSchema & IResponseOpenApiOperationSchema;
 
 /** 跨模块消费方（资源管理、环境详情、MCP 工具详情）共用的协议 Schema 联合类型。 */
-export type ResourceProtocolSchema = IResourceOpenApiOperationSchema | IDocsOpenAPISchema;
+export type ResourceProtocolSchema = ResourceOpenApiOperationSchema | IDocsOpenAPISchema;
 
 /** 请求与响应协议组件统一接收的 detail 入参结构。 */
 export interface IResourceProtocolDetail {
   openapi_schema?: ResourceProtocolSchema | null
   schema?: ResourceProtocolSchema | null
 }
-
-export type {
-  BodyParameterType,
-  IJsonSchemaObject,
-  IOpenApiParameter,
-  IOpenApiRequestBody,
-  IOpenApiResponse,
-  IRequestOpenApiOperationSchema,
-  IRequestParamsDetail,
-  IRequestParamsValue,
-  IResponseOpenApiOperationSchema,
-  IResponseParamsDetail,
-  IResponseParamsValue,
-  JsonSchema,
-  JsonSchemaType,
-  ParameterLocation,
-  ScalarParameterType,
-};

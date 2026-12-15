@@ -56,7 +56,6 @@ export interface IOpenApiResponse {
 
 export interface IOpenApiOperationSchema {
   [key: string]: unknown
-  none_schema?: boolean
   responses?: Record<string, IOpenApiResponse>
 }
 
