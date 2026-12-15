@@ -150,21 +150,47 @@ class TestMCPServerHandler:
             # Should call cleanup with correct parameters
             mock_cleanup.assert_called_once_with(gateway_id=fake_gateway.id, mcp_server_id=mcp_server.id)
 
-    def test_sync_permissions_no_resource_names(self, fake_gateway, fake_stage):
-        """Test sync_permissions when no resource names exist - should return early"""
-        # Create MCP server with app permissions but no resource names
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = ""  # No resource names
-        mcp_server.save()
+    @pytest.mark.parametrize("delete_stale", [True, False])
+    @pytest.mark.parametrize("has_app_permission", [True, False])
+    def test_sync_permissions_no_resource_names(self, fake_gateway, fake_stage, delete_stale, has_app_permission):
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage, _resource_names="")
+        if has_app_permission:
+            G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="test_app")
+        stale_permissions = [
+            G(
+                AppResourcePermission,
+                gateway=fake_gateway,
+                bk_app_code=f"v_mcp_{mcp_server.id}_{app_code}",
+                resource_id=resource_id,
+            )
+            for app_code, resource_id in [("test_app", 1), ("old_app", 2)]
+        ]
+        other_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        unrelated_permissions = [
+            G(AppResourcePermission, gateway=fake_gateway, bk_app_code="test_app", resource_id=1),
+            G(
+                AppResourcePermission,
+                gateway=fake_gateway,
+                bk_app_code=f"v_mcp_{other_server.id}_test_app",
+                resource_id=1,
+            ),
+            G(
+                AppResourcePermission,
+                gateway=self.gateway,
+                bk_app_code=f"v_mcp_{mcp_server.id}_test_app",
+                resource_id=1,
+            ),
+        ]
 
-        # Create app permission
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="test_app")
+        # Empty selection must be reconciled even when there is no Release.
+        MCPServerHandler.sync_permissions(mcp_server.id, delete_stale=delete_stale)
+        MCPServerHandler.sync_permissions(mcp_server.id, delete_stale=delete_stale)
 
-        with patch.object(MCPServerHandler, "cleanup_all_resource_permissions") as mock_cleanup:
-            MCPServerHandler.sync_permissions(mcp_server.id)
-
-            # Should not call cleanup since we return early
-            mock_cleanup.assert_not_called()
+        assert AppResourcePermission.objects.filter(id__in=[p.id for p in stale_permissions]).count() == (
+            0 if delete_stale else 2
+        )
+        assert AppResourcePermission.objects.filter(id__in=[p.id for p in unrelated_permissions]).count() == 3
+        assert MCPServerAppPermission.objects.filter(mcp_server=mcp_server).exists() == has_app_permission
 
     def test_sync_permissions_no_changes(self, fake_gateway, fake_stage):
         """Test sync_permissions when current permissions match desired permissions - should return early"""

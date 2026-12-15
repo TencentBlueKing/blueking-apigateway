@@ -267,10 +267,10 @@ func prefetchSingleServer(
 		s.Name, time.Since(releaseStart))
 
 	result.isNew = !mcpProxy.IsMCPServerExist(s.Name)
-	result.needLoad = checkNeedLoad(mcpProxy, s, release)
+	result.needLoad = checkNeedLoadOpenAPISpec(mcpProxy, s, release)
 
 	if !result.needLoad {
-		result.skipped = true
+		result.skipped = !checkNeedLoad(mcpProxy, s, release)
 		return
 	}
 
@@ -287,8 +287,17 @@ func prefetchSingleServer(
 		s.Name, time.Since(specStart))
 }
 
-// checkNeedLoad 检查是否需要重新加载 openapi spec
+// checkNeedLoad 检查工具集合或配置是否需要更新
 func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.Release) bool {
+	if checkNeedLoadOpenAPISpec(mcpProxy, s, release) {
+		return true
+	}
+	// 所有期望工具都已存在时，数量不同意味着有工具被移除。
+	return len(mcpProxy.GetMCPServer(s.Name).GetTools()) != len(s.GetToolNames())
+}
+
+// checkNeedLoadOpenAPISpec 检查是否需要重新加载 openapi spec；仅移除工具可复用现有配置。
+func checkNeedLoadOpenAPISpec(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.Release) bool {
 	if !mcpProxy.IsMCPServerExist(s.Name) {
 		return true
 	}
@@ -331,7 +340,7 @@ func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.
 		return true
 	}
 
-	logging.GetLogger().Debugf("mcp server[%s] version unchanged, skip reload", s.Name)
+	logging.GetLogger().Debugf("mcp server[%s] no new tools or configuration changes, skip openapi reload", s.Name)
 	return false
 }
 
@@ -396,7 +405,7 @@ func applyServerChange(
 		}
 	}
 
-	// 如果不需要重新加载 openapi spec（版本未变化）
+	// 工具集合和配置均未变化时，仅刷新描述和 Prompts
 	if result.skipped {
 		prompts := loadMCPServerPrompts(ctx, svr.ID)
 		mcpProxy.UpdateMCPServerPrompts(svr.Name, prompts)
