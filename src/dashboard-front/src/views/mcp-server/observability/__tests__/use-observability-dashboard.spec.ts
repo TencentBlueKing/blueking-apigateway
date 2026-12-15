@@ -89,17 +89,17 @@ const mountDashboard = (): IObservabilityDashboard => {
   setActivePinia(pinia);
   useGateway().apigwId = 1;
 
-  let dashboard: IObservabilityDashboard | null = null;
+  const holder: { dashboard?: IObservabilityDashboard } = {};
   const Harness = defineComponent({
     setup() {
-      dashboard = provideObservabilityDashboard();
+      holder.dashboard = provideObservabilityDashboard();
       return () => null;
     },
   });
   mount(Harness, { global: { plugins: [pinia] } });
 
-  if (!dashboard) throw new Error('仪表盘状态未初始化');
-  return dashboard;
+  if (!holder.dashboard) throw new Error('仪表盘状态未初始化');
+  return holder.dashboard;
 };
 
 describe('views/mcp-server/observability/use-observability-dashboard', () => {
