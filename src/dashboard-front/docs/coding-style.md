@@ -204,6 +204,10 @@ watch(() => id, (nextId) => {
   - 原生 DOM 事件回调必须显式标注事件类型（如 `event: MouseEvent`、`event: Event`）。
 - **XSS 安全**：
   - 禁止对不可信或用户输入的 HTML 直接使用 `v-html`（`vue/no-v-html`），需使用本仓在 `src/main.ts` 注册的 `v-bk-xss-html` 指令（如 `<div v-bk-xss-html="content" />`）或经清洗后再渲染。
+- **外部链接与新窗口打开**：
+  - 脚本中打开新窗口链接统一使用 `@/utils/safe-open` 的 `openExternalLink(url, target?)`，不要直接调用 `window.open`；
+  - 模板中的原生 `<a target="_blank">` 及 Markdown 渲染产出的外链 `<a>` 须附带 `rel="noopener noreferrer"`；
+  - `<BkLink target="_blank">` 未声明 `rel` 属性，需配合 `@click.prevent="openExternalLink(url)"` 接管点击；详细说明与示例见 [4.7 外部链接与新窗口打开](#47-外部链接与新窗口打开)。
 
 ```vue
 <!-- 好的示例 -->
@@ -598,6 +602,76 @@ export default function getXxxRoutes(): RouteRecordRaw[] {
 }
 ```
 
+### 4.7 外部链接与新窗口打开
+
+统一通过 [src/utils/safe-open.ts](../src/utils/safe-open.ts)（单测见 [safe-open.spec.ts](../src/utils/__tests__/safe-open.spec.ts)）封装外链校验与新窗口打开行为，避免在业务代码中裸调 `window.open`：
+
+- **`isSafeExternalUrl(url?: string): boolean`**：空值返回 `false`；以 `window.location.origin` 为基准通过 `new URL(url, window.location.origin)` 解析，仅放行 `http:` 与 `https:` 协议（同时兼容 `/gateway/create`、`router.resolve(...).href` 等站内相对路径）；遇到格式异常的 URL 时内部捕获解析错误并返回 `false`，不向上抛出异常。
+- **`openExternalLink(url?: string, target = '_blank'): Window | null`**：先经 `isSafeExternalUrl(url)` 校验，未通过时返回 `null` 且不调用 `window.open`；通过后调用 `window.open(url, target, 'noopener,noreferrer')` 打开窗口并返回窗口句柄（`target` 默认为 `'_blank'`）。
+
+按调用场景遵循以下约定：
+
+- **脚本 / 回调中打开链接**：统一导入并调用 `openExternalLink(url)`（或按需显式传入 `target`），涵盖文档链接、工单/授权页以及 `router.resolve(...)` 生成的 `routeData.href`。
+- **`<BkLink target="_blank">`**（BKUI 3.0 注意事项）：`BkLink` 未声明 `rel` prop，保留 `:href` 与 `target="_blank"` 以维持链接语义与样式，并增加 `@click.prevent="openExternalLink(url)"` 接管打开逻辑。
+- **原生 `<a target="_blank">`**（静态模板）：统一显式声明 `rel="noopener noreferrer"`；若链接来自动态或外部输入，建议先通过 `isSafeExternalUrl` 校验或改用 `openExternalLink`。
+- **Markdown 渲染生成的 `<a>`**：在 DOM 后处理遍历设置 `item.target = '_blank'` 时，同步设置 `item.rel = 'noopener noreferrer'`（参考 `src/components/base/ag-markdown-viewer/Index.vue`）。
+- **单测断言**：在测试中 spy `window.open` 校验 `openExternalLink` 调用时，预期参数为 `(url, target, 'noopener,noreferrer')`。
+
+```vue
+<template>
+  <!-- 1. BkLink 新窗口打开：保留 href/target，通过 @click.prevent 走 openExternalLink -->
+  <BkLink
+    theme="primary"
+    :href="docUrl"
+    target="_blank"
+    @click.prevent="openExternalLink(docUrl)"
+  >
+    {{ t('产品文档') }}
+  </BkLink>
+
+  <!-- 2. 原生 <a target="_blank">：补充 rel="noopener noreferrer" -->
+  <a
+    :href="guideUrl"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    {{ t('使用指引') }}
+  </a>
+
+  <!-- 3. 事件回调或站内路由新窗口打开：直接调用 openExternalLink -->
+  <BkButton
+    theme="primary"
+    text
+    @click="handleOpenDetail"
+  >
+    {{ t('新窗口查看') }}
+  </BkButton>
+</template>
+
+<script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
+
+const { t } = useI18n();
+const router = useRouter();
+
+const docUrl = 'https://bk.tencent.com/docs/';
+const guideUrl = 'https://bk.tencent.com/docs/guide';
+
+const handleOpenDetail = () => {
+  const routeData = router.resolve({ name: 'ResourceSetting' });
+  openExternalLink(routeData.href, '_blank');
+};
+</script>
+```
+
+```typescript
+// 4. Markdown 渲染后的 DOM 链接后处理
+markdownDom.querySelectorAll('a').forEach((item) => {
+  item.target = '_blank';
+  item.rel = 'noopener noreferrer';
+});
+```
+
 ---
 
 ## 5. 提交规范
@@ -629,4 +703,5 @@ refactor(hooks): 重构 use-query-list 支持自定义排序
 | **代码组织与抽象** | `<script setup>` 按逻辑关注点聚合，复杂独立流程抽 Composable；`src/components/` 公共组件是否具备跨模块复用价值（可辅助参考 `pnpm report:components`）；Option Store 与 Setup Store 选型合理；父子通信优先 Props/Events，仅命令式场景用 `defineExpose` |
 | **响应式与模板选型** | 原始值/整块替换大对象用 `shallowRef`、第三方实例（ECharts/Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀；可选 `boolean` prop 需区分三态时显式赋 `undefined`/`null`；`defineModel` 绑定对象变更时整块替换或显式 emit；派生状态优先 `computed`；异步 `watch` 处理竞态（`onWatcherCleanup`）；可变列表 `v-for` 禁用 `index` 作 `:key`；`v-if` 与 `v-show` 按切换频率选型；原生 DOM 回调显式标注事件类型 |
 | **样式与文案质量** | 优先使用 UnoCSS 原子类；scoped CSS 优先类选择器，克制新增 `:deep()` 与 `!important`；SCSS 业务注释使用 `//`（文档注释可用 `/* */`）；中英文词条语义准确自然 |
+| **外链与新窗口打开** | 脚本打开新窗口是否统一使用 `@/utils/safe-open` 的 `openExternalLink`（未裸调 `window.open`）；原生 `<a target="_blank">` 与 Markdown 渲染生成的 `<a>` 是否补齐 `rel="noopener noreferrer"`；`<BkLink target="_blank">` 是否通过 `@click.prevent="openExternalLink(...)"` 接管 |
 | **局部模块业务契约** | 修改对应领域时核对局部指南：`src/views/stage-management/AGENTS.md`、`src/views/resource-management/AGENTS.md`、`src/views/mcp-server/AGENTS.md`（含 Skill 模块）及 `src/components/plugin/plugin-manage/README.md` |
