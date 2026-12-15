@@ -132,7 +132,7 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getRequestErrorMessage, getStageStatus } from '@/utils';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,
@@ -443,18 +443,12 @@ watch(
   },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  exportDialogConfig,
-  () => {
-    if (exportDialogConfig.value.exportFileDocType === 'docs') {
-      exportParams.value.file_type = 'zip';
-    }
-    else {
-      exportParams.value.file_type = 'yaml';
-    }
+  () => exportDialogConfig.value.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.value.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
 const getTableData = async (params: Record<string, any> = {}) => getVersionList(apigwId.value, params);
@@ -513,20 +507,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.value.isShow = false;
   }
   catch (e) {
-    const fileReader = new FileReader();
-    fileReader.readAsText(e as Blob, 'utf-8');
-    fileReader.onload = function () {
-      const blobError = JSON.parse(fileReader.result as string);
-      Message({
-        message: blobError?.error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    };
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
   }
   finally {
     exportDialogConfig.value.loading = false;
-    exportDialogConfig.value.isShow = false;
   }
 };
 

@@ -380,7 +380,7 @@ import {
   uniq,
 } from 'lodash-es';
 
-import { copy } from '@/utils';
+import { copy, getRequestErrorMessage } from '@/utils';
 import { useChartIntervalOption, useDatePicker } from '@/hooks';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
@@ -1090,9 +1090,8 @@ const handleDownload = async (event: Event) => {
     });
   }
   catch (err) {
-    const error = err as Error;
     Message({
-      message: error.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
       theme: 'error',
     });
   }

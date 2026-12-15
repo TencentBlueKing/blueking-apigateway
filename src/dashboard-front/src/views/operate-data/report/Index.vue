@@ -162,6 +162,7 @@
 import dayjs from 'dayjs';
 import { Message } from 'bkui-vue';
 import { useAccessLog, useGateway } from '@/stores';
+import { getRequestErrorMessage } from '@/utils';
 import DatePicker from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
 import {
@@ -315,10 +316,9 @@ const handleDownload = async () => {
     });
   }
   catch (err) {
-    console.log(err);
     Message({
       theme: 'error',
-      message: t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
     });
   }
   finally {

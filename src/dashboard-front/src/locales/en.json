@@ -2790,5 +2790,15 @@
   "requestBody 必须且只能包含 application/json，并提供 schema。": "requestBody must contain only application/json and provide a schema.",
   "description 必须是字符串，required 必须是布尔值。": "description must be a string and required must be a boolean.",
   "新增任务": "Add New Task",
-  "请搜索网关": "Please Search Gateway"
+  "请搜索网关": "Please Search Gateway",
+  "请求超时": "Request timed out",
+  "请求超时（HTTP 408），请稍后重试": "Request timed out (HTTP 408), please try again later",
+  "请求内容过大（HTTP 413），请缩减数据量后重试": "Request payload too large (HTTP 413), please reduce the data size and try again",
+  "服务器内部错误（HTTP 500），请稍后重试": "Internal server error (HTTP 500), please try again later",
+  "网关错误（HTTP 502），请稍后重试": "Bad gateway (HTTP 502), please try again later",
+  "服务暂不可用（HTTP 503），请稍后重试": "Service unavailable (HTTP 503), please try again later",
+  "网关超时（HTTP 504），请稍后重试": "Gateway timeout (HTTP 504), please try again later",
+  "请求失败（HTTP {status} {statusText}）": "Request failed (HTTP {status} {statusText})",
+  "请求失败（HTTP {status}）": "Request failed (HTTP {status})",
+  "返回内容格式异常，请稍后重试": "Unexpected response format, please try again later"
 }

@@ -161,7 +161,7 @@ export default class Request {
       cancelToken: source.token,
     }).then((data) => {
       this.setCache(requestHandler);
-      return data.data;
+      return data?.data;
     });
     this.setCache(requestHandler);
     return requestHandler;

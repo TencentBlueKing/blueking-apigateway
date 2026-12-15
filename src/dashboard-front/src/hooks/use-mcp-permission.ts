@@ -28,6 +28,7 @@ import {
   deleteMcpPermissions,
   exportMcpAppPermissions,
 } from '@/services/source/mcp-market.ts';
+import { getRequestErrorMessage } from '@/utils';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 
 const exportType = ref<IExportType>('all');
@@ -75,6 +76,12 @@ export function useMcpPermission() {
       Message({
         message: t('导出成功'),
         theme: 'success',
+      });
+    }
+    catch (err: unknown) {
+      Message({
+        message: await getRequestErrorMessage(err, t('导出失败')),
+        theme: 'error',
       });
     }
     finally {

@@ -442,7 +442,7 @@ import type {
 } from '@/types/common';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { isAfter24h } from '@/utils';
+import { getRequestErrorMessage, isAfter24h } from '@/utils';
 import {
   useFeatureFlag,
   useGateway,
@@ -1125,18 +1125,12 @@ watch(
   { immediate: true },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  () => exportDialogConfig,
-  (v: IExportDialog) => {
-    if (v.exportFileDocType === 'docs') {
-      exportParams.file_type = 'zip';
-    }
-    else {
-      exportParams.file_type = 'yaml';
-    }
+  () => exportDialogConfig.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
 // 选中的值
@@ -1592,6 +1586,7 @@ const handleExport = async ({ value }: { value: string }) => {
 const handleExportDownload = async () => {
   const params = exportParams;
   const fetchMethod = exportDialogConfig.exportFileDocType === 'resource' ? exportResources : exportDocs;
+  exportDialogConfig.loading = true;
   try {
     await fetchMethod(gatewayId, params as any);
     Message({
@@ -1602,26 +1597,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.isShow = false;
   }
   catch (e) {
-    if (exportDialogConfig.exportFileDocType === 'docs') {
-      const fileReader = new FileReader();
-      fileReader.readAsText(e as Blob, 'utf-8');
-      fileReader.onload = function () {
-        const blobError = JSON.parse(fileReader.result as string);
-        Message({
-          message: blobError?.error?.message || t('导出失败'),
-          theme: 'error',
-          width: 'auto',
-        });
-      };
-    }
-    else {
-      const error = e as Error;
-      Message({
-        message: error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    }
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
+  }
+  finally {
+    exportDialogConfig.loading = false;
   }
 };
 

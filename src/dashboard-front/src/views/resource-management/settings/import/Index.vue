@@ -775,7 +775,7 @@ import { InfoBox, Message, ResizeLayout } from 'bkui-vue';
 // import useTsxRouter from './hooks/useTsxRouter';
 import EditorMonaco from '@/components/ag-editor/Index.vue';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
-import { getStrFromFile, messageError } from '@/utils';
+import { getApiErrorInfo, getStrFromFile, messageError } from '@/utils';
 import { checkResourceImport, importResource } from '@/services/source/resource';
 import type { IResourceImportCheckInputSLZ } from '@/services/types/body/post/gateways';
 import TmplExampleSideslider from '../components/TmplExampleSideslider.vue';
@@ -1137,7 +1137,7 @@ const handleCheckData = async ({ changeView }: { changeView: boolean }) => {
     console.log(err);
     isCodeValid.value = false;
     isValidBannerVisible.value = false;
-    const error = (err as any).error as CodeErrorResponse;
+    const error = (err as { error?: CodeErrorResponse } | null | undefined)?.error;
     // 如果是内容错误
     if (error?.code === 'INVALID' && error?.message === 'validate fail') {
       const model = resourceEditorRef.value?.getModel();
@@ -1167,9 +1167,9 @@ const handleCheckData = async ({ changeView }: { changeView: boolean }) => {
       });
     }
     else {
-      // 其他错误会走到这里，包括格式错误等等
+      // 其他错误会走到这里，包括格式错误、代理超时等
       errorReasons.value.push({
-        message: error?.message ?? t('未知错误'),
+        message: getApiErrorInfo(err).message || t('未知错误'),
         level: 'Error',
       });
     }
@@ -1207,6 +1207,7 @@ const handleImportResource = async () => {
     return;
   }
   try {
+    importErrorMsg.value = '';
     isImportLoading.value = true;
     isImportResultVisible.value = true;
     const import_resources = resourcesToImport.value
@@ -1228,8 +1229,8 @@ const handleImportResource = async () => {
     isImportSucceeded.value = true;
   }
   catch (err: unknown) {
-    const error = err as { message: string };
-    importErrorMsg.value = error?.message ? `${t('失败原因：')}${error.message}` : '';
+    const errorMessage = getApiErrorInfo(err).message;
+    importErrorMsg.value = errorMessage ? `${t('失败原因：')}${errorMessage}` : '';
     isImportSucceeded.value = false;
   }
   finally {

@@ -375,7 +375,10 @@ export const fetchObservabilityTraceLog = (
  */
 export const fetchExportFlowLog = (gatewayId: number, params: IObservabilityBasicForm, extraStr?: string) => {
   const queryStr = extraStr ? `?${extraStr}` : '';
-  return http.get(`${path}/${gatewayId}/mcp-servers/-/logs/export/${queryStr}`, params, { responseType: 'blob' });
+  return http.get(`${path}/${gatewayId}/mcp-servers/-/logs/export/${queryStr}`, params, {
+    responseType: 'blob',
+    catchError: true,
+  });
 };
 
 /**
