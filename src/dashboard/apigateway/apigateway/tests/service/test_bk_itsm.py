@@ -634,18 +634,32 @@ class TestItsmPermissionApplyHelper:
                 "approver",
             ]
 
+    def test_build_callback_url_prefers_configured_url(self, settings):
+        settings.BK_API_URL_TMPL = "https://bkapi.example.com/api/{api_name}"
+        settings.BK_ITSM4_CALLBACK_PATH = "/prod/api/v2/inner/itsm/callback/"
+        settings.BK_ITSM4_CALLBACK_URL = (
+            "  https://bkapi-dev.example.com/api/bk-apigateway/prod/api/v2/inner/itsm/callback/  "
+        )
+
+        helper = ItsmPermissionApplyHelper()
+        callback_url = helper._build_callback_url()
+
+        assert callback_url == "https://bkapi-dev.example.com/api/bk-apigateway/prod/api/v2/inner/itsm/callback/"
+
     def test_build_callback_url_uses_configured_path(self, settings):
         settings.BK_API_URL_TMPL = "https://bkapi.example.com/api/{api_name}"
         settings.BK_ITSM4_CALLBACK_PATH = "/stag/api/v2/inner/itsm/callback/"
+        settings.BK_ITSM4_CALLBACK_URL = ""
 
         helper = ItsmPermissionApplyHelper()
         callback_url = helper._build_callback_url()
 
         assert callback_url == "https://bkapi.example.com/api/bk-apigateway/stag/api/v2/inner/itsm/callback/"
 
-    def test_build_callback_url_fallback_to_callback_stage(self, settings):
+    def test_build_callback_url_ignores_blank_override(self, settings):
         settings.BK_API_URL_TMPL = "https://bkapi.example.com/api/{api_name}"
         settings.BK_ITSM4_CALLBACK_PATH = "/gray/api/v2/inner/itsm/callback/"
+        settings.BK_ITSM4_CALLBACK_URL = "   "
 
         helper = ItsmPermissionApplyHelper()
         callback_url = helper._build_callback_url()
