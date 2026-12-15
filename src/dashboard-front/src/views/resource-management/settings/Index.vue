@@ -1203,18 +1203,12 @@ watch(
   { immediate: true },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  () => exportDialogConfig,
-  (v: IExportDialog) => {
-    if (v.exportFileDocType === 'docs') {
-      exportParams.file_type = 'zip';
-    }
-    else {
-      exportParams.file_type = 'yaml';
-    }
+  () => exportDialogConfig.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
 // 选中的值

@@ -437,18 +437,12 @@ watch(
   },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  exportDialogConfig,
-  () => {
-    if (exportDialogConfig.value.exportFileDocType === 'docs') {
-      exportParams.value.file_type = 'zip';
-    }
-    else {
-      exportParams.value.file_type = 'yaml';
-    }
+  () => exportDialogConfig.value.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.value.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
 const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IVersionRow>> =>

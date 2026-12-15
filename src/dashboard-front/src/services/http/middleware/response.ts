@@ -22,6 +22,7 @@ import { Message } from 'bkui-vue';
 import { downloadFile } from '@/utils/download';
 import {
   formatHttpStatusErrorMessage,
+  getApiErrorInfo,
   getStructuredApiError,
   parseBlobJsonError,
 } from '@/utils/error';
@@ -112,7 +113,7 @@ const redirectLogin = (loginUrl: string) => {
 
 export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
   interceptors.use(
-    (response: AxiosResponse) => {
+    async (response: AxiosResponse) => {
       const contentType = String(response.headers?.['content-type'] ?? '')
         .split(';')[0]
         .trim()
@@ -121,11 +122,14 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         downloadFile(response);
         return response.data;
       }
-      // 二进制导出接口返回 HTML 页面（如接入层异常响应）时按失败处理，避免误提示导出成功
-      if (response.config?.responseType === 'blob' && contentType === 'text/html') {
+      // 二进制导出/下载接口未返回预期的下载流（如代理返回 HTML、text/plain、空 content-type 或 JSON 错误页），
+      // 若直接按 status < 400 放行会导致未下载文件却误报成功，统一按失败处理
+      if (response.config?.responseType === 'blob') {
+        const parsedBlobData = await parseBlobJsonError(response.data);
+        const errorMessage = getApiErrorInfo(parsedBlobData).message || t('返回内容格式异常，请稍后重试');
         throw new RequestError(
           response.status || -1,
-          t('返回内容格式异常，请稍后重试'),
+          errorMessage,
           response,
           response.config as HttpErrorRequestConfig,
         );
@@ -169,10 +173,14 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         if (errorObj?.code === 'UNAUTHENTICATED') {
           return Promise.reject(new RequestError(401, '登录状态失效', error.response, requestConfig));
         }
-        // 优先使用后端结构化错误描述；无结构化错误体（如代理层返回 HTML 错误页）时回退为带状态码的提示
-        const errorMessage = typeof errorObj?.message === 'string' && errorObj.message
-          ? errorObj.message
-          : formatHttpStatusErrorMessage(error.response.status, error.response.statusText);
+        // 优先使用后端结构化错误描述（兼容标准 { error: { code, message } } 与扁平 { code, message } 两种 JSON 形状）；
+        // 无结构化错误体（如代理层返回 HTML 错误页）时回退为带状态码的提示
+        const flatErrorMessage = !errorObj && responseData && typeof responseData === 'object'
+          ? getApiErrorInfo(responseData).message
+          : '';
+        const errorMessage = (typeof errorObj?.message === 'string' && errorObj.message)
+          || flatErrorMessage
+          || formatHttpStatusErrorMessage(error.response.status, error.response.statusText);
         return Promise.reject(new RequestError(
           error.response.status || -1,
           errorMessage,

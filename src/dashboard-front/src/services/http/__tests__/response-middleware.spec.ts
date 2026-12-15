@@ -155,23 +155,46 @@ describe('services/http/middleware/response', () => {
     expect(downloadFileMock).toHaveBeenCalledWith(streamRes);
   });
 
-  it('blob 导出请求收到 200 text/html 异常页时按失败处理且不触发下载', async () => {
+  it('blob 导出请求收到非下载流 2xx 响应（HTML / text/plain / xhtml / 空 content-type / JSON 错误）时按失败处理且不触发下载', async () => {
     const { RequestError, runFulfilled } = await setupInterceptors();
 
-    const htmlRes = {
+    for (const [contentType, body] of [
+      ['text/html; charset=utf-8', '<html>proxy</html>'],
+      ['text/plain; charset=utf-8', '504 proxy fallback'],
+      ['application/xhtml+xml', '<html xmlns="http://www.w3.org/1999/xhtml"/>'],
+      ['', 'unexpected body'],
+    ] as const) {
+      const abnormalRes = {
+        status: 200,
+        headers: contentType ? { 'content-type': contentType } : {},
+        config: {
+          url: '/gateways/1/resources/export/',
+          responseType: 'blob',
+          payload: { catchError: true },
+        },
+        data: new Blob([body], { type: contentType || 'application/octet-stream' }),
+      };
+
+      const err = (await runFulfilled(abnormalRes).catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
+      expect(err).toBeInstanceOf(RequestError);
+      expect(err.message).toBe('返回内容格式异常，请稍后重试');
+    }
+
+    // 200 JSON 错误体包裹在 Blob 中时优先提取后端 message
+    const jsonBlobRes = {
       status: 200,
-      headers: { 'content-type': 'text/html; charset=utf-8' },
+      headers: { 'content-type': 'application/json' },
       config: {
         url: '/gateways/1/resources/export/',
         responseType: 'blob',
         payload: { catchError: true },
       },
-      data: new Blob(['<html>proxy</html>'], { type: 'text/html' }),
+      data: new Blob([JSON.stringify({ message: '导出任务异常' })], { type: 'application/json' }),
     };
+    const jsonErr = (await runFulfilled(jsonBlobRes).catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
+    expect(jsonErr).toBeInstanceOf(RequestError);
+    expect(jsonErr.message).toBe('导出任务异常');
 
-    const err = (await runFulfilled(htmlRes).catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
-    expect(err).toBeInstanceOf(RequestError);
-    expect(err.message).toBe('返回内容格式异常，请稍后重试');
     expect(downloadFileMock).not.toHaveBeenCalled();
     expect(bkMessageMock).not.toHaveBeenCalled();
   });
@@ -344,6 +367,30 @@ describe('services/http/middleware/response', () => {
     expect(bkMessageMock).toHaveBeenCalledWith({
       theme: 'error',
       message: '网关错误（HTTP 502），请稍后重试',
+    });
+
+    bkMessageMock.mockClear();
+
+    // 4. 扁平 { code, message } 4xx JSON 响应优先保留后端 message（而非退化为纯 HTTP 状态文案）
+    const flatErrorRes = {
+      response: {
+        status: 400,
+        statusText: '',
+        config: { payload: {} },
+        data: {
+          code: 'INVALID_PARAMS',
+          message: '扁平结构的后端错误说明',
+        },
+      },
+    };
+    const flatErr = (await runRejected(flatErrorRes)
+      .catch((e: unknown) => e)) as InstanceType<typeof RequestError>;
+    expect(flatErr).toBeInstanceOf(RequestError);
+    expect(flatErr.code).toBe(400);
+    expect(flatErr.message).toBe('扁平结构的后端错误说明');
+    expect(bkMessageMock).toHaveBeenCalledWith({
+      theme: 'error',
+      message: '扁平结构的后端错误说明',
     });
   });
 
