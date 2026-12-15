@@ -26,12 +26,10 @@ import pytest
 from apigateway.apis.web.mcp_server.views import GatewayMCPServerAppPermissionExportApi
 from apigateway.apis.web.metrics.views import QuerySummaryExportApi
 from apigateway.apis.web.permission.views import AppPermissionExportApi
+from apigateway.utils.csv import sanitize_csv_cell
 
-pytestmark = pytest.mark.django_db
 
-
-@pytest.mark.parametrize("export_kind", ["access", "mcp"])
-@pytest.mark.parametrize("user_agent", ["Windows", "Linux"])
+@pytest.mark.no_meta_schema
 @pytest.mark.parametrize(
     "value, expected",
     [
@@ -58,34 +56,53 @@ pytestmark = pytest.mark.django_db
         ('中文,"引号"\r\n下一行', '中文,"引号"\r\n下一行'),
         ("plain =1+1", "plain =1+1"),
         ("", ""),
-        (None, ""),
-        (-42, "-42"),
-        (-1.5, "-1.5"),
+        (None, None),
+        (-42, -42),
+        (-1.5, -1.5),
     ],
 )
-def test_log_csv_download(request_view, mocker, fake_stage, export_kind, user_agent, value, expected):
+def test_sanitize_csv_cell(value, expected):
+    assert sanitize_csv_cell(value) == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("export_kind", ["access", "mcp"])
+@pytest.mark.parametrize("user_agent", ["Windows", "Linux"])
+def test_log_csv_download(request_view, mocker, fake_stage, export_kind, user_agent):
     text_fields = (
         ["http_path", "app_code", "error"]
         if export_kind == "access"
         else ["tool_name", "prompt_name", "params", "response", "app_code", "error"]
     )
-    if export_kind == "access" and isinstance(value, (int, float)):
-        text_fields = ["status", "response_size"]
-    log = dict.fromkeys(text_fields, value)
-    if export_kind == "access":
-        # Payload fields are decoded and scrubbed before CSV cell escaping.
-        payload = json.dumps({"name": value, "password": "sample-credential"})
-        log.update(params=payload, body=payload, response_body=payload)
-    # Preserve the access-log JSON contract and genuine numeric cells.
-    log.update(llm_summary={"model": "=1+1", "中文": '"\n'})
-    log.setdefault("status", 500)
-    source = deepcopy(log)
+    multiline = '中文,"引号"\r\n下一行'
+    # Access logs reserialize embedded JSON before CSV escaping.
+    embedded = '\n{"name": "sample"}'
+    cases = [
+        ("=1+1", "'=1+1"),
+        (multiline, multiline),
+        (embedded, embedded.strip() if export_kind == "access" else embedded),
+        (None, ""),
+    ]
+    logs = []
+    for value, _ in cases:
+        log: dict[str, object] = dict.fromkeys(text_fields, value)
+        log["status"] = 500
+        if export_kind == "access":
+            payload = json.dumps({"name": value, "password": "sample-credential"})
+            log.update(
+                params=payload, body=payload, response_body=payload, llm_summary={"model": "=1+1", "中文": '"\n'}
+            )
+        logs.append(log)
+    logs.append({"status": -42, "response_size": -1.5})
+    source = deepcopy(logs)
     if export_kind == "access":
         es_client = mocker.patch("apigateway.biz.access_log.log_search.BKLogESClient").return_value
-        es_client.execute_search.return_value = {"hits": {"total": 1, "hits": [{"_source": log}]}}
+        es_client.execute_search.return_value = {
+            "hits": {"total": len(logs), "hits": [{"_source": log} for log in logs]}
+        }
     else:
         client = mocker.patch("apigateway.apis.web.mcp_server_log.views.build_mcp_server_log_client").return_value
-        client.search_logs.return_value = (1, [log])
+        client.search_logs.return_value = (len(logs), logs)
 
     response = request_view(
         "GET",
@@ -99,21 +116,23 @@ def test_log_csv_download(request_view, mocker, fake_stage, export_kind, user_ag
     assert response.status_code == 200
     assert response.charset == ("utf-8-sig" if user_agent == "Windows" else "utf-8")
     rows = list(csv.DictReader(StringIO(b"".join(response.streaming_content).decode(response.charset))))
-    assert len(rows) == 1
-    scrubbed_value = value
-    if export_kind == "access" and value == '\n{"name": "sample"}':
-        # Embedded JSON is scrubbed and serialized again.
-        scrubbed_value = expected = '{"name": "sample"}'
-    for field in text_fields:
-        assert rows[0][field] == expected
-    assert rows[0]["status"] == str(source["status"])
+    assert len(rows) == len(source)
+    for row, original, (value, expected) in zip(rows[:-1], source[:-1], cases, strict=True):
+        for field in text_fields:
+            assert row[field] == expected
+        assert row["status"] == "500"
+        if export_kind == "access":
+            assert json.loads(row["llm_summary"]) == original["llm_summary"]
+            payload_name = expected if value == embedded else value
+            for field in ("params", "body", "response_body"):
+                assert json.loads(row[field]) == {"name": payload_name, "password": "***"}
+    assert rows[-1]["status"] == "-42"
     if export_kind == "access":
-        assert json.loads(rows[0]["llm_summary"]) == source["llm_summary"]
-        for field in ("params", "body", "response_body"):
-            assert json.loads(rows[0][field]) == {"name": scrubbed_value, "password": "***"}
-    assert log == source
+        assert rows[-1]["response_size"] == "-1.5"
+    assert logs == source
 
 
+@pytest.mark.django_db
 @pytest.mark.parametrize("value", ["=1+1", "+1", "-1", "@sample"])
 @pytest.mark.parametrize("export_kind", ["metrics", "permissions", "mcp_permissions"])
 def test_other_csv_exports(value, export_kind):

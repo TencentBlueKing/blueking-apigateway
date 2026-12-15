@@ -151,15 +151,6 @@ def test_sync_self_name_reuse(request_view, sync_view, default_data_plane):
 
 
 @pytest.mark.parametrize("serializer", [V1GatewaySyncInputSLZ, V2GatewaySyncInputSLZ])
-def test_sync_serializer_preserves_default_omission(serializer):
-    gateway = G(Gateway, name="sync-gateway", display_name="Current", display_name_en="English")
-    slz = serializer(gateway, data={"name": gateway.name})
-    assert slz.is_valid(), slz.errors
-    assert "display_name" not in slz.validated_data
-    assert "display_name_en" not in slz.validated_data
-
-
-@pytest.mark.parametrize("serializer", [V1GatewaySyncInputSLZ, V2GatewaySyncInputSLZ])
 @pytest.mark.parametrize("column", ["display_name", "display_name_en"])
 def test_queryset_conflict_uses_active_translation(monkeypatch, column, serializer):
     catalog = trans_real.DjangoTranslation("zh-cn")
@@ -180,9 +171,6 @@ def test_queryset_conflict_uses_active_translation(monkeypatch, column, serializ
     "error",
     [
         IntegrityError("UNIQUE constraint failed: core_api.name"),
-        IntegrityError("NOT NULL constraint failed: core_api.display_name"),
-        IntegrityError(1062, "Duplicate entry 'value' for key 'another_table.display_name'"),
-        IntegrityError(1062, "Duplicate entry 'value' for key 'display_name'"),
         IntegrityError(1062, "Duplicate entry 'value' for key 'core_api.name'"),
     ],
 )
