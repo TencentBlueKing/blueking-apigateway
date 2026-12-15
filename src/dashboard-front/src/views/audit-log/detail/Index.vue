@@ -88,7 +88,7 @@
 <script lang="ts" setup>
 import i18n from '@/locales';
 import { isEqual, isPlainObject } from 'lodash-es';
-import highlightjs from 'highlight.js/lib/common';
+import { hljs as highlightjs } from '@/utils/highlight';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import { AUDIT_OPTIONS } from '../constants';
 import { CodeDiff as BkCodeDiff } from 'bkui-vue';

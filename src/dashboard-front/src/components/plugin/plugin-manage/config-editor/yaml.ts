@@ -16,12 +16,12 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import jsYaml from 'js-yaml';
+import { parse, stringify } from 'yaml';
 
 export const json2Yaml = (jsonStr: string) => {
   try {
     return {
-      data: jsYaml.dump(JSON.parse(jsonStr)),
+      data: stringify(JSON.parse(jsonStr)),
       error: false,
     };
   }
@@ -37,7 +37,8 @@ export const yaml2Json = (yamlStr: string) => {
   yamlStr = yamlStr?.replace(/\|-(?!\s*\n)/g, '|-\n');
   try {
     return {
-      data: jsYaml.load(yamlStr),
+      // 开启 merge: true 兼容 YAML 1.1 合并键 <<（对齐原 js-yaml 4.x 行为）
+      data: parse(yamlStr, { merge: true }),
       error: false,
     };
   }

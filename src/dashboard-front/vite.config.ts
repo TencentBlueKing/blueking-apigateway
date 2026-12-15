@@ -53,7 +53,8 @@ export default defineConfig(({ mode, command }) => {
       // 仅开发时启用：生产构建下它的功能全部关闭，但仍会逐个解析源文件，白白拖慢构建
       command === 'serve' && TurboConsole({}),
       createBkuiCollapseIconTrimPlugin(),
-      basicSsl(),
+      // 仅开发时启用：生产构建下无需启动自签名 HTTPS 证书插件
+      command === 'serve' && basicSsl(),
     ],
     resolve: {
       alias: {
@@ -68,6 +69,78 @@ export default defineConfig(({ mode, command }) => {
         input: {
           main: path.resolve(import.meta.dirname, 'index.html'),
           default: path.resolve(import.meta.dirname, 'default.html'),
+        },
+        output: {
+          codeSplitting: {
+            // 关闭递归吞并依赖：防止高优先级异步分组（如 monaco / tdesign-table）吞入
+            // vite/preload-helper 或 lodash-es 等公共模块，导致首屏反向静态依赖重型异步 chunk
+            includeDependenciesRecursively: false,
+            groups: [
+              // 1. 基础运行时框架（极少变更，长期强缓存）
+              {
+                name: 'vendor-vue',
+                test: /node_modules[\\/](?:vue|@vue[\\/](?:runtime-core|runtime-dom|reactivity|shared|devtools-api)|pinia|vue-router|vue-i18n|@intlify)[\\/]/,
+                priority: 40,
+              },
+              // 2. 重型按需能力：显式命名并保持异步按需加载，避免与业务页混名或反复缓存失效
+              {
+                name: 'vendor-monaco',
+                test: /node_modules[\\/]monaco-editor[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-echarts',
+                test: /node_modules[\\/](?:echarts|zrender)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-tdesign-table',
+                test: /node_modules[\\/](?:@blueking[\\/]tdesign-ui|tdesign-vue-next|vue-request)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-markdown',
+                test: /node_modules[\\/](?:markdown-it|highlight\.js|entities|linkify-it|mdurl|uc\.micro|punycode\.js)[\\/]/,
+                priority: 35,
+              },
+              {
+                name: 'vendor-yaml',
+                test: /node_modules[\\/]yaml[\\/]/,
+                priority: 35,
+              },
+              // 3. 首屏 UI 组件库底座（仅收拢首屏静态可达的 bkui-vue 高频组件与私有依赖，
+              //    避免将局部按需导入的重型异步组件 Table/DatePicker/CodeDiff/Upload 等倒灌回首屏）
+              {
+                name: 'vendor-bkui',
+                test: /node_modules[\\/](?:bkui-vue|vue-types|@popperjs[\\/]core|js-calendar|@babel[\\/]runtime|lodash)[\\/]/,
+                tags: ['$initial'],
+                priority: 30,
+              },
+              // 4. 合并业务侧 lodash-es 的 30+ 零碎微块（与 bkui-vue 的 CJS lodash 隔离，不拖累首屏）
+              {
+                name: 'vendor-lodash',
+                test: /node_modules[\\/]lodash-es[\\/]/,
+                priority: 25,
+              },
+              // 5. 首屏共用基础工具库与蓝鲸基础设施（含 xss/cssfilter/@vueuse/semver，避免碎片与循环引用）
+              {
+                name: 'vendor-core-utils',
+                test: /node_modules[\\/](?:axios|js-cookie|xss|cssfilter|semver|@vueuse[\\/][^\\/]+|@blueking[\\/](?:xss-filter|notice-component|login-modal|login-userinfo|bk-user-display-name|platform-config))[\\/]/,
+                priority: 20,
+              },
+              // 6. 收敛首屏静态可达的业务公共模块，消灭几十个 < 2 kB 的首屏微碎片，且绝不吸纳异步路由代码；
+              // 排除入口 src/main.ts，保证 default 入口单向依赖 app-core，无循环引用
+              {
+                name: 'app-core',
+                test: (id: string) => {
+                  const normalized = id.replace(/\\/g, '/');
+                  return normalized.includes('/src/') && !normalized.endsWith('/src/main.ts');
+                },
+                tags: ['$initial'],
+                priority: 10,
+              },
+            ],
+          },
         },
       },
     },
