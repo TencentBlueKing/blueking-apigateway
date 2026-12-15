@@ -65,7 +65,7 @@ class TestMCPServerPermissionHandler:
             mock_cleanup.assert_called_once_with(gateway_id=fake_gateway.id, mcp_server_id=mcp_server.id)
 
     def test_sync_permissions_no_resource_names(self, fake_gateway, fake_stage):
-        """Test sync_permissions when no resource names exist - should return early"""
+        """Clear stale resource permissions by default when the tool selection is empty."""
         # Create MCP server with app permissions but no resource names
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
         mcp_server._resource_names = ""  # No resource names
@@ -77,8 +77,7 @@ class TestMCPServerPermissionHandler:
         with patch.object(MCPServerHandler, "cleanup_all_resource_permissions") as mock_cleanup:
             MCPServerHandler.sync_permissions(mcp_server.id)
 
-            # Should not call cleanup since we return early
-            mock_cleanup.assert_not_called()
+            mock_cleanup.assert_called_once_with(gateway_id=fake_gateway.id, mcp_server_id=mcp_server.id)
 
     def test_sync_permissions_no_changes(self, fake_gateway, fake_stage):
         """Test sync_permissions when current permissions match desired permissions - should return early"""
