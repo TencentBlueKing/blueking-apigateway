@@ -24,7 +24,6 @@
 - **`vue-tsc`（保持 3.2.9）**：3.3.x（验证到 3.3.14）会把模板中的部分属性访问误报为缺少 `.value`。
 - **`js-yaml`（保持 4.x）**：5.0 重写了 API，默认 schema 不再支持 `<<` 合并键，空输入会抛错，会改变 Swagger/OpenAPI 导入的解析结果；4.x 仍在维护。
 - **`@blueking/date-picker`（保持 2.0.0-beta.48）**：4.x 要求 `bkui-vue` 2，并额外依赖 `vue-tippy`。
-- **`mavon-editor`（暂不替换）**：`md-editor-v3` 打开编辑器时需下载约 884 KB（gzip 304 KB），是 `mavon-editor` 的 2 倍多；如需替换，优先考虑基于项目现有 markdown 渲染器的轻量编辑器。
 
 ---
 

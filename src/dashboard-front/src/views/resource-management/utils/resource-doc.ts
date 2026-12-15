@@ -17,7 +17,7 @@
  */
 
 import MarkdownIt from 'markdown-it';
-import type { IMavonEditorToolbars } from '@/components/base/ag-markdown-editor';
+import type { IMarkdownEditorToolbars } from '@/components/base/ag-markdown-editor';
 import { t } from '@/locales';
 import type { IResourceImportDocPreviewInputSLZ } from '@/services/types/gateway/resource.ts';
 import { createCodeCopyButton } from '@/utils/copy';
@@ -48,31 +48,24 @@ export interface IResourceDocLanguageOption {
 }
 
 /** 资源文档 Markdown 编辑器统一工具栏配置 */
-export const RESOURCE_DOC_EDITOR_TOOLBARS: IMavonEditorToolbars = {
+export const RESOURCE_DOC_EDITOR_TOOLBARS: IMarkdownEditorToolbars = {
   bold: true,
   italic: true,
   header: true,
   underline: true,
   strikethrough: false,
   mark: true,
-  superscript: false,
-  subscript: false,
   quote: true,
   ol: true,
   ul: true,
   link: true,
-  imagelink: false,
+  image: false,
   code: true,
   table: true,
   fullscreen: true,
   readmodel: true,
-  htmlcode: false,
-  help: false,
   undo: false,
   redo: false,
-  trash: false,
-  save: false,
-  navigation: false,
   alignleft: true,
   aligncenter: true,
   alignright: true,

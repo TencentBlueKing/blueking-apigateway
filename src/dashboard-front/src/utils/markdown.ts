@@ -37,12 +37,14 @@ interface IMarkdownRenderEnv extends Env {
 interface ICreateMarkdownRendererOptions {
   // 是否给 ### 标题注入 id 并收集标题（API 文档右侧导航需要）
   withHeadingIds?: boolean
+  // 是否为代码块包裹复制按钮（默认开启；编辑器实时预览场景可传 false 关闭）
+  withCopyButton?: boolean
 }
 
 /**
  * 创建统一的 Markdown 渲染器
- * - 代码块自动包裹复制按钮
- * - 链接默认在新窗口打开
+ * - 默认为代码块包裹复制按钮（可通过 withCopyButton: false 关闭）
+ * - 非页内锚点链接默认在新窗口打开
  */
 export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions) {
   const md = new MarkdownIt({
@@ -53,13 +55,14 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
     highlight: (str: string, lang: string) => highlightCode(str, lang, true),
   });
 
-  // 代码块：渲染复制按钮，按钮与代码块一起作为 HTML 字符串输出，不会被 Vue 重绘清掉
-  const defaultFence = md.renderer.rules.fence || function (tokens, idx, options, env, self) {
-    return self.renderToken(tokens, idx, options);
-  };
-  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-    const html = defaultFence(tokens, idx, options, env, self);
-    return `
+  if (options?.withCopyButton !== false) {
+    // 代码块：渲染复制按钮，按钮与代码块一起作为 HTML 字符串输出，不会被 Vue 重绘清掉
+    const defaultFence = md.renderer.rules.fence || function (tokens, idx, options, env, self) {
+      return self.renderToken(tokens, idx, options);
+    };
+    md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+      const html = defaultFence(tokens, idx, options, env, self);
+      return `
       <div class="pre-wrapper">
         <button class="ag-copy-btn" type="button">
           <span class="apigateway-icon icon-ag-copy-info"></span>
@@ -67,27 +70,31 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
         ${html}
       </div>
     `;
-  };
+    };
+  }
 
-  // 链接：默认新窗口打开
+  // 链接：非页内锚点默认在新窗口打开
   const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
     return self.renderToken(tokens, idx, options);
   };
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
-    const targetIndex = token.attrIndex('target');
-    if (targetIndex < 0) {
-      token.attrPush(['target', '_blank']);
-    }
-    else {
-      token.attrs![targetIndex][1] = '_blank';
-    }
-    const relIndex = token.attrIndex('rel');
-    if (relIndex < 0) {
-      token.attrPush(['rel', 'noopener noreferrer']);
-    }
-    else {
-      token.attrs![relIndex][1] = 'noopener noreferrer';
+    const href = String(token.attrGet('href') ?? '').trim();
+    if (!href.startsWith('#')) {
+      const targetIndex = token.attrIndex('target');
+      if (targetIndex < 0) {
+        token.attrPush(['target', '_blank']);
+      }
+      else {
+        token.attrs![targetIndex][1] = '_blank';
+      }
+      const relIndex = token.attrIndex('rel');
+      if (relIndex < 0) {
+        token.attrPush(['rel', 'noopener noreferrer']);
+      }
+      else {
+        token.attrs![relIndex][1] = 'noopener noreferrer';
+      }
     }
     return defaultLinkOpen(tokens, idx, options, env, self);
   };

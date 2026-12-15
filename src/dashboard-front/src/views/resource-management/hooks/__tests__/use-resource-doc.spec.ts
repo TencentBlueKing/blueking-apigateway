@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { effectScope, ref, shallowRef } from 'vue';
+import { effectScope, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -508,13 +508,12 @@ describe('views/resource-management/hooks/use-resource-doc', () => {
     expect(createResourceDocMock).not.toHaveBeenCalled();
   });
 
-  it('导入预览模式按 previewLang 调用预览接口，并支持 Esc 退出全屏与代码块复制幂等包裹', async () => {
+  it('导入预览模式按 previewLang 调用预览接口，切换未生成语种时展示为空且不可编辑', async () => {
     getResourceDocPreviewMock.mockResolvedValue({
       doc: '```json\n{"ok":true}\n```',
     });
 
     const scope = effectScope();
-    const editorRef = shallowRef<{ s_fullScreen?: boolean } | null>({ s_fullScreen: true });
 
     const doc = scope.run(() => useResourceDoc({
       gatewayId: 18,
@@ -531,7 +530,6 @@ describe('views/resource-management/hooks/use-resource-doc', () => {
       },
       isPreview: true,
       previewLang: 'en',
-      editorRef,
     }))!;
 
     await doc.loadDocs({
@@ -562,14 +560,7 @@ describe('views/resource-management/hooks/use-resource-doc', () => {
     doc.startEdit('create');
     expect(doc.isEdited.value).toBe(false);
 
-    // Esc 退出全屏，作用域销毁后移除监听
-    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-    expect(editorRef.value?.s_fullScreen).toBe(false);
-
     scope.stop();
-    editorRef.value = { s_fullScreen: true };
-    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-    expect(editorRef.value.s_fullScreen).toBe(true);
   });
 
   it('M1：旧会话翻译确认与当前会话翻译重叠时，各自独立维护进行中状态且不解除防重入保护', async () => {

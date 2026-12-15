@@ -116,15 +116,12 @@
             class="ag-markdown-editor"
           >
             <AgMarkdownEditor
-              ref="markdownRef"
               v-model="markdownDoc"
               :class="{ 'content-editor': !isFullscreen }"
-              :language="language"
-              :box-shadow="false"
               :subfield="false"
               :toolbars="RESOURCE_DOC_EDITOR_TOOLBARS"
               :tab-size="4"
-              :xss-options="MARKDOWN_XSS_OPTIONS"
+              theme="dark"
               @full-screen="handleFullscreen"
             />
           </div>
@@ -224,8 +221,7 @@
 <script setup lang="ts">
 import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
-import AgMarkdownEditor, { type IMavonEditorInstance } from '@/components/base/ag-markdown-editor';
-import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
+import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useStage } from '@/stores/useStage';
 import { useResourceDoc } from '../../hooks/use-resource-doc';
@@ -268,7 +264,6 @@ const routeGatewayId = useRouteParams('id', 0, { transform: Number });
 
 const containerRef = useTemplateRef<HTMLElement>('containerRef');
 const docBtnRef = useTemplateRef<HTMLElement>('docBtnRef');
-const markdownRef = useTemplateRef<IMavonEditorInstance>('markdownRef');
 
 // --- 面板布局与吸底按钮控制开始 ---
 const isFullscreen = shallowRef(false);
@@ -363,7 +358,6 @@ const {
   resource: () => curResource,
   resourceId: effectiveResourceId,
   isPreview: () => isPreview,
-  editorRef: markdownRef,
   onFetch: () => emit('fetch'),
   onEditStateChange: (type, updated) => emit('on-update', type, updated),
   onContentChange: () => {
@@ -416,12 +410,6 @@ onBeforeUnmount(() => {
 
 .content-editor {
   height: 100%;
-}
-
-// 把编辑器多余高度的背景色涂成和编辑区一样
-
-:deep(.v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper.single-edit) {
-  background-color: var(--ag-bg-dark);
 }
 
 .doc-btn-wrapper {

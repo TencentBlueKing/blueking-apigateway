@@ -61,7 +61,7 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
     });
   }, 30_000);
 
-  describe('重型编辑器静态与动态导入限制（monaco-editor / mavon-editor）', () => {
+  describe('重型编辑器静态与动态导入限制（monaco-editor）', () => {
     it('业务层拦截静态与动态导入，但放行纯类型导入', async () => {
       const staticErrors = await lintSnippet(
         'import * as monaco from \'monaco-editor\';\nexport const m = monaco;\n',
@@ -75,12 +75,6 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       );
       expect(dynamicMonacoErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
 
-      const dynamicMavonErrors = await lintSnippet(
-        'export const load = () => import(`mavon-editor`);\n',
-        'src/views/demo/dynamic-mavon.ts',
-      );
-      expect(dynamicMavonErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('mavon-editor'))).toBe(true);
-
       const typeOnlyErrors = await lintSnippet(
         'import type { editor } from \'monaco-editor\';\nexport type IEditor = editor.IStandaloneCodeEditor;\n',
         'src/views/demo/type-only-monaco.ts',
@@ -88,24 +82,12 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(typeOnlyErrors.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
     });
 
-    it('放行对应基础编辑器目录内部静态/动态导入，并仍拦截跨编辑器导入', async () => {
+    it('放行 ag-code-editor 目录内部静态/动态导入，其他基础组件仍拦截 monaco-editor', async () => {
       const codeEditorValid = await lintSnippet(
         'export const load = () => import(\'monaco-editor/esm/vs/editor/edcore.main\');\n',
         'src/components/base/ag-code-editor/loader.ts',
       );
       expect(codeEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
-
-      const codeEditorCross = await lintSnippet(
-        'export const load = () => import(\'mavon-editor\');\n',
-        'src/components/base/ag-code-editor/loader.ts',
-      );
-      expect(codeEditorCross.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('mavon-editor'))).toBe(true);
-
-      const markdownEditorValid = await lintSnippet(
-        'export const load = () => import(\'mavon-editor\');\n',
-        'src/components/base/ag-markdown-editor/loader.ts',
-      );
-      expect(markdownEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
 
       const markdownEditorCross = await lintSnippet(
         'export const load = () => import(\'monaco-editor\');\n',
