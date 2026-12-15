@@ -41,8 +41,9 @@ tests {
   };
 
   function syncResources(routes, options = {}, url = req.getUrl()) {
-    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId, method = 'get']) => {
+    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId, method = 'get', pluginConfigs]) => {
       const operation = { operationId, responses: { 200: { description: 'OK' } } };
+      if (pluginConfigs) operation['x-bk-apigateway-resource'] = { pluginConfigs };
       if (parameter) {
         operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
       }
@@ -56,6 +57,20 @@ tests {
     });
     return axios.post(url, { content, delete: false, ...options }, {
       headers, timeout: 15000, validateStatus: () => true,
+    });
+  }
+
+  for (const [label, plugin] of [
+    ['Reject a stage-only plugin on a resource', { type: 'bk-legacy-invalid-params', yaml: '{}' }],
+    ['Reject literal backslash-n as a YAML line separator', { type: 'redirect', yaml: 'uri: /echo\\nret_code: 307' }],
+  ]) {
+    const rejected = await syncResources([
+      ['/api/v2/sync/test/', null, 'v2_sync_test', 'get', [plugin]],
+    ]);
+    test(label, function () {
+      expect(rejected.status).to.equal(400);
+      expect(rejected.data.error.message).to.include('$.paths./api/v2/sync/test/.get.x-bk-apigateway-resource');
+      expect(rejected.data.error.message).to.include(plugin.type);
     });
   }
 

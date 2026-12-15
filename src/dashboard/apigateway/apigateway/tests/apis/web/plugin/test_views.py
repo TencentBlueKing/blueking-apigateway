@@ -104,7 +104,7 @@ class TestPluginTypeListApi:
         assert not result["data"]["results"]
 
     @pytest.mark.parametrize("plugin_type_code", [*AI_ONLY_PLUGIN_CODES, "ai-proxy", "ai-proxy-multi"])
-    def test_list_includes_all_public_plugins_for_stage(
+    def test_list_filters_managed_plugins_for_stage(
         self,
         request_view,
         fake_gateway,
@@ -128,7 +128,7 @@ class TestPluginTypeListApi:
 
         assert response.status_code == 200
         codes = {item["code"] for item in response.json()["data"]["results"]}
-        assert plugin_type_code in codes
+        assert (plugin_type_code in codes) is (plugin_type_code in AI_ONLY_PLUGIN_CODES)
 
     @pytest.mark.parametrize("plugin_type_code", AI_ONLY_PLUGIN_CODES)
     @pytest.mark.parametrize("resource_kind", [ResourceKindEnum.STANDARD.value, ResourceKindEnum.AI.value])
@@ -366,7 +366,7 @@ class TestPluginConfigCreateApi:
         ).exists()
 
     @pytest.mark.parametrize("plugin_type_code", [*AI_ONLY_PLUGIN_CODES, "ai-proxy", "ai-proxy-multi"])
-    def test_create_allows_plugin_for_stage(
+    def test_create_filters_managed_plugins_for_stage(
         self,
         request_view,
         fake_gateway,
@@ -397,6 +397,11 @@ class TestPluginConfigCreateApi:
                 "yaml": _plugin_yaml(plugin_type_code),
             },
         )
+
+        if plugin_type_code not in AI_ONLY_PLUGIN_CODES:
+            assert response.status_code == 400
+            assert not PluginBinding.objects.filter(gateway=fake_gateway, scope_type="stage").exists()
+            return
 
         assert response.status_code == 201
         assert PluginBinding.objects.filter(
@@ -689,3 +694,28 @@ class TestPluginBindingListApi:
 
         assert len(resources) == 1
         assert resources[0]["name"] == fake_resource.name
+
+
+def test_stage_update_rejects_resource_only_plugin(
+    request_view, fake_gateway, fake_stage, echo_plugin_type, echo_plugin, echo_plugin_stage_binding
+):
+    echo_plugin_type.scope = PluginTypeScopeEnum.RESOURCE.value
+    echo_plugin_type.save(update_fields=["scope"])
+    original = echo_plugin.yaml
+    response = request_view(
+        "PUT",
+        "plugins.config.details",
+        gateway=fake_gateway,
+        path_params={
+            "gateway_id": fake_gateway.id,
+            "scope_type": "stage",
+            "scope_id": fake_stage.id,
+            "code": echo_plugin_type.code,
+            "id": echo_plugin.id,
+        },
+        data={"type_id": echo_plugin_type.pk, "name": "changed", "yaml": "body: changed"},
+    )
+    assert response.status_code == 400
+    assert "不支持绑定" in str(response.json())
+    echo_plugin.refresh_from_db()
+    assert echo_plugin.yaml == original

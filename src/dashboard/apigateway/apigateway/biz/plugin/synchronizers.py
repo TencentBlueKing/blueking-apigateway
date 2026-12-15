@@ -17,10 +17,12 @@
 #
 from typing import Dict, List, Tuple
 
+from django.utils.translation import gettext as _
 from pydantic import BaseModel
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginBindingSourceEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
+from apigateway.service.plugin import get_plugin_binding_error
 from apigateway.utils.time import now_datetime
 
 from .binding import PluginBindingHandler
@@ -40,6 +42,15 @@ class PluginSynchronizer:
         username: str = "",
     ):
         code_to_plugin_type = {plugin_type.code: plugin_type for plugin_type in PluginType.objects.all()}
+
+        requested_codes = {config.type for configs in scope_id_to_plugin_configs.values() for config in configs}
+        for code in sorted(requested_codes):
+            plugin_type = code_to_plugin_type.get(code)
+            if plugin_type is None:
+                raise ValueError(_("插件类型 {code} 不存在。").format(code=code))
+            error = get_plugin_binding_error(plugin_type, scope_type)
+            if error:
+                raise ValueError(error)
 
         remaining_key_to_binding: Dict[str, PluginBinding] = {
             # key 中添加 scope_type，为方便定位问题，scope_id + type_code 本身为唯一
@@ -64,7 +75,7 @@ class PluginSynchronizer:
                     existing_binding = remaining_key_to_binding.pop(key)
 
                     plugin_config_obj = existing_binding.config
-                    plugin_config_obj.config = plugin_config_data.yaml.encode().decode("unicode_escape")
+                    plugin_config_obj.config = plugin_config_data.yaml
                     plugin_config_obj.updated_by = username
                     plugin_config_obj.updated_time = now
                     update_plugin_configs.append(plugin_config_obj)
@@ -85,7 +96,7 @@ class PluginSynchronizer:
                                     type_id=plugin_type.id,
                                 ),
                                 type=plugin_type,
-                                yaml=plugin_config_data.yaml.encode().decode("unicode_escape"),
+                                yaml=plugin_config_data.yaml,
                                 created_by=username,
                             ),
                         )

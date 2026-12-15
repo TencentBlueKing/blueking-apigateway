@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from collections import defaultdict
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Dict, List, Set
 
 from blue_krill.cubing_case import shortcuts
@@ -24,11 +25,16 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from apigateway.apps.label.models import APILabel
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
 from apigateway.common.gateway_limits import get_max_resource_count
 from apigateway.core.constants import HTTP_METHOD_ANY, ResourceKindEnum
 from apigateway.core.models import Backend, Gateway, Resource
-from apigateway.service.plugin import PluginConfigYamlValidator, is_plugin_compatible_with_resource_kind
+from apigateway.service.plugin import (
+    PluginConfigYamlValidator,
+    get_plugin_binding_error,
+    is_plugin_compatible_with_resource_kind,
+)
 from apigateway.utils.list import get_duplicate_items
 from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
@@ -69,7 +75,7 @@ class ResourceImportValidator:
         self._validate_label_count()
         self._validate_label_name()
         self._validate_plugin_type()
-        self._validate_ai_only_plugins()
+        self._validate_plugin_bindings()
         self._validate_plugin_config()
         self._validate_backend()
         return self.schema_validate_result
@@ -453,13 +459,16 @@ class ResourceImportValidator:
                 )
                 self.schema_validate_result.append(validate_err)
 
+    @cached_property
+    def _plugin_types(self) -> Dict[str, PluginType]:
+        return {plugin.code: plugin for plugin in PluginType.objects.all()}
+
     def _validate_plugin_type(self):
         """
         校验插件类型
         - 1. 资源绑定的插件，插件类型不能重复
         - 2. 插件类型必须已存在
         """
-        exist_plugin_types = set(PluginType.objects.all().values_list("code", flat=True))
         for resource_data in self.resource_data_list:
             if resource_data.plugin_configs is None:
                 continue
@@ -478,7 +487,7 @@ class ResourceImportValidator:
                 self.schema_validate_result.append(validate_err)
             # 校验插件类型
             types = set(resource_plugin_types)
-            not_exist_types = types - exist_plugin_types
+            not_exist_types = types - self._plugin_types.keys()
             if not_exist_types:
                 validate_err = SchemaValidateErr(
                     _("插件类型 {not_exist_types} 不存在。").format(not_exist_types=", ".join(not_exist_types)),
@@ -492,7 +501,6 @@ class ResourceImportValidator:
         校验插件配置
         - 1. 插件配置，必须符合插件类型的 schema 约束
         """
-        plugin_types = {plugin_type.code: plugin_type for plugin_type in PluginType.objects.all()}
         yaml_validator = PluginConfigYamlValidator()
 
         for resource_data in self.resource_data_list:
@@ -500,12 +508,15 @@ class ResourceImportValidator:
                 continue
 
             for plugin_config_data in resource_data.plugin_configs:
-                plugin_type = plugin_types[plugin_config_data.type]
+                plugin_type = self._plugin_types.get(plugin_config_data.type)
+                if plugin_type is None:
+                    # 不存在的插件已由 _validate_plugin_type 报错。
+                    continue
                 try:
                     yaml_validator.validate(
                         plugin_type.code,
-                        plugin_config_data.yaml.encode().decode("unicode_escape"),
-                        plugin_type.schema and plugin_type.schema.schema,
+                        plugin_config_data.yaml,
+                        plugin_type.schema.schema if plugin_type.schema is not None else None,
                     )
                 except Exception as err:  # pylint: disable=broad-except
                     validate_err = SchemaValidateErr(
@@ -521,19 +532,30 @@ class ResourceImportValidator:
                     )
                     self.schema_validate_result.append(validate_err)
 
-    def _validate_ai_only_plugins(self):
+    def _validate_plugin_bindings(self):
         for resource_data in self.resource_data_list:
             if resource_data.plugin_configs is None:
                 continue
 
-            incompatible_plugin_codes = [
-                config.type
-                for config in resource_data.plugin_configs
-                if not is_plugin_compatible_with_resource_kind(
-                    config.type,
-                    resource_data.kind,
-                )
-            ]
+            incompatible_plugin_codes = []
+            for config in resource_data.plugin_configs:
+                plugin_type = self._plugin_types.get(config.type)
+                if plugin_type is None:
+                    continue
+                if not is_plugin_compatible_with_resource_kind(config.type, resource_data.kind):
+                    incompatible_plugin_codes.append(config.type)
+                    continue
+
+                error = get_plugin_binding_error(plugin_type, PluginBindingScopeEnum.RESOURCE)
+                if error:
+                    self.schema_validate_result.append(
+                        SchemaValidateErr(
+                            _("资源 {name} 的插件绑定失败：{error}").format(name=resource_data.name, error=error),
+                            f"$.paths.{resource_data.path}.{resource_data.method.lower()}.x-bk-apigateway-resource",
+                            absolute_path=[],
+                        )
+                    )
+
             if not incompatible_plugin_codes:
                 continue
 
