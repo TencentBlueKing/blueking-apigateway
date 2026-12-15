@@ -81,11 +81,6 @@ declare module '@blueking/xss-filter' {
   export default function xssFilter(str: string): string;
 }
 
-// ag-code-editor 只引入 Monaco 编辑器核心（不含全部语言），API 与 monaco-editor 主入口一致
-declare module 'monaco-editor/esm/vs/editor/edcore.main' {
-  export * from 'monaco-editor';
-}
-
 declare interface Window {
   BKANALYSIS?: { init: (params: { siteName: string }) => void }
   BK_DASHBOARD_URL: string

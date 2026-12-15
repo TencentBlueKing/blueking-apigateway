@@ -62,13 +62,7 @@
 <script setup lang="ts">
 import { copy } from '@/utils/copy';
 import { CopyShape, FilliscreenLine } from 'bkui-vue/lib/icon';
-// 只引入编辑器核心和项目实际用到的 yaml、json 语言，避免打包 Monaco 全部语言和语言服务；
-// 如需支持其他语言，需在此引入对应的 contribution，并在 getWorker 中补充其 worker
-import * as monaco from 'monaco-editor/esm/vs/editor/edcore.main';
-import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution';
-import 'monaco-editor/esm/vs/language/json/monaco.contribution';
-import editorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker';
-import jsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker';
+import { monaco } from './monaco';
 
 const {
   modelValue = 'yaml',
@@ -88,16 +82,6 @@ const emit = defineEmits<{
   'update:modelValue': [data: string, event: monaco.editor.IModelContentChangedEvent]
   'find-state-changed': [data: boolean]
 }>();
-
-// 修复 Monaco Editor 的 Worker 加载问题
-self.MonacoEnvironment = {
-  getWorker(_, label) {
-    if (label === 'json') {
-      return new jsonWorker();
-    }
-    return new editorWorker();
-  },
-};
 
 interface IProps {
   modelValue?: string | object | Array<string | object>
@@ -238,9 +222,9 @@ const initEditor = () => {
     emptySelectionClipboard: false, // 空选择剪切板
     selectionClipboard: false, // 选择剪切板
     automaticLayout: true, // 自动布局
-    codeLens: false, // 代码镜头
+    codeLens: false, // 已裁剪 codelens 特性，显式声明关闭代码镜头
     scrollBeyondLastLine: false, // 滚动完最后一行后再滚动一屏幕
-    colorDecorators: true, // 颜色装饰器
+    colorDecorators: false, // 已裁剪 colorPicker 特性，显式声明关闭颜色装饰器
     accessibilitySupport: 'off', // 辅助功能支持  "auto" | "off" | "on"
     lineNumbers: 'on', // 行号 取值： "on" | "off" | "relative" | "interval" | function
     lineNumbersMinChars: 5, // 行号最小字符   number
@@ -249,7 +233,7 @@ const initEditor = () => {
     glyphMargin: false, // 是否显示行号左侧装饰，用于显示当前行的错误信息等级：error | warning
     minimap: { enabled: minimap }, // 小地图
     wordWrap: 'on', // 启用 soft-wraps
-    contextmenu: false, // 禁用右键菜单
+    contextmenu: false, // 已裁剪 contextmenu 特性，显式声明禁用右键菜单
   });
   ownedModel = editor.getModel();
 

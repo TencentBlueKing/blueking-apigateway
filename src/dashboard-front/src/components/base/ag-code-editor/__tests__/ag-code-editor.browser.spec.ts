@@ -17,7 +17,7 @@
  */
 
 import { defineComponent, h, nextTick, ref } from 'vue';
-import * as monaco from 'monaco-editor/esm/vs/editor/edcore.main';
+import { monaco } from '@/components/base/ag-code-editor/monaco';
 import { describe, expect, it, vi } from 'vitest';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
@@ -348,6 +348,54 @@ describe('AgCodeEditor 真实浏览器生命周期与资源释放', () => {
     }
     finally {
       window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+      await screen.unmount();
+    }
+  });
+
+  it('按需引入 editor.api 后，核心贡献特性完整注册且支持 JSON 格式化', async () => {
+    const { Host, editorRef } = createEditorHost({
+      initialValue: '{"name":"demo","nested":{"enabled":true}}',
+      language: 'json',
+    });
+    const { screen } = await renderWithApp(Host);
+
+    try {
+      await vi.waitFor(() => {
+        expect(editorRef.value?.getModel()).toBeTruthy();
+      });
+
+      // 通过组件暴露的 model 精确匹配当前编辑器实例，避免依赖全局 getEditors() 数组末尾顺序
+      const targetModel = editorRef.value!.getModel();
+      const activeEditor = monaco.editor.getEditors().find(item => item.getModel() === targetModel);
+      expect(activeEditor).toBeTruthy();
+      if (!activeEditor) {
+        throw new Error('未找到与当前挂载模型匹配的 Monaco 编辑器实例');
+      }
+      // 校验核心贡献特性已随按需入口正常注册
+      expect(activeEditor.getContribution('editor.contrib.findController')).toBeTruthy();
+      expect(activeEditor.getContribution('editor.contrib.folding')).toBeTruthy();
+      expect(activeEditor.getContribution('editor.contrib.contentHover')).toBeTruthy();
+      expect(activeEditor.getContribution('editor.contrib.wordHighlighter')).toBeTruthy();
+      expect(activeEditor.getContribution('editor.contrib.bracketMatchingController')).toBeTruthy();
+      // 以下两条断言用于守住打包体积、防止已裁剪特性被意外回流；升级 Monaco 若 contrib ID 变更需同步更新
+      expect(activeEditor.getContribution('css.editor.codeLens')).toBeNull();
+      expect(activeEditor.getContribution('editor.contrib.contextmenu')).toBeNull();
+      // 先等待 JSON 语言模式异步注册完成，再单次触发格式化，避免卸载后残留并发任务
+      const formatAction = activeEditor.getAction('editor.action.formatDocument');
+      expect(formatAction).toBeTruthy();
+      await vi.waitFor(async () => {
+        await monaco.languages.json.getWorker();
+      }, { timeout: 5000 });
+      editorRef.value!.handleFormat();
+      await vi.waitFor(() => {
+        expect(editorRef.value!.getValue()).toContain('\n');
+      }, { timeout: 5000 });
+      expect(JSON.parse(editorRef.value!.getValue())).toEqual({
+        name: 'demo',
+        nested: { enabled: true },
+      });
+    }
+    finally {
       await screen.unmount();
     }
   });

@@ -250,43 +250,36 @@ const monacoMockState = vi.hoisted(() => {
   };
 });
 
-vi.mock('monaco-editor/esm/vs/editor/edcore.main', () => ({
-  editor: {
-    create: monacoMockState.create,
-    defineTheme: monacoMockState.defineTheme,
-    setTheme: monacoMockState.setTheme,
-    setModelMarkers: monacoMockState.setModelMarkers,
+vi.mock('../monaco', () => ({
+  monaco: {
+    editor: {
+      create: monacoMockState.create,
+      defineTheme: monacoMockState.defineTheme,
+      setTheme: monacoMockState.setTheme,
+      setModelMarkers: monacoMockState.setModelMarkers,
+    },
+    MarkerSeverity: { Error: 8 },
+    Position: class Position {
+      lineNumber: number;
+      column: number;
+      constructor(lineNumber: number, column: number) {
+        this.lineNumber = lineNumber;
+        this.column = column;
+      }
+    },
+    Range: class Range {
+      startLineNumber: number;
+      startColumn: number;
+      endLineNumber: number;
+      endColumn: number;
+      constructor(startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) {
+        this.startLineNumber = startLineNumber;
+        this.startColumn = startColumn;
+        this.endLineNumber = endLineNumber;
+        this.endColumn = endColumn;
+      }
+    },
   },
-  MarkerSeverity: { Error: 8 },
-  Position: class Position {
-    lineNumber: number;
-    column: number;
-    constructor(lineNumber: number, column: number) {
-      this.lineNumber = lineNumber;
-      this.column = column;
-    }
-  },
-  Range: class Range {
-    startLineNumber: number;
-    startColumn: number;
-    endLineNumber: number;
-    endColumn: number;
-    constructor(startLineNumber: number, startColumn: number, endLineNumber: number, endColumn: number) {
-      this.startLineNumber = startLineNumber;
-      this.startColumn = startColumn;
-      this.endLineNumber = endLineNumber;
-      this.endColumn = endColumn;
-    }
-  },
-}));
-
-vi.mock('monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution', () => ({}));
-vi.mock('monaco-editor/esm/vs/language/json/monaco.contribution', () => ({}));
-vi.mock('monaco-editor/esm/vs/editor/editor.worker?worker', () => ({
-  default: vi.fn(),
-}));
-vi.mock('monaco-editor/esm/vs/language/json/json.worker?worker', () => ({
-  default: vi.fn(),
 }));
 
 vi.mock('bkui-vue/lib/icon', () => ({
