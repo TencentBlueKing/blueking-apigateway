@@ -24,6 +24,7 @@ from unittest import mock
 
 import pytest
 
+from apigateway.account.middlewares import ApiGatewayJWTUserMiddleware
 from apigateway.biz.access_log import ES_LOG_FIELDS, TOOLBOX_LOG_FIELD_MAPPINGS, LogHandler
 
 pytestmark = pytest.mark.django_db
@@ -144,7 +145,7 @@ class TestLogDetailListApi:
         assert result["data"]["count"] == 1
         assert any(field["field"] == "gateway_name" for field in result["data"]["fields"])
         assert result["data"]["results"][0]["llm_summary"] == llm_summary
-        search_logs.assert_called_once_with(request_id)
+        search_logs.assert_called_once_with(request_id, gateway_id=fake_gateway.id, user_tenant_id=mock.ANY)
 
     @pytest.mark.parametrize("logs", [[{"api_name": "example-gateway"}], [{}], []])
     def test_matches_toolbox(self, mocker, request_view, fake_gateway, logs):
@@ -198,8 +199,8 @@ class TestLogLinkRetrieveApi:
         assert response.status_code == 200
         assert result["data"]["link"]
 
-    def test_retrieve_allows_non_member(self, request_view, fake_gateway):
-        user = mock.MagicMock(username="guest", is_authenticated=True, is_anonymous=False)
+    def test_retrieve_denies_non_member(self, request_view, fake_gateway):
+        user = mock.MagicMock(username="guest", is_authenticated=True, is_anonymous=False, is_superuser=False)
         response = request_view(
             "GET",
             "access_log.logs.link",
@@ -211,8 +212,7 @@ class TestLogLinkRetrieveApi:
             user=user,
         )
 
-        assert response.status_code == 200
-        assert response.json()["data"]["link"]
+        assert response.status_code == 403
 
 
 class TestLogDetailInfoApi:
@@ -309,3 +309,48 @@ class TestLogExportApi:
         rows = list(reader)
         assert len(rows) == 3
         assert json.loads(rows[0]["llm_summary"]) == llm_summary
+
+
+@pytest.mark.parametrize("shared", [True, False])
+@pytest.mark.parametrize(
+    "mode, tenant, visible", [("single", "a", True), ("single", "b", False), ("global", "b", True)]
+)
+def test_log_visibility(
+    mocker, settings, request_view, fake_gateway, django_user_model, shared, mode, tenant, visible
+):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    fake_gateway.tenant_mode = mode
+    fake_gateway.tenant_id = tenant
+    fake_gateway.save()
+    user = django_user_model(username="viewer")
+    user.tenant_id = "a"
+    hits = [{"_source": source, "sort": [1700000000000]} for source in [{"api_id": str(fake_gateway.id)}, {}]]
+    search = mocker.patch(
+        "apigateway.service.es.BKLogESClient.execute_search", return_value={"hits": {"total": 2, "hits": hits}}
+    )
+    if shared:
+        mocker.patch("apigateway.apis.web.access_log.views.SignatureValidator.is_valid")
+        response = request_view(
+            "GET",
+            "access_log.logs.detail",
+            user=user,
+            path_params={"gateway_id": fake_gateway.id, "request_id": "rid"},
+        )
+        assert {"term": {"api_id": fake_gateway.id}} in search.call_args.args[0]["query"]["bool"]["filter"]
+    else:
+        response = request_view("GET", "access_log.logs.query", user=user, path_params={"request_id": "rid"})
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["count"] == len(data["results"]) == int(visible)
+    if visible:
+        assert "api_id" not in data["results"][0]
+
+
+def test_toolbox_requires_tenant_context(mocker, settings, request_view):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    user = ApiGatewayJWTUserMiddleware.User(username="viewer", is_active=True, is_authenticated=True)
+    search = mocker.patch("apigateway.service.es.BKLogESClient.execute_search")
+    response = request_view("GET", "access_log.logs.query", path_params={"request_id": "rid"}, user=user)
+
+    assert response.status_code == 403
+    search.assert_not_called()

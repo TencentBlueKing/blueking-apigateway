@@ -49,7 +49,9 @@ class MCPServerLogChainSearchClient:
         request_id: str = "",
         x_request_id: str = "",
         upstream_request_id: str = "",
+        gateway_id: Optional[int] = None,
     ):
+        self._gateway_id = gateway_id
         self._request_id = request_id
         self._x_request_id = x_request_id
         self._upstream_request_id = upstream_request_id
@@ -93,6 +95,7 @@ class MCPServerLogChainSearchClient:
         logs = search_all_layers(
             self._es_client,
             self._es_time_field_name,
+            gateway_id=self._gateway_id,
             request_id=self._request_id,
         )
 
@@ -181,6 +184,7 @@ class MCPServerLogChainSearchClient:
         logs = search_all_layers(
             self._es_client,
             self._es_time_field_name,
+            gateway_id=self._gateway_id,
             x_request_id=self._x_request_id,
         )
 
@@ -281,15 +285,20 @@ class MCPServerLogChainSearchClient:
             self._es_client,
             self._es_time_field_name,
             self._upstream_request_id,
+            gateway_id=self._gateway_id,
         )
         if not mcp_logs:
+            # 工具箱保留按下游请求 ID 单独查询的行为，网关页面须先匹配到本网关的 MCP 记录。
+            downstream = None
+            if self._gateway_id is None:
+                downstream = search_gateway_log(self._upstream_request_id, gateway_type="downstream")
             return {
                 "request_id": "",
                 "x_request_id": "",
                 "total_latency_ms": 0,
                 "spans": [],
                 "upstream_gateway_log": None,
-                "downstream_gateway_log": search_gateway_log(self._upstream_request_id, gateway_type="downstream"),
+                "downstream_gateway_log": downstream,
             }
 
         # 2. MCP 日志已建立关联后，再查询其对应的下游网关日志。
@@ -302,8 +311,9 @@ class MCPServerLogChainSearchClient:
             # 4. 使用 mcp-proxy 的 request_id 查询完整链路
             self._request_id = mcp_request_id
             result = self.search_chain()
-            result["downstream_gateway_log"] = downstream_gateway_log
-            return result
+            if result["spans"] or self._gateway_id is None:
+                result["downstream_gateway_log"] = downstream_gateway_log
+                return result
 
         # 5. 如果没有 request_id，直接使用查到的日志构建结果
         merged_mcp_logs = merge_mcp_logs([log for log in mcp_logs if log.get("mcp_method")])
