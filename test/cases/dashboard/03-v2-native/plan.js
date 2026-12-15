@@ -136,13 +136,16 @@ add('POST', s + 'stages/', 'Reject a resource-only plugin on a stage', (v, e) =>
   status: 400,
 }), { name: 'Resource-only plugin rejected on stage' });
 stage('release', 'test', { plugin_configs: [{ type: 'bk-legacy-invalid-params', yaml: '{}' }] });
-add('POST', s + 'resources/', 'Reject a stage-only plugin on a resource', v => {
-  const spec = document('release', v, 'v1', [['echo']]);
-  spec.paths['/echo'].get['x-bk-apigateway-resource'].pluginConfigs = [
-    { type: 'bk-legacy-invalid-params', yaml: '{}' },
-  ];
-  return { path: gateway(v, 'release'), body: { content: JSON.stringify(spec), delete: false }, status: 400 };
-}, { name: 'Stage-only plugin rejected on resource' });
+for (const [label, plugin] of [
+  ['Reject a stage-only plugin on a resource', { type: 'bk-legacy-invalid-params', yaml: '{}' }],
+  ['Reject literal backslash-n as a YAML line separator', { type: 'redirect', yaml: 'uri: /echo\\nret_code: 307' }],
+]) {
+  add('POST', s + 'resources/', label, v => {
+    const spec = document('release', v, 'v1', [['echo']]);
+    spec.paths['/echo'].get['x-bk-apigateway-resource'].pluginConfigs = [plugin];
+    return { path: gateway(v, 'release'), body: { content: JSON.stringify(spec), delete: false }, status: 400 };
+  }, { name: 'Invalid resource plugin rejected', context: { plugin } });
+}
 const original = [['echo'], ['hidden', false], ['removed']];
 sync('release', 'v1', original, { name: "Sync release v1 resources" }, (data, v) => { v.added = data.added.map(item => item.id); });
 sync('release', 'v1', original, { name: "Sync release v1 resources response" });

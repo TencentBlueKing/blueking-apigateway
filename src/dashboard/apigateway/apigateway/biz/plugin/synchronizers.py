@@ -15,83 +15,22 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import re
 from typing import Dict, List, Tuple
 
 from django.utils.translation import gettext as _
-from pydantic import BaseModel, ValidationInfo, field_validator
-from ruamel.yaml.error import YAMLError
+from pydantic import BaseModel
 
-from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginBindingSourceEnum, PluginTypeCodeEnum
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginBindingSourceEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
 from apigateway.service.plugin import get_plugin_binding_error
 from apigateway.utils.time import now_datetime
-from apigateway.utils.yaml import yaml_loads
 
 from .binding import PluginBindingHandler
-
-# 旧格式中，字段分隔符和字段值都可能包含字面量 \n。先跳过引号内的内容和已转义的反斜杠。
-_LEGACY_YAML_TOKENS = re.compile(
-    r"""
-    (?<!\w)'(?:[^']|'')*'   # 单引号字符串，两个单引号表示一个单引号
-    | "(?:[^"\\]|\\.)*"    # 双引号字符串
-    | \\\\                   # 显式转义的反斜杠
-    | (?P<newline>\\r\\n|\\n)
-    """,
-    re.VERBOSE,
-)
-
-
-def _unescape_mock_example(match: re.Match[str]) -> str:
-    # 只去掉一层 JSON 引号和反斜杠转义，保留响应内容自身的转义。
-    example = re.sub(r'\\([\\"])', r"\1", match[2])
-    return match[1] + example + "'"
 
 
 class PluginConfigData(BaseModel):
     type: str
     yaml: str
-
-    @field_validator("yaml")
-    @classmethod
-    def normalize_yaml(cls, value: str, info: ValidationInfo) -> str:
-        # 旧版 bk-mock 示例在单引号包裹的 JSON 对象中额外转义了双引号。
-        if info.data.get("type") == PluginTypeCodeEnum.BK_MOCK.value:
-            value = re.sub(
-                r"""(?m)^([ \t]*response_example:[ \t]*')(\{\\"(?:[^'\n]|'')*\})'""",
-                _unescape_mock_example,
-                value,
-            )
-
-        # 旧版导入可能用字面量 \n 分隔多行配置。保留原生 YAML 中的中文、正则和引号内的转义。
-        if r"\n" not in value or "\n" in value:
-            return value
-
-        # 旧版单字段配置的行尾转义会被 YAML 当作值的一部分。先还原行尾，保留显式转义的反斜杠。
-        for ending in (r"\r\n", r"\n"):
-            if value.endswith(ending):
-                content = value.removesuffix(ending)
-                if not content.endswith("\\"):
-                    value = content + "\n"
-                break
-
-        try:
-            parsed = yaml_loads(value)
-        except YAMLError:
-            parsed = None
-        if isinstance(parsed, dict) and not any(r"\n" in str(key) for key in parsed):
-            return value
-
-        normalized = _LEGACY_YAML_TOKENS.sub(
-            lambda match: "\n" if match["newline"] else match[0],
-            value,
-        )
-        try:
-            if isinstance(yaml_loads(normalized), dict):
-                return normalized
-        except YAMLError:
-            pass
-        return value
 
 
 class PluginSynchronizer:

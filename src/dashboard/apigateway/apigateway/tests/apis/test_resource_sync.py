@@ -23,6 +23,7 @@ import pytest
 from ddf import G
 
 from apigateway.apps.permission.models import AppResourcePermission
+from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.core.models import Proxy, Resource
 
 
@@ -142,3 +143,30 @@ def test_sync_returns_not_found_if_authorized_gateway_no_longer_exists(sync_reso
     response = sync_resources([("sync_orders", "POST", "/new")], allow_route_change=True)
 
     assert response.status_code == 404, response.json()
+
+
+def test_sync_preserves_plugin_block_at_end_of_file(sync_resources, fake_gateway):
+    plugin = G(PluginType, code="test-message", scope="resource", schema=None)
+    content = """\
+openapi: 3.0.0
+info: {title: Resources, version: 1.0.0}
+paths:
+  /echo:
+    get:
+      operationId: echo
+      responses:
+        '200': {description: OK}
+      x-bk-apigateway-resource:
+        pluginConfigs:
+          - type: test-message
+            yaml: |
+              message: |
+                hello  \n"""
+    response = sync_resources([], content=content)
+    assert response.status_code == 200, response.json()
+    assert PluginConfig.objects.get(gateway=fake_gateway, type=plugin).config["message"] == "hello  \n"
+
+
+def test_sync_rejects_blank_document(sync_resources):
+    response = sync_resources([], content="  \n")
+    assert response.status_code == 400

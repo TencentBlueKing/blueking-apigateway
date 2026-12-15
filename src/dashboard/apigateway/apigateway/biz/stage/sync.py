@@ -187,11 +187,10 @@ class StageSyncHandler:
             if error:
                 raise RequestValidationError(error)
             try:
-                config = PluginConfigData.model_validate(plugin_config)
                 yaml_validator.validate(
                     plugin_type.code,
-                    config.yaml,
-                    plugin_type.schema and plugin_type.schema.schema,
+                    plugin_config["yaml"],
+                    plugin_type.schema.schema if plugin_type.schema is not None else None,
                 )
             except Exception as err:  # pylint: disable=broad-except
                 raise RequestValidationError(
