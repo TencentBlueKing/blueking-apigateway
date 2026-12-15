@@ -264,6 +264,7 @@
 </template>
 
 <script setup lang="tsx">
+import { openExternalLink } from '@/utils/safe-open';
 import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
 import { Input, Message } from 'bkui-vue';
@@ -761,7 +762,7 @@ const handleOpenService = () => {
       mode: 'add',
     },
   });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleMouseEnter = (e: Event, row: Record<string, number | string | boolean>) => {

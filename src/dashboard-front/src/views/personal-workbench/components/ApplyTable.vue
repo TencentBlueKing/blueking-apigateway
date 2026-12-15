@@ -108,6 +108,7 @@
 </template>
 
 <script setup lang="tsx">
+import { openExternalLink } from '@/utils/safe-open';
 import { Button, Message, Popover } from 'bkui-vue';
 import { debounce } from 'lodash-es';
 import { locale, t } from '@/locales';
@@ -464,7 +465,7 @@ const tableColumns = computed<ITableColumn<IPersonalWorkbenchUIState>[]>(() => {
                 text
                 theme="primary"
                 onClick={() => {
-                  window.open(row?.itsm_ticket_url);
+                  openExternalLink(row?.itsm_ticket_url);
                 }}
               >
                 {t('跳转到ITSM')}
@@ -782,7 +783,7 @@ const isITSMApproval = (row: IWorkbenchRow) => {
 // 查看申请详情
 const handleShowDetail = (row: IWorkbenchRow) => {
   if (isITSMApproval(row)) {
-    window.open(row?.itsm_ticket_url);
+    openExternalLink(row?.itsm_ticket_url);
     return;
   }
 

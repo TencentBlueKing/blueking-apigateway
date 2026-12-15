@@ -233,6 +233,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
 import { useGatewayRoleStore } from '@/stores/useGatewayRole';
@@ -911,7 +912,7 @@ const handleGoPage = async (routeName: string) => {
 
 const handleCreateGateway = () => {
   const routeData = router.resolve({ name: 'CreateGateway' });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleBack = () => {

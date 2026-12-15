@@ -66,12 +66,13 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
 
 const handleDetailClick = () => {
-  window.open('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/design.md');
+  openExternalLink('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/design.md');
 };
 
 </script>

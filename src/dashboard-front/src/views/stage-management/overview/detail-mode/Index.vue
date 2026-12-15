@@ -286,6 +286,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import { Message } from 'bkui-vue';
 import { getStageStatus } from '@/utils/stage-status';
 import {
@@ -679,10 +680,10 @@ const getStageAddress = (name?: string) => {
 const handleDevGuideClick = () => {
   const lang = gatewayStore.currentGateway?.extra_info?.language || 'python';
   if (lang === 'python') {
-    window.open('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/python.md');
+    openExternalLink('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/python.md');
   }
   else {
-    window.open('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/golang.md');
+    openExternalLink('https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/golang.md');
   }
 };
 

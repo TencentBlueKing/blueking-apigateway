@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="tsx">
+import { openExternalLink } from '@/utils/safe-open';
 import { getSDKList } from '@/services/source/gateway/sdk';
 import type { IGatewaySDKListOutput } from '@/services/types/gateway/sdk.ts';
 import { copy } from '@/utils/copy';
@@ -199,7 +200,7 @@ const handleKeywordChange = () => {
 // 下载单个
 const handleDownload = (row: IGatewaySDKListOutput) => {
   const { download_url } = row;
-  window.open(download_url);
+  openExternalLink(download_url);
 };
 
 // 显示生成sdk弹窗

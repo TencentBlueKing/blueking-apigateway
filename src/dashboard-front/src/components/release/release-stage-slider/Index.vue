@@ -302,6 +302,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import dayjs from 'dayjs';
 import { Divider, Message } from 'bkui-vue';
 import { popInfoBox } from '@/utils/pop-info-box';
@@ -733,7 +734,7 @@ const resetSliderData = () => {
 
 const handleOpenResource = () => {
   const routeData = router.resolve({ name: 'ResourceSetting' });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 defineExpose({ showReleaseSideslider });

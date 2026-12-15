@@ -31,6 +31,7 @@
     <a
       v-else-if="showServiceAccount"
       target="_blank"
+      rel="noopener noreferrer"
       class="link-item"
       :href="basics?.doc_maintainers?.service_account?.link"
     >

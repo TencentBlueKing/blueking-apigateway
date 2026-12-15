@@ -195,6 +195,7 @@
 </template>
 
 <script lang="tsx" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { Button, Form, Message, PopConfirm } from 'bkui-vue';
 import { cloneDeep, debounce } from 'lodash-es';
 import type { IDropList, IFormMethod } from '@/types/common';
@@ -479,7 +480,7 @@ const tableColumns = computed<ITableColumn<IMCPPermissionRow>[]>(() => {
                 text
                 theme="primary"
                 onClick={() => {
-                  window.open(applyRow?.itsm_ticket_url);
+                  openExternalLink(applyRow?.itsm_ticket_url);
                 }}
               >
                 {t('审批')}
@@ -514,7 +515,7 @@ const tableColumns = computed<ITableColumn<IMCPPermissionRow>[]>(() => {
               theme="primary"
               onClick={() => {
                 if (isItsm) {
-                  window.open(applyRow?.itsm_ticket_url);
+                  openExternalLink(applyRow?.itsm_ticket_url);
                   return;
                 }
                 approvalSliderConf.value = {

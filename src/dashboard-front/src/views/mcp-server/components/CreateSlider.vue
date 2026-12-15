@@ -466,6 +466,7 @@
 </template>
 
 <script lang="tsx" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { cloneDeep, uniq } from 'lodash-es';
 import {
   Tag as BkTag,
@@ -2008,7 +2009,7 @@ const handleToolNameClick = (row: IMCPServerTool) => {
       resourceId: row.id,
     },
   });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleMcpTypeChange = (tab: string) => {
@@ -2033,7 +2034,7 @@ const handleMcpTypeChange = (tab: string) => {
 };
 
 const handleViewDoc = () => {
-  window.open(personalTokenLink.value, '_blank');
+  openExternalLink(personalTokenLink.value, '_blank');
 };
 
 const resetSliderData = () => {

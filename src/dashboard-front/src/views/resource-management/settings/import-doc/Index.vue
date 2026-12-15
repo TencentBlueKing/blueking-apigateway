@@ -133,6 +133,7 @@
               class="pl-10px"
               :href="envStore.env.DOC_LINKS.SWAGGER"
               target="_blank"
+              @click.prevent="openExternalLink(envStore.env.DOC_LINKS.SWAGGER)"
             >
               <AgIcon name="info" />
               {{ t('Swagger 说明文档') }}
@@ -339,6 +340,7 @@ import { useImportTextFile } from '../use-import-text-file';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';
 import type { IDocArchiveParseOutput } from '@/services/types/gateway/resource-doc.ts';
 import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
 
 interface IImportDocRow {
   id?: number | null

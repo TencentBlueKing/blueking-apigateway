@@ -110,6 +110,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import LanguageToggle from '@/layout/app-header/LanguageToggle.vue';
 import HelpMenu from '@/layout/app-header/HelpMenu.vue';
 import UserMenu from '@/layout/app-header/UserMenu.vue';
@@ -336,7 +337,7 @@ const getRouteData = (routeName: string, index: number, link: string) => {
   activeIndex.value = index;
   // 常用工具
   if (link) {
-    window.open(routeName);
+    openExternalLink(routeName);
     return;
   }
   if (['apigwSystem'].includes(routeName)) {
@@ -372,13 +373,13 @@ const handleShowAlertChange = (isShowNotice: boolean) => {
 
 const handleMicroGatewayClick = () => {
   if (envStore.env.EDITION === 'te' && envStore.env.BK_APISIX_URL) {
-    window.open(envStore.env.BK_APISIX_URL);
+    openExternalLink(envStore.env.BK_APISIX_URL);
   }
 };
 
 const handleDeveloperCenterClick = () => {
   if (envStore.env.PAAS_DEVELOPER_CENTER_LINK) {
-    window.open(envStore.env.PAAS_DEVELOPER_CENTER_LINK);
+    openExternalLink(envStore.env.PAAS_DEVELOPER_CENTER_LINK);
   }
 };
 

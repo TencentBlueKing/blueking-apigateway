@@ -220,6 +220,7 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import dayjs from 'dayjs';
 import type { IStageListItem } from '@/types/stage';
 import {
@@ -513,7 +514,7 @@ const resetSliderData = () => {
 };
 
 const handleRepoClick = () => {
-  window.open(stageDetail.value.repo_info.repo_url);
+  openExternalLink(stageDetail.value.repo_info.repo_url);
 };
 
 const getVersion = async (): Promise<{ version: string }> => {
