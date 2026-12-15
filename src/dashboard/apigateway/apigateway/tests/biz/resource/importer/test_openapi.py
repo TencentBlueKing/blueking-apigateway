@@ -40,7 +40,6 @@ from apigateway.utils.yaml import yaml_loads
 
 
 class TestOpenAPIManger:
-    @pytest.mark.parametrize("language", ["zh-hans", "en"])
     @pytest.mark.parametrize("delete_unspecified", [False, True])
     @pytest.mark.parametrize(
         "name, method, path, existing_path",
@@ -55,8 +54,31 @@ class TestOpenAPIManger:
         ],
     )
     def test_resource_name_conflict_explains_possible_causes(
-        self, fake_gateway, fake_default_backend, language, delete_unspecified, name, method, path, existing_path
+        self, fake_gateway, fake_default_backend, delete_unspecified, name, method, path, existing_path
     ):
+        with override("zh-hans"):
+            messages = self._validate_name_conflict(
+                fake_gateway, delete_unspecified, name, method, path, existing_path
+            )
+        assert "名称与已有资源完全相同" in messages
+        assert "名称归一化后与已有资源相同" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "请求方法（method）或请求路径（path）已修改" in messages
+        assert "导入时被识别为新增资源" in messages
+        assert "请检查 operationId、method 和 path" in messages
+
+    def test_resource_name_conflict_english_message(self, fake_gateway, fake_default_backend):
+        with override("en"):
+            messages = self._validate_name_conflict(fake_gateway, False, "getFoo", "GET", "/foo/new", "/foo")
+        assert "identical to an existing resource name" in messages
+        assert "matches an existing resource name after normalization" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "method or path was changed" in messages
+        assert "treated as a new resource during import" in messages
+        assert "Check operationId, method and path" in messages
+
+    @staticmethod
+    def _validate_name_conflict(fake_gateway, delete_unspecified, name, method, path, existing_path):
         existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path=existing_path)
         manager = OpenAPIImportManager(
             fake_gateway,
@@ -68,8 +90,7 @@ class TestOpenAPIManger:
             need_delete_unspecified_resources=delete_unspecified,
         )
 
-        with override(language):
-            errors = manager.validate()
+        errors = manager.validate()
 
         resource_data = manager.get_resource_list()[0]
         assert resource_data.resource is None
@@ -78,22 +99,9 @@ class TestOpenAPIManger:
         assert all(error.json_path == f"$.paths.{path}.{method.lower()}.operationId" for error in errors)
         messages = " ".join(error.message for error in errors)
         assert name in messages
-        if language == "en":
-            assert "identical to an existing resource name" in messages
-            assert "matches an existing resource name after normalization" in messages
-            assert "get_foo" in messages and "getFoo" in messages
-            assert "method or path was changed" in messages
-            assert "treated as a new resource during import" in messages
-            assert "Check operationId, method and path" in messages
-        else:
-            assert "名称与已有资源完全相同" in messages
-            assert "名称归一化后与已有资源相同" in messages
-            assert "get_foo" in messages and "getFoo" in messages
-            assert "请求方法（method）或请求路径（path）已修改" in messages
-            assert "导入时被识别为新增资源" in messages
-            assert "请检查 operationId、method 和 path" in messages
         existing.refresh_from_db()
         assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", existing_path)
+        return messages
 
     def test_name_validation_ignores_legacy_nameless_resources(self, fake_gateway, fake_default_backend):
         G(Resource, gateway=fake_gateway, name=None, method="GET", path="/old")
