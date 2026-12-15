@@ -34,6 +34,8 @@ from django.core.exceptions import ImproperlyConfigured
 from apigateway.common.env import Env
 from apigateway.conf import default, kms
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.fixture(scope="module")
 def private_key():

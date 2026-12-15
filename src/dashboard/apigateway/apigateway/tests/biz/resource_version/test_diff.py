@@ -31,6 +31,8 @@ from apigateway.biz.resource_version import (
 )
 from apigateway.tests.utils.testing import require_value
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 class Group(BaseModel, DiffMixin):
     name: Text

@@ -35,7 +35,11 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 安装了 psutil 时，`auto` 按物理核数计数；否则使用可用 CPU 数的回退探测。
 迁移专项默认 2 个 worker，减少少量用例重复建库的开销。
 通过命令行或环境变量设置 `TEST_WORKERS` 可覆盖目标默认值；显式数字不受自动上限限制，
-`0` 表示不启用并行，适合少量测试。
+`0` 表示不启用并行，适合少量测试。需要给其他开发任务留出 CPU 时，可设置
+`TEST_WORKERS=4`。每个 worker 都要收集所选测试，局部开发优先缩小 `TEST_PATHS`。
+
+测试命令沿用 Python 的字节码缓存设置。默认情况下，后续运行可复用 `__pycache__`
+中的编译结果，仍会重新执行测试并初始化所需的测试数据库。
 
 ```bash
 uv run make test TEST_WORKERS=16
@@ -48,6 +52,12 @@ PYTEST_ADDOPTS='--durations=20 --tb=short' uv run make test
 `TEST_PATHS` 相对 `src/dashboard/apigateway`，支持多个路径及 pytest nodeid。
 `test` 默认执行全集；设置 `TEST_PATHS` 或其他筛选条件后只能报告为指定范围验证。
 迁移测试在 `test-fast` 中会被排除，即使 `TEST_PATHS` 指定了该文件；请使用 `test-migrations`。
+
+## 测试数据准备
+
+纯逻辑测试可用 `pytest.mark.no_meta_schema` 跳过默认 schema 和隐式数据库访问。
+仍需 ORM 时显式标记 `pytest.mark.django_db`。
+`fake_gateway` 只创建本地网关、管理员和认证配置。验证 IAM 同步时，在测试中显式调用成员写入流程。
 
 ## 迁移测试与数据库
 

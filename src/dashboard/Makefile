@@ -53,7 +53,7 @@ update: VERSION
 TEST_PATHS ?= apigateway/tests
 DEFAULT_TEST_WORKERS = auto
 TEST_WORKERS ?= $(DEFAULT_TEST_WORKERS)
-PYTEST_RUN = cd apigateway && export PYTHONDONTWRITEBYTECODE=1 && . apigateway/conf/unittest_env && python -m pytest
+PYTEST_RUN = cd apigateway && . apigateway/conf/unittest_env && python -m pytest
 TEST_CLEAN = rm apigateway/*.sqlite3 apigateway/dashboard-*.log > /dev/null 2>&1 || true
 PYTEST_COMMON_ARGS = --ds apigateway.settings --reuse-db \
 	-n $(TEST_WORKERS) $(if $(filter auto logical,$(TEST_WORKERS)),--maxprocesses 8) \

@@ -17,13 +17,33 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
+from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 
+from apigateway.apps.rbac.constants import GATEWAY_MEMBER_EXPIRE_DAYS, GatewayRoleEnum
 from apigateway.core.models import Schema
 from apigateway.schema.data.meta_schema import init_meta_schemas
 from apigateway.schema.instances import SCHEMA_NAME_CONTEXT_GATEWAY_FEATURE_FLAG
-from apigateway.tests.conftest import _ensure_meta_schemas
+from apigateway.service.contexts import GatewayAuthContext
+from apigateway.tests.conftest import FAKE_USERNAME, _ensure_meta_schemas
+
+
+def test_fake_gateway_seeds_administrator_and_auth(request, django_assert_max_num_queries):
+    lifetime = timedelta(days=GATEWAY_MEMBER_EXPIRE_DAYS)
+    start = timezone.now()
+    with django_assert_max_num_queries(4):
+        gateway = request.getfixturevalue("fake_gateway")
+
+    member = gateway.members.get()
+    assert member.username == member.created_by == member.updated_by == FAKE_USERNAME
+    assert member.role == GatewayRoleEnum.ADMINISTRATOR.value
+    assert start + lifetime <= member.expires <= timezone.now() + lifetime
+    auth = GatewayAuthContext()
+    context = auth.filter_contexts([gateway.pk]).get()
+    assert context.schema == auth.schema
+    assert context.config == {}
 
 
 @pytest.mark.no_meta_schema
@@ -42,6 +62,21 @@ def test_schema_opt_out_still_allows_explicit_database_access():
 @pytest.mark.no_meta_schema
 @pytest.mark.django_db
 class TestMetaSchemaInitialization:
+    def test_empty_table_is_seeded_in_one_batch(self, django_assert_max_num_queries):
+        Schema.objects.all().delete()
+
+        with django_assert_max_num_queries(2):
+            _ensure_meta_schemas()
+
+        rows = {row.natural_key(): row for row in Schema.objects.all()}
+        expected = init_meta_schemas()
+        assert len(rows) == len(expected)
+        for schema in expected:
+            row = rows[schema.natural_key()]
+            assert row.schema == schema.schema
+            assert row.description == schema.description
+            assert row.example == schema.example
+
     @pytest.fixture
     def existing_schema(self):
         _ensure_meta_schemas()

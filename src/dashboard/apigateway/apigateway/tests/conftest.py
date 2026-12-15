@@ -20,7 +20,9 @@ import json
 import tempfile
 import uuid
 from copy import deepcopy
+from datetime import timedelta
 from functools import partial
+from pathlib import Path
 
 import pytest
 from celery import shared_task
@@ -28,6 +30,7 @@ from ddf import C, G, teach
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import resolve, reverse
+from django.utils import timezone
 from rest_framework.test import APIRequestFactory as DRFAPIRequestFactory
 
 from apigateway.apps.data_plane.constants import DEFAULT_DATA_PLANE_NAME
@@ -39,8 +42,9 @@ from apigateway.apps.openapi.models import (
 )
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginTypeCodeEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
+from apigateway.apps.rbac.constants import GATEWAY_MEMBER_EXPIRE_DAYS, GatewayRoleEnum
+from apigateway.apps.rbac.models import GatewayMember
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc, ResourceDoc, ResourceDocVersion
-from apigateway.biz.gateway import replace_gateway_administrators
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource.models import ResourceAuthConfig, ResourceBackendConfig, ResourceData
 from apigateway.biz.resource_version import ResourceDocVersionHandler, ResourceVersionHandler
@@ -72,7 +76,7 @@ from apigateway.core.models import (
 from apigateway.schema.data.meta_schema import init_meta_schemas
 from apigateway.service.contexts import GatewayAuthContext
 from apigateway.tests.utils.testing import dummy_time, get_response_json
-from apigateway.utils.yaml import yaml_dumps
+from apigateway.utils.yaml import yaml_dumps, yaml_loads
 
 UserModel = get_user_model()
 
@@ -119,6 +123,13 @@ class APIRequestFactory(DRFAPIRequestFactory):
         return request
 
 
+@pytest.fixture(scope="session")
+def registered_resource_paths():
+    # Read-only contract shared by the registration and sync tests in each worker.
+    path = Path(__file__).resolve().parents[1] / "data/apigw-definitions/bk-apigateway-resources.yaml"
+    return yaml_loads(path.read_text(encoding="utf-8"))["paths"]
+
+
 @pytest.fixture(scope="class")
 def request_factory():
     return APIRequestFactory()
@@ -143,7 +154,6 @@ def fake_request(request_factory):
 
 @pytest.fixture
 def fake_gateway(faker):
-    maintainers = [FAKE_USERNAME]
     gateway = G(
         Gateway,
         name=faker.pystr(),
@@ -152,9 +162,19 @@ def fake_gateway(faker):
         tenant_mode="single",
         tenant_id="default",
     )
-    replace_gateway_administrators(gateway, maintainers, FAKE_USERNAME)
-
-    GatewayAuthContext().save(gateway.pk, {})
+    # A fresh gateway has no members or auth context to reconcile.
+    GatewayMember.objects.create(
+        gateway=gateway,
+        username=FAKE_USERNAME,
+        role=GatewayRoleEnum.ADMINISTRATOR.value,
+        expires=timezone.now() + timedelta(days=GATEWAY_MEMBER_EXPIRE_DAYS),
+        created_by=FAKE_USERNAME,
+        updated_by=FAKE_USERNAME,
+    )
+    auth = GatewayAuthContext()
+    Context.objects.create(
+        scope_type=auth.scope_type, scope_id=gateway.pk, type=auth.type, schema=auth.schema, config={}
+    )
 
     return gateway
 
@@ -679,13 +699,21 @@ def _ensure_meta_schemas():
     existing = {
         schema.natural_key(): schema for schema in Schema.objects.filter(name__in=[schema.name for schema in schemas])
     }
+    if not existing:
+        # --nomigrations starts without seed rows, and each test rolls back its inserts.
+        Schema.objects.bulk_create(schemas)
+        return
+
     for s in schemas:
         current = existing.get(s.natural_key())
         # Preserve per-test isolation while avoiding saves of unchanged seed data.
         try:
             unchanged = (
                 current is not None
-                and json.dumps(current.schema, sort_keys=True) == json.dumps(s.schema, sort_keys=True)
+                and (
+                    current._schema == s._schema
+                    or json.dumps(current.schema, sort_keys=True) == json.dumps(s.schema, sort_keys=True)
+                )
                 and current.description == s.description
                 and current.example == s.example
             )

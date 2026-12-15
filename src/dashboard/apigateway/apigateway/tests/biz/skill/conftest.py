@@ -19,6 +19,7 @@ import copy
 import io
 import json
 import zipfile
+from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
@@ -50,6 +51,12 @@ GOLDEN_NAMES = sorted(path.stem for path in DECLARATIONS_DIR.glob("*.yaml"))
 
 
 def load_declaration_data(name: str) -> dict:
+    # Tests edit nested steps and arguments, so never expose the cached template.
+    return copy.deepcopy(_declaration_template(name))
+
+
+@cache
+def _declaration_template(name: str) -> dict:
     return yaml.safe_load((DECLARATIONS_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
 
 
