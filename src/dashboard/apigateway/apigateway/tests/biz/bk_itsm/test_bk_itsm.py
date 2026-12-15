@@ -430,7 +430,7 @@ class TestItsmCallbackResultHandler:
         mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")
 
         ItsmCallbackResultHandler().handle_synced_result(
-            grant_dimension="gateway",
+            is_mcp_server=False,
             apply_record_id=record.id,
             ticket_id="itsm-ticket-008",
             approve_result=True,
@@ -457,7 +457,7 @@ class TestItsmCallbackResultHandler:
 
         with pytest.raises(Exception, match="ticket id mismatch"):
             ItsmCallbackResultHandler().handle_synced_result(
-                grant_dimension="gateway",
+                is_mcp_server=False,
                 apply_record_id=apply.apply_record_id,
                 ticket_id="itsm-ticket-other",
                 approve_result=True,

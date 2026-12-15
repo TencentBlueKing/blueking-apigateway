@@ -18,12 +18,11 @@
 
 from .approver import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
 from .bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
-from .ticket_sync import ITSM_TICKET_SYNC_DAYS, ItsmTicketStatusSyncer
+from .ticket_sync import ItsmTicketStatusSyncer
 
 __all__ = [
     # constant
     "ITSM_PERMISSION_APPROVAL_HANDLER",
-    "ITSM_TICKET_SYNC_DAYS",
     # Enum
     # class
     "ItsmCallbackResultHandler",

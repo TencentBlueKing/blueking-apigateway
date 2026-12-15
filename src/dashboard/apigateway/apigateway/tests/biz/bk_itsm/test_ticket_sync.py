@@ -30,7 +30,7 @@ from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionA
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionApply, AppPermissionRecord
 from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler, ItsmTicketStatusSyncer
-from apigateway.biz.bk_itsm.ticket_sync import _PendingApply
+from apigateway.biz.bk_itsm.ticket_sync import ITSM_TICKET_SYNC_DAYS
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.time import now_datetime
@@ -55,10 +55,6 @@ def itsm_ready(mocker):
 def backfill_signature(mocker):
     mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit", side_effect=lambda fn: fn())
     return mocker.patch("apigateway.biz.bk_itsm.bk_itsm.signature")
-
-
-def _mock_canceling_operator(mocker, operator: str = ""):
-    mocker.patch.object(ItsmPermissionApplyHelper, "get_canceling_operator", return_value=operator)
 
 
 def _create_gateway_apply(gateway, ticket_id: str):
@@ -105,7 +101,6 @@ def _create_mcp_server_apply(gateway, stage, ticket_id: str):
 class TestItsmTicketStatusSyncerHandling:
     def test_approved_gateway_ticket_grants_permission(self, mocker, fake_gateway, backfill_signature):
         record, apply = _create_gateway_apply(fake_gateway, "ticket-001")
-        _mock_canceling_operator(mocker)
         mock_list = mocker.patch(
             LIST_SYSTEM_TICKETS,
             return_value=[ItsmTicket(id="ticket-001", status="finished", approve_result=True)],
@@ -132,7 +127,6 @@ class TestItsmTicketStatusSyncerHandling:
 
     def test_approved_mcp_server_ticket_grants_permission(self, mocker, fake_gateway, fake_stage, backfill_signature):
         apply = _create_mcp_server_apply(fake_gateway, fake_stage, "ticket-002")
-        _mock_canceling_operator(mocker)
         mock_save_permission = mocker.patch(
             "apigateway.biz.bk_itsm.bk_itsm.MCPServerAppPermission.objects.save_permission"
         )
@@ -159,27 +153,16 @@ class TestItsmTicketStatusSyncerHandling:
         )
 
     @pytest.mark.parametrize(
-        "status, canceling_operator, expected_status, expected_handled_by",
+        "status, expected_status",
         [
-            ("finished", "", ApplyStatusEnum.REJECTED.value, ITSM_PERMISSION_APPROVAL_HANDLER),
-            ("finished", "operator", ApplyStatusEnum.CANCELED.value, "operator"),
-            ("revoked", "", ApplyStatusEnum.CANCELED.value, ITSM_PERMISSION_APPROVAL_HANDLER),
-            ("revoked", "operator", ApplyStatusEnum.CANCELED.value, "operator"),
-            ("terminated", "", ApplyStatusEnum.REJECTED.value, ITSM_PERMISSION_APPROVAL_HANDLER),
+            ("finished", ApplyStatusEnum.REJECTED.value),
+            ("revoked", ApplyStatusEnum.CANCELED.value),
+            ("terminated", ApplyStatusEnum.REJECTED.value),
         ],
     )
-    def test_unapproved_ticket_result(
-        self,
-        mocker,
-        fake_gateway,
-        backfill_signature,
-        status,
-        canceling_operator,
-        expected_status,
-        expected_handled_by,
-    ):
+    def test_unapproved_ticket_result(self, mocker, fake_gateway, backfill_signature, status, expected_status):
         record, _ = _create_gateway_apply(fake_gateway, "ticket-003")
-        _mock_canceling_operator(mocker, canceling_operator)
+        mock_get_canceling_operator = mocker.patch.object(ItsmPermissionApplyHelper, "get_canceling_operator")
         mocker.patch("apigateway.biz.permission.manager.Auditor.record_permission_op_success")
         mocker.patch(
             LIST_SYSTEM_TICKETS,
@@ -190,7 +173,8 @@ class TestItsmTicketStatusSyncerHandling:
 
         record.refresh_from_db()
         assert record.status == expected_status
-        assert record.handled_by == expected_handled_by
+        assert record.handled_by == ITSM_PERMISSION_APPROVAL_HANDLER
+        mock_get_canceling_operator.assert_not_called()
         assert not AppGatewayPermission.objects.filter(gateway=fake_gateway, bk_app_code="test-app").exists()
 
     def test_skip_unfinished_ticket(self, mocker, fake_gateway):
@@ -207,21 +191,35 @@ class TestItsmTicketStatusSyncerHandling:
         assert record.status == ApplyStatusEnum.PENDING.value
         assert apply.status == ApplyStatusEnum.PENDING.value
 
+    def test_skip_finished_ticket_without_approve_result(self, mocker, fake_gateway):
+        record, apply = _create_gateway_apply(fake_gateway, "ticket-008")
+        mock_handle = mocker.patch.object(ItsmCallbackResultHandler, "handle_synced_result")
+        mocker.patch(LIST_SYSTEM_TICKETS, return_value=[ItsmTicket(id="ticket-008", status="finished")])
+
+        ItsmTicketStatusSyncer().sync()
+
+        mock_handle.assert_not_called()
+        record.refresh_from_db()
+        apply.refresh_from_db()
+        assert record.status == ApplyStatusEnum.PENDING.value
+        assert apply.status == ApplyStatusEnum.PENDING.value
+
     def test_collect_pending_applies_within_window(self, mocker, fake_gateway, fake_stage):
         _, gateway_apply = _create_gateway_apply(fake_gateway, "ticket-005")
         _, expired_apply = _create_gateway_apply(fake_gateway, "ticket-006")
         AppPermissionApply.objects.filter(id=expired_apply.id).update(
-            created_time=now_datetime() - datetime.timedelta(days=8)
+            created_time=now_datetime() - datetime.timedelta(days=ITSM_TICKET_SYNC_DAYS + 1)
         )
         mcp_server_apply = _create_mcp_server_apply(fake_gateway, fake_stage, "ticket-007")
         mock_list = mocker.patch(LIST_SYSTEM_TICKETS, return_value=[])
 
-        ItsmTicketStatusSyncer().sync(days=7)
+        ItsmTicketStatusSyncer().sync()
 
         assert mock_list.call_args.kwargs["ticket_ids"] == ["ticket-005", "ticket-007"]
-        assert ItsmTicketStatusSyncer._collect_pending_applies(now_datetime() - datetime.timedelta(days=7)) == {
-            "ticket-005": _PendingApply("gateway", gateway_apply.apply_record_id),
-            "ticket-007": _PendingApply("mcp_server", mcp_server_apply.id),
+        since = now_datetime() - datetime.timedelta(days=ITSM_TICKET_SYNC_DAYS)
+        assert ItsmTicketStatusSyncer._collect_pending_applies(since) == {
+            "ticket-005": (False, gateway_apply.apply_record_id),
+            "ticket-007": (True, mcp_server_apply.id),
         }
 
 
@@ -232,7 +230,7 @@ class TestItsmTicketStatusSyncerFlow:
 
     @staticmethod
     def _mock_pending_applies(mocker, count: int):
-        pending_applies = {f"ticket-{i}": _PendingApply("gateway", i) for i in range(count)}
+        pending_applies = {f"ticket-{i}": (False, i) for i in range(count)}
         mocker.patch.object(ItsmTicketStatusSyncer, "_collect_pending_applies", return_value=pending_applies)
         return pending_applies
 
@@ -254,7 +252,7 @@ class TestItsmTicketStatusSyncerFlow:
         batch_sizes = [len(call.kwargs["ticket_ids"]) for call in mock_list.call_args_list]
         assert batch_sizes == [SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, 1]
         mock_handle.assert_called_once_with(
-            grant_dimension="gateway",
+            is_mcp_server=False,
             apply_record_id=SYSTEM_TICKET_LIST_MAX_PAGE_SIZE,
             ticket_id=last_ticket_id,
             approve_result=True,

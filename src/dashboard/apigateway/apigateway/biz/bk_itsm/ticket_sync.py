@@ -19,11 +19,10 @@
 import datetime
 import itertools
 import logging
-from dataclasses import dataclass
+from collections import Counter
 from typing import Dict, Optional, Tuple
 
 from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import FormattedGrantDimensionEnum
 from apigateway.apps.permission.models import AppPermissionApply
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket, list_system_tickets
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
@@ -33,22 +32,8 @@ from .bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
 
 logger = logging.getLogger(__name__)
 
-ITSM_TICKET_SYNC_DAYS = 7
-
-
-@dataclass(frozen=True)
-class _PendingApply:
-    # 回调处理器只区分 MCP Server 与网关（含资源）两类申请
-    grant_dimension: str
-    apply_record_id: int
-
-
-@dataclass
-class _SyncStats:
-    scanned: int = 0
-    handled: int = 0
-    skipped: int = 0
-    failed: int = 0
+# 窗口按申请创建时间计算，需覆盖审批人休假、多级审批等长时间未结束的工单
+ITSM_TICKET_SYNC_DAYS = 30
 
 
 class ItsmTicketStatusSyncer:
@@ -58,13 +43,15 @@ class ItsmTicketStatusSyncer:
         self._helper = ItsmPermissionApplyHelper()
         self._handler = ItsmCallbackResultHandler()
 
-    def sync(self, days: int = ITSM_TICKET_SYNC_DAYS) -> None:
+    def sync(self) -> None:
         if not self._helper.is_ready():
             logger.info("skip syncing itsm ticket status because ITSM integration is not ready")
             return
 
-        pending_applies = self._collect_pending_applies(now_datetime() - datetime.timedelta(days=days))
-        stats = _SyncStats(scanned=len(pending_applies))
+        pending_applies = self._collect_pending_applies(
+            now_datetime() - datetime.timedelta(days=ITSM_TICKET_SYNC_DAYS)
+        )
+        outcomes: Counter[str] = Counter()
 
         for batch in itertools.batched(pending_applies, SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, strict=False):
             ticket_ids = list(batch)
@@ -76,7 +63,7 @@ class ItsmTicketStatusSyncer:
                 )
             except Exception:
                 logger.warning("query itsm tickets failed, ticket_ids=%s", ticket_ids, exc_info=True)
-                stats.failed += len(ticket_ids)
+                outcomes["failed"] += len(ticket_ids)
                 continue
 
             ticket_map = {ticket.id: ticket for ticket in tickets}
@@ -84,81 +71,81 @@ class ItsmTicketStatusSyncer:
                 ticket = ticket_map.get(ticket_id)
                 if ticket is None:
                     logger.info("itsm ticket not returned when syncing status, ticket_id=%s", ticket_id)
-                    stats.skipped += 1
+                    outcomes["skipped"] += 1
                     continue
 
-                self._sync_ticket(ticket, pending_applies[ticket_id], stats)
+                is_mcp_server, apply_id = pending_applies[ticket_id]
+                outcomes[self._sync_ticket(ticket, is_mcp_server, apply_id)] += 1
 
         logger.info(
-            "itsm ticket status synced: days=%s, scanned=%s, handled=%s, skipped=%s, failed=%s",
-            days,
-            stats.scanned,
-            stats.handled,
-            stats.skipped,
-            stats.failed,
+            "itsm ticket status synced: scanned=%s, handled=%s, skipped=%s, failed=%s",
+            len(pending_applies),
+            outcomes["handled"],
+            outcomes["skipped"],
+            outcomes["failed"],
         )
 
     @staticmethod
-    def _collect_pending_applies(since: datetime.datetime) -> Dict[str, _PendingApply]:
-        """收集待对账的申请，以 ITSM 工单 ID 为键"""
-        pending_applies: Dict[str, _PendingApply] = {}
+    def _collect_pending_applies(since: datetime.datetime) -> Dict[str, Tuple[bool, int]]:
+        """收集待对账的申请，以 ITSM 工单 ID 为键，值为 (is_mcp_server, apply_id)"""
+        pending_applies: Dict[str, Tuple[bool, int]] = {}
 
         gateway_applies = AppPermissionApply.objects.filter_pending_itsm_tickets(since).values_list(
             "apply_record_id", "itsm_ticket_id"
         )
         for apply_record_id, ticket_id in gateway_applies:
-            pending_applies[ticket_id] = _PendingApply(FormattedGrantDimensionEnum.GATEWAY.value, apply_record_id)
+            pending_applies[ticket_id] = (False, apply_record_id)
 
         mcp_server_applies = MCPServerAppPermissionApply.objects.filter_pending_itsm_tickets(since).values_list(
             "id", "itsm_ticket_id"
         )
         for apply_id, ticket_id in mcp_server_applies:
-            pending_applies[ticket_id] = _PendingApply(FormattedGrantDimensionEnum.MCP_SERVER.value, apply_id)
+            pending_applies[ticket_id] = (True, apply_id)
 
         return pending_applies
 
-    def _sync_ticket(self, ticket: ItsmTicket, pending_apply: _PendingApply, stats: _SyncStats) -> None:
+    def _sync_ticket(self, ticket: ItsmTicket, is_mcp_server: bool, apply_id: int) -> str:
+        """返回 handled / skipped / failed"""
         result = self._resolve_result(ticket)
         if result is None:
-            stats.skipped += 1
-            return
+            return "skipped"
 
         approve_result, canceled_by = result
         try:
             self._handler.handle_synced_result(
-                grant_dimension=pending_apply.grant_dimension,
-                apply_record_id=pending_apply.apply_record_id,
+                is_mcp_server=is_mcp_server,
+                apply_record_id=apply_id,
                 ticket_id=ticket.id,
                 approve_result=approve_result,
                 canceled_by=canceled_by,
             )
         except Exception:
             logger.warning(
-                "handle synced itsm ticket result failed, ticket_id=%s, grant_dimension=%s, apply_record_id=%s",
+                "handle synced itsm ticket result failed, ticket_id=%s, is_mcp_server=%s, apply_id=%s",
                 ticket.id,
-                pending_apply.grant_dimension,
-                pending_apply.apply_record_id,
+                is_mcp_server,
+                apply_id,
                 exc_info=True,
             )
-            stats.failed += 1
-            return
+            return "failed"
 
-        stats.handled += 1
+        return "handled"
 
     @staticmethod
     def _resolve_result(ticket: ItsmTicket) -> Optional[Tuple[bool, str]]:
         """将已结束的工单映射为 (approve_result, canceled_by)，未结束返回 None"""
         if ticket.status == ItsmTicket.FINISHED_STATUS:
-            if ticket.approve_result:
-                return True, ""
-            # 与回调一致：存在取消标记时按取消处理
-            return False, ItsmPermissionApplyHelper.get_canceling_operator(ticket.id)
+            if ticket.approve_result is None:
+                logger.warning("itsm ticket finished without approve_result, skip syncing, ticket_id=%s", ticket.id)
+                return None
+            return ticket.approve_result, ""
 
+        # 取消标记的 TTL 只覆盖取消请求本身，对账时已过期，无法识别取消操作人
         if ticket.status == ItsmTicket.REVOKED_STATUS:
-            canceling_operator = ItsmPermissionApplyHelper.get_canceling_operator(ticket.id)
-            return False, canceling_operator or ITSM_PERMISSION_APPROVAL_HANDLER
+            return False, ITSM_PERMISSION_APPROVAL_HANDLER
 
         if ticket.status == ItsmTicket.TERMINATED_STATUS:
             return False, ""
 
+        logger.info("itsm ticket not finished, skip syncing, ticket_id=%s, status=%s", ticket.id, ticket.status)
         return None

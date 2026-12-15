@@ -22,11 +22,11 @@ from pydantic import ValidationError
 
 from apigateway.common.error_codes import error_codes
 from apigateway.components.bkitsm import (
-    SYSTEM_TICKET_LIST_MAX_PAGE_SIZE,
     ItsmApprovalTaskList,
     ItsmFormModelUpdateResult,
     ItsmTicket,
     ItsmWorkflowList,
+    _build_system_token_headers,
     _call_bkitsm_api,
     cancel_ticket,
     create_ticket,
@@ -358,7 +358,7 @@ def test_list_system_tickets(settings, mocker):
         "apigateway.components.bkitsm._call_bkitsm_api",
         return_value={
             "results": [
-                {"id": "t-001", "status": "FINISHED", "approve_result": True, "form_data": {}},
+                {"id": "t-001", "status": "finished", "approve_result": True, "form_data": {}},
                 {"id": "t-002", "status": "running", "approve_result": False},
             ],
             "page": 1,
@@ -380,20 +380,38 @@ def test_list_system_tickets(settings, mocker):
     ]
 
 
-def test_list_system_tickets_skips_request_when_empty(mocker):
-    mock_call = mocker.patch("apigateway.components.bkitsm._call_bkitsm_api")
-
-    assert list_system_tickets(system_id="bk-apigateway", ticket_ids=[]) == []
-    mock_call.assert_not_called()
+def test_itsm_ticket_normalizes_status_case():
+    assert ItsmTicket(id="t-001", status="FINISHED").status == ItsmTicket.FINISHED_STATUS
 
 
-def test_list_system_tickets_rejects_oversized_batch(mocker):
-    mock_call = mocker.patch("apigateway.components.bkitsm._call_bkitsm_api")
-    ticket_ids = [f"t-{i}" for i in range(SYSTEM_TICKET_LIST_MAX_PAGE_SIZE + 1)]
+def test_list_system_tickets_keeps_absent_approve_result(mocker):
+    mocker.patch(
+        "apigateway.components.bkitsm._call_bkitsm_api",
+        return_value={
+            "results": [
+                {"id": "t-001", "status": "running", "approve_result": None},
+                {"id": "t-002", "status": "finished"},
+            ],
+        },
+    )
 
-    with pytest.raises(ValueError):
-        list_system_tickets(system_id="bk-apigateway", ticket_ids=ticket_ids)
-    mock_call.assert_not_called()
+    tickets = list_system_tickets(system_id="bk-apigateway", ticket_ids=["t-001", "t-002"])
+
+    assert [ticket.approve_result for ticket in tickets] == [None, None]
+
+
+@pytest.mark.parametrize(
+    "system_token, global_token, expected",
+    [
+        ("token", "fallback-token", {"SYSTEM-TOKEN": "token"}),
+        ("", "fallback-token", {"SYSTEM-TOKEN": "fallback-token"}),
+        ("", "", {}),
+    ],
+)
+def test_build_system_token_headers(settings, system_token, global_token, expected):
+    settings.BK_ITSM4_SYSTEM_TOKEN = global_token
+
+    assert _build_system_token_headers(system_token) == expected
 
 
 def test_update_form_model_fallback_to_global_token(settings, mocker):

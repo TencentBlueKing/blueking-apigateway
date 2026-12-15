@@ -17,7 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from celery import signature
 from django.db import transaction
@@ -54,17 +54,18 @@ class ItsmCallbackResultHandler:
         approve_result = ticket["approve_result"]
 
         self._handle_approval(
-            grant_dimension=form_data["grant_dimension"],
+            is_mcp_server=form_data["grant_dimension"] == FormattedGrantDimensionEnum.MCP_SERVER.value,
             apply_record_id=form_data["apply_record_id"],
             ticket_id=ticket_id,
             approve_result=approve_result,
             canceled_by=self._get_canceled_by(approve_result, ticket_id),
             callback_token=callback_token,
+            verify_callback_token=True,
         )
 
     def handle_synced_result(
         self,
-        grant_dimension: str,
+        is_mcp_server: bool,
         apply_record_id: int,
         ticket_id: str,
         approve_result: bool,
@@ -72,30 +73,33 @@ class ItsmCallbackResultHandler:
     ):
         """处理主动查询 ITSM 得到的审批结果，不校验回调 token"""
         self._handle_approval(
-            grant_dimension=grant_dimension,
+            is_mcp_server=is_mcp_server,
             apply_record_id=apply_record_id,
             ticket_id=ticket_id,
             approve_result=approve_result,
             canceled_by=canceled_by,
-            callback_token=None,
+            callback_token="",
+            verify_callback_token=False,
         )
 
     def _handle_approval(
         self,
-        grant_dimension: str,
+        is_mcp_server: bool,
         apply_record_id: int,
         ticket_id: str,
         approve_result: bool,
         canceled_by: str,
-        callback_token: Optional[str],
+        callback_token: str,
+        verify_callback_token: bool,
     ):
-        if grant_dimension == FormattedGrantDimensionEnum.MCP_SERVER.value:
+        if is_mcp_server:
             self._handle_mcp_server_approval(
                 apply_record_id=apply_record_id,
                 approve_result=approve_result,
                 ticket_id=ticket_id,
                 canceled_by=canceled_by,
                 callback_token=callback_token,
+                verify_callback_token=verify_callback_token,
             )
             return
 
@@ -105,6 +109,7 @@ class ItsmCallbackResultHandler:
             ticket_id=ticket_id,
             canceled_by=canceled_by,
             callback_token=callback_token,
+            verify_callback_token=verify_callback_token,
         )
 
     @staticmethod
@@ -115,50 +120,28 @@ class ItsmCallbackResultHandler:
             return "****"
         return f"{token[:4]}****{token[-4:]}"
 
-    @classmethod
-    def _validate_ticket(
-        cls,
+    @staticmethod
+    def _validate_callback_token_and_ticket_id(
         local_callback_token: str,
-        callback_token: Optional[str],
+        callback_token: str,
         local_ticket_id: str,
         callback_ticket_id: str,
         log_prefix: str,
         log_id_field: str,
         log_id_value: int,
+        verify_callback_token: bool,
     ):
-        # callback_token 为 None 表示审批结果来自主动查询 ITSM，没有回调 token 可校验
-        if callback_token is not None:
-            cls._validate_callback_token(local_callback_token, callback_token, log_prefix, log_id_field, log_id_value)
-        cls._validate_ticket_id(local_ticket_id, callback_ticket_id, log_prefix, log_id_field, log_id_value)
-
-    @classmethod
-    def _validate_callback_token(
-        cls,
-        local_callback_token: str,
-        callback_token: str,
-        log_prefix: str,
-        log_id_field: str,
-        log_id_value: int,
-    ):
-        # 校验回调token: 为空或不一致，则抛出异常
-        if not local_callback_token or local_callback_token != callback_token:
+        # 校验回调token: 为空或不一致，则抛出异常；主动查询 ITSM 得到的结果没有回调 token
+        if verify_callback_token and (not local_callback_token or local_callback_token != callback_token):
             logger.warning(
                 "%s callback token mismatch, %s=%s, local_callback_token=%s",
                 log_prefix,
                 log_id_field,
                 log_id_value,
-                cls._mask_token(local_callback_token),
+                ItsmCallbackResultHandler._mask_token(local_callback_token),
             )
             raise error_codes.INVALID_ARGUMENT.format("invalid callback_token")
 
-    @staticmethod
-    def _validate_ticket_id(
-        local_ticket_id: str,
-        callback_ticket_id: str,
-        log_prefix: str,
-        log_id_field: str,
-        log_id_value: int,
-    ):
         # 校验回调ticket_id: 为空或不一致，则抛出异常
         if not local_ticket_id or local_ticket_id != callback_ticket_id:
             logger.warning(
@@ -208,7 +191,8 @@ class ItsmCallbackResultHandler:
         approve_result: bool,
         ticket_id: str,
         canceled_by: str,
-        callback_token: Optional[str],
+        callback_token: str,
+        verify_callback_token: bool,
     ):
         with transaction.atomic():
             apply = (
@@ -225,7 +209,7 @@ class ItsmCallbackResultHandler:
                 apply.itsm_ticket_id = ticket_id
                 apply.save(update_fields=["itsm_ticket_id"])
 
-            self._validate_ticket(
+            self._validate_callback_token_and_ticket_id(
                 local_callback_token=apply.itsm_callback_token,
                 callback_token=callback_token,
                 local_ticket_id=apply.itsm_ticket_id,
@@ -233,6 +217,7 @@ class ItsmCallbackResultHandler:
                 log_prefix="ITSM gateway",
                 log_id_field="record_id",
                 log_id_value=apply_record_id,
+                verify_callback_token=verify_callback_token,
             )
 
             if apply.status != ApplyStatusEnum.PENDING.value:
@@ -284,7 +269,8 @@ class ItsmCallbackResultHandler:
         approve_result: bool,
         ticket_id: str,
         canceled_by: str,
-        callback_token: Optional[str],
+        callback_token: str,
+        verify_callback_token: bool,
     ):
         with transaction.atomic():
             apply = (
@@ -301,7 +287,7 @@ class ItsmCallbackResultHandler:
                 apply.itsm_ticket_id = ticket_id
                 apply.save(update_fields=["itsm_ticket_id"])
 
-            self._validate_ticket(
+            self._validate_callback_token_and_ticket_id(
                 local_callback_token=apply.itsm_callback_token,
                 callback_token=callback_token,
                 local_ticket_id=apply.itsm_ticket_id,
@@ -309,6 +295,7 @@ class ItsmCallbackResultHandler:
                 log_prefix="ITSM mcp",
                 log_id_field="apply_id",
                 log_id_value=apply_record_id,
+                verify_callback_token=verify_callback_token,
             )
 
             if apply.status != MCPServerAppPermissionApplyStatusEnum.PENDING.value:

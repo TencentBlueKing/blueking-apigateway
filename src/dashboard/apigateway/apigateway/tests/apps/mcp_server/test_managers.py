@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
+from typing import Optional
 
 import pytest
 from ddf import G
@@ -28,28 +29,33 @@ from apigateway.utils.time import now_datetime
 pytestmark = pytest.mark.django_db
 
 
+def _create_apply(
+    mcp_server: MCPServer,
+    itsm_ticket_id: str,
+    status: str = MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+    applied_time: Optional[datetime.datetime] = None,
+    is_deleted: bool = False,
+) -> MCPServerAppPermissionApply:
+    return G(
+        MCPServerAppPermissionApply,
+        mcp_server=mcp_server,
+        status=status,
+        applied_time=applied_time or now_datetime(),
+        itsm_ticket_id=itsm_ticket_id,
+        is_deleted=is_deleted,
+    )
+
+
 class TestMCPServerAppPermissionApplyManager:
     def test_filter_pending_itsm_tickets(self, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
         since = now_datetime() - datetime.timedelta(days=7)
-        pending = MCPServerAppPermissionApplyStatusEnum.PENDING.value
 
-        def create_apply(**kwargs):
-            defaults = {
-                "mcp_server": mcp_server,
-                "status": pending,
-                "applied_time": now_datetime(),
-                "itsm_ticket_id": "ticket",
-                "is_deleted": False,
-            }
-            defaults.update(kwargs)
-            return G(MCPServerAppPermissionApply, **defaults)
-
-        matched = create_apply(itsm_ticket_id="ticket-1")
-        create_apply(itsm_ticket_id="")
-        create_apply(itsm_ticket_id="ticket-2", status=MCPServerAppPermissionApplyStatusEnum.APPROVED.value)
-        create_apply(itsm_ticket_id="ticket-3", is_deleted=True)
-        create_apply(itsm_ticket_id="ticket-4", applied_time=since - datetime.timedelta(seconds=1))
+        matched = _create_apply(mcp_server, "ticket-1")
+        _create_apply(mcp_server, "")
+        _create_apply(mcp_server, "ticket-2", status=MCPServerAppPermissionApplyStatusEnum.APPROVED.value)
+        _create_apply(mcp_server, "ticket-3", is_deleted=True)
+        _create_apply(mcp_server, "ticket-4", applied_time=since - datetime.timedelta(seconds=1))
 
         queryset = MCPServerAppPermissionApply.objects.filter_pending_itsm_tickets(since)
 

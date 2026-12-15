@@ -118,12 +118,13 @@ class ItsmTicket(BaseModel):
 
     id: str
     status: str = ""
-    approve_result: bool = False
+    approve_result: Optional[bool] = None
 
     @field_validator("status", mode="before")
     @classmethod
     def _normalize_status(cls, value: Any) -> str:
-        # 列表接口返回小写，详情接口返回大写，统一按小写比较
+        # ITSM 文档中 system_ticket/list 返回小写、ticket/detail 返回大写，同一字段大小写不统一；
+        # 统一按小写比较，避免大小写变化导致所有工单被静默跳过
         return str(value or "").lower()
 
 
@@ -156,6 +157,11 @@ def _call_bkitsm_api(
     url = url_join(settings.BK_ITSM4_URL_PREFIX, path)
 
     return do_blueking_http_request("bkitsm", http_func, url, data, headers, timeout, **kwargs)
+
+
+def _build_system_token_headers(system_token: str = "") -> Dict[str, str]:
+    token = system_token or settings.BK_ITSM4_SYSTEM_TOKEN
+    return {"SYSTEM-TOKEN": token} if token else {}
 
 
 def system_migrate(workflow_template: Dict[str, Any]) -> Dict[str, Any]:
@@ -361,17 +367,6 @@ def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str
     调用接口: system_ticket_list (GET)
     路径: /api/v1/system_ticket/list/
     """
-    if not ticket_ids:
-        return []
-    if len(ticket_ids) > SYSTEM_TICKET_LIST_MAX_PAGE_SIZE:
-        raise ValueError(f"ticket_ids exceeds the max page size {SYSTEM_TICKET_LIST_MAX_PAGE_SIZE}")
-
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     resp = _call_bkitsm_api(
         http_get,
         "/api/v1/system_ticket/list/",
@@ -381,7 +376,7 @@ def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str
             "page": 1,
             "page_size": len(ticket_ids),
         },
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers(system_token),
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return ItsmTicketList.from_response(resp).results
