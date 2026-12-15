@@ -17,8 +17,10 @@
 #
 from typing import Dict, Optional
 
+from django.utils.translation import gettext as _
 from jsonschema import ValidationError as JsonSchemaValidationError
 from jsonschema import validate
+from ruamel.yaml.error import YAMLError
 
 from apigateway.utils.yaml import yaml_loads
 
@@ -26,11 +28,21 @@ from .checker import PluginConfigYamlChecker
 from .convertor import PluginConvertorFactory
 
 
+def _load_plugin_config(payload: str) -> Dict:
+    try:
+        config = yaml_loads(payload)
+    except YAMLError as err:
+        raise ValueError(_("插件配置不是有效的 YAML。")) from err
+
+    if isinstance(config, dict):
+        return config
+    raise ValueError(_("插件配置必须是 YAML 对象。"))
+
+
 class PluginConfigYamlValidator:
     """
     插件配置校验
-    - 1. 符合 schema 规则
-    - 2. 符合 apisix 额外校验规则 (checkers 中规则)
+    先检查 YAML 对象，再校验插件语义和转换后的 schema。
     """
 
     def validate(self, plugin_type_code: str, payload: str, schema: Optional[Dict] = None):
@@ -39,6 +51,8 @@ class PluginConfigYamlValidator:
         :param payload: 插件 yaml 格式配置字符串
         :param schema: 插件 schema 规则
         """
+        config = _load_plugin_config(payload)
+
         # 校验 apisix 额外规则，这个报错的可读性更好，有一些 json schema 中的报错信息不够直观可以重复在这里处理
         checker = PluginConfigYamlChecker(plugin_type_code)
         checker.check(payload)
@@ -47,6 +61,6 @@ class PluginConfigYamlValidator:
         if schema:
             convertor = PluginConvertorFactory.get_convertor(plugin_type_code)
             try:
-                validate(convertor.convert(yaml_loads(payload)), schema=schema)
+                validate(convertor.convert(config), schema=schema)
             except JsonSchemaValidationError as err:
                 raise ValueError(f"{err.message}, path {list(err.absolute_path)}")

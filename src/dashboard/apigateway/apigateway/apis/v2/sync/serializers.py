@@ -461,7 +461,7 @@ class AIBackendSLZ(serializers.Serializer):
 
 class PluginConfigSLZ(serializers.Serializer):
     type = serializers.CharField(help_text="插件类型名称")
-    yaml = serializers.CharField(help_text="插件yaml配置")
+    yaml = serializers.CharField(trim_whitespace=False, help_text="插件yaml配置")
 
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.PluginConfigSLZ"
@@ -632,7 +632,8 @@ class ResourceSyncOutputSLZ(serializers.Serializer):
 
 class ResourceImportInputSLZ(serializers.Serializer):
     gateway = serializers.HiddenField(default=CurrentGatewayDefault())
-    content = serializers.CharField(allow_blank=False, required=True, help_text="导入内容，yaml/json 格式字符串")
+    # 文件末尾可能是 YAML 块字符串。拒绝纯空白输入，但保留块内的空格和换行。
+    content = serializers.RegexField(r"\S", trim_whitespace=False, help_text="导入内容，yaml/json 格式字符串")
     delete = serializers.BooleanField(required=False, default=False)
     allow_route_change = serializers.BooleanField(
         required=False, default=False, help_text="允许按同名 operationId 原地更新请求方法或请求路径"

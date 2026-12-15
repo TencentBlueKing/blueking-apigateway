@@ -185,3 +185,10 @@ class TestStageSLZ:
         )
 
         mocked_validate.assert_called_once_with([{"type": "test-plugin", "yaml": "enabled: true"}])
+
+
+def test_stage_plugin_preserves_yaml_block_scalar():
+    raw = "message: |\n  hello  \n"
+    slz = serializers.PluginConfigSLZ(data={"type": "test-plugin", "yaml": raw})
+    assert slz.is_valid(), slz.errors
+    assert slz.validated_data["yaml"] == raw

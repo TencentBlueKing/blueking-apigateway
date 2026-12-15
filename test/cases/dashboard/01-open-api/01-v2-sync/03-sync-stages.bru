@@ -46,6 +46,10 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
+    "Resource-only plugin rejected on stage": (_context, assert, data) => {
+      assert(data.error.message).to.include('redirect');
+      assert(data.error.message).to.include('stage');
+    },
     "Synced stage identity": ({ stageName, group }, assert, data, v) => {
       assert(data.name).to.equal(stageName);
       assert(data.id).to.be.a('number').greaterThan(0);

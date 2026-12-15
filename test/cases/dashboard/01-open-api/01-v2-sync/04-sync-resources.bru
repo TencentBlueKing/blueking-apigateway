@@ -30,6 +30,10 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
+    "Invalid resource plugin rejected": ({ plugin }, assert, data) => {
+      assert(data.error.message).to.include('$.paths./echo.get.x-bk-apigateway-resource');
+      assert(data.error.message).to.include(plugin.type);
+    },
     "Sync release v1 resources": (_context, assert, data) => {
       assert(data.added).to.have.length(3);
       assert(data.updated).to.eql([]);

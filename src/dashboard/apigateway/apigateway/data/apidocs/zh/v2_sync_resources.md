@@ -65,6 +65,16 @@ paths:
 | `authConfig` | object | 否 | 认证配置，见下方 `authConfig` 字段说明 |
 | `descriptionEn` | string | 否 | 资源英文描述 |
 
+`pluginConfigs[].yaml` 是内容为 YAML 对象的字符串。在 `resources.yaml` 中建议用块字符串换行。网关不会把字段值中的字面量 `\n` 还原为换行符，也不会额外解码 `bk-mock` 的 JSON 响应。
+
+```yaml
+pluginConfigs:
+  - type: redirect
+    yaml: |-
+      uri: /echo
+      ret_code: 307
+```
+
 `backend` 字段说明：
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
