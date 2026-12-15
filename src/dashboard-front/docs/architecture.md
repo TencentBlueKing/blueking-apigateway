@@ -89,24 +89,32 @@ src/dashboard-front/
 
 ### Skill 管理与市场
 
-两端路由参数 `skillId` 都传完整的 `skill_id`。修改[共享详情](../src/views/agent/components/MarketDetail.vue)时验证两侧。
+路由参数名是 `skillId`，两端都传完整的 `skill_id`（网关侧 `g_{网关名}_{name}`，市场侧还展示使用中的内置 `p_{name}` Skill）。
+修改[共享详情](../src/views/agent/components/MarketDetail.vue)时验证两侧。
 
 - [网关管理](../src/views/mcp-server/route.ts)要求 `ENABLE_SKILL` 和 `mcp-skill`，仅网关管理员可用。
-  [管理接口](../src/services/source/gateway/skill.ts)只接受本网关的 `g_{网关名}_{name}`，下载包包含 `declaration.yaml`。
+  [管理接口](../src/services/source/gateway/skill.ts)只接受本网关的 `g_` ID，管理下载包包含 `declaration.yaml`。
 - [市场](../src/views/agent/routes.ts)按 `ENABLE_SKILL` 和回退路由控制，不要求网关管理权限。
-  [市场接口](../src/services/source/skill.ts)只读，展示使用中的网关和内置（`p_{name}`）Skill。市场包和免登录包都不含 `declaration.yaml`。
-- 删除前先归档。归档后仍能从管理页登录下载，恢复后才能修改或切换版本。
+  [市场接口](../src/services/source/skill.ts)只读，展示使用中的网关和内置 Skill。市场包和免登录包都不含 `declaration.yaml`。
 - [安装区](../src/views/agent/components/SkillGetGuide.vue)与[市场弹窗](../src/views/agent/components/SkillInstallDialog.vue)共用安装说明。
-  通用安装提示词使用 `public_download_url`，bk-cli 默认安装线上版本。地址为空时隐藏提示词和命令。
+  通用安装只有一步：用 `public_download_url` 生成提示词并提供复制/下载按钮；bk-cli 只有默认安装线上版本的一条命令。
+  地址为空时隐藏提示词和命令；当前没有独立 npx 命令 UI。
+- 共享详情用 `selectedVersion` 标识当前查看的版本，展示历史版本提示并提供「回到线上版本」。复制提示词和 bk-cli
+  始终指向线上版本，下载 ZIP 跟随当前查看的版本。文件加载时清空并展示占位，迟到的旧响应不得结束最新请求的加载态。
+- 删除前先归档。归档后仍能从管理页登录下载，但需恢复后才能修改或切换版本。`download_url` 需登录，
+  `public_download_url` 免登录且归档时为 null。
 
-[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要选择 ZIP，由后端预检通过并解析出包后才能提交。
+[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要求 ZIP，由后端 `-/check/` 预检通过并解析出包后才能提交。
 新建时向网关 Skill 列表地址发送 `POST`，更新时向 `{skill_id}/versions/` 发送 `POST`。
-打开更新侧栏时只回填不可变的 ID，其他信息从新包解析。
-基本信息差异取预检返回的 `basic_info_diffs`，版本单独与当前版本比较。
+打开更新侧栏时只回填不可变的 ID，其他信息从新包解析。`basic_info_diffs` 只用于“包中信息不同于线上”的汇总提示，
+不含版本，也没有逐字段原值展示。
 
-- 移除文件时废弃在途预检。未自动回填过就保留手填内容。已回填后若用户又改过基本信息，先确认再撤销。撤销时新建表单清空，更新表单只保留原 ID。
-- 新建和更新的版本号均必填，须为三段非负整数，无前导零、前缀或后缀。
-  新版本须高于已有最高版本。收到 409 `CONFLICT` 时展示冲突版本，用户确认后才能带 `overwrite: true` 重提。
+- 移除文件时废弃在途预检。未自动回填过就保留手填内容。已回填后若用户又改过基本信息，先确认再撤销。
+  撤销时新建表单清空，更新表单只保留原 ID。
+- 新建和更新的版本号均必填，使用 `SKILL_VERSION_PATTERN` 校验严格 `major.minor.patch`（无前导零、无 `v`、无后缀）；
+  `semverValid` / `semverCompare` 只用于计算已有最高版本提示，不用于格式校验。表单提示为“需大于 `latest_version`，
+  或与已有版本相同（覆盖）”，前端不预判同版本提交。收到 409 `CONFLICT` 时用 `error.data` 弹覆盖确认，
+  确认后带 `overwrite: true` 重提。版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。
 
 ---
 
