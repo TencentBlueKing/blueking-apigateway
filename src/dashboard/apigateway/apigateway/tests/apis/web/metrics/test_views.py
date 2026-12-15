@@ -578,3 +578,46 @@ class TestQuerySummaryExportApi:
         )
 
         assert response.status_code == 404
+
+
+@pytest.mark.parametrize(("query", "metric"), [("query_range", "requests"), ("query_instant", "requests_total")])
+@pytest.mark.parametrize(
+    ("endpoint", "module", "gateway_label", "field", "value"),
+    [
+        ("metrics", "dimension", "api_name", "backend_name", "legacy_backend"),
+        ("mcp_server_metrics", "mcp_server_dimension", "gateway_name", "mcp_server_name", "demo-1"),
+        ("mcp_server_metrics", "mcp_server_dimension", "gateway_name", "app_code", "Legacy_App"),
+    ],
+)
+def test_metrics_label_filters(
+    mocker, fake_stage, request_view, query, metric, endpoint, module, gateway_label, field, value
+):
+    monitor = mocker.patch(
+        f"apigateway.service.prometheus.{module}.query_range", return_value={"metrics": [], "series": []}
+    )
+    params = {"metrics": metric, "time_range": 300}
+    if endpoint == "metrics":
+        params["stage_id"] = fake_stage.id
+
+    def request_with_filter(label):
+        return request_view(
+            "GET",
+            f"{endpoint}.{query}",
+            path_params={"gateway_id": fake_stage.gateway.id},
+            data={**params, field: label},
+        )
+
+    limit = 32 if field == "app_code" else 64
+    assert request_with_filter("x" * (limit + 1)).status_code == 400
+    assert request_with_filter("invalid\nvalue").status_code == 400
+    if field == "mcp_server_name":
+        assert request_with_filter("invalid value").status_code == 400
+    monitor.assert_not_called()
+
+    assert request_with_filter(value).status_code == 200
+    promql = monitor.call_args.kwargs["promql"]
+    assert f'{gateway_label}="{fake_stage.gateway.name}"' in promql
+    assert f'{field}="{value}"' in promql
+
+    assert request_with_filter("").status_code == 200
+    assert f"{field}=" not in monitor.call_args.kwargs["promql"]
