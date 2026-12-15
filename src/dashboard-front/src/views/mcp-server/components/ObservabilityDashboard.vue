@@ -65,6 +65,7 @@ const {
   chartData,
   statistics,
   searchParams,
+  isRoundInFlight,
   fetchInitData,
   handleResetTime,
   resetDashboard,
@@ -98,7 +99,9 @@ const refreshDashboard = async () => {
   if (queryForm && !queryForm.handleSearchTimeRange()) {
     return;
   }
-  await fetchInitData();
+  const isLatestRound = await fetchInitData();
+  // 本轮已被更新的查询取代（乱序返回）时不再同步图表参数，图表只跟随最新一轮
+  if (!isLatestRound) return;
   componentRefs.value?.get('Request')?.syncParamsToCharts();
 };
 
@@ -119,7 +122,12 @@ watch(interval, (value) => {
   stopAutoRefresh();
   const intervalTime = parseIntervalValue(value);
   if (intervalTime > 0) {
-    timeId = setInterval(refreshDashboard, intervalTime);
+    timeId = setInterval(() => {
+      // 上一轮仍未完成时跳过本次调度，避免定时刷新叠加在途轮次；
+      // 请求层默认 120s 超时（services/http/lib/request.ts），跳过是有界的，超时收尾后下一拍恢复
+      if (isRoundInFlight.value) return;
+      refreshDashboard();
+    }, intervalTime);
   }
 }, { immediate: true });
 
