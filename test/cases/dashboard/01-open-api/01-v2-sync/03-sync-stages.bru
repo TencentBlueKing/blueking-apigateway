@@ -20,6 +20,9 @@ body:json {
     "name": "prod",
     "description": "生产环境",
     "description_en": "Production",
+    "plugin_configs": [
+      { "type": "bk-legacy-invalid-params", "yaml": "{}" }
+    ],
     "backends": [
       {
         "name": "default",
@@ -42,4 +45,27 @@ assert {
   res.status: eq 200
   res.body.data.id: isDefined
   res.body.data.name: eq prod
+}
+
+tests {
+  const axios = require('axios');
+  const body = req.getBody();
+  const rejected = await axios.post(req.getUrl(), {
+    ...(typeof body === 'string' ? JSON.parse(body) : body),
+    plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }],
+  }, {
+    headers: {
+      'X-Bkapi-Authorization': JSON.stringify({
+        bk_app_code: bru.getEnvVar('bk_app_code'),
+        bk_app_secret: bru.getEnvVar('bk_app_secret'),
+      }),
+    },
+    timeout: 15000,
+    validateStatus: () => true,
+  });
+  test('Reject a resource-only plugin on a stage', function () {
+    expect(rejected.status).to.equal(400);
+    expect(rejected.data.error.message).to.include('redirect');
+    expect(rejected.data.error.message).to.include('stage');
+  });
 }

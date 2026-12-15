@@ -39,7 +39,7 @@ models, or general-purpose domain workflows.
 - Generate system-managed AI/OAuth2 plugins from controller state; resource
   bindings cannot be their source. Plugin ownership sets live in
   `service/plugin/compatibility.py`.
-- Stage bindings are permissive at validation. AI Service compilation filters
+- Stage bindings skip the resource-kind check. AI Service compilation filters
   them through `AI_COMPATIBLE_PLUGIN_CODES`; skipped-plugin warnings contain
   type codes only.
 - Use `apps/data_plane/constants.py` for AI APISIX version compatibility.

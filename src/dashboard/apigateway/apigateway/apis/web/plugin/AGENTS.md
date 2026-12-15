@@ -81,7 +81,9 @@ payload → PluginConfigYamlChecker.check
   AI resources use the compatible set; controller-managed AI and OAuth2 codes
   cannot be resource-bound. Reuse `is_plugin_compatible_with_resource_kind()`
   at create, update and import boundaries.
-- Stage validation remains permissive; AI Service filtering at publication is
+- Apply `service/plugin/binding.py` to stage and resource bindings for scope,
+  controller ownership and tenant restrictions. Automation may bind hidden
+  plugins. AI Service filtering at publication is
   owned by the controller guide. Change compatibility sets only with an explicit
   product classification and corresponding tests.
 

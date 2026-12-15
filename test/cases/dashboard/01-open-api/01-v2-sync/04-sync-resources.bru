@@ -41,8 +41,9 @@ tests {
   };
 
   function syncResources(routes, options = {}, url = req.getUrl()) {
-    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId, method = 'get']) => {
+    const paths = Object.fromEntries(routes.map(([pathPrefix, parameter, operationId, method = 'get', pluginConfigs]) => {
       const operation = { operationId, responses: { 200: { description: 'OK' } } };
+      if (pluginConfigs) operation['x-bk-apigateway-resource'] = { pluginConfigs };
       if (parameter) {
         operation.parameters = [{ name: parameter, in: 'path', required: true, schema: { type: 'string' } }];
       }
@@ -58,6 +59,15 @@ tests {
       headers, timeout: 15000, validateStatus: () => true,
     });
   }
+
+  const stageOnlyPlugin = await syncResources([
+    ['/api/v2/sync/test/', null, 'v2_sync_test', 'get', [{ type: 'bk-legacy-invalid-params', yaml: '{}' }]],
+  ]);
+  test('Reject a stage-only plugin on a resource', function () {
+    expect(stageOnlyPlugin.status).to.equal(400);
+    expect(stageOnlyPlugin.data.error.message).to.include('$.paths./api/v2/sync/test/.get.x-bk-apigateway-resource');
+    expect(stageOnlyPlugin.data.error.message).to.include('bk-legacy-invalid-params');
+  });
 
   const original = [prefix, 'old_id', name];
   const renamed = [prefix, 'new_id', name];

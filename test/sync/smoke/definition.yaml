@@ -49,6 +49,8 @@ stage:
             value: env
         remove:
           - key: from-env-b
+    - type: bk-legacy-invalid-params
+      yaml: '{}'
     - type: bk-verified-user-exempted-apps
       yaml: |-
         exempted_apps:

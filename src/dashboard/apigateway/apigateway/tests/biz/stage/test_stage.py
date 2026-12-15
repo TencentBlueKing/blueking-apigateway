@@ -24,6 +24,7 @@ from django_dynamic_fixture import G
 from rest_framework import serializers
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.biz.stage import StageHandler, StageSyncHandler
 from apigateway.core.models import Gateway
 
@@ -170,6 +171,7 @@ def test_validate_stage_plugin_configs_raises_on_yaml_error(mocker):
     fake_plugin_type = mocker.MagicMock()
     fake_plugin_type.code = "bk-test"
     fake_plugin_type.schema = None
+    fake_plugin_type.scope = "stage"
 
     mock_queryset = mocker.MagicMock()
     mock_queryset.values_list.return_value = ["bk-test"]
@@ -195,3 +197,41 @@ def test_sync_stage_plugin_configs_clears_when_plugin_configs_none(mocker):
     assert kwargs["gateway_id"] == 1
     assert kwargs["scope_type"] == PluginBindingScopeEnum.STAGE
     assert kwargs["scope_id_to_plugin_configs"] == {2: []}
+
+
+@pytest.mark.parametrize(
+    "code, scope, multi_tenant",
+    [
+        ("bk-verified-user-exempted-apps", "stage", True),
+        ("bk-oauth2-verify", "stage_and_resource", False),
+        ("ai-proxy", "stage", False),
+        ("test-resource-only", "resource", False),
+    ],
+)
+def test_stage_binding_restrictions(settings, code, scope, multi_tenant):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    G(PluginType, code=code, schema=None, scope=scope, is_public=False)
+    with pytest.raises(serializers.ValidationError, match=code):
+        StageSyncHandler.validate_plugin_configs([{"type": code, "yaml": "{}"}])
+
+
+def test_stage_hidden_plugin_preserves_yaml(fake_gateway, settings):
+    settings.ENABLE_MULTI_TENANT_MODE = False
+    code = "bk-verified-user-exempted-apps"
+    G(PluginType, code=code, schema=None, scope="stage", is_public=False)
+    for value in [r"label: '中文\new'", r"label: '更新\test'"]:
+        configs = [{"type": code, "yaml": value}]
+        StageSyncHandler.validate_plugin_configs(configs)
+        StageSyncHandler.sync_plugin_configs(fake_gateway.id, 1, configs)
+        assert PluginConfig.objects.get(gateway=fake_gateway).yaml == value
+
+
+def test_stage_validates_the_yaml_that_is_stored(fake_gateway, mocker):
+    plugin = G(PluginType, schema=None, scope="stage")
+    configs = [{"type": plugin.code, "yaml": r"label: 中文\ncount: 2"}]
+    validate = mocker.patch("apigateway.biz.stage.sync.PluginConfigYamlValidator.validate")
+    StageSyncHandler.validate_plugin_configs(configs)
+    StageSyncHandler.sync_plugin_configs(fake_gateway.id, 1, configs)
+    stored = PluginConfig.objects.get(gateway=fake_gateway).yaml
+    assert stored == "label: 中文\ncount: 2"
+    validate.assert_called_once_with(plugin.code, stored, None)

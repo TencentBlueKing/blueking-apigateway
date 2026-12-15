@@ -30,7 +30,7 @@ from apigateway.biz.plugin import PluginConfigData, PluginSynchronizer
 from apigateway.core.backend_config import BACKEND_CONFIG_TYPES
 from apigateway.core.constants import BackendKindEnum, BackendTypeEnum, LoadBalanceTypeEnum
 from apigateway.core.models import Backend, BackendConfig
-from apigateway.service.plugin import PluginConfigYamlValidator
+from apigateway.service.plugin import PluginConfigYamlValidator, get_plugin_binding_error
 
 
 class StageSyncHandler:
@@ -164,10 +164,14 @@ class StageSyncHandler:
 
         for plugin_config in plugin_configs:
             plugin_type = plugin_types[plugin_config["type"]]
+            error = get_plugin_binding_error(plugin_type, PluginBindingScopeEnum.STAGE)
+            if error:
+                raise serializers.ValidationError(error)
             try:
+                config = PluginConfigData.model_validate(plugin_config)
                 yaml_validator.validate(
                     plugin_type.code,
-                    plugin_config["yaml"],
+                    config.yaml,
                     plugin_type.schema and plugin_type.schema.schema,
                 )
             except Exception as err:  # pylint: disable=broad-except
