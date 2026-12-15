@@ -21,6 +21,7 @@ package integration_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -90,26 +91,48 @@ var _ = DescribeTable("Tool selection reload", func(id int, protocol string) {
 		return names, nil
 	}
 	Expect(listNames()).To(ConsistOf("echo_message", "ping"))
-	_, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ping"})
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "ping"})
 	Expect(err).NotTo(HaveOccurred())
+	Expect(result).NotTo(BeNil())
+	Expect(result.IsError).To(BeFalse())
 
 	_, err = db.ExecContext(ctx, "UPDATE mcp_server SET resource_names = 'echo@echo_message' WHERE id = ?", id)
 	Expect(err).NotTo(HaveOccurred())
 	Eventually(listNames, 75*time.Second, time.Second).Should(ConsistOf("echo_message"))
 	_, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "ping"})
 	Expect(err).To(MatchError(ContainSubstring("unknown tool")))
-	_, err = session.CallTool(
+	result, err = session.CallTool(
 		ctx,
-		&mcp.CallToolParams{Name: "echo_message", Arguments: map[string]any{"message": "test"}},
+		&mcp.CallToolParams{
+			Name:      "echo_message",
+			Arguments: map[string]any{"body_param": map[string]any{"message": "test"}},
+		},
 	)
 	Expect(err).NotTo(HaveOccurred())
+	Expect(result).NotTo(BeNil())
+	Expect(result.IsError).To(BeFalse())
+	Expect(result.Content).NotTo(BeEmpty())
+	textContent, ok := result.Content[0].(*mcp.TextContent)
+	Expect(ok).To(BeTrue())
+	var response struct {
+		ResponseBody struct {
+			JSON struct {
+				Message string `json:"message"`
+			} `json:"json"`
+		} `json:"response_body"`
+	}
+	Expect(json.Unmarshal([]byte(textContent.Text), &response)).To(Succeed())
+	Expect(response.ResponseBody.JSON.Message).To(Equal("test"))
 
 	_, err = db.ExecContext(ctx, "UPDATE mcp_server SET resource_names = '' WHERE id = ?", id)
 	Expect(err).NotTo(HaveOccurred())
 	Eventually(listNames, 75*time.Second, time.Second).Should(BeEmpty())
 	_, err = session.CallTool(
 		ctx,
-		&mcp.CallToolParams{Name: "echo_message", Arguments: map[string]any{"message": "test"}},
+		&mcp.CallToolParams{
+			Name:      "echo_message",
+			Arguments: map[string]any{"body_param": map[string]any{"message": "test"}},
+		},
 	)
 	Expect(err).To(MatchError(ContainSubstring("unknown tool")))
 },
