@@ -103,6 +103,7 @@ import { Message } from 'bkui-vue';
 import { AngleUpFill, Spinner } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
 import { useGateway } from '@/stores';
+import { getRequestErrorMessage } from '@/utils';
 import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
 import { fetchExportFlowLog, fetchObservabilityLogChart } from '@/services/source/observability';
 import ObservabilityBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
@@ -315,9 +316,9 @@ const handleDownload = async (e: MouseEvent) => {
       theme: 'success',
     });
   }
-  catch (err: any) {
+  catch (err: unknown) {
     Message({
-      message: err?.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
       theme: 'error',
     });
   }

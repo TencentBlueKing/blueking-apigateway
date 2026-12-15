@@ -83,4 +83,8 @@ export const getReleasingStatus = (apigwId: number) => http.get<IGatewayReleasin
  * @param apigwId 网关id
  * @param data 导出参数
  */
-export const exportDocs = async (apigwId: number, data: IDocExportInputSLZ) => http.post(`${path}/${apigwId}/docs/export/`, data, { responseType: 'blob' });
+export const exportDocs = async (apigwId: number, data: IDocExportInputSLZ) =>
+  http.post(`${path}/${apigwId}/docs/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });

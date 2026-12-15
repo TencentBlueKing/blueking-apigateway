@@ -160,7 +160,7 @@ import {
 import { useFeatureFlag, useGateway, usePermission } from '@/stores';
 import type { IDropList, ITableMethod } from '@/types/common';
 import type { IPermission, IResource } from '@/types/permission';
-import { sortByKey } from '@/utils';
+import { getRequestErrorMessage, sortByKey } from '@/utils';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import ProactiveAuthorization from '@/views/permission/app/components/ProactiveAuthorization.vue';
 import RenewalDialog from '@/views/permission/app/components/Renewal.vue';
@@ -570,6 +570,12 @@ const handleExport = async () => {
     Message({
       message: t('导出成功'),
       theme: 'success',
+    });
+  }
+  catch (err: unknown) {
+    Message({
+      message: await getRequestErrorMessage(err, t('导出失败')),
+      theme: 'error',
     });
   }
   finally {

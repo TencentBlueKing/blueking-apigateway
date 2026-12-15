@@ -19,7 +19,13 @@
 import type { AxiosError, AxiosInterceptorManager, AxiosResponse } from 'axios';
 import { Message } from 'bkui-vue';
 
-import { downloadFile, messageError } from '@/utils';
+import { downloadFile } from '@/utils/downloadFile';
+import {
+  formatHttpStatusErrorMessage,
+  getStructuredApiError,
+  parseBlobJsonError,
+} from '@/utils/error';
+import { messageError } from '@/utils/message';
 
 import { showLoginModal } from '@blueking/login-modal';
 
@@ -107,11 +113,24 @@ const redirectLogin = (loginUrl: string) => {
 export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
   interceptors.use(
     (response: AxiosResponse) => {
-      if (['application/octet-stream'].includes(response.headers['content-type'] as string)) {
+      const contentType = String(response.headers?.['content-type'] ?? '')
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      if (['application/octet-stream', 'application/zip'].includes(contentType)) {
         downloadFile(response);
         return response.data;
       }
-      if (response.data.data !== undefined || response.status < 400) {
+      // 二进制导出接口返回 HTML 页面（如接入层异常响应）时按失败处理，避免误提示导出成功
+      if (response.config?.responseType === 'blob' && contentType === 'text/html') {
+        throw new RequestError(
+          response.status || -1,
+          t('返回内容格式异常，请稍后重试'),
+          response,
+          response.config,
+        );
+      }
+      if (response.data?.data !== undefined || response.status < 400) {
         // 以下接口不鉴权，即使请求成功也不判定为已登录状态
         if (!['/version-log/', '/ping/', '/healthz/'].includes(response.config?.url || '')) {
           hasLoggedIn = true;
@@ -119,43 +138,64 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         return response.data;
       }
       // 后端逻辑处理报错
-      const { code, message = '系统错误' } = response.data;
-      throw new RequestError(code, message, response);
+      const { code, message = t('系统错误') } = response.data ?? {};
+      throw new RequestError(code, message, response, response.config);
     },
-    (
+    async (
       error: AxiosError<{
-        error: {
-          code: string
-          message: string
-          data: any
+        error?: {
+          code?: string
+          message?: string
+          data?: any
         }
-      }> & { __CANCEL__: any },
+      }> & { __CANCEL__?: any },
     ) => {
-      // 超时取消
-      if (error.__CANCEL__) {
-        return Promise.reject(new RequestError('CANCEL', '请求已取消'));
+      // 请求取消
+      if (error.__CANCEL__ || error.code === 'ERR_CANCELED') {
+        return Promise.reject(new RequestError('CANCEL', '请求已取消', undefined, error.config));
+      }
+      // 客户端请求超时（无 HTTP 响应体，保留 ECONNABORTED 供二层统一处理）
+      if (error.code === 'ECONNABORTED') {
+        return Promise.reject(new RequestError('ECONNABORTED', t('请求超时'), error.response, error.config));
       }
       // 处理 http 错误响应逻辑
       if (error.response) {
+        let responseData: unknown = error.response.data;
+        // responseType 为 blob 时，后端 JSON 错误体会被包裹在 Blob 中，先尝试解包
+        if (responseData instanceof Blob) {
+          const parsedBlobData = await parseBlobJsonError(responseData);
+          if (parsedBlobData) {
+            responseData = parsedBlobData;
+            error.response.data = parsedBlobData as any;
+          }
+        }
+        const errorObj = getStructuredApiError(responseData);
         // 登录状态失效
-        if (error.response.data.error?.code === 'UNAUTHENTICATED') {
-          return Promise.reject(new RequestError(401, '登录状态失效', error.response));
+        if (errorObj?.code === 'UNAUTHENTICATED') {
+          return Promise.reject(new RequestError(401, '登录状态失效', error.response, error.config));
         }
-        // 默认使用 http 错误描述，如果有自定义错误描述优先使用
-        let errorMessage = error.response.statusText;
-        if (error.response.data && error.response.data.error?.code) {
-          errorMessage = error.response.data.error.message;
-        }
-        return Promise.reject(new RequestError(error.response.status || -1, errorMessage, error.response));
+        // 优先使用后端结构化错误描述；无结构化错误体（如代理层返回 HTML 错误页）时回退为带状态码的提示
+        const errorMessage = typeof errorObj?.message === 'string' && errorObj.message
+          ? errorObj.message
+          : formatHttpStatusErrorMessage(error.response.status, error.response.statusText);
+        return Promise.reject(new RequestError(
+          error.response.status || -1,
+          errorMessage,
+          error.response,
+          error.config,
+        ));
       }
-      return Promise.reject(new RequestError(-1, `${window.BK_DASHBOARD_URL} 无法访问`));
+      return Promise.reject(new RequestError(-1, `${window.BK_DASHBOARD_URL} 无法访问`, undefined, error.config));
     },
   );
 
   // 统一错误处理逻辑
   interceptors.use(undefined, (error: RequestError) => {
-    const errorObj = error.response.data.error;
-    switch (error.code) {
+    const responseData = error?.response?.data;
+    const errorObj = getStructuredApiError(responseData);
+    const catchError = Boolean(error?.response?.config?.payload?.catchError ?? error?.config?.payload?.catchError);
+
+    switch (error?.code) {
       // 未登陆
       case 401:
         if (errorObj?.data?.login_url) {
@@ -166,31 +206,43 @@ export default (interceptors: AxiosInterceptorManager<AxiosResponse>) => {
         return Promise.reject(error);
       // 网络超时
       case 'ECONNABORTED':
-        messageError(t('请求超时'));
+        if (!catchError) {
+          messageError(t('请求超时'));
+        }
         break;
       default:
-        if (!error.response.config.payload.catchError) {
-          Message({
-            theme: 'error',
-            actions: [
-              {
-                id: 'assistant',
-                disabled: true,
+        if (!catchError) {
+          if (errorObj) {
+            const errorCode = errorObj.code !== undefined ? String(errorObj.code) : String(error.code);
+            const mappedError = errorMessageMap[errorCode as keyof typeof errorMessageMap];
+            Message({
+              theme: 'error',
+              actions: [
+                {
+                  id: 'assistant',
+                  disabled: true,
+                },
+              ],
+              message: {
+                code: errorCode,
+                overview: mappedError?.overview || t('系统错误'),
+                suggestion: errorObj.message
+                  ? JSON.stringify(errorObj.message)
+                  : mappedError?.suggestion || '',
+                type: 'json',
+                details: errorObj,
+                assistant: '',
               },
-            ],
-            message: {
-              code: errorObj.code,
-              overview: errorMessageMap[errorObj.code as keyof typeof errorMessageMap]?.overview || t('系统错误'),
-              suggestion: errorObj.message
-                ? JSON.stringify(errorObj.message)
-                : errorMessageMap[errorObj.code as keyof typeof errorMessageMap]?.suggestion || '',
-              type: 'json',
-              details: errorObj,
-              assistant: '',
-            },
-          });
+            });
+          }
+          else {
+            Message({
+              theme: 'error',
+              message: error?.message || t('系统错误'),
+            });
+          }
         }
     }
-    return Promise.reject(error.response.data);
+    return Promise.reject(errorObj ? responseData : error);
   });
 };

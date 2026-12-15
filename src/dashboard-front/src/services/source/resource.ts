@@ -17,7 +17,6 @@
  */
 
 import http from '../http';
-import { blobDownLoad } from '@/utils';
 import type { IResourceImportCheckResult } from '@/types/resource';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type {
@@ -174,7 +173,10 @@ export const checkResourceImport = (
  * @param data 导出参数
  */
 export const exportResources = async (apigwId: number, data: IResourceExportInputSLZ) =>
-  http.post(`${path}/${apigwId}/resources/export/`, data, { responseType: 'blob' });
+  http.post(`${path}/${apigwId}/resources/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  * 解析资源文档压缩包
@@ -247,13 +249,11 @@ export const getResourcePathConflicts = (apigwId: number) =>
   );
 
 export const exportVersion = async (apigwId: number, data: IResourceVersionExportInputSLZ) => {
-  const { id } = data;
-  delete data.id;
-  const res = await http.post(`${path}/${apigwId}/resource-versions/${id}/export/`, data, {
+  const { id, ...payload } = data;
+  return http.post(`${path}/${apigwId}/resource-versions/${id}/export/`, payload, {
     responseType: 'blob',
     catchError: true,
   });
-  return blobDownLoad(res);
 };
 
 export const exportVersionDocs = async (
@@ -262,13 +262,11 @@ export const exportVersionDocs = async (
     id?: number
     file_type: string
   }) => {
-  const { id } = data;
-  delete data.id;
-  const res = await http.post(`${path}/${apigwId}/resource-versions/${id}/export-docs/`, data, {
+  const { id, ...payload } = data;
+  return http.post(`${path}/${apigwId}/resource-versions/${id}/export-docs/`, payload, {
     responseType: 'blob',
     catchError: true,
   });
-  return blobDownLoad(res);
 };
 
 /**

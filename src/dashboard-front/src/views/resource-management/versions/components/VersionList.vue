@@ -132,7 +132,7 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getRequestErrorMessage, getStageStatus } from '@/utils';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,
@@ -513,20 +513,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.value.isShow = false;
   }
   catch (e) {
-    const fileReader = new FileReader();
-    fileReader.readAsText(e as Blob, 'utf-8');
-    fileReader.onload = function () {
-      const blobError = JSON.parse(fileReader.result as string);
-      Message({
-        message: blobError?.error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    };
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
   }
   finally {
     exportDialogConfig.value.loading = false;
-    exportDialogConfig.value.isShow = false;
   }
 };
 

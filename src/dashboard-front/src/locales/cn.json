@@ -2790,5 +2790,15 @@
   "requestBody 必须且只能包含 application/json，并提供 schema。": "requestBody 必须且只能包含 application/json，并提供 schema。",
   "description 必须是字符串，required 必须是布尔值。": "description 必须是字符串，required 必须是布尔值。",
   "新增任务": "新增任务",
-  "请搜索网关": "请搜索网关"
+  "请搜索网关": "请搜索网关",
+  "请求超时": "请求超时",
+  "请求超时（HTTP 408），请稍后重试": "请求超时（HTTP 408），请稍后重试",
+  "请求内容过大（HTTP 413），请缩减数据量后重试": "请求内容过大（HTTP 413），请缩减数据量后重试",
+  "服务器内部错误（HTTP 500），请稍后重试": "服务器内部错误（HTTP 500），请稍后重试",
+  "网关错误（HTTP 502），请稍后重试": "网关错误（HTTP 502），请稍后重试",
+  "服务暂不可用（HTTP 503），请稍后重试": "服务暂不可用（HTTP 503），请稍后重试",
+  "网关超时（HTTP 504），请稍后重试": "网关超时（HTTP 504），请稍后重试",
+  "请求失败（HTTP {status} {statusText}）": "请求失败（HTTP {status} {statusText}）",
+  "请求失败（HTTP {status}）": "请求失败（HTTP {status}）",
+  "返回内容格式异常，请稍后重试": "返回内容格式异常，请稍后重试"
 }

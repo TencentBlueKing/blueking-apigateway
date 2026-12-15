@@ -442,7 +442,7 @@ import type {
 } from '@/types/common';
 import { HTTP_METHODS, RESOURCE_TYPE_LIST } from '@/constants';
 import { METHOD_THEMES } from '@/enums';
-import { isAfter24h } from '@/utils';
+import { getRequestErrorMessage, isAfter24h } from '@/utils';
 import {
   useFeatureFlag,
   useGateway,
@@ -1592,6 +1592,7 @@ const handleExport = async ({ value }: { value: string }) => {
 const handleExportDownload = async () => {
   const params = exportParams;
   const fetchMethod = exportDialogConfig.exportFileDocType === 'resource' ? exportResources : exportDocs;
+  exportDialogConfig.loading = true;
   try {
     await fetchMethod(gatewayId, params as any);
     Message({
@@ -1602,26 +1603,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.isShow = false;
   }
   catch (e) {
-    if (exportDialogConfig.exportFileDocType === 'docs') {
-      const fileReader = new FileReader();
-      fileReader.readAsText(e as Blob, 'utf-8');
-      fileReader.onload = function () {
-        const blobError = JSON.parse(fileReader.result as string);
-        Message({
-          message: blobError?.error?.message || t('导出失败'),
-          theme: 'error',
-          width: 'auto',
-        });
-      };
-    }
-    else {
-      const error = e as Error;
-      Message({
-        message: error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    }
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
+  }
+  finally {
+    exportDialogConfig.loading = false;
   }
 };
 

@@ -64,7 +64,10 @@ export interface IChartDataLoading {
  * @param data 导出参数
  */
 export const exportLogs = (apigwId: number, data: Record<string, unknown> = {}, extraStr?: string) =>
-  http.get<unknown>(`${path}/${apigwId}/logs/export/?${extraStr}`, data, { responseType: 'blob' });
+  http.get<unknown>(`${path}/${apigwId}/logs/export/?${extraStr}`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  *  查询请求总量/失败总量接口
@@ -79,7 +82,10 @@ export const getReportSummary = (apigwId: number, params: IGatewaysMetricsQueryS
  * @param data 导出参数
  */
 export const exportMetricsSummary = (apigwId: number, data: IGatewaysMetricsQuerySummaryExportListQuery = {}) =>
-  http.get<unknown>(`${path}/${apigwId}/metrics/query-summary/export/`, data, { responseType: 'blob' });
+  http.get<unknown>(`${path}/${apigwId}/metrics/query-summary/export/`, data, {
+    responseType: 'blob',
+    catchError: true,
+  });
 
 /**
  *  查询调用方接口
