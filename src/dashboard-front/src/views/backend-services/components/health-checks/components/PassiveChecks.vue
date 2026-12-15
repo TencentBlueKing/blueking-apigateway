@@ -124,9 +124,10 @@
 </template>
 
 <script setup lang="ts">
-import { Message } from 'bkui-vue';
+import { Message, TagInput } from 'bkui-vue';
 import CheckboxCollapse from './CheckboxCollapse.vue';
 import type { IHealthCheck } from '@/types/backend';
+import type { Component } from 'vue';
 import {
   cloneDeep,
   isPlainObject,
@@ -145,6 +146,9 @@ const {
   disabled = false,
   disabledTips = undefined,
 } = defineProps<IProps>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTagInput: Component = TagInput;
 
 const { t } = useI18n();
 

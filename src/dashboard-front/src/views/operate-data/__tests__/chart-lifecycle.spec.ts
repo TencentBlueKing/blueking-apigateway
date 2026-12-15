@@ -423,6 +423,7 @@ describe('operate-data 图表卸载释放 ECharts 实例', () => {
             BkCollapse: { template: '<div><slot /></div>' },
             BkCollapsePanel: { template: '<div><slot name="header" /><slot name="content" /><slot /></div>' },
             BkDatePicker: true,
+            DatePicker: true,
             BkForm: { template: '<form><slot /></form>' },
             BkFormItem: { template: '<div><slot /><slot name="label" /></div>' },
             BkLoading: { template: '<div><slot /></div>' },

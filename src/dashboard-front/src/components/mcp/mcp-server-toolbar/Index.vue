@@ -123,6 +123,8 @@ import { t } from '@/locales';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import type { IMCPServerWithUIState } from '@/types/mcp-server';
 import type { IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
+import type { Component } from 'vue';
+import { SearchSelect } from 'bkui-vue';
 
 export interface IMarketToolbarTab {
   id: string
@@ -180,6 +182,9 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const slots = useSlots();
 

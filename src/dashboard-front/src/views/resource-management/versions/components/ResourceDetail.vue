@@ -500,6 +500,7 @@ import {
 import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
 import { RequestParams, ResponseParams } from '@/components/resource-protocol';
 import { useInfiniteScroll, useScroll } from '@vueuse/core';
+import { Container as BkContainer } from 'bkui-vue';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IVersionResourceRaw = IResourceVersionRetrieveOutput['resources'][number];
@@ -518,6 +519,9 @@ interface IProps {
 const { id, isShow } = defineProps<IProps>();
 
 const emits = defineEmits<{ hidden: [void] }>();
+
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
 
 const { t } = useI18n();
 const route = useRoute();

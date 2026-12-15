@@ -159,9 +159,9 @@ import type {
 } from '@/types/programmable';
 import type { IStageListItem } from '@/types/stage';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
-import type { VNode } from 'vue';
+import type { Component, VNode } from 'vue';
 import { useTimeoutPoll } from '@vueuse/core';
-import { Divider } from 'bkui-vue';
+import { Divider, Timeline } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import dayjs from 'dayjs';
 import { sumBy } from 'lodash-es';
@@ -252,6 +252,9 @@ const emit = defineEmits<{
   'hide-when-pending': [void]
   'retry': [void]
 }>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTimeline: Component = Timeline;
 
 const { t } = useI18n();
 const route = useRoute();

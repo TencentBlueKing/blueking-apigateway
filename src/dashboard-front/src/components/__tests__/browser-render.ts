@@ -18,25 +18,6 @@
 
 import { type Component, type Plugin } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  Dropdown,
-  Exception,
-  Form,
-  Input,
-  Loading,
-  OverflowTitle,
-  Popover,
-  Radio,
-  SearchSelect,
-  Select,
-  Sideslider,
-  Tab,
-  Tag,
-} from 'bkui-vue';
-import 'bkui-vue/dist/style.css';
 import '@/styles/tokens.scss';
 import { BkXssFilterDirective } from '@blueking/xss-filter';
 import { render } from 'vitest-browser-vue';
@@ -45,33 +26,7 @@ import AgIcon from '@/components/base/ag-icon/Index.vue';
 import AgIconButton from '@/components/base/ag-icon-button/Index.vue';
 import directive from '@/directives';
 import i18n from '@/locales';
-
-// 按需注册浏览器组件测试用到的 bkui-vue 组件，避免全量安装产生重复注册告警；
-// 后续测试依赖未包含的组件时，可补充到此处或通过 options.global.components 局部传入
-const BKUI_COMPONENTS = {
-  BkButton: Button,
-  BkCheckbox: Checkbox,
-  BkDialog: Dialog,
-  BkDropdown: Dropdown,
-  BkDropdownItem: Dropdown.DropdownItem,
-  BkDropdownMenu: Dropdown.DropdownMenu,
-  BkException: Exception,
-  BkForm: Form,
-  BkFormItem: Form.FormItem,
-  BkInput: Input,
-  BkLoading: Loading,
-  BkOption: Select.Option,
-  BkOverflowTitle: OverflowTitle,
-  BkPopover: Popover,
-  BkRadio: Radio,
-  BkRadioGroup: Radio.Group,
-  BkSearchSelect: SearchSelect,
-  BkSelect: Select,
-  BkSideslider: Sideslider,
-  BkTab: Tab,
-  BkTabPanel: Tab.TabPanel,
-  BkTag: Tag,
-};
+import bkuiPlugin from '@/plugins/bkui';
 
 export interface IRenderWithAppOptions extends Record<string, unknown> {
   global?: {
@@ -83,7 +38,7 @@ export interface IRenderWithAppOptions extends Record<string, unknown> {
 
 /**
  * 在真实 Chromium 环境中挂载业务/基础组件，
- * 装配 Pinia、按需 bkui-vue 组件、i18n、XSS 过滤与全局基础组件。
+ * 装配 Pinia、与生产一致的按需 bkuiPlugin（不含全量 dist/style.css）、i18n、XSS 过滤与全局基础组件。
  */
 export async function renderWithApp<T extends Component>(
   component: T,
@@ -94,6 +49,19 @@ export async function renderWithApp<T extends Component>(
 
   const extraPlugins = options.global?.plugins ?? [];
   const extraComponents = options.global?.components ?? {};
+  // 部分既有测试会通过 options.global.components 显式传入 BkAlert/BkLoading 或测试替身；
+  // 先安装与生产一致的 bkuiPlugin，再直接覆写 _context.components 以避免重复注册告警并保留测试替身优先级
+  const bkuiWithOverridesPlugin: Plugin = {
+    install(app) {
+      app.use(bkuiPlugin);
+      Object.assign(app._context.components, {
+        AgIcon,
+        AgIconButton,
+        AgCopyButton,
+        ...extraComponents,
+      });
+    },
+  };
 
   const screen = await render(component as Parameters<typeof render>[0], {
     ...options,
@@ -101,18 +69,13 @@ export async function renderWithApp<T extends Component>(
       ...options.global,
       plugins: [
         pinia,
+        bkuiWithOverridesPlugin,
         i18n,
         BkXssFilterDirective,
         directive,
         ...extraPlugins,
       ],
-      components: {
-        ...BKUI_COMPONENTS,
-        AgIcon,
-        AgIconButton,
-        AgCopyButton,
-        ...extraComponents,
-      },
+      components: {},
     },
   });
 

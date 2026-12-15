@@ -279,7 +279,7 @@
 </template>
 
 <script setup lang="ts">
-import { Message, type ResizeLayout } from 'bkui-vue';
+import { Upload as BkUpload, Message, type ResizeLayout } from 'bkui-vue';
 import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';

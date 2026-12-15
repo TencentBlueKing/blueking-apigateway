@@ -381,6 +381,7 @@ import {
   type ResourceProtocolSchema,
   ResponseParams,
 } from '@/components/resource-protocol';
+import { Container as BkContainer } from 'bkui-vue';
 
 type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IVersionResourceItem = IResourceVersionRetrieveOutput['resources'][number];
@@ -399,6 +400,9 @@ interface IProps {
 const { info } = defineProps<IProps>();
 
 const emit = defineEmits<{ hidden: [void] }>();
+
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
 
 const { t } = useI18n();
 const route = useRoute();

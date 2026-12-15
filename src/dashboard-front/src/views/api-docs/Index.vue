@@ -243,6 +243,7 @@ import { TENANT_MODE_TEXT_MAP } from '@/enums';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import { Affix as BkAffix } from 'bkui-vue';
 
 interface ICategory extends ISystemCategorySLZ { _navId: string }
 

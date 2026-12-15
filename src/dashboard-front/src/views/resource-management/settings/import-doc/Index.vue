@@ -324,7 +324,7 @@
 </template>
 
 <script setup lang="ts">
-import { Message } from 'bkui-vue';
+import { Table as BkTable, Upload as BkUpload, Message } from 'bkui-vue';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { checkResourceImport } from '@/services/source/gateway/resource';
 import {
@@ -369,6 +369,8 @@ interface IArchiveUploadResponse {
 interface IProps { gatewayId?: number }
 
 const { gatewayId = 0 } = defineProps<IProps>();
+
+const BkTableColumn = BkTable.Column;
 
 const { t } = useI18n();
 const router = useRouter();

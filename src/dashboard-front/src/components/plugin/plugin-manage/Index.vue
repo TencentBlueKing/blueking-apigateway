@@ -427,10 +427,7 @@
 <script setup lang="ts">
 import PluginConfigEditor, { type IPluginInfoItem } from './config-editor/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
-import {
-  InfoBox,
-  Message,
-} from 'bkui-vue';
+import { Steps as BkSteps, InfoBox, Message } from 'bkui-vue';
 import { useGateway } from '@/stores/useGateway';
 import { useStage } from '@/stores/useStage';
 import {

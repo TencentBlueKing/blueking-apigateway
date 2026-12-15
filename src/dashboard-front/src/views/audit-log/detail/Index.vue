@@ -91,6 +91,7 @@ import { isEqual, isPlainObject } from 'lodash-es';
 import highlightjs from 'highlight.js/lib/common';
 import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
 import { AUDIT_OPTIONS } from '../constants';
+import { CodeDiff as BkCodeDiff } from 'bkui-vue';
 
 const isShow = defineModel<boolean>({
   required: true,

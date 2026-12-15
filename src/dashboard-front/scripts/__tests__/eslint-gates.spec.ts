@@ -246,4 +246,38 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       }
     });
   });
+
+  describe('bkui-vue 按需导入门禁', () => {
+    it('拦截全量默认导入 bkui-vue 与 bkui-vue/dist/* 产物，放行具名按需导入', async () => {
+      const fullDefaultErr = await lintSnippet(
+        'import bkui from \'bkui-vue\';\nexport const plugin = bkui;\n',
+        'src/main.ts',
+      );
+      expect(fullDefaultErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('bkui-vue'))).toBe(true);
+
+      const fullStyleErr = await lintSnippet(
+        'import \'bkui-vue/dist/style.css\';\nexport const ok = true;\n',
+        'src/main.ts',
+      );
+      expect(fullStyleErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('style.css'))).toBe(true);
+
+      const varStyleErr = await lintSnippet(
+        'import \'bkui-vue/dist/style.variable.css\';\nexport const ok = true;\n',
+        'src/main.ts',
+      );
+      expect(varStyleErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('bkui-vue/dist/*'))).toBe(true);
+
+      const distBundleErr = await lintSnippet(
+        'import bkui from \'bkui-vue/dist/index.esm.js\';\nexport const plugin = bkui;\n',
+        'src/views/demo/bad-bkui-dist.ts',
+      );
+      expect(distBundleErr.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('bkui-vue/dist/*'))).toBe(true);
+
+      const namedOk = await lintSnippet(
+        'import { Button as BkButton, Message } from \'bkui-vue\';\nexport const items = [BkButton, Message];\n',
+        'src/views/demo/good-bkui.ts',
+      );
+      expect(namedOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
+    });
+  });
 });

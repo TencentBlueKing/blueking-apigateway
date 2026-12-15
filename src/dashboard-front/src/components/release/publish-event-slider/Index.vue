@@ -88,11 +88,12 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import { Divider } from 'bkui-vue';
+import { Divider, Timeline } from 'bkui-vue';
 import { Spinner } from 'bkui-vue/lib/icon';
 import { useStage } from '@/stores/useStage';
 import { getReleaseEvents } from '@/services/source/gateway/release';
 import type { IReleaseHistoryEventRetrieveOutput } from '@/services/types/gateway/release';
+import type { Component } from 'vue';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 
 interface IStep {
@@ -117,6 +118,9 @@ const emit = defineEmits<{
   'release-success': [void]
   'release-doing': [void]
 }>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTimeline: Component = Timeline;
 
 const { t } = useI18n();
 const route = useRoute();

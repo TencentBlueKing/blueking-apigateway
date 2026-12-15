@@ -457,6 +457,7 @@ import {
   isResourcePermEffective,
   parseResourceAuthConfig,
 } from '@/utils/auth-config';
+import { Container as BkContainer } from 'bkui-vue';
 
 interface IProps {
   /** 当前侧展示的资源快照 */
@@ -478,6 +479,9 @@ const {
   backendsList = [],
   isSource = false,
 } = defineProps<IProps>();
+
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
 
 const gatewayStore = useGateway();
 const { t } = useI18n();

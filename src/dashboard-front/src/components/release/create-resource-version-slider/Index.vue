@@ -246,10 +246,7 @@ import {
   Spinner,
   Success,
 } from 'bkui-vue/lib/icon';
-import {
-  InfoBox,
-  Message,
-} from 'bkui-vue';
+import { Steps as BkSteps, InfoBox, Message } from 'bkui-vue';
 import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import {
   createResourceVersion,

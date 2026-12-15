@@ -193,7 +193,7 @@
 
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import { Message } from 'bkui-vue';
+import { Table as BkTable, Message } from 'bkui-vue';
 import type { IBkInputInstance } from '@/types/bkui-extensions';
 import EditTable from '@/views/online-debugging/components/EditTable.vue';
 import { loadPresetHeaders, savePresetHeaders } from '@/views/online-debugging/preset-headers';

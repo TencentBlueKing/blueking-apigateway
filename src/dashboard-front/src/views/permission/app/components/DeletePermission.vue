@@ -40,6 +40,8 @@
 <script lang="tsx" setup>
 import { t } from '@/locales';
 import { type IPermission } from '@/types/permission';
+import type { Component } from 'vue';
+import { Table } from 'bkui-vue';
 
 type IDialogParams = {
   isShow: boolean
@@ -69,6 +71,9 @@ const {
   },
 } = defineProps<IProps>();
 const emits = defineEmits<IEmits>();
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
 
 const tableColumns = shallowRef([
   {

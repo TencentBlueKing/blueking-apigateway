@@ -58,7 +58,7 @@ src/dashboard-front/
 
 ### 入口与引导
 
-- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、bkui-vue（全量引入）、vue-i18n、XSS 过滤指令，注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`，并向 `AgTable` 注入上下文（`AG_TABLE_CONTEXT_KEY`）以及通过 `registerHttpEnvProvider` 向 `services/http` 注入 `useEnv` 读取器（避免 HTTP 层与 `useEnv` 形成循环依赖）。
+- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、`bkui-vue` 按需注册插件（[src/plugins/bkui.ts](../src/plugins/bkui.ts)，仅全局注册 26 个高频基础组件及 `v-bkloading` 指令，不引入全量 `dist/style.css`）、vue-i18n、XSS 过滤指令，注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`，并向 `AgTable` 注入上下文（`AG_TABLE_CONTEXT_KEY`）以及通过 `registerHttpEnvProvider` 向 `services/http` 注入 `useEnv` 读取器（避免 HTTP 层与 `useEnv` 形成循环依赖）。
 - **`App.vue`** — 根布局，使用 `BkNavigation`（上下导航），包含顶部菜单、语言切换、帮助菜单、用户信息（头部组件位于 `src/layout/app-header/`）。路由变化时获取环境配置和用户信息，通过 Feature Flag 控制菜单显隐。
 
 ### 路径别名
@@ -293,13 +293,13 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 - **`unit`**：匹配 `src/**/*.{test,spec}.{ts,tsx}`（排除 `*.browser.*`），默认在 `happy-dom` 环境下运行，纯 Node 用例可按文件通过 `// @vitest-environment node` 覆盖。
 - **`browser`**：匹配 `src/**/*.browser.{test,spec}.{ts,tsx}`，使用 `@vitest/browser-playwright` 在真实无头 Chromium（视口 `1280×920`）中运行，覆盖基础组件与核心业务表单（`AgTable` 回归用例位于 `src/components/base/ag-table/__tests__/*.browser.spec.ts`）。执行 `pnpm test:browser` 或 `pnpm test:ag-table` 时，默认优先使用 Playwright Chromium 或自动回退至本机 Chrome，也可通过 `CHROME_BIN` 指定浏览器可执行文件。
-- **浏览器测试挂载辅助**：`src/components/__tests__/browser-render.ts` 提供 `renderWithApp`，统一装配 Pinia、按需 `bkui-vue` 组件（`BKUI_COMPONENTS`，避免全量注册产生重复组件告警）、`i18n`、`BkXssFilterDirective`、自定义指令及全局基础组件（`AgIcon`、`AgIconButton`、`AgCopyButton`）。新增或修改浏览器组件测试时，须检查运行输出的 `stderr` 无 `[Vue warn]: Failed to resolve component` 告警：若被测页面或其子组件使用了 `BKUI_COMPONENTS` 尚未收录的 `bkui-vue` 组件，应补充注册至 `browser-render.ts`（跨测试复用）或通过 `options.global.components` 局部传入；若引入了未预构建的新依赖（如 `@vueuse/components`），须同步补充到 `vitest.config.ts` 中 `browser` project 的 `optimizeDeps.include`，避免冷启动中途触发依赖重载中断测试。
+- **浏览器测试挂载辅助**：`src/components/__tests__/browser-render.ts` 提供 `renderWithApp`，统一装配 Pinia、与生产一致的按需 `bkuiPlugin`（不引入全量 `bkui-vue/dist/style.css`）、`i18n`、`BkXssFilterDirective`、自定义指令及全局基础组件（`AgIcon`、`AgIconButton`、`AgCopyButton`）。新增或修改浏览器组件测试时，须检查运行输出的 `stderr` 无 `[Vue warn]: Failed to resolve component` 告警：若被测页面或其子组件使用了未在 `src/plugins/bkui.ts` 全局注册的低频 `bkui-vue` 组件，应在组件内按需局部导入（而非补充全局兜底）；若引入了未预构建的新依赖（如 `@vueuse/components`），须同步补充到 `vitest.config.ts` 中 `browser` project 的 `optimizeDeps.include`，避免冷启动中途触发依赖重载中断测试。
 
 ---
 
 ## 12. 运行时与性能注意事项
 
-1. **bkui-vue 为主 UI 库**：表单、按钮、弹窗、导航等优先使用 `bkui-vue` 组件；仅在需要高级表格功能时使用 `tdesign-vue-next`（经 `AgTable` 封装）。
+1. **bkui-vue 为主 UI 库与按需引入约定**：表单、按钮、弹窗、导航等优先使用 `bkui-vue` 组件；仅在需要高级表格功能时使用 `tdesign-vue-next`（经 `AgTable` 封装）。高频基础组件已在 [src/plugins/bkui.ts](../src/plugins/bkui.ts) 全局注册；低频重型组件（如 `Table`、`DatePicker`、`CodeDiff`、`TagInput`、`SearchSelect`、`Upload`、`Timeline`、`Transfer`、`Steps`、`Container`、`Affix`）必须在使用页具名局部导入（`import { Table as BkTable } from 'bkui-vue'`），禁止全量默认导入 `bkui-vue` 或引入 `bkui-vue/dist/*`。此外，`BkCollapse` 通过 [vite-bkui-collapse-icons.mjs](../scripts/vite-bkui-collapse-icons.mjs) 裁剪内置图标集合，新增 `<BkCollapse header-icon="...">` 或 `<BkCollapsePanel icon="...">` 时须同步确认图标名位于 `BKUI_COLLAPSE_KEEP_ICONS` 白名单中。
 2. **自定义元素**：`<bk-user-display-name>` 被配置为自定义元素（非 Vue 组件），不会被 Vue 模板编译器解析。
 3. **环境变量**：Vite 构建时变量以 `VITE_` 为前缀；运行时全局变量通过 `window.BK_DASHBOARD_URL` 等方式访问。
 4. **Feature Flag**：通过 `useFeatureFlag` Store 管理功能开关，控制菜单和功能的显隐。

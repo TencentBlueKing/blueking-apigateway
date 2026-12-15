@@ -25,10 +25,8 @@ import './styles/index.scss';
 // 引入 iconcool / bk-icon-font 样式（SVG 雪碧图 iconcool.js 在文件末尾异步加载）
 import './assets/bk_icon_font/style.css';
 
-// 全量引入 bkui-vue
-import bkui from 'bkui-vue';
-// 全量引入 bkui-vue 样式
-import 'bkui-vue/dist/style.css';
+// 按需注册全局高频 bkui-vue 组件（各组件入口已自带样式，无需全量引入 bkui-vue/dist/style.css）
+import bkui from '@/plugins/bkui';
 // 全局通知组件样式
 import '@blueking/notice-component/dist/style.css';
 // UnoCSS

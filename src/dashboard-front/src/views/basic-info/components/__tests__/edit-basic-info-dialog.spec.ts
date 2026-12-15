@@ -147,6 +147,7 @@ const mountEditDialog = (
         BkSelect: { template: '<div />' },
         BkSwitcher: { template: '<div />' },
         BkTagInput: { template: '<div />' },
+        TagInput: { template: '<div />' },
       },
     },
   });

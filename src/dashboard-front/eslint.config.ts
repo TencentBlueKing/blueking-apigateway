@@ -62,9 +62,21 @@ const HEAVY_EDITOR_PATTERNS: IRestrictedPattern[] = [
   MAVON_DIRECT_PATTERN,
 ];
 
-const BKUI_ICON_PATH = {
-  name: '@bkui-vue/icon',
-  message: '禁止从 @bkui-vue/icon 导入，请使用 AgIcon 或从 bkui-vue/lib/icon 按需导入。',
+const BKUI_RESTRICTED_PATHS: IRestrictedPath[] = [
+  {
+    name: '@bkui-vue/icon',
+    message: '禁止从 @bkui-vue/icon 导入，请使用 AgIcon 或从 bkui-vue/lib/icon 按需导入。',
+  },
+  {
+    name: 'bkui-vue',
+    importNames: ['default'],
+    message: '禁止全量默认导入 bkui-vue，请按需具名导入所需组件（全局高频组件已在 src/plugins/bkui.ts 统一注册）。',
+  },
+];
+
+const BKUI_DIST_PATTERN: IRestrictedPattern = {
+  regex: '^bkui-vue/dist(/|$)',
+  message: '禁止导入 bkui-vue/dist/* 全量产物（含 style.css / style.variable.css / index.esm.js），按需导入组件时会自动携带对应组件样式。',
 };
 
 const BASE_ISOLATION_PATTERNS = [
@@ -118,6 +130,12 @@ const GLOBAL_RESTRICTED_PATTERNS = [
   ...HEAVY_EDITOR_PATTERNS,
 ];
 
+interface IRestrictedPath {
+  name: string
+  importNames?: string[]
+  message: string
+}
+
 interface IRestrictedPattern {
   regex: string
   allowTypeImports?: boolean
@@ -125,7 +143,7 @@ interface IRestrictedPattern {
 }
 
 interface IRestrictedImportsOption {
-  paths: typeof BKUI_ICON_PATH[]
+  paths: IRestrictedPath[]
   patterns: IRestrictedPattern[]
 }
 
@@ -134,8 +152,8 @@ const buildRestrictedImportsRule = (
 ): ['error', IRestrictedImportsOption] => ([
   'error',
   {
-    paths: [BKUI_ICON_PATH],
-    patterns,
+    paths: BKUI_RESTRICTED_PATHS,
+    patterns: [BKUI_DIST_PATTERN, ...patterns],
   },
 ]);
 

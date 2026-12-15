@@ -924,7 +924,7 @@ import {
   updateStage,
 } from '@/services/source/gateway/stage';
 import { getBackendServiceList } from '@/services/source/gateway/backend';
-import { Form, Message } from 'bkui-vue';
+import { Container as BkContainer, Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { useEnv } from '@/stores/useEnv';
 import { openExternalLink } from '@/utils/safe-open';
@@ -985,6 +985,9 @@ const emit = defineEmits<{
   hidden: [void]
   done: [void]
 }>();
+
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
 
 const { t, locale } = useI18n();
 const route = useRoute();

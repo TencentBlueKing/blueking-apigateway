@@ -48,6 +48,7 @@ const { checkDeleteReferences, bkuiStubs } = vi.hoisted(() => ({
 
 vi.mock('bkui-vue', () => ({
   Message: vi.fn(),
+  Table: bkuiStubs.Table,
 }));
 
 vi.mock('@/services/source/gateway/resource', () => ({

@@ -9,6 +9,7 @@ import AutoImport from 'unplugin-auto-import/vite';
 import UnoCSS from 'unocss/vite';
 import TurboConsole from 'unplugin-turbo-console/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
+import { createBkuiCollapseIconTrimPlugin } from './scripts/vite-bkui-collapse-icons.mjs';
 
 // https://vite.dev/config/
 export default defineConfig(({ mode, command }) => {
@@ -51,6 +52,7 @@ export default defineConfig(({ mode, command }) => {
       UnoCSS(),
       // 仅开发时启用：生产构建下它的功能全部关闭，但仍会逐个解析源文件，白白拖慢构建
       command === 'serve' && TurboConsole({}),
+      createBkuiCollapseIconTrimPlugin(),
       basicSsl(),
     ],
     resolve: {

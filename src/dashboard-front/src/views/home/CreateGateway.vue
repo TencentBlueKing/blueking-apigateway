@@ -483,7 +483,7 @@ import { useGateway } from '@/stores/useGateway';
 import { useUserInfo } from '@/stores/useUserInfo';
 import { useGatewayDisplayNameCheck } from '@/hooks/use-gateway-display-name-check';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { Form, Message, Tag } from 'bkui-vue';
+import { TagInput as BkTagInput, Form, Message, Tag, Timeline } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import type { IFormMethod } from '@/types/common';
 import type { IGatewayCreateInputSLZ } from '@/services/types/gateway/gateway.ts';
@@ -495,7 +495,11 @@ import bareGit from '@/images/bare_git.png';
 import apiIcon from '@/images/api.png';
 import aiIcon from '@/images/ai.png';
 import programmableIcon from '@/images/programmable.png';
+import type { Component } from 'vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTimeline: Component = Timeline;
 
 // 代码仓库授权状态：idle=未检测，authorized=已授权，unauthorized=未授权，error=检测失败
 type RepoAuthStatus = 'idle' | 'authorized' | 'unauthorized' | 'error';

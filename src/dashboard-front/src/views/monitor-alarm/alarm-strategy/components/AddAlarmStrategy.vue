@@ -406,7 +406,7 @@
 
 <script lang="ts" setup>
 import { cloneDeep, isEqual } from 'lodash-es';
-import { Checkbox, Form, Input, Message, Select } from 'bkui-vue';
+import { TagInput as BkTagInput, Checkbox, Form, Input, Message, Select } from 'bkui-vue';
 import { useGateway } from '@/stores/useGateway';
 import { ALARM_STRATEGY_OPTIONS as alarmStrategyOptions } from '../../constants';
 import type { IFormMethod } from '@/types/common';
