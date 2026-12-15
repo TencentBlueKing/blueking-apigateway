@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
@@ -64,7 +64,7 @@ vi.mock('@/views/mcp-server/components/DashboardQuestMonitor.vue', async () => {
     default: define({
       name: 'DashboardQuestMonitor',
       props: ['searchParams', 'mode', 'apiGatewayId', 'chartLoading', 'chartData', 'statistics'],
-      emits: ['update:searchParams', 'request'],
+      emits: ['request'],
       setup(_props, { emit, expose }) {
         expose({
           syncParamsToCharts: () => childMocks.syncParamsToCharts(),
@@ -97,6 +97,11 @@ interface IInstantCall {
   deferred: IDeferred<InstantResult>
 }
 
+interface IRoundCalls {
+  range: IRangeCall[]
+  instant: IInstantCall[]
+}
+
 const createDeferred = <T>(): IDeferred<T> => {
   let resolveFn: (value: T) => void = () => undefined;
   let rejectFn: (reason?: unknown) => void = () => undefined;
@@ -111,12 +116,17 @@ const createDeferred = <T>(): IDeferred<T> => {
   };
 };
 
-// 手工控制每个请求的返回时机，用于模拟旧轮先完成、旧轮失败等在途场景
+// 手工控制每个请求的返回时机，用于模拟乱序返回与失败
 let rangeCalls: IRangeCall[] = [];
 let instantCalls: IInstantCall[] = [];
 
-const resolveRangeRound = (calls: IRangeCall[], tag: string) => {
-  calls.forEach(({ metrics, deferred }) => {
+const takeRound = (fromRange: number, fromInstant: number): IRoundCalls => ({
+  range: rangeCalls.slice(fromRange),
+  instant: instantCalls.slice(fromInstant),
+});
+
+const resolveRound = (round: IRoundCalls, tag: string) => {
+  round.range.forEach(({ metrics, deferred }) => {
     deferred.resolve({
       metrics: [],
       series: [{
@@ -129,46 +139,53 @@ const resolveRangeRound = (calls: IRangeCall[], tag: string) => {
       }],
     });
   });
-};
-
-const resolveInstantRound = (calls: IInstantCall[], tag: string) => {
-  calls.forEach(({ deferred }) => {
+  round.instant.forEach(({ deferred }) => {
     deferred.resolve({ instant: `${tag}-instant` });
   });
 };
 
-const rejectRound = (ranges: IRangeCall[], instants: IInstantCall[]) => {
-  ranges.forEach(({ deferred }) => deferred.reject(new Error('range failed')));
-  instants.forEach(({ deferred }) => deferred.reject(new Error('instant failed')));
+const rejectRound = (round: IRoundCalls) => {
+  round.range.forEach(({ deferred }) => deferred.reject(new Error('metrics range failed')));
+  round.instant.forEach(({ deferred }) => deferred.reject(new Error('metrics instant failed')));
 };
+
+const allLoading = (dashboard: IObservabilityDashboard) =>
+  Object.values(dashboard.chartLoading.value).some(Boolean);
+
+const unmountCallbacks: Array<() => void> = [];
 
 const mountDashboard = () => {
   const pinia = createPinia();
   setActivePinia(pinia);
   useGateway().apigwId = 1;
 
-  // 在 Host 的 setup 内创建状态并捕获，避免测试里再调用一次 provide
-  let dashboard!: IObservabilityDashboard;
-  const Host = defineComponent({
+  const holder: { dashboard?: IObservabilityDashboard } = {};
+  const Harness = defineComponent({
     setup() {
-      dashboard = provideObservabilityDashboard();
+      holder.dashboard = provideObservabilityDashboard();
       return () => h(ObservabilityDashboard);
     },
   });
-  const wrapper = mount(Host, { global: { plugins: [pinia] } });
+  const wrapper = mount(Harness, { global: { plugins: [pinia] } });
 
-  if (!dashboard) throw new Error('仪表盘状态未初始化');
+  if (!holder.dashboard) throw new Error('仪表盘状态未初始化');
+
+  let unmounted = false;
+  const unmount = () => {
+    if (unmounted) return;
+    unmounted = true;
+    wrapper.unmount();
+  };
+  unmountCallbacks.push(unmount);
+
   return {
     wrapper,
-    dashboard,
+    dashboard: holder.dashboard,
+    unmount,
   };
 };
 
-const allLoading = (dashboard: IObservabilityDashboard) => Object.values(dashboard.chartLoading.value);
-
-enableAutoUnmount(afterEach);
-
-describe('views/mcp-server/components/observability-dashboard', () => {
+describe('views/mcp-server/components/ObservabilityDashboard', () => {
   beforeEach(() => {
     rangeCalls = [];
     instantCalls = [];
@@ -193,92 +210,93 @@ describe('views/mcp-server/components/observability-dashboard', () => {
   });
 
   afterEach(() => {
+    unmountCallbacks.splice(0).forEach((unmount) => {
+      unmount();
+    });
     vi.useRealTimers();
   });
 
-  it('旧轮次先完成时保留新一轮的加载态与在途标记，且不触发图表同步', async () => {
+  it('旧轮先完成时保留新轮的加载态与在途标记，新轮完成后才同步图表参数', async () => {
     const { wrapper, dashboard } = mountDashboard();
+    // onMounted 的首轮查询 A
+    const roundA = takeRound(0, 0);
+    expect(roundA.range).toHaveLength(11);
+    expect(roundA.instant).toHaveLength(2);
 
-    // 挂载时发起第一轮 A
-    const rangeCallsOfA = rangeCalls.slice();
-    const instantCallsOfA = instantCalls.slice();
-    expect(rangeCallsOfA).toHaveLength(11);
-    expect(instantCallsOfA).toHaveLength(2);
-    expect(dashboard.isRoundInFlight.value).toBe(true);
-    expect(allLoading(dashboard).every(Boolean)).toBe(true);
-
-    // 第二轮 B：A 仍在途
+    // 手动查询发起新一轮 B
     await wrapper.get('[data-test="request-refresh"]').trigger('click');
-    const rangeCallsOfB = rangeCalls.slice(rangeCallsOfA.length);
-    const instantCallsOfB = instantCalls.slice(instantCallsOfA.length);
-    expect(rangeCallsOfB).toHaveLength(11);
-    expect(instantCallsOfB).toHaveLength(2);
+    const roundB = takeRound(roundA.range.length, roundA.instant.length);
+    expect(roundB.range).toHaveLength(11);
+    expect(roundB.instant).toHaveLength(2);
 
-    // 旧轮 A 先完成：不得熄灭新一轮 loading、不得复位在途标记、不得同步图表参数
-    resolveRangeRound(rangeCallsOfA, 'round-a');
-    resolveInstantRound(instantCallsOfA, 'round-a');
+    // 旧轮 A 先完成：不得熄灭新轮 loading、不得写入旧数据、不得提前同步图表
+    resolveRound(roundA, 'round-a');
     await flushPromises();
 
     expect(dashboard.isRoundInFlight.value).toBe(true);
-    expect(allLoading(dashboard).every(Boolean)).toBe(true);
+    expect(allLoading(dashboard)).toBe(true);
+    expect(dashboard.chartData.value.requests).toBeUndefined();
+    expect(dashboard.statistics.value.requests_total).toBeUndefined();
     expect(childMocks.syncParamsToCharts).not.toHaveBeenCalled();
 
-    // 新一轮 B 完成后才统一收尾并同步图表
-    resolveRangeRound(rangeCallsOfB, 'round-b');
-    resolveInstantRound(instantCallsOfB, 'round-b');
+    // 新轮 B 完成后统一收尾并同步图表
+    resolveRound(roundB, 'round-b');
     await flushPromises();
 
     expect(dashboard.isRoundInFlight.value).toBe(false);
-    expect(allLoading(dashboard).some(Boolean)).toBe(false);
+    expect(allLoading(dashboard)).toBe(false);
     expect(dashboard.chartData.value.requests?.series?.[0]?.alias).toBe('round-b-requests');
+    expect(dashboard.statistics.value.requests_total?.instant).toBe('round-b-instant');
     expect(childMocks.syncParamsToCharts).toHaveBeenCalledTimes(1);
   });
 
   it('旧轮次的错误不上报 console.error，最新轮次失败仍会上报并正常收尾', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { wrapper, dashboard } = mountDashboard();
-    const rangeCallsOfA = rangeCalls.slice();
-    const instantCallsOfA = instantCalls.slice();
+    const roundA = takeRound(0, 0);
 
     await wrapper.get('[data-test="request-refresh"]').trigger('click');
-    const rangeCallsOfB = rangeCalls.slice(rangeCallsOfA.length);
-    const instantCallsOfB = instantCalls.slice(instantCallsOfA.length);
+    const roundB = takeRound(roundA.range.length, roundA.instant.length);
 
     // 旧轮 A 全部失败：错误已被新一轮取代，不上报
-    rejectRound(rangeCallsOfA, instantCallsOfA);
+    rejectRound(roundA);
     await flushPromises();
 
     expect(errorSpy).not.toHaveBeenCalled();
     expect(dashboard.isRoundInFlight.value).toBe(true);
-    expect(allLoading(dashboard).every(Boolean)).toBe(true);
+    expect(allLoading(dashboard)).toBe(true);
+    expect(childMocks.syncParamsToCharts).not.toHaveBeenCalled();
 
     // 最新轮 B 失败：需要上报错误，并结束加载态与在途标记
-    rejectRound(rangeCallsOfB, instantCallsOfB);
+    rejectRound(roundB);
     await flushPromises();
 
     expect(errorSpy).toHaveBeenCalled();
     expect(dashboard.isRoundInFlight.value).toBe(false);
-    expect(allLoading(dashboard).some(Boolean)).toBe(false);
+    expect(allLoading(dashboard)).toBe(false);
     expect(childMocks.syncParamsToCharts).toHaveBeenCalledTimes(1);
+
+    errorSpy.mockRestore();
   });
 
   it('定时刷新在轮次未完成时跳过调度，轮次结束后下一拍可再次发起', async () => {
     // 只伪造定时器，保留 Promise/微任务与 flushPromises 的正常行为
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const { wrapper, dashboard } = mountDashboard();
-    const rangeCallsOfA = rangeCalls.slice();
-    const instantCallsOfA = instantCalls.slice();
-    expect(rangeCallsOfA).toHaveLength(11);
+    const { dashboard, unmount } = mountDashboard();
+    const roundA = takeRound(0, 0);
+    expect(roundA.range).toHaveLength(11);
 
     dashboard.handleRefreshTimeChange('10s');
     await nextTick();
 
-    // 第一轮仍在途，到点跳过调度
+    // 第一轮仍在途，连续到点均跳过调度
+    await vi.advanceTimersByTimeAsync(10_000);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(rangeCalls).toHaveLength(11);
+    expect(dashboard.isRoundInFlight.value).toBe(true);
+    expect(childMocks.syncParamsToCharts).not.toHaveBeenCalled();
 
-    resolveRangeRound(rangeCallsOfA, 'round-a');
-    resolveInstantRound(instantCallsOfA, 'round-a');
+    resolveRound(roundA, 'round-a');
     await flushPromises();
     expect(dashboard.isRoundInFlight.value).toBe(false);
 
@@ -287,7 +305,7 @@ describe('views/mcp-server/components/observability-dashboard', () => {
     expect(rangeCalls).toHaveLength(22);
 
     // 卸载时在伪造定时器环境下清理定时器，再恢复真实定时器
-    wrapper.unmount();
+    unmount();
     vi.useRealTimers();
   });
 });

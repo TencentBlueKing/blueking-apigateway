@@ -222,7 +222,7 @@ const createObservabilityDashboard = () => {
       statistics.value[metrics] = res ?? {};
     }
     finally {
-      if (isRoundActive(token)) chartLoading.value[metrics as keyof IChartDataLoading] = false;
+      if (isRoundActive(token)) chartLoading.value[metrics] = false;
     }
   };
 
