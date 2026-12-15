@@ -622,7 +622,7 @@ class ResourceLabelUpdateInputSLZ(serializers.Serializer):
 
 class PluginConfigImportSLZ(serializers.Serializer):
     type = serializers.CharField(help_text="插件类型")
-    yaml = serializers.CharField(allow_blank=True, help_text="插件 yaml 格式配置")
+    yaml = serializers.CharField(allow_blank=True, trim_whitespace=False, help_text="插件 yaml 格式配置")
 
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.PluginConfigImportSLZ"
@@ -785,7 +785,8 @@ class ResourceImportDocPreviewInputSLZ(serializers.Serializer):
 
 
 class ResourceImportCheckInputSLZ(serializers.Serializer):
-    content = serializers.CharField(allow_blank=False, required=True, help_text="导入内容，yaml/json 格式字符串")
+    # 文件末尾可能是 YAML 块字符串。拒绝纯空白输入，但保留块内的空格和换行。
+    content = serializers.RegexField(r"\S", trim_whitespace=False, help_text="导入内容，yaml/json 格式字符串")
     include_change_type = serializers.BooleanField(
         default=False, help_text="是否返回资源配置变化类型，不包含 Markdown 文档和 Schema 版本变化，默认不返回"
     )

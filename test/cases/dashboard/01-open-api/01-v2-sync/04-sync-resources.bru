@@ -60,14 +60,19 @@ tests {
     });
   }
 
-  const stageOnlyPlugin = await syncResources([
-    ['/api/v2/sync/test/', null, 'v2_sync_test', 'get', [{ type: 'bk-legacy-invalid-params', yaml: '{}' }]],
-  ]);
-  test('Reject a stage-only plugin on a resource', function () {
-    expect(stageOnlyPlugin.status).to.equal(400);
-    expect(stageOnlyPlugin.data.error.message).to.include('$.paths./api/v2/sync/test/.get.x-bk-apigateway-resource');
-    expect(stageOnlyPlugin.data.error.message).to.include('bk-legacy-invalid-params');
-  });
+  for (const [label, plugin] of [
+    ['Reject a stage-only plugin on a resource', { type: 'bk-legacy-invalid-params', yaml: '{}' }],
+    ['Reject literal backslash-n as a YAML line separator', { type: 'redirect', yaml: 'uri: /echo\\nret_code: 307' }],
+  ]) {
+    const rejected = await syncResources([
+      ['/api/v2/sync/test/', null, 'v2_sync_test', 'get', [plugin]],
+    ]);
+    test(label, function () {
+      expect(rejected.status).to.equal(400);
+      expect(rejected.data.error.message).to.include('$.paths./api/v2/sync/test/.get.x-bk-apigateway-resource');
+      expect(rejected.data.error.message).to.include(plugin.type);
+    });
+  }
 
   const original = [prefix, 'old_id', name];
   const renamed = [prefix, 'new_id', name];

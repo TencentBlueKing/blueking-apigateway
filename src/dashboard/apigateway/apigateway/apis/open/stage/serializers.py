@@ -290,7 +290,7 @@ class AIBackendSLZ(serializers.Serializer):
 
 class PluginConfigSLZ(serializers.Serializer):
     type = serializers.CharField(help_text="插件类型名称")
-    yaml = serializers.CharField(help_text="插件 yaml 配置")
+    yaml = serializers.CharField(trim_whitespace=False, help_text="插件 yaml 配置")
 
 
 class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):

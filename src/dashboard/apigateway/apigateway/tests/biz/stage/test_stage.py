@@ -228,10 +228,16 @@ def test_stage_hidden_plugin_preserves_yaml(fake_gateway, settings):
 
 def test_stage_validates_the_yaml_that_is_stored(fake_gateway, mocker):
     plugin = G(PluginType, schema=None, scope="stage")
-    configs = [{"type": plugin.code, "yaml": r"label: 中文\ncount: 2"}]
+    configs = [{"type": plugin.code, "yaml": "label: 中文\npattern: foo\\n\n"}]
     validate = mocker.patch("apigateway.biz.stage.sync.PluginConfigYamlValidator.validate")
     StageSyncHandler.validate_plugin_configs(configs)
     StageSyncHandler.sync_plugin_configs(fake_gateway.id, 1, configs)
     stored = PluginConfig.objects.get(gateway=fake_gateway).yaml
-    assert stored == "label: 中文\ncount: 2"
+    assert stored == configs[0]["yaml"]
     validate.assert_called_once_with(plugin.code, stored, None)
+
+
+def test_stage_rejects_double_encoded_yaml_without_schema():
+    plugin = G(PluginType, schema=None, scope="stage")
+    with pytest.raises(serializers.ValidationError, match="YAML"):
+        StageSyncHandler.validate_plugin_configs([{"type": plugin.code, "yaml": r"label: 中文\ncount: 2"}])

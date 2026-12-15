@@ -45,3 +45,11 @@ class TestPluginConfigYamlValidator:
         )
         with pytest.raises(ValueError):
             validator.validate("bk-header-rewrite", yaml_dumps({"set": [], "remove": [{"key": "foo:bar"}]}), None)
+
+    @pytest.mark.parametrize("payload", ["", "null", "scalar", "[1, 2]", "key: [", "{}\n---\n{}"])
+    def test_requires_yaml_mapping_without_schema_or_checker(self, payload):
+        with pytest.raises(ValueError, match="YAML"):
+            PluginConfigYamlValidator().validate("test-plugin", payload)
+
+    def test_accepts_empty_mapping_without_schema_or_checker(self):
+        PluginConfigYamlValidator().validate("test-plugin", "{}")

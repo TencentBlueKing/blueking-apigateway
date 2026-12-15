@@ -30,7 +30,8 @@ class ResourceSyncOutputSLZ(serializers.Serializer):
 
 class ResourceImportInputSLZ(serializers.Serializer):
     gateway = serializers.HiddenField(default=CurrentGatewayDefault())
-    content = serializers.CharField(allow_blank=False, required=True, help_text="导入内容，yaml/json 格式字符串")
+    # 文件末尾可能是 YAML 块字符串。拒绝纯空白输入，但保留块内的空格和换行。
+    content = serializers.RegexField(r"\S", trim_whitespace=False, help_text="导入内容，yaml/json 格式字符串")
     delete = serializers.BooleanField(required=False, default=False)
     allow_route_change = serializers.BooleanField(
         required=False, default=False, help_text="允许按同名 operationId 原地更新请求方法或请求路径"

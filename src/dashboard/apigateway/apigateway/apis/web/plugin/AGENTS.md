@@ -45,9 +45,9 @@ adding another representation.
 `PluginConfigYamlValidator.validate` checks the stored-format YAML:
 
 ```text
-payload → PluginConfigYamlChecker.check
-  nonempty schema → yaml_loads → PluginConvertorFactory convertor → JSON Schema validation
-  no/empty schema → checker-only validation
+payload → yaml_loads → require a mapping → PluginConfigYamlChecker.check
+  nonempty schema → PluginConvertorFactory convertor → JSON Schema validation
+  no/empty schema → done
 ```
 
 ## Key components
@@ -57,7 +57,7 @@ payload → PluginConfigYamlChecker.check
 | `PluginTypeCodeEnum` | `apps/plugin/constants.py` | Control-plane plugin codes |
 | Catalog/schema fixtures | `fixtures/plugins.yaml` | Metadata, scope, visibility, schema references |
 | `PluginConfigYamlChecker` | `service/plugin/checker.py` | Registered semantic checks |
-| `PluginConfigYamlValidator` | `service/plugin/validator.py` | Checker and conditional schema validation |
+| `PluginConfigYamlValidator` | `service/plugin/validator.py` | YAML mapping, semantic checks and optional schema validation |
 | `PluginConfigYamlConvertor` | `apis/web/plugin/convertor.py` | Two legacy Web compatibility formats |
 | `PluginConvertorFactory` | `service/plugin/convertor.py` | Stored config to APISIX representation |
 | `PluginData` | `controller/release_data.py` | Scope-specific APISIX plugin-name mapping |

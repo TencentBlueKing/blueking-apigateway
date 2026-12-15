@@ -29,6 +29,8 @@ from apigateway.apis.web.resource.serializers import (
     ResourceAuthConfigSLZ,
     ResourceDataImportSLZ,
     ResourceExportOutputSLZ,
+    ResourceImportCheckInputSLZ,
+    ResourceImportInfoSLZ,
     ResourceInputSLZ,
     ResourceListOutputSLZ,
 )
@@ -317,3 +319,14 @@ class TestBackendPathCheckInputSLZ:
 
         assert slz.validated_data["path"] == data["path"]
         assert slz.validated_data["backend_config"]["path"] == data["backend_path"]
+
+
+def test_web_import_preserves_yaml_during_preview_and_apply():
+    content = "pluginConfigs:\n  - type: echo\n    yaml: |\n      body: |\n        hello  \n"
+    check = ResourceImportCheckInputSLZ(data={"content": content})
+    assert check.is_valid(), check.errors
+    assert check.validated_data["content"] == content
+    configs = [{"type": "echo", "yaml": "body: |\n  hello  \n"}]
+    preview = ResourceImportInfoSLZ().fields["plugin_configs"].run_validation(configs)
+    assert preview == configs
+    assert ResourceDataImportSLZ().fields["plugin_configs"].run_validation(preview) == configs

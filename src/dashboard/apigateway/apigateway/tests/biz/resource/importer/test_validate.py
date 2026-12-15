@@ -598,3 +598,13 @@ def test_import_unknown_plugin_returns_validation_error(fake_gateway, fake_resou
     fake_resource_data.plugin_configs = [PluginConfigData(type="unknown-plugin", yaml="{}")]
     errors = ResourceImportValidator(fake_gateway, [fake_resource_data]).validate()
     assert any("unknown-plugin" in error.message for error in errors)
+
+
+def test_import_rejects_double_encoded_yaml_without_schema(fake_gateway, fake_resource_data, echo_plugin_type):
+    echo_plugin_type.schema = None
+    echo_plugin_type.save()
+    fake_resource_data.plugin_configs = [PluginConfigData(type="echo", yaml=r"body: first\nstatus: 200")]
+    errors = ResourceImportValidator(fake_gateway, [fake_resource_data]).validate()
+    assert len(errors) == 1
+    assert "echo" in errors[0].message and "YAML" in errors[0].message
+    assert fake_resource_data.name in errors[0].message

@@ -100,40 +100,32 @@ def test_invalid_batch_preserves_existing_bindings(fake_gateway):
 
 
 @pytest.mark.parametrize(
-    ("raw", "expected"),
+    "raw",
     [
-        (r"uri: /echo\n", "uri: /echo\n"),
-        (r"uri: /echo\r\n", "uri: /echo\n"),
-        (r"label: 中文\n", "label: 中文\n"),
-        (r"label: first\ncount: 2\n", "label: first\ncount: 2\n"),
-        (r"pattern: foo\\n", r"pattern: foo\\n"),
-        (r"pattern: foo\\r\n", r"pattern: foo\\r\n"),
-        (r"label: 'first\n'\n", "label: 'first\\n'\n"),
-        (r"label: 'first\n'\ncount: 2\n", "label: 'first\\n'\ncount: 2\n"),
-        (r'pattern: "foo\n"\r\ncount: 2\r\n', 'pattern: "foo\\n"\ncount: 2\n'),
-        (r"pattern: foo\\n\ncount: 2\n", "pattern: foo\\\\n\ncount: 2\n"),
-        (r"label: don't\ncount: 'two'\n", "label: don't\ncount: 'two'\n"),
-        (r"label: first\ncount: 2", "label: first\ncount: 2"),
-        (r"flags:\n  enabled: true\n", "flags:\n  enabled: true\n"),
-        (r"label: '中文\n'", r"label: '中文\n'"),
-        (r"pattern: '^\d+\\test$'", r"pattern: '^\d+\\test$'"),
+        r"uri: /echo\n",
+        r"uri: /echo\r\n",
+        r"pattern: foo\\n",
+        r"pattern: '^\d+\\test$'",
+        r"label: '中文\n\t\u4e2d'",
+        r"label: first # note\ncount: 2\n",
+        'label: "first\\nsecond"\ncount: 2\n',
     ],
 )
-def test_imported_plugin_yaml(fake_gateway, raw, expected):
+def test_imported_plugin_yaml(fake_gateway, raw):
     plugin = G(PluginType, schema=None, scope="resource")
     config = PluginConfigData(type=plugin.code, yaml=raw)
     PluginSynchronizer().sync(fake_gateway.id, PluginBindingScopeEnum.RESOURCE, {1: [config]})
-    assert PluginConfig.objects.get(gateway=fake_gateway).yaml == expected
+    assert PluginConfig.objects.get(gateway=fake_gateway).yaml == raw
 
 
-def test_legacy_mock_response_example():
-    config = PluginConfigData(type="bk-mock", yaml=r"""response_example: '{\"hello\": \"world\"}'""")
-    assert config.yaml == """response_example: '{"hello": "world"}'"""
+@pytest.mark.parametrize("prefix", ["", "response_status: 200\n"])
+def test_mock_response_example_is_not_unescaped(prefix):
+    raw = prefix + r"""response_example: '{\"hello\": \"world\"}'"""
+    assert PluginConfigData(type="bk-mock", yaml=raw).yaml == raw
 
 
-def test_legacy_mock_preserves_json_escapes():
+def test_mock_preserves_json_escapes():
     body = {"msg": '中文 "quote"', "text": "don't", "path": r"foo\bar"}
-    example = json.dumps(body, ensure_ascii=False)
-    escaped = json.dumps(example, ensure_ascii=False)[1:-1].replace("'", "''")
-    config = PluginConfigData(type="bk-mock", yaml=f"response_example: '{escaped}'")
+    example = json.dumps(body, ensure_ascii=False).replace("'", "''")
+    config = PluginConfigData(type="bk-mock", yaml=f"response_example: '{example}'")
     assert json.loads(yaml_loads(config.yaml)["response_example"]) == body
