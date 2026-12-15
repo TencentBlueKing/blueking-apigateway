@@ -45,7 +45,11 @@ from apigateway.apps.permission.models import (
     AppResourcePermission,
 )
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.biz.bk_itsm import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
+from apigateway.biz.bk_itsm import (
+    ItsmTicketStatusSyncer,
+    fill_gateway_or_resource_itsm_approver,
+    fill_mcp_server_itsm_approver,
+)
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkcmsi import cmsi_component
@@ -247,6 +251,15 @@ async_fill_gateway_or_resource_itsm_approver = shared_task(name=GATEWAY_BACKFILL
 async_fill_mcp_server_itsm_approver = shared_task(name=MCP_BACKFILL_TASK_NAME, ignore_result=True)(
     fill_mcp_server_itsm_approver
 )
+
+
+@shared_task(name="apigateway.apps.permission.tasks.sync_pending_itsm_ticket_status", ignore_result=True)
+def sync_pending_itsm_ticket_status():
+    """兜底同步回调丢失的 ITSM 工单审批结果"""
+    if not settings.ENABLE_ITSM4_PERMISSION_APPLY:
+        return
+
+    ItsmTicketStatusSyncer().sync()
 
 
 class AppPermissionExpiringSoonAlerter:

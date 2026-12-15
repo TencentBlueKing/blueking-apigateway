@@ -34,6 +34,7 @@ from apigateway.apps.permission.tasks import (
     async_fill_mcp_server_itsm_approver,
     delete_old_app_resource_permission_records,
     renew_app_resource_permission,
+    sync_pending_itsm_ticket_status,
 )
 from apigateway.biz.bk_itsm import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
 from apigateway.utils.time import NeverExpiresTime, now_datetime, to_datetime_from_now
@@ -384,6 +385,16 @@ def test_itsm_backfill_legacy_message_updates_approver(dimension, use_positional
     record.refresh_from_db()
     assert record.handled_by == "actual-approver"
     approval_tasks.assert_called_once_with("ticket-001")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_sync_pending_itsm_ticket_status(settings, mocker, enabled):
+    settings.ENABLE_ITSM4_PERMISSION_APPLY = enabled
+    mock_syncer = mocker.patch("apigateway.apps.permission.tasks.ItsmTicketStatusSyncer")
+
+    sync_pending_itsm_ticket_status()
+
+    assert mock_syncer.return_value.sync.called is enabled
 
 
 class TestDeleteOldAppResourcePermissionRecords:

@@ -350,6 +350,120 @@ class TestItsmCallbackResultHandler:
         assert mock_audit.call_args.kwargs["username"] == "operator"
         mock_sync_permissions.assert_not_called()
 
+    def test_handle_mcp_callback_backfills_empty_ticket_id(self, mocker, fake_gateway, fake_stage):
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=G(MCPServer, gateway=fake_gateway, stage=fake_stage),
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="admin",
+            applied_time=now_datetime(),
+            itsm_ticket_id="",
+            itsm_callback_token="cb-mcp-003",
+        )
+        mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerAppPermission.objects.save_permission")
+        mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerHandler.sync_permissions")
+        mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")
+
+        ItsmCallbackResultHandler().handle(
+            ticket={
+                "id": "itsm-mcp-003",
+                "approve_result": True,
+                "form_data": {"apply_record_id": apply.id, "grant_dimension": "mcp_server"},
+            },
+            callback_token="cb-mcp-003",
+        )
+
+        apply.refresh_from_db()
+        assert apply.itsm_ticket_id == "itsm-mcp-003"
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+
+    def test_handle_mcp_callback_keeps_empty_ticket_id_when_token_mismatch(self, fake_gateway, fake_stage):
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=G(MCPServer, gateway=fake_gateway, stage=fake_stage),
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="admin",
+            applied_time=now_datetime(),
+            itsm_ticket_id="",
+            itsm_callback_token="cb-mcp-004",
+        )
+
+        with pytest.raises(Exception, match="invalid callback_token"):
+            ItsmCallbackResultHandler().handle(
+                ticket={
+                    "id": "itsm-mcp-004",
+                    "approve_result": True,
+                    "form_data": {"apply_record_id": apply.id, "grant_dimension": "mcp_server"},
+                },
+                callback_token="cb-mcp-mismatch",
+            )
+
+        apply.refresh_from_db()
+        assert apply.itsm_ticket_id == ""
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.PENDING.value
+
+    def test_handle_synced_result_skips_callback_token(self, mocker, fake_gateway):
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            applied_time=now_datetime(),
+            _resource_ids="",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+        )
+        G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            _resource_ids="",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+            apply_record_id=record.id,
+            itsm_ticket_id="itsm-ticket-008",
+            itsm_callback_token="",
+        )
+        mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")
+
+        ItsmCallbackResultHandler().handle_synced_result(
+            grant_dimension="gateway",
+            apply_record_id=record.id,
+            ticket_id="itsm-ticket-008",
+            approve_result=True,
+            canceled_by="",
+        )
+
+        record.refresh_from_db()
+        assert record.status == ApplyStatusEnum.APPROVED.value
+        assert AppGatewayPermission.objects.filter(gateway=fake_gateway, bk_app_code="test-app").exists()
+
+    def test_handle_synced_result_validates_ticket_id(self, fake_gateway):
+        apply = G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            _resource_ids="",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+            apply_record_id=1009,
+            itsm_ticket_id="itsm-ticket-local",
+            itsm_callback_token="cb-token-009",
+        )
+
+        with pytest.raises(Exception, match="ticket id mismatch"):
+            ItsmCallbackResultHandler().handle_synced_result(
+                grant_dimension="gateway",
+                apply_record_id=apply.apply_record_id,
+                ticket_id="itsm-ticket-other",
+                approve_result=True,
+                canceled_by="",
+            )
+
     def test_get_canceled_by_skips_marker_when_approved(self, mocker):
         mock_get_operator = mocker.patch(
             "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator"

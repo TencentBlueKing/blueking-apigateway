@@ -198,6 +198,8 @@ class AppPermissionApply(TimestampedModelMixin):
         help_text=_("ITSM 回调校验 token"),
     )
 
+    objects: ClassVar[managers.AppPermissionApplyManager] = managers.AppPermissionApplyManager()
+
     def __str__(self):
         return f"<AppPermissionApply: {self.id}>"
 

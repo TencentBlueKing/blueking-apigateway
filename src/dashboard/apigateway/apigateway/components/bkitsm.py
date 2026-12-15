@@ -21,7 +21,7 @@ import logging
 from typing import Any, ClassVar, Dict, Optional
 
 from django.conf import settings
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from apigateway.utils.url import url_join
 
@@ -29,6 +29,8 @@ from .http import http_get, http_post
 from .utils import do_blueking_http_request, gen_gateway_headers
 
 logger = logging.getLogger(__name__)
+
+SYSTEM_TICKET_LIST_MAX_PAGE_SIZE = 50
 
 
 class ItsmSystemNotFoundError(Exception):
@@ -105,6 +107,32 @@ class ItsmApprovalTaskList(BaseModel):
             return ""
 
         return (last_approved.operator or "").strip()
+
+
+class ItsmTicket(BaseModel):
+    """ITSM 工单。只建模状态对账需要的字段，其余响应字段忽略。"""
+
+    FINISHED_STATUS: ClassVar[str] = "finished"
+    REVOKED_STATUS: ClassVar[str] = "revoked"
+    TERMINATED_STATUS: ClassVar[str] = "terminated"
+
+    id: str
+    status: str = ""
+    approve_result: bool = False
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _normalize_status(cls, value: Any) -> str:
+        # 列表接口返回小写，详情接口返回大写，统一按小写比较
+        return str(value or "").lower()
+
+
+class ItsmTicketList(BaseModel):
+    results: list[ItsmTicket] = Field(default_factory=list)
+
+    @classmethod
+    def from_response(cls, resp: Any) -> "ItsmTicketList":
+        return cls.model_validate(resp or {})
 
 
 def _call_bkitsm_api(
@@ -324,6 +352,39 @@ def cancel_ticket(
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return bool(resp and resp.get("result"))
+
+
+def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str = "") -> list[ItsmTicket]:
+    """
+    按工单 ID 批量查询系统下的工单，调用方负责按 SYSTEM_TICKET_LIST_MAX_PAGE_SIZE 分批
+
+    调用接口: system_ticket_list (GET)
+    路径: /api/v1/system_ticket/list/
+    """
+    if not ticket_ids:
+        return []
+    if len(ticket_ids) > SYSTEM_TICKET_LIST_MAX_PAGE_SIZE:
+        raise ValueError(f"ticket_ids exceeds the max page size {SYSTEM_TICKET_LIST_MAX_PAGE_SIZE}")
+
+    more_headers = {}
+    if system_token:
+        more_headers["SYSTEM-TOKEN"] = system_token
+    elif settings.BK_ITSM4_SYSTEM_TOKEN:
+        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
+
+    resp = _call_bkitsm_api(
+        http_get,
+        "/api/v1/system_ticket/list/",
+        {
+            "system_id": system_id,
+            "id__in": ",".join(ticket_ids),
+            "page": 1,
+            "page_size": len(ticket_ids),
+        },
+        more_headers=more_headers,
+        timeout=settings.BK_ITSM4_API_TIMEOUT,
+    )
+    return ItsmTicketList.from_response(resp).results
 
 
 def list_approval_tasks(ticket_id: str) -> ItsmApprovalTaskList:

@@ -22,13 +22,16 @@ from pydantic import ValidationError
 
 from apigateway.common.error_codes import error_codes
 from apigateway.components.bkitsm import (
+    SYSTEM_TICKET_LIST_MAX_PAGE_SIZE,
     ItsmApprovalTaskList,
     ItsmFormModelUpdateResult,
+    ItsmTicket,
     ItsmWorkflowList,
     _call_bkitsm_api,
     cancel_ticket,
     create_ticket,
     list_approval_tasks,
+    list_system_tickets,
     system_workflow_list,
     update_form_model,
 )
@@ -346,6 +349,51 @@ def test_cancel_ticket(settings, mocker):
     assert kwargs["more_headers"] == {"SYSTEM-TOKEN": "explicit-token"}
     assert kwargs["timeout"] == 30
     assert result is True
+
+
+def test_list_system_tickets(settings, mocker):
+    settings.BK_ITSM4_API_TIMEOUT = 30
+    settings.BK_ITSM4_SYSTEM_TOKEN = "fallback-token"
+    mock_call = mocker.patch(
+        "apigateway.components.bkitsm._call_bkitsm_api",
+        return_value={
+            "results": [
+                {"id": "t-001", "status": "FINISHED", "approve_result": True, "form_data": {}},
+                {"id": "t-002", "status": "running", "approve_result": False},
+            ],
+            "page": 1,
+            "page_size": 2,
+            "count": 2,
+        },
+    )
+
+    tickets = list_system_tickets(system_id="bk-apigateway", ticket_ids=["t-001", "t-002"], system_token="token")
+
+    args, kwargs = mock_call.call_args
+    assert args[1] == "/api/v1/system_ticket/list/"
+    assert args[2] == {"system_id": "bk-apigateway", "id__in": "t-001,t-002", "page": 1, "page_size": 2}
+    assert kwargs["more_headers"] == {"SYSTEM-TOKEN": "token"}
+    assert kwargs["timeout"] == 30
+    assert tickets == [
+        ItsmTicket(id="t-001", status=ItsmTicket.FINISHED_STATUS, approve_result=True),
+        ItsmTicket(id="t-002", status="running", approve_result=False),
+    ]
+
+
+def test_list_system_tickets_skips_request_when_empty(mocker):
+    mock_call = mocker.patch("apigateway.components.bkitsm._call_bkitsm_api")
+
+    assert list_system_tickets(system_id="bk-apigateway", ticket_ids=[]) == []
+    mock_call.assert_not_called()
+
+
+def test_list_system_tickets_rejects_oversized_batch(mocker):
+    mock_call = mocker.patch("apigateway.components.bkitsm._call_bkitsm_api")
+    ticket_ids = [f"t-{i}" for i in range(SYSTEM_TICKET_LIST_MAX_PAGE_SIZE + 1)]
+
+    with pytest.raises(ValueError):
+        list_system_tickets(system_id="bk-apigateway", ticket_ids=ticket_ids)
+    mock_call.assert_not_called()
 
 
 def test_update_form_model_fallback_to_global_token(settings, mocker):
