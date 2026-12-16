@@ -1,6 +1,7 @@
 import logging
 
 import pytest
+from requests.exceptions import InvalidURL
 
 from apigateway.biz.backend.connectivity import (
     AIBackendConnectivityError,
@@ -10,6 +11,7 @@ from apigateway.biz.backend.connectivity import (
     _resolve_endpoint,
     get_ai_backend_model_ids,
 )
+from apigateway.biz.backend.http_adapter import create_backend_session
 
 
 def _config(provider="openai", **instance_values):
@@ -59,7 +61,10 @@ def test_inferred_models_failure_does_not_fallback(mocker):
 
 
 def test_explicit_models_endpoint_may_use_different_origin(mocker):
-    resolver = mocker.patch("apigateway.biz.backend.connectivity._resolve_endpoint")
+    resolver = mocker.patch(
+        "apigateway.biz.backend.connectivity._resolve_endpoint", side_effect=[["10.0.0.1"], ["10.0.0.2"]]
+    )
+    session_factory = mocker.patch("apigateway.biz.backend.connectivity.create_backend_session")
     http_get = mocker.patch(
         "apigateway.biz.backend.connectivity.http_get",
         return_value=(True, {"data": [{"id": "model-a"}]}),
@@ -75,7 +80,14 @@ def test_explicit_models_endpoint_may_use_different_origin(mocker):
         "https://chat.example.com/v1/chat/completions",
         "https://catalog.example.net/models",
     ]
+    session_factory.assert_called_once_with("https://catalog.example.net/models", ["10.0.0.2"])
     assert http_get.call_args.args[0] == "https://catalog.example.net/models"
+    options = http_get.call_args.kwargs
+    assert options["request_session"] is session_factory.return_value.__enter__.return_value
+    assert options["verify"] is True
+    assert options["allow_redirects"] is False
+    assert options["timeout"] == 30
+    session_factory.return_value.__exit__.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -94,6 +106,25 @@ def test_builtin_provider_uses_registry_models_endpoint(mocker, provider, expect
 
     assert get_ai_backend_model_ids(_config(provider)) == ["model-a"]
     assert http_get.call_args.args[0] == expected_url
+
+
+@pytest.mark.parametrize(
+    "url", ["https://other.example.test", "https://models.example.test:8443", "http://models.example.test"]
+)
+def test_backend_session_rejects_other_origins(url):
+    with create_backend_session("https://models.example.test", ["10.0.0.1"]) as session, pytest.raises(InvalidURL):
+        session.get(url, timeout=1)
+
+
+def test_returns_validated_addresses_in_resolver_order(mocker):
+    mocker.patch(
+        "socket.getaddrinfo",
+        return_value=[
+            (2, 1, 6, "", ("10.0.0.1", 443)),
+            (10, 1, 6, "", ("fd00::1", 443, 0, 0)),
+        ],
+    )
+    assert _resolve_endpoint("https://models.example.com/v1/models") == ["10.0.0.1", "fd00::1"]
 
 
 def test_rejects_forbidden_resolved_address(mocker):
