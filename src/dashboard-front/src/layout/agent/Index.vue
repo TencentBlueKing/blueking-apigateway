@@ -81,7 +81,12 @@ const {
   handleCollapse,
   handleGoPage,
   handleBack,
-} = useNavigationLayout();
+} = useNavigationLayout({
+  // Skill 详情返回市场时恢复搜索词、分类、来源和排序，其余详情态 query 不透传
+  backRouteQueryKeys: {
+    SkillMarket: ['keyword', 'tag', 'source', 'sort'],
+  },
+});
 
 const agentMenu = computed<IMenu[]>(() => [
   {

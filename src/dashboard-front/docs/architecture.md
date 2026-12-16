@@ -107,15 +107,16 @@ src/dashboard-front/
 
 [上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要求 ZIP，由后端 `-/check/` 预检通过并解析出包后才能提交。
 新建时向网关 Skill 列表地址发送 `POST`，更新时向 `{skill_id}/versions/` 发送 `POST`。
-打开更新侧栏时只回填不可变的 ID，其他信息从新包解析。`basic_info_diffs` 只用于“包中信息不同于线上”的汇总提示，
-不含版本，也没有逐字段原值展示。
+侧栏不提供可编辑表单：预检 `package` 解析出的 ID、名称、英文名、描述、发布版本和标签以只读表格展示；
+声明字段校验失败时后端仍回显可解析部分的 `package`，前端按 `errors` 的 `field` 及必填项缺失在对应行标红，
+并汇总「N 项待修正」（未落到表格行的错误逐条计入）；只有压缩包或 YAML 解析失败时 `package` 为空，展示解析失败原因；
+以上情况均禁止提交，`warnings` 只提示。更新态额外展示变更前（来自 `show(skill)`）与变更后（来自上传包）的逐字段比对，
+版本号也参与比对，因此不依赖不含版本的 `basic_info_diffs`。
 
-- 移除文件时废弃在途预检。未自动回填过就保留手填内容。已回填后若用户又改过基本信息，先确认再撤销。
-  撤销时新建表单清空，更新表单只保留原 ID。
-- 新建和更新的版本号均必填，使用 `SKILL_VERSION_PATTERN` 校验严格 `major.minor.patch`（无前导零、无 `v`、无后缀）；
-  `semverValid` / `semverCompare` 只用于计算已有最高版本提示，不用于格式校验。表单提示为“需大于 `latest_version`，
-  或与已有版本相同（覆盖）”，前端不预判同版本提交。收到 409 `CONFLICT` 时用 `error.data` 弹覆盖确认，
-  确认后带 `overwrite: true` 重提。版本表格自实现三段比较，与 `semver` 并存，改动需保持一致。
+- 换包直接重新上传，每次选择文件都作废在途预检；文件卡片默认展示状态，hover 时替换为删除图标，
+  关闭时按 `initData` 快照比对 `fileName` 提示未提交的文件。
+- 版本号来自上传包，前端不再手填或用正则预判格式；收到 409 `CONFLICT` 时用 `error.data`
+  弹覆盖确认，确认后带 `overwrite: true` 重提。版本表格自实现三段比较，改动需与 `semver` 工具保持一致。
 
 ---
 

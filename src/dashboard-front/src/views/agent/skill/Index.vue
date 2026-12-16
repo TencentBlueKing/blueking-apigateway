@@ -183,6 +183,7 @@ interface IFetcherParams {
   limit: number
 }
 
+const route = useRoute();
 const router = useRouter();
 
 const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
@@ -328,6 +329,7 @@ const handleView = async (skill: IMarketSkillListItem) => {
   await router.push({
     name: 'SkillMarketDetails',
     params: { skillId: skill.skill_id },
+    query: route.query,
   });
 };
 

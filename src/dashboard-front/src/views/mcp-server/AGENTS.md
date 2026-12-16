@@ -33,21 +33,21 @@
 - 路由参数名是 `skillId`，值为完整 `skill_id`。列表的 `gatewayId` 来自 `route.params.id`，详情来自
   `gatewayStore.apigwId`；管理列表按 `currentRole === 'administrator'` 控制上传入口。
 - 上传/更新统一走 [UploadSlider.vue](skill/components/UploadSlider.vue)，列表和详情都通过 ref 调 `show()` /
-  `show(skill)`。更新必须重新上传包，打开侧滑时只回填不可变 ID；`applyPackage` 在更新态不改 `name`。
-- 上传仅接受 `.zip` 且不超过 2 M。先 `checkSkill` 预检，再用 `package` 回填；预检字段有 `errors`、
-  `warnings`、`package`、`existing_skill`、`basic_info_diffs`。`errors` 非空或包解析失败禁止提交，
-  `existing_skill.status` 为归档时提示先恢复。`basic_info_diffs` 目前只用于“包中信息与线上不一致”的汇总提示，
-  没有逐字段原值展示，也不包含版本。
-- 删除文件：新建态清空整张表单并清掉 `currentVersion` / `latestVersion`；更新态回退到打开侧滑时的快照。
-  若用户在回填后又改过名称/英文名/描述/标签（按 `uploadedSnapshot` 与 `getBasicInfo` 口径比较，版本不计），
-  删除前先确认；`uploadedSnapshot` 为空时只清文件态、保留手填内容。
+  `show(skill)`。更新必须重新上传包；侧滑不再提供可编辑表单，只展示「解析信息」只读表格。
+- 上传仅接受 `.zip` 且不超过 2 M。先 `checkSkill` 预检，再用 `package` 渲染 ID、名称、英文名、描述、发布版本和标签。
+  预检字段有 `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；声明字段校验失败时后端仍回显
+  可解析部分 `package`，前端按 `field` 及必填项缺失在对应行标红并汇总「N 项待修正」（未落到行的 errors 逐条计入）；
+  只有压缩包或 YAML 解析失败时 `package` 为空，展示可关闭的解析失败原因列表；两种情况均禁止提交；
+  `existing_skill.status` 为归档时提示先恢复，warnings 只提示。
+- 更新态额外展示「分类 / 变更前 / 变更后」三列表格，变更前取 `show(skill)` 传入的线上信息，变更后取上传包；
+  逐字段本地比对（含版本号），`basic_info_diffs` 不含版本，不能再用于汇总展示；未实质变化的字段统一显示「无变化」。
+- 文件卡片默认展示状态，hover 时替换为删除图标；换包直接重新上传。关闭侧滑通过
+  `initData` 快照比对 `fileName`，上传后未提交会提示离开。
 - ID 前缀 `g_{网关名}_` 只读、创建后不可改，总长 ≤ 64。名称 64、英文名 64、描述 1024（按 trim 后字符数），
-  标签最多 10 个且每个 1-64，trim + lowercase 去重；名称与英文名分别用 `SKILL_NAME_MAX_LENGTH` /
-  `SKILL_DISPLAY_NAME_MAX_LENGTH`，不要共用。Skill 没有公开开关，不要新增 `is_public` /
-  `setSkillVisibility` 相关代码，标签列只读。
-- 版本号必填且可编辑，包内为空时需手填；格式、最高版本提示与覆盖规则见架构文档。上传表单只在
-  409 `CONFLICT` 后按 `error.data` 弹覆盖确认并带 `overwrite: true` 重提；版本表格自实现三段比较，
-  与 `semver` 并存，改动需保持一致。
+  标签最多 10 个且每个 1-64，trim + lowercase 去重；这些是后端契约，不在前端重复预检。Skill 没有公开开关，
+  不要新增 `is_public` / `setSkillVisibility` 相关代码，标签列只读。
+- 版本号由上传包提供，前端不再手填或预判格式/最高版本；409 `CONFLICT` 后按 `error.data` 弹覆盖确认并带
+  `overwrite: true` 重提。
 - 归档后 UI 禁止上传新版本、改基本信息和切换版本；下载失败时响应体是 Blob 包着的 JSON，
   用 `getRequestErrorMessage` 解析后提示。下载地址语义见架构文档。
 - 网关详情的操作按钮（更新/恢复/下载/归档）通过 `layout/components/content-header/keys.ts` 的

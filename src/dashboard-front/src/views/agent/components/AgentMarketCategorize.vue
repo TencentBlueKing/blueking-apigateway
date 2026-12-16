@@ -23,7 +23,7 @@
   >
     <div
       v-if="searchable"
-      class="pt-12px px-12px pb-8px"
+      class="categorize-search pt-12px px-12px pb-8px"
     >
       <BkInput
         v-model="keyword"
@@ -33,52 +33,54 @@
         :placeholder="t('搜索标签')"
       />
     </div>
-    <div
-      v-if="allVisible"
-      class="categorize-item categorize-all"
-      :class="{ active: activeId === 'all' }"
-      @click="emit('change', 'all')"
-    >
-      <div class="categorize-content">
-        <svg class="icon all-icon">
-          <use xlink:href="#icon-ag-quanbu" />
-        </svg>
-        <span class="categorize-text">{{ allLabel }}</span>
+    <div class="categorize-list">
+      <div
+        v-if="allVisible"
+        class="categorize-item categorize-all"
+        :class="{ active: activeId === 'all' }"
+        @click="emit('change', 'all')"
+      >
+        <div class="categorize-content">
+          <svg class="icon all-icon">
+            <use xlink:href="#icon-ag-quanbu" />
+          </svg>
+          <span class="categorize-text">{{ allLabel }}</span>
+        </div>
+        <span class="categorize-count">{{ allCount }}</span>
       </div>
-      <span class="categorize-count">{{ allCount }}</span>
-    </div>
-    <div
-      v-for="item in filteredItems"
-      :key="item.id"
-      class="categorize-item"
-      :class="{ active: activeId === item.id }"
-      @click="emit('change', item.id)"
-    >
-      <div class="categorize-content">
-        <span class="dot"><i /></span>
-        <span
-          v-bk-tooltips="{
-            placement: 'top',
-            content: item.label,
-            disabled: !item.isOverflow,
-          }"
-          class="categorize-text truncate"
-          @mouseenter="(e: MouseEvent) => handleMouseenter(e, item)"
-          @mouseleave="item.isOverflow = false"
-        >
-          {{ item.label }}
-        </span>
+      <div
+        v-for="item in filteredItems"
+        :key="item.id"
+        class="categorize-item"
+        :class="{ active: activeId === item.id }"
+        @click="emit('change', item.id)"
+      >
+        <div class="categorize-content">
+          <span class="dot"><i /></span>
+          <span
+            v-bk-tooltips="{
+              placement: 'top',
+              content: item.label,
+              disabled: !item.isOverflow,
+            }"
+            class="categorize-text truncate"
+            @mouseenter="(e: MouseEvent) => handleMouseenter(e, item)"
+            @mouseleave="item.isOverflow = false"
+          >
+            {{ item.label }}
+          </span>
+        </div>
+        <span class="categorize-count">{{ item.count }}</span>
       </div>
-      <span class="categorize-count">{{ item.count }}</span>
-    </div>
-    <div
-      v-if="showEmpty"
-      class="categorize-empty"
-    >
-      <AgTableEmpty
-        empty-type="search-empty"
-        @clear-filter="keyword = ''"
-      />
+      <div
+        v-if="showEmpty"
+        class="categorize-empty"
+      >
+        <AgTableEmpty
+          empty-type="search-empty"
+          @clear-filter="keyword = ''"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -147,14 +149,28 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
   position: sticky;
   top: 24px;
   box-sizing: border-box;
+  display: flex;
   flex-shrink: 0;
+  flex-direction: column;
   align-self: flex-start;
   width: 200px;
   min-width: 200px;
-  overflow: hidden auto;
+  overflow: hidden;
   background-color: var(--ag-bg-surface);
   border-radius: var(--ag-radius-sm);
   box-shadow: var(--ag-shadow-card);
+
+  .categorize-search {
+    flex-shrink: 0;
+  }
+
+  .categorize-list {
+    box-sizing: border-box;
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 16px;
+    overflow-y: auto;
+  }
 
   .categorize-item {
     box-sizing: border-box;

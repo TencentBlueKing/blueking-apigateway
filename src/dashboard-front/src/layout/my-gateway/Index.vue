@@ -249,6 +249,8 @@ import ContentHeader from '@/layout/components/content-header/Index.vue';
 import type { IMenu } from '@/types/common';
 import V113ReleaseNoteDialog from './components/V113ReleaseNoteDialog.vue';
 import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
+import { URL_FILTER_KEYS } from '@/views/resource-management/settings/use-resource-filters';
 import { canAccessByRole } from '@/utils/gateway-permission';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
@@ -268,9 +270,20 @@ const stageStore = useStage();
 const roleStore = useGatewayRoleStore();
 const userStore = useUserInfo();
 const { currentRole, roleStatus, roleError, canAccess } = useGatewayRole();
+// 标题和菜单键由本布局按 AI 网关口径单独维护，不再依赖 hook watcher 与本地 watcher 的注册顺序
+const activeMenuKey = ref('');
+const headerTitle = ref('');
+const {
+  collapse: isMenuCollapsed,
+  handleCollapse,
+  handleBack,
+} = useNavigationLayout({
+  defaultCollapse: false,
+  backRouteQueryKeys: {
+    ResourceSetting: URL_FILTER_KEYS,
+  },
+});
 
-// 选中的菜单
-const activeMenuKey = ref('StageOverview');
 const gatewayList = ref<GatewayItemType[]>([]);
 // 网关名称是否溢出（用于决定是否显示 tooltip）
 const nameOverflowMap = ref(new Map<number, boolean>());
@@ -282,10 +295,7 @@ const pageName = ref('');
 const gatewayId = ref(0);
 // 选择器内部会缓存选中项文案，列表数据变更后通过变更 key 重建，确保展示最新名称
 const gatewaySelectVersion = ref(0);
-// 页面header名
-const headerTitle = ref('');
 
-const isMenuCollapsed = ref(false);
 const version113UpdateNoticeRef = useTemplateRef('version113UpdateNoticeRef');
 
 const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
@@ -873,10 +883,6 @@ const isMenuVisible = (menu: IMenu) => {
   return canAccessByRole(menuRole.value, menu.permission);
 };
 
-const handleCollapse = (collapsed: boolean) => {
-  isMenuCollapsed.value = !collapsed;
-};
-
 const handleGoPage = async (routeName: string) => {
   const targetGatewayId = gatewayId.value;
   const gatewayData = gatewayList.value.find(item => item.id === targetGatewayId);
@@ -913,10 +919,6 @@ const handleGoPage = async (routeName: string) => {
 const handleCreateGateway = () => {
   const routeData = router.resolve({ name: 'CreateGateway' });
   openExternalLink(routeData.href, '_blank');
-};
-
-const handleBack = () => {
-  router.back();
 };
 
 onMounted(() => {

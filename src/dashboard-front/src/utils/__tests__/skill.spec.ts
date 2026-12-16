@@ -17,41 +17,120 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { ISkillCheckPackage, ISkillValidationMessage } from '@/services/types/gateway/skill';
 import {
-  SKILL_DESCRIPTION_MAX_LENGTH,
-  SKILL_DISPLAY_NAME_MAX_LENGTH,
-  SKILL_NAME_MAX_LENGTH,
-  SKILL_TAGS_MAX_COUNT,
-  SKILL_TAG_MAX_LENGTH,
+  buildSkillInfoRows,
   compareSkillVersion,
-  countUnicodeChars,
-  isValidSkillTags,
-  isValidSkillVersion,
+  getSkillPendingCount,
 } from '@/utils/skill';
 
-describe('utils/skill 业务契约', () => {
-  it('表单长度与标签上限常量符合 Skill 规范定义', () => {
-    expect(SKILL_NAME_MAX_LENGTH).toBe(64);
-    expect(SKILL_DISPLAY_NAME_MAX_LENGTH).toBe(64);
-    expect(SKILL_DESCRIPTION_MAX_LENGTH).toBe(1024);
-    expect(SKILL_TAG_MAX_LENGTH).toBe(64);
-    expect(SKILL_TAGS_MAX_COUNT).toBe(10);
+const t = (key: string, params?: Record<string, string>) => (
+  params?.field ? `${key}:${params.field}` : key
+);
+
+const createPackage = (): ISkillCheckPackage => ({
+  name: 'demo',
+  display_name: 'Demo Skill',
+  display_name_en: null,
+  description: '演示 Skill',
+  tags: ['gateway'],
+  version: '1.0.0',
+  changelog: null,
+  stage: null,
+  apis: [],
+});
+
+const createErrors = (): ISkillValidationMessage[] => [
+  {
+    file: 'skill.yaml',
+    field: 'display_name',
+    message: '名称不能为空',
+  },
+  {
+    file: 'skill.yaml',
+    field: 'display_name',
+    message: '名称过长',
+  },
+  {
+    file: null,
+    field: 'unknown',
+    message: '未知字段',
+  },
+  {
+    file: null,
+    field: null,
+    message: '压缩包损坏',
+  },
+];
+
+describe('utils/skill 表格与错误统计', () => {
+  it('同一字段多条错误全部落到对应行，未知字段不进入表格', () => {
+    const rows = buildSkillInfoRows({
+      pkg: createPackage(),
+      errors: createErrors(),
+      original: null,
+      idPrefix: 'g_demo_',
+      isEditing: false,
+      t,
+    });
+
+    expect(rows).toHaveLength(6);
+    expect(rows.find(row => row.key === 'id')?.cells[0].text).toBe('g_demo_demo');
+    const nameCell = rows.find(row => row.key === 'display_name')?.cells[0];
+    expect(nameCell?.invalid).toBe(true);
+    expect(nameCell?.text).toContain('名称不能为空');
+    expect(nameCell?.text).toContain('名称过长');
+    expect(rows.flatMap(row => row.errorFields)).not.toContain('unknown');
   });
 
-  it('版本号严格匹配 major.minor.patch，拒绝 v 前缀、前导零与预发布/构建后缀', () => {
-    expect(isValidSkillVersion('0.0.1')).toBe(true);
-    expect(isValidSkillVersion('1.2.3')).toBe(true);
-    expect(isValidSkillVersion(' 10.20.30 ')).toBe(true);
+  it('更新态未实质变化的字段展示无变化，标签顺序变化不算变更', () => {
+    const rows = buildSkillInfoRows({
+      pkg: {
+        ...createPackage(),
+        display_name: '发布检查',
+        display_name_en: 'Release Check',
+        description: '相同描述',
+        version: '1.1.0',
+        tags: ['只读', '资源'],
+      },
+      errors: [],
+      original: {
+        skill_id: 'g_demo_demo',
+        name: 'demo',
+        display_name: '旧名称',
+        display_name_en: 'Release Check',
+        description: '相同描述',
+        tags: ['资源', '只读'],
+        version: '1.1.1',
+      },
+      idPrefix: 'g_demo_',
+      isEditing: true,
+      t,
+    });
+    const afterText = (key: string) => rows.find(row => row.key === key)?.cells[1].text;
 
-    // 区别于 semverValid：下列变体必须全部拒绝
-    expect(isValidSkillVersion('v1.2.0')).toBe(false);
-    expect(isValidSkillVersion('1.2.0-beta.1')).toBe(false);
-    expect(isValidSkillVersion('1.2.0+build')).toBe(false);
-    expect(isValidSkillVersion('01.2.0')).toBe(false);
-    expect(isValidSkillVersion('1.02.0')).toBe(false);
-    expect(isValidSkillVersion('1.2')).toBe(false);
-    expect(isValidSkillVersion('')).toBe(false);
-    expect(isValidSkillVersion(undefined)).toBe(false);
+    expect(afterText('id')).toBe('无变化');
+    expect(afterText('display_name_en')).toBe('无变化');
+    expect(afterText('description')).toBe('无变化');
+    expect(afterText('tags')).toBe('无变化');
+    expect(afterText('display_name')).toBe('发布检查');
+    expect(afterText('version')).toBe('1.1.0');
+  });
+
+  it('无效行按一行一项计数，未落行错误逐条计数', () => {
+    const rows = buildSkillInfoRows({
+      pkg: createPackage(),
+      errors: createErrors(),
+      original: null,
+      idPrefix: 'g_demo_',
+      isEditing: false,
+      t,
+    });
+    expect(getSkillPendingCount(rows, createErrors())).toBe(3);
+  });
+
+  it('package 为空时全部错误逐条计数', () => {
+    expect(getSkillPendingCount([], createErrors())).toBe(4);
   });
 
   it('三段版本号按数值大小比较而非字典序', () => {
@@ -59,21 +138,5 @@ describe('utils/skill 业务契约', () => {
     expect(compareSkillVersion('2.0.0', '1.99.99')).toBeGreaterThan(0);
     expect(compareSkillVersion('1.2.3', '1.2.3')).toBe(0);
     expect(compareSkillVersion('1.2.3', '1.2.4')).toBeLessThan(0);
-  });
-
-  it('标签校验覆盖数量、空串、Unicode 码点长度及 trim + lowercase 去重', () => {
-    expect(countUnicodeChars('🚀网关')).toBe(3);
-
-    expect(isValidSkillTags(['MCP', 'Gateway'])).toBe(true);
-    expect(isValidSkillTags([])).toBe(false);
-    expect(isValidSkillTags(['   '])).toBe(false);
-    // 超过 10 个拒绝
-    expect(isValidSkillTags(Array.from({ length: 11 }, (_, idx) => `tag-${idx}`))).toBe(false);
-    // 恰好 10 个且每项 64 码点通过
-    expect(isValidSkillTags(Array.from({ length: 10 }, (_, idx) => `t${idx}_${'🚀'.repeat(61)}`))).toBe(true);
-    // 超过 64 码点拒绝
-    expect(isValidSkillTags(['a'.repeat(65)])).toBe(false);
-    // trim + lowercase 重复拒绝
-    expect(isValidSkillTags(['Gateway', ' gateway '])).toBe(false);
   });
 });
