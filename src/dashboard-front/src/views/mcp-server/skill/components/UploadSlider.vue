@@ -986,7 +986,7 @@ $skill-zip-warning-color: #f59500;
   color: var(--ag-text-primary);
 
   .skill-change-count {
-    font-size: var(--ag-font-size-base);
+    font-size: var(--ag-font-size-xs);
     font-weight: 400;
     color: $skill-zip-warning-color;
 
