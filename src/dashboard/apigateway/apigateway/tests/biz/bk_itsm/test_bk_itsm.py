@@ -30,7 +30,12 @@ from apigateway.apps.mcp_server.constants import (
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionApply, AppPermissionRecord
-from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
+from apigateway.biz.bk_itsm import (
+    ITSM_PERMISSION_APPROVAL_HANDLER,
+    ItsmApprovalOutcome,
+    ItsmCallbackResultHandler,
+    ItsmResolvedResult,
+)
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -404,7 +409,7 @@ class TestItsmCallbackResultHandler:
         assert apply.itsm_ticket_id == ""
         assert apply.status == MCPServerAppPermissionApplyStatusEnum.PENDING.value
 
-    def test_handle_synced_result_skips_callback_token(self, mocker, fake_gateway):
+    def test_handle_synced_result_settles_without_callback_token(self, mocker, fake_gateway):
         record = G(
             AppPermissionRecord,
             gateway=fake_gateway,
@@ -433,8 +438,7 @@ class TestItsmCallbackResultHandler:
             is_mcp_server=False,
             apply_record_id=record.id,
             ticket_id="itsm-ticket-008",
-            approve_result=True,
-            canceled_by="",
+            result=ItsmResolvedResult(ItsmApprovalOutcome.APPROVED),
         )
 
         record.refresh_from_db()
@@ -458,19 +462,38 @@ class TestItsmCallbackResultHandler:
         with pytest.raises(Exception, match="ticket id mismatch"):
             ItsmCallbackResultHandler().handle_synced_result(
                 is_mcp_server=False,
-                apply_record_id=apply.apply_record_id,
+                apply_record_id=1009,
                 ticket_id="itsm-ticket-other",
-                approve_result=True,
-                canceled_by="",
+                result=ItsmResolvedResult(ItsmApprovalOutcome.APPROVED),
             )
 
-    def test_get_canceled_by_skips_marker_when_approved(self, mocker):
+    def test_resolve_callback_result_skips_marker_when_approved(self, mocker):
         mock_get_operator = mocker.patch(
             "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator"
         )
 
-        assert ItsmCallbackResultHandler._get_canceled_by(True, "itsm-ticket-007") == ""
+        assert ItsmCallbackResultHandler._resolve_callback_result(True, "itsm-ticket-007") == ItsmResolvedResult(
+            ItsmApprovalOutcome.APPROVED
+        )
         mock_get_operator.assert_not_called()
+
+    def test_resolve_callback_result_maps_cancel_and_reject(self, mocker):
+        mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator",
+            return_value="operator",
+        )
+        assert ItsmCallbackResultHandler._resolve_callback_result(False, "itsm-ticket-010") == ItsmResolvedResult(
+            ItsmApprovalOutcome.CANCELED,
+            operated_by="operator",
+        )
+
+        mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator",
+            return_value="",
+        )
+        assert ItsmCallbackResultHandler._resolve_callback_result(False, "itsm-ticket-011") == ItsmResolvedResult(
+            ItsmApprovalOutcome.REJECTED
+        )
 
     def test_enqueue_approver_backfill_task_skips_when_ticket_id_empty(self, mocker):
         mock_on_commit = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")

@@ -29,7 +29,13 @@ from apigateway.apps.mcp_server.constants import (
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionApply, AppPermissionRecord
-from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler, ItsmTicketStatusSyncer
+from apigateway.biz.bk_itsm import (
+    ITSM_PERMISSION_APPROVAL_HANDLER,
+    ItsmApprovalOutcome,
+    ItsmCallbackResultHandler,
+    ItsmResolvedResult,
+    ItsmTicketStatusSyncer,
+)
 from apigateway.biz.bk_itsm.ticket_sync import ITSM_TICKET_SYNC_DAYS
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
@@ -255,8 +261,7 @@ class TestItsmTicketStatusSyncerFlow:
             is_mcp_server=False,
             apply_record_id=SYSTEM_TICKET_LIST_MAX_PAGE_SIZE,
             ticket_id=last_ticket_id,
-            approve_result=True,
-            canceled_by="",
+            result=ItsmResolvedResult(ItsmApprovalOutcome.APPROVED),
         )
 
     @pytest.mark.usefixtures("itsm_ready")

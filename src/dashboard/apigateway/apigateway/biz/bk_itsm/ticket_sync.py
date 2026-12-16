@@ -28,7 +28,12 @@ from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmT
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.time import now_datetime
 
-from .bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
+from .bk_itsm import (
+    ITSM_PERMISSION_APPROVAL_HANDLER,
+    ItsmApprovalOutcome,
+    ItsmCallbackResultHandler,
+    ItsmResolvedResult,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -110,14 +115,12 @@ class ItsmTicketStatusSyncer:
         if result is None:
             return "skipped"
 
-        approve_result, canceled_by = result
         try:
             self._handler.handle_synced_result(
                 is_mcp_server=is_mcp_server,
                 apply_record_id=apply_id,
                 ticket_id=ticket.id,
-                approve_result=approve_result,
-                canceled_by=canceled_by,
+                result=result,
             )
         except Exception:
             logger.warning(
@@ -132,20 +135,25 @@ class ItsmTicketStatusSyncer:
         return "handled"
 
     @staticmethod
-    def _resolve_result(ticket: ItsmTicket) -> Optional[Tuple[bool, str]]:
-        """将已结束的工单映射为 (approve_result, canceled_by)，未结束返回 None"""
+    def _resolve_result(ticket: ItsmTicket) -> Optional[ItsmResolvedResult]:
+        """将已结束的工单映射为 ItsmResolvedResult，未结束返回 None"""
         if ticket.status == ItsmTicket.FINISHED_STATUS:
             if ticket.approve_result is None:
                 logger.warning("itsm ticket finished without approve_result, skip syncing, ticket_id=%s", ticket.id)
                 return None
-            return ticket.approve_result, ""
+            if ticket.approve_result:
+                return ItsmResolvedResult(ItsmApprovalOutcome.APPROVED)
+            return ItsmResolvedResult(ItsmApprovalOutcome.REJECTED)
 
         # 取消标记的 TTL 只覆盖取消请求本身，对账时已过期，无法识别取消操作人
         if ticket.status == ItsmTicket.REVOKED_STATUS:
-            return False, ITSM_PERMISSION_APPROVAL_HANDLER
+            return ItsmResolvedResult(
+                ItsmApprovalOutcome.CANCELED,
+                operated_by=ITSM_PERMISSION_APPROVAL_HANDLER,
+            )
 
         if ticket.status == ItsmTicket.TERMINATED_STATUS:
-            return False, ""
+            return ItsmResolvedResult(ItsmApprovalOutcome.REJECTED)
 
         logger.info("itsm ticket not finished, skip syncing, ticket_id=%s, status=%s", ticket.id, ticket.status)
         return None

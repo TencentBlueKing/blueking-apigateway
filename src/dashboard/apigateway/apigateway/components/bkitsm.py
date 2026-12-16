@@ -223,18 +223,12 @@ def system_workflow_list(
         "page_size": page_size,
     }
 
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     try:
         resp = _call_bkitsm_api(
             _system_workflow_list_http_get(system_id),
             "/api/v1/system_workflow/list/",
             data,
-            more_headers=more_headers,
+            more_headers=_build_system_token_headers(system_token),
             timeout=settings.BK_ITSM4_API_TIMEOUT,
         )
     except ItsmSystemNotFoundError:
@@ -270,15 +264,11 @@ def update_form_model(
     if system_id:
         data["system_id"] = system_id
 
-    more_headers = {}
-    if system_id and settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     resp = _call_bkitsm_api(
         http_post,
         "/api/v1/form_models/update/",
         data,
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers() if system_id else {},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return ItsmFormModelUpdateResult.from_response(resp)
@@ -315,17 +305,11 @@ def create_ticket(
     if options:
         data["options"] = options
 
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif system_id and settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     return _call_bkitsm_api(
         http_post,
         "/api/v1/ticket/create/",
         data,
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers(system_token) if (system_token or system_id) else {},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
 
@@ -341,12 +325,6 @@ def cancel_ticket(
     调用接口: tickets_revoked (POST)
     路径: /api/v1/tickets/revoked/
     """
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     resp = _call_bkitsm_api(
         http_post,
         "/api/v1/tickets/revoked/",
@@ -354,7 +332,7 @@ def cancel_ticket(
             "system_id": system_id,
             "ticket_id": ticket_id,
         },
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers(system_token),
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return bool(resp and resp.get("result"))
