@@ -186,7 +186,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "other-app"}],
         )
         check_tenant = mocker.patch(
-            "apigateway.apis.web.docs.gateway.permission.views.check_app_can_apply_gateway_permission"
+            "apigateway.apis.web.docs.gateway.permission.views.check_app_can_apply_permission_for_gateways"
         )
         apply_permission = mocker.patch(
             "apigateway.apis.web.docs.gateway.permission.views.apply_web_document_resource_permission"

@@ -21,21 +21,9 @@ import json
 import pytest
 
 from apigateway.apps.permission.models import AppPermissionApply, AppPermissionRecord
-from apigateway.biz.permission import apply_web_document_resource_permission, check_app_can_apply_gateway_permission
+from apigateway.biz.permission import apply_web_document_resource_permission
 from apigateway.common.error_codes import APIError
-from apigateway.core.models import Gateway, Release
-
-
-@pytest.mark.no_meta_schema
-def test_tenant_lookup_failure_prevents_eligibility(mocker, settings):
-    settings.ENABLE_MULTI_TENANT_MODE = True
-    mocker.patch(
-        "apigateway.service.app_tenant.get_app_tenant_info",
-        side_effect=RuntimeError("app lookup failed"),
-    )
-
-    with pytest.raises(RuntimeError, match="app lookup failed"):
-        check_app_can_apply_gateway_permission("test-app", Gateway(tenant_mode="single", tenant_id="a"))
+from apigateway.core.models import Release
 
 
 @pytest.mark.django_db

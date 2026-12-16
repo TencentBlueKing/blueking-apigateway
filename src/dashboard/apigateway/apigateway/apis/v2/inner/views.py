@@ -53,7 +53,6 @@ from apigateway.biz.permission import (
     PermissionDimensionManager,
     ResourcePermissionBuilder,
     ResourcePermissionHandler,
-    check_app_can_apply_gateway_permission,
 )
 from apigateway.biz.personal_workbench import WorkbenchPermissionHandler
 from apigateway.biz.resource import ResourceHandler
@@ -73,6 +72,7 @@ from apigateway.core.constants import (
     convert_gateway_kind_name_to_value,
 )
 from apigateway.core.models import Gateway, Release
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.gateway_released_resource import get_gateway_released_resources
 from apigateway.service.oauth2_client_scope import (
@@ -628,7 +628,7 @@ class GatewayAppPermissionApplyCreateApi(generics.CreateAPIView):
         data = slz.validated_data
 
         app_code = data["target_app_code"]
-        allowed, reason = check_app_can_apply_gateway_permission(app_code, request.gateway)
+        allowed, reason = check_app_can_apply_permission_for_gateways(app_code, (request.gateway,))
         if not allowed:
             raise error_codes.NO_PERMISSION.format(reason, replace=True)
 

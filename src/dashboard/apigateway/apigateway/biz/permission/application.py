@@ -23,17 +23,12 @@ from django.utils.translation import gettext_lazy as _
 from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionApplyExpireDaysEnum
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 
 from .manager import PermissionDimensionManager
 
 if TYPE_CHECKING:
     from apigateway.apps.permission.models import AppPermissionApply
     from apigateway.core.models import Gateway
-
-
-def check_app_can_apply_gateway_permission(bk_app_code: str, gateway: Gateway) -> tuple[bool, str]:
-    return check_app_can_apply_permission_for_gateways(bk_app_code, (gateway,))
 
 
 def apply_web_document_resource_permission(
