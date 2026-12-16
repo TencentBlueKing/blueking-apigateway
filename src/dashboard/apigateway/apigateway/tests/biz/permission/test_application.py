@@ -30,7 +30,7 @@ from apigateway.core.models import Gateway, Release
 def test_tenant_lookup_failure_prevents_eligibility(mocker, settings):
     settings.ENABLE_MULTI_TENANT_MODE = True
     mocker.patch(
-        "apigateway.biz.permission.application.get_app_tenant_info",
+        "apigateway.service.app_tenant.get_app_tenant_info",
         side_effect=RuntimeError("app lookup failed"),
     )
 

@@ -18,14 +18,12 @@
 
 from typing import TYPE_CHECKING
 
-from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionApplyExpireDaysEnum
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.constants import TenantModeEnum
-from apigateway.components.bkauth import get_app_tenant_info
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 
 from .manager import PermissionDimensionManager
 
@@ -35,23 +33,7 @@ if TYPE_CHECKING:
 
 
 def check_app_can_apply_gateway_permission(bk_app_code: str, gateway: Gateway) -> tuple[bool, str]:
-    """Check tenant eligibility before creating a permission application.
-
-    Global gateways accept every application; single-tenant gateways accept
-    applications in their tenant and global applications. API surfaces retain
-    their error presentation; the reason preserves the V2 application contract.
-    """
-    if not settings.ENABLE_MULTI_TENANT_MODE or gateway.tenant_mode == TenantModeEnum.GLOBAL.value:
-        return True, ""
-
-    app_tenant_mode, app_tenant_id = get_app_tenant_info(bk_app_code)
-    if app_tenant_mode == TenantModeEnum.GLOBAL.value or app_tenant_id == gateway.tenant_id:
-        return True, ""
-
-    return False, (
-        f"app_code={bk_app_code} is belongs to tenant {app_tenant_id}, "
-        f"should not apply the gateway of tenant {gateway.tenant_id}"
-    )
+    return check_app_can_apply_permission_for_gateways(bk_app_code, (gateway,))
 
 
 def apply_web_document_resource_permission(

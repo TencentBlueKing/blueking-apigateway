@@ -228,7 +228,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "test-app"}],
         )
         mocker.patch(
-            "apigateway.biz.permission.application.get_app_tenant_info",
+            "apigateway.service.app_tenant.get_app_tenant_info",
             return_value=(TenantModeEnum.SINGLE.value, "tenant-b"),
         )
 
