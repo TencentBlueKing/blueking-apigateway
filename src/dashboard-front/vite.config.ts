@@ -10,6 +10,7 @@ import UnoCSS from 'unocss/vite';
 import TurboConsole from 'unplugin-turbo-console/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import { createBkuiCollapseIconTrimPlugin } from './scripts/vite-bkui-collapse-icons.mjs';
+import { createIconFontOrderPlugin } from './scripts/vite-icon-font.mjs';
 
 // https://vite.dev/config/
 export default defineConfig(({ mode, command }) => {
@@ -30,6 +31,7 @@ export default defineConfig(({ mode, command }) => {
       open: true,
     },
     plugins: [
+      createIconFontOrderPlugin(),
       vue({
         template: {
           compilerOptions: {
@@ -57,11 +59,21 @@ export default defineConfig(({ mode, command }) => {
       command === 'serve' && basicSsl(),
     ],
     resolve: {
-      alias: {
-        '@': fileURLToPath(new URL('./src', import.meta.url)),
-        // 'bkui-vue': 'bkui-vue/dist/index.esm.js',
-        'bkui-lib': 'bkui-vue/lib',
-      },
+      alias: [
+        {
+          find: '@',
+          replacement: fileURLToPath(new URL('./src', import.meta.url)),
+        },
+        {
+          find: 'bkui-lib',
+          replacement: 'bkui-vue/lib',
+        },
+        // bkui-vue 以子路径引入 CJS 版 lodash/*，统一映射至同版本 ESM 的 lodash-es/*，消除重复打包的双份 lodash
+        {
+          find: /^lodash\/(.+)$/,
+          replacement: 'lodash-es/$1',
+        },
+      ],
     },
     build: {
       manifest: true,
@@ -116,7 +128,7 @@ export default defineConfig(({ mode, command }) => {
                 tags: ['$initial'],
                 priority: 30,
               },
-              // 4. 合并业务侧 lodash-es 的 30+ 零碎微块（与 bkui-vue 的 CJS lodash 隔离，不拖累首屏）
+              // 4. 统一收敛 bkui-vue 映射后与业务侧共用的 lodash-es 模块，消除双份打包与零碎微块
               {
                 name: 'vendor-lodash',
                 test: /node_modules[\\/]lodash-es[\\/]/,
