@@ -73,3 +73,11 @@ func newTestApisixClient(baseURL string, retryCount int, retryInterval time.Dura
 		versionProbeInterval: retryInterval,
 	}
 }
+
+func TestRejectUnexpectedVersionStatus(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNoContent} {
+		res := &http.Response{StatusCode: code, Body: http.NoBody}
+		err := evaluateReleaseVersionResponse("gateway", "stage", 1, &VersionRouteResp{}, res)
+		require.ErrorContains(t, err, fmt.Sprint(code))
+	}
+}

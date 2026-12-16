@@ -65,6 +65,48 @@ var _ = Describe("APIGWEtcdRegistry", func() {
 			}
 		})
 
+		It("rejects a key without a kind", func() {
+			_, err := registry.extractResourceMetadata("/only", []byte(`{"labels":{}}`))
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("rejects missing labels", func() {
+			_, err := registry.extractResourceMetadata(
+				"/bk-gateway-apigw/v2/gateway/g/s/route/r",
+				[]byte(`{"id":"r"}`),
+			)
+			Expect(err).To(HaveOccurred())
+		})
+
+		DescribeTable("rejects inconsistent stage resources", func(id, gateway, stage string) {
+			value, err := json.Marshal(entity.ResourceMetadata{
+				ID: id, Labels: &entity.LabelInfo{Gateway: gateway, Stage: stage},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			_, err = registry.extractResourceMetadata("/bk-gateway-apigw/v2/gateway/g/s/route/r", value)
+			Expect(err).To(HaveOccurred())
+		},
+			Entry("different id", "other", "g", "s"),
+			Entry("different gateway", "r", "other", "s"),
+			Entry("different stage", "r", "g", "other"),
+		)
+
+		It("rejects a nested path even when its last segments match the labels", func() {
+			key := "/bk-gateway-apigw/v2/gateway/g/s/extra/g/s/route/r"
+			_, err := registry.extractResourceMetadata(key, []byte(`{
+				"id":"r", "labels":{"gateway.bk.tencent.com/gateway":"g","gateway.bk.tencent.com/stage":"s"}
+			}`))
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("rejects a service id containing consecutive dots", func() {
+			key := "/bk-gateway-apigw/v2/gateway/g/s/service/a..b"
+			_, err := registry.extractResourceMetadata(key, []byte(`{
+				"id":"a..b", "labels":{"gateway.bk.tencent.com/gateway":"g","gateway.bk.tencent.com/stage":"s"}
+			}`))
+			Expect(err).To(HaveOccurred())
+		})
+
 		Context("when parsing plugin_metadata", func() {
 			It("should extract plugin_metadata correctly", func() {
 				key := "/bk-gateway-apigw/v2/global/plugin_metadata/bk-concurrency-limit"

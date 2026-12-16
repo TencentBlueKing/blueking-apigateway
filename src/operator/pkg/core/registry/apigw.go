@@ -263,9 +263,11 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	}
 	// remove leading /
 	matches := strings.Split(key[1:], "/")
-	if len(matches) == 0 {
-		r.logger.Error(nil, "regex match failed, not found", "key", key)
-		return ret, eris.Errorf("regex match failed, not found")
+	if len(matches) < 2 {
+		return ret, eris.Errorf("missing resource kind or id in etcd key: %s", key)
+	}
+	if ret.Labels == nil {
+		return ret, eris.Errorf("missing resource labels for key: %s", key)
 	}
 	ret.Ctx = context.Background()
 	resourceKind := constant.APISIXResource(matches[len(matches)-2])
@@ -307,6 +309,20 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	if len(matches) < 7 {
 		r.logger.Error(nil, "Etcd key segment by slash should larger or equal to 7", "key", key)
 		return ret, eris.Errorf("Etcd key segment by slash should larger or equal to 7")
+	}
+	if resourceKind == constant.Route || resourceKind == constant.Service {
+		// The configured prefix may itself contain multiple path segments.
+		path, ok := strings.CutPrefix(key, strings.TrimSuffix(r.keyPrefix, "/")+"/")
+		if !ok || strings.Count(path, "/") != 5 || matches[len(matches)-5] != "gateway" {
+			return ret, eris.Errorf("invalid stage resource key: %s", key)
+		}
+		if ret.ID == "" || ret.ID != matches[len(matches)-1] || strings.Contains(ret.ID, "..") {
+			return ret, eris.Errorf("invalid resource id for etcd key: %s", key)
+		}
+		if ret.Labels.Gateway == "" || ret.Labels.Stage == "" ||
+			ret.Labels.Gateway != matches[len(matches)-4] || ret.Labels.Stage != matches[len(matches)-3] {
+			return ret, eris.Errorf("resource labels do not match etcd key: %s", key)
+		}
 	}
 	ret.APIVersion = matches[len(matches)-6]
 	ret.Kind = resourceKind
