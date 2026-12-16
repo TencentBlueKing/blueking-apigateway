@@ -7,9 +7,7 @@ GINKGO_VERSION = $(shell go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
 DOCKER_COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; else echo ""; fi)
 
 .PHONY: init
-init: install-ginkgo
-	# go get -u github.com/golangci/golangci-lint/cmd/golangci-lint
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(LOCALBIN) $(GOLANGCI_LINT_VERSION)
+init: install-ginkgo install-golangci-lint
 	# for make mock
 	GOBIN=$(LOCALBIN) go install github.com/golang/mock/mockgen@v1.6.0
 	# for gofumpt
@@ -20,6 +18,10 @@ init: install-ginkgo
 	GOBIN=$(LOCALBIN) go install -v github.com/incu6us/goimports-reviser/v3@latest
 	# for swag
 	GOBIN=$(LOCALBIN) go install github.com/swaggo/swag/cmd/swag@latest
+
+.PHONY: install-golangci-lint
+install-golangci-lint: | $(LOCALBIN)
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(LOCALBIN) $(GOLANGCI_LINT_VERSION)
 
 .PHONY: install-ginkgo
 install-ginkgo: | $(LOCALBIN)
@@ -54,9 +56,11 @@ fmt:
 	$(GOLINTER) fmt
 
 
-.PHONY: test
-test: install-ginkgo
-	$(GINKGO) -r -mod=vendor --output-dir=$(CURDIR) --cover --coverprofile=.coverage.cov ./...
+.PHONY: test test-unit
+test: TEST_FLAGS :=
+test-unit: TEST_FLAGS := --skip-package=tests/integration
+test test-unit: install-ginkgo
+	$(GINKGO) -r -mod=vendor $(TEST_FLAGS) --output-dir=$(CURDIR) --cover --coverprofile=.coverage.cov ./...
 
 ifeq ($(INTEGRATION_PREBUILT),1)
 export MCP_PROXY_DOCKERFILE := tests/integration/Dockerfile.ci

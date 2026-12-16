@@ -24,13 +24,13 @@ jobs:
       with:
         go-version: '1.27.3'
         cache-dependency-path: src/mcp-proxy/go.sum
-    
-    - name: Init 
-      run: make init
+
+    - name: Prepare vendor and linter
+      run: make dep install-golangci-lint
       working-directory: src/mcp-proxy
 
     - name: Build
-      run: CGO_ENABLED=0 make build GO_BUILD_FLAGS=-buildvcs=false VERSION=latest COMMIT=HEAD
+      run: CGO_ENABLED=0 make build GO_BUILD_FLAGS="-mod=vendor -buildvcs=false" VERSION=latest COMMIT=HEAD
       working-directory: src/mcp-proxy
 
     - name: Lint
@@ -44,8 +44,8 @@ jobs:
         scan-type: 'fs'
         scan-ref: 'src/mcp-proxy'
 
-    - name: Test
-      run: make dep && make test
+    - name: Unit tests
+      run: make test-unit
       working-directory: src/mcp-proxy
 
     - name: Compile integration tests

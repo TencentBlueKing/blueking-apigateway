@@ -26,7 +26,10 @@ make serve
 develop and test
 
 ```bash
-# test
+# unit tests with coverage (no running proxy required)
+make test-unit
+
+# all tests, including integration specs when the proxy is available
 make test
 
 # generate mock files
