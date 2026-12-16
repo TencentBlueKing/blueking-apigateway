@@ -372,4 +372,72 @@ describe('AgMarkdownEditor 轻量 Markdown 编辑器浏览器回归', () => {
       await screen.unmount();
     }
   });
+
+  it('长文档编辑时点击工具栏格式化、Tab 缩进与撤销/重做均保持编辑区滚动位置，不跳到底部', async () => {
+    const lines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1}: Markdown paragraph sample text.`);
+    const initialValue = lines.join('\n');
+    const targetPhrase = 'Line 8: Markdown';
+    const selectionStart = initialValue.indexOf(targetPhrase);
+    const selectionEnd = selectionStart + targetPhrase.length;
+
+    const { Host, content } = createEditorHost({
+      initialValue,
+      subfield: true,
+    });
+    const { screen } = await renderWithApp(Host);
+
+    const waitFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    try {
+      const textarea = screen.container.querySelector<HTMLTextAreaElement>('textarea.ag-md-textarea')!;
+      const boldBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="加粗"]')!;
+      const undoBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="撤销"]')!;
+      const redoBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="重做"]')!;
+
+      // 确保长文档在编辑区产生明显纵向滚动条
+      expect(textarea.scrollHeight).toBeGreaterThan(textarea.clientHeight * 2);
+
+      // 停留在前段滚动位置，选中可见区域文本后模拟真实鼠标点击工具栏（按钮先获焦导致 textarea 失焦）
+      textarea.focus();
+      textarea.scrollTop = 120;
+      textarea.setSelectionRange(selectionStart, selectionEnd);
+
+      boldBtn.focus();
+      boldBtn.click();
+      await nextTick();
+      await waitFrame();
+
+      expect(content.value).toContain(`**${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 2);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 2);
+      expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
+
+      // 按 Tab 缩进同样保持原滚动位置
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      }));
+      await nextTick();
+      await waitFrame();
+      expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
+
+      // 点击工具栏撤销与重做按钮，编辑区滚动位置依然保持不跳底
+      undoBtn.focus();
+      undoBtn.click();
+      await nextTick();
+      await waitFrame();
+      expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
+
+      redoBtn.focus();
+      redoBtn.click();
+      await nextTick();
+      await waitFrame();
+      expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
+    }
+    finally {
+      await screen.unmount();
+    }
+  });
 });

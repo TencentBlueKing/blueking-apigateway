@@ -598,19 +598,46 @@ const hasViewControls = computed(() => Boolean(
   || mergedToolbars.value.fullscreen,
 ));
 
+interface IScrollPosition {
+  scrollTop: number
+  scrollLeft: number
+}
+
 const pushHistory = (entry: IHistoryEntry, options?: IHistoryPushOptions) => {
   history.push(entry, options);
   historyVersion.value += 1;
 };
 
-const restoreSelection = (selectionStart: number, selectionEnd: number) => {
+const captureScrollPosition = (): IScrollPosition | null => {
+  const el = textareaRef.value;
+  if (!el || !showEditPane.value) {
+    return null;
+  }
+  return {
+    scrollTop: el.scrollTop,
+    scrollLeft: el.scrollLeft,
+  };
+};
+
+// Vue 重写受控 textarea.value 时，浏览器会将原生光标重置至文本末尾；
+// 若先 focus() 再 setSelectionRange()，Chromium 会立即将滚动条拉到最底。
+// 这里改为先恢复选区、再以 preventScroll 聚焦，最后还原操作前的滚动偏移，避免视口跳动。
+const restoreSelection = (
+  selectionStart: number,
+  selectionEnd: number,
+  scrollPosition: IScrollPosition | null = null,
+) => {
   nextTick(() => {
     const el = textareaRef.value;
     if (!el) {
       return;
     }
-    el.focus();
     el.setSelectionRange(selectionStart, selectionEnd);
+    el.focus({ preventScroll: true });
+    if (scrollPosition) {
+      el.scrollTop = scrollPosition.scrollTop;
+      el.scrollLeft = scrollPosition.scrollLeft;
+    }
   });
 };
 
@@ -633,12 +660,15 @@ watch(content, (nextVal) => {
   }
 });
 
-const applySelectionResult = (result: ITextSelectionResult) => {
+const applySelectionResult = (
+  result: ITextSelectionResult,
+  scrollPosition: IScrollPosition | null = captureScrollPosition(),
+) => {
   if (result.value !== content.value) {
     pushHistory(result);
     content.value = result.value;
   }
-  restoreSelection(result.selectionStart, result.selectionEnd);
+  restoreSelection(result.selectionStart, result.selectionEnd, scrollPosition);
 };
 
 const handleCompositionStart = () => {
@@ -677,6 +707,7 @@ const handleCompositionEnd = (event: CompositionEvent) => {
 };
 
 const handleFormatAction = (action: MarkdownFormatAction) => {
+  const scrollPosition = captureScrollPosition();
   if (!showEditPane.value) {
     isPreviewOnly.value = false;
   }
@@ -684,7 +715,7 @@ const handleFormatAction = (action: MarkdownFormatAction) => {
   const start = el?.selectionStart ?? content.value.length;
   const end = el?.selectionEnd ?? content.value.length;
   const result = applyToolbarAction(content.value, start, end, action, actionLabels.value);
-  applySelectionResult(result);
+  applySelectionResult(result, scrollPosition);
 };
 
 const handleUndo = () => {
@@ -695,9 +726,10 @@ const handleUndo = () => {
   if (prev === null) {
     return;
   }
+  const scrollPosition = captureScrollPosition();
   content.value = prev.value;
   historyVersion.value += 1;
-  restoreSelection(prev.selectionStart, prev.selectionEnd);
+  restoreSelection(prev.selectionStart, prev.selectionEnd, scrollPosition);
 };
 
 const handleRedo = () => {
@@ -708,9 +740,10 @@ const handleRedo = () => {
   if (next === null) {
     return;
   }
+  const scrollPosition = captureScrollPosition();
   content.value = next.value;
   historyVersion.value += 1;
-  restoreSelection(next.selectionStart, next.selectionEnd);
+  restoreSelection(next.selectionStart, next.selectionEnd, scrollPosition);
 };
 
 const handlePreviewClick = (event: MouseEvent) => {
