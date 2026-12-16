@@ -194,5 +194,5 @@ func evaluateReleaseVersionResponse(gateway, stage string, publishID int64, resp
 		}
 	}
 
-	return nil
+	return fmt.Errorf("unexpected version route status code: %d", res.StatusCode)
 }
