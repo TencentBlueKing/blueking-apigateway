@@ -609,8 +609,17 @@ const rules = {
     },
     {
       validator: (value: string) => {
-        const reg = /^https?:\/\/[^\s]+\.git$/;
-        return reg.test(value);
+        const authority = /^https?:\/\/([^/]+)\//.exec(value)?.[1];
+        if (!authority || /[@%]/.test(authority) || authority.endsWith(':') || /[\s?#\\]/.test(value)) {
+          return false;
+        }
+        try {
+          const url = new URL(value);
+          return url.port !== '0' && url.pathname.endsWith('.git');
+        }
+        catch {
+          return false;
+        }
       },
       message: t('请输入正确的代码仓库地址，http(s)://xxx.git'),
       trigger: 'change',
@@ -951,6 +960,9 @@ const handleConfirmCreate = async () => {
       router.push(`/${gatewayStore.currentGateway.id}/basic-info`);
     }
     else {
+      if (payload.kind !== 1 || envStore.env.EDITION !== 'ee') {
+        delete payload.programmable_gateway_git_info;
+      }
       const response = await createGateway(payload);
 
       reset();

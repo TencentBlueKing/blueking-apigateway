@@ -16,10 +16,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from django.conf import settings
 from django.core.validators import RegexValidator, URLValidator
 from django.db import transaction
 from django.utils.translation import gettext_lazy
 from rest_framework import serializers
+from rest_framework.fields import empty
 from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.biz.constants import APP_CODE_PATTERN
@@ -27,6 +29,7 @@ from apigateway.biz.gateway import GatewayHandler, build_gateway_doc_maintainers
 from apigateway.biz.validators import GatewayAPIDocMaintainerValidator
 from apigateway.common.constants import GATEWAY_NAME_PATTERN, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.django.validators import NameValidator
+from apigateway.common.git import parse_git_repository
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import (
     GatewayKindEnum,
@@ -128,7 +131,6 @@ class GatewayExtraInfoSLZ(serializers.Serializer):
 
 class ProgrammableGatewayGitInfoSLZ(serializers.Serializer):
     repository = serializers.CharField(
-        allow_blank=True,
         required=True,
         help_text="仓库地址 (仅支持 HTTP/HTTPS 协议并以 .git 结尾)",
         validators=[
@@ -140,6 +142,20 @@ class ProgrammableGatewayGitInfoSLZ(serializers.Serializer):
     )
     account = serializers.CharField(allow_blank=True, required=True, help_text="账号")
     password = serializers.CharField(allow_blank=True, required=True, help_text="密码")
+
+    def get_value(self, dictionary):
+        # 旧版创建页切换类型后可能仍提交 Git 信息，在 DRF 解析 JSON 或嵌套表单前忽略无关字段。
+        programmable = GatewayKindEnum.PROGRAMMABLE.value
+        if settings.EDITION != "ee" or dictionary.get("kind") not in (programmable, str(programmable)):
+            return empty
+        return super().get_value(dictionary)
+
+    def validate_repository(self, value: str) -> str:
+        try:
+            parse_git_repository(value)
+        except ValueError:
+            raise serializers.ValidationError(gettext_lazy("Git 仓库地址不合法，请检查后重试。")) from None
+        return value
 
     class Meta:
         ref_name = "apigateway.apis.web.gateway.serializers.ProgrammableGatewayGitInfoSLZ"

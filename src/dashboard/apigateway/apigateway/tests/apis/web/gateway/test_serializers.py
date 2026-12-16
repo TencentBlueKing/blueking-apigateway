@@ -17,6 +17,7 @@
 #
 import pytest
 from ddf import G
+from django.http import QueryDict
 from rest_framework.exceptions import ValidationError
 from rest_framework.serializers import DateTimeField
 
@@ -711,3 +712,43 @@ class TestProgrammableGatewayGitInfoSLZ:
         with pytest.raises(ValidationError) as e:
             slz.is_valid(raise_exception=True)
         assert "必须以 .git 结尾" in str(e.value)
+
+    @pytest.mark.parametrize(
+        "repository",
+        [
+            "",
+            "https://user:pass@git.example.com/project.git",
+            "https://git.example.com/project?ref=main.git",
+            "https://git.example.com/project#ref.git",
+            "https://git.example.com:65536/project.git",
+            "https://git.example.com:0/project.git",
+            "https://git.example.com:/project.git",
+        ],
+    )
+    def test_invalid_repository(self, repository):
+        slz = ProgrammableGatewayGitInfoSLZ(data={"repository": repository, "account": "", "password": ""})
+        assert not slz.is_valid()
+        assert "repository" in slz.errors
+
+    @pytest.mark.parametrize("kind", ["0", "1", "2"])
+    def test_nested_form_input(self, settings, kind):
+        settings.EDITION = "ee"
+        data = QueryDict(mutable=True)
+        data.update(
+            {
+                "kind": kind,
+                "name": "bkai-demo" if kind == "2" else "demo",
+                "tenant_mode": "single",
+                "tenant_id": "default",
+                "programmable_gateway_git_info.repository": "",
+                "programmable_gateway_git_info.account": "",
+                "programmable_gateway_git_info.password": "",
+            }
+        )
+        slz = GatewayCreateInputSLZ(context={"created_by": "admin"})
+        if kind == "1":
+            with pytest.raises(ValidationError) as exc:
+                slz.to_internal_value(data)
+            assert "repository" in exc.value.detail["programmable_gateway_git_info"]
+        else:
+            assert "programmable_gateway_git_info" not in slz.to_internal_value(data)
