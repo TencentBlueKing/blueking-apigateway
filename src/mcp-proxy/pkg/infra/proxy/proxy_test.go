@@ -549,6 +549,37 @@ var _ = Describe("MCPProxy", func() {
 		})
 	})
 
+	It("writes proxy headers last and keeps tool values for business headers", func() {
+		received := make(chan http.Header, 1)
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			received <- r.Header.Clone()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, "{}")
+		}))
+		defer upstream.Close()
+
+		ctx := context.WithValue(testToolCallContext(), constant.BkApiAllowedHeaders, map[string]string{
+			"X-Request-Id":   "forwarded",
+			"X-Project-Id":   "forwarded",
+			"X-Bk-Tenant-Id": "tenant",
+		})
+		arguments := json.RawMessage(`{"header_param":{
+			"x-bkapi-authorization":"tool","X-Bkapi-Request-ID":"tool",
+			"X-Bkapi-Mcp-Server-Id":"tool","X-Bkapi-Mcp-Server-Name":"tool","X-Project-Id":"tool"
+		}}`)
+		result := callTestToolHandlerWithContext(ctx, upstream.URL, false, arguments)
+		Expect(result.IsError).To(BeFalse())
+		var headers http.Header
+		Expect(received).To(Receive(&headers))
+		Expect(headers.Get(constant.BkApiAuthorizationHeaderKey)).To(ContainSubstring(`"inner_jwt":"`))
+		Expect(headers.Get(constant.BkGatewayRequestIDKey)).To(Equal("test-request-id"))
+		Expect(headers.Get(constant.RequestIDHeaderKey)).To(Equal("test-x-request-id"))
+		Expect(headers.Get(constant.BkApiMCPServerIDKey)).To(Equal("123"))
+		Expect(headers.Get(constant.BkApiMCPServerNameKey)).To(Equal("test-server"))
+		Expect(headers.Get("X-Project-Id")).To(Equal("tool"))
+		Expect(headers.Get("X-Bk-Tenant-Id")).To(Equal("tenant"))
+	})
+
 	Describe("genToolHandler response payload behavior", func() {
 		DescribeTable("masks sensitive headers in emitted audit and protocol logs",
 			func(status int) {
@@ -1731,7 +1762,7 @@ var _ = Describe("MCPProxy", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetHeaderParams().Values("X-Trace-ID")).To(Equal([]string{"2005000002"}))
 			Expect(req.pathParams["bk_biz_id"]).To(Equal("2005000002"))
-			Expect(headerInfo["X-Trace-ID"]).To(Equal("2005000002"))
+			Expect(headerInfo["X-Trace-Id"]).To(Equal("2005000002"))
 		})
 	})
 
@@ -1817,6 +1848,15 @@ func callTestToolHandler(
 	rawResponseEnabled bool,
 	arguments ...json.RawMessage,
 ) *mcp.CallToolResult {
+	return callTestToolHandlerWithContext(testToolCallContext(), upstream, rawResponseEnabled, arguments...)
+}
+
+func callTestToolHandlerWithContext(
+	ctx context.Context,
+	upstream string,
+	rawResponseEnabled bool,
+	arguments ...json.RawMessage,
+) *mcp.CallToolResult {
 	upstreamURL, err := url.Parse(upstream)
 	Expect(err).NotTo(HaveOccurred())
 
@@ -1842,7 +1882,7 @@ func callTestToolHandler(
 	if len(arguments) > 0 {
 		toolArguments = arguments[0]
 	}
-	result, err := handler(testToolCallContext(), &mcp.CallToolRequest{
+	result, err := handler(ctx, &mcp.CallToolRequest{
 		Params: &mcp.CallToolParamsRaw{
 			Name:      "list_items",
 			Arguments: toolArguments,

@@ -339,12 +339,12 @@ var _ = Describe("Context", func() {
 			}
 		})
 
-		It("omits absent built-in IP headers", func() {
+		It("keeps an empty forwarding list empty without ingress IP headers", func() {
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 			util.SetBkApiAllowedHeaders(c, "")
 			headers := util.GetBkApiAllowedHeaders(c.Request.Context())
-			Expect(headers).To(HaveLen(2))
+			Expect(headers).To(BeEmpty())
 		})
 
 		It("preserves explicitly allowed empty IP headers", func() {
@@ -357,41 +357,20 @@ var _ = Describe("Context", func() {
 			Expect(headers).To(HaveKeyWithValue("X-Client-Ip", ""))
 		})
 
-		It("should set and get allowed headers", func() {
-			w := httptest.NewRecorder()
-			c, _ := gin.CreateTestContext(w)
-			c.Request = httptest.NewRequest(http.MethodGet, "/test", nil)
-
+		It("keeps business and tenant headers separate from gateway and server headers", func() {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 			c.Request.Header.Set("X-Custom-Header", "custom-value")
-			c.Request.Header.Set("X-Another-Header", "another-value")
-
+			c.Request.Header.Set("X-Bk-Tenant-Id", "tenant")
+			c.Request.Header.Set(constant.BkGatewayJWTHeaderKey, "outer")
 			util.SetMCPServerID(c, 1)
 			util.SetMCPServerName(c, "test-server")
 
-			util.SetBkApiAllowedHeaders(c, "X-Custom-Header,X-Another-Header")
-
-			headers := util.GetBkApiAllowedHeaders(c.Request.Context())
-			Expect(headers).NotTo(BeNil())
-			Expect(headers["X-Custom-Header"]).To(Equal("custom-value"))
-			Expect(headers["X-Another-Header"]).To(Equal("another-value"))
-			Expect(headers[constant.BkApiMCPServerIDKey]).To(Equal("1"))
-			Expect(headers[constant.BkApiMCPServerNameKey]).To(Equal("test-server"))
-		})
-
-		It("should handle empty string", func() {
-			w := httptest.NewRecorder()
-			c, _ := gin.CreateTestContext(w)
-			c.Request = httptest.NewRequest(http.MethodGet, "/test", nil)
-
-			util.SetMCPServerID(c, 1)
-			util.SetMCPServerName(c, "test-server")
-
-			util.SetBkApiAllowedHeaders(c, "")
-
-			headers := util.GetBkApiAllowedHeaders(c.Request.Context())
-			Expect(headers).NotTo(BeNil())
-			Expect(headers[constant.BkApiMCPServerIDKey]).To(Equal("1"))
-			Expect(headers[constant.BkApiMCPServerNameKey]).To(Equal("test-server"))
+			util.SetBkApiAllowedHeaders(c, "X-Custom-Header, x-BkApI-JwT ,X-Bkapi-Authorization,X-Bk-Tenant-Id")
+			Expect(util.GetBkApiAllowedHeaders(c.Request.Context())).To(Equal(map[string]string{
+				"X-Custom-Header": "custom-value",
+				"X-Bk-Tenant-Id":  "tenant",
+			}))
 		})
 
 		It("should return empty map when not set", func() {
