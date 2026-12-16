@@ -190,8 +190,8 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     isPageSizeLocked = true;
     pagination.current = current;
     pagination.pageSize = pageSize;
-    // 外部恢复自定义条数（如从详情页返回原分页）时，确保每页条数下拉包含该值。
-    if (Number.isFinite(pageSize) && pageSize >= 1 && !pagination.pageSizeOptions.includes(pageSize)) {
+    // 外部恢复自定义条数（如从详情页返回原分页）时，重建为「标准选项 + 当前值」，避免下拉选项缺失或堆积多个非标准条数。
+    if (!pagination.pageSizeOptions.includes(pageSize)) {
       pagination.pageSizeOptions = buildPageSizeOptions(pageSize);
     }
     if (dataMode.value === 'remote') {
