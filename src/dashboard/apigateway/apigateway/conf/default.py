@@ -769,6 +769,9 @@ USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS = env.bool("USE_GATEWAY_BK_ESB_M
 # paas 开发者中心权限续期地址
 BK_PAAS3_URL = env.str("BK_PAAS3_URL", "")
 PAAS_RENEW_API_PERMISSION_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/cloudapi"
+# paas 开发者中心应用告警记录 / 云 API 调用流水地址
+PAAS_APP_ALERTS_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/default/alerts"
+PAAS_APP_CALL_LOGS_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/cloudapi?tab=callLogs"
 
 # Requests pool config
 REQUESTS_POOL_CONNECTIONS = env.int("REQUESTS_POOL_CONNECTIONS", default=20)

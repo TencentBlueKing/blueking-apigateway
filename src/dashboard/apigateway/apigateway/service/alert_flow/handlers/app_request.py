@@ -19,6 +19,7 @@
 from typing import Any, Dict, List, Optional, cast
 from urllib.parse import urlparse, urlunparse
 
+from django.conf import settings
 from pydantic import BaseModel
 
 from apigateway.apps.monitor.constants import AlarmStatusEnum
@@ -76,6 +77,7 @@ class AppRequestAlerter(Alerter):
         log_records = event.extend["log_records"]
         record_source = log_records[0]["_source"]
         dimension = AppRequestDimension.model_validate(event.event_dimensions)
+        app_code = cast("str", dimension.app_code or record_source["app_code"])
 
         resource_name = Resource.objects.filter(id=dimension.resource_id).values_list("name", flat=True).first() or ""
 
@@ -92,6 +94,8 @@ class AppRequestAlerter(Alerter):
         {{error|safe}}
         请求来源 IP: {{client_ip}}
         请求 ID: {{request_id}}
+        告警记录详情：{{alerts_url}}
+        调用流水详情：{{call_logs_url}}
 
         首次异常时间：{{event_begin_time}}
         事件产生时间：{{event_create_time}}
@@ -99,13 +103,15 @@ class AppRequestAlerter(Alerter):
         """
         return self.render_template(
             template,
-            app_code=record_source["app_code"],
+            app_code=app_code,
             api_name=record_source["api_name"],
             stage=record_source["stage"],
             request_info=self._get_request_info(record_source, resource_name),
             client_ip=record_source["client_ip"],
             error=record_source["error"],
             request_id=record_source["request_id"],
+            alerts_url=settings.PAAS_APP_ALERTS_URL.format(bk_app_code=app_code),
+            call_logs_url=settings.PAAS_APP_CALL_LOGS_URL.format(bk_app_code=app_code),
             event_begin_time=time_utils.format(event.event_begin_time),
             event_create_time=time_utils.format(event.event_create_time),
         )

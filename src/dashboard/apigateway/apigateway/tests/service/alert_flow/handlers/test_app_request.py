@@ -103,23 +103,30 @@ class TestAppRequestAlerter:
         result = self.alerter.get_receivers(mock_event)
         assert result == ["admin"]
 
-    def test_get_message(self, mocker, faker):
+    def test_get_message(self, mocker, faker, settings):
         mocker.patch(
             "apigateway.service.alert_flow.app_request.Resource.objects.filter"
         ).return_value.values_list.return_value.first.return_value = "test-resource"
 
+        settings.BK_PAAS3_URL = "https://v3.open.woa.com"
+        settings.PAAS_APP_ALERTS_URL = "https://v3.open.woa.com/developer-center/apps/{bk_app_code}/default/alerts"
+        settings.PAAS_APP_CALL_LOGS_URL = (
+            "https://v3.open.woa.com/developer-center/apps/{bk_app_code}/cloudapi?tab=callLogs"
+        )
+
+        app_code = "ttu-api"
         event = mocker.MagicMock(
             event_dimensions={
                 "api_id": 1,
                 "resource_id": 2,
                 "stage": "prod",
-                "app_code": faker.pystr(),
+                "app_code": app_code,
             },
             extend={
                 "log_records": [
                     {
                         "_source": {
-                            "app_code": faker.pystr(),
+                            "app_code": app_code,
                             "api_name": faker.pystr(),
                             "stage": faker.pystr(),
                             "client_ip": faker.ipv4(),
@@ -138,6 +145,8 @@ class TestAppRequestAlerter:
         )
         result = self.alerter.get_message(event)
         assert result != ""
+        assert "告警记录详情：https://v3.open.woa.com/developer-center/apps/ttu-api/default/alerts" in result
+        assert "调用流水详情：https://v3.open.woa.com/developer-center/apps/ttu-api/cloudapi?tab=callLogs" in result
 
     @pytest.mark.parametrize(
         "record_source, resource_name, expected",
