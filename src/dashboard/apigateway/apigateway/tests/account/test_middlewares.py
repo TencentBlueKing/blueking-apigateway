@@ -19,6 +19,8 @@
 import json
 from unittest import mock
 
+import pytest
+
 from apigateway.account.middlewares import SelfAppCodeAppSecretLoginMiddleware
 
 
@@ -51,3 +53,14 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
         assert fake_request.app.app_code == settings.BK_APP_CODE
         assert fake_request.user is user
         assert fake_request._dont_enforce_csrf_checks is False
+
+    @pytest.mark.parametrize(
+        "configured, supplied",
+        [("app-secret", 123), ("app-secret", "错误"), ("app-secret", "\ud800"), ("", "")],
+    )
+    def test_invalid_secret_does_not_authenticate(self, fake_request, settings, configured, supplied):
+        settings.BK_APP_CODE, settings.BK_APP_SECRET = "app-code", configured
+        header = json.dumps({"bk_app_code": "app-code", "bk_app_secret": supplied})
+        fake_request.META = {"HTTP_X_BKAPI_AUTHORIZATION": header}
+        SelfAppCodeAppSecretLoginMiddleware(lambda request: request)(fake_request)
+        assert not hasattr(fake_request, "app")
