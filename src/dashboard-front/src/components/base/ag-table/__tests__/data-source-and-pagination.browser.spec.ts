@@ -278,4 +278,60 @@ describe('AgTable 数据源模式、分页边界与异常重试', () => {
     await waitUntil(() => selected.value.selectionsRowKeys.join() === '1,valid', fixture.errors);
     expect(fixture.errors).toEqual([]);
   });
+
+  it('immediate=false 首次请求前直接调用 setPagination 恢复分页不报错，并补齐自定义每页条数选项', async () => {
+    const tableRef = shallowRef<IAgTableInstance<IFixtureRow> | null>(null);
+    const requests: ITableQuery[] = [];
+    const source: IFixtureRow[] = Array.from({ length: 50 }, (_, index) => ({
+      id: index + 1,
+      name: `Resource item #${index + 1}#`,
+    }));
+
+    const fixture = track(mountIsolated(() => h(AgTable, {
+      ref: tableRef,
+      columns: createDefaultColumns(),
+      immediate: false,
+      apiMethod: async (params: ITableQuery) => {
+        requests.push({ ...params });
+        return {
+          count: source.length,
+          results: source.slice(params.offset, params.offset + params.limit),
+        };
+      },
+    })));
+
+    await nextTick();
+    expect(requests).toHaveLength(0);
+
+    // 模拟从详情/编辑页返回列表页：首次请求尚未发出前直接恢复原页码与自定义每页条数
+    tableRef.value!.setPagination({
+      current: 2,
+      pageSize: 22,
+    });
+
+    const shows = (text: string) => fixture.container.querySelector('tbody')?.textContent?.includes(text);
+    await waitUntil(() => shows('Resource item #23#'), fixture.errors);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toEqual({
+      offset: 22,
+      limit: 22,
+    });
+    expect(tableRef.value!.getPagination().current).toBe(2);
+    expect(tableRef.value!.getPagination().pageSize).toBe(22);
+    expect(tableRef.value!.getPagination().pageSizeOptions).toEqual([10, 20, 22, 50, 100]);
+
+    // 后续切换到常规条数时保留已恢复的自定义条数选项，避免下拉中丢失原条目
+    tableRef.value!.setPagination({
+      current: 1,
+      pageSize: 20,
+    });
+    await waitUntil(() => requests.length === 2 && shows('Resource item #1#'), fixture.errors);
+    expect(requests[1]).toEqual({
+      offset: 0,
+      limit: 20,
+    });
+    expect(tableRef.value!.getPagination().pageSizeOptions).toEqual([10, 20, 22, 50, 100]);
+    expect(fixture.errors).toEqual([]);
+  });
 });

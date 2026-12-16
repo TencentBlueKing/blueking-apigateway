@@ -190,9 +190,14 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     isPageSizeLocked = true;
     pagination.current = current;
     pagination.pageSize = pageSize;
+    // 外部恢复自定义条数（如从详情页返回原分页）时，重建为「标准选项 + 当前值」，避免下拉选项缺失或堆积多个非标准条数。
+    if (!pagination.pageSizeOptions.includes(pageSize)) {
+      pagination.pageSizeOptions = buildPageSizeOptions(pageSize);
+    }
     if (dataMode.value === 'remote') {
-      // vue-request 在请求开始时记录参数，因此在筛选请求尚未返回时翻页也能沿用该筛选。
-      const [lastQuery] = remoteRequest.params.value;
+      // vue-request 在请求开始时记录参数，因此在筛选请求尚未返回时翻页也能沿用该筛选；
+      // immediate=false 首次请求前 params.value 为 undefined，需要空数组兜底。
+      const [lastQuery] = remoteRequest.params.value ?? [];
       fetchData(lastQuery);
     }
     if (dataMode.value === 'local') showLocalLoading(LOCAL_PAGE_CHANGE_LOADING_MS);
@@ -234,7 +239,7 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     pagination,
     tableLoading,
     // AgTableEmpty 按请求参数区分“暂无数据”和“搜索结果为空”。切走远程模式时使用当前数据源的空态。
-    requestParams: computed(() => dataMode.value === 'remote' ? remoteRequest.params.value : []),
+    requestParams: computed(() => dataMode.value === 'remote' ? (remoteRequest.params.value ?? []) : []),
     requestError: computed(() => dataMode.value === 'remote' ? remoteRequest.error.value : undefined),
     fetchData,
     refresh,
