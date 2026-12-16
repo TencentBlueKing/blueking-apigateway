@@ -130,6 +130,34 @@ class TestGatewayListCreateApi:
 
         assert GatewayDataPlaneBinding.objects.filter(gateway=gateway, data_plane=default_data_plane).exists()
 
+    @pytest.mark.parametrize("kind", [GatewayKindEnum.NORMAL.value, GatewayKindEnum.AI.value])
+    def test_create_ignores_stale_git_form(
+        self, request_view, unique_gateway_name, default_data_plane, settings, mocker, kind
+    ):
+        settings.EDITION = "ee"
+        probe = mocker.patch("apigateway.apis.web.gateway.views.check_git_credentials")
+        name = f"bkai-{unique_gateway_name}" if kind == GatewayKindEnum.AI.value else unique_gateway_name
+        response = request_view(
+            method="POST",
+            view_name="gateways.list_create",
+            data={
+                "name": name,
+                "maintainers": ["admin"],
+                "is_public": False,
+                "kind": kind,
+                "tenant_mode": "single",
+                "tenant_id": "default",
+                "programmable_gateway_git_info": {
+                    "repository": "https://user@git.example.com/repo.git",
+                    "account": "user",
+                    "password": "",
+                },
+            },
+        )
+        assert response.status_code == 201
+        assert Gateway.objects.get(name=name).kind == kind
+        probe.assert_not_called()
+
     def test_create_and_filter_ai_gateway(self, request_view, unique_gateway_name, default_data_plane):
         gateway_name = f"bkai-{unique_gateway_name}"
         response = request_view(
@@ -288,6 +316,7 @@ class TestGatewayListCreateApi:
                 "repository": f"https://git.example.com/bkapps/{name}.git",
             },
         }
+        data["programmable_gateway_git_info"] = {"repository": "invalid", "account": "", "password": ""}
         mocker.patch("apigateway.apis.web.gateway.views.settings.EDITION", "ce")
         mocker.patch("apigateway.apis.web.gateway.validators.is_app_code_occupied", return_value=False)
         mock_create_paas_app = mocker.patch("apigateway.apis.web.gateway.views.create_paas_app")

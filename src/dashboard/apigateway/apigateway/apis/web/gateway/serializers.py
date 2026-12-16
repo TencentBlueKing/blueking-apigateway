@@ -16,10 +16,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from django.conf import settings
 from django.core.validators import RegexValidator, URLValidator
 from django.db import transaction
 from django.utils.translation import gettext_lazy
 from rest_framework import serializers
+from rest_framework.fields import empty
 from rest_framework.validators import UniqueTogetherValidator
 
 from apigateway.apis.validate import validate_gateway_display_name
@@ -135,7 +137,6 @@ class GatewayExtraInfoSLZ(serializers.Serializer):
 
 class ProgrammableGatewayGitInfoSLZ(serializers.Serializer):
     repository = serializers.CharField(
-        allow_blank=True,
         required=True,
         help_text="仓库地址 (仅支持 HTTP/HTTPS 协议并以 .git 结尾)",
         validators=[
@@ -148,10 +149,14 @@ class ProgrammableGatewayGitInfoSLZ(serializers.Serializer):
     account = serializers.CharField(allow_blank=True, required=True, help_text="账号")
     password = DecryptableCharField(allow_blank=True, required=True, help_text="密码")
 
+    def get_value(self, dictionary):
+        # 旧版创建页切换类型后可能仍提交 Git 信息，在 DRF 解析 JSON 或嵌套表单前忽略无关字段。
+        programmable = GatewayKindEnum.PROGRAMMABLE.value
+        if settings.EDITION != "ee" or dictionary.get("kind") not in (programmable, str(programmable)):
+            return empty
+        return super().get_value(dictionary)
+
     def validate_repository(self, value: str) -> str:
-        # 普通网关也会提交空的 Git 表单，实际检测时再要求非空。
-        if not value:
-            return value
         try:
             parse_git_repository(value)
         except ValueError:
