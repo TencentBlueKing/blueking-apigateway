@@ -37,6 +37,7 @@ from apigateway.biz.release import ReleaseHandler
 from apigateway.common.constants import UserAuthTypeEnum
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.common.git import check_git_credentials
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TENANT_MODE_GLOBAL_DEFAULT_TENANT_ID,
@@ -59,7 +60,6 @@ from apigateway.core.constants import (
 from apigateway.core.models import Gateway, Release, Stage
 from apigateway.service.contexts import GatewayAuthContext
 from apigateway.utils.django import get_model_dict
-from apigateway.utils.git import check_git_credentials
 from apigateway.utils.local import local
 from apigateway.utils.responses import OKJsonResponse
 
@@ -199,7 +199,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
                 if not git_info:
                     raise error_codes.INVALID_ARGUMENT.format(_("可编程网关 Git 信息不能为空。"), replace=True)
                 # 校验 git_info 合法性
-                ok, message = check_git_credentials(
+                ok, reason = check_git_credentials(
                     repo_url=git_info.get("repository"),
                     username=git_info.get("account"),
                     token=git_info.get("password"),
@@ -207,11 +207,11 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
                 if not ok:
                     logger.warning(
                         "Git repository probe failed: %s, request_id=%s",
-                        message,
+                        reason,
                         local.request_id,
                     )
                     raise error_codes.INVALID_ARGUMENT.format(
-                        _("Git 凭据检查失败：%(detail)s") % {"detail": message},
+                        _("Git 凭据检查失败，请检查仓库地址、账号、密码或访问令牌，以及仓库访问权限。"),
                         replace=True,
                     )
 

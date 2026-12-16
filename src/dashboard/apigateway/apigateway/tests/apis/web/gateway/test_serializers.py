@@ -711,3 +711,19 @@ class TestProgrammableGatewayGitInfoSLZ:
         with pytest.raises(ValidationError) as e:
             slz.is_valid(raise_exception=True)
         assert "必须以 .git 结尾" in str(e.value)
+
+    @pytest.mark.parametrize(
+        "repository",
+        [
+            "https://user:pass@git.example.com/project.git",
+            "https://git.example.com/project?ref=main.git",
+            "https://git.example.com/project#ref.git",
+            "https://git.example.com:65536/project.git",
+            "https://git.example.com:0/project.git",
+            "https://git.example.com:/project.git",
+        ],
+    )
+    def test_invalid_repository(self, repository):
+        slz = ProgrammableGatewayGitInfoSLZ(data={"repository": repository, "account": "", "password": ""})
+        assert not slz.is_valid()
+        assert "repository" in slz.errors

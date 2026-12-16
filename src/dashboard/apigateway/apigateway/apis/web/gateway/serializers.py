@@ -27,6 +27,7 @@ from apigateway.biz.gateway import GatewayHandler, build_gateway_doc_maintainers
 from apigateway.biz.validators import GatewayAPIDocMaintainerValidator
 from apigateway.common.constants import GATEWAY_NAME_PATTERN, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.django.validators import NameValidator
+from apigateway.common.git import parse_git_repository
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.core.constants import (
     GatewayKindEnum,
@@ -140,6 +141,16 @@ class ProgrammableGatewayGitInfoSLZ(serializers.Serializer):
     )
     account = serializers.CharField(allow_blank=True, required=True, help_text="账号")
     password = serializers.CharField(allow_blank=True, required=True, help_text="密码")
+
+    def validate_repository(self, value: str) -> str:
+        # 普通网关也会提交空的 Git 表单，实际检测时再要求非空。
+        if not value:
+            return value
+        try:
+            parse_git_repository(value)
+        except ValueError:
+            raise serializers.ValidationError(gettext_lazy("Git 仓库地址不合法，请检查后重试。")) from None
+        return value
 
     class Meta:
         ref_name = "apigateway.apis.web.gateway.serializers.ProgrammableGatewayGitInfoSLZ"
