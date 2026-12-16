@@ -17,9 +17,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import runpy
 from unittest.mock import patch
 
 from apigateway.common.security import is_forbidden_host
+from apigateway.conf import default
 
 
 class TestIsForbiddenHost:
@@ -31,11 +33,17 @@ class TestIsForbiddenHost:
         assert not is_forbidden_host("10.0.0.1:8080")
         assert not is_forbidden_host("[fd00::1]:8080")
 
-    def test_custom_forbidden_hosts(self, settings):
-        settings.FORBIDDEN_HOSTS = ["Blocked.example.com", "example.com:8443"]
+    def test_custom_forbidden_hosts(self, settings, monkeypatch):
+        monkeypatch.setenv("FORBIDDEN_HOSTS", "Blocked.example.com,example.com:8443")
+        settings.FORBIDDEN_HOSTS = runpy.run_path(default.__file__)["FORBIDDEN_HOSTS"]
+        assert is_forbidden_host("LOCALHOST:8000")
+        assert is_forbidden_host("169.254.169.254:80")
         assert is_forbidden_host("blocked.example.com:443")
         assert is_forbidden_host("EXAMPLE.COM:8443")
         assert not is_forbidden_host("example.com:443")
+
+    def test_local_addresses_are_always_forbidden(self, settings):
+        settings.FORBIDDEN_HOSTS = []
         assert is_forbidden_host("127.0.0.2:8080")
         assert is_forbidden_host("0.0.0.0")
         assert is_forbidden_host("::1")

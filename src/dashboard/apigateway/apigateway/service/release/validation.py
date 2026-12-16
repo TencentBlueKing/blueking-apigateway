@@ -108,13 +108,20 @@ class StageVarsValuesValidator:
                     ).format(stage_name=stage_name, key=key),
                 )
 
-            if not HOST_WITHOUT_SCHEME_PATTERN.match(_value) or is_forbidden_host(_value):
+            if not HOST_WITHOUT_SCHEME_PATTERN.match(_value):
                 raise serializers.ValidationError(
                     _(
                         '环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作 Host 变量，变量值不是一个合法的 Host（不包含"http(s)://"）。'
                     ).format(
                         stage_name=stage_name,
                         key=key,
+                    )
+                )
+
+            if is_forbidden_host(_value):
+                raise serializers.ValidationError(
+                    _("环境【{stage_name}】中，环境变量【{key}】被用作 Host 变量，不能使用该地址或端口。").format(
+                        stage_name=stage_name, key=key
                     )
                 )
 
