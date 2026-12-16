@@ -332,6 +332,21 @@ class TestPublishValidator:
 
         assert publish_validator._validate_stage_vars(fake_stage, fake_resource_version.id) is None
 
+    def test_forbidden_stage_host(self, mocker, fake_gateway, fake_stage, fake_resource_version):
+        mocker.patch(
+            "apigateway.service.release.validation.get_used_stage_vars",
+            return_value={"in_host": ["domain"], "in_path": []},
+        )
+        fake_stage.vars = {"domain": "localhost:8080"}
+        validator = PublishValidator(fake_gateway, fake_stage, fake_resource_version)
+        with pytest.raises(ValidationError, match="domain.*不能使用该地址或端口"):
+            validator._validate_stage_vars(fake_stage, fake_resource_version.id)
+
+    def test_forbidden_backend_host(self, fake_gateway, fake_stage, fake_backend):
+        config = BackendConfig(backend=fake_backend, _config={"hosts": [{"scheme": "http", "host": "127.0.0.1:80"}]})
+        with pytest.raises(ReleaseValidationError):
+            PublishValidator(fake_gateway, fake_stage)._validate_backend_hosts([config])
+
     def test_validate_stage_plugins(
         self,
         fake_stage,
@@ -715,6 +730,11 @@ class TestSchemeHostInputValidator:
             assert str(exc_info.value) == expected_msg
         else:
             validator.validate_scheme(data["source"])
+
+    def test_forbidden_openapi_host(self):
+        validator = SchemeHostInputValidator({"name": "backend"}, [{"host": "http://LOCALHOST:8080"}])
+        with pytest.raises(ValidationError, match="不能使用该地址"):
+            validator.validate_scheme(CallSourceTypeEnum.OpenAPI.value)
 
 
 class TestStageVarsValidator:

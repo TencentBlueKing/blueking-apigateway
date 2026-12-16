@@ -144,6 +144,16 @@ class TestServiceConvertor:
         with pytest.raises(ValueError, match="backend 1 has no hosts"):
             convertor._build_standard_service(backend_config)
 
+    def test_forbidden_rendered_host(self, mock_release_data, settings):
+        settings.FORBIDDEN_HOSTS = ["example.com:8443"]
+        mock_release_data.stage.vars = {"domain": "example.com"}
+        config = _standard_backend_config(
+            1, "backend-service", {"hosts": [{"scheme": "https", "host": "{env.domain}:8443"}]}
+        )
+        convertor = ServiceConvertor(mock_release_data, publish_id=123, apisix_version=APISIX_VERSION_3_13)
+        with pytest.raises(ValueError, match="forbidden"):
+            convertor._build_standard_service(config)
+
     def test_build_standard_service(self, mock_release_data):
         mock_release_data.stage.vars = {"domain": "example.com"}
         backend_config = _standard_backend_config(

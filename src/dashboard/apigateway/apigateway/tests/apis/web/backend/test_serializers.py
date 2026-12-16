@@ -92,6 +92,19 @@ def test_ai_backend_connectivity_reports_unrepresentable_existing_config(fake_ba
         slz.is_valid(raise_exception=True)
 
 
+def test_backend_config_rejects_forbidden_host():
+    slz = serializers.BackendConfigSLZ(
+        data={
+            "stage_id": 1,
+            "timeout": 30,
+            "loadbalance": "roundrobin",
+            "hosts": [{"scheme": "http", "host": "localhost:8080"}],
+        }
+    )
+    assert not slz.is_valid()
+    assert "不能使用该地址或端口" in str(slz.errors["hosts"])
+
+
 class TestBackendInputSLZ:
     def test_to_internal_value(self, fake_stage):
         data = [

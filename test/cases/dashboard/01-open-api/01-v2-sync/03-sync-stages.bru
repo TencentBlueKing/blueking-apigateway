@@ -50,10 +50,8 @@ assert {
 tests {
   const axios = require('axios');
   const body = req.getBody();
-  const rejected = await axios.post(req.getUrl(), {
-    ...(typeof body === 'string' ? JSON.parse(body) : body),
-    plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }],
-  }, {
+  const stage = typeof body === 'string' ? JSON.parse(body) : body;
+  const options = {
     headers: {
       'X-Bkapi-Authorization': JSON.stringify({
         bk_app_code: bru.getEnvVar('bk_app_code'),
@@ -62,10 +60,21 @@ tests {
     },
     timeout: 15000,
     validateStatus: () => true,
-  });
+  };
+  const rejected = await axios.post(req.getUrl(), {
+    ...stage,
+    plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }],
+  }, options);
   test('Reject a resource-only plugin on a stage', function () {
     expect(rejected.status).to.equal(400);
     expect(rejected.data.error.message).to.include('redirect');
     expect(rejected.data.error.message).to.include('stage');
+  });
+
+  stage.backends[0].config.hosts[0].host = 'http://localhost:8080';
+  const loopback = await axios.post(req.getUrl(), stage, options);
+  test('Reject a loopback backend on a stage', function () {
+    expect(loopback.status).to.equal(400);
+    expect(loopback.data.error.message).to.include('localhost:8080');
   });
 }
