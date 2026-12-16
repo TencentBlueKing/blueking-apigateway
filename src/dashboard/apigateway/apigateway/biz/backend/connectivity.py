@@ -3,6 +3,7 @@ import socket
 from ipaddress import ip_address
 from urllib.parse import urlsplit, urlunsplit
 
+from apigateway.biz.backend.http_adapter import create_backend_session
 from apigateway.common.security import is_forbidden_host
 from apigateway.components.http import http_get
 from apigateway.core.ai_backend import get_ai_backend_provider_config
@@ -49,7 +50,7 @@ def get_ai_backend_model_ids(config: dict) -> list[str]:
     provider = instance["provider"]
     completion_endpoint, model_endpoint, inferred = _get_endpoint_pair(config)
     _resolve_endpoint(completion_endpoint)
-    _resolve_endpoint(model_endpoint)
+    addresses = _resolve_endpoint(model_endpoint)
 
     headers = {
         key: value
@@ -58,14 +59,16 @@ def get_ai_backend_model_ids(config: dict) -> list[str]:
     }
 
     try:
-        ok, response = http_get(
-            model_endpoint,
-            {},
-            headers=headers,
-            timeout=HTTP_TIMEOUT_SECONDS,
-            verify=True,
-            allow_redirects=False,
-        )
+        with create_backend_session(model_endpoint, addresses) as session:
+            ok, response = http_get(
+                model_endpoint,
+                {},
+                headers=headers,
+                timeout=HTTP_TIMEOUT_SECONDS,
+                verify=True,
+                allow_redirects=False,
+                request_session=session,
+            )
         if not ok:
             raise ValueError("model provider returned a non-2xx response")
 
@@ -88,7 +91,7 @@ def get_ai_backend_model_ids(config: dict) -> list[str]:
         raise error_type from err
 
 
-def _resolve_endpoint(endpoint: str) -> None:
+def _resolve_endpoint(endpoint: str) -> list[str]:
     parsed = urlsplit(endpoint)
     hostname = parsed.hostname
     if hostname is None:
@@ -122,3 +125,5 @@ def _resolve_endpoint(endpoint: str) -> None:
         )
     ):
         raise AIBackendEndpointError("model provider host resolves to a forbidden address")
+
+    return [str(address) for address in addresses]
