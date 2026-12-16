@@ -41,3 +41,10 @@ def check_user_can_access_gateway(gateway_tenant_mode: str, gateway_tenant_id: s
 
     if gateway_tenant_id != user_tenant_id:
         raise error_codes.NO_PERMISSION.format(_("您没有权限访问该网关，该网关不属于你所在的租户"))
+
+
+def is_app_tenant_compatible_with_gateway(
+    app_tenant_mode: str, app_tenant_id: str, gateway_tenant_mode: str, gateway_tenant_id: str
+) -> bool:
+    """Allow global gateways, global applications, and matching tenants."""
+    return TenantModeEnum.GLOBAL.value in (app_tenant_mode, gateway_tenant_mode) or app_tenant_id == gateway_tenant_id
