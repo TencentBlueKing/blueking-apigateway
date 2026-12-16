@@ -340,7 +340,7 @@ class TestPublishValidator:
         )
         fake_stage.vars = {"domain": "localhost:8080"}
         validator = PublishValidator(fake_gateway, fake_stage, fake_resource_version)
-        with pytest.raises(ReleaseValidationError, match="domain"):
+        with pytest.raises(ReleaseValidationError, match="domain.*不能使用该地址或端口"):
             validator._validate_stage_vars(fake_stage, fake_resource_version.id)
 
     def test_forbidden_backend_host(self, fake_gateway, fake_stage, fake_backend):
