@@ -423,6 +423,32 @@ class TestMCPServerPermissionHandlerItsm:
         assert "Skip creating ITSM tickets for mcp server applies" in caplog.text
         assert "apply_count=1" in caplog.text
 
+    def test_create_itsm_tickets_for_applies_when_feature_disabled(self, mocker, settings, fake_gateway, fake_stage):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=mcp_server,
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="admin",
+            applied_time=now_datetime(),
+            itsm_ticket_id="",
+        )
+
+        helper = mocker.MagicMock()
+        helper.is_ready.return_value = True
+        mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
+
+        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
+            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+        )
+
+        apply.refresh_from_db()
+        assert apply.itsm_ticket_id == ""
+        helper.is_ready.assert_not_called()
+        helper.create_permission_apply_ticket.assert_not_called()
+
     def test_create_itsm_tickets_persists_callback_token_before_ticket_id(self, mocker, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
         apply = G(

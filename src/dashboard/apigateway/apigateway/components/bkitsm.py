@@ -21,7 +21,7 @@ import logging
 from typing import Any, ClassVar, Dict, Optional
 
 from django.conf import settings
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from apigateway.utils.url import url_join
 
@@ -29,6 +29,8 @@ from .http import http_get, http_post
 from .utils import do_blueking_http_request, gen_gateway_headers
 
 logger = logging.getLogger(__name__)
+
+SYSTEM_TICKET_LIST_MAX_PAGE_SIZE = 50
 
 
 class ItsmSystemNotFoundError(Exception):
@@ -107,6 +109,34 @@ class ItsmApprovalTaskList(BaseModel):
         return (last_approved.operator or "").strip()
 
 
+class ItsmTicket(BaseModel):
+    """ITSM 工单。只建模状态对账需要的字段，其余响应字段忽略。"""
+
+    FINISHED_STATUS: ClassVar[str] = "finished"
+    REVOKED_STATUS: ClassVar[str] = "revoked"
+    TERMINATED_STATUS: ClassVar[str] = "terminated"
+
+    # ticket/create 的 id 可能是数字，落库前已经 str()；list 同样转成字符串，避免整批校验失败。
+    id: str = Field(coerce_numbers_to_str=True)
+    status: str = ""
+    approve_result: Optional[bool] = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _normalize_status(cls, value: Any) -> str:
+        # ITSM 文档中 system_ticket/list 返回小写、ticket/detail 返回大写，同一字段大小写不统一；
+        # 统一按小写比较，避免大小写变化导致所有工单被静默跳过
+        return str(value or "").lower()
+
+
+class ItsmTicketList(BaseModel):
+    results: list[ItsmTicket] = Field(default_factory=list)
+
+    @classmethod
+    def from_response(cls, resp: Any) -> "ItsmTicketList":
+        return cls.model_validate(resp or {})
+
+
 def _call_bkitsm_api(
     http_func,
     path: str,
@@ -128,6 +158,11 @@ def _call_bkitsm_api(
     url = url_join(settings.BK_ITSM4_URL_PREFIX, path)
 
     return do_blueking_http_request("bkitsm", http_func, url, data, headers, timeout, **kwargs)
+
+
+def _build_system_token_headers(system_token: str = "") -> Dict[str, str]:
+    token = system_token or settings.BK_ITSM4_SYSTEM_TOKEN
+    return {"SYSTEM-TOKEN": token} if token else {}
 
 
 def system_migrate(workflow_template: Dict[str, Any]) -> Dict[str, Any]:
@@ -189,18 +224,12 @@ def system_workflow_list(
         "page_size": page_size,
     }
 
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     try:
         resp = _call_bkitsm_api(
             _system_workflow_list_http_get(system_id),
             "/api/v1/system_workflow/list/",
             data,
-            more_headers=more_headers,
+            more_headers=_build_system_token_headers(system_token),
             timeout=settings.BK_ITSM4_API_TIMEOUT,
         )
     except ItsmSystemNotFoundError:
@@ -236,15 +265,11 @@ def update_form_model(
     if system_id:
         data["system_id"] = system_id
 
-    more_headers = {}
-    if system_id and settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     resp = _call_bkitsm_api(
         http_post,
         "/api/v1/form_models/update/",
         data,
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers() if system_id else {},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return ItsmFormModelUpdateResult.from_response(resp)
@@ -281,17 +306,11 @@ def create_ticket(
     if options:
         data["options"] = options
 
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif system_id and settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     return _call_bkitsm_api(
         http_post,
         "/api/v1/ticket/create/",
         data,
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers(system_token) if (system_token or system_id) else {},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
 
@@ -307,12 +326,6 @@ def cancel_ticket(
     调用接口: tickets_revoked (POST)
     路径: /api/v1/tickets/revoked/
     """
-    more_headers = {}
-    if system_token:
-        more_headers["SYSTEM-TOKEN"] = system_token
-    elif settings.BK_ITSM4_SYSTEM_TOKEN:
-        more_headers["SYSTEM-TOKEN"] = settings.BK_ITSM4_SYSTEM_TOKEN
-
     resp = _call_bkitsm_api(
         http_post,
         "/api/v1/tickets/revoked/",
@@ -320,10 +333,32 @@ def cancel_ticket(
             "system_id": system_id,
             "ticket_id": ticket_id,
         },
-        more_headers=more_headers,
+        more_headers=_build_system_token_headers(system_token),
         timeout=settings.BK_ITSM4_API_TIMEOUT,
     )
     return bool(resp and resp.get("result"))
+
+
+def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str = "") -> list[ItsmTicket]:
+    """
+    按工单 ID 批量查询系统下的工单，调用方负责按 SYSTEM_TICKET_LIST_MAX_PAGE_SIZE 分批
+
+    调用接口: system_ticket_list (GET)
+    路径: /api/v1/system_ticket/list/
+    """
+    resp = _call_bkitsm_api(
+        http_get,
+        "/api/v1/system_ticket/list/",
+        {
+            "system_id": system_id,
+            "id__in": ",".join(ticket_ids),
+            "page": 1,
+            "page_size": len(ticket_ids),
+        },
+        more_headers=_build_system_token_headers(system_token),
+        timeout=settings.BK_ITSM4_API_TIMEOUT,
+    )
+    return ItsmTicketList.from_response(resp).results
 
 
 def list_approval_tasks(ticket_id: str) -> ItsmApprovalTaskList:

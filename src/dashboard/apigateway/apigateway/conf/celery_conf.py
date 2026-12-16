@@ -96,6 +96,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apigateway.apps.rbac.tasks.renew_gateway_member_iam_authorizations",
         "schedule": crontab(day_of_week="*", hour=2, minute=10),
     },
+    "apigateway.apps.permission.tasks.sync_pending_itsm_ticket_status": {
+        "task": "apigateway.apps.permission.tasks.sync_pending_itsm_ticket_status",
+        "schedule": crontab(day_of_week="*", hour=3, minute=17),
+    },
 }
 
 CELERY_CHORD_UNLOCK_MAX_RETRIES = 60

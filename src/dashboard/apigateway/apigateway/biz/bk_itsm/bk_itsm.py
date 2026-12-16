@@ -17,7 +17,9 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from typing import Any, Dict
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Dict, Optional
 
 from celery import signature
 from django.db import transaction
@@ -46,31 +48,104 @@ logger = logging.getLogger(__name__)
 ITSM_PERMISSION_APPROVAL_HANDLER = "itsm"
 
 
+class ItsmApprovalOutcome(str, Enum):
+    """ITSM 工单终态：通过 / 驳回 / 取消"""
+
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    CANCELED = "canceled"
+
+
+@dataclass(frozen=True)
+class ItsmResolvedResult:
+    """解析后的 ITSM 审批结果；canceled 时 operated_by 为取消操作人"""
+
+    outcome: ItsmApprovalOutcome
+    operated_by: str = ""
+
+
 class ItsmCallbackResultHandler:
     """处理 ITSM 回调审批结果"""
 
     def handle(self, ticket: Dict[str, Any], callback_token: str):
         form_data = ticket["form_data"]
-        apply_record_id = form_data["apply_record_id"]
-        grant_dimension = form_data["grant_dimension"]
         ticket_id = ticket["id"]
         approve_result = ticket["approve_result"]
+        apply_record_id = form_data["apply_record_id"]
+        result = self._resolve_callback_result(approve_result, ticket_id)
+        is_mcp_server = form_data["grant_dimension"] == FormattedGrantDimensionEnum.MCP_SERVER.value
 
-        if grant_dimension == FormattedGrantDimensionEnum.MCP_SERVER.value:
-            self._handle_mcp_server_approval(
-                apply_record_id=apply_record_id,
-                approve_result=approve_result,
-                ticket_id=ticket_id,
+        with transaction.atomic():
+            if is_mcp_server:
+                apply = self._lock_mcp_server_apply(apply_record_id)
+                if not apply:
+                    return
+                self._validate_callback_token(
+                    local_callback_token=apply.itsm_callback_token,
+                    callback_token=callback_token,
+                    log_prefix="ITSM mcp",
+                    log_id_field="apply_id",
+                    log_id_value=apply_record_id,
+                )
+                self._apply_mcp_server_approval(apply, ticket_id, result)
+                return
+
+            apply = self._lock_gateway_apply(apply_record_id)
+            if not apply:
+                return
+            self._validate_callback_token(
+                local_callback_token=apply.itsm_callback_token,
                 callback_token=callback_token,
+                log_prefix="ITSM gateway",
+                log_id_field="record_id",
+                log_id_value=apply_record_id,
             )
-            return
+            self._apply_gateway_approval(apply, apply_record_id, ticket_id, result)
 
-        self._handle_gateway_approval(
-            apply_record_id=apply_record_id,
-            approve_result=approve_result,
-            ticket_id=ticket_id,
-            callback_token=callback_token,
+    def handle_synced_result(
+        self,
+        is_mcp_server: bool,
+        apply_record_id: int,
+        ticket_id: str,
+        result: ItsmResolvedResult,
+    ):
+        """处理主动查询 ITSM 得到的审批结果，不校验回调 token"""
+        with transaction.atomic():
+            if is_mcp_server:
+                apply = self._lock_mcp_server_apply(apply_record_id)
+                if not apply:
+                    return
+                self._apply_mcp_server_approval(apply, ticket_id, result)
+                return
+
+            apply = self._lock_gateway_apply(apply_record_id)
+            if not apply:
+                return
+            self._apply_gateway_approval(apply, apply_record_id, ticket_id, result)
+
+    @staticmethod
+    def _lock_gateway_apply(apply_record_id: int) -> Optional[AppPermissionApply]:
+        apply = (
+            AppPermissionApply.objects.select_for_update()
+            .select_related("gateway")
+            .filter(apply_record_id=apply_record_id)
+            .first()
         )
+        if not apply:
+            logger.info("Gateway apply already consumed or not found, record_id=%s", apply_record_id)
+        return apply
+
+    @staticmethod
+    def _lock_mcp_server_apply(apply_record_id: int) -> Optional[MCPServerAppPermissionApply]:
+        apply = (
+            MCPServerAppPermissionApply.objects.select_for_update()
+            .filter(id=apply_record_id)
+            .select_related("mcp_server")
+            .first()
+        )
+        if not apply:
+            logger.info("MCP apply already consumed or not found, apply_id=%s", apply_record_id)
+        return apply
 
     @staticmethod
     def _mask_token(token: str) -> str:
@@ -81,16 +156,14 @@ class ItsmCallbackResultHandler:
         return f"{token[:4]}****{token[-4:]}"
 
     @staticmethod
-    def _validate_callback_token_and_ticket_id(
+    def _validate_callback_token(
         local_callback_token: str,
         callback_token: str,
-        local_ticket_id: str,
-        callback_ticket_id: str,
         log_prefix: str,
         log_id_field: str,
         log_id_value: int,
     ):
-        # 校验回调token: 为空或不一致，则抛出异常
+        # 校验回调 token: 为空或不一致，则抛出异常；仅回调入口调用
         if not secrets_match(callback_token, local_callback_token):
             logger.warning(
                 "%s callback token mismatch, %s=%s, local_callback_token=%s",
@@ -101,7 +174,15 @@ class ItsmCallbackResultHandler:
             )
             raise error_codes.INVALID_ARGUMENT.format("invalid callback_token")
 
-        # 校验回调ticket_id: 为空或不一致，则抛出异常
+    @staticmethod
+    def _validate_ticket_id(
+        local_ticket_id: str,
+        callback_ticket_id: str,
+        log_prefix: str,
+        log_id_field: str,
+        log_id_value: int,
+    ):
+        # 校验 ticket_id: 为空或不一致，则抛出异常
         if not local_ticket_id or local_ticket_id != callback_ticket_id:
             logger.warning(
                 "%s callback ticket mismatch, %s=%s, local_ticket_id=%s, callback_ticket_id=%s",
@@ -114,13 +195,23 @@ class ItsmCallbackResultHandler:
             raise error_codes.INVALID_ARGUMENT.format("ticket id mismatch")
 
     @staticmethod
-    def _get_canceled_by(approve_result: bool, ticket_id: str) -> str:
+    def _backfill_ticket_id_if_empty(apply, ticket_id: str):
+        if not apply.itsm_ticket_id:
+            apply.itsm_ticket_id = ticket_id
+            apply.save(update_fields=["itsm_ticket_id"])
+
+    @staticmethod
+    def _resolve_callback_result(approve_result: bool, ticket_id: str) -> ItsmResolvedResult:
         # ITSM 取消工单时以 approve_result=false 回调，需借助取消标记与审批驳回区分。
         # 已知限制：标记存在时，审批驳回会落库为已取消；取消请求超时或失败后标记仍保留至 TTL。
         # Redis 不可用且回调先到时仍落库为驳回。
         if approve_result:
-            return ""
-        return ItsmPermissionApplyHelper.get_canceling_operator(ticket_id)
+            return ItsmResolvedResult(ItsmApprovalOutcome.APPROVED)
+
+        canceled_by = ItsmPermissionApplyHelper.get_canceling_operator(ticket_id)
+        if canceled_by:
+            return ItsmResolvedResult(ItsmApprovalOutcome.CANCELED, operated_by=canceled_by)
+        return ItsmResolvedResult(ItsmApprovalOutcome.REJECTED)
 
     @staticmethod
     def _enqueue_approver_backfill_task(celery_task, task_kwargs: Dict[str, Any]):
@@ -144,146 +235,129 @@ class ItsmCallbackResultHandler:
 
         transaction.on_commit(_safe_apply_async)
 
-    def _handle_gateway_approval(
-        self, apply_record_id: int, approve_result: bool, ticket_id: str, callback_token: str
+    def _apply_gateway_approval(
+        self,
+        apply: AppPermissionApply,
+        apply_record_id: int,
+        ticket_id: str,
+        result: ItsmResolvedResult,
     ):
-        canceled_by = self._get_canceled_by(approve_result, ticket_id)
-        with transaction.atomic():
-            apply = (
-                AppPermissionApply.objects.select_for_update()
-                .select_related("gateway")
-                .filter(apply_record_id=apply_record_id)
-                .first()
+        self._backfill_ticket_id_if_empty(apply, ticket_id)
+        self._validate_ticket_id(
+            local_ticket_id=apply.itsm_ticket_id,
+            callback_ticket_id=ticket_id,
+            log_prefix="ITSM gateway",
+            log_id_field="record_id",
+            log_id_value=apply_record_id,
+        )
+
+        if apply.status != ApplyStatusEnum.PENDING.value:
+            logger.info(
+                "Ignore repeated gateway callback, record_id=%s, current_status=%s",
+                apply_record_id,
+                apply.status,
             )
-            if not apply:
-                logger.info("Gateway apply already consumed or not found, record_id=%s", apply_record_id)
-                return
+            return
 
-            if not apply.itsm_ticket_id:
-                apply.itsm_ticket_id = ticket_id
-                apply.save(update_fields=["itsm_ticket_id"])
-
-            self._validate_callback_token_and_ticket_id(
-                local_callback_token=apply.itsm_callback_token,
-                callback_token=callback_token,
-                local_ticket_id=apply.itsm_ticket_id,
-                callback_ticket_id=ticket_id,
-                log_prefix="ITSM gateway",
-                log_id_field="record_id",
-                log_id_value=apply_record_id,
+        if result.outcome == ItsmApprovalOutcome.CANCELED:
+            PermissionDimensionManager.cancel_permission_apply(
+                apply, result.operated_by or ITSM_PERMISSION_APPROVAL_HANDLER
             )
+            logger.info("ITSM gateway cancel callback handled: record_id=%s, ticket_id=%s", apply_record_id, ticket_id)
+            return
 
-            if apply.status != ApplyStatusEnum.PENDING.value:
-                logger.info(
-                    "Ignore repeated gateway callback, record_id=%s, current_status=%s",
-                    apply_record_id,
-                    apply.status,
-                )
-                return
+        status_value = (
+            ApplyStatusEnum.APPROVED.value
+            if result.outcome == ItsmApprovalOutcome.APPROVED
+            else ApplyStatusEnum.REJECTED.value
+        )
+        manager = PermissionDimensionManager.get_manager(apply.grant_dimension)
+        manager.handle_permission_apply(
+            gateway=apply.gateway,
+            apply=apply,
+            status=status_value,
+            comment="",
+            handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
+            part_resource_ids=None,
+        )
 
-            if canceled_by:
-                PermissionDimensionManager.cancel_permission_apply(apply, canceled_by)
-                logger.info(
-                    "ITSM gateway cancel callback handled: record_id=%s, ticket_id=%s", apply_record_id, ticket_id
-                )
-                return
-
-            status_value = ApplyStatusEnum.APPROVED.value if approve_result else ApplyStatusEnum.REJECTED.value
-            manager = PermissionDimensionManager.get_manager(apply.grant_dimension)
-            manager.handle_permission_apply(
-                gateway=apply.gateway,
-                apply=apply,
-                status=status_value,
-                comment="",
-                handled_by=ITSM_PERMISSION_APPROVAL_HANDLER,
-                part_resource_ids=None,
-            )
-
-            self._enqueue_approver_backfill_task(
-                signature(GATEWAY_BACKFILL_TASK_NAME),
-                task_kwargs={
-                    "grant_dimension": apply.grant_dimension,
-                    "record_id": apply.apply_record_id,
-                    "ticket_id": ticket_id,
-                },
-            )
-            apply.delete()
+        self._enqueue_approver_backfill_task(
+            signature(GATEWAY_BACKFILL_TASK_NAME),
+            task_kwargs={
+                "grant_dimension": apply.grant_dimension,
+                "record_id": apply_record_id,
+                "ticket_id": ticket_id,
+            },
+        )
+        apply.delete()
 
         logger.info(
-            "ITSM gateway approval result handled: record_id=%s, approve_result=%s, ticket_id=%s",
+            "ITSM gateway approval result handled: record_id=%s, outcome=%s, ticket_id=%s",
             apply_record_id,
-            approve_result,
+            result.outcome.value,
             ticket_id,
         )
 
-    def _handle_mcp_server_approval(
-        self, apply_record_id: int, approve_result: bool, ticket_id: str, callback_token: str
+    def _apply_mcp_server_approval(
+        self,
+        apply: MCPServerAppPermissionApply,
+        ticket_id: str,
+        result: ItsmResolvedResult,
     ):
-        canceled_by = self._get_canceled_by(approve_result, ticket_id)
-        with transaction.atomic():
-            apply = (
-                MCPServerAppPermissionApply.objects.select_for_update()
-                .filter(id=apply_record_id)
-                .select_related("mcp_server")
-                .first()
+        apply_record_id = apply.id
+        self._backfill_ticket_id_if_empty(apply, ticket_id)
+        self._validate_ticket_id(
+            local_ticket_id=apply.itsm_ticket_id,
+            callback_ticket_id=ticket_id,
+            log_prefix="ITSM mcp",
+            log_id_field="apply_id",
+            log_id_value=apply_record_id,
+        )
+
+        if apply.status != MCPServerAppPermissionApplyStatusEnum.PENDING.value:
+            logger.info(
+                "Ignore repeated mcp callback, apply_id=%s, current_status=%s",
+                apply_record_id,
+                apply.status,
             )
-            if not apply:
-                logger.info("MCP apply already consumed or not found, apply_id=%s", apply_record_id)
-                return
+            return
 
-            self._validate_callback_token_and_ticket_id(
-                local_callback_token=apply.itsm_callback_token,
-                callback_token=callback_token,
-                local_ticket_id=apply.itsm_ticket_id,
-                callback_ticket_id=ticket_id,
-                log_prefix="ITSM mcp",
-                log_id_field="apply_id",
-                log_id_value=apply_record_id,
+        if result.outcome == ItsmApprovalOutcome.CANCELED:
+            MCPServerPermissionHandler.cancel_apply(apply, result.operated_by or ITSM_PERMISSION_APPROVAL_HANDLER)
+            logger.info("ITSM mcp cancel callback handled: apply_id=%s, ticket_id=%s", apply_record_id, ticket_id)
+            return
+
+        approved = result.outcome == ItsmApprovalOutcome.APPROVED
+        status_value = (
+            MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+            if approved
+            else MCPServerAppPermissionApplyStatusEnum.REJECTED.value
+        )
+        apply.status = status_value
+        apply.handled_by = ITSM_PERMISSION_APPROVAL_HANDLER
+        apply.handled_time = now_datetime()
+        apply.save(update_fields=["status", "handled_by", "handled_time"])
+
+        if approved:
+            MCPServerAppPermission.objects.save_permission(
+                mcp_server_id=apply.mcp_server_id,
+                bk_app_code=apply.bk_app_code,
+                grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
+                expire_days=None,
             )
+            MCPServerHandler.sync_permissions(apply.mcp_server_id)
 
-            if apply.status != MCPServerAppPermissionApplyStatusEnum.PENDING.value:
-                logger.info(
-                    "Ignore repeated mcp callback, apply_id=%s, current_status=%s",
-                    apply_record_id,
-                    apply.status,
-                )
-                return
-
-            if canceled_by:
-                MCPServerPermissionHandler.cancel_apply(apply, canceled_by)
-                logger.info("ITSM mcp cancel callback handled: apply_id=%s, ticket_id=%s", apply_record_id, ticket_id)
-                return
-
-            status_value = (
-                MCPServerAppPermissionApplyStatusEnum.APPROVED.value
-                if approve_result
-                else MCPServerAppPermissionApplyStatusEnum.REJECTED.value
-            )
-            apply.status = status_value
-            apply.handled_by = ITSM_PERMISSION_APPROVAL_HANDLER
-            apply.handled_time = now_datetime()
-            apply.save(update_fields=["status", "handled_by", "handled_time"])
-
-            if approve_result:
-                MCPServerAppPermission.objects.save_permission(
-                    mcp_server_id=apply.mcp_server_id,
-                    bk_app_code=apply.bk_app_code,
-                    grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
-                    expire_days=None,
-                )
-                MCPServerHandler.sync_permissions(apply.mcp_server_id)
-
-            self._enqueue_approver_backfill_task(
-                signature(MCP_BACKFILL_TASK_NAME),
-                task_kwargs={
-                    "apply_id": apply.id,
-                    "ticket_id": ticket_id,
-                },
-            )
+        self._enqueue_approver_backfill_task(
+            signature(MCP_BACKFILL_TASK_NAME),
+            task_kwargs={
+                "apply_id": apply.id,
+                "ticket_id": ticket_id,
+            },
+        )
 
         logger.info(
-            "ITSM mcp server approval result handled: apply_id=%s, approve_result=%s, ticket_id=%s",
+            "ITSM mcp server approval result handled: apply_id=%s, outcome=%s, ticket_id=%s",
             apply_record_id,
-            approve_result,
+            result.outcome.value,
             ticket_id,
         )

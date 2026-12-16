@@ -24,11 +24,15 @@ from apigateway.common.error_codes import error_codes
 from apigateway.components.bkitsm import (
     ItsmApprovalTaskList,
     ItsmFormModelUpdateResult,
+    ItsmTicket,
+    ItsmTicketList,
     ItsmWorkflowList,
+    _build_system_token_headers,
     _call_bkitsm_api,
     cancel_ticket,
     create_ticket,
     list_approval_tasks,
+    list_system_tickets,
     system_workflow_list,
     update_form_model,
 )
@@ -346,6 +350,84 @@ def test_cancel_ticket(settings, mocker):
     assert kwargs["more_headers"] == {"SYSTEM-TOKEN": "explicit-token"}
     assert kwargs["timeout"] == 30
     assert result is True
+
+
+def test_list_system_tickets(settings, mocker):
+    settings.BK_ITSM4_API_TIMEOUT = 30
+    settings.BK_ITSM4_SYSTEM_TOKEN = "fallback-token"
+    mock_call = mocker.patch(
+        "apigateway.components.bkitsm._call_bkitsm_api",
+        return_value={
+            "results": [
+                {"id": "t-001", "status": "finished", "approve_result": True, "form_data": {}},
+                {"id": "t-002", "status": "running", "approve_result": False},
+            ],
+            "page": 1,
+            "page_size": 2,
+            "count": 2,
+        },
+    )
+
+    tickets = list_system_tickets(system_id="bk-apigateway", ticket_ids=["t-001", "t-002"], system_token="token")
+
+    args, kwargs = mock_call.call_args
+    assert args[1] == "/api/v1/system_ticket/list/"
+    assert args[2] == {"system_id": "bk-apigateway", "id__in": "t-001,t-002", "page": 1, "page_size": 2}
+    assert kwargs["more_headers"] == {"SYSTEM-TOKEN": "token"}
+    assert kwargs["timeout"] == 30
+    assert tickets == [
+        ItsmTicket(id="t-001", status=ItsmTicket.FINISHED_STATUS, approve_result=True),
+        ItsmTicket(id="t-002", status="running", approve_result=False),
+    ]
+
+
+def test_itsm_ticket_normalizes_status_case():
+    assert ItsmTicket(id="t-001", status="FINISHED").status == ItsmTicket.FINISHED_STATUS
+
+
+def test_itsm_ticket_list_coerces_numeric_id():
+    tickets = ItsmTicketList.from_response(
+        {
+            "results": [
+                {"id": 102025092210362600001802, "status": "FINISHED", "approve_result": True},
+                {"id": "t-002", "status": "running"},
+            ]
+        }
+    ).results
+
+    assert [ticket.id for ticket in tickets] == ["102025092210362600001802", "t-002"]
+    assert tickets[0].status == ItsmTicket.FINISHED_STATUS
+    assert tickets[0].approve_result is True
+
+
+def test_list_system_tickets_keeps_absent_approve_result(mocker):
+    mocker.patch(
+        "apigateway.components.bkitsm._call_bkitsm_api",
+        return_value={
+            "results": [
+                {"id": "t-001", "status": "running", "approve_result": None},
+                {"id": "t-002", "status": "finished"},
+            ],
+        },
+    )
+
+    tickets = list_system_tickets(system_id="bk-apigateway", ticket_ids=["t-001", "t-002"])
+
+    assert [ticket.approve_result for ticket in tickets] == [None, None]
+
+
+@pytest.mark.parametrize(
+    "system_token, global_token, expected",
+    [
+        ("token", "fallback-token", {"SYSTEM-TOKEN": "token"}),
+        ("", "fallback-token", {"SYSTEM-TOKEN": "fallback-token"}),
+        ("", "", {}),
+    ],
+)
+def test_build_system_token_headers(settings, system_token, global_token, expected):
+    settings.BK_ITSM4_SYSTEM_TOKEN = global_token
+
+    assert _build_system_token_headers(system_token) == expected
 
 
 def test_update_form_model_fallback_to_global_token(settings, mocker):

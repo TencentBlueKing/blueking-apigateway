@@ -16,13 +16,16 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Iterable, List
+from typing import TYPE_CHECKING, Iterable, List
 
 from django.db import models
 
 from apigateway.common.time import calculate_expires
 
 from .constants import MCPServerAppPermissionApplyStatusEnum
+
+if TYPE_CHECKING:
+    import datetime
 
 
 class MCPServerAppPermissionManager(models.Manager):
@@ -65,6 +68,14 @@ class MCPServerAppPermissionApplyManager(models.Manager):
             status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
             is_deleted=False,
         )
+
+    def filter_pending_itsm_tickets(self, since: datetime.datetime):
+        """筛选指定时间后申请、已关联 ITSM 工单的待审批申请"""
+        return self.filter(
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            is_deleted=False,
+            applied_time__gte=since,
+        ).exclude(itsm_ticket_id="")
 
     def filter_app_permission_apply(self, queryset, status_list: List[str], bk_app_code: str, applied_by: str):
         queryset = queryset.filter(status__in=status_list)

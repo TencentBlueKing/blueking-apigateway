@@ -259,3 +259,19 @@ class TestAppPermissionRecordManager:
             == 1
         )
         assert models.AppPermissionRecord.objects.filter_record(queryset, status="approved").count() == 1
+
+
+class TestAppPermissionApplyManager:
+    def test_filter_pending_itsm_tickets(self, fake_gateway):
+        since = now_datetime() - datetime.timedelta(days=7)
+        matched = G(models.AppPermissionApply, gateway=fake_gateway, status="pending", itsm_ticket_id="ticket-1")
+        G(models.AppPermissionApply, gateway=fake_gateway, status="pending", itsm_ticket_id="")
+        G(models.AppPermissionApply, gateway=fake_gateway, status="canceled", itsm_ticket_id="ticket-2")
+        expired = G(models.AppPermissionApply, gateway=fake_gateway, status="pending", itsm_ticket_id="ticket-3")
+        models.AppPermissionApply.objects.filter(id=expired.id).update(
+            created_time=since - datetime.timedelta(seconds=1)
+        )
+
+        queryset = models.AppPermissionApply.objects.filter_pending_itsm_tickets(since)
+
+        assert list(queryset.values_list("id", flat=True)) == [matched.id]

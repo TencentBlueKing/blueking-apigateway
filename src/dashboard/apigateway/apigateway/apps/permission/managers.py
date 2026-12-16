@@ -206,6 +206,12 @@ class AppPermissionRecordManager(models.Manager):
         return queryset
 
 
+class AppPermissionApplyManager(models.Manager):
+    def filter_pending_itsm_tickets(self, since: datetime.datetime):
+        """筛选指定时间后创建、已关联 ITSM 工单的待审批申请"""
+        return self.filter(status=ApplyStatusEnum.PENDING.value, created_time__gte=since).exclude(itsm_ticket_id="")
+
+
 class AppPermissionApplyStatusManager(models.Manager):
     def is_permission_pending_by_gateway(self, gateway_id: int, bk_app_code: str) -> bool:
         return self.filter(

@@ -18,6 +18,7 @@
 import logging
 from typing import TYPE_CHECKING, List, Optional
 
+from django.conf import settings
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
@@ -213,6 +214,9 @@ class MCPServerPermissionHandler:
     @staticmethod
     def _create_itsm_tickets_for_applies(applies):
         """为 MCP Server 权限申请创建 ITSM 工单"""
+        if not settings.ENABLE_ITSM4_PERMISSION_APPLY:
+            return
+
         try:
             helper = ItsmPermissionApplyHelper()
             if not helper.is_ready():

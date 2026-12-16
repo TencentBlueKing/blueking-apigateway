@@ -17,14 +17,23 @@
 #
 
 from .approver import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
-from .bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER, ItsmCallbackResultHandler
+from .bk_itsm import (
+    ITSM_PERMISSION_APPROVAL_HANDLER,
+    ItsmApprovalOutcome,
+    ItsmCallbackResultHandler,
+    ItsmResolvedResult,
+)
+from .ticket_sync import ItsmTicketStatusSyncer
 
 __all__ = [
     # constant
     "ITSM_PERMISSION_APPROVAL_HANDLER",
     # Enum
+    "ItsmApprovalOutcome",
     # class
     "ItsmCallbackResultHandler",
+    "ItsmResolvedResult",
+    "ItsmTicketStatusSyncer",
     # functions
     "fill_gateway_or_resource_itsm_approver",
     "fill_mcp_server_itsm_approver",
