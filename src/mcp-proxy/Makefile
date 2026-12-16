@@ -1,7 +1,7 @@
 VERSION = `git describe --tags --abbrev=0`
 COMMIT=`git rev-parse HEAD`
 GOLANGCI_LINT_VERSION ?= v2.15.0
-GINKGO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
+GINKGO_VERSION = $(shell go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
 
 # 检测 Docker Compose 命令（兼容 V1 和 V2）
 DOCKER_COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; else echo ""; fi)
@@ -58,16 +58,22 @@ fmt:
 test: install-ginkgo
 	$(GINKGO) -r -mod=vendor --output-dir=$(CURDIR) --cover --coverprofile=.coverage.cov ./...
 
-.PHONY: integration
+ifeq ($(INTEGRATION_PREBUILT),1)
+export MCP_PROXY_DOCKERFILE := tests/integration/Dockerfile.ci
+INTEGRATION_TEST := cd tests/integration && ../../integration.test -test.v
+else
 integration: install-ginkgo
+INTEGRATION_TEST = $(GINKGO) -r -mod=vendor ./tests/integration/...
+endif
+
+.PHONY: integration
+integration:
 	@if [ -z "$(DOCKER_COMPOSE)" ]; then \
 		echo "Neither 'docker compose' nor 'docker-compose' found. Please install Docker Compose."; \
 		exit 1; \
 	fi
 	cd tests/integration && $(DOCKER_COMPOSE) down -v || true
 	cd tests/integration && $(DOCKER_COMPOSE) up -d --build
-	@echo "Waiting for services to be ready..."
-	@sleep 5
 	@echo "Checking mcp-proxy container status..."
 	@cd tests/integration && $(DOCKER_COMPOSE) ps
 	@echo "Waiting for mcp-proxy to be healthy..."
@@ -84,7 +90,7 @@ integration: install-ginkgo
 			exit 1; \
 		fi; \
 	done
-	$(GINKGO) -r -mod=vendor ./tests/integration/... || (cd tests/integration && $(DOCKER_COMPOSE) logs mcp-proxy && exit 1)
+	($(INTEGRATION_TEST)) || (cd tests/integration && $(DOCKER_COMPOSE) logs mcp-proxy && exit 1)
 	cd tests/integration && $(DOCKER_COMPOSE) down -v
 
 .PHONY: integration-down
