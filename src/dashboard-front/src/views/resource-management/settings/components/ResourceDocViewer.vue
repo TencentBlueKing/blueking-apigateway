@@ -313,7 +313,8 @@ watch(
     padding: 14px;
     overflow-y: auto;
 
-    // 编辑态下让编辑器自适应占满正文剩余高度，避免出现多余外层滚动条或底边压入底栏
+    // 编辑态下让编辑器自适应占满正文剩余高度，避免出现多余外层滚动条或底边压入底栏；
+    // bkui-vue@3.0.10 的 BkLoading 为单层根节点容器，此处 flex 链路同步由浏览器回归用例的撑满断言兜底守护
     &.is-editing {
       .doc-loading,
       .doc-body {
@@ -330,6 +331,7 @@ watch(
   }
 }
 
+// 查看态保留 min-height: 100%（不锁死 flex: 1; min-height: 0），让 BkLoading 随长文档自然撑高以保证遮罩覆盖全文
 .doc-loading {
   min-height: 100%;
 }
@@ -347,6 +349,8 @@ watch(
   height: 100%;
 }
 
+// 左侧内边距统一由内联 fixedBtnLeft（14px / side 模式 20px）控制，避免与样式表重复定义；
+// 保留 z-index: 1 确保向上阴影稳定位于滚动正文及 BkLoading 遮罩之上，同时低于编辑器全屏层（2500）
 .fixed-doc-btn-wrapper {
   position: relative;
   z-index: 1;
@@ -354,7 +358,9 @@ watch(
   flex-shrink: 0;
   gap: 8px;
   align-items: center;
-  padding: 10px 14px;
+  padding-top: 10px;
+  padding-right: 14px;
+  padding-bottom: 10px;
   background: var(--ag-bg-surface);
   box-shadow: 0 -2px 4px 0 #0000000f;
 }

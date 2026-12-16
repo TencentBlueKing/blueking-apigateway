@@ -16,10 +16,12 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// 按 src/main.ts 的生产级联顺序引入全局样式与重置表，确保真实还原 .ag-markdown-view 标题与间距计算
+import '@/styles/index.scss';
 import '@unocss/reset/tailwind-compat.css';
-import '@/styles/app-doc.scss';
 import { defineComponent, h, ref } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 
 const {
@@ -56,6 +58,27 @@ const findButtonByText = (root: ParentNode, text: string) => (
   [...root.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.trim() === text)
 );
 
+const createViewerHost = (props: Record<string, unknown> = {}) => defineComponent({
+  name: 'ResourceDocViewerLayoutHost',
+
+  setup() {
+    return () => h('div', { style: 'width: 960px; padding: 0; margin: 0;' }, [
+      h(ResourceDocViewer, {
+        gatewayId: 66,
+        resourceId: 300,
+        curResource: {
+          id: 300,
+          name: 'get_users',
+          method: 'GET',
+          path: '/users/',
+        },
+        docRootClass: 'doc-tab',
+        ...props,
+      }),
+    ]);
+  },
+});
+
 describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归', () => {
   beforeEach(() => {
     createResourceDocMock.mockReset();
@@ -64,7 +87,7 @@ describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归'
     updateResourceDocMock.mockReset();
   });
 
-  it('编辑态「文档类型」标题样式一致、底栏按钮间距与左对齐准确，且编辑器自适应高度不被底栏遮挡', async () => {
+  it('编辑态「文档类型」标题样式一致、底栏按钮间距与左对齐准确，且编辑器自适应撑满剩余高度不被底栏遮挡', async () => {
     getResourceDocsMock.mockResolvedValue([
       {
         id: 101,
@@ -73,30 +96,10 @@ describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归'
       },
     ]);
 
-    const Host = defineComponent({
-      name: 'ResourceDocViewerLayoutHost',
-
-      setup() {
-        return () => h('div', { style: 'width: 960px; padding: 0; margin: 0;' }, [
-          h(ResourceDocViewer, {
-            gatewayId: 66,
-            resourceId: 300,
-            curResource: {
-              id: 300,
-              name: 'get_users',
-              method: 'GET',
-              path: '/users/',
-            },
-            docRootClass: 'doc-tab',
-          }),
-        ]);
-      },
-    });
-
-    const { screen } = await renderWithApp(Host);
+    const { screen } = await renderWithApp(createViewerHost());
 
     try {
-      // 1. 查看态：长文档在内容区独立滚动，底栏固定在底部且「修改」「删除」按钮间距正常、不遮挡内容区
+      // 1. 查看态：长文档在内容区独立滚动，滚到底部后末段完整可见且位于底栏上方，按钮间距正常
       await vi.waitFor(() => {
         expect(findButtonByText(screen.container, '修改')).toBeDefined();
         expect(findButtonByText(screen.container, '删除')).toBeDefined();
@@ -117,7 +120,12 @@ describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归'
       expect(viewContentRect.bottom).toBeLessThanOrEqual(viewFooterRect.top + 1);
       expect(deleteBtnRect.left - editBtnRect.right).toBeGreaterThanOrEqual(7.5);
 
-      // 2. 进入编辑态：验证标题样式、按钮间距、左边缘对齐与编辑器不溢出/不被底栏遮挡
+      contentEl.scrollTop = contentEl.scrollHeight;
+      const lastParagraph = [...contentEl.querySelectorAll<HTMLElement>('.ag-markdown-view p')].at(-1)!;
+      expect(lastParagraph.textContent).toContain('正文段落 40');
+      expect(lastParagraph.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewFooterRect.top + 1);
+
+      // 2. 进入编辑态：验证标题样式、按钮间距、左边缘对齐与编辑器自适应撑满剩余高度
       editBtn.click();
 
       await vi.waitFor(() => {
@@ -159,13 +167,57 @@ describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归'
       expect(Math.abs(updateBtnRect.left - docTypeRect.left)).toBeLessThanOrEqual(1);
       expect(Math.abs(updateBtnRect.left - editorRect.left)).toBeLessThanOrEqual(1);
 
-      // 编辑器底边完整位于底栏上方且标准视口下不产生多余外层滚动条
-      expect(editorRect.bottom).toBeLessThanOrEqual(editFooterRect.top - 10);
+      // 编辑器底边精确落在 .content 14px 底部内边距处：既不压入底栏，也不因 flex 链路失效塌缩留白
+      const editorToFooterGap = editFooterRect.top - editorRect.bottom;
+      expect(editorToFooterGap).toBeGreaterThanOrEqual(12);
+      expect(editorToFooterGap).toBeLessThanOrEqual(16);
       expect(editFooterRect.bottom).toBeLessThanOrEqual(containerRect.bottom + 1);
       expect(contentEl.scrollHeight).toBeLessThanOrEqual(contentEl.clientHeight + 1);
     }
     finally {
       await screen.unmount();
+    }
+  });
+
+  it('低视口下编辑态保留 360px 最小高度并通过正文区滚动可达底边，且 side 模式底栏左内边距保持 20px', async () => {
+    getResourceDocsMock.mockResolvedValue([
+      {
+        id: 102,
+        language: 'zh',
+        content: '### 低视口编辑验证',
+      },
+    ]);
+
+    await page.viewport(1280, 560);
+    const { screen } = await renderWithApp(createViewerHost({ source: 'side' }));
+
+    try {
+      await vi.waitFor(() => {
+        expect(findButtonByText(screen.container, '修改')).toBeDefined();
+      });
+
+      const contentEl = screen.container.querySelector<HTMLElement>('.resources-doc-container > .content')!;
+      const footerEl = screen.container.querySelector<HTMLElement>('.fixed-doc-btn-wrapper')!;
+      expect(getComputedStyle(footerEl).paddingLeft).toBe('20px');
+
+      findButtonByText(footerEl, '修改')!.click();
+      await vi.waitFor(() => {
+        expect(screen.container.querySelector('.ag-md-editor')).not.toBeNull();
+      });
+
+      const editorWrapperEl = screen.container.querySelector<HTMLElement>('.ag-markdown-editor')!;
+      expect(editorWrapperEl.getBoundingClientRect().height).toBeGreaterThanOrEqual(359);
+      expect(contentEl.scrollHeight).toBeGreaterThan(contentEl.clientHeight);
+
+      // 滚动正文区到底部后，编辑器底边完整位于底栏上方且可操作
+      contentEl.scrollTop = contentEl.scrollHeight;
+      expect(editorWrapperEl.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        footerEl.getBoundingClientRect().top + 1,
+      );
+    }
+    finally {
+      await screen.unmount();
+      await page.viewport(1280, 920);
     }
   });
 });
