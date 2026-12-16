@@ -18,15 +18,23 @@
 
 <template>
   <div
-    ref="containerRef"
     class="resources-doc-container"
     :class="[docRootClass]"
     :style="resourcesHeight"
   >
-    <section class="content p-14px">
-      <BkLoading :loading="isLoading || isTranslating">
-        <div :class="isEdited ? '' : 'text-center'">
-          <h3 v-if="isEdited">
+    <section
+      class="content"
+      :class="{ 'is-editing': isEdited && !isEmpty }"
+    >
+      <BkLoading
+        class="doc-loading"
+        :loading="isLoading || isTranslating"
+      >
+        <div :class="isEdited ? 'ag-markdown-view doc-section-head' : 'text-center'">
+          <h3
+            v-if="isEdited"
+            class="doc-type-heading"
+          >
             {{ t('文档类型') }}
           </h3>
           <template v-if="isEdited">
@@ -95,8 +103,11 @@
             </BkButton>
           </div>
         </div>
-        <div v-show="!isEmpty">
-          <div class="ag-markdown-view">
+        <div
+          v-show="!isEmpty"
+          class="doc-body"
+        >
+          <div class="ag-markdown-view doc-section-head">
             <h3> {{ language === 'zh' ? t('请求方法/请求路径') : 'Method/Path' }} </h3>
             <p class="pb-15px">
               <span
@@ -109,7 +120,7 @@
           <div
             v-show="!isEdited"
             v-bk-xss-html="markdownHtml"
-            class="ag-markdown-view pb-54px"
+            class="ag-markdown-view"
           />
           <div
             v-if="isEdited"
@@ -128,93 +139,48 @@
         </div>
       </BkLoading>
     </section>
-    <template v-if="showFooter && hasLoaded && !isLoading && !isEmpty">
-      <div
-        v-if="isAdsorb"
-        ref="docBtnRef"
-        class="doc-btn-wrapper"
-        :class="docRootClass ? `${docRootClass}-btn` : ''"
-      >
-        <template v-if="isEdited">
-          <BkButton
-            class="mr-8px min-w-88px"
-            theme="primary"
-            :loading="isSaving"
-            @click="saveDoc"
-          >
-            {{ isUpdate ? t('更新') : t('提交') }}
+    <div
+      v-if="showFooter && hasLoaded && !isLoading && !isEmpty"
+      class="fixed-doc-btn-wrapper"
+      :style="fixedBtnLeft"
+    >
+      <template v-if="isEdited">
+        <BkButton
+          class="min-w-88px"
+          theme="primary"
+          :loading="isSaving"
+          @click="saveDoc"
+        >
+          {{ isUpdate ? t('更新') : t('提交') }}
+        </BkButton>
+        <BkButton
+          class="min-w-88px"
+          @click="cancelEdit"
+        >
+          {{ t('取消') }}
+        </BkButton>
+      </template>
+      <template v-else>
+        <BkButton
+          class="min-w-88px"
+          theme="primary"
+          @click="startEdit('edit')"
+        >
+          {{ t('修改') }}
+        </BkButton>
+        <BkPopConfirm
+          :title="t('确认要删除该文档？')"
+          :content="t('将删除相关配置，不可恢复，请确认是否删除')"
+          width="288"
+          trigger="click"
+          @confirm="deleteDoc"
+        >
+          <BkButton class="min-w-88px">
+            {{ t('删除') }}
           </BkButton>
-          <BkButton
-            class="min-w-88px"
-            @click="cancelEdit"
-          >
-            {{ t('取消') }}
-          </BkButton>
-        </template>
-        <template v-else>
-          <BkButton
-            class="mr-8px w-88px"
-            theme="primary"
-            @click="startEdit('edit')"
-          >
-            {{ t('修改') }}
-          </BkButton>
-          <BkPopConfirm
-            :title="t('确认要删除该文档？')"
-            :content="t('将删除相关配置，不可恢复，请确认是否删除')"
-            width="288"
-            trigger="click"
-            @confirm="deleteDoc"
-          >
-            <BkButton>
-              {{ t('删除') }}
-            </BkButton>
-          </BkPopConfirm>
-        </template>
-      </div>
-      <div
-        v-else
-        class="fixed-doc-btn-wrapper"
-        :style="fixedBtnLeft"
-      >
-        <template v-if="isEdited">
-          <BkButton
-            class="mr-8px w-88px"
-            theme="primary"
-            :loading="isSaving"
-            @click="saveDoc"
-          >
-            {{ isUpdate ? t('更新') : t('提交') }}
-          </BkButton>
-          <BkButton
-            class="w-88px"
-            @click="cancelEdit"
-          >
-            {{ t('取消') }}
-          </BkButton>
-        </template>
-        <template v-else>
-          <BkButton
-            class="mr-5px min-w-88px"
-            theme="primary"
-            @click="startEdit('edit')"
-          >
-            {{ t('修改') }}
-          </BkButton>
-          <BkPopConfirm
-            :title="t('确认要删除该文档？')"
-            :content="t('将删除相关配置，不可恢复，请确认是否删除')"
-            width="288"
-            trigger="click"
-            @confirm="deleteDoc"
-          >
-            <BkButton class="ml-8px min-w-88px">
-              {{ t('删除') }}
-            </BkButton>
-          </BkPopConfirm>
-        </template>
-      </div>
-    </template>
+        </BkPopConfirm>
+      </template>
+    </div>
   </div>
 </template>
 
@@ -262,12 +228,8 @@ const stageStore = useStage();
 const featureFlagStore = useFeatureFlag();
 const routeGatewayId = useRouteParams('id', 0, { transform: Number });
 
-const containerRef = useTemplateRef<HTMLElement>('containerRef');
-const docBtnRef = useTemplateRef<HTMLElement>('docBtnRef');
-
-// --- 面板布局与吸底按钮控制开始 ---
+// --- 面板布局控制开始 ---
 const isFullscreen = shallowRef(false);
-const isAdsorb = shallowRef(false);
 
 const resourcesHeight = computed(() => {
   if (source === 'side') {
@@ -279,53 +241,15 @@ const resourcesHeight = computed(() => {
   return { height: 'calc(100vh - 176px)' };
 });
 
+// 默认详情页内边距为 14px，保持底栏按钮与上方正文/编辑器左边缘对齐；side 模式保留 20px
 const fixedBtnLeft = computed(() => ({
-  paddingLeft: source === 'side' ? '20px' : '24px',
+  paddingLeft: source === 'side' ? '20px' : '14px',
 }));
 
 const handleFullscreen = (full: boolean) => {
   isFullscreen.value = full;
 };
-
-// 元素滚动判断底部操作栏是否需要吸底
-const controlToggle = () => {
-  const el = docBtnRef.value;
-  const bottomDistance = el?.getBoundingClientRect()?.bottom;
-  if (bottomDistance !== undefined && bottomDistance > window?.innerHeight) {
-    isAdsorb.value = true;
-    el?.classList?.add('is-pinned');
-  }
-  else {
-    isAdsorb.value = false;
-    el?.classList?.remove('is-pinned');
-  }
-};
-
-let resizeObserver: ResizeObserver | null = null;
-const observerBtnScroll = () => {
-  containerRef.value?.addEventListener('scroll', controlToggle);
-
-  if (resizeObserver) {
-    resizeObserver.disconnect();
-  }
-  if (typeof ResizeObserver === 'undefined') {
-    return;
-  }
-  const parentDom = document.querySelector('#resource-setting-aside');
-  resizeObserver = new ResizeObserver(() => {
-    controlToggle();
-  });
-  if (parentDom) {
-    resizeObserver.observe(parentDom);
-  }
-};
-
-const destroyEvent = () => {
-  containerRef.value?.removeEventListener('scroll', controlToggle);
-  resizeObserver?.disconnect();
-  resizeObserver = null;
-};
-// --- 面板布局与吸底按钮控制结束 ---
+// --- 面板布局控制结束 ---
 
 // --- 共享文档操作逻辑开始 ---
 const effectiveGatewayId = computed(() => gatewayId || routeGatewayId.value);
@@ -360,11 +284,6 @@ const {
   isPreview: () => isPreview,
   onFetch: () => emit('fetch'),
   onEditStateChange: (type, updated) => emit('on-update', type, updated),
-  onContentChange: () => {
-    nextTick(() => {
-      controlToggle();
-    });
-  },
 });
 
 watch(
@@ -378,65 +297,65 @@ watch(
   { immediate: true },
 );
 // --- 共享文档操作逻辑结束 ---
-
-onMounted(() => {
-  controlToggle();
-  nextTick(() => {
-    observerBtnScroll();
-  });
-});
-
-onUpdated(() => {
-  controlToggle();
-});
-
-onBeforeUnmount(() => {
-  destroyEvent();
-});
 </script>
 
 <style scoped lang="scss">
 .resources-doc-container {
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 
   .content {
-    height: calc(100% - 50px);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 14px;
+    overflow-y: auto;
+
+    // 编辑态下让编辑器自适应占满正文剩余高度，避免出现多余外层滚动条或底边压入底栏
+    &.is-editing {
+      .doc-loading,
+      .doc-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      .doc-section-head {
+        flex-shrink: 0;
+      }
+    }
   }
 }
 
+.doc-loading {
+  min-height: 100%;
+}
+
+.doc-type-heading {
+  margin-top: 0 !important;
+}
+
 .ag-markdown-editor {
-  height: calc(100vh - 300px);
+  flex: 1;
+  min-height: 360px;
 }
 
 .content-editor {
   height: 100%;
 }
 
-.doc-btn-wrapper {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding-left: 20px;
-  margin-top: 8px;
-  background: var(--ag-bg-surface);
-}
-
 .fixed-doc-btn-wrapper {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 1600;
-  padding: 10px 0;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
   background: var(--ag-bg-surface);
   box-shadow: 0 -2px 4px 0 #0000000f;
-
-  :deep(.bk-button) {
-    margin-right: 1px !important;
-  }
-}
-
-.is-pinned {
-  opacity: 0%;
 }
 </style>
