@@ -22,7 +22,6 @@ package util
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -299,7 +298,7 @@ func SetBkApiAllowedHeaders(c *gin.Context, allowedHeaders string) {
 	allowedHeadersMap := make(map[string]string)
 	for header := range strings.SplitSeq(allowedHeaders, ",") {
 		header = http.CanonicalHeaderKey(strings.TrimSpace(header))
-		if header == "" {
+		if header == "" || strings.HasPrefix(header, "X-Bkapi-") {
 			continue
 		}
 		allowedHeadersMap[header] = c.Request.Header.Get(header)
@@ -310,9 +309,6 @@ func SetBkApiAllowedHeaders(c *gin.Context, allowedHeaders string) {
 			allowedHeadersMap[header] = value
 		}
 	}
-	// 默认添加 mcp-server 相关请求头
-	allowedHeadersMap[constant.BkApiMCPServerIDKey] = strconv.Itoa(GetMCPServerID(c))
-	allowedHeadersMap[constant.BkApiMCPServerNameKey] = GetMCPServerName(c)
 	c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), constant.BkApiAllowedHeaders,
 		allowedHeadersMap))
 }

@@ -630,7 +630,7 @@ func setHandlerRequestParams(
 				auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
 				return err
 			}
-			headerInfo[k] = value
+			headerInfo[http.CanonicalHeaderKey(k)] = value
 		}
 	}
 	if handlerRequest.QueryParam != nil {
@@ -1085,6 +1085,36 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 			func(req runtime.ClientRequest, _ strfmt.Registry) error {
 				// 设置timeout
 				_ = req.SetTimeout(timeout)
+				// 普通业务头以本次工具调用的参数为准。
+				headers := util.GetBkApiAllowedHeaders(ctx)
+				for key, value := range headers {
+					_ = req.SetHeaderParam(key, value)
+					headerInfo[key] = value
+				}
+				// 如果没有单独设置 Content-Type，则默认设置为 application/json
+				if _, ok := headers["Content-Type"]; !ok {
+					headerInfo["Content-Type"] = "application/json"
+					_ = req.SetHeaderParam("Content-Type", "application/json")
+				}
+
+				if err := setHandlerRequestParams(
+					req,
+					handlerRequest,
+					headerInfo,
+					auditLog,
+					toolApiConfig.Url,
+				); err != nil {
+					return err
+				}
+
+				// 平台生成的请求头最后写入，避免被透传头或工具参数覆盖。
+				serverID := strconv.Itoa(util.GetMCPServerIDFromContext(ctx))
+				serverName := util.GetMCPServerNameFromContext(ctx)
+				headerInfo[constant.BkApiMCPServerIDKey] = serverID
+				headerInfo[constant.BkApiMCPServerNameKey] = serverName
+				_ = req.SetHeaderParam(constant.BkApiMCPServerIDKey, serverID)
+				_ = req.SetHeaderParam(constant.BkApiMCPServerNameKey, serverName)
+
 				// 设置innerJwt
 				innerJwtConfig := map[string]string{
 					"inner_jwt": innerJwt,
@@ -1111,35 +1141,13 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				}
 				// 设置request id
 				if requestID != "" {
-					headerInfo[constant.BkGatewayRequestIDKey] = requestID
+					headerInfo[http.CanonicalHeaderKey(constant.BkGatewayRequestIDKey)] = requestID
 					_ = req.SetHeaderParam(constant.BkGatewayRequestIDKey, requestID)
 				}
 				// 透传全链路 X-Request-Id
 				if xRequestID != "" {
 					headerInfo[constant.RequestIDHeaderKey] = xRequestID
 					_ = req.SetHeaderParam(constant.RequestIDHeaderKey, xRequestID)
-				}
-
-				// 设置header
-				headers := util.GetBkApiAllowedHeaders(ctx)
-				for key, value := range headers {
-					_ = req.SetHeaderParam(key, value)
-					headerInfo[key] = value
-				}
-				// 如果没有单独设置 Content-Type，则默认设置为 application/json
-				if _, ok := headers["Content-Type"]; !ok {
-					headerInfo["Content-Type"] = "application/json"
-					_ = req.SetHeaderParam("Content-Type", "application/json")
-				}
-
-				if err = setHandlerRequestParams(
-					req,
-					handlerRequest,
-					headerInfo,
-					auditLog,
-					toolApiConfig.Url,
-				); err != nil {
-					return err
 				}
 				return nil
 			},
