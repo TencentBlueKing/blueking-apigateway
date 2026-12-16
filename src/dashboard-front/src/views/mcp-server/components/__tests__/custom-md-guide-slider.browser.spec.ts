@@ -36,6 +36,53 @@ vi.mock('@/services/source/gateway/mcp-server/server', () => ({
 
 import CustomMdGuideSlider from '../CustomMdGuideSlider.vue';
 
+const createTestRouter = async (serverId = '123') => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/mcp-server/:serverId',
+        component: { template: '<div />' },
+      },
+    ],
+  });
+  await router.push(`/mcp-server/${serverId}`);
+  await router.isReady();
+  return router;
+};
+
+const createSliderHost = (options: {
+  guideType: 'add' | 'edit'
+  markdownText: string
+}) => {
+  const isShow = ref(true);
+  const onConfirm = vi.fn();
+
+  // 还原 GuideLine.vue 的真实挂载方式：仅绑定 is-show 与只读 props，不传 v-model:form-data
+  const Host = defineComponent({
+    name: 'CustomMdGuideSliderTestHost',
+
+    setup() {
+      return () => h(CustomMdGuideSlider, {
+        'isShow': isShow.value,
+        'onUpdate:isShow': (val: boolean) => {
+          isShow.value = val;
+        },
+        'gatewayId': 7,
+        'guideType': options.guideType,
+        'markdownText': options.markdownText,
+        onConfirm,
+      });
+    },
+  });
+
+  return {
+    Host,
+    isShow,
+    onConfirm,
+  };
+};
+
 describe('CustomMdGuideSlider 自定义使用指引抽屉 Markdown 编辑器浏览器回归', () => {
   beforeEach(() => {
     addCustomServerGuideDocMock.mockReset();
@@ -44,38 +91,10 @@ describe('CustomMdGuideSlider 自定义使用指引抽屉 Markdown 编辑器浏�
 
   it('父组件未传 v-model:form-data 时，工具栏格式化、手工输入与右侧预览实时同步并正确提交保存', async () => {
     addCustomServerGuideDocMock.mockResolvedValue(undefined);
-
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        {
-          path: '/mcp-server/:serverId',
-          component: { template: '<div />' },
-        },
-      ],
-    });
-    await router.push('/mcp-server/123');
-    await router.isReady();
-
-    const isShow = ref(true);
-    const onConfirm = vi.fn();
-
-    // 还原 GuideLine.vue 的真实挂载方式：仅绑定 is-show 与只读 props，不传 v-model:form-data
-    const Host = defineComponent({
-      name: 'CustomMdGuideSliderTestHost',
-
-      setup() {
-        return () => h(CustomMdGuideSlider, {
-          'isShow': isShow.value,
-          'onUpdate:isShow': (val: boolean) => {
-            isShow.value = val;
-          },
-          'gatewayId': 7,
-          'guideType': 'add',
-          'markdownText': 'Hello MCP Server',
-          onConfirm,
-        });
-      },
+    const router = await createTestRouter();
+    const { Host, onConfirm } = createSliderHost({
+      guideType: 'add',
+      markdownText: 'Hello MCP Server',
     });
 
     const { screen } = await renderWithApp(Host, {
@@ -143,7 +162,67 @@ describe('CustomMdGuideSlider 自定义使用指引抽屉 Markdown 编辑器浏�
         expect(addCustomServerGuideDocMock).toHaveBeenCalledWith(7, 123, {
           content: updatedMarkdown,
         });
+        expect(updateCustomServerGuideDocMock).not.toHaveBeenCalled();
         expect(onConfirm).toHaveBeenCalledWith(updatedMarkdown);
+      });
+    }
+    finally {
+      await screen.unmount();
+    }
+  });
+
+  it('编辑态提交走更新接口并在请求在途期间展示确认按钮 loading 态以防重复提交', async () => {
+    let resolveUpdate!: () => void;
+    updateCustomServerGuideDocMock.mockImplementation(() => new Promise<void>((resolve) => {
+      resolveUpdate = resolve;
+    }));
+
+    const router = await createTestRouter();
+    const { Host, onConfirm } = createSliderHost({
+      guideType: 'edit',
+      markdownText: 'Existing Guide',
+    });
+
+    const { screen } = await renderWithApp(Host, {
+      global: {
+        plugins: [router],
+      },
+    });
+
+    try {
+      let textarea: HTMLTextAreaElement | null = null;
+      await vi.waitFor(() => {
+        textarea = document.body.querySelector<HTMLTextAreaElement>('textarea.ag-md-textarea');
+        expect(textarea?.value).toBe('Existing Guide');
+      });
+
+      textarea!.focus();
+      textarea!.setSelectionRange(0, 8);
+      document.body.querySelector<HTMLButtonElement>('button[aria-label="加粗"]')!.click();
+      await nextTick();
+      expect(textarea!.value).toBe('**Existing** Guide');
+
+      const confirmBtn = [...document.body.querySelectorAll<HTMLButtonElement>('.drawer-footer button')]
+        .find(btn => btn.textContent?.trim() === '确认')!;
+      confirmBtn.click();
+
+      // 请求在途期间按钮进入 loading 态，再次点击不会重复触发更新接口
+      await vi.waitFor(() => {
+        expect(updateCustomServerGuideDocMock).toHaveBeenCalledTimes(1);
+        expect(confirmBtn.classList.contains('is-loading')).toBe(true);
+      });
+      confirmBtn.click();
+      expect(updateCustomServerGuideDocMock).toHaveBeenCalledTimes(1);
+
+      resolveUpdate();
+
+      await vi.waitFor(() => {
+        expect(updateCustomServerGuideDocMock).toHaveBeenCalledWith(7, 123, {
+          content: '**Existing** Guide',
+        });
+        expect(addCustomServerGuideDocMock).not.toHaveBeenCalled();
+        expect(onConfirm).toHaveBeenCalledWith('**Existing** Guide');
+        expect(confirmBtn.classList.contains('is-loading')).toBe(false);
       });
     }
     finally {

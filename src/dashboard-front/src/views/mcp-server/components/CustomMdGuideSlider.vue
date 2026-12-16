@@ -168,8 +168,12 @@ const handleCompare = (callback: (data: object) => void) => {
 };
 
 const handleConfirm = async () => {
+  if (submitLoading.value) {
+    return;
+  }
   try {
     await formRef.value?.validate();
+    submitLoading.value = true;
     const isAdd = GuideType.ADD === guideType;
     if (isAdd) {
       await addCustomServerGuideDoc(gatewayId, serverId.value, formData.value);
