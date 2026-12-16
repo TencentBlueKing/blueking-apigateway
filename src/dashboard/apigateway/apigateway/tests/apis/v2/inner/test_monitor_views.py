@@ -24,6 +24,12 @@ from apigateway.apis.v2.inner.serializers import MonitorCallbackInputSLZ
 class TestMonitorCallbackInputSLZ:
     """参考 V1 的 TestMonitorCallbackSLZ，测试 V2 的序列化器 token 校验"""
 
+    @pytest.mark.parametrize("configured, valid", [(None, False), ("测试令牌", True)])
+    def test_unicode_token(self, settings, configured, valid):
+        settings.BKMONITOR_CALLBACK_TOKEN = configured
+        slz = MonitorCallbackInputSLZ(data={"token": "测试令牌"})
+        assert slz.is_valid() is valid
+
     @pytest.mark.parametrize(
         "params, expected_is_valid",
         [
