@@ -158,7 +158,9 @@ func parseBKJWTToken(tokenString string, publicKey []byte) (jwt.MapClaims, error
 	}
 
 	claims := jwt.MapClaims{}
-	token, err := jwt.ParseWithClaims(tokenString, claims, keyFunc)
+	token, err := jwt.ParseWithClaims(
+		tokenString, claims, keyFunc, jwt.WithValidMethods([]string{jwt.SigningMethodRS512.Alg()}),
+	)
 	if err != nil {
 		var verr *jwt.ValidationError
 		if errors.As(err, &verr) {
