@@ -25,6 +25,7 @@ pnpm check:classes
 pnpm test:unit
 pnpm test:browser
 pnpm build-only
+pnpm check:chunks
 ```
 
 CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用情况可用 `pnpm report:components` 查看。

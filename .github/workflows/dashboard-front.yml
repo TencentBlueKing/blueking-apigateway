@@ -94,7 +94,7 @@ jobs:
       run: pnpm run test:browser
       working-directory: src/dashboard-front
 
-    # 构建期问题（Rolldown 报错、依赖互操作等）类型检查发现不了，CI 需实际构建一次
-    - name: Build
-      run: pnpm run build-only
+    # 构建期问题（Rolldown 报错、依赖互操作、跨 Chunk 循环依赖等）类型检查发现不了，CI 需实际构建并校验产物依赖图
+    - name: Build and check chunk cycles
+      run: pnpm run build-only && pnpm run check:chunks
       working-directory: src/dashboard-front

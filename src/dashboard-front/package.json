@@ -28,6 +28,7 @@
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:conventions": "node scripts/check-conventions.mjs",
     "check:classes": "node scripts/check-dead-classes.mjs",
+    "check:chunks": "node scripts/check-chunk-cycles.mjs",
     "report:components": "node scripts/report-component-reuse.mjs",
     "report:tokens": "node scripts/report-style-tokens.mjs"
   },
