@@ -188,8 +188,8 @@
 </template>
 
 <script lang="ts" setup>
+import { defineAsyncComponent } from 'vue';
 import { Spinner } from 'bkui-vue/lib/icon';
-import StageCardLineChart from './StageCardLineChart.vue';
 import { getStageCardStatus, getStageStatusText } from '@/utils/stage-status';
 import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
 import type { IStageWithPaasInfo } from '@/types/stage';
@@ -215,6 +215,9 @@ const emit = defineEmits<{
   'publish': [void]
   'delist': [void]
 }>();
+
+// 折线图依赖 ECharts，按需异步挂载，避免环境概览入口静态阻塞在图表包加载上
+const StageCardLineChart = defineAsyncComponent(async () => (await import('./StageCardLineChart.vue')).default);
 
 const { t } = useI18n();
 const route = useRoute();

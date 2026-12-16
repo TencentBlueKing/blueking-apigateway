@@ -135,6 +135,7 @@
         </div>
         <div class="flex-1 h-full">
           <AgCodeEditor
+            v-if="isShow"
             ref="editorRef"
             v-model="eventOutputLines"
             read-only
@@ -158,7 +159,7 @@ import type {
   IPaasEventInstance,
 } from '@/types/programmable';
 import type { IStageListItem } from '@/types/stage';
-import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import AgCodeEditor, { type AgCodeEditorInstance } from '@/components/base/ag-code-editor/async';
 import type { Component, VNode } from 'vue';
 import { useTimeoutPoll } from '@vueuse/core';
 import { Divider, Timeline } from 'bkui-vue';
@@ -282,7 +283,14 @@ const historyVersion = ref('');
 // 操作类型
 const source = ref('');
 
-const editorRef = useTemplateRef('editorRef');
+const editorRef = useTemplateRef<AgCodeEditorInstance>('editorRef');
+
+// 异步代码编辑器 chunk 首次就绪若晚于首轮日志返回，挂载完成后补一次滚底确保定位到最新日志
+watch(editorRef, (instance) => {
+  if (instance && gatewayEventTextLines.value) {
+    instance.setCursorPos({ toBottom: true });
+  }
+});
 
 const apigwId = computed(() => +route.params?.id);
 

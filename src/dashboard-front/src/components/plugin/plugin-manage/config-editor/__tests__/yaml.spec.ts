@@ -68,6 +68,17 @@ describe('components/plugin/plugin-manage/config-editor/yaml', () => {
     expect(parsed.data).toEqual({ desc: 'hello' });
   });
 
+  it('空字符串或纯空白 YAML 安全解析为 null 且不报错', () => {
+    expect(yaml2Json('')).toEqual({
+      data: null,
+      error: false,
+    });
+    expect(yaml2Json('   \n  ')).toEqual({
+      data: null,
+      error: false,
+    });
+  });
+
   it('遇到非法 JSON 或非法 YAML 时返回 error: true 与空字符串', () => {
     expect(json2Yaml('{broken json')).toEqual({
       data: '',
