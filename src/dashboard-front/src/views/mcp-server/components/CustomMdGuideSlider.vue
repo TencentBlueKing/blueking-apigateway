@@ -98,11 +98,6 @@ const isShow = defineModel('isShow', {
   default: false,
 });
 
-const formData = defineModel('formData', {
-  type: Object,
-  default: () => ({ content: '' }),
-});
-
 const {
   gatewayId = 0,
   guideType = '',
@@ -124,6 +119,8 @@ const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
 const submitLoading = ref(false);
 const isSubfield = ref(true);
 const defaultFormData = ref({ content: '' });
+// 仅作为抽屉内部表单状态使用，避免未绑定父 v-model 时 defineModel(Object) 丢失深层响应式
+const formData = ref({ content: '' });
 const rules = reactive({
   content: [
     {
@@ -171,8 +168,12 @@ const handleCompare = (callback: (data: object) => void) => {
 };
 
 const handleConfirm = async () => {
+  if (submitLoading.value) {
+    return;
+  }
   try {
     await formRef.value?.validate();
+    submitLoading.value = true;
     const isAdd = GuideType.ADD === guideType;
     if (isAdd) {
       await addCustomServerGuideDoc(gatewayId, serverId.value, formData.value);
