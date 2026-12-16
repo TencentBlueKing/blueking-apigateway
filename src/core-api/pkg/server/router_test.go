@@ -25,12 +25,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gin-gonic/gin"
+	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"core/pkg/config"
+	"core/pkg/database"
 	"core/pkg/logging"
 	"core/pkg/middleware"
 )
@@ -116,4 +120,37 @@ func TestNewRouterOversizedBodyAbortsHandler(t *testing.T) {
 	assert.Equal(t, http.StatusRequestEntityTooLarge, w.Code)
 	assert.False(t, called)
 	assert.LessOrEqual(t, body.read, 10*1024*1024+1)
+}
+
+func TestHealthz(t *testing.T) {
+	logging.InitLogger(&config.Config{})
+	db, mock, err := sqlmock.New(sqlmock.MonitorPingsOption(true))
+	require.NoError(t, err)
+	previous := database.DefaultDBClient
+	database.DefaultDBClient = &database.DBClient{DB: sqlx.NewDb(db, "mysql")}
+	t.Cleanup(func() {
+		database.DefaultDBClient = previous
+		mock.ExpectClose()
+		assert.NoError(t, db.Close())
+	})
+	router := NewRouter(&config.Config{})
+	check := func(code int, body string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+		assert.Equal(t, code, w.Code)
+		assert.JSONEq(t, body, w.Body.String())
+		require.NoError(t, mock.ExpectationsWereMet())
+	}
+
+	mock.ExpectPing()
+	check(http.StatusOK, `{"status":"ok"}`)
+
+	mock.ExpectPing().WillReturnError(fmt.Errorf("internal database error"))
+	check(http.StatusInternalServerError, `{"status":"unhealthy"}`)
+
+	mock.ExpectPing().WillDelayFor(5 * time.Second)
+	start := time.Now()
+	check(http.StatusInternalServerError, `{"status":"unhealthy"}`)
+	assert.Less(t, time.Since(start), 4*time.Second)
 }

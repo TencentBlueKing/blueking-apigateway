@@ -72,19 +72,6 @@ type DBClient struct {
 	traceEnabled    bool
 }
 
-// TestConnection ...
-func (db *DBClient) TestConnection() (err error) {
-	conn, err := sqlx.Connect("mysql", db.dataSource)
-	if err != nil {
-		return err
-	}
-
-	if closeErr := conn.Close(); closeErr != nil {
-		logging.GetLogger().Warnf("failed to close test connection: %s", closeErr)
-	}
-	return nil
-}
-
 // Connect connect to db, and update some settings
 func (db *DBClient) Connect() error {
 	var err error
