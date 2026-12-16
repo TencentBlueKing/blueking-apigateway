@@ -251,6 +251,60 @@ var _ = Describe("MCP Load Functions", func() {
 		})
 	})
 
+	connectClient := func(server *proxy.MCPServer) (context.Context, *sdkmcp.ClientSession) {
+		GinkgoHelper()
+		callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		DeferCleanup(cancel)
+		serverTransport, clientTransport := sdkmcp.NewInMemoryTransports()
+		serverSession, err := server.GetServer().Connect(callCtx, serverTransport, nil)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = serverSession.Close() })
+		client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "1"}, nil)
+		session, err := client.Connect(callCtx, clientTransport, nil)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() { _ = session.Close() })
+		return callCtx, session
+	}
+
+	DescribeTable("starts with no tools for an empty selection", func(protocol string) {
+		previousPromptCache := cacheimpls.GetMCPServerPromptCache()
+		cacheimpls.SetMCPServerPromptCache(memory.NewCache(
+			"mockPromptCache", func(context.Context, cache.Key) (any, error) {
+				return &model.MCPServerExtend{
+					Type:    model.MCPServerExtendTypePrompts,
+					Content: `[{"code":"intro","content":"Welcome"}]`,
+				}, nil
+			}, time.Minute, nil,
+		))
+		DeferCleanup(func() { cacheimpls.SetMCPServerPromptCache(previousPromptCache) })
+
+		definition := &model.MCPServer{ID: 1, Name: "test-server", ProtocolType: protocol}
+		release := &model.Release{ResourceVersionID: 1}
+		conf := mcppkg.NewConfigWithOpenAPISpec(1, openapiSpec)
+		first := mcppkg.NewServerLoadResult(definition, release, conf, nil, false, true, true)
+		mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{first})
+		server := mcpProxy.GetMCPServer(definition.Name)
+		Expect(server).NotTo(BeNil())
+		Expect(server.GetPromptNames()).To(ConsistOf("intro"))
+
+		callCtx, session := connectClient(server)
+		listed, err := session.ListTools(callCtx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(listed.Tools).To(BeEmpty())
+
+		definition.ResourceNames = model.ArrayString{"getUsers@list_users"}
+		Expect(mcppkg.CheckNeedLoadOpenAPISpecForTest(mcpProxy, definition, release)).To(BeTrue())
+		refresh := mcppkg.NewServerLoadResult(definition, release, conf, nil, false, false, true)
+		mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{refresh})
+		listed, err = session.ListTools(callCtx, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(listed.Tools).To(HaveLen(1))
+		Expect(listed.Tools[0].Name).To(Equal("list_users"))
+	},
+		Entry("SSE", constant.MCPServerProtocolTypeSSE),
+		Entry("Streamable HTTP", constant.MCPServerProtocolTypeStreamableHTTP),
+	)
+
 	DescribeTable(
 		"reconciles tool selections on the same version",
 		func(protocol string, selected model.ArrayString) {
@@ -276,16 +330,7 @@ var _ = Describe("MCP Load Functions", func() {
 						}, nil
 					})
 			}
-			callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			DeferCleanup(cancel)
-			serverTransport, clientTransport := sdkmcp.NewInMemoryTransports()
-			serverSession, err := server.GetServer().Connect(callCtx, serverTransport, nil)
-			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(func() { _ = serverSession.Close() })
-			client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "1"}, nil)
-			session, err := client.Connect(callCtx, clientTransport, nil)
-			Expect(err).NotTo(HaveOccurred())
-			DeferCleanup(func() { _ = session.Close() })
+			callCtx, session := connectClient(server)
 			before, err := session.ListTools(callCtx, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(before.Tools).To(HaveLen(2))

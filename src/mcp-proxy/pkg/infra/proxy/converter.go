@@ -169,9 +169,8 @@ func OpenapiToMcpToolConfig(
 			if operation.OperationID == "" {
 				continue
 			}
-			// If operationIDMap is not empty, check if the operation ID is in the map
-			if len(operationIDMap) > 0 {
-				// 如果指定了operationID，则只转换指定的operationID
+			// nil 表示不筛选，显式的空集合表示未选择任何工具。
+			if operationIDMap != nil {
 				if _, ok := operationIDMap[operation.OperationID]; !ok {
 					continue
 				}

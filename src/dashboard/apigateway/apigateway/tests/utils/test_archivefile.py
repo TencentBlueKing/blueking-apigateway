@@ -191,3 +191,17 @@ def test_archive_accepts_empty_archive(archive_case, tmp_path):
     extractor, archive = archive_case([])
     assert extractor.get_names(archive) == []
     assert extractor.extractall(str(tmp_path / "extracted"), archive) == {}
+
+
+def test_archive_accepts_12000_members(archive_case):
+    names = [f"zh/doc-{index}.md" for index in range(12000)]
+    extractor, archive = archive_case((name, b"") for name in names)
+    assert extractor.get_names(archive) == names
+
+
+def test_archive_rejects_more_than_12000_members(archive_case, tmp_path):
+    extractor, archive = archive_case((f"zh/doc-{index}.md", b"") for index in range(12001))
+    destination = tmp_path / "extracted"
+    with pytest.raises(ArchiveValidationError, match="Archive contains too many members"):
+        extractor.extractall(str(destination), archive)
+    assert not destination.exists()
