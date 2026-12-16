@@ -18,7 +18,6 @@
 
 from typing import Any, Dict
 
-from django.conf import settings
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from rest_framework import serializers
@@ -30,7 +29,6 @@ from apigateway.apps.plugin.constants import (
     PLUGIN_TYPE_TAGS,
     PLUGIN_TYPE_TAGS_EN,
     PluginBindingScopeEnum,
-    PluginTypeCodeEnum,
 )
 from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.common.fields import CurrentGatewayDefault
@@ -138,8 +136,9 @@ class PluginConfigBaseSLZ(serializers.ModelSerializer):
 
         validator = PluginConfigYamlValidator()
         try:
-            schema = plugin.type and plugin.type.schema and plugin.type.schema.schema
-            validator.validate(plugin.type.code, validated_data["yaml"], schema)
+            plugin_type = plugin.require_type()
+            schema = plugin_type.schema.schema if plugin_type.schema is not None else None
+            validator.validate(plugin_type.code, validated_data["yaml"], schema)
         except Exception as err:  # pylint: disable=broad-except
             raise ValidationError({api_settings.NON_FIELD_ERRORS_KEY: f"{err}"})
 
@@ -161,12 +160,6 @@ class PluginConfigCreateInputSLZ(PluginConfigBaseSLZ):
         plugin_type = validated_data["type_id"]
         if not plugin_type.is_public:
             raise ValidationError(_("此插件类型未公开，不能用于绑定插件。"))
-
-        if (
-            settings.ENABLE_MULTI_TENANT_MODE
-            and plugin_type.code == PluginTypeCodeEnum.BK_VERIFIED_USER_EXEMPTED_APPS.value
-        ):
-            raise ValidationError(_("多租户模式，不支持免用户认证应用白名单插件。"))
 
         return self._update_plugin(
             PluginConfig(gateway=validated_data["gateway"], type=validated_data["type_id"]), validated_data

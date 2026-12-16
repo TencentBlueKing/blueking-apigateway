@@ -42,10 +42,7 @@ func Run(cfg *config.Config) {
 
 	logging.GetLogger().Infof("the server addr: %s", addr)
 
-	srv := &http.Server{
-		Addr:    addr,
-		Handler: router,
-	}
+	srv := newHTTPServer(cfg.Server, router)
 
 	go func() {
 		// service connections
@@ -87,4 +84,14 @@ func Run(cfg *config.Config) {
 	}
 
 	logging.GetLogger().Info("Server exiting")
+}
+
+// newHTTPServer keeps active MCP requests free of whole-request deadlines.
+func newHTTPServer(cfg config.Server, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              fmt.Sprintf("%s:%d", cfg.Host, cfg.Port),
+		Handler:           handler,
+		ReadHeaderTimeout: cfg.GetReadHeaderTimeout(),
+		IdleTimeout:       cfg.GetIdleTimeout(),
+	}
 }

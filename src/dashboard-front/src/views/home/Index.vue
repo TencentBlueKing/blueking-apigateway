@@ -23,17 +23,17 @@
     class="gateway-empty"
   >
     <div class="create-guide">
-      <div class="guide-title">
+      <div class="text-20px color-#313238">
         {{ t('当前暂无网关，请先创建') }}
       </div>
-      <div class="guide-describe">
+      <div class="guide-description">
         {{ t('蓝鲸 API 网关（ APIGateway ），是一种高性能、高可用的 API 托管服务，可以帮助开发者创建、发布、维护、监控和保护 API ，') }}
         {{ t('以快速、低成本、低风险地对外开放蓝鲸应用或其他系统的数据或服务。') }}
       </div>
-      <div class="guide-opt">
+      <div>
         <BkButton
           theme="primary"
-          class="mr8"
+          class="mr-8px"
           @click="toCreate"
         >
           {{ t('新建网关') }}
@@ -45,13 +45,16 @@
     </div>
 
     <div class="work-progress">
-      <div class="progress-img">
+      <div class="w-589px mr-52px">
         <img
           :src="progressImg"
           :alt="t('网关工作流')"
+          width="589"
+          height="168"
+          decoding="async"
         >
       </div>
-      <div class="steps">
+      <div>
         <div
           v-for="item in filteredSteps"
           :key="item.name"
@@ -65,6 +68,7 @@
             :href="item.link"
             target="_blank"
             class="describe link"
+            @click.prevent="openExternalLink(item.link)"
           >
             {{ item.describe }}
           </BkLink>
@@ -94,7 +98,7 @@
         </BkButton>
       </div>
 
-      <div class="flex flex-grow-1">
+      <div class="flex flex-nowrap items-center flex-grow-1">
         <BkSelect
           v-model="filterData.kind"
           class="min-w-150px"
@@ -111,16 +115,16 @@
         <BkInput
           v-model="filterData.keyword"
           class="mx-8px flex-grow-1"
-          :placeholder="t('请输入网关名称')"
+          :placeholder="t('请输入网关展示名或 ID')"
         />
         <BkSelect
           v-model="ordering"
           :clearable="false"
-          class="select-cls"
+          class="filter-select"
           @change="handleChange"
         >
           <template #prefix>
-            <div class="prefix-cls">
+            <div class="gateway-prefix">
               <AgIcon
                 name="exchange-line"
                 class="pb-5px"
@@ -140,8 +144,8 @@
     <div class="table-container">
       <section>
         <div class="table-header">
-          <div class="flex-1 of2">
-            {{ t('网关名') }}
+          <div class="flex-[0_0_20%]">
+            {{ t('网关') }}
           </div>
           <template v-if="featureFlagStore.isTenantMode">
             <div class="flex-1">
@@ -154,7 +158,7 @@
           <div class="flex-1">
             {{ t('创建者') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('环境列表') }}
           </div>
           <div
@@ -166,15 +170,18 @@
           <div class="flex-1">
             {{ t('资源数量') }}
           </div>
-          <div class="flex-1 of2">
+          <div class="flex-[0_0_20%]">
             {{ t('操作') }}
           </div>
         </div>
-        <div class="table-list">
+        <div
+          ref="tableListRef"
+          class="table-list"
+        >
           <template
             v-if="['searchEmpty', 'error'].includes(emptyType ?? '') && !gatewaysList.length && !loading"
           >
-            <TableEmpty
+            <AgTableEmpty
               background="#f5f7fa"
               :empty-type="emptyType"
               @clear-filter="handleClearFilter"
@@ -188,10 +195,9 @@
               class="table-item"
             >
               <div
-                class="flex-1 flex items-center of2 overflow-hidden"
+                class="flex flex-nowrap items-center flex-[0_0_20%] overflow-hidden"
               >
                 <div
-                  :class="item.status ? '' : 'deact'"
                   class="name-logo"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
@@ -206,22 +212,28 @@
                       size="12"
                     />
                   </span>
-                  {{ item.name[0].toUpperCase() }}
+                  {{ getGatewayDisplayName(item)[0].toUpperCase() }}
                 </div>
-                <span
-                  :ref="(el: any) => setNameRef(el, item.id)"
+                <div
+                  :ref="(el) => setNameRef(el, item.id)"
                   v-bk-tooltips="{
-                    content: item.name ?? '',
-                    theme: 'light',
+                    content: getGatewayFullName(item),
                     placement: 'top',
                     disabled: !overflowMap[item.id]
                   }"
-                  :class="item.status ? '' : 'deact-name'"
-                  class="name"
+                  class="gateway-name"
                   @click.stop="() => handleGoPage('StageManagement', item)"
                 >
-                  {{ item.name }}
-                </span>
+                  <span class="truncate display-name">
+                    {{ getGatewayDisplayName(item) }}
+                  </span>
+                  <span
+                    v-if="hasDistinctDisplayName(item)"
+                    class="truncate gateway-id"
+                  >
+                    {{ item.name }}
+                  </span>
+                </div>
                 <BkTag
                   v-if="item.is_official"
                   theme="info"
@@ -230,6 +242,12 @@
                 </BkTag>
                 <BkTag v-if="item.status === 0">
                   {{ t('已停用') }}
+                </BkTag>
+                <BkTag
+                  v-if="item.is_deprecated"
+                  theme="danger"
+                >
+                  deprecated
                 </BkTag>
               </div>
               <template v-if="featureFlagStore.isTenantMode">
@@ -246,21 +264,19 @@
               </div>
               <div
                 :ref="makeSetEnvContainerRef(item.id)"
-                class="env flex-1 of2"
+                class="env flex-[0_0_20%]"
               >
-                <div
-                  class="flex"
-                  :style="{ 'flex-wrap': 'nowrap' }"
-                >
+                <div class="flex flex-nowrap items-center">
                   <span
                     v-for="(envItem, index) in item.stages"
                     :key="envItem.id"
                     :ref="makeSetEnvTagRef(item.id, index)"
+                    class="shrink-0"
                     :style="{
                       display:
                         index < (visibleTagCountMap[item.id] ?? DEFAULT_VISIBLE)
                           ? 'inline-block'
-                          : 'none'
+                          : 'none',
                     }"
                   >
                     <BkTag
@@ -281,7 +297,7 @@
                       theme: 'light',
                       placement: 'bottom'
                     }"
-                    class="tag-cls"
+                    class="env-tag"
                   >
                     +{{ item.stages.length - (visibleTagCountMap[item.id] ?? DEFAULT_VISIBLE) }}
                   </BkTag>
@@ -291,17 +307,17 @@
                 v-if="enableGatewayOperationStatus"
                 class="flex-1"
               >
-                <bk-tag
+                <BkTag
                   v-if="item.operation_status?.status === 'active'"
                   theme="success"
                 >
                   {{ t('活跃') }}
-                </bk-tag>
+                </BkTag>
                 <div
                   v-if="item.operation_status?.status === 'inactive'"
-                  class="flex items-center cursor-pointer inactive"
+                  class="flex flex-nowrap items-center cursor-pointer inactive"
                 >
-                  <bk-tag
+                  <BkTag
                     v-bk-tooltips="{
                       disabled: item.status === 0,
                       content: item.operation_status?.source === 'apigateway'
@@ -310,7 +326,7 @@
                     class="line-height-20px"
                   >
                     {{ t('闲置') }}
-                  </bk-tag>
+                  </BkTag>
                   <BkButton
                     v-if="item.status !== 0"
                     theme="primary"
@@ -323,7 +339,7 @@
                 </div>
               </div>
               <div
-                class="flex-1 pl-4"
+                class="flex-1 pl-4px"
                 :class="[
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
@@ -340,10 +356,10 @@
                 <!--                </RouterLink> -->
                 </template>
                 <template v-else>
-                  <span class="none">{{ item.resource_count }}</span>
+                  <span class="is-empty-count">{{ item.resource_count }}</span>
                 </template>
               </div>
-              <div class="flex-1 of2">
+              <div class="flex-[0_0_20%]">
                 <template v-if="item.status === 1">
                   <BkButton
                     text
@@ -383,7 +399,7 @@
           </template>
           <div
             v-intersection-observer="onIntersectionObserver"
-            class="h-40px flex items-center justify-center"
+            class="h-40px flex flex-nowrap items-center justify-center"
           >
             <BkLoading :loading="loading" />
           </div>
@@ -397,50 +413,32 @@
     class="footer-container "
     :class="{'empty': shouldShowGuide}"
   >
-    <p class="contact">
-      <BkLink
-        class="text-12px color-#3a84ff!"
-        :href="contacts[0].link"
-        target="_blank"
-      >
-        {{ contacts[0].text }}
-      </BkLink>
-      |
-      <BkLink
-        class="text-12px color-#3a84ff!"
-        :href="contacts[1].link"
-        target="_blank"
-      >
-        {{ contacts[1].text }}
-      </BkLink>
-      |
-      <BkLink
-        class="text-12px color-#3a84ff!"
-        :href="contacts[2].link"
-        target="_blank"
-      >
-        {{ contacts[2].text }}
-      </BkLink>
-    </p>
-    <p class="copyright">
-      {{ copyright }}
+    <p
+      v-bk-xss-html="platformConfigStore.footerInfoHTML"
+      class="contact"
+    />
+    <p>
+      {{ platformConfigStore.footerCopyright }}
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  useEnv,
-  useFeatureFlag,
-} from '@/stores';
+import { openExternalLink } from '@/utils/safe-open';
+import type { ComponentPublicInstance } from 'vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePlatformConfig } from '@/stores/usePlatformConfig';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { getGatewayList } from '@/services/source/gateway';
+import { getGatewayList } from '@/services/source/gateway/gateway';
+import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
-import AgIcon from '@/components/ag-icon/Index.vue';
-import GatewayEmpty from '@/images/gateway-empty.png';
-import GatewayEmpty2 from '@/images/gateway-empty2.png';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import GatewayEmpty from '@/images/gateway-empty.webp';
+import GatewayEmpty2 from '@/images/gateway-empty2.webp';
 import type { IExtractListApiResults } from '@/services/types/utils.ts';
-import TableEmpty from '@/components/table-empty/Index.vue';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
 
 type GatewayType = IExtractListApiResults<typeof getGatewayList>;
 
@@ -452,10 +450,13 @@ type ConvertedGatewayType = GatewayType & {
   }[]
 };
 
+type TemplateRefEl = Element | ComponentPublicInstance | null;
+
 const { t } = useI18n();
 const router = useRouter();
 const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
+const platformConfigStore = usePlatformConfig();
 
 const ordering = ref('updated_time');
 const filterData = ref({
@@ -469,6 +470,8 @@ const gatewaysList = ref<ConvertedGatewayType[]>([]);
 // 是否已初始化过网关列表数据
 const hasInitialized = ref(false);
 const loading = ref(false);
+// 无筛选条件下的网关总数量（用于判断是否需要展示创建引导页）
+const totalGatewayCount = ref(0);
 
 const pagination = ref({
   current: 1,
@@ -492,8 +495,18 @@ const MAX_VISIBLE_TAGS = 6; // 最大显示数量上限
 const nameRefs = new Map<number, HTMLElement>();
 const overflowMap = reactive<Record<number, boolean>>({});
 
-const setNameRef = (el: any, id: number) => {
-  const node = el instanceof HTMLElement ? el : (el?.$el instanceof HTMLElement ? el.$el : null);
+const resolveHtmlElement = (el: TemplateRefEl): HTMLElement | null => {
+  if (el instanceof HTMLElement) {
+    return el;
+  }
+  if (el && '$el' in el && el.$el instanceof HTMLElement) {
+    return el.$el;
+  }
+  return null;
+};
+
+const setNameRef = (el: TemplateRefEl, id: number) => {
+  const node = resolveHtmlElement(el);
   if (!node) {
     nameRefs.delete(id);
     return;
@@ -501,9 +514,13 @@ const setNameRef = (el: any, id: number) => {
   nameRefs.set(id, node);
 };
 
+const isTextOverflow = (el?: HTMLElement | null) => Boolean(el && el.scrollWidth > el.clientWidth);
+
 const checkOverflow = () => {
   nameRefs.forEach((el, id) => {
-    overflowMap[id] = el.scrollWidth > el.clientWidth;
+    const displayNameEl = el.querySelector<HTMLElement>('.display-name');
+    const gatewayIdEl = el.querySelector<HTMLElement>('.gateway-id');
+    overflowMap[id] = isTextOverflow(displayNameEl) || isTextOverflow(gatewayIdEl);
   });
 };
 
@@ -512,6 +529,27 @@ let filterTimer: number | null = null;
 
 // 防抖处理窗口大小变化
 let resizeTimer: number | null = null;
+
+// 列表容器：观测其宽度变化。
+// 拖动窗口高度时滚动条出现/消失会改变可用宽度，window.resize 之后布局可能尚未稳定，
+// 用 ResizeObserver 直接观测容器宽度最可靠
+const tableListRef = useTemplateRef<HTMLElement>('tableListRef');
+let envResizeObserver: ResizeObserver | null = null;
+let lastObservedWidth = 0;
+
+const setupEnvResizeObserver = () => {
+  if (typeof ResizeObserver === 'undefined' || !tableListRef.value) return;
+  envResizeObserver?.disconnect();
+  envResizeObserver = new ResizeObserver((entries) => {
+    const width = entries[0]?.contentRect?.width ?? 0;
+    // 仅宽度真正变化时才重算，避免无意义的重复计算
+    if (Math.abs(width - lastObservedWidth) < 1) return;
+    lastObservedWidth = width;
+    calculateVisibleTags();
+    checkOverflow();
+  });
+  envResizeObserver.observe(tableListRef.value);
+};
 
 const gatewayTypes = [
   {
@@ -544,21 +582,6 @@ const orderingOptions = [
   {
     value: 'name',
     label: t('字母 A-Z'),
-  },
-];
-
-const contacts = [
-  {
-    text: t('技术支持'),
-    link: 'https://wpa1.qq.com/KziXGWJs?_type=wpa&qidian=true',
-  },
-  {
-    text: t('社区论坛'),
-    link: 'https://bk.tencent.com/s-mart/community/',
-  },
-  {
-    text: t('产品官网'),
-    link: 'https://bk.tencent.com/index/',
   },
 ];
 
@@ -604,8 +627,6 @@ const filteredSteps = computed(() => {
 
 const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
 
-const copyright = computed(() => `Copyright © 2012-${new Date().getFullYear()} Tencent BlueKing. All Rights Reserved. V${envStore.env.BK_APIGATEWAY_VERSION}`);
-
 const progressImg = computed(() => {
   if (envStore.env.EDITION === 'te') {
     return GatewayEmpty;
@@ -614,13 +635,12 @@ const progressImg = computed(() => {
 });
 
 const enableGatewayOperationStatus = computed(() => {
-  const flags: any = featureFlagStore.flags || {};
-  return !!flags.ENABLE_GATEWAY_OPERATION_STATUS;
+  return !!featureFlagStore.flags?.ENABLE_GATEWAY_OPERATION_STATUS;
 });
 
 const shouldShowGuide = computed(() => {
   const hasNoFilters = Object.values(filterData.value).filter(item => (item !== '' && item !== 'all')).length === 0;
-  return hasNoFilters && hasInitialized.value && !gatewaysList.value.length;
+  return hasNoFilters && hasInitialized.value && totalGatewayCount.value === 0;
 });
 
 watch(gatewaysList, () => {
@@ -651,12 +671,13 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
   }
 
   return arr.map((gateway) => {
-    const item: any = { ...gateway };
-    // item.isAfter24h = isAfter24h(item.created_time);
-    item.tagOrder = '3';
-    item.stages?.sort((a: any, b: any) => (b.released - a.released));
-    item.labelTextData = item.stages.reduce((prev: any, label: any, index: number) => {
-      if (index > item.tagOrder - 1) {
+    const tagOrder = '3';
+    const stages = [...(gateway.stages ?? [])].sort((a, b) => Number(b.released) - Number(a.released));
+    const labelTextData = stages.reduce<Array<{
+      name: string
+      released: boolean
+    }>>((prev, label, index) => {
+      if (index > Number(tagOrder) - 1) {
         prev.push({
           name: label.name,
           released: label.released,
@@ -664,7 +685,12 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
       }
       return prev;
     }, []);
-    return item;
+    return {
+      ...gateway,
+      stages,
+      tagOrder,
+      labelTextData,
+    };
   });
 };
 
@@ -679,7 +705,7 @@ const fetchGatewayList = async () => {
   loading.value = true;
 
   try {
-    const params: Record<string, any> = {
+    const params: IGatewaysListQuery = {
       limit,
       offset: limit * (current - 1),
     };
@@ -702,6 +728,11 @@ const fetchGatewayList = async () => {
     gatewaysList.value = current === 1 ? convertedData : [...gatewaysList.value, ...convertedData];
 
     const count = response.count || 0;
+    // 无筛选条件时记录网关总数量，仅在“用户从未创建过网关”时展示创建引导页
+    const hasNoFilters = !filterData.value.keyword && filterData.value.kind === 'all';
+    if (hasNoFilters) {
+      totalGatewayCount.value = count;
+    }
     pagination.value = {
       ...pagination.value,
       count,
@@ -776,7 +807,7 @@ const handleGoPage = (routeName: string, gateway: GatewayType) => {
 };
 
 const openTab = (link?: string) => {
-  window.open(link, '_blank');
+  openExternalLink(link, '_blank');
 };
 
 // 列表排序
@@ -785,11 +816,14 @@ const handleChange = () => {
   resetAndReload();
 };
 
-const tipsContent = (data: any[]) => {
+const tipsContent = (data: Array<{
+  name: string
+  released?: boolean
+}>) => {
   return h('div', {}, [
-    data.map((item: any) => h('div', {
+    data.map(item => h('div', {
       style: 'display: flex; align-items: center; margin-top: 5px',
-      class: 'tips-cls',
+      class: 'empty-tips',
     }, [h('i', {
       class: `ag-dot ${item.released ? 'success' : ''}`,
       style: 'margin-right: 5px',
@@ -803,31 +837,31 @@ const getHiddenStages = (item: ConvertedGatewayType) => {
   return item?.stages?.slice(start) || [];
 };
 
-const setEnvContainerRef = (el: any, id: number) => {
-  envContainerRefs[id] = (el as HTMLElement) || null;
+const setEnvContainerRef = (el: TemplateRefEl, id: number) => {
+  envContainerRefs[id] = resolveHtmlElement(el);
 };
 
-const setEnvTagRef = (el: any, id: number, index: number) => {
+const setEnvTagRef = (el: TemplateRefEl, id: number, index: number) => {
   if (!envTagRefsMap[id]) {
     envTagRefsMap[id] = [];
   }
-  envTagRefsMap[id][index] = (el as HTMLElement) || undefined;
+  envTagRefsMap[id][index] = resolveHtmlElement(el) ?? undefined;
 };
 
-const setMoreTagRef = (el: any, id: number) => {
-  moreTagRefsMap[id] = (el as HTMLElement) || null;
+const setMoreTagRef = (el: TemplateRefEl, id: number) => {
+  moreTagRefsMap[id] = resolveHtmlElement(el);
 };
 
 const makeSetEnvTagRef = (id: number, index: number) => {
-  return (el: any) => setEnvTagRef(el, id, index);
+  return (el: TemplateRefEl) => setEnvTagRef(el, id, index);
 };
 
 const makeSetMoreTagRef = (id: number) => {
-  return (el: any) => setMoreTagRef(el, id);
+  return (el: TemplateRefEl) => setMoreTagRef(el, id);
 };
 
 const makeSetEnvContainerRef = (id: number) => {
-  return (el: any) => setEnvContainerRef(el, id);
+  return (el: TemplateRefEl) => setEnvContainerRef(el, id);
 };
 
 const handleResize = () => {
@@ -836,26 +870,63 @@ const handleResize = () => {
   }
   resizeTimer = window.setTimeout(() => {
     calculateVisibleTags();
+    checkOverflow();
   }, 100);
 };
 
+// 原地测量元素宽度：元素保持在 DOM 原位置，确保 scoped 样式（.table-item 作用域）生效；
+// 早期 clone 到 document.body 会丢失作用域样式，导致隐藏标签测量偏小
 const measureElementWidth = (el?: HTMLElement | null) => {
   if (!el) return 0;
+  if (el.offsetWidth > 0) return el.offsetWidth;
   try {
-    if (el.offsetWidth && el.offsetWidth > 0) return el.offsetWidth;
-    const clone = el.cloneNode(true) as HTMLElement;
-    clone.style.visibility = 'hidden';
-    clone.style.position = 'absolute';
-    clone.style.display = 'inline-block';
-    clone.style.left = '-9999px';
-    clone.style.top = '-9999px';
-    document.body.appendChild(clone);
-    const w = clone.offsetWidth;
-    document.body.removeChild(clone);
+    const prev = {
+      display: el.style.display,
+      visibility: el.style.visibility,
+      position: el.style.position,
+      left: el.style.left,
+      top: el.style.top,
+    };
+    el.style.visibility = 'hidden';
+    el.style.position = 'absolute';
+    el.style.display = 'inline-block';
+    el.style.left = '-9999px';
+    el.style.top = '-9999px';
+    const w = el.offsetWidth;
+    el.style.display = prev.display;
+    el.style.visibility = prev.visibility;
+    el.style.position = prev.position;
+    el.style.left = prev.left;
+    el.style.top = prev.top;
     return w || 0;
   }
   catch {
     return el.offsetWidth || 0;
+  }
+};
+
+// 测量 "+X" 宽度：按「最坏情况」（只展示 1 个标签时数字最大）预留。
+// 使预留宽度恒定，切断「+X 数字变化 → 宽度变化 → 可见数量变化」的自反馈，
+// 否则同一宽度会因上一次状态不同而落到不同结果（表现为时好时坏）
+const measureMoreTagWidth = (el: HTMLElement | null | undefined, total: number) => {
+  if (!el) return 30;
+  const fallback = el.offsetWidth || 30;
+  try {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.innerText = `+${Math.max(total - 1, 0)}`;
+    clone.style.visibility = 'hidden';
+    clone.style.position = 'absolute';
+    clone.style.left = '-9999px';
+    clone.style.top = '-9999px';
+    const parent = el.parentNode;
+    if (!parent) return fallback;
+    parent.appendChild(clone);
+    const w = clone.offsetWidth;
+    parent.removeChild(clone);
+    return w || fallback;
+  }
+  catch {
+    return fallback;
   }
 };
 
@@ -874,13 +945,15 @@ const calculateVisibleTags = () => {
       return;
     }
 
-    const containerWidth = container.offsetWidth;
+    const containerStyle = window.getComputedStyle(container);
+    // 内容区宽度：扣除 padding，再预留 8px 缓冲，避免标签贴到下一列
+    const containerWidth = container.clientWidth - parseFloat(containerStyle.paddingLeft || '0') - parseFloat(containerStyle.paddingRight || '0') - 8;
 
     // 测量每个标签的真实宽度（包含 margin 估算）
     const rawMeasuredWidths = tagEls.map((el: HTMLElement | undefined) => el ? measureElementWidth(el) : 0);
     const measuredWidths = rawMeasuredWidths.slice(0, MAX_VISIBLE_TAGS);
-    // 估计 +X 的宽度
-    const measuredMoreWidth = moreEl ? measureElementWidth(moreEl) : 30;
+    // 按最坏情况预留 "+X" 的宽度（恒定，不随当前显示的数字变化）
+    const measuredMoreWidth = measureMoreTagWidth(moreEl, tagEls.length);
 
     let totalTagWidth = 0;
     let fitNoPlus = 0;
@@ -925,18 +998,27 @@ const calculateVisibleTags = () => {
   });
 };
 
-onMounted(async () => {
+onMounted(() => {
   pagination.value.limit = calcPageLimit();
   window.addEventListener('resize', handleResize);
   nextTick(() => {
     calculateVisibleTags();
-    setTimeout(() => calculateVisibleTags(), 100);
-    setTimeout(() => calculateVisibleTags(), 300);
+    checkOverflow();
+    setupEnvResizeObserver();
   });
+  // 字体加载完成后文本/标签宽度会变化，重新测量一次；已加载则立即触发
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    document.fonts.ready.then(() => {
+      calculateVisibleTags();
+      checkOverflow();
+    });
+  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize);
+  envResizeObserver?.disconnect();
+  envResizeObserver = null;
   if (resizeTimer) {
     window.clearTimeout(resizeTimer);
     resizeTimer = null;
@@ -949,26 +1031,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
-.create-gw-form {
-
-  .form-item-name {
-
-    :deep(.bk-form-error) {
-      position: relative;
-    }
-  }
-
-  .form-item-name-tips {
-    position: relative;
-    top: -24px;
-  }
-}
-
 .home-container {
   width: 80%;
   min-width: 1200px;
   margin: 0 auto;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
 
   .title-container {
     position: sticky;
@@ -978,31 +1045,27 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     width: 100%;
     padding: 24px 0;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     .left {
-      font-size: 20px;
-      color: #313238;
       flex: 0 0 60%;
       flex-grow: 1;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
     }
   }
 
-  .gateway-kind-sel {
-    width: 150px;
-  }
-
-  .select-cls {
+  .filter-select {
     flex-shrink: 0;
     width: 126px;
 
     :deep(.bk-select-trigger) {
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     :deep(.bk-input) {
       padding: 0 10px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
     }
 
     :deep(.angle-up) {
@@ -1015,14 +1078,14 @@ onBeforeUnmount(() => {
       padding-right: 4px;
     }
 
-    .prefix-cls {
+    .gateway-prefix {
       display: flex;
-      color: #979ba5;
-      background: #fff;
       align-items: center;
+      color: var(--ag-text-muted);
+      background: var(--ag-bg-surface);
 
       i {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         transform: rotate(90deg);
       }
     }
@@ -1039,8 +1102,8 @@ onBeforeUnmount(() => {
       display: flex;
       width: 100%;
       padding: 0 16px 10px;
-      color: #979ba5;
-      background-color: #f5f7fa;
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-page);
     }
 
     .table-list {
@@ -1048,115 +1111,93 @@ onBeforeUnmount(() => {
 
       .table-item {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 80px;
         padding: 0 16px;
         margin: 12px 0;
-        background: #FFF;
-        border-radius: 2px;
-        box-shadow: 0 2px 4px 0 #1919290d;
-        align-items: center;
+        background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
+        box-shadow: var(--ag-shadow-card);
 
         .name-logo {
           position: relative;
+          flex-shrink: 0;
           width: 48px;
           height: 48px;
           margin-right: 10px;
           font-size: 26px;
           font-weight: 700;
           line-height: 48px;
-          color: #3A84FF;
+          color: var(--ag-color-primary);
           text-align: center;
           cursor: pointer;
-          background: #F0F5FF;
-          border-radius: 4px;
+          background: var(--ag-color-primary-lighter);
+          border-radius: var(--ag-radius-md);
 
           .kind-program {
             position: absolute;
             top: 0;
             left: 0;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             line-height: 12px;
-            color: #3A84FF;
+            color: var(--ag-color-primary);
           }
         }
 
-        .name {
+        .gateway-name {
+          display: flex;
+          flex-direction: column;
           min-width: 0;
           margin-right: 10px;
-          overflow: hidden;
-          font-weight: 700;
-          color: #313238;
-          text-overflow: ellipsis;
-          white-space: nowrap;
           cursor: pointer;
 
           &:hover {
-            color: #3a84ff;
+            .display-name {
+              color: var(--ag-color-primary);
+            }
+          }
+
+          .display-name {
+            font-weight: 700;
+            line-height: 22px;
+            color: var(--ag-text-secondary);
+          }
+
+          .gateway-id {
+            font-size: var(--ag-font-size-xs);
+            line-height: 20px;
+            color: var(--ag-text-muted);
           }
         }
 
         .env {
+          padding-right: 8px;
           overflow: hidden;
+        }
+
+        .environment-tag,
+        .env-tag {
+          flex-shrink: 0;
         }
 
         .environment-tag {
           margin-right: 8px;
         }
+
+        .env-tag {
+          min-width: 40px;
+        }
       }
 
       .table-item:nth-of-type(1) {
-        margin-top: 0
-      }
-    }
-
-    .of1 {
-      flex: 0 0 10%;
-    }
-
-    .of2 {
-      flex: 0 0 20%;
-    }
-
-    .of3 {
-      flex: 0 0 30%;
-    }
-
-    .pl-4 {
-      padding-left: 4px;
-    }
-
-    .empty-table {
-
-      :deep(.bk-table-head) {
-        display: none;
-      }
-    }
-
-    .empty-container {
-
-      .table-header {
-        display: flex;
-        margin-bottom: 102px;
+        margin-top: 0;
       }
     }
   }
 
-  .deact {
-    color: #fff !important;
-    background: #EAEBF0 !important;
-
-    .deact-name {
-      color: #979BA5 !important;
-    }
-  }
-
-  .default-c {
-    cursor: pointer;
-  }
-
-  .none {
-    color: #C4C6CC;
+  .is-empty-count {
+    color: var(--ag-text-disabled);
     cursor: auto;
   }
 }
@@ -1166,20 +1207,20 @@ onBeforeUnmount(() => {
   width: 8px;
   height: 8px;
   vertical-align: middle;
-  border: 1px solid #c4c6cc;
-  border-radius: 50%;
+  border: 1px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-full);
 }
 
 .success {
-  background: #e5f6ea;
+  background: var(--ag-color-success-light);
   border: 1px solid #3fc06d;
 }
 
-.tips-cls {
+.empty-tips {
   padding: 3px 8px;
   cursor: default;
-  background: #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
 
   &:hover {
     background: #d7d9e1 !important;
@@ -1190,70 +1231,70 @@ onBeforeUnmount(() => {
   position: relative;
   left: 0;
   display: flex;
-  height: 50px;
-  font-size: 12px;
-  line-height: 20px;
   flex-flow: column;
   align-items: center;
+  height: 50px;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
 
   &.empty {
     height: 58px;
     padding-top: 8px;
-    background: #FFF;
+    background: var(--ag-bg-surface);
+  }
+
+  /* 页脚链接由平台配置的 markdown 转换而来，通过 v-bk-xss-html 渲染 */
+
+  .contact :deep(a) {
+    color: var(--ag-color-primary);
+
+    &:hover {
+      color: #699df4;
+    }
   }
 }
 
 .gateway-empty {
   display: flex;
-  height: calc(100vh - 110px);
   flex-direction: column;
   align-items: center;
+  height: calc(100vh - 110px);
 
   &::after {
     width: calc(100% - 48px);
     height: 1px;
-    background: #DCDEE5;
-    content: " ";
+    content: ' ';
+    background: var(--ag-border-color);
   }
 
   .create-guide {
     display: flex;
-    padding: 82px 0;
-    background: #F5F7FA;
     flex-direction: column;
     justify-content: center;
+    padding: 82px 0;
+    background: var(--ag-bg-page);
 
-    .guide-title {
-      font-size: 20px;
-      color: #313238;
-    }
-
-    .guide-describe {
+    .guide-description {
       margin: 12px 0 20px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       color: #4d4f56e6;
     }
   }
 
   .work-progress {
     display: flex;
-    width: 100%;
-    padding-top: 86px;
-    background: #FFF;
     flex: 1;
     justify-content: center;
-
-    .progress-img {
-      width: 589px;
-      margin-right: 52px;
-    }
+    width: 100%;
+    padding-top: 86px;
+    background: var(--ag-bg-surface);
 
     .step {
       position: relative;
       display: flex;
+      align-items: center;
       padding-left: 12px;
       margin-bottom: 12px;
-      align-items: center;
 
       &::before {
         position: absolute;
@@ -1261,24 +1302,24 @@ onBeforeUnmount(() => {
         left: 0;
         width: 4px;
         height: 4px;
-        background: #4D4F56;
-        border-radius: 2px;
-        content: " ";
+        content: ' ';
+        background: #4d4f56;
+        border-radius: var(--ag-radius-sm);
         transform: translateY(-50%);
       }
 
       .name {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .describe {
-        font-size: 12px;
-        color: #4D4F56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
 
         &.link {
-          color: #3A84FF;
+          color: var(--ag-color-primary);
         }
       }
     }
@@ -1293,7 +1334,6 @@ onBeforeUnmount(() => {
   }
 
   &:hover {
-
     .inactive-btn {
       display: inline-block;
     }
@@ -1303,11 +1343,5 @@ onBeforeUnmount(() => {
 .env {
   position: relative;
   overflow: hidden;
-}
-
-.flex {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
 }
 </style>

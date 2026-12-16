@@ -1,5 +1,5 @@
 <template>
-  <div class="collapse">
+  <div class="checkbox-collapse">
     <div class="header">
       <div
         v-bk-tooltips="{
@@ -93,17 +93,17 @@ const handleTitleClicked = () => {
 </script>
 
 <style scoped lang="scss">
-.collapse {
+.checkbox-collapse {
   width: 100%;
 
   .header {
     display: flex;
+    align-items: center;
     height: 40px;
     padding-left: 8px;
-    background: #FAFBFD;
-    border: 1px solid #DCDEE5;
-    border-radius: 2px;
-    align-items: center;
+    background: var(--ag-bg-subtle);
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
 
     .prefix {
       display: flex;
@@ -119,19 +119,19 @@ const handleTitleClicked = () => {
       cursor: pointer;
 
       .name {
+        flex-shrink: 0;
         margin-right: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 20px;
-        color: #4D4F56;
-        flex-shrink: 0;
+        color: var(--ag-text-secondary);
       }
 
       .desc {
-         width: calc(100% - 68px);
-        font-size: 12px;
+        width: calc(100% - 68px);
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4D4F56;
+        color: var(--ag-text-secondary);
       }
     }
 
@@ -146,10 +146,10 @@ const handleTitleClicked = () => {
 
   .content {
     padding: 16px 32px;
-    background-color: #fff;
-    border: 1px solid #DCDEE5;
+    background-color: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color);
     border-top: none;
-    border-radius: 2px;
+    border-radius: var(--ag-radius-sm);
   }
 }
 

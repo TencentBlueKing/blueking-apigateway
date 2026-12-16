@@ -19,8 +19,9 @@
 package server
 
 import (
-	"fmt"
+	"context"
 	"net/http"
+	"time"
 
 	raven "github.com/getsentry/raven-go"
 	"github.com/gin-gonic/contrib/sentry"
@@ -35,18 +36,15 @@ import (
 	"core/pkg/api/open"
 	"core/pkg/config"
 	"core/pkg/database"
+	"core/pkg/logging"
 	"core/pkg/middleware"
 )
-
-func checkDatabase(dbConfig *config.Database) error {
-	c := database.NewDBClient(dbConfig)
-	return c.TestConnection()
-}
 
 // NewRouter do the router initialization
 func NewRouter(cfg *config.Config) *gin.Engine {
 	router := gin.Default()
 
+	router.Use(middleware.RequestBodyLimit())
 	router.Use(middleware.RequestID())
 	// metrics
 	router.Use(middleware.Metrics())
@@ -63,19 +61,13 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 
 	// healthz
 	router.GET("/healthz", func(c *gin.Context) {
-		for _, dbConfig := range cfg.DatabaseMap {
-			// reset the options for check
-			dbConfig.MaxIdleConns = 1
-			dbConfig.MaxOpenConns = 1
-			dbConfig.ConnMaxLifetimeSecond = 60
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
 
-			err := checkDatabase(&dbConfig)
-			if err != nil {
-				message := fmt.Sprintf("db connect fail: %s [id=%s host=%s port=%d]",
-					err.Error(), dbConfig.ID, dbConfig.Host, dbConfig.Port)
-				c.String(http.StatusInternalServerError, message)
-				return
-			}
+		if err := database.GetDefaultDBClient().DB.PingContext(ctx); err != nil {
+			logging.GetLogger().Errorf("database health check failed: %s", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"status": "unhealthy"})
+			return
 		}
 
 		c.JSON(200, gin.H{

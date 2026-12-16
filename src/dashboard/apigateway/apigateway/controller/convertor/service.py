@@ -31,7 +31,6 @@ from apigateway.controller.models import (
     ActiveUnhealthy,
     BaseUpstream,
     Check,
-    GatewayApisixModel,
     Node,
     PassiveCheck,
     PassiveHealthy,
@@ -110,7 +109,7 @@ class ServiceConvertor(GatewayResourceConvertor):
         super().__init__(release_data=release_data, publish_id=publish_id, apisix_version=apisix_version)
         self._revoke_flag = revoke_flag
 
-    def convert(self) -> List[GatewayApisixModel]:
+    def convert(self) -> List[Service]:
         # if revoke, we should not generate service, will delete the service from etcd
         if self._revoke_flag:
             return []
@@ -120,7 +119,7 @@ class ServiceConvertor(GatewayResourceConvertor):
         if not backend_configs:
             return []
 
-        services: List[GatewayApisixModel] = []
+        services: List[Service] = []
 
         for stage_backend_config in backend_configs.values():
             if stage_backend_config.backend_kind == BackendKindEnum.AI.value:
@@ -182,6 +181,8 @@ class ServiceConvertor(GatewayResourceConvertor):
                     f"scheme {url_info.scheme!r} of host {node['host']!r} is not a valid UpstreamSchemeEnum"
                 )
 
+            if url_info.port is None:
+                raise ValueError(f"scheme {url_info.scheme!r} requires an explicit port")
             upstream.nodes.append(Node(host=url_info.domain, port=url_info.port, weight=node.get("weight", 1)))
 
         # Convert checks if present
@@ -281,7 +282,6 @@ class ServiceConvertor(GatewayResourceConvertor):
             "bk-request-id": Plugin(),
             "bk-response-check": Plugin(),
             "bk-permission": Plugin(),
-            "bk-debug": Plugin(),
             "file-logger": Plugin(path="logs/access.log"),
             "bk-stage-context": Plugin(
                 bk_gateway_name=self.gateway_name,
@@ -291,6 +291,9 @@ class ServiceConvertor(GatewayResourceConvertor):
                 bk_api_auth=self._release_data.gateway_auth_config,
             ),
         }
+
+        if settings.GATEWAY_DEBUG_PLUGIN_ENABLED:
+            default_plugins["bk-debug"] = Plugin()
 
         if settings.GATEWAY_CONCURRENCY_LIMIT_ENABLED:
             default_plugins["bk-concurrency-limit"] = Plugin()

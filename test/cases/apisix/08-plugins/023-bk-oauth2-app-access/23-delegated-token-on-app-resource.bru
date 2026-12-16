@@ -1,0 +1,34 @@
+meta {
+  name: delegated-token-on-app-resource
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/oauth2-app/prod/app_p1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{oauth2_app_delegated_token}}
+}
+
+script:pre-request {
+  if (!bru.getEnvVar("oauth2_app_delegated_token")) {
+    throw new Error("oauth2_app_delegated_token is required");
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.headers['www-authenticate']: contains resource_metadata
+  res.body.code_name: eq UNAUTHORIZED
+  res.body.message: contains only OAuth2 app tokens are allowed
+}
+
+tests {
+  test("the token mode does not match the resource", function() {
+    expect(res.getHeader("www-authenticate")).to.contain('error="invalid_token"');
+  });
+}

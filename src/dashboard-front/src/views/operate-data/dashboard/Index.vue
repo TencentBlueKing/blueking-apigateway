@@ -24,7 +24,7 @@
       @step-change="handleStepChange"
     />
 
-    <div class="ag-top-header">
+    <div class="pt-24px px-24px pb-0">
       <BkForm
         class="search-form"
         label-width="auto"
@@ -33,17 +33,17 @@
           <DatePicker
             v-model="dateTime"
             :valid-date-range="['now-7d/d', 'now/d']"
-            class="date-choose"
+            class="min-w-150px bg-#fff"
             format="YYYY-MM-DD HH:mm:ss"
-            style="min-width: 150px;background: #fff;"
-            @update:model-value="(handleValueChange as any)"
+            :need-timezone="false"
+            @update:model-value="handleValueChange"
           />
         </BkFormItem>
         <BkFormItem :label="t('环境')">
           <BkSelect
             v-model="searchParams.stage_id"
             :clearable="false"
-            style="width: 150px;"
+            class="w-150px"
           >
             <BkOption
               v-for="option in stageList"
@@ -60,7 +60,7 @@
           <BkSelect
             v-model="backend_id"
             clearable
-            style="max-width: 300px;"
+            class="max-w-300px"
             @change="handleBackendChange"
           >
             <BkOption
@@ -78,7 +78,7 @@
           <BkSelect
             v-model="backend_id"
             clearable
-            style="max-width: 300px;"
+            class="max-w-300px"
             @change="handleBackendChange"
           >
             <BkOptionGroup
@@ -111,7 +111,7 @@
             :list="resourceList"
             :need-prefix="false"
             :placeholder="t('请输入资源名称或资源URL链接')"
-            style="min-width: 300px;"
+            class="min-w-300px"
           />
         </BkFormItem>
       </BkForm>
@@ -143,7 +143,7 @@
         <div class="success-requests">
           <BkLoading
             :loading="chartLoading.requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="requestsRef"
@@ -158,7 +158,7 @@
         <div class="error-requests">
           <BkLoading
             :loading="chartLoading.non_20x_status"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="statusRef"
@@ -173,10 +173,10 @@
       </div>
 
       <div class="secondary-panel line-container">
-        <div class="secondary-lf">
+        <div class="secondary-left">
           <BkLoading
             :loading="chartLoading.app_requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="appRequestsRef"
@@ -189,10 +189,10 @@
           </BkLoading>
         </div>
 
-        <div class="secondary-rg">
+        <div class="secondary-right">
           <BkLoading
             :loading="chartLoading.resource_requests"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="resourceRequestsRef"
@@ -207,10 +207,10 @@
       </div>
 
       <div class="secondary-panel line-container">
-        <div class="secondary-lf">
+        <div class="secondary-left">
           <BkLoading
             :loading="chartLoading.ingress"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="ingressRef"
@@ -222,10 +222,10 @@
             />
           </BkLoading>
         </div>
-        <div class="secondary-rg">
+        <div class="secondary-right">
           <BkLoading
             :loading="chartLoading.egress"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="egressRef"
@@ -242,7 +242,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_50th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime50Ref"
@@ -258,7 +258,7 @@
       <!-- <div class="full-line">
         <BkLoading
         :loading="chartLoading.response_time_90th"
-        class="full-box"
+        class="size-full"
         >
         <LineChart
         ref="responseTimeRef"
@@ -274,7 +274,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_95th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime95Ref"
@@ -290,7 +290,7 @@
       <div class="full-line">
         <BkLoading
           :loading="chartLoading.response_time_99th"
-          class="full-box"
+          class="size-full"
         >
           <LineChart
             ref="responseTime99Ref"
@@ -310,7 +310,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_latency_95th"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmLatency95thRef"
@@ -325,7 +325,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_token_95th"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmToken95thRef"
@@ -340,7 +340,7 @@
         <div class="full-line">
           <BkLoading
             :loading="chartLoading.llm_latency_avg"
-            class="full-box"
+            class="size-full"
           >
             <LineChart
               ref="llmLatencyAvgRef"
@@ -353,10 +353,10 @@
           </BkLoading>
         </div>
         <div class="secondary-panel line-container">
-          <div class="secondary-lf">
+          <div class="secondary-left">
             <BkLoading
               :loading="chartLoading.llm_token_usage"
-              class="full-box"
+              class="size-full"
             >
               <LineChart
                 ref="llmTokenUsageRef"
@@ -368,10 +368,10 @@
               />
             </BkLoading>
           </div>
-          <div class="secondary-rg">
+          <div class="secondary-right">
             <BkLoading
               :loading="chartLoading.llm_active_connections"
-              class="full-box"
+              class="size-full"
             >
               <LineChart
                 ref="llmActiveConnectionsRef"
@@ -390,38 +390,36 @@
 </template>
 
 <script lang="ts" setup>
-import dayjs from 'dayjs';
-import { useGateway } from '@/stores';
-import {
-  type IChartDataLoading,
-  type IChartDataType,
-  type ISearchParamsType,
-  type IStatisticsType,
-  getApigwMetrics,
-  getApigwMetricsInstant,
-  getApigwResources,
-  getApigwStages,
-} from '@/services/source/dashboard';
+import { Message } from 'bkui-vue';
+import { useGateway } from '@/stores/useGateway';
+import { queryMetricsInstant, queryMetricsRange } from '@/services/source/gateway/metrics';
+import type {
+  IChartDataLoading,
+  IChartDataType,
+  ISearchParamsType,
+  IStatisticsType,
+} from '@/types/metrics';
+import { getResourceList } from '@/services/source/gateway/resource';
+import { getStageList } from '@/services/source/gateway/stage';
+import { getBackendServiceList } from '@/services/source/gateway/backend';
 import Top from './components/Top.vue';
 import LineChart from './components/LineChart.vue';
-import { getBackendServiceList } from '@/services/source/backend-services.ts';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';
-import DatePicker from '@blueking/date-picker';
+import DatePicker, { type DateValue } from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
 import type {
   IExtractApiReturn,
   IExtractListApiResults,
 } from '@/services/types/utils.ts';
+import { type TimeRangeSeconds, getRecentRange } from '@/utils/time-range';
+import { resolveDatePickerRange } from '../utils/date-picker-range';
 
-type InfoTypeItem = {
-  formatText: null | string
-  dayjs: dayjs.Dayjs | null
-};
-
-type IStageItem = IExtractApiReturn<typeof getApigwStages>[number];
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
-type IResourceItem = IExtractListApiResults<typeof getApigwResources>;
-type MetricsType = Parameters<typeof getApigwMetrics>[1]['metrics'];
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
+type MetricsType = Parameters<typeof queryMetricsRange>[1]['metrics'];
+type InstantMetricsType = Parameters<typeof queryMetricsInstant>[1]['metrics'];
+type MetricsStep = NonNullable<Parameters<typeof queryMetricsRange>[1]['step']>;
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
@@ -429,19 +427,15 @@ const route = useRoute();
 
 const stageList = ref<IStageItem[]>([]);
 const resourceList = ref<IResourceItem[]>([]);
-const backend_id = ref('');
+const backend_id = ref<number | string>('');
 const backendList = ref<IBackendItem[]>([]);
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 const standardBackendList = computed(() => backendList.value.filter(item => item?.kind === 'standard'));
 const aiBackendList = computed(() => backendList.value.filter(item => item?.kind === 'ai'));
-const dateTime = ref<[string, string]>([
+// 日期组件的选择值：相对表达式或绝对毫秒时间戳，每轮查询按当前时间解析
+const dateTime = ref<DateValue>([
   'now-10m',
   'now',
-]);
-const formatTime = ref<(string | null)[]>([
-  dayjs().subtract(10, 'minute')
-    .format('YYYY-MM-DD HH:mm:ss'),
-  dayjs().format('YYYY-MM-DD HH:mm:ss'),
 ]);
 const commonMetricsList = [
   'requests', // 总请求数趋势
@@ -466,39 +460,45 @@ const aiMetricsList = [
 const metricsList = computed(() => gatewayStore.isAIGateway
   ? [...commonMetricsList, ...aiMetricsList]
   : commonMetricsList);
-const statisticsTypes = ref<string[]>([
+const statisticsTypes = ref<InstantMetricsType[]>([
   'requests_total', // 请求总数
   'health_rate', // 健康率
 ]);
 const chartData = ref<IChartDataType>({});
 const statistics = ref<IStatisticsType>({});
-const topRef = ref<InstanceType<typeof Top>>();
-const requestsRef = ref<InstanceType<typeof LineChart>>();
-const statusRef = ref<InstanceType<typeof LineChart>>();
-const appRequestsRef = ref<InstanceType<typeof LineChart>>();
-const resourceRequestsRef = ref<InstanceType<typeof LineChart>>();
-const ingressRef = ref<InstanceType<typeof LineChart>>();
-const egressRef = ref<InstanceType<typeof LineChart>>();
+const topRef = useTemplateRef<InstanceType<typeof Top>>('topRef');
+const requestsRef = useTemplateRef<InstanceType<typeof LineChart>>('requestsRef');
+const statusRef = useTemplateRef<InstanceType<typeof LineChart>>('statusRef');
+const appRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('appRequestsRef');
+const resourceRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('resourceRequestsRef');
+const ingressRef = useTemplateRef<InstanceType<typeof LineChart>>('ingressRef');
+const egressRef = useTemplateRef<InstanceType<typeof LineChart>>('egressRef');
 // const responseTimeRef = ref<InstanceType<typeof LineChart>>();
-const responseTime50Ref = ref<InstanceType<typeof LineChart>>();
-const responseTime95Ref = ref<InstanceType<typeof LineChart>>();
-const responseTime99Ref = ref<InstanceType<typeof LineChart>>();
-const llmLatency95thRef = ref<InstanceType<typeof LineChart>>();
-const llmToken95thRef = ref<InstanceType<typeof LineChart>>();
-const llmLatencyAvgRef = ref<InstanceType<typeof LineChart>>();
-const llmTokenUsageRef = ref<InstanceType<typeof LineChart>>();
-const llmActiveConnectionsRef = ref<InstanceType<typeof LineChart>>();
+const responseTime50Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime50Ref');
+const responseTime95Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime95Ref');
+const responseTime99Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime99Ref');
+const llmLatency95thRef = useTemplateRef<InstanceType<typeof LineChart>>('llmLatency95thRef');
+const llmToken95thRef = useTemplateRef<InstanceType<typeof LineChart>>('llmToken95thRef');
+const llmLatencyAvgRef = useTemplateRef<InstanceType<typeof LineChart>>('llmLatencyAvgRef');
+const llmTokenUsageRef = useTemplateRef<InstanceType<typeof LineChart>>('llmTokenUsageRef');
+const llmActiveConnectionsRef = useTemplateRef<InstanceType<typeof LineChart>>('llmActiveConnectionsRef');
 const chartLoading = ref<IChartDataLoading>({});
-const searchParams = ref<ISearchParamsType & { step?: string }>({
+// 时序图采样粒度，只用于区间指标请求；与 searchParams 分开保存，切换时不重复请求瞬时统计
+const step = shallowRef<MetricsStep>('auto');
+const initialRange: TimeRangeSeconds = resolveDatePickerRange(dateTime.value) ?? getRecentRange(10, 'minute');
+// 查询参数；time_start/time_end 为本轮查询的时间快照（秒）
+const searchParams = ref<ISearchParamsType>({
   stage_id: 0,
   resource_id: '',
-  time_start: dayjs(formatTime.value[0]!).unix(),
-  time_end: dayjs(formatTime.value[1]!).unix(),
+  time_start: initialRange[0],
+  time_end: initialRange[1],
   metrics: '' as ISearchParamsType['metrics'],
   backend_name: '',
 });
 
 let timeId: ReturnType<typeof setInterval> | null = null;
+// 初始化期间查询参数的变化不触发请求，由 init 结束时统一请求一次
+let isInitializing = false;
 
 const apigwId = computed(() => gatewayStore.apigwId);
 
@@ -512,12 +512,10 @@ watch(() => route.query, () => {
       'now-6h',
       'now',
     ];
-    const now = dayjs();
-    const sixHoursAgo = now.subtract(6, 'hours');
-    formatTime.value = [
-      sixHoursAgo.format('YYYY-MM-DD HH:mm:ss'),
-      now.format('YYYY-MM-DD HH:mm:ss'),
-    ];
+    const range = resolveDatePickerRange(dateTime.value);
+    if (range) {
+      [searchParams.value.time_start, searchParams.value.time_end] = range;
+    }
   }
 }, {
   deep: true,
@@ -525,14 +523,15 @@ watch(() => route.query, () => {
 });
 
 watch(searchParams, () => {
-  getPageData();
-  getInstantData();
-  syncParamsToCharts();
+  if (isInitializing) {
+    return;
+  }
+  loadAll();
 }, { deep: true });
 
 const getStages = async () => {
-  const pageParams: Parameters<typeof getApigwStages>[1] = {};
-  const res = await getApigwStages(apigwId.value, pageParams);
+  const pageParams: Parameters<typeof getStageList>[1] = {};
+  const res = await getStageList(apigwId.value, pageParams);
 
   stageList.value = res || [];
   if (!searchParams.value.stage_id) {
@@ -541,14 +540,14 @@ const getStages = async () => {
 };
 
 const getResources = async () => {
-  const pageParams: Parameters<typeof getApigwResources>[1] = {
+  const pageParams: Parameters<typeof getResourceList>[1] = {
     no_page: true,
     order_by: 'path',
     offset: 0,
     limit: 10000,
     backend_id: (backend_id.value || undefined) as number | undefined,
   };
-  const response = await getApigwResources(apigwId.value, pageParams);
+  const response = await getResourceList(apigwId.value, pageParams);
   resourceList.value = response.results;
 };
 
@@ -562,47 +561,63 @@ const getBackendServices = async () => {
 };
 
 const handleBackendChange = async () => {
-  searchParams.value.backend_name = backendList.value.find((item: any) => item.id === backend_id.value)?.name || '';
+  searchParams.value.backend_name = backendList.value.find(item => item.id === backend_id.value)?.name || '';
   searchParams.value.resource_id = '';
   await getResources();
 };
 
-// 请求数据
-const getData = async (params: ISearchParamsType & { step?: string }, type: MetricsType) => {
+// 区间、瞬时指标的公共查询参数：时间为本轮快照（秒），须成对传；资源为空时不传
+const getMetricsBaseParams = () => {
+  const {
+    stage_id = 0,
+    resource_id,
+    backend_name,
+    time_start,
+    time_end,
+  } = searchParams.value;
+  return {
+    stage_id,
+    resource_id: resource_id ? Number(resource_id) : undefined,
+    backend_name,
+    time_start,
+    time_end,
+  };
+};
+
+// 请求数据：区间指标始终带上当前选择的粒度
+const getData = async (type: MetricsType) => {
   chartLoading.value[type as keyof IChartDataLoading] = true;
   try {
-    chartData.value[type as keyof IChartDataType] = await getApigwMetrics(
+    chartData.value[type as keyof IChartDataType] = await queryMetricsRange(
       apigwId.value,
       {
-        ...params,
+        ...getMetricsBaseParams(),
+        step: step.value,
         metrics: type,
-      } as Parameters<typeof getApigwMetrics>[1],
-    ) as any;
+      },
+    );
   }
   finally {
     chartLoading.value[type as keyof IChartDataLoading] = false;
   }
 };
 
-const getPageData = (step?: string) => {
+const getPageData = () => {
   metricsList.value.forEach((type) => {
-    getData({
-      ...searchParams.value,
-      step,
-    }, type);
+    getData(type);
   });
 };
 
 const getInstantData = () => {
-  statisticsTypes.value.forEach(async (type: string) => {
+  statisticsTypes.value.forEach(async (type) => {
     chartLoading.value[type as keyof IChartDataLoading] = true;
     try {
-      statistics.value[type as keyof IStatisticsType] = await getApigwMetricsInstant(
+      statistics.value[type as keyof IStatisticsType] = await queryMetricsInstant(
         apigwId.value,
         {
-          ...searchParams.value,
+          ...getMetricsBaseParams(),
           metrics: type,
-        } as Parameters<typeof getApigwMetricsInstant>[1],
+        },
       );
     }
     finally {
@@ -631,12 +646,9 @@ const setIntervalFn = (interval: string) => {
     case 'd':
       time = Number(interval.replace('d', '')) * 24 * 60 * 60 * 1000;
       break;
-  };
+  }
 
-  timeId = setInterval(() => {
-    getPageData();
-    getInstantData();
-  }, time);
+  timeId = setInterval(refreshData, time);
 };
 
 const syncParamsToCharts = () => {
@@ -673,26 +685,54 @@ watch(() => gatewayStore.isAIGateway, async (isAIGateway) => {
   await nextTick();
   syncAIParamsToCharts();
   aiMetricsList.forEach((type) => {
-    getData({ ...searchParams.value }, type);
+    getData(type);
   });
 });
 
+// 按当前时间解析所选范围：绝对范围固定不变，相对范围（最近 N 分钟、今天等）随时间推进
+const resolveTimeRange = () => resolveDatePickerRange(dateTime.value);
+
+// 写入本轮查询的时间快照；值有变化时由 searchParams 的 watch 统一请求全部数据并同步到子图
+const applyTimeRange = (range: TimeRangeSeconds) => {
+  searchParams.value.time_start = range[0];
+  searchParams.value.time_end = range[1];
+};
+
+// 自动刷新：先重新解析时间；快照未变化（如绝对范围）时直接重新请求
+const refreshData = () => {
+  const range = resolveTimeRange();
+  if (range && (range[0] !== searchParams.value.time_start || range[1] !== searchParams.value.time_end)) {
+    applyTimeRange(range);
+    return;
+  }
+  getPageData();
+  getInstantData();
+};
+
+const stopAutoRefresh = () => {
+  if (timeId) {
+    clearInterval(timeId);
+    timeId = null;
+  }
+};
+
 const handleRefreshChange = (interval: string) => {
-  clearInterval(timeId!);
-  timeId = null;
+  stopAutoRefresh();
   setIntervalFn(interval);
 };
 
-const handleStepChange = (step: string) => {
-  getPageData(step);
+const handleStepChange = (value: MetricsStep) => {
+  step.value = value;
+  getPageData();
 };
 
 const handleClearParams = () => {
+  const range = resolveTimeRange();
   searchParams.value = {
     stage_id: stageList.value[0]?.id,
     resource_id: '',
-    time_start: dayjs(formatTime.value[0]!).unix(),
-    time_end: dayjs(formatTime.value[1]!).unix(),
+    time_start: range?.[0] ?? searchParams.value.time_start,
+    time_end: range?.[1] ?? searchParams.value.time_end,
     metrics: '' as ISearchParamsType['metrics'],
     backend_name: '',
   };
@@ -704,72 +744,89 @@ const handleReportInit = () => {
   init();
 };
 
-const handleValueChange = (value: string[], info: InfoTypeItem[]) => {
-  const [startTime, endTime] = info;
-  formatTime.value = [
-    startTime?.formatText ?? null,
-    endTime?.formatText ?? null,
-  ];
-  const [time_start, time_end] = formatTime.value;
-  if (time_start && time_end) {
-    searchParams.value.time_start = dayjs(time_start).unix();
-    searchParams.value.time_end = dayjs(time_end).unix();
+// 选择变化：解析组件给出的选择值，不使用随显示格式变化的 formatText
+const handleValueChange = (value: DateValue | undefined) => {
+  const range = resolveDatePickerRange(value);
+  if (!range) {
+    Message({
+      theme: 'error',
+      message: t('时间范围无效，请重新选择'),
+    });
+    return;
   }
+  applyTimeRange(range);
 };
 
+// 按当前查询参数请求全部指标，并同步到子图
+const loadAll = () => {
+  getPageData();
+  getInstantData();
+  syncParamsToCharts();
+};
+
+// 首次加载必须显式请求：带环境参数进入时环境已预先写入，同一秒内重新解析的时间也可能与初始值相同，
+// 查询参数没有变化就不会触发 watch
 const init = async () => {
-  await Promise.all([
-    getStages(),
-    getResources(),
-    getBackendServices(),
-  ]);
-  const [time_start, time_end] = formatTime.value;
-  if (time_start && time_end) {
-    searchParams.value.time_start = dayjs(time_start).unix();
-    searchParams.value.time_end = dayjs(time_end).unix();
+  isInitializing = true;
+  try {
+    await Promise.all([
+      getStages(),
+      getResources(),
+      getBackendServices(),
+    ]);
+    const range = resolveTimeRange();
+    if (range) {
+      applyTimeRange(range);
+    }
+    // 等待初始化期间排队的 watch 回调执行完（会被跳过）
+    await nextTick();
   }
+  finally {
+    isInitializing = false;
+  }
+  loadAll();
 };
 
 onMounted(() => {
   init();
 });
 
+// 离开页面时停止自动刷新，避免旧定时器继续请求
+onBeforeUnmount(() => {
+  stopAutoRefresh();
+});
+
 </script>
 
 <style lang="scss" scoped>
-
-.ag-top-header {
-  padding: 24px 24px 0;
-}
-
 .search-form {
   display: flex;
-  align-items: center;
+  flex: 1;
   flex-wrap: wrap;
   gap: 16px;
-  flex: 1;
+  align-items: center;
   min-width: 0;
 
   :deep(.bk-form-item) {
     display: flex;
-    max-width: fit-content;
-    min-width: auto;
-    margin: 0;
-    align-items: center;
     flex: 1;
+    align-items: center;
+    min-width: auto;
+    max-width: fit-content;
+    margin: 0;
 
     .bk-form-label {
       width: auto;
+      padding-right: 8px !important;
       text-align: right;
       white-space: nowrap;
-      padding-right: 8px !important;
     }
 
     .bk-form-content {
       line-height: normal;
+
       .bk-input,
-      .bk-user-selector,
-      .member-selector {
+      .bk-user-selector {
         width: 100%;
       }
     }
@@ -781,44 +838,43 @@ onMounted(() => {
 
   .ai-metrics-title {
     margin: 24px 0 16px;
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     font-weight: 700;
     line-height: 24px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .line-container {
     display: flex;
-    margin-bottom: 16px;
     align-items: stretch;
+    margin-bottom: 16px;
   }
 
   .requests {
-
     .total-requests {
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       width: 200px;
       height: 320px;
       margin-right: 16px;
-      background: #FFF;
-      border-radius: 2px;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
       box-shadow: 0 1px 2px 0 #0000001a;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
 
       .title {
         margin-bottom: 24px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 18px;
-        color: #63656E;
+        color: var(--ag-text-regular);
       }
 
       .number {
         font-size: 32px;
         font-weight: bold;
         line-height: 32px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -826,53 +882,47 @@ onMounted(() => {
       flex: 1;
       min-width: 0;
       margin-right: 16px;
-      background: #FFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
 
     .error-requests {
       flex: 1;
       min-width: 0;
-      background: #FFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
   .secondary-panel {
-
-    .secondary-lf {
+    .secondary-left {
       flex: 1;
       min-width: 0;
       padding-bottom: 6px;
       margin-right: 16px;
-      background: #FFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
 
-    .secondary-rg {
+    .secondary-right {
       flex: 1;
       min-width: 0;
       padding-bottom: 6px;
-      background: #FFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 
   .full-line {
     padding-bottom: 12px;
     margin-bottom: 16px;
-    background: #FFF;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
-}
-
-.full-box {
-  width: 100%;
-  height: 100%;
 }
 </style>

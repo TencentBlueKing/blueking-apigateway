@@ -20,10 +20,10 @@
 
 from typing import Set
 
-from cachetools import TTLCache, cached
 from django.utils.translation import gettext_lazy as _
 
 from apigateway.apps.openapi.models import OpenAPIResourceSchema, OpenAPIResourceSchemaVersion
+from apigateway.common.cache import cache_on_arguments
 from apigateway.common.constants import CACHE_TIME_5_MINUTES
 from apigateway.common.error_codes import error_codes
 from apigateway.core.constants import ProxyTypeEnum, ResourceKindEnum
@@ -46,7 +46,7 @@ def get_resource_schema(resource_version_id: int, resource_id: int) -> dict:
     resources_version_schema = OpenAPIResourceSchemaVersion.objects.filter(
         resource_version_id=resource_version_id
     ).first()
-    if resources_version_schema is None:
+    if resources_version_schema is None or resources_version_schema.schema is None:
         return {}
 
     # 筛选资源数据
@@ -71,37 +71,13 @@ def get_resource_id_to_schema_by_resource_version(resource_version_id: int) -> d
     resources_version_schema = OpenAPIResourceSchemaVersion.objects.filter(
         resource_version_id=resource_version_id
     ).first()
-    if resources_version_schema is None:
+    if resources_version_schema is None or resources_version_schema.schema is None:
         return {}
 
     return {schema_info["resource_id"]: schema_info["schema"] for schema_info in resources_version_schema.schema}
 
 
-@cached(cache=TTLCache(maxsize=300, ttl=CACHE_TIME_5_MINUTES))
-def get_resource_names_set(
-    resource_version_id: int,
-    raise_exception: bool = False,
-) -> Set[str]:
-    """获取资源版本中的资源名称集合，用于权限、MCP Server 等名称存在性判断。
-
-    频繁读取同一资源版本名称集合的路径使用；结果会缓存 5 分钟。
-
-    Args:
-        resource_version_id (int): 资源版本 ID。
-        raise_exception (bool): 资源版本不存在时是否抛出 NOT_FOUND；为 False 时返回空集合。
-    Returns:
-        Set[str]: 资源名称集合；资源版本不存在且不抛异常时返回空集合。
-    """
-    resource_version = ResourceVersion.objects.filter(id=resource_version_id).first()
-    if not resource_version:
-        if raise_exception:
-            raise error_codes.NOT_FOUND.format(_("资源版本不存在"))
-        return set()
-
-    return {resource["name"] for resource in resource_version.data}
-
-
-@cached(cache=TTLCache(maxsize=300, ttl=CACHE_TIME_5_MINUTES))
+@cache_on_arguments(expiration_time=CACHE_TIME_5_MINUTES)
 def get_standard_resource_names_set(resource_version_id: int, raise_exception: bool = False) -> Set[str]:
     """获取资源版本中的普通资源名称集合，用于 MCP Server 等仅接受普通资源的场景。
 
@@ -125,9 +101,7 @@ def get_standard_resource_names_set(resource_version_id: int, raise_exception: b
     }
 
 
-# TODO: 缓存优化：可使用 django cache(with database backend) or dogpile 缓存
-# 版本中包含的配置不会变化，但是处理逻辑可能调整，因此，缓存需支持版本
-@cached(cache=TTLCache(maxsize=300, ttl=CACHE_TIME_5_MINUTES))
+@cache_on_arguments(expiration_time=CACHE_TIME_5_MINUTES)
 def get_used_stage_vars(gateway_id: int, resource_version_id: int):
     """获取资源版本中被资源引用的环境变量，用于发布校验时检查环境变量引用。
 

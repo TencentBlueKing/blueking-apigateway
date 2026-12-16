@@ -147,7 +147,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "test-app"}],
         )
         manager = mocker.patch(
-            "apigateway.apis.web.docs.gateway.permission.views.PermissionDimensionManager.get_manager"
+            "apigateway.biz.permission.application.PermissionDimensionManager.get_manager"
         ).return_value
         manager.apply_permission.return_value = mocker.Mock(id=1, itsm_ticket_id="ticket-1")
         apply_async_on_commit = mocker.patch("apigateway.biz.permission.manager.apply_async_on_commit")
@@ -185,6 +185,12 @@ class TestGatewayPermissionApplyCreateApi:
             "apigateway.apis.web.docs.gateway.permission.views.get_paas_apps_by_username",
             return_value=[{"code": "other-app"}],
         )
+        check_tenant = mocker.patch(
+            "apigateway.apis.web.docs.gateway.permission.views.check_app_can_apply_gateway_permission"
+        )
+        apply_permission = mocker.patch(
+            "apigateway.apis.web.docs.gateway.permission.views.apply_web_document_resource_permission"
+        )
 
         response = request_view(
             method="POST",
@@ -198,7 +204,10 @@ class TestGatewayPermissionApplyCreateApi:
         )
 
         assert response.status_code == 400
+        assert response.json()["error"]["message"] == "校验失败: 请选择当前用户有权限的蓝鲸应用。"
         assert not AppPermissionApply.objects.filter(bk_app_code="test-app").exists()
+        check_tenant.assert_not_called()
+        apply_permission.assert_not_called()
 
     def test_create_rejects_app_from_another_tenant(
         self,
@@ -219,7 +228,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "test-app"}],
         )
         mocker.patch(
-            "apigateway.apis.web.docs.gateway.permission.views.get_app_tenant_info",
+            "apigateway.biz.permission.application.get_app_tenant_info",
             return_value=(TenantModeEnum.SINGLE.value, "tenant-b"),
         )
 
@@ -295,7 +304,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "test-app"}],
         )
         mocker.patch(
-            "apigateway.apis.web.docs.gateway.permission.views.ResourceVersionHandler.get_released_public_resources",
+            "apigateway.biz.permission.application.ResourceVersionHandler.get_released_public_resources",
             return_value=[resource_data],
         )
 

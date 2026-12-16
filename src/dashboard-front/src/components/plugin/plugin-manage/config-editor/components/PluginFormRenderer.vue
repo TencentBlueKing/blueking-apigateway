@@ -1,0 +1,123 @@
+<template>
+  <div>
+    <BkAlert
+      v-if="errorMessage"
+      theme="error"
+      :title="t(errorMessage)"
+    />
+    <template v-else-if="definition">
+      <BkAlert
+        v-if="definition.notice"
+        :key="code"
+        class="mb-24px"
+        theme="warning"
+        :title="t(definition.notice)"
+        closable
+      />
+      <div class="p-16px overflow-x-auto bg-#f5f7fa rounded-2px">
+        <Component
+          :is="editor.component"
+          v-if="editor?.kind === 'custom'"
+          :key="formVersion"
+          ref="formRef"
+          :data="formData"
+        />
+        <Component
+          :is="editor.component"
+          v-else-if="editor?.kind === 'whitelist'"
+          :key="formVersion"
+          ref="formRef"
+          :type="type"
+          :yaml-str="whitelistYaml"
+        />
+        <div
+          v-else-if="editor?.kind === 'none'"
+          class="color-#63656e text-14px"
+        >
+          {{ t('该插件无需任何参数') }}
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import {
+  PluginEditorError,
+  collectPluginYaml,
+  parsePluginConfig,
+  serializePluginConfig,
+} from '../form-adapter';
+import type { IPluginDefinition, PluginConfigData, PluginFormHandle } from '../types';
+
+interface IProps {
+  definition?: IPluginDefinition
+  code: string
+  type: 'add' | 'edit'
+  initialYaml?: string | null
+}
+
+const { definition = undefined, code, type, initialYaml = null } = defineProps<IProps>();
+
+const { t } = useI18n();
+
+const formData = ref<PluginConfigData>({});
+const formVersion = ref(0);
+const initializationError = ref('');
+const whitelistYaml = ref('');
+const formRef = useTemplateRef<PluginFormHandle>('formRef');
+
+const editor = computed(() => definition?.editor);
+const errorMessage = computed(() => {
+  if (!definition) {
+    return '暂不支持配置此插件';
+  }
+  return initializationError.value;
+});
+const isReady = computed(() => !errorMessage.value && (editor.value?.kind === 'none' || !!formRef.value));
+
+const resetForm = () => {
+  initializationError.value = '';
+  formData.value = {};
+  whitelistYaml.value = '';
+  formVersion.value++;
+  try {
+    if (editor.value?.kind === 'none') {
+      return;
+    }
+    const config = type === 'edit' ? parsePluginConfig(initialYaml) : {};
+    if (editor.value?.kind === 'whitelist' && type === 'edit') {
+      config.exempted_apps ??= [];
+      if (!Array.isArray(config.exempted_apps)) {
+        throw new PluginEditorError('插件配置格式错误，请检查后重试');
+      }
+      whitelistYaml.value = serializePluginConfig(config);
+    }
+    formData.value = config;
+  }
+  catch (error) {
+    initializationError.value = error instanceof PluginEditorError ? error.message : '表单加载失败';
+  }
+};
+
+watch(() => [code, type, initialYaml, definition] as const, resetForm, { immediate: true });
+
+const getYaml = async () => {
+  if (!isReady.value || !editor.value) {
+    throw new PluginEditorError(errorMessage.value || '表单加载失败');
+  }
+  return await collectPluginYaml(editor.value, formRef.value);
+};
+
+const clearValidate = () => {
+  if (formRef.value && 'clearValidate' in formRef.value) {
+    formRef.value.clearValidate?.();
+  }
+};
+
+defineExpose({
+  getYaml,
+  clearValidate,
+  isReady,
+});
+</script>

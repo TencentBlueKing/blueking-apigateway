@@ -96,7 +96,8 @@ func SetInnerJWTToken(c *gin.Context, jwtToken string) {
 	c.Set(string(constant.BkGatewayInnerJWT), jwtToken)
 	if c.Request != nil {
 		c.Request = c.Request.WithContext(
-			context.WithValue(c.Request.Context(), constant.BkGatewayInnerJWT, jwtToken))
+			context.WithValue(c.Request.Context(), constant.BkGatewayInnerJWT, jwtToken),
+		)
 	}
 }
 
@@ -291,7 +292,7 @@ func GetBkApiTimeout(ctx context.Context) time.Duration {
 		// default timeout is 5 minute
 		return 5 * time.Minute
 	}
-	return time.Duration(timeout) * time.Second
+	return time.Duration(min(max(timeout, 1), 300)) * time.Second
 }
 
 // SetBkApiAllowedHeaders ... 设置允许的请求头

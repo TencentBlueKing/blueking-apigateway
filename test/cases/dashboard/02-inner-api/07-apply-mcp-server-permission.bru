@@ -24,27 +24,28 @@ body:json {
   }
 }
 
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
 tests {
-  var data = res.getBody();
-  var status = res.getStatus();
-  test("status is 200 (new apply) or 400 (already exists)", function() {
-    expect([200, 400]).to.include(status);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Submit ordinary MCP application": ({ foreign, requiredApp, server }, assert, data, v, e) => {
+      assert(data).to.have.length(1);
+      assert([data[0].bk_app_code, data[0].mcp_server_id]).to.eql([foreign ? e('bk_app_code') : requiredApp(e), server(v, 'mcpr', 'records').id]);
+    },
   });
-  if (status === 200) {
-    test("response has data as array", function() {
-      expect(data.data).to.be.an('array');
-    });
-    if (data.data && data.data.length > 0) {
-      var item = data.data[0];
-      test("field record_id exists", function() { expect(item).to.have.property('record_id'); });
-      test("field bk_app_code exists", function() { expect(item).to.have.property('bk_app_code'); });
-      test("field mcp_server_id exists", function() { expect(item).to.have.property('mcp_server_id'); });
-    }
-  }
-  if (status === 400) {
-    test("error indicates existing record", function() {
-      var body = JSON.stringify(data);
-      expect(body).to.contain("INVALID_ARGUMENT");
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys('record_id', 'bk_app_code', 'mcp_server_id');
+      }
     });
   }
 }

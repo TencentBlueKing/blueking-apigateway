@@ -1,0 +1,19 @@
+meta {
+  name: traffic-label-miss
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/traffic-label?track=stable
+  body: none
+  auth: none
+}
+
+tests {
+  test("nonmatching traffic reaches httpbin without the label", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().args).to.deep.equal({ track: "stable" });
+    expect(res.getBody().headers["X-E2E-Track"]).to.be.undefined;
+  });
+}

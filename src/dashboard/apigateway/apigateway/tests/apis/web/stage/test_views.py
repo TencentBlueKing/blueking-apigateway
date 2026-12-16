@@ -16,11 +16,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+
 import pytest
 from django_dynamic_fixture import G
 
 from apigateway.apis.web.ai_backend import AIBackendWebConfigAdapter
-from apigateway.apps.audit.constants import OpObjectTypeEnum
+from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
 from apigateway.apps.mcp_server.models import MCPServer
@@ -32,15 +33,22 @@ from apigateway.core.constants import (
     StageStatusEnum,
 )
 from apigateway.core.models import Backend, BackendConfig, Stage
+from apigateway.tests.utils.testing import load_required_json, require_value
 
 
 def _ai_config():
     return {
-        "provider": "openai",
-        "api_key": "secret",
-        "model": "gpt-4o",
-        "model_options": {"temperature": 0.7},
         "timeout": 300,
+        "instances": [
+            {
+                "name": "primary",
+                "priority": 10,
+                "provider": "openai",
+                "api_key": "secret",
+                "model": "gpt-4o",
+                "model_options": {"temperature": 0.7},
+            }
+        ],
     }
 
 
@@ -264,7 +272,7 @@ class TestStageApi:
             config=AIBackendWebConfigAdapter.to_internal(_ai_config()),
         )
         ai_config = _ai_config()
-        ai_config["api_key"] = "se****et"
+        ai_config["instances"][0]["api_key"] = "se****et"
 
         response = request_view(
             "PUT",
@@ -288,7 +296,8 @@ class TestStageApi:
         ai_backend_config.refresh_from_db()
         assert ai_backend_config.config["instances"][0]["auth"]["header"]["Authorization"] == "Bearer secret"
 
-    def partial_update(self, request_view, fake_stage):
+    def test_partial_update(self, request_view, fake_stage):
+        old_description = fake_stage.description
         data = {"description": "partial_update"}
 
         response = request_view(
@@ -298,9 +307,33 @@ class TestStageApi:
             gateway=fake_stage.gateway,
             data=data,
         )
-        assert response.status_code == 200
+        assert response.status_code == 204
         stage = Stage.objects.get(id=fake_stage.id)
         assert stage.description == "partial_update"
+        audit = AuditEventLog.objects.get(
+            op_object_group=str(fake_stage.gateway.id),
+            op_object_type=OpObjectTypeEnum.STAGE.value,
+            op_object_id=str(fake_stage.id),
+        )
+        assert audit.op_type == OpTypeEnum.MODIFY.value
+        assert load_required_json(audit.data_before) == {"description": old_description}
+        assert load_required_json(audit.data_after) == data
+
+    @pytest.mark.parametrize("data", [{}, {"description": "x" * 513}], ids=["missing", "too-long"])
+    def test_partial_update_rejects_invalid_description(self, request_view, fake_stage, data):
+        old_description = fake_stage.description
+        audit_ids = set(AuditEventLog.objects.values_list("id", flat=True))
+        response = request_view(
+            "PATCH",
+            "stage.retrieve-update-destroy",
+            path_params={"gateway_id": fake_stage.gateway.id, "id": fake_stage.id},
+            gateway=fake_stage.gateway,
+            data=data,
+        )
+        assert response.status_code == 400
+        fake_stage.refresh_from_db()
+        assert fake_stage.description == old_description
+        assert set(AuditEventLog.objects.values_list("id", flat=True)) == audit_ids
 
     def test_destroy(self, request_view, fake_stage, fake_backend):
         response = request_view(
@@ -391,9 +424,9 @@ class TestStageBackendApi:
         assert response.status_code == 200
         item = next(item for item in response.json()["data"] if item["id"] == ai_backend.id)
         assert item["kind"] == BackendKindEnum.AI.value
-        assert item["config"]["api_key"] == "se****et"
-        assert item["config"]["model"] == "gpt-4o"
-        assert "instances" not in item["config"]
+        assert item["config"]["instances"][0]["api_key"] == "se****et"
+        assert item["config"]["instances"][0]["model"] == "gpt-4o"
+        assert len(item["config"]["instances"]) == 1
 
     def test_update_ai_backend_preserves_masked_secret_and_masks_audit(self, request_view, fake_stage):
         fake_stage.gateway.kind = GatewayKindEnum.AI.value
@@ -411,7 +444,7 @@ class TestStageBackendApi:
             config=AIBackendWebConfigAdapter.to_internal(_ai_config()),
         )
         data = _ai_config()
-        data["api_key"] = "se****et"
+        data["instances"][0]["api_key"] = "se****et"
 
         response = request_view(
             "PUT",
@@ -432,10 +465,10 @@ class TestStageBackendApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             op_object_id=backend_config.id,
         )
-        assert "se****et" in audit_log.data_before
-        assert "se****et" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer secret" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "Be****et" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer secret" not in require_value(audit_log.data_after)
 
     def test_list(self, request_view, fake_stage, fake_backend):
         response = request_view(
@@ -503,7 +536,7 @@ class TestStageStatusUpdateApi:
         assert stage.status == StageStatusEnum.INACTIVE.value
 
         audit_log = AuditEventLog.objects.filter(op_object_id=str(fake_stage.id)).order_by("-id").first()
-        assert audit_log.comment == "下架环境"
+        assert require_value(audit_log).comment == "下架环境"
         mcp_server.refresh_from_db()
         assert mcp_server.status == MCPServerStatusEnum.INACTIVE.value
         mcp_server_audit_log = AuditEventLog.objects.get(

@@ -19,7 +19,24 @@ query {
   offset: 0
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Version list pagination": (_context, assert, data) => {
+      assert(data.count).to.equal(2);
+      assert(data.results.map(item => item.version)).to.eql(['1.1.0']);
+    },
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.include.all.keys('data');
+    });
+  }
 }

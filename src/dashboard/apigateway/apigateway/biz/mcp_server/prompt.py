@@ -17,12 +17,15 @@
 #
 import json
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Tuple
 
 from apigateway.apps.mcp_server.constants import MCPServerExtendTypeEnum
 from apigateway.apps.mcp_server.models import MCPServerExtend
 from apigateway.apps.mcp_server.validators import validate_mcp_prompts_payload
 from apigateway.components import bkaidev
+
+if TYPE_CHECKING:
+    from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +45,7 @@ def parse_prompts_content(content: str, mcp_server_id: int) -> List[Dict[str, An
 
 
 class MCPServerPromptHandler:
-    """MCPServer Prompt 相关处理器（供异步任务调用）"""
+    """MCPServer Prompt 查询与同步。"""
 
     @staticmethod
     def fetch_remote_prompts_by_ids(prompt_ids: List[int]) -> List[Dict[str, Any]]:
@@ -55,6 +58,10 @@ class MCPServerPromptHandler:
             prompts 详情列表
         """
         return bkaidev.fetch_prompts_by_ids(prompt_ids=prompt_ids)
+
+    @staticmethod
+    def fetch_user_prompts_by_ids(prompt_ids: List[int], *, user_credentials: UserCredentials) -> List[Dict[str, Any]]:
+        return bkaidev.fetch_prompts_by_ids(prompt_ids=prompt_ids, user_credentials=user_credentials)
 
     @staticmethod
     def fetch_remote_prompts_updated_time(prompt_ids: List[int]) -> Dict[int, str]:

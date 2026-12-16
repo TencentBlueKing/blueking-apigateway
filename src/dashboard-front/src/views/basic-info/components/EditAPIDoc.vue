@@ -20,7 +20,7 @@
   <BkDialog
     width="640"
     :is-show="modelValue"
-    :title="t('编辑API文档')"
+    :title="t('编辑 API 文档')"
     @update:is-show="handleUpdateIsShow"
   >
     <div class="doc-form">
@@ -51,7 +51,7 @@
           required
         >
           <EditMember
-            v-if="!featureFlagStore.isTenantMode"
+            v-if="!envStore.useBkUserWeb"
             ref="selectorRef"
             mode="edit"
             width="600px"
@@ -60,22 +60,22 @@
             :exclude-self-tips="false"
             :placeholder="t('请选择联系人')"
             :content="docForm.contacts"
-            :is-error-class="'maintainers-error-tip'"
-            @on-change="(e: any) => handleContactsChange(e)"
+            is-error-class="maintainers-error-tip"
+            @on-change="handleContactsChange"
           />
-          <TenantUserSelector
+          <TenantUserEditor
             v-else
             ref="selectorRef"
             :content="docForm.contacts"
-            :is-error-class="'maintainers-error-tip'"
+            is-error-class="maintainers-error-tip"
             is-required
             :placeholder="t('请选择联系人')"
             field="contacts"
             mode="edit"
             width="600px"
-            @on-change="(e: any) => handleContactsChange(e)"
+            @on-change="handleContactsChange"
           />
-          <div class="form-item-tip lh-32px">
+          <div class="text-12px color-#979ba5 lh-32px">
             <span>{{ t('文档页面上展示出来的文档咨询接口人') }}</span>
           </div>
         </BkFormItem>
@@ -103,12 +103,12 @@
           />
         </BkFormItem>
 
-        <BkFormItem
+        <!-- <BkFormItem
           :label="t('文档地址')"
           class="virtual-required"
-        >
+          >
           <span class="link">{{ data?.docs_url || '--' }}</span>
-        </BkFormItem>
+          </BkFormItem> -->
       </BkForm>
     </div>
     <template #footer>
@@ -123,28 +123,47 @@
         </BkButton>
         <template #content>
           <div class="preview-content">
-            <div class="header li">
-              <div class="title">
+            <div class="flex justify-between preview-item">
+              <div class="title text-14px font-700">
                 {{ t('网关详情') }}
               </div>
               <div
+                v-if="isShowChatEntry"
                 v-bk-tooltips="{
                   content: docForm.type === 'user' ? docForm.contacts?.join(',') : t('联系服务号'),
                   theme: 'light',
                   placement: 'bottom',
                 }"
-                class="opt"
+                class="wecom-chat-trigger"
               >
                 <AgIcon
                   name="qiye-weixin"
                   size="16"
-                  class="doc-qw icon-ag-qw"
+                  class="doc-wecom icon-ag-qw"
                 />
                 {{ docForm.type === 'user' ? t('一键拉群') : docForm.service_account.name }}
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
+              <div class="title">
+                {{ t('网关展示名') }}
+              </div>
+              <div class="value break-all">
+                {{ getGatewayDisplayName(data) }}
+              </div>
+            </div>
+
+            <div class="preview-item">
+              <div class="title">
+                {{ t('网关 ID') }}
+              </div>
+              <div class="value break-all">
+                {{ data?.name || '--' }}
+              </div>
+            </div>
+
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关描述') }}
               </div>
@@ -153,20 +172,20 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关负责人') }}
               </div>
               <div class="value">
                 <div class="mt--8px">
                   <EditMember
-                    v-if="!featureFlagStore.isTenantMode"
+                    v-if="!envStore.useBkUserWeb"
                     mode="detail"
                     width="600px"
                     field="maintainers"
                     :content="data?.maintainers"
                   />
-                  <TenantUserSelector
+                  <TenantUserEditor
                     v-else
                     :content="data?.maintainers"
                     field="maintainers"
@@ -177,7 +196,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('文档联系人') }}
               </div>
@@ -187,13 +206,13 @@
                   class="mt--8px"
                 >
                   <EditMember
-                    v-if="!featureFlagStore.isTenantMode"
+                    v-if="!envStore.useBkUserWeb"
                     mode="detail"
                     width="600px"
                     field="contacts"
                     :content="docForm.contacts"
                   />
-                  <TenantUserSelector
+                  <TenantUserEditor
                     v-else
                     :content="docForm.contacts"
                     field="contacts"
@@ -207,7 +226,7 @@
               </div>
             </div>
 
-            <div class="li">
+            <div class="preview-item">
               <div class="title">
                 {{ t('网关访问地址') }}
               </div>
@@ -235,13 +254,16 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
-import { getGatewayDetail, patchGateway } from '@/services/source/gateway';
+import { getGatewayDetail, patchGateway } from '@/services/source/gateway/gateway';
+import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway';
 import type { IExtractApiReturn } from '@/services/types/utils';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
-import TenantUserSelector from '@/components/tenant-user-selector/Index.vue';
+import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
+import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 interface IForm {
   type: string
@@ -271,6 +293,7 @@ const emit = defineEmits<IEmits>();
 
 const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
+const envStore = useEnv();
 
 const InitForm = (): IForm => {
   return {
@@ -283,11 +306,23 @@ const InitForm = (): IForm => {
   };
 };
 
-const formRef = ref<InstanceType<typeof Form> & { clearValidate: () => void }>();
-const selectorRef = ref<InstanceType<typeof EditMember | typeof TenantUserSelector> & { isShowError: boolean
-  isEditable: boolean }>();
+const formRef = useTemplateRef<InstanceType<typeof Form> & { clearValidate: () => void }>('formRef');
+const selectorRef = useTemplateRef<InstanceType<typeof EditMember | typeof TenantUserEditor> & {
+  isShowError: boolean
+  isEditable: boolean
+}>('selectorRef');
 const loading = ref<boolean>(false);
 const docForm = ref<IForm>(InitForm());
+
+// 外发环境（ee）不展示
+const isChatEntryEnabled = computed(() => (
+  envStore.env.EDITION === 'te' && featureFlagStore.flags.ALLOW_CREATE_APPCHAT
+));
+
+// 服务号类型仍需展示服务号名称，用户类型在外发环境不展示
+const isShowChatEntry = computed(() => (
+  docForm.value.type === 'service_account' || isChatEntryEnabled.value
+));
 
 const rules = {
   'service_account.link': [
@@ -317,9 +352,27 @@ const rules = {
 watch(
   () => modelValue,
   () => {
-    if (modelValue) {
-      const { doc_maintainers } = data as any;
-      docForm.value = cloneDeep(doc_maintainers);
+    if (modelValue && data) {
+      docForm.value = cloneDeep(data.doc_maintainers);
+      nextTick(() => {
+        if (selectorRef.value) {
+          selectorRef.value.isEditable = true;
+        }
+      });
+    }
+  },
+);
+
+// 重新挂载后置回编辑态，保证弹窗内联系人字段始终可编辑
+watch(
+  () => docForm.value.type,
+  (type) => {
+    if (type === 'user') {
+      nextTick(() => {
+        if (selectorRef.value) {
+          selectorRef.value.isEditable = true;
+        }
+      });
     }
   },
 );
@@ -337,7 +390,10 @@ const handleCommit = async () => {
 
     loading.value = true;
 
-    const payload: any = { ...data };
+    const payload: Record<string, unknown> = { ...data };
+    // 展示名和认证协议在基本信息弹窗中更新，保存文档联系人时省略。
+    delete payload.display_name;
+    delete payload.oauth2_app_enabled;
 
     const { type, contacts, service_account } = docForm.value;
     if (type === 'user') {
@@ -361,7 +417,7 @@ const handleCommit = async () => {
       };
     }
 
-    await patchGateway(data!.id, payload);
+    await patchGateway(data!.id, payload as IGatewayUpdateInputSLZ);
 
     emit('done');
     handleUpdateIsShow(false);
@@ -381,26 +437,22 @@ const handleUpdateIsShow = (value: boolean) => {
     formRef.value?.clearValidate();
     if (selectorRef.value) {
       selectorRef.value.isShowError = false;
-      selectorRef.value.isEditable = false;
+      if (!value) {
+        selectorRef.value.isEditable = false;
+      }
     }
   });
   emit('update:modelValue', value);
 };
 
-const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
-  docForm.value.contacts = contacts;
+const handleContactsChange = (data: Record<string, string[]>) => {
+  docForm.value.contacts = data.contacts ?? [];
 };
 
 </script>
 
 <style lang="scss" scoped>
-.form-item-tip {
-  font-size: 12px;
-  color: #979BA5;
-}
-
 .doc-form {
-
   :deep(.bk-form-item) {
     margin-bottom: 16px;
   }
@@ -412,13 +464,13 @@ const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
       position: absolute;
       top: 2px;
       left: 62px;
-      color: #EA3636;
+      color: var(--ag-color-danger);
       content: '*';
     }
 
     .link {
-      font-size: 14px;
-      color: #313238;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-primary);
     }
   }
 }
@@ -426,32 +478,25 @@ const handleContactsChange = ({ contacts }: { contacts: string[] }) => {
 .preview-content {
   padding: 4px;
 
-  .header {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .li {
-
+  .preview-item {
     &:not(:nth-last-child(1)) {
       margin-bottom: 16px;
     }
 
     .title {
       margin-bottom: 4px;
-      font-size: 12px;
-      color: #4D4F56;
+      color: var(--ag-text-secondary);
     }
 
     .value {
-      font-size: 12px;
-      color: #4D4F56;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-primary);
     }
   }
 
-  .opt {
-    font-size: 12px;
-    color: #3A84FF;
+  .wecom-chat-trigger {
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 }

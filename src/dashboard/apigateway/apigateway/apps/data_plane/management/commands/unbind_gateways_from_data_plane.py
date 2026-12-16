@@ -27,7 +27,7 @@ from apigateway.apps.data_plane.management.commands.gateway_data_plane_command_u
 )
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.controller.constants import DELETE_PUBLISH_ID
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks.syncing import revoke_release
 from apigateway.core.models import Gateway, Release
 

@@ -65,6 +65,12 @@ var _ = Describe("MCPHeader", func() {
 			Entry("without timeout header", "", "", 0),
 			Entry("with allowed headers", "60", "X-Custom-Header,X-Another-Header", 60),
 			Entry("invalid timeout value", "invalid", "", 0),
+			Entry("zero timeout", "0", "", 0),
+			Entry("negative timeout", "-1", "", 1),
+			Entry("minimum timeout", "1", "", 1),
+			Entry("maximum timeout", "300", "", 300),
+			Entry("timeout above maximum", "301", "", 300),
+			Entry("large timeout", "9223372036854775807", "", 300),
 		)
 
 		It("should extract allowed headers", func() {

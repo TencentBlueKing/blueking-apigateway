@@ -49,13 +49,12 @@
     </template>
     <div
       v-else
-      class="edit-mode-content"
     >
       <BkInput
         ref="textareaRef"
         v-model="newVal"
         type="textarea"
-        class="edit-input"
+        class="w-full"
         :placeholder="placeholder"
         :maxlength="maxLength"
         :rows="3"
@@ -65,7 +64,7 @@
       />
       <p
         v-if="isShowError"
-        class="validate-error-tips"
+        class="text-12px color-#ff4d4d"
       >
         {{ errorTips }}
       </p>
@@ -96,7 +95,7 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const textareaRef = ref();
+const textareaRef = useTemplateRef('textareaRef');
 const isShowError = ref(false);
 const isEditable = ref(false);
 const errorTips = ref('');
@@ -135,7 +134,7 @@ const handleBlur = () => {
   triggerChange();
 };
 
-const handleEnter = (value: string, event: any) => {
+const handleEnter = (value: string, event: KeyboardEvent) => {
   if (!isEditable.value) return;
   if (event.key === 'Enter' && event.keyCode === 13) {
     newVal.value = newVal.value.trim();
@@ -155,7 +154,6 @@ const triggerChange = () => {
 
 <style lang="scss" scoped>
 @keyframes textarea-edit-loading {
-
   to {
     transform: rotateZ(360deg);
   }
@@ -170,7 +168,6 @@ const triggerChange = () => {
     align-items: center;
 
     &:hover {
-
       .icon-ag-edit-small {
         display: block;
       }
@@ -178,13 +175,13 @@ const triggerChange = () => {
   }
 
   .edit-content {
-    height: 26px;
-    max-width: calc(100% - 25px);
-    overflow: hidden;
-    line-height: 26px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     flex: 0 0 auto;
+    max-width: calc(100% - 25px);
+    height: 26px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 26px;
+    white-space: nowrap;
   }
 
   .edit-action-box {
@@ -194,26 +191,13 @@ const triggerChange = () => {
 
     .edit-action {
       display: none;
-      color: #979BA5;
+      color: var(--ag-text-muted);
       cursor: pointer;
 
       &:hover {
-        color: #1768ef;
+        color: var(--ag-color-primary-hover);
       }
     }
-  }
-
-  .edit-mode-content {
-    // padding: 20px 0;
-
-    .edit-input {
-      width: 100%;
-    }
-  }
-
-  .validate-error-tips {
-    font-size: 12px;
-    color: #ff4d4d;
   }
 }
 </style>

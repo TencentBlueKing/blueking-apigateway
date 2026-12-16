@@ -1,0 +1,18 @@
+meta {
+  name: fault-injection-match
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/fault?fault=on
+  body: none
+  auth: none
+}
+
+tests {
+  test("the matching request receives the configured abort response", () => {
+    expect(res.getStatus()).to.equal(418);
+    expect(res.getBody()).to.equal("e2e injected fault");
+  });
+}

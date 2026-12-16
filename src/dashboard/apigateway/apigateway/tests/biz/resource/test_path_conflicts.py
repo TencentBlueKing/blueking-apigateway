@@ -19,6 +19,9 @@
 import pytest
 
 from apigateway.biz.resource import find_resource_path_conflicts, path_conflicts
+from apigateway.tests.utils.testing import require_value
+
+pytestmark = pytest.mark.no_meta_schema
 
 
 @pytest.mark.parametrize("count", [199, 200, 201])
@@ -45,7 +48,7 @@ def test_dense_resources_form_one_group(single):
     assert len(groups[0]["resources"]) == 50
     assert groups[0]["resources_truncated"] is True
     if single:
-        assert any(item["id"] == candidate["id"] for item in groups[0]["resources"])
+        assert any(item["id"] == require_value(candidate)["id"] for item in groups[0]["resources"])
 
 
 @pytest.mark.parametrize("single", [False, True])

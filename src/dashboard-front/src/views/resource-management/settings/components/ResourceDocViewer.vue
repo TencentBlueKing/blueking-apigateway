@@ -18,135 +18,135 @@
 
 <template>
   <div
+    ref="containerRef"
     class="resources-doc-container"
     :class="[docRootClass]"
     :style="resourcesHeight"
   >
     <section class="content p-14px">
-      <div :class="isEdited ? '' : 'text-center'">
-        <h3 v-if="isEdited">
-          {{ t('文档类型') }}
-        </h3>
-        <template v-if="isEdited">
-          <p class="pb-15px">
-            {{ language === 'zh' ? t('中文文档') : t('英文文档') }}
-          </p>
-        </template>
-        <div
-          v-else
-          class="relative"
-        >
-          <BkButtonGroup>
-            <BkButton
-              v-for="item in languagesData"
-              :key="item.value"
-              :selected="language === item.value"
-              :disabled="isEdited && language !== item.value"
-              @click="() => handleSelectLanguage(item.value)"
-            >
-              <div>
-                {{ item.label }}
-              </div>
-            </BkButton>
-          </BkButtonGroup>
-          <template v-if="featureFlagStore.isAIEnabled">
-            <div
-              v-if="hasDoc"
-              v-bk-tooltips="{
-                content: isTranslating ? t('翻译中') : t('请先创建文档'),
-                disabled: !isTranslating && hasDocByLanguage(language),
-              }"
-              class="absolute right-0 top-7px flex items-center cursor-pointer"
-              @click="handleTranslateClick"
-            >
-              <AiBluekingButton
-                :disabled="isTranslating || !hasDocByLanguage(language)"
-                :tooltip-options="{ disabled: true }"
-              />
-              <div
-                class="text-12px"
-                :class="{
-                  'color-#dcdee5 cursor-not-allowed': isTranslating || !hasDocByLanguage(language),
-                  'gradient-text-color': !isTranslating && hasDocByLanguage(language),
-                }"
-              >
-                {{ language === 'zh' ? t('一键翻译英文') : t('一键翻译中文') }}
-              </div>
-            </div>
+      <BkLoading :loading="isLoading || isTranslating">
+        <div :class="isEdited ? '' : 'text-center'">
+          <h3 v-if="isEdited">
+            {{ t('文档类型') }}
+          </h3>
+          <template v-if="isEdited">
+            <p class="pb-15px">
+              {{ language === 'zh' ? t('中文文档') : t('英文文档') }}
+            </p>
           </template>
-        </div>
-      </div>
-      <div v-show="isEmpty">
-        <div class="text-center mt-50px">
-          <BkException
-            class="exception-wrap-item exception-part"
-            type="empty"
-            scene="part"
-            :description="language === 'zh' ? t('您尚未创建中文文档') : t('您尚未创建英文文档')"
-          />
-          <BkButton
-            v-if="showCreateBtn"
-            class="mt-20px w-120px"
-            theme="primary"
-            @click="() => handleEditMarkdown('create')"
+          <div
+            v-else
+            class="relative"
           >
-            {{ t('立即创建') }}
-          </BkButton>
+            <BkButtonGroup>
+              <BkButton
+                v-for="item in languagesData"
+                :key="item.value"
+                :selected="language === item.value"
+                :disabled="isEdited && language !== item.value"
+                @click="selectLanguage(item.value)"
+              >
+                <div>
+                  {{ item.label }}
+                </div>
+              </BkButton>
+            </BkButtonGroup>
+            <template v-if="featureFlagStore.isAIEnabled">
+              <div
+                v-if="hasDoc"
+                v-bk-tooltips="{
+                  content: isTranslating ? t('翻译中') : t('请先创建文档'),
+                  disabled: !isTranslating && hasDocByLanguage(language),
+                }"
+                class="absolute right-0 top-7px flex items-center cursor-pointer"
+                @click="translateDoc"
+              >
+                <AiBluekingButton
+                  :disabled="isTranslating || !hasDocByLanguage(language)"
+                  :tooltip-options="{ disabled: true }"
+                />
+                <div
+                  class="text-12px"
+                  :class="{
+                    'color-#dcdee5 cursor-not-allowed': isTranslating || !hasDocByLanguage(language),
+                    'gradient-text-color': !isTranslating && hasDocByLanguage(language),
+                  }"
+                >
+                  {{ language === 'zh' ? t('一键翻译英文') : t('一键翻译中文') }}
+                </div>
+              </div>
+            </template>
+          </div>
         </div>
-      </div>
-      <div v-show="!isEmpty">
-        <div class="ag-markdown-view">
-          <h3> {{ language === 'zh' ? t('请求方法/请求路径') : 'Method/Path' }} </h3>
-          <p class="pb-15px">
-            <span
-              class="ag-tag"
-              :class="curResource?.method?.toLowerCase() || ''"
-            >{{ curResource.method }}</span>
-            {{ curResource.path }}
-          </p>
+        <div v-show="isEmpty">
+          <div class="text-center mt-50px">
+            <BkException
+              type="empty"
+              scene="part"
+              :description="language === 'zh' ? t('您尚未创建中文文档') : t('您尚未创建英文文档')"
+            />
+            <BkButton
+              v-if="showCreateBtn"
+              class="mt-20px w-120px"
+              theme="primary"
+              @click="startEdit('create')"
+            >
+              {{ t('立即创建') }}
+            </BkButton>
+          </div>
         </div>
-        <div
-          v-show="!isEdited"
-          v-bk-xss-html="markdownHtml"
-          class="ag-markdown-view pb-54px"
-        />
-        <div
-          v-if="isEdited"
-          class="ag-markdown-editor"
-        >
-          <LazyMavonEditor
-            ref="markdownRef"
-            v-model="markdownDoc"
-            :class="{ 'content-editor': !isFullscreen }"
-            :language="language"
-            :box-shadow="false"
-            :subfield="false"
-            :hljs="hljs"
-            :toolbars="toolbars"
-            :tab-size="4"
-            @full-screen="handleFullscreen"
+        <div v-show="!isEmpty">
+          <div class="ag-markdown-view">
+            <h3> {{ language === 'zh' ? t('请求方法/请求路径') : 'Method/Path' }} </h3>
+            <p class="pb-15px">
+              <span
+                class="ag-tag"
+                :class="curResource?.method?.toLowerCase() || ''"
+              >{{ curResource.method }}</span>
+              {{ curResource.path }}
+            </p>
+          </div>
+          <div
+            v-show="!isEdited"
+            v-bk-xss-html="markdownHtml"
+            class="ag-markdown-view pb-54px"
           />
+          <div
+            v-if="isEdited"
+            class="ag-markdown-editor"
+          >
+            <AgMarkdownEditor
+              v-model="markdownDoc"
+              :class="{ 'content-editor': !isFullscreen }"
+              :subfield="false"
+              :toolbars="RESOURCE_DOC_EDITOR_TOOLBARS"
+              :tab-size="4"
+              theme="dark"
+              @full-screen="handleFullscreen"
+            />
+          </div>
         </div>
-      </div>
+      </BkLoading>
     </section>
-    <template v-if="showFooter && !isEmpty">
+    <template v-if="showFooter && hasLoaded && !isLoading && !isEmpty">
       <div
         v-if="isAdsorb"
+        ref="docBtnRef"
         class="doc-btn-wrapper"
-        :class="[`${docRootClass}-btn`]"
+        :class="docRootClass ? `${docRootClass}-btn` : ''"
       >
         <template v-if="isEdited">
           <BkButton
             class="mr-8px min-w-88px"
             theme="primary"
             :loading="isSaving"
-            @click="handleSaveMarkdown"
+            @click="saveDoc"
           >
             {{ isUpdate ? t('更新') : t('提交') }}
           </BkButton>
           <BkButton
             class="min-w-88px"
-            @click="handleCancelMarkdown"
+            @click="cancelEdit"
           >
             {{ t('取消') }}
           </BkButton>
@@ -155,7 +155,7 @@
           <BkButton
             class="mr-8px w-88px"
             theme="primary"
-            @click="() => handleEditMarkdown('edit')"
+            @click="startEdit('edit')"
           >
             {{ t('修改') }}
           </BkButton>
@@ -164,7 +164,7 @@
             :content="t('将删除相关配置，不可恢复，请确认是否删除')"
             width="288"
             trigger="click"
-            @confirm="handleDeleteMarkdown"
+            @confirm="deleteDoc"
           >
             <BkButton>
               {{ t('删除') }}
@@ -182,13 +182,13 @@
             class="mr-8px w-88px"
             theme="primary"
             :loading="isSaving"
-            @click="handleSaveMarkdown"
+            @click="saveDoc"
           >
             {{ isUpdate ? t('更新') : t('提交') }}
           </BkButton>
           <BkButton
             class="w-88px"
-            @click="handleCancelMarkdown"
+            @click="cancelEdit"
           >
             {{ t('取消') }}
           </BkButton>
@@ -197,7 +197,7 @@
           <BkButton
             class="mr-5px min-w-88px"
             theme="primary"
-            @click="() => handleEditMarkdown('edit')"
+            @click="startEdit('edit')"
           >
             {{ t('修改') }}
           </BkButton>
@@ -206,7 +206,7 @@
             :content="t('将删除相关配置，不可恢复，请确认是否删除')"
             width="288"
             trigger="click"
-            @confirm="handleDeleteMarkdown"
+            @confirm="deleteDoc"
           >
             <BkButton class="ml-8px min-w-88px">
               {{ t('删除') }}
@@ -219,35 +219,21 @@
 </template>
 
 <script setup lang="ts">
-import {
-  deleteResourceDocs,
-  getResourceDocPreview,
-  getResourceDocs,
-  saveResourceDocs,
-  updateResourceDocs,
-} from '@/services/source/resource';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import {
-  useFeatureFlag,
-  useStage,
-} from '@/stores';
-import { cloneDeep } from 'lodash-es';
-import {
-  InfoBox,
-  Message,
-} from 'bkui-vue';
 import { useRouteParams } from '@vueuse/router';
-import AiBluekingButton from '@/components/ai-seek/AiBluekingButton.vue';
-import LazyMavonEditor from '@/components/LazyMavonEditor';
-import { getAICompletion } from '@/services/source/ai.ts';
-import hljs from 'highlight.js';
-import MarkdownIt from 'markdown-it';
-
-type IDocItem = IExtractApiReturn<typeof getResourceDocs>[number];
+import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
+import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useStage } from '@/stores/useStage';
+import { useResourceDoc } from '../../hooks/use-resource-doc';
+import {
+  type IResourceDocTarget,
+  RESOURCE_DOC_EDITOR_TOOLBARS,
+} from '../../utils/resource-doc';
 
 interface IProps {
-  curResource?: Record<string, any>
-  height: string
+  gatewayId?: number
+  resourceId?: number
+  curResource?: IResourceDocTarget
   source?: string
   docRootClass?: string
   showFooter?: boolean
@@ -256,15 +242,13 @@ interface IProps {
 }
 
 const {
-  curResource = {},
-  // height = 'calc(100vh - 104px)',
+  gatewayId = 0,
+  resourceId = 0,
+  curResource = {} as IResourceDocTarget,
   source = '', // side 侧边栏引用
-  docRootClass = '',
-  // 自定义类
-  showFooter = true,
-  // 是否显示底部按钮
-  showCreateBtn = true,
-  // 是否显示"立即创建"按钮
+  docRootClass = '', // 自定义类
+  showFooter = true, // 是否显示底部按钮
+  showCreateBtn = true, // 是否显示"立即创建"按钮
   isPreview = false, // 是否获取预览文档，决定调用的接口
 } = defineProps<IProps>();
 
@@ -276,320 +260,37 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const stageStore = useStage();
 const featureFlagStore = useFeatureFlag();
-const gatewayId = useRouteParams('id', 0, { transform: Number });
+const routeGatewayId = useRouteParams('id', 0, { transform: Number });
 
-const languagesData = ref([{
-  label: t('中文文档'),
-  value: 'zh',
-},
-{
-  label: t('英文文档'),
-  value: 'en',
-}]);
-const isEmpty = ref(false);
-const isUpdate = ref(false);
-const markdownDoc = ref('');
-const markdownHtml = ref('');
-const docData = ref<IDocItem[]>([]);
-const isEdited = ref(false); // 是否是编辑
-const language = ref('zh');
-const isSaving = ref(false);
-const docId = ref<any>('');
-// const hasResourceDoc = ref(false); // 是否有文档内容
-const markdownRef = ref(null);
-const toolbars = ref<any>({
-  bold: true,
-  italic: true,
-  header: true,
-  underline: true,
-  strikethrough: false,
-  mark: true,
-  superscript: false,
-  subscript: false,
-  quote: true,
-  ol: true,
-  ul: true,
-  link: true,
-  imagelink: false,
-  code: true,
-  table: true,
-  fullscreen: true,
-  readmodel: true,
-  htmlcode: false,
-  help: false,
-  /* 1.3.5 */
-  undo: false,
-  redo: false,
-  trash: false,
-  save: false,
-  /* 1.4.2 */
-  navigation: false,
-  /* 2.1.8 */
-  alignleft: true,
-  aligncenter: true,
-  alignright: true,
-  /* 2.2.1 */
-  subfield: true,
-  preview: true,
-});
-const isTranslating = ref(false);
+const containerRef = useTemplateRef<HTMLElement>('containerRef');
+const docBtnRef = useTemplateRef<HTMLElement>('docBtnRef');
+
+// --- 面板布局与吸底按钮控制开始 ---
+const isFullscreen = shallowRef(false);
+const isAdsorb = shallowRef(false);
 
 const resourcesHeight = computed(() => {
   if (source === 'side') {
-    return 'height: calc(100vh - 57px)';
+    return { height: 'calc(100vh - 57px)' };
   }
   if (stageStore.getNotUpdatedStages?.length) {
-    return 'height: calc(100vh - 218px)';
+    return { height: 'calc(100vh - 218px)' };
   }
-  return 'height: calc(100vh - 176px)';
+  return { height: 'calc(100vh - 176px)' };
 });
 
-const fixedBtnLeft = computed(() => {
-  if (source === 'side') {
-    return 'padding-left: 20px';
-  }
-  return 'padding-left: 24px';
-});
+const fixedBtnLeft = computed(() => ({
+  paddingLeft: source === 'side' ? '20px' : '24px',
+}));
 
-const hasDoc = computed(() => {
-  const cnDoc = docData.value.find((e: any) => e.language === 'zh')?.id;
-  const enDoc = docData.value.find((e: any) => e.language === 'en')?.id;
-  return cnDoc || enDoc;
-});
-
-const hasDocByLanguage = (lang: string) => !!docData.value.find((e: any) => e.language === lang)?.id;
-
-// 渲染highlight的markdown
-const renderHljsMd = (content: string) => {
-  const md = new MarkdownIt({
-    linkify: false,
-    html: true,
-    breaks: true,
-    highlight(str: string, lang: string) {
-      try {
-        if (lang && hljs.getLanguage(lang)) {
-          return hljs.highlight(str, {
-            language: lang,
-            ignoreIllegals: true,
-          }).value;
-        }
-      }
-      catch {
-        return str;
-      }
-      return str;
-    },
-  });
-  markdownHtml.value = md.render(content);
-};
-
-// 编辑markdown
-const handleEditMarkdown = (type: string) => {
-  isEmpty.value = false;
-  isEdited.value = true;
-
-  isUpdate.value = type === 'edit'; // 是否是更新
-  emit('on-update', 'update', isUpdate.value);
-  const docDataItem = cloneDeep(docData.value).find((e: any) => e.language === language.value);
-  markdownDoc.value = docDataItem!.content ?? '';
-  controlToggle();
-};
-
-const isFullscreen = ref(false);
 const handleFullscreen = (full: boolean) => {
   isFullscreen.value = full;
 };
 
-// 获取文档信息
-const initData = async () => {
-  if (!isPreview) {
-    docData.value = await getResourceDocs(gatewayId.value, curResource.id);
-  }
-  else {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { backend, doc, _localId, _unchecked, ...restOfCurResource } = curResource;
-
-    const params = {
-      review_resource: {
-        ...restOfCurResource,
-        backend_name: backend.name,
-        backend_config: { ...backend.config },
-      },
-      doc_language: language.value,
-    };
-
-    const res = await getResourceDocPreview(gatewayId.value, params as any);
-    docData.value.push({
-      id: null as any,
-      language: language.value,
-      content: (res as any).doc,
-    });
-  }
-  // 根据语言找到是否有文档内容
-  handleDocDataWithLanguage();
-};
-
-// 保存markdown
-const handleSaveMarkdown = async () => {
-  if (!markdownDoc.value) {
-    Message({
-      theme: 'error',
-      message: t('请输入文档内容'),
-    });
-    return false;
-  }
-  try {
-    const data = {
-      language: language.value,
-      content: markdownDoc.value,
-    };
-    isSaving.value = true;
-    if (docId.value) {
-      // 更新
-      await updateResourceDocs(gatewayId.value, curResource.id, data, docId.value);
-    }
-    else {
-      // 新增
-      await saveResourceDocs(gatewayId.value, curResource.id, data);
-    }
-    isEdited.value = false;
-    Message({
-      theme: 'success',
-      message: t('保存成功！'),
-    });
-    controlToggle();
-    initData();
-    // 执行列表的方法
-    emit('fetch');
-  }
-  finally {
-    isSaving.value = false;
-  }
-};
-
-const handleCancelMarkdown = () => {
-  isEdited.value = false;
-  emit('on-update', 'cancel');
-};
-
-// 删除文档
-const handleDeleteMarkdown = async () => {
-  await deleteResourceDocs(gatewayId.value, curResource.id, docId.value);
-  Message({
-    message: t('删除成功'),
-    theme: 'success',
-  });
-  initData();
-  // 执行列表的方法
-  emit('fetch');
-  controlToggle();
-};
-
-const handleSelectLanguage = (payload: string) => {
-  // 如果相同 则return
-  if (payload === language.value) return;
-  language.value = payload;
-  handleDocDataWithLanguage();
-  controlToggle();
-};
-
-// 根据语言找到是否有文档内容
-const handleDocDataWithLanguage = () => {
-  if (!isPreview) {
-    const docDataItem = cloneDeep(docData.value).find((e: any) => e.language === language.value);
-    docId.value = docDataItem!.id;
-    isEmpty.value = !docDataItem!.id;
-    markdownDoc.value = docDataItem!.content ?? '';
-    renderHljsMd(docDataItem!.content ?? '');
-  }
-  else {
-    // 预览资源文档会走到这里
-    const content = docData.value[0]?.content ?? '';
-    markdownDoc.value = content;
-    renderHljsMd(content);
-  }
-};
-
-// 是否为生成该语言的文档
-const isDocEmptyByLanguage = (lang: string) => !docData.value.find((item: any) => item.language === lang)?.id;
-
-const handleTranslateClick = async () => {
-  if (isTranslating.value || !hasDocByLanguage(language.value)) {
-    return;
-  }
-  // 要翻译成什么语言
-  const targetLanguage = language.value === 'zh' ? 'en' : 'zh';
-  const input = docData.value.find((item: any) => item.language === language.value)?.content;
-  if (input) {
-    // 判断目标语言的文档是否已存在，决定是调用创建文档接口还是更新文档接口
-    if (isDocEmptyByLanguage(targetLanguage)) {
-      Message({
-        theme: 'primary',
-        message: t('获取翻译中'),
-      });
-      isTranslating.value = true;
-      const response = await getAICompletion(gatewayId.value, {
-        inputs: {
-          input,
-          type: 'doc_translate',
-          enable_streaming: false,
-          language: targetLanguage,
-        },
-      });
-      await saveResourceDocs(gatewayId.value, curResource.id, {
-        language: targetLanguage,
-        content: response.content,
-      });
-      Message({
-        theme: 'success',
-        message: t('{lang}文档创建成功', { lang: targetLanguage === 'zh' ? t('中文') : t('英文') }),
-      });
-      initData();
-      emit('fetch');
-      isTranslating.value = false;
-    }
-    else {
-      InfoBox({
-        title: t('文档已存在，确定更新吗？'),
-        infoType: 'warning',
-        confirmText: t('更新'),
-        cancelText: t('取消'),
-        onConfirm: async () => {
-          isTranslating.value = true;
-          const response = await getAICompletion(gatewayId.value, {
-            inputs: {
-              input,
-              type: 'doc_translate',
-              enable_streaming: false,
-              language: targetLanguage,
-            },
-          });
-          const docId = docData.value.find((item: any) => item.language === targetLanguage)!.id!;
-          await updateResourceDocs(gatewayId.value, curResource.id!, {
-            language: targetLanguage,
-            content: response.content,
-          }, docId);
-          Message({
-            theme: 'success',
-            message: t('{lang}文档更新成功', { lang: language.value === 'zh' ? t('英文') : t('中文') }),
-          });
-        },
-      });
-      initData();
-      emit('fetch');
-      isTranslating.value = false;
-    }
-  }
-};
-
-// 是否吸附
-const isAdsorb = ref(false);
-
-// 元素滚动判断元素是否吸顶
+// 元素滚动判断底部操作栏是否需要吸底
 const controlToggle = () => {
-  const el = document.querySelector(`.${docRootClass}-btn`);
+  const el = docBtnRef.value;
   const bottomDistance = el?.getBoundingClientRect()?.bottom;
-  // 是否吸附
   if (bottomDistance !== undefined && bottomDistance > window?.innerHeight) {
     isAdsorb.value = true;
     el?.classList?.add('is-pinned');
@@ -600,54 +301,89 @@ const controlToggle = () => {
   }
 };
 
-let resizeObserver: any = null;
+let resizeObserver: ResizeObserver | null = null;
 const observerBtnScroll = () => {
-  const container = document.querySelector(`.${docRootClass}`);
-  container?.addEventListener('scroll', controlToggle);
+  containerRef.value?.addEventListener('scroll', controlToggle);
 
   if (resizeObserver) {
     resizeObserver.disconnect();
+  }
+  if (typeof ResizeObserver === 'undefined') {
+    return;
   }
   const parentDom = document.querySelector('#resource-setting-aside');
   resizeObserver = new ResizeObserver(() => {
     controlToggle();
   });
-  resizeObserver?.observe(parentDom);
-};
-
-const destroyEvent = () => {
-  const container = document.querySelector(`.${docRootClass}`);
-  container?.removeEventListener('scroll', controlToggle);
-
-  resizeObserver.disconnect();
-};
-
-const escHandler = (e: KeyboardEvent) => {
-  if (e.code === 'Escape') {
-    if ((markdownRef.value as any)?.s_fullScreen) {
-      (markdownRef.value as any).s_fullScreen = false;
-    }
+  if (parentDom) {
+    resizeObserver.observe(parentDom);
   }
 };
 
+const destroyEvent = () => {
+  containerRef.value?.removeEventListener('scroll', controlToggle);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+};
+// --- 面板布局与吸底按钮控制结束 ---
+
+// --- 共享文档操作逻辑开始 ---
+const effectiveGatewayId = computed(() => gatewayId || routeGatewayId.value);
+// 显式传入 resourceId 时优先使用，避免跨页跳转后 curResource 尚未更新导致继续请求旧资源
+const effectiveResourceId = computed(() => resourceId || curResource.id || 0);
+
+const {
+  languagesData,
+  language,
+  hasDoc,
+  hasDocByLanguage,
+  hasLoaded,
+  isEmpty,
+  isEdited,
+  isUpdate,
+  isLoading,
+  isSaving,
+  isTranslating,
+  markdownDoc,
+  markdownHtml,
+  loadDocs,
+  selectLanguage,
+  startEdit,
+  cancelEdit,
+  saveDoc,
+  deleteDoc,
+  translateDoc,
+} = useResourceDoc({
+  gatewayId: effectiveGatewayId,
+  resource: () => curResource,
+  resourceId: effectiveResourceId,
+  isPreview: () => isPreview,
+  onFetch: () => emit('fetch'),
+  onEditStateChange: (type, updated) => emit('on-update', type, updated),
+  onContentChange: () => {
+    nextTick(() => {
+      controlToggle();
+    });
+  },
+});
+
+watch(
+  [effectiveGatewayId, effectiveResourceId, () => isPreview],
+  () => {
+    loadDocs({
+      resetEdit: true,
+      resetSession: true,
+    });
+  },
+  { immediate: true },
+);
+// --- 共享文档操作逻辑结束 ---
+
 onMounted(() => {
-  initData();
-  // 初始化判断按钮组是否吸附
   controlToggle();
   nextTick(() => {
     observerBtnScroll();
   });
-
-  document.addEventListener('keydown', escHandler);
-
-  // mitt.on('side-toggle', () => {
-  //   controlToggle();
-  // });
-});
-
-onUnmounted(() => {
-  document.removeEventListener('keydown', escHandler);
-  // mitt.off('side-toggle');
 });
 
 onUpdated(() => {
@@ -676,19 +412,13 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-// 把编辑器多余高度的背景色涂成和编辑区一样
-
-:deep(.v-note-wrapper .v-note-panel .v-note-edit.divarea-wrapper.single-edit) {
-  background-color: #313238;
-}
-
 .doc-btn-wrapper {
   display: flex;
+  align-items: center;
   width: 100%;
   padding-left: 20px;
   margin-top: 8px;
-  background: #fff;
-  align-items: center;
+  background: var(--ag-bg-surface);
 }
 
 .fixed-doc-btn-wrapper {
@@ -698,10 +428,8 @@ onBeforeUnmount(() => {
   left: 0;
   z-index: 1600;
   padding: 10px 0;
-  background: #fff;
+  background: var(--ag-bg-surface);
   box-shadow: 0 -2px 4px 0 #0000000f;
-
-  // transition: .3s;
 
   :deep(.bk-button) {
     margin-right: 1px !important;

@@ -18,10 +18,9 @@
 import copy
 import logging
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from django.conf import settings
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import OuterRef, Q, QuerySet, Subquery
 
 from apigateway.core.constants import (
     EVENT_FAIL_INTERVAL_TIME,
@@ -32,9 +31,12 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Gateway, PublishEvent, Release, ReleaseHistory
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import Lock
+from apigateway.utils.stage_publish_lock import stage_publish_lock
 
 from .gateway_releaser import ReleaseError, release_gateway
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +52,7 @@ class ReleaseHandler:
         time_end=None,
         order_by: Optional[str] = None,
         fuzzy: bool = False,
-    ):
+    ) -> QuerySet[ReleaseHistory]:
         queryset = ReleaseHistory.objects.filter(gateway=gateway)
 
         # query 不是模型字段，仅支持模糊匹配，如需精确匹配，可使用具体字段
@@ -102,11 +104,7 @@ class ReleaseHandler:
     ) -> Tuple[bool, str]:
         try:
             for stage_id in stage_ids:
-                with Lock(
-                    f"{gateway.id}_{stage_id}",
-                    timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-                    try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
-                ):
+                with stage_publish_lock(gateway.id, stage_id):
                     release_gateway(
                         gateway=gateway,
                         stage_id=stage_id,
@@ -172,7 +170,7 @@ class ReleaseHandler:
         return sorted(list(publish_events) + new_events, key=lambda event: (event.step, event.status))
 
     @staticmethod
-    def batch_get_stage_release_status(stage_ids: List[int]) -> Dict[int, Dict[str, Any]]:
+    def batch_get_stage_release_status(stage_ids: Iterable[int]) -> Dict[int, Dict[str, Any]]:
         """批量查询 stage 的当前状态 (发布状态+publish_id+ 发布版本)"""
         """return {"stage_id":{"status"/"publish_id"}}"""
 

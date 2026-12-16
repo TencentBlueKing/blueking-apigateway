@@ -18,13 +18,7 @@
 
 <template>
   <div class="detail-container">
-    <div
-      class="detail-container-content"
-      :class="[
-        { 'has-notice': stageStore.getNotUpdatedStages?.length },
-        { 'pb-52px': isStickyFixed }
-      ]"
-    >
+    <div class="detail-container-content">
       <div class="mb-30px">
         <div class="title">
           {{ t('基本信息') }}
@@ -40,7 +34,7 @@
             <div class="content">
               <div class="value-container">
                 <BkTag
-                  class="value-cls "
+                  class="field-value "
                   :class="[{
                     'color-#63656e!': formData.kind !== 'ai',
                     'color-#3a84ff!': formData.kind === 'ai'
@@ -61,7 +55,7 @@
                 v-if="!nameEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.name }}</span>
+                <span class="field-value">{{ formData.name }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -106,7 +100,7 @@
                     content: formData.description ?? '',
                     disabled: !formData.description || formData.description.length <= 50,
                   }"
-                  class="value-cls"
+                  class="field-value"
                 >
                   {{ truncatedDesc }}
                 </div>
@@ -144,7 +138,7 @@
                 v-if="!labelsEdit"
                 class="value-container"
               >
-                <span class="value-cls">
+                <span class="field-value">
                   <template v-if="formData.labels?.length">
                     <BkTag
                       v-for="item in formData.labels"
@@ -163,7 +157,7 @@
                   />
                   <AgIcon
                     name="copy-info"
-                    @click="() => copy(formData?.labels?.map((item: any) => item.name)?.join(','))"
+                    @click="() => copy(formData?.labels?.map(item => item.name)?.join(','))"
                   />
                 </span>
               </div>
@@ -186,80 +180,75 @@
               </div>
             </div>
           </div>
-          <!-- 认证方式：应用认证 / 检验权限、用户认证 / 个人令牌 -->
-          <div class="label-content-group wide auth-info">
+          <div class="label-content-group wide">
             <div class="label">
-              {{ t('认证方式') }}
+              {{ t('已使用的环境') }}
             </div>
             <div class="content">
-              <div class="auth-config">
-                <div class="auth-block">
-                  <div class="auth-view-row">
-                    <span class="auth-view-label">{{ t('应用认证') }}：</span>
-                    <BkTag
-                      size="small"
-                      :theme="formData.auth_config?.app_verified_required ? 'success' : 'default'"
-                    >
-                      {{ formData.auth_config?.app_verified_required ? t('开启') : t('关闭') }}
-                    </BkTag>
-                  </div>
-                  <div
-                    class="auth-child"
-                    :class="{ 'is-disabled': !formData.auth_config?.app_verified_required }"
-                  >
-                    <div class="auth-view-row">
-                      <span class="auth-view-label">{{ t('检验应用权限') }}：</span>
-                      <BkTag
-                        size="small"
-                        :theme="formData.auth_config?.resource_perm_required ? 'success' : 'default'"
-                      >
-                        {{ formData.auth_config?.resource_perm_required ? t('开启') : t('关闭') }}
-                      </BkTag>
-                    </div>
-                    <p
-                      v-if="!formData.auth_config?.app_verified_required"
-                      class="auth-hint"
-                    >
-                      {{ t('依赖「应用认证」。先勾选应用认证后才能开启。') }}
-                    </p>
-                  </div>
-                </div>
-                <div class="auth-block">
-                  <div class="auth-view-row">
-                    <span class="auth-view-label">{{ t('用户认证') }}：</span>
-                    <BkTag
-                      size="small"
-                      :theme="formData.auth_config?.auth_verified_required ? 'success' : 'default'"
-                    >
-                      {{ formData.auth_config?.auth_verified_required ? t('开启') : t('关闭') }}
-                    </BkTag>
-                  </div>
-                  <div
-                    class="auth-child"
-                    :class="{ 'is-disabled': !formData.auth_config?.auth_verified_required }"
-                  >
-                    <div class="auth-view-row">
-                      <span class="auth-view-label">{{ t('个人令牌') }}：</span>
-                      <BkTag
-                        size="small"
-                        :theme="formData.auth_config?.oauth2_personal_client_enabled ? 'success' : 'default'"
-                      >
-                        {{ formData.auth_config?.oauth2_personal_client_enabled ? t('开启') : t('关闭') }}
-                      </BkTag>
-                    </div>
-                    <p
-                      v-if="!formData.auth_config?.auth_verified_required"
-                      class="auth-hint"
-                    >
-                      {{ t('依赖「用户认证」。先勾选用户认证后才能开启。') }}
-                    </p>
-                  </div>
-                </div>
-                <BkAlert
-                  :theme="authSceneAlertTheme"
-                  :title="authSceneText"
-                />
-              </div>
+              <span>{{ formData.released_stages?.join(', ') || '--' }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-30px">
+        <div class="title">
+          {{ t('认证方式') }}
+        </div>
+        <div class="label-content-grid">
+          <div class="label-content-group wide">
+            <div class="label">
+              {{ gatewayStore.isResourceAuthV2 ? t('认证类型') : t('认证方式') }}
+            </div>
+            <div class="content">
+              <BkTag
+                v-if="isAuthEmpty"
+                size="small"
+                theme="warning"
+              >
+                {{ authTypeLabel }}
+              </BkTag>
+              <span v-else>{{ authTypeLabel }}</span>
+            </div>
+          </div>
+          <div
+            v-if="authConfig?.auth_verified_required"
+            class="label-content-group wide"
+          >
+            <div class="label">
+              {{ gatewayStore.isResourceAuthV2 ? t('用户认证方式') : t('个人令牌') }}
+            </div>
+            <div class="content">
+              <span v-if="!gatewayStore.isResourceAuthV2">
+                {{ authConfig?.oauth2_personal_client_enabled ? t('开启') : t('关闭') }}
+              </span>
+              <template v-else-if="userAuthMethods.length">
+                <BkTag
+                  v-for="method in userAuthMethods"
+                  :key="method"
+                  size="small"
+                  class="mr-4px"
+                >
+                  {{ method }}
+                </BkTag>
+              </template>
+              <span v-else>--</span>
+            </div>
+          </div>
+          <div
+            v-if="canConfigureResourcePerm(authConfig)"
+            class="label-content-group wide"
+          >
+            <div class="label">
+              {{ t('校验应用权限') }}
+            </div>
+            <div class="content">
+              <BkTag
+                size="small"
+                :theme="authConfig?.resource_perm_required ? 'info' : 'default'"
+              >
+                {{ authConfig?.resource_perm_required ? t('开启') : t('关闭') }}
+              </BkTag>
             </div>
           </div>
           <div class="label-content-group wide auth-info">
@@ -267,46 +256,28 @@
               {{ t('是否公开') }}
             </div>
             <div class="content">
-              <div class="auth-config">
-                <div class="auth-block">
-                  <div class="auth-view-row">
-                    <BkTag
-                      size="small"
-                      :theme="formData.is_public ? 'success' : 'default'"
-                    >
-                      {{ formData.is_public ? t('公开') : t('不公开') }}
-                    </BkTag>
-                  </div>
-                  <div
-                    class="auth-child"
-                    :class="{ 'is-disabled': !canAllowApplyPermission }"
-                  >
-                    <div class="auth-view-row">
-                      <span class="auth-view-label">{{ t('允许申请权限') }}：</span>
-                      <BkTag
-                        size="small"
-                        :theme="formData.allow_apply_permission ? 'success' : 'default'"
-                      >
-                        {{ formData.allow_apply_permission ? t('开启') : t('关闭') }}
-                      </BkTag>
-                    </div>
-                    <p
-                      v-if="!canAllowApplyPermission"
-                      class="auth-hint"
-                    >
-                      {{ allowApplyPermissionHint }}
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <BkTag
+                size="small"
+                :theme="formData.is_public ? 'success' : 'default'"
+              >
+                {{ formData.is_public ? t('公开') : t('不公开') }}
+              </BkTag>
             </div>
           </div>
-          <div class="label-content-group wide">
+          <div
+            v-if="canAllowApplyPermission(formData.is_public, formData.auth_config)"
+            class="label-content-group wide auth-info"
+          >
             <div class="label">
-              {{ t('已使用的环境') }}
+              {{ t('允许申请权限') }}
             </div>
             <div class="content">
-              <span>{{ formData.released_stages?.join(', ') || '--' }}</span>
+              <BkTag
+                size="small"
+                :theme="formData.allow_apply_permission ? 'info' : 'default'"
+              >
+                {{ formData.allow_apply_permission ? t('开启') : t('关闭') }}
+              </BkTag>
             </div>
           </div>
         </div>
@@ -326,7 +297,7 @@
                 v-if="!frontMethodEdit"
                 class="value-container"
               >
-                <BkTag :theme="(METHOD_THEMES as any)[formData?.method]">
+                <BkTag :theme="getMethodTheme(formData?.method)">
                   {{ formData?.method }}
                 </BkTag>
                 <span
@@ -348,7 +319,6 @@
                   v-model="formData.method"
                   :input-search="false"
                   :clearable="false"
-                  class="method"
                   @change="handleEditSave"
                 >
                   <BkOption
@@ -390,7 +360,6 @@
                   v-model="formData.enable_websocket"
                   theme="primary"
                   size="small"
-                  class="method"
                   @change="handleEditSave"
                 />
               </div>
@@ -408,7 +377,7 @@
                 v-if="!frontPathEdit"
                 class="value-container"
               >
-                <span class="value-cls">{{ formData.path }}</span>
+                <span class="field-value">{{ formData.path }}</span>
                 <span class="operate-btn">
                   <AgIcon
                     name="edit-line"
@@ -435,7 +404,7 @@
                   theme="light"
                   width="490"
                 >
-                  <span class="value-cls">{{ formData.path }}</span>
+                  <span class="field-value">{{ formData.path }}</span>
                   <template #content>
                     <div class="p-4px">
                       <BkForm
@@ -548,39 +517,27 @@
                   >
                     <BkTableColumn
                       :label="t('环境名称')"
+                      width="30%"
                       :resizable="false"
                     >
                       <template #default="{ data }">
-                        {{ data?.stage?.name }}
+                        {{ data?.stage?.name || '--' }}
                       </template>
                     </BkTableColumn>
                     <BkTableColumn
-                      label="Provider"
+                      :label="t('名称')"
+                      width="43%"
                       :resizable="false"
+                      :show-overflow-tooltip="false"
                     >
                       <template #default="{ data }">
-                        {{ data?.provider || '--' }}
-                      </template>
-                    </BkTableColumn>
-                    <BkTableColumn
-                      label="Endpoint"
-                      :resizable="false"
-                    >
-                      <template #default="{ data }">
-                        {{ data?.endpoint || '--' }}
-                      </template>
-                    </BkTableColumn>
-                    <BkTableColumn
-                      label="Model"
-                      :resizable="false"
-                    >
-                      <template #default="{ data }">
-                        {{ data?.model || '--' }}
+                        <AIInstanceNameList :config="data" />
                       </template>
                     </BkTableColumn>
                     <BkTableColumn
                       :label="t('超时时间')"
                       prop="timeout"
+                      width="27%"
                       :resizable="false"
                     >
                       <template #default="{ data }">
@@ -735,7 +692,7 @@
                     v-if="!backMethodEdit"
                     class="value-container"
                   >
-                    <BkTag :theme="(METHOD_THEMES as any)[formData.backend?.config?.method]">
+                    <BkTag :theme="getMethodTheme(formData.backend?.config?.method)">
                       {{ formData.backend?.config?.method }}
                     </BkTag>
                     <span class="operate-btn">
@@ -754,7 +711,6 @@
                       v-model="formData.backend.config.method"
                       :input-search="false"
                       :clearable="false"
-                      class="method"
                       @change="handleEditSave"
                     >
                       <BkOption
@@ -776,7 +732,7 @@
                     v-if="!backPathEdit"
                     class="value-container"
                   >
-                    <span class="value-cls">{{ formData.backend?.config?.path }}</span>
+                    <span class="field-value">{{ formData.backend?.config?.path }}</span>
                     <span class="operate-btn">
                       <AgIcon
                         name="edit-line"
@@ -803,7 +759,7 @@
                       theme="light"
                       width="740"
                     >
-                      <span class="value-cls">{{ formData.backend?.config?.path_copy }}</span>
+                      <span class="field-value">{{ formData.backend?.config?.path_copy }}</span>
                       <template #content>
                         <div class="p-4px">
                           <BkForm
@@ -837,7 +793,7 @@
                                 {{ t('追加匹配的子路径') }}
                               </BkCheckbox>
                               <div class="text-12px! color-#979ba5!">
-                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在\{\}中") }}
+                                {{ t("后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在{'{}'}中") }}
                               </div>
                               <div v-if="servicesCheckData?.length">
                                 <BkAlert
@@ -921,10 +877,7 @@
       </div>
     </div>
 
-    <div
-      class="footer-btn-wrapper"
-      :class="{ 'fixed-footer-btn-wrapper': isStickyFixed }"
-    >
+    <div class="footer-btn-wrapper">
       <BkButton
         theme="primary"
         class="min-w-88px"
@@ -932,20 +885,22 @@
       >
         {{ t('编辑') }}
       </BkButton>
-      <BkPopConfirm
-        :title="t('确认删除资源{resourceName}？', { resourceName: formData?.name || '' })"
-        :content="t('删除操作无法撤回，请谨慎操作')"
-        width="288"
-        trigger="click"
-        @confirm="handleDeleteResource(formData.id)"
+      <BkButton
+        class="min-w-88px ml-8px"
+        @click="deleteConfirm.isShow = true"
       >
-        <BkButton
-          class="min-w-88px ml-8px"
-        >
-          {{ t('删除') }}
-        </BkButton>
-      </BkPopConfirm>
+        {{ t('删除') }}
+      </BkButton>
     </div>
+    <!-- 资源删除确认 -->
+    <DeleteResourceConfirmDialog
+      v-model:is-show="deleteConfirm.isShow"
+      mode="single"
+      :resources="deleteResourcesToConfirm"
+      :gateway-id="gatewayId"
+      :confirm-loading="deleteLoading"
+      @confirm="handleDeleteResource"
+    />
   </div>
 </template>
 
@@ -955,30 +910,55 @@ import {
   deleteResources,
   getResourceDetail,
   updateResources,
-} from '@/services/source/resource';
-import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/backend-services.ts';
-import { getGatewayLabels } from '@/services/source/gateway';
+} from '@/services/source/gateway/resource';
+import { getBackendServiceDetail, getBackendServiceList } from '@/services/source/gateway/backend';
+import { getLabelList } from '@/services/source/gateway/label';
+import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
+import AIInstanceNameList from '@/views/model-services/components/AIInstanceNameList.vue';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type { IGatewaysBackendsListQuery } from '@/services/types/query/gateways.ts';
-import type { IBackendListOutput } from '@/services/types/responses/gateways.ts';
-import { Input as BkInput, PopConfirm as BkPopConfirm, Message } from 'bkui-vue';
-import { copy } from '@/utils';
-import { METHOD_THEMES } from '@/enums';
+import type {
+  IBackendListOutput,
+  IBackendRetrieveOutput,
+  IGatewaysBackendsListQuery,
+} from '@/services/types/gateway/backend.ts';
+import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
+import { Input as BkInput, PopConfirm as BkPopConfirm, Table as BkTable, Message } from 'bkui-vue';
+import { copy } from '@/utils/copy';
+import {
+  canAllowApplyPermission,
+  canConfigureResourcePerm,
+  getAuthTypeLabel,
+  getUserAuthMethodLabels,
+  isAuthConfigEmpty,
+  parseResourceAuthConfig,
+} from '@/utils/auth-config';
+import { getMethodTheme } from '@/enums';
 import { HTTP_METHODS } from '@/constants';
+import { onClickOutside } from '@vueuse/core';
 import { cloneDeep } from 'lodash-es';
-import RequestParams from '../../components/request-params-v2/Index.vue';
-import ResponseParams from '../../components/response-params-v2/Index.vue';
-import { useGateway, useStage } from '@/stores';
-import { useStickyBottom } from '@/hooks';
+import { RequestParams, ResponseParams } from '@/components/resource-protocol';
+import { useGateway } from '@/stores/useGateway';
 import SelectCheckBox from './SelectCheckBox.vue';
+import {
+  type IResourceDetailBackendConfig,
+  type IResourceDetailForm,
+  buildResourceDetailSavePayload,
+} from './resource-save-payload';
 
-type IGatewayLabelItem = IExtractApiReturn<typeof getGatewayLabels>[number];
+type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
 type IBackendPathCheckItem = IExtractApiReturn<typeof backendsPathCheck>[number];
+type IServiceConfigItem = IBackendRetrieveOutput['configs'][number] & {
+  isEditTime?: boolean
+  isCustom?: boolean
+  isTime?: boolean
+};
 
 interface IProps {
   resourceId?: number
   gatewayId?: number
-  curResource?: Record<string, any>
+  curResource?: {
+    kind?: 'standard' | 'ai'
+  }
 }
 
 const {
@@ -993,20 +973,14 @@ const emit = defineEmits<{
   'updated': [void]
 }>();
 
+const BkTableColumn = BkTable.Column;
+
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const gatewayStore = useGateway();
-const stageStore = useStage();
-const { controlStickyToggle, observerNodeScroll, destroyEvent } = useStickyBottom({
-  offsetBottom: 52,
-  footerNodeClass: '.footer-btn-wrapper',
-  scrollNodeClass: '.detail-container-content',
-  parentNodeClass: '.resource-container',
-});
 
 const labelsData = ref<IGatewayLabelItem[]>([]);
-const isStickyFixed = ref(false);
 const nameEdit = ref(false);
 const descEdit = ref(false);
 const labelsEdit = ref(false);
@@ -1016,10 +990,14 @@ const frontWsEdit = ref(false); // 是否启用websocket的编辑态
 const backMethodEdit = ref(false);
 const backServicesEdit = ref(false);
 const backPathEdit = ref(false);
-const nameInputRef = ref();
+const nameInputRef = useTemplateRef<{
+  focus?: () => void
+  blur?: () => void
+}>('nameInputRef');
 // 服务列表下拉框数据
 const backendsList = ref<IBackendListOutput[]>([]);
 const popoverConfirmRef = ref<InstanceType<typeof BkPopConfirm>>();
+const timeoutTriggerRef = shallowRef<HTMLElement | null>(null);
 const timeOutInputRef = ref<InstanceType<typeof BkInput> & { focus: () => void }>();
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
@@ -1028,10 +1006,58 @@ const timeOutValue = ref('');
 // 校验列表
 const servicesCheckData = ref<IBackendPathCheckItem[]>([]);
 
-const formData = ref<any>({});
+const formData = ref<IResourceDetailForm>({
+  id: 0,
+  name: '',
+  is_deprecated: false,
+  deprecated_note: '',
+  description: '',
+  description_en: '',
+  kind: 'standard',
+  method: '',
+  path: '',
+  match_subpath: false,
+  enable_websocket: false,
+  is_public: false,
+  allow_apply_permission: false,
+  auth_config: {
+    auth_verified_required: false,
+    app_verified_required: false,
+    resource_perm_required: false,
+  },
+  backend: {
+    id: 0,
+    config: {
+      path: '',
+      path_copy: '',
+      method: '',
+      match_subpath: false,
+      timeout: 0,
+    },
+  },
+  labels: [],
+  label_ids: [],
+  path_copy: '',
+  match_subpath_copy: false,
+  released_stages: [],
+});
+
+// 删除确认弹窗数据
+const deleteConfirm = reactive({ isShow: false });
+const deleteLoading = ref(false);
+const deleteResourcesToConfirm = computed(() => [{
+  id: formData.value.id,
+  name: formData.value.name,
+}]);
 
 // 服务table
-const servicesData = ref<any>({});
+const servicesData = ref<{
+  name: string
+  config: IServiceConfigItem[]
+}>({
+  name: '',
+  config: [],
+});
 
 const truncatedDesc = computed(() => {
   if (!formData.value.description) {
@@ -1044,69 +1070,33 @@ const truncatedDesc = computed(() => {
 });
 
 const isAIGateway = computed(() => gatewayStore?.currentGateway?.kind === 2);
-
-const canAllowApplyPermission = computed(() => (
-  !!formData.value.is_public && !!formData.value.auth_config?.resource_perm_required
-));
-
-const allowApplyPermissionHint = computed(() => {
-  if (!formData.value.is_public) {
-    return t('依赖「是否公开」。资源不公开时，用户无法查看接口文档和申请权限。');
-  }
-  if (!formData.value.auth_config?.resource_perm_required) {
-    return t('需要开启「检验应用权限」，才可以配置「允许申请权限」。');
-  }
-  return t('开启后，其他蓝鲸应用可在开发者中心申请本资源访问权限；关闭则只能由网关管理员主动授权。');
-});
-
-const authSceneText = computed(() => {
-  const appAuth = formData.value.auth_config?.app_verified_required;
-  const userAuth = formData.value.auth_config?.auth_verified_required;
-  const permRequired = formData.value.auth_config?.resource_perm_required;
-  const personalEnabled = formData.value.auth_config?.oauth2_personal_client_enabled;
-
-  if (!appAuth && !userAuth) {
-    return t('当前效果：不校验应用身份、也不校验用户身份。');
-  }
-  if (appAuth && !userAuth) {
-    return permRequired
-      ? t('当前效果：仅应用认证，且调用应用必须已获授权。不接受用户 Token / 个人令牌。')
-      : t('当前效果：仅应用认证，只接受应用密钥调用，不接受用户 Token / 个人令牌。');
-  }
-  if (!appAuth && userAuth) {
-    return personalEnabled
-      ? t('当前效果：只校验用户身份，并允许使用个人令牌。不校验调用方是哪个应用。')
-      : t('当前效果：只校验用户身份。不校验调用方是哪个应用。');
-  }
-  if (permRequired) {
-    return personalEnabled
-      ? t('当前效果：须同时具备应用身份和用户身份，应用须已获授权；允许使用个人令牌。')
-      : t('当前效果：须同时具备应用身份和用户身份，且应用须已获授权。');
-  }
-  return personalEnabled
-    ? t('当前效果：须同时具备应用身份和用户身份；允许使用个人令牌。')
-    : t('当前效果：须同时具备应用身份和用户身份。');
-});
-
-const authSceneAlertTheme = computed(() => (
-  !formData.value.auth_config?.app_verified_required && !formData.value.auth_config?.auth_verified_required
-    ? 'warning'
-    : 'info'
-));
+const authConfig = computed(() => parseResourceAuthConfig(formData.value.auth_config));
+const authTypeLabel = computed(() => getAuthTypeLabel(authConfig.value, t, gatewayStore.isResourceAuthV2));
+const isAuthEmpty = computed(() => isAuthConfigEmpty(authConfig.value));
+const userAuthMethods = computed(() => getUserAuthMethodLabels(authConfig.value, t));
 
 // 资源详情
 const getResourceDetails = async () => {
   const res = await getResourceDetail(gatewayId, resourceId);
-  formData.value = res;
+  const rawConfig = res.backend.config as Partial<IResourceDetailBackendConfig>;
+  formData.value = {
+    ...res,
+    description: res.description ?? '',
+    label_ids: res?.labels?.map(item => item.id) ?? [],
+    path_copy: res?.path ?? '',
+    match_subpath_copy: res?.match_subpath ?? false,
+    backend: {
+      id: res.backend.id,
+      config: {
+        path: '',
+        method: '',
+        ...rawConfig,
+        path_copy: rawConfig.path ?? '',
+      },
+    },
+  };
 
   nextTick(() => {
-    formData.value.label_ids = (res as any)?.labels?.map((item: any) => item.id);
-
-    formData.value.path_copy = res?.path;
-    formData.value.match_subpath_copy = res?.match_subpath;
-
-    formData.value.backend.config.path_copy = formData.value.backend.config.path;
-
     formData.value.openapi_schema = cloneDeep(res.schema);
     delete formData.value.schema;
   });
@@ -1137,19 +1127,9 @@ const handleEditClick = () => {
 };
 
 const initLabels = async () => {
-  labelsData.value = await getGatewayLabels(gatewayId);
+  labelsData.value = await getLabelList(gatewayId);
 };
 initLabels();
-
-// 初始化判断按钮组是否吸附
-const getStickyBottom = () => {
-  const { isStickyBottom } = controlStickyToggle();
-  isStickyFixed.value = isStickyBottom;
-  nextTick(() => {
-    observerNodeScroll();
-  });
-};
-getStickyBottom();
 
 // 更新成功
 const handleUpdateLabelSuccess = () => {
@@ -1160,11 +1140,23 @@ const handleUpdateLabelSuccess = () => {
 
 // 选择服务获取服务详情数据
 const getServiceData = async (update?: boolean) => {
-  const res = await getBackendServiceDetail(gatewayId, formData.value.backend.id);
+  const isModelProxy = formData.value.kind === 'ai';
+  let res;
+  try {
+    res = await getBackendServiceDetail(gatewayId, formData.value.backend.id);
+  }
+  catch {
+    // 详情读取失败（如模型服务凭据无法解密）时清空表格，避免展示上一个服务的配置；错误由全局提示展示
+    servicesData.value.config = [];
+    servicesConfigsStorage.value = [];
+    emit('done', false);
+    return;
+  }
 
   const resourceDetailTimeout = formData.value?.backend?.config?.timeout;
-  if (resourceDetailTimeout !== 0) {
-    res.configs.forEach((item: any) => {
+  // 模型代理资源没有资源级超时，直接展示模型服务各环境的超时
+  if (!isModelProxy && resourceDetailTimeout !== 0 && resourceDetailTimeout !== undefined) {
+    res.configs.forEach((item) => {
       item.timeout = resourceDetailTimeout;
     });
   }
@@ -1203,17 +1195,7 @@ const handleMouseLeave = (e: Event, row: Record<string, number | string | boolea
 };
 
 // 服务详情缓存数据
-const servicesConfigsStorage = ref<any[]>([]);
-
-const handleClickOutSide = (e: MouseEvent) => {
-  setTimeout(() => {
-    const target = e?.target as HTMLElement | null;
-    const isInsidePopover = !!target?.closest?.('.back-config-timeout-popover');
-    if (isShowPopConfirm.value && !isInsidePopover) {
-      handleCancelTime();
-    }
-  });
-};
+const servicesConfigsStorage = ref<IServiceConfigItem[]>([]);
 
 const handleShowPopover = () => {
   isShowPopConfirm.value = true;
@@ -1221,7 +1203,7 @@ const handleShowPopover = () => {
   setTimeout(() => {
     timeOutInputRef.value?.focus?.();
   }, 200);
-  servicesData.value.config.forEach((item: any) => {
+  servicesData.value.config.forEach((item) => {
     item.isEditTime = false;
   });
 };
@@ -1230,7 +1212,17 @@ const handleCancelTime = () => {
   isShowPopConfirm.value = false;
   timeOutValue.value = '';
 };
-const handleTimeOutTotal = (value: any[]) => {
+
+onClickOutside(
+  timeoutTriggerRef,
+  () => {
+    if (isShowPopConfirm.value) {
+      handleCancelTime();
+    }
+  },
+  { ignore: ['.back-config-timeout-popover'] },
+);
+const handleTimeOutTotal = (value: IServiceConfigItem[]) => {
   formData.value.backend.config.timeout = Number(value[0].timeout);
 };
 const handleRefreshTime = () => {
@@ -1250,9 +1242,9 @@ const handleConfirmTime = () => {
     isTimeEmpty.value = true;
     return;
   }
-  servicesData.value.config.forEach((item: Record<string, string | boolean>) => {
+  servicesData.value.config.forEach((item) => {
     item.isCustom = true;
-    item.timeout = timeOutValue.value;
+    item.timeout = Number(timeOutValue.value);
   });
   handleTimeOutTotal(servicesData.value.config);
   isShowPopConfirm.value = false;
@@ -1267,10 +1259,10 @@ const renderTimeOutLabel = () => {
         <span>{t('超时时间')}</span>
         <BkPopConfirm
           width="280"
-          trigger={'manual' as any}
+          trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
           ref={popoverConfirmRef}
           title={t('批量修改超时时间')}
-          extCls="back-config-timeout-popover"
+          extCls="back-config-timeout-popover p-16px!"
           is-show={isShowPopConfirm.value}
           // @ts-expect-error content 接受 JSX 元素
           content={(
@@ -1312,6 +1304,7 @@ const renderTimeOutLabel = () => {
           onCancel={() => handleCancelTime()}
         >
           <i
+            ref={timeoutTriggerRef}
             class="apigateway-icon icon-ag-bulk-edit edit-action"
             v-bk-tooltips={{
               content: (
@@ -1321,7 +1314,6 @@ const renderTimeOutLabel = () => {
               ),
             }}
             onClick={() => handleShowPopover()}
-            v-clickOutSide={(e: MouseEvent) => handleClickOutSide(e)}
           />
         </BkPopConfirm>
         <i
@@ -1343,25 +1335,14 @@ const handleCheckPath = async () => {
   const params = {
     path: formData.value.path,
     backend_id: formData.value.backend.id,
-    backend_path: formData.value.backend.config.path_copy,
+    backend_path: formData.value.backend.config.path_copy ?? '',
   };
   servicesCheckData.value = await backendsPathCheck(gatewayId, params);
 };
 
 // 修改资源
 const handleEditSave = async () => {
-  const params = { ...formData.value };
-  // AI网关模型代理不需要这些表单项
-  if (params.kind === 'ai') {
-    delete params.enable_websocket;
-    delete params.match_subpath;
-    delete params.openapi_schema;
-    params.backend.config = {};
-  }
-
-  if (!isAIGateway.value) {
-    delete params.kind;
-  }
+  const params = buildResourceDetailSavePayload(formData.value, isAIGateway.value);
   await updateResources(gatewayId, resourceId, params);
   Message({
     message: t('更新成功'),
@@ -1400,14 +1381,14 @@ const handleNameBlur = (name: string) => {
 
 const handleEditEnter = () => {
   nextTick(() => {
-    nameInputRef.value.blur();
+    nameInputRef.value?.blur?.();
   });
 };
 
 const toggleEdit = () => {
   nameEdit.value = true;
   nextTick(() => {
-    nameInputRef.value.focus();
+    nameInputRef.value?.focus?.();
   });
 };
 
@@ -1421,7 +1402,7 @@ const frontPathSubmit = () => {
 
 // 后端请求路径修改
 const backPathSubmit = () => {
-  formData.value.backend.config.path = formData.value.backend.config.path_copy;
+  formData.value.backend.config.path = formData.value.backend.config.path_copy ?? '';
   handleEditSave();
 };
 
@@ -1432,13 +1413,20 @@ const backPathCancel = () => {
 };
 
 // 删除资源
-const handleDeleteResource = async (id: number) => {
-  await deleteResources(gatewayId, id);
-  Message({
-    message: t('删除成功'),
-    theme: 'success',
-  });
-  emit('deleted-success');
+const handleDeleteResource = async () => {
+  try {
+    deleteLoading.value = true;
+    await deleteResources(gatewayId, formData.value.id);
+    deleteConfirm.isShow = false;
+    Message({
+      message: t('删除成功'),
+      theme: 'success',
+    });
+    emit('deleted-success');
+  }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 
 const handleServiceNameClick = (service: { name: string }) => {
@@ -1450,61 +1438,55 @@ const handleServiceNameClick = (service: { name: string }) => {
     query: { name: service.name },
   });
 };
-
-onUnmounted(() => {
-  destroyEvent();
-});
 </script>
 
 <style lang="scss" scoped>
 .detail-container {
+  display: flex;
+  flex-direction: column;
 
   .detail-container-content {
-    max-height: calc(100vh - 175px);
-    padding-inline: 14px;
+    flex: 1;
+    min-height: 0;
+    padding: 0 14px 16px;
     overflow-y: auto;
-
-    &.has-notice {
-      max-height: calc(100vh - 217px);
-    }
 
     .title {
       margin-bottom: 12px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .label-content-grid {
       display: grid;
-      font-size: 12px;
-      border: 1px solid #DCDEE5;
+      grid-template-columns: repeat(2, 1fr);
+      font-size: var(--ag-font-size-xs);
+      border: 1px solid var(--ag-border-color);
       border-bottom: none;
       border-left: none;
-      grid-template-columns: repeat(2, 1fr);
 
       .label-content-group {
         display: flex;
+        align-items: center;
         width: 100%;
         height: 42px;
-        align-items: center;
-        border-bottom: 1px solid #DCDEE5;
+        border-bottom: 1px solid var(--ag-border-color);
 
         &.wide {
           grid-column: 1 / 3;
         }
 
         &.auth-info {
-          height: auto;
           align-items: stretch;
+          height: auto;
 
           .content {
+            align-items: flex-start;
             width: 100%;
             height: auto;
             padding: 12px 16px;
-            align-items: flex-start;
           }
-
         }
 
         &.service {
@@ -1512,35 +1494,34 @@ onUnmounted(() => {
           height: auto;
 
           .content {
-            padding-left: 0;
             flex-direction: column;
             align-items: flex-start;
+            padding-left: 0;
           }
         }
 
         .label {
           display: flex;
+          flex-shrink: 0;
+          align-items: center;
           width: 170px;
           height: 100%;
           padding-left: 16px;
-          color:#4D4F56;
-          background-color: #fafbfd;
-          border-right: 1px solid #DCDEE5;
-          border-left: 1px solid #DCDEE5;
-          align-items: center;
-          flex-shrink: 0;
+          color: var(--ag-text-secondary);
+          background-color: var(--ag-bg-subtle);
+          border-right: 1px solid var(--ag-border-color);
+          border-left: 1px solid var(--ag-border-color);
         }
 
         .content {
           display: flex;
+          align-items: center;
           height: 100%;
           padding-left: 16px;
-          align-items: center;
 
           .value-container {
-
-            .value-cls {
-              color: #313238;
+            .field-value {
+              color: var(--ag-text-primary);
               cursor: pointer;
             }
 
@@ -1549,9 +1530,8 @@ onUnmounted(() => {
             }
 
             &:hover {
-
-              .value-cls {
-                color: #1768ef;
+              .field-value {
+                color: var(--ag-color-primary-hover);
               }
 
               .operate-btn {
@@ -1559,29 +1539,20 @@ onUnmounted(() => {
               }
             }
           }
-
         }
       }
     }
 
     .apigateway-icon {
       padding: 2px;
-      font-size: 14px;
-      color: #3a84ff;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
 
     .edit-name {
       display: flex;
       align-items: center;
-
-      .edit-name-icon {
-        padding: 2px;
-        margin-left: 4px;
-        font-size: 16px;
-        color: #3a84ff;
-        cursor: pointer;
-      }
     }
 
     :deep(.back-config-timeout) {
@@ -1590,101 +1561,33 @@ onUnmounted(() => {
       .edit-action,
       .refresh-icon {
         margin-left: 8px;
-        font-size: 16px;
-        color: #3A84FF;
+        font-size: var(--ag-font-size-md);
         vertical-align: middle;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
     }
   }
 
   .footer-btn-wrapper {
-    bottom: 0;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
     height: 52px;
-    padding-left: 170px;
-    line-height: 52px
-  }
-
-  .fixed-footer-btn-wrapper {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 9;
-    width: 100%;
     padding-left: 24px;
-    background-color: #fff;
-    box-shadow: 0 -1px 0 0 #dcdee5;
-    transition: .3s;
+
+    // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
+    margin-inline: -10px;
+    background-color: var(--ag-bg-surface);
+    box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }
 }
 
 .auth-config {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
-  flex: 1;
   min-width: 0;
-}
-
-.auth-block {
-  padding: 16px;
-  background: #f5f7fa;
-  border-radius: 2px;
-}
-
-.auth-view-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-
-  :deep(.bk-tag) {
-    margin: 0;
-  }
-}
-
-.auth-view-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #313238;
-}
-
-.auth-child-label {
-  font-size: 12px;
-  line-height: 20px;
-  color: #63656e;
-}
-
-.auth-hint {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: #979ba5;
-}
-
-.auth-child {
-  padding: 0 0 0 8px;
-  margin-top: 16px;
-  border-left: 4px solid #dcdee5;
-
-  &.is-disabled .auth-view-row,
-  &.is-disabled .auth-child-row {
-    opacity: 50%;
-  }
-}
-
-.auth-child-row {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-
-.auth-edit-popover {
-  padding: 4px;
-}
-
-.auth-edit-actions {
-  margin-top: 8px;
-  text-align: right;
 }
 </style>

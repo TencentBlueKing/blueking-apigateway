@@ -21,6 +21,7 @@ import math
 from django.conf import settings
 from rest_framework import serializers
 
+from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord
 from apigateway.apps.esb.helpers import BoardConfigManager
 from apigateway.apps.esb.validators import ComponentIDValidator
@@ -31,7 +32,6 @@ from apigateway.apps.permission.constants import (
     PermissionApplyExpireDaysEnum,
     PermissionStatusEnum,
 )
-from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.utils import time

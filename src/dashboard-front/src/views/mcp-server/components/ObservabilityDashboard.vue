@@ -21,18 +21,19 @@
     <div
       v-for="com of componentList"
       :key="com.name"
-      :class="`p-24px pb-0 box-border ${com.name?.toLowerCase()}_wrapper`"
+      class="p-24px pb-0 box-border"
+      :class="`${com.name?.toLowerCase()}_wrapper`"
     >
       <Component
         :is="dashboardFormCompMap[com.name as keyof typeof dashboardFormCompMap]"
-        :ref="(el) => setComponentRef(el as MethodsComponent | null, com.name)"
+        :ref="(el: Element | ComponentPublicInstance | null) => setComponentRef(el, com.name)"
         v-model:search-params="searchParams"
         mode="Dashboard"
         :api-gateway-id="apigwId"
         :chart-loading="chartLoading"
         :chart-data="chartData"
         :statistics="statistics"
-        @request="handleRequestDone"
+        @request="refreshDashboard"
         @clear-filter="handleClearFilter"
       />
     </div>
@@ -41,14 +42,15 @@
 
 <script lang="ts" setup>
 import type { ComponentPublicInstance } from 'vue';
-import { useGateway } from '@/stores';
-import { useObservabilityDashboard } from '@/hooks';
+import { useGateway } from '@/stores/useGateway';
+import { parseIntervalValue, useObservabilityDashboard } from '../observability/use-observability-dashboard';
 import DashboardBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
 import DashboardQuestMonitor from '@/views/mcp-server/components/DashboardQuestMonitor.vue';
 
 type MethodsComponent = ComponentPublicInstance<{
   syncParamsToCharts: () => void
   handleClearFilter: () => void
+  handleSearchTimeRange: () => boolean
 }>;
 
 const dashboardFormCompMap = {
@@ -58,12 +60,15 @@ const dashboardFormCompMap = {
 
 const gatewayStore = useGateway();
 const {
+  interval,
   chartLoading,
   chartData,
   statistics,
   searchParams,
+  isRoundInFlight,
   fetchInitData,
   handleResetTime,
+  resetDashboard,
 } = useObservabilityDashboard();
 
 const componentRefs = shallowRef<Map<string, MethodsComponent> | null>(new Map());
@@ -73,10 +78,13 @@ const componentList = shallowRef([
   { name: 'Request' },
 ]);
 
+// 自动刷新定时器：本组件是唯一的调度者，工具栏只修改 interval
+let timeId: ReturnType<typeof setInterval> | null = null;
+
 const apigwId = computed(() => gatewayStore.apigwId);
 
 // 设置仪表盘所有动态组件实例
-const setComponentRef = (el: Element | MethodsComponent | null, name: string) => {
+const setComponentRef = (el: Element | ComponentPublicInstance | null, name: string) => {
   if (el) {
     componentRefs.value?.set(name, el as MethodsComponent);
   }
@@ -85,18 +93,52 @@ const setComponentRef = (el: Element | MethodsComponent | null, name: string) =>
   }
 };
 
-const handleRequestDone = async () => {
-  await fetchInitData();
-  (componentRefs.value?.get('Request') as MethodsComponent)?.syncParamsToCharts();
+// 一轮查询：先按当前时间重新解析时间范围（相对快捷项随时间推进），再请求全部数据；时间无效时不请求
+const refreshDashboard = async () => {
+  const queryForm = componentRefs.value?.get('Query');
+  if (queryForm && !queryForm.handleSearchTimeRange()) {
+    return;
+  }
+  const isLatestRound = await fetchInitData();
+  // 本轮已被更新的查询取代（乱序返回）时不再同步图表参数，图表只跟随最新一轮
+  if (!isLatestRound) return;
+  componentRefs.value?.get('Request')?.syncParamsToCharts();
+};
+
+const stopAutoRefresh = () => {
+  if (timeId) {
+    clearInterval(timeId);
+    timeId = null;
+  }
 };
 
 const handleClearFilter = () => {
-  (componentRefs.value?.get('Query') as MethodsComponent)?.handleClearFilter();
+  componentRefs.value?.get('Query')?.handleClearFilter();
   handleResetTime();
 };
 
+// 任何入口修改刷新间隔（工具栏、重置）都只改 interval，由这里统一启停唯一的定时器
+watch(interval, (value) => {
+  stopAutoRefresh();
+  const intervalTime = parseIntervalValue(value);
+  if (intervalTime > 0) {
+    timeId = setInterval(() => {
+      // 上一轮仍未完成时跳过本次调度，避免定时刷新叠加在途轮次；
+      // 请求层默认 120s 超时（services/http/lib/request.ts），跳过是有界的，超时收尾后下一拍恢复
+      if (isRoundInFlight.value) return;
+      refreshDashboard();
+    }, intervalTime);
+  }
+}, { immediate: true });
+
 onMounted(() => {
-  handleRequestDone();
+  refreshDashboard();
+});
+
+// 离开仪表盘时停止自动刷新并恢复初始状态，再次进入时不显示旧数据
+onBeforeUnmount(() => {
+  stopAutoRefresh();
+  resetDashboard();
 });
 
 onUnmounted(() => {
@@ -110,7 +152,7 @@ onUnmounted(() => {
 
   .observability-basic-form {
     padding-left: 24px;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     :deep(.collapse-panel-form) {
       padding: 24px 0;
@@ -124,7 +166,6 @@ onUnmounted(() => {
         &:last-child {
           display: none;
         }
-
       }
     }
   }

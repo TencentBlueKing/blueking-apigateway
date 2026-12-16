@@ -21,6 +21,11 @@ import math
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from apigateway.apis.validators import (
+    BKAppCodeValidator,
+    UserManagedBKAppCodeListValidator,
+    UserManagedBKAppCodeValidator,
+)
 from apigateway.apps.permission.constants import (
     RENEWABLE_EXPIRE_DAYS,
     ApplyStatusEnum,
@@ -31,11 +36,6 @@ from apigateway.apps.permission.constants import (
 )
 from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
-from apigateway.biz.validators import (
-    BKAppCodeValidator,
-    UserManagedBKAppCodeListValidator,
-    UserManagedBKAppCodeValidator,
-)
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.utils import time
@@ -53,6 +53,7 @@ class AppResourcePermissionOutputSLZ(serializers.Serializer):
     id = serializers.IntegerField(label="ID", read_only=True)
     name = serializers.CharField()
     api_name = serializers.CharField()
+    gateway_display_name = serializers.CharField(read_only=True)
     gateway_id = serializers.IntegerField(required=False, allow_null=True)
     description = SerializerTranslatedField(translated_fields={"en": "description_en"})
     description_en = serializers.CharField(required=False, allow_blank=True, allow_null=True)
@@ -121,15 +122,15 @@ class PaaSAppPermissionApplyInputSLZ(serializers.Serializer):
     )
     grant_dimension = serializers.ChoiceField(choices=GrantDimensionEnum.get_choices())
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_ids"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_ids"):
             raise serializers.ValidationError(
                 _("申请权限类型为 {grant_dimension} 时，参数 resource_ids 不能为空。").format(
-                    grant_dimension=data["grant_dimension"]
+                    grant_dimension=attrs["grant_dimension"]
                 )
             )
 
-        return data
+        return attrs
 
 
 class AppPermissionApplyV1InputSLZ(serializers.Serializer):
@@ -160,9 +161,9 @@ class AppPermissionApplyV1InputSLZ(serializers.Serializer):
 
         return value
 
-    def validate(self, data):
-        self._validate_allow_apply(data["target_app_code"], data["grant_dimension"])
-        return data
+    def validate(self, attrs):
+        self._validate_allow_apply(attrs["target_app_code"], attrs["grant_dimension"])
+        return attrs
 
     def _validate_allow_apply(self, bk_app_code: str, grant_dimension: str):
         """
@@ -237,6 +238,7 @@ class AppPermissionRecordInputSLZ(serializers.Serializer):
 
 class AppPermissionRecordSLZ(serializers.ModelSerializer):
     api_name = serializers.SerializerMethodField()
+    gateway_display_name = serializers.CharField(source="gateway.display_name_or_name", read_only=True)
     apply_status = serializers.SerializerMethodField()
     apply_status_display = serializers.SerializerMethodField()
     handled_by = serializers.SerializerMethodField()
@@ -259,6 +261,7 @@ class AppPermissionRecordSLZ(serializers.ModelSerializer):
             "reason",
             "expire_days",
             "api_name",
+            "gateway_display_name",
         ]
 
     def get_api_name(self, obj):
@@ -290,7 +293,8 @@ class AppPermissionRecordSLZ(serializers.ModelSerializer):
 class AppPermissionRecordOutputSLZ(AppPermissionRecordSLZ):
     resources = serializers.SerializerMethodField()
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         model = AppPermissionRecord
         fields = [
             "id",
@@ -306,6 +310,7 @@ class AppPermissionRecordOutputSLZ(AppPermissionRecordSLZ):
             "reason",
             "expire_days",
             "api_name",
+            "gateway_display_name",
             "resources",
         ]
 

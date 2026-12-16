@@ -14,16 +14,10 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from pathlib import Path
-
 import pytest
 from drf_spectacular.generators import SchemaGenerator
 
-from apigateway.utils.yaml import yaml_loads
-
-RESOURCE_DEFINITION_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "apigw-definitions" / "bk-apigateway-resources.yaml"
-)
+pytestmark = pytest.mark.no_meta_schema
 
 
 @pytest.fixture(scope="module")
@@ -93,8 +87,8 @@ def test_request_log_response_schema_uses_standard_paginated_object(document):
     assert schema["properties"]["results"]["type"] == "array"
 
 
-def test_registered_resource_schemas_match_runtime_contracts():
-    paths = yaml_loads(RESOURCE_DEFINITION_PATH.read_text())["paths"]
+def test_registered_resource_schemas_match_runtime_contracts(registered_resource_paths):
+    paths = registered_resource_paths
 
     sdk_operation = paths["/api/v2/sync/gateways/{gateway_name}/sdks/"]["post"]
     assert set(sdk_operation["responses"]) == {"201"}
@@ -115,8 +109,8 @@ def test_registered_resource_schemas_match_runtime_contracts():
     assert retrieve_data_schema["properties"]["record"]["properties"]["handled_by"]["type"] == "array"
 
 
-def test_registered_v2_list_responses_use_standard_pagination_contract():
-    paths = yaml_loads(RESOURCE_DEFINITION_PATH.read_text())["paths"]
+def test_registered_v2_list_responses_use_standard_pagination_contract(registered_resource_paths):
+    paths = registered_resource_paths
     released_resources_operation = paths[
         "/api/v2/open/gateways/{gateway_name}/released/stages/{stage_name}/resources/"
     ]["get"]

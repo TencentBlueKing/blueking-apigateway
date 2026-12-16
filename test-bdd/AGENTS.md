@@ -1,74 +1,22 @@
-# BDD Test Suite
+# Playwright BDD
 
-## Workflow and command roots
+**Even a single spec writes to the target environment.** [Setup](runtime/setup.js)
+creates a gateway, configures its backend, creates a resource and publishes a
+version to the gateway's `prod` stage (or first available stage). It waits for
+that version to succeed. Use an authorized test target and keep credentials
+and runtime state out of Git.
 
-`cases/` contains Chinese acceptance cases; `scripts/` contains executable
-Playwright specs; `runtime/` owns environment preparation, login, setup,
-teardown, helpers, and runner configuration. Case/module counts change: inspect
-the actual files instead of relying on a fixed inventory.
-
-Generate scripts through the skill named in the repository-root guide, exploring
-the target environment before choosing locators. Running existing scripts does
-not require generation.
-
-From the **repository root**:
-
-```bash
-make test-bdd-init
-make test-bdd
-```
-
-Before execution, configure ignored `test-bdd/runtime/.test-env.json` with
-`url` plus either `user`/`password` or `cookie`. The root Make target also accepts
-`URL`, `USER`, `PASSWORD`, and `COOKIE` overrides; `runtime/prepare-env.js` accepts
-`TEST_BDD_URL`, `TEST_BDD_USER`, `TEST_BDD_PASSWORD`, and `TEST_BDD_COOKIE` from the
-environment. Reuse available test credentials without committing them.
-
-For a focused spec, run from **`test-bdd/runtime`** after configuration and init:
-
-```bash
-npx playwright test --config=playwright.config.js ../scripts/<module>/<case>.spec.js
-```
-
-Use a real path from `scripts/`. The runner selects `*.spec.js`, uses one worker
-with no retries, and invokes global setup/teardown even for focused selections.
-It writes timestamped reports under `runtime/reports/`. A package-level bare
-`npm test` does not explicitly select this runtime config; use the commands above.
-
-## State and test boundaries
-
-- `runtime/setup.js` creates a test gateway, backend/resource/version state and
-  authenticated storage; teardown attempts to deactivate/delete that gateway.
-  Confirm cleanup from the result, since teardown catches errors. Do not point
-  destructive cases at an unrelated existing gateway.
-- Reuse `runtime/helpers.js` for login, state, API-assisted fixtures and cleanup.
-  Specs using `runtime/bdd-test.js` also enforce the shared hard-failure guard.
-- Cases sharing the gateway run sequentially. Keep setup prerequisites explicit:
-  configure a suitable backend, create resources, create a version, then publish
-  when the case needs released state. Put gateway deactivation/deletion last.
-- Classify the **actions** in a case: permission grant/revoke, marketplace
-  applications, online debugging and publish operations can mutate state even
-  on pages that also provide read-only views.
-
-## Navigation and UI checks
-
-Routes are defined in `src/dashboard-front/src/router/index.ts` and each view's
-route module (paths below are relative to the site base, with `:id` a gateway ID):
-
-| Area | Current route |
-| --- | --- |
-| Resource editing / versions | `/:id/resource/setting`, `/:id/resource/version` |
-| Environment overview / release history | `/:id/stage/overview`, `/:id/stage/release-record` |
-| Backends | `/:id/backend` |
-| Permission applications / grants | `/:id/permission/apply`, `/:id/permission/app` |
-| Access logs / statistics | `/:id/log`, `/:id/dashboard`, `/:id/report` |
-| Debug / basic information / audit | `/:id/online-debugging`, `/:id/basic-info`, `/:id/audit` |
-| MCP servers / approvals | `/:id/mcp/server`, `/:id/mcp/permission` |
-| Component categories / runtime data | `/components/category`, `/components/runtime-data` |
-| API docs / platform tools / MCP market | `/docs/api-docs`, `/platform-tools`, `/mcp-market` |
-
-Environment resources/plugins/variables and debugging history may be tabs or
-panels; do not invent standalone URLs from case names. UI controls depend on
-edition, feature flags, role, and deployed version. Confirm login selectors,
-name constraints, dropdown dismissal and publish steps in the live page/helpers
-instead of treating old observations as universal rules.
+- Follow the [runner and result checks](README.md). From the repository root,
+  `make test-bdd` includes initialization and environment preparation. From
+  `test-bdd/`, `npm test` uses the same Playwright config with an already prepared
+  environment. Focused runs also execute global setup and teardown.
+- Specs share state sequentially. Use [the shared guard](runtime/bdd-test.js)
+  and verify the business result. Restrict writes to this run's data, including
+  approvals, permission changes, online debugging and publishing.
+- Leave gateway deletion until last. [Teardown](runtime/teardown.js) skips
+  cleanup without a saved gateway ID. Otherwise it checks the name, deactivates,
+  deletes and verifies removal. Check the result. A failed deletion leaves
+  ownership state for retry.
+- When generating specs from cases, follow the [generation skill](../.agents/skills/bdd-test-gen/SKILL.md).
+  Check [routing](../src/dashboard-front/src/router/index.ts), [helpers](runtime/helpers.js)
+  and the live UI for the target edition, flags and role before choosing locators.

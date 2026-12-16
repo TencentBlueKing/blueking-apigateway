@@ -90,7 +90,7 @@
             trigger="hover"
           >
             <BkButton
-              class="more-cls"
+              class="more-action-btn"
               @click="showDropdown = true"
             >
               <AgIcon name="gengduo" />
@@ -234,15 +234,14 @@
           #aside
         >
           <!-- 配置 -->
-          <AgMcpAgentConfig
+          <McpAccessConfig
             :list="mcpConfigList"
-            class="h-full bg-white mcp-detail-config"
+            class="h-full bg-white"
           />
         </template>
         <template #main>
           <BkTab
             v-model:active="active"
-            class="mcp-tab"
             type="card-tab"
           >
             <BkTabPanel
@@ -257,13 +256,13 @@
                   <div
                     v-if="item.count > 0"
                     class="count"
-                    :class="[active === item.name ? 'on' : 'off']"
+                    :class="[active === item.name ? 'is-active' : 'is-inactive']"
                   >
                     {{ item.count }}
                   </div>
                 </div>
               </template>
-              <div class="panel-content">
+              <div>
                 <ServerTools
                   v-if="item.name === 'tools'"
                   :server="server"
@@ -281,6 +280,7 @@
                 <Guideline
                   v-if="item.name === 'guide'"
                   v-model:is-exist-custom-guide="isExistCustomGuide"
+                  v-model:guide-tab="guideTab"
                   show-usage-guide
                   :markdown-str="markdownStr"
                   :config-list="mcpConfigList"
@@ -303,27 +303,30 @@
 
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
 import {
-  type IMCPAIConfig,
   deleteServer,
   getCustomServerGuideDoc,
-  getMcpAIConfigList,
+  getMcpServerConfigs,
   getServer,
   getServerGuideDoc,
   patchServerStatus,
-} from '@/services/source/mcp-server';
-import { useMcpConfigDivideRatio, usePopInfoBox } from '@/hooks';
-import { useFeatureFlag, useGateway } from '@/stores';
+} from '@/services/source/gateway/mcp-server/server';
+import type { IMCPAIConfig } from '@/types/mcp-server';
+import type { IMCPServerRetrieveOutput } from '@/services/types/gateway/mcp-server/server';
+import { useMcpConfigDivideRatio } from '@/hooks/use-mcp-config-divide-ratio';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import { MCP_TAB_LIST } from '@/constants';
 import router from '@/router';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
 import AuthApplications from '@/views/mcp-server/components/AuthApplications.vue';
 import CustomTop from '@/views/mcp-server/components/CustomTop.vue';
-import Guideline from '@/views/mcp-market/components/GuideLine.vue';
+import Guideline from '@/views/agent/mcp-market/components/GuideLine.vue';
 import ServerTools from '@/views/mcp-server/components/ServerTools.vue';
 import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
-import AgMcpAgentConfig from '@/components/ag-mcp-agent-config/Index.vue';
+import McpAccessConfig from '@/components/mcp/mcp-access-config/Index.vue';
 
 type IPanelType = {
   name: string
@@ -342,23 +345,33 @@ const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
 const { divideRatio } = useMcpConfigDivideRatio();
 
-const createSliderRef = ref<InstanceType<typeof CreateSlider>>();
+const createSliderRef = useTemplateRef<InstanceType<typeof CreateSlider>>('createSliderRef');
 const serverId = ref(0);
-const server = ref<any>({
+const server = ref<IMCPServerRetrieveOutput>({
   id: 0,
   name: '',
+  title: '',
   description: '',
   is_public: false,
+  is_official: false,
+  is_featured: false,
   oauth2_public_client_enabled: false,
+  raw_response_enabled: false,
   labels: [],
   resource_names: [],
+  tool_names: [],
   tools_count: 0,
   url: '',
   status: 1,
+  protocol_type: 'streamable_http',
   stage: {
     id: 0,
     name: '',
   },
+  updated_time: '',
+  created_time: '',
+  categories: [],
+  prompts: [],
 });
 const showDropdown = ref(false);
 const isExistCustomGuide = ref(false);
@@ -386,7 +399,7 @@ const statusTag = computed(() => {
 });
 const filteredPanels = computed(() => {
   if (!isEnablePrompt.value) {
-    panels.value = panels.value.filter((item: any) => !['prompts'].includes(item.name));
+    panels.value = panels.value.filter(item => !['prompts'].includes(item.name));
   }
   return panels.value.filter((item: IPanelType) => item.show);
 });
@@ -395,32 +408,79 @@ const fetchServer = async () => {
   server.value = await getServer(gatewayId, serverId.value);
 };
 
+const guideTab = ref('default');
+// 指引请求序号：仅应用最新一次请求的结果，过期响应直接丢弃。
+// 用于隔离「保存后整体刷新」「快速切换指引 tab」「增删自定义指引」并发时的旧响应回写
+let guideRequestSeq = 0;
+
 const fetchGuide = async () => {
-  const { content } = await getServerGuideDoc(gatewayId, serverId.value);
-  markdownStr.value = content;
+  const requestId = ++guideRequestSeq;
+  try {
+    const { content } = await getServerGuideDoc(gatewayId, serverId.value);
+    if (requestId !== guideRequestSeq) return;
+    markdownStr.value = content;
+  }
+  catch {
+    // 获取失败时保留现有内容，避免主指引被清空
+  }
 };
 
 const fetchCustomGuide = async () => {
-  const res = await getCustomServerGuideDoc(gatewayId, serverId.value);
-  markdownStr.value = res?.content ?? '';
-  isExistCustomGuide.value = markdownStr.value.length > 0;
+  const requestId = ++guideRequestSeq;
+  try {
+    const res = await getCustomServerGuideDoc(gatewayId, serverId.value);
+    if (requestId !== guideRequestSeq) return;
+    const content = res?.content ?? '';
+    isExistCustomGuide.value = content.length > 0;
+    markdownStr.value = content;
+  }
+  catch {
+    // 获取失败时保留现有内容与自定义文档存在标记
+  }
+};
+
+// 整体刷新（详情加载/保存后）：并发获取默认与自定义指引，按当前指引 tab 决定渲染内容。
+// 任一请求失败不影响另一份落地，也不清空现有内容；自定义文档请求成功才更新存在标记
+const fetchGuideContent = async () => {
+  const requestId = ++guideRequestSeq;
+  const [defaultRes, customRes] = await Promise.allSettled([
+    getServerGuideDoc(gatewayId, serverId.value),
+    getCustomServerGuideDoc(gatewayId, serverId.value),
+  ]);
+  if (requestId !== guideRequestSeq) return;
+  const defaultContent = defaultRes.status === 'fulfilled' ? defaultRes.value?.content : undefined;
+  const customContent = customRes.status === 'fulfilled' ? customRes.value?.content : undefined;
+  if (customContent !== undefined) {
+    isExistCustomGuide.value = customContent.length > 0;
+  }
+  if (guideTab.value === 'custom' && isExistCustomGuide.value) {
+    if (customContent !== undefined) {
+      markdownStr.value = customContent;
+    }
+  }
+  else if (defaultContent !== undefined) {
+    markdownStr.value = defaultContent ?? '';
+  }
 };
 
 const fetchMcpAIConfigList = async () => {
-  const res = await getMcpAIConfigList(gatewayId, serverId.value);
+  const res = await getMcpServerConfigs(gatewayId, serverId.value);
   mcpConfigList.value = res?.configs ?? [];
 };
 
 const handleUpdated = async () => {
-  await Promise.all([
-    fetchServer(),
-    fetchGuide(),
-    fetchCustomGuide(),
-  ]);
+  // 主详情请求成功后立即更新面板计数与显隐；
+  // 指引与配置列表为辅助展示数据，其请求失败不应阻断主详情与计数更新
+  await fetchServer();
   updateCount();
+  await Promise.allSettled([
+    fetchGuideContent(),
+    fetchMcpAIConfigList(),
+  ]);
 };
 
 const handleGuideChange = (tabName: string) => {
+  guideTab.value = tabName;
   const tabMap: Record<string, () => Promise<void>> = {
     default: () => {
       return fetchGuide();
@@ -438,7 +498,10 @@ watch(
     if (id && mcpId) {
       serverId.value = Number(mcpId);
       if (gatewayId === Number(id)) {
-        Promise.allSettled([handleUpdated(), fetchMcpAIConfigList()]);
+        // handleUpdated 内部已隔离辅助数据失败，此处仅兜底主详情失败，请求层已统一提示错误
+        handleUpdated().catch(() => {
+          // 避免未处理的 rejection
+        });
       }
     }
   },
@@ -477,7 +540,7 @@ const handleSuspendToggle = async () => {
     await fetchServer();
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认停用 {n}？', { n: server.value.name }),
@@ -498,7 +561,7 @@ const handleSuspendToggle = async () => {
 const handleDelete = () => {
   if (server.value.status) return;
 
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确定删除 {n}？', { n: server.value.name }),
@@ -523,10 +586,10 @@ const handleDelete = () => {
  * @param panelName - 目标面板名称
  */
 const updateCount = (count?: number, panelName?: string) => {
-  const { tools_count, prompts } = server.value ?? {} as any;
+  const { tools_count, prompts } = server.value ?? {};
   const panelCountMap: Record<string, () => number> = {
     tools: () => tools_count ?? 0,
-    prompts: () => (prompts as any[])?.length ?? 0,
+    prompts: () => prompts?.length ?? 0,
     ...(panelName ? { [panelName]: () => count ?? 0 } : {}),
   };
   panels.value.forEach((item: IPanelType) => {
@@ -545,13 +608,10 @@ const updateCount = (count?: number, panelName?: string) => {
   padding: 20px;
 
   .tab-wrapper {
-    box-shadow: 0 2px 4px 0 #1919290d;
-    border-radius: 0 0 2px 2px;
+    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
 
     :deep(.bk-tab-header) {
-
       .bk-tab-header-item:last-child {
-
         &::after {
           display: none;
         }
@@ -560,25 +620,28 @@ const updateCount = (count?: number, panelName?: string) => {
 
     :deep(.bk-tab-content) {
       padding: 0;
-      background-color: #fff;
+      background-color: var(--ag-bg-surface);
     }
 
     .bk-resize-layout-right {
-
       :deep(>.bk-resize-layout-aside) {
         display: none;
+      }
+
+      :deep(.bk-resize-layout-main) {
+        background-color: var(--ag-bg-surface);
+        box-shadow: var(--ag-shadow-card);
       }
     }
 
     &.mcp-detail-guide {
-
       .bk-resize-layout-right {
-
         :deep(>.bk-resize-layout-aside) {
           display: block;
+          box-shadow: var(--ag-shadow-card);
 
           .bk-resize-trigger {
-            background-color: #fff;
+            background-color: var(--ag-bg-surface);
           }
         }
       }
@@ -587,61 +650,61 @@ const updateCount = (count?: number, panelName?: string) => {
 }
 
 .server-info {
-  padding: 16px 16px 7px 16px;
-  margin-bottom: 16px;
-  background-color: #fff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
   box-sizing: border-box;
+  padding: 16px 16px 7px;
+  margin-bottom: 16px;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .header {
     height: auto;
     padding-bottom: 11px;
-    border-bottom: 1px solid #eaebf0;
+    border-bottom: 1px solid var(--ag-border-color-light);
 
     .title {
-      font-size: 16px;
+      font-size: var(--ag-font-size-md);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
   }
 
   .info-content {
     display: grid;
-    align-items: start;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: 24px;
+    align-items: start;
     padding-top: 3px;
     padding-left: 8px;
 
     .info-column {
       display: grid;
-      align-items: start;
-      align-content: start;
       grid-template-columns: max-content minmax(0, 1fr);
+      align-content: start;
+      align-items: start;
       min-width: 0;
     }
 
     .info-item {
       display: contents;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 22px;
 
       .label {
         padding: 9px 0;
         margin-right: 8px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
       .value {
+        min-width: 0;
         padding: 9px 0;
         line-height: 22px;
-        min-width: 0;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         .icon {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
           cursor: pointer;
         }
       }
@@ -650,21 +713,21 @@ const updateCount = (count?: number, panelName?: string) => {
 
   .operate {
     display: flex;
+    flex-shrink: 0;
     gap: 8px;
     align-items: center;
-    flex-shrink: 0;
     margin-left: 40px;
   }
 
   :deep(.external-oauth-tag) {
     position: relative;
+    box-sizing: border-box;
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     font-size: 0;
     line-height: 1;
-    flex-shrink: 0;
-    border-radius: 2px;
-    box-sizing: border-box;
+    border-radius: var(--ag-radius-sm);
 
     .apigateway-icon {
       position: absolute;
@@ -676,42 +739,37 @@ const updateCount = (count?: number, panelName?: string) => {
 }
 
 .stage-more-actions {
-
   :deep(.disabled) {
-    color: #c4c6cc !important;
+    color: var(--ag-text-disabled) !important;
     cursor: not-allowed;
-    background-color: #fff !important;
-    border-color: #dcdee5 !important;
+    background-color: var(--ag-bg-surface) !important;
+    border-color: var(--ag-border-color) !important;
   }
 }
 
-.more-cls {
+.more-action-btn {
   padding: 5px 7px;
 
   i {
-    font-size: 16px;
+    font-size: var(--ag-font-size-md);
     transform: rotate(90deg);
   }
-}
-
-.stress {
-  color: red;
 }
 
 .count {
   padding: 2px 8px;
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 12px;
-  border-radius: 8px;
+  border-radius: var(--ag-radius-lg);
 
-  &.on {
-    color: #3a84ff;
-    background-color: #e1ecff;
+  &.is-active {
+    color: var(--ag-color-primary);
+    background-color: var(--ag-color-primary-light);
   }
 
-  &.off {
-    color: #4d4f56;
+  &.is-inactive {
+    color: var(--ag-text-secondary);
   }
 }
 </style>

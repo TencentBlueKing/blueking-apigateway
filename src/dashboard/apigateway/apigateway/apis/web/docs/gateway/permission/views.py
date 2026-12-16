@@ -16,22 +16,15 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import Any, Dict
-
-from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.web.docs.gateway.mixins import GatewayDocsPermissionMixin
-from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionApplyExpireDaysEnum
-from apigateway.biz.permission import PermissionDimensionManager
-from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.permission import apply_web_document_resource_permission, check_app_can_apply_gateway_permission
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.request import get_user_tenant_id
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.components.bkpaas import get_paas_apps_by_username
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.responses import OKJsonResponse
@@ -66,26 +59,21 @@ class GatewayPermissionApplyCreateApi(GatewayDocsPermissionMixin, generics.Creat
             raise error_codes.INVALID_ARGUMENT.format(_("请选择当前用户有权限的蓝鲸应用。"))
 
         gateway = request.gateway
-        if settings.ENABLE_MULTI_TENANT_MODE and gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(bk_app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway.tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    _("应用【{bk_app_code}】不属于网关【{gateway_name}】所在租户，不能申请该网关资源权限。").format(
-                        bk_app_code=bk_app_code,
-                        gateway_name=gateway.name,
-                    ),
-                    replace=True,
-                )
+        allowed, _reason = check_app_can_apply_gateway_permission(bk_app_code, gateway)
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(
+                _("应用【{bk_app_code}】不属于网关【{gateway_name}】所在租户，不能申请该网关资源权限。").format(
+                    bk_app_code=bk_app_code,
+                    gateway_name=gateway.name,
+                ),
+                replace=True,
+            )
 
-        resource = self._get_applicable_resource(gateway.id, data["resource_name"])
-        manager = PermissionDimensionManager.get_manager(GrantDimensionEnum.RESOURCE.value)
-        record = manager.apply_permission(
+        record = apply_web_document_resource_permission(
             bk_app_code=bk_app_code,
             gateway=gateway,
-            resource_ids=[resource["id"]],
-            grant_dimension=GrantDimensionEnum.RESOURCE.value,
+            resource_name=data["resource_name"],
             reason=data["reason"],
-            expire_days=PermissionApplyExpireDaysEnum.FOREVER.value,
             username=request.user.username,
         )
 
@@ -94,29 +82,9 @@ class GatewayPermissionApplyCreateApi(GatewayDocsPermissionMixin, generics.Creat
                 "record_id": record.id,
                 "bk_app_code": bk_app_code,
                 "gateway_name": gateway.name,
-                "resource_name": resource["name"],
+                "resource_name": data["resource_name"],
                 "itsm_ticket_id": record.itsm_ticket_id or "",
                 "itsm_ticket_url": ItsmPermissionApplyHelper.build_ticket_url(record.itsm_ticket_id),
             }
         )
         return OKJsonResponse(status=status.HTTP_201_CREATED, data=output_slz.data)
-
-    @staticmethod
-    def _get_applicable_resource(gateway_id: int, resource_name: str) -> Dict[str, Any]:
-        resources = ResourceVersionHandler.get_released_public_resources(gateway_id)
-        for resource in resources:
-            if resource["name"] != resource_name:
-                continue
-
-            if (
-                resource["app_verified_required"]
-                and resource["resource_perm_required"]
-                and resource["allow_apply_permission"]
-            ):
-                return resource
-            break
-
-        raise error_codes.NOT_FOUND.format(
-            _("请检查资源是否已发布、公开、启用应用权限校验并允许申请权限。"),
-            replace=True,
-        )

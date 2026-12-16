@@ -21,6 +21,8 @@ package proxy
 import (
 	"bytes"
 	"encoding/json"
+
+	"mcp_proxy/pkg/util"
 )
 
 // toolRequestPayload owns the canonical JSON bytes for one tools/call request.
@@ -29,9 +31,11 @@ import (
 type toolRequestPayload struct {
 	rawArguments     []byte
 	argumentsPresent bool
+	logArguments     []byte
+	logTruncated     bool
 }
 
-func newToolRequestPayload(arguments json.RawMessage) (*toolRequestPayload, error) {
+func newToolRequestPayload(arguments json.RawMessage, logLimit int) (*toolRequestPayload, error) {
 	rawArguments, err := json.Marshal(arguments)
 	if err != nil {
 		return nil, err
@@ -39,6 +43,8 @@ func newToolRequestPayload(arguments json.RawMessage) (*toolRequestPayload, erro
 	return &toolRequestPayload{
 		rawArguments:     rawArguments,
 		argumentsPresent: arguments != nil,
+		logArguments:     util.ToolArgumentsLogPreview(rawArguments, logLimit),
+		logTruncated:     len(rawArguments) > logLimit,
 	}, nil
 }
 
@@ -53,7 +59,10 @@ func (p *toolRequestPayload) decodeHandlerRequest() (*HandlerRequest, error) {
 }
 
 func (p *toolRequestPayload) auditPreview(limit int) string {
-	return truncateRequestJSON(p.rawArguments, limit)
+	if p.logTruncated && len(p.logArguments) <= limit {
+		return string(p.logArguments) + truncatedSuffix
+	}
+	return truncateRequestJSON(p.logArguments, limit)
 }
 
 func (p *toolRequestPayload) bodyAuditPreview(body json.RawMessage, limit int) string {
@@ -78,7 +87,7 @@ func (p *toolRequestPayload) apiLogPreview(limit int) (string, int64) {
 	if !p.argumentsPresent {
 		return "", 0
 	}
-	preview := p.rawArguments
+	preview := p.logArguments
 	if len(preview) > limit {
 		preview = preview[:limit]
 	}

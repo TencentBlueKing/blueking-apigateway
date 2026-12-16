@@ -30,7 +30,7 @@
         label-position="right"
         label-width="100"
       >
-        <BkFormItem :label="t('蓝鲸应用ID')">
+        <BkFormItem :label="t('蓝鲸应用 ID')">
           <div>{{ curSelections?.[0]?.bk_app_code || "--" }}</div>
         </BkFormItem>
         <BkFormItem :label="t('资源名称')">
@@ -39,13 +39,13 @@
         <BkFormItem :label="t('有效期')">
           <div>
             <span
-              :style="{ color: permissionStore.getDurationTextColor(curSelections?.[0]?.expires)}"
+              :style="{ color: getDurationTextColor(curSelections?.[0]?.expires)}"
             >
-              {{ permissionStore.getDurationText(curSelections?.[0]?.expires) }}</span>
+              {{ getDurationText(curSelections?.[0]?.expires) }}</span>
             <span class="m-l-4px m-r-4px">
               <AgIcon
                 name="arrows--right--line"
-                style="color: #699df4"
+                class="color-#699df4"
               />
             </span>
             <span>
@@ -59,7 +59,7 @@
                 v-else
                 class="ag-normal primary"
               >
-                {{ permissionStore.getDurationAfterRenew(curSelections?.[0]?.expires, expireDays) }}
+                {{ getDurationAfterRenew(curSelections?.[0]?.expires, expireDays) }}
               </span>
             </span>
           </div>
@@ -101,10 +101,10 @@
 </template>
 
 <script lang="ts" setup>
-import { usePermission } from '@/stores';
+import { getDurationAfterRenew, getDurationText, getDurationTextColor } from '../../utils';
 import { t } from '@/locales';
 import { type IPermission } from '@/types/permission';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ExpireDaySelector from '@/views/permission/app/components/ExpireDaySelector.vue';
 
 type IDialogParams = {
@@ -148,11 +148,9 @@ const {
 
 const emits = defineEmits<IEmits>();
 
-const permissionStore = usePermission();
-
 const renewalDialogConfig = computed({
   get: () => dialogParams,
-  set: (params: any) => {
+  set: (params: IDialogParams) => {
     emits('update:dialogParams', params);
   },
 });

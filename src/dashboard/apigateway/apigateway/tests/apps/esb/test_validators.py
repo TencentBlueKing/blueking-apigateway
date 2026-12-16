@@ -16,6 +16,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TypedDict
+
 import pytest
 from ddf import G
 from rest_framework import serializers
@@ -24,6 +26,12 @@ from apigateway.apps.esb.bkcore.models import ComponentSystem, ESBChannel
 from apigateway.apps.esb.validators import ComponentIDValidator
 
 pytestmark = [pytest.mark.django_db]
+
+
+class _ValidationCase(TypedDict):
+    model: type[serializers.Serializer]
+    params: dict[str, int | list[int]]
+    will_error: bool
 
 
 class TestComponentIDValidator:
@@ -45,7 +53,7 @@ class TestComponentIDValidator:
         c2 = G(ESBChannel, system=system)
         c3 = G(ESBChannel, system=G(ComponentSystem))
 
-        data = [
+        data: list[_ValidationCase] = [
             {
                 "model": self.ComponentIDSLZ,
                 "params": {

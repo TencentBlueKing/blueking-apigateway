@@ -1,0 +1,116 @@
+{#
+SKILL.md 正文模板（不含 frontmatter），渲染结果写入 skill_version.artifact["SKILL.md"]。
+上下文由 biz/skill/renderer.py 提供。环境开启 trim_blocks、lstrip_blocks：独占一行的块标签不留空行；
+行尾的块标签会吞掉换行，行内条件用 {%- 拼接多行。
+#}
+{% set ref_input = "${{ inputs.<输入名> }}" %}
+{% set ref_step = "${{ steps.<步骤 id>.outputs.<字段路径> }}" %}
+# {{ display_name }}
+
+## 不适用场景
+
+{{ guide.not_for }}
+
+## 前置条件
+
+按 [references/permissions.md](references/permissions.md) 申请下表资源的网关接口权限。业务、模板、方案、流水线等业务权限由各系统自己校验，缺少时按「异常处理」提示用户。
+
+## 接口清单
+
+认证和权限以这张表为准，各列的含义见 [references/how-to-call-apis.md](references/how-to-call-apis.md)「认证」和 [references/permissions.md](references/permissions.md)。认证凭据不向用户要，由调用方按目标网关支持的认证方式注入。
+
+| 资源 | 网关 | 环境 | 方法 | 路径 | 说明 | 用户认证 | 应用认证 | 需申请权限 | OAuth2 public client | OAuth2 personal client |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+{% for res in resources %}
+| `{{ res.resource }}` | {{ res.gateway }} | {{ res.stage }} | {{ res.method }} | `{{ res.path }}` | {{ res.description | md_cell }} | {{ res.user_verified_required | yn }} | {{ res.app_verified_required | yn }} | {{ res.resource_perm_required | yn }} | {{ res.oauth2_public_client_enabled | yn }} | {{ res.oauth2_personal_client_enabled | yn }} |
+{% endfor %}
+
+## 输入
+
+必填参数缺失时先问用户，不要猜。「编排提示」给了拟定规则的，按规则拟定并写进回复，不再为它提问。选填参数缺失时用默认值，没有默认值就不传。
+
+| 参数 | 类型 | 必填 | 说明 | 编排提示 | 示例 | 默认值 |
+| --- | --- | --- | --- | --- | --- | --- |
+{% for item in inputs %}
+| `{{ item.name }}` | {{ item.type | md_cell }} | {{ item.required | yn }} | {{ item.description | md_cell }} | {{ item.hint | md_cell }} | {{ item.example | code_cell }} | {{ item.default | code_cell if item.has_default else "-" }} |
+{% endfor %}
+
+## 输出
+
+完成后按下表回复。取值只来自「来源」列，不要编造；字段结构见来源步骤的 `responses`。
+
+| 字段 | 类型 | 说明 | 来源 |
+| --- | --- | --- | --- |
+{% for item in outputs %}
+| `{{ item.name }}` | {{ item.type | md_cell }} | {{ item.description | md_cell }} | `{{ item.source }}` |
+{% endfor %}
+
+## 执行步骤
+
+`steps.<步骤 id>` 指该步骤调用的响应体。步骤和资源的对应如下：
+
+| 步骤 | id | 名称 | 资源 |
+| --- | --- | --- | --- |
+{% for step in steps %}
+| {{ step.index }} | `{{ step.id }}` | {{ step.name | md_cell }} | `{{ step.resource }}` |
+{% endfor %}
+
+{{ description }}
+
+每步是一段 YAML 调用说明。`gateway_name`、`stage_name`、`resource_name`、`method`、`path` 是调用目标；`parameters`、`requestBody`、`responses` 沿用 OpenAPI 3.1 的结构，`responses` 是该资源已发布的响应定义。参数按 `in` 放：`path` 替换路径里的 `{参数名}`，`query` 放查询串，`header` 放请求头；`requestBody` 里的字段组成 JSON 正文。只传片段里列出的参数，步骤说明明确要求传的除外。
+
+参数取值：
+
+- `x-from: {{ ref_input }}`：取自输入。带 `x-omit-if-unset: true` 时，用户没给这个选填输入，整个参数就不传。
+- `x-from: {{ ref_step }}`：取自该步骤的响应体。`[0]`、`[1]` 等取对应下标的元素（从 0 开始），`[]` 是数组每个元素的该字段组成的数组。
+- `x-each: true` 表示逐个调用：对 `[]` 前的数组每个元素调用一次，参数取该元素的这个字段，同一步的 `x-each` 参数取同一个元素。调用哪些元素看步骤说明，没有符合的元素就跳过该步。后续步骤和输出用到这一步时，把每次的结果按顺序汇总。
+- `x-value`：固定值，按 JSON 原样传。
+
+步骤说明写了前提条件时，条件不成立就跳过该步。要求轮询时，按说明的间隔、最多次数、结束条件和停止条件重复同一调用，调用失败也立即停止；后续步骤用最后一次的响应体。
+
+{% if has_whole_body %}
+`requestBody` 的 schema 自身带 `x-from` 时，取到的值就是整个 JSON 正文，按 schema 原样发送（如数组），不要再包一层对象。
+
+{% endif %}
+{% if has_file_response %}
+`responses` 的 `content` 不是 `application/json` 时，接口返回的是文件：按调用说明保存到本地，把文件路径告诉用户，不要当 JSON 解析。
+
+{% endif %}
+{% if has_supplement %}
+部分接口的参数或响应定义由 Skill 作者补充，网关资源定义中没有；补充的响应在 `responses` 的说明里写着「声明补充」。实际返回与定义不符时，以实际返回为准，并告诉用户。
+
+{% endif %}
+{% for step in steps %}
+{{ step.title }}
+
+{% filter indent(3, first=True) %}
+{{ step.description }}
+
+```yaml
+{{ step.call }}
+```
+{% endfilter %}
+
+{% endfor %}
+## 运行约束
+
+{% if has_write %}
+会改动线上状态的接口，按用户原话选一种模式，整次只选一次。用户已经说了要执行，就直接执行，不再问选哪种模式，也不逐步确认：
+
+- 直接执行：用户要求现在就做（「跑一下」「执行」「启动」「直接执行」「不用再问」），且必填参数齐全。拟定的值写进最终回复，不再为它提问。
+- 确认后执行：用户说先确认、先别执行，或必填参数有歧义。只问一次，列出要用的参数，得到确认后再调用写接口。
+
+{% endif %}
+{{ guide.constraints }}
+
+## 调用方式
+
+按 [references/how-to-call-apis.md](references/how-to-call-apis.md) 发出每一步的调用，并判断结果。
+
+## 异常处理
+
+{{ guide.errors }}
+
+## 示例
+
+{{ guide.example }}

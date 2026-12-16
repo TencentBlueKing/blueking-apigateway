@@ -104,7 +104,7 @@ class DataPlane(TimestampedModelMixin, OperatorModelMixin):
             raise ValueError(error_message)
 
     @etcd_configs.setter
-    def etcd_configs(self, value: Dict[str, Any]):
+    def etcd_configs(self, value: Dict[str, Any] | None):
         """Set and encrypt ETCD configuration"""
         if not value:
             self._encrypted_etcd_configs = ""

@@ -47,7 +47,7 @@ class OpenAPITemplateGenerator(Generator):
                 output=output_dir,
             )
         except GenerateFailed as err:
-            raise GenerateError(f"failed to generate client package {self.context.name}, code: {err.code}") from err
+            raise GenerateError(f"failed to generate client package {self.context.name}: {err}") from err
         except Exception as err:  # pylint: disable=broad-except
             raise GenerateError(f"failed to generate client package {self.context.name}") from err
 

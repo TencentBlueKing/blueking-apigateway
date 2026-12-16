@@ -40,6 +40,8 @@
 <script lang="tsx" setup>
 import { t } from '@/locales';
 import { type IPermission } from '@/types/permission';
+import type { Component } from 'vue';
+import { Table } from 'bkui-vue';
 
 type IDialogParams = {
   isShow: boolean
@@ -59,7 +61,7 @@ interface IEmits {
 const curPermission = defineModel('permissions', {
   type: Object as PropType<IPermission>,
   required: true,
-  default: {},
+  default: () => ({}) as IPermission,
 });
 const {
   dialogParams = {
@@ -70,9 +72,12 @@ const {
 } = defineProps<IProps>();
 const emits = defineEmits<IEmits>();
 
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
+
 const tableColumns = shallowRef([
   {
-    label: t('蓝鲸应用ID'),
+    label: t('蓝鲸应用 ID'),
     field: 'bk_app_code',
   },
   {
@@ -85,7 +90,7 @@ const tableColumns = shallowRef([
         return '--';
       }
       return (
-        <span class="ag-auto-text">{ getSearchDimensionText() }</span>
+        <span>{ getSearchDimensionText() }</span>
       );
     },
   },
@@ -121,7 +126,7 @@ const tableColumns = shallowRef([
 
 const removeDialogConfig = computed({
   get: () => dialogParams,
-  set: (params: any) => {
+  set: (params: IDialogParams) => {
     emits('update:dialogParams', params);
   },
 });
@@ -130,52 +135,3 @@ const handleConfirm = () => {
   emits('confirm');
 };
 </script>
-
-<style lang="scss" scoped>
-.app-renewal-slider {
-
-  :deep(.bk-modal-content) {
-    padding: 20px 24px 0;
-    overflow-y: auto;
-  }
-
-  .collapse-wrap {
-
-    :deep(.collapse-cls) {
-      margin-bottom: 24px;
-
-      .bk-collapse-item {
-        margin-bottom: 16px;
-        background-color: #f0f1f5;
-        box-shadow: none;
-      }
-    }
-
-    .panel-header {
-      padding: 10px 12px;
-      color: #63656e;
-      cursor: pointer;
-
-      .title {
-        margin-left: 8px;
-        font-size: 14px;
-        font-weight: 700;
-      }
-
-      .panel-header-show {
-        transform: rotate(0deg);
-        transition: 0.2s;
-      }
-
-      .panel-header-hide {
-        transform: rotate(-90deg);
-        transition: 0.2s;
-      }
-    }
-
-    :deep(.bk-collapse-content) {
-      padding: 0 !important;
-    }
-  }
-}
-</style>

@@ -21,6 +21,7 @@ import uuid
 import pytest
 
 from apigateway.controller.release_logger import ReleaseProcedureLogger
+from apigateway.tests.utils.testing import require_value
 
 
 class TestReleaseProcedureLogger:
@@ -74,7 +75,7 @@ class TestReleaseProcedureLogger:
 
         assert logger._gateway == mock_gateway
         assert logger._stage == mock_stage
-        assert logger._stage.name == "prod"
+        assert require_value(logger._stage).name == "prod"
 
     def test_init_with_all_parameters(self, mock_gateway, mock_stage, mock_logger):
         """Test initialization with all parameters"""

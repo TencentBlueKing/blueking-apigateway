@@ -23,12 +23,12 @@
       :filter-option="resourceFilterMethod"
       :list="list"
       :popover-options="{ boundary: 'parent', extCls: 'resource-dropdown-wrapper' }"
-      :popover-width="180"
+      :popover-min-width="360"
       class="resource-select"
       display-key="name"
       filterable
       id-key="id"
-      scroll-height="262"
+      :scroll-height="262"
       v-bind="$attrs"
     >
       <template
@@ -41,8 +41,12 @@
       </template>
       <template #optionRender="{ item } ">
         <div class="resource-option-wrapper">
-          <strong v-bk-xss-html="getHighlightContent(item, 'name')" />
+          <strong
+            v-bk-tooltips="{ content: item.name, disabled: !item.name }"
+            v-bk-xss-html="getHighlightContent(item, 'name')"
+          />
           <span
+            v-bk-tooltips="{ content: item.path, disabled: !item.path }"
             v-bk-xss-html="getHighlightContent(item, 'path')"
             class="path"
           />
@@ -53,10 +57,17 @@
 </template>
 
 <script lang="ts" setup>
+import { escapeRegExp } from 'lodash-es';
 // import { ResourcesItem } from '@/views/resource/setting/types';
 
+interface IResourceOption {
+  id: number | string
+  name: string
+  path: string
+}
+
 interface IProp {
-  list?: any[]
+  list?: IResourceOption[]
   needPrefix?: boolean
 }
 
@@ -73,16 +84,16 @@ const { t } = useI18n();
 
 const keyword = ref('');
 
-const resourceFilterMethod = (searchValue: string, option: any) => {
+const resourceFilterMethod = (searchValue: string, option: { name?: string }) => {
   keyword.value = searchValue || '';
-  const resource = list.find((item: any) => item.name === option.name);
+  const resource = list.find(item => item.name === option.name);
   return resource?.name.includes(searchValue) || resource?.path.includes(searchValue);
 };
 
-const getHighlightContent = (item: any, field: string) => {
-  const value = item[field] as string;
+const getHighlightContent = (item: IResourceOption, field: 'name' | 'path') => {
+  const value = item[field] ?? '';
   if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
+    return value.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="keyword">$1</em>');
   }
   return value;
 };
@@ -99,39 +110,36 @@ const handleChange = () => {
 
 <style lang="scss" scoped>
 .resource-searcher-wrapper {
-
   .resource-select {
-
     .label {
       padding: 0 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 30px;
-      color: #63656e;
-      background: #fafbfd;
-      border-right: 1px solid #c4c6cc;
+      color: var(--ag-text-regular);
+      background: var(--ag-bg-subtle);
+      border-right: 1px solid var(--ag-border-color-strong);
     }
   }
 
-  .resource-dropdown-wrapper {
-
-    .bk-select-content-wrapper .bk-select-option {
-      border: 1px solid red !important;
-    }
-
-    .bk-popover.bk-pop2-content.bk-select-popover .bk-select-content-wrapper .bk-select-option {
-      border: 1px solid red !important;
-
-    }
-
+  // BkSelect 配置了 boundary: 'parent'，弹层挂载在当前容器内
+  :deep(.resource-dropdown-wrapper) {
     .bk-select-option {
       height: 43px !important;
 
       .resource-option-wrapper {
         display: flex;
-        width: 100%;
-        line-height: 20px;
-        padding-block: 4px;
         flex-direction: column;
+        width: 100%;
+        padding-block: 4px;
+        line-height: 20px;
+
+        strong,
+        .path {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
 
         .path {
           font-size: 10px;
@@ -139,35 +147,8 @@ const handleChange = () => {
         }
 
         .keyword {
-          color: #3a84ff !important;
+          color: var(--ag-color-primary) !important;
         }
-      }
-    }
-  }
-}
-</style>
-
-<style lang="scss">
-
-.resource-dropdown-wrapper {
-
-  .bk-select-option {
-    height: 43px !important;
-
-    .resource-option-wrapper {
-      display: flex;
-      width: 100%;
-      line-height: 20px;
-      padding-block: 4px;
-      flex-direction: column;
-
-      .path {
-        font-size: 10px;
-        line-height: 14px;
-      }
-
-      .keyword {
-        color: #3a84ff !important;
       }
     }
   }

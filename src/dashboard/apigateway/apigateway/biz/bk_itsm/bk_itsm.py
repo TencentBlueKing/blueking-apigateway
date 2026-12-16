@@ -19,6 +19,7 @@
 import logging
 from typing import Any, Dict
 
+from celery import signature
 from django.db import transaction
 
 from apigateway.apps.mcp_server.constants import (
@@ -26,15 +27,17 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionGrantTypeEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServerAppPermission, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import ApplyStatusEnum, FormattedGrantDimensionEnum
-from apigateway.apps.permission.models import AppPermissionApply
-from apigateway.apps.permission.tasks import (
-    async_fill_gateway_or_resource_itsm_approver,
-    async_fill_mcp_server_itsm_approver,
+from apigateway.apps.permission.constants import (
+    GATEWAY_BACKFILL_TASK_NAME,
+    MCP_BACKFILL_TASK_NAME,
+    ApplyStatusEnum,
+    FormattedGrantDimensionEnum,
 )
-from apigateway.biz.mcp_server import MCPServerHandler
+from apigateway.apps.permission.models import AppPermissionApply
+from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.common.error_codes import error_codes
+from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.time import now_datetime
 
 logger = logging.getLogger(__name__)
@@ -110,6 +113,15 @@ class ItsmCallbackResultHandler:
             raise error_codes.INVALID_ARGUMENT.format("ticket id mismatch")
 
     @staticmethod
+    def _get_canceled_by(approve_result: bool, ticket_id: str) -> str:
+        # ITSM 取消工单时以 approve_result=false 回调，需借助取消标记与审批驳回区分。
+        # 已知限制：标记存在时，审批驳回会落库为已取消；取消请求超时或失败后标记仍保留至 TTL。
+        # Redis 不可用且回调先到时仍落库为驳回。
+        if approve_result:
+            return ""
+        return ItsmPermissionApplyHelper.get_canceling_operator(ticket_id)
+
+    @staticmethod
     def _enqueue_approver_backfill_task(celery_task, task_kwargs: Dict[str, Any]):
         # ticket_id 为空时跳过入队
         if not task_kwargs.get("ticket_id"):
@@ -134,6 +146,7 @@ class ItsmCallbackResultHandler:
     def _handle_gateway_approval(
         self, apply_record_id: int, approve_result: bool, ticket_id: str, callback_token: str
     ):
+        canceled_by = self._get_canceled_by(approve_result, ticket_id)
         with transaction.atomic():
             apply = (
                 AppPermissionApply.objects.select_for_update()
@@ -167,6 +180,13 @@ class ItsmCallbackResultHandler:
                 )
                 return
 
+            if canceled_by:
+                PermissionDimensionManager.cancel_permission_apply(apply, canceled_by)
+                logger.info(
+                    "ITSM gateway cancel callback handled: record_id=%s, ticket_id=%s", apply_record_id, ticket_id
+                )
+                return
+
             status_value = ApplyStatusEnum.APPROVED.value if approve_result else ApplyStatusEnum.REJECTED.value
             manager = PermissionDimensionManager.get_manager(apply.grant_dimension)
             manager.handle_permission_apply(
@@ -179,7 +199,7 @@ class ItsmCallbackResultHandler:
             )
 
             self._enqueue_approver_backfill_task(
-                async_fill_gateway_or_resource_itsm_approver,
+                signature(GATEWAY_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "grant_dimension": apply.grant_dimension,
                     "record_id": apply.apply_record_id,
@@ -198,6 +218,7 @@ class ItsmCallbackResultHandler:
     def _handle_mcp_server_approval(
         self, apply_record_id: int, approve_result: bool, ticket_id: str, callback_token: str
     ):
+        canceled_by = self._get_canceled_by(approve_result, ticket_id)
         with transaction.atomic():
             apply = (
                 MCPServerAppPermissionApply.objects.select_for_update()
@@ -227,6 +248,11 @@ class ItsmCallbackResultHandler:
                 )
                 return
 
+            if canceled_by:
+                MCPServerPermissionHandler.cancel_apply(apply, canceled_by)
+                logger.info("ITSM mcp cancel callback handled: apply_id=%s, ticket_id=%s", apply_record_id, ticket_id)
+                return
+
             status_value = (
                 MCPServerAppPermissionApplyStatusEnum.APPROVED.value
                 if approve_result
@@ -247,7 +273,7 @@ class ItsmCallbackResultHandler:
                 MCPServerHandler.sync_permissions(apply.mcp_server_id)
 
             self._enqueue_approver_backfill_task(
-                async_fill_mcp_server_itsm_approver,
+                signature(MCP_BACKFILL_TASK_NAME),
                 task_kwargs={
                     "apply_id": apply.id,
                     "ticket_id": ticket_id,

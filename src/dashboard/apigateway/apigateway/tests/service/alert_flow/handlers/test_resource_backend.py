@@ -16,6 +16,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TypedDict
+
 import pytest
 from ddf import G
 
@@ -27,6 +29,12 @@ from apigateway.core.models import Gateway, Resource
 from apigateway.service.alert_flow import resource_backend
 
 pytestmark = pytest.mark.django_db
+
+
+class _AlarmStrategyCase(TypedDict):
+    gateway_id: int
+    resource_id: int
+    expected: list[AlarmStrategy]
 
 
 class TestResourceBackendAlarmStrategyEnabledFilter:
@@ -118,7 +126,7 @@ class TestResourceBackendAlarmStrategyEnabledFilter:
             enabled=True,
             alarm_subtype="status_code_5xx",
         )
-        alarm_strategy.api_labels.set([api_label.id])
+        alarm_strategy.api_labels.set([api_label])
 
         alarm_strategy_2 = G(
             AlarmStrategy,
@@ -127,7 +135,7 @@ class TestResourceBackendAlarmStrategyEnabledFilter:
             alarm_subtype="status_code_5xx",
         )
 
-        data = [
+        data: list[_AlarmStrategyCase] = [
             # gateway alarm-strategy not exist
             {
                 "gateway_id": gateway_1.id,

@@ -1,9 +1,9 @@
 <template>
-  <div class="tab-content advanced-usage">
-    <div class="tab-description">
+  <div class="advanced-usage">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('掌握高级特性，提升 CLI 使用效率和安全性') }}
     </div>
-    <div class="section-divider" />
+    <div class="h-1px bg-#eaebf0" />
 
     <div class="advanced-usage-content-wrapper">
       <!-- 多上下文管理 -->
@@ -19,7 +19,7 @@
           </div>
           <span class="step-title">{{ t('多上下文管理') }}</span>
         </div>
-        <CodeBlock :code="multiContextCode" />
+        <AgCodeBlock :code="multiContextCode" />
       </div>
 
       <!-- Dry Run（预览） -->
@@ -44,7 +44,7 @@
             {{ t('建议对有副作用的命令（创建、更新、删除）使用 --dry-run 预览请求，避免误操作。') }}
           </template>
         </BkAlert>
-        <CodeBlock :code="dryRunCode" />
+        <AgCodeBlock :code="dryRunCode" />
       </div>
 
       <!-- 更多用法 -->
@@ -59,17 +59,19 @@
             />
           </div>
           <span class="step-title">{{ t('更多用法') }}</span>
-          <span class="step-sub-title">{{ t('通过查看帮助信息探索所有支持的系统及操作') }}</span>
+          <span class="lh-20px color-#979ba5">{{ t('通过查看帮助信息探索所有支持的系统及操作') }}</span>
         </div>
-        <CodeBlock :code="moreUsageCode" />
+        <AgCodeBlock :code="moreUsageCode" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import CodeBlock from './CodeBlock.vue';
-import { useEnv, useFeatureFlag, useUserInfo } from '@/stores';
+import AgCodeBlock from '@/components/base/ag-code-block/Index.vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -161,42 +163,31 @@ Flags:
   flex-direction: column;
   gap: 16px;
 
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
-
-  .section-divider {
-    height: 1px;
-    background: #eaebf0;
-  }
-
   .advanced-usage-content-wrapper {
     display: flex;
     flex-direction: column;
     gap: 16px;
 
     .step-section {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
 
       .step-header {
         display: flex;
+        gap: 8px;
         align-items: center;
         height: 24px;
-        gap: 8px;
         margin-bottom: 16px;
 
         .header-icon-wrapper {
           display: flex;
+          flex-shrink: 0;
           align-items: center;
           justify-content: center;
           width: 24px;
           height: 24px;
-          color: #3a84ff;
-          background: #e1ecff;
-          border-radius: 50%;
-          flex-shrink: 0;
+          color: var(--ag-color-primary);
+          background: var(--ag-color-primary-light);
+          border-radius: var(--ag-radius-full);
 
           .step-icon {
             width: 16px;
@@ -207,12 +198,7 @@ Flags:
         .step-title {
           font-weight: 700;
           line-height: 20px;
-          color: #313238;
-        }
-
-        .step-sub-title {
-          line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-primary);
         }
       }
 

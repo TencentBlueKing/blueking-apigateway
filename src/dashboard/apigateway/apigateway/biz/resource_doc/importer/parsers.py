@@ -26,9 +26,10 @@ from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIExtensionEnum, OpenAPIImportManager, convert_operation_v3_to_v2
 from apigateway.biz.resource_doc import ArchiveFileFactory, NoResourceDocError
-from apigateway.common.exceptions import SchemaValidationError
+from apigateway.common.exceptions import RequestValidationError, SchemaValidationError
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.resource_version import OpenAPIExportManager
+from apigateway.utils.archivefile import ArchiveValidationError
 
 from .generators import Jinja2ToMarkdownGenerator, OpenAPIToMarkdownGenerator
 from .models import ArchiveDoc, OpenAPIDoc
@@ -56,7 +57,10 @@ class BaseParser:
                 doc.resource_doc = resource_docs.get(f"{doc.language.value}:{doc.resource.id}")
 
             if doc.resource_doc:
-                doc.content_changed = self._generate_md5(doc.content) != self._generate_md5(doc.resource_doc.content)
+                previous_content = doc.resource_doc.content
+                doc.content_changed = previous_content is None or self._generate_md5(
+                    doc.content
+                ) != self._generate_md5(previous_content)
 
     def _generate_md5(self, content: str) -> str:
         return hashlib.md5(content.encode("utf-8")).hexdigest()
@@ -74,7 +78,10 @@ class ArchiveParser(BaseParser):
         :param archive_file: 归档文件
         """
         with TemporaryDirectory() as output_dir:
-            files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            try:
+                files = ArchiveFileFactory.from_fileobj(archive_file).extractall(output_dir, archive_file)
+            except ArchiveValidationError as err:
+                raise RequestValidationError(_("归档文件超出导入限制，请减少文件数量或大小。")) from err
             files = self._filter_files(files)
             docs = self._parse(files)
             self._enrich_docs(docs)
@@ -83,9 +90,23 @@ class ArchiveParser(BaseParser):
     def _filter_files(self, files: Dict[str, str]) -> Dict[str, str]:
         """
         过滤文件
-        - 只保留 1 ~ 2 级目录的文件，如 en/get_users.md, docs/en/get_users.md
+        - 只保留 1 ~ 3 级目录的文件，如 en/get_users.md, docs/en/get_users.md,
+          docs/en/user/get_users.md
+        - 忽略 .. 开头的目录下的文件，如 Kubernetes ConfigMap 挂载生成的 zh/..data/、zh/..2026_12_08_08_08_00.123/，
+          其中的文件与语言目录下的可见文件是同一份文档
         """
-        return {filename: filepath for filename, filepath in files.items() if len(filename.split("/")) in [2, 3]}
+        available_languages = DocLanguageEnum.get_values()
+        filtered_files = {}
+        for filename, filepath in files.items():
+            parts = filename.split("/")
+            # parts[:-1] 为目录段，ConfigMap 挂载生成的目录均以 .. 开头
+            if any(part.startswith("..") for part in parts[:-1]):
+                continue
+
+            if len(parts) in [2, 3] or (len(parts) == 4 and parts[1] in available_languages):
+                filtered_files[filename] = filepath
+
+        return filtered_files
 
     def _parse(self, files: Dict[str, str]) -> List[ArchiveDoc]:
         """
@@ -105,7 +126,7 @@ class ArchiveParser(BaseParser):
                 ArchiveDoc(
                     resource_name=resource_name,
                     language=DocLanguageEnum(language),
-                    content=Jinja2ToMarkdownGenerator(filename, filepath).generate_doc_content(),
+                    content=Jinja2ToMarkdownGenerator(filename, filepath, language=language).generate_doc_content(),
                     filename=filename,
                 )
             )
@@ -119,19 +140,25 @@ class ArchiveParser(BaseParser):
         """
         根据文件名提取语言
 
-        :param filename: 形如：en/get_user.md, docs/en/get_users.md
+        :param filename: 形如：en/get_user.md, docs/en/get_users.md, docs/en/user/get_users.md
         """
-        parts = filename.rsplit("/", 2)
+        parts = filename.rsplit("/", 3)
         if len(parts) < 2:
             return None
 
-        language = parts[-2]
-
         available_languages = DocLanguageEnum.get_values()
-        if language not in available_languages:
-            return None
+        # 优先兼容原有的「语言/资源文档」目录结构
+        language = parts[-2]
+        if language in available_languages:
+            return language
 
-        return language
+        # 支持在语言目录下增加一层分类目录
+        if len(parts) >= 3:
+            language = parts[-3]
+            if language in available_languages:
+                return language
+
+        return None
 
     def _extract_resource_name(self, filename: str) -> Optional[str]:
         """
@@ -167,16 +194,15 @@ class OpenAPIParser(BaseParser):
     def parse_resource_data(self, resources: List[Dict[str, Any]], language: DocLanguageEnum) -> List[OpenAPIDoc]:
         """根据已校验的资源导入 DTO 生成文档，避免再次走 OpenAPI 资源导入校验。"""
         docs = []
-        gateway = Gateway.objects.get(id=self.gateway_id)
         exporter = OpenAPIExportManager(include_bk_apigateway_resource=False)
         for resource in resources:
-            content = exporter.export_openapi([resource], file_type=OpenAPIFormatEnum.YAML.value)
-            openapi_manager = OpenAPIImportManager.load_from_content(gateway, content)
+            content = exporter.get_openapi_content([resource])
             docs.extend(
                 self._parse_paths(
-                    paths=openapi_manager.data["paths"],
+                    paths=content["paths"],
                     language=language,
-                    is_openapi_v2="swagger" in openapi_manager.data,
+                    # The exporter always produces OpenAPI 3.x, including normalized Swagger uploads.
+                    is_openapi_v2=False,
                 )
             )
 

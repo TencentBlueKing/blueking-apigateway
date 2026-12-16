@@ -20,7 +20,7 @@
   <div class="detail-field">
     <div
       class="detail-field-label"
-      :style="{ width: `${labelWidth}px` }"
+      :style="{ width: `${resolvedLabelWidth}px` }"
     >
       {{ label }}：
     </div>
@@ -40,17 +40,25 @@ interface IProps {
 const {
   label = '',
   value = '',
-  labelWidth = 132,
+  // 0 表示未显式指定，按语言使用默认宽度
+  labelWidth = 0,
 } = defineProps<IProps>();
 
+const { locale } = useI18n();
+
 const displayValue = computed(() => value || '--');
+// 英文标签明显长于中文，默认给更宽的一列，避免标签溢出压到取值上
+const resolvedLabelWidth = computed(() => {
+  if (labelWidth > 0) return labelWidth;
+  return locale.value.startsWith('en') ? 168 : 132;
+});
 </script>
 
 <style lang="scss" scoped>
 .detail-field {
   display: flex;
   margin-bottom: 12px;
-  font-size: 14px;
+  font-size: var(--ag-font-size-base);
   line-height: 22px;
 
   &:last-child {
@@ -61,20 +69,23 @@ const displayValue = computed(() => value || '--');
 .detail-field-label {
   flex-shrink: 0;
   padding-right: 16px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: right;
-  white-space: nowrap;
+
+  // 标签超出列宽时换行，而不是溢出后与取值重叠
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .detail-field-value {
   display: flex;
   flex: 1;
-  min-width: 0;
-  color: #313238;
-  word-break: break-all;
-  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--ag-text-primary);
+  word-break: break-all;
 
   :deep(.copy-icon),
   :deep(.action-icon) {

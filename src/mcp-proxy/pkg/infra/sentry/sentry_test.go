@@ -19,10 +19,12 @@
 package sentry_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"time"
 
+	sentrysdk "github.com/getsentry/sentry-go"
 	"github.com/gin-gonic/gin"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -37,6 +39,59 @@ var _ = Describe("Sentry", func() {
 	})
 
 	Describe("Init", func() {
+		It("cleans captured requests before transport without changing the input", func() {
+			hub := sentrysdk.CurrentHub()
+			previous := hub.Client()
+			defer hub.BindClient(previous)
+			Expect(sentry.Init(config.Sentry{DSN: "http://public@localhost/1"})).To(Succeed())
+			client := hub.Client()
+			transport := &recordingTransport{}
+			client.Transport.Close()
+			client.Transport = transport
+			headers := map[string]string{
+				"X-Bkapi-Jwt":           "fake-jwt",
+				"x-bkapi-authorization": "fake-auth",
+				"X-BKAPI-CUSTOM":        "fake-custom",
+				"authorization":         "fake-standard",
+				"Cookie":                "fake-cookie",
+				"Set-Cookie":            "fake-response-cookie",
+				"Proxy-Authorization":   "fake-proxy",
+				"X-Api-Key":             "fake-key",
+				"Content-Type":          "application/json",
+				"X-Request-Id":          "request-id",
+				"X-Bkapi-Timeout":       "30",
+			}
+			event := sentrysdk.NewEvent()
+			event.Message = "test event"
+			event.Request = &sentrysdk.Request{Headers: headers, Cookies: "fake-cookie", Method: "GET"}
+			hub.CaptureEvent(event)
+			Expect(transport.events).To(HaveLen(1))
+			Expect(transport.events[0].Request.Headers).To(Equal(map[string]string{
+				"Content-Type": "application/json", "X-Request-Id": "request-id",
+			}))
+			Expect(transport.events[0].Request.Cookies).To(BeEmpty())
+			Expect(transport.events[0].Message).To(Equal("test event"))
+			Expect(headers["X-Bkapi-Jwt"]).To(Equal("fake-jwt"))
+			Expect(event.Request.Cookies).To(Equal("fake-cookie"))
+
+			router := gin.New()
+			router.Use(sentry.Recovery())
+			router.GET("/panic", func(_ *gin.Context) { panic("test panic") })
+			request := httptest.NewRequest(http.MethodGet, "/panic", nil)
+			request.Header.Set("X-Bkapi-Jwt", "fake-jwt")
+			request.Header.Set("X-Request-Id", "request-id")
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+			Expect(response.Code).To(Equal(http.StatusInternalServerError))
+			Expect(transport.events).To(HaveLen(2))
+			Expect(transport.events[1].Request.Headers).NotTo(HaveKey("X-Bkapi-Jwt"))
+			Expect(transport.events[1].Request.Headers["X-Request-Id"]).To(Equal("request-id"))
+			Expect(request.Header.Get("X-Bkapi-Jwt")).To(Equal("fake-jwt"))
+
+			hub.CaptureEvent(sentrysdk.NewEvent())
+			Expect(transport.events).To(HaveLen(3))
+		})
+
 		It("should succeed with empty DSN (sentry disabled)", func() {
 			err := sentry.Init(config.Sentry{DSN: ""})
 			Expect(err).NotTo(HaveOccurred())
@@ -161,3 +216,13 @@ var _ = Describe("Sentry", func() {
 		})
 	})
 })
+
+type recordingTransport struct {
+	events []*sentrysdk.Event
+}
+
+func (t *recordingTransport) SendEvent(event *sentrysdk.Event)    { t.events = append(t.events, event) }
+func (*recordingTransport) Configure(sentrysdk.ClientOptions)     {}
+func (*recordingTransport) Flush(time.Duration) bool              { return true }
+func (*recordingTransport) FlushWithContext(context.Context) bool { return true }
+func (*recordingTransport) Close()                                {}

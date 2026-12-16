@@ -50,6 +50,73 @@ from apigateway.core.models import Release
 pytestmark = pytest.mark.django_db
 
 
+class TestMCPServerCategoryWrites:
+    @pytest.mark.parametrize("category_input", ["omitted", "empty", "selected"])
+    def test_create_categories(self, fake_gateway, fake_stage, category_input):
+        category = G(MCPServerCategory, is_active=True)
+        data = {
+            "name": "category-create",
+            "description": "Category write test",
+            "stage_id": fake_stage.id,
+            "resource_names": ["resource1"],
+            "tool_names": ["resource1"],
+        }
+        if category_input != "omitted":
+            data["category_ids"] = [category.id] if category_input == "selected" else []
+        slz = MCPServerCreateInputSLZ(
+            data=data,
+            context={
+                "gateway": fake_gateway,
+                "source": CallSourceTypeEnum.Web,
+                "valid_resource_names": {"resource1"},
+                "resource_name_to_schema": {"resource1": {}},
+                "created_by": "admin",
+                "status": MCPServerStatusEnum.ACTIVE.value,
+            },
+        )
+        assert slz.is_valid(), slz.errors
+
+        instance = slz.save()
+
+        expected = {category.id} if category_input == "selected" else set()
+        assert set(instance.categories.values_list("id", flat=True)) == expected
+
+    @pytest.mark.parametrize("category_input", ["omitted", "empty", "selected"])
+    def test_update_categories(self, fake_gateway, fake_stage, category_input):
+        instance = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        previous = G(MCPServerCategory, is_active=False)
+        selected = G(MCPServerCategory, is_active=True)
+        instance.categories.add(previous)
+        data = {"description": "Updated description"}
+        if category_input != "omitted":
+            data["category_ids"] = [selected.id] if category_input == "selected" else []
+        slz = MCPServerUpdateInputSLZ(instance=instance, data=data, partial=True)
+        assert slz.is_valid(), slz.errors
+
+        slz.save()
+
+        expected = {
+            "omitted": {previous.id},
+            "empty": set(),
+            "selected": {selected.id},
+        }[category_input]
+        assert set(instance.categories.values_list("id", flat=True)) == expected
+
+    @pytest.mark.parametrize("slz_class", [MCPServerCreateInputSLZ, MCPServerUpdateInputSLZ])
+    @pytest.mark.parametrize("invalid_category", ["inactive", "missing"])
+    def test_rejects_invalid_category_ids(self, fake_gateway, fake_stage, slz_class, invalid_category):
+        category = G(MCPServerCategory, is_active=False)
+        category_id = category.id
+        if invalid_category == "missing":
+            category.delete()
+        instance = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        slz = slz_class(instance=instance, data={"category_ids": [category_id]}, partial=True)
+
+        assert not slz.is_valid()
+        assert "category_ids" in slz.errors
+        assert not instance.categories.exists()
+
+
 class TestMCPServerCategoryOutputSLZ:
     """测试 MCPServerCategoryOutputSLZ 序列化器的国际化功能"""
 
@@ -128,7 +195,7 @@ class TestMCPServerCreateInputSLZ:
         assert not slz.is_valid()
         assert "模型代理 API 不能作为 MCP Tool" in str(slz.errors["resource_names"])
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_validate_resource_names_with_tool_name(self, mock_get_valid, fake_gateway, fake_stage):
         """测试带 tool_name 的资源名称列表"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -194,7 +261,7 @@ class TestMCPServerCreateInputSLZ:
         error_msg = str(slz.errors["tool_names"])
         assert "重复" in error_msg
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_validate_resource_names_empty_tool_names_not_duplicate(self, mock_get_valid, fake_gateway, fake_stage):
         """测试多个空 tool_name 不算重复"""
         mock_get_valid.return_value = {"resource1", "resource2", "resource3"}
@@ -430,7 +497,7 @@ class TestMCPServerListInputSLZ:
 class TestMCPServerCreateInputSLZOAuth2:
     """测试 MCPServerCreateInputSLZ 序列化器的 OAuth2 相关功能"""
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_personal_client_enabled(self, mock_get_valid, fake_gateway, fake_stage):
         mock_get_valid.return_value = {"resource1", "resource2"}
 
@@ -453,7 +520,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_personal_client_enabled"] is True
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_public_client_enabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时 oauth2_public_client_enabled=True"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -477,7 +544,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_public_client_enabled"] is True
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_with_oauth2_disabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时 oauth2_public_client_enabled=False"""
         mock_get_valid.return_value = {"resource1", "resource2"}
@@ -501,7 +568,7 @@ class TestMCPServerCreateInputSLZOAuth2:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["oauth2_public_client_enabled"] is False
 
-    @patch("apigateway.biz.validators.MCPServerHandler.get_valid_resource_names")
+    @patch("apigateway.apis.validators.MCPServerHandler.get_valid_resource_names")
     def test_create_default_oauth2_disabled(self, mock_get_valid, fake_gateway, fake_stage):
         """测试创建时不传 oauth2_public_client_enabled，默认为 False"""
         mock_get_valid.return_value = {"resource1", "resource2"}

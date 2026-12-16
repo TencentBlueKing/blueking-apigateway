@@ -19,16 +19,14 @@
 <template>
   <div
     ref="searchInputRef"
-    class="search-input-container"
   >
     <BkDropdown
       :popover-options="popoverOptions"
       :disabled="queryHistory.length === 0"
-      style="width: 100%;"
+      class="w-full"
     >
       <BkInput
         v-model="localValue"
-        class="search-input"
         :placeholder="localPlaceholder"
         clearable
         @enter="handleEnter"
@@ -53,7 +51,6 @@
 </template>
 
 <script lang="ts" setup>
-// import { useGetGlobalProperties } from '@/hooks';
 import { useStorage } from '@vueuse/core';
 
 interface IProps {
@@ -85,7 +82,7 @@ const popoverOptions = {
   placement: 'bottom-start',
 };
 
-const searchInputRef = ref(null);
+const searchInputRef = useTemplateRef('searchInputRef');
 const localValue = ref('');
 const localPlaceholder = ref('');
 localPlaceholder.value = placeholder || t('请输入查询语句');
@@ -114,14 +111,3 @@ const handleHistoryClick = (item: string) => {
 
 defineExpose({ searchInputRef: searchInputRef.value });
 </script>
-
-<style lang="scss" scoped>
-.search-input {
-
-  .search-input-button {
-    height: auto;
-    border: none;
-    border-radius: 0;
-  }
-}
-</style>

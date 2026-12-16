@@ -64,6 +64,29 @@
     document.head.appendChild(link);
   }
 
+  function preloadModule(href) {
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.href = window.__loadAssetsUrl__(href);
+    link.onerror = function () {
+      console.warn("[preload] Failed to preload module:", link.href);
+    };
+    document.head.appendChild(link);
+  }
+
+  function getPreferredLocaleManifestKey() {
+    const match = document.cookie.match(/(?:^|;\s*)blueking_language=([^;]*)/);
+    let raw = "";
+    if (match) {
+      try {
+        raw = decodeURIComponent(match[1]).trim().toLowerCase();
+      } catch {
+        raw = match[1].trim().toLowerCase();
+      }
+    }
+    return raw.startsWith("en") ? "src/locales/en.json" : "src/locales/cn.json";
+  }
+
   function loadFavIcon(href) {
     const link = document.createElement("link");
     link.rel = "icon";
@@ -76,14 +99,54 @@
   fetch(window.__loadAssetsUrl__(".vite/manifest.json"))
     .then((res) => res.json())
     .then((data) => {
-      Object.values(data).forEach((item) => {
+      // 递归收集入口静态依赖的 JS 与 CSS，依赖样式先于入口样式加载，静态 JS 提前通过 modulepreload 并行下载
+      function collectEntryAssets(key, visited, cssResult, preloadSet) {
+        const chunk = data[key];
+        if (!chunk || visited.has(key)) {
+          return;
+        }
+        visited.add(key);
+        (chunk.imports || []).forEach((dep) => {
+          const depChunk = data[dep];
+          if (depChunk && depChunk.file) {
+            preloadSet.add(depChunk.file);
+          }
+          collectEntryAssets(dep, visited, cssResult, preloadSet);
+        });
+        (chunk.css || []).forEach((asset) => {
+          if (!cssResult.includes(asset)) {
+            cssResult.push(asset);
+          }
+        });
+      }
+
+      const preloadedFiles = new Set();
+      const cssList = [];
+      const entryScripts = [];
+      Object.entries(data).forEach(([key, item]) => {
         if (!item.isEntry) {
           return;
         }
-        loadScript(item.file);
-        item.css.forEach((asset) => {
-          loadStyle(asset);
-        });
+        collectEntryAssets(key, new Set(), cssList, preloadedFiles);
+        if (item.file && !entryScripts.includes(item.file)) {
+          entryScripts.push(item.file);
+        }
+      });
+
+      // 同步预加载当前 Cookie 对应的语言词条 chunk（循环外去重注入，避免多入口重复插入 link）
+      const localeChunk = data[getPreferredLocaleManifestKey()];
+      if (localeChunk && localeChunk.file) {
+        preloadedFiles.add(localeChunk.file);
+      }
+
+      preloadedFiles.forEach((file) => {
+        preloadModule(file);
+      });
+      entryScripts.forEach((file) => {
+        loadScript(file);
+      });
+      cssList.forEach((asset) => {
+        loadStyle(asset);
       });
     });
 </script>

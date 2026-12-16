@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding member-management-page">
+  <div class="p-24px">
     <div class="member-toolbar">
       <div class="toolbar-left">
         <BkButton
@@ -27,18 +27,27 @@
         >
           {{ t('新增成员') }}
         </BkButton>
-        <BkRadioGroup v-model="activeRole">
-          <BkRadioButton
+        <div
+          class="role-tabs"
+          role="group"
+          :aria-label="t('角色')"
+        >
+          <button
             v-for="tab in roleTabs"
             :key="tab.key"
-            :label="tab.key"
+            type="button"
+            class="role-tab"
+            :class="{ active: activeRole === tab.key }"
+            :aria-pressed="activeRole === tab.key"
+            @click="() => activeRole = tab.key"
           >
             {{ tab.label }} ({{ tab.count }})
-          </BkRadioButton>
-        </BkRadioGroup>
+          </button>
+        </div>
         <BkButton
           text
           theme="primary"
+          class="text-12px!"
           @click="handleViewPermissionModel"
         >
           {{ t('查看权限模型') }}
@@ -46,10 +55,10 @@
       </div>
       <BkInput
         v-model="keyword"
-        class="search-input"
+        class="w-240px"
         clearable
         :placeholder="t('搜索用户名')"
-        :right-icon="'bk-icon icon-search'"
+        right-icon="bk-icon icon-search"
       />
     </div>
 
@@ -59,7 +68,6 @@
         local-page
         table-row-key="id"
         :show-settings="false"
-        :max-limit-config="{ allocatedHeight: 220, mode: 'tdesign' }"
         :columns="columns"
         :table-empty-type="keyword ? 'search-empty' : 'empty'"
         @clear-filter="keyword = ''"
@@ -84,14 +92,13 @@
 
 <script setup lang="tsx">
 import { Message } from 'bkui-vue';
-import { usePopInfoBox } from '@/hooks';
-import {
-  deleteGatewayMember,
-  getGatewayMemberList,
-} from '@/services/source/gateway-member';
-import { useFeatureFlag, useGateway, useGatewayRoleStore, useUserInfo } from '@/stores';
-import AgTable from '@/components/ag-table/Index.vue';
-import type { PrimaryTableProps, TableRowData } from '@blueking/tdesign-ui';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { deleteGatewayMember, getGatewayMemberList } from '@/services/source/gateway/member';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useUserInfo } from '@/stores/useUserInfo';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
 import AddMember from './components/AddMember.vue';
 import EditMember from './components/EditMember.vue';
 import CheckPermissionModel from './components/CheckPermissionModel.vue';
@@ -147,65 +154,55 @@ const roleTabs = computed(() => [
   },
 ]);
 
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IMember>[]>(() => [
   {
     title: t('用户名'),
     colKey: 'username',
     width: 220,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => {
-      const member = row as unknown as IMember;
-      return featureFlagStore.isEnableDisplayName
-        ? <span><bk-user-display-name user-id={member.username} /></span>
-        : <span>{member.username}</span>;
-    },
+    cell: (_h, { row }) => (
+      featureFlagStore.isEnableDisplayName
+        ? <span><bk-user-display-name user-id={row.username} /></span>
+        : <span>{row.username}</span>
+    ),
   },
   {
     title: t('角色'),
     colKey: 'role',
     width: 220,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => {
-      const member = row as unknown as IMember;
-      return (
-        <bk-tag theme={member.role === 'administrator' ? 'success' : 'warning'}>
-          {getRoleLabel(member.role)}
-        </bk-tag>
-      );
-    },
+    cell: (_h, { row }) => (
+      <bk-tag theme={row.role === 'administrator' ? 'success' : 'warning'}>
+        {getRoleLabel(row.role)}
+      </bk-tag>
+    ),
   },
   {
     title: t('权限描述'),
     colKey: 'description',
     ellipsis: true,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => {
-      const member = row as unknown as IMember;
-      return getRoleDescription(member.role);
-    },
+    cell: (_h, { row }) => getRoleDescription(row.role),
   },
   {
     title: t('操作'),
     colKey: 'operation',
     width: 180,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => {
-      const member = row as unknown as IMember;
-      return (
-        <div class="member-actions">
-          <bk-button
-            text
-            theme="primary"
-            onClick={() => handleChangeRole(member)}
-          >
-            {t('变更角色')}
-          </bk-button>
-          <bk-button
-            text
-            theme="primary"
-            onClick={() => handleDelete(member)}
-          >
-            {t('删除成员')}
-          </bk-button>
-        </div>
-      );
-    },
+    cell: (_h, { row }) => (
+      <div class="member-actions">
+        <bk-button
+          text
+          theme="primary"
+          onClick={() => handleChangeRole(row)}
+        >
+          {t('变更角色')}
+        </bk-button>
+        <bk-button
+          text
+          theme="primary"
+          onClick={() => handleDelete(row)}
+        >
+          {t('删除成员')}
+        </bk-button>
+      </div>
+    ),
   },
 ]);
 
@@ -326,7 +323,7 @@ const handleDelete = (row: IMember) => {
     return true;
   };
 
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => isSelfAdmin ? t('确认移除自己的管理员权限？') : t('确认删除成员？'),
@@ -358,13 +355,44 @@ onUnmounted(() => {
 
 .toolbar-left {
   display: flex;
-  align-items: center;
   gap: 16px;
+  align-items: center;
   min-width: 0;
 }
 
-.search-input {
-  width: 240px;
+.role-tabs {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 32px;
+  padding: 4px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm);
+
+  .role-tab {
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: var(--ag-font-size-xs);
+    line-height: 24px;
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--ag-radius-sm);
+
+    &:focus-visible {
+      outline: 2px solid var(--ag-color-primary);
+      outline-offset: 2px;
+    }
+
+    &.active {
+      color: var(--ag-color-primary);
+      background: var(--ag-bg-surface);
+    }
+  }
 }
 
 :deep(.member-actions) {

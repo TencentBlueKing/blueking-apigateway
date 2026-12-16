@@ -20,23 +20,31 @@ from typing import List, Optional
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.constants import GatewayActionEnum, GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
 from apigateway.biz.data_plane import DataPlaneHandler
-from apigateway.biz.gateway import GatewayAppBindingHandler, GatewayHandler, GatewayRelatedAppHandler
+from apigateway.biz.gateway import (
+    GatewayAppBindingHandler,
+    GatewayHandler,
+    GatewayRelatedAppHandler,
+    sync_paas_gateway_administrators,
+)
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.release import ReleaseHandler
 from apigateway.common.constants import UserAuthTypeEnum
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
     TENANT_MODE_GLOBAL_DEFAULT_TENANT_ID,
@@ -45,8 +53,9 @@ from apigateway.common.tenant.constants import (
 )
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
+from apigateway.common.tenant.validators import check_user_can_access_gateway
 from apigateway.components.bkauth import list_all_apps_of_tenant, list_available_apps_for_tenant
-from apigateway.components.bkpaas import create_paas_app, get_paas_repo_authorization, update_app_maintainers
+from apigateway.components.bkpaas import create_paas_app, get_paas_repo_authorization
 from apigateway.components.bkuser import list_tenants
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.core.constants import (
@@ -64,6 +73,8 @@ from apigateway.utils.local import local
 from apigateway.utils.responses import OKJsonResponse
 
 from .serializers import (
+    GatewayCheckDisplayNameAvailableInputSLZ,
+    GatewayCheckDisplayNameAvailableOutputSLZ,
     GatewayCheckNameAvailableInputSLZ,
     GatewayCheckNameAvailableOutputSLZ,
     GatewayCreateInputSLZ,
@@ -81,7 +92,7 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 
-class RequestGatewayObjectMixin:
+class RequestGatewayObjectMixin(GenericAPIViewBaseForTyping):
     """复用 GatewayActionPermission 已加载的 request.gateway，避免按 pk 再查一次。
 
     覆盖 get_object() 会跳过 DRF 的 check_object_permissions()。当前这些 View
@@ -89,7 +100,7 @@ class RequestGatewayObjectMixin:
     """
 
     def get_object(self):
-        return self.request.gateway
+        return get_request_gateway(self.request)
 
 
 @method_decorator(
@@ -134,7 +145,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
         if kind is not None:
             queryset = queryset.filter(kind=kind)
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         gateway_ids = [gateway.id for gateway in page]
 
         # if ENABLE_GATEWAY_OPERATION_STATUS is True, add operation_status to the response
@@ -154,11 +165,13 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         return self.get_paginated_response(output_slz.data)
 
-    def _filter_list_queryset(self, gateway_ids: List[int], keyword: Optional[str], order_by: str):
+    def _filter_list_queryset(
+        self, gateway_ids: List[int], keyword: Optional[str], order_by: str
+    ) -> QuerySet[Gateway]:
         queryset = Gateway.objects.filter(id__in=gateway_ids)
 
         if keyword:
-            queryset = queryset.filter(name__icontains=keyword)
+            queryset = queryset.filter(Q(name__icontains=keyword) | Q(display_name__icontains=keyword))
 
         return queryset.order_by(order_by)
 
@@ -234,7 +247,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
             if not ok:
                 raise error_codes.INTERNAL.format(_("创建蓝鲸应用失败。"), replace=True)
 
-            update_app_maintainers(
+            sync_paas_gateway_administrators(
                 app_code,
                 slz.validated_data["maintainers"],
                 user_credentials=user_credentials,
@@ -245,7 +258,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
             related_app_code = app_code
 
         # 1. save gateway
-        slz.save(
+        gateway: Gateway = slz.save(
             status=GatewayStatusEnum.ACTIVE.value,
             created_by=request.user.username,
             updated_by=request.user.username,
@@ -253,7 +266,7 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         # 2. save related data
         GatewayHandler.save_related_data(
-            gateway=slz.instance,
+            gateway=gateway,
             user_auth_type=UserAuthTypeEnum(settings.DEFAULT_USER_AUTH_TYPE).value,
             # 通过管理端新创建的网关，要求必须使用请求头提供蓝鲸认证数据
             allow_auth_from_params=False,
@@ -267,9 +280,9 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
 
         # 3. bind to data plane(s)
         # from web page, we don't need to specify the data plane ids, so use the default data plane(the default data_plane_id maybe changed in the future)
-        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(gateway_name=slz.instance.name)
+        data_plane_ids = DataPlaneHandler.get_sync_data_plane_ids(gateway_name=gateway.name)
         GatewayHandler.bind_to_data_planes(
-            gateway=slz.instance,
+            gateway=gateway,
             data_plane_ids=data_plane_ids,
             username=request.user.username,
         )
@@ -278,14 +291,14 @@ class GatewayListCreateApi(generics.ListCreateAPIView):
         Auditor.record_gateway_op_success(
             op_type=OpTypeEnum.CREATE,
             username=request.user.username,
-            gateway_id=slz.instance.id,
-            instance_id=slz.instance.id,
-            instance_name=slz.instance.name,
+            gateway_id=gateway.id,
+            instance_id=gateway.id,
+            instance_name=gateway.name,
             data_before={},
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(gateway),
         )
 
-        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": slz.instance.id})
+        return OKJsonResponse(status=status.HTTP_201_CREATED, data={"id": gateway.id})
 
 
 @method_decorator(
@@ -349,20 +362,20 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
         slz.is_valid(raise_exception=True)
 
         bk_app_codes = slz.validated_data.pop("bk_app_codes", None)
+        related_app_codes = slz.validated_data.pop("related_app_codes", None)
 
-        slz.save(updated_by=request.user.username)
+        updated_gateway: Gateway = slz.save(updated_by=request.user.username)
 
         if bk_app_codes is not None:
             GatewayAppBindingHandler.update_gateway_app_bindings(instance, bk_app_codes)
 
-        related_app_codes = slz.validated_data.pop("related_app_codes", None)
         if related_app_codes is not None:
             GatewayRelatedAppHandler.update_related_app_codes(request.gateway, related_app_codes)
 
         if request.gateway.is_programmable:
-            update_app_maintainers(
-                slz.instance.name,
-                GatewayMember.objects.list_gateway_administrators(slz.instance.id),
+            sync_paas_gateway_administrators(
+                updated_gateway.name,
+                GatewayMember.objects.list_gateway_administrators(updated_gateway.id),
                 user_credentials=get_user_credentials_from_request(request),
             )
 
@@ -373,7 +386,7 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
             instance_id=instance.id,
             instance_name=instance.name,
             data_before=data_before,
-            data_after=get_model_dict(slz.instance),
+            data_after=get_model_dict(updated_gateway),
         )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
@@ -608,12 +621,39 @@ class GatewayCheckNameAvailableApi(generics.RetrieveAPIView):
         slz.is_valid(raise_exception=True)
         name = slz.validated_data.get("name")
 
-        is_available = True
-        if Gateway.objects.filter(name=name).exists():
-            is_available = False
+        is_available = not Gateway.objects.filter(name=name).exists()
 
         slz = self.get_serializer({"is_available": is_available})
         return OKJsonResponse(data=slz.data)
+
+
+@method_decorator(
+    name="post",
+    decorator=extend_schema(
+        description="检查网关展示名是否可用",
+        request=GatewayCheckDisplayNameAvailableInputSLZ,
+        responses={status.HTTP_200_OK: GatewayCheckDisplayNameAvailableOutputSLZ()},
+        tags=["WebAPI.Gateway"],
+    ),
+)
+class GatewayCheckDisplayNameAvailableApi(generics.GenericAPIView):
+    serializer_class = GatewayCheckDisplayNameAvailableOutputSLZ
+    gateway_action = GatewayActionEnum.MANAGE_GATEWAY.value
+
+    def post(self, request, *args, **kwargs):
+        gateway_id = kwargs.get("gateway_id")
+        if gateway_id is not None and settings.ENABLE_MULTI_TENANT_MODE:
+            gateway = request.gateway
+            check_user_can_access_gateway(gateway.tenant_mode, gateway.tenant_id, get_user_tenant_id(request))
+
+        slz = GatewayCheckDisplayNameAvailableInputSLZ(data=request.data)
+        slz.is_valid(raise_exception=True)
+        is_available = (
+            not Gateway.objects.exclude(pk=gateway_id)
+            .filter(display_name__iexact=slz.validated_data["display_name"])
+            .exists()
+        )
+        return OKJsonResponse(data={"is_available": is_available})
 
 
 @method_decorator(

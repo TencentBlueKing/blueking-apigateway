@@ -37,7 +37,7 @@
               {{ t('模型代理 API') }}
             </BkTag>
             <BkTag
-              v-if="basics?.is_deprecated"
+              v-if="deprecation.isDeprecated"
               theme="danger"
               class="font-400"
             >
@@ -48,12 +48,12 @@
             <BkButton
               text
               theme="primary"
-              class="gateway-detail-btn"
+              class="py-0! px-8px!"
               @click="handleGatewayDetailClick"
             >
               <AgIcon
                 name="info"
-                class="gateway-detail-icon"
+                class="mr-4px text-14px"
               />
               {{ curTab === 'gateway' ? t('网关详情') : t('组件详情') }}
             </BkButton>
@@ -71,11 +71,11 @@
           {{ api.description ?? '--' }}
         </p>
         <BkAlert
-          v-if="basics?.deprecated_note"
+          v-if="deprecation.note"
           theme="warning"
           class="mt-16px"
           closable
-          :title="basics?.deprecated_note"
+          :title="deprecation.note"
         />
       </header>
       <main class="detail-main">
@@ -150,91 +150,46 @@
           </section>
         </article>
         <article
-          v-if="curTab === 'gateway' || showStructured || markdownHtml"
+          v-if="curTab === 'gateway' || markdownHtml"
           class="res-detail-content"
         >
-          <!-- TODO 先隐藏，等后端改好 -->
-          <!--          <section -->
-          <!--            v-if="curTab === 'gateway'" -->
-          <!--            class="call-guide" -->
-          <!--          > -->
-          <!--            <h3 id="doc-heading-调用地址"> -->
-          <!--              {{ t('调用地址') }} -->
-          <!--            </h3> -->
-          <!--            <div class="url-hero"> -->
-          <!--              <span -->
-          <!--                class="method-badge" -->
-          <!--                :class="api.method" -->
-          <!--              >{{ api.method || '&#45;&#45;' }}</span> -->
-          <!--              <code -->
-          <!--                class="url-text" -->
-          <!--                :title="resourceUrl || '&#45;&#45;'" -->
-          <!--              >{{ resourceUrl || '&#45;&#45;' }}</code> -->
-          <!--              <CopyButton -->
-          <!--                v-if="resourceUrl" -->
-          <!--                v-bk-tooltips="t('复制')" -->
-          <!--                class="url-copy" -->
-          <!--                :source="resourceUrl" -->
-          <!--              /> -->
-          <!--            </div> -->
-          <!--          </section> -->
+          <!--  调用地址：请求方法 + 完整调用地址  -->
+          <section
+            v-if="curTab === 'gateway'"
+            class="call-guide"
+          >
+            <h3 id="doc-heading-调用地址">
+              {{ t('调用地址') }}
+            </h3>
+            <div class="url-hero">
+              <span
+                class="method-badge"
+                :class="method.toLowerCase()"
+              >
+                {{ method || '--' }}
+              </span>
+              <code
+                class="url-text"
+                :title="resourceUrl || '--'"
+              >
+                {{ resourceUrl || '--' }}
+              </code>
+              <AgCopyButton
+                v-if="resourceUrl"
+                v-bk-tooltips="t('复制')"
+                class="shrink-0 mt-3px"
+                :source="resourceUrl"
+              />
+            </div>
+          </section>
+          <!--  认证方式：默认折叠，内容由后端接口的 auth_content 动态返回  -->
           <DocAuthSection
-            v-if="showStructured"
-            :plugins="doc?.plugins || []"
-            :verified-app-required="api.verified_app_required"
-            :verified-user-required="api.verified_user_required"
-            :resource-url="resourceUrl"
-            :method="api.method"
+            v-if="curTab === 'gateway'"
+            :markdown-html="authMarkdownHtml"
           />
-          <section
-            v-if="showRequestParams"
-            class="params-section"
-          >
-            <h3
-              id="doc-heading-请求参数"
-              class="params-title"
-            >
-              {{ t('请求参数') }}
-            </h3>
-            <DocSchemaParams
-              :schema="mergedSchema"
-              mode="request"
-            />
-          </section>
-          <section
-            v-if="showResponseParams"
-            class="params-section"
-          >
-            <h3
-              id="doc-heading-响应参数"
-              class="params-title"
-            >
-              {{ t('响应参数') }}
-            </h3>
-            <DocSchemaParams
-              :schema="mergedSchema"
-              mode="response"
-            />
-          </section>
-          <section
-            v-if="showStructured && extraMarkdownHtml"
-            class="extra-markdown"
-          >
-            <h3
-              v-if="!hasExtraHeading"
-              id="doc-heading-补充说明"
-              class="params-title"
-            >
-              {{ t('补充说明') }}
-            </h3>
-            <div
-              id="resMarkdownExtra"
-              v-bk-xss-html="extraMarkdownHtml"
-              class="ag-markdown-view"
-            />
-          </section>
+          <!--  文档正文：请求参数、接口说明等，由后端接口的 body_content 返回  -->
           <div
-            v-if="!showStructured && markdownHtml"
+            v-if="markdownHtml"
             id="resMarkdown"
             v-bk-xss-html="markdownHtml"
             class="ag-markdown-view"
@@ -243,7 +198,7 @@
       </main>
     </main>
     <!--  右侧导航栏  -->
-    <aside class="detail-nav-box">
+    <aside class="pl-12px">
       <DocDetailSideNav
         v-model="activeDocHeadingId"
         :list="navList"
@@ -255,46 +210,38 @@
 <script setup lang="ts">
 import DocDetailSideNav, { type INavItem } from './DocDetailSideNav.vue';
 import DocAuthSection from './DocAuthSection.vue';
-import DocSchemaParams from './DocSchemaParams.vue';
+import type { IDocsEsbBoardsSystemsComponentsListResponse } from '@/services/types/docs/esb.ts';
 import type {
-  IDocsEsbBoardsSystemsComponentsListResponse,
   IDocsGatewaysResourcesDocReadResponse,
   IDocsGatewaysResourcesListResponse,
-} from '@/services/types/responses/docs';
+} from '@/services/types/docs/gateway.ts';
 import type { IDocBasics } from './DocDetailSideContent.vue';
 import { docTabKey } from '../utils/doc-context';
-import { copy } from '@/utils';
-import {
-  useElementBounding,
-  useScroll,
-} from '@vueuse/core';
-import { minBy } from 'lodash-es';
-import {
-  getContentSchema,
-  isStructuredDoc,
-  mergeGatewayConfigIntoSchema,
-  shouldRenderSchemaParams,
-} from '../utils/compose-doc';
+import { copy } from '@/utils/copy';
+import { useScroll } from '@vueuse/core';
 
 // 两类 API 的公共字段必填，网关资源或 ESB 组件特有的字段按需提供。
 export interface IDocApi extends Pick<IDocsGatewaysResourcesListResponse,
   'id' | 'name' | 'description' | 'verified_app_required' | 'verified_user_required'>,
   Partial<Pick<IDocsGatewaysResourcesListResponse,
-    'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'labels'>>,
+    'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'labels' | 'is_deprecated' | 'deprecated_note'>>,
   Partial<Pick<IDocsEsbBoardsSystemsComponentsListResponse, 'component_permission_required'>> {}
 
-export type IDocContent = Omit<IDocsGatewaysResourcesDocReadResponse, 'updated_time'> & {
-  updated_time: string | null
-};
+export type IDocContent = Omit<IDocsGatewaysResourcesDocReadResponse, 'is_deprecated' | 'deprecated_note'>
+  & Partial<Pick<IDocsGatewaysResourcesDocReadResponse, 'is_deprecated' | 'deprecated_note'>>;
 
 interface IProps {
   api?: IDocApi | null
   basics?: IDocBasics | null
   navList?: INavItem[]
+  // 文档正文（后端 body_content）渲染后的 html
   markdownHtml?: string
-  extraMarkdownHtml?: string
+  // 认证说明（后端 auth_content）渲染后的 html，为空时整块不展示
+  authMarkdownHtml?: string
   updatedTime?: string | null
-  doc?: IDocContent | null
+  // 调用地址：请求方法
+  method?: string
+  // 调用地址：完整调用地址
   resourceUrl?: string
 }
 
@@ -308,9 +255,9 @@ const {
   basics = null,
   navList = [],
   markdownHtml = '',
-  extraMarkdownHtml = '',
+  authMarkdownHtml = '',
   updatedTime = null,
-  doc = null,
+  method = '',
   resourceUrl = '',
 } = defineProps<IProps>();
 
@@ -321,50 +268,68 @@ const { t } = useI18n();
 // 注入当前的总 tab 变量
 const curTab = inject(docTabKey);
 
-const detailWrapRef = ref<HTMLElement | null>(null);
+const detailWrapRef = useTemplateRef<HTMLElement>('detailWrapRef');
 // API 文档大标题元素集合
 const docHeadingElements = ref<HTMLElement[]>([]);
 // 当前应该高亮右侧导航的文档标题ID
 const activeDocHeadingId = ref('');
+
+// 点击导航后会触发平滑滚动，滚动结束前先停掉滚动联动，避免把点击的高亮覆盖掉
+let suppressScrollSpyUntil = 0;
+let isScrollSpyUpdate = false;
+
+const setActiveByScrollSpy = (id: string) => {
+  isScrollSpyUpdate = true;
+  activeDocHeadingId.value = id;
+  // 本次变更刷入 watcher 后还原标记
+  nextTick(() => {
+    isScrollSpyUpdate = false;
+  });
+};
+
+// 非滚动来源（点击右侧导航）导致的高亮变化：短时间内停止滚动联动
+watch(activeDocHeadingId, () => {
+  if (isScrollSpyUpdate) return;
+  suppressScrollSpyUntil = Date.now() + 800;
+});
+
 const { y } = useScroll(detailWrapRef, {
-  // 监听 API 文档容器的滚动结束事件，获取距离容器最上方且可见的标题元素
+  // 监听 API 文档容器的滚动结束事件，获取容器视口顶部以下最近的标题元素
   onStop: () => {
-    const topVisibleHeading = minBy(docHeadingElements.value, (el: HTMLElement) => {
-      const { top } = useElementBounding(el);
-      const offsetTop = top.value - 100;
-      return offsetTop > 0 ? offsetTop : Infinity;
+    if (Date.now() < suppressScrollSpyUntil) return;
+    const container = detailWrapRef.value;
+    if (!container) return;
+    const containerRect = container.getBoundingClientRect();
+    const threshold = 100;
+    // 选中最后一个顶部位于容器顶部 + threshold 之内的标题
+    const active = [...docHeadingElements.value].reverse().find((el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      // 折叠中的认证方式等隐藏标题，rect 尺寸为 0，不参与计算
+      if (rect.height === 0) return false;
+      return rect.top <= containerRect.top + threshold;
     });
-    activeDocHeadingId.value = topVisibleHeading?.id || '';
+    setActiveByScrollSpy(active?.id || '');
   },
 });
 
-const showStructured = computed(() => isStructuredDoc(doc));
-const mergedSchema = computed(() => mergeGatewayConfigIntoSchema(doc?.openapi_schema, {
-  path: api?.path,
-  plugins: doc?.plugins,
-}));
-const showRequestParams = computed(() => {
-  if (!doc || !showStructured.value || !shouldRenderSchemaParams(doc)) {
-    return false;
-  }
-  return Boolean(
-    mergedSchema.value.parameters?.length
-    || getContentSchema(mergedSchema.value.requestBody?.content),
-  );
-});
-const showResponseParams = computed(() => {
-  if (!doc || !showStructured.value || !shouldRenderSchemaParams(doc)) {
-    return false;
-  }
-  return Object.values(mergedSchema.value.responses || {}).some((response) => {
-    return Boolean(response.description || getContentSchema(response.content));
-  });
-});
 const showApplyPermission = computed(() => {
   return curTab?.value === 'gateway'
     && Boolean(api?.verified_app_required && api?.resource_perm_required && api?.allow_apply_permission);
 });
-const hasExtraHeading = computed(() => /<h[1-6][\s>]/i.test(extraMarkdownHtml));
+
+// 弃用状态：网关弃用时覆盖其下所有资源（展示网关的弃用说明），否则取资源自身
+const deprecation = computed(() => {
+  if (basics?.is_deprecated) {
+    return {
+      isDeprecated: true,
+      note: basics?.deprecated_note ?? '',
+    };
+  }
+  return {
+    isDeprecated: Boolean(api?.is_deprecated),
+    note: api?.deprecated_note ?? '',
+  };
+});
 
 const appVerifiedTooltips = computed(() => {
   if (curTab?.value === 'gateway') return t('应用访问该网关API时，是否需提供应用认证信息');
@@ -378,10 +343,11 @@ const userVerifiedTooltips = computed(() => {
   return '--';
 });
 
+// 文档内容变化后重新收集标题（用于右侧导航高亮）
 watch(
-  () => [markdownHtml, extraMarkdownHtml, showStructured.value],
+  () => [markdownHtml, authMarkdownHtml],
   () => {
-    initMarkdownHtml(showStructured.value ? 'resMarkdownExtra' : 'resMarkdown');
+    collectDocHeadings();
   },
 );
 
@@ -396,41 +362,31 @@ watch(
   },
 );
 
-const initMarkdownHtml = (box: string) => {
+const collectDocHeadings = () => {
   docHeadingElements.value = [];
   nextTick(() => {
-    const markdownDom = document.getElementById(box);
-    // 复制代码
-    markdownDom?.querySelectorAll('a')?.forEach((item) => {
-      item.target = '_blank';
-    });
-    markdownDom?.querySelectorAll('pre')?.forEach((item) => {
-      const parentDiv = document.createElement('div');
-      const btn = document.createElement('button');
-      const codeBox = document.createElement('div');
-      const code = item?.querySelector('code')?.innerText;
-      parentDiv.className = 'pre-wrapper';
-      btn.className = 'ag-copy-btn';
-      codeBox.className = 'code-box';
-      btn.title = t('复制');
-      btn.innerHTML = '<span><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-      btn.setAttribute('data-copy', code ?? '');
-      parentDiv?.appendChild(btn);
-      const codeEl = item?.querySelector('code');
-      if (codeEl) codeBox?.appendChild(codeEl);
-      item?.appendChild(codeBox);
-      item?.parentNode?.replaceChild(parentDiv, item);
-      parentDiv?.appendChild(item);
-    });
     // 获取文档中的标题元素，它们的 id 以 doc-heading- 开头
     docHeadingElements.value = Array.from(
       detailWrapRef.value?.querySelectorAll<HTMLElement>('[id^=doc-heading-]') || [],
     );
-    markdownDom?.querySelectorAll<HTMLElement>('.ag-copy-btn').forEach((dom) => {
-      dom.onclick = () => copy(dom.dataset.copy ?? '');
-    });
   });
 };
+
+// 事件委托：点击复制按钮时复制对应 pre 内的文本
+const handleCopyClick = (e: MouseEvent) => {
+  const btn = (e.target as HTMLElement).closest('.ag-copy-btn');
+  if (!btn) return;
+  const pre = btn.closest('.pre-wrapper')?.querySelector('pre');
+  if (pre) copy(pre.innerText);
+};
+
+onMounted(() => {
+  detailWrapRef.value?.addEventListener('click', handleCopyClick);
+});
+
+onUnmounted(() => {
+  detailWrapRef.value?.removeEventListener('click', handleCopyClick);
+});
 
 const handleGatewayDetailClick = () => {
   emit('show-gateway-detail');
@@ -442,25 +398,20 @@ const handleApplyClick = () => {
 </script>
 
 <style scoped lang="scss">
-@use "sass:color";
-
-$primary-color: #3a84ff;
-$code-color: #63656e;
-
 .content-wrap {
   display: flex;
+  align-items: flex-start;
   height: 100%;
   min-height: 0;
-  align-items: flex-start;
 
   .target-detail {
+    box-sizing: border-box;
+    flex-grow: 1;
     height: 100%;
     min-height: 0;
     padding-right: 8px;
     padding-left: 8px;
     overflow-y: scroll;
-    box-sizing: border-box;
-    flex-grow: 1;
 
     .detail-header {
       margin-bottom: 16px;
@@ -476,24 +427,24 @@ $code-color: #63656e;
       .res-name-main {
         display: flex;
         flex: 1;
-        min-width: 0;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
+        min-width: 0;
       }
 
       .res-name {
-        font-size: 20px;
+        font-size: var(--ag-font-size-xl);
         font-weight: 700;
         line-height: 28px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .res-desc {
         margin: 0;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 22px;
-        color: #979ba5;
+        color: var(--ag-text-muted);
       }
 
       .res-header-actions {
@@ -501,15 +452,6 @@ $code-color: #63656e;
         flex-shrink: 0;
         gap: 8px;
         align-items: center;
-      }
-
-      .gateway-detail-btn {
-        padding: 0 8px;
-      }
-
-      .gateway-detail-icon {
-        margin-right: 4px;
-        font-size: 14px;
       }
     }
 
@@ -519,27 +461,27 @@ $code-color: #63656e;
       .res-basics,
       .res-detail-content {
         padding: 24px;
-        background-color: #fff;
-        border-radius: 2px;
-        box-shadow: 0 2px 4px 0 #1919290d;
+        background-color: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
+        box-shadow: var(--ag-shadow-card);
       }
 
       .res-basics {
         display: grid;
-        grid-template-columns: 1fr 1fr;
         grid-template-rows: 40px 40px;
+        grid-template-columns: 1fr 1fr;
         margin-bottom: 16px;
 
         .basic-cell {
           display: flex;
           align-items: center;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
 
           .label {
-            font-size: 14px;
-            color: #63656e;
-            border-bottom: 1px dashed #979ba5;
+            font-size: var(--ag-font-size-base);
+            color: var(--ag-text-regular);
+            border-bottom: 1px dashed var(--ag-text-muted);
           }
 
           &:first-of-type .label {
@@ -548,7 +490,7 @@ $code-color: #63656e;
         }
 
         .perm-extra {
-          border-bottom: 1px dashed #979ba5;
+          border-bottom: 1px dashed var(--ag-text-muted);
 
           &.is-link {
             cursor: pointer;
@@ -561,23 +503,23 @@ $code-color: #63656e;
 
         h3 {
           margin: 0 0 12px;
-          font-size: 16px;
+          font-size: var(--ag-font-size-md);
           font-weight: 700;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
       }
 
       .url-hero {
         display: flex;
-        align-items: flex-start;
         gap: 12px;
+        align-items: flex-start;
         min-height: 40px;
         padding: 9px 12px;
         margin-bottom: 0;
-        background: #f5f7fa;
-        border: 1px solid #dcdee5;
-        border-radius: 2px;
+        background: var(--ag-bg-page);
+        border: 1px solid var(--ag-border-color);
+        border-radius: var(--ag-radius-sm);
       }
 
       .method-badge {
@@ -585,32 +527,32 @@ $code-color: #63656e;
         min-width: 56px;
         padding: 2px 8px;
         margin-top: 1px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         font-weight: 700;
         line-height: 20px;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
         text-align: center;
-        background: #e1ecff;
-        border-radius: 2px;
+        background: var(--ag-color-primary-light);
+        border-radius: var(--ag-radius-sm);
 
-        &.GET {
+        &.get {
           color: #14a568;
-          background: #e4f5e9;
+          background: var(--ag-color-success-light);
         }
 
-        &.POST {
-          color: #3a84ff;
-          background: #e1ecff;
+        &.post {
+          color: var(--ag-color-primary);
+          background: var(--ag-color-primary-light);
         }
 
-        &.PUT,
-        &.PATCH {
+        &.put,
+        &.patch {
           color: #e38b02;
-          background: #fff3e0;
+          background: var(--ag-color-warning-light);
         }
 
-        &.DELETE {
-          color: #ea3636;
+        &.delete {
+          color: var(--ag-color-danger);
           background: #feebea;
         }
       }
@@ -618,234 +560,61 @@ $code-color: #63656e;
       .url-text {
         flex: 1;
         min-width: 0;
-        font-family: "Lucida Console", "Courier New", Monaco, monospace;
+        font-family: var(--ag-font-family-mono);
         font-size: 13px;
         line-height: 22px;
-        color: #313238;
-        overflow-wrap: anywhere;
+        color: var(--ag-text-primary);
         word-break: break-all;
+        overflow-wrap: anywhere;
         white-space: normal;
       }
-
-      .url-copy {
-        flex-shrink: 0;
-        margin-top: 3px;
-      }
-
-      .params-title {
-        margin: 0 0 12px;
-        font-size: 16px;
-        font-weight: bold;
-        line-height: 22px;
-        color: #313238;
-      }
-
-      .params-section {
-        margin-top: 24px;
-      }
-
-      .extra-markdown {
-        margin-top: 24px;
-      }
     }
-
-  }
-
-  .detail-nav-box {
-    padding-left: 12px;
   }
 }
 
 .custom-scroll-bar {
-
   &::-webkit-scrollbar {
     width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
+    background-color: var(--ag-scrollbar-track);
   }
 
   &:hover::-webkit-scrollbar-thumb {
-    background-color: #c4c6cc;
+    background-color: var(--ag-scrollbar-thumb);
   }
 
   &::-webkit-scrollbar-thumb {
     height: 5px;
-    background-color: #f5f7fb;
-    border-radius: 2px;
+    background-color: var(--ag-bg-page);
+    border-radius: var(--ag-radius-sm);
   }
 
   &::-webkit-scrollbar-track {
-    background-color: #f5f7fb;
+    background-color: var(--ag-bg-page);
   }
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 14px;
-  font-style: normal;
-  line-height: 19px;
-  color: $code-color;
-  text-align: left;
-
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    padding: 0;
     margin: 25px 0 10px !important;
-    font-weight: bold;
     line-height: 22px;
-    color: #313238;
-    text-align: left;
   }
 
-  h1 {
-    font-size: 18px;
+  h3:first-of-type {
+    margin-top: 0 !important;
   }
 
-  h2 {
-    font-size: 17px;
-  }
-
-  h3 {
-    font-size: 16px;
-
-    &:first-of-type {
-      margin-top: 0 !important;
-    }
-  }
-
-  h4 {
-    font-size: 13px;
-  }
-
-  h5 {
-    font-size: 12px;
-  }
-
-  h6 {
-    font-size: 12px;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 22px;
-    color: $code-color;
-    word-break: break-all;
-    white-space: normal;
-  }
-
-  ul {
-    padding-left: 17px;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: disc;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  ol {
-    padding-left: 15px;
-    margin: 14px 0;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: decimal;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  a {
-    color: #3a84ff;
-  }
-
-  tt {
-    padding: 0 5px;
-    margin: 0 2px;
-    font-size: 75%;
-    white-space: nowrap;
-    background-color: #f8f8f8;
-    border: 1px solid #eaeaea;
-    border-radius: 3px;
-  }
-
-  table {
-    width: 100%;
-    margin: 10px 0;
-    font-size: 14px;
-    font-style: normal;
-    color: $code-color;
-    text-align: left;
-    border: 1px solid #dcdee5;
-
-    &.field-list {
-
-      th {
-        width: 12%;
-      }
-    }
-
-    em {
-      font-style: normal;
-    }
-
-    th {
-      min-width: 70px;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
-      color: $code-color;
-      background: #f0f1f5;
-      border-bottom: 1px solid #dcdee5;
-
-    }
-
-    th:nth-child(1) {
-      width: 20%;
-    }
-
-    td {
-      max-width: 250px;
-      padding: 10px;
-      font-size: 13px;
-      font-style: normal;
-      color: $code-color;
-      word-break: break-all;
-      border-bottom: 1px solid #dcdee5;
-    }
-  }
-
+  ol,
   pre {
-    position: relative;
-    padding: 10px;
-    margin: 14px 0;
-    overflow: auto;
-    font-size: 14px;
-    line-height: 24px;
-    text-align: left;
+    margin-top: 14px;
+  }
 
-    // background: $code-bc;
-    border-radius: 2px;
-
-    code {
-      font-family: "Lucida Console", "Courier New", Monaco, monospace;
-
-      // color: #dcdcdc;
-      // color: #1f2328;
-    }
-
-    .hljs {
-      margin: -10px;
-    }
+  pre code {
+    font-family: var(--ag-font-family-mono);
   }
 }
 </style>

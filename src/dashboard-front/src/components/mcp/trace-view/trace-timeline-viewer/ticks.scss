@@ -1,0 +1,47 @@
+.ticks {
+  pointer-events: none;
+
+  .ticks-tick {
+    position: absolute;
+    width: 1px;
+    height: 100%;
+
+    .ticks-tick-label {
+      position: absolute;
+      left: 16px;
+      font-size: var(--ag-font-size-xs);
+      font-weight: 700;
+      line-height: 32px;
+      color: #9ea8bd;
+      white-space: nowrap;
+
+      &.hide-line-label {
+        left: 0;
+      }
+
+      // 倒数第二个靠右，从当前刻度向左排版
+      &.pre-end-anchor {
+        left: initial;
+      }
+
+      &.is-end-anchor {
+        right: 16px;
+        left: initial;
+      }
+    }
+
+    &:first-child {
+      width: 10px;
+      background-color: transparent !important;
+      background-image: linear-gradient(270deg, rgb(0 0 0 / 0%) 0%, rgb(0 0 0 / 6%) 100%);
+
+      .hide-line-label {
+        left: 10px;
+      }
+    }
+
+    &:last-child {
+      width: 0;
+    }
+  }
+}

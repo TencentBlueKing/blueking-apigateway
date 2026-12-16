@@ -32,6 +32,7 @@ import (
 	ctrlZap "sigs.k8s.io/controller-runtime/pkg/log/zap"
 
 	"operator/pkg/config"
+	"operator/pkg/utils/logredact"
 )
 
 var defaultLogger *zap.Logger
@@ -56,7 +57,7 @@ func Init(cfg *config.Config) {
 			return zapcore.NewTee(sentryCore, core)
 		}))
 	}
-	options = append(options, zap.AddCaller())
+	options = append(options, zap.WrapCore(logredact.Core), zap.AddCaller())
 
 	// init zap
 	initControllerLogger(&cfg.Logger.Controller, options)
@@ -140,9 +141,9 @@ func GetLogger() *zap.SugaredLogger {
 	if defaultLogger == nil {
 		logger, _ := zap.NewProduction()
 		defer func() { _ = logger.Sync() }()
-		return logger.Sugar()
+		return logger.WithOptions(zap.WrapCore(logredact.Core)).Sugar()
 	}
-	return defaultLogger.Sugar()
+	return defaultLogger.WithOptions(zap.WrapCore(logredact.Core)).Sugar()
 }
 
 func timeEncoder(t time.Time, enc zapcore.PrimitiveArrayEncoder) {

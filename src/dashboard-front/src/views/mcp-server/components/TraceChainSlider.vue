@@ -53,8 +53,8 @@
         :loading="detailLoading"
         :z-index="999"
       >
-        <div class="trace-chain-content">
-          <AgMcpTraceChain
+        <div class="box-border">
+          <McpTraceChain
             v-if="isShow"
             :trace-chain-detail="traceData"
           />
@@ -68,16 +68,14 @@
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
-import { copy } from '@/utils';
-import { useTrace } from '@/stores';
-import {
-  type IGatewayLog,
-  type ITraceDetail,
-  fetchObservabilityLogInfoByGateway,
-  fetchObservabilityTraceChainByGateway,
-} from '@/services/source/observability';
-import { DEFAULT_TRACE_DATA } from '@/components/trace-view/constants/trace';
-import AgMcpTraceChain from '@/components/ag-mcp-trace-chain/Index.vue';
+import { copy } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import { parseTraceChainLogs } from '@/utils/trace';
+import { useTrace } from '@/stores/useTrace';
+import { getMcpLogChain, getMcpLogDetail } from '@/services/source/gateway/mcp-server/log';
+import type { ITraceDetail } from '@/types/observability';
+import { DEFAULT_TRACE_DATA } from '@/constants/trace';
+import McpTraceChain from '@/components/mcp/mcp-trace-chain/Index.vue';
 
 interface IProps {
   apiGatewayId: string | number
@@ -85,6 +83,8 @@ interface IProps {
 }
 
 const { apiGatewayId, requestId = '' } = defineProps<IProps>();
+
+const router = useRouter();
 
 const traceStore = useTrace();
 
@@ -94,35 +94,35 @@ const traceData = ref<ITraceDetail>(DEFAULT_TRACE_DATA as ITraceDetail);
 const detailLoading = computed(() => traceStore.traceLoading);
 
 // 并行请求处理
-const getParallelRequestResult = (item: PromiseSettledResult<any>) => {
+function getParallelRequestResult<T>(item: PromiseSettledResult<T>): Partial<T> {
   return item.status === 'fulfilled' ? item.value : {};
-};
+}
 
 const getTraceChainDetail = async () => {
   traceStore.setTraceLoading(true);
 
   try {
-    const promiseList = [
-      fetchObservabilityLogInfoByGateway(apiGatewayId as number, requestId, {} as any),
-      fetchObservabilityTraceChainByGateway(apiGatewayId as number, requestId),
-    ];
-    const results = await Promise.allSettled(promiseList);
+    const [logRes, chainRes] = await Promise.allSettled([
+      getMcpLogDetail(apiGatewayId as number, requestId),
+      getMcpLogChain(apiGatewayId as number, requestId),
+    ]);
 
-    const [logInfo, traceChain] = results.map(getParallelRequestResult);
+    const logInfo = getParallelRequestResult(logRes);
+    const traceChain = getParallelRequestResult(chainRes);
 
-    const { upstream_log, downstream_log } = traceStore.parseTraceChainLogs(traceChain);
+    const { upstream_log, downstream_log } = parseTraceChainLogs(traceChain);
 
     const logList = [
-      ...(logInfo.results ?? []).filter((logs: IGatewayLog) => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
+      ...(logInfo.results ?? []).filter(logs => !['gateway_upstream', 'gateway_downstream'].includes(logs.layer)),
       upstream_log,
       downstream_log,
-    ].filter(Boolean);
+    ].filter((item): item is NonNullable<typeof item> => Boolean(item));
 
     traceData.value = {
       ...cloneDeep(DEFAULT_TRACE_DATA),
       ...traceChain,
       logList,
-    };
+    } as ITraceDetail;
     // 同步存储至全局trace信息
     traceStore.setMcpTraceInfo(traceData.value);
   }
@@ -146,11 +146,7 @@ const show = () => {
 const handleCopy = (value: string) => {
   let content: string = value;
   if (value === 'link') {
-    const url = new URL(location.href);
-    url.pathname = '/platform-tools/toolbox';
-    url.searchParams.set('request_id', requestId);
-    url.searchParams.set('toolbox_id', '2');
-    content = url.toString();
+    content = buildToolboxLink(router, requestId, 2);
   }
   copy(content);
 };
@@ -168,17 +164,12 @@ defineExpose({
 
 <style lang="scss" scoped>
 .trace-chain-slider {
-
   :deep(.bk-modal-body) {
-    background-color: #f5f7fb;
+    background-color: var(--ag-bg-page);
 
     .bk-modal-content {
       scrollbar-gutter: auto !important;
     }
-  }
-
-  .trace-chain-content {
-    box-sizing: border-box;
   }
 }
 </style>

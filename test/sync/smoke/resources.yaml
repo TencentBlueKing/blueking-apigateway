@@ -467,7 +467,7 @@ paths:
         pluginConfigs:
         - type: bk-mock
           yaml: |-
-            response_example: '{\"hello\": \"world\"}'
+            response_example: '{"hello": "world"}'
             response_headers:
               - key: foo
                 value: bar
@@ -605,9 +605,7 @@ paths:
           path: /get
           matchSubpath: false
           timeout: 0
-        pluginConfigs:
-        - type: bk-legacy-invalid-params
-          yaml: '{}'
+        pluginConfigs: []
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: false

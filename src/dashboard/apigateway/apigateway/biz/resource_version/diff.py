@@ -16,11 +16,45 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Literal, Optional, Text, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, Set, Text, Tuple, Union
 
 from pydantic import BaseModel, Field, Json, ValidationInfo, field_validator
 
 from apigateway.core.constants import ResourceKindEnum
+
+
+def _values_equal(source: Any, target: Any) -> bool:
+    # Use a work stack so deeply nested JSON does not exhaust Python's call stack.
+    pending = [(source, target)]
+    compared_containers = set()
+    while pending:
+        source_value, target_value = pending.pop()
+        if source_value is target_value and isinstance(source_value, (dict, list)):
+            continue
+        # JSON booleans and numbers are distinct even though Python True == 1.
+        if isinstance(source_value, bool) or isinstance(target_value, bool):
+            if type(source_value) is not type(target_value) or source_value != target_value:
+                return False
+        elif isinstance(source_value, dict) and isinstance(target_value, dict):
+            pair = (id(source_value), id(target_value))
+            if pair in compared_containers:
+                continue
+            if source_value.keys() != target_value.keys():
+                return False
+            # YAML aliases can share nodes on either side; compare each pair once.
+            compared_containers.add(pair)
+            pending.extend((value, target_value[key]) for key, value in source_value.items())
+        elif isinstance(source_value, list) and isinstance(target_value, list):
+            pair = (id(source_value), id(target_value))
+            if pair in compared_containers:
+                continue
+            if len(source_value) != len(target_value):
+                return False
+            compared_containers.add(pair)
+            pending.extend(zip(source_value, target_value))
+        elif source_value != target_value:
+            return False
+    return True
 
 
 class DiffMixin:
@@ -28,14 +62,18 @@ class DiffMixin:
         source_diff_data = {}
         target_diff_data = {}
 
-        for key in getattr(self, "__fields__", {}):
+        for key in getattr(type(self), "model_fields", {}):
             diff_method = getattr(self, f"diff_{key}", None)
             if diff_method is not None:
                 source_diff_value, target_diff_value = diff_method(target)
+                # Nested diff methods return empty dictionaries when unchanged.
+                changed = bool(source_diff_value or target_diff_value)
             else:
                 source_diff_value, target_diff_value = self._diff_with_field_value(target, key)
+                # Values such as False, 0 and "" are valid differences, not absence.
+                changed = source_diff_value is not None or target_diff_value is not None
 
-            if source_diff_value or target_diff_value:
+            if changed:
                 source_diff_data[key] = source_diff_value
                 target_diff_data[key] = target_diff_value
 
@@ -51,7 +89,7 @@ class DiffMixin:
         if isinstance(target_field_value, BaseModel):
             target_field_value = target_field_value.model_dump()
 
-        if source_field_value != target_field_value:
+        if not _values_equal(source_field_value, target_field_value):
             return source_field_value, target_field_value
 
         return None, None
@@ -86,7 +124,7 @@ class ResourceHTTPProxy(BaseModel, DiffMixin):
     config: Json[ResourceProxyHTTPConfig]
     backend_id: Optional[int] = 0
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceHTTPProxy") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
@@ -94,7 +132,7 @@ class ResourceMockProxy(BaseModel, DiffMixin):
     type: Literal["mock"]
     config: Json[ResourceProxyMockConfig]
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceMockProxy") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
@@ -118,14 +156,14 @@ class ResourceAuthConfig(BaseModel, DiffMixin):
 class ResourceAuth(BaseModel, DiffMixin):
     config: Json[ResourceAuthConfig]
 
-    def diff_config(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_config(self, target: "ResourceAuth") -> Tuple[Optional[dict], Optional[dict]]:
         return self.config.diff(target.config)
 
 
 class ResourceContexts(BaseModel, DiffMixin):
     resource_auth: ResourceAuth
 
-    def diff_resource_auth(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_resource_auth(self, target: "ResourceContexts") -> Tuple[Optional[dict], Optional[dict]]:
         return self.resource_auth.diff(target.resource_auth)
 
 
@@ -136,8 +174,9 @@ class ResourcePluginConfig(BaseModel, DiffMixin):
     config: Dict[Text, Any] = Field(default_factory=dict)
 
 
-class ResourceDifferHandler(BaseModel, DiffMixin):
-    id: int
+class _ResourceBasicDiffer(BaseModel, DiffMixin):
+    """Editable resource attributes shared by version and import comparisons."""
+
     kind: Literal["standard", "ai"] = ResourceKindEnum.STANDARD.value
     name: Text
     description: Optional[Text] = ""
@@ -145,8 +184,31 @@ class ResourceDifferHandler(BaseModel, DiffMixin):
     path: Text
     match_subpath: bool = False
     enable_websocket: bool = False
+    is_deprecated: bool = False
+    deprecated_note: str = ""
     is_public: bool = True
     allow_apply_permission: bool = True
+
+
+class ResourceConfigurationDiffer(_ResourceBasicDiffer):
+    """Compare normalized import configuration without version-only snapshot metadata.
+
+    Callers apply import retention/migration rules and normalize Schema content
+    before comparison. Labels use names because imported labels may not have IDs.
+    Plugin configuration excludes binding IDs, names and source metadata.
+    """
+
+    description_en: Optional[Text] = None
+    auth_config: ResourceAuthConfig
+    backend_id: Optional[int]
+    backend_config: Dict[str, Any]
+    labels: Set[str]
+    plugins: Dict[str, Any]
+    openapi_schema: Dict[str, Any]
+
+
+class ResourceDifferHandler(_ResourceBasicDiffer):
+    id: int
     proxy: Union[ResourceHTTPProxy, ResourceMockProxy, ResourceAIProxy]
     api_labels: List[int] = Field(default_factory=list)
     contexts: ResourceContexts
@@ -165,16 +227,16 @@ class ResourceDifferHandler(BaseModel, DiffMixin):
             return ResourceHTTPProxy.model_validate(value)
         return ResourceMockProxy.model_validate(value)
 
-    def diff_proxy(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_proxy(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         if not isinstance(self.proxy, type(target.proxy)):
             return self.proxy.model_dump(), target.proxy.model_dump()
 
         return self.proxy.diff(target.proxy)
 
-    def diff_contexts(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_contexts(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         return self.contexts.diff(target.contexts)
 
-    def diff_plugins(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_plugins(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         source_plugins = {plugin.type: plugin for plugin in self.plugins}
         target_plugins = {plugin.type: plugin for plugin in target.plugins}
 
@@ -183,7 +245,7 @@ class ResourceDifferHandler(BaseModel, DiffMixin):
         for plugin_type, source_plugin_config in source_plugins.items():
             if plugin_type not in target_plugins:
                 continue
-            source_diff_value, target_diff_value = source_plugin_config.diff(target_plugins.get(plugin_type))
+            source_diff_value, target_diff_value = source_plugin_config.diff(target_plugins[plugin_type])
 
             if source_diff_value is None or target_diff_value is None:
                 continue
@@ -194,7 +256,7 @@ class ResourceDifferHandler(BaseModel, DiffMixin):
 
         return source_plugins_config, target_plugins_config
 
-    def diff_doc_updated_time(self, target: BaseModel) -> Tuple[Optional[dict], Optional[dict]]:
+    def diff_doc_updated_time(self, target: "ResourceDifferHandler") -> Tuple[Optional[dict], Optional[dict]]:
         """Only include keys that actually differ in doc_updated_time."""
         source_doc_updated_time = self.doc_updated_time or {}
         target_doc_updated_time = target.doc_updated_time or {}

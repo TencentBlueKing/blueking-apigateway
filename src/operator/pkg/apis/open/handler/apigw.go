@@ -20,7 +20,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -28,6 +27,7 @@ import (
 
 	"operator/pkg/apis/open/serializer"
 	"operator/pkg/biz"
+	"operator/pkg/entity"
 	"operator/pkg/utils"
 )
 
@@ -38,9 +38,10 @@ func (r *ResourceHandler) ApigwList(c *gin.Context) {
 		utils.BadRequestErrorJSONResponse(c, utils.ValidationErrorMessage(err))
 		return
 	}
-	resp := make(serializer.ApigwListInfo)
+	var resources map[string]*entity.ApisixStageResource
+	var err error
 	if req.Resource.ID != 0 || req.Resource.Name != "" {
-		apigwResource, err := biz.GetApigwResource(
+		resources, err = biz.GetApigwResource(
 			c,
 			r.committer,
 			req.GatewayName,
@@ -48,30 +49,9 @@ func (r *ResourceHandler) ApigwList(c *gin.Context) {
 			req.Resource.Name,
 			req.Resource.ID,
 		)
-		if err != nil {
-			utils.BaseErrorJSONResponse(
-				c,
-				utils.SystemError,
-				fmt.Sprintf("apigw list err:%+v", err.Error()),
-				http.StatusOK,
-			)
-			return
-		}
-		by, err := json.Marshal(apigwResource)
-		if err != nil {
-			utils.BaseErrorJSONResponse(
-				c,
-				utils.SystemError,
-				fmt.Sprintf("apigw list err:%+v", err.Error()),
-				http.StatusOK,
-			)
-			return
-		}
-		_ = json.Unmarshal(by, &resp)
-		utils.SuccessJSONResponse(c, resp)
-		return
+	} else {
+		resources, err = biz.ListApigwResources(c, r.committer, req.GatewayName, req.StageName)
 	}
-	apigwList, err := biz.ListApigwResources(c, r.committer, req.GatewayName, req.StageName)
 	if err != nil {
 		utils.BaseErrorJSONResponse(
 			c,
@@ -81,18 +61,7 @@ func (r *ResourceHandler) ApigwList(c *gin.Context) {
 		)
 		return
 	}
-	by, err := json.Marshal(apigwList)
-	if err != nil {
-		utils.BaseErrorJSONResponse(
-			c,
-			utils.SystemError,
-			fmt.Sprintf("apigw list err:%+v", err.Error()),
-			http.StatusOK,
-		)
-		return
-	}
-	_ = json.Unmarshal(by, &resp)
-	utils.SuccessJSONResponse(c, resp)
+	utils.SuccessJSONResponse(c, serializer.ResourceList(resources))
 }
 
 // ApigwStageResourceCount 查询 apigw 当前环境资源数量

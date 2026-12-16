@@ -3,6 +3,10 @@ debug: false
 operator:
   defaultGateway: "bk-default"
   defaultStage: "default"
+  # Commit after 5s without resource events, or after 30s of continuous changes.
+  # These windows reduce partial syncs; they do not guarantee publication completeness.
+  agentEventsWaitingTimeWindow: "5s"
+  agentForceUpdateTimeWindow: "30s"
   #write apisix etcd interval
   etcdPutInterval: "100ms"
   etcdDelInterval: "15s"
@@ -48,8 +52,12 @@ httpServer:
   bindAddress: "127.0.0.1"
   bindAddressV6: "[::1]"
   bindPort: 6004
-# The authentication pwd used to access the API
-  authPassword: DebugModel@bk
+  # Set a deployment-specific password to enable resource diagnostics.
+  authPassword: ""
+  pprof:
+    # When either value is empty, a new pair is generated per process at startup.
+    username: ""
+    password: ""
 
 logger:
   default:

@@ -38,7 +38,7 @@
         </div>
       </template>
       <template #content>
-        <div class="collapse-content-wrapper">
+        <div>
           <slot name="default" />
         </div>
       </template>
@@ -47,30 +47,31 @@
 </template>
 
 <script setup lang="ts">
-import AgIcon from '@/components/ag-icon/Index.vue';
+import type { VNodeChild } from 'vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {
   title?: string
   name?: string
 }
 
-interface Slots {
-  default: any
-  header: any
+interface ISlots {
+  default?: () => VNodeChild
+  header?: () => VNodeChild
 }
 
-interface Emits { (e: 'toggle', value: boolean): void }
+interface IEmits { toggle: [value: boolean] }
 
 const {
   title = '',
   name = 'default',
 } = defineProps<IProps>();
 
-const emits = defineEmits<Emits>();
+const emits = defineEmits<IEmits>();
 
-const slots = defineSlots<Slots>();
+const slots = defineSlots<ISlots>();
 
-interface Exposes {
+interface IExposes {
   show: () => void
   hide: () => void
 }
@@ -83,7 +84,7 @@ watch(isPanelActive, () => {
   emits('toggle', isPanelActive.value);
 });
 
-defineExpose<Exposes>({
+defineExpose<IExposes>({
   show: () => {
     activeIndex.value = [name];
   },
@@ -95,27 +96,20 @@ defineExpose<Exposes>({
 </script>
 
 <style lang="scss" scoped>
-
 .collapse-panel-header {
+  position: relative;
   display: flex;
   align-items: center;
-  cursor: pointer;
-  position: relative;
-  background-color: #eaebf0;
   height: 32px;
   padding-left: 12px;
-
-  :deep(.iamcenter-down-shape) {
-    color: #313238;
-    transform: rotateZ(0deg);
-    transition: all 0.5s;
-  }
+  cursor: pointer;
+  background-color: var(--ag-bg-muted);
 
   .panel-title {
     margin-left: 5px;
+    font-size: var(--ag-font-size-base);
     font-weight: 700;
-    font-size: 14px;
-    color: #313238;
+    color: var(--ag-text-primary);
   }
 
   .active-icon {
@@ -126,10 +120,6 @@ defineExpose<Exposes>({
 
 :deep(.bk-collapse-content) {
   padding: 16px 24px;
-  background-color: #fafbfd;
+  background-color: var(--ag-bg-subtle);
 }
-
-.collapse-content-wrapper {
-}
-
 </style>

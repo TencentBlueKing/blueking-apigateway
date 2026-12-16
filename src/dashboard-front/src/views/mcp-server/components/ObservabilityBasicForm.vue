@@ -24,11 +24,9 @@
     >
       <BkFormItem
         :label="t('起止时间')"
-        class="ag-form-item-datepicker"
       >
         <DatePicker
           :key="dateKey"
-          ref="datePickerRef"
           v-model="dateValue"
           type="datetimerange"
           :clearable="false"
@@ -90,7 +88,6 @@
       </BkFormItem>
       <BkFormItem
         :label="t('查询语句')"
-        class="ag-form-item-inline"
       >
         <QueryStatement
           v-model:local-value="searchParams.query"
@@ -154,11 +151,17 @@ import { Funnel } from 'bkui-vue/lib/icon';
 import { useStorage } from '@vueuse/core';
 import { t } from '@/locales';
 import { STATUS_LIST } from '@/constants';
-import { useAccessLog } from '@/stores';
-import { useDatePicker } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
-import { type IObservabilityBasicForm, fetchObservabilityAppCode } from '@/services/source/observability';
-import { getServers } from '@/services/source/mcp-server';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
+import {
+  type TimeRangeSeconds,
+  intersectTimeRange,
+  toTimeRangeSeconds,
+} from '@/utils/time-range';
+import type { IObservabilityBasicForm } from '@/types/observability';
+import { getMcpAppPermissionAppCodes } from '@/services/source/gateway/mcp-server/permission';
+import { getServers } from '@/services/source/gateway/mcp-server/server';
+import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server';
 import QueryStatement from '@/views/mcp-server/components/QueryStatement.vue';
 
 interface IProps {
@@ -172,11 +175,11 @@ const searchParams = defineModel<IObservabilityBasicForm>('searchParams', {
   type: Object,
   default: () => ({}),
 });
-const includeQuery = defineModel('includeQuery', {
+const includeQuery = defineModel<string[]>('includeQuery', {
   type: Array,
   default: () => [],
 });
-const excludeQuery = defineModel('excludeQuery', {
+const excludeQuery = defineModel<string[]>('excludeQuery', {
   type: Array,
   default: () => [],
 });
@@ -187,9 +190,7 @@ const emit = defineEmits<IEmits>();
 
 const route = useRoute();
 const queryHistory = useStorage<string[]>('observability-flow-log-query-history', []);
-const accessLogStore = useAccessLog();
 
-const datePickerRef = ref<InstanceType<typeof DatePicker>>();
 const scrollLoading = ref(false);
 const mcpServerName = ref('');
 const dateKey = ref('dateKey');
@@ -201,8 +202,8 @@ const defaultPagination = ref({
 });
 const mcpServerPagination = ref(cloneDeep(defaultPagination.value));
 
-const mcpServerList = shallowRef<any[]>([]);
-const appCodeList = shallowRef<any[]>([]);
+const mcpServerList = shallowRef<IMCPServerListOutput[]>([]);
+const appCodeList = shallowRef<string[]>([]);
 
 const {
   dateValue,
@@ -212,17 +213,22 @@ const {
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(searchParams);
+  applySelectedRange,
+  resetSelection,
+} = useDatePicker(searchParams, {
+  presets: ['today', ...RECENT_DATE_PRESETS],
+  defaultPreset: 'today',
+});
 
 // 获取检索项
 const searchConditions = computed(() => {
   const results: string[] = [];
-  includeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  includeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}=${tempArr[1]}`);
   });
-  excludeQuery.value?.forEach((item: any) => {
-    const tempArr = (item as string)?.split(':');
+  excludeQuery.value?.forEach((item) => {
+    const tempArr = item?.split(':');
     results.push(`${tempArr[0]}!=${tempArr[1]}`);
   });
   return results;
@@ -246,7 +252,7 @@ const fetchMcpServerList = async () => {
     };
     const res = await getServers(apiGatewayId as number, filterSimpleEmpty(params));
     const { results = [], count = 0 } = res ?? {};
-    mcpServerList.value = current === 1 ? results as any : [...mcpServerList.value, ...results as any];
+    mcpServerList.value = current === 1 ? results : [...mcpServerList.value, ...results];
     mcpServerPagination.value = {
       ...mcpServerPagination.value,
       count,
@@ -266,7 +272,7 @@ const fetchMcpServerList = async () => {
 // 获取AppCode列表
 const fetchMcpAppCodeList = async () => {
   try {
-    const res = await fetchObservabilityAppCode(apiGatewayId as number);
+    const res = await getMcpAppPermissionAppCodes(apiGatewayId as number);
     appCodeList.value = res?.bk_app_codes ?? [];
   }
   catch {
@@ -274,27 +280,15 @@ const fetchMcpAppCodeList = async () => {
   }
 };
 
-const formatDatetime = (timeRange: any[]) => {
-  return [+new Date(`${timeRange[0]}`) / 1000, +new Date(`${timeRange[1]}`) / 1000];
-};
-
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 
-// 设置日期选择
-const handleSearchTimeRange = () => {
-  let timeRange = dateValue.value;
-  // 选择的是时间快捷项，需要实时计算时间值
-  if (shortcutSelectedIndex.value !== -1) {
-    timeRange = accessLogStore.datepickerShortcuts[shortcutSelectedIndex.value].value();
-  }
-  const formatTimeRange = formatDatetime(timeRange) as any;
-  searchParams.value = Object.assign(searchParams.value ?? {}, {
-    time_start: formatTimeRange?.[0],
-    time_end: formatTimeRange?.[1],
-  });
-};
+/**
+ * 设置日期选择：计算本次查询的秒级区间并写入查询参数
+ * @returns 是否得到有效区间；无效时不修改查询参数，调用方不应发起查询
+ */
+const handleSearchTimeRange = () => applySelectedRange();
 
 const generateTagContent = (tag: string) => {
   if (!tag) {
@@ -309,7 +303,9 @@ const generateTagContent = (tag: string) => {
 };
 
 const fetchSearchData = () => {
-  handleSearchTimeRange();
+  if (!handleSearchTimeRange()) {
+    return;
+  }
   emit('request');
 };
 
@@ -335,7 +331,9 @@ const handleMcpServerScrollEnd = debounce(() => {
 }, 200);
 
 const handlePickerConfirm = () => {
-  handleConfirm();
+  if (!handleConfirm()) {
+    return;
+  }
   fetchSearchData();
 };
 
@@ -384,26 +382,27 @@ const handleClearFilter = () => {
     app_code: '',
     status: 'all',
   });
-  (datePickerRef.value as any).shortcut = accessLogStore.datepickerShortcuts[0];
-  dateValue.value = [];
   includeQuery.value = [];
   excludeQuery.value = [];
-  shortcutSelectedIndex.value = 0;
+  // 恢复默认快捷项后重建日期组件
+  resetSelection();
   dateKey.value = String(+new Date());
   fetchSearchData();
 };
 
-// 请求数组件图表调用的同步更新数据
-const syncDateFromChart = (dateInfo: any) => {
-  if (dateInfo?.dateValue?.length) {
-    shortcutSelectedIndex.value = -1;
-    dateValue.value = dateInfo.dateValue;
+// 请求数组件图表调用的同步更新数据：range 为所选柱子的秒级区间，需与当前查询窗口取交集
+const syncDateFromChart = (range: TimeRangeSeconds) => {
+  const { time_start, time_end } = searchParams.value ?? {};
+  const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
+    ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
+    : null;
+  const selectedRange = queryRange ? intersectTimeRange(range, queryRange) : range;
+  if (!selectedRange) {
+    return;
   }
-  else {
-    dateValue.value = [];
-    shortcutSelectedIndex.value = 0;
-    (datePickerRef.value as any).shortcut = accessLogStore.datepickerShortcuts[0];
-  }
+
+  shortcutSelectedIndex.value = -1;
+  dateValue.value = [new Date(selectedRange[0] * 1000), new Date(selectedRange[1] * 1000)];
   dateKey.value = String(+new Date());
 
   handlePickerConfirm();
@@ -436,25 +435,26 @@ onMounted(() => {
 defineExpose({
   syncDateFromChart,
   handleClearFilter,
+  handleSearchTimeRange,
 });
 </script>
 
 <style lang="scss" scoped>
 .observability-basic-form {
-  padding: 0 24px 0 46px;
   box-sizing: border-box;
+  padding: 0 24px 0 46px;
 
   .collapse-panel-form {
-    display: flex;
-    width: 100%;
     box-sizing: border-box;
+    display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0 16px;
+    align-items: center;
+    width: 100%;
 
     .bk-form-item {
-      flex: 1;
       box-sizing: border-box;
+      flex: 1;
 
       .bk-form-content {
         width: 100%;
@@ -477,31 +477,31 @@ defineExpose({
 
     .icon {
       margin-right: 4px;
-      font-size: 16px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
     }
 
     .title {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       color: #000;
     }
 
     :deep(.search-term-tag) {
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       background-color: #eae8f0;
 
       .include-equal,
       .exclude-equal {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
       }
 
       .exclude-equal {
-        color: #ea3636;
+        color: var(--ag-color-danger);
       }
 
       .include-equal {
-        color: #2dcb56;
+        color: var(--ag-color-success);
       }
 
       &:not(:nth-last-child(1)) {

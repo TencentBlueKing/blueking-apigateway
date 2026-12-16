@@ -69,10 +69,10 @@ class NoticeConfigSLZ(serializers.Serializer):
         help_text="其他通知对象",
     )
 
-    def validate(self, data):
-        if not (data.get("notice_role") or data.get("notice_extra_receiver")):
+    def validate(self, attrs):
+        if not (attrs.get("notice_role") or attrs.get("notice_extra_receiver")):
             raise serializers.ValidationError(_("通知对象、其他通知对象不能同时为空。"))
-        return data
+        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.web.monitor.serializers.NoticeConfigSLZ"
@@ -86,16 +86,16 @@ class FilterConfigSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.monitor.serializers.FilterConfigSLZ"
 
-    def validate(self, data):
-        if data.get("match") == AlarmFilterMatchMethodEnum.REGEX_MATCH.value:
-            for item in data.get("items", []):
+    def validate(self, attrs):
+        if attrs.get("match") == AlarmFilterMatchMethodEnum.REGEX_MATCH.value:
+            for item in attrs.get("items", []):
                 try:
                     re.compile(item)
                 except re.error as e:
                     raise serializers.ValidationError(
                         _("匹配项 '{item}' 不是合法的正则表达式: {error}").format(item=item, error=str(e))
                     )
-        return data
+        return attrs
 
 
 class AlarmStrategyConfigSLZ(serializers.Serializer):

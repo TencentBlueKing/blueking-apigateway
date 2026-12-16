@@ -36,3 +36,9 @@ node_modules
 docs/reqs
 docs/superpowers/
 .agents/skills/harness-engineering/
+
+/.archify/
+/docs/prototypes/
+/docs/research/
+/gateway-pattern-miner/
+/output/

@@ -1,0 +1,59 @@
+/*
+ * TencentBlueKing is pleased to support the open source community by making
+ * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+ * Copyright (C) 2026 Tencent. All rights reserved.
+ * Licensed under the MIT License (the "License"); you may not use this file except
+ * in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://opensource.org/licenses/MIT
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * We undertake not to change the open source license (MIT license) applicable
+ * to the current version of the project delivered to anyone in the future.
+ */
+
+<template>
+  <div
+    v-bind="$attrs"
+  >
+    <!-- 基本信息 -->
+    <TraceChainInfo
+      :trace-chain-detail="traceChainDetail"
+      class="py-12px px-24px"
+    />
+    <!-- trace链路瀑布图 -->
+    <TraceChainChart
+      class="ag-trace-chain-chart"
+      :trace-chain-detail="traceChainDetail"
+    />
+    <!-- trace日志表格 -->
+    <TraceChainLogTable
+      :trace-chain-detail="traceChainDetail"
+      class="m-24px"
+    />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import type { ITraceDetail } from '@/types/observability';
+import TraceChainInfo from './components/TraceChainInfo.vue';
+import TraceChainChart from '@/components/mcp/trace-view';
+import TraceChainLogTable from './components/TraceChainLogTable.vue';
+
+interface IProps { traceChainDetail?: ITraceDetail }
+
+const { traceChainDetail = {} as ITraceDetail } = defineProps<IProps>();
+
+</script>
+
+<style lang="scss" scoped>
+.ag-trace-chain-chart {
+  box-sizing: border-box;
+  margin: 24px;
+  background-color: var(--ag-bg-surface);
+}
+</style>

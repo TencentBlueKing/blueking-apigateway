@@ -30,7 +30,7 @@
         <BkInput
           ref="tokenInputRef"
           v-model="token"
-          class="encoded-input-comp"
+          class="encoded-input-wrapper"
           type="textarea"
           :placeholder="t('请输入')"
           clearable
@@ -83,7 +83,7 @@ import {
   type JwtPayload,
   jwtDecode,
 } from 'jwt-decode';
-import highlightJs from 'highlight.js';
+import { highlightCode } from '@/utils/highlight';
 import Collapse from '@/views/platform-tools/components/Collapse.vue';
 
 const { t } = useI18n();
@@ -93,7 +93,7 @@ const decodedHeader = ref<JwtHeader>({});
 const decodedPayload = ref<JwtPayload>({});
 const decodeErrorMsg = ref('');
 
-const tokenInputRef = ref();
+const tokenInputRef = useTemplateRef('tokenInputRef');
 
 const handleInputClick = () => {
   tokenInputRef.value?.focus();
@@ -120,62 +120,59 @@ const handleClear = () => {
   decodedPayload.value = {};
 };
 
-const highlightJson = (value: any) => {
-  return highlightJs.highlight(JSON.stringify(value, null, 4), { language: 'json' }).value;
-};
+const highlightJson = (value: unknown) => highlightCode(JSON.stringify(value, null, 4), 'json');
 
 </script>
 
 <style lang="scss" scoped>
-
 .jwt-decoder-wrapper {
-  height: 100%;
   display: flex;
   gap: 16px;
+  height: 100%;
 
   .encoded-section-wrapper, .decode-section-wrapper {
-
     .section-header {
       margin-bottom: 12px;
 
       .header-title {
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        font-size: 14px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .header-subtitle {
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
+        color: var(--ag-text-muted);
       }
     }
-
   }
 
   .encoded-section-wrapper {
-    width: 500px;
-    height: 100%;
     display: flex;
     flex-direction: column;
+    width: 500px;
+    height: 100%;
     padding-bottom: 26px;
 
     .section-main {
       flex-grow: 1;
       margin-bottom: 16px;
 
-      .encoded-input-comp {
-        height: 100%;
+      .encoded-input-wrapper {
         position: relative;
+        height: 100%;
+
         :deep(textarea) {
           height: 100%;
           padding: 10px 16px;
         }
+
         :deep(.show-clear-only-hover.bk-textarea--clear-icon) {
-          display: block !important;
           position: absolute;
-          right: -2px;
           top: 8px;
+          right: -2px;
+          display: block !important;
         }
       }
     }
@@ -196,13 +193,12 @@ const highlightJson = (value: any) => {
     }
 
     .decode-error-message {
-      color: #ff5656;
+      color: var(--ag-color-danger-hover);
     }
   }
 }
 
 .show-notice-wrapper {
-
   .encoded-section-wrapper {
     padding-bottom: 66px;
   }

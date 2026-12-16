@@ -2,11 +2,13 @@ import json
 
 import pytest
 from django.db import connection
+from django.db.models import Field
 from django_dynamic_fixture import G
 
-from apigateway.core.backend_config import AIBackendConfig, StandardBackendConfig
+from apigateway.core.backend_config import AIBackendConfig, AIBackendInstance, StandardBackendConfig
 from apigateway.core.constants import BackendKindEnum
 from apigateway.core.models import Backend, BackendConfig
+from apigateway.tests.utils.testing import require_value
 
 
 @pytest.fixture
@@ -32,7 +34,9 @@ def ai_backend(fake_stage):
 
 def test_backend_config_model_uses_private_database_field():
     assert isinstance(BackendConfig.config, property)
-    assert BackendConfig._meta.get_field("_config").column == "config"
+    field = BackendConfig._meta.get_field("_config")
+    assert isinstance(field, Field)
+    assert field.column == "config"
 
 
 def test_backend_config_model_encrypts_entire_ai_config_at_storage_boundary(fake_stage, ai_backend, ai_backend_config):
@@ -45,7 +49,7 @@ def test_backend_config_model_encrypts_entire_ai_config_at_storage_boundary(fake
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert set(stored_config) == {"encrypted"}
     assert isinstance(stored_config["encrypted"], str)
@@ -116,7 +120,7 @@ def test_backend_config_model_keeps_standard_config_plaintext(fake_stage):
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert stored_config == standard_config
     assert BackendConfig.objects.get(pk=backend_config.pk).config == standard_config
@@ -134,7 +138,7 @@ def test_backend_config_model_uses_backend_kind_for_secret_processing(fake_stage
 
     with connection.cursor() as cursor:
         cursor.execute("SELECT config FROM core_backend_config WHERE id = %s", [backend_config.pk])
-        stored_config = json.loads(cursor.fetchone()[0])
+        stored_config = json.loads(require_value(cursor.fetchone())[0])
 
     assert stored_config == ai_backend_config
     assert BackendConfig.objects.get(pk=backend_config.pk).config == ai_backend_config
@@ -195,21 +199,25 @@ def test_ai_backend_config_rejects_forbidden_headers(ai_backend_config, header):
         (("instances", 0, "options", "metadata"), {"region": "{{env.region}}"}),
     ],
 )
-def test_ai_backend_config_rejects_environment_variables(ai_backend_config, path, value):
+@pytest.mark.parametrize("model_type", [AIBackendConfig, AIBackendInstance])
+def test_ai_backend_config_rejects_environment_variables(ai_backend_config, path, value, model_type):
     target = ai_backend_config
     for key in path[:-1]:
         target = target[key]
     target[path[-1]] = value
 
+    data = ai_backend_config if model_type is AIBackendConfig else ai_backend_config["instances"][0]
     with pytest.raises(ValueError, match="must not contain environment variables"):
-        AIBackendConfig.model_validate(ai_backend_config)
+        model_type.model_validate(data)
 
 
-def test_ai_backend_config_rejects_environment_variables_in_header_names(ai_backend_config):
+@pytest.mark.parametrize("model_type", [AIBackendConfig, AIBackendInstance])
+def test_ai_backend_config_rejects_environment_variables_in_header_names(ai_backend_config, model_type):
     ai_backend_config["instances"][0]["auth"]["header"]["{{env.header_name}}"] = "value"
 
+    data = ai_backend_config if model_type is AIBackendConfig else ai_backend_config["instances"][0]
     with pytest.raises(ValueError, match="must not contain environment variables"):
-        AIBackendConfig.model_validate(ai_backend_config)
+        model_type.model_validate(data)
 
 
 @pytest.mark.parametrize("patch", [{"instances": []}, {"unknown": True}, {"timeout": 0}])
@@ -423,4 +431,10 @@ def test_ai_backend_config_rejects_forbidden_model_endpoint_port(ai_backend_conf
     instance["model_endpoint"] = "https://example.com:22/models"
 
     with pytest.raises(ValueError, match="port is forbidden"):
+        AIBackendConfig.model_validate(ai_backend_config)
+
+
+def test_ai_backend_config_rejects_environment_variables_in_global_routing(ai_backend_config):
+    ai_backend_config["balancer"] = {"algorithm": "chash", "hash_on": "vars", "key": "{env.hash_key}"}
+    with pytest.raises(ValueError, match="must not contain environment variables"):
         AIBackendConfig.model_validate(ai_backend_config)

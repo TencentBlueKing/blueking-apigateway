@@ -1,0 +1,34 @@
+meta {
+  name: switch-off-personal-delegated-token
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/oauth2-app-off/prod/ua_personal
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{oauth2_app_delegated_token}}
+}
+
+script:pre-request {
+  if (!bru.getEnvVar("oauth2_app_delegated_token")) {
+    throw new Error("oauth2_app_delegated_token is required");
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.headers['www-authenticate']: contains resource_metadata
+  res.body.code_name: eq UNAUTHORIZED
+  res.body.message: contains app channel is not enabled
+}
+
+tests {
+  test("a real app token is rejected as an invalid token", function() {
+    expect(res.getHeader("www-authenticate")).to.contain('error="invalid_token"');
+  });
+}

@@ -1,0 +1,199 @@
+# 编码规范与开发模式
+
+> 本文件归属 `src/dashboard-front/`，面向开发者与 AI Agents，聚焦**本仓特有约定、高频易错差异与工具无法判定的语义规范**。门禁命令见 [AGENTS.md](../AGENTS.md)，目录地图与模块归属见 [architecture.md](./architecture.md)。
+>
+> 通用排版与大部分静态规则由 [eslint.config.ts](../eslint.config.ts)、[.oxlintrc.json](../.oxlintrc.json)、[stylelint.config.js](../stylelint.config.js) 及 [check-conventions.mjs](../scripts/check-conventions.mjs) 强制执行（提交前跑门禁即可，此处不再重复罗列配置全集）。
+
+---
+
+## 1. TypeScript 与 Vue SFC 约定
+
+### TypeScript
+
+- `interface` **必须**以大写 `I` 开头且紧跟大写字母（如 `IProps`、`IGatewayDetail`，`*.d.ts` 第三方模块增强豁免）；联合、交叉、映射类型及函数签名别名使用 `type`。
+- 仅用于类型标注的导入使用 `import type`；全局禁止显式 `any`，优先复用 `src/services/types/` DTO、泛型或 `unknown` 收窄。
+
+### SFC 结构、命名与模板
+
+- 顶级块顺序固定为 **`<template>` → `<script setup lang="ts|tsx">` → `<style lang="scss" scoped>`**，块间空行；全面使用 Composition API + `<script setup>`。
+- 目录名使用 `kebab-case`，目录型组件/页面入口统一命名 `Index.vue`，独立业务组件与私有子组件命名使用 `PascalCase`。
+- Vue、Vue Router 与 `useI18n` 运行时 API 已通过 `unplugin-auto-import` 自动导入，无需手写 `import`（纯类型仍需 `import type`）。
+- 模板组件标签强制 **PascalCase**（自定义元素 `<bk-user-display-name>` 豁免），布尔属性使用简写（如 `clearable`），静态 `class` 与动态 `:class` 分离，单行超过 1 个属性时换行，`:style` 对象键名用 camelCase；禁用 `v-html`（富文本用 `v-bk-xss-html`）、静态行内 `style`、根级 `v-if` 以及模板内 `.filter()`/`.sort()`；外链与新窗口打开见[外部链接与新窗口打开](#外部链接与新窗口打开)。
+- 可增删/重排列表禁止用 `index` 作为 `v-for` 的 `:key`；原生 DOM 事件回调显式标注事件类型（如 `event: MouseEvent`）。
+
+### 宏顺序、Props / Emits、模板引用与响应式语义
+
+- **宏顺序**：`defineOptions` → `defineModel` → `defineProps` → `defineEmits` → `defineSlots`，`defineExpose` 置底；业务代码推荐按**逻辑关注点**聚合，并用 `// --- 关注点名称开始 ---` / `// --- 关注点名称结束 ---` 标明边界，复杂流程抽为 Composable。
+- **Props**：必须基于类型声明，且使用 **Vue 3.5+ 响应式解构**赋默认值（禁止 `withDefaults`、禁止给必填 prop 赋默认值）；解构后的 prop 传给 `watch()` 或 Composable 时须用 getter 包裹（`watch(() => id, ...)`）。
+- **可选 `boolean` prop 三态陷阱**：未声明默认值时 Vue 会将缺省值转为 `false`（即便类型是 `boolean | null`）；如需区分“未设置 / 显式关闭”，须显式声明默认值（如 `flag = undefined` 或 `flag = null`）或改用字面量联合类型。
+- **`defineModel` 与 `defineEmits`**：双向绑定优先用 `defineModel<T>()`（修改对象内部字段不会触发 `update`，需整体替换或显式 emit）；`defineEmits` 必须使用类型字面量成员语法（`change: [id: number]`），自定义事件名须 `kebab-case`（豁免 `update:*`）。
+- **模板引用**：仅在聚焦、校验、`fetchData()` 等命令式操作时使用，子组件通过 `defineExpose` 仅暴露必要 API。强制使用 `useTemplateRef('refName')`：
+  - 泛型组件（如 `AgTable`）必须显式传入实例接口 `useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，禁止 `InstanceType<typeof AgTable>`；
+  - `v-for` 列表引用保留 `ref<(HTMLElement | null)[]>([])` 并配 `// eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref`。
+- **响应式与异步**：原始值或仅整体替换的大数据优先用 `shallowRef`，第三方实例（ECharts、Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀。派生状态优先用 `computed`（排序/反转前先浅拷贝）；异步 `watch` 须通过 `onWatcherCleanup` / `AbortController` 或请求序号防止旧响应覆盖新结果。
+
+### 标准 SFC 骨架
+
+```vue
+<template>
+  <div class="search-bar flex items-center gap-8px">
+    <BkInput
+      ref="inputRef"
+      v-model="keyword"
+      clearable
+    />
+    <BkButton
+      theme="primary"
+      @click="handleSubmit"
+    >
+      {{ t('确定') }}
+    </BkButton>
+  </div>
+</template>
+
+<script setup lang="ts">
+interface IProps {
+  defaultKeyword?: string
+}
+
+const {
+  defaultKeyword = '',
+} = defineProps<IProps>();
+
+const emit = defineEmits<{
+  submit: [keyword: string]
+}>();
+
+const { t } = useI18n();
+
+// --- 搜索输入开始 ---
+const inputRef = useTemplateRef<{ focus?: () => void }>('inputRef');
+const keyword = shallowRef(defaultKeyword);
+
+// 解构的 prop 传入 watch 必须使用 getter
+watch(() => defaultKeyword, (nextVal) => {
+  keyword.value = nextVal;
+});
+
+function handleSubmit() {
+  emit('submit', keyword.value.trim());
+}
+
+function focusInput() {
+  inputRef.value?.focus?.();
+}
+// --- 搜索输入结束 ---
+
+defineExpose({
+  focusInput,
+});
+</script>
+
+<style lang="scss" scoped>
+.search-bar {
+  // 语义色优先使用 tokens.scss 提供的 --ag-* 变量
+  color: var(--ag-text-primary);
+}
+</style>
+```
+
+---
+
+## 2. 样式与类名规范
+
+- **原子类与设计令牌**：常规间距、字号与 Flex/Grid 布局优先使用 UnoCSS 原子类；全站视觉色、圆角、阴影与字号阶梯统一使用 [tokens.scss](../src/styles/tokens.scss) 的 `var(--ag-*)`（`uno.config.ts` 不维护自定义色板）；跨模块复用样式块使用 [mixins.scss](../src/styles/mixins.scss) 的 `@mixin`，不再新增分散的通用色 SCSS 变量。
+- **作用域与写法**：默认写在 `<style lang="scss" scoped>`；确需覆写挂载在 `body` 下的弹层全局样式时，另起 `<style lang="scss">` 并加 `<!-- eslint-disable-next-line vue/enforce-style-attribute -- 原因说明 -->`。scoped 内优先类选择器，克制 `:deep()` 与 `!important`；业务注释统一用 `//`（`/* ... */` 仅用于版权头和 lint 指令）。
+- **类名底线与 UnoCSS 避坑**：
+  - 自定义类名须 `kebab-case` 或 BEM `__`（Stylelint 强制），禁止无意义流水号（`operate1`）、冗余后缀（`-cls`/`-style`）、冒用第三方前缀（`bk-*`）、拼音/晦涩缩写、口语化命名，以及用 HTML 标签名（`.li`）或纯动词原形（`.describe`）充当容器类名。
+  - 状态类统一用 `is-*` / `has-*` 前缀，但**避免拼成 `(is|has|not|hover|focus)-<CSS 伪类>-<UnoCSS 原子类>` 三段式**（如 `is-disabled-hidden`、`has-focus-border`），否则 UnoCSS 会将其误编译为 `:is(...)` / `:has(...)` 变体规则。
+- **静态校验豁免**：运行时动态注入的钩子类可用 `<!-- check-classes-ignore -->`（TSX 用 `// check-classes-ignore`）豁免 `pnpm check:classes`；外部运行时消费的变量可用 `// report-tokens-ignore`（或 `/* report-tokens-ignore */`）豁免 `pnpm report:tokens`。
+
+---
+
+## 3. API 服务函数
+
+- **位置与复用**：按 URL 前缀放入 `src/services/source/` 对应模块（目录划分见 [architecture.md](./architecture.md#5-api-服务层-srcservices)），同一后端接口全仓只定义一次（如环境列表统一复用 [stage.ts](../src/services/source/gateway/stage.ts) 的 `getStageList`）。接口出入参类型放 `src/services/types/` 对应模块，领域/视图类型放 `src/types/`。
+- **首参与命名**：网关实例接口第一个参数固定为 `gatewayId: number`。命名按语义统一为 `get{X}List`、`get{X}Detail`、`create{X}`、`update{X}`（PUT）、`patch{X}`（PATCH）、`delete{X}`、`batch{Action}{X}`、`export{X}`、`check{X}`，动作子路径按动作语义命名（如 `cancelGatewayApplied`）；禁止 `fetch` 或 `Apigw` 前缀（存量历史命名保持兼容，新增按规范执行）。
+- **写法**：统一从 `@/services/http` 引入 `http`，文件顶部用 `const path = '/gateways'` 等常量声明 URL 前缀；使用箭头函数直接返回 `http.xxx<T>()`，不写 `async`/`await`，GET 请求必须通过泛型声明返回类型（ESLint 强制）。
+- **查询串与 `http.delete` 陷阱**：常规查询参数传 `params`；`params` 无法表达的检索串（如重复出现的 `include`/`exclude`）使用 `@/services/http` 导出的 `withExtraQuery(url, extraStr)` 追加。**注意 `http.delete` 会把 `params` 放进请求体**，若后端从查询串读取参数，须拼在 URL 上（参考 [permission.ts](../src/services/source/gateway/permission.ts) 的 `deleteApiPermission`）。
+- **无副作用**：不修改调用方传入对象，不在接口函数中触发下载。`application/octet-stream` 响应由 [response.ts](../src/services/http/middleware/response.ts) 统一下载；导出类接口按需传入 `{ responseType: 'blob', catchError: true }`。
+
+```typescript
+// src/services/source/gateway/xxx.ts
+import http from '@/services/http';
+import type { ICountAndResults } from '@/services/types/utils';
+import type {
+  IGatewaysXxxListQuery,
+  IXxxInputSLZ,
+  IXxxListOutput,
+} from '@/services/types/gateway/xxx';
+
+const path = '/gateways';
+
+export const getXxxList = (gatewayId: number, params: IGatewaysXxxListQuery = {}) =>
+  http.get<ICountAndResults<IXxxListOutput>>(`${path}/${gatewayId}/xxx/`, params);
+
+export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
+  http.post<void>(`${path}/${gatewayId}/xxx/`, data);
+```
+
+---
+
+## 4. 常用模块与通用约定
+
+- **Pinia Store**：
+  - 默认使用 **Option Store**（自带 `$reset()`，参考 [useStage.ts](../src/stores/useStage.ts)）；仅在需要跨 Store `watch` 或维护非响应式 `Map`/在途请求缓存时使用 **Setup Store**（参考 [useGatewayRole.ts](../src/stores/useGatewayRole.ts)、[useTrace.ts](../src/stores/useTrace.ts)）。Setup Store 必须 `return` 全部响应式 state 并按需显式实现 `$reset()`。
+  - 跨模块共享 Store 放 `src/stores/useXxx.ts` 并按具体路径直引（禁止建 `index.ts` 桶文件），单模块私有 Store 就近放在模块目录；Store 内调用 `src/services/source/` 封装函数，不手写裸 URL；组件内解构 state/getters 须用 `storeToRefs(store)`；禁止在非 `<script setup>` 模块顶层调用 `useXxx()`。
+- **Composable 与 Provide / Inject**：
+  - 仅含响应式状态或生命周期的逻辑抽为 `use-*.ts`，纯无状态计算放 `src/utils/`；单模块私有放模块 `hooks/`（如 [use-mcp-permission.ts](../src/views/mcp-server/hooks/use-mcp-permission.ts)、[use-market-query-filter.ts](../src/views/agent/hooks/use-market-query-filter.ts)），被 2 个以上顶层模块复用再上提至 `src/hooks/` 并同步 [architecture.md](./architecture.md#7-组合式函数) 清单。
+  - Composable 返回包含 `ref` 的普通对象（禁止直接 `return reactive(...)`），对外只读状态用 `readonly()` 包装，复用型入参使用 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`，内部监听器/定时器/请求在 `onUnmounted` / `onScopeDispose` 中清理。
+  - 多层级 `provide`/`inject` 必须使用强类型 `InjectionKey<IXxxContext>`，对外暴露 `readonly` 状态与变更方法。
+- **路由模块**：在视图目录新建 `routes.ts`（或 `route.ts`），默认导出 `getXxxRoutes(): RouteRecordRaw[]`（参考 [agent/routes.ts](../src/views/agent/routes.ts)），在 [src/router/index.ts](../src/router/index.ts) 注册；页面入口命名为大写 `Index.vue`。
+- **国际化**：中文展示文本直接作为 key，同步维护 `src/locales/cn.json` 与 `src/locales/en.json`（组件内用自动导入的 `useI18n()`，非组件模块导入 `@/locales` 的 `t`）。
+
+### 外部链接与新窗口打开
+
+统一通过 `@/utils/safe-open`（[safe-open.ts](../src/utils/safe-open.ts)）处理外链校验与新窗口打开：`isSafeExternalUrl(url?)` 基于 `window.location.origin` 解析并仅放行 `http:`/`https:`（兼容站内相对路径与 `router.resolve(...).href`，非法或空值返回 `false` 不抛错）；`openExternalLink(url?, target = '_blank')` 校验通过后调用 `window.open(url, target, 'noopener,noreferrer')`，未通过时返回 `null`。
+
+- **脚本 / 回调**（文档链接、工单/授权页、`router.resolve(...).href`）：统一调用 `openExternalLink(url, target?)`，勿裸调 `window.open`。
+- **`<BkLink target="_blank">`**（BKUI 3.0 未声明 `rel` prop）：保留 `:href` 与 `target="_blank"`，并加 `@click.prevent="openExternalLink(url)"` 接管。
+- **原生 `<a target="_blank">`** 与 **Markdown 渲染 `<a>`**：显式补 `rel="noopener noreferrer"`（动态链接先经 `isSafeExternalUrl` 校验或改走 `openExternalLink`；Markdown DOM 后处理参考 [ag-markdown-viewer/Index.vue](../src/components/base/ag-markdown-viewer/Index.vue)）。
+- **单测断言**：spy `window.open` 校验 `openExternalLink` 时，预期参数为 `(url, target, 'noopener,noreferrer')`。
+
+```vue
+<!-- 1. BkLink：保留 href/target，通过 @click.prevent 走 openExternalLink -->
+<BkLink
+  theme="primary"
+  :href="docUrl"
+  target="_blank"
+  @click.prevent="openExternalLink(docUrl)"
+>
+  {{ t('产品文档') }}
+</BkLink>
+
+<!-- 2. 原生 <a>：显式补 rel="noopener noreferrer" -->
+<a
+  :href="guideUrl"
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  {{ t('使用指引') }}
+</a>
+```
+
+---
+
+## 5. 提交规范
+
+使用 Conventional Commits（配置见 [.commitlintrc.cjs](../.commitlintrc.cjs)），格式为 `<type>(<scope>): <subject>`。
+
+- 允许的 `type`：`feat`、`fix`、`perf`、`style`、`docs`、`test`、`refactor`、`build`、`ci`、`chore`、`revert`、`wip`、`workflow`、`types`。
+- 示例：`feat(resource): 新增资源批量导入功能`、`fix(permission): 修复权限列表分页异常`。
+- 安装本地 git hooks 后，`simple-git-hooks`（见 [package.json](../package.json)）会在 `commit-msg` 校验提交信息，并在 `pre-commit` 执行 lint、静态约定脚本与 `type-check`。
+
+---
+
+## 延伸参考
+
+- 修改特定领域模块时，核对对应局部指南：[stage-management](../src/views/stage-management/AGENTS.md)、[resource-management](../src/views/resource-management/AGENTS.md)、[mcp-server](../src/views/mcp-server/AGENTS.md)（含 Skill 模块）、[plugin-manage](../src/components/plugin/plugin-manage/README.md)。
+- 搭建标准业务页（列表/仪表盘/详情/向导）时，直接参考 [bkui-builder](../.agents/skills/bkui-builder/SKILL.md) 内的完整页面模板。

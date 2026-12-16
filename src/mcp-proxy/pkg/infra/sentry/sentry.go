@@ -31,6 +31,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"mcp_proxy/pkg/config"
+	"mcp_proxy/pkg/util"
 )
 
 // enabled tracks whether the sentry SDK has been initialized.
@@ -44,6 +45,7 @@ func Init(cfg config.Sentry) error {
 		err := sentry.Init(sentry.ClientOptions{
 			Dsn:              cfg.DSN,
 			AttachStacktrace: true,
+			BeforeSend:       cleanRequest,
 		})
 		if err != nil {
 			return fmt.Errorf("init sentry fail: %w", err)
@@ -51,6 +53,23 @@ func Init(cfg config.Sentry) error {
 		enabled.Store(true)
 	}
 	return nil
+}
+
+func cleanRequest(event *sentry.Event, _ *sentry.EventHint) *sentry.Event {
+	if event == nil || event.Request == nil {
+		return event
+	}
+	request := *event.Request
+	request.Headers = make(map[string]string, len(event.Request.Headers))
+	for name, value := range event.Request.Headers {
+		if !util.IsSensitiveHeader(name) {
+			request.Headers[name] = value
+		}
+	}
+	request.Cookies = ""
+	cleaned := *event
+	cleaned.Request = &request
+	return &cleaned
 }
 
 // Enabled returns whether sentry is enabled.

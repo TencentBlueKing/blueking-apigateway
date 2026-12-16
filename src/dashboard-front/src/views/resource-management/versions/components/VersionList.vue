@@ -17,9 +17,9 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <BkAlert
-      v-if="!versionCount && !gatewayStore.isProgrammableGateway"
+      v-if="!isFirstRequest && !versionCount && !gatewayStore.isProgrammableGateway"
       theme="warning"
       :title="t(`如需生成新版本，请前往'资源配置'页面操作`)"
       class="mb-20px"
@@ -58,17 +58,17 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"
           v-model:table-data="tableData"
+          cache-identifier="ResourceVersion"
           :immediate="false"
           resizable
           show-settings
           show-selection
           :show-first-full-row="selections.length > 0"
-          :max-limit-config="{ allocatedHeight: 267, mode: 'tdesign'}"
           :api-method="getTableData"
           :columns="columns"
           @clear-filter="handleClearFilterKey"
@@ -112,7 +112,7 @@
     </BkSideslider>
 
     <!-- 发布资源 -->
-    <ReleaseStage
+    <ReleaseStageSlider
       ref="releaseSidesliderRef"
       :current-assets="stageData"
       :version="versionData"
@@ -132,34 +132,43 @@
 
 <script setup lang="tsx">
 import { InfoBox, Message } from 'bkui-vue';
-import { getStageStatus } from '@/utils';
+import { getRequestErrorMessage } from '@/utils/error';
+import { getStageStatus } from '@/utils/stage-status';
 import {
   batchDeleteResourceVersions,
   deleteResourceVersion,
   exportVersion,
   exportVersionDocs,
   getVersionList,
-} from '@/services/source/resource.ts';
-import { getStageList } from '@/services/source/stage';
+} from '@/services/source/gateway/resource-version';
+import { getStageList } from '@/services/source/gateway/stage';
 import CreateSDK from './CreateSDK.vue';
 import ResourceDetail from './ResourceDetail.vue';
-import VersionDiff from '@/components/version-diff/Index.vue';
-import {
-  useFeatureFlag,
-  useGateway,
-  useResourceVersion,
-} from '@/stores';
+import VersionDiff from '@/components/release/version-diff/Index.vue';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useResourceVersion } from '../use-resource-version';
 import {
   type IExportDialog,
   type IExportParams,
 } from '@/types/common';
-import ReleaseStage from '@/components/release-stage/Index.vue';
+import ReleaseStageSlider from '@/components/release/release-stage-slider/Index.vue';
 import ExportResourceDialog from '../../components/ExportResourceDialog.vue';
 import { orderBy } from 'lodash-es';
-import type { PrimaryTableProps } from '@blueking/tdesign-ui';
-import AgTable from '@/components/ag-table/Index.vue';
-import EditMember from '@/views/basic-info/components/EditMember.vue';
-import TenantUserSelector from '@/components/tenant-user-selector/Index.vue';
+import type { ICountAndResults, IExtractApiReturn } from '@/services/types/utils.ts';
+import type { IResourceVersionListOutput } from '@/services/types/gateway/resource-version.ts';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+  type ITableSelection,
+} from '@/components/base/ag-table';
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+
+interface IVersionRow extends IResourceVersionListOutput {
+  isReleaseMenuShow?: boolean
+}
 
 interface IProps { version?: string }
 
@@ -173,8 +182,8 @@ const featureFlagStore = useFeatureFlag();
 
 const filterData = ref({ keyword: version });
 const diffDisabled = ref(true);
-const tableData = ref<any[]>([]);
-const selections = ref<any[]>([]);
+const tableData = ref<IVersionRow[]>([]);
+const selections = ref<IVersionRow[]>([]);
 const versionCount = ref(0);
 const isFirstRequest = ref(true);
 
@@ -196,15 +205,15 @@ const exportParams = ref<IExportParams & { id?: number }>({
 
 // 当前操作的行
 const resourceVersionId = ref();
-const createSdkRef = ref();
-const resourceDetailRef = ref();
+const createSdkRef = useTemplateRef('createSdkRef');
+const resourceDetailRef = useTemplateRef('resourceDetailRef');
 
 // 该网关下的环境列表
-const stageList = ref<any>([]);
+const stageList = ref<IStageItem[]>([]);
 // 选择发布的环境
 const stageData = ref();
 const versionData = ref();
-const releaseSidesliderRef = ref();
+const releaseSidesliderRef = useTemplateRef('releaseSidesliderRef');
 
 // 版本对比抽屉
 const diffSliderConf = reactive({
@@ -213,7 +222,7 @@ const diffSliderConf = reactive({
   title: t('版本资源对比'),
 });
 
-const tableRef = ref();
+const tableRef = useTemplateRef<IAgTableInstance<IVersionRow>>('tableRef');
 const diffSourceId = ref();
 const diffTargetId = ref();
 const resourceDetailShow = ref(false);
@@ -240,14 +249,14 @@ const versionCountAlert = computed(() => {
 });
 
 // 批量删除按钮禁用状态：当选中项中有 deletable 为 false 的成员时禁用
-const batchDeleteDisabled = computed(() => selections.value.some((item: any) => item.deletable === false));
+const batchDeleteDisabled = computed(() => selections.value.some(item => item.deletable === false));
 
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IVersionRow>[]>(() => [
   {
     colKey: 'version',
     title: t('版本号'),
     ellipsis: true,
-    cell: (h: any, { row }: any) => (
+    cell: (_h, { row }) => (
       <bk-button
         text
         theme="primary"
@@ -261,8 +270,8 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     colKey: 'released_stages',
     title: t('生效环境'),
     ellipsis: true,
-    cell: (h: any, { row }: any) =>
-      <span>{ row.released_stages?.map((item: any) => item.name).join(', ') || '--' }</span>,
+    cell: (_h, { row }) =>
+      <span>{ row.released_stages?.map(item => item.name).join(', ') || '--' }</span>,
   },
   {
     colKey: 'created_time',
@@ -270,60 +279,50 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     width: 200,
     ellipsis: true,
   },
-  {
-    colKey: 'sdk',
-    title: 'SDK',
-    cell: (h: any, { row }: any) => (
-      <div>
-        {
-          row.sdk_count > 0
-            ? (
-              <bk-button
-                text
-                theme="primary"
-                onClick={() => jumpSdk(row)}
-              >
-                { row.sdk_count }
-              </bk-button>
-            )
-            : <span>{ row.sdk_count }</span>
-        }
-      </div>
-    ),
-  },
+  ...(featureFlagStore.isEnableGatewaySdk
+    ? [
+      {
+        colKey: 'sdk',
+        title: 'SDK',
+        cell: (_h, { row }) => (
+          <div>
+            {
+              row.sdk_count > 0
+                ? (
+                  <bk-button
+                    text
+                    theme="primary"
+                    onClick={() => jumpSdk(row)}
+                  >
+                    { row.sdk_count }
+                  </bk-button>
+                )
+                : <span>{ row.sdk_count }</span>
+            }
+          </div>
+        ),
+      },
+    ] satisfies ITableColumn<IVersionRow>[]
+    : []),
   {
     colKey: 'created_by',
     title: t('创建者'),
-    cell: (h: any, { row }: any) => (
-      <div>
-        {
-          !featureFlagStore.isEnableDisplayName
-            ? (
-              <EditMember
-                mode="detail"
-                field="created_by"
-                content={[row?.created_by]}
-              />
-            )
-            : (
-              <TenantUserSelector
-                mode="detail"
-                field="created_by"
-                content={[row?.created_by]}
-              />
-            )
-        }
-      </div>
-    ),
+    ellipsis: true,
+    cell: (_h, { row }) => {
+      if (!row?.created_by) return <span>--</span>;
+      return !featureFlagStore.isEnableDisplayName
+        ? <span>{row.created_by}</span>
+        : <span><bk-user-display-name user-id={row.created_by} /></span>;
+    },
   },
   {
     colKey: 'actions',
     title: t('操作'),
     width: 250,
-    cell: (h: any, { row }: any) => (
+    cell: (_h, { row }) => (
       <div class="flex gap-10px">
         {
-          featureFlagStore.flags.ALLOW_UPLOAD_SDK_TO_REPOSITORY
+          featureFlagStore.isEnableGatewaySdk
             ? (
               <bk-button
                 text
@@ -356,7 +355,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
                   content: () => (
                     <bk-dropdown-menu>
                       {
-                        stageList.value.map((item: any) => (
+                        stageList.value.map(item => (
                           <bk-dropdown-item
                             key={item.id}
                             v-bk-tooltips={{
@@ -391,11 +390,11 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
           v-bk-tooltips={{
             content: t(
               '已发布到环境【{stage}】或生成了 SDK，无法删除',
-              { stage: row.released_stages?.map((item: any) => item.name).join(', ') || '--' },
+              { stage: row.released_stages?.map(item => item.name).join(', ') || '--' },
             ),
             disabled: row.deletable,
           }}
-          onClick={() => handleDelete(row as any)}
+          onClick={() => handleDelete(row)}
         >
           {t('删除')}
         </bk-button>
@@ -438,23 +437,18 @@ watch(
   },
 );
 
-// 监听导出弹窗
+// 仅在切换导出内容类型（资源配置 / 资源文档）时重置默认格式，避免 loading 切换导致失败重试丢失已选格式
 watch(
-  exportDialogConfig,
-  () => {
-    if (exportDialogConfig.value.exportFileDocType === 'docs') {
-      exportParams.value.file_type = 'zip';
-    }
-    else {
-      exportParams.value.file_type = 'yaml';
-    }
+  () => exportDialogConfig.value.exportFileDocType,
+  (exportFileDocType) => {
+    exportParams.value.file_type = exportFileDocType === 'docs' ? 'zip' : 'yaml';
   },
-  { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}) => getVersionList(apigwId.value, params);
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IVersionRow>> =>
+  getVersionList(apigwId.value, params);
 
-const handleSelectionChange = (payload: any) => {
+const handleSelectionChange = (payload: ITableSelection<IVersionRow>) => {
   selections.value = payload.selections;
 };
 
@@ -494,11 +488,11 @@ const handleExportDownload = async () => {
     if (exportDialogConfig.value.exportFileDocType === 'docs') {
       await exportVersionDocs(apigwId.value, params as {
         id?: number
-        file_type: string
+        file_type: 'zip' | 'tgz'
       });
     }
     else {
-      await exportVersion(apigwId.value, params as any);
+      await exportVersion(apigwId.value, params);
     }
     Message({
       message: t('导出成功'),
@@ -508,20 +502,14 @@ const handleExportDownload = async () => {
     exportDialogConfig.value.isShow = false;
   }
   catch (e) {
-    const fileReader = new FileReader();
-    fileReader.readAsText(e as Blob, 'utf-8');
-    fileReader.onload = function () {
-      const blobError = JSON.parse(fileReader.result as string);
-      Message({
-        message: blobError?.error?.message || t('导出失败'),
-        theme: 'error',
-        width: 'auto',
-      });
-    };
+    Message({
+      message: await getRequestErrorMessage(e, t('导出失败')),
+      theme: 'error',
+      width: 'auto',
+    });
   }
   finally {
     exportDialogConfig.value.loading = false;
-    exportDialogConfig.value.isShow = false;
   }
 };
 
@@ -541,13 +529,13 @@ const changeTab = () => {
 };
 
 // 过滤当前资源版本下的sdk
-const jumpSdk = (row: any) => {
+const jumpSdk = (row: IVersionRow) => {
   resourceVersionStore.setResourceFilter(row);
   resourceVersionStore.setTabActive('sdk');
 };
 
 // 选择要发布的环境
-const showRelease = async (row: any) => {
+const showRelease = async (row: IVersionRow) => {
   try {
     const res = await getStageList(apigwId.value);
     if (res?.length) {
@@ -570,7 +558,7 @@ const showRelease = async (row: any) => {
 };
 
 // 展示发布弹窗
-const handleClickStage = (stage: any, row: any) => {
+const handleClickStage = (stage: IStageItem, row: IVersionRow) => {
   if (getStageStatus(stage) === 'doing') {
     return Message({
       theme: 'warning',
@@ -629,11 +617,20 @@ const handleBatchDelete = () => {
         </div>
         <div class="remove-version-list-wrapper">
           <div class="remove-version-counter">
-            <span innerHTML={t('已选择以下 {0} 个版本', [`<strong>${selections.value.length}</strong>`])}></span>
+            {(() => {
+              const [prefix = '', suffix = ''] = t('已选择以下 {0} 个版本', ['__COUNT__']).split('__COUNT__');
+              return (
+                <span>
+                  {prefix}
+                  <strong>{selections.value.length}</strong>
+                  {suffix}
+                </span>
+              );
+            })()}
           </div>
           <div class="detail-list">
             {
-              selections.value.map((row: any) => (
+              selections.value.map(row => (
                 <div class="detail-item">{row.version}</div>
               ))
             }
@@ -642,7 +639,7 @@ const handleBatchDelete = () => {
       </div>
     ),
     onConfirm: async () => {
-      const ids = selections.value.map((item: any) => item.id);
+      const ids = selections.value.map(item => item.id);
       await batchDeleteResourceVersions(apigwId.value, { ids });
       Message({
         message: t('删除成功'),
@@ -674,26 +671,24 @@ const refresh = () => {
 </script>
 
 <style lang="scss" scoped>
-
 :deep(.menu-item-disabled) {
-  color: #fff;
+  color: var(--ag-text-inverse);
   cursor: not-allowed;
-  background-color: #dcdee5;
+  background-color: var(--ag-border-color);
 
   &:hover {
-    color: #fff;
+    color: var(--ag-text-inverse);
     cursor: not-allowed;
-    background-color: #dcdee5;
+    background-color: var(--ag-border-color);
   }
 }
 
 </style>
 
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的导出与删除弹窗样式 -->
 <style lang="scss">
 .resource-version-export-dialog {
-
   .bk-form-item {
-
     .bk-form-content {
       margin-left: 0 !important;
     }
@@ -701,16 +696,15 @@ const refresh = () => {
 }
 
 .version-remove-info {
-
   .info-content {
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     text-align: left;
 
     .remove-tip {
       padding: 12px 16px;
       margin-top: 16px;
-      background: #f5f6fa;
-      border-radius: 2px;
+      background: var(--ag-bg-page);
+      border-radius: var(--ag-radius-sm);
     }
 
     .remove-version-list-wrapper {
@@ -721,9 +715,9 @@ const refresh = () => {
         align-items: center;
         height: 32px;
         padding-left: 16px;
-        color: #313238;
-        background: #f0f1f5;
-        border-bottom: 1px solid #dcdee5;
+        color: var(--ag-text-primary);
+        background: var(--ag-bg-hover);
+        border-bottom: 1px solid var(--ag-border-color);
       }
 
       .detail-list {
@@ -732,14 +726,14 @@ const refresh = () => {
 
         .detail-item {
           display: flex;
+          align-items: center;
           height: 32px;
           padding-left: 16px;
-          font-size: 12px;
-          align-items: center;
-          border-bottom: 1px solid #dcdee5;
+          font-size: var(--ag-font-size-xs);
+          border-bottom: 1px solid var(--ag-border-color);
 
           &:nth-child(even) {
-            background-color: #fafbfd;
+            background-color: var(--ag-bg-subtle);
           }
         }
       }

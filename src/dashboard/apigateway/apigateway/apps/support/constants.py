@@ -19,6 +19,8 @@
 from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 
 class DocTypeEnum(StructuredEnum):
     MARKDOWN = EnumField("markdown")
@@ -32,18 +34,18 @@ class ProgrammingLanguageEnum(StructuredEnum):
 
 
 class DocLanguageEnum(StructuredEnum):
-    EN = EnumField("en", label=_("英文"))
-    ZH = EnumField("zh", label=_("中文"))
+    EN = enum_field("en", label=_("英文"))
+    ZH = enum_field("zh", label=_("中文"))
 
 
 class DocSourceEnum(StructuredEnum):
-    IMPORT = EnumField("import", label=_("导入"))
-    CUSTOM = EnumField("custom", label=_("自定义"))
+    IMPORT = enum_field("import", label=_("导入"))
+    CUSTOM = enum_field("custom", label=_("自定义"))
 
 
 class DocArchiveTypeEnum(StructuredEnum):
-    TGZ = EnumField("tgz", label=_("tgz 归档文件"))
-    ZIP = EnumField("zip", label=_("zip 归档文件"))
+    TGZ = enum_field("tgz", label=_("tgz 归档文件"))
+    ZIP = enum_field("zip", label=_("zip 归档文件"))
 
 
 class OpenAPIFormatEnum(StructuredEnum):

@@ -19,7 +19,7 @@
 <template>
   <div>
     <div class="page-wrapper">
-      <AgMcpTopBar
+      <McpServerToolbar
         v-model:search-value="searchValue"
         v-model:publish-time="filterData.order_by"
         class="mb-16px"
@@ -84,12 +84,12 @@
               <AgIcon
                 :name="tab.name"
                 size="16"
-                class="doc-qw icon-ag-qw"
+                class="doc-wecom icon-ag-qw"
               />
             </div>
           </div>
         </template>
-      </AgMcpTopBar>
+      </McpServerToolbar>
       <BkLoading
         :loading="isLoading"
         :z-index="99"
@@ -120,7 +120,7 @@
           class="mcp-server-list"
         >
           <template v-if="['searchEmpty', 'error'].includes(cardEmptyType ?? '') && mcpList.length < 1 && !isLoading">
-            <TableEmpty
+            <AgTableEmpty
               background="#f5f7fa"
               :empty-type="cardEmptyType"
               @clear-filter="handleClearFilter"
@@ -128,7 +128,7 @@
             />
           </template>
           <template v-else>
-            <AgMcpCard
+            <McpServerCard
               v-for="server of mcpList"
               :key="server.id"
               :server="server"
@@ -156,11 +156,10 @@
                 </div>
               </template>
               <template
-                v-if="server?.oauth2_public_client_enabled && isEnabledOAuth"
+                v-if="hasAppPermissionRisk(server)"
                 #externalTag
               >
                 <div
-                  v-if="server?.app_permission_risk?.has_risk"
                   v-bk-tooltips="renderRiskToolToolTip(server)"
                   class="external-oauth-tag bg-#ffebeb"
                 >
@@ -171,7 +170,7 @@
                   />
                 </div>
               </template>
-            </AgMcpCard>
+            </McpServerCard>
             <div
               class="flex items-center justify-center add-server-card"
               @click.stop="handleAddServerClick"
@@ -191,7 +190,7 @@
         @updated="handleServerUpdated"
       />
       <!-- 复制 MCP 配置 -->
-      <AgMcpCopyConfigDialog
+      <McpAccessConfigDialog
         v-model:is-show="isShowConfig"
         :loading="copyConfigLoading"
         :list="mcpConfigList"
@@ -211,25 +210,29 @@ import { Plus } from 'bkui-vue/lib/icon';
 import { vIntersectionObserver } from '@vueuse/components';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
 import {
-  type IMCPFilterParams,
-  type IMCPServerCategory,
-  type IMCPServerWithUIState,
   deleteServer,
-  getMcpBatchCopyConfigList,
+  getMcpServerBatchConfigs,
   getMcpServerFilterOptions,
   getServers,
   patchServerStatus,
-} from '@/services/source/mcp-server';
+} from '@/services/source/gateway/mcp-server/server';
+import type { IMCPFilterParams, IMCPServerCategory, IMCPServerWithUIState } from '@/types/mcp-server';
+import type {
+  IGatewaysMcpServersListQuery,
+  IMCPServerFilterOptionsOutput,
+} from '@/services/types/gateway/mcp-server/server';
 import type { ISearchSelect } from '@/types/common.ts';
-import { useFeatureFlag } from '@/stores';
-import { useMcpBatchCopyConfig, usePopInfoBox } from '@/hooks';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
+import { useMcpAuthRisk } from './hooks/use-mcp-auth-risk';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import CreateSlider from '@/views/mcp-server/components/CreateSlider.vue';
 import ServerCardTable from '@/views/mcp-server/components/ServerCardTable.vue';
-import AgMcpTopBar from '@/components/ag-mcp-search-bar/Index.vue';
-import AgMcpCard from '@/components/ag-mcp-card/Index.vue';
-import AgMcpCopyConfigDialog from '@/components/ag-mcp-card/components/CopyConfigDialog.vue';
-import TableEmpty from '@/components/table-empty/Index.vue';
+import McpServerToolbar from '@/components/mcp/mcp-server-toolbar/Index.vue';
+import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
+import McpAccessConfigDialog from '@/components/mcp/mcp-access-config-dialog/Index.vue';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 
 interface IProps { gatewayId?: number }
 
@@ -238,16 +241,19 @@ const { gatewayId = 0 } = defineProps<IProps>();
 const { t } = useI18n();
 const router = useRouter();
 const featureFlagStore = useFeatureFlag();
+const { hasAppPermissionRisk, getAppPermissionRiskTips } = useMcpAuthRisk();
 
-const createSliderRef = ref<InstanceType<typeof CreateSlider>>();
-const serverCardTableRef = ref<InstanceType<typeof ServerCardTable>>();
-const mcpListRef = ref<HTMLDivElement | null>(null);
-const mcpList = ref<any[]>([]);
+const createSliderRef = useTemplateRef<InstanceType<typeof CreateSlider>>('createSliderRef');
+const serverCardTableRef = useTemplateRef<InstanceType<typeof ServerCardTable>>('serverCardTableRef');
+const mcpListRef = useTemplateRef<HTMLDivElement>('mcpListRef');
+const mcpList = ref<IMCPServerWithUIState[]>([]);
 const editingServerId = ref();
 const activeStatusTab = ref('all');
 const activeViewTab = ref('card');
 const cardEmptyType = ref<'empty' | 'searchEmpty' | 'error' | undefined>(undefined);
 const isLoading = ref(true);
+// 触底加载更多中（不显示全屏 loading，避免滚动闪屏）
+const isLoadMore = ref(false);
 const isShowConfig = ref(false);
 const pagination = ref({
   current: 1,
@@ -259,7 +265,7 @@ const filterData = ref<IMCPFilterParams>({
   order_by: '-updated_time',
   status: activeStatusTab.value,
 });
-const mcpFilterOptions = ref<any>({
+const mcpFilterOptions = ref<IMCPServerFilterOptionsOutput>({
   stages: [],
   labels: [],
   categories: [],
@@ -274,7 +280,7 @@ const {
   mcpConfigList,
   fetchMcpBatchCopyConfigList,
 } = useMcpBatchCopyConfig({
-  fetchApi: getMcpBatchCopyConfigList,
+  fetchApi: getMcpServerBatchConfigs,
   gatewayId,
 });
 
@@ -289,7 +295,10 @@ const searchData = computed<ISearchItem[]>(() => [
     name: t('环境'),
     id: 'stage_id',
     placeholder: t('请选择环境'),
-    children: mcpFilterOptions.value.stages,
+    children: (mcpFilterOptions.value.stages ?? []).map(stage => ({
+      name: stage.name,
+      id: String(stage.id),
+    })),
     multiple: false,
   },
   {
@@ -343,22 +352,14 @@ const mcpViewList = shallowRef([
 ]);
 
 const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
-const isEnabledOAuth = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT,
-);
 const isTableView = computed(() => activeViewTab.value.includes('table'));
 
-const renderRiskToolToolTip = (row: IMCPServerWithUIState & { app_permission_risk?: boolean }) => {
+const renderRiskToolToolTip = (row: IMCPServerWithUIState) => {
+  const tips = getAppPermissionRiskTips(row);
   return {
     content: () => (
       <div class="break-all">
-        { t('此 MCP Server 已开启 OAuth2 公开客户端模式，且包含{count}个应用态鉴权工具（{content}）。',
-          {
-            count: row?.app_permission_risk?.risk_tools?.length,
-            content: row?.app_permission_risk?.risk_tools?.join('、'),
-          })}
-        <div class="h-24px" />
-        { t('该工具通过 public 应用身份调用，所有 OAuth2 授权用户均可访问。') }
+        { tips.map(tip => <div>{ tip }</div>) }
       </div>
     ),
     extCls: 'max-w-300px',
@@ -408,15 +409,29 @@ const calculateMaxVisibleCards = (): number => {
   return maxCards + cardsPerRow;
 };
 
+// 请求版本号：切换筛选、排序、刷新或视图时递增，用于识别并丢弃过期响应
+let requestSeq = 0;
+// 最近一次发起请求的版本号：与 requestSeq 不一致说明筛选已变化，当时的加载锁随之失效
+let loadingRequestSeq = 0;
+
 // 获取MCPServer列表
 const fetchMcpServerList = async () => {
   const { hasNoMore, current, limit } = pagination.value;
-  isLoading.value = true;
 
-  if (hasNoMore) {
-    isLoading.value = false;
+  // 同一筛选条件下的滚动加载复用加载锁，防止 IntersectionObserver 在加载期间重复触发；
+  // 筛选已切换时旧锁不再拦截，新的第一页必须重新发起
+  if (hasNoMore || (isLoadMore.value && loadingRequestSeq === requestSeq)) {
     return;
   };
+
+  const seq = ++requestSeq;
+  loadingRequestSeq = seq;
+  isLoadMore.value = true;
+
+  // 首屏加载显示 loading 遮罩；加载更多时不显示，避免滚动闪屏
+  if (current === 1) {
+    isLoading.value = true;
+  }
 
   try {
     const params = {
@@ -428,7 +443,9 @@ const fetchMcpServerList = async () => {
         ? filterData.value.categories.join()
         : filterData.value?.categories,
     };
-    const res = await getServers(gatewayId, params as any);
+    const res = await getServers(gatewayId, params as IGatewaysMcpServersListQuery);
+    // 期间已切换条件：旧响应不能改写新筛选的列表、总数与下一页偏移
+    if (seq !== requestSeq) return;
     const { results = [], count = 0 } = res ?? {};
     mcpList.value = current === 1 ? results : [...mcpList.value, ...results];
     pagination.value = {
@@ -439,34 +456,46 @@ const fetchMcpServerList = async () => {
     };
   }
   catch {
-    cardEmptyType.value = 'error';
+    if (seq !== requestSeq) return;
+    if (current === 1) {
+      cardEmptyType.value = 'error';
+    }
   }
   finally {
-    setTimeout(() => {
-      isLoading.value = false;
-    }, 100);
+    // 过期请求不释放加载状态，交给当前版本的新请求收尾
+    if (seq === requestSeq) {
+      if (current === 1) {
+        setTimeout(() => {
+          if (seq !== requestSeq) return;
+          isLoading.value = false;
+          isLoadMore.value = false;
+        }, 100);
+      }
+      else {
+        isLoadMore.value = false;
+      }
+    }
   }
 };
 
 // 获取 MCPServer 搜索过滤选项（环境、标签、分类）
 const fetchMcpServerFilterOptions = async () => {
-  const res: any = await getMcpServerFilterOptions(gatewayId);
-  if (res?.categories?.length) {
+  const res = await getMcpServerFilterOptions(gatewayId);
+  const categories = res?.categories?.length
     // MCPServer筛选掉官方和精选分类
-    res.categories = res?.categories.filter((cg: IMCPServerCategory) => !['Official', 'Featured'].includes(cg.name));
-  }
-  if (res?.stages?.length) {
-    res.stages = res?.stages.map((stage: {
-      name: string
-      id: number
-    }) => {
-      return {
-        ...stage,
-        id: String(stage.id),
-      };
-    });
-  }
-  mcpFilterOptions.value = res ?? {};
+    ? res.categories.filter(cg => !['Official', 'Featured'].includes(cg.name))
+    : [];
+  const stages = res?.stages?.length
+    ? res.stages.map(stage => ({
+      ...stage,
+      id: String(stage.id),
+    }))
+    : [];
+  mcpFilterOptions.value = {
+    ...res,
+    categories,
+    stages,
+  };
 };
 
 const handleStatusTabChange = ({ id }: { id: string }) => {
@@ -525,7 +554,7 @@ const handleEdit = (id: number) => {
 
 const handleSuspend = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: () => t('确认停用 {n}？', { n: server?.name }),
@@ -555,7 +584,7 @@ const handleEnable = async (id: number) => {
 const handleDelete = async (id: number) => {
   const server = mcpList.value.find((server: IMCPServerWithUIState) => server.id === id);
   if (server) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
       type: 'warning',
       title: () => t('确认停用 {n}？', { n: server.name }),
@@ -590,7 +619,7 @@ const handleChecked = (isChecked: boolean, row: IMCPServerWithUIState) => {
   }
 };
 
-const handleSelectionChange = (selection: any[]) => {
+const handleSelectionChange = (selection: IMCPServerWithUIState[]) => {
   selections.value.clear();
   selection.forEach(item => selections.value.set(item.id, item));
 };
@@ -620,8 +649,8 @@ const handleResize = debounce(() => {
 }, 300);
 
 const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
-  // 表格视图时，禁用滚动加载
-  if (isTableView.value) return;
+  // 表格视图时，禁用滚动加载；请求进行中时跳过，防止重复请求
+  if (isTableView.value || isLoadMore.value) return;
 
   if (entry?.isIntersecting) {
     fetchMcpServerList();
@@ -629,12 +658,17 @@ const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
 };
 
 const resetPagination = () => {
+  // 作废在途请求：旧响应不得再改写新筛选的列表、总数、加载状态与下一页偏移
+  requestSeq += 1;
+  isLoadMore.value = false;
   if (activeStatusTab.value.includes('all')) {
     delete filterData.value.status;
   }
   selections.value.clear();
   // 如果是表格视图, 且不是首次加载
   if (isTableView.value) {
+    // 卡片请求已作废，避免残留的全屏 loading 遮挡表格
+    isLoading.value = false;
     nextTick(() => {
       serverCardTableRef.value?.getList();
     });
@@ -707,40 +741,35 @@ onUnmounted(() => {
 
 <style lang="scss" scoped>
 .page-wrapper {
-  padding: 24px;
   box-sizing: border-box;
-
-  .mcp-server-tab-item.preview-tab-item {
-    padding: 0;
-  }
+  padding: 24px;
 
   :deep(.ag-dot) {
     display: inline-block;
-    height: 8px;
     min-width: 8px;
+    height: 8px;
     border-style: solid;
     border-width: 1px;
-    border-radius: 50%;
+    border-radius: var(--ag-radius-full);
   }
 
   .mcp-server-list {
-    display: flex;
-    gap: 16px;
-    flex-wrap: wrap;
     box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
 
     .add-server-card {
-      min-height: 280px;
-      color: #3a84ff;
-      cursor: pointer;
-      background-color: #f0f5ff;
-      border: 1px dashed #699df4;
-      border-radius: 2px;
       box-sizing: border-box;
+      min-height: 280px;
+      color: var(--ag-color-primary);
+      cursor: pointer;
+      background-color: var(--ag-color-primary-lighter);
+      border: 1px dashed #699df4;
+      border-radius: var(--ag-radius-sm);
     }
 
     :deep(.ag-mcp-card-wrapper) {
-
       .mcp-footer-content {
         right: 24px;
         left: 24px;
@@ -750,7 +779,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 767px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: 100%;
@@ -758,7 +786,6 @@ onUnmounted(() => {
 }
 
 @media (min-width: 1280px) {
-
   .add-server-card,
   :deep(.ag-mcp-card-wrapper) {
     width: calc(33.3333% - 10.6667px);
@@ -766,7 +793,6 @@ onUnmounted(() => {
 }
 
 @media (max-width: 1320px) {
-
   :deep(.mcp-card-title) {
     min-width: 30px;
   }

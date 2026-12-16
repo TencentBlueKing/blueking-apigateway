@@ -30,7 +30,7 @@ from apigateway.controller.convertor.plugin_metadata import PluginMetadataConver
 from apigateway.controller.release_data import ReleaseData
 
 if TYPE_CHECKING:
-    from apigateway.controller.models import ApisixModel, GatewayApisixModel
+    from apigateway.controller.models import ApisixModel, BkRelease, GatewayApisixModel, PluginMetadata, Route, Service
     from apigateway.core.models import Release
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ class GlobalApisixResourceTransformer(BaseTransformer):
 
     def __init__(self, apisix_version: str):
         self.apisix_version = apisix_version
-        self._converted_plugin_metadata: List[ApisixModel] = []
+        self._converted_plugin_metadata: List[PluginMetadata] = []
 
     def transform(self):
         plugin_metadata_convertor = PluginMetadataConvertor(self.apisix_version)
@@ -64,14 +64,7 @@ class GlobalApisixResourceTransformer(BaseTransformer):
 class GatewayApisixResourceTransformer(BaseTransformer):
     """网关资源转换器"""
 
-    # 为何 Convertor 需要一个中间的 registry？
-    # 1. registry 抽象可以让 Convertor 不耦合任何具体类型
-    # 2. 转换过程中可以通过 registry 来查询确保引用正确
-
-    # 那为何使用中间 registry 而不是最终目标的 registry？
-    # 1. 转换过程会持续写入到 registry 中，中途如果遇到数据异常会中断，不保证原子性
-    # 2. 转换过程也会从 registry 查询，如果使用目标 registry，会有历史数据的干扰
-    # 3. 中间 registry 应该看做目标 registry 的最终状态
+    # 先在内存中完成全部转换，再由 distributor 同步，避免转换失败时下发部分结果。
 
     def __init__(
         self,
@@ -98,13 +91,17 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         self.apisix_version = apisix_version
 
         # 转换后的资源
-        self._converted_services: List[GatewayApisixModel] = []
-        self._converted_routes: List[GatewayApisixModel] = []
+        self._converted_services: List[Service] = []
+        self._converted_routes: List[Route] = []
         self._converted_ssls: List[GatewayApisixModel] = []
         self._converted_protos: List[GatewayApisixModel] = []
-        self._converted_bk_releases: List[GatewayApisixModel] = []
+        self._converted_bk_releases: List[BkRelease] = []
 
     def transform(self):
+        publish_id = self.publish_id
+        if publish_id is None:
+            raise ValueError("publish_id is required to transform gateway resources")
+
         # FIXME:
         # 1. should check the proto_id of route plugins are all exists
         # 2. should check the ssl_id of service.upstream are all exists
@@ -112,7 +109,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         service_convertor = ServiceConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -131,7 +128,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
         route_convertor = RouteConvertor(
             self._release_data,
             backend_service_mapping,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
             self.revoke_flag,
         )
@@ -149,7 +146,7 @@ class GatewayApisixResourceTransformer(BaseTransformer):
 
         bk_release_convertor = BkReleaseConvertor(
             self._release_data,
-            self.publish_id,
+            publish_id,
             self.apisix_version,
         )
         self._converted_bk_releases = bk_release_convertor.convert()

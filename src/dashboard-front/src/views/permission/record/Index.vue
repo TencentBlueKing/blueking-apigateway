@@ -16,19 +16,19 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-record-container page-wrapper-padding">
+  <div class="permission-record-container p-24px">
     <div class="header">
       <BkForm
         class="flex"
         label-width="120"
       >
         <BkFormItem
-          :label="t('蓝鲸应用ID')"
+          :label="t('蓝鲸应用 ID')"
           label-width="98"
         >
           <BkInput
             v-model="filterData.bk_app_code"
-            :placeholder="t('请输入应用ID，按Enter搜索')"
+            :placeholder="t('请输入应用 ID，按 Enter 搜索')"
             clearable
             class="w-282px"
           />
@@ -50,14 +50,14 @@
         </BkFormItem>
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker m-b-15px"
+          class="m-b-15px"
         >
           <BkDatePicker
             :key="dateKey"
             v-model="dateValue"
             class="w-282px"
             :placeholder="t('选择日期时间范围')"
-            :type="'datetimerange'"
+            type="datetimerange"
             use-shortcut-text
             :shortcuts="shortcutsRange"
             :shortcut-selected-index="shortcutSelectedIndex"
@@ -70,16 +70,16 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="record-content">
+    <div>
       <AgTable
         ref="permissionTableRef"
         v-model:table-data="tableData"
+        cache-identifier="PermissionRecord"
         show-settings
         resizable
         :expand-icon="false"
         :expandable="expandableConfig"
         :expanded-row-keys="expandableConfig.expandedRowKeys"
-        :max-limit-config="{ allocatedHeight: 236, mode: 'tdesign'}"
         :filter-value="filterValue"
         :api-method="getTableData"
         :columns="getTableColumns"
@@ -112,7 +112,7 @@
           <div class="ag-kv-list">
             <div class="item">
               <div class="key">
-                {{ t("蓝鲸应用ID：") }}
+                {{ t("蓝鲸应用 ID：") }}
               </div>
               <div class="value">
                 {{ curRecord.bk_app_code }}
@@ -214,32 +214,51 @@
 </template>
 
 <script setup lang="tsx">
-import { Button } from 'bkui-vue';
-import { getPermissionRecordList } from '@/services/source/permission';
-import { useFeatureFlag, useGateway } from '@/stores';
-import { useDatePicker } from '@/hooks';
-import type { IApprovalListItem } from '@/types/permission';
-import type { ITableMethod } from '@/types/common';
-import { sortByKey } from '@/utils';
+import { openExternalLink } from '@/utils/safe-open';
+import { DatePicker as BkDatePicker, Button } from 'bkui-vue';
+import { getPermissionRecordList } from '@/services/source/gateway/permission';
+import type { ICountAndResults } from '@/services/types/utils.ts';
+import type { ITimeRangeFilter } from '@/types/common';
+import type { IResource } from '@/types/permission';
+import type {
+  IAppPermissionHandledResource,
+  IAppPermissionRecordListOutput,
+} from '@/services/types/gateway/permission.ts';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { sortByKey } from '../utils';
 import { AUTHORIZATION_DIMENSION } from '@/constants';
 import { APPROVAL_HISTORY_STATUS_MAP } from '@/enums';
-import AgIcon from '@/components/ag-icon/Index.vue';
-import AgTable from '@/components/ag-table/Index.vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import AgTable, {
+  type FilterValue,
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+  type RowEventContext,
+  type TableRow,
+} from '@/components/base/ag-table';
 
-// 扩展 IApprovalListItem，补充运行时动态添加的字段
-interface IApprovalListItemExt extends IApprovalListItem {
-  id: number
-  grant_dimension: string
+// 扩展审批记录 DTO，补充运行时展开与详情视图状态
+interface IRecordRow extends IAppPermissionRecordListOutput {
   isExpand?: boolean
-  selection?: any[]
+  selection?: unknown[]
   isSelectAll?: boolean
+  resourceList?: IResource[]
+}
+
+interface IRecordFilterData extends ITimeRangeFilter {
+  bk_app_code: string
+  grant_dimension: string
+  [key: string]: unknown
 }
 
 const { t } = useI18n();
 const featureFlagStore = useFeatureFlag();
 const gatewayStore = useGateway();
 
-const historyExpandColumn = shallowRef<any[]>([
+const historyExpandColumn = shallowRef<ITableColumn<IAppPermissionHandledResource>[]>([
   {
     title: '#',
     colKey: 'serial-number',
@@ -254,7 +273,7 @@ const historyExpandColumn = shallowRef<any[]>([
     title: t('请求路径'),
     colKey: 'path',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => {
+    cell: (_h, { row }) => {
       return <span>{row.path || '--'}</span>;
     },
   },
@@ -262,7 +281,7 @@ const historyExpandColumn = shallowRef<any[]>([
     title: t('请求方法'),
     colKey: 'method',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => {
+    cell: (_h, { row }) => {
       return <span>{row.method || '--'}</span>;
     },
   },
@@ -270,27 +289,16 @@ const historyExpandColumn = shallowRef<any[]>([
     title: t('审批状态'),
     colKey: 'status',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => {
-      if (['rejected'].includes(row['apply_status'])) {
-        return (
-          <div class="perm-record-dot">
-            <span class="ag-dot default mr-4px" />
-            <span>{ t('驳回') }</span>
-          </div>
-        );
-      }
-      else {
-        return (
-          <div class="perm-record-dot">
-            <span class="ag-dot success mr-4px" />
-            <span>{ t('通过') }</span>
-          </div>
-        );
-      }
+    cell: (_h, { row }) => {
+      return (
+        <span class={['ag-tag', { [row.apply_status]: row.apply_status }]}>
+          { row.apply_status === 'rejected' ? t('驳回') : t('通过') }
+        </span>
+      );
     },
   },
 ]);
-const resourceInfoColumn = shallowRef<any[]>([
+const resourceInfoColumn = shallowRef<ITableColumn<IAppPermissionHandledResource>[]>([
   {
     title: t('资源名称'),
     colKey: 'name',
@@ -300,56 +308,48 @@ const resourceInfoColumn = shallowRef<any[]>([
     title: t('审批状态'),
     colKey: 'status',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => {
-      if (['rejected'].includes(row['apply_status'])) {
-        return (
-          <div>
-            <span class="ag-dot default mr-4px" />
-            <span>{ t('驳回') }</span>
-          </div>
-        );
-      }
-      else {
-        return (
-          <div>
-            <span class="ag-dot success mr-4px" />
-            <span>{ t('通过') }</span>
-          </div>
-        );
-      }
+    cell: (_h, { row }) => {
+      return (
+        <span class={['ag-tag', { [row.apply_status]: row.apply_status }]}>
+          { row.apply_status === 'rejected' ? t('驳回') : t('通过') }
+        </span>
+      );
     },
   },
 ]);
-const tableRef = useTemplateRef<InstanceType<typeof AgTable> & ITableMethod>('permissionTableRef');
-const tableData = ref<any[]>([]);
-const filterData = ref<Record<string, any>>({
+const tableRef = useTemplateRef<IAgTableInstance<IRecordRow>>('permissionTableRef');
+const tableData = ref<IRecordRow[]>([]);
+const filterData = ref<IRecordFilterData>({
   bk_app_code: '',
   grant_dimension: '',
   time_start: '',
   time_end: '',
 });
-const filterValue = ref<Record<string, any>>({});
-const resourceList = ref<any[]>([]);
+const filterValue = ref<FilterValue>({});
+const resourceList = ref<IResource[]>([]);
 const expandableConfig = ref({
   expandColumn: false,
-  expandedRowKeys: [] as any[],
-  canExpand: (row: any) => {
+  expandedRowKeys: [] as number[],
+  canExpand: (row: IRecordRow) => {
     return ['resource'].includes(row.grant_dimension);
   },
 });
 const dateKey = ref('dateKey');
-const curRecord = ref<IApprovalListItem>({
+const curRecord = ref<IRecordRow>({
+  id: 0,
   bk_app_code: '',
   applied_by: '',
   applied_time: '',
   handled_by: '',
   handled_time: '',
   status: '',
+  grant_dimension: '',
   comment: '',
   resourceList: [],
   resource_ids: [],
   grant_dimension_display: '',
-  expire_days_display: 0,
+  expire_days: 0,
+  expire_days_display: '',
   reason: '',
   handled_resources: [],
   itsm_ticket_id: '',
@@ -366,17 +366,18 @@ const {
   shortcutSelectedIndex,
   handleChange,
   handleClear,
+  resetSelection,
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(filterData);
+} = useDatePicker(filterData, { presets: RECENT_DATE_PRESETS });
 
 const apigwId = computed(() => gatewayStore.apigwId);
 const isEnabledITSMApply = computed(() => featureFlagStore?.flags?.ENABLE_ITSM4_PERMISSION_APPLY);
-const getTableColumns = computed((): any[] => {
+const getTableColumns = computed<ITableColumn<IRecordRow>[]>(() => {
   return [
     {
-      title: t('蓝鲸应用ID'),
+      title: t('蓝鲸应用 ID'),
       colKey: 'bk_app_code',
       ellipsis: true,
     },
@@ -393,8 +394,8 @@ const getTableColumns = computed((): any[] => {
           value: id,
         })),
       },
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) => {
-        if (['resource'].includes(row.grant_dimension!)) {
+      cell: (_h, { row }) => {
+        if (['resource'].includes(row.grant_dimension)) {
           return (
             <div class="flex items-center">
               <AgIcon
@@ -413,7 +414,7 @@ const getTableColumns = computed((): any[] => {
       title: t('权限期限'),
       colKey: 'expire_days_display',
       ellipsis: true,
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) => {
+      cell: (_h, { row }) => {
         return row.expire_days_display || '--';
       },
     },
@@ -421,7 +422,7 @@ const getTableColumns = computed((): any[] => {
       title: t('申请人'),
       colKey: 'applied_by',
       ellipsis: true,
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) =>
+      cell: (_h, { row }) =>
         !featureFlagStore.isEnableDisplayName
           ? <span>{row.applied_by || '--'}</span>
           : <span><bk-user-display-name user-id={row.applied_by} /></span>,
@@ -436,7 +437,7 @@ const getTableColumns = computed((): any[] => {
       title: t('审批人'),
       colKey: 'handled_by',
       ellipsis: true,
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) =>
+      cell: (_h, { row }) =>
         !featureFlagStore.isEnableDisplayName
           ? <span>{row.handled_by}</span>
           : <span><bk-user-display-name user-id={row.handled_by} /></span>,
@@ -445,23 +446,14 @@ const getTableColumns = computed((): any[] => {
       title: t('审批状态'),
       colKey: 'status',
       ellipsis: true,
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) => {
-        if (['rejected'].includes(row.status!)) {
-          return (
-            <div class="perm-record-dot">
-              <div class="ag-dot default m-r-5px" />
-              {APPROVAL_HISTORY_STATUS_MAP[row.status as keyof typeof APPROVAL_HISTORY_STATUS_MAP]}
-            </div>
-          );
-        }
-        else {
-          return (
-            <div class="perm-record-dot">
-              <span class="ag-dot success m-r-5px" />
-              {APPROVAL_HISTORY_STATUS_MAP[row.status as keyof typeof APPROVAL_HISTORY_STATUS_MAP]}
-            </div>
-          );
-        }
+      cell: (_h, { row }) => {
+        const status = row.status as keyof typeof APPROVAL_HISTORY_STATUS_MAP | undefined;
+        if (!status) return <span>--</span>;
+        return (
+          <span class={['ag-tag', status]}>
+            {APPROVAL_HISTORY_STATUS_MAP[status]}
+          </span>
+        );
       },
     },
     {
@@ -469,14 +461,14 @@ const getTableColumns = computed((): any[] => {
       colKey: 'operate',
       fixed: 'right',
       ellipsis: true,
-      cell: (h: any, { row }: { row: Partial<IApprovalListItemExt> }) => {
+      cell: (_h, { row }) => {
         return (
           <div>
             <Button
               theme="primary"
               text
               onClick={(e: MouseEvent) => {
-                handleShowRecord(e, row as IApprovalListItemExt);
+                handleShowRecord(e, row);
               }}
             >
               { t('详情') }
@@ -497,38 +489,38 @@ function getList() {
   tableRef.value?.fetchData(filterData.value, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IRecordRow>> => {
   const results = await getPermissionRecordList(apigwId.value, params);
-  return results ?? [];
+  return results ?? {
+    count: 0,
+    results: [],
+  };
 };
 
-const handleFilterChange = (filterItem: any) => {
+const handleFilterChange = (filterItem: FilterValue) => {
   filterData.value = Object.assign(filterData.value, filterItem);
   filterValue.value = { ...filterItem };
 };
 
-const handleRowClick = ({ e, row }: {
-  e: Event
-  row: IApprovalListItemExt
-}) => {
+const handleRowClick = ({ e, row }: RowEventContext<TableRow<IRecordRow>>) => {
   e.stopPropagation();
   if (row.grant_dimension.includes('resource')) {
     row.isExpand = !row.isExpand;
     expandableConfig.value.expandedRowKeys
-      = expandableConfig.value.expandedRowKeys.filter((item: any) => item === row.id);
-    const curExpandRow = row.isExpand ? row : {} as any;
+      = expandableConfig.value.expandedRowKeys.filter(item => item === row.id);
+    const curExpandRow = row.isExpand ? row : null;
     if (row.isExpand) {
-      expandableConfig.value.expandedRowKeys.push(row.id as any);
+      expandableConfig.value.expandedRowKeys.push(row.id);
     }
     else {
       expandableConfig.value.expandedRowKeys
-        = expandableConfig.value.expandedRowKeys.filter((item: any) => item !== row.id);
+        = expandableConfig.value.expandedRowKeys.filter(item => item !== row.id);
     }
-    tableData.value.forEach((item: any) => {
-      const isExpand = item.id === curExpandRow.id;
+    tableData.value.forEach((item) => {
+      const isExpand = item.id === curExpandRow?.id;
       item.isExpand = isExpand;
       if (!isExpand) {
-        item = Object.assign(item, {
+        Object.assign(item, {
           isExpand: false,
           selection: [],
           isSelectAll: true,
@@ -546,7 +538,7 @@ const handlePickClear = () => {
   handleClear();
 };
 
-const handleSetRowClass = ({ row }: { row: any }) => {
+const handleSetRowClass = ({ row }: { row: IRecordRow }) => {
   if (row.grant_dimension.includes('resource')) {
     return 'cursor-pointer';
   }
@@ -554,23 +546,23 @@ const handleSetRowClass = ({ row }: { row: any }) => {
 };
 
 // 展示详情
-const handleShowRecord = (e: MouseEvent, data: IApprovalListItemExt) => {
+const handleShowRecord = (e: MouseEvent, data: IRecordRow) => {
   e.stopPropagation();
   // 如果是itsm单据，跳转去itsm查看详情
   if (isEnabledITSMApply.value && Boolean(data?.itsm_ticket_url) && Boolean(data?.itsm_ticket_id)) {
-    window.open(data.itsm_ticket_url);
+    openExternalLink(data.itsm_ticket_url);
     return;
   }
-  const results: any[] = [];
+  const results: IResource[] = [];
   detailSliderConf.title = `${t('申请应用：')}${data.bk_app_code}`;
   curRecord.value = Object.assign({}, {
     ...data,
     resourceList: [],
   });
-  curRecord.value.resource_ids.forEach((resourceId: any) => {
-    resourceList.value.forEach((item: { id: number }) => {
+  curRecord.value.resource_ids.forEach((resourceId) => {
+    resourceList.value.forEach((item) => {
       if (item.id === resourceId) {
-        results.push(item as any);
+        results.push(item);
       }
     });
   });
@@ -580,30 +572,21 @@ const handleShowRecord = (e: MouseEvent, data: IApprovalListItemExt) => {
 };
 
 const handleClearFilter = () => {
-  filterData.value = Object.assign({}, {
+  filterData.value = {
     bk_app_code: '',
     grant_dimension: '',
     time_start: '',
     time_end: '',
-  });
+  };
   filterValue.value = {};
-  shortcutSelectedIndex.value = -1;
-  dateValue.value = [];
+  resetSelection();
   dateKey.value = String(+new Date());
 };
 </script>
 
 <style lang="scss" scoped>
 .permission-record-container {
-
-  .record-expand-alert {
-    padding: 20px;
-    line-height: 60px;
-    background-color: #fafafa;
-  }
-
   .header {
-
     .bk-form-item {
       margin-bottom: 16px;
     }
@@ -612,15 +595,15 @@ const handleClearFilter = () => {
 
 .ag-kv-list {
   padding: 10px 20px;
-  background: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 40px;
-    border-bottom: 1px dashed #dcdee5;
+    border-bottom: 1px dashed var(--ag-border-color);
 
     &:last-child {
       border-bottom: none;
@@ -629,29 +612,27 @@ const handleClearFilter = () => {
     .key {
       min-width: 130px;
       padding-right: 24px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .value {
+      flex: 1;
       padding-top: 10px;
       line-height: 22px;
-      color: #313238;
-      flex: 1;
+      color: var(--ag-text-primary);
     }
   }
 }
 
 :deep(.t-table__header) {
-
   .t-table__ellipsis {
     font-weight: 700 !important;
-    color: #63656e !important;
+    color: var(--ag-text-regular) !important;
   }
 }
 
 :deep(.t-table__expanded-row) {
-
   .t-table__row-full-element {
     padding: 0;
   }

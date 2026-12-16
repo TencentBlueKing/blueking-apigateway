@@ -24,8 +24,7 @@
     <div v-show="!isEmpty">
       <div
         :id="instanceId"
-        class="line-chart"
-        :class="[isMiniLayout ? 'mini' : 'middle']"
+        class="w-full h-286px"
       />
       <div
         v-if="chartLegend[instanceId]"
@@ -43,7 +42,7 @@
             class="legend-icon"
             :style="{ backgroundColor: color }"
           />
-          <div class="legend-name">
+          <div>
             {{ name }}
           </div>
         </div>
@@ -53,7 +52,7 @@
       v-show="isEmpty"
       class="basic-height"
     >
-      <TableEmpty
+      <AgTableEmpty
         :empty-type="tableEmptyConf.emptyType"
         :abnormal="tableEmptyConf.isAbnormal"
         @refresh="handleInit"
@@ -65,7 +64,7 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import * as echarts from 'echarts';
+import { type ECharts, createChart } from '@/utils/echarts';
 import { merge } from 'lodash-es';
 import { t } from '@/locales';
 import type {
@@ -79,10 +78,11 @@ import type {
   CallbackDataParams,
   TopLevelFormatterParams,
 } from 'echarts/types/dist/shared';
-import { getColorHue } from '@/utils';
-import { useChartIntervalOption, useObservabilityDashboard } from '@/hooks';
-import type { IObservabilitySearchParams, ISeriesItemType } from '@/services/source/observability';
-import TableEmpty from '@/components/table-empty/Index.vue';
+import { getChartIntervalOption, getColorHue } from '@/utils/chart';
+import { useObservabilityDashboard } from '../observability/use-observability-dashboard';
+import type { IObservabilitySearchParams } from '@/types/observability';
+import type { ISeriesItemType } from '@/types/metrics';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 
 // 图例类型定义
 type LegendSelectedType = 'all' | 'selected' | 'unselected';
@@ -124,10 +124,12 @@ const multipleList: MultipleType[] = ['requests', 'requests_2xx', 'non_2xx_statu
 const displayMSList: DisplayMSType[] = ['response_time_50th', 'response_time_95th', 'response_time_99th'];
 const displayBytesList: DisplayBytesType[] = ['request_body_size', 'response_body_size'];
 
-const { getChartIntervalOption } = useChartIntervalOption();
 const { searchParams } = useObservabilityDashboard();
 
-const myChart = shallowRef<echarts.ECharts | undefined>();
+// 本图最近一次同步的查询参数，只用于判断空状态类型；不回写共享查询状态
+const chartParams = shallowRef<IObservabilitySearchParams>({ ...searchParams.value });
+
+const myChart = shallowRef<ECharts | undefined>();
 const chartLegend = ref<Record<string, ILegendItem[] | null>>({});
 const tableEmptyConf = ref<{
   emptyType: 'empty' | 'search-empty' | 'searchEmpty' | 'error' | undefined
@@ -141,12 +143,11 @@ const isEmpty = computed(() => {
   const seriesList = chartData.series;
   return !Array.isArray(seriesList) || seriesList.length === 0;
 });
-const isMiniLayout = computed(() => ['requests', 'requests_2xx', 'non_2xx_status'].includes(instanceId));
 const isFailedStatus = computed(() => ['non_2xx_status'].includes(instanceId));
 
 // 更新空状态置
 const updateTableEmptyConfig = () => {
-  const hasFilter = Object.values(searchParams.value).some(item => !!item);
+  const hasFilter = Object.values(chartParams.value).some(item => !!item);
   tableEmptyConf.value.emptyType = hasFilter ? 'searchEmpty' : 'empty';
 };
 
@@ -251,7 +252,8 @@ const getChartOption = (): EChartsOption => {
     xAxis: {
       type: 'time',
       scale: true,
-      boundaryGap: false,
+      // 时间轴的 boundaryGap 只接受数组，ECharts 6 的类型不再允许 false
+      boundaryGap: [0, 0],
       axisLabel: {
         color: '#666666',
         fontSize: 12,
@@ -335,23 +337,31 @@ const getChartOption = (): EChartsOption => {
     if (typeof instanceId === 'string' && !displayMSList.includes(instanceId as DisplayMSType) && moreOption.xAxis) {
       if (multipleList.includes(instanceId as MultipleType)) {
         (moreOption.xAxis as XAXisComponentOption).axisLabel = dataLength <= 20
-          ? { interval: 0,
+          ? {
+            interval: 0,
             rotate: 0,
-            fontSize: 12 }
-          : { interval: Math.floor(dataLength / 10),
+            fontSize: 12,
+          }
+          : {
+            interval: Math.floor(dataLength / 10),
             rotate: 45,
             margin: 10,
-            fontSize: 10 };
+            fontSize: 10,
+          };
       }
       else {
         (moreOption.xAxis as XAXisComponentOption).axisLabel = dataLength <= 30
-          ? { interval: 0,
+          ? {
+            interval: 0,
             rotate: 0,
-            fontSize: 12 }
-          : { interval: Math.floor(dataLength / 10),
+            fontSize: 12,
+          }
+          : {
+            interval: Math.floor(dataLength / 10),
             rotate: 25,
             margin: 10,
-            fontSize: 10 };
+            fontSize: 10,
+          };
       }
     }
 
@@ -395,8 +405,9 @@ const generateChartLegend = () => {
   // 需要隐藏legend的instance
   const hiddenLegend = ['requests'] as const;
 
-  const option = myChart.value?.getOption() as EChartsOption;
-  if ((option?.series as SeriesOption[]).length < 1
+  const option = myChart.value?.getOption() as EChartsOption | undefined;
+  if (!option
+    || !(option.series as SeriesOption[] | undefined)?.length
     || hiddenLegend.includes(instanceId as typeof hiddenLegend[number])
   ) {
     chartLegend.value[instanceId] = null;
@@ -420,18 +431,24 @@ const handleClickLegend = (index: number) => {
 
   const currentLegend = legend[index];
   if (currentLegend.selected !== 'selected') {
-    myChart.value?.dispatchAction({ type: 'legendUnSelect',
-      batch: legend.map(({ name }) => ({ name })) });
-    myChart.value?.dispatchAction({ type: 'legendSelect',
-      name: currentLegend.name });
+    myChart.value?.dispatchAction({
+      type: 'legendUnSelect',
+      batch: legend.map(({ name }) => ({ name })),
+    });
+    myChart.value?.dispatchAction({
+      type: 'legendSelect',
+      name: currentLegend.name,
+    });
 
     legend.forEach((item, i) => {
       item.selected = index === i ? 'selected' : 'unselected';
     });
   }
   else {
-    myChart.value?.dispatchAction({ type: 'legendSelect',
-      batch: legend.map(({ name }) => ({ name })) });
+    myChart.value?.dispatchAction({
+      type: 'legendSelect',
+      batch: legend.map(({ name }) => ({ name })),
+    });
     legend.forEach(item => item.selected = 'all');
   }
 
@@ -455,7 +472,7 @@ const renderChart = () => {
 
 // 同步搜索参数
 const syncParams = (params: IObservabilitySearchParams) => {
-  searchParams.value = params;
+  chartParams.value = params;
 };
 
 // 清空筛选
@@ -475,8 +492,10 @@ watch(() => chartData, () => {
     return;
   }
   renderChart();
-}, { deep: true,
-  immediate: true });
+}, {
+  deep: true,
+  immediate: true,
+});
 
 // 生命周期
 onMounted(() => {
@@ -490,7 +509,7 @@ onMounted(() => {
     }
 
     myChart.value?.dispose();
-    myChart.value = echarts.init(chartDom);
+    myChart.value = createChart(chartDom);
     renderChart();
   };
 
@@ -512,25 +531,20 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .chart-wrapper {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   padding: 0 24px;
-  box-sizing: border-box;
 
   .chart-title {
     padding-top: 12px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     font-weight: bold;
     line-height: 22px;
-    color: #4d4f56;
-  }
-
-  .line-chart {
-    width: 100%;
-    height: 286px;
+    color: var(--ag-text-secondary);
   }
 
   .chart-legend {
@@ -541,14 +555,14 @@ defineExpose({
 
     .legend-item {
       display: flex;
-      margin-bottom: 8px;
+      flex: none;
+      align-items: center;
       margin-right: 12px;
-      font-size: 12px;
+      margin-bottom: 8px;
+      font-size: var(--ag-font-size-xs);
       line-height: 22px;
       white-space: nowrap;
       cursor: pointer;
-      align-items: center;
-      flex: none;
 
       &:hover,
       &.selected {
@@ -561,13 +575,13 @@ defineExpose({
     }
 
     .legend-icon {
+      flex: none;
       width: 16px;
       height: 4px;
       margin-top: 2px;
       margin-right: 4px;
       background-color: #999;
-      border-radius: 2px;
-      flex: none;
+      border-radius: var(--ag-radius-sm);
     }
   }
 
@@ -575,22 +589,13 @@ defineExpose({
     position: absolute;
     top: 10px;
     right: -34px;
+    flex-direction: column;
     max-height: 242px;
     padding: 8px 0;
-    flex-direction: column;
   }
 
   .custom-scroll-bar {
-    &::-webkit-scrollbar {
-      width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
-    }
-
-    &::-webkit-scrollbar-thumb {
-      height: 5px;
-      background-color: #c4c6cc;
-      border-radius: 2px;
-    }
+    @include custom-scrollbar;
 
     &::-webkit-scrollbar-track {
       background-color: transparent;
@@ -600,8 +605,8 @@ defineExpose({
 
 .basic-height {
   display: flex;
-  height: 286px;
   align-items: center;
   justify-content: center;
+  height: 286px;
 }
 </style>

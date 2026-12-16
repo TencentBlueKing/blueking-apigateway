@@ -55,11 +55,12 @@ class ResourceDocJinja2TemplateSyntaxError(ResourceDocJinja2TemplateError):
         self.raw_err: TemplateSyntaxError = raw_err
 
     def __str__(self) -> str:
-        if not self.raw_err.filename:
+        filename = self.raw_err.filename
+        if not filename:
             # 实际出错的可能是模板中 include 的其它模板，因此不能使用 err.lineno 获取行号
             return super().__str__()
 
-        self.raw_err.filename = self._get_err_filename()
+        self.raw_err.filename = self._get_err_filename(filename)
         return '{message}, File: "{filename}", error file: {err_file}, line: {lineno}, Error: {err}'.format(
             message=self._error_message,
             filename=self.filename,
@@ -68,9 +69,8 @@ class ResourceDocJinja2TemplateSyntaxError(ResourceDocJinja2TemplateError):
             err=self.raw_err,
         )
 
-    def _get_err_filename(self) -> str:
+    def _get_err_filename(self, err_filename: str) -> str:
         # 如果异常中 filename 前缀为 base_path，则去除 base_path 部分，使错误消息更加友好
-        err_filename = self.raw_err.filename
         if err_filename.startswith(self.base_path):
             err_filename = err_filename[len(self.base_path) :]
         return err_filename

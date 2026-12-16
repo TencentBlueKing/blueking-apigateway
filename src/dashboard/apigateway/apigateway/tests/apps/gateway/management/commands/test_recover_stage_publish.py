@@ -35,15 +35,16 @@ MODULE = "apigateway.apps.gateway.management.commands.recover_stage_publish"
 
 @pytest.fixture
 def publish_lock(mocker):
-    return mocker.patch(f"{MODULE}.Lock")
+    return mocker.patch(f"{MODULE}.stage_publish_lock")
 
 
-def test_preview_does_not_write(fake_gateway, fake_release_history):
+def test_preview_does_not_write(fake_gateway, fake_release_history, publish_lock):
     output = StringIO()
     call_command(COMMAND, gateway_id=fake_gateway.id, stdout=output)
     assert not PublishEvent.objects.exists()
     assert str(fake_release_history.id) in output.getvalue()
     assert "would_recover" in output.getvalue()
+    publish_lock.assert_not_called()
 
 
 def test_apply_is_scoped_and_idempotent(fake_gateway, fake_stage, fake_release_history, publish_lock):
@@ -65,8 +66,8 @@ def test_apply_is_scoped_and_idempotent(fake_gateway, fake_stage, fake_release_h
     call_command(COMMAND, **args)
 
     events = list(PublishEvent.objects.order_by("publish_id"))
-    assert {event.publish_id for event in events} == {fake_release_history.id, plane_history.id}
-    assert len(events) == 2
+    assert {event.publish_id for event in events} == {plane_history.id}
+    assert len(events) == 1
     for event in events:
         assert event.status == "failure"
         assert event.gateway_id == fake_gateway.id
@@ -75,7 +76,7 @@ def test_apply_is_scoped_and_idempotent(fake_gateway, fake_stage, fake_release_h
         assert event.detail["reason"] == "missing events"
         assert "unknown" in event.detail["err_msg"].lower()
     assert not PublishEvent.objects.filter(publish_id__in=[ignored.id, other_gateway_history.id]).exists()
-    assert publish_lock.call_args.args == (f"{fake_gateway.id}_{fake_stage.id}",)
+    assert publish_lock.call_args.args == (fake_gateway.id, fake_stage.id)
 
 
 @pytest.mark.parametrize("existing_status", ["success", "doing", "pending", "failure", None])
@@ -108,6 +109,35 @@ def test_lock_failure_does_not_write(fake_gateway, fake_release_history, publish
     publish_lock.return_value.__enter__.side_effect = LockTimeout("busy")
     with pytest.raises(CommandError, match="lock"):
         call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+    assert not PublishEvent.objects.exists()
+
+
+def test_recovery_acquires_lock_before_starting_transaction(fake_gateway, fake_release_history, publish_lock, mocker):
+    atomic = mocker.patch(f"{MODULE}.transaction.atomic")
+    recover = mocker.patch(f"{MODULE}.Command._recover", return_value="recovered")
+    calls = mocker.Mock()
+    calls.attach_mock(publish_lock.return_value.__enter__, "lock_enter")
+    calls.attach_mock(atomic, "atomic")
+    calls.attach_mock(recover, "recover")
+
+    call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+
+    assert calls.mock_calls[:4] == [
+        mocker.call.lock_enter(),
+        mocker.call.atomic(),
+        mocker.call.atomic().__enter__(),
+        mocker.call.recover(fake_release_history, "operator", "repair"),
+    ]
+
+
+def test_lock_failure_does_not_start_transaction(fake_gateway, fake_release_history, publish_lock, mocker):
+    atomic = mocker.patch(f"{MODULE}.transaction.atomic")
+    publish_lock.return_value.__enter__.side_effect = LockTimeout("busy")
+
+    with pytest.raises(CommandError, match="Could not acquire publish lock"):
+        call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+
+    atomic.assert_not_called()
     assert not PublishEvent.objects.exists()
 
 
@@ -152,3 +182,117 @@ def test_gateway_without_history(fake_gateway, fake_stage):
 def test_missing_gateway():
     with pytest.raises(CommandError, match="Gateway does not exist"):
         call_command(COMMAND, gateway_id=99999)
+
+
+@pytest.mark.parametrize("gateway_option", ["--gateway_name", "--gateawy_name"])
+@pytest.mark.parametrize("stage_option", ["--stage_name", "--stage"])
+def test_name_options_are_scoped(
+    fake_gateway, fake_stage, fake_release_history, publish_lock, gateway_option, stage_option
+):
+    foreign_gateway = G(Gateway)
+    foreign_stage = G(Stage, gateway=foreign_gateway, name=fake_stage.name)
+    G(ReleaseHistory, gateway=foreign_gateway, stage=foreign_stage, created_time=fake_release_history.created_time)
+    other_stage = G(Stage, gateway=fake_gateway)
+    G(ReleaseHistory, gateway=fake_gateway, stage=other_stage, created_time=fake_release_history.created_time)
+
+    call_command(
+        COMMAND,
+        gateway_option,
+        fake_gateway.name,
+        stage_option,
+        fake_stage.name,
+        "--apply",
+        "--operator",
+        "operator",
+        "--reason",
+        "missing events",
+    )
+
+    assert list(PublishEvent.objects.values_list("publish_id", flat=True)) == [fake_release_history.id]
+
+
+def test_name_options_preview(fake_gateway, fake_stage, fake_release_history):
+    output = StringIO()
+    call_command(COMMAND, gateway_name=fake_gateway.name, stage_name=fake_stage.name, stdout=output)
+    assert "would_recover" in output.getvalue()
+    assert fake_gateway.name in output.getvalue()
+    assert not PublishEvent.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"gateway_name": ""}, {"gateway_name": " "}, {"stage_name": ""}, {"stage_name": " "}, {"gateway_id": 1}],
+)
+def test_invalid_selectors_do_not_broaden_scope(fake_gateway, fake_release_history, options):
+    selectors = {"gateway_name": fake_gateway.name, **options}
+    with pytest.raises(CommandError):
+        call_command(COMMAND, apply=True, operator="operator", reason="repair", **selectors)
+    assert not PublishEvent.objects.exists()
+
+
+def test_missing_gateway_name():
+    with pytest.raises(CommandError, match="Gateway does not exist"):
+        call_command(COMMAND, gateway_name="does-not-exist")
+
+
+def test_all_stages_only_recovers_eligible_latest_histories(
+    fake_gateway, fake_stage, fake_release_history, publish_lock
+):
+    old = timezone.now() - timedelta(days=400)
+    eligible_stage = G(Stage, gateway=fake_gateway, name="eligible")
+    eligible = G(ReleaseHistory, gateway=fake_gateway, stage=eligible_stage, created_time=old)
+    G(Stage, gateway=fake_gateway, name="unpublished")
+    for status in ["success", "doing", "pending", "failure"]:
+        stage = G(Stage, gateway=fake_gateway, name=status)
+        G(ReleaseHistory, gateway=fake_gateway, stage=stage, created_time=old)
+        latest = G(ReleaseHistory, gateway=fake_gateway, stage=stage, created_time=old)
+        G(PublishEvent, gateway=fake_gateway, stage=stage, publish=latest, status=status)
+    for age in [0, None]:
+        stage = G(Stage, gateway=fake_gateway)
+        G(ReleaseHistory, gateway=fake_gateway, stage=stage, created_time=old)
+        G(ReleaseHistory, gateway=fake_gateway, stage=stage, created_time=timezone.now() if age == 0 else None)
+    foreign_gateway = G(Gateway)
+    foreign_stage = G(Stage, gateway=foreign_gateway, name=fake_stage.name)
+    G(ReleaseHistory, gateway=foreign_gateway, stage=foreign_stage, created_time=old)
+    before = list(PublishEvent.objects.order_by("id").values())
+    output = StringIO()
+
+    for _ in range(2):
+        call_command(
+            COMMAND, gateway_name=fake_gateway.name, apply=True, operator="operator", reason="repair", stdout=output
+        )
+
+    assert list(PublishEvent.objects.order_by("id").values())[: len(before)] == before
+    repaired = PublishEvent.objects.exclude(id__in=[event["id"] for event in before])
+    assert set(repaired.values_list("publish_id", flat=True)) == {fake_release_history.id, eligible.id}
+    assert repaired.count() == 2
+    assert "no publish history" in output.getvalue()
+
+
+def test_older_data_plane_history_is_not_recovered(fake_gateway, fake_stage, fake_release_history, publish_lock):
+    latest = G(
+        ReleaseHistory,
+        gateway=fake_gateway,
+        stage=fake_stage,
+        data_plane=G(DataPlane),
+        created_time=fake_release_history.created_time,
+    )
+    G(PublishEvent, gateway=fake_gateway, stage=fake_stage, publish=latest, status="success")
+    before = list(PublishEvent.objects.values())
+    call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+    assert list(PublishEvent.objects.values()) == before
+
+
+def test_rechecks_new_publish_on_another_data_plane(fake_gateway, fake_stage, fake_release_history, publish_lock):
+    def concurrent_publish():
+        G(ReleaseHistory, gateway=fake_gateway, stage=fake_stage, data_plane=G(DataPlane))
+
+    publish_lock.return_value.__enter__.side_effect = concurrent_publish
+    call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+    assert not PublishEvent.objects.exists()
+
+
+def test_inconsistent_history_gateway_is_not_recovered(fake_gateway, fake_stage, fake_release_history, publish_lock):
+    G(ReleaseHistory, gateway=G(Gateway), stage=fake_stage, created_time=fake_release_history.created_time)
+    call_command(COMMAND, gateway_id=fake_gateway.id, apply=True, operator="operator", reason="repair")
+    assert not PublishEvent.objects.exists()

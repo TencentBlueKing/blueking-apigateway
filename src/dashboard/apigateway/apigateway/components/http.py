@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 import requests
 from django.conf import settings
+from requests.adapters import HTTPAdapter
 
 from apigateway.utils.sensitive_cleaner import SensitiveCleaner
 
@@ -50,9 +51,7 @@ def _enrich_header(headers=None):
 
 
 session = requests.Session()
-adapter = requests.adapters.HTTPAdapter(
-    pool_connections=settings.REQUESTS_POOL_CONNECTIONS, pool_maxsize=settings.REQUESTS_POOL_MAXSIZE
-)
+adapter = HTTPAdapter(pool_connections=settings.REQUESTS_POOL_CONNECTIONS, pool_maxsize=settings.REQUESTS_POOL_MAXSIZE)
 session.mount("https://", adapter)
 session.mount("http://", adapter)
 

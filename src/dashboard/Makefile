@@ -7,22 +7,33 @@ init:
 	uv sync
 	pip install pre-commit
 	pre-commit install
-	mypy --install-types
 
 .PHONY: lint
 lint:
 	ruff format --config=pyproject.toml --force-exclude .
 	ruff check --config=pyproject.toml --force-exclude --fix .
-	mypy --config-file=pyproject.toml .
+	sh lint/check.sh .
+	$(MAKE) type-check
 	cd apigateway && lint-imports --config=../pyproject.toml && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT)
 
 .PHONY: lint-check
 lint-check:
 	ruff check --config=pyproject.toml --force-exclude . || (echo "ruff check fail"; exit 1)
-	mypy --config-file=pyproject.toml . || (echo "mypy check fail"; exit 1)
+	sh lint/check.sh .
+	$(MAKE) lint-mcp-permission-display-names
+	$(MAKE) type-check
 	cd apigateway && lint-imports --config=../pyproject.toml || (echo "importlinter check fail"; exit 1) && cd ..
 	python3 $(OPENAPI_LINT_SCRIPT) || (echo "openapi check fail"; exit 1)
+
+.PHONY: type-check
+type-check:
+	ty check --python "$$(command -v python)" --baseline ty-baseline.json --exclude 'apigateway/apigateway/tests/**'
+	ty check --python "$$(command -v python)" --baseline ty-baseline.json --exit-zero-on-warning apigateway/apigateway/tests
+
+.PHONY: lint-mcp-permission-display-names
+lint-mcp-permission-display-names:
+	python3 lint/ruff/scoped/check_mcp_permission_display_names.py
 
 
 
@@ -39,52 +50,56 @@ update: VERSION
 
 # ====== test ======
 
+TEST_PATHS ?= apigateway/tests
+DEFAULT_TEST_WORKERS = auto
+TEST_WORKERS ?= $(DEFAULT_TEST_WORKERS)
+PYTEST_RUN = cd apigateway && . apigateway/conf/unittest_env && python -m pytest
+TEST_CLEAN = rm apigateway/*.sqlite3 apigateway/dashboard-*.log > /dev/null 2>&1 || true
+PYTEST_COMMON_ARGS = --ds apigateway.settings --reuse-db \
+	-n $(TEST_WORKERS) $(if $(filter auto logical,$(TEST_WORKERS)),--maxprocesses 8) \
+	--dist worksteal
+
 .PHONY: test
 test:
-	cd apigateway && export PYTHONDONTWRITEBYTECODE=1 && . apigateway/conf/unittest_env && pytest \
-		--ds apigateway.settings \
-		--reuse-db \
-		-n auto \
-		--dist loadscope \
-		apigateway/tests
-	rm apigateway/*.sqlite3 apigateway/dashboard-*.log > /dev/null 2>&1  || true
+	$(PYTEST_RUN) \
+		$(PYTEST_COMMON_ARGS) --migrations $(TEST_PATHS)
+	$(TEST_CLEAN)
+
+.PHONY: test-fast
+test-fast:
+	$(PYTEST_RUN) \
+		$(PYTEST_COMMON_ARGS) --nomigrations -m 'not migration' $(TEST_PATHS)
+	$(TEST_CLEAN)
+
+.PHONY: test-migrations
+test-migrations: DEFAULT_TEST_WORKERS = 2
+test-migrations:
+	$(PYTEST_RUN) \
+		$(PYTEST_COMMON_ARGS) --migrations -m migration $(TEST_PATHS)
+	$(TEST_CLEAN)
 
 .PHONY: test-lf
 test-lf:
-	cd apigateway && . apigateway/conf/unittest_env && pytest \
-		--ds apigateway.settings \
-		--reuse-db \
-		-n auto \
-		--dist loadscope \
-		--lf \
-		apigateway/tests
-	rm apigateway/*.sqlite3 apigateway/dashboard-*.log > /dev/null 2>&1  || true
+	$(PYTEST_RUN) \
+		$(PYTEST_COMMON_ARGS) --migrations --lf $(TEST_PATHS)
+	$(TEST_CLEAN)
 
 .PHONY: test-cov
 test-cov:
-	cd apigateway && . apigateway/conf/unittest_env && pytest \
-		--ds apigateway.settings \
-		--cov=. \
-		--reuse-db \
-		--maxfail 1 \
-		-n auto \
-		apigateway/tests
-	rm apigateway/*.sqlite3 apigateway/dashboard-*.log > /dev/null 2>&1  || true
+	$(PYTEST_RUN) \
+		$(PYTEST_COMMON_ARGS) --migrations --cov=. --maxfail 1 $(TEST_PATHS)
+	$(TEST_CLEAN)
 
 .PHONY: test-pdb
 test-pdb:
-	cd apigateway && . apigateway/conf/unittest_env && pytest \
+	$(PYTEST_RUN) \
 		-vv \
 		--ds apigateway.settings \
 		--reuse-db \
+		--migrations \
 		--pdb \
 		--maxfail 1 \
-		apigateway/tests
-
-.PHONY: tox
-tox:
-	tox -l
-	tox
+		$(TEST_PATHS)
 
 # ====== edition ======
 
@@ -107,11 +122,6 @@ edition-develop:
 .PHONY: edition-reset
 edition-reset:
 	editionctl reset
-
-# 为 editions 下所有的模块增加 __init__.pyi 以绕过 mypy 的 duplicate module 报错
-.PHONY: edition-modules
-edition-modules: edition-reset
-	find apigateway/apigateway/editions -type d -exec touch {}/__init__.pyi \;
 
 # ====== image ======
 #
@@ -193,7 +203,7 @@ load_fixtures:
 #   make lint-openapi-help                # Show detailed help
 #   make check-openapi                    # Backward-compatible alias
 
-OPENAPI_LINT_SCRIPT := scripts/check_api_consistency.py
+OPENAPI_LINT_SCRIPT := lint/openapi/check_api_consistency.py
 SCOPE ?= all
 
 .PHONY: lint-openapi lint-openapi-help check-openapi check-openapi-help

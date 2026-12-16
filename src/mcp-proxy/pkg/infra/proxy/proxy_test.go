@@ -19,6 +19,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/rand"
@@ -50,6 +51,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 
 	"mcp_proxy/pkg/config"
 	"mcp_proxy/pkg/constant"
@@ -371,6 +373,96 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
+
+		It("should serve the application SSE endpoint independently", func() {
+			proxy := NewMCPProxy("/public", "/public")
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}})).To(Succeed())
+			proxy.GetMCPServer("test-server").SSEHandler = nil
+
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel() // The SSE handler writes the endpoint before waiting for the request to end.
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				"/test-server/application/sse",
+				nil,
+			)
+			c.Params = gin.Params{{Key: "name", Value: "test-server"}}
+
+			proxy.SseHandlerApplication()(c)
+
+			Expect(w.Code).To(Equal(http.StatusOK))
+			Expect(w.Body.String()).To(ContainSubstring("/public/test-server/application/sse?"))
+		})
+
+		DescribeTable("should deliver SSE messages on the connection route",
+			func(connectionPath, otherPath string) {
+				Expect(
+					proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}}),
+				).To(
+					Succeed(),
+				)
+				router := gin.New()
+				router.GET("/:name/sse", proxy.SseHandler())
+				router.POST("/:name/sse", proxy.SseHandler())
+				router.GET("/:name/application/sse", proxy.SseHandlerApplication())
+				router.POST("/:name/application/sse", proxy.SseHandlerApplication())
+				server := httptest.NewServer(router)
+				DeferCleanup(server.Close)
+
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				DeferCleanup(cancel)
+				req, err := http.NewRequestWithContext(
+					ctx,
+					http.MethodGet,
+					server.URL+connectionPath,
+					nil,
+				)
+				Expect(err).NotTo(HaveOccurred())
+				client := server.Client()
+				stream, err := client.Do(req)
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(stream.Body.Close)
+				Expect(stream.StatusCode).To(Equal(http.StatusOK))
+
+				reader := bufio.NewReader(stream.Body)
+				event, err := reader.ReadString('\n')
+				Expect(err).NotTo(HaveOccurred())
+				Expect(strings.TrimSpace(event)).To(Equal("event: endpoint"))
+				data, err := reader.ReadString('\n')
+				Expect(err).NotTo(HaveOccurred())
+				Expect(data).To(HavePrefix("data: "))
+				endpoint, err := url.Parse(strings.TrimSpace(strings.TrimPrefix(data, "data: ")))
+				Expect(err).NotTo(HaveOccurred())
+				Expect(endpoint.Path).To(Equal(connectionPath))
+
+				postStatus := func(path string, body io.Reader) int {
+					message := *endpoint
+					message.Path = path
+					post, err := http.NewRequestWithContext(
+						ctx,
+						http.MethodPost,
+						server.URL+message.RequestURI(),
+						body,
+					)
+					Expect(err).NotTo(HaveOccurred())
+					post.Header.Set("Content-Type", "application/json")
+					response, err := client.Do(post)
+					Expect(err).NotTo(HaveOccurred())
+					defer response.Body.Close()
+					return response.StatusCode
+				}
+
+				// An empty body checks routing without dispatching a message.
+				Expect(postStatus(otherPath, nil)).To(Equal(http.StatusNotFound))
+				ping := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`)
+				Expect(postStatus(connectionPath, ping)).To(Equal(http.StatusAccepted))
+			},
+			Entry("user route", "/test-server/sse", "/test-server/application/sse"),
+			Entry("application route", "/test-server/application/sse", "/test-server/sse"),
+		)
 	})
 
 	Describe("StreamableHTTPHandler", func() {
@@ -458,6 +550,65 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("genToolHandler response payload behavior", func() {
+		DescribeTable("masks sensitive headers in emitted audit and protocol logs",
+			func(status int) {
+				const credential = "fake-credential-for-log-masking"
+				offsets := map[string]int64{auditLogPath: 0, apiLogPath: 0}
+				for path := range offsets {
+					if info, err := os.Stat(path); err == nil {
+						offsets[path] = info.Size()
+					} else {
+						Expect(os.IsNotExist(err)).To(BeTrue())
+					}
+				}
+
+				responseBody := `{"message":"upstream detail","access_token":"body-plain-value"}`
+				upstream := httptest.NewServer(
+					http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+						defer GinkgoRecover()
+						Expect(r.Header.Get("Authorization")).To(Equal("Bearer " + credential))
+						body, err := io.ReadAll(r.Body)
+						Expect(err).NotTo(HaveOccurred())
+						Expect(
+							body,
+						).To(
+							MatchJSON(`{"name":"example","password":"request-body-value"}`),
+						)
+						w.Header().Set("Content-Type", "application/json")
+						w.Header().Set(constant.BkGatewayRequestIDKey, "upstream-mask-test")
+						w.WriteHeader(status)
+						_, _ = io.WriteString(w, responseBody)
+					}),
+				)
+				defer upstream.Close()
+
+				arguments := json.RawMessage(`{"header_param":{"aUtHoRiZaTiOn":"Bearer ` + credential +
+					`","X-Debug-Mode":"verbose"},"body_param":{"name":"example","password":"request-body-value"}}`)
+				result := callTestToolHandler(upstream.URL, false, arguments)
+				Expect(result.IsError).To(Equal(status >= 400))
+				Expect(
+					result.Content[0].(*mcp.TextContent).Text,
+				).To(
+					ContainSubstring("body-plain-value"),
+				)
+
+				for path, offset := range offsets {
+					logBytes, err := os.ReadFile(path)
+					Expect(err).NotTo(HaveOccurred())
+					emitted := string(logBytes[offset:])
+					Expect(emitted).NotTo(ContainSubstring(credential), path)
+					Expect(emitted).To(ContainSubstring("Bea***ing"), path)
+					Expect(emitted).To(ContainSubstring("aUtHoRiZaTiOn"), path)
+					Expect(emitted).To(ContainSubstring("verbose"), path)
+					Expect(emitted).To(ContainSubstring("body-plain-value"), path)
+					Expect(emitted).To(ContainSubstring("request-body-value"), path)
+					Expect(emitted).To(ContainSubstring("upstream-mask-test"), path)
+				}
+			},
+			Entry("successful response", http.StatusOK),
+			Entry("upstream API error", http.StatusUnauthorized),
+		)
+
 		It("preserves protocol request logs and size metrics when inner JWT signing fails", func() {
 			metric.MCPRequestBodySize.Reset()
 
@@ -551,10 +702,8 @@ var _ = Describe("MCPProxy", func() {
 			}
 
 			Expect(completeLog).NotTo(BeNil())
-			Expect(completeLog["params"]).To(Equal(util.TruncateJSON(
-				arguments,
-				config.G.McpServer.LogTruncate.GetAuditLogMaxBodySize(),
-			)))
+			limit := config.G.McpServer.LogTruncate.GetAuditLogMaxBodySize()
+			Expect(completeLog["params"]).To(Equal(string(canonicalArguments[:limit]) + truncatedSuffix))
 			Expect(completeLog).To(HaveKeyWithValue("request_body_size", float64(len(canonicalArguments))))
 			Expect(completeLog).NotTo(HaveKey("request"))
 			Expect(upstreamBody).To(MatchJSON(`{"value":"` + strings.Repeat("x", 5000) + `"}`))
@@ -1519,6 +1668,27 @@ var _ = Describe("MCPProxy", func() {
 	})
 
 	Describe("setHandlerRequestParams", func() {
+		It("masks the credential header value when setting it fails", func() {
+			const header = "x-BkApi-Authorization"
+			const value = "fake-credential-in-header-error"
+			request := rejectingHeaderRequest{err: fmt.Errorf("invalid header value %s", value)}
+			core, observed := observer.New(zap.ErrorLevel)
+			err := setHandlerRequestParams(
+				request,
+				&HandlerRequest{HeaderParam: StringParamMap{header: value}},
+				nil,
+				zap.New(core),
+				"",
+			)
+
+			Expect(err).To(BeIdenticalTo(request.err))
+			Expect(observed.All()).To(HaveLen(1))
+			entry := observed.All()[0]
+			Expect(entry.Message).To(Equal("set header param err"))
+			Expect(entry.ContextMap()).To(HaveKeyWithValue(header, "fak***ror"))
+			Expect(fmt.Sprint(entry.ContextMap())).NotTo(ContainSubstring(value))
+		})
+
 		It("should set array query values as repeated query params", func() {
 			req := newRecordingClientRequest()
 			handlerRequest := &HandlerRequest{
@@ -1527,7 +1697,7 @@ var _ = Describe("MCPProxy", func() {
 				},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop(), "")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetQueryParams()["related"]).To(Equal([]string{"fields", "storages"}))
 			Expect(req.GetQueryParams().Encode()).To(Equal("related=fields&related=storages"))
@@ -1543,7 +1713,7 @@ var _ = Describe("MCPProxy", func() {
 				},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, map[string]string{}, zap.NewNop(), "")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetQueryParams()["extra"]).To(Equal([]string{"true"}))
 			Expect(req.GetQueryParams()["ratio"]).To(Equal([]string{"1.25"}))
@@ -1557,7 +1727,7 @@ var _ = Describe("MCPProxy", func() {
 				PathParam:   StringParamMap{"bk_biz_id": "2005000002"},
 			}
 
-			err := setHandlerRequestParams(req, handlerRequest, headerInfo, zap.NewNop())
+			err := setHandlerRequestParams(req, handlerRequest, headerInfo, zap.NewNop(), "/{bk_biz_id}")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(req.GetHeaderParams().Values("X-Trace-ID")).To(Equal([]string{"2005000002"}))
 			Expect(req.pathParams["bk_biz_id"]).To(Equal("2005000002"))
@@ -1717,6 +1887,15 @@ func testToolCallContext() context.Context {
 	ctx = context.WithValue(ctx, constant.ClientIP, "127.0.0.1")
 	ctx = context.WithValue(ctx, constant.ClientID, "test-client")
 	return ctx
+}
+
+type rejectingHeaderRequest struct {
+	runtime.ClientRequest
+	err error
+}
+
+func (r rejectingHeaderRequest) SetHeaderParam(_ string, _ ...string) error {
+	return r.err
 }
 
 type recordingClientRequest struct {

@@ -35,16 +35,17 @@
   </div>
 </template>
 
-<script  lang="ts" setup>
+<script lang="ts" setup>
+import { storeToRefs } from 'pinia';
 import { t } from '@/locales';
-import { usePersonalWorkbench } from '@/hooks';
-import type { ITabKey } from '@/services/types/query/personal-workbench.ts';
+import { usePersonalWorkbench } from '@/stores/usePersonalWorkbench';
+import type { ITabKey } from '@/types/personal-workbench.ts';
 
 interface IEmits { 'tab-change': [tab: ITabKey] }
 
 const emit = defineEmits<IEmits>();
 
-const { personalWorkbenchTab } = usePersonalWorkbench();
+const { personalWorkbenchTab } = storeToRefs(usePersonalWorkbench());
 
 const handleTabChange = (tab: ITabKey) => {
   personalWorkbenchTab.value = tab;
@@ -59,11 +60,10 @@ const handleTabChange = (tab: ITabKey) => {
   z-index: 99;
   display: flex;
   padding: 0 24px;
-  background-color: #ffffff;
+  background-color: var(--ag-bg-surface);
   box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
 
   :deep(.bk-tab) {
-
     .bk-tab-header {
       line-height: 36px !important;
       border-bottom: none;
@@ -71,7 +71,7 @@ const handleTabChange = (tab: ITabKey) => {
       &-item {
         padding: 0;
         margin-right: 32px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
       }
     }
 

@@ -32,6 +32,7 @@ from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
     OFFICIAL_MCP_CATEGORY_NAME,
+    UNCATEGORIZED_MCP_CATEGORY_NAME,
     MCPAgentClientTypeEnum,
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
@@ -64,6 +65,7 @@ from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.doc_link import get_doc_link
 from apigateway.common.error_codes import error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.components import bkaidev
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
@@ -83,6 +85,7 @@ from .audit import (
     record_mcp_server_permission_sync_audits,
     record_mcp_server_sync_audits,
 )
+from .category import MCPServerCategoryHandler
 from .prompt import parse_prompts_content
 
 if TYPE_CHECKING:
@@ -140,6 +143,15 @@ class MCPServerHandler:
         return get_standard_resource_names_set(release.resource_version.id)
 
     @staticmethod
+    def validate_resource_names(resource_names: list[str], valid_names: set[str]) -> None:
+        """检查资源是否全部有效"""
+        for name in resource_names:
+            if name not in valid_names:
+                raise RequestValidationError(
+                    _("资源名称列表非法，请检查当前环境发布的最新版本中对应资源名称是否存在") + f"resource_name={name}"
+                )
+
+    @staticmethod
     def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:
         resource_data, doc_data = ReleasedResourceDocHandler.get_released_resource_doc_data(
             gateway_id=gateway_id,
@@ -171,10 +183,7 @@ class MCPServerHandler:
             .first()
         )
         # 查询哪些资源有配置对应的 schema
-        schema = get_resource_schema(
-            resource_version_id,
-            resource_data.id,
-        )
+        schema = get_resource_schema(resource_version_id, resource_data.id) if resource_version_id is not None else {}
         data["schema"] = schema
 
         return data
@@ -221,29 +230,30 @@ class MCPServerHandler:
                 )
 
         mcp_servers_data_for_audit = copy.deepcopy(mcp_servers_data)
-        permission_data_before_map: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        full_names = [
+            MCPServerHandler.get_mcp_server_name(
+                gateway_name=gateway_name, stage_name=stage_name, name=mcp_data["name"]
+            )
+            for mcp_data in mcp_servers_data
+        ]
         data_before_map = get_mcp_server_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=full_names,
         )
         permission_data_before_map = get_mcp_server_permission_sync_data_before_map(
             gateway_id=gateway_id,
-            gateway_name=gateway_name,
-            stage_name=stage_name,
-            mcp_servers_data=mcp_servers_data_for_audit,
+            full_names=[
+                full_name
+                for full_name, mcp_data in zip(full_names, mcp_servers_data_for_audit)
+                if mcp_data.get("target_app_codes")
+            ],
         )
 
         results = []
-        for mcp_data in mcp_servers_data:
+        for full_name, mcp_data in zip(full_names, mcp_servers_data):
             mcp_data["gateway_id"] = gateway_id
             mcp_data["stage_id"] = stage_id
 
-            name = mcp_data["name"]
-            full_name = MCPServerHandler.get_mcp_server_name(
-                gateway_name=gateway_name, stage_name=stage_name, name=name
-            )
             mcp_data["name"] = full_name
 
             resource_names = mcp_data.pop("resource_names", [])
@@ -303,16 +313,8 @@ class MCPServerHandler:
 
     @staticmethod
     def _sync_mcp_server_categories(instance: MCPServer, category_names: Optional[List[str]]):
-        """同步 MCP Server 分类，None 表示不操作，空列表表示清空"""
-        if category_names is None:
-            return
-
-        if not category_names:
-            instance.categories.clear()
-            return
-
-        existing_categories = MCPServerCategory.objects.filter(name__in=category_names)
-        instance.categories.set(existing_categories)
+        """保留现有同步入口，委派分类选择和关系写入。"""
+        MCPServerCategoryHandler.set_categories_by_names(instance, category_names)
 
     @staticmethod
     def _virtual_app_code(mcp_server_id: int, app_code: str) -> str:
@@ -405,9 +407,10 @@ class MCPServerHandler:
 
         # 1. fetch the app codes in mcp_server_app_permission
         app_codes = MCPServerAppPermission.objects.filter(mcp_server=mcp_server).values_list("bk_app_code", flat=True)
-        if not app_codes:
-            logger.debug("no app_codes, sync the permissions of the mcp_server %d", mcp_server_id)
-            # if no app_codes, cleanup the permissions of the mcp_server
+        resource_names = mcp_server.resource_names
+        if not app_codes or not resource_names:
+            logger.debug("no app_codes or resource_names, sync the permissions of the mcp_server %d", mcp_server_id)
+            # Empty app or resource selections have no desired resource permissions.
             if delete_stale:
                 MCPServerHandler.cleanup_all_resource_permissions(
                     gateway_id=mcp_server.gateway_id,
@@ -417,10 +420,6 @@ class MCPServerHandler:
 
         # 2. resolve resource_ids from the stage's published resource_version snapshot
         # core-api permission checks also use resource_id from the released version, not live Resource
-        resource_names = mcp_server.resource_names
-        if not resource_names:
-            logger.debug("no resource_names, skip sync the permissions of the mcp_server %d", mcp_server_id)
-            return
         resource_version = MCPServerHandler._get_permission_resource_version(mcp_server, resource_version)
         if resource_version is None:
             logger.debug("no release, skip sync the permissions of the mcp_server %d", mcp_server_id)
@@ -514,9 +513,9 @@ class MCPServerHandler:
         mcp_servers: Sequence,
         releases: Optional[Dict[Tuple[int, int], Release]] = None,
     ) -> Dict[int, List[str]]:
-        """检测开启了 oauth2_public_client_enabled 的 MCPServer 是否存在应用态权限安全风险。
+        """检测开启了 OAuth2 公开客户端或个人令牌的 MCPServer 是否存在应用态权限安全风险。
 
-        当 oauth2_public_client_enabled=True 时，public 应用被自动授权；
+        开启公开客户端或个人令牌时，public 或 personal 应用被自动授权；
         如果工具对应的 API 要求应用认证(verified_app_required)，则存在权限失效的安全风险。
 
         Args:
@@ -526,7 +525,9 @@ class MCPServerHandler:
         Returns:
             {mcp_server_id: [risk_tool_name, ...]} 映射，仅包含存在风险的 MCPServer
         """
-        risk_mcp_servers = [m for m in mcp_servers if m.oauth2_public_client_enabled]
+        risk_mcp_servers = [
+            m for m in mcp_servers if m.oauth2_public_client_enabled or m.oauth2_personal_client_enabled
+        ]
         if not risk_mcp_servers:
             return {}
 
@@ -589,7 +590,7 @@ class MCPServerHandler:
     def get_mcp_server_url(instance: MCPServer, least_privilege: str = "") -> str:
         """根据 MCP Server 的应用态条件返回合适的访问 URL
 
-        当未开启公共客户端模式且所有工具都是应用态时，返回应用态 URL。
+        当未开启公共客户端模式和个人令牌模式且所有工具都是应用态时，返回应用态 URL。
 
         Args:
             instance: MCPServer 实例
@@ -600,6 +601,7 @@ class MCPServerHandler:
         """
         if (
             not instance.oauth2_public_client_enabled
+            and not instance.oauth2_personal_client_enabled
             and least_privilege == MCPServerLeastPrivilegeEnum.APPLICATION.value
         ):
             return build_mcp_server_application_url(instance.name, instance.protocol_type)
@@ -683,6 +685,7 @@ class MCPServerHandler:
 
         当选择的分类中包含 Official 或 Featured 时，使用 AND 逻辑（结果必须同时满足所有分类）；
         否则使用 OR 逻辑（属于任意一个分类即可）。
+        Uncategorized 表示没有任何启用的常规分类，见 _get_uncategorized_filter。
 
         Args:
             queryset: MCPServer 查询集
@@ -696,13 +699,36 @@ class MCPServerHandler:
 
         special_categories = {OFFICIAL_MCP_CATEGORY_NAME, FEATURED_MCP_CATEGORY_NAME}
         if special_categories & set(categories):
+            # AND：逐个分类叠加筛选
             for category in categories:
-                queryset = queryset.filter(categories__name=category, categories__is_active=True)
+                if category == UNCATEGORIZED_MCP_CATEGORY_NAME:
+                    queryset = queryset.filter(MCPServerHandler._get_uncategorized_filter())
+                else:
+                    queryset = queryset.filter(categories__name=category, categories__is_active=True)
             queryset = queryset.distinct()
         else:
-            queryset = queryset.filter(categories__name__in=categories, categories__is_active=True).distinct()
+            # OR：属于任一所选常规分类，或满足未分类条件
+            # Uncategorized 不参与名称匹配，避免同时有常规分类的 MCPServer 被算作未分类
+            regular_categories = [category for category in categories if category != UNCATEGORIZED_MCP_CATEGORY_NAME]
+            category_filter = Q(categories__name__in=regular_categories, categories__is_active=True)
+            if UNCATEGORIZED_MCP_CATEGORY_NAME in categories:
+                category_filter |= MCPServerHandler._get_uncategorized_filter()
+            queryset = queryset.filter(category_filter).distinct()
 
         return queryset
+
+    @staticmethod
+    def _get_uncategorized_filter() -> Q:
+        """未分类筛选条件：不属于任何启用的常规分类
+
+        常规分类不含 Official、Featured（标记类）和 Uncategorized 本身，
+        因此没有分类、只有官方/精选、或分类均已停用的 MCPServer 都算未分类。
+        """
+        regular_categories = MCPServerCategory.objects.filter(is_active=True).exclude(
+            name__in=[OFFICIAL_MCP_CATEGORY_NAME, FEATURED_MCP_CATEGORY_NAME, UNCATEGORIZED_MCP_CATEGORY_NAME]
+        )
+        categorized_mcp_server_ids = MCPServer.objects.filter(categories__in=regular_categories).values("id")
+        return ~Q(id__in=categorized_mcp_server_ids)
 
     @staticmethod
     def build_list_queryset(
@@ -750,7 +776,7 @@ class MCPServerHandler:
 
         # 兼容单分类筛选
         if category:
-            queryset = queryset.filter(categories__name=category, categories__is_active=True)
+            queryset = MCPServerHandler.apply_category_filter(queryset, [category])
 
         # 多分类筛选（AND/OR 逻辑）
         if categories:
@@ -811,6 +837,7 @@ class MCPServerHandler:
             gw.id: {
                 "id": gw.id,
                 "name": gw.name,
+                "display_name": gw.display_name_or_name,
                 "maintainers": gateway_administrators.get(gw.id, []),
                 "is_official": gw.is_official,
             }
@@ -907,6 +934,7 @@ class MCPServerHandler:
             instance.gateway.id: {
                 "id": instance.gateway.id,
                 "name": instance.gateway.name,
+                "display_name": instance.gateway.display_name_or_name,
                 "maintainers": gateway_administrators,
                 "is_official": instance.gateway.is_official,
             }
@@ -974,7 +1002,7 @@ class MCPServerHandler:
     # ========== Prompts 相关方法 ==========
 
     @staticmethod
-    def fetch_remote_prompts(user_credentials: UserCredentials) -> List[Dict[str, Any]]:
+    def fetch_remote_prompts(user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
         """从 BKAIDev 平台获取 prompts 列表
 
         Args:

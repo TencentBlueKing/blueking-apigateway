@@ -17,11 +17,11 @@
 #
 import pytest
 from ddf import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.data_plane.constants import DEFAULT_DATA_PLANE_NAME, DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane
 from apigateway.biz.data_plane.data_plane import DataPlaneHandler
+from apigateway.common.exceptions import RequestValidationError
 
 pytestmark = pytest.mark.django_db
 
@@ -37,7 +37,7 @@ class TestResolveDataPlaneIdsByNames:
     def test_missing_raises_validation_error(self):
         G(DataPlane, name="exists", status=DataPlaneStatusEnum.ACTIVE.value)
 
-        with pytest.raises(ValidationError):
+        with pytest.raises(RequestValidationError):
             DataPlaneHandler.resolve_data_plane_ids_by_names(["exists", "does-not-exist"])
 
     def test_deduplicates(self):

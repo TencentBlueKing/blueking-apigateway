@@ -19,7 +19,7 @@
 <template>
   <div
     v-show="isShow"
-    class="flex items-center justify-between oauth-switch-wrapper"
+    class="flex items-center justify-between py-18px px-24px mb-24px border border-solid border-#dcdee5"
   >
     <div class="flex items-center">
       <AgIcon
@@ -48,7 +48,7 @@
 </template>
 
 <script lang="ts" setup>
-import type { IMCPFormData } from '@/services/source/mcp-server';
+import type { IMCPFormData } from '@/types/mcp-server';
 
 interface IProps {
   isShow: boolean
@@ -59,7 +59,7 @@ interface IProps {
 }
 
 interface IEmits {
-  oauthChange: [value: boolean]
+  'oauth-change': [value: boolean]
 }
 
 const formData = defineModel<IMCPFormData>('formData', {
@@ -72,14 +72,6 @@ defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
 const handleOAuthChange = (value: boolean) => {
-  emit('oauthChange', value);
+  emit('oauth-change', value);
 };
 </script>
-
-<style lang="scss" scoped>
-.oauth-switch-wrapper {
-  border: 1px solid #dcdee5;
-  padding: 18px 24px;
-  margin-bottom: 24px;
-}
-</style>

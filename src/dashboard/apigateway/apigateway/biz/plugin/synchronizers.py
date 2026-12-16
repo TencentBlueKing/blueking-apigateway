@@ -17,10 +17,12 @@
 #
 from typing import Dict, List, Tuple
 
+from django.utils.translation import gettext as _
 from pydantic import BaseModel
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginBindingSourceEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
+from apigateway.service.plugin import get_plugin_binding_error
 from apigateway.utils.time import now_datetime
 
 from .binding import PluginBindingHandler
@@ -41,9 +43,18 @@ class PluginSynchronizer:
     ):
         code_to_plugin_type = {plugin_type.code: plugin_type for plugin_type in PluginType.objects.all()}
 
+        requested_codes = {config.type for configs in scope_id_to_plugin_configs.values() for config in configs}
+        for code in sorted(requested_codes):
+            plugin_type = code_to_plugin_type.get(code)
+            if plugin_type is None:
+                raise ValueError(_("插件类型 {code} 不存在。").format(code=code))
+            error = get_plugin_binding_error(plugin_type, scope_type)
+            if error:
+                raise ValueError(error)
+
         remaining_key_to_binding: Dict[str, PluginBinding] = {
             # key 中添加 scope_type，为方便定位问题，scope_id + type_code 本身为唯一
-            f"{scope_type.value}:{binding.scope_id}:{binding.config.type.code}": binding
+            f"{scope_type.value}:{binding.scope_id}:{binding.get_type()}": binding
             for binding in PluginBinding.objects.filter(
                 gateway_id=gateway_id,
                 scope_type=scope_type.value,
@@ -63,8 +74,8 @@ class PluginSynchronizer:
                     # remaining_bindings 中去除已绑定的插件，剩余的即为待删除的插件绑定
                     existing_binding = remaining_key_to_binding.pop(key)
 
-                    plugin_config_obj = existing_binding.config
-                    plugin_config_obj.config = plugin_config_data.yaml.encode().decode("unicode_escape")
+                    plugin_config_obj = existing_binding.require_config()
+                    plugin_config_obj.config = plugin_config_data.yaml
                     plugin_config_obj.updated_by = username
                     plugin_config_obj.updated_time = now
                     update_plugin_configs.append(plugin_config_obj)
@@ -85,7 +96,7 @@ class PluginSynchronizer:
                                     type_id=plugin_type.id,
                                 ),
                                 type=plugin_type,
-                                yaml=plugin_config_data.yaml.encode().decode("unicode_escape"),
+                                yaml=plugin_config_data.yaml,
                                 created_by=username,
                             ),
                         )

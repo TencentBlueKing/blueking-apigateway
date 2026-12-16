@@ -1,53 +1,42 @@
-# Controller Layer Guide
+# Gateway publication
 
-## Publish Pipeline
+[Release tasks](tasks/release.py) pass the release to the
+[distributor](distributor/etcd.py). The [transformer](transformer.py) builds
+Services, Routes and release markers in memory before registry sync starts.
+Gateway SSL and proto conversion remain unimplemented. Sync can partially
+write etcd. Preserve publish events and the task's handling of exceptions
+and `(False, message)` failures.
 
-The normal gateway publication path is:
+## Conversion
 
-```text
-biz/release -> controller/tasks -> GatewayResourceDistributor
-            -> GatewayApisixResourceTransformer
-            -> ServiceConvertor + RouteConvertor -> EtcdRegistry
-```
+- [AI Services](convertor/service.py) use proxy plugins without a Service
+  upstream. At publication, apply provider endpoints, remove storage-only fields
+  and convert timeout seconds to milliseconds. Stage bindings skip the
+  resource-kind check. Filter them by [plugin compatibility](../service/plugin/compatibility.py)
+  during AI Service conversion.
+  Log skipped codes and gateway/Stage IDs without plugin configuration.
+- Generate controller-managed AI and OAuth2 plugins from controller state.
+  Keep `revoke_flag` through conversion so [publish-only version checks](../apps/data_plane/constants.py)
+  do not prevent revocation.
+- Standard and AI [routes](convertor/route.py) share `_build_oauth2_plugins`.
+  Combine the current gateway switch at publication with snapshot flags from
+  [get_released_resource_oauth2_app_flags](../core/managers.py). Any binding of
+  `bk-access-token-source` excludes the app channel. Only public/personal
+  clients trigger the OAuth2 publish gate. On older data planes, a resource
+  with only the app channel falls back to legacy authentication.
 
-- `release_data.py` materializes the release input consumed by conversion.
-- `transformer.py` coordinates APISIX resource conversion.
-- `convertor/` builds native Services, Routes and release markers. SSL/proto
-  conversion remains unimplemented in the gateway transformer; do not infer support
-  from model/convertor names.
-- `distributor/` owns registry selection and synchronization.
-- `tasks/` and `publisher/` own asynchronous publication, revoke, and lifecycle
-  entrypoints.
+## Rollback
 
-Controller code consumes domain state and emits data-plane configuration. It
-does not own Web DTOs, API response compatibility, normalized persistence
-models, or general-purpose domain workflows.
+[The sync command](management/commands/sync_releases_to_gateway_parallel.py)
+selects active gateways. An empty name list does not narrow the selection.
+With `--released-since`, either `ReleaseHistory.created_time` or
+`Release.updated_time` must reach the cutoff.
+Keep dry-run stdout empty for zero matches and check parsed names before
+syncing. Database candidates can miss routes. Follow the
+[restore procedure](../../../../../docs/design/resource-oauth2-app-access-design.md)
+in section 7.4, including the raw etcd scan. Check the
+[runbook tests](../tests/controller/management/commands/test_sync_releases_to_gateway_parallel.py).
 
-### Distribution and failure contracts
-
-- The transformer accumulates converted resources in memory. Distribution starts
-  registry synchronization only after transformation succeeds. This ordering does
-  not promise atomic etcd synchronization.
-- Preserve event transitions and existing tuple/exception failure contracts:
-  distributor failures can return `(False, message)` for the task to handle.
-
-## Conversion boundaries
-
-- Keep standard Service/Route behavior stable when adding AI branches.
-- Apply provider endpoint overrides, remove storage-only fields and convert
-  timeout seconds to milliseconds at publication, rather than in storage or DTOs.
-- Generate system-managed AI/OAuth2 plugins from controller state; resource
-  bindings cannot be their source. Plugin ownership sets live in
-  `service/plugin/compatibility.py`.
-- Stage bindings are permissive at validation. AI Service compilation filters
-  them through `AI_COMPATIBLE_PLUGIN_CODES`; skipped-plugin warnings contain
-  type codes only.
-- Use `apps/data_plane/constants.py` for AI APISIX version compatibility.
-  Preserve publish-only checks and revoke bypasses, propagating `revoke_flag`
-  through transformer and convertors.
-
-## Coverage
-
-Tests mirror `tests/controller/`. Conversion changes cover standard behavior
-and affected AI, version, plugin and revoke branches. Task/distributor changes
+Cover standard conversion and affected AI, version, plugin and revoke branches
+in [controller tests](../tests/controller/). For task or distributor changes,
 cover synchronization, events, failure propagation and data-plane selection.

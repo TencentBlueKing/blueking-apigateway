@@ -1,0 +1,30 @@
+meta {
+  name: native-dashboard-pending-api-applications
+  type: http
+  seq: 93
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/gateways/{{gateway_id}}/permissions/app-permission-apply/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Find exactly one pending resource Dashboard application": ({ requiredApp }, assert, data, v, e) => {
+      assert(data.count).to.equal(1);
+      assert([data.results[0].status, data.results[0].bk_app_code]).to.eql(['pending', requiredApp(e)]);
+    },
+  });
+}

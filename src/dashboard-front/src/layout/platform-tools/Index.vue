@@ -49,19 +49,12 @@
       </template>
 
       <div class="content-view">
-        <!-- 默认头部 -->
-        <div
+        <ContentHeader
           v-if="!route.meta.customHeader"
-          class="flex items-center content-header"
-        >
-          <AgIcon
-            v-if="route.meta.showBackIcon"
-            name="return-small"
-            @click="handleBack"
-          />
-          {{ headerTitle }}
-        </div>
-        <!-- <div  :class="route.meta.customHeader ? 'custom-header-view' : 'default-header-view'"> -->
+          :title="headerTitle"
+          :show-back-icon="!!route.meta.showBackIcon"
+          @back="handleBack"
+        />
         <div :class="routerViewWrapperClass">
           <RouterView />
         </div>
@@ -71,19 +64,25 @@
 </template>
 
 <script setup lang="ts">
-import { useEnv, useFeatureFlag } from '@/stores';
+import { useNavigationLayout } from '@/hooks/use-navigation-layout';
+import ContentHeader from '@/layout/components/content-header/Index.vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import type { IMenu } from '@/types/common';
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
-const collapse = ref(true);
-const activeMenuKey = ref('');
-// 页面header名
-const headerTitle = ref('');
+const {
+  collapse,
+  activeMenuKey,
+  headerTitle,
+  handleCollapse,
+  handleGoPage,
+  handleBack,
+} = useNavigationLayout();
 
 const platformToolsMenu = computed<IMenu[]>(() => [
   {
@@ -132,83 +131,28 @@ const routerViewWrapperClass = computed(() => {
   }
   return `${initClass}`;
 });
-
-// 监听当前路由
-watch(
-  () => route.meta,
-  (meta: typeof route.meta) => {
-    activeMenuKey.value = meta.matchRoute as string;
-    headerTitle.value = meta.title as string;
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-);
-
-const handleCollapse = (value: boolean) => {
-  collapse.value = !value;
-};
-
-const handleGoPage = (routeName: string) => {
-  router.push({ name: routeName });
-};
-
-const handleBack = () => {
-  router.back();
-};
 </script>
 
 <style lang="scss" scoped>
-.navigation-main {
-  height: calc(100vh - 52px);
+@use '@/styles/navigation-layout' as nav;
 
-  .navigation-main-radio {
-    margin: 10px 0 20px;
-  }
+.navigation-main {
+  @include nav.navigation-main-base;
 
   :deep(.navigation-nav) {
-
-    .nav-slider {
-      background: #fff !important;
-      border-right: 1px solid #dcdee5 !important;
-
-      .bk-navigation-title {
-        display: none !important;
-      }
-
-      .nav-slider-list {
-        border-top: 1px solid #f0f1f5;
-      }
-    }
-
     .bk-menu {
-      background: #fff !important;
-
       .bk-menu-item {
-        margin: 0;
-        color: rgb(99 101 110);
-
         .item-icon {
-
           .default-icon {
-            background-color: rgb(197 199 205);
+            background-color: var(--ag-border-color-strong);
           }
         }
 
-        &:hover {
-          background: #f0f1f5;
-        }
-      }
-
-      .bk-menu-item.is-active {
-        color: rgb(58 132 255);
-        background: rgb(225 236 255);
-
-        .item-icon {
-
-          .default-icon {
-            background-color: rgb(58 132 255);
+        &.is-active {
+          .item-icon {
+            .default-icon {
+              background-color: var(--ag-color-primary);
+            }
           }
         }
       }
@@ -224,17 +168,15 @@ const handleBack = () => {
 
         .bk-badge {
           width: 6px;
-          height: 6px;
           min-width: 6px;
-          background-color: #ff5656;
+          height: 6px;
+          background-color: var(--ag-color-danger-hover);
         }
       }
     }
 
     .submenu-list {
-
       .bk-menu-item {
-
         .item-content {
           position: relative;
 
@@ -244,12 +186,12 @@ const handleBack = () => {
             left: 56px;
 
             .bk-badge {
-              height: 18px;
               min-width: 18px;
+              height: 18px;
               padding: 0 2px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 14px;
-              background-color: #ff5656;
+              background-color: var(--ag-color-danger-hover);
             }
           }
         }
@@ -263,73 +205,34 @@ const handleBack = () => {
     .submenu-header-content {
       color: rgb(99 101 110);
     }
-
-    .bk-menu-submenu.is-opened {
-      background: #fff !important;
-    }
   }
 
   :deep(.navigation-container) {
-    background-color: #f5f7fa;
-
-    .container-header {
-      height: 0 !important;
-      flex-basis: 0 !important;
-      border-bottom: 0;
-    }
+    background-color: var(--ag-bg-page);
   }
 
   .navigation-main-content {
+    @include nav.navigation-content-view;
 
     .content-view {
-      height: 100%;
-      overflow: hidden;
-      font-size: 14px;
-      background-color: #f5f7fa;
-
-      .content-header {
-        display: flex;
-        align-items: center;
-        flex-basis: 52px;
-        height: 52px;
-        padding: 0 24px;
-        margin-right: auto;
-        font-size: 16px;
-        color: #313238;
-        background-color: #fff;
-        border-bottom: 1px solid #dcdee5;
-
-        .icon-ag-return-small {
-          font-size: 32px;
-          color: #3a84ff;
-          cursor: pointer;
-        }
-      }
+      background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - 104px);
+        height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
         overflow: auto;
-        background-color: #f5f7fa;
         scrollbar-gutter: stable;
+        background-color: var(--ag-bg-page);
 
         &.custom-header-view {
           height: 100%;
-          margin-top: 52px;
+          margin-top: var(--ag-content-header-height);
           overflow: auto;
         }
 
         &.show-notice {
-          height: calc(100vh - 144px);
+          height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height) - var(--ag-notice-height));
         }
       }
-    }
-  }
-
-  :deep(.header-select) {
-    width: 240px;
-
-    .bk-input--text {
-      background: rgb(245 247 250);
     }
   }
 }

@@ -28,7 +28,7 @@
         <div class="approval-detail-slider">
           <div class="item">
             <div class="key">
-              {{ t("蓝鲸应用ID：") }}
+              {{ t("蓝鲸应用 ID：") }}
             </div>
             <div class="value">
               {{ approvalDetail?.bk_app_code }}
@@ -141,10 +141,10 @@
 
 <script setup lang="tsx">
 import { t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { APPROVAL_HISTORY_STATUS_MAP, APPROVAL_STATUS_MAP } from '@/enums';
-import type { IMCPServerAppPermissionApplyListOutput } from '@/services/types/responses/gateways.ts';
-import type { IPersonalWorkbenchListResponse } from '@/services/types/responses/personal-workbench.ts';
+import type { IMCPServerAppPermissionApplyListOutput } from '@/services/types/gateway/mcp-server/permission.ts';
+import type { IPersonalWorkbenchListResponse } from '@/services/types/me/workbench.ts';
 
 type IMaybeApproval
   = | Partial<IPersonalWorkbenchListResponse>
@@ -184,28 +184,28 @@ const renderApplyStatus = computed(() => {
 <style lang="scss" scoped>
 .approval-detail-slider {
   padding: 0 16px;
-  background-color: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background-color: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
     align-items: center;
-    font-size: 14px;
     min-height: 44px;
-    border-bottom: 1px dashed #dcdee5;
+    font-size: var(--ag-font-size-base);
+    border-bottom: 1px dashed var(--ag-border-color);
 
     .key {
-      min-width: 190px;
       flex-shrink: 0;
-      color: #63656e;
-      text-align: right;
+      min-width: 190px;
       padding-right: 12px;
+      color: var(--ag-text-regular);
+      text-align: right;
     }
 
     .value {
-      color: #313238;
       flex: 1;
+      color: var(--ag-text-primary);
       word-break: break-all;
     }
 

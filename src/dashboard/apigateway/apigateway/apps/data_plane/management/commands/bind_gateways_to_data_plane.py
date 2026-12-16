@@ -31,7 +31,7 @@ from apigateway.apps.data_plane.management.commands.gateway_data_plane_command_u
 )
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.controller.constants import NO_NEED_REPORT_EVENT_PUBLISH_ID
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks.syncing import rolling_update_release
 from apigateway.core.constants import StageStatusEnum
 from apigateway.core.models import Gateway, Release, Stage

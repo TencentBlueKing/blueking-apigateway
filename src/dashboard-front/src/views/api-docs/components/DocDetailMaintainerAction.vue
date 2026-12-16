@@ -20,7 +20,7 @@
   <aside
     class="maintainer-action"
   >
-    <Chat
+    <WecomGroupChat
       v-if="showChat"
       :default-user-list="userList"
       :owner="curUser.username"
@@ -31,19 +31,22 @@
     <a
       v-else-if="showServiceAccount"
       target="_blank"
+      rel="noopener noreferrer"
       class="link-item"
       :href="basics?.doc_maintainers?.service_account?.link"
     >
-      <i class="ag-doc-icon doc-qw text-16px apigateway-icon icon-ag-qw" />
+      <i class="ag-doc-icon doc-wecom text-16px apigateway-icon icon-ag-qw" />
       {{ t('联系') }} {{ basics?.doc_maintainers?.service_account?.name }}
     </a>
   </aside>
 </template>
 
 <script lang="ts" setup>
-import Chat from '@/components/chat/Index.vue';
+import WecomGroupChat from './WecomGroupChat.vue';
 import type { IDocBasics } from './DocDetailSideContent.vue';
-import { useFeatureFlag, useUserInfo } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 interface IProps { basics?: IDocBasics | null }
 
@@ -68,20 +71,21 @@ const userList = computed(() => {
   ]);
   return [...set].filter((s): s is string => !!s);
 });
-const chatName = computed(() => `${t('[蓝鲸网关API咨询] 网关')}${basics?.name}`);
+// 群标题只使用网关展示名；展示名缺失时回退网关 ID
+const chatName = computed(() => getGatewayDisplayName(basics));
 const chatContent = computed(() => `${t('网关API文档')}:${location.href}`);
 </script>
 
 <style lang="scss" scoped>
 .maintainer-action {
   display: flex;
-  align-items: center;
   flex-shrink: 0;
+  align-items: center;
 }
 
 .link-item {
-  font-size: 12px;
-  color: #3A84FF;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-color-primary);
 
   i {
     margin-right: 3px;

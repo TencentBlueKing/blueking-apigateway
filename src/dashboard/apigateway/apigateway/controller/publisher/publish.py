@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, Optional
 
 from blue_krill.async_utils.django_utils import delay_on_commit
 
@@ -26,8 +26,8 @@ from apigateway.apps.data_plane.constants import (
 )
 from apigateway.apps.data_plane.models import GatewayDataPlaneBinding
 from apigateway.controller.constants import DELETE_PUBLISH_ID, NO_NEED_REPORT_EVENT_PUBLISH_ID
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.tasks import revoke_release, rolling_update_release
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.constants import (
     PublishSourceEnum,
     PublishSourceTriggerPublishTypeMapping,
@@ -43,6 +43,8 @@ from .hooks import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from apigateway.common.tenant.user_credentials import UserCredentials
 
 logger = logging.getLogger(__name__)
@@ -51,7 +53,7 @@ logger = logging.getLogger(__name__)
 def _trigger_rolling_update(
     source: PublishSourceEnum,
     author: str,
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
 ):
     """触发网关滚动更新，支持多数据面"""
@@ -147,7 +149,7 @@ def _trigger_rolling_update(
 def _trigger_revoke_disable(
     source: PublishSourceEnum,
     author: str,
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
     user_credentials: Optional[UserCredentials] = None,
 ):
@@ -210,7 +212,7 @@ def _trigger_revoke_disable(
 
 
 def _trigger_revoke_deleting(
-    release_list: List[Release],
+    release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
 ):
     """触发删除发布，支持多数据面"""
@@ -266,8 +268,6 @@ def trigger_gateway_publish(
     effect for all data_planes bound to the gateway
     """
     trigger_publish_type = PublishSourceTriggerPublishTypeMapping[source]
-    if not trigger_publish_type:
-        raise ValueError(f"source[{source}] is illegal")
 
     qs = Release.objects.filter(gateway_id=gateway_id)
 

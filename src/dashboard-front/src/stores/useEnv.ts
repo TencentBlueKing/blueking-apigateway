@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 import { defineStore } from 'pinia';
-import { getEnv } from '@/services/source/basic';
+import { getEnvVars } from '@/services/source/platform/setting';
 
-type EnvType = Awaited<ReturnType<typeof getEnv>>;
+type EnvType = Awaited<ReturnType<typeof getEnvVars>>;
 
 export const useEnv = defineStore('useEnv', {
   state: (): { env: EnvType } => ({
@@ -45,6 +45,7 @@ export const useEnv = defineStore('useEnv', {
       BK_USER_WEB_API_URL: '',
       CREATE_CHAT_API: '',
       EDITION: '',
+      USE_BK_USER_WEB: false,
       BK_SDK_LANGUAGES: [],
       SEND_CHAT_API: '',
       BK_USER_PERSONAL_CENTER_LINK: '',
@@ -92,10 +93,6 @@ export const useEnv = defineStore('useEnv', {
         USER_TYPE: '',
         // API网关错误码
         ERROR_CODE: '',
-        // 组件频率控制
-        COMPONENT_RATE_LIMIT: '',
-        // 如何开发和发布组件
-        COMPONENT_CREATE_API: '',
         // 文档导入详情
         IMPORT_RESOURCE_DOCS: '',
         // 实例类型
@@ -138,13 +135,15 @@ export const useEnv = defineStore('useEnv', {
   getters: {
     userSelectorAPI: state => `${state.env.BK_COMPONENT_API_URL}/api/c/compapi/v2/usermanage/fs_list_users/`,
     tenantUserDisplayAPI: state => state.env.BK_USER_WEB_API_URL,
+    // 是否使用 bk-user-web 查询/展示用户；由后端按版本、多租户、ESB 部署状态综合下发
+    useBkUserWeb: state => !!state.env.USE_BK_USER_WEB,
   },
   actions: {
     /**
      * 查询环境变量信息
      */
     async fetchEnv() {
-      const result = await getEnv();
+      const result = await getEnvVars();
       this.env = Object.assign(this.env, result ?? {});
       return this.env;
     },

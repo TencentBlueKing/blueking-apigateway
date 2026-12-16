@@ -16,6 +16,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING
+
 from django.conf import settings
 from django.urls import include, path
 
@@ -73,7 +75,10 @@ from django.urls import include, path
 # 5. 合并成同一套网关 bk-apigateway，给 inner 用的接口隐藏 + 主动授权
 
 
-urlpatterns = [
+if TYPE_CHECKING:
+    from django.urls import URLPattern, URLResolver
+
+urlpatterns: list[URLPattern | URLResolver] = [
     # NOTE: deprecated
     path("apis/", include("apigateway.apis.open.gateway.urls")),
     path("", include("apigateway.apis.open.released.urls")),

@@ -17,15 +17,33 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apigateway.apis.v2.sync.serializers import (
     AIBackendConfigSLZ,
     AIBackendSLZ,
+    DocImportByArchiveInputSLZ,
     GatewaySyncInputSLZ,
+    PluginConfigSLZ,
     SDKGenerateInputSLZ,
     StageSyncInputSLZ,
 )
 from apigateway.core.constants import GatewayKindEnum, GatewayTypeEnum
+
+
+@pytest.mark.parametrize("size", [10 * 1024 * 1024 - 1, 10 * 1024 * 1024, 10 * 1024 * 1024 + 1])
+@pytest.mark.parametrize("filename", ["docs.zip", "docs.tgz"])
+def test_archive_upload_size_limit(size, filename):
+    upload = SimpleUploadedFile(filename, b"x" * size)
+    slz = DocImportByArchiveInputSLZ(data={"file": upload})
+
+    if size > 10 * 1024 * 1024:
+        assert not slz.is_valid()
+        assert "10MB" in str(slz.errors["file"])
+    else:
+        slz.is_valid(raise_exception=True)
+        assert slz.validated_data["file"] is upload
+        assert upload.tell() == 0
 
 
 def _custom_instance(name):
@@ -55,11 +73,12 @@ def test_automation_defaults_weight_and_accepts_multiple_headers():
     assert "options" not in slz.validated_data["instances"][0]
 
 
-def test_automation_rejects_multiple_instances_in_first_phase():
+def test_automation_accepts_multiple_instances_with_fixed_weights():
     slz = AIBackendConfigSLZ(data={"instances": [_custom_instance("primary"), _custom_instance("fallback")]})
 
-    assert not slz.is_valid()
-    assert "instances" in slz.errors
+    slz.is_valid(raise_exception=True)
+    assert all(item["weight"] == 1 and item["priority"] == 10 for item in slz.validated_data["instances"])
+    assert slz.validated_data["fallback_strategy"] == ["http_429", "http_5xx"]
 
 
 def test_ai_backend_ignores_unknown_outer_field():
@@ -95,6 +114,35 @@ def test_gateway_sync_input_maps_ai_kind():
 
 
 class TestGatewaySyncInputSLZ:
+    @pytest.mark.parametrize(
+        "official_config", [{"is_official": True}, {"api_type": GatewayTypeEnum.OFFICIAL_API.value}]
+    )
+    @pytest.mark.parametrize(
+        ("name", "is_valid"),
+        [
+            ("bkiam", True),
+            ("bcs-api-gateway", True),
+            ("cw-aitsm", True),
+            ("bkpaas3", True),
+            ("paasv3", True),
+            ("bk-test", True),
+            ("bkiam-test", False),
+            ("bkiamx", False),
+            ("bcs-api-gateway-test", False),
+            ("bcs-api-gatewayx", False),
+            ("cw-aitsm-test", False),
+            ("cw-aitsmx", False),
+        ],
+    )
+    def test_official_gateway_name_exceptions_are_exact(self, official_config, name, is_valid):
+        slz = GatewaySyncInputSLZ(data={"name": name, **official_config})
+
+        assert slz.is_valid() is is_valid
+        if is_valid:
+            assert slz.validated_data["gateway_type"] == GatewayTypeEnum.OFFICIAL_API.value
+        else:
+            assert "name" in slz.errors
+
     def test_official_name_error_uses_current_field(self):
         slz = GatewaySyncInputSLZ(data={"name": "gateway", "is_official": True})
 
@@ -204,3 +252,10 @@ class TestStageSyncInputSLZ:
         )
 
         mocked_validate.assert_called_once_with([{"type": "test-plugin", "yaml": "enabled: true"}])
+
+
+def test_stage_plugin_preserves_yaml_block_scalar():
+    raw = "message: |\n  hello  \n"
+    slz = PluginConfigSLZ(data={"type": "test-plugin", "yaml": raw})
+    assert slz.is_valid(), slz.errors
+    assert slz.validated_data["yaml"] == raw

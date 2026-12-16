@@ -18,6 +18,7 @@
 #
 import logging
 import operator
+from typing import TYPE_CHECKING, cast
 
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
@@ -34,7 +35,12 @@ from apigateway.apps.esb.bkcore.models import (
 )
 from apigateway.biz.esb import ComponentPermissionManager
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page, require_standard_paginator
 from apigateway.utils.responses import V1OKJsonResponse
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
+    from rest_framework.serializers import ListSerializer
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +169,7 @@ class AppPermissionApplyRecordViewSet(viewsets.GenericViewSet):
         data = slz.validated_data
 
         queryset = AppPermissionApplyRecord.objects.all()
-        queryset = AppPermissionApplyRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionApplyRecord] = AppPermissionApplyRecord.objects.filter_record(
             queryset=queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -174,13 +180,14 @@ class AppPermissionApplyRecordViewSet(viewsets.GenericViewSet):
             order_by="-id",
         )
 
-        page = list(self.paginate_queryset(queryset))
+        page = require_page(self.paginate_queryset(queryset))
 
         manager = ComponentPermissionManager.get_manager()
         manager.patch_permission_apply_records(page)
 
         slz = serializers.AppPermissionApplyRecordV1SLZ(page, many=True)
-        return V1OKJsonResponse("OK", data=self.paginator.get_paginated_data(slz.data))
+        paginator = require_standard_paginator(self.paginator)
+        return V1OKJsonResponse("OK", data=paginator.get_paginated_data(cast("ListSerializer", slz).data))
 
     def retrieve(self, request, record_id: int, *args, **kwargs):
         slz = self.get_serializer(data=request.query_params)

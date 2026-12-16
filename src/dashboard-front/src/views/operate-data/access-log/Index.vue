@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="access-log-wrapper page-wrapper-padding">
+  <div class="access-log-wrapper p-24px">
     <div class="ag-top-header">
       <BkForm
         class="search-form"
@@ -25,14 +25,12 @@
       >
         <BkFormItem
           :label="t('选择时间')"
-          class="ag-form-item-datepicker"
         >
           <BkDatePicker
             :key="dateKey"
-            ref="datePickerRef"
             v-model="dateValue"
             type="datetimerange"
-            style="max-width: 290px;"
+            class="max-w-290px"
             :clearable="false"
             :placeholder="t('选择日期时间范围')"
             use-shortcut-text
@@ -117,16 +115,16 @@
             @change="handleResourceChange"
           />
         </BkFormItem>
-        <BkFormItem class="ag-form-item-inline">
+        <BkFormItem>
           <template #label>
-            <span class="query-statement-label">
+            <span class="inline-flex items-center">
               {{ t('查询语句') }}
               <QueryUsagePopover @choose="handleChoose" />
             </span>
           </template>
           <SearchInput
             v-model:mode-value="keyword"
-            style="min-width: 220px;"
+            class="min-w-220px"
             @search="handleSearch"
           />
         </BkFormItem>
@@ -139,7 +137,7 @@
               {{ t('查询') }}
             </BkButton>
             <BkButton
-              class="ml10"
+              class="ml-10px"
               @click="handleClearFilterKey"
             >
               {{ t('重置') }}
@@ -177,14 +175,14 @@
         </div>
         <BkCollapsePanel
           :name="2"
-          class="collapse-panel mb24"
+          class="collapse-panel mb-24px"
           @change="handlePanelChange"
         >
           <template #header>
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(2) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(2) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('请求数') }}</span>
             </div>
@@ -198,14 +196,14 @@
                 <div
                   v-show="isShowChart"
                   ref="chartContainer"
-                  class="chart-el"
+                  class="w-full h-160px"
                 />
                 <div
                   v-show="!isShowChart && !isPageLoading"
-                  class="no-data-chart"
+                  class="h-280px"
                 >
                   <slot name="empty">
-                    <TableEmpty
+                    <AgTableEmpty
                       :keyword="tableEmptyConf.keyword"
                       :abnormal="tableEmptyConf.isAbnormal"
                       @refresh="getSearchData"
@@ -226,7 +224,7 @@
             <div class="collapse-panel-header">
               <AngleUpFill
                 class="panel-title-icon"
-                :class="[activeIndex?.includes(3) ? '' : 'packUp']"
+                :class="[activeIndex?.includes(3) ? '' : 'is-collapsed']"
               />
               <span class="panel-title">{{ t('日志详情') }}</span>
               <span class="panel-total">
@@ -253,7 +251,7 @@
               </span>
               <BkAlert
                 v-if="pageCount >= 10000"
-                class="flex1"
+                class="flex-1"
                 theme="warning"
                 closable
                 :title="t('每次查询操作最多只会返回 10,000 条记录。如果您未能查看全部需要的日志，请尝试缩小查询的时间范围')"
@@ -266,6 +264,7 @@
                 ref="tableRef"
                 v-model:table-data="tableData"
                 v-model:settings="settings"
+                cache-identifier="AccessLog"
                 table-row-key="request_id"
                 show-settings
                 expand-on-row-click
@@ -302,10 +301,10 @@
                         </dt>
                         <dd class="value">
                           <span
-                            v-if="field === 'response_body' && row.status === '200'"
-                            class="respond"
+                            v-if="field === 'response_body' && Number(row.status) === 200"
+                            class="response-status"
                           >
-                            <InfoLine class="respond-icon" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
+                            <InfoLine class="-mt-2px mr-4px" /><span>{{ t('状态码为 200 时不记录响应正文') }}</span>
                           </span>
                           <span v-else>
                             {{ formatValue(row[field], field) }}
@@ -313,22 +312,22 @@
 
                           <span
                             v-if="row[field]"
-                            class="opt-btns"
+                            class="action-btns"
                           >
                             <CopyShape
                               v-bk-tooltips="t('复制')"
-                              class="opt-copy opt-icon"
+                              class="text-14px action-icon"
                               @click="() => handleRowCopy(field, row)"
                             />
                             <template v-if="showOpts(field)">
                               <EnlargeLine
                                 v-bk-tooltips="t('添加到本次检索')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleInclude(field, row)"
                               />
                               <NarrowLine
                                 v-bk-tooltips="t('从本次检索中排除')"
-                                class="opt-icon"
+                                class="action-icon"
                                 @click="() => handleExclude(field, row)"
                               />
                             </template>
@@ -343,7 +342,6 @@
                         @click="() => handleAIChatClick(row)"
                       />
                       <BkButton
-                        :loading="isShareLoading"
                         outline
                         theme="primary"
                         @click="() => handleClickCopyLink(row)"
@@ -371,30 +369,40 @@
 
 <script lang="ts" setup>
 import dayjs from 'dayjs';
-import * as echarts from 'echarts';
-import 'echarts/lib/chart/bar';
-import 'echarts/lib/component/tooltip';
+import {
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  type IDataZoomEvent,
+  createChart,
+} from '@/utils/echarts';
 import {
   merge,
   trim,
   uniq,
 } from 'lodash-es';
 
-import { copy } from '@/utils';
-import { useChartIntervalOption, useDatePicker } from '@/hooks';
+import { copy } from '@/utils/copy';
+import { getRequestErrorMessage } from '@/utils/error';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import { getChartIntervalOption } from '@/utils/chart';
+import {
+  RECENT_DATE_PRESETS,
+  useDatePicker,
+} from '@/hooks/use-date-picker';
 import QueryUsagePopover from './components/QueryUsagePopover.vue';
 import SearchInput from './components/SearchInput.vue';
-import { useAccessLog, useFeatureFlag, useGateway } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import {
-  type ISearchParamsInterface,
-  fetchApigwAccessLogChart,
-  fetchApigwAccessLogList,
-  fetchApigwAccessLogShareLink,
-  fetchApigwStages,
-} from '@/services/source/access-log';
-import { exportLogs } from '@/services/source/report';
-import { getApigwResources } from '@/services/source/dashboard';
-import { getBackendServiceList } from '@/services/source/backend-services.ts';
+  exportAccessLogs,
+  getAccessLogList,
+  getAccessLogTimechart,
+} from '@/services/source/gateway/access-log';
+import type { ISearchParamsInterface } from '@/types/access-log';
+import { getResourceList } from '@/services/source/gateway/resource';
+import { getStageList } from '@/services/source/gateway/stage';
+import { getBackendServiceList } from '@/services/source/gateway/backend';
 import {
   AngleUpFill,
   CopyShape,
@@ -404,45 +412,66 @@ import {
   NarrowLine,
   Spinner,
 } from 'bkui-vue/lib/icon';
-import { Message } from 'bkui-vue';
+import { DatePicker as BkDatePicker, Message } from 'bkui-vue';
 import { useStorage } from '@vueuse/core';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';
-import AiBluekingButton from '@/components/ai-seek/AiBluekingButton.vue';
-import AiChatSlider from '@/components/ai-seek/AiChatSlider.vue';
-import TableEmpty from '@/components/table-empty/Index.vue';
-import type { ITableMethod } from '@/types/common';
-import AgTable from '@/components/ag-table/Index.vue';
+import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
+import AiChatSlider from '@/components/ai/ai-chat-slider/Index.vue';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import AgTable, {
+  type BkUiSettings,
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+  type TableRow,
+} from '@/components/base/ag-table';
 import type {
+  IGatewaysLogsListQuery,
+  IRequestLogOutput,
+  ITimeChartOutput,
+} from '@/services/types/gateway/access-log';
+import type {
+  ICountAndResults,
   IExtractApiReturn,
   IExtractListApiResults,
 } from '@/services/types/utils.ts';
-import type { EChartsType } from 'echarts';
+import {
+  getBucketRange,
+  toTimeRangeSeconds,
+} from '@/utils/time-range';
 
-type IStageItem = IExtractApiReturn<typeof fetchApigwStages>[number];
+interface IAccessLogRow extends IRequestLogOutput {
+  bk_username?: string | null
+  response_size?: number | null
+  llm_summary?: Record<string, unknown> | null
+  [key: string]: unknown
+}
+
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
 type IBackendItem = IExtractListApiResults<typeof getBackendServiceList>;
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
 
 const { t } = useI18n();
-const { getChartIntervalOption } = useChartIntervalOption();
+const router = useRouter();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
 const featureFlagStore = useFeatureFlag();
 
 // 从localStorage 提取搜索历史
-const queryHistory = useStorage('access-log-query-history', []);
+const queryHistory = useStorage<string[]>('access-log-query-history', []);
 
 const activeIndex = ref<number[]>([1, 2, 3]);
 const keyword = ref('');
-const chartInstance = ref<EChartsType | null>(null);
-const chartContainer = ref<HTMLDivElement | null>(null);
-const datePickerRef = ref<any>(null);
+const chartInstance = ref<ECharts | null>(null);
+const chartContainer = useTemplateRef<HTMLDivElement>('chartContainer');
+// 柱状图各桶起点（秒），框选时按下标换算时间，不解析坐标轴文本
+const chartTimeline = shallowRef<number[]>([]);
 const isPageLoading = ref(false);
 const isDataLoading = ref(false);
-const isShareLoading = ref(false);
 const isDownloadLoading = ref(false);
 const dateKey = ref('dateKey');
-const resourceList = ref<any>([]);
-const backend_id = ref('');
+const resourceList = ref<IResourceItem[]>([]);
+const backend_id = ref<number | string>('');
 const searchParams = ref<ISearchParamsInterface>({
   stage_id: 0,
   resource_id: '',
@@ -460,13 +489,13 @@ const tableEmptyConf = ref<{
   isAbnormal: false,
 });
 
-const tableData = ref<any[]>([]);
+const tableData = ref<IAccessLogRow[]>([]);
 const expandedFields = ref<{
   label: string
   field: string
 }[]>([]);
 const pageCount = ref<number>(0);
-const tableRef = useTemplateRef<InstanceType<typeof AgTable> & ITableMethod>('tableRef');
+const tableRef = useTemplateRef<IAgTableInstance<IAccessLogRow>>('tableRef');
 const settings = shallowRef({
   checked: ['timestamp', 'method', 'http_path', 'status', 'backend_duration', 'error'],
   fields: [
@@ -569,12 +598,12 @@ const settings = shallowRef({
       field: 'response_desc',
     },
   ],
-}) as any;
+} as unknown as BkUiSettings);
 
 const includeObj = ref<string[]>([]);
 const excludeObj = ref<string[]>([]);
 
-const chartData: Record<string, any> = ref({});
+const chartData = ref<Partial<ITimeChartOutput>>({});
 const stageList = ref<IStageItem[]>([]);
 const backendList = ref<IBackendItem[]>([]);
 const standardBackendList = computed(() => backendList.value.filter(item => item?.kind === 'standard'));
@@ -590,7 +619,12 @@ const {
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(searchParams);
+  applySelectedRange,
+  resetSelection,
+} = useDatePicker(searchParams, {
+  presets: RECENT_DATE_PRESETS,
+  defaultPreset: 'last-1h',
+});
 
 const apigwId = computed(() => gatewayStore.apigwId);
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
@@ -609,50 +643,40 @@ const searchConditions = computed(() => {
 });
 
 const isShowChart = computed(() => {
-  return chartData.value?.series?.length > 0;
+  return (chartData.value?.series?.length ?? 0) > 0;
 });
 
-const formatterValue = (params: Record<string, any>) => {
-  return `${params.value.toLocaleString()}次`;
+const formatterValue = (params: CallbackDataParams) => {
+  return `${Number(params.value ?? 0).toLocaleString()}次`;
 };
 
-const formatValue = (value: any, field: string) => {
+const formatValue = (value: unknown, field: string): string => {
   if (value && ['timestamp'].includes(field)) {
-    return dayjs.unix(value).format('YYYY-MM-DD HH:mm:ss ZZ');
+    return dayjs.unix(Number(value)).format('YYYY-MM-DD HH:mm:ss ZZ');
   }
   if (field === 'llm_summary') {
     return JSON.stringify(value, null, 2);
   }
-  return value || '--';
+  return value ? String(value) : '--';
 };
 
-const formatDatetime = (timeRange: (number | string | Date)[]) => {
-  return [+new Date(`${timeRange[0]}`) / 1000, +new Date(`${timeRange[1]}`) / 1000];
-};
+/**
+ * 计算本次查询的秒级区间并写入查询参数
+ * @returns 是否得到有效区间；无效时不修改查询参数，调用方不应发起查询
+ */
+const setSearchTimeRange = () => applySelectedRange();
 
-const setSearchTimeRange = () => {
-  let timeRange = dateValue.value;
-  // 选择的是时间快捷项，需要实时计算时间值
-  if (shortcutSelectedIndex.value !== -1) {
-    timeRange = accessLogStore.datepickerShortcuts[shortcutSelectedIndex.value].value();
-  }
-  const formatTimeRange = formatDatetime(timeRange);
-  searchParams.value = Object.assign(searchParams.value, {
-    time_start: formatTimeRange[0],
-    time_end: formatTimeRange[1],
-  });
-};
-
-const handlePanelChange = ({ name }: any) => {
+const handlePanelChange = ({ name }: { name: number | string }) => {
   if (name === 2) {
     chartResize();
   }
 };
 
-const renderChart = (data: Record<string, any>) => {
-  const { series, timeline } = data;
+const renderChart = (data: Partial<ITimeChartOutput>) => {
+  const { series = [], timeline = [] } = data;
+  chartTimeline.value = timeline;
   const xAxisData = timeline.map((time: number) => dayjs.unix(time).format('YYYY-MM-DD\nHH:mm:ss'));
-  const options = {
+  const options: EChartsOption = {
     grid: {
       left: 20,
       right: 20,
@@ -695,8 +719,9 @@ const renderChart = (data: Record<string, any>) => {
       },
       padding: [6, 10],
       extraCssText: 'box-shadow: 0 0 12px 4px #31323826;',
-      formatter(params: any) {
-        return `${params.name}<br />${t('请求数')}: ${formatterValue(params)}`;
+      formatter(params: CallbackDataParams | CallbackDataParams[]) {
+        const item = Array.isArray(params) ? params[0] : params;
+        return `${item.name}<br />${t('请求数')}: ${formatterValue(item)}`;
       },
     },
     toolbox: {
@@ -715,17 +740,20 @@ const renderChart = (data: Record<string, any>) => {
   const intervalOption = getChartIntervalOption(timeDuration, 'time', 'xAxis');
   nextTick(() => {
     chartInstance.value?.setOption(merge(options, intervalOption));
-  });
-  chartInstance.value?.dispatchAction({
-    type: 'takeGlobalCursor',
-    key: 'dataZoomSelect',
-    dataZoomSelectActive: true,
+    // 必须在配置生效后执行：先清除上一次框选留下的缩放，再开启框选。
+    // 若在 setOption 之前开启，首次渲染时 toolbox 尚未注册，拖动鼠标不会产生框选
+    chartInstance.value?.dispatchAction({ type: 'restore' });
+    chartInstance.value?.dispatchAction({
+      type: 'takeGlobalCursor',
+      key: 'dataZoomSelect',
+      dataZoomSelectActive: true,
+    });
   });
   chartResize();
 };
 
 const getResources = async () => {
-  const pageParams: Parameters<typeof getApigwResources>[1] = {
+  const pageParams: Parameters<typeof getResourceList>[1] = {
     no_page: true,
     order_by: 'path',
     offset: 0,
@@ -734,7 +762,7 @@ const getResources = async () => {
   };
 
   try {
-    const res = await getApigwResources(apigwId.value, pageParams);
+    const res = await getResourceList(apigwId.value, pageParams);
     resourceList.value = res.results;
   }
   catch (err) {
@@ -743,7 +771,7 @@ const getResources = async () => {
   }
 };
 
-const tableColumns = shallowRef<any[]>([
+const tableColumns = shallowRef<ITableColumn<IAccessLogRow>[]>([
   {
     title: t('请求ID'),
     colKey: 'request_id',
@@ -755,7 +783,7 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'timestamp',
     ellipsis: true,
     width: 180,
-    cell: (h: any, { row }: { row: Record<string, any> }) => {
+    cell: (_h, { row }) => {
       return formatValue(row.timestamp, 'timestamp');
     },
   },
@@ -884,7 +912,7 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'error',
     ellipsis: true,
     width: 120,
-    cell: (h: any, { row }: { row: Record<string, any> }) => {
+    cell: (_h, { row }) => {
       return row.error || '--';
     },
   },
@@ -901,8 +929,8 @@ const handleResourceChange = () => {
 };
 
 const getApigwStages = async () => {
-  const pageParams: Parameters<typeof fetchApigwStages>[1] = {};
-  const res = await fetchApigwStages(apigwId.value, pageParams);
+  const pageParams: Parameters<typeof getStageList>[1] = {};
+  const res = await getStageList(apigwId.value, pageParams);
   stageList.value = res || [];
   if (stageList.value.length) {
     searchParams.value.stage_id = stageList.value[0].id;
@@ -919,7 +947,10 @@ const getBackendServices = async () => {
 };
 
 const getPayload = () => {
-  const params: any = {
+  const params: ISearchParamsInterface & {
+    no_page?: boolean
+    [key: string]: unknown
+  } = {
     ...searchParams.value,
     query: keyword.value,
   };
@@ -944,15 +975,15 @@ const getList = () => {
   tableRef.value?.fetchData(params, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IAccessLogRow>> => {
   // setSearchTimeRange();
   const { path } = getPayload();
-  const results = await fetchApigwAccessLogList(apigwId.value, params, path);
+  const results = await getAccessLogList(apigwId.value, params as IGatewaysLogsListQuery, path);
 
   expandedFields.value = results?.fields || [];
   pageCount.value = results?.count || 0;
 
-  return results;
+  return results as ICountAndResults<IAccessLogRow>;
 };
 
 const getApigwAccessLogChart = async () => {
@@ -960,17 +991,22 @@ const getApigwAccessLogChart = async () => {
   const { params, path } = getPayload();
   params.no_page = true;
 
-  const results = await fetchApigwAccessLogChart(apigwId.value, params, path);
+  const results = await getAccessLogTimechart(
+    apigwId.value,
+    params,
+    path,
+  );
 
   chartData.value = results || {};
   renderChart(chartData.value);
-  chartInstance.value?.dispatchAction({ type: 'restore' });
 };
 
 const getSearchData = async () => {
   isDataLoading.value = true;
   try {
-    setSearchTimeRange();
+    if (!setSearchTimeRange()) {
+      return;
+    }
     await Promise.all([
       getList(),
       getApigwAccessLogChart(),
@@ -987,7 +1023,7 @@ const getSearchData = async () => {
   }
 };
 
-const handleRowCopy = (field: string, row: any) => {
+const handleRowCopy = (field: string, row: IAccessLogRow) => {
   let copyStr = `${field}: ${row[field]}`;
   if (field === 'llm_summary') {
     copyStr = `${field}: ${JSON.stringify(row[field], null, 2)}`;
@@ -995,7 +1031,7 @@ const handleRowCopy = (field: string, row: any) => {
   copy(copyStr);
 };
 
-const handleInclude = (field: string, row: any) => {
+const handleInclude = (field: string, row: IAccessLogRow) => {
   const fieldStr = `${field}:${row[field]}`;
   includeObj.value?.push(fieldStr);
   includeObj.value = Array.from(new Set(includeObj.value));
@@ -1008,7 +1044,7 @@ const handleInclude = (field: string, row: any) => {
   getSearchData();
 };
 
-const handleExclude = (field: string, row: any) => {
+const handleExclude = (field: string, row: IAccessLogRow) => {
   const fieldStr = `${field}:${row[field]}`;
 
   excludeObj.value?.push(fieldStr);
@@ -1072,17 +1108,24 @@ const handleClearSearch = () => {
 
 const handleDownload = async (event: Event) => {
   event.stopPropagation();
-  if (pageCount.value === 0 || isDownloadLoading.value) {
+  // 后端导出必须带起止时间（只传 time_range 会报错），导出沿用当前列表的时间快照
+  const { time_start, time_end } = searchParams.value;
+  if (pageCount.value === 0 || isDownloadLoading.value
+    || typeof time_start !== 'number' || typeof time_end !== 'number') {
     return;
   }
 
   try {
     isDownloadLoading.value = true;
     const { params, path } = getPayload();
-    params.offset = tableRef.value?.getPagination()?.current || 1;
-    params.limit = 10000;
 
-    await exportLogs(apigwId.value, params, path);
+    await exportAccessLogs(apigwId.value, {
+      ...params,
+      time_start,
+      time_end,
+      offset: tableRef.value?.getPagination()?.current || 1,
+      limit: 10000,
+    }, path);
 
     Message({
       message: t('导出成功'),
@@ -1090,9 +1133,8 @@ const handleDownload = async (event: Event) => {
     });
   }
   catch (err) {
-    const error = err as Error;
     Message({
-      message: error.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败，请稍后重试或缩小时间范围后重试')),
       theme: 'error',
     });
   }
@@ -1101,23 +1143,17 @@ const handleDownload = async (event: Event) => {
   }
 };
 
-const handleClickCopyLink = async ({ request_id }: any) => {
-  const params = { request_id };
-  isShareLoading.value = true;
-  try {
-    const { link } = await fetchApigwAccessLogShareLink(apigwId.value, params);
-    copy(link || '');
+const handleClickCopyLink = ({ request_id }: IAccessLogRow) => {
+  if (!request_id) {
+    return;
   }
-  catch (err) {
-    console.error(err);
-  }
-  finally {
-    isShareLoading.value = false;
-  }
+  copy(buildToolboxLink(router, request_id));
 };
 
 const handlePickerConfirm = () => {
-  handleConfirm();
+  if (!handleConfirm()) {
+    return;
+  }
   getSearchData();
 };
 
@@ -1126,7 +1162,7 @@ const handleStageChange = () => {
 };
 
 const handleBackendChange = async () => {
-  searchParams.value.backend_name = backendList.value.find((item: any) => item.id === backend_id.value)?.name || '';
+  searchParams.value.backend_name = backendList.value.find(item => item.id === backend_id.value)?.name || '';
   searchParams.value.resource_id = '';
   await getResources();
   await getSearchData();
@@ -1137,8 +1173,8 @@ const handleSearch = (value: string) => {
   searchParams.value.query = keyword.value;
   // 若是非空字符串则写入搜索历史
   if (trim(value) !== '') {
-    (queryHistory.value as unknown as string[]).unshift(value);
-    queryHistory.value = uniq(queryHistory.value as unknown as string[]).slice(0, 10) as any;
+    queryHistory.value.unshift(value);
+    queryHistory.value = uniq(queryHistory.value).slice(0, 10);
   }
   getSearchData();
 };
@@ -1155,15 +1191,14 @@ const handleClearFilterKey = () => {
   backend_id.value = '';
   searchParams.value.backend_name = '';
   searchParams.value.resource_id = '';
-  [datePickerRef.value!.shortcut] = [accessLogStore.datepickerShortcuts[1]];
-  dateValue.value = [];
-  shortcutSelectedIndex.value = 1;
+  // 恢复默认快捷项后重建日期组件
+  resetSelection();
   dateKey.value = String(+new Date());
   handleSearch('');
 };
 
 const updateTableEmptyConfig = () => {
-  const time = dateValue.value.some(Boolean);
+  const time = Array.isArray(dateValue.value) && dateValue.value.some(Boolean);
   if (keyword.value || !tableData.value.length) {
     tableEmptyConf.value.emptyType = 'searchEmpty';
     return;
@@ -1175,8 +1210,9 @@ const updateTableEmptyConfig = () => {
   tableEmptyConf.value.emptyType = '';
 };
 
-const getRowClass = ({ row }: { row: Record<string, any> }) => {
-  return !(row.status >= 200 && row.status < 300) || row.error ? 'exception hover:cursor-pointer' : 'hover:cursor-pointer';
+const getRowClass = ({ row }: { row: TableRow<IAccessLogRow> }) => {
+  const isSuccess = row.status !== null && row.status >= 200 && row.status < 300;
+  return !isSuccess || row.error ? 'exception hover:cursor-pointer' : 'hover:cursor-pointer';
 };
 
 const chartResize = () => {
@@ -1192,35 +1228,38 @@ const initData = async () => {
   await getSearchData();
 };
 
-const initChart = async () => {
-  chartInstance.value = markRaw(echarts.init(chartContainer.value));
-  window.addEventListener('resize', chartResize);
+const handleChartDataZoom = (event: unknown) => {
+  // startValue/endValue 为所选柱子的下标
+  const { startValue, endValue } = (event as IDataZoomEvent)?.batch?.[0] ?? {};
+  if (typeof startValue !== 'number' || typeof endValue !== 'number') {
+    return;
+  }
+  const { time_start, time_end } = searchParams.value;
+  const queryRange = typeof time_start === 'number' && typeof time_end === 'number'
+    ? toTimeRangeSeconds(time_start * 1000, time_end * 1000)
+    : null;
+  const range = getBucketRange(chartTimeline.value, startValue, endValue, queryRange);
 
-  chartInstance.value?.on('datazoom', (event: any) => {
-    const { startValue, endValue } = event.batch[0];
+  // 空选择不改变当前查询条件；单个柱子也是有效选择
+  if (!range) {
+    return;
+  }
 
-    // 获取x轴缩放后的数据范围
-    const zoomedXAxisData = (chartInstance.value?.getOption() as any).xAxis[0].data.slice(startValue, endValue + 1);
-    const startTime = zoomedXAxisData[0];
-    const endTime = zoomedXAxisData[zoomedXAxisData.length - 1];
-
-    if (startTime === endTime) {
-      dateValue.value = [];
-      shortcutSelectedIndex.value = 1;
-      [datePickerRef.value!.shortcut] = [accessLogStore.datepickerShortcuts[1]];
-    }
-    else {
-      shortcutSelectedIndex.value = -1;
-      dateValue.value = [new Date(startTime), new Date(endTime)];
-    }
-
-    dateKey.value = String(+new Date());
-    handlePickerConfirm();
-  });
+  shortcutSelectedIndex.value = -1;
+  dateValue.value = [new Date(range[0] * 1000), new Date(range[1] * 1000)];
+  dateKey.value = String(+new Date());
+  handlePickerConfirm();
 };
 
-const handleAIChatClick = (row: any) => {
-  const res: Record<string, any> = {};
+const initChart = async () => {
+  chartInstance.value = markRaw(createChart(chartContainer.value));
+  window.addEventListener('resize', chartResize);
+
+  chartInstance.value?.on('datazoom', handleChartDataZoom);
+};
+
+const handleAIChatClick = (row: IAccessLogRow) => {
+  const res: Record<string, unknown> = {};
   expandedFields.value.forEach(({ label, field }: {
     label: string
     field: string
@@ -1243,6 +1282,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', chartResize);
+  chartInstance.value?.off('datazoom', handleChartDataZoom);
+  chartInstance.value?.dispose();
+  chartInstance.value = null;
 });
 </script>
 
@@ -1253,26 +1295,26 @@ onBeforeUnmount(() => {
 
   .collapse-panel {
     padding: 24px;
-    background-color: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background-color: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .collapse-panel-header {
       display: flex;
+      align-items: center;
       margin-bottom: 0;
       cursor: pointer;
-      align-items: center;
 
       .panel-title {
         margin-left: 10px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .panel-total {
         margin: 0 10px;
-        font-size: 12px;
-        color: #63656e;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-regular);
 
         span {
           font-weight: bold;
@@ -1281,25 +1323,25 @@ onBeforeUnmount(() => {
 
       .download-logs {
         margin-right: 14px;
-        font-size: 12px;
-        color: #3A84FF;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-primary);
 
         .icon-ag-download {
           margin-right: -4px;
-          font-size: 16px;
+          font-size: var(--ag-font-size-md);
         }
 
         &.disabled-logs {
-          color: #c4c6cc;
+          color: var(--ag-text-disabled);
           cursor: not-allowed;
         }
       }
 
       .panel-title-icon {
-        transition: .2s;
+        transition: var(--ag-transition-base);
       }
 
-      .packUp {
+      .is-collapsed {
         transform: rotate(-90deg);
       }
     }
@@ -1313,24 +1355,39 @@ onBeforeUnmount(() => {
     display: flex;
     flex-wrap: wrap;
     row-gap: 8px;
-    margin-bottom: 24px;
     align-items: center;
+    margin-bottom: 24px;
 
     .icon {
       padding-top: 2px;
       margin-right: 4px;
-      font-size: 16px;
-      color: #979BA5;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-muted);
     }
 
     .title {
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-tag) {
-      background-color: #EAEBF0;
-      border-radius: 2px;
+      background-color: var(--ag-bg-muted);
+      border-radius: var(--ag-radius-sm);
+
+      .include-equal,
+      .exclude-equal {
+        font-size: var(--ag-font-size-md);
+        font-weight: bold;
+        vertical-align: bottom;
+      }
+
+      .exclude-equal {
+        color: var(--ag-color-danger);
+      }
+
+      .include-equal {
+        color: var(--ag-color-success);
+      }
 
       &:not(:nth-last-child(1)) {
         margin-right: 8px;
@@ -1338,49 +1395,35 @@ onBeforeUnmount(() => {
     }
   }
 
-  .mb16 {
-    margin-bottom: 16px;
-  }
-
-  .mb24 {
-    margin-bottom: 24px;
-  }
-
   .ag-top-header {
     margin-bottom: 16px;
 
-    .query-statement-label {
-      display: inline-flex;
-      align-items: center;
-    }
-
     .search-form {
       display: flex;
-      align-items: center;
+      flex: 1;
       flex-wrap: wrap;
       gap: 12px;
-      flex: 1;
+      align-items: center;
       min-width: 0;
 
       :deep(.bk-form-item) {
         display: flex;
-        max-width: fit-content;
-        min-width: auto;
-        margin: 0;
-        align-items: center;
         flex: 1;
+        align-items: center;
+        min-width: auto;
+        max-width: fit-content;
+        margin: 0;
 
         .bk-form-label {
           width: auto;
+          padding-right: 8px !important;
           text-align: right;
           white-space: nowrap;
-          padding-right: 8px !important;
         }
 
         .bk-form-content {
           .bk-input,
-          .bk-user-selector,
-          .member-selector {
+          .bk-user-selector {
             width: 100%;
           }
         }
@@ -1401,8 +1444,8 @@ onBeforeUnmount(() => {
       position: relative;
       padding: 16px 0;
       padding-left: 55px;
-      font-size: 12px;
-      background-color: #fff;
+      font-size: var(--ag-font-size-xs);
+      background-color: var(--ag-bg-surface);
 
       .item {
         display: flex;
@@ -1411,77 +1454,55 @@ onBeforeUnmount(() => {
 
         .label {
           position: relative;
+          flex: none;
           width: 212px;
           margin-right: 12px;
-          font-size: 12px;
-          color: #63656E;
+          font-size: var(--ag-font-size-xs);
+          color: var(--ag-text-regular);
           text-align: right;
-          flex: none;
 
           .fields {
-            color: #979BA5;
+            color: var(--ag-text-muted);
 
             .fields-main {
               cursor: pointer;
 
               &:hover {
-                background-color: #f0f1f5;
+                background-color: var(--ag-bg-hover);
               }
-            }
-          }
-
-          .copy-btn {
-            position: absolute;
-            top: 4px;
-            right: -18px;
-            font-size: 12px;
-            color: #c4c6cc;
-            cursor: pointer;
-
-            &:hover {
-              color: #3a84ff;
             }
           }
         }
 
         .value {
           display: flex;
-          width: calc(100% - 400px);
-          font-family: "Courier New", Courier, monospace;
-          line-height: 20px;
-          color: #313238;
-          word-break: break-word;
-          white-space: pre-wrap;
           flex: none;
           align-items: center;
+          width: calc(100% - 400px);
+          font-family: var(--ag-font-family-mono);
+          line-height: 20px;
+          color: var(--ag-text-primary);
+          overflow-wrap: break-word;
+          white-space: pre-wrap;
 
-          .respond {
+          .response-status {
             display: flex;
-            font-size: 12px;
-            color: #FF9C01;
             align-items: center;
-
-            .respond-icon {
-              margin-top: -2px;
-              margin-right: 4px;
-            }
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-color-warning);
           }
 
-          .opt-btns {
+          .action-btns {
             padding-top: 3px;
             margin-left: 10px;
-            font-size: 16px;
-            color: #979BA5;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
 
             &:hover {
-              color: #1768EF;
+              color: var(--ag-color-primary-hover);
             }
 
-            .opt-copy {
-              font-size: 14px;
-            }
-
-            .opt-icon {
+            .action-icon {
               margin-right: 4px;
               cursor: pointer;
             }
@@ -1509,7 +1530,6 @@ onBeforeUnmount(() => {
   background: #f9edec;
 
   &:hover {
-
     td {
       background: #f9edec;
     }
@@ -1518,13 +1538,12 @@ onBeforeUnmount(() => {
   td {
     background: #f9edec !important;
     border: none !important;
-    border-bottom: 1px solid var(--table-border-color) !important;
+    border-bottom: 1px solid var(--ag-border-color) !important;
 
     &:nth-child(5),
     &:last-child {
-
       .cell {
-        color: #ff5656;
+        color: var(--ag-color-danger-hover);
       }
     }
   }
@@ -1536,94 +1555,13 @@ onBeforeUnmount(() => {
 
 .chart-container {
   width: 100%;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 
   .chart-title {
     padding: 10px 0 0 10px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     color: #262625;
   }
-
-  .chart-el {
-    width: 100%;
-    height: 160px;
-  }
-}
-
-.search-usage {
-  margin-left: 16px;
-  font-size: 12px;
-  color: #3a84ff;
-}
-
-.access-log-search-usage-content {
-  padding: 4px;
-  font-size: 12px;
-  line-height: 26px;
-
-  .sample {
-
-    .mode {
-      color: #63656e;
-    }
-
-    .value {
-      color: #3a84ff;
-      cursor: pointer;
-    }
-  }
-
-  .more {
-    padding-top: 8px;
-    margin-top: 10px;
-    color: #63656e;
-    border-top: 1px dashed #c4c6cc;
-
-    .link {
-      color: #3a84ff;
-    }
-  }
-}
-
-.no-data-chart {
-  height: 280px;
-}
-
-:deep(.access-log-table) {
-
-  .head-text {
-    font-weight: 700!important;
-    color: #63656e!important;
-  }
-}
-
-.flex1 {
-  flex: 1;
-}
-</style>
-
-<style>
-.hide-table-setting-line-height .setting-body-line-height {
-  display: none !important;
-}
-
-.access-log-popover {
-  top: 10px !important;
-}
-
-.include-equal,
-.exclude-equal {
-  font-size: 16px;
-  font-weight: bold;
-  vertical-align: bottom;
-}
-
-.exclude-equal {
-  color: #EA3636;
-}
-
-.include-equal {
-  color: #2DCB56;
 }
 </style>

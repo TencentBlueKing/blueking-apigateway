@@ -30,7 +30,7 @@
       <div class="refresh-time mr-12px">
         <BkSelect
           v-model="step"
-          class="group-select refresh-time-select"
+          class="group-select"
           :input-search="false"
           :clearable="false"
           :filterable="false"
@@ -67,7 +67,7 @@
       <div class="refresh-time">
         <BkSelect
           v-model="interval"
-          class="group-select refresh-time-select"
+          class="group-select"
           :input-search="false"
           :clearable="false"
           :filterable="false"
@@ -105,17 +105,25 @@
 </template>
 
 <script setup lang="ts">
-import { useStage } from '@/stores';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import { useStage } from '@/stores/useStage';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import type { IGatewaysMetricsQueryRangeListQuery } from '@/services/types/gateway/metrics.ts';
+
+type MetricsStep = NonNullable<IGatewaysMetricsQueryRangeListQuery['step']>;
 
 type IntervalItem = {
   label: string
   value: string
 };
 
+type StepItem = {
+  label: string
+  value: MetricsStep
+};
+
 const emit = defineEmits<{
   'refresh-change': [data: string]
-  'step-change': [data: string]
+  'step-change': [data: MetricsStep]
 }>();
 
 const { t } = useI18n();
@@ -173,8 +181,8 @@ const intervalList = ref<IntervalItem[]>([
   },
 ]);
 
-const step = ref<string>('auto');
-const stepList = ref<IntervalItem[]>([
+const step = ref<MetricsStep>('auto');
+const stepList = ref<StepItem[]>([
   {
     label: 'Auto',
     value: 'auto',
@@ -229,68 +237,76 @@ defineExpose({ reset });
 </script>
 
 <style lang="scss" scoped>
-
 .top-bar {
   position: absolute;
-  width: 100%;
-  height: 52px;
   box-sizing: border-box;
-  padding: 0 24px;
-  background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  height: 52px;
+  padding: 0 24px;
+  background: var(--ag-bg-surface);
 
   .top-left-wrapper {
     display: flex;
     align-items: center;
+
     .title {
-      font-size: 16px;
-      color: #313238;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
   }
+
   .top-right-wrapper {
     display: flex;
     align-items: center;
+
     .refresh-time {
       .refresh-time-trigger {
-        border: 1px solid #C4C6CC;
-        border-radius: 2px;
         display: flex;
         align-items: center;
         cursor: pointer;
+        border: 1px solid var(--ag-border-color-strong);
+        border-radius: var(--ag-radius-sm);
+
         .label {
           width: 32px;
           height: 32px;
+          font-size: var(--ag-font-size-base);
           line-height: 32px;
-          text-align: center;
-          border-right: 1px solid #C4C6CC;
-          font-size: 14px;
           color: #737987;
+          text-align: center;
+          border-right: 1px solid var(--ag-border-color-strong);
         }
+
         .value {
-          padding: 0 6px;
           display: flex;
           align-items: center;
-          line-height: 32px;
           height: 32px;
+          padding: 0 6px;
+          line-height: 32px;
           cursor: pointer;
+
           .text {
             margin-right: 14px;
           }
+
           .icon-ag-down-small {
-            color: #979BA5;
-            font-size: 20px;
+            font-size: var(--ag-font-size-xl);
+            color: var(--ag-text-muted);
           }
         }
       }
     }
   }
+
   .group-select.bk-select {
     :deep(.bk-input) {
       display: flex;
       align-items: center;
     }
+
     &.is-focus {
       :deep(.bk-input--default) {
         box-shadow: none;

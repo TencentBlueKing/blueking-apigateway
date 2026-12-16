@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
 from abc import ABC
 from typing import List, Optional, Tuple
 
@@ -27,6 +28,9 @@ class BasePrometheusMetrics(ABC):
     metric_name_prefix = getattr(settings, "PROMETHEUS_METRIC_NAME_PREFIX", "")
 
     def _get_labels_expression(self, labels: List[Tuple[str, str, Optional[str]]]) -> str:
+        # PromQL 双引号字符串兼容 JSON 转义。保留非 ASCII 字符，避免生成代理对转义。
         return ", ".join(
-            [f'{label}{expression}"{value}"' for label, expression, value in labels if value not in [None, ""]]
+            f"{label}{expression}{json.dumps(str(value), ensure_ascii=False)}"
+            for label, expression, value in labels
+            if value not in (None, "")
         )

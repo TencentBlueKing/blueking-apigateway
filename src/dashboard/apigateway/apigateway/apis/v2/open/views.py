@@ -16,22 +16,25 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import logging
 import operator
 import time
 from datetime import datetime
+from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
 from django.db import transaction
-from django.db.models import OuterRef, Q, Subquery
+from django.db.models import Exists, OuterRef, Q, QuerySet, Subquery
 from django.http import Http404, JsonResponse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayNamePermission, OpenAPIV2Permission
 from apigateway.apis.v2.tenant import get_request_tenant_id
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
@@ -41,26 +44,32 @@ from apigateway.apps.mcp_server.models import (
     MCPServerAppPermissionApply,
     MCPServerCategory,
 )
-from apigateway.apps.permission.constants import PermissionApplyExpireDaysEnum
+from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionApplyExpireDaysEnum
 from apigateway.apps.permission.tasks import send_mail_for_perm_apply
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.access_log import LogHandler
 from apigateway.biz.gateway import GatewayHandler
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
-from apigateway.biz.permission import PermissionDimensionManager
+from apigateway.biz.permission import PermissionDimensionManager, check_app_can_apply_gateway_permission
 from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceDocHandler
+from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.skill import (
+    SkillHandler,
+    build_skill_package_zip,
+    check_declaration_yaml,
+    get_skill_package_filename,
+)
 from apigateway.common.django.translation import get_current_language_code
-from apigateway.common.env import Env
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.constants import TenantModeEnum
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
+    gateway_related_filter_by_user_tenant_id,
     mcp_server_related_filter_by_user_tenant_id,
 )
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import (
     GatewayKindNameEnum,
     GatewayStatusEnum,
@@ -72,9 +81,10 @@ from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.contexts import ResourceAuthContext
 from apigateway.service.resource import get_resource_id_to_labels, get_resource_url_tmpl
 from apigateway.service.resource_version import get_resource_schema
-from apigateway.utils.responses import OKJsonResponse
+from apigateway.utils.responses import DownloadableResponse, FailJsonResponse, OKJsonResponse
 
 from . import serializers
+from .permissions import GatewayAppPermissionApplyPermission
 from .serializers import (
     GatewayAppPermissionApplyOutputSLZ,
     GatewayResourceDetailInputSLZ,
@@ -103,6 +113,11 @@ from .serializers import (
     UserMCPServerListInputSLZ,
     UserMCPServerListOutputSLZ,
 )
+
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
+
+    from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 
 # 注意：请使用 OpenAPIV2Permission / OpenAPIV2GatewayNamePermission, 有特殊情况请在类注释中说明
 
@@ -150,10 +165,16 @@ class GatewayListApi(generics.ListAPIView):
 
         if name:
             # 模糊匹配，查询名称中包含 name 的网关 or 精确匹配，查询名称为 name 的网关
-            queryset = queryset.filter(name__contains=name) if fuzzy else queryset.filter(name=name)
+            queryset = (
+                queryset.filter(Q(name__contains=name) | Q(display_name__contains=name))
+                if fuzzy
+                else queryset.filter(name=name)
+            )
 
         if keyword:
-            queryset = queryset.filter(Q(name__icontains=keyword) | Q(description__icontains=keyword))
+            queryset = queryset.filter(
+                Q(name__icontains=keyword) | Q(description__icontains=keyword) | Q(display_name__icontains=keyword)
+            )
 
         if kind:
             kind_query = Q(kind=convert_gateway_kind_name_to_value(kind))
@@ -255,7 +276,7 @@ class GatewayRetrieveApi(generics.RetrieveAPIView):
     ),
 )
 class GatewayAppPermissionApplyAPI(generics.CreateAPIView):
-    permission_classes = [OpenAPIV2GatewayNamePermission]
+    permission_classes = [OpenAPIV2GatewayNamePermission, GatewayAppPermissionApplyPermission]
     serializer_class = serializers.GatewayAppPermissionApplyInputSLZ
 
     @transaction.atomic
@@ -274,15 +295,9 @@ class GatewayAppPermissionApplyAPI(generics.CreateAPIView):
         data = slz.validated_data
         app_code = data["target_app_code"]
 
-        # 全租户网关，谁都可以申请，单租户网关，只能本租户应用/全租户应用申请
-        if settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            gateway_tenant_id = request.gateway.tenant_id
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway_tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    f"app_code={app_code} is belongs to tenant {app_tenant_id}, should not apply the gateway of tenant {gateway_tenant_id}",
-                    replace=True,
-                )
+        allowed, reason = check_app_can_apply_gateway_permission(app_code, request.gateway)
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(reason, replace=True)
 
         resource_ids = data.get("resource_ids") or []
 
@@ -318,6 +333,102 @@ class GatewayAppPermissionApplyAPI(generics.CreateAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
+        description="获取当前应用的网关 API 权限列表",
+        parameters=[serializers.CurrentAppPermissionListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.AppPermissionListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class CurrentAppPermissionListApi(generics.ListAPIView):
+    serializer_class = serializers.AppPermissionListOutputSLZ
+    permission_classes = [OpenAPIV2Permission]
+
+    def list(self, request, *args, **kwargs):
+        """获取当前应用的网关 API 权限列表"""
+        slz = serializers.CurrentAppPermissionListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=request.app.app_code
+        )
+
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
+
+        if data.get("gateway_name"):
+            queryset = queryset.filter(gateway__name=data["gateway_name"])
+
+        if data.get("resource_name") and data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            queryset = queryset.filter(
+                Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
+            )
+
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
+
+        resource_names = {}
+        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
+            resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
+
+        output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
+        return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="获取指定应用的网关 API 权限列表",
+        parameters=[serializers.GatewayAppPermissionListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.AppPermissionListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class GatewayAppPermissionListApi(generics.ListAPIView):
+    serializer_class = serializers.AppPermissionListOutputSLZ
+    permission_classes = [OpenAPIV2Permission]
+
+    def list(self, request, *args, **kwargs):
+        """获取指定应用的网关 API 权限列表"""
+        slz = serializers.GatewayAppPermissionListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        model = PermissionDimensionManager.get_permission_model(data["grant_dimension"])
+        queryset: QuerySet[AppGatewayPermission | AppResourcePermission] = model.objects.filter(
+            bk_app_code=data["target_app_code"]
+        )
+
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
+
+        if data.get("gateway_name"):
+            queryset = queryset.filter(gateway__name=data["gateway_name"])
+
+        if data.get("resource_name") and data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            queryset = queryset.filter(
+                Exists(Resource.objects.filter(id=OuterRef("resource_id"), name=data["resource_name"]))
+            )
+
+        page = require_page(self.paginate_queryset(queryset.select_related("gateway").order_by("id")))
+
+        resource_names = {}
+        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value:
+            # The selected permission model matches the requested grant dimension.
+            resource_ids = [cast("AppResourcePermission", perm).resource_id for perm in page]
+            resource_names = dict(Resource.objects.filter(id__in=resource_ids).values_list("id", "name"))
+
+        output_slz = self.get_serializer(page, many=True, context={"resource_names": resource_names})
+        return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
         description="获取公开的 MCPServer 列表",
         parameters=[MCPServerListInputSLZ],
         responses={status.HTTP_200_OK: MCPServerListOutputSLZ(many=True)},
@@ -332,7 +443,6 @@ class MCPServerListApi(generics.ListAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = MCPServerHandler.build_list_queryset(
-            keyword=slz.validated_data.get("keyword"),
             category=slz.validated_data.get("category"),
             is_public=True,
             order_by="-updated_time",
@@ -341,8 +451,18 @@ class MCPServerListApi(generics.ListAPIView):
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
-        page = self.paginate_queryset(queryset)
-        context = MCPServerHandler.build_list_context(page)
+        keyword = slz.validated_data.get("keyword")
+        if keyword:
+            queryset = queryset.filter(
+                Q(name__icontains=keyword)
+                | Q(title__icontains=keyword)
+                | Q(description__icontains=keyword)
+                | Q(_labels__icontains=keyword)
+                | Q(_resource_names__icontains=keyword)
+            )
+
+        page = require_page(self.paginate_queryset(queryset))
+        context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
         context["categories"] = MCPServerHandler.build_categories_map([mcp_server.id for mcp_server in page])
@@ -391,7 +511,7 @@ class MCPServerAppPermissionListApi(generics.ListAPIView):
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = mcp_server_related_filter_by_user_tenant_id(queryset, tenant_id)
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([perm.mcp_server_id for perm in page])
@@ -512,10 +632,8 @@ class MCPServerAppPermissionRecordListApi(generics.ListAPIView):
             queryset = queryset.filter(status=data["status"])
 
         # TODO: bk_aidev 切换分页协议后，删除此临时开关及下方旧版响应分支，恢复直接分页。
-        use_legacy_response = request.app.app_code == "bk_aidev" and Env().bool(
-            "ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False
-        )
-        page = queryset if use_legacy_response else self.paginate_queryset(queryset)
+        use_legacy_response = request.app.app_code == "bk_aidev" and settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT
+        page = queryset if use_legacy_response else require_page(self.paginate_queryset(queryset))
 
         # Build categories map
         categories_map = MCPServerHandler.build_categories_map([obj.mcp_server_id for obj in page])
@@ -620,7 +738,7 @@ class UserMCPServerListApi(generics.ListAPIView):
         # the stage publish will update the mcp server resource_names,
         # so we don't need to care about is the mcp server stage is correctly published here
 
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         gateway_ids = list({mcp_server.gateway.id for mcp_server in page})
         gateway_administrators_map = GatewayMember.objects.build_gateway_administrators_map(gateway_ids)
@@ -628,6 +746,7 @@ class UserMCPServerListApi(generics.ListAPIView):
             gateway.id: {
                 "id": gateway.id,
                 "name": gateway.name,
+                "display_name": gateway.display_name_or_name,
                 "maintainers": gateway_administrators_map.get(gateway.id, []),
                 "is_official": gateway.is_official,
             }
@@ -684,6 +803,7 @@ class GatewayResourceListApi(generics.ListAPIView):
         - 只返回公开的资源
         - 支持 fields 参数指定返回字段，如 fields=id,name
         - 支持 keyword 模糊搜索 name、description 和标签名称
+        - 支持 has_openapi_schema 按是否已声明请求参数过滤
         """
         slz = GatewayResourceListInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
@@ -700,6 +820,15 @@ class GatewayResourceListApi(generics.ListAPIView):
                 | Q(resourcelabel__api_label__name__icontains=slz.validated_data["keyword"])
             ).distinct()
 
+        resource_ids_with_openapi_schema = ResourceOpenAPISchemaHandler.get_resource_ids_with_openapi_schema(
+            request.gateway.id
+        )
+        has_openapi_schema = slz.validated_data.get("has_openapi_schema")
+        if has_openapi_schema is True:
+            queryset = queryset.filter(id__in=resource_ids_with_openapi_schema)
+        elif has_openapi_schema is False:
+            queryset = queryset.exclude(id__in=resource_ids_with_openapi_schema)
+
         resources = list(queryset)
         fields_str = slz.validated_data.get("fields")
 
@@ -710,6 +839,9 @@ class GatewayResourceListApi(generics.ListAPIView):
             context={
                 "labels": get_resource_id_to_labels(resource_ids),
                 "auth_configs": ResourceAuthContext().get_resource_id_to_auth_config(resource_ids),
+                "resource_ids_with_openapi_schema": set(
+                    resource_ids_with_openapi_schema.filter(resource_id__in=resource_ids)
+                ),
             },
         )
 
@@ -798,7 +930,10 @@ class GatewayResourceDetailApi(generics.RetrieveAPIView):
             "match_subpath": resource_data.match_subpath,
             "enable_websocket": resource_data.enable_websocket,
             "is_public": resource_data.is_public,
+            "is_deprecated": resource_data.is_deprecated,
+            "deprecated_note": resource_data.deprecated_note,
             "schema": resource_schema or {},
+            "has_openapi_schema": ResourceOpenAPISchemaHandler.has_openapi_schema(resource_schema),
             "doc": doc_info,
             "auth_config": {
                 "user_verified_required": resource_data.verified_user_required,
@@ -829,6 +964,8 @@ class GatewayResourceDetailApi(generics.RetrieveAPIView):
                 "type": doc.get("type"),
                 "content": doc.get("content"),
                 "updated_time": doc.get("updated_time"),
+                "is_deprecated": doc.get("is_deprecated", False),
+                "deprecated_note": doc.get("deprecated_note", ""),
             }
         except Exception:  # pylint: disable=broad-except
             logger.exception(
@@ -882,19 +1019,18 @@ class GatewayReleasedResourceRetrieveApi(generics.RetrieveAPIView):
     serializer_class = serializers.GatewayReleasedResourceOutputSLZ
 
     def get_object(self):
-        if not self.request.gateway.is_active_and_public:
+        gateway = get_request_gateway(self.request)
+        if not gateway.is_active_and_public:
             raise Http404
 
         stage_name = self.kwargs["stage_name"]
         resource_name = self.kwargs["resource_name"]
 
-        resource_version_id = Release.objects.get_released_resource_version_id(self.request.gateway.id, stage_name)
+        resource_version_id = Release.objects.get_released_resource_version_id(gateway.id, stage_name)
         if not resource_version_id:
             raise Http404
 
-        resource = ReleasedResource.objects.get_released_resource(
-            self.request.gateway.id, resource_version_id, resource_name
-        )
+        resource = ReleasedResource.objects.get_released_resource(gateway.id, resource_version_id, resource_name)
         # 资源在已发布版本中不存在，或者资源未公开
         if not resource or not resource["is_public"]:
             raise Http404
@@ -957,6 +1093,8 @@ class MCPServerRetrieveApi(generics.RetrieveAPIView):
     ),
 )
 class GetDatetimeApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
     def retrieve(self, request, *args, **kwargs):
         # get tz_name from request.params
         slz = GetDatetimeInputSLZ(data=request.query_params)
@@ -987,6 +1125,8 @@ class GetDatetimeApi(generics.RetrieveAPIView):
     ),
 )
 class GetCurrentUnixTimestampApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
     def retrieve(self, request, *args, **kwargs):
         slz = GetCurrentUnixTimestampOutputSLZ({"unix_timestamp": int(time.time())})
         return OKJsonResponse(data=slz.data)
@@ -1002,6 +1142,8 @@ class GetCurrentUnixTimestampApi(generics.RetrieveAPIView):
     ),
 )
 class ParseDatetimeStrToTimestampApi(generics.CreateAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
     def post(self, request, *args, **kwargs):
         slz = ParseDatetimeStrToTimestampInputSLZ(data=request.data)
         slz.is_valid(raise_exception=True)
@@ -1032,6 +1174,8 @@ class ParseDatetimeStrToTimestampApi(generics.CreateAPIView):
     ),
 )
 class LogSearchByRequestIdApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
     def retrieve(self, request, *args, **kwargs):
         slz = LogSearchByRequestIdInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
@@ -1046,7 +1190,98 @@ class LogSearchByRequestIdApi(generics.RetrieveAPIView):
 @method_decorator(
     name="post",
     decorator=extend_schema(
-        description="批量根据 MCPServer 名称查询 MCPServer 展示名称、描述和分类(deprecated, remove soon)",
+        description="轻校验 Skill 声明：只校验 YAML 和声明字段，不校验网关、资源和版本；通过返回 200，"
+        "不通过返回 400，error.details 列出全部错误",
+        request=serializers.SkillDeclarationCheckInputSLZ,
+        responses={
+            status.HTTP_200_OK: None,
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=serializers.SkillDeclarationErrorDetailOutputSLZ(many=True),
+                description="error.details：声明的全部错误",
+            ),
+        },
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDeclarationCheckApi(generics.CreateAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def create(self, request, *args, **kwargs):
+        slz = serializers.SkillDeclarationCheckInputSLZ(data=request.data)
+        slz.is_valid(raise_exception=True)
+
+        errors = check_declaration_yaml(slz.validated_data["declaration"])
+        if errors:
+            details = serializers.SkillDeclarationErrorDetailOutputSLZ(errors, many=True)
+            return FailJsonResponse(
+                status=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_ARGUMENT",
+                message=_("Skill 声明校验不通过"),
+                details=cast("ListSerializer", details).data,
+            )
+
+        return OKJsonResponse(data={})
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="搜索 Skill 市场：使用中的内置 Skill，以及应用所在租户可见、网关启用中的网关 Skill",
+        parameters=[serializers.SkillListInputSLZ],
+        responses={status.HTTP_200_OK: serializers.SkillListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillListApi(generics.ListAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def list(self, request, *args, **kwargs):
+        slz = serializers.SkillListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        queryset = SkillHandler.list_market_skills(
+            get_request_tenant_id(request),
+            keyword=data.get("keyword"),
+            tag=data.get("tag"),
+            skill_type=data.get("type"),
+            order_by=data["order_by"],
+        )
+
+        page = require_page(self.paginate_queryset(queryset))
+        context = SkillHandler.build_list_context(page)
+        output_slz = serializers.SkillListOutputSLZ(page, many=True, context=context)
+        return self.get_paginated_response(output_slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="下载 Skill 的 zip 包，不传 version 时下载线上版本；包内容与 Skill 市场页面下载的相同",
+        parameters=[serializers.SkillDownloadInputSLZ],
+        responses={status.HTTP_200_OK: OpenApiResponse(description="zip 文件")},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class SkillDownloadApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2Permission]
+
+    def retrieve(self, request, *args, **kwargs):
+        slz = serializers.SkillDownloadInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+
+        metadata = SkillHandler.get_app_market_skill(kwargs["skill_id"], get_request_tenant_id(request))
+        version = SkillHandler.get_version(metadata, slz.validated_data.get("version"))
+        content = build_skill_package_zip(metadata, version)
+        SkillHandler.increase_download_count(metadata.id)
+        return DownloadableResponse(io.BytesIO(content), filename=get_skill_package_filename(metadata, version))
+
+
+@method_decorator(
+    name="post",
+    decorator=extend_schema(
+        description="【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。",
+        deprecated=True,
         request=MCPServerBatchQueryInputSLZ,
         responses={status.HTTP_200_OK: MCPServerBatchQueryOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -1062,6 +1297,9 @@ class MCPServerBatchQueryApi(generics.CreateAPIView):
         queryset = MCPServer.objects.filter(
             status=MCPServerStatusEnum.ACTIVE.value,
         )
+        tenant_id = get_request_tenant_id(request)
+        if tenant_id:
+            queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
         if slz.validated_data.get("ids"):
             queryset = queryset.filter(id__in=slz.validated_data["ids"])
@@ -1118,7 +1356,7 @@ class OAuthProtectedResourceApi(generics.RetrieveAPIView):
 
     schema_response_envelope = False
 
-    permission_classes = []  # type: ignore  # No permission check required
+    permission_classes = []  # No permission check required
 
     def retrieve(self, request, *args, **kwargs):
         slz = OAuthProtectedResourceInputSLZ(data=request.query_params)

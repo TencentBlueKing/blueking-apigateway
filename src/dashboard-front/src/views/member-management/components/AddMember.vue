@@ -23,32 +23,25 @@
     :width="720"
     quick-close
     render-directive="if"
+    :before-close="handleBeforeClose"
   >
-    <div class="member-add-slider">
+    <div class="pt-20px px-24px pb-8px">
+      <!-- 人员选择器内部 input 不支持 autocomplete 配置，在 form 上统一关闭，避免浏览器输入记忆遮挡候选浮层 -->
       <BkForm
         form-type="vertical"
+        autocomplete="off"
         :model="formData"
       >
         <BkFormItem
           :label="t('用户名')"
           property="usernames"
           required
-          :error-display-type="'normal'"
+          error-display-type="normal"
         >
-          <MemberSelector
-            v-if="!featureFlagStore.isTenantMode"
+          <UserSelector
             v-model="formData.usernames"
             :placeholder="t('请输入人员名称搜索')"
             has-delete-icon
-            @change="handleMemberChange"
-          />
-          <BkUserSelector
-            v-else
-            v-model="formData.usernames"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            multiple
-            :tenant-id="userStore.info.tenant_id || ''"
-            @change="handleTenantUserChange"
           />
         </BkFormItem>
         <BkFormItem
@@ -72,7 +65,7 @@
         <div class="summary-title">
           {{ t('权限内容') }}
         </div>
-        <div class="summary-list">
+        <div>
           {{ summaryText }}
         </div>
       </div>
@@ -105,10 +98,10 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import MemberSelector from '@/components/member-selector';
-import BkUserSelector from '@blueking/bk-user-selector';
-import { createGatewayMembers } from '@/services/source/gateway-member.ts';
-import { useEnv, useFeatureFlag, useGateway, useUserInfo } from '@/stores';
+import { useSidebar } from '@/hooks/use-sidebar';
+import UserSelector from '@/components/user/user-selector/Index.vue';
+import { createGatewayMembers } from '@/services/source/gateway/member';
+import { useGateway } from '@/stores/useGateway';
 import PermissionModel from './PermissionModel.vue';
 import {
   getRoleLabel,
@@ -125,9 +118,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const route = useRoute();
 const gatewayStore = useGateway();
-const userStore = useUserInfo();
-const envStore = useEnv();
-const featureFlagStore = useFeatureFlag();
+const { initSidebarFormData, isSidebarClosed } = useSidebar();
 
 const submitting = ref(false);
 const formData = ref<{
@@ -142,6 +133,9 @@ const apigwId = computed(() => Number(route.params.id));
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 
 const summaryText = computed(() => {
+  if (formData.value.role === 'administrator') {
+    return t('拥有全部权限');
+  }
   return getRolePermissions(formData.value.role, isAIGateway.value)
     .map(item => item.label)
     .join(', ');
@@ -150,6 +144,7 @@ const summaryText = computed(() => {
 watch(isShow, () => {
   if (isShow.value) {
     resetForm();
+    initSidebarFormData(formData.value);
   }
 });
 
@@ -160,18 +155,15 @@ const resetForm = () => {
   };
 };
 
-const handleMemberChange = (member: string[]) => {
-  formData.value.usernames = member;
+const handleBeforeClose = () => {
+  return isSidebarClosed(JSON.stringify(formData.value));
 };
 
-// 多选模式下 payload 恒为数组；此处统一归一，兼容组件 change 事件的联合类型签名
-const handleTenantUserChange = (members: { id: string } | { id: string }[] | null) => {
-  const list = members ? (Array.isArray(members) ? members : [members]) : [];
-  formData.value.usernames = list.map(member => member.id);
-};
-
-const handleCancel = () => {
-  isShow.value = false;
+const handleCancel = async () => {
+  const canClose = await handleBeforeClose();
+  if (canClose) {
+    isShow.value = false;
+  }
 };
 
 const handleConfirm = async () => {
@@ -216,24 +208,21 @@ const handleConfirm = async () => {
 </script>
 
 <style lang="scss" scoped>
-.member-add-slider {
-  padding: 20px 24px 8px;
-}
-
 .permission-summary {
   padding: 12px 16px;
-  margin: 8px 0 16px;
-  font-size: 12px;
+  margin-top: -18px;
+  margin-bottom: 16px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #63656e;
-  background: #f5f7fa;
-  border-radius: 2px;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-page);
+  border-radius: var(--ag-radius-sm);
 }
 
 .summary-title {
   margin-bottom: 8px;
   font-weight: 700;
-  color: #313238;
+  color: var(--ag-text-primary);
 }
 
 .slider-footer {

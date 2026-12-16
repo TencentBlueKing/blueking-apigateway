@@ -1,20 +1,15 @@
-# Dashboard Test Suite
+# Dashboard tests
 
-Test paths mirror production ownership. Read the corresponding source module's
-AGENTS.md when implementing its contract; source-layer guides are not ancestors
-of this test tree. Runtime, EE activation and pytest commands come from the
-Dashboard guide.
+Source guides are outside the test tree. Check the guide for the behavior under
+test and follow [TESTING.md](../../../TESTING.md) for migration markers and test
+selection. Keep tests isolated under `worksteal`. Document any shared resource
+that requires explicit grouping.
 
-- Reuse `conftest.py` fixtures and `tests/utils/testing.py` helpers. Model fixtures
-  commonly use `G()` from `django_dynamic_fixture`; version fixtures build
-  snapshots through `ResourceVersionHandler.make_version()`.
-- The shared `APIRequestFactory` gives requests a superuser and login cookie.
-  Those defaults do not exercise permission denial or tenant isolation; override
-  identity and context explicitly when that is the behavior under test.
-- `pytest_sessionstart()` allows all Django databases for TestCase isolation.
-  Preserve that setup when adding tests involving the default/bkcore databases.
-- Fixture state is not interchangeable: editable Resource rows, ResourceVersion
-  snapshots and ReleasedResource projections serve different consumers. Use
-  the fixture matching the code's read path, especially for publish/MCP tests.
-- Service package/export edits have an additional contract target:
-  `tests/service/test_public_api_contract.py` (relative to the importable package).
+- The [request_factory fixture](conftest.py) supplies a superuser and login
+  cookie. The [helper with the same APIRequestFactory name](utils/testing.py)
+  only attaches a user. Set identity and tenant explicitly for denial tests.
+- `pytest.mark.no_meta_schema` skips automatic schema rows and their implicit
+  database access. Declare `django_db` if ORM access is still needed. Preserve
+  transaction and multi-database isolation.
+- Match fixtures to the read path. Editable resources, version snapshots and
+  released projections can differ even for the same resource ID.

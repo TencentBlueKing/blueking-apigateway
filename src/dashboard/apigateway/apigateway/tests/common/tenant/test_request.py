@@ -18,7 +18,10 @@
 
 from unittest.mock import Mock, patch
 
-from apigateway.common.tenant.request import gen_operation_tenant_header, get_user_tenant_id
+from apigateway.common.tenant.request import (
+    gen_operation_tenant_header,
+    get_user_tenant_id,
+)
 
 
 @patch("apigateway.common.tenant.request.settings")

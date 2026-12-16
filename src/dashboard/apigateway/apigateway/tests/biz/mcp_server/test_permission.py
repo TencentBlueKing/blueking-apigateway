@@ -16,7 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from unittest.mock import patch
+
+import datetime
 
 import pytest
 from ddf import G
@@ -24,241 +25,191 @@ from ddf import G
 from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum, MCPServerStatusEnum
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantTypeEnum
-from apigateway.apps.permission.models import AppResourcePermission
-from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
+from apigateway.apps.rbac.constants import GatewayRoleEnum
+from apigateway.apps.rbac.models import GatewayMember
+from apigateway.biz.mcp_server import MCPServerPermissionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.core.constants import ResourceKindEnum
-from apigateway.core.models import Release, Resource, ResourceVersion
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 pytestmark = pytest.mark.django_db
 
 
 class TestMCPServerPermissionHandler:
-    @staticmethod
-    def _release_resources(gateway, stage, resources):
-        resource_version = G(ResourceVersion, gateway=gateway)
-        resource_version.data = [
-            {
-                "id": resource.id,
-                "name": resource.name,
-                "kind": getattr(resource, "kind", None) or ResourceKindEnum.STANDARD.value,
+    @pytest.mark.parametrize(
+        ("apply_status", "is_deleted", "grant_type", "handled_by", "expected_status", "expected_action"),
+        [
+            (None, False, None, "", "need_apply", "apply"),
+            ("pending", False, None, "reviewer", "pending", ""),
+            ("pending", False, None, "", "pending", ""),
+            ("rejected", False, None, "reviewer", "rejected", "apply"),
+            ("canceled", False, None, "reviewer", "need_apply", "apply"),
+            ("approved", False, None, "reviewer", "approved", ""),
+            ("pending", True, None, "deleted-reviewer", "need_apply", "apply"),
+            ("approved", True, None, "deleted-reviewer", "need_apply", "apply"),
+            (None, False, "grant", "", "owned", ""),
+            ("pending", False, "grant", "reviewer", "owned", ""),
+            ("rejected", False, "grant", "reviewer", "owned", ""),
+            ("canceled", False, "grant", "reviewer", "owned", ""),
+            ("approved", False, "apply", "reviewer", "owned", ""),
+            ("approved", True, "apply", "deleted-reviewer", "owned", ""),
+        ],
+    )
+    def test_get_permissions_decisions(
+        self,
+        fake_gateway,
+        fake_stage,
+        apply_status,
+        is_deleted,
+        grant_type,
+        handled_by,
+        expected_status,
+        expected_action,
+    ):
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="admin", role=GatewayRoleEnum.ADMINISTRATOR.value)
+        G(GatewayMember, gateway=fake_gateway, username="operator", role=GatewayRoleEnum.OPERATOR.value)
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        if apply_status:
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                status=apply_status,
+                handled_by=handled_by,
+                itsm_ticket_id="selected-ticket",
+                is_deleted=is_deleted,
+            )
+        if grant_type:
+            G(MCPServerAppPermission, bk_app_code="target-app", mcp_server=mcp_server, grant_type=grant_type)
+
+        permissions = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])
+
+        selected_apply = apply_status is not None and not is_deleted
+        assert permissions == {
+            mcp_server.id: {
+                "status": expected_status,
+                "action": expected_action,
+                "expires_in": None,
+                "handled_by": [handled_by] if selected_apply and handled_by else ["admin", "operator"],
+                "itsm_ticket_id": "selected-ticket" if selected_apply else "",
+                "mcp_server_id": mcp_server.id,
+                "gateway_id": fake_gateway.id,
+                "tenant_mode": fake_gateway.tenant_mode,
+                "tenant_id": fake_gateway.tenant_id,
             }
-            for resource in resources
-        ]
-        resource_version.save()
-        return G(Release, gateway=gateway, stage=stage, resource_version=resource_version)
+        }
 
-    def test_sync_permissions_no_app_codes(self, fake_gateway, fake_stage):
-        """Test sync_permissions when no app codes exist - should cleanup and return early"""
-        # Create MCP server with no app permissions
+    @pytest.mark.parametrize(("newest_handler", "oldest_handler"), [("recent", "old"), ("recent", ""), ("", "old")])
+    def test_get_permissions_keeps_latest_ticket_and_historical_handler(
+        self, fake_gateway, fake_stage, newest_handler, oldest_handler
+    ):
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="fallback", role=GatewayRoleEnum.OPERATOR.value)
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        now = now_datetime()
+        for days, status, handler, ticket, deleted in [
+            (0, "approved", "deleted", "deleted-ticket", True),
+            (1, "pending", newest_handler, "latest-ticket", False),
+            (2, "rejected", oldest_handler, "historical-ticket", False),
+        ]:
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                applied_time=now - datetime.timedelta(days=days),
+                status=status,
+                handled_by=handler,
+                itsm_ticket_id=ticket,
+                is_deleted=deleted,
+            )
+        # 更早的其他应用申请不能覆写目标应用的处理人。
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="other-app",
+            mcp_server=mcp_server,
+            applied_time=now - datetime.timedelta(days=3),
+            status="approved",
+            handled_by="other-reviewer",
+            itsm_ticket_id="other-ticket",
+        )
+        G(MCPServerAppPermission, bk_app_code="other-app", mcp_server=mcp_server)
+
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
+
+        assert permission["status"] == "pending"
+        assert permission["action"] == ""
+        assert permission["itsm_ticket_id"] == "latest-ticket"
+        assert permission["handled_by"] == ([oldest_handler] if oldest_handler else ["fallback"])
+
+    @pytest.mark.parametrize("server_count", [1, 8])
+    def test_get_permissions_batches_queries(self, fake_gateway, fake_stage, django_assert_num_queries, server_count):
+        for index in range(server_count):
+            mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+            G(
+                MCPServerAppPermissionApply,
+                bk_app_code="target-app",
+                mcp_server=mcp_server,
+                status="pending",
+                handled_by=f"reviewer-{index}",
+                itsm_ticket_id=f"ticket-{index}",
+            )
+        servers = list(MCPServer.objects.filter(gateway=fake_gateway).select_related("gateway"))
+        excluded_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        G(MCPServerAppPermission, bk_app_code="target-app", mcp_server=excluded_server)
+
+        with django_assert_num_queries(3):
+            permissions = MCPServerPermissionHandler.get_permissions("target-app", servers)
+
+        assert set(permissions) == {server.id for server in servers}
+        assert all(permission["status"] == "pending" for permission in permissions.values())
+        assert all(permission["action"] == "" for permission in permissions.values())
+        assert {permission["handled_by"][0] for permission in permissions.values()} == {
+            f"reviewer-{index}" for index in range(server_count)
+        }
+        assert {permission["itsm_ticket_id"] for permission in permissions.values()} == {
+            f"ticket-{index}" for index in range(server_count)
+        }
+
+    def test_get_permissions_without_approvers(self, fake_gateway, fake_stage):
+        fake_gateway.members.all().delete()
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
 
-        # Create some existing permissions that should be cleaned up
-        G(AppResourcePermission, gateway=fake_gateway, bk_app_code=f"v_mcp_{mcp_server.id}_test1", resource_id=1)
-        G(AppResourcePermission, gateway=fake_gateway, bk_app_code=f"v_mcp_{mcp_server.id}_test2", resource_id=2)
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
 
-        with patch.object(MCPServerHandler, "cleanup_all_resource_permissions") as mock_cleanup:
-            MCPServerHandler.sync_permissions(mcp_server.id)
+        assert permission["handled_by"] == []
+        assert permission["status"] == "need_apply"
+        assert permission["action"] == "apply"
+        assert permission["itsm_ticket_id"] == ""
 
-            # Should call cleanup with correct parameters
-            mock_cleanup.assert_called_once_with(gateway_id=fake_gateway.id, mcp_server_id=mcp_server.id)
-
-    def test_sync_permissions_no_resource_names(self, fake_gateway, fake_stage):
-        """Test sync_permissions when no resource names exist - should return early"""
-        # Create MCP server with app permissions but no resource names
+    def test_get_permissions_does_not_use_a_historical_ticket(self, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = ""  # No resource names
-        mcp_server.save()
-
-        # Create app permission
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="test_app")
-
-        with patch.object(MCPServerHandler, "cleanup_all_resource_permissions") as mock_cleanup:
-            MCPServerHandler.sync_permissions(mcp_server.id)
-
-            # Should not call cleanup since we return early
-            mock_cleanup.assert_not_called()
-
-    def test_sync_permissions_no_changes(self, fake_gateway, fake_stage):
-        """Test sync_permissions when current permissions match desired permissions - should return early"""
-        # Create resources
-        resource1 = G(Resource, gateway=fake_gateway, name="resource1")
-        resource2 = G(Resource, gateway=fake_gateway, name="resource2")
-        self._release_resources(fake_gateway, fake_stage, [resource1, resource2])
-
-        # Create MCP server with resource names
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = "resource1;resource2"
-        mcp_server.save()
-
-        # Create app permissions
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app1")
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app2")
-
-        # Create existing permissions that match what should be created
+        now = now_datetime()
         G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app1",
-            resource_id=resource1.id,
-            grant_type=GrantTypeEnum.SYNC.value,
+            MCPServerAppPermissionApply,
+            bk_app_code="target-app",
+            mcp_server=mcp_server,
+            applied_time=now - datetime.timedelta(days=1),
+            status="approved",
+            itsm_ticket_id="historical-ticket",
         )
         G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app1",
-            resource_id=resource2.id,
-            grant_type=GrantTypeEnum.SYNC.value,
-        )
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app2",
-            resource_id=resource1.id,
-            grant_type=GrantTypeEnum.SYNC.value,
-        )
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app2",
-            resource_id=resource2.id,
-            grant_type=GrantTypeEnum.SYNC.value,
+            MCPServerAppPermissionApply,
+            bk_app_code="target-app",
+            mcp_server=mcp_server,
+            applied_time=now,
+            status="pending",
+            itsm_ticket_id="",
         )
 
-        # Count existing permissions before sync
-        initial_count = AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_").count()
+        permission = MCPServerPermissionHandler.get_permissions("target-app", [mcp_server])[mcp_server.id]
 
-        MCPServerHandler.sync_permissions(mcp_server.id)
+        assert permission["status"] == "pending"
+        assert permission["action"] == ""
+        assert permission["itsm_ticket_id"] == ""
 
-        # Count should remain the same (no changes)
-        final_count = AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_").count()
-
-        assert initial_count == final_count == 4
-
-    def test_sync_permissions_add_permissions(self, fake_gateway, fake_stage):
-        """Test sync_permissions when new permissions need to be added"""
-        # Create resources
-        resource1 = G(Resource, gateway=fake_gateway, name="resource1")
-        resource2 = G(Resource, gateway=fake_gateway, name="resource2")
-        self._release_resources(fake_gateway, fake_stage, [resource1, resource2])
-
-        # Create MCP server with resource names
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = "resource1;resource2"
-        mcp_server.save()
-
-        # Create app permissions
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app1")
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app2")
-
-        # No existing permissions
-        assert AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_").count() == 0
-
-        MCPServerHandler.sync_permissions(mcp_server.id)
-
-        # Should create 4 permissions (2 apps × 2 resources)
-        permissions = AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_")
-        assert permissions.count() == 4
-
-        # Verify permission details
-        for permission in permissions:
-            assert permission.gateway == fake_gateway
-            assert permission.resource_id in [resource1.id, resource2.id]
-            assert permission.bk_app_code in [f"v_mcp_{mcp_server.id}_app1", f"v_mcp_{mcp_server.id}_app2"]
-            assert permission.expires == NeverExpiresTime.time
-            assert permission.grant_type == GrantTypeEnum.SYNC.value
-
-    def test_sync_permissions_delete_permissions(self, fake_gateway, fake_stage):
-        """Test sync_permissions when existing permissions need to be deleted"""
-        # Create resources
-        resource1 = G(Resource, gateway=fake_gateway, name="resource1")
-        resource2 = G(Resource, gateway=fake_gateway, name="resource2")
-        self._release_resources(fake_gateway, fake_stage, [resource1, resource2])
-
-        # Create MCP server with only one resource name
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = "resource1"  # Only resource1
-        mcp_server.save()
-
-        # Create app permission for only one app
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app1")
-
-        # Create existing permissions for both resources and multiple apps (should be cleaned up)
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app1",
-            resource_id=resource1.id,
-        )
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app1",
-            resource_id=resource2.id,
-        )  # Should be deleted
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app2",  # Should be deleted
-            resource_id=resource1.id,
-        )
-
-        assert AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_").count() == 3
-
-        MCPServerHandler.sync_permissions(mcp_server.id)
-
-        # Should only have 1 permission left (app1 × resource1)
-        permissions = AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_")
-        assert permissions.count() == 1
-
-        permission = permissions.first()
-        assert permission.bk_app_code == f"v_mcp_{mcp_server.id}_app1"
-        assert permission.resource_id == resource1.id
-
-    def test_sync_permissions_add_and_delete_permissions(self, fake_gateway, fake_stage):
-        """Test sync_permissions when both adding and deleting permissions"""
-        # Create resources
-        resource1 = G(Resource, gateway=fake_gateway, name="resource1")
-        resource2 = G(Resource, gateway=fake_gateway, name="resource2")
-        resource3 = G(Resource, gateway=fake_gateway, name="resource3")
-        self._release_resources(fake_gateway, fake_stage, [resource1, resource2, resource3])
-
-        # Create MCP server with resource names
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        mcp_server._resource_names = "resource2;resource3"  # Changed from resource1 to resource2,3
-        mcp_server.save()
-
-        # Create app permissions
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app1")
-        G(MCPServerAppPermission, mcp_server=mcp_server, bk_app_code="app2")  # New app
-
-        # Create existing permissions for resource1 and app1 (should be deleted)
-        G(
-            AppResourcePermission,
-            gateway=fake_gateway,
-            bk_app_code=f"v_mcp_{mcp_server.id}_app1",
-            resource_id=resource1.id,
-        )
-
-        assert AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_").count() == 1
-
-        MCPServerHandler.sync_permissions(mcp_server.id)
-
-        # Should have 4 permissions (2 apps × 2 resources)
-        permissions = AppResourcePermission.objects.filter(bk_app_code__startswith=f"v_mcp_{mcp_server.id}_")
-        assert permissions.count() == 4
-
-        # Verify no permissions for resource1
-        assert not permissions.filter(resource_id=resource1.id).exists()
-
-        # Verify permissions for resource2 and resource3
-        assert permissions.filter(resource_id=resource2.id).count() == 2
-        assert permissions.filter(resource_id=resource3.id).count() == 2
-
-        # Verify permissions for both apps
-        assert permissions.filter(bk_app_code=f"v_mcp_{mcp_server.id}_app1").count() == 2
-        assert permissions.filter(bk_app_code=f"v_mcp_{mcp_server.id}_app2").count() == 2
+    def test_get_permissions_empty(self, django_assert_num_queries):
+        with django_assert_num_queries(0):
+            assert MCPServerPermissionHandler.get_permissions("target-app", []) == {}
 
     def test_create_apply_should_only_dispatch_newly_created_applies(self, mocker, fake_gateway, fake_stage):
         mcp_server_1 = G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)
@@ -368,7 +319,8 @@ class TestMCPServerPermissionHandlerItsm:
         helper.create_permission_apply_ticket.assert_called_once()
         assert helper.create_permission_apply_ticket.call_args.kwargs["apply_reason"] == apply.reason
 
-    def test_create_itsm_tickets_for_applies_when_not_ready(self, mocker, fake_gateway, fake_stage):
+    def test_create_itsm_tickets_for_applies_when_not_ready(self, mocker, fake_gateway, fake_stage, caplog):
+        caplog.set_level("WARNING", logger="apigateway.biz.mcp_server.permission")
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
         apply = G(
             MCPServerAppPermissionApply,
@@ -391,6 +343,8 @@ class TestMCPServerPermissionHandlerItsm:
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == ""
         helper.create_permission_apply_ticket.assert_not_called()
+        assert "Skip creating ITSM tickets for mcp server applies" in caplog.text
+        assert "apply_count=1" in caplog.text
 
     def test_create_itsm_tickets_persists_callback_token_before_ticket_id(self, mocker, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
@@ -419,6 +373,27 @@ class TestMCPServerPermissionHandlerItsm:
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == ""
         assert apply.itsm_callback_token == "cb-token-mcp-001"
+
+    @pytest.mark.parametrize("expire_days", [7, 0, None])
+    def test_save_permission_expiration(self, fake_gateway, fake_stage, expire_days):
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        start = now_datetime()
+
+        MCPServerAppPermission.objects.save_permission(
+            mcp_server_id=mcp_server.id,
+            bk_app_code="test-app",
+            grant_type=GrantTypeEnum.APPLY.value,
+            expire_days=expire_days,
+        )
+
+        permission = MCPServerAppPermission.objects.get(mcp_server_id=mcp_server.id, bk_app_code="test-app")
+        expires = permission.expires
+        if expire_days:
+            assert expires is not None
+            duration = datetime.timedelta(days=expire_days)
+            assert start + duration <= expires <= now_datetime() + duration
+        else:
+            assert expires == NeverExpiresTime.time
 
     def test_save_permission_updates_grant_type_for_existing_record(self, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)

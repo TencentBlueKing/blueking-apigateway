@@ -21,7 +21,7 @@ import os
 
 from django.conf import settings
 
-from components.component import ApiChannelForAPIS, ESBApiChannelForAPIS, FTAApiChannelForAPIS
+from components.component import ApiChannelForAPIS, ESBApiChannelForAPIS
 from esb.bkapp.validators import AppAuthValidator, AppCodeWhiteListValidator, SelfAppCodeAppSecret
 from esb.bkauth.validators import VerifiedUserRequiredValidator
 from esb.gateway.validators import APIGatewayAdapter
@@ -214,9 +214,6 @@ config = {
                             "verified_user_required": False,
                         },
                     ),
-                    # gse
-                    ("/v2/gse/get_agent_info/", {"comp_codename": "generic.v2.gse.get_agent_info"}),
-                    ("/v2/gse/get_agent_status/", {"comp_codename": "generic.v2.gse.get_agent_status"}),
                     # cicdkit
                     (
                         "/v2/cicdkit/get_cicdkit_nginx/",
@@ -465,31 +462,6 @@ config = {
                         "/cmsi/send_mp_weixin/",
                         {
                             "comp_codename": "generic.cmsi.send_mp_weixin",
-                            "is_deprecated": True,
-                        },
-                    ),
-                    # GSE
-                    (
-                        "/gse/proc_create_session/",
-                        {
-                            "comp_codename": "generic.gse.proc_create_session",
-                            "is_deprecated": True,
-                            "comp_conf": {
-                                "need_check_operate_perm": True,
-                            },
-                        },
-                    ),
-                    (
-                        "/gse/proc_get_task_result_by_id/",
-                        {
-                            "comp_codename": "generic.gse.proc_get_task_result_by_id",
-                            "is_deprecated": True,
-                        },
-                    ),
-                    (
-                        "/gse/proc_run_command/",
-                        {
-                            "comp_codename": "generic.gse.proc_run_command",
                             "is_deprecated": True,
                         },
                     ),
@@ -956,37 +928,6 @@ config = {
                             },
                         },
                     ),
-                    # FTA
-                    ("/fta/http_relay/", {"comp_codename": "generic.fta.http_relay", "is_hidden": True}),
-                    ("/fta/imap_relay/", {"comp_codename": "generic.fta.imap_relay", "is_hidden": True}),
-                    (
-                        "/fta/callback/{instance_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/fta/callback/{instance_id}/",
-                                "dest_http_method": "POST",
-                                "name": "callback_instance_id",
-                                "label": "callback_instance_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/callback/{instance_id}/{node_idx}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/fta/callback/{instance_id}/{node_idx}/",
-                                "dest_http_method": "POST",
-                                "name": "callback_instance_id_node_idx",
-                                "label": "callback_instance_id_node_idx",
-                            },
-                        },
-                    ),
                     # HEARTBEAT
                     (
                         "/heartbeat/detect/",
@@ -1286,125 +1227,6 @@ config = {
                             "permission_level": "unlimited",
                             "verified_user_required": False,
                             "is_hidden": True,
-                        },
-                    ),
-                ),
-            },
-            "fta": {
-                "channel_classes": {
-                    "api": FTAApiChannelForAPIS,
-                },
-                "preset_channels": (
-                    (
-                        "/fta/event/api/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/event/api/{fta_application_id}/",
-                                "dest_http_method": "POST",
-                                "name": "event_api_fta_application_id",
-                                "label": "event_api_fta_application_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/event/nagios/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/event/nagios/{fta_application_id}/",
-                                "dest_http_method": "POST",
-                                "name": "event_nagios_fta_application_id",
-                                "label": "event_nagios_fta_application_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/event/open-falcon/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "GET",
-                            "comp_conf": {
-                                "dest_path": "/event/open-falcon/{fta_application_id}/",
-                                "dest_http_method": "GET",
-                                "name": "event_open_falcon_fta_application_id",
-                                "label": "event_open_falcon_fta_application_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/event/zabbix/v3.0/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/event/zabbix/v3.0/{fta_application_id}/",
-                                "dest_http_method": "POST",
-                                "name": "event_zabbix_v3_fta_application_id",
-                                "label": "event_zabbix_v3_fta_application_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/event/aws/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/event/aws/{fta_application_id}/",
-                                "dest_http_method": "POST",
-                                "name": "fta_event_aws_fta_app_id",
-                                "label": "fta_event_aws_fta_app_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/event/icinga2/{fta_application_id}/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "POST",
-                            "comp_conf": {
-                                "dest_path": "/event/icinga2/{fta_application_id}/",
-                                "dest_http_method": "POST",
-                                "name": "fta_event_icinga2_fta_app_id",
-                                "label": "fta_event_icinga2_fta_app_id",
-                            },
-                        },
-                    ),
-                    (
-                        "/fta/status/process/",
-                        {
-                            "comp_codename": "generic.fta.fta_component",
-                            "permission_level": "unlimited",
-                            "verified_user_required": False,
-                            "is_hidden": True,
-                            "method": "GET",
-                            "comp_conf": {
-                                "dest_path": "/fta/status/process/",
-                                "dest_http_method": "GET",
-                                "name": "fta_status_process",
-                                "label": "fta_status_process",
-                            },
                         },
                     ),
                 ),

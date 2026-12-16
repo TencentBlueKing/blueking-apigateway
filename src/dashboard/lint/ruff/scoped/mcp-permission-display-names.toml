@@ -1,0 +1,11 @@
+# Applied to the batch-prepared MCP classes in the existing serializers.py modules.
+extend = "../../../pyproject.toml"
+
+[lint]
+select = ["TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"apigateway.biz.permission.ResourcePermissionHandler.convert_gateway_maintainers_to_display_names".msg = "Read permission_display_names from serializer context; prepare display names in the view before serialization."
+"apigateway.biz.permission.ResourcePermissionHandler.convert_applied_by_to_display_name".msg = "Read permission_display_names from serializer context; prepare display names in the view before serialization."
+"apigateway.biz.permission.permission.ResourcePermissionHandler.convert_gateway_maintainers_to_display_names".msg = "Read permission_display_names from serializer context; prepare display names in the view before serialization."
+"apigateway.biz.permission.permission.ResourcePermissionHandler.convert_applied_by_to_display_name".msg = "Read permission_display_names from serializer context; prepare display names in the view before serialization."

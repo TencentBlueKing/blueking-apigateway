@@ -18,7 +18,7 @@
 
 from rest_framework import serializers
 
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 
 
 class GatewayPermissionApplyInputSLZ(serializers.Serializer):

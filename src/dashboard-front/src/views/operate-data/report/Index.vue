@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding app-content">
+  <div class="p-24px pb-24px">
     <div class="mb-24px">
       <BkForm
         class="search-form"
@@ -26,11 +26,12 @@
         <BkFormItem :label="t('选择时间')">
           <DatePicker
             v-model="dateTime"
-            :valid-date-range="['now-6M', 'now/d']"
+            :valid-date-range="['now-180d', 'now/d']"
             format="YYYY-MM-DD HH:mm:ss"
             class="date-choose"
-            :common-use-list="(accessLogStore.commonUseList as any)"
-            @update:model-value="(handleValueChange as any)"
+            :need-timezone="false"
+            :common-use-list="REPORT_COMMON_DATE_OPTIONS"
+            @update:model-value="handleValueChange"
           />
         </BkFormItem>
         <BkFormItem :label="t('环境')">
@@ -39,7 +40,7 @@
             :clearable="false"
             filterable
             :input-search="false"
-            style="width: 150px;"
+            class="w-150px"
             @change="handleSearchChange()"
           >
             <BkOption
@@ -56,14 +57,15 @@
             :list="resourceList"
             :need-prefix="false"
             :placeholder="t('请输入资源名称或资源URL链接')"
-            style="min-width: 300px;"
+            class="min-w-300px"
             @change="handleSearchChange()"
           />
         </BkFormItem>
         <BkFormItem :label="t('蓝鲸应用')">
           <BkSelect
             v-model="searchParams.bk_app_code"
-            style="min-width: 300px;"
+            filterable
+            class="min-w-300px"
             @change="handleSearchChange()"
           >
             <BkOption
@@ -90,10 +92,11 @@
       <div class="time-dimension">
         <div class="title">
           {{ t('显示方式') }}
+          <span class="title-tips">{{ t('数据按 UTC 自然日统计') }}</span>
         </div>
         <BkRadioGroup
           v-model="searchParams.time_dimension"
-          class="time-radio"
+          class="bg-#fff"
           @change="handleSearchChange()"
         >
           <BkRadioButton label="day">
@@ -109,10 +112,10 @@
       </div>
 
       <div class="charts-wrapper">
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_total')"
             >
               <AgIcon name="refresh-line" />
@@ -131,10 +134,10 @@
             </BkLoading>
           </div>
         </div>
-        <div class="charts-item-outbox">
+        <div class="chart-card">
           <div class="charts-tools">
             <div
-              class="tool refresh"
+              class="tool"
               @click="() => handleRefresh('requests_failed_total')"
             >
               <AgIcon name="refresh-line" />
@@ -159,56 +162,75 @@
 </template>
 
 <script lang="ts" setup>
-import dayjs from 'dayjs';
 import { Message } from 'bkui-vue';
-import { useAccessLog, useGateway } from '@/stores';
-import DatePicker from '@blueking/date-picker';
+import { useGateway } from '@/stores/useGateway';
+import { getRequestErrorMessage } from '@/utils/error';
+import { REPORT_COMMON_DATE_OPTIONS } from './constants';
+import DatePicker, { type DateValue } from '@blueking/date-picker';
 import '@blueking/date-picker/vue3/vue3.css';
 import {
   exportMetricsSummary,
-  getCallers,
-  getReportSummary,
-} from '@/services/source/report';
-import {
-  getApigwResources,
-  getApigwStages,
-} from '@/services/source/dashboard';
+  getMetricsSummary,
+  getMetricsSummaryCallers,
+} from '@/services/source/gateway/metrics';
+import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
+import type {
+  IExtractApiReturn,
+  IExtractListApiResults,
+} from '@/services/types/utils';
+import { getResourceList } from '@/services/source/gateway/resource';
+import { getStageList } from '@/services/source/gateway/stage';
 import Chart from './components/Chart.vue';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 import ResourceSearcher from '@/views/operate-data/dashboard/components/ResourceSearcher.vue';
+import {
+  type TimeRangeSeconds,
+  getRecentRange,
+} from '@/utils/time-range';
+import { alignReportRangeToDailyBuckets, resolveDatePickerRange } from '../utils/date-picker-range';
 
-type InfoTypeItem = {
-  formatText: null | string
-  dayjs: dayjs.Dayjs | null
-};
+type SummaryMetrics = Parameters<typeof getMetricsSummary>[1]['metrics'];
+type TimeDimension = Parameters<typeof getMetricsSummary>[1]['time_dimension'];
+type IStageItem = IExtractApiReturn<typeof getStageList>[number];
+type IResourceItem = IExtractListApiResults<typeof getResourceList>;
+
+// 报表筛选状态；发送请求前由 getSummaryBaseParams 转为接口参数
+interface IReportSearchParams {
+  stage_id?: number
+  // 资源选择器的选中值，未选择时为空字符串
+  resource_id: number | string
+  bk_app_code: string
+  time_dimension: TimeDimension
+  // 当前时间快照（Unix 秒），由 setSearchTimeRange 写入
+  time_start: number
+  time_end: number
+}
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
 
-const dateTime = ref<[string, string]>(['now-30d', 'now']);
-const formatTime = ref<(string | null)[]>([dayjs().subtract(30, 'day')
-  .format('YYYY-MM-DD HH:mm:ss'),
-dayjs().format('YYYY-MM-DD HH:mm:ss')]);
-const searchParams = reactive<any>({
-  stage_id: '',
+// 日期组件的选择值：相对表达式或绝对毫秒时间戳
+const dateTime = ref<DateValue>(['now-30d', 'now']);
+// 本轮查询使用的时间快照（秒），已对齐到报表的 UTC 日桶；汇总、调用方列表、导出共用
+const timeRange = ref<TimeRangeSeconds>(getRecentRange(30, 'day'));
+const searchParams = reactive<IReportSearchParams>({
+  stage_id: undefined,
   resource_id: '',
-  time_start: '',
-  time_end: '',
+  time_start: timeRange.value[0],
+  time_end: timeRange.value[1],
   time_dimension: 'day',
   bk_app_code: '',
-  metrics: '',
 });
-const stageList = ref<any>([]);
-const resourceList = ref<any>([]);
-const callerOptions = ref<any>([]);
-const chartData = ref<Record<string, any>>({});
+const stageList = ref<IStageItem[]>([]);
+const resourceList = ref<IResourceItem[]>([]);
+const callerOptions = ref<string[]>([]);
+const chartData = ref<Partial<Record<SummaryMetrics, IMetricSummaryOutput>>>({});
 const downloading = ref(false);
 const chartLoading = ref<Record<string, boolean>>({});
-const requestsTotalRef = ref();
-const requestsFailedTotalRef = ref();
+const requestsTotalRef = useTemplateRef('requestsTotalRef');
+const requestsFailedTotalRef = useTemplateRef('requestsFailedTotalRef');
 
-const metricsList = ref<string[]>([
+const metricsList = ref<SummaryMetrics[]>([
   'requests_total', // 请求总数
   'requests_failed_total', // 请求失败总数
 ]);
@@ -217,7 +239,7 @@ const apigwId = computed(() => gatewayStore.apigwId);
 
 watch(
   () => [
-    formatTime.value,
+    timeRange.value,
     searchParams.stage_id,
   ],
   () => {
@@ -227,10 +249,10 @@ watch(
 );
 
 const getStages = async () => {
-  const pageParams: Parameters<typeof getApigwStages>[1] = {};
+  const pageParams: Parameters<typeof getStageList>[1] = {};
 
   try {
-    const res = await getApigwStages(apigwId.value, pageParams);
+    const res = await getStageList(apigwId.value, pageParams);
 
     stageList.value = res;
     if (!searchParams.stage_id) {
@@ -242,7 +264,19 @@ const getStages = async () => {
   }
 };
 
+// 汇总、调用方、导出的公共参数：时间为当前快照（秒），须成对传；资源、应用为空时不传
+const getSummaryBaseParams = () => ({
+  resource_id: searchParams.resource_id ? Number(searchParams.resource_id) : undefined,
+  bk_app_code: searchParams.bk_app_code || undefined,
+  time_start: searchParams.time_start,
+  time_end: searchParams.time_end,
+});
+
 const getCallersData = async () => {
+  if (searchParams.stage_id === undefined) {
+    return;
+  }
+
   const pageParams = {
     stage_id: searchParams.stage_id,
     time_start: searchParams.time_start,
@@ -250,8 +284,8 @@ const getCallersData = async () => {
   };
 
   try {
-    const res = await getCallers(apigwId.value, pageParams);
-    callerOptions.value = (res as any)?.app_codes || [];
+    const res = await getMetricsSummaryCallers(apigwId.value, pageParams);
+    callerOptions.value = res?.app_codes || [];
   }
   catch (err) {
     console.log(err);
@@ -259,7 +293,7 @@ const getCallersData = async () => {
 };
 
 const getResources = async () => {
-  const pageParams: Parameters<typeof getApigwResources>[1] = {
+  const pageParams: Parameters<typeof getResourceList>[1] = {
     no_page: true,
     order_by: 'path',
     offset: 0,
@@ -267,7 +301,7 @@ const getResources = async () => {
   };
 
   try {
-    const res = await getApigwResources(apigwId.value, pageParams);
+    const res = await getResourceList(apigwId.value, pageParams);
     resourceList.value = res.results;
   }
   catch (err) {
@@ -275,17 +309,30 @@ const getResources = async () => {
   }
 };
 
-const handleRefresh = async (metrics: string) => {
+// 单图刷新：先按当前时间重新解析；快照有变化时刷新全部，保证两张图与调用方列表的时间范围一致
+const handleRefresh = async (metrics: SummaryMetrics) => {
+  const previousRange = timeRange.value;
+  if (!updateTimeRange()) {
+    return;
+  }
+  if (timeRange.value !== previousRange) {
+    loadCharts();
+    return;
+  }
+  if (searchParams.stage_id === undefined) {
+    return;
+  }
+
   try {
     setSearchTimeRange();
     chartLoading.value[metrics] = true;
 
-    const params = {
-      ...searchParams,
+    const res = await getMetricsSummary(apigwId.value, {
+      ...getSummaryBaseParams(),
+      stage_id: searchParams.stage_id,
+      time_dimension: searchParams.time_dimension,
       metrics,
-    };
-
-    const res = await getReportSummary(apigwId.value, params);
+    });
 
     chartData.value[metrics] = res;
   }
@@ -297,17 +344,15 @@ const handleRefresh = async (metrics: string) => {
   }
 };
 
+// 导出沿用当前快照，与页面展示的数据范围一致
 const handleDownload = async () => {
   downloading.value = true;
   try {
     setSearchTimeRange();
-    const params = {
-      ...searchParams,
-      metrics: undefined,
-      time_dimension: undefined,
-    };
-
-    await exportMetricsSummary(apigwId.value, params);
+    await exportMetricsSummary(apigwId.value, {
+      ...getSummaryBaseParams(),
+      stage_id: searchParams.stage_id,
+    });
 
     Message({
       theme: 'success',
@@ -315,10 +360,9 @@ const handleDownload = async () => {
     });
   }
   catch (err) {
-    console.log(err);
     Message({
       theme: 'error',
-      message: t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
     });
   }
   finally {
@@ -327,25 +371,28 @@ const handleDownload = async () => {
 };
 
 const getChartData = async () => {
-  metricsList.value?.forEach((metrics: string) => {
+  const stageId = searchParams.stage_id;
+  if (stageId === undefined) {
+    return;
+  }
+
+  metricsList.value?.forEach((metrics) => {
     chartLoading.value[metrics] = true;
   });
 
   setSearchTimeRange();
 
-  const requests = metricsList.value?.map((metrics: string) => {
-    const params = {
-      ...searchParams,
-      metrics,
-    };
-
-    return getReportSummary(apigwId.value, params);
-  });
+  const requests = metricsList.value?.map(metrics => getMetricsSummary(apigwId.value, {
+    ...getSummaryBaseParams(),
+    stage_id: stageId,
+    time_dimension: searchParams.time_dimension,
+    metrics,
+  }));
 
   try {
     const res = await Promise.all(requests);
     chartData.value = {};
-    metricsList.value?.forEach((metrics: string, index: number) => {
+    metricsList.value?.forEach((metrics, index) => {
       chartData.value[metrics] = res[index];
     });
   }
@@ -353,24 +400,43 @@ const getChartData = async () => {
     console.log(err);
   }
   finally {
-    metricsList.value?.forEach((metrics: string) => {
+    metricsList.value?.forEach((metrics) => {
       chartLoading.value[metrics] = false;
     });
   }
 };
 
 const setSearchTimeRange = () => {
-  const [time_start, time_end] = formatTime.value;
-  if (time_start && time_end) {
-    searchParams.time_start = dayjs(time_start).unix();
-    searchParams.time_end = dayjs(time_end).unix();
-  }
+  [searchParams.time_start, searchParams.time_end] = timeRange.value;
 };
 
-const handleValueChange = (value: string[], info: InfoTypeItem[]) => {
-  const [startTime, endTime] = info;
-  formatTime.value = [startTime?.formatText ?? null, endTime?.formatText ?? null];
-  handleSearchChange();
+/**
+ * 按当前时间解析所选范围并更新时间快照；选择无效时提示并保留原快照
+ * @returns 快照是否有效
+ */
+const updateTimeRange = (value: DateValue | undefined = dateTime.value) => {
+  const resolved = resolveDatePickerRange(value);
+  const range = resolved ? alignReportRangeToDailyBuckets(resolved) : null;
+  if (!range) {
+    Message({
+      theme: 'error',
+      message: t('时间范围无效，请重新选择'),
+    });
+    return false;
+  }
+  // 值未变化时保留原数组，避免触发 timeRange 的 watch 重复请求调用方列表
+  if (range[0] !== timeRange.value[0] || range[1] !== timeRange.value[1]) {
+    timeRange.value = range;
+  }
+  return true;
+};
+
+// 选择变化：解析组件给出的选择值，不使用随显示格式变化的 formatText
+const handleValueChange = (value: DateValue | undefined) => {
+  if (!updateTimeRange(value)) {
+    return;
+  }
+  loadCharts();
 };
 
 const syncParamsToCharts = () => {
@@ -378,9 +444,18 @@ const syncParamsToCharts = () => {
   requestsFailedTotalRef.value!.syncParams(searchParams);
 };
 
-const handleSearchChange = () => {
+// 按当前快照请求图表
+const loadCharts = () => {
   getChartData();
   syncParamsToCharts();
+};
+
+// 查询条件变化：相对范围按当前时间重新解析后再请求
+const handleSearchChange = () => {
+  if (!updateTimeRange()) {
+    return;
+  }
+  loadCharts();
 };
 
 const resetParams = () => {
@@ -388,25 +463,24 @@ const resetParams = () => {
   searchParams.resource_id = '';
   searchParams.time_dimension = 'day';
   searchParams.bk_app_code = '';
-  searchParams.metrics = '';
 
-  searchParams.time_start = '';
-  searchParams.time_end = '';
   dateTime.value = ['now-30d', 'now'];
-  formatTime.value = [dayjs().subtract(30, 'day')
-    .format('YYYY-MM-DD HH:mm:ss'),
-  dayjs().format('YYYY-MM-DD HH:mm:ss')];
+  updateTimeRange();
+  setSearchTimeRange();
 };
 
 const handleClearParams = () => {
   resetParams();
-  handleSearchChange();
+  loadCharts();
 };
 
 const init = async () => {
+  // 先确定时间快照，避免获取环境后触发的调用方列表请求使用未对齐的初始范围
+  updateTimeRange();
+  setSearchTimeRange();
   await getResources();
   await getStages();
-  handleSearchChange();
+  loadCharts();
 };
 
 init();
@@ -414,110 +488,122 @@ init();
 </script>
 
 <style lang="scss" scoped>
-.app-content {
-  padding-bottom: 24px;
-}
 .page-content {
   min-height: calc(100vh - 268px);
+
   .time-dimension {
-    // margin-bottom: -16px;
+    /* margin-bottom: -16px; */
+
     .title {
-      font-size: 14px;
-      color: #4D4F56;
       margin-bottom: 8px;
-    }
-    .time-radio {
-      background: #FFFFFF;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
+
+      .title-tips {
+        margin-left: 8px;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
+      }
     }
   }
+
   .charts-wrapper {
     display: flex;
-    .charts-item-outbox {
-      height: 396px;
-      padding-top: 16px;
+
+    .chart-card {
+      position: relative;
       box-sizing: border-box;
       flex: 1;
-      position: relative;
+      height: 396px;
+      padding-top: 16px;
+
       &:not(:nth-last-child(1)) {
         margin-right: 16px;
       }
+
       &:hover {
         .charts-tools {
           display: flex;
         }
       }
+
       .charts-tools {
         position: absolute;
         top: -16px;
         right: 0;
-        display: flex;
-        align-items: center;
         display: none;
+        align-items: center;
+
         .tool {
-          width: 28px;
-          height: 28px;
-          border-radius: 2px;
-          background: #FAFBFD;
-          border: 1px solid #DCDEE5;
           display: flex;
           align-items: center;
           justify-content: center;
+          width: 28px;
+          height: 28px;
           cursor: pointer;
+          background: var(--ag-bg-subtle);
+          border: 1px solid var(--ag-border-color);
+          border-radius: var(--ag-radius-sm);
+
           i {
-            color: #979BA5;
-            font-size: 16px;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
           }
+
           &:not(:nth-last-child(1)) {
             margin-right: 4px;
           }
+
           &:hover {
-            background: #E1ECFF;
-            border: 1px solid #3A84FF;
+            background: var(--ag-color-primary-light);
+            border: 1px solid var(--ag-color-primary);
+
             i {
-              color: #3A84FF;
+              color: var(--ag-color-primary);
             }
           }
         }
       }
     }
+
     .charts-item {
-      height: 380px;
       width: 100%;
-      background: #FFFFFF;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      height: 380px;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 }
 
 .search-form {
   display: flex;
-  align-items: center;
+  flex: 1;
   flex-wrap: wrap;
   gap: 16px;
-  flex: 1;
+  align-items: center;
   min-width: 0;
 
   :deep(.bk-form-item) {
     display: flex;
-    max-width: fit-content;
-    min-width: auto;
-    margin: 0;
-    align-items: center;
     flex: 1;
+    align-items: center;
+    min-width: auto;
+    max-width: fit-content;
+    margin: 0;
 
     .bk-form-label {
       width: auto;
+      padding-right: 8px !important;
       text-align: right;
       white-space: nowrap;
-      padding-right: 8px !important;
     }
 
     .bk-form-content {
       line-height: normal;
+
       .bk-input,
-      .bk-user-selector,
-      .member-selector {
+      .bk-user-selector {
         width: 100%;
       }
     }
@@ -525,8 +611,8 @@ init();
 }
 
 .date-choose {
-  min-width: 154px;
-  background: #fff;
   flex-shrink: 0;
+  min-width: 154px;
+  background: var(--ag-bg-surface);
 }
 </style>

@@ -18,7 +18,7 @@
 #
 import logging
 import math
-from typing import Dict, List
+from typing import TYPE_CHECKING, Dict, List
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -31,6 +31,7 @@ from apigateway.apis.v2.validators import (
     validate_comma_separated_names,
     validate_output_fields,
 )
+from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     OFFICIAL_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
@@ -50,19 +51,22 @@ from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.gateway import build_gateway_doc_maintainers
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
+from apigateway.common.mixins.serializers import SerializerBaseForTyping
 from apigateway.core.constants import GatewayKindNameEnum, GatewayStatusEnum, convert_gateway_kind_to_name
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.mcp import (
     build_mcp_server_detail_url,
     build_mcp_server_permission_approval_url,
 )
-from apigateway.service.oauth2_client_scope import OAUTH2_CLIENT_TYPES
+from apigateway.service.oauth2_client_scope import OAUTH2_MCP_SERVER_CLIENT_TYPES, OAUTH2_RESOURCE_CLIENT_TYPES
 from apigateway.utils import time
 
 from .helpers import build_gateway_permission_approval_url
+
+if TYPE_CHECKING:
+    from collections.abc import Set
 
 logger = logging.getLogger(__name__)
 RELEASED_RESOURCE_FIELDS = frozenset(
@@ -70,9 +74,13 @@ RELEASED_RESOURCE_FIELDS = frozenset(
         "id",
         "name",
         "description",
+        "is_deprecated",
+        "deprecated_note",
         "is_public",
         "oauth2_public_client_enabled",
         "oauth2_personal_client_enabled",
+        "oauth2_app_delegated_enabled",
+        "oauth2_app_only_enabled",
     }
 )
 MCP_SERVER_LIST_FIELDS = frozenset(
@@ -126,6 +134,7 @@ class GatewayListInputSLZ(serializers.Serializer):
 class GatewayBaseOutputSLZ(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+    display_name = SerializerTranslatedField(default_field="display_name_or_name", read_only=True)
     description = SerializerTranslatedField(default_field="description_i18n", allow_blank=True, read_only=True)
     maintainers = serializers.SerializerMethodField()
     doc_maintainers = serializers.SerializerMethodField()
@@ -151,7 +160,8 @@ class GatewayBaseOutputSLZ(serializers.Serializer):
 
 
 class GatewayListOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayListOutputSLZ"
 
 
@@ -203,8 +213,8 @@ class GatewayReleasedResourceLookupInputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayReleasedResourceLookupInputSLZ"
 
 
-class _SelectableFieldsOutputSLZMixin:
-    def __init__(self, *args, fields: set[str] | None = None, **kwargs):
+class _SelectableFieldsOutputSLZMixin(SerializerBaseForTyping):
+    def __init__(self, *args, fields: Set[str] | None = None, **kwargs):
         self._output_fields = fields
         super().__init__(*args, **kwargs)
 
@@ -218,7 +228,7 @@ class _SelectableFieldsOutputSLZMixin:
 class GatewayLookupOutputSLZ(_SelectableFieldsOutputSLZMixin, GatewayBaseOutputSLZ):
     is_official = serializers.BooleanField(read_only=True)
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayLookupOutputSLZ"
 
 
@@ -232,18 +242,27 @@ class GatewayReleasedResourceOutputSLZ(_SelectableFieldsOutputSLZMixin, serializ
     is_public = serializers.BooleanField(read_only=True)
     oauth2_public_client_enabled = serializers.BooleanField(read_only=True)
     oauth2_personal_client_enabled = serializers.BooleanField(read_only=True)
+    oauth2_app_delegated_enabled = serializers.BooleanField(
+        read_only=True, help_text="是否接受用户委托 token（用户认证且应用认证，且网关开启 OAuth 应用通道）"
+    )
+    oauth2_app_only_enabled = serializers.BooleanField(
+        read_only=True, help_text="是否接受应用 token（仅应用认证，且网关开启 OAuth 应用通道）"
+    )
     description = SerializerTranslatedField(
         translated_fields={"en": "description_en"},
         allow_blank=True,
         read_only=True,
     )
 
+    is_deprecated = serializers.BooleanField(default=False, read_only=True, help_text="是否弃用")
+    deprecated_note = serializers.CharField(default="", allow_blank=True, read_only=True, help_text="弃用说明")
+
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayReleasedResourceOutputSLZ"
 
 
 class GatewayRetrieveOutputSLZ(GatewayBaseOutputSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayRetrieveOutputSLZ"
 
 
@@ -292,24 +311,25 @@ class GatewayAppPermissionApplyCreateInputSLZ(serializers.Serializer):
     )
     grant_dimension = serializers.ChoiceField(choices=GrantDimensionEnum.get_choices())
 
-    def validate(self, data):
-        if data["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not data.get("resource_ids"):
+    def validate(self, attrs):
+        if attrs["grant_dimension"] == GrantDimensionEnum.RESOURCE.value and not attrs.get("resource_ids"):
             raise serializers.ValidationError(
                 _("申请权限类型为 {grant_dimension} 时，参数 resource_ids 不能为空。").format(
-                    grant_dimension=data["grant_dimension"]
+                    grant_dimension=attrs["grant_dimension"]
                 )
             )
 
-        return data
+        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayAppPermissionApplyCreateInputSLZ"
 
 
-class AppResourcePermissionListOutputSLZ(serializers.Serializer):
+class AppResourcePermissionListOutputBaseSLZ(serializers.Serializer):
     id = serializers.IntegerField(label="ID", read_only=True)
     name = serializers.CharField()
     gateway_name = serializers.CharField()
+    gateway_display_name = serializers.CharField(read_only=True)
     gateway_id = serializers.IntegerField(required=False, allow_null=True)
     description = SerializerTranslatedField(translated_fields={"en": "description_en"})
     description_en = serializers.CharField(required=False, allow_blank=True, allow_null=True)
@@ -320,7 +340,7 @@ class AppResourcePermissionListOutputSLZ(serializers.Serializer):
     doc_link = serializers.CharField()
 
     class Meta:
-        ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputSLZ"
+        ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputBaseSLZ"
 
     def get_expires_in(self, obj):
         if math.isinf(obj["expires_in"]):
@@ -353,6 +373,24 @@ class AppResourcePermissionListOutputSLZ(serializers.Serializer):
             return True
 
         return False
+
+
+class AppResourcePermissionListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
+    class Meta:  # ty: ignore[incompatible-attribute-override]
+        ref_name = "apigateway.apis.v2.inner.serializers.AppResourcePermissionListOutputSLZ"
+
+
+class GatewayPermissionResourceListOutputSLZ(AppResourcePermissionListOutputBaseSLZ):
+    approval_url = serializers.SerializerMethodField(help_text="权限审批 URL")
+
+    class Meta:  # ty: ignore[incompatible-attribute-override]
+        ref_name = "apigateway.apis.v2.inner.serializers.GatewayPermissionResourceListOutputSLZ"
+
+    def get_approval_url(self, obj) -> str:
+        gateway_id = obj.get("gateway_id")
+        if not gateway_id:
+            return ""
+        return build_gateway_permission_approval_url(gateway_id, obj.get("itsm_ticket_id") or "")
 
 
 class AppPermissionRenewInputSLZ(serializers.Serializer):
@@ -415,6 +453,7 @@ class PermissionApplyRecordOperateInputSLZ(serializers.Serializer):
 
 class AppPermissionRecordBaseSLZ(serializers.ModelSerializer):
     gateway_name = serializers.SerializerMethodField()
+    gateway_display_name = serializers.CharField(source="gateway.display_name_or_name", read_only=True)
     apply_status = serializers.SerializerMethodField()
     apply_status_display = serializers.SerializerMethodField()
     handled_by = serializers.SerializerMethodField()
@@ -442,6 +481,7 @@ class AppPermissionRecordBaseSLZ(serializers.ModelSerializer):
             "itsm_ticket_url",
             "approval_url",
             "gateway_name",
+            "gateway_display_name",
         ]
         ref_name = "apigateway.apis.v2.inner.serializers.AppPermissionRecordBaseSLZ"
 
@@ -723,20 +763,13 @@ class MCPServerAppPermissionRecordBaseSLZ(serializers.Serializer):
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_handled_by(self, obj):
         """获取处理人 display_name"""
-        return ResourcePermissionHandler.convert_gateway_maintainers_to_display_names(
-            obj.get("tenant_mode", ""),
-            obj.get("tenant_id", ""),
-            obj.get("handled_by") or [],
-        )
+        values = self.context.get("permission_display_names", {}).get(obj["id"], {})
+        return values.get("handled_by", obj.get("handled_by") or [])
 
     def get_applied_by(self, obj):
         """获取申请人 display_name"""
-        return ResourcePermissionHandler.convert_applied_by_to_display_name(
-            obj.get("bk_app_code", ""),
-            obj.get("applied_by", ""),
-            obj.get("tenant_mode", ""),
-            obj.get("tenant_id", ""),
-        )
+        values = self.context.get("permission_display_names", {}).get(obj["id"], {})
+        return values.get("applied_by", obj.get("applied_by", ""))
 
     class Meta:
         ref_name = "apigateway.apis.v2.inner.serializers.MCPServerAppPermissionRecordBaseSLZ"
@@ -935,6 +968,32 @@ class GatewayUpdateStatusInputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.inner.serializers.GatewayUpdateStatusInputSLZ"
 
 
+class GatewayMaintainerDeleteInputSLZ(serializers.Serializer):
+    maintainers = serializers.CharField(help_text="待删除的网关维护人，多个以逗号分隔")
+
+    def validate_maintainers(self, value) -> list[str]:
+        return validate_comma_separated_names(
+            value,
+            required=True,
+            required_error=_("maintainers 不能为空"),
+            max_count_error=_("maintainers 最多支持 {max_count} 个"),
+        )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.inner.serializers.GatewayMaintainerDeleteInputSLZ"
+
+
+class GatewayMaintainerDeleteOutputSLZ(serializers.Serializer):
+    deleted = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        help_text="实际删除的网关维护人",
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.inner.serializers.GatewayMaintainerDeleteOutputSLZ"
+
+
 class MonitorCallbackInputSLZ(serializers.Serializer):
     """监控告警回调参数校验（query params 中的 token）"""
 
@@ -1070,7 +1129,7 @@ class AppRequestLogPaginatedOutputSLZ(serializers.Serializer):
 
 
 class OAuth2MCPServerScopeListInputSLZ(serializers.Serializer):
-    oauth_client_type = serializers.ChoiceField(choices=OAUTH2_CLIENT_TYPES)
+    oauth_client_type = serializers.ChoiceField(choices=OAUTH2_MCP_SERVER_CLIENT_TYPES)
     gateway_name = serializers.CharField(required=False, allow_blank=True, max_length=64)
     mcp_server_name = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
@@ -1079,7 +1138,7 @@ class OAuth2MCPServerScopeListInputSLZ(serializers.Serializer):
 
 
 class OAuth2ResourceScopeListInputSLZ(serializers.Serializer):
-    oauth_client_type = serializers.ChoiceField(choices=OAUTH2_CLIENT_TYPES)
+    oauth_client_type = serializers.ChoiceField(choices=OAUTH2_RESOURCE_CLIENT_TYPES)
     gateway_name = serializers.CharField(required=False, allow_blank=True, max_length=64)
     resource_name = serializers.CharField(required=False, allow_blank=True, max_length=256)
 
@@ -1112,6 +1171,7 @@ class OAuth2ResourceScopeOutputSLZ(serializers.Serializer):
 class OAuth2MCPServerScopeGatewayOutputSLZ(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+    display_name = SerializerTranslatedField(default_field="display_name_or_name", read_only=True)
     is_official = serializers.BooleanField(read_only=True)
     mcp_server_count = serializers.IntegerField(source="scope_count", read_only=True)
     mcp_servers = serializers.SerializerMethodField()
@@ -1127,6 +1187,7 @@ class OAuth2MCPServerScopeGatewayOutputSLZ(serializers.Serializer):
 class OAuth2ResourceScopeGatewayOutputSLZ(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
+    display_name = SerializerTranslatedField(default_field="display_name_or_name", read_only=True)
     is_official = serializers.BooleanField(read_only=True)
     resource_count = serializers.IntegerField(source="scope_count", read_only=True)
     resources = serializers.SerializerMethodField()

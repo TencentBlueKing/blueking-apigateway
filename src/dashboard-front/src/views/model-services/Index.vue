@@ -17,16 +17,16 @@
  */
 
 <template>
-  <div class="page-wrapper-padding model-service-container">
+  <div class="p-24px model-service-container">
     <BkAlert
       class="model-service-alert"
       closable
       theme="info"
       :title="t('模型服务用于管理你的大模型后端连接信息（如地址、密钥、模型名称等）。配置完成后，即可通过网关统一调用这些模型')"
     />
-    <div class="flex justify-between items-center header">
+    <div class="flex justify-between items-center mb-16px">
       <BkButton
-        class="new-btn"
+        class="min-w-80px"
         theme="primary"
         @click="handleAdd"
       >
@@ -34,7 +34,7 @@
       </BkButton>
       <BkInput
         v-model="filterData.name"
-        class="search-input"
+        class="w-[30%] min-w-300px"
         :placeholder="t('请输入模型服务名称')"
         clearable
         type="search"
@@ -44,6 +44,7 @@
     <div class="model-service-content">
       <AgTable
         ref="tableRef"
+        cache-identifier="ModelService"
         show-settings
         resizable
         :api-method="getTableData"
@@ -60,15 +61,16 @@
 </template>
 
 <script setup lang="tsx">
-import type { PrimaryTableProps, TableRowData } from '@blueking/tdesign-ui';
 import { Message } from 'bkui-vue';
-import AgTable from '@/components/ag-table/Index.vue';
-import { usePopInfoBox } from '@/hooks';
-import {
-  deleteBackendService,
-  getBackendServiceList,
-} from '@/services/source/backend-services.ts';
-import { useGateway } from '@/stores';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { deleteBackendService, getBackendServiceList } from '@/services/source/gateway/backend';
+import type { IBackendListOutput } from '@/services/types/gateway/backend.ts';
+import { useGateway } from '@/stores/useGateway';
 import AddModelService from './components/AddModelService.vue';
 
 const { t } = useI18n();
@@ -80,7 +82,7 @@ const filterData = ref({
   name: '',
 });
 
-const tableRef = useTemplateRef('tableRef');
+const tableRef = useTemplateRef<IAgTableInstance<IBackendListOutput>>('tableRef');
 const addModelServiceEl = useTemplateRef<InstanceType<typeof AddModelService> & {
   show: (serviceId?: number) => Promise<void>
   showClone: (serviceId: number) => Promise<void>
@@ -90,12 +92,12 @@ const addModelServiceEl = useTemplateRef<InstanceType<typeof AddModelService> & 
 
 const gatewayId = computed(() => gatewayStore.apigwId);
 
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IBackendListOutput>[]>(() => [
   {
     title: t('名称'),
     colKey: 'name',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => (
+    cell: (_h, { row }) => (
       <span
         class="color-#3a84ff cursor-pointer"
         onClick={() => handleEdit(row)}
@@ -108,10 +110,11 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     title: t('描述'),
     colKey: 'description',
     ellipsis: true,
-    cell: (h: any, { row }: { row: any }) => <span>{ row.description || '--' }</span>,
+    cell: (_h, { row }) => <span>{ row.description || '--' }</span>,
   },
   {
     colKey: 'resource_count',
+    displayTitle: t('关联的资源'),
     title: () => (
       <span
         v-bk-tooltips={t('当前【资源配置编辑区】及所有【已发布环境】关联的资源数')}
@@ -120,7 +123,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
         {t('关联的资源')}
       </span>
     ),
-    cell: (h: any, { row }: { row: any }) => {
+    cell: (_h, { row }) => {
       return !row.resource_count || gatewayStore.isProgrammableGateway
         ? (
           <span>
@@ -148,7 +151,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     colKey: 'operation',
     fixed: 'right',
     width: 210,
-    cell: (h: any, { row }: { row: any }) => (
+    cell: (_h, { row }) => (
       <div class="flex">
         <bk-button
           text
@@ -242,12 +245,13 @@ watch(filterData, () => {
 
 // 不是 AI 网关，跳转到 standard 后端服务页面
 watch(() => gatewayStore.currentGateway, () => {
-  if (([0, 1] as any[]).includes(gatewayStore.currentGateway?.kind)) {
+  const kind = gatewayStore.currentGateway?.kind;
+  if (kind === 0 || kind === 1) {
     router.replace({ name: 'BackendService' });
   }
 }, { deep: true });
 
-const getTableData = (params: Record<string, any> = {}) => getBackendServiceList(gatewayId.value, {
+const getTableData = (params: ITableQuery) => getBackendServiceList(gatewayId.value, {
   ...params,
   kind: 'ai',
 });
@@ -256,11 +260,11 @@ const handleAdd = () => {
   addModelServiceEl.value?.show();
 };
 
-const handleEdit = (row: TableRowData) => {
+const handleEdit = (row: IBackendListOutput) => {
   addModelServiceEl.value?.show(row.id);
 };
 
-const handleClone = (row: TableRowData) => {
+const handleClone = (row: IBackendListOutput) => {
   addModelServiceEl.value?.showClone(row.id);
 };
 
@@ -282,11 +286,11 @@ const handleResource = (id: number) => {
   router.push(params);
 };
 
-const handleDelete = (row: TableRowData) => {
+const handleDelete = (row: IBackendListOutput) => {
   if (row.resource_count || row.name === 'default') {
     return;
   }
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t(`确定删除【${row.name}】该服务？`),
@@ -329,18 +333,14 @@ watch(() => route.query.mode, (value) => {
 
   .model-service-alert {
     margin-bottom: 16px;
-  }
 
-  .header {
-    margin-bottom: 16px;
-
-    .new-btn {
-      min-width: 80px;
-    }
-
-    .search-input {
-      width: 30%;
-      min-width: 300px;
+    /* bkui 默认把关闭图标顶在内容顶部，这里让它和 16px 高的标题行垂直居中 */
+    :deep(.bk-alert-close) {
+      display: flex;
+      align-items: center;
+      height: 16px;
+      padding-top: 0;
+      margin-top: 0;
     }
   }
 }

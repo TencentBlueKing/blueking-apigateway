@@ -35,32 +35,32 @@ class TestAuditEventLogListApi(TestCase):
         G(AuditEventLog, op_object_group=str(self.gateway.id), op_object_type="resource", op_type="modify")
 
         data = [
-            {
-                "op_object_type": "gateway",
-                "expected": {
-                    "count": 1,
+            (
+                {
+                    "op_object_type": "gateway",
                 },
-            },
-            {
-                "op_object_type": "resource",
-                "expected": {
-                    "count": 1,
+                1,
+            ),
+            (
+                {
+                    "op_object_type": "resource",
                 },
-            },
-            {
-                "op_type": "create",
-                "expected": {
-                    "count": 1,
+                1,
+            ),
+            (
+                {
+                    "op_type": "create",
                 },
-            },
+                1,
+            ),
         ]
 
-        for test in data:
-            request = self.factory.get(f"/gateways/{self.gateway.id}/audits/logs/", data=test)
+        for params, expected_count in data:
+            request = self.factory.get(f"/gateways/{self.gateway.id}/audits/logs/", data=params)
 
             view = AuditEventLogListApi.as_view()
             response = view(request, gateway_id=self.gateway.id)
 
             result = get_response_json(response)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(result["data"]["count"], test["expected"]["count"])
+            self.assertEqual(result["data"]["count"], expected_count)

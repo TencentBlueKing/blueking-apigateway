@@ -30,13 +30,13 @@
         <BkInput
           ref="base64InputRef"
           v-model="base64Content"
-          class="relative h-100% encoded-input-comp"
+          class="relative h-100% encoded-input-wrapper"
           type="textarea"
           clearable
           :resize="false"
         />
       </div>
-      <div class="flex justify-between section-footer">
+      <div class="flex justify-between">
         <BkButton
           theme="primary"
           class="w-160px"
@@ -65,7 +65,7 @@
           <span class="header-title">{{ t('转化结果') }}</span>
           <span class="header-subtitle">{{ t('（以下是转化的结果）') }}</span>
         </div>
-        <div class="header-operate">
+        <div>
           <BkButton
             theme="primary"
             text
@@ -100,14 +100,14 @@
 </template>
 
 <script lang="ts" setup>
-import { Input } from 'bkui-vue';
-import { copy } from '@/utils';
-import highlightJs from 'highlight.js';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
+import { copy } from '@/utils/copy';
+import { highlightCode } from '@/utils/highlight';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
 
-const base64InputRef = ref<InstanceType<typeof Input>>();
+const base64InputRef = useTemplateRef<IBkInputInstance>('base64InputRef');
 const base64Content = ref('');
 const result = ref('');
 const errorMsg = ref('');
@@ -151,7 +151,7 @@ const mltBase64Decode = (str: string) => {
 };
 
 const handleInputClick = () => {
-  (base64InputRef.value as any)?.focus();
+  base64InputRef.value?.focus?.();
 };
 
 // base64编码
@@ -188,16 +188,10 @@ const handleCopyClick = () => {
   copy(result.value);
 };
 
-const highlightString = (value: string) => {
-  if (!value) {
-    return '';
-  }
-
-  return highlightJs.highlight(value, { language: 'json' }).value;
-};
+const highlightString = (value: string) => highlightCode(value, 'json');
 
 </script>
 
 <style lang="scss" scoped>
-@use '@/styles/toolbox-base64';
+@use '../styles/decoder-shared';
 </style>

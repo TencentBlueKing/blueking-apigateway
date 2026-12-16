@@ -17,7 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
-from typing import TYPE_CHECKING, Any, Callable, Dict, List
+import re
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, NoReturn
 
 from openapi_spec_validator.validation.exceptions import UnresolvableParameterError
 from openapi_spec_validator.versions import OPENAPIV2, get_spec_version
@@ -46,12 +47,63 @@ if TYPE_CHECKING:
 init_validator_schema()
 
 
+_JSON_SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F][0-9a-fA-F]{2}")
+
+
+def _json_object_without_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    mapping = dict(pairs)
+    if len(mapping) != len(pairs):
+        # json.dumps can produce duplicate keys when it stringifies mapping keys.
+        raise ValueError("Duplicate keys in serialized OpenAPI document")
+    return mapping
+
+
+def _reject_nonfinite_number(value: str) -> NoReturn:
+    raise ValueError(f"Non-finite number in serialized OpenAPI document: {value}")
+
+
+def _is_shallow_json(value: object, depth: int = 0) -> bool:
+    # Deeply nested documents must retain the original YAML parser's recursion behavior.
+    if depth >= 64:
+        return False
+    if isinstance(value, dict):
+        return all(_is_shallow_json(item, depth + 1) for item in value.values())
+    if isinstance(value, list):
+        return all(_is_shallow_json(item, depth + 1) for item in value)
+    return True
+
+
+def _decode_prance_json(spec_string: str) -> dict[str, Any] | None:
+    # Prance's ruamel loader preserves surrogate escapes separately and reads
+    # bare NaN/Infinity as strings. Keep that path for these cases and collisions.
+    if _JSON_SURROGATE_ESCAPE.search(spec_string):
+        return None
+
+    try:
+        specification = json.loads(
+            spec_string, object_pairs_hook=_json_object_without_duplicates, parse_constant=_reject_nonfinite_number
+        )
+    except ValueError, RecursionError:
+        return None
+
+    if isinstance(specification, dict) and specification and _is_shallow_json(specification):
+        return specification
+    return None
+
+
 class OpenAPIImportManager:
     """
     资源配置导入manager
     """
 
-    def __init__(self, gateway: Gateway, data: Dict[str, Any], need_delete_unspecified_resources=False):
+    def __init__(
+        self,
+        gateway: Gateway,
+        data: Dict[str, Any],
+        need_delete_unspecified_resources=False,
+        *,
+        allow_route_change: bool = False,
+    ):
         self.version = None
         self.data = data
         self.gateway = gateway
@@ -59,10 +111,16 @@ class OpenAPIImportManager:
         self._resource_list: List["ResourceData"] = []
         self.parser = None
         self.need_delete_unspecified_resources = need_delete_unspecified_resources
+        self.allow_route_change = allow_route_change
 
     @classmethod
     def load_from_content(
-        cls, gateway: Gateway, content: str, need_delete_unspecified_resources=False
+        cls,
+        gateway: Gateway,
+        content: str,
+        need_delete_unspecified_resources=False,
+        *,
+        allow_route_change: bool = False,
     ) -> "OpenAPIImportManager":
         content_format = cls.guess_content_format(content)
         # 显式地为 loads_func 提供一个类型注解
@@ -75,6 +133,7 @@ class OpenAPIImportManager:
             gateway=gateway,
             data=loads_func(content),
             need_delete_unspecified_resources=need_delete_unspecified_resources,
+            allow_route_change=allow_route_change,
         )
 
     @classmethod
@@ -154,13 +213,22 @@ class OpenAPIImportManager:
         """
         self._validate_refs(self.data)
 
+        spec_string = json.dumps(self.data)
+        specification = _decode_prance_json(spec_string)
         parse_result = ResolvingParser(
-            spec_string=json.dumps(self.data), backend="openapi-spec-validator", strict=False
+            spec_string=spec_string, backend="openapi-spec-validator", strict=False, lazy=specification is not None
         )
+        if specification is not None:
+            parse_result.specification = specification
+            # Prance's parse() selects YAML using its placeholder filename.
+            # Reuse its resolution and validation hook with the decoded JSON.
+            parse_result._validate()
 
         self.parser = self._get_parser(parse_result)
         self._raw_resource_list = self.parser.get_resources()
-        self._resource_list = ResourceDataConvertor(self.gateway, self._raw_resource_list).convert()
+        self._resource_list = ResourceDataConvertor(
+            self.gateway, self._raw_resource_list, allow_route_change=self.allow_route_change
+        ).convert()
 
     @staticmethod
     def _validate_refs(data: Dict[str, Any]) -> None:

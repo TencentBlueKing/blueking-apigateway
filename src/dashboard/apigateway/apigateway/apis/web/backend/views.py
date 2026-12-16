@@ -16,12 +16,15 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from typing import TYPE_CHECKING
+
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
@@ -48,11 +51,14 @@ from .serializers import (
     BackendUpdateOutputSLZ,
 )
 
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
-class BackendQuerySetMixin:
-    def get_queryset(self):
+
+class BackendQuerySetMixin(GenericAPIViewBaseForTyping):
+    def get_queryset(self) -> QuerySet[Backend]:
         queryset = super().get_queryset()
-        return queryset.filter(gateway=self.request.gateway)
+        return queryset.filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(
@@ -142,7 +148,7 @@ class BackendConnectivityTestApi(generics.CreateAPIView):
         slz = self.get_serializer(data=request.data, context={"gateway": request.gateway})
         slz.is_valid(raise_exception=True)
         try:
-            models = get_ai_backend_model_ids(slz.validated_data["config"])
+            models = get_ai_backend_model_ids(slz.validated_data["config"]["instance"])
         except AIBackendEndpointError:
             raise error_codes.FAILED_PRECONDITION.format(_("模型服务地址不安全或无法解析，请检查配置。")) from None
         except AIBackendModelEndpointRequiredError:

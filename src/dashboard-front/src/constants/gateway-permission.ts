@@ -25,7 +25,7 @@
  * 由该处读取本策略拼装而成。
  */
 
-import type { GatewayMemberRole } from '@/services/types/responses/gateway-members';
+import type { GatewayMemberRole } from '@/services/types/gateway/member.ts';
 
 export type MemberRole = GatewayMemberRole;
 
@@ -64,6 +64,8 @@ export const GATEWAY_PERMISSION_KEYS = [
   'debug',
   // MCP >「MCP Server」（含 Server 详情）—— MCPServer / MCPServerDetail
   'mcp-server',
+  // MCP >「Skill」（含列表、上传和详情）—— McpSkill / McpSkillDetail
+  'mcp-skill',
   // MCP >「MCP 权限管理」—— MCPServerPermission
   'mcp-perm',
   // MCP >「可观测」—— MCPServerObservability
@@ -131,6 +133,10 @@ export const GATEWAY_PERMISSION_MATRIX: Record<GatewayPermissionKey, IGatewayPer
     operator: false,
   },
   'mcp-server': {
+    administrator: true,
+    operator: false,
+  },
+  'mcp-skill': {
     administrator: true,
     operator: false,
   },

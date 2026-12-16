@@ -19,11 +19,14 @@ from rest_framework import serializers
 
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.support.constants import DocArchiveTypeEnum, DocLanguageEnum
+from apigateway.common.django.validators import FileSizeValidator
 from apigateway.core.constants import ResourceKindEnum
 
 
 class DocArchiveParseInputSLZ(serializers.Serializer):
-    file = serializers.FileField(required=True, help_text="导入的归档文档文件")
+    file = serializers.FileField(
+        required=True, validators=[FileSizeValidator(max_size_mb=10)], help_text="导入的归档文档文件，最大 10MB"
+    )
 
     class Meta:
         ref_name = "apigateway.apis.web.resource_doc.serializers.DocArchiveParseInputSLZ"
@@ -72,7 +75,9 @@ class SelectedResourceDocSLZ(serializers.Serializer):
 
 class DocImportByArchiveInputSLZ(serializers.Serializer):
     selected_resource_docs = serializers.JSONField(binary=True, help_text="选中的资源文档")
-    file = serializers.FileField(required=True, help_text="导入的归档文档文件")
+    file = serializers.FileField(
+        required=True, validators=[FileSizeValidator(max_size_mb=10)], help_text="导入的归档文档文件，最大 10MB"
+    )
 
     def validate_selected_resource_docs(self, value):
         slz = SelectedResourceDocSLZ(data=value, many=True)
@@ -90,16 +95,16 @@ class DocImportBySwaggerInputSLZ(serializers.Serializer):
     language = serializers.ChoiceField(choices=DocLanguageEnum.get_choices(), help_text="文档语言，en: 英文，zh: 中文")
     swagger = serializers.CharField(help_text="导入的 Swagger 文档")
 
-    def validate(self, data):
-        language = data.get("language")
-        selected_resource_docs = data.get("selected_resource_docs", [])
+    def validate(self, attrs):
+        language = attrs.get("language")
+        selected_resource_docs = attrs.get("selected_resource_docs", [])
 
         # Loop through each resource doc and set the language if not specified
         for resource_doc in selected_resource_docs:
             if "language" not in resource_doc or not resource_doc["language"]:
                 resource_doc["language"] = language
 
-        return data
+        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.web.resource_doc.serializers.DocImportBySwaggerInputSLZ"

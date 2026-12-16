@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="chart-wrapper">
+  <div class="w-full h-60px">
     <!-- 无数据或全为 0 时，用 CSS 基线占位 -->
     <div
       v-if="isEmpty"
@@ -28,13 +28,13 @@
     <div
       v-else
       :id="mountId"
-      class="line-chart"
+      class="w-full h-60px"
     />
   </div>
 </template>
 
 <script lang="ts" setup>
-import * as echarts from 'echarts';
+import { type ECharts, type EChartsOption, type LineSeriesOption, createChart } from '@/utils/echarts';
 
 interface IProp {
   mountId: string
@@ -51,8 +51,38 @@ const {
 // 无数据或数据全为 0 时视为空态
 const isEmpty = computed(() => !data.length || data.every(value => !value));
 
-let chartInstance: echarts.ECharts | null = null;
-const option = {
+let chartInstance: ECharts | null = null;
+const lineSeries: LineSeriesOption = {
+  data: [],
+  type: 'line',
+  symbol: 'none',
+  smooth: true,
+  lineStyle: {
+    color: '#6fd2bd',
+    width: 1,
+  },
+  areaStyle: {
+    color: {
+      type: 'linear',
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        {
+          offset: 0,
+          color: '#4bc7ad52', // 0% 处的颜色
+        },
+        {
+          offset: 1,
+          color: '#4bc7ad00', // 100% 处的颜色
+        },
+      ],
+      global: false, // 缺省为 false
+    },
+  },
+};
+const option: EChartsOption = {
   xAxis: {
     type: 'category',
     data: [
@@ -64,6 +94,8 @@ const option = {
       '6',
     ],
     boundaryGap: false,
+    // 卡片里的迷你折线图不展示刻度文字。ECharts 6 会把轴标签收进画布并压缩绘图区，需显式隐藏
+    axisLabel: { show: false },
     axisTick: { // 坐标轴刻度相关设置。
       show: false,
     },
@@ -71,7 +103,7 @@ const option = {
   },
   yAxis: {
     type: 'value',
-    boundaryGap: false,
+    boundaryGap: [0, 0],
     min: 'dataMin',
     max: 'dataMax',
     splitLine: { show: false },
@@ -83,46 +115,7 @@ const option = {
       show: false,
     },
   },
-  series: [
-    {
-      // data: [
-      //   150,
-      //   230,
-      //   224,
-      //   218,
-      //   135,
-      //   147,
-      // ],
-      data: [],
-      type: 'line',
-      symbol: 'none',
-      smooth: true,
-      lineStyle: {
-        color: '#6fd2bd',
-        width: 1,
-      },
-      areaStyle: {
-        color: {
-          type: 'linear',
-          x: 0,
-          y: 0,
-          x2: 0,
-          y2: 1,
-          colorStops: [
-            {
-              offset: 0,
-              color: '#4bc7ad52', // 0% 处的颜色
-            },
-            {
-              offset: 1,
-              color: '#4bc7ad00', // 100% 处的颜色
-            },
-          ],
-          global: false, // 缺省为 false
-        },
-      },
-    },
-  ],
+  series: [lineSeries],
   grid: {
     left: 0,
     right: 0,
@@ -138,7 +131,7 @@ watch(
       disposeChart();
       return;
     }
-    (option.series![0] as any).data = data;
+    lineSeries.data = data;
     renderChart();
   },
   { deep: true },
@@ -151,7 +144,7 @@ const renderChart = () => {
       return;
     }
     if (!chartInstance) {
-      chartInstance = echarts.init(chartDom as HTMLDivElement);
+      chartInstance = createChart(chartDom as HTMLDivElement);
     }
     chartInstance.setOption(option);
   });
@@ -172,7 +165,7 @@ onMounted(() => {
   if (isEmpty.value) {
     return;
   }
-  (option.series![0] as any).data = data;
+  lineSeries.data = data;
   renderChart();
 });
 
@@ -184,16 +177,6 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.chart-wrapper {
-  width: 100%;
-  height: 60px;
-
-  .line-chart {
-    width: 100%;
-    height: 60px;
-  }
-}
-
 .empty-chart {
   position: relative;
   width: 100%;
@@ -206,13 +189,12 @@ onUnmounted(() => {
     left: 0;
     height: 36%;
     pointer-events: none;
-    background: linear-gradient(180deg, rgb(220 222 229 / 45%) 0%, rgb(220 222 229 / 0%) 100%);
-    border-top: 1px solid #dcdee5;
     content: '';
+    background: linear-gradient(180deg, rgb(220 222 229 / 45%) 0%, rgb(220 222 229 / 0%) 100%);
+    border-top: 1px solid var(--ag-border-color);
   }
 
   &.is-zero {
-
     &::before {
       background: linear-gradient(180deg, rgb(75 199 173 / 32%) 0%, rgb(75 199 173 / 0%) 100%);
       border-top: 1px solid #6fd2bd;

@@ -1,0 +1,23 @@
+meta {
+  name: user-quota-exceeded
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/user-quota
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"access_token": "{{access_token}}"}
+}
+
+tests {
+  test("the second request exhausts the user resource quota", () => {
+    expect(res.getStatus()).to.equal(429);
+    expect(res.getBody().code).to.equal(1642903);
+    expect(res.getBody().code_name).to.equal("RATE_LIMIT_RESTRICTION");
+  });
+}

@@ -19,10 +19,11 @@
 import logging
 
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apigateway.biz.gateway import GatewayData, GatewaySaver
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.constants import (
     SELF_HOST_GATEWAY_DEFAULT_TENANT_ID,
     SELF_HOST_GATEWAY_DEFAULT_TENANT_MODE,
@@ -69,5 +70,8 @@ class Command(BaseCommand):
             ),
             username=settings.GATEWAY_DEFAULT_CREATOR,
         )
-        saver.save()
+        try:
+            saver.save()
+        except RequestValidationError as err:
+            raise CommandError(err.messages[0]) from err
         logger.info("sync gateway success: name=%s", name)

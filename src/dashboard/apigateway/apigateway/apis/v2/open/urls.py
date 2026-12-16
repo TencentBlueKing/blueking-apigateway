@@ -37,6 +37,12 @@ urlpatterns = [
                 path("", views.GatewayListApi.as_view(), name="openapi.v2.open.gateway.list"),
                 # GET /api/v2/open/gateways/-/lookup/
                 path("-/lookup/", views.GatewayLookupApi.as_view(), name="openapi.v2.open.gateway.lookup"),
+                # GET /api/v2/open/gateways/-/permissions/
+                path(
+                    "-/permissions/",
+                    views.GatewayAppPermissionListApi.as_view(),
+                    name="openapi.v2.open.gateway.app.permissions.list",
+                ),
                 path(
                     "<slug:gateway_name>/",
                     include(
@@ -152,11 +158,31 @@ urlpatterns = [
             ]
         ),
     ),
+    # GET /api/v2/open/app/permissions/
+    path(
+        "app/permissions/",
+        views.CurrentAppPermissionListApi.as_view(),
+        name="openapi.v2.open.app.permissions.list",
+    ),
     # GET /api/v2/open/user/mcp-servers/
     path(
         "user/mcp-servers/",
         views.UserMCPServerListApi.as_view(),
         name="openapi.v2.open.user.mcp_server.list",
+    ),
+    # GET /api/v2/open/skills/
+    path("skills/", views.SkillListApi.as_view(), name="openapi.v2.open.skill.list"),
+    # POST /api/v2/open/skills/declaration/check/
+    path(
+        "skills/declaration/check/",
+        views.SkillDeclarationCheckApi.as_view(),
+        name="openapi.v2.open.skill.declaration.check",
+    ),
+    # GET /api/v2/open/skills/{skill_id}/download/
+    path(
+        "skills/<str:skill_id>/download/",
+        views.SkillDownloadApi.as_view(),
+        name="openapi.v2.open.skill.download",
     ),
     # Some tools for official apigateway mcp-server
     path(

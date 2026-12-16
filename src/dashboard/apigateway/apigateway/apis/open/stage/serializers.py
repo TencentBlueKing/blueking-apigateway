@@ -22,17 +22,17 @@ from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
-from apigateway.apis.backend_config import validate_single_instance_ai_backend_config
-from apigateway.apps.plugin.constants import PluginBindingScopeEnum
-from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
-from apigateway.biz.stage import StageSyncHandler
-from apigateway.biz.validators import (
+from apigateway.apis.validate import validate_ai_backend_config
+from apigateway.apis.validators import (
     MaxCountPerGatewayValidator,
     ProgrammableGatewayStageNameValidator,
     SchemeHostInputValidator,
     StageVarsValidator,
     UpstreamValidator,
 )
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
+from apigateway.biz.stage import StageSyncHandler
 from apigateway.common.constants import DOMAIN_PATTERN, HEADER_KEY_PATTERN, CallSourceTypeEnum
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
@@ -42,7 +42,6 @@ from apigateway.core.constants import (
     DEFAULT_BACKEND_NAME,
     DEFAULT_LB_HOST_WEIGHT,
     STAGE_NAME_PATTERN,
-    BackendKindEnum,
     HashOnTypeEnum,
     LoadBalanceTypeEnum,
 )
@@ -274,7 +273,7 @@ class BackendSLZ(serializers.Serializer):
 
 class AIBackendConfigSLZ(serializers.Serializer):
     def to_internal_value(self, data):
-        return validate_single_instance_ai_backend_config(data)
+        return validate_ai_backend_config(data)
 
     class Meta:
         ref_name = "apis.open.stage.AIBackendConfigSLZ"
@@ -290,7 +289,7 @@ class AIBackendSLZ(serializers.Serializer):
 
 class PluginConfigSLZ(serializers.Serializer):
     type = serializers.CharField(help_text="插件类型名称")
-    yaml = serializers.CharField(help_text="插件 yaml 配置")
+    yaml = serializers.CharField(trim_whitespace=False, help_text="插件 yaml 配置")
 
 
 class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
@@ -321,7 +320,8 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
         default_field="description_i18n", allow_blank=True, allow_null=True, max_length=512, required=False
     )
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apps.stage.StageSLZ"
         model = Stage
         fields = (
@@ -361,25 +361,25 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
             ProgrammableGatewayStageNameValidator(),
         ]
 
-    def validate(self, data):
-        StageSyncHandler.validate_plugin_configs(data.get("plugin_configs"))
-        if data.get("backends"):
-            self._validate_scheme_host(data.get("backends"))
+    def validate(self, attrs):
+        StageSyncHandler.validate_plugin_configs(attrs.get("plugin_configs"))
+        if attrs.get("backends"):
+            self._validate_scheme_host(attrs.get("backends"))
 
-        gateway = data["gateway"]
+        gateway = attrs["gateway"]
         if not gateway.is_ai_gateway:
-            if data.get("proxy_http") is None and data.get("backends") is None:
+            if attrs.get("proxy_http") is None and attrs.get("backends") is None:
                 raise serializers.ValidationError(_("proxy_http or backends 必须要选择一种方式配置后端服务"))
-            if data.get("ai_backends") is not None:
+            if attrs.get("ai_backends") is not None:
                 raise serializers.ValidationError({"ai_backends": _("普通网关不支持模型服务。")})
         elif (
             self.instance is None
-            and data.get("proxy_http") is None
-            and data.get("backends") is None
-            and data.get("ai_backends") is None
+            and attrs.get("proxy_http") is None
+            and attrs.get("backends") is None
+            and attrs.get("ai_backends") is None
         ):
             raise serializers.ValidationError(_("proxy_http、backends 和 ai_backends 必须至少配置一项"))
-        return data
+        return attrs
 
     def create(self, validated_data):
         # 1. save stage
@@ -415,16 +415,10 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. create backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 
@@ -480,16 +474,10 @@ class StageSLZ(ExtensibleFieldMixin, serializers.ModelSerializer):
 
         # 3. update backend configs
         username = self.context["request"].user.username or settings.GATEWAY_DEFAULT_CREATOR
-        StageSyncHandler.upsert_backend_configs(
+        StageSyncHandler.sync_backend_configs(
             stage=instance,
-            backend_items=validated_data.get("backends", []),
-            kind=BackendKindEnum.STANDARD.value,
-            username=username,
-        )
-        StageSyncHandler.upsert_backend_configs(
-            stage=instance,
-            backend_items=validated_data.get("ai_backends", []),
-            kind=BackendKindEnum.AI.value,
+            backends=validated_data.get("backends", []),
+            ai_backends=validated_data.get("ai_backends", []),
             username=username,
         )
 

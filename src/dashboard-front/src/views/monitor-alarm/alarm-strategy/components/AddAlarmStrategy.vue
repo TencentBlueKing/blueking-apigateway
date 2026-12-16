@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <AgSideSlider
+  <AgSideslider
     v-model="sliderConfig.isShow"
     ext-cls="alarm-strategy-slider"
     :width="640"
@@ -33,11 +33,11 @@
           form-type="vertical"
         >
           <div class="form-content">
-            <div class="content-panel single">
+            <div class="content-panel is-borderless">
               <BkFormItem
                 class="mb-0!"
                 :label="t('告警策略名称')"
-                :property="'name'"
+                property="name"
                 :rules="rules.name"
                 error-display-type="normal"
                 label-position="left"
@@ -55,14 +55,14 @@
               <dt class="panel-title">
                 {{ t('触发条件') }}
               </dt>
-              <div class="panel-content">
+              <div>
                 <BkFormItem
                   class="mb-16px"
                   :label="t('告警规则')"
                   required
                   :rules="rules.alarm_subtype"
-                  :property="'alarm_subtype'"
-                  :error-display-type="'normal'"
+                  property="alarm_subtype"
+                  error-display-type="normal"
                 >
                   <BkSelect
                     ref="alarmTypeRef"
@@ -105,8 +105,8 @@
                   class="mb-16px"
                 >
                   <div class="flex-groups">
-                    <div class="flex-group flex-2">
-                      <div class="item w-87px custom-select-class">
+                    <div class="flex-group flex-[2]">
+                      <div class="item w-87px notice-select">
                         <BkSelect
                           v-model="formData.config.detect_config.duration"
                           disabled
@@ -123,7 +123,7 @@
                       <div class="item label min-w-131px">
                         {{ t('内命中规则次数') }}
                       </div>
-                      <div class="item flex-none w-67px custom-select-class">
+                      <div class="item flex-none w-67px notice-select">
                         <BkSelect
                           v-model="formData.config.detect_config.method"
                           disabled
@@ -157,7 +157,7 @@
                   class="m-b-24px"
                 >
                   <div class="flex-group">
-                    <div class="item flex-1! custom-select-class">
+                    <div class="item flex-1! notice-select">
                       <BkSelect
                         v-model="formData.config.converge_config.duration"
                         :prefix="t('告警产生后')"
@@ -186,7 +186,7 @@
                 >
                   <BkRadioGroup
                     v-model="effectiveStageType"
-                    class="effective-stages-radio"
+                    class="mt-5px lh-22px"
                     @change="handleEffectiveStageTypeChange"
                   >
                     <BkRadio label="all">
@@ -355,7 +355,7 @@
                   >
                     <BkCheckboxGroup v-model="noticeConfig.notice_role">
                       <BkCheckbox label="maintainer">
-                        {{ t('网关维护者') }}
+                        {{ t('网关管理员') }}
                       </BkCheckbox>
                       <BkCheckbox label="custom">
                         {{ t('自定义') }}
@@ -401,22 +401,21 @@
         </BkButton>
       </div>
     </template>
-  </AgSideSlider>
+  </AgSideslider>
 </template>
 
 <script lang="ts" setup>
 import { cloneDeep, isEqual } from 'lodash-es';
-import { Checkbox, Form, Input, Message, Select } from 'bkui-vue';
-import { useAccessLog, useGateway } from '@/stores';
+import { TagInput as BkTagInput, Checkbox, Form, Input, Message, Select } from 'bkui-vue';
+import { useGateway } from '@/stores/useGateway';
+import { ALARM_STRATEGY_OPTIONS as alarmStrategyOptions } from '../../constants';
 import type { IFormMethod } from '@/types/common';
 import type { IExtractApiReturn } from '@/services/types/utils';
-import { getStageList } from '@/services/source/stage';
-import {
-  type IAlarmStrategy,
-  createStrategy,
-  updateStrategy,
-} from '@/services/source/monitor';
-import AgSideSlider from '@/components/ag-sideslider/Index.vue';
+import { getStageList } from '@/services/source/gateway/stage';
+import { createStrategy, updateStrategy } from '@/services/source/gateway/monitor';
+import type { IAlarmStrategyInputSLZ } from '@/services/types/gateway/monitor';
+import type { IAlarmStrategy } from '@/types/monitor';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
 type IStageListItem = IExtractApiReturn<typeof getStageList>[number];
 
@@ -470,10 +469,12 @@ const emits = defineEmits<IEmits>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
-const { alarmStrategyOptions } = accessLogStore;
 
-const formData = ref<any>({
+interface IAlarmStrategyForm extends Omit<IAlarmStrategyInputSLZ, 'effective_stages'> {
+  effective_stages: string[]
+}
+
+const formData = ref<IAlarmStrategyForm>({
   name: '',
   alarm_type: 'resource_backend',
   alarm_subtype: '',
@@ -496,11 +497,11 @@ const formData = ref<any>({
 });
 const saveLoading = ref(false);
 
-const nameRef = ref<InstanceType<typeof Input> & { focus: () => void }>();
-const alarmTypeRef = ref<InstanceType<typeof Select>>();
-const effectiveRef = ref<InstanceType<typeof Select>>();
-const noticeWayRef = ref<InstanceType<typeof Checkbox.Group>>();
-const strategyFormRef = ref<InstanceType<typeof Form> & IFormMethod>();
+const nameRef = useTemplateRef<InstanceType<typeof Input> & { focus: () => void }>('nameRef');
+const alarmTypeRef = useTemplateRef<InstanceType<typeof Select>>('alarmTypeRef');
+const effectiveRef = useTemplateRef<InstanceType<typeof Select>>('effectiveRef');
+const noticeWayRef = useTemplateRef<InstanceType<typeof Checkbox.Group>>('noticeWayRef');
+const strategyFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('strategyFormRef');
 const filterConfigFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('filter-config-form');
 const noticeConfigFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('notice-config-form');
 
@@ -526,7 +527,7 @@ const noticeConfig = ref<{
 
 const sliderConfig = computed({
   get: () => sliderParams,
-  set: (form: any) => {
+  set: (form: ISliderParams) => {
     emits('update:sliderParams', form);
   },
 });
@@ -617,7 +618,19 @@ const noticeConfigRules = {
 
 watch(() => strategy, () => {
   if (strategy) {
-    formData.value = cloneDeep(strategy);
+    const clonedStrategy = cloneDeep(strategy);
+    formData.value = {
+      ...formData.value,
+      ...clonedStrategy,
+      gateway_label_ids: clonedStrategy.gateway_label_ids ?? [],
+      config: {
+        ...formData.value.config,
+        ...clonedStrategy.config,
+        detect_config: clonedStrategy.config?.detect_config ?? formData.value.config.detect_config,
+        converge_config: clonedStrategy.config?.converge_config ?? formData.value.config.converge_config,
+        notice_config: clonedStrategy.config?.notice_config ?? formData.value.config.notice_config,
+      },
+    };
 
     if (strategy.config?.filter_config) {
       filterEnabled.value = true;
@@ -695,7 +708,7 @@ const handleSave = async () => {
 
   params.config.notice_config = cloneDeep(noticeConfig.value);
   if (params.config.notice_config?.notice_role.includes('custom')) {
-    params.config.notice_config.notice_role = params.config.notice_config.notice_role.filter((item: any) => item !== 'custom');
+    params.config.notice_config.notice_role = params.config.notice_config.notice_role.filter(item => item !== 'custom');
   }
   else {
     params.config.notice_config.notice_extra_receiver = [];
@@ -735,7 +748,10 @@ const handleEffectiveStageTypeChange = (type: string) => {
   }
 };
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: {
+  form: IAlarmStrategyForm
+  effectiveStage: string
+}) => void) => {
   const params = {
     form: formData.value,
     effectiveStage: effectiveStageType.value,
@@ -751,86 +767,70 @@ const handleCancel = () => {
 </script>
 
 <style lang="scss" scoped>
-
 .alarm-strategy-slider {
-
   .strategy-form {
     padding: 24px 24px 0 40px;
 
     .form-content {
-
       .content-panel {
         margin-bottom: 16px;
 
         .bk-form-label {
-          color: #4d4f56;
+          color: var(--ag-text-secondary);
         }
 
         .bk-form-content {
-           line-height: 22px;
+          line-height: 22px;
         }
 
         .bk-form-item.is-required .bk-form-label::after {
-           top: 3px;
+          top: 3px;
         }
 
         .panel-title {
           margin-bottom: 20px;
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: 700;
           color: #000;
         }
 
         .stage-select-tips {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 17px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
 
-        &.single {
+        &.is-borderless {
           margin-bottom: 24px;
           border: none;
 
           .bk-form-item {
-
             .bk-form-label {
-              font-size: 14px;
+              font-size: var(--ag-font-size-base);
               font-weight: 500;
             }
 
             .bk-input {
-              border-bottom-left-radius: unset;
               border-top-left-radius: unset;
-            }
-
-            .tooltips-icon {
-              top: 11px;
+              border-bottom-left-radius: unset;
             }
           }
         }
 
         .effective-stages {
-
           .bk-form-label {
-
             &::after {
               position: absolute;
               top: 3px;
               width: 14px;
-              color: #ea3636;
+              color: var(--ag-color-danger);
               text-align: center;
-              content: "*";
+              content: '*';
             }
-          }
-
-          .effective-stages-radio {
-            margin-top: 5px;
-            line-height: 22px;
           }
         }
 
         .notice-way-form {
-
           .bk-form-label {
             line-height: 22px;
           }
@@ -839,51 +839,42 @@ const handleCancel = () => {
             line-height: 22px;
           }
         }
-
-        &.last-child {
-          margin-bottom: 0;
-        }
       }
     }
   }
 
   .flex-group {
     display: flex;
-    height: 32px;
-    color: #4d4f56;
     align-items: flex-end;
+    height: 32px;
+    color: var(--ag-text-secondary);
 
     .item {
       flex: 1;
 
       &.label {
+        flex: none;
         height: 32px;
         padding: 4px 7px 6px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         line-height: 22px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: center;
-        background-color: #fafbfd;
-        border: 1px solid #c4c6cc;
-        border-radius: 2px 0 0 2px;
-        flex: none;
+        background-color: var(--ag-bg-subtle);
+        border: 1px solid var(--ag-border-color-strong);
+        border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
       }
 
       & + .item {
         margin-left: -1px;
       }
 
-      &.custom-select-class {
-
+      &.notice-select {
         .bk-select.is-disabled .bk-input--text {
-          font-size: 14px;
-          background-color: #fff;
+          font-size: var(--ag-font-size-base);
+          background-color: var(--ag-bg-surface);
         }
       }
-    }
-
-    &.flex-2 {
-      flex: 2;
     }
   }
 
@@ -892,7 +883,6 @@ const handleCancel = () => {
     height: 32px;
 
     .flex-group {
-
       & + .flex-group {
         margin-left: 8px;
       }
@@ -900,23 +890,17 @@ const handleCancel = () => {
   }
 }
 
-.notice-tip {
-  font-size: 12px;
-  line-height: 17px;
-  color: #979ba5;
-}
-
 .keyword-filter {
   margin-top: 32px;
-  border: 1px solid #DCDEE5;
-  border-radius: 2px;
+  border: 1px solid var(--ag-border-color);
+  border-radius: var(--ag-radius-sm);
 
   .keyword-filter-header {
     display: flex;
-    padding: 16px;
-    background-color: #fff;
     align-items: center;
     justify-content: space-between;
+    padding: 16px;
+    background-color: var(--ag-bg-surface);
 
     .header-left {
       display: flex;
@@ -929,23 +913,22 @@ const handleCancel = () => {
         width: 36px;
         height: 36px;
         margin-right: 12px;
-        background-color: #e1ecff;
-        border-radius: 2px;
+        background-color: var(--ag-color-primary-light);
+        border-radius: var(--ag-radius-sm);
       }
 
       .header-text {
-
         .header-title {
-          font-size: 14px;
+          font-size: var(--ag-font-size-base);
           font-weight: 500;
           line-height: 22px;
-          color: #313238;
+          color: var(--ag-text-primary);
         }
 
         .header-desc {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
       }
     }
@@ -953,8 +936,8 @@ const handleCancel = () => {
 
   .keyword-filter-content {
     padding: 16px 12px 12px;
-    background: #FAFBFD;
-    border-top: 1px solid #DCDEE5;
+    background: var(--ag-bg-subtle);
+    border-top: 1px solid var(--ag-border-color);
 
     .filter-mode-wrapper {
       display: flex;
@@ -962,15 +945,15 @@ const handleCancel = () => {
 
       .filter-mode-tip {
         margin-left: 8px;
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-muted);
       }
     }
 
     .keyword-filter-summary {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #979BA5;
+      color: var(--ag-text-muted);
     }
   }
 }

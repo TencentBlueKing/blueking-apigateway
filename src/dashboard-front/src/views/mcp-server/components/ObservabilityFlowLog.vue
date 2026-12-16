@@ -77,7 +77,7 @@
         <template #content>
           <Component
             :is="flowLogFormCompMap[collapse.name as keyof typeof flowLogFormCompMap]"
-            :ref="(el: any) => setComponentRef(el, collapse.name)"
+            :ref="makeComponentRefSetter(collapse.name)"
             v-model:page-count="pageCount"
             v-model:search-params="searchParams"
             v-model:include-query="includeQuery"
@@ -99,15 +99,23 @@
 </template>
 
 <script lang="ts" setup>
+import type { ComponentPublicInstance } from 'vue';
 import { Message } from 'bkui-vue';
 import { AngleUpFill, Spinner } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
-import { useGateway } from '@/stores';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
-import { fetchExportFlowLog, fetchObservabilityLogChart } from '@/services/source/observability';
+import { useGateway } from '@/stores/useGateway';
+import { getRequestErrorMessage } from '@/utils/error';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
+import { serializeLogFilterQuery } from '@/utils/log-filter-query';
+import {
+  exportMcpLogs,
+  getMcpLogTimechart,
+} from '@/services/source/gateway/mcp-server/log';
+import type { IObservabilityBasicForm } from '@/types/observability';
 import ObservabilityBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
 import FlowLogChart from '@/views/mcp-server/components/FlowLogChart.vue';
 import FlowLogDetailTable from '@/views/mcp-server/components/FlowLogDetailTable.vue';
+import type { TimeRangeSeconds } from '@/utils/time-range';
 
 const flowLogFormCompMap = {
   Query: ObservabilityBasicForm,
@@ -132,10 +140,8 @@ const collapseList = shallowRef([
   },
 ]);
 const activeCollapse = shallowRef(['Query', 'Request', 'Detail']);
-// 查询条件参数
-const searchParams = ref({
-  time_start: '',
-  time_end: '',
+// 查询条件参数；time_start/time_end 由查询表单在每次查询前按当前选择写入（秒）
+const searchParams = ref<IObservabilityBasicForm>({
   app_code: '',
   request_id: '',
   status: 'all',
@@ -157,34 +163,33 @@ const includeQuery = ref<string[]>([]);
 const excludeQuery = ref<string[]>([]);
 const isDownloadLoading = ref(false);
 const chartLoading = ref(false);
-const componentRefs = reactive(new Map());
+const componentRefs = reactive<{
+  Query?: InstanceType<typeof ObservabilityBasicForm>
+  Request?: InstanceType<typeof FlowLogChart>
+  Detail?: InstanceType<typeof FlowLogDetailTable>
+}>({});
 
 const apigwId = computed(() => gatewayStore.apigwId);
 const isDisabledDownload = computed(() => pageCount.value === 0 || isDownloadLoading.value);
 
-// 获取查询条件参数
+// 获取查询条件参数：图表、表格、导出共用同一份 include/exclude 序列化结果
 const getSearchParams = () => {
   const params = { ...filterSimpleEmpty(searchParams.value) };
 
-  if (['all'].includes(params?.status)) {
+  if (params.status === 'all') {
     delete params.status;
   }
 
-  const includeStr = includeQuery.value?.map((item: any) => `include=${item}`).join('&') || '';
-  const excludeStr = excludeQuery.value?.map((item: any) => `exclude=${item}`).join('&') || '';
-
-  const path = [includeStr, excludeStr].filter(Boolean).join('&');
-
   return {
     params,
-    path,
+    path: serializeLogFilterQuery(includeQuery.value, excludeQuery.value),
   };
 };
 
 // 请求数图表接口
 const getObservabilityLogChart = async () => {
   try {
-    const chartInstance = componentRefs.get('Request');
+    const chartInstance = componentRefs.Request;
     if (!chartInstance) {
       chartEmptyConf.value = {
         emptyType: 'searchEmpty',
@@ -198,7 +203,7 @@ const getObservabilityLogChart = async () => {
 
     chartEmptyConf.value.emptyType = 'searchEmpty';
 
-    const res = await fetchObservabilityLogChart(apigwId.value, params as any, path);
+    const res = await getMcpLogTimechart(apigwId.value, params, path);
 
     if (!res || res?.series?.length === 0) {
       chartEmptyConf.value = {
@@ -230,7 +235,7 @@ const getObservabilityLogChart = async () => {
 
 // 日志详情列表接口
 const getObservabilityLogList = async () => {
-  const detailInstance = componentRefs.get('Detail');
+  const detailInstance = componentRefs.Detail;
   if (!detailInstance) return;
 
   // 初始空状态
@@ -240,24 +245,10 @@ const getObservabilityLogList = async () => {
   };
 
   try {
-    const { params, path } = getSearchParams();
+    const { params } = getSearchParams();
 
-    let pathParams = new URLSearchParams();
-    if (path && typeof path === 'string' && path.trim() !== '') {
-      pathParams = new URLSearchParams(path);
-    }
-
-    // 获取第一个参数
-    const pathEntries = Array.from(pathParams.entries());
-    const [pathKey, pathValue = ''] = pathEntries[0] || [];
-
-    const requestParams = { ...params };
-    if (pathKey) {
-      requestParams[pathKey] = pathValue;
-    }
-
-    // 调用实例获取列表
-    await detailInstance.getList(requestParams);
+    // include / exclude 由表格组件按同一份序列化规则追加，保证多条同名条件全部生效
+    await detailInstance.getList(params);
   }
   catch {
     // 异常空状态
@@ -277,20 +268,21 @@ const fetchFlowLog = () => {
   ]);
 };
 
-// 设置流水日志所有动态组件实例
-const setComponentRef = (el: HTMLElement | null, name: string) => {
-  if (el) {
-    componentRefs?.set(name, el);
+const makeComponentRefSetter = (name: string) => (el: Element | ComponentPublicInstance | null) => {
+  setComponentRef(el, name);
+};
+const setComponentRef = (el: Element | ComponentPublicInstance | null, name: string) => {
+  if (el && name in flowLogFormCompMap) {
+    (componentRefs as Record<string, unknown>)[name] = el;
   }
   else {
-    componentRefs?.delete(name);
+    delete (componentRefs as Record<string, unknown>)[name];
   }
 };
 
 // 接收图表组件的日期更新事件
-const handleUpdateDateFromChart = (dateInfo: { dateValue: string[] }) => {
-  const formInstance = componentRefs?.get('Query');
-  formInstance?.syncDateFromChart(dateInfo);
+const handleUpdateDateFromChart = (range: TimeRangeSeconds) => {
+  componentRefs.Query?.syncDateFromChart(range);
 };
 
 // 下载 MCP日志
@@ -304,20 +296,20 @@ const handleDownload = async (e: MouseEvent) => {
     const { params, path } = getSearchParams();
     const queryParams = Object.assign(params, {
       ...params,
-      offset: componentRefs.get('Detail')?.getPagination()?.current || 1,
+      offset: componentRefs.Detail?.getPagination()?.current || 1,
       limit: 10000,
     });
 
-    await fetchExportFlowLog(apigwId.value, queryParams as any, path);
+    await exportMcpLogs(apigwId.value, queryParams, path);
 
     Message({
       message: t('导出成功'),
       theme: 'success',
     });
   }
-  catch (err: any) {
+  catch (err: unknown) {
     Message({
-      message: err?.message || t('导出失败'),
+      message: await getRequestErrorMessage(err, t('导出失败')),
       theme: 'error',
     });
   }
@@ -329,7 +321,7 @@ const handleDownload = async (e: MouseEvent) => {
 const handleClearFilter = () => {
   includeQuery.value = [];
   excludeQuery.value = [];
-  componentRefs?.get('Query')?.handleClearFilter();
+  componentRefs.Query?.handleClearFilter();
 };
 
 onMounted(() => {
@@ -337,7 +329,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  componentRefs?.clear();
+  componentRefs.Query = undefined;
+  componentRefs.Request = undefined;
+  componentRefs.Detail = undefined;
 });
 </script>
 
@@ -346,32 +340,22 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 
   .collapse-panel {
-    margin: 24px;
-    background-color: #fff;
     box-sizing: border-box;
+    margin: 24px;
+    background-color: var(--ag-bg-surface);
 
     &-header {
       display: flex;
       align-items: center;
       padding: 24px;
       cursor: pointer;
-
-      .panel-title-icon {
-        font-size: 12px;
-        transition: .2s;
-      }
-
-      .pack-up {
-        transform: rotate(-90deg);
-      }
     }
 
     :deep(.bk-collapse-content) {
-      padding: 0;
-      padding-bottom: 24px;
+      padding: 0 0 24px;
 
       .bk-form-label {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }

@@ -18,14 +18,21 @@
 #
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from ddf import G
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils.translation import override
+from rest_framework.test import APIClient
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.data_plane.models import DataPlane
+from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerCategory
 from apigateway.apps.openapi.models import OpenAPIFileResourceSchemaVersion
 from apigateway.apps.permission.constants import (
@@ -50,6 +57,7 @@ from apigateway.core.models import (
 )
 from apigateway.service.gateway_jwt import GatewayJWTHandler
 from apigateway.service.resource_version import make_resource_schema_version
+from apigateway.tests.utils.testing import load_required_json, require_value
 from apigateway.utils.yaml import yaml_loads
 
 
@@ -59,6 +67,42 @@ def disable_app_permission(mocker):
         "apigateway.apis.v2.permissions.OpenAPIV2GatewayRelatedAppPermission.has_permission",
         return_value=True,
     )
+
+
+@pytest.mark.parametrize("size", [10 * 1024 * 1024 - 1, 10 * 1024 * 1024, 10 * 1024 * 1024 + 1])
+@pytest.mark.parametrize("filename", ["docs.zip", "docs.tgz"])
+@pytest.mark.parametrize(
+    "language, expected_message",
+    [("zh-hans", "文件大小不能超过 10MB。"), ("en", "File size cannot exceed 10MB.")],
+)
+def test_archive_upload_size_limit(
+    request_view, fake_gateway, disable_app_permission, mocker, size, filename, language, expected_message
+):
+    parser = mocker.patch("apigateway.apis.v2.sync.views.ArchiveParser.parse", return_value=[])
+    importer = mocker.patch("apigateway.apis.v2.sync.views.DocImporter.import_docs")
+
+    with override(language):
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.sync.resource_doc.import",
+            path_params={"gateway_name": fake_gateway.name},
+            gateway=fake_gateway,
+            format="multipart",
+            data={"file": SimpleUploadedFile(filename, b"x" * size)},
+        )
+
+    if size > 10 * 1024 * 1024:
+        assert response.status_code == 400
+        error = response.json()["error"]
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert "file" in error["message"]
+        assert expected_message in error["message"]
+        parser.assert_not_called()
+        importer.assert_not_called()
+    else:
+        assert response.status_code == 201
+        parser.assert_called_once()
+        importer.assert_called_once_with(docs=[])
 
 
 def _model_backend(name="openai-primary"):
@@ -78,6 +122,141 @@ def _model_backend(name="openai-primary"):
 
 
 class TestSyncApi:
+    def test_stage_sync_accepts_self_app_without_user_session(self, fake_gateway, settings):
+        settings.BK_APP_CODE = "dashboard-app"
+        settings.BK_APP_SECRET = "self-secret"
+        G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code=settings.BK_APP_CODE)
+
+        client = APIClient(enforce_csrf_checks=True)
+        response = client.post(
+            reverse("openapi.v2.sync.gateway.stages.sync", kwargs={"gateway_name": fake_gateway.name}),
+            data={
+                "name": "bootstrap",
+                "backends": [
+                    {
+                        "name": "default",
+                        "config": {
+                            "timeout": 30,
+                            "loadbalance": "roundrobin",
+                            "hosts": [{"host": "http://example.com"}],
+                        },
+                    }
+                ],
+            },
+            format="json",
+            HTTP_X_BKAPI_AUTHORIZATION=json.dumps(
+                {"bk_app_code": settings.BK_APP_CODE, "bk_app_secret": settings.BK_APP_SECRET}
+            ),
+        )
+
+        assert response.status_code == 200, response.json()
+        assert isinstance(response.wsgi_request.user, AnonymousUser)
+        assert Stage.objects.filter(gateway=fake_gateway, name="bootstrap").exists()
+
+    @pytest.mark.parametrize("exact_first", [False, True], ids=["rename-first", "exact-first"])
+    @pytest.mark.parametrize("delete", [False, True])
+    @pytest.mark.parametrize("language", ["zh-hans", "en"])
+    def test_resource_sync_rejects_path_parameter_rename_when_exact_path_is_claimed(
+        self, request_view, fake_resource, fake_default_backend, disable_app_permission, exact_first, delete, language
+    ):
+        resource = fake_resource
+        resource.name = "get_order"
+        resource.method = "GET"
+        resource.path = "/orders/{old_id}/"
+        resource.save(update_fields=["name", "method", "path"])
+        original_proxy = Proxy.objects.get(resource=resource).config
+
+        entries = [("new_id", "get_order"), ("old_id", "other-order")]
+        if exact_first:
+            entries.reverse()
+        content = {
+            "openapi": "3.0.0",
+            "info": {"title": "Orders", "version": "1.0.0"},
+            "paths": {
+                "/orders/{" + parameter + "}/": {
+                    "get": {
+                        "operationId": name,
+                        "parameters": [
+                            {"name": parameter, "in": "path", "required": True, "schema": {"type": "string"}},
+                        ],
+                        "responses": {"200": {"description": "OK"}},
+                    },
+                }
+                for parameter, name in entries
+            },
+        }
+        with override(language):
+            response = request_view(
+                method="POST",
+                gateway=resource.gateway,
+                view_name="openapi.v2.sync.gateway.resources.sync",
+                path_params={"gateway_name": resource.gateway.name},
+                data={"content": json.dumps(content), "delete": delete},
+            )
+
+        assert response.status_code == 400, response.json()
+        error = response.json()["error"]["message"]
+        assert "$.paths./orders/{new_id}/.get.operationId" in error
+        assert "operationId=other-order" in error
+        assert "GET /orders/{old_id}/" in error
+        assert (
+            "already matches the same existing resource" if language == "en" else "已匹配到同一个已有资源"
+        ) in error
+        saved = Resource.objects.get(gateway=resource.gateway)
+        assert (saved.id, saved.name, saved.method, saved.path) == (
+            resource.id,
+            "get_order",
+            "GET",
+            "/orders/{old_id}/",
+        )
+        assert Proxy.objects.get(resource=saved).config == original_proxy
+
+    @pytest.mark.parametrize("tags", [["a_bc"], ["a-bc", "a_bc"]])
+    def test_resource_sync_preserves_unused_label_with_different_separator(
+        self, request_view, fake_gateway, disable_app_permission, tags
+    ):
+        G(Backend, gateway=fake_gateway, name="default")
+        old_label = G(APILabel, gateway=fake_gateway, name="a-bc")
+        old_resource = G(Resource, gateway=fake_gateway)
+        G(ResourceLabel, resource=old_resource, api_label=old_label)
+        old_resource.delete()
+        assert APILabel.objects.filter(id=old_label.id).exists()
+        assert not ResourceLabel.objects.filter(api_label=old_label).exists()
+
+        openapi = {
+            "swagger": "2.0",
+            "basePath": "/",
+            "info": {"version": "0.2", "title": "API Gateway Swagger"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "get_users",
+                        "tags": tags,
+                        "x-bk-apigateway-resource": {
+                            "backend": {"name": "default", "type": "HTTP", "method": "get", "path": "/users"}
+                        },
+                    }
+                }
+            },
+        }
+
+        response = request_view(
+            method="POST",
+            gateway=fake_gateway,
+            view_name="openapi.v2.sync.gateway.resources.sync",
+            path_params={"gateway_name": fake_gateway.name},
+            data={"content": json.dumps(openapi), "delete": True},
+        )
+
+        assert response.status_code == 200, response.json()
+        resource = Resource.objects.get(gateway=fake_gateway, name="get_users")
+        assert response.json()["data"]["added"] == [{"id": resource.id}]
+        assert set(APILabel.objects.filter(gateway=fake_gateway).values_list("name", flat=True)) == {"a-bc", "a_bc"}
+        assert APILabel.objects.get(gateway=fake_gateway, name="a-bc").id == old_label.id
+        assert set(ResourceLabel.objects.filter(resource=resource).values_list("api_label__name", flat=True)) == set(
+            tags
+        )
+
     def test_resource_sync_updates_and_resets_oauth2_client_settings(
         self, request_view, fake_gateway, disable_app_permission
     ):
@@ -300,25 +479,53 @@ class TestSyncApi:
         assert response.status_code == 400
         assert not Resource.objects.filter(gateway=fake_gateway, name="chat").exists()
 
-    def test_stage_sync_ai_gateway_with_ai_backends_only(self, request_view, fake_gateway, disable_app_permission):
+    @pytest.mark.parametrize("with_backup", [False, True])
+    def test_stage_sync_ai_gateway_with_ai_backends_only(
+        self, request_view, fake_gateway, disable_app_permission, with_backup
+    ):
         fake_gateway.kind = GatewayKindEnum.AI.value
         fake_gateway.save()
 
+        model_backend = _model_backend()
+        if with_backup:
+            model_backend["config"]["instances"].append(
+                {
+                    "name": "backup",
+                    "priority": 0,
+                    "provider": "openai",
+                    "auth": {"header": {"Authorization": "Bearer backup-secret"}},
+                }
+            )
         resp = request_view(
             method="POST",
             gateway=fake_gateway,
             view_name="openapi.v2.sync.gateway.stages.sync",
             path_params={"gateway_name": fake_gateway.name},
-            data={"name": "prod", "description": "desc", "vars": {}, "ai_backends": [_model_backend()]},
+            data={"name": "prod", "description": "desc", "vars": {}, "ai_backends": [model_backend]},
         )
 
         assert resp.status_code == 200, resp.json()
         backend = Backend.objects.get(gateway=fake_gateway, name="openai-primary")
         assert backend.kind == BackendKindEnum.AI.value
         backend_config = BackendConfig.objects.get(backend=backend, stage__name="prod")
-        assert backend_config.config["instances"][0]["auth"]["header"]["Authorization"] == "Bearer secret"
-        assert backend_config.config["instances"][0]["weight"] == 0
+        primary = next(item for item in backend_config.config["instances"] if item["name"] == "primary")
+        assert primary["auth"]["header"]["Authorization"] == "Bearer secret"
+        assert primary["weight"] == (1 if with_backup else 0)
         assert "options" not in backend_config.config["instances"][0]
+
+        if with_backup:
+            assert backend_config.config["fallback_strategy"] == ["http_429", "http_5xx"]
+            model_backend["config"]["instances"].pop()
+            updated = request_view(
+                method="POST",
+                gateway=fake_gateway,
+                view_name="openapi.v2.sync.gateway.stages.sync",
+                path_params={"gateway_name": fake_gateway.name},
+                data={"name": "prod", "description": "desc", "vars": {}, "ai_backends": [model_backend]},
+            )
+            assert updated.status_code == 200, updated.json()
+            backend_config.refresh_from_db()
+            assert len(backend_config.config["instances"]) == 1
 
     def test_stage_sync_normal_gateway_rejects_ai_backends(self, request_view, fake_gateway, disable_app_permission):
         resp = request_view(
@@ -439,10 +646,10 @@ class TestSyncApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             comment="OpenAPI 同步更新环境后端配置",
         )
-        assert "Be****et" in audit_log.data_before
-        assert "xx****yy" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer secret" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "xx****yy" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer secret" not in require_value(audit_log.data_after)
 
     def test_stage_sync_ai_backend_records_secret_change_with_same_mask(
         self, request_view, fake_gateway, fake_admin_user, disable_app_permission
@@ -475,10 +682,10 @@ class TestSyncApi:
             op_object_type=OpObjectTypeEnum.STAGE_BACKEND.value,
             comment="OpenAPI 同步更新环境后端配置",
         )
-        assert "Be****et" in audit_log.data_before
-        assert "Be****et" in audit_log.data_after
-        assert "Bearer secret" not in audit_log.data_before
-        assert "Bearer closet" not in audit_log.data_after
+        assert "Be****et" in require_value(audit_log.data_before)
+        assert "Be****et" in require_value(audit_log.data_after)
+        assert "Bearer secret" not in require_value(audit_log.data_before)
+        assert "Bearer closet" not in require_value(audit_log.data_after)
 
     def test_stage_sync_ai_gateway_rejects_empty_ai_backends(self, request_view, fake_gateway, disable_app_permission):
         fake_gateway.kind = GatewayKindEnum.AI.value
@@ -544,6 +751,66 @@ class TestSyncApi:
         assert response.status_code == 200, response.json()
         assert response.json()["data"]["kind"] == "ai"
         assert Gateway.objects.get(name=gateway_name).kind == GatewayKindEnum.AI.value
+
+    @pytest.mark.parametrize(
+        ("data", "expected"),
+        [
+            ({}, True),
+            ({"oauth2_app_enabled": True}, True),
+            ({"oauth2_app_enabled": False}, False),
+        ],
+    )
+    def test_gateway_sync_creates_gateway_with_oauth2_app_enabled(
+        self, mocker, request_view, unique_gateway_name, disable_app_permission, default_data_plane, data, expected
+    ):
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.sync.gateway.sync",
+            path_params={"gateway_name": unique_gateway_name},
+            data=data,
+            app=mocker.MagicMock(app_code="foo"),
+        )
+
+        assert response.status_code == 200, response.json()
+        assert Gateway.objects.get(name=unique_gateway_name).oauth2_app_enabled is expected
+
+    @pytest.mark.parametrize(
+        ("data", "expected"),
+        [
+            # 未传时保留管理员在页面上关闭的开关
+            ({"description": "updated"}, False),
+            ({"oauth2_app_enabled": True}, True),
+            ({"oauth2_app_enabled": False}, False),
+        ],
+    )
+    def test_gateway_sync_updates_oauth2_app_enabled_only_when_provided(
+        self,
+        mocker,
+        request_view,
+        fake_gateway,
+        unique_gateway_name,
+        disable_app_permission,
+        default_data_plane,
+        data,
+        expected,
+    ):
+        fake_gateway.name = unique_gateway_name
+        fake_gateway.oauth2_app_enabled = False
+        fake_gateway.save(update_fields=["name", "oauth2_app_enabled"])
+        GatewayHandler.save_auth_config(fake_gateway.id, user_auth_type="default")
+
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.sync.gateway.sync",
+            path_params={"gateway_name": fake_gateway.name},
+            data=data,
+            gateway=fake_gateway,
+            app=mocker.MagicMock(app_code="foo"),
+        )
+
+        assert response.status_code == 200, response.json()
+        fake_gateway.refresh_from_db()
+        assert fake_gateway.oauth2_app_enabled is expected
 
     @pytest.mark.parametrize(
         ("data", "expected_is_official", "expected_api_type"),
@@ -888,8 +1155,8 @@ class TestSyncApi:
         assert audit_log.op_type == OpTypeEnum.MODIFY.value
         assert audit_log.op_object == "prod:default"
         assert audit_log.op_object_id == str(backend_config.id)
-        assert json.loads(audit_log.data_before) == data_before
-        assert json.loads(audit_log.data_after) == {
+        assert load_required_json(audit_log.data_before) == data_before
+        assert load_required_json(audit_log.data_after) == {
             "type": "node",
             "timeout": 60,
             "loadbalance": "roundrobin",
@@ -1062,7 +1329,7 @@ class TestSyncApi:
         release_to_stages = mocker.patch("apigateway.apis.v2.sync.views.ReleaseHandler.release_to_stages")
         release_to_stages.return_value = (True, "")
         mocker.patch(
-            "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ.to_internal_value",
+            "apigateway.apis.v2.sync.serializers.ReleaseInputSLZ.validate",
             return_value={
                 "gateway": fake_gateway,
                 "stage_ids": [stage_2.id, stage_1.id],
@@ -1190,8 +1457,8 @@ class TestSyncApi:
         assert audit_log.username == settings.GATEWAY_DEFAULT_CREATOR
         assert audit_log.op_type == OpTypeEnum.CREATE.value
         assert audit_log.comment == "同步 MCPServer"
-        assert json.loads(audit_log.data_before) == {}
-        assert json.loads(audit_log.data_after)["name"] == result["data"][0]["name"]
+        assert load_required_json(audit_log.data_before) == {}
+        assert load_required_json(audit_log.data_after)["name"] == result["data"][0]["name"]
         permission_audit_logs = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.MCP_SERVER_PERMISSION.value,
             comment="同步 MCPServer",
@@ -1295,8 +1562,8 @@ class TestSyncApi:
         assert audit_log.username == settings.GATEWAY_DEFAULT_CREATOR
         assert audit_log.op_type == OpTypeEnum.MODIFY.value
         assert audit_log.comment == "同步 MCPServer"
-        assert json.loads(audit_log.data_before)["status"] == 0
-        assert json.loads(audit_log.data_after)["status"] == 1
+        assert load_required_json(audit_log.data_before)["status"] == 0
+        assert load_required_json(audit_log.data_after)["status"] == 1
         permission_audit_logs = AuditEventLog.objects.filter(
             op_object_type=OpObjectTypeEnum.MCP_SERVER_PERMISSION.value,
             comment="同步 MCPServer",
@@ -1645,9 +1912,10 @@ class TestSyncApiCategory:
         fake_release_v2,
         disable_app_permission,
     ):
-        """测试创建 MCPServer 时同步分类"""
+        """测试官方网关创建 MCPServer 时同步特殊分类"""
         make_resource_schema_version(fake_release_v2.resource_version)
         fake_gateway.name = "test"
+        fake_gateway.is_official = True
         fake_stage.name = "test"
         fake_gateway.save()
         fake_stage.save()
@@ -1848,7 +2116,7 @@ class TestSyncApiCategory:
         fake_release_v2,
         disable_app_permission,
     ):
-        """测试更新 MCPServer 时同步分类"""
+        """测试更新 MCPServer 时同步分类：以声明为准替换，已绑定的特殊分类也被移除"""
         make_resource_schema_version(fake_release_v2.resource_version)
         fake_gateway.name = "test"
         fake_stage.name = "test"
@@ -1908,9 +2176,7 @@ class TestSyncApiCategory:
 
         # 验证分类已更新
         mcp_server.refresh_from_db()
-        assert mcp_server.categories.count() == 1
-        assert not mcp_server.categories.filter(id=category1.id).exists()
-        assert mcp_server.categories.filter(id=category2.id).exists()
+        assert set(mcp_server.categories.values_list("id", flat=True)) == {category2.id}
 
     def test_mcp_server_sync_update_without_category_names(
         self,
@@ -2021,6 +2287,94 @@ class TestSyncApiCategory:
         assert resp.status_code == 400
         result = resp.json()
         assert "分类不存在" in str(result["error"])
+
+    def test_mcp_server_sync_ignores_special_categories_on_normal_gateway(
+        self,
+        request_view,
+        fake_gateway,
+        fake_stage,
+        fake_resource,
+        fake_resource_schema_with_body,
+        fake_release_v2,
+        disable_app_permission,
+    ):
+        """非官方网关传入的 Official/Featured 不生效"""
+        make_resource_schema_version(fake_release_v2.resource_version)
+        fake_gateway.name = "test"
+        fake_gateway.is_official = False
+        fake_stage.name = "test"
+        fake_gateway.save()
+        fake_stage.save()
+
+        for name in ["Official", "Featured", "Monitoring"]:
+            MCPServerCategory.objects.get_or_create(name=name, defaults={"display_name": name})
+
+        data = {
+            "mcp_servers": [
+                {
+                    "name": "special-category-server",
+                    "resource_names": [fake_resource.name],
+                    "is_public": True,
+                    "description": "special category",
+                    "status": 1,
+                    "category_names": ["Official", "Featured", "Monitoring"],
+                }
+            ]
+        }
+        resp = request_view(
+            method="POST",
+            gateway=fake_gateway,
+            view_name="openapi.v2.sync.gateway.stages.mcp_servers.sync",
+            path_params={"gateway_name": fake_gateway.name, "stage_name": fake_stage.name},
+            data=data,
+        )
+        assert resp.status_code == 200
+        mcp_server = MCPServer.objects.get(id=resp.json()["data"][0]["id"])
+        assert list(mcp_server.categories.values_list("name", flat=True)) == ["Monitoring"]
+
+    def test_mcp_server_sync_with_inactive_category_names(
+        self,
+        request_view,
+        fake_gateway,
+        fake_stage,
+        fake_resource,
+        fake_resource_schema_with_body,
+        fake_release_v2,
+        disable_app_permission,
+    ):
+        """传入已停用的分类，返回错误"""
+        make_resource_schema_version(fake_release_v2.resource_version)
+        fake_gateway.name = "test"
+        fake_stage.name = "test"
+        fake_gateway.save()
+        fake_stage.save()
+
+        MCPServerCategory.objects.update_or_create(
+            name="Monitoring", defaults={"display_name": "监控告警", "is_active": False}
+        )
+
+        data = {
+            "mcp_servers": [
+                {
+                    "name": "inactive-category-server",
+                    "resource_names": [fake_resource.name],
+                    "is_public": True,
+                    "description": "inactive category",
+                    "status": 1,
+                    "category_names": ["Monitoring"],
+                }
+            ]
+        }
+        resp = request_view(
+            method="POST",
+            gateway=fake_gateway,
+            view_name="openapi.v2.sync.gateway.stages.mcp_servers.sync",
+            path_params={"gateway_name": fake_gateway.name, "stage_name": fake_stage.name},
+            data=data,
+        )
+        assert resp.status_code == 400
+        assert "已停用" in str(resp.json()["error"])
+        assert not MCPServer.objects.filter(name__endswith="inactive-category-server").exists()
 
 
 class TestSyncApiToolNames:
@@ -2466,3 +2820,45 @@ class TestGatewayAppPermissionRevokeApi:
         assert resp.status_code == 400
         assert AppGatewayPermission.objects.filter(gateway=fake_gateway, bk_app_code="app1").exists()
         assert AppResourcePermission.objects.filter(gateway=fake_gateway, bk_app_code="app1").exists()
+
+
+@pytest.mark.parametrize("operation", ["grant", "revoke"])
+@pytest.mark.parametrize("identity", ["missing", "unrelated", "other-gateway"])
+def test_permission_mutations_reject_unrelated_app(request_view, fake_gateway, operation, identity):
+    G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="target")
+    if identity == "other-gateway":
+        G(GatewayRelatedApp, gateway=G(Gateway), bk_app_code="caller")
+    before_gateway = list(AppGatewayPermission.objects.values())
+    before_resource = list(AppResourcePermission.objects.values())
+    response = request_view(
+        method="POST",
+        view_name=f"openapi.v2.sync.gateway.permissions.{operation}",
+        path_params={"gateway_name": fake_gateway.name},
+        gateway=fake_gateway,
+        app=None if identity == "missing" else SimpleNamespace(app_code="caller"),
+        data={
+            "target_app_code": "target",
+            "target_app_codes": ["target"],
+            "expire_days": 10,
+            "grant_dimension": "gateway",
+        },
+        format="json",
+    )
+    assert response.status_code == 403
+    assert list(AppGatewayPermission.objects.values()) == before_gateway
+    assert list(AppResourcePermission.objects.values()) == before_resource
+
+
+def test_grant_permission_with_real_related_app(request_view, fake_gateway):
+    G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code="caller")
+    response = request_view(
+        method="POST",
+        view_name="openapi.v2.sync.gateway.permissions.grant",
+        path_params={"gateway_name": fake_gateway.name},
+        gateway=fake_gateway,
+        app=SimpleNamespace(app_code="caller"),
+        format="json",
+        data={"target_app_code": "target", "expire_days": 10, "grant_dimension": "gateway"},
+    )
+    assert response.status_code == 201
+    assert AppGatewayPermission.objects.get(gateway=fake_gateway, bk_app_code="target").expires is not None

@@ -1,0 +1,92 @@
+$resizer-border-color: #808;
+$resizer-border-light: #999;
+$resizer-hover-bg: rgb(0 0 0 / 30%);
+$resizer-drag-bg: rgb(136 0 136 / 5%);
+$resizer-grip-color: rgb(136 0 136 / 50%);
+
+.vertical-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+
+  // 翻转状态
+  &.is-flipped {
+    transform: scaleX(-1);
+  }
+
+  // 左侧拖拽
+  &.is-dragging-left > .vertical-resizer-dragger {
+    width: unset;
+    background: $resizer-drag-bg;
+    border-right: 1px solid $resizer-border-light;
+    border-left: 2px solid $resizer-border-color;
+
+    &::before {
+      right: -2000px;
+      left: -2000px;
+    }
+  }
+
+  // 右侧拖拽
+  &.is-dragging-right > .vertical-resizer-dragger {
+    width: unset;
+    background: $resizer-drag-bg;
+    border-right: 2px solid $resizer-border-color;
+    border-left: 1px solid $resizer-border-light;
+
+    &::before {
+      right: -2000px;
+      left: -2000px;
+    }
+  }
+
+  // 拖拽中图标样式统一处理
+  &.is-dragging-left,
+  &.is-dragging-right {
+    > .vertical-resizer-grip-icon {
+      &::before,
+      &::after {
+        border-right: 1px solid $resizer-grip-color;
+      }
+    }
+  }
+}
+
+.vertical-resizer-dragger {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  margin-left: -1px;
+  cursor: col-resize;
+  border-left: 2px solid transparent;
+
+  &:hover {
+    border-left: 2px solid $resizer-hover-bg;
+  }
+
+  &::before {
+    position: absolute;
+    inset: 0 0 0 -8px;
+    content: ' ';
+  }
+}
+
+.vertical-resizer-grip-icon {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+
+  &::before,
+  &::after {
+    position: absolute;
+    top: 20px;
+    right: 9px;
+    height: 9px;
+    content: ' ';
+  }
+
+  &::after {
+    right: 5px;
+  }
+}

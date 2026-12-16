@@ -55,10 +55,22 @@ def create_gateway(*, maintainers=None, **defaults):
         "is_public": True,
     }
     data.update(defaults)
-    gateway = G(Gateway, **data)
+    gateway = G(Gateway, n=1, **data)
     if maintainers:
         replace_gateway_administrators(gateway, maintainers, user.username)
     return gateway
+
+
+def require_value[T](value: T | None) -> T:
+    """Assert that this test produced a value before inspecting it."""
+    assert value is not None
+    return value
+
+
+def load_required_json(value: object):
+    """Require a populated JSON field or request body before decoding it."""
+    assert isinstance(value, (str, bytes, bytearray)), f"Expected serialized JSON, got {type(value).__name__}"
+    return json.loads(value)
 
 
 def get_response_json(response):

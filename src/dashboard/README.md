@@ -19,10 +19,23 @@ make edition-ee
 make edition-develop
 ```
 
-当在 editions 目录中增加了新的目录时，为了让 mypy 正确运行，需要同时创建 __init__.pyi 文件，也可以使用以下命令完成：
+## 类型检查
+
+Dashboard 使用锁定的 ty、django-stubs 和 djangorestframework-stubs。先同步开发依赖并激活 EE，再运行与 CI 相同的类型检查。
 
 ```shell
-make edition-modules
+uv sync --locked --all-extras --dev
+uv run make edition-ee
+uv run make type-check
+```
+
+类型检查覆盖业务代码和测试，排除 `conf/`、`migrations/` 和 `editions/` 目录。当前诊断基线为空。类型错误会使检查失败，测试代码中的部分诊断以警告形式报告。
+
+```shell
+# 查看原始诊断，包括基线内的条目
+uv run ty check
+# 修正现有诊断后重新生成基线并核对差异
+uv run ty check --baseline ty-baseline.json --update-baseline
 ```
 
 ## 本地开发

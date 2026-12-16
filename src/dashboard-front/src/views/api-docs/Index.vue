@@ -51,7 +51,7 @@
           v-model="filterData.keyword"
           class="flex-grow-1"
           type="search"
-          :placeholder="t('请输入网关名称或描述')"
+          :placeholder="t('请输入网关展示名、ID 或描述')"
           clearable
         />
         <div class="plugin-filter">
@@ -68,12 +68,12 @@
         <main class="docs-list">
           <AgTable
             ref="tableRef"
+            cache-identifier="ApiDocs"
             show-settings
             resizable
             default-row-size="large"
             :api-method="getTableData"
             :columns="columns"
-            :max-limit-config="tableMaxLimitConfig"
             @clear-filter="handleClearFilterKey"
           />
         </main>
@@ -111,7 +111,6 @@
               >
                 <ComponentSearcher
                   v-if="componentSystemList.length > 0"
-                  class="ag-searcher-box"
                   :version-list="componentSystemList"
                 />
                 <BkLink
@@ -185,7 +184,7 @@
                           isActiveNavPanel(systemBoard.board) ? 'panel-header-show' : 'panel-header-hide'
                         ]"
                       />
-                      <div class="title ml4">
+                      <div class="title ml-4px">
                         {{ systemBoard.board_label }}
                       </div>
                     </main>
@@ -196,7 +195,7 @@
                     <article
                       v-for="cat in systemBoard.categories"
                       :key="cat.id"
-                      class="panel-content-cat-item"
+                      class="category-item"
                       :class="{ 'active': curCategoryNavId === cat._navId }"
                       @click="handleNavClick(cat)"
                     >
@@ -224,29 +223,27 @@
 </template>
 
 <script lang="tsx" setup>
-import {
-  getComponentSystemList,
-  getESBSDKList,
-} from '@/services/source/docs-esb';
-import { getGatewaysDocs } from '@/services/source/docs';
+import { getComponentSystemList, getESBSDKList } from '@/services/source/docs/esb';
+import { getDocsGatewayList } from '@/services/source/docs/gateway';
 import SDKInstructionSlider from './components/SDKInstructionSlider.vue';
 import SDKDetailDialog from './components/SDKDetailDialog.vue';
 import ComponentSearcher from './components/ComponentSearcher.vue';
 import type {
   IDocsEsbBoardsSdksListResponse,
   IDocsEsbBoardsSystemsListResponse,
-  IDocsGatewaysListResponse,
   ISystemCategorySLZ,
   ISystemSLZ,
-} from '@/services/types/responses/docs';
+} from '@/services/types/docs/esb.ts';
+import type { IDocsGatewaysListResponse } from '@/services/types/docs/gateway.ts';
 import type { ISdkItem } from './components/DocSdkSection.vue';
 import { type DocTab, docTabKey } from './utils/doc-context';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useTemplateRefsList } from '@vueuse/core';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import { useFeatureFlag } from '@/stores';
-import type { PrimaryTableProps } from '@blueking/tdesign-ui';
-import AgTable from '@/components/ag-table/Index.vue';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import AgTable, { type IAgTableInstance, type ITableColumn } from '@/components/base/ag-table';
+import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import { Affix as BkAffix } from 'bkui-vue';
 
 interface ICategory extends ISystemCategorySLZ { _navId: string }
 
@@ -254,9 +251,6 @@ interface IBoard extends IDocsEsbBoardsSystemsListResponse {
   categories: ICategory[]
   sdk?: IDocsEsbBoardsSdksListResponse & { language: string }
 }
-
-type GatewayRow = IDocsGatewaysListResponse & { isOverflow?: boolean };
-type TableCell = Exclude<NonNullable<PrimaryTableProps['columns']>[number]['cell'], string | undefined>;
 
 const { t } = useI18n();
 const route = useRoute();
@@ -268,13 +262,7 @@ const filterData = ref({
   show_plugin_gateway: false,
 });
 
-const tableRef = useTemplateRef<InstanceType<typeof AgTable>>('tableRef');
-
-// 传入该项后每页条数会随视口高度与行高自适应，避免行高较大时表格连同分页器超出可视区而被遮挡
-const tableMaxLimitConfig = computed(() => ({
-  allocatedHeight: featureFlagStore.isTenantMode ? 212 : 264,
-  mode: 'tdesign',
-}));
+const tableRef = useTemplateRef<IAgTableInstance<IDocsGatewaysListResponse>>('tableRef');
 
 // 组件分类模板引用列表
 const categoryRefs = useTemplateRefsList<HTMLElement>();
@@ -294,33 +282,35 @@ const curSdkBoard = ref('default');
 // 提供当前 tab 的值
 provide(docTabKey, curTab);
 
-// AgTable 暂不支持泛型，在单元格入口绑定 getTableData 返回的网关行类型。
-const gatewayCell = (render: (row: GatewayRow) => ReturnType<TableCell>): TableCell =>
-  (_h, { row }) => render(row as GatewayRow);
-
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
   {
     colKey: 'name',
-    title: t('网关名称'),
-    width: 240,
-    cell: gatewayCell((row) => {
+    title: t('网关'),
+    width: 280,
+    cell: (_h, { row }) => {
       if (!row?.name) {
         return '--';
       }
       const gatewayIconConfig = row.kind === 2
-        ? { name: 'api-ai',
+        ? {
+          name: 'apiwendang-ai',
           color: '#6228FF',
-          bgColor: 'rgba(98, 40, 255, 0.12)' }
+          bgColor: 'rgba(98, 40, 255, 0.12)',
+        }
         : row.kind === 1
-          ? { name: 'api-biancheng-2',
+          ? {
+            name: 'apiwendang-biancheng',
             color: '#0E3377',
-            bgColor: 'rgba(14, 51, 119, 0.12)' }
-          : { name: 'api-wangguan-2',
+            bgColor: 'rgba(14, 51, 119, 0.12)',
+          }
+          : {
+            name: 'apiwendang-wangguan',
             color: '#3A84FF',
-            bgColor: 'rgba(58, 132, 255, 0.12)' };
+            bgColor: 'rgba(58, 132, 255, 0.12)',
+          };
 
       return (
-        <div class="flex-row items-center">
+        <div class="flex items-center">
           <div
             class="flex items-center justify-center rounded-4px w-32px h-32px mr-8px"
             style={{ backgroundColor: gatewayIconConfig.bgColor }}
@@ -334,12 +324,12 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
           </div>
           <div
             v-bk-tooltips={{
-              content: row.name ?? '',
+              content: getGatewayFullName(row),
               placement: 'top',
               disabled: !row.isOverflow,
               extCls: 'max-w-480px',
             }}
-            class="truncate color-#3a84ff cursor-pointer mr-4px font-bold"
+            class="min-w-0 cursor-pointer mr-4px"
             onMouseenter={(e: MouseEvent) => tableRef.value?.handleCellEnter({
               e,
               row,
@@ -347,7 +337,14 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
             onMouseleave={() => tableRef.value?.handleCellLeave({ row })}
             onClick={() => gotoDetails(row)}
           >
-            { row.name }
+            <div class="truncate color-#3a84ff font-bold">
+              { getGatewayDisplayName(row) }
+            </div>
+            {
+              hasDistinctDisplayName(row)
+                ? <div class="truncate text-12px color-#979ba5 font-normal">{ row.name }</div>
+                : ''
+            }
           </div>
           {
             row.is_official
@@ -377,7 +374,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
           }
         </div>
       );
-    }),
+    },
   },
   ...(featureFlagStore.isTenantMode
     ? [
@@ -386,22 +383,22 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
         title: t('租户模式'),
         width: 120,
         ellipsis: true,
-        cell: gatewayCell(row => <span>{ TENANT_MODE_TEXT_MAP[row.tenant_mode || ''] || '--' }</span>),
+        cell: (_h, { row }) => <span>{ TENANT_MODE_TEXT_MAP[row.tenant_mode || ''] || '--' }</span>,
       },
       {
         colKey: 'tenant_id',
         title: t('租户 ID'),
         width: 120,
         ellipsis: true,
-        cell: gatewayCell(row => <span>{ row.tenant_id || '--' }</span>),
+        cell: (_h, { row }) => <span>{ row.tenant_id || '--' }</span>,
       },
-    ]
+    ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
     : []),
   {
     colKey: 'description',
     title: t('网关描述'),
     ellipsis: true,
-    cell: gatewayCell(row => <span>{ row.description || '--' }</span>),
+    cell: (_h, { row }) => <span>{ row.description || '--' }</span>,
   },
   ...(!featureFlagStore.isTenantMode
     ? [
@@ -409,7 +406,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
         colKey: 'maintainers',
         title: t('网关负责人'),
         width: 180,
-        cell: gatewayCell(row => (
+        cell: (_h, { row }) => (
           row.maintainers?.length
             ? (
               <div
@@ -453,9 +450,9 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
               </div>
             )
             : '--'
-        )),
+        ),
       },
-    ]
+    ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
     : []),
   {
     colKey: 'is_plugin_gateway',
@@ -471,32 +468,36 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
         </div>
       );
     },
-    cell: gatewayCell(row => (
+    cell: (_h, { row }) => (
       <span class={row.is_plugin_gateway ? undefined : 'color-#c4c6cc'}>
         {row.is_plugin_gateway ? t('是') : t('否')}
       </span>
-    )),
+    ),
   },
-  {
-    colKey: 'actions',
-    title: t('操作'),
-    width: 100,
-    fixed: 'right',
-    cell: gatewayCell(row => (
-      <bk-button
-        v-bk-tooltips={{
-          content: t('SDK未生成，可联系负责人生成SDK'),
-          disabled: row.sdks?.length,
-        }}
-        text
-        theme="primary"
-        disabled={!row.sdks?.length}
-        onClick={() => handleSdkDetailClick(row)}
-      >
-        {t('查看 SDK')}
-      </bk-button>
-    )),
-  },
+  ...(featureFlagStore.isEnableGatewaySdk
+    ? [
+      {
+        colKey: 'actions',
+        title: t('操作'),
+        width: 100,
+        fixed: 'right',
+        cell: (_h, { row }) => (
+          <bk-button
+            v-bk-tooltips={{
+              content: t('SDK未生成，可联系负责人生成SDK'),
+              disabled: row.sdks?.length,
+            }}
+            text
+            theme="primary"
+            disabled={!row.sdks?.length}
+            onClick={() => handleSdkDetailClick(row)}
+          >
+            {t('查看 SDK')}
+          </bk-button>
+        ),
+      },
+    ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
+    : []),
 ]);
 
 watch(
@@ -510,7 +511,7 @@ watch(
 const getTableData = async (params: {
   offset?: number
   limit?: number
-} = {}) => getGatewaysDocs({
+} = {}) => getDocsGatewayList({
   ...params,
   show_plugin_gateway: filterData.value.show_plugin_gateway,
 });
@@ -614,22 +615,20 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
-$primary-color: #3a84ff;
-
 .docs-main {
-  min-height: calc(100vh - 52px);
-  background: #f5f7fa;
+  min-height: calc(100vh - var(--ag-header-height));
+  background: var(--ag-bg-page);
 
   .page-tabs {
     position: sticky;
     top: 0;
     z-index: 10;
     display: flex;
-    height: 52px;
-    background: #fff;
-    box-shadow: 0 3px 4px 0 #0000000a;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
+    height: 52px;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-header);
 
     .tabs-group {
       display: flex;
@@ -637,21 +636,21 @@ $primary-color: #3a84ff;
 
       .page-tab {
         display: flex;
-        height: 52px;
-        min-width: 135px;
-        cursor: pointer;
-        justify-content: center;
         align-items: center;
+        justify-content: center;
+        min-width: 135px;
+        height: 52px;
         padding-inline: 6px;
+        cursor: pointer;
 
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
 
         &.active {
-          color: #3a84ff;
-          background-color: #f0f5ff;
-          border-top: 3px solid #3a84ff;
+          color: var(--ag-color-primary);
+          background-color: var(--ag-color-primary-lighter);
+          border-top: 3px solid var(--ag-color-primary);
         }
       }
     }
@@ -669,16 +668,15 @@ $primary-color: #3a84ff;
     top: 0;
     z-index: 9;
     display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
     padding: 24px 0 16px;
-    background-color: #f5f7fa;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
+    background-color: var(--ag-bg-page);
   }
 
   &.has-page-tabs {
-
     .title-container {
       top: 52px;
     }
@@ -689,26 +687,26 @@ $primary-color: #3a84ff;
     align-items: center;
     height: 32px;
     padding: 0 12px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 20px;
-    color: #63656e;
+    color: var(--ag-text-regular);
     white-space: nowrap;
     cursor: pointer;
-    background: #fff;
-    border: 1px solid #c4c6cc;
-    border-radius: 2px;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color-strong);
+    border-radius: var(--ag-radius-sm);
 
     &:hover {
-      border-color: #979ba5;
+      border-color: var(--ag-text-muted);
     }
 
     &:has(.is-checked) {
-      color: #3a84ff;
-      background: #f0f5ff;
-      border-color: #3a84ff;
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-lighter);
+      border-color: var(--ag-color-primary);
 
       :deep(.bk-checkbox-label) {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
 
@@ -716,247 +714,248 @@ $primary-color: #3a84ff;
       display: inline-flex;
       align-items: center;
       margin: 0;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
     }
 
     :deep(.bk-checkbox-label) {
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
   }
 
   .content-of-apigw {
-
     .docs-list {
       min-height: calc(100vh - 220px);
     }
   }
 
   .content-of-component {
-      display: flex;
-      padding-top: 24px;
-      padding-bottom: 12px;
+    display: flex;
+    padding-top: 24px;
+    padding-bottom: 12px;
 
-      .category-list {
-        width: 1000px;
-        height: calc(100vh - 152px);
-        overflow-y: scroll;
+    .category-list {
+      width: 1000px;
+      height: calc(100vh - 152px);
+      overflow-y: scroll;
 
-        &::-webkit-scrollbar {
-          width: 6px;
-          height: 6px;
-        }
-
-        &::-webkit-scrollbar-thumb {
-          background-color: #dcdee5;
-          border-radius: 3px;
-        }
-
-        &::-webkit-scrollbar-track {
-          background-color: transparent;
-          border-radius: 3px;
-        }
-
-        .category-wrap {
-          margin-bottom: 4px;
-
-          .top-bar {
-            display: flex;
-            height: 32px;
-            margin-bottom: 16px;
-            justify-content: space-between;
-            align-items: center;
-
-            .bar-title {
-              display: flex;
-              align-items: center;
-              gap: 24px;
-
-              .title {
-                font-size: 16px;
-                font-weight: 700;
-                line-height: 24px;
-                letter-spacing: 0;
-                color: #313238;
-              }
-            }
-
-            .bar-aside {
-              display: flex;
-              align-items: center;
-              gap: 12px;
-            }
-          }
-
-          .components-wrap {
-            max-height: calc(100vh - 200px);
-            padding-bottom: 16px;
-            overflow-y: auto;
-
-            &::-webkit-scrollbar {
-              width: 6px;
-              height: 6px;
-            }
-
-            &::-webkit-scrollbar-thumb {
-              background-color: #dcdee5;
-              border-radius: 3px;
-            }
-
-            &::-webkit-scrollbar-track {
-              background-color: transparent;
-              border-radius: 3px;
-            }
-
-            .component-group {
-              margin-bottom: 16px;
-              scroll-margin-top: 68px;
-
-              .group-title {
-                display: flex;
-                height: 32px;
-                margin-bottom: 16px;
-                background: #eaebf0;
-                border-radius: 2px;
-                padding-inline: 16px;
-                align-items: center;
-
-                .name {
-                  margin-right: 8px;
-                  font-size: 14px;
-                  color: #313238;
-                }
-
-                .count {
-                  color: #979ba5;
-                }
-              }
-
-              .group-items {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 16px;
-
-                .item {
-                  position: relative;
-                  width: 238px;
-                  height: 80px;
-                  padding: 16px;
-                  background: #fff;
-                  border-radius: 2px;
-                  box-shadow: 0 2px 4px 0 #1919290d;
-                  transition: box-shadow .2s ease-in-out;
-
-                  .title {
-
-                    .name,
-                    .name-en {
-                      font-size: 14px;
-                      line-height: 22px;
-                      letter-spacing: 0;
-                    }
-
-                    .name {
-                      margin-bottom: 5px;
-                      color: #313238;
-                      transition: color .2s ease-in-out;
-                    }
-
-                    .name-en {
-                      color: #c4c6cc;
-                    }
-                  }
-
-                  .background-image {
-                    position: absolute;
-                    top: 20px;
-                    right: 16px;
-                    display: flex;
-                    width: 40px;
-                    height: 40px;
-                    font-size: 40px;
-                    color: #f0f5ff;
-                    align-items: center;
-                  }
-
-                  &:hover {
-                    cursor: pointer;
-                    box-shadow: 0 2px 4px 0 #0000001a, 0 2px 4px 0 #1919290d;
-
-                    .title {
-
-                      .name {
-                        color: $primary-color;
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
+      &::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
       }
 
-      .component-nav-list {
-        width: 187px;
-        padding-left: 24px;
+      &::-webkit-scrollbar-thumb {
+        background-color: var(--ag-border-color);
+        border-radius: 3px;
+      }
 
-        :deep(.collapse-cls) {
+      &::-webkit-scrollbar-track {
+        background-color: transparent;
+        border-radius: 3px;
+      }
 
-          .bk-collapse-item {
-            box-shadow: none;
-          }
-        }
+      .category-wrap {
+        margin-bottom: 4px;
 
-        :deep(.bk-collapse-content) {
-          padding: 0 !important;
-          font-size: 14px;
-        }
-
-        .panel-header {
+        .top-bar {
           display: flex;
-          padding-bottom: 7px;
-          padding-left: 9px;
-          cursor: pointer;
-          border-left: 1px solid #dcdee5;
           align-items: center;
+          justify-content: space-between;
+          height: 32px;
+          margin-bottom: 16px;
 
-          .title {
-            height: 22px;
+          .bar-title {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+
+            .title {
+              font-size: var(--ag-font-size-md);
+              font-weight: 700;
+              line-height: 24px;
+              color: var(--ag-text-primary);
+              letter-spacing: 0;
+            }
           }
 
-          .panel-header-show {
-            transform: rotate(0deg);
-            transition: .2s;
-          }
-
-          .panel-header-hide {
-            transform: rotate(-90deg);
-            transition: .2s;
+          .bar-aside {
+            display: flex;
+            gap: 12px;
+            align-items: center;
           }
         }
 
-        .panel-content {
+        .components-wrap {
+          max-height: calc(100vh - 200px);
+          padding-bottom: 16px;
+          overflow-y: auto;
 
-          .panel-content-cat-item {
-            padding-left: 40px;
-            line-height: 22px;
-            cursor: pointer;
-            border-left: 1px solid #dcdee5;
-            padding-block: 7px;
+          &::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+          }
 
-            &:hover {
-              color: $primary-color;
+          &::-webkit-scrollbar-thumb {
+            background-color: var(--ag-border-color);
+            border-radius: 3px;
+          }
+
+          &::-webkit-scrollbar-track {
+            background-color: transparent;
+            border-radius: 3px;
+          }
+
+          .component-group {
+            margin-bottom: 16px;
+            scroll-margin-top: 68px;
+
+            .group-title {
+              display: flex;
+              align-items: center;
+              height: 32px;
+              padding-inline: 16px;
+              margin-bottom: 16px;
+              background: var(--ag-bg-muted);
+              border-radius: var(--ag-radius-sm);
+
+              .name {
+                margin-right: 8px;
+                font-size: var(--ag-font-size-base);
+                color: var(--ag-text-primary);
+              }
+
+              .count {
+                color: var(--ag-text-muted);
+              }
             }
 
-            &.active {
-              border-color: $primary-color;
+            .group-items {
+              display: flex;
+              flex-wrap: wrap;
+              gap: 16px;
+
+              .item {
+                position: relative;
+                width: 238px;
+                height: 80px;
+                padding: 16px;
+                background: var(--ag-bg-surface);
+                border-radius: var(--ag-radius-sm);
+                box-shadow: var(--ag-shadow-card);
+                transition: box-shadow var(--ag-transition-base) ease-in-out;
+
+                .title {
+                  .name,
+                  .name-en {
+                    font-size: var(--ag-font-size-base);
+                    line-height: 22px;
+                    letter-spacing: 0;
+                  }
+
+                  .name {
+                    margin-bottom: 5px;
+                    color: var(--ag-text-primary);
+                    transition: color var(--ag-transition-base) ease-in-out;
+                  }
+
+                  .name-en {
+                    color: var(--ag-text-disabled);
+                  }
+                }
+
+                .background-image {
+                  position: absolute;
+                  top: 20px;
+                  right: 16px;
+                  display: flex;
+                  align-items: center;
+                  width: 40px;
+                  height: 40px;
+                  font-size: 40px;
+                  color: var(--ag-color-primary-lighter);
+                }
+
+                &:hover {
+                  cursor: pointer;
+                  box-shadow: var(--ag-shadow-elevated);
+
+                  .title {
+                    .name {
+                      color: var(--ag-color-primary);
+                    }
+                  }
+                }
+              }
             }
           }
         }
       }
     }
+
+    .component-nav-list {
+      width: 187px;
+      padding-left: 24px;
+
+      :deep(.collapse-cls) {
+        .bk-collapse-item {
+          box-shadow: none;
+        }
+      }
+
+      :deep(.bk-collapse-content) {
+        padding: 0 !important;
+        font-size: var(--ag-font-size-base);
+      }
+
+      .panel-header {
+        display: flex;
+        align-items: center;
+        padding-bottom: 7px;
+        padding-left: 9px;
+        cursor: pointer;
+        border-left: 1px solid var(--ag-border-color);
+
+        .title {
+          height: 22px;
+        }
+
+        .panel-header-show {
+          transform: rotate(0deg);
+          transition: var(--ag-transition-base);
+        }
+
+        .panel-header-hide {
+          transform: rotate(-90deg);
+          transition: var(--ag-transition-base);
+        }
+      }
+
+      .panel-content {
+        .category-item {
+          padding-block: 7px;
+          padding-left: 40px;
+          line-height: 22px;
+          cursor: pointer;
+          border-left: 1px solid var(--ag-border-color);
+
+          &:hover {
+            color: var(--ag-color-primary);
+          }
+
+          &.active {
+            border-color: var(--ag-color-primary);
+          }
+        }
+      }
+    }
   }
+
+  :deep(.t-table__body) {
+    tr > td {
+      padding: 7.5px 16px;
+    }
+  }
+}
 </style>

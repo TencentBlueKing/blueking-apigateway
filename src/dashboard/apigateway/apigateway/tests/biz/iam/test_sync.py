@@ -36,11 +36,11 @@ def _iam_result(username: str, expired_at: int) -> dict:
 
 
 def _mock_iam(mocker, authorizations_by_role):
-    def iter_authorizations(payload):
+    def iter_authorizations(payload, tenant_id):
         yield from authorizations_by_role.get(payload["role_id"], [])
 
     return mocker.patch(
-        "apigateway.biz.iam.sync.iter_authorization_subjects",
+        "apigateway.biz.iam.authorization.iter_authorization_subjects",
         side_effect=iter_authorizations,
     )
 
@@ -89,19 +89,38 @@ def test_reconcile_plan_adds_fixes_revokes_and_refreshes_expiry(fake_gateway, mo
     )
 
     assert [(item.username, item.role, item.reason) for item in result.grants] == [
-        ("alice", "administrator", "missing"),
+        ("alice", "administrator", "missing-in-iam"),
         ("bob", "operator", "role-mismatch"),
         ("refresh", "operator", "expiry-refresh"),
     ]
     assert [(item.username, item.role, item.reason) for item in result.revokes] == [
         ("bob", "administrator", "role-mismatch"),
-        ("extra", "administrator", "extra"),
+        ("extra", "administrator", "extra-in-iam"),
     ]
     assert result.unchanged == 0
     assert result.applied is False
 
 
-def test_reconcile_consumes_all_authorizations_for_every_known_role(fake_gateway, mocker):
+@pytest.mark.parametrize(
+    ("multi_tenant_enabled", "tenant_mode", "tenant_id", "expected_tenant_id"),
+    [
+        (False, "single", "tenant-a", "default"),
+        (True, "global", "", "system"),
+    ],
+)
+def test_reconcile_consumes_all_authorizations_for_every_known_role(
+    settings,
+    fake_gateway,
+    mocker,
+    multi_tenant_enabled,
+    tenant_mode,
+    tenant_id,
+    expected_tenant_id,
+):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant_enabled
+    fake_gateway.tenant_mode = tenant_mode
+    fake_gateway.tenant_id = tenant_id
+    fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
     GatewayMember.objects.filter(gateway=fake_gateway).delete()
 
     authorizations_by_role = {
@@ -109,11 +128,11 @@ def test_reconcile_consumes_all_authorizations_for_every_known_role(fake_gateway
         "operator": [_iam_result("c", 1_900_000_000), _iam_result("d", 1_900_000_000)],
     }
 
-    def iter_authorizations(payload):
+    def iter_authorizations(payload, tenant_id):
         yield from authorizations_by_role.get(payload["role_id"], [])
 
     iterator = mocker.patch(
-        "apigateway.biz.iam.sync.iter_authorization_subjects",
+        "apigateway.biz.iam.authorization.iter_authorization_subjects",
         side_effect=iter_authorizations,
     )
 
@@ -128,12 +147,13 @@ def test_reconcile_consumes_all_authorizations_for_every_known_role(fake_gateway
         ("administrator", 1),
         ("operator", 1),
     ]
+    assert all(call.kwargs == {"tenant_id": expected_tenant_id} for call in iterator.call_args_list)
 
 
 def test_reconcile_dry_run_does_not_write_iam(fake_gateway, mocker):
     _mock_iam(mocker, {})
-    add = mocker.patch("apigateway.biz.iam.sync.add_authorization")
-    revoke = mocker.patch("apigateway.biz.iam.sync.revoke_authorization")
+    add = mocker.patch("apigateway.biz.iam.authorization.add_authorization", return_value=0)
+    revoke = mocker.patch("apigateway.biz.iam.authorization.revoke_authorization")
 
     result = GatewayIAMAuthorizationSynchronizer().reconcile_gateway(
         fake_gateway.id,
@@ -146,7 +166,11 @@ def test_reconcile_dry_run_does_not_write_iam(fake_gateway, mocker):
     revoke.assert_not_called()
 
 
-def test_reconcile_apply_locks_gateway_and_batches_changes(fake_gateway, mocker):
+def test_reconcile_apply_locks_gateway_and_batches_changes(settings, fake_gateway, mocker):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    fake_gateway.tenant_mode = "global"
+    fake_gateway.tenant_id = ""
+    fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
     GatewayMember.objects.filter(gateway=fake_gateway).delete()
     GatewayMember.objects.bulk_create(
         [
@@ -165,7 +189,7 @@ def test_reconcile_apply_locks_gateway_and_batches_changes(fake_gateway, mocker)
         "select_for_update",
         wraps=Gateway.objects.select_for_update,
     )
-    add = mocker.patch("apigateway.biz.iam.sync.add_authorization")
+    add = mocker.patch("apigateway.biz.iam.authorization.add_authorization", return_value=0)
 
     result = GatewayIAMAuthorizationSynchronizer().reconcile_gateway(
         fake_gateway.id,
@@ -176,6 +200,16 @@ def test_reconcile_apply_locks_gateway_and_batches_changes(fake_gateway, mocker)
     select_for_update.assert_called_once_with()
     assert [len(call.args[0]) for call in add.call_args_list] == [20, 5]
     assert all(call.args[1] == "admin" for call in add.call_args_list)
+    assert all(
+        call.kwargs
+        == {
+            "tenant_id": "system",
+            "skip_missing_users": True,
+            "gateway_id": fake_gateway.id,
+            "gateway_name": fake_gateway.name,
+        }
+        for call in add.call_args_list
+    )
     assert result.applied is True
 
 
@@ -194,11 +228,11 @@ def test_reconcile_apply_failure_leaves_local_member_unchanged(fake_gateway, moc
     )
     calls = []
     mocker.patch(
-        "apigateway.biz.iam.sync.revoke_authorization",
-        side_effect=lambda payloads, operator: calls.append("revoke"),
+        "apigateway.biz.iam.authorization.revoke_authorization",
+        side_effect=lambda payloads, operator, *, tenant_id: calls.append("revoke"),
     )
     mocker.patch(
-        "apigateway.biz.iam.sync.add_authorization",
+        "apigateway.biz.iam.authorization.add_authorization",
         side_effect=RuntimeError("grant failed"),
     )
 
@@ -239,6 +273,123 @@ def test_reconcile_username_filters_operations_after_full_iam_query(fake_gateway
         "administrator",
         "operator",
     ]
+
+
+def test_reconcile_filters_configured_users_when_applying_plan(fake_gateway, mocker, settings):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+    GatewayMember.objects.filter(gateway=fake_gateway).delete()
+    GatewayMember.objects.bulk_create(
+        [
+            GatewayMember(
+                gateway=fake_gateway,
+                username="admin",
+                role=GatewayRoleEnum.ADMINISTRATOR.value,
+                expires=_expires(1_900_000_000),
+            ),
+            GatewayMember(
+                gateway=fake_gateway,
+                username="bk_admin",
+                role=GatewayRoleEnum.ADMINISTRATOR.value,
+                expires=_expires(1_900_000_000),
+            ),
+            GatewayMember(
+                gateway=fake_gateway,
+                username="alice",
+                role=GatewayRoleEnum.OPERATOR.value,
+                expires=_expires(1_900_000_100),
+            ),
+        ]
+    )
+    _mock_iam(
+        mocker,
+        {
+            GatewayRoleEnum.ADMINISTRATOR.value: [
+                _iam_result("admin", 1_800_000_000),
+                _iam_result("bk_admin", 1_800_000_000),
+                _iam_result("extra", 1_900_000_200),
+            ],
+        },
+    )
+    add = mocker.patch("apigateway.biz.iam.authorization.add_authorization", return_value=0)
+    revoke = mocker.patch("apigateway.biz.iam.authorization.revoke_authorization")
+
+    result = GatewayIAMAuthorizationSynchronizer().reconcile_gateway(
+        fake_gateway.id,
+        apply=True,
+        operator="bk_apigateway",
+    )
+
+    assert [item.username for item in result.grants] == ["alice"]
+    assert result.excluded_members == 2
+    assert [item.username for item in result.revokes] == ["extra"]
+    assert [payload["subject"]["id"] for payload in add.call_args.args[0]] == ["alice"]
+    assert [payload["subject"]["id"] for payload in revoke.call_args.args[0]] == ["extra"]
+
+
+def test_reconcile_filters_custom_exclusions_at_iam_write_boundary(fake_gateway, mocker, settings):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"desired-excluded", "actual-excluded"})
+    GatewayMember.objects.filter(gateway=fake_gateway).delete()
+    GatewayMember.objects.create(
+        gateway=fake_gateway,
+        username="desired-excluded",
+        role=GatewayRoleEnum.ADMINISTRATOR.value,
+        expires=_expires(1_900_000_000),
+    )
+    _mock_iam(
+        mocker,
+        {
+            GatewayRoleEnum.ADMINISTRATOR.value: [
+                _iam_result("actual-excluded", 1_900_000_000),
+            ],
+        },
+    )
+    add = mocker.patch("apigateway.biz.iam.authorization.add_authorization", return_value=0)
+    revoke = mocker.patch("apigateway.biz.iam.authorization.revoke_authorization")
+
+    result = GatewayIAMAuthorizationSynchronizer().reconcile_gateway(
+        fake_gateway.id,
+        apply=True,
+        operator="bk_apigateway",
+    )
+
+    assert result.grants == ()
+    assert result.excluded_members == 2
+    assert result.revokes == ()
+    add.assert_not_called()
+    revoke.assert_not_called()
+
+
+def test_reconcile_syncs_admin_when_multi_tenant_disabled(fake_gateway, mocker, settings):
+    settings.ENABLE_MULTI_TENANT_MODE = False
+    settings.BK_IAM_V4_EXCLUDED_USERNAMES = frozenset({"admin", "bk_admin"})
+    GatewayMember.objects.filter(gateway=fake_gateway).delete()
+    GatewayMember.objects.bulk_create(
+        [
+            GatewayMember(
+                gateway=fake_gateway,
+                username="admin",
+                role=GatewayRoleEnum.ADMINISTRATOR.value,
+                expires=_expires(1_900_000_000),
+            ),
+            GatewayMember(
+                gateway=fake_gateway,
+                username="bk_admin",
+                role=GatewayRoleEnum.ADMINISTRATOR.value,
+                expires=_expires(1_900_000_000),
+            ),
+        ]
+    )
+    _mock_iam(mocker, {})
+
+    result = GatewayIAMAuthorizationSynchronizer().reconcile_gateway(
+        fake_gateway.id,
+        apply=False,
+        operator="bk_apigateway",
+    )
+
+    assert [item.username for item in result.grants] == ["admin", "bk_admin"]
 
 
 def test_reconcile_ignores_small_expiry_difference(fake_gateway, mocker):

@@ -19,22 +19,126 @@
 import json
 
 import pytest
+from apigw_manager.plugin.config import build_bk_mock
 from ddf import G
+from django.utils.translation import override
 from openapi_spec_validator.versions import get_spec_version
+from ruamel.yaml.constructor import DuplicateKeyError
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 
+from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.apps.plugin.constants import PluginTypeScopeEnum
-from apigateway.apps.plugin.models import PluginType
+from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.apps.support.constants import OpenAPIFormatEnum
+from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIImportManager
 from apigateway.biz.openapi.schema import openapi_validator_mapping
 from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.constants import DEFAULT_BACKEND_NAME
-from apigateway.core.models import Backend, Gateway
+from apigateway.core.models import Backend, Gateway, Proxy, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
-from apigateway.utils.yaml import yaml_loads
+from apigateway.tests.utils.testing import require_value
+from apigateway.utils.yaml import yaml_dumps, yaml_loads
 
 
 class TestOpenAPIManger:
+    @pytest.mark.parametrize("delete_unspecified", [False, True])
+    @pytest.mark.parametrize(
+        "name, method, path, existing_path",
+        [
+            pytest.param("get_foo", "GET", "/foo/new", "/foo", id="same-name-changed-path"),
+            pytest.param("getFoo", "GET", "/foo/{new}/", "/foo/{old}/", id="normalized-name"),
+            pytest.param("get_foo", "POST", "/foo", "/foo", id="same-name-changed-method"),
+            pytest.param("get_foo", "POST", "/foo/{new}/", "/foo/{old}/", id="changed-method-and-parameter"),
+            pytest.param("get_foo", "GET", "/bar/{new}/", "/foo/{old}/", id="changed-literal-segment"),
+            pytest.param("get_foo", "GET", "/foo/bar/", "/foo/{old}/", id="parameter-replaced-with-literal"),
+            pytest.param("get_foo", "GET", "/foo/{new}", "/foo/{old}/", id="changed-trailing-slash"),
+        ],
+    )
+    def test_resource_name_conflict_explains_possible_causes(
+        self, fake_gateway, fake_default_backend, delete_unspecified, name, method, path, existing_path
+    ):
+        with override("zh-hans"):
+            messages = self._validate_name_conflict(
+                fake_gateway, delete_unspecified, name, method, path, existing_path
+            )
+        assert "名称与已有资源完全相同" in messages
+        assert "名称归一化后与已有资源相同" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "请求方法（method）或请求路径（path）已修改" in messages
+        assert "导入时被识别为新增资源" in messages
+        assert "请检查 operationId、method 和 path" in messages
+
+    def test_resource_name_conflict_english_message(self, fake_gateway, fake_default_backend):
+        with override("en"):
+            messages = self._validate_name_conflict(fake_gateway, False, "getFoo", "GET", "/foo/new", "/foo")
+        assert "identical to an existing resource name" in messages
+        assert "matches an existing resource name after normalization" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "method or path was changed" in messages
+        assert "treated as a new resource during import" in messages
+        assert "Check operationId, method and path" in messages
+
+    @staticmethod
+    def _validate_name_conflict(fake_gateway, delete_unspecified, name, method, path, existing_path):
+        existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path=existing_path)
+        manager = OpenAPIImportManager(
+            fake_gateway,
+            {
+                "openapi": "3.0.0",
+                "info": {"title": "Resource import", "version": "1.0.0"},
+                "paths": {path: {method.lower(): {"operationId": name, "responses": {"200": {"description": "OK"}}}}},
+            },
+            need_delete_unspecified_resources=delete_unspecified,
+        )
+
+        errors = manager.validate()
+
+        resource_data = manager.get_resource_list()[0]
+        assert resource_data.resource is None
+        assert resource_data.metadata["is_created"] is True
+        assert errors
+        assert all(error.json_path == f"$.paths.{path}.{method.lower()}.operationId" for error in errors)
+        messages = " ".join(error.message for error in errors)
+        assert name in messages
+        existing.refresh_from_db()
+        assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", existing_path)
+        return messages
+
+    def test_name_validation_ignores_legacy_nameless_resources(self, fake_gateway, fake_default_backend):
+        G(Resource, gateway=fake_gateway, name=None, method="GET", path="/old")
+        manager = OpenAPIImportManager(
+            fake_gateway,
+            {
+                "openapi": "3.0.0",
+                "info": {"title": "Resource import", "version": "1.0.0"},
+                "paths": {"/new": {"get": {"operationId": "get_new", "responses": {"200": {"description": "OK"}}}}},
+            },
+        )
+
+        assert manager.validate() == []
+
+    @pytest.mark.parametrize("language", ["zh-hans", "en"])
+    def test_same_name_and_method_path_import_updates_existing_resource(
+        self, fake_gateway, fake_default_backend, language
+    ):
+        existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path="/foo")
+        manager = OpenAPIImportManager(
+            fake_gateway,
+            {
+                "openapi": "3.0.0",
+                "info": {"title": "Resource import", "version": "1.0.0"},
+                "paths": {"/foo": {"get": {"operationId": "get_foo", "responses": {"200": {"description": "OK"}}}}},
+            },
+        )
+
+        with override(language):
+            assert manager.validate() == []
+
+        resource_data = manager.get_resource_list()[0]
+        assert resource_data.resource.id == existing.id
+        assert resource_data.metadata["is_created"] is False
+
     @pytest.mark.parametrize(
         "content, expected, error",
         [
@@ -614,6 +718,7 @@ class TestOpenAPIManger:
                         {
                             "method": "GET",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "test",
                             "description_en": "test_en",
@@ -668,6 +773,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/http/get/mapping/{userId}",
+                            "operation_id": "http_get_mapping_userid",
                             "name": "http_get_mapping_userid",
                             "description": "",
                             "description_en": None,
@@ -722,6 +828,7 @@ class TestOpenAPIManger:
                         {
                             "method": "ANY",
                             "path": "/api/echo/",
+                            "operation_id": "get_echo",
                             "name": "get_echo",
                             "description": "",
                             "description_en": None,
@@ -983,6 +1090,63 @@ paths:
         assert len(resources) == 1
         assert resources[0]["name"] == "yaml_test_get"
 
+    def test_resolve_yaml_import_without_redecoding_as_yaml(self, mocker):
+        content = """\
+swagger: '2.0'
+info: {title: Test, version: '1.0'}
+paths:
+  /test/:
+    get:
+      operationId: get_test
+      responses:
+        200:
+          description: OK
+          schema: {$ref: '#/definitions/Result'}
+definitions:
+  Result: {type: string, example: 网关}
+"""
+        manager = OpenAPIImportManager.load_from_content(self._make_gateway_with_backend(), content)
+        manager.version = get_spec_version(manager.data)
+        mocker.patch("prance.util.formats.parse_spec", side_effect=AssertionError("unexpected YAML re-decoding"))
+
+        manager.parse()
+
+        response = manager.get_resource_list(raw=True)[0]["openapi_schema"]["responses"]["200"]
+        assert response["content"]["application/json"]["schema"] == {"type": "string", "example": "网关"}
+
+    @staticmethod
+    def _swagger_with_response_example(example):
+        return {
+            "swagger": "2.0",
+            "info": {"title": "Test", "version": "1.0"},
+            "paths": {
+                "/test/": {
+                    "get": {
+                        "operationId": "get_test",
+                        "responses": {"200": {"description": "OK", "examples": {"application/json": example}}},
+                    }
+                }
+            },
+        }
+
+    @pytest.mark.parametrize(
+        ("example", "expected"),
+        [(float("nan"), "NaN"), (float("inf"), "Infinity"), (float("-inf"), "-Infinity"), ("😀", "\ud83d\ude00")],
+    )
+    def test_preserve_legacy_decoding_of_examples(self, example, expected):
+        manager = self._make_manager(self._swagger_with_response_example(example))
+
+        assert manager.validate() == []
+
+        response = manager.get_resource_list(raw=True)[0]["openapi_schema"]["responses"]["200"]
+        assert response["examples"]["application/json"] == expected
+
+    def test_json_key_collision_remains_rejected(self):
+        manager = self._make_manager(self._swagger_with_response_example({200: "first", "200": "second"}))
+
+        with pytest.raises(DuplicateKeyError):
+            manager.validate()
+
     def test_parse_dict_with_boolean_and_none_values(self):
         """Python True/False/None would break str() but work with json.dumps()."""
         data = {
@@ -1075,6 +1239,26 @@ paths:
 
 
 class TestOpenAPIExporter:
+    @pytest.mark.parametrize("method", ["_generate_paths", "_gen_swagger_paths"])
+    @pytest.mark.parametrize("is_deprecated,notes", [(False, ""), (True, ""), (True, "Use v2")])
+    def test_export_deprecation_omits_defaults(self, fake_resource_dict, method, is_deprecated, notes):
+        resource = dict(fake_resource_dict)
+        resource.update(
+            is_deprecated=is_deprecated,
+            deprecated_note=notes,
+            openapi_schema={"deprecated": not is_deprecated},
+        )
+        operation = getattr(BaseExporter(), method)([resource])[resource["path"]][resource["method"].lower()]
+        if is_deprecated:
+            assert operation["deprecated"] is True
+        else:
+            assert "deprecated" not in operation
+        extension = operation["x-bk-apigateway-resource"]
+        if is_deprecated and notes:
+            assert extension["deprecatedNote"] == notes
+        else:
+            assert "deprecatedNote" not in extension
+
     def test_generate_ai_resource_extension(self, fake_resource_dict):
         resource = dict(fake_resource_dict)
         resource.update(
@@ -1310,7 +1494,7 @@ class TestOpenAPIExporter:
         )
         exporter = BaseExporter()
         paths = exporter._gen_swagger_paths([resource])
-        operation = paths[resource["path"]][resource["method"].lower()]
+        operation = paths[fake_resource_dict["path"]][fake_resource_dict["method"].lower()]
 
         plugin_configs = operation["x-bk-apigateway-resource"]["pluginConfigs"]
         assert len(plugin_configs) == 1
@@ -1681,7 +1865,197 @@ class TestOpenAPIImportManagerValidateRefs:
 
 
 class TestSyncOpenAPIResourcesFromContent:
+    @pytest.mark.parametrize("scalar_style", [LiteralScalarString, DoubleQuotedScalarString], ids=["block", "quoted"])
+    @pytest.mark.parametrize("label_yaml", [r"label: 中文\n", r"label: '中文\n'"], ids=["plain-value", "quoted-value"])
+    def test_plugin_yaml_survives_sync_and_export(
+        self, fake_gateway, fake_default_backend, fake_resource_dict, scalar_style, label_yaml
+    ):
+        response = {"message": r"中文\n"}
+        mock_config = build_bk_mock(json.dumps(response, ensure_ascii=False), {"Content-Type": "application/json"})
+        original_yaml = {"test-label": label_yaml, "bk-mock": mock_config["yaml"]}
+        for code in original_yaml:
+            G(PluginType, code=code, schema=None, scope=PluginTypeScopeEnum.RESOURCE.value)
+
+        exporter = OpenAPIExportManager()
+        resource = dict(
+            fake_resource_dict,
+            plugin_configs=[{"type": code, "yaml": scalar_style(value)} for code, value in original_yaml.items()],
+        )
+        content = yaml_dumps(exporter.get_openapi_content([resource]))
+
+        for _ in range(2):
+            ok, message, _ = sync_openapi_resources_from_content(
+                gateway=fake_gateway,
+                username="admin",
+                content=content,
+                delete_missing_resources=False,
+            )
+            assert ok, message
+            configs = {code: PluginConfig.objects.get(gateway=fake_gateway, type__code=code) for code in original_yaml}
+            assert {code: config.yaml for code, config in configs.items()} == original_yaml
+            assert configs["test-label"].config["label"] == r"中文\n"
+            assert json.loads(configs["bk-mock"].config["response_example"]) == response
+
+            content = exporter.export_openapi([dict(resource, plugin_configs=list(configs.values()))])
+
+    @pytest.mark.parametrize("delete_missing_resources", [False, True])
+    def test_path_parameter_rename_updates_existing_resource(
+        self, fake_gateway, fake_default_backend, delete_missing_resources
+    ):
+        def sync(parameter_name):
+            resource_path = "/copy_template/{" + parameter_name + "}/"
+            parameter = {"name": parameter_name, "in": "path", "required": True, "schema": {"type": "integer"}}
+            content = {
+                "openapi": "3.0.0",
+                "info": {"title": "Templates", "version": "1.0.0"},
+                "paths": {
+                    resource_path: {
+                        "post": {
+                            "operationId": "copy_template",
+                            "parameters": [parameter],
+                            "responses": {"200": {"description": "OK"}},
+                            "x-bk-apigateway-resource": {
+                                "backend": {"method": "post", "path": "/upstream" + resource_path},
+                            },
+                        }
+                    }
+                },
+            }
+            ok, message, result = sync_openapi_resources_from_content(
+                gateway=fake_gateway,
+                username="admin",
+                content=json.dumps(content),
+                delete_missing_resources=delete_missing_resources,
+            )
+            assert ok, message
+            return result
+
+        resource_id = sync("bk_biz_id")["added"][0]["id"]
+        for _ in range(2):
+            assert sync("project_id") == {"added": [], "updated": [{"id": resource_id}], "deleted": []}
+
+        resource = Resource.objects.get(gateway=fake_gateway)
+        assert (resource.id, resource.name, resource.path) == (
+            resource_id,
+            "copy_template",
+            "/copy_template/{project_id}/",
+        )
+        assert Proxy.objects.get(resource=resource).config["path"] == "/upstream/copy_template/{project_id}/"
+        schema = OpenAPIResourceSchema.objects.get(resource=resource).schema
+        assert schema is not None
+        assert [parameter["name"] for parameter in schema["parameters"]] == ["project_id"]
+
     PATCH_PREFIX = "apigateway.biz.resource.importer.sync"
+
+    @pytest.mark.parametrize("version", ["3.0.3", "3.1.0"])
+    def test_shared_parameters_survive_sync_and_export(self, fake_gateway, fake_default_backend, version):
+        path = "/orders/{id}"
+        existing = G(Resource, gateway=fake_gateway, name="get_order", method="GET", path=path)
+        order_id = {
+            "name": "id",
+            "in": "path",
+            "required": True,
+            "schema": {"type": "integer"},
+            "description": "Order identifier",
+            "example": 42,
+        }
+        page = {"name": "page", "in": "query", "schema": {"type": "integer"}, "description": "Shared page"}
+        get_page = {"name": "page", "in": "query", "schema": {"type": "integer"}, "description": "GET page"}
+        page_header = {"name": "page", "in": "header", "schema": {"type": "string"}}
+        options = {
+            "name": "options",
+            "in": "query",
+            "description": "JSON filter options",
+            "content": {"application/json": {"schema": {"anyOf": [{"type": "object"}, {"type": "string"}]}}},
+        }
+        order_view = {"name": "order_view", "in": "cookie", "schema": {"type": "string"}}
+        other_shared_parameters = [options, order_view]
+        if version == "3.1.0":
+            other_shared_parameters.append(
+                {
+                    "name": "filter",
+                    "in": "query",
+                    "schema": {"type": ["string", "null"]},
+                    "description": "Order filter",
+                }
+            )
+        responses = {"200": {"description": "OK"}}
+        content = {
+            "openapi": version,
+            "info": {"title": "Orders", "version": "1.0"},
+            "components": {"parameters": {"OrderId": order_id}},
+            "paths": {
+                path: {
+                    "parameters": [{"$ref": "#/components/parameters/OrderId"}, page, *other_shared_parameters],
+                    "get": {
+                        "operationId": "get_order",
+                        "parameters": [get_page, page_header],
+                        "responses": responses,
+                    },
+                    "put": {"operationId": "put_order", "parameters": [], "responses": responses},
+                    "delete": {"operationId": "delete_order", "responses": responses},
+                },
+            },
+        }
+        ok, message, result = sync_openapi_resources_from_content(
+            gateway=fake_gateway,
+            username="admin",
+            content=json.dumps(content),
+            delete_missing_resources=False,
+            doc_language="en",
+        )
+
+        assert ok, message
+        assert result["updated"] == [{"id": existing.id}]
+        expected = {
+            "get": [order_id, get_page, *other_shared_parameters, page_header],
+            "put": [order_id, page, *other_shared_parameters],
+            "delete": [order_id, page, *other_shared_parameters],
+        }
+        resources = []
+        saved_schemas = OpenAPIResourceSchema.objects.filter(resource__gateway=fake_gateway).select_related("resource")
+        for saved in saved_schemas:
+            resource = saved.resource
+            assert require_value(saved.schema).get("parameters") == expected[resource.method.lower()]
+            resources.append(
+                {
+                    "path": resource.path,
+                    "method": resource.method,
+                    "name": resource.name,
+                    "description": resource.description,
+                    "openapi_schema": saved.schema,
+                }
+            )
+
+        exporter = OpenAPIExportManager(include_bk_apigateway_resource=False)
+        exported = exporter.get_openapi_content(resources)["paths"][path]
+        assert {method: operation["parameters"] for method, operation in exported.items()} == expected
+        doc = ResourceDoc.objects.get(resource_id=existing.id, language="en")
+        assert "Order identifier" in require_value(doc.content)
+        assert "JSON filter options" in require_value(doc.content)
+
+    @pytest.mark.parametrize("operation_fields", [{}, {"parameters": []}])
+    def test_no_shared_parameters_preserve_legacy_schema(self, fake_gateway, fake_default_backend, operation_fields):
+        path = "/legacy/{id}"
+        response = {"200": {"description": "OK"}}
+        content = {
+            "openapi": "3.0.3",
+            "info": {"title": "Legacy", "version": "1.0"},
+            "paths": {path: {"get": {"operationId": "get_legacy", "responses": response, **operation_fields}}},
+        }
+        ok, message, _ = sync_openapi_resources_from_content(
+            gateway=fake_gateway,
+            username="admin",
+            content=json.dumps(content),
+            delete_missing_resources=False,
+        )
+
+        assert ok, message
+        saved = OpenAPIResourceSchema.objects.get(resource__gateway=fake_gateway, resource__path=path)
+        expected = {"version": "OpenAPIV3.0", "responses": response}
+        if "parameters" in operation_fields:
+            expected.update(parameters=[], none_schema=False)
+        assert saved.schema == expected
 
     def _mock_sync_deps(self, mocker):
         mgr = mocker.patch(f"{self.PATCH_PREFIX}.OpenAPIImportManager.load_from_content").return_value

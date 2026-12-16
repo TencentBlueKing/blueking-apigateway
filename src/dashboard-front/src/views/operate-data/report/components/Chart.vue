@@ -25,7 +25,7 @@
     <div v-show="!isEmpty">
       <div
         :id="instanceId"
-        class="line-chart"
+        class="h-360px"
       />
 
       <!-- <div
@@ -44,9 +44,9 @@
 
     <div
       v-show="isEmpty"
-      class="ap-nodata basic-height"
+      class="chart-empty basic-height"
     >
-      <TableEmpty
+      <AgTableEmpty
         :empty-type="tableEmptyConf.emptyType"
         :abnormal="tableEmptyConf.isAbnormal"
         @refresh="handleInit"
@@ -57,20 +57,25 @@
 </template>
 
 <script lang="ts" setup>
-import * as echarts from 'echarts';
+import {
+  type BarSeriesOption,
+  type CallbackDataParams,
+  type ECharts,
+  type EChartsOption,
+  createChart,
+} from '@/utils/echarts';
 import { merge } from 'lodash-es';
 import dayjs from 'dayjs';
-import { useChartIntervalOption } from '@/hooks';
-import type {
-  ISearchParamsType,
-  ISeriesItemType,
-} from '@/services/source/report';
-import TableEmpty from '@/components/table-empty/Index.vue';
-import { getColorHue } from '@/utils';
+import type { IMetricSummaryOutput } from '@/services/types/gateway/metrics';
+import type { ISummarySearchParams } from '@/types/metrics';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import { getColorHue } from '@/utils/chart';
+
+type ISummarySeriesItem = IMetricSummaryOutput['series'][number];
 
 interface IProps {
   instanceId?: string
-  chartData?: object
+  chartData?: Partial<IMetricSummaryOutput>
   title?: string
 }
 
@@ -86,11 +91,10 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const { getChartIntervalOption } = useChartIntervalOption();
 
-const myChart = shallowRef();
+const myChart = shallowRef<ECharts | null>(null);
 // const chartLegend = ref<ChartLegend>({});
-const searchParams = ref<ISearchParamsType>();
+const searchParams = ref<ISummarySearchParams>();
 const isEmpty = ref<boolean>(false);
 const tableEmptyConf = ref<{
   emptyType: 'error' | 'empty' | 'search-empty' | 'searchEmpty' | undefined
@@ -102,19 +106,21 @@ const tableEmptyConf = ref<{
 
 onMounted(() => {
   const chartDom = document.getElementById(instanceId);
-  myChart.value = echarts.init(chartDom as HTMLDivElement);
+  myChart.value = createChart(chartDom as HTMLDivElement);
 
   window.addEventListener('resize', chartResize);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', chartResize);
+  myChart.value?.dispose();
+  myChart.value = null;
 });
 
 watch(
   () => chartData,
-  (data: any) => {
-    if (!data?.series[0]?.datapoints?.length) {
+  (data) => {
+    if (!data?.series?.[0]?.datapoints?.length) {
       isEmpty.value = true;
       updateTableEmptyConfig();
     }
@@ -153,14 +159,18 @@ const chartResize = () => {
   });
 };
 
-const getChartOption = () => {
-  const baseOption: Record<string, any> = {
+const getChartOption = (): EChartsOption => {
+  const baseBarSeries: BarSeriesOption = {
+    data: [],
+    type: 'bar',
+  };
+
+  const baseOption: EChartsOption = {
     // 设置距离右侧的间距
     grid: { right: '8%' },
     xAxis: {
       type: 'time',
-      scale: true, // 设置成 true 后坐标刻度不会强制包含零刻度
-      boundaryGap: false,
+      boundaryGap: [0, 0],
       axisLabel: { // 坐标轴刻度标签的相关设置
         color: '#666666',
         fontSize: 12,
@@ -182,10 +192,10 @@ const getChartOption = () => {
         color: '#666666',
         fontSize: 12,
         padding: [0, 5, 0, 0],
-        formatter: function (value: any) {
-          const num = Number.parseInt(value);
+        formatter: function (value: number | string) {
+          const num = Number.parseInt(String(value), 10);
           if (isNaN(num)) {
-            return value;
+            return String(value);
           }
 
           if (num < 10000) {
@@ -212,35 +222,42 @@ const getChartOption = () => {
         show: false,
       },
     },
-    series: [{
-      data: [],
-      type: 'bar',
-    }],
+    series: [baseBarSeries],
     legend: { show: false },
   };
 
-  const chartOption: Record<string, any> = {
+  const seriesList: BarSeriesOption[] = [];
+  const tooltipOption: NonNullable<EChartsOption['tooltip']> = {};
+  const chartOption: Record<string, unknown> = {
     xAxis: {},
     yAxis: {},
-    series: [],
-    tooltip: {},
+    series: seriesList,
+    tooltip: tooltipOption,
     legend: {},
     grid: {},
   };
 
-  let moreOption: Record<string, any> = { xAxis: { axisLabel: {} } };
+  let moreOption: {
+    xAxis: {
+      minInterval?: number
+      axisLabel: {
+        formatter?: (value: number) => string
+        rotate?: number
+      }
+    }
+  } = { xAxis: { axisLabel: {} } };
 
-  (chartData as any)?.series?.forEach((item: ISeriesItemType) => {
+  chartData?.series?.forEach((item: ISummarySeriesItem) => {
     let datapoints = item.datapoints || [];
-    datapoints = datapoints.filter((value: Array<number>) => !isNaN(Math.round(value[0])));
-    chartOption.series.push(merge({}, (baseOption.series as any[])[0], {
+    datapoints = datapoints.filter(value => !isNaN(Math.round(value[0])));
+    seriesList.push(merge({}, baseBarSeries, {
       name: (item.target?.split('=')[1])?.replace(/"/g, ''),
-      data: datapoints.map(item => ([
-        item[1],
-        item[0],
+      data: datapoints.map(point => ([
+        point[1],
+        point[0],
       ])),
     }));
-    moreOption = getChartMoreOption(datapoints);
+    moreOption = getChartMoreOption();
     const dataLength = datapoints?.length || 0;
     if (dataLength <= 10) {
       moreOption.xAxis.axisLabel.rotate = 0;
@@ -250,37 +267,43 @@ const getChartOption = () => {
     }
   });
   // 设置图表颜色
-  chartOption.color = generateChartColor((chartData as any).series ?? []);
+  chartOption.color = generateChartColor(chartData?.series ?? []);
 
   // tooltip
-  chartOption.tooltip.formatter = (params: any) => {
+  tooltipOption.formatter = (params: CallbackDataParams | CallbackDataParams[]) => {
+    const item = Array.isArray(params) ? params[0] : params;
+    const dataPoint = Array.isArray(item.data) ? item.data : [];
+    const dateVal = dataPoint[0] as number | string | undefined;
+    const countVal = dataPoint[1];
     return `<div>
-  <p>${dayjs(params.data[0]).format('YYYY-MM-DD')}</p>
-  <p><span class="tooltip-icon">${params.marker}${t(title)}: </span><span>${params.data[1] !== null ? params.data[1].toLocaleString() : '0'} ${t('次')}</span></p>
+  <p>${dayjs(dateVal).format('YYYY-MM-DD')}</p>
+  <p><span class="tooltip-icon">${item.marker ?? ''}${t(title)}: </span><span>${countVal !== null && countVal !== undefined ? Number(countVal).toLocaleString() : '0'} ${t('次')}</span></p>
   </div>`;
   };
   return merge(baseOption, chartOption, moreOption);
 };
 
-const getChartMoreOption = (seriesData: Array<Array<number>>) => {
-  // 1. 根据data的最大值，动态计算出max合适值和interval配置
-  // const serieData = seriesData.map((item: Array<number>) => Math.round(item[0]))
-  // .filter((item: number) => !isNaN(item));
-  // const maxNumber = Math.max(...serieData);
-  // const yAxisIntervalOption = getChartIntervalOption(maxNumber, 'number', 'yAxis');
+/**
+ * 横轴配置：报表数据是按日、周、月汇总的桶（time_period 为日期文本），横轴只展示日期，
+ * 刻度间隔交给 ECharts 按宽度计算，最小间隔一天。
+ * 原实现对日期文本取 Math.round 得到 NaN，固定落入“大于 1 年”分支，刻度间隔被强制为约 3 个月
+ */
+const getChartMoreOption = (): {
+  xAxis: {
+    minInterval: number
+    axisLabel: {
+      formatter: (value: number) => string
+      rotate?: number
+    }
+  }
+} => ({
+  xAxis: {
+    minInterval: 24 * 60 * 60 * 1000,
+    axisLabel: { formatter: (value: number) => dayjs(value).format('YYYY-MM-DD') },
+  },
+});
 
-  // 2. 根据时间值计算xAxis显示年/月/日/时间部分
-  const xAxisData = seriesData.map((item: Array<number>) => Math.round(item[1]));
-  xAxisData.sort((a: number, b: number) => a - b);
-  // timeDuration 需要秒为单位
-  const timeDuration = Math.round((xAxisData[xAxisData.length - 1] - xAxisData[0]) / 1000);
-  const xAxisIntervalOption = getChartIntervalOption(timeDuration, 'time', 'xAxis');
-
-  // return merge(yAxisIntervalOption, xAxisIntervalOption);
-  return xAxisIntervalOption;
-};
-
-const generateChartColor = (chartData: ISeriesItemType[]) => {
+const generateChartColor = (chartData: ISummarySeriesItem[]) => {
   let baseColor = ['#3A84FF', '#5AD8A6', '#5D7092', '#F6BD16', '#FF5656', '#6DC8EC', '#FFB43D', '#4BC7AD', '#FF7756', '#B5E0AB'];
   let angle = 30;
   if (instanceId.indexOf('failed_') !== -1) {
@@ -312,7 +335,7 @@ const renderChart = () => {
   });
 };
 
-const syncParams = (params: ISearchParamsType) => {
+const syncParams = (params: ISummarySearchParams) => {
   searchParams.value = params;
 };
 
@@ -320,35 +343,34 @@ defineExpose({ syncParams });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .chart-wrapper {
   position: relative;
   padding-top: 12px;
+
   .chart-title {
     margin-left: 24px;
-    color: #313238;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 22px;
+    color: var(--ag-text-primary);
   }
-  .line-chart {
-    height: 360px;
-  }
+
   .chart-legend {
     display: flex;
     flex-wrap: wrap;
-    margin: 0 40px;
     height: 70px;
     max-height: 110px;
+    margin: 0 40px;
     overflow-y: auto;
 
     .legend-item {
       display: flex;
-      align-items: center;
       flex: none;
-      font-size: 12px;
-      line-height: 22px;
+      align-items: center;
       margin-right: 12px;
+      font-size: var(--ag-font-size-xs);
+      line-height: 22px;
       color: #777;
       white-space: nowrap;
       cursor: pointer;
@@ -362,51 +384,47 @@ defineExpose({ syncParams });
         color: #ccc;
       }
     }
+
     .legend-icon {
-      height: 4px;
-      background: #999;
       flex: none;
       width: 16px;
-      border-radius: 2px;
+      height: 4px;
       margin-right: 3px;
+      background: #999;
+      border-radius: var(--ag-radius-sm);
     }
   }
+
   .side-legend {
     position: absolute;
-    right: -34px;
     top: 10px;
+    right: -34px;
     flex-direction: column;
     height: 220px;
     max-height: 242px;
   }
-  .custom-scroll-bar {
-    &::-webkit-scrollbar {
-      width: 4px;
-      background-color: color.scale(#C4C6CC, $lightness: 80%);
-    }
 
-    &::-webkit-scrollbar-thumb {
-      height: 5px;
-      border-radius: 2px;
-      background-color: #c4c6cc;
-    }
+  .custom-scroll-bar {
+    @include custom-scrollbar;
 
     &::-webkit-scrollbar-track {
       background: transparent;
     }
   }
 }
+
 :deep(.tooltip-icon) {
   margin-right: 6px;
+
   span {
-    height: 4px !important;
     width: 16px !important;
-    border-radius: 2px !important;
+    height: 4px !important;
     vertical-align: middle;
+    border-radius: var(--ag-radius-sm) !important;
   }
 }
 
-.ap-nodata {
+.chart-empty {
   position: absolute;
   top: 50%;
   left: 50%;

@@ -1,0 +1,34 @@
+meta {
+  name: app-token-audience-mismatch
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/smoke/prod/app_verify
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{oauth2_app_only_token}}
+}
+
+script:pre-request {
+  if (!bru.getEnvVar("oauth2_app_only_token")) {
+    throw new Error("oauth2_app_only_token is required");
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.headers['www-authenticate']: contains resource_metadata
+  res.body.code_name: eq UNAUTHORIZED
+  res.body.message: contains gateway mismatch
+}
+
+tests {
+  test("the audience does not cover the gateway", function() {
+    expect(res.getHeader("www-authenticate")).to.contain('error="invalid_token"');
+  });
+}

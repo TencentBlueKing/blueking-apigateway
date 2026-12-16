@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="platform-tools-cli-page-content"
-    :class="{ 'is-top-level': isTopLevel }"
-  >
+  <div class="platform-tools-cli-page-content">
     <!-- 顶部横幅 -->
     <div class="cli-banner">
       <div class="banner-left">
@@ -20,15 +17,15 @@
           </div>
         </div>
       </div>
-      <div class="banner-right">
-        <IconButton
-          class="banner-detail-button"
+      <div class="shrink-0 ml-24px">
+        <AgIconButton
+          class="w-110px"
           theme="primary"
           icon="link"
           @click="openDetailUrl"
         >
           {{ t('查看详情') }}
-        </IconButton>
+        </AgIconButton>
       </div>
     </div>
 
@@ -88,7 +85,7 @@
       closable
     >
       <template #title>
-        <div class="notice-title">
+        <div class="font-bold">
           {{ t('安全与风险提示（使用前必读）') }}
         </div>
         <div class="notice-list">
@@ -105,7 +102,10 @@
       </template>
     </BkAlert>
 
-    <div class="tab-wrapper">
+    <div
+      ref="tabWrapperRef"
+      class="tab-wrapper"
+    >
       <BkTab
         v-model:active="activeTab"
         class="main-tabs"
@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import AdvancedUsage from './components/AdvancedUsage.vue';
 import FunctionOverview from './components/FunctionOverview.vue';
 import QuickStart from './components/QuickStart.vue';
@@ -146,33 +147,57 @@ import mainLogo from '@/images/bk-cli/main-logo.png';
 import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
-const route = useRoute();
 const envStore = useEnv();
+
+const tabWrapperRef = useTemplateRef<HTMLElement>('tabWrapperRef');
 
 const activeTab = ref('overview');
 
-const isTopLevel = computed(() => route.name === 'BkCli');
-
 const openDetailUrl = () => {
-  window.open(envStore.env.CLI.DETAIL_URL, '_blank');
+  openExternalLink(envStore.env.CLI.DETAIL_URL, '_blank');
 };
+
+// 查找最近的可滚动祖先元素（页面在不同入口下的滚动容器不同）
+const getScrollContainer = (el: HTMLElement) => {
+  let parent = el.parentElement;
+  while (parent) {
+    const { overflowY } = window.getComputedStyle(parent);
+    if (['auto', 'scroll', 'overlay'].includes(overflowY) && parent.scrollHeight > parent.clientHeight) {
+      return parent;
+    }
+    parent = parent.parentElement;
+  }
+  return null;
+};
+
+// tab 头已吸顶时，切换 tab 后滚回 tab 区域起点，保证新内容从头开始展示
+const scrollToTabTop = () => {
+  const wrapper = tabWrapperRef.value;
+  if (!wrapper) {
+    return;
+  }
+  const container = getScrollContainer(wrapper);
+  if (!container) {
+    return;
+  }
+  const offset = wrapper.getBoundingClientRect().top - container.getBoundingClientRect().top;
+  if (offset < 0) {
+    container.scrollTop += offset;
+  }
+};
+
+watch(activeTab, scrollToTabTop, { flush: 'post' });
+
 </script>
 
 <style lang="scss" scoped>
 .platform-tools-cli-page-content {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
   padding: 24px;
-  box-sizing: border-box;
-
-  &.is-top-level {
-    width: 80%;
-    min-width: 1200px;
-    padding: 16px 0 32px;
-    margin: 0 auto;
-  }
 
   .cli-banner {
     display: flex;
@@ -180,49 +205,40 @@ const openDetailUrl = () => {
     justify-content: space-between;
     height: 108px;
     padding: 24px;
-    background: #fff;
-    border-radius: 4px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-md);
+    box-shadow: var(--ag-shadow-card);
 
     .banner-left {
       display: flex;
+      gap: 12px;
       align-items: center;
       min-width: 0;
-      gap: 12px;
     }
 
     .banner-logo {
       display: block;
+      flex-shrink: 0;
       width: 64px;
       height: 64px;
-      flex-shrink: 0;
     }
 
     .banner-info {
       min-width: 0;
 
       .banner-title {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 24px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .banner-desc {
         margin-top: 4px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
-    }
-
-    .banner-right {
-      flex-shrink: 0;
-      margin-left: 24px;
-    }
-
-    .banner-detail-button {
-      width: 110px;
     }
   }
 
@@ -238,35 +254,35 @@ const openDetailUrl = () => {
       min-width: 0;
       min-height: 152px;
       padding: 24px;
-      background: #fff;
-      border-radius: 4px;
-      box-shadow: 0 2px 4px 0 #1919290d;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-md);
+      box-shadow: var(--ag-shadow-card);
 
       .feature-heading {
         display: flex;
-        align-items: center;
         gap: 16px;
+        align-items: center;
       }
 
       .feature-icon {
         display: block;
+        flex-shrink: 0;
         width: 48px;
         height: 48px;
-        flex-shrink: 0;
       }
 
       .feature-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 22px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .feature-desc {
         margin-top: 16px;
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
       }
     }
   }
@@ -275,7 +291,7 @@ const openDetailUrl = () => {
     color: #f59500;
     background: #fdf4e8;
     border-color: #fce5c0;
-    border-radius: 4px;
+    border-radius: var(--ag-radius-md);
     box-shadow: 0 2px 2px 0 #1919290d;
 
     :deep(.bk-alert-wraper) {
@@ -296,10 +312,6 @@ const openDetailUrl = () => {
       color: #f59500;
     }
 
-    .notice-title {
-      font-weight: 700;
-    }
-
     .notice-list {
       display: flex;
       flex-direction: column;
@@ -310,7 +322,7 @@ const openDetailUrl = () => {
     .notice-item {
       position: relative;
       padding-left: 12px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
 
       &::before {
@@ -319,9 +331,9 @@ const openDetailUrl = () => {
         left: 0;
         width: 6px;
         height: 6px;
-        background: currentcolor;
-        border-radius: 50%;
         content: '';
+        background: currentcolor;
+        border-radius: var(--ag-radius-full);
       }
 
       &.highlight {
@@ -331,19 +343,23 @@ const openDetailUrl = () => {
   }
 
   .tab-wrapper {
-    overflow: hidden;
-    background: #fff;
-    border-radius: 4px;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-md);
     box-shadow: 0 2px 2px 0 #1919290d;
 
     :deep(.main-tabs > .bk-tab-header) {
+      position: sticky;
+      top: 0;
+      z-index: 10;
       padding: 0 24px;
+      background: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-md) var(--ag-radius-md) 0 0;
     }
 
     :deep(.main-tabs > .bk-tab-header .bk-tab-header-item) {
       padding: 0;
       margin-right: 32px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
 
       &:last-child {
         margin-right: 0;

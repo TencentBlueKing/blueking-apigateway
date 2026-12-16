@@ -16,17 +16,14 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { useFeatureFlag } from '@/stores';
-
-const featureFlagStore = useFeatureFlag();
-
-export const DEFAULT_FORM_DATA = {
+// 每次返回全新默认筛选对象，避免多个实例共享并污染同一引用
+export const getDefaultFormData = () => ({
   time_start: '',
   time_end: '',
   keyword: '',
   bk_app_code: '',
-  applied_by: featureFlagStore.isTenantMode ? '' : [],
+  applied_by: [] as string[],
   gateway_id: '',
   mcp_server_id: '',
   grant_dimension: '',
-};
+});

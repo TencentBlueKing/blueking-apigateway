@@ -17,6 +17,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
+from types import SimpleNamespace
+from typing import TypedDict
 
 from django.test import TestCase
 from django_dynamic_fixture import G
@@ -25,7 +27,7 @@ from apigateway.apis.web.monitor import serializers
 from apigateway.apps.label.models import APILabel
 from apigateway.apps.monitor.models import AlarmRecord, AlarmStrategy
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.testing import create_request, dummy_time
+from apigateway.tests.utils.testing import dummy_time
 
 
 class TestDetectConfigSLZ(TestCase):
@@ -139,12 +141,17 @@ class TestFilterConfigSLZ(TestCase):
                 self.assertEqual(slz.validated_data, test)
 
 
+class _AlarmStrategyRepresentationCase(TypedDict):
+    instance: AlarmStrategy
+    labels: list[APILabel]
+    expected: dict[str, object]
+
+
 class TestAlarmStrategyInputSLZ(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.gateway = G(Gateway)
-        cls.request = create_request
-        cls.request.gateway = cls.gateway
+        cls.request = SimpleNamespace(gateway=cls.gateway)
 
     def test_to_internal_value(self):
         label_1 = G(APILabel, gateway=self.gateway)
@@ -264,7 +271,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
         label_1 = G(APILabel, gateway=self.gateway)
         label_2 = G(APILabel, gateway=self.gateway)
 
-        data = [
+        data: list[_AlarmStrategyRepresentationCase] = [
             {
                 "instance": G(
                     AlarmStrategy,
@@ -291,7 +298,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
                     ),
                     _effective_stages="prod,test",
                 ),
-                "gateway_label_ids": [label_1.id, label_2.id],
+                "labels": [label_1, label_2],
                 "expected": {
                     "id": None,
                     "name": "test",
@@ -319,7 +326,7 @@ class TestAlarmStrategyInputSLZ(TestCase):
             }
         ]
         for test in data:
-            test["instance"].api_labels.set(test["gateway_label_ids"])
+            test["instance"].api_labels.set(test["labels"])
             test["expected"]["id"] = test["instance"].id
 
             slz = serializers.AlarmStrategyInputSLZ(instance=test["instance"])

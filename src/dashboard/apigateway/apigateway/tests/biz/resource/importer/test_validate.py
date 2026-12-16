@@ -360,6 +360,31 @@ class TestResourceImportValidator:
         "resources, labels, expected",
         [
             (
+                [{"labels": ["a_bc"]}],
+                ["a-bc"],
+                None,
+            ),
+            (
+                [{"labels": ["a-bc", "a_bc"]}],
+                [],
+                None,
+            ),
+            (
+                [{"labels": ["a-bc"]}, {"labels": ["a_bc"]}],
+                [],
+                None,
+            ),
+            (
+                [{"labels": ["a_bc"]}],
+                ["A_BC"],
+                ValueError,
+            ),
+            (
+                [{"labels": ["a_bc", "A_BC"]}],
+                [],
+                ValueError,
+            ),
+            (
                 [{"labels": ["foo", "bar"]}],
                 ["Foo"],
                 ValueError,
@@ -552,3 +577,34 @@ class TestResourceImportValidator:
         validator = ResourceImportValidator(fake_gateway, resource_data_list, False)
         validator._validate_resource_field_length()
         assert len(validator.schema_validate_result) == expected_error_count
+
+
+@pytest.mark.parametrize("scope, allowed", [("stage", False), ("resource", True), ("stage_and_resource", True)])
+def test_import_hidden_plugin_scope(fake_gateway, fake_resource_data, echo_plugin_type, scope, allowed):
+    echo_plugin_type.scope = scope
+    echo_plugin_type.schema = None
+    echo_plugin_type.is_public = False
+    echo_plugin_type.save()
+    fake_resource_data.plugin_configs = [PluginConfigData(type="echo", yaml="body: ok")]
+    errors = ResourceImportValidator(fake_gateway, [fake_resource_data]).validate()
+    if allowed:
+        assert not errors
+    else:
+        assert len(errors) == 1
+        assert "echo" in errors[0].message and "不支持绑定" in errors[0].message
+
+
+def test_import_unknown_plugin_returns_validation_error(fake_gateway, fake_resource_data):
+    fake_resource_data.plugin_configs = [PluginConfigData(type="unknown-plugin", yaml="{}")]
+    errors = ResourceImportValidator(fake_gateway, [fake_resource_data]).validate()
+    assert any("unknown-plugin" in error.message for error in errors)
+
+
+def test_import_rejects_double_encoded_yaml_without_schema(fake_gateway, fake_resource_data, echo_plugin_type):
+    echo_plugin_type.schema = None
+    echo_plugin_type.save()
+    fake_resource_data.plugin_configs = [PluginConfigData(type="echo", yaml=r"body: first\nstatus: 200")]
+    errors = ResourceImportValidator(fake_gateway, [fake_resource_data]).validate()
+    assert len(errors) == 1
+    assert "echo" in errors[0].message and "YAML" in errors[0].message
+    assert fake_resource_data.name in errors[0].message

@@ -37,9 +37,9 @@
         class="content-wrapper"
       >
         <div class="diff-titles">
-          <div><span class="diff-title before">{{ titleConfig.before }}</span></div>
+          <div><span class="diff-title">{{ titleConfig.before }}</span></div>
           <div>
-            <span class="diff-title after">{{ titleConfig.after }}</span>
+            <span class="diff-title">{{ titleConfig.after }}</span>
           </div>
         </div>
         <div class="diff-wrapper">
@@ -60,7 +60,7 @@
       >
         <BkException
           :description="t('没有差异')"
-          class="exception-wrap"
+          class="mt-200px"
           scene="part"
           type="empty"
         />
@@ -70,7 +70,7 @@
       v-if="showFooter"
       #footer
     >
-      <div class="footer-actions">
+      <div class="flex gap-12px">
         <BkButton
           theme="primary"
           @click="handleConfirmClick"
@@ -87,11 +87,11 @@
 
 <script lang="ts" setup>
 import i18n from '@/locales';
-import { isEqual } from 'lodash-es';
-import highlightjs from 'highlight.js';
-import { useJsonTransformer } from '@/hooks/use-json-transformer';
-import type { IAuditEventLogOutput } from '@/services/types/responses/gateways.ts';
-import { useAccessLog } from '@/stores';
+import { isEqual, isPlainObject } from 'lodash-es';
+import { hljs as highlightjs } from '@/utils/highlight';
+import type { IAuditEventLogOutput } from '@/services/types/gateway/audit.ts';
+import { AUDIT_OPTIONS } from '../constants';
+import { CodeDiff as BkCodeDiff } from 'bkui-vue';
 
 const isShow = defineModel<boolean>({
   required: true,
@@ -116,25 +116,49 @@ const emit = defineEmits<{
 interface IProps {
   data: IAuditEventLogOutput
   showFooter?: boolean
-  titleConfig?: Record<string, any>
+  titleConfig?: {
+    title?: string
+    before?: string
+    after?: string
+  }
 }
 
 const { t } = useI18n();
 
-const accessLogStore = useAccessLog();
+const defaultJson = JSON.stringify({}, null, 4);
 
-const { formatJSON } = useJsonTransformer();
+const formatJSON = (source: unknown): string => {
+  if (typeof source === 'string') {
+    try {
+      return JSON.stringify(JSON.parse(source), null, 4);
+    }
+    catch (error) {
+      console.warn((error as Error).message || 'Error in formating JSON');
+      return source;
+    }
+  }
+  if ((isPlainObject(source) || Array.isArray(source)) && source !== null) {
+    try {
+      return JSON.stringify(source, null, 4);
+    }
+    catch (error) {
+      console.warn((error as Error).message || 'Error in formating JSON');
+      return defaultJson;
+    }
+  }
+  return defaultJson;
+};
 
 const dateKey = ref<number>(+new Date());
 
 const newContent = computed(() => {
   dateKey.value = +new Date();
-  return formatJSON({ source: data?.data_after });
+  return formatJSON(data?.data_after);
 });
 
 const oldContent = computed(() => {
   dateKey.value = +new Date();
-  return formatJSON({ source: data?.data_before });
+  return formatJSON(data?.data_before);
 });
 
 const isContentEqual = computed(() => {
@@ -151,67 +175,59 @@ const handleCancelClick = () => {
 };
 
 const getOpObjectTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPObjectType.find(
+  const name = AUDIT_OPTIONS.OPObjectType.find(
     (item: Record<string, string>) => item.value === type,
   )?.name;
   return name ?? '--';
 };
 
 const getOpTypeText = (type: string) => {
-  const name = accessLogStore.auditOptions.OPType.find((item: Record<string, string>) => item.value === type)?.name;
+  const name = AUDIT_OPTIONS.OPType.find((item: Record<string, string>) => item.value === type)?.name;
   return name ?? '--';
 };
 
 </script>
 
 <style lang="scss" scoped>
-
 .content-wrapper {
   padding: 24px 24px 0;
 
   .diff-titles {
-    font-size: 14px;
     position: relative;
     display: flex;
+    gap: 522px;
     align-items: center;
     height: 40px;
     margin-bottom: 8px;
-    background: #dcdee5;
-    gap: 522px;
+    font-size: var(--ag-font-size-base);
+    background: var(--ag-border-color);
 
     &::after {
       position: absolute;
       top: 8px;
       left: 50%;
-      margin-left: -1px;
       width: 1px;
       height: 24px;
-      content: "";
-      background: #FFFFFF;
+      margin-left: -1px;
+      content: '';
+      background: var(--ag-bg-surface);
     }
 
     .diff-title {
-      color: #313238;
-      font-weight: bold;
-      font-size: 14px;
       margin-left: 12px;
+      font-size: var(--ag-font-size-base);
+      font-weight: bold;
+      color: var(--ag-text-primary);
     }
   }
-}
-
-.footer-actions {
-  display: flex;
-  gap: 12px;
 }
 
 .diff-wrapper {
   height: calc(100vh - 172px);
   overflow-y: auto;
+
   :deep(.d2h-file-wrapper) {
-    border-radius: 0px;
-  }
-  .exception-wrap {
-    margin-top: 200px;
+    border-radius: 0;
   }
 }
 

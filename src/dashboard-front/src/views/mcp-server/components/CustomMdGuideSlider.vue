@@ -17,7 +17,7 @@
  */
 
 <template>
-  <AgSideSlider
+  <AgSideslider
     v-model="isShow"
     v-bind="$attrs"
     :width="960"
@@ -38,20 +38,16 @@
           class="mb-0! h-full markdown-guide-editor"
           required
         >
-          <LazyMavonEditor
+          <AgMarkdownEditor
             v-if="isShow"
             ref="markdownRef"
             v-model="formData.content"
-            :default-open="'preview'"
+            default-open="preview"
             toolbars-flag
-            scroll-style
-            :box-shadow="false"
             :tab-size="4"
-            :font-size="'14'"
-            :language="language"
+            font-size="14"
             :subfield="isSubfield"
             :toolbars="customToolbars"
-            @full-screen="handleFullscreen"
           />
         </BkFormItem>
       </BkForm>
@@ -74,17 +70,22 @@
         </BkButton>
       </div>
     </template>
-  </AgSideSlider>
+  </AgSideslider>
 </template>
 
 <script setup lang="ts">
 import { cloneDeep } from 'lodash-es';
 import { Form, Message } from 'bkui-vue';
-import type MavonEditor from 'mavon-editor';
-import LazyMavonEditor from '@/components/LazyMavonEditor';
-import type { IFormMethod, IMavonEditorProps } from '@/types/common';
-import { addCustomServerGuideDoc, updateCustomServerGuideDoc } from '@/services/source/mcp-server';
-import AgSideSlider from '@/components/ag-sideslider/Index.vue';
+import AgMarkdownEditor, {
+  type IMarkdownEditorInstance,
+  type IMarkdownEditorToolbars,
+} from '@/components/base/ag-markdown-editor';
+import type { IFormMethod } from '@/types/common';
+import {
+  addCustomServerGuideDoc,
+  updateCustomServerGuideDoc,
+} from '@/services/source/gateway/mcp-server/server';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
 interface IProps {
   gatewayId?: number
@@ -99,7 +100,7 @@ const isShow = defineModel('isShow', {
 
 const formData = defineModel('formData', {
   type: Object,
-  default: { content: '' },
+  default: () => ({ content: '' }),
 });
 
 const {
@@ -118,12 +119,10 @@ enum GuideType {
 const route = useRoute();
 const { t } = useI18n();
 
-const formRef = ref<InstanceType<typeof Form> & IFormMethod>();
-const markdownRef = ref<InstanceType<typeof MavonEditor> | null>(null);
+const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
+const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
 const submitLoading = ref(false);
 const isSubfield = ref(true);
-const isFullscreen = ref(false);
-const language = ref<'zh' | 'en'>('zh');
 const defaultFormData = ref({ content: '' });
 const rules = reactive({
   content: [
@@ -136,7 +135,7 @@ const rules = reactive({
 });
 
 // 自定义工具栏配置
-const customToolbars: IMavonEditorProps['toolbars'] = {
+const customToolbars: IMarkdownEditorToolbars = {
   bold: true,
   italic: true,
   header: true,
@@ -167,12 +166,8 @@ watch(() => markdownText, (newVal: string) => {
   setFormData({ content: newVal });
 }, { immediate: true });
 
-const handleCompare = (callback: (data: any) => void) => {
+const handleCompare = (callback: (data: object) => void) => {
   callback(cloneDeep(formData.value));
-};
-
-const handleFullscreen = (isFull: boolean) => {
-  isFullscreen.value = isFull;
 };
 
 const handleConfirm = async () => {
@@ -199,12 +194,9 @@ const handleConfirm = async () => {
 
 const handleCancel = () => {
   nextTick(() => {
-    if (isFullscreen.value) {
-      markdownRef.value?.$el.querySelector('.fa-mavon-compress')?.click();
-    }
+    markdownRef.value?.exitFullscreen();
     setFormData(defaultFormData.value);
     formRef.value?.clearValidate();
-    isFullscreen.value = false;
     isShow.value = false;
   });
 };
@@ -215,51 +207,13 @@ const handleCancel = () => {
   height: calc(100vh - 124px);
   margin-right: 24px;
   margin-left: 40px;
-  border: 1px solid #e5e5e5;
-  border-radius: 2px;
 
   :deep(.bk-form-content) {
     height: 100%;
   }
 
-  :deep(.markdown-body) {
-    height: 100%;
-
-    .v-note-op {
-      border-bottom: 1px solid #dcdee5;
-
-      .op-icon {
-
-        &.selected {
-          color: #3a84ff;
-          background-color: #e1ecff;
-        }
-
-         &.fa-mavon-compress {
-            margin: 0 8px;
-          }
-      }
-    }
-
-    .v-note-panel {
-
-      .divarea-wrapper .content-input-wrapper,
-      .auto-textarea-wrapper .auto-textarea-input {
-        font-size: 14px;
-        color: #4d4f56 !important;
-        background-color: transparent !important;
-      }
-
-      .v-show-content {
-        background-color: #fafbfd !important;
-        box-shadow: -1px 0 0 0 #dcdee5;
-      }
-    }
-  }
-
   &.is-error {
-
-    :deep(.markdown-body) {
+    :deep(.ag-md-editor) {
       height: calc(100% - 22px);
     }
   }

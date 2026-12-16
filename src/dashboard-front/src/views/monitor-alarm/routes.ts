@@ -28,6 +28,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'MonitorAlarmStrategy',
       enabled: true,
       permission: 'alarm-strategy',
+      featureFlags: ['ENABLE_MONITOR'],
     },
   },
   {
@@ -39,6 +40,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'MonitorAlarmHistory',
       enabled: true,
       permission: 'alarm-history',
+      featureFlags: ['ENABLE_MONITOR'],
     },
   },
 ];

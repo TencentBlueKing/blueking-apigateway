@@ -30,7 +30,7 @@
         <BkInput
           ref="jsonInputRef"
           v-model="jsonString"
-          class="encoded-input-comp"
+          class="encoded-input-wrapper"
           type="textarea"
           :placeholder="t('请输入')"
           clearable
@@ -59,7 +59,7 @@
           <span class="header-title">{{ t('转化结果') }}</span>
           <span class="header-subtitle">{{ t('（以下是转化的结果）') }}</span>
         </div>
-        <div class="header-operate">
+        <div>
           <BkButton
             theme="primary"
             text
@@ -94,9 +94,9 @@
 </template>
 
 <script lang="ts" setup>
-import AgIcon from '@/components/ag-icon/Index.vue';
-import { copy as copyToClipboard } from '@/utils';
-import highlightJs from 'highlight.js';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import { copy as copyToClipboard } from '@/utils/copy';
+import { highlightCode } from '@/utils/highlight';
 
 const { t } = useI18n();
 
@@ -104,7 +104,7 @@ const jsonString = ref<string>('');
 const result = ref<string>('');
 const errorMsg = ref<string>('');
 
-const jsonInputRef = ref();
+const jsonInputRef = useTemplateRef('jsonInputRef');
 
 const handleInputClick = () => {
   jsonInputRef.value?.focus();
@@ -132,25 +132,17 @@ const handleCopyClick = () => {
   copyToClipboard(result.value);
 };
 
-const highlightJson = (value: string) => {
-  if (!value) {
-    return '';
-  }
-
-  return highlightJs.highlight(value, { language: 'json' }).value;
-};
+const highlightJson = (value: string) => highlightCode(value, 'json');
 
 </script>
 
 <style lang="scss" scoped>
-
 .jwt-decoder-wrapper {
-  height: 100%;
   display: flex;
   gap: 16px;
+  height: 100%;
 
   .encoded-section-wrapper, .decode-section-wrapper {
-
     .encode-section-header,
     .decode-section-header {
       margin-bottom: 12px;
@@ -158,15 +150,15 @@ const highlightJson = (value: string) => {
 
     .section-header {
       .header-title {
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
-        font-size: 14px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
 
       .header-subtitle {
-        font-size: 12px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-xs);
         line-height: 20px;
+        color: var(--ag-text-muted);
       }
     }
 
@@ -174,29 +166,30 @@ const highlightJson = (value: string) => {
       flex-grow: 1;
       margin-bottom: 16px;
 
-      .encoded-input-comp {
-        height: 100%;
+      .encoded-input-wrapper {
         position: relative;
+        height: 100%;
+
         :deep(textarea) {
           height: 100%;
           padding: 10px 16px;
         }
+
         :deep(.show-clear-only-hover.bk-textarea--clear-icon) {
-          display: block !important;
           position: absolute;
-          right: -2px;
           top: 8px;
+          right: -2px;
+          display: block !important;
         }
       }
     }
-
   }
 
   .encoded-section-wrapper {
-    width: 500px;
-    height: 100%;
     display: flex;
     flex-direction: column;
+    width: 500px;
+    height: 100%;
     padding-bottom: 26px;
 
     .section-footer {
@@ -206,8 +199,8 @@ const highlightJson = (value: string) => {
   }
 
   .decode-section-wrapper {
-    flex-grow: 1;
     display: flex;
+    flex-grow: 1;
     flex-direction: column;
     padding-bottom: 58px;
     overflow-y: auto;
@@ -215,10 +208,11 @@ const highlightJson = (value: string) => {
     .decode-section-header {
       position: sticky;
       top: 0;
-      background-color: #ffffff;
+      background-color: var(--ag-bg-surface);
 
       .copy-btn {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
+
         span {
           margin-left: 2px;
         }
@@ -227,21 +221,21 @@ const highlightJson = (value: string) => {
 
     .decode-result {
       height: 100%;
-      background: #FAFBFD;
       padding: 12px 28px;
+      background: var(--ag-bg-subtle);
+
       pre {
         white-space: pre-wrap;
       }
     }
 
     .decode-error-message {
-      color: #ff5656;
+      color: var(--ag-color-danger-hover);
     }
   }
 }
 
 .show-notice-wrapper {
-
   .encoded-section-wrapper {
     padding-bottom: 66px;
   }

@@ -16,12 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import logging
-from typing import Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List, cast
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.exceptions import NotAuthenticated
 
+from apigateway.apis.validators import BKAppCodeValidator, MCPServerValidator
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
@@ -38,16 +39,17 @@ from apigateway.apps.mcp_server.models import (
     MCPServerAppPermissionApply,
     MCPServerCategory,
 )
-from apigateway.biz.mcp_server import MCPServerPromptHandler
+from apigateway.biz.mcp_server import MCPServerCategoryHandler, MCPServerHandler, MCPServerPromptHandler
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator, MCPServerHandler, MCPServerValidator
 from apigateway.common.constants import LanguageCodeEnum
 from apigateway.common.django.translation import get_current_language_code
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Release
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 
-logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from apigateway.common.tenant.user_credentials import UserCredentials
 
 
 def _validate_mcp_tool_resource_names(
@@ -123,7 +125,8 @@ class MCPServerListInputSLZ(serializers.Serializer):
         required=False,
         help_text="环境 ID 筛选",
     )
-    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")
+    # DRF collects this declared field before constructing the serializer class.
+    label = serializers.CharField(allow_blank=True, required=False, help_text="标签筛选")  # ty: ignore[invalid-assignment]
     categories = serializers.CharField(
         allow_blank=True, required=False, help_text="分类筛选，支持单个或多个分类名称，多个分类以逗号分隔"
     )
@@ -182,35 +185,23 @@ def validate_category_ids_common(category_ids: List[int]) -> List[int]:
     return category_ids
 
 
-def _fill_prompts_content(prompts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """
-    从第三方接口批量获取 prompts 的 content 字段，确保数据与第三方一致
+def fetch_user_prompts_by_ids(prompt_ids: List[int], user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
+    if user_credentials is None:
+        raise NotAuthenticated()
+    return MCPServerPromptHandler.fetch_user_prompts_by_ids(prompt_ids, user_credentials=user_credentials)
 
-    不管本地是否有 content，都会从第三方接口获取最新的 content 进行覆盖。
-    如果第三方接口调用失败，会记录日志但不会阻止操作继续。
-    """
+
+def _resolve_prompts(prompts: List[Dict[str, Any]], user_credentials: UserCredentials | None) -> List[Dict[str, Any]]:
     if not prompts:
-        return prompts
+        return []
 
-    # 获取所有 prompt ids
-    prompt_ids = [p["id"] for p in prompts]
+    prompt_ids = [prompt["id"] for prompt in prompts]
+    remote_prompts = fetch_user_prompts_by_ids(prompt_ids, user_credentials)
+    prompts_by_id = {prompt["id"]: prompt for prompt in remote_prompts}
+    if not set(prompt_ids).issubset(prompts_by_id):
+        raise RequestValidationError({"prompts": _("部分 Prompt 不可用，请重新选择。")})
 
-    # 批量获取 content
-    try:
-        remote_prompts = MCPServerPromptHandler.fetch_remote_prompts_by_ids(prompt_ids)
-    except Exception:
-        logger.exception("Failed to fetch prompts content from remote API, prompt_ids=%s", prompt_ids)
-        return prompts
-
-    # 构建 id -> content 映射
-    content_map = {p["id"]: p.get("content", "") for p in remote_prompts}
-
-    # 用第三方的 content 覆盖本地数据
-    for prompt in prompts:
-        if prompt["id"] in content_map:
-            prompt["content"] = content_map[prompt["id"]]
-
-    return prompts
+    return [prompts_by_id[prompt_id] for prompt_id in prompt_ids]
 
 
 class MCPServerPromptItemSLZ(serializers.Serializer):
@@ -337,7 +328,7 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
         return validate_category_ids_common(category_ids)
 
     def create(self, validated_data):
-        prompts = validated_data.pop("prompts", [])
+        prompts = _resolve_prompts(validated_data.pop("prompts", []), self.context.get("user_credentials"))
         resource_names = validated_data.pop("resource_names")
         tool_names = validated_data.pop("tool_names")
         category_ids = validated_data.pop("category_ids", [])
@@ -353,13 +344,10 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
 
         # 设置分类
         if category_ids:
-            categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-            instance.categories.set(categories)
+            MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 保存 prompts
         if prompts:
-            # 确保 content 是最新的
-            prompts = _fill_prompts_content(prompts)
             MCPServerHandler.save_prompts(
                 mcp_server_id=instance.id,
                 prompts=prompts,
@@ -464,7 +452,8 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
     prompts_count = serializers.SerializerMethodField(help_text="Prompts 数量")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerListOutputSLZ"
 
     def get_prompts_count(self, obj) -> int:
@@ -475,7 +464,7 @@ class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
 class MCPServerRetrieveOutputSLZ(MCPServerBaseOutputSLZ):
     prompts = serializers.SerializerMethodField(help_text="Prompts 列表")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerRetrieveOutputSLZ"
 
     def get_prompts(self, obj):
@@ -527,11 +516,12 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         if len(resource_names) != len(set(resource_names)):
             raise serializers.ValidationError(_("资源名称列表中不能存在重复的资源名称"))
 
+        instance = cast("MCPServer", self.instance)
         _validate_mcp_tool_resource_names(
             resource_names,
             valid_resource_names,
-            gateway_id=self.instance.gateway_id,
-            stage_id=self.instance.stage_id,
+            gateway_id=instance.gateway_id,
+            stage_id=instance.stage_id,
         )
         return resource_names
 
@@ -573,6 +563,8 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         prompts = validated_data.pop("prompts", None)
+        if prompts is not None:
+            prompts = _resolve_prompts(prompts, self.context.get("user_credentials"))
         category_ids = validated_data.pop("category_ids", None)
 
         resource_names = validated_data.pop("resource_names", None)
@@ -596,16 +588,10 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         instance.save()
 
         # 更新分类
-        if category_ids is not None:
-            if category_ids:
-                categories = MCPServerCategory.objects.filter(id__in=category_ids, is_active=True)
-                instance.categories.set(categories)
-            else:
-                instance.categories.clear()
+        MCPServerCategoryHandler.set_categories_by_ids(instance, category_ids)
 
         # 如果传入了 prompts，则更新
         if prompts is not None:
-            prompts = _fill_prompts_content(prompts)
             MCPServerHandler.save_prompts(
                 mcp_server_id=instance.id,
                 prompts=prompts,
@@ -624,9 +610,10 @@ class MCPServerUpdateStatusInputSLZ(serializers.ModelSerializer):
 
     def validate_status(self, status):
         if status == MCPServerStatusEnum.ACTIVE.value:
-            if self.instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
+            instance = cast("MCPServer", self.instance)
+            if instance.gateway.status == GatewayStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先启用网关，然后再启用 MCPServer。"))
-            if self.instance.stage.status == StageStatusEnum.INACTIVE.value:
+            if instance.stage.status == StageStatusEnum.INACTIVE.value:
                 raise serializers.ValidationError(_("请先发布资源版本到对应环境，然后再启用 MCPServer。"))
 
         return status
@@ -806,6 +793,13 @@ class MCPServerAppPermissionApplyListOutputSLZ(serializers.Serializer):
 
     def get_itsm_ticket_url(self, obj):
         return ItsmPermissionApplyHelper.build_ticket_url(obj.itsm_ticket_id)
+
+
+class MCPServerAppPermissionApplyPendingCountOutputSLZ(serializers.Serializer):
+    count = serializers.IntegerField(read_only=True, help_text="待审批数量")
+
+    class Meta:
+        ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerAppPermissionApplyPendingCountOutputSLZ"
 
 
 class MCPServerAppPermissionApplyCreateOutputSLZ(serializers.Serializer):
@@ -1068,42 +1062,6 @@ class GatewayMCPServerAppPermissionListOutputSLZ(serializers.Serializer):
         return _(MCPServerAppPermissionGrantTypeEnum.get_choice_label(obj.grant_type))
 
 
-class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
-    """网关下 MCPServer 应用权限导出输出序列化器"""
-
-    class Meta:
-        ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
-
-    def _convert_gateway_user_to_display_name(self, username: str) -> str:
-        if not username:
-            return ""
-
-        display_names = ResourcePermissionHandler.convert_gateway_maintainers_to_display_names(
-            self.context.get("gateway_tenant_mode"),
-            self.context.get("gateway_tenant_id"),
-            [username],
-        )
-        return display_names[0] if display_names else username
-
-    def get_applied_by(self, obj):
-        apply_record = self._get_apply_record(obj)
-        if apply_record:
-            # 申请审批的申请人属于应用租户，需按 bk_app_code 查询展示名
-            return ResourcePermissionHandler.convert_applied_by_to_display_name(
-                obj.bk_app_code,
-                apply_record.applied_by,
-                "",
-                "",
-                force_convert=True,
-            )
-
-        # 主动授权没有申请单，这里展示的是网关侧操作人
-        return self._convert_gateway_user_to_display_name(obj.updated_by or obj.created_by or "")
-
-    def get_handled_by(self, obj):
-        return self._convert_gateway_user_to_display_name(super().get_handled_by(obj))
-
-
 class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionListInputSLZ):
     """网关下 MCPServer 应用权限导出输入序列化器"""
 
@@ -1119,10 +1077,32 @@ class GatewayMCPServerAppPermissionExportInputSLZ(GatewayMCPServerAppPermissionL
         help_text="选中的权限 ID 列表，当 export_type 为 selected 时必填",
     )
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportInputSLZ"
 
-    def validate(self, data):
-        if data["export_type"] == ExportTypeEnum.SELECTED.value and not data.get("selected_ids"):
+    def validate(self, attrs):
+        if attrs["export_type"] == ExportTypeEnum.SELECTED.value and not attrs.get("selected_ids"):
             raise serializers.ValidationError(_("导出已选中权限时，已选中权限不能为空。"))
-        return data
+        return attrs
+
+
+class GatewayMCPServerAppPermissionExportOutputSLZ(GatewayMCPServerAppPermissionListOutputSLZ):
+    """网关下 MCPServer 应用权限导出输出序列化器"""
+
+    class Meta:  # ty: ignore[incompatible-attribute-override]
+        ref_name = "apigateway.apis.web.mcp_server.serializers.GatewayMCPServerAppPermissionExportOutputSLZ"
+
+    def get_applied_by(self, obj):
+        values = self.context.get("permission_display_names", {}).get(obj.id)
+        if values is not None:
+            return values["applied_by"]
+        apply_record = self._get_apply_record(obj)
+        if apply_record:
+            return apply_record.applied_by
+        return obj.updated_by or obj.created_by or ""
+
+    def get_handled_by(self, obj):
+        values = self.context.get("permission_display_names", {}).get(obj.id)
+        if values is not None:
+            return values["handled_by"][0] if values["handled_by"] else ""
+        return super().get_handled_by(obj)

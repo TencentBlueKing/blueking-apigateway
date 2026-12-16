@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="page-wrapper-padding">
+  <div class="p-24px">
     <div class="permission">
       <BkTab
         v-model:active="filterData.state"
@@ -39,7 +39,7 @@
               >
                 <div
                   class="text"
-                  :class="[filterData.state === item.name ? 'on' : 'off']"
+                  :class="[filterData.state === item.name ? 'is-active' : 'is-inactive']"
                 >
                   {{ lastCount }}
                 </div>
@@ -49,7 +49,7 @@
         </BkTabPanel>
       </BkTab>
 
-      <div class="main">
+      <div class="pt-6px px-24px pb-42px">
         <div class="mcp-permission-header">
           <BkForm
             class="flex-grow-1 flex-wrap permission-filter-form"
@@ -77,14 +77,14 @@
               </BkSelect>
             </BkFormItem>
             <BkFormItem
-              :label="t('蓝鲸应用ID')"
-              :label-width="locale.indexOf('zh-cn') > -1 ? 80 : 56"
+              :label="t('蓝鲸应用 ID')"
+              :label-width="locale.indexOf('zh-cn') > -1 ? 85 : 56"
             >
               <BkInput
                 v-model="filterData.bk_app_code"
                 clearable
                 type="search"
-                :placeholder="t('请输入应用ID')"
+                :placeholder="t('请输入应用 ID')"
               />
             </BkFormItem>
             <BkFormItem
@@ -146,7 +146,7 @@
     theme="primary"
     :width="600"
     :quick-close="false"
-    :header-position="'left'"
+    header-position="left"
     :title="applyActionDialogConf.title"
     :is-show="applyActionDialogConf.isShow"
     @closed="applyActionDialogConf.isShow = false"
@@ -161,7 +161,7 @@
       <BkFormItem
         :label="t('备注')"
         required
-        :property="'comment'"
+        property="comment"
       >
         <BkInput
           v-model="curAction.comment"
@@ -195,29 +195,44 @@
 </template>
 
 <script lang="tsx" setup>
-import { Button, Form, Loading, Message, PopConfirm } from 'bkui-vue';
+import { openExternalLink } from '@/utils/safe-open';
+import { Button, Form, Message, PopConfirm } from 'bkui-vue';
 import { cloneDeep, debounce } from 'lodash-es';
-import type { FilterValue, PrimaryTableProps, SortInfo, TableRowData } from '@blueking/tdesign-ui';
-import type { IDropList, IFormMethod, ITableEmptyType, ITableMethod } from '@/types/common';
+import type { IDropList, IFormMethod } from '@/types/common';
+import type { ICountAndResults } from '@/services/types/utils.ts';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { useFeatureFlag } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { usePermission } from '@/stores/usePermission';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import {
-  type IPermissionApprovalAction,
-  type IPermissionApprovalFilterValue,
-  getMcpAppPermissionApply,
-  getMcpPermissions,
-  getMcpPermissionsApplicant,
-  updateMcpPermissions,
-} from '@/services/source/mcp-market.ts';
-import { getServers } from '@/services/source/mcp-server';
-import type { IGatewaysMcpServersAppPermissionApplyListQuery } from '@/services/types/query/gateways.ts';
-import type { IMCPServerAppPermissionApplyListOutput, IMCPServerListOutput } from '@/services/types/responses/gateways.ts';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
+  getMcpAppPermissionApplicants,
+  getMcpAppPermissionApplyList,
+  getMcpAppPermissionApplyPendingCount,
+  getMcpAppPermissionList,
+  patchMcpAppPermissionApplyStatus,
+} from '@/services/source/gateway/mcp-server/permission';
+import type { IPermissionApprovalAction, IPermissionApprovalFilterValue } from '@/types/mcp-server';
+import { getServers } from '@/services/source/gateway/mcp-server/server';
+import type {
+  IGatewaysMcpServersAppPermissionApplyListQuery,
+  IMCPServerAppPermissionApplyListOutput,
+  IMCPServerAppPermissionListOutput,
+} from '@/services/types/gateway/mcp-server/permission.ts';
+import type { IMCPServerListOutput } from '@/services/types/gateway/mcp-server/server.ts';
+import { getApiErrorInfo } from '@/utils/error';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import { locale, t } from '@/locales';
 import ApprovalDetailSlider from '@/views/mcp-server/permission/components/ApprovalDetailSlider.vue';
-import AgDropdown from '@/components/ag-dropdown/Index.vue';
-import AgTable from '@/components/ag-table/Index.vue';
+import AgDropdown from '@/components/base/ag-dropdown/Index.vue';
+import AgTable, {
+  type FilterValue,
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableEmptyType,
+  type TableSort,
+} from '@/components/base/ag-table';
+
+type IMCPPermissionRow = IMCPServerAppPermissionApplyListOutput | IMCPServerAppPermissionListOutput;
 
 interface IProps { gatewayId?: number }
 
@@ -225,6 +240,7 @@ const { gatewayId = 0 } = defineProps<IProps>();
 
 const route = useRoute();
 const featureFlagStore = useFeatureFlag();
+const permissionStore = usePermission();
 const {
   exportDropData,
   getExportDropData,
@@ -232,7 +248,7 @@ const {
   handleExport,
 } = useMcpPermission();
 
-const tableRef = useTemplateRef<InstanceType<typeof AgTable> & ITableMethod>('tableRef');
+const tableRef = useTemplateRef<IAgTableInstance<IMCPPermissionRow>>('tableRef');
 const tableEmptyType = ref<ITableEmptyType>('empty');
 const filterData = ref<FilterValue | IPermissionApprovalFilterValue>({
   bk_app_code: '',
@@ -250,7 +266,7 @@ const defaultPagination = ref({
   hasNoMore: false,
 });
 const mcpServerPagination = ref(cloneDeep(defaultPagination.value));
-const tableData = ref([]);
+const tableData = ref<IMCPPermissionRow[]>([]);
 const settings = ref(null);
 const lastCount = ref(0);
 const panels = ref([
@@ -270,11 +286,11 @@ const panels = ref([
 const statusMap = reactive({
   approved: t('通过'),
   rejected: t('驳回'),
-  pending: t('未审批'),
+  pending: t('待审批'),
 });
 const mcpList = ref<IMCPServerListOutput[]>([]);
 const applicantList = ref<string[]>([]);
-const approveForm = ref<InstanceType<typeof Form> & IFormMethod>();
+const approveForm = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('approveForm');
 const applyActionDialogConf = reactive({
   isShow: false,
   isLoading: false,
@@ -306,7 +322,6 @@ const curAction = ref<IPermissionApprovalAction>({
 });
 const cacheIdentifier = ref('permission-apply-unprocessed');
 
-let filterTimer: number | null = null;
 const filterFields = ['bk_app_code', 'mcp_server_id', 'grant_type'] as string[];
 const rules = {
   comment: [
@@ -318,93 +333,85 @@ const rules = {
   ],
 };
 
-const tableColumns = computed(() => {
-  const grantTypeColumn: PrimaryTableProps['columns'] = isAppPerm.value
-    ? [{
-      title: t('授权类型'),
-      colKey: 'grant_type',
-      ellipsis: true,
-      filter: {
-        type: 'single',
-        showConfirmAndReset: true,
-        popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
-        list: AUTHORIZATION_APPLICATION_OPERATE_TYPE.map((item: Record<string, string>) => ({
-          label: item.name,
-          value: item.id,
-        })),
-      },
-      cell: (_: unknown, { row }: { row: TableRowData }) => {
-        const grantTypeText = AUTHORIZATION_APPLICATION_OPERATE_TYPE.find(item => item.id === row.grant_type)?.name ?? '--';
-        return (
-          <span>
-            { grantTypeText }
-          </span>
-        );
-      },
-    }]
-    : [];
-  const handledByEffectiveColumn: PrimaryTableProps['columns'] = isAppPerm.value
-    ? [{
-      title: t('操作人'),
-      colKey: 'handled_by',
-      cell: (_: unknown, { row }: { row: TableRowData }) => renderDisplayNameColumn(row.handled_by),
-    },
-    {
-      title: t('生效时间'),
-      colKey: 'effective_time',
-      ellipsis: true,
-      sorter: true,
-      width: 260,
-    }]
-    : [];
-  const appliedTimeColumn: PrimaryTableProps['columns'] = !isAppPerm.value
-    ? [{
-      title: t('申请时间'),
-      colKey: 'applied_time',
-      ellipsis: true,
-      width: 260,
-    }]
-    : [];
-  const approvalColumn: PrimaryTableProps['columns'] = !isAppPerm.value
-    ? [{
-      title: t('审批状态'),
-      colKey: 'status',
-      ellipsis: true,
-      cell: (_: unknown, { row }: { row: TableRowData }) => {
-        const statusLabel = statusMap[row?.status as keyof typeof statusMap];
-
-        if (row.status === 'pending') {
+const tableColumns = computed<ITableColumn<IMCPPermissionRow>[]>(() => {
+  const grantTypeColumn: ITableColumn<IMCPPermissionRow>[] = isAppPerm.value
+    ? [
+      {
+        title: t('授权类型'),
+        colKey: 'grant_type',
+        ellipsis: true,
+        filter: {
+          type: 'single',
+          showConfirmAndReset: true,
+          popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
+          list: AUTHORIZATION_APPLICATION_OPERATE_TYPE.map((item: Record<string, string>) => ({
+            label: item.name,
+            value: item.id,
+          })),
+        },
+        cell: (_h, { row }) => {
+          const grantType = 'grant_type' in row ? row.grant_type : '';
+          const grantTypeText = AUTHORIZATION_APPLICATION_OPERATE_TYPE.find(item => item.id === grantType)?.name ?? '--';
           return (
-            <div
-              class="perm-apply-dot"
-            >
-              <Loading
-                class="mr-4px"
-                loading
-                size="mini"
-                mode="spin"
-                theme="primary"
-              />
-              { statusLabel }
-            </div>
+            <span>
+              { grantTypeText }
+            </span>
           );
-        }
-
-        return (
-          <div class="perm-apply-dot">
-            <span class={['dot', row?.status]} />
-            {statusLabel}
-          </div>
-        );
+        },
       },
-    }]
+    ]
+    : [];
+  const handledByEffectiveColumn: ITableColumn<IMCPPermissionRow>[] = isAppPerm.value
+    ? [
+      {
+        title: t('操作人'),
+        colKey: 'handled_by',
+        cell: (_h, { row }) => renderDisplayNameColumn(row.handled_by ?? ''),
+      },
+      {
+        title: t('生效时间'),
+        colKey: 'effective_time',
+        ellipsis: true,
+        sorter: true,
+        width: 260,
+      },
+    ]
+    : [];
+  const appliedTimeColumn: ITableColumn<IMCPPermissionRow>[] = !isAppPerm.value
+    ? [
+      {
+        title: t('申请时间'),
+        colKey: 'applied_time',
+        ellipsis: true,
+        width: 260,
+      },
+    ]
+    : [];
+  const approvalColumn: ITableColumn<IMCPPermissionRow>[] = !isAppPerm.value
+    ? [
+      {
+        title: t('审批状态'),
+        colKey: 'status',
+        ellipsis: true,
+        cell: (_h, { row }) => {
+          const status = 'status' in row ? row.status : '';
+          const statusLabel = statusMap[status as keyof typeof statusMap];
+
+          return (
+            <span class={['ag-tag', { [status]: status }]}>
+              {statusLabel}
+            </span>
+          );
+        },
+      },
+    ]
     : [];
 
-  const columns: PrimaryTableProps['columns'] = [
+  return [
     {
       title: 'MCP Server',
       colKey: 'mcp_server_id',
-      fixed: 'left' as const,
+      fixed: 'left',
       ellipsis: true,
       className: 'need-filter-icon-handler',
       width: 360,
@@ -417,12 +424,12 @@ const tableColumns = computed(() => {
           value: item.id,
         })),
       },
-      cell: (_: unknown, { row }: { row: TableRowData }) => {
+      cell: (_h, { row }) => {
         return row?.mcp_server?.name;
       },
     },
     {
-      title: t('蓝鲸应用ID'),
+      title: t('蓝鲸应用 ID'),
       colKey: 'bk_app_code',
       ellipsis: true,
     },
@@ -430,7 +437,7 @@ const tableColumns = computed(() => {
     {
       title: t('申请人'),
       colKey: 'applied_by',
-      cell: (_: unknown, { row }: { row: TableRowData }) => renderDisplayNameColumn(row.applied_by),
+      cell: (_h, { row }) => renderDisplayNameColumn(row.applied_by ?? ''),
     },
     ...appliedTimeColumn,
     ...handledByEffectiveColumn,
@@ -438,8 +445,8 @@ const tableColumns = computed(() => {
     {
       title: t('操作'),
       colKey: 'operate',
-      fixed: 'right' as const,
-      cell: (_: unknown, { row }: { row: TableRowData }) => {
+      fixed: 'right',
+      cell: (_h, { row }) => {
         if (isAppPerm.value) {
           return (
             <PopConfirm
@@ -461,7 +468,10 @@ const tableColumns = computed(() => {
           );
         }
 
-        const isItsm = isEnabledITSMApply.value && Boolean(row?.itsm_ticket_url) && Boolean(row?.itsm_ticket_id);
+        const applyRow = row as IMCPServerAppPermissionApplyListOutput;
+        const isItsm = isEnabledITSMApply.value
+          && Boolean(applyRow?.itsm_ticket_url)
+          && Boolean(applyRow?.itsm_ticket_id);
 
         if (filterData.value.state === 'unprocessed') {
           if (isItsm) {
@@ -470,7 +480,7 @@ const tableColumns = computed(() => {
                 text
                 theme="primary"
                 onClick={() => {
-                  window.open(row?.itsm_ticket_url);
+                  openExternalLink(applyRow?.itsm_ticket_url);
                 }}
               >
                 {t('审批')}
@@ -484,14 +494,14 @@ const tableColumns = computed(() => {
                 text
                 theme="primary"
                 class="mr-8px"
-                onClick={() => handleApprove(row, 'approved')}
+                onClick={() => handleApprove(applyRow, 'approved')}
               >
                 { t('通过') }
               </Button>
               <Button
                 text
                 theme="primary"
-                onClick={() => handleApprove(row, 'rejected')}
+                onClick={() => handleApprove(applyRow, 'rejected')}
               >
                 { t('驳回') }
               </Button>
@@ -505,14 +515,14 @@ const tableColumns = computed(() => {
               theme="primary"
               onClick={() => {
                 if (isItsm) {
-                  window.open(row?.itsm_ticket_url);
+                  openExternalLink(applyRow?.itsm_ticket_url);
                   return;
                 }
                 approvalSliderConf.value = {
                   isShow: true,
-                  title: `${t('申请应用：')}${row.bk_app_code}`,
+                  title: `${t('申请应用：')}${applyRow.bk_app_code}`,
                 };
-                approvalSliderDetail.value = { ...row } as IMCPServerAppPermissionApplyListOutput;
+                approvalSliderDetail.value = { ...applyRow };
               }}
             >
               {t('详情')}
@@ -522,8 +532,6 @@ const tableColumns = computed(() => {
       },
     },
   ];
-
-  return columns;
 });
 const isEnabledITSMApply = computed(() => featureFlagStore?.flags?.ENABLE_ITSM4_PERMISSION_APPLY);
 // 应用权限tab
@@ -537,10 +545,24 @@ const getList = () => {
   tableRef.value?.fetchData(filterData.value, { resetPage: true });
 };
 
+// 审批通过/驳回后，通过待审批数量接口同步左侧菜单红点数字
+const refreshPendingCount = async () => {
+  try {
+    const res = await getMcpAppPermissionApplyPendingCount(gatewayId);
+    // 校验响应仍属于当前网关，避免切换网关后旧响应回写全局 store
+    if (gatewayId === Number(route.params.id)) {
+      permissionStore.setMcpCount(res?.count ?? 0);
+    }
+  }
+  catch {
+    // 忽略数量刷新失败，不影响审批主流程
+  }
+};
+
 const getTableData = async (params: {
   offset: number
   limit: number
-}) => {
+}): Promise<ICountAndResults<IMCPPermissionRow>> => {
   // 触发表格组件监听刷新
   settings.value = null;
 
@@ -548,9 +570,9 @@ const getTableData = async (params: {
 
   // 定义 tab 与对应接口的映射
   const tabApiMap = {
-    processed: getMcpAppPermissionApply,
-    unprocessed: getMcpAppPermissionApply,
-    appPerm: getMcpPermissions,
+    processed: getMcpAppPermissionApplyList,
+    unprocessed: getMcpAppPermissionApplyList,
+    appPerm: getMcpAppPermissionList,
   } as const;
 
   // 获取当前 tab 对应的请求方法
@@ -562,10 +584,18 @@ const getTableData = async (params: {
     };
   }
 
-  // 过滤空值参数
+  // 过滤空值参数，并将 mcp_server_id 与 state 收窄为接口要求的精确类型
+  const {
+    mcp_server_id: rawServerId,
+    state: rawState,
+    ...restFilter
+  } = filterSimpleEmpty(filterData.value);
+  const parsedServerId = rawServerId !== undefined && rawServerId !== '' ? Number(rawServerId) : undefined;
   const queryParams: IGatewaysMcpServersAppPermissionApplyListQuery = {
     ...params,
-    ...filterSimpleEmpty(filterData.value),
+    ...restFilter,
+    ...(rawState ? { state: rawState as IGatewaysMcpServersAppPermissionApplyListQuery['state'] } : {}),
+    ...(parsedServerId !== undefined && !Number.isNaN(parsedServerId) ? { mcp_server_id: parsedServerId } : {}),
   };
 
   if (isAppPerm.value) {
@@ -579,10 +609,10 @@ const getTableData = async (params: {
     lastCount.value = res.count ?? 0;
   }
 
-  return res ?? {
+  return (res ?? {
     count: 0,
     results: [],
-  };
+  }) as ICountAndResults<IMCPPermissionRow>;
 };
 
 const getMcpList = async (customLimit?: number) => {
@@ -628,21 +658,15 @@ const getMcpList = async (customLimit?: number) => {
 getMcpList();
 
 const getApplicant = async () => {
-  // 如果是多租户模式或者应用权限tab，不展示申请人筛选
-  if (featureFlagStore.isTenantMode || isAppPerm.value) {
+  const { mcp_server_id, state } = filterData.value;
+  if (featureFlagStore.isTenantMode || (state !== 'processed' && state !== 'unprocessed')) {
     return;
   }
-  const response = await getMcpPermissionsApplicant(
-    gatewayId,
-    filterData.value.mcp_server_id || '-',
-    {
-      state: filterData.value.state,
-    } as IGatewaysMcpServersAppPermissionApplyListQuery,
-  );
+  const response = await getMcpAppPermissionApplicants(gatewayId, mcp_server_id || '-', { state });
   applicantList.value = response?.applicants || [];
 };
 
-const renderMcpDisplayName = (option: Record<string, string>) => {
+const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
 };
 
@@ -682,30 +706,16 @@ const handleTabChange = (name: string) => {
 
 const handleFilterIconClick = () => {
   mcpServerName.value = '';
-  if (filterTimer) clearTimeout(filterTimer);
-
-  // 因为popup执行机制是异步的，所以延迟执行, 这里适配表格filter无法滚动加载和搜索未抛出事件
-  filterTimer = setTimeout(() => {
-    const filterPopup = document.querySelector('.mcp-server-filter-popup');
-
-    if (filterPopup) {
-      const MCP_FILTER_ALL_LIMIT = 10000;
-      const { count } = mcpServerPagination.value;
-      const totalCount = Math.max(count, MCP_FILTER_ALL_LIMIT);
-
-      getMcpList(totalCount);
-    }
-
-    filterTimer = null;
-  }, 200);
+  const limit = Math.max(mcpServerPagination.value.count, 10000);
+  getMcpList(limit);
 };
 
-const handleFilterChange: PrimaryTableProps['onFilterChange'] = (filterItem: FilterValue) => {
+const handleFilterChange = (filterItem: FilterValue) => {
   filterData.value = { ...filterItem };
 };
 
-const handleSortChange: PrimaryTableProps['onSortChange'] = (sort) => {
-  const sortData = sort as SortInfo;
+const handleSortChange = (sort: TableSort | null | undefined) => {
+  const sortData = Array.isArray(sort) ? sort[0] : sort;
   if (sortData) {
     const { sortBy: colKey, descending } = sortData;
     filterData.value.order_by = descending ? `-${colKey}` : colKey;
@@ -728,12 +738,13 @@ const handleClearFilter = () => {
     ...filterData.value,
     bk_app_code: '',
     applied_by: '',
+    grant_type: '',
     order_by: '',
     mcp_server_id: '',
   };
 };
 
-const handleApprove = (row: TableRowData, status: string) => {
+const handleApprove = (row: IMCPServerAppPermissionApplyListOutput, status: string) => {
   curAction.value = {
     id: row.id,
     mcp_server_id: row.mcp_server.id,
@@ -754,7 +765,7 @@ const handleSubmitApprove = async () => {
     applyActionDialogConf.isLoading = true;
 
     await approveForm.value?.validate();
-    await updateMcpPermissions(
+    await patchMcpAppPermissionApplyStatus(
       gatewayId,
       curAction.value.mcp_server_id as number,
       curAction.value.id,
@@ -765,11 +776,12 @@ const handleSubmitApprove = async () => {
       theme: 'success',
     });
     getList();
+    refreshPendingCount();
     applyActionDialogConf.isShow = false;
   }
-  catch (e: any) {
+  catch (e: unknown) {
     Message({
-      message: e?.error?.message,
+      message: getApiErrorInfo(e).message,
       theme: 'error',
     });
   }
@@ -799,7 +811,11 @@ watch(
 );
 
 watch(
-  () => [filterData.value.bk_app_code, filterData.value.applied_by],
+  () => [
+    filterData.value.bk_app_code,
+    filterData.value.applied_by,
+    filterData.value.grant_type,
+  ],
   () => {
     getExportDropData(filterFields, filterData);
     getList();
@@ -810,26 +826,20 @@ watch(
 
 <style lang="scss" scoped>
 .permission {
-  background-color: #ffffff;
-  border-radius: 2px;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  background-color: var(--ag-bg-surface);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-card);
 
   .tab {
     padding-left: 24px;
 
     :deep(.bk-tab-header-nav) {
-
-       .bk-tab-header-item {
-
+      .bk-tab-header-item {
         &:nth-of-type(2) {
           padding-left: 4px;
         }
       }
     }
-  }
-
-  .main {
-    padding: 6px 24px 42px;
   }
 }
 
@@ -840,49 +850,28 @@ watch(
   .text {
     padding: 2px 8px;
     margin-left: 8px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
-    border-radius: 8px;
+    border-radius: var(--ag-radius-lg);
 
-    &.on {
-      color: #3A84FF;
-      background: #E1ECFF;
+    &.is-active {
+      color: var(--ag-color-primary);
+      background: var(--ag-color-primary-light);
     }
 
-    &.off {
-      color: #979ba5;
-      background-color: #f0f1f5;
-    }
-  }
-}
-
-:deep(.perm-apply-dot) {
-
-  .dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: 3px;
-    border-radius: 50%;
-
-    &.approved {
-      background: #e6f6eb;
-      border: 1px solid #43c472;
-    }
-
-    &.rejected {
-      background: #FFE6E6;
-      border: 1px solid #EA3636;
+    &.is-inactive {
+      color: var(--ag-text-muted);
+      background-color: var(--ag-bg-hover);
     }
   }
 }
 
 :deep(.mcp-permission-header) {
   display: grid;
-  align-items: flex-start;
+  flex-wrap: wrap;
   grid-template-columns: repeat(3, 1fr);
   column-gap: 16px;
-  flex-wrap: wrap;
+  align-items: flex-start;
 
   .permission-filter-form {
     display: contents;
@@ -899,8 +888,8 @@ watch(
   }
 
   .export-dropdown {
-    grid-column: 3;
     grid-row: 1;
+    grid-column: 3;
     text-align: right;
   }
 }

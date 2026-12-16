@@ -29,7 +29,7 @@
         class="history"
         @click="showHistory"
       >
-        <i class="apigateway-icon icon-ag-cc-history history-icon" />
+        <i class="apigateway-icon icon-ag-cc-history text-16px" />
         <span>{{ t('请求记录') }}</span>
       </div>
     </div>
@@ -38,54 +38,55 @@
   <!-- 调用历史 -->
   <RequestRecord
     ref="requestRecordRef"
-    @retry="(row: any) => emit('retry', row)"
+    @retry="row => emit('retry', row)"
   />
 </template>
 
 <script setup lang="ts">
-import { useStage } from '@/stores';
+import { useStage } from '@/stores/useStage';
 import RequestRecord from '@/views/online-debugging/components/RequestRecord.vue';
+import type { IRequestRecordRow } from '@/views/online-debugging/types';
 
-const emit = defineEmits<{ retry: [data: any] }>();
+const emit = defineEmits<{ retry: [data: IRequestRecordRow] }>();
 const { t } = useI18n();
 const stage = useStage();
-const requestRecordRef = ref<InstanceType<typeof RequestRecord> | null>(null);
+const requestRecordRef = useTemplateRef<InstanceType<typeof RequestRecord>>('requestRecordRef');
 
 const showHistory = () => {
-  (requestRecordRef.value as any)?.show();
+  requestRecordRef.value?.show();
 };
 </script>
 
 <style lang="scss" scoped>
 .resource-top-bar {
   position: absolute;
-  width: 100%;
-  height: 52px;
   box-sizing: border-box;
-  padding: 0 24px;
-  background: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  //min-width: 1280px;
+  width: 100%;
+  height: 52px;
+  padding: 0 24px;
+  background: var(--ag-bg-surface);
+
   .top-title-wrapper {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
+
     .title {
-      font-size: 16px;
-      color: #313238;
       margin-right: 8px;
+      font-size: var(--ag-font-size-md);
+      color: var(--ag-text-primary);
     }
+
     .history {
-      color: #3A84FF;
+      color: var(--ag-color-primary);
       cursor: pointer;
-      .history-icon {
-        font-size: 16px;
-      }
+
       span {
-        font-size: 12px;
+        font-size: var(--ag-font-size-xs);
       }
     }
   }

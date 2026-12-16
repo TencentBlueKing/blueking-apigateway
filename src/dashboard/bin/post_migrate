@@ -59,8 +59,12 @@ if [ "${esb_enabled}" = "true" ]; then
     sync_bk_esb
 fi
 
+# 注入内置 Skill
+python manage.py sync_platform_skill_declarations
+python manage.py sync_platform_skill_bundles
+
 # only sync IAM when BK_IAM_V4_ENABLED = true/True
 if [ "${BK_IAM_V4_ENABLED}" = "true" ] || [ "${BK_IAM_V4_ENABLED}" = "True" ]; then
     python manage.py sync_gateway_rbac_model_to_iam
-    python manage.py sync_gateway_rbac_auth_to_iam --initial --all --apply --force
+    python manage.py sync_gateway_rbac_auth_to_iam --initial --all --apply
 fi

@@ -82,6 +82,11 @@ export function setupGatewayRoleGuard(router: Router) {
       if (currentNavigationId !== navigationId) {
         return false;
       }
+      // 仅 AI 网关可访问的页面（如模型服务），非 AI 网关直接访问按不存在处理，
+      // 与菜单的 enabled 展示保持一致。
+      if (to.meta.requireAIGateway && !gatewayStore.isAIGateway) {
+        return toNotFound();
+      }
       if (canAccessByRole(role, to.meta.permission)) {
         return true;
       }

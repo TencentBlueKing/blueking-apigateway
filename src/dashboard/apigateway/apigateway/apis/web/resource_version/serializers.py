@@ -18,13 +18,13 @@
 #
 from rest_framework import serializers
 
+from apigateway.apis.validators import ResourceVersionValidator
 from apigateway.apis.web.ai_backend import serialize_ai_backend_config_for_web
 from apigateway.apis.web.constants import PLUGIN_MERGE_TYPE
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.support.constants import DocArchiveTypeEnum, OpenAPIFormatEnum
-from apigateway.biz.constants import SEMVER_PATTERN
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
-from apigateway.biz.validators import ResourceVersionValidator
+from apigateway.common.constants import SEMVER_PATTERN
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.core.constants import ResourceKindEnum, ResourceVersionSchemaEnum, ResourceVersionTypeEnum
 
@@ -70,6 +70,9 @@ class ResourceInfoSLZ(serializers.Serializer):
 
     has_openapi_schema = serializers.SerializerMethodField(help_text="是否配置了 openapi schema")
     openapi_schema = serializers.SerializerMethodField(help_text="资源openapi schema")
+
+    is_deprecated = serializers.BooleanField(default=False, read_only=True, help_text="是否弃用")
+    deprecated_note = serializers.CharField(default="", allow_blank=True, read_only=True, help_text="弃用说明")
 
     class Meta:
         ref_name = "apigateway.apis.web.resource_version.serializers.ResourceInfoSLZ"

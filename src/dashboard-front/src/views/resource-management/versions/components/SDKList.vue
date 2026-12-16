@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="resource-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between mb-16px">
       <div class="flex grow-1 items-center">
         <div class="mr-10px">
@@ -39,15 +39,15 @@
         />
       </div>
     </div>
-    <div class="flex resource-content">
+    <div class="flex">
       <div class="w-full">
         <AgTable
           ref="tableRef"
+          cache-identifier="ResourceVersionSDK"
           show-settings
           resizable
           :api-method="getTableData"
           :columns="columns"
-          :max-limit-config="{ allocatedHeight: 267, mode: 'tdesign'}"
           @clear-filter="handleClearFilterKey"
         />
       </div>
@@ -62,17 +62,19 @@
 </template>
 
 <script setup lang="tsx">
-import { getSDKList } from '@/services/source/sdks';
-import { copy } from '@/utils';
-import {
-  useFeatureFlag,
-  useResourceVersion,
-} from '@/stores';
+import { openExternalLink } from '@/utils/safe-open';
+import { getSDKList } from '@/services/source/gateway/sdk';
+import type { IGatewaySDKListOutput } from '@/services/types/gateway/sdk.ts';
+import { copy } from '@/utils/copy';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from '../use-resource-version';
 import CreateSDK from './CreateSDK.vue';
-import type { PrimaryTableProps } from '@blueking/tdesign-ui';
-import AgTable from '@/components/ag-table/Index.vue';
-import EditMember from '@/views/basic-info/components/EditMember.vue';
-import TenantUserSelector from '@/components/tenant-user-selector/Index.vue';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+} from '@/components/base/ag-table';
+import type { IGatewaysSdksListQuery } from '@/services/types/gateway/sdk';
 
 const emits = defineEmits<{ 'on-show-version': [version: string] }>();
 
@@ -81,17 +83,20 @@ const route = useRoute();
 const featureFlagStore = useFeatureFlag();
 const resourceVersionStore = useResourceVersion();
 
-const tableRef = ref();
+const tableRef = useTemplateRef<IAgTableInstance<IGatewaySDKListOutput>>('tableRef');
 const keyword = ref('');
-const createSdkRef = ref();
-const filterData = ref({
+const createSdkRef = useTemplateRef('createSdkRef');
+const filterData = ref<{
+  keyword: string
+  resource_version_id: number | string
+}>({
   keyword: '',
   resource_version_id: '',
 });
 
 const apigwId = computed(() => +route.params.id);
 
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IGatewaySDKListOutput>[]>(() => [
   {
     title: t('SDK 版本号'),
     colKey: 'version_number',
@@ -107,7 +112,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     title: t('资源版本'),
     colKey: 'resource_version',
     ellipsis: true,
-    cell: (h: any, { row }: any) => (
+    cell: (_h, { row }) => (
       <bk-button
         text
         theme="primary"
@@ -124,29 +129,13 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
   {
     title: t('创建人'),
     colKey: 'created_by',
-    cell: (h: any, { row }: any) => (
-      <div>
-        {
-          !featureFlagStore.isEnableDisplayName
-            ? (
-              <EditMember
-                mode="detail"
-                width="600px"
-                field="created_by"
-                content={[row?.created_by]}
-              />
-            )
-            : (
-              <TenantUserSelector
-                mode="detail"
-                width="600px"
-                field="created_by"
-                content={[row?.created_by]}
-              />
-            )
-        }
-      </div>
-    ),
+    ellipsis: true,
+    cell: (_h, { row }) => {
+      if (!row?.created_by) return <span>--</span>;
+      return !featureFlagStore.isEnableDisplayName
+        ? <span>{row.created_by}</span>
+        : <span><bk-user-display-name user-id={row.created_by} /></span>;
+    },
   },
   {
     title: t('生成时间'),
@@ -158,7 +147,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     title: t('操作'),
     colKey: 'operate',
     width: 160,
-    cell: (h: any, { row }: any) => {
+    cell: (_h, { row }) => {
       return (
         <div class="flex gap-10px">
           <bk-button
@@ -189,9 +178,9 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
 
 watch(
   () => resourceVersionStore.getResourceFilter,
-  (value: any) => {
-    keyword.value = value?.version;
-    filterData.value.resource_version_id = value?.id;
+  (value) => {
+    keyword.value = value?.version ?? '';
+    filterData.value.resource_version_id = value?.id ?? '';
   },
   { immediate: true },
 );
@@ -200,7 +189,8 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: Record<string, any> = {}) => getSDKList(apigwId.value, params);
+const getTableData = async (params: ITableQuery) =>
+  getSDKList(apigwId.value, params as IGatewaysSdksListQuery);
 
 const handleKeywordChange = () => {
   filterData.value.resource_version_id = '';
@@ -208,9 +198,9 @@ const handleKeywordChange = () => {
 };
 
 // 下载单个
-const handleDownload = (row: any) => {
+const handleDownload = (row: IGatewaySDKListOutput) => {
   const { download_url } = row;
-  window.open(download_url);
+  openExternalLink(download_url);
 };
 
 // 显示生成sdk弹窗
@@ -226,7 +216,7 @@ const handleClearFilterKey = () => {
   };
 };
 
-const goVersionList = (data: any) => {
+const goVersionList = (data: IGatewaySDKListOutput) => {
   emits('on-show-version', data?.resource_version?.version || '');
 };
 

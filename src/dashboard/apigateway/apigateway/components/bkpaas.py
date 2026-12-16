@@ -22,14 +22,17 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Dict, Iterable, List, NoReturn, Optional
 from urllib.parse import urlparse
 
-from cachetools import TTLCache, cached
 from django.conf import settings
 
+from apigateway.common.cache import cache_on_arguments
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.constants import (
     TENANT_ID_OPERATION,
 )
-from apigateway.common.tenant.request import gen_tenant_header, get_tenant_id_for_gateway_maintainers
+from apigateway.common.tenant.request import (
+    gen_tenant_header,
+    get_tenant_id_for_gateway_maintainers,
+)
 from apigateway.utils.local import local
 from apigateway.utils.sensitive_cleaner import SensitiveCleaner
 from apigateway.utils.url import url_join
@@ -140,7 +143,7 @@ def _get_app_no_cache(tenant_id: str, app_code: str) -> Optional[Dict[str, Any]]
     return result.get(app_code)
 
 
-@cached(cache=TTLCache(maxsize=2000, ttl=300))
+@cache_on_arguments(expiration_time=300)
 def _get_app_with_cache(tenant_id: str, app_code: str) -> Optional[Dict[str, Any]]:
     """get app info from paasv3
 
@@ -567,7 +570,7 @@ def get_paas_repo_branch_info(app_code: str, module: str, user_credentials: Opti
 
 def update_app_maintainers(app_code: str, maintainers: List[str], user_credentials: Optional[UserCredentials] = None):
     """
-    更新 paas 的 app 成员
+    更新 paas 的 app 成员；成员筛选和空列表跳过由业务调用方负责。
     """
     url = url_join(get_paas3_url_prefix(), f"/sys/shim/plugins_center/bk_plugins/{app_code}/members/")
     # NOTE: this api should not pass user_credentials!!!

@@ -18,6 +18,7 @@
 
 import { type RouteLocationNormalized, type RouteRecordRaw, createRouter, createWebHistory } from 'vue-router';
 import { t } from '@/locales';
+import { setupFeatureFlagGuard } from './feature-flag-guard';
 import { setupGatewayRoleGuard } from './gateway-role-guard';
 import { auditGatewayRoutePermissions } from './audit-route-permissions';
 // 环境概览
@@ -28,8 +29,6 @@ import getResourceManagementRoutes from '@/views/resource-management/route';
 import getBasicInfoRoutes from '@/views/basic-info/routes';
 // 成员管理
 import getMemberManagementRoutes from '@/views/member-management/routes';
-// 组件管理
-import getComponentManagementRoutes from '@/views/component-management/route';
 // 后端服务
 import getBackendServicesRoutes from '@/views/backend-services/routes';
 // 模型服务
@@ -38,8 +37,6 @@ import getModelServicesRoutes from '@/views/model-services/routes';
 import getPermissionManagementRoutes from '@/views/permission/routes';
 // 平台工具
 import getPlatformToolsRoutes from '@/views/platform-tools/routes.ts';
-// MCP 市场
-import getMcpMarketRoutes from '@/views/mcp-market/routes';
 // 运行数据
 import getOperateDataRoutes from '@/views/operate-data/route';
 // 在线调试
@@ -54,13 +51,15 @@ import getMCPServerRoutes from '@/views/mcp-server/route';
 import getAPIDocsRoutes from '@/views/api-docs/route';
 // 个人工作台
 import getPersonalWorkbench from '@/views/personal-workbench/routes';
+// Agent 集成（MCP 市场、Skill 市场、BK-CLI）
+import getAgentRoutes from '@/views/agent/routes';
 
 function props(route: RouteLocationNormalized) {
   const { id } = route.params;
   return { id };
 }
 
-const routes: RouteRecordRaw[] = [
+export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'Home',
@@ -75,6 +74,35 @@ const routes: RouteRecordRaw[] = [
     path: '/gateway-guide/:id/:name',
     name: 'GatewayGuide',
     component: () => import('@/views/home/GatewayGuide.vue'),
+  },
+  // 历史链接兼容：后端 build_mcp_server_detail_url 与旧书签仍会拼出以下路径，
+  // 必须注册在 /:id 之前，否则会被网关内 404 兜底匹配（表现为「网关不存在」）
+  {
+    path: '/mcp-market',
+    redirect: to => ({
+      name: 'McpMarket',
+      query: to.query,
+      hash: to.hash,
+    }),
+  },
+  {
+    path: '/mcp-market-details/:id',
+    redirect: to => ({
+      name: 'McpMarketDetails',
+      params: {
+        id: to.params.id,
+      },
+      query: to.query,
+      hash: to.hash,
+    }),
+  },
+  {
+    path: '/bk-cli',
+    redirect: to => ({
+      name: 'AgentCli',
+      query: to.query,
+      hash: to.hash,
+    }),
   },
   {
     path: '/:id',
@@ -133,18 +161,6 @@ const routes: RouteRecordRaw[] = [
       },
     ],
   },
-  // 流水日志分享页：顶级路由，不套网关 layout
-  {
-    path: '/:id/access-log/:requestId',
-    name: 'AccessLogDetail',
-    component: () => import('@/views/operate-data/access-log/Detail.vue'),
-    meta: {
-      title: t('流水日志'),
-      matchRoute: 'AccessLogDetail',
-      topMenu: 'home',
-      skipRoleCheck: true,
-    },
-  },
   {
     path: '/platform-tools',
     name: 'PlatformTools',
@@ -153,24 +169,13 @@ const routes: RouteRecordRaw[] = [
     redirect: '/platform-tools/toolbox',
     children: [...getPlatformToolsRoutes()],
   },
-  ...getMcpMarketRoutes(),
   {
-    path: '/bk-cli',
-    name: 'BkCli',
-    component: () => import('@/views/platform-tools/cli/Index.vue'),
-    meta: {
-      title: 'BK-CLI',
-      matchRoute: 'BkCli',
-      topMenu: 'BkCli',
-    },
-  },
-  {
-    path: '/components',
-    name: 'ComponentsMain',
-    component: () => import('@/layout/component-management/Index.vue'),
+    path: '/agent',
+    name: 'Agent',
+    component: () => import('@/layout/agent/Index.vue'),
     props,
-    redirect: '/components/access',
-    children: [...getComponentManagementRoutes()],
+    redirect: { name: 'SkillMarket' },
+    children: [...getAgentRoutes()],
   },
   {
     path: '/docs',
@@ -205,6 +210,7 @@ const router = createRouter({
   routes,
 });
 
+setupFeatureFlagGuard(router);
 setupGatewayRoleGuard(router);
 
 if (import.meta.env.DEV) {

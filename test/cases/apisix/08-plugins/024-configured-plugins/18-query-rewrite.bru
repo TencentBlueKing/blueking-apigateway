@@ -1,0 +1,22 @@
+meta {
+  name: query-rewrite
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/rewrite-query?source=client&debug=1&keep=yes
+  body: none
+  auth: none
+}
+
+tests {
+  test("httpbin sees the added and overwritten arguments and no removed argument", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().args).to.deep.equal({
+      version: "v2",
+      source: "gateway",
+      keep: "yes"
+    });
+  });
+}

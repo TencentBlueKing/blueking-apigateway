@@ -28,26 +28,23 @@
         <span>{{ curVersion.board_label }}</span>
         <i
           v-if="curVersionList.length > 1"
-          class="ag-doc-icon doc-down-shape apigateway-icon icon-ag-down-shape"
+          class="ag-doc-icon apigateway-icon icon-ag-down-shape"
         />
       </div>
       <template #content>
-        <BkDropdownMenu class="dropdown-trigger-content bk-dropdown-list">
+        <BkDropdownMenu class="dropdown-trigger-content search-dropdown-list">
           <BkDropdownItem
             v-for="item in curVersionList"
             :key="item.board_label"
             :title="item.board_label"
             @click="() => triggerHandler(item)"
           >
-            <a
-              href="javascript:;"
-              class="f14"
-            >{{ item.board_label }}</a>
+            <a href="javascript:;">{{ item.board_label }}</a>
           </BkDropdownItem>
         </BkDropdownMenu>
       </template>
     </BkDropdown>
-    <div class="input-wrapper BkDropdownMenu search-result-box">
+    <div class="input-wrapper search-result-box">
       <BkInput
         v-model="keyword"
         class="input"
@@ -57,7 +54,7 @@
       />
       <div
         v-if="keyword"
-        class="bk-dropdown-content is-show left-align"
+        class="bk-dropdown-content is-show"
       >
         <BkLoading
           :loading="isLoading"
@@ -66,14 +63,13 @@
           <ul
             id="result-list"
             ref="searchListContainer"
-            class="bk-dropdown-list"
-            :style="{ 'max-height': `${contentMaxHeight}px` }"
+            class="search-dropdown-list"
+            :style="{ maxHeight: `${contentMaxHeight}px` }"
           >
             <template v-if="resultList.length">
               <li
                 v-for="(item, index) of resultList"
                 :key="index"
-                :class="selectIndex === index ? 'cur' : ''"
                 @click="handleShowDoc(item, curVersion.board)"
               >
                 <a href="javascript:;">
@@ -106,9 +102,10 @@
 </template>
 
 <script setup lang="ts">
-import { searchAPI } from '@/services/source/docs-esb';
+import { escapeRegExp } from 'lodash-es';
+import { searchAPI } from '@/services/source/docs/esb';
 import type { IExtractApiReturn } from '@/services/types/utils';
-import type { IDocsEsbBoardsSystemsListResponse as IBoard } from '@/services/types/responses/docs';
+import type { IDocsEsbBoardsSystemsListResponse as IBoard } from '@/services/types/docs/esb.ts';
 
 type ISearchResult = IExtractApiReturn<typeof searchAPI>[number];
 
@@ -156,13 +153,16 @@ watch(
 
 const hightlight = (node: ISearchResult) => {
   if (keyword.value) {
-    return node.name.replace(new RegExp(`(${keyword.value})`), '<em class="keyword">$1</em>');
+    return node.name.replace(new RegExp(`(${escapeRegExp(keyword.value)})`), '<em class="keyword">$1</em>');
   }
   return node.name;
 };
 const hightlightSystemName = (node: ISearchResult) => {
   if (keyword.value) {
-    return node.system_name.replace(new RegExp(`(${keyword.value.toUpperCase()})`), '<em class="keyword">$1</em>');
+    return node.system_name.replace(
+      new RegExp(`(${escapeRegExp(keyword.value.toUpperCase())})`),
+      '<em class="keyword">$1</em>',
+    );
   }
   return node.system_name;
 };
@@ -270,14 +270,14 @@ const handleKeyup = (e: KeyboardEvent) => {
 .bk-dropdown-content {
   top: 43px;
   width: 300px;
-  max-height: 550px;
   min-width: 300px;
+  max-height: 550px;
   padding: 4px 0;
   overflow: auto;
-  background: #fff;
-  border: 1px solid #dcdee5;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color);
 
-  .bk-dropdown-list {
+  .search-dropdown-list {
     width: 100%;
   }
 }
@@ -286,26 +286,26 @@ const handleKeyup = (e: KeyboardEvent) => {
   position: relative;
   z-index: 1;
   display: flex;
+  align-items: center;
   width: 320px;
   height: 30px;
-  background: #FFF;
-  border: 1px solid #C4C6CC;
-  border-radius: 2px;
-  align-items: center;
+  background: var(--ag-bg-surface);
+  border: 1px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-sm);
 
   .dropdown-trigger-btn {
     height: 30px;
-    font-size: 12px;
-    line-height: 28px;
-    color: #63656E;
     padding-inline: 6px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 28px;
+    color: var(--ag-text-regular);
   }
 
   .input-wrapper {
     position: relative;
+    flex: 1;
     width: 220px;
     line-height: 28px;
-    flex: 1;
 
     .bk-dropdown-content {
       position: absolute;
@@ -317,24 +317,23 @@ const handleKeyup = (e: KeyboardEvent) => {
   .input {
     position: relative;
     height: 28px;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
     line-height: 12px;
     color: #000;
+    outline: none;
     background: transparent;
     border: none;
-    border-left: 1px solid #c4c6cc;
-    border-bottom-left-radius: 0;
+    border-left: 1px solid var(--ag-border-color-strong);
     border-top-left-radius: 0;
-    outline: none;
+    border-bottom-left-radius: 0;
 
     &::placeholder {
-      color: #c4c6cc;
+      color: var(--ag-text-disabled);
     }
   }
 }
 
 .dropdown-trigger-content {
-
   :deep(.bk-dropdown-item) {
     max-width: 300px;
     overflow: hidden;
@@ -346,14 +345,13 @@ const handleKeyup = (e: KeyboardEvent) => {
 .bk-dropdown-content {
   box-shadow: none !important;
 
-  .bk-dropdown-list {
-
+  .search-dropdown-list {
     a {
-      color: #63656e;
+      color: var(--ag-text-regular);
 
       &:hover {
-        color: #3a84ff;
-        background-color: #eaf3ff
+        color: var(--ag-color-primary);
+        background-color: #eaf3ff;
       }
     }
   }
@@ -365,10 +363,9 @@ const handleKeyup = (e: KeyboardEvent) => {
 }
 
 .search-result-box {
-
-  :deep(.bk-dropdown-list) {
+  :deep(.search-dropdown-list) {
     width: 100%;
-    font-size: 12px;
+    font-size: var(--ag-font-size-xs);
 
     li {
       width: 100%;
@@ -379,36 +376,34 @@ const handleKeyup = (e: KeyboardEvent) => {
         padding: 6px 10px;
         margin-bottom: 9px;
         line-height: 1;
-        color: #63656e;
+        color: var(--ag-text-regular);
         white-space: nowrap;
 
         &:hover {
-          color: #3a84ff;
-          background-color: #eaf3ff
+          color: var(--ag-color-primary);
+          background-color: #eaf3ff;
         }
 
         .name {
           display: block;
           margin-bottom: 5px;
-          color: #63656E;
+          color: var(--ag-text-regular);
 
           .keyword {
             font-style: normal;
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
         .desc {
           max-width: 290px;
           overflow: hidden;
-          color: #C4C6CC;
           text-overflow: ellipsis;
+          color: var(--ag-text-disabled);
           white-space: nowrap;
         }
-
       }
     }
   }
-
 }
 </style>

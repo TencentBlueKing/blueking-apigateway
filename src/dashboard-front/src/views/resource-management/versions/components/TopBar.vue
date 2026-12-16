@@ -28,7 +28,7 @@
         :label="t('版本列表')"
       />
       <BkTabPanel
-        v-if="featureFlagStore.flags.ALLOW_UPLOAD_SDK_TO_REPOSITORY"
+        v-if="featureFlagStore.isEnableGatewaySdk"
         name="sdk"
         :label="t('SDK 列表')"
       />
@@ -37,7 +37,8 @@
 </template>
 
 <script setup lang="ts">
-import { useFeatureFlag, useResourceVersion } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useResourceVersion } from '../use-resource-version';
 
 const { t } = useI18n();
 const resourceVersionStore = useResourceVersion();
@@ -48,28 +49,28 @@ const handleChange = (key: string) => {
 };
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .resource-version-top {
   display: flex;
+  align-items: center;
+  justify-content: flex-start;
   padding: 0 24px;
   margin-top: -10px;
-  font-size: 12px;
-  background-color: #fff;
-  border-bottom: 1px solid #dcdee5;
+  font-size: var(--ag-font-size-xs);
+  background-color: var(--ag-bg-surface);
+  border-bottom: 1px solid var(--ag-border-color);
   box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
-  justify-content: flex-start;
-  align-items: center;
 
-  .bk-tab--top .bk-tab-header-item {
+  :deep(.bk-tab--top .bk-tab-header-item) {
     padding: 0 10px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
   }
 
-  .bk-tab--unborder-card .bk-tab-header {
+  :deep(.bk-tab--unborder-card .bk-tab-header) {
     border-bottom: none;
   }
 
-  .bk-tab-content {
+  :deep(.bk-tab-content) {
     padding: 0;
   }
 }

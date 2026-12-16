@@ -23,8 +23,6 @@ from blue_krill.data_types.enum import EnumField, StructuredEnum
 CACHE_TIME_5_MINUTES = 5 * 60
 CACHE_TIME_24_HOURS = 24 * 3600
 
-CACHE_MAXSIZE = 2000
-
 
 class LanguageCodeEnum(StructuredEnum):
     EN = EnumField("en", "en")
@@ -50,6 +48,12 @@ RELEASE_GATEWAY_INTERVAL_SECOND = 15
 
 # 网关名正则
 GATEWAY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9-]{2,29}$")
+
+# Semver
+SEMVER_PATTERN = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)"
+    r"(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$"
+)
 
 
 # 用户认证类型

@@ -54,6 +54,7 @@
     <AgTable
       ref="tableRef"
       v-model:table-data="tableData"
+      cache-identifier="MCPServerDetail"
       :api-method="getTableData"
       :columns="tableColumns"
       :filter-value="filterData"
@@ -75,12 +76,12 @@
         <BkForm
           ref="formRef"
           form-type="vertical"
-          class="form-main"
+          class="mt-8px"
           :model="formData"
           :rules="rules"
         >
           <BkFormItem
-            :label="t('蓝鲸应用ID')"
+            :label="t('蓝鲸应用 ID')"
             property="bk_app_code"
             required
           >
@@ -118,26 +119,28 @@ import {
   PopConfirm,
   Popover,
 } from 'bkui-vue';
-import type {
-  FilterValue,
-  PrimaryTableProps,
-  SortInfo,
-  TableRowData,
-} from '@blueking/tdesign-ui';
 import type { IDropList, IFormMethod } from '@/types/common';
-import { useFeatureFlag, useGateway } from '@/stores';
-import { useMcpPermission } from '@/hooks';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useMcpPermission } from '../hooks/use-mcp-permission';
 import { AUTHORIZATION_APPLICATION_OPERATE_TYPE } from '@/constants';
-import { filterSimpleEmpty } from '@/utils/filterEmptyValues';
-import type { IMCPServerAppPermissionListOutput } from '@/services/types/responses/gateways.ts';
-import type { IGatewaysMcpServersPermissionsListQuery } from '@/services/types/query/gateways.ts';
-import type { IMCPServerAppPermissionCreateInputSLZ } from '@/services/types/body/post/gateways.ts';
+import { filterSimpleEmpty } from '@/utils/filter-empty-values';
+import type {
+  IGatewaysMcpServersPermissionsListQuery,
+  IMCPServerAppPermissionCreateInputSLZ,
+  IMCPServerAppPermissionListOutput,
+} from '@/services/types/gateway/mcp-server/permission.ts';
 import {
-  authMcpPermissions,
-  getMcpPermissions,
-} from '@/services/source/mcp-market';
-import AgDropdown from '@/components/ag-dropdown/Index.vue';
-import AgTable from '@/components/ag-table/Index.vue';
+  getMcpAppPermissionList,
+  grantMcpAppPermission,
+} from '@/services/source/gateway/mcp-server/permission';
+import AgDropdown from '@/components/base/ag-dropdown/Index.vue';
+import AgTable, {
+  type FilterValue,
+  type IAgTableInstance,
+  type ITableColumn,
+  type TableSort,
+} from '@/components/base/ag-table';
 
 interface IProps { mcpServerId?: number }
 
@@ -153,11 +156,11 @@ const {
   handleExport,
 } = useMcpPermission();
 
-const tableRef = useTemplateRef<InstanceType<typeof AgTable>>('tableRef');
-const formRef = ref<InstanceType<typeof Form> & IFormMethod>();
-const tableColumns = shallowRef<PrimaryTableProps['columns']>([
+const tableRef = useTemplateRef<IAgTableInstance<IMCPServerAppPermissionListOutput>>('tableRef');
+const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
+const tableColumns = shallowRef<ITableColumn<IMCPServerAppPermissionListOutput>[]>([
   {
-    title: t('蓝鲸应用ID'),
+    title: t('蓝鲸应用 ID'),
     colKey: 'bk_app_code',
     ellipsis: true,
   },
@@ -174,7 +177,7 @@ const tableColumns = shallowRef<PrimaryTableProps['columns']>([
         value: item.id,
       })),
     },
-    cell: (_: unknown, { row }: { row: TableRowData }) => {
+    cell: (_h, { row }) => {
       const grantTypeText = AUTHORIZATION_APPLICATION_OPERATE_TYPE.find(item => item.id === row.grant_type)?.name ?? '--';
       return (
         <span>
@@ -187,13 +190,13 @@ const tableColumns = shallowRef<PrimaryTableProps['columns']>([
     title: t('申请人'),
     colKey: 'applied_by',
     ellipsis: true,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderDisplayNameColumn(row.applied_by),
+    cell: (_h, { row }) => renderDisplayNameColumn(row.applied_by ?? ''),
   },
   {
     title: t('操作人'),
     colKey: 'handled_by',
     ellipsis: true,
-    cell: (_: unknown, { row }: { row: TableRowData }) => renderDisplayNameColumn(row.handled_by),
+    cell: (_h, { row }) => renderDisplayNameColumn(row.handled_by ?? ''),
   },
   {
     title: t('生效时间'),
@@ -205,8 +208,8 @@ const tableColumns = shallowRef<PrimaryTableProps['columns']>([
   {
     title: t('操作'),
     colKey: 'operate',
-    fixed: 'right' as const,
-    cell: (_: unknown, { row }: { row: TableRowData }) => {
+    fixed: 'right',
+    cell: (_h, { row }) => {
       return (
         <PopConfirm
           placement="top"
@@ -267,12 +270,13 @@ const rules = {
 
 const gatewayId = computed(() => gatewayStore.currentGateway?.id ?? 0);
 
+const buildFilterParams = (): IGatewaysMcpServersPermissionsListQuery => ({
+  ...filterData.value,
+  mcp_server_id: mcpServerId,
+});
+
 const getList = () => {
-  const params = {
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
-  };
-  return tableRef.value?.fetchData(filterSimpleEmpty(params), { resetPage: true });
+  return tableRef.value?.fetchData(filterSimpleEmpty(buildFilterParams()), { resetPage: true });
 };
 
 const getTableData = async (params: {
@@ -281,10 +285,9 @@ const getTableData = async (params: {
 }) => {
   const queryParams: IGatewaysMcpServersPermissionsListQuery = {
     ...params,
-    ...filterData.value,
-    mcp_server_id: mcpServerId,
+    ...buildFilterParams(),
   };
-  const res = await getMcpPermissions(gatewayId.value, filterSimpleEmpty(queryParams));
+  const res = await getMcpAppPermissionList(gatewayId.value, filterSimpleEmpty(queryParams));
   return res ?? {
     count: 0,
     results: [],
@@ -298,10 +301,10 @@ const renderDisplayNameColumn = (value: string) => {
 };
 
 const handleExportApp = (payload: IDropList) => {
-  handleExport(gatewayId.value, payload, filterData);
+  handleExport(gatewayId.value, payload, buildFilterParams);
 };
 
-const isDisabledDel = (row: TableRowData) => {
+const isDisabledDel = (row: IMCPServerAppPermissionListOutput) => {
   return ['public', 'personal'].includes(row.bk_app_code);
 };
 
@@ -319,7 +322,7 @@ const submitAuth = async () => {
     authLoading.value = true;
 
     await formRef.value?.validate();
-    await authMcpPermissions(gatewayId.value, mcpServerId, formData.value);
+    await grantMcpAppPermission(gatewayId.value, mcpServerId, formData.value);
 
     Message({
       theme: 'success',
@@ -333,12 +336,12 @@ const submitAuth = async () => {
   }
 };
 
-const handleFilterChange: PrimaryTableProps['onFilterChange'] = (filterItem: FilterValue) => {
+const handleFilterChange = (filterItem: FilterValue) => {
   filterData.value = { ...filterItem };
 };
 
-const handleSortChange: PrimaryTableProps['onSortChange'] = (sort) => {
-  const sortData = sort as SortInfo;
+const handleSortChange = (sort: TableSort | null | undefined) => {
+  const sortData = Array.isArray(sort) ? sort[0] : sort;
   if (sortData) {
     const { sortBy: colKey, descending } = sortData;
     filterData.value.order_by = descending ? `-${colKey}` : colKey;
@@ -371,18 +374,13 @@ watch(() => filterData, () => {
 <style lang="scss" scoped>
 .auth {
   padding: 16px 24px 24px;
-  background: #ffffff;
+  background: var(--ag-bg-surface);
 }
 
 .auth-dialog {
-
   p {
-    font-size: 14px;
-    color: #4D4F56;
-  }
-
-  .form-main {
-    margin-top: 8px;
+    font-size: var(--ag-font-size-base);
+    color: var(--ag-text-secondary);
   }
 }
 </style>

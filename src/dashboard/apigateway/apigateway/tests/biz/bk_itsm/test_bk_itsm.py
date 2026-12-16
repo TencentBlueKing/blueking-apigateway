@@ -17,8 +17,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import builtins
+
 import pytest
 from ddf import G
+from django.db import transaction
 
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
@@ -143,9 +146,8 @@ class TestItsmCallbackResultHandler:
             itsm_callback_token="cb-token-004",
         )
         mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit", side_effect=lambda fn: fn())
-        mock_apply_async = mocker.patch(
-            "apigateway.biz.bk_itsm.bk_itsm.async_fill_gateway_or_resource_itsm_approver.apply_async"
-        )
+        backfill_signature = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.signature")
+        mock_apply_async = backfill_signature.return_value.apply_async
 
         ItsmCallbackResultHandler().handle(
             ticket={
@@ -162,6 +164,9 @@ class TestItsmCallbackResultHandler:
         permission = AppGatewayPermission.objects.get(gateway=fake_gateway, bk_app_code=apply.bk_app_code)
         assert permission.grant_type == GrantTypeEnum.APPLY.value
         assert not AppPermissionApply.objects.filter(id=apply.id).exists()
+        backfill_signature.assert_called_once_with(
+            "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+        )
         mock_apply_async.assert_called_once_with(
             kwargs={
                 "grant_dimension": GrantDimensionEnum.API.value,
@@ -189,9 +194,8 @@ class TestItsmCallbackResultHandler:
         )
         mock_sync_permissions = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerHandler.sync_permissions")
         mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit", side_effect=lambda fn: fn())
-        mock_apply_async = mocker.patch(
-            "apigateway.biz.bk_itsm.bk_itsm.async_fill_mcp_server_itsm_approver.apply_async"
-        )
+        backfill_signature = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.signature")
+        mock_apply_async = backfill_signature.return_value.apply_async
 
         ItsmCallbackResultHandler().handle(
             ticket={
@@ -216,6 +220,9 @@ class TestItsmCallbackResultHandler:
             expire_days=None,
         )
         mock_sync_permissions.assert_called_once_with(apply.mcp_server_id)
+        backfill_signature.assert_called_once_with(
+            "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
+        )
         mock_apply_async.assert_called_once_with(
             kwargs={
                 "apply_id": apply.id,
@@ -223,6 +230,133 @@ class TestItsmCallbackResultHandler:
             },
             ignore_result=True,
         )
+
+    def test_handle_gateway_cancel_callback_marks_canceled(self, mocker, fake_gateway):
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            applied_time=now_datetime(),
+            status=ApplyStatusEnum.PENDING.value,
+        )
+        apply = G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+            apply_record_id=record.id,
+            itsm_ticket_id="itsm-ticket-005",
+            itsm_callback_token="cb-token-005",
+        )
+        mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator", return_value="operator"
+        )
+        mock_audit = mocker.patch("apigateway.biz.permission.manager.Auditor.record_permission_op_success")
+        mock_get_manager = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.PermissionDimensionManager.get_manager")
+
+        ItsmCallbackResultHandler().handle(
+            ticket={
+                "id": "itsm-ticket-005",
+                "approve_result": False,
+                "form_data": {"apply_record_id": record.id, "grant_dimension": "gateway"},
+            },
+            callback_token="cb-token-005",
+        )
+
+        apply.refresh_from_db()
+        record.refresh_from_db()
+        assert apply.status == ApplyStatusEnum.CANCELED.value
+        assert record.status == ApplyStatusEnum.CANCELED.value
+        assert record.handled_by == "operator"
+        assert mock_audit.call_args.kwargs["username"] == "operator"
+        mock_get_manager.assert_not_called()
+
+    def test_handle_gateway_reject_callback_without_canceling_marker(self, mocker, fake_gateway):
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            applied_time=now_datetime(),
+            _resource_ids="",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+        )
+        apply = G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="test-app",
+            applied_by="admin",
+            _resource_ids="",
+            grant_dimension=GrantDimensionEnum.API.value,
+            status=ApplyStatusEnum.PENDING.value,
+            apply_record_id=record.id,
+            itsm_ticket_id="itsm-ticket-006",
+            itsm_callback_token="cb-token-006",
+        )
+        mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator", return_value=""
+        )
+        mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")
+
+        ItsmCallbackResultHandler().handle(
+            ticket={
+                "id": "itsm-ticket-006",
+                "approve_result": False,
+                "form_data": {"apply_record_id": record.id, "grant_dimension": "gateway"},
+            },
+            callback_token="cb-token-006",
+        )
+
+        record.refresh_from_db()
+        assert record.status == ApplyStatusEnum.REJECTED.value
+        assert not AppPermissionApply.objects.filter(id=apply.id).exists()
+
+    def test_handle_mcp_cancel_callback_marks_canceled(self, mocker, fake_gateway, fake_stage):
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=mcp_server,
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="admin",
+            applied_time=now_datetime(),
+            itsm_ticket_id="itsm-mcp-002",
+            itsm_callback_token="cb-mcp-002",
+        )
+        mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator", return_value="operator"
+        )
+        mock_audit = mocker.patch(
+            "apigateway.biz.mcp_server.permission.Auditor.record_mcp_server_permission_op_success"
+        )
+        mock_sync_permissions = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerHandler.sync_permissions")
+
+        ItsmCallbackResultHandler().handle(
+            ticket={
+                "id": "itsm-mcp-002",
+                "approve_result": False,
+                "form_data": {"apply_record_id": apply.id, "grant_dimension": "mcp_server"},
+            },
+            callback_token="cb-mcp-002",
+        )
+
+        apply.refresh_from_db()
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.CANCELED.value
+        assert apply.handled_by == "operator"
+        assert mock_audit.call_args.kwargs["username"] == "operator"
+        mock_sync_permissions.assert_not_called()
+
+    def test_get_canceled_by_skips_marker_when_approved(self, mocker):
+        mock_get_operator = mocker.patch(
+            "apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator"
+        )
+
+        assert ItsmCallbackResultHandler._get_canceled_by(True, "itsm-ticket-007") == ""
+        mock_get_operator.assert_not_called()
 
     def test_enqueue_approver_backfill_task_skips_when_ticket_id_empty(self, mocker):
         mock_on_commit = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.transaction.on_commit")
@@ -235,3 +369,85 @@ class TestItsmCallbackResultHandler:
 
         mock_on_commit.assert_not_called()
         celery_task.apply_async.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("grant_dimension", ["gateway", "resource", "mcp_server"])
+@pytest.mark.parametrize("outcome", ["commit", "rollback", "broker_failure"])
+def test_callback_enqueues_only_after_commit(grant_dimension, outcome, fake_gateway, fake_stage, mocker):
+    mocker.patch("apigateway.biz.bk_itsm.bk_itsm.ItsmPermissionApplyHelper.get_canceling_operator", return_value="")
+    if grant_dimension != "mcp_server":
+        db_grant_dimension = "api" if grant_dimension == "gateway" else "resource"
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="app",
+            grant_dimension=db_grant_dimension,
+            status="pending",
+        )
+        apply = G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="app",
+            grant_dimension=db_grant_dimension,
+            status="pending",
+            apply_record_id=record.id,
+            itsm_ticket_id="ticket-001",
+            itsm_callback_token="callback-token",
+        )
+        task_name = "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+        kwargs = {"grant_dimension": db_grant_dimension, "record_id": record.id, "ticket_id": "ticket-001"}
+        apply_record_id = record.id
+    else:
+        apply = G(
+            MCPServerAppPermissionApply,
+            mcp_server=G(MCPServer, gateway=fake_gateway, stage=fake_stage),
+            status="pending",
+            itsm_ticket_id="ticket-001",
+            itsm_callback_token="callback-token",
+        )
+        record = apply
+        task_name = "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
+        kwargs = {"apply_id": apply.id, "ticket_id": "ticket-001"}
+        apply_record_id = apply.id
+    backfill_signature = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.signature")
+    enqueue = backfill_signature.return_value.apply_async
+    original_import = builtins.__import__
+
+    def import_without_task_module(name, *args, **kwargs):
+        if name == "apigateway.apps.permission.tasks":
+            raise AssertionError("ITSM callbacks must enqueue by name without importing the worker task module")
+        return original_import(name, *args, **kwargs)
+
+    mocker.patch("builtins.__import__", side_effect=import_without_task_module)
+    if outcome == "broker_failure":
+        enqueue.side_effect = RuntimeError("broker unavailable")
+
+    try:
+        with transaction.atomic():
+            ItsmCallbackResultHandler().handle(
+                ticket={
+                    "id": "ticket-001",
+                    "approve_result": False,
+                    "form_data": {"apply_record_id": apply_record_id, "grant_dimension": grant_dimension},
+                },
+                callback_token="callback-token",
+            )
+            backfill_signature.assert_called_once_with(task_name)
+            enqueue.assert_not_called()
+            if outcome == "rollback":
+                raise RuntimeError("abort transaction")
+    except RuntimeError as error:
+        assert str(error) == "abort transaction"
+
+    record.refresh_from_db()
+    if outcome == "rollback":
+        enqueue.assert_not_called()
+        assert record.status == "pending"
+        assert type(apply).objects.filter(id=apply.id).exists()
+    else:
+        enqueue.assert_called_once_with(kwargs=kwargs, ignore_result=True)
+        assert record.status == "rejected"
+        assert record.handled_by == ITSM_PERMISSION_APPROVAL_HANDLER
+        if grant_dimension != "mcp_server":
+            assert not AppPermissionApply.objects.filter(id=apply.id).exists()

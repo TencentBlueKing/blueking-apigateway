@@ -20,7 +20,7 @@ import json
 import logging
 from copy import deepcopy
 from datetime import datetime
-from typing import ClassVar, Dict, List
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, cast
 
 from django.db import models
 from django.utils import timezone
@@ -54,6 +54,7 @@ from apigateway.core.constants import (
     ResourceVersionSchemaEnum,
     StageStatusEnum,
 )
+from apigateway.core.gateway_name import GATEWAY_DISPLAY_NAME_MAX_LENGTH
 from apigateway.core.utils import get_path_display
 from apigateway.schema.models import Schema
 from apigateway.utils.crypto import get_crypto
@@ -75,6 +76,12 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
     """
 
     name = models.CharField(max_length=64, unique=True)
+    display_name_i18n = I18nProperty(
+        models.CharField(max_length=GATEWAY_DISPLAY_NAME_MAX_LENGTH, unique=True, blank=True)
+    )
+    # 创建入口负责在未配置 display_name 时使用 name。
+    display_name = display_name_i18n.default_field(null=True, default=None)
+    display_name_en = display_name_i18n.field("en", null=True, default=None)
     description_i18n = I18nProperty(models.CharField(max_length=512, blank=True, null=True, default=None))
     description = description_i18n.default_field(default="")
     description_en = description_i18n.field("en")
@@ -90,6 +97,9 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
         choices=TenantModeEnum.get_choices(),
     )
     tenant_id = models.CharField(max_length=32, blank=True, null=False)
+    if TYPE_CHECKING:
+        _doc_maintainers: JSONField[dict[str, Any] | None]
+
     _doc_maintainers = JSONField(
         db_column="doc_maintainers", default=dict, dump_kwargs={"indent": None}, blank=True, null=True
     )
@@ -108,6 +118,9 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
 
     is_public = models.BooleanField(default=False)
     is_official = models.BooleanField(default=False)
+    # OAuth 应用通道：Bearer 入口是否接受用户委托 token 与应用 token；重新发布后在数据面生效
+    # db_default 保证回滚到旧版本代码后，不带该列的写入仍然成功
+    oauth2_app_enabled = models.BooleanField(default=True, db_default=True)
 
     # for lifecycle management, mark the gateway is deprecated before doing delete operation
     is_deprecated = models.BooleanField(default=False)
@@ -120,6 +133,11 @@ class Gateway(TimestampedModelMixin, OperatorModelMixin):
         verbose_name = "Gateway"
         verbose_name_plural = "Gateway"
         db_table = "core_api"
+
+    @property
+    def display_name_or_name(self) -> str:
+        """按当前语言展示；未配置展示名时使用 name。"""
+        return self.display_name_i18n or self.name
 
     @property
     def doc_maintainers(self) -> Dict:
@@ -260,12 +278,13 @@ class Resource(TimestampedModelMixin, OperatorModelMixin):
     # only one proxy is activated
     proxy_id = models.IntegerField(blank=False, null=False)
 
+    is_deprecated = models.BooleanField(default=False)
+    deprecated_note = models.CharField(max_length=2048, blank=True, default="")
+
     is_public = models.BooleanField(default=True)
     allow_apply_permission = models.BooleanField(default=True)
     oauth2_public_client_enabled = models.BooleanField(default=False)
     oauth2_personal_client_enabled = models.BooleanField(default=False)
-
-    objects: ClassVar[managers.ResourceManager] = managers.ResourceManager()
 
     def __str__(self):
         return f"<Resource: {self.pk}/{self.name}>"
@@ -336,10 +355,14 @@ class Proxy(ConfigModelMixin):
             # "updated_time": time.format(self.updated_time),
         }
 
-        if schemas is None:
-            data["schema"] = self.schema.snapshot(as_dict=True)
-        else:
+        if self.schema_id is None:
+            data["schema"] = {}
+        elif schemas is not None:
             data["schema"] = schemas[self.schema_id]
+        else:
+            # The schema foreign key is set in this branch.
+            schema = cast("Schema", self.schema)
+            data["schema"] = schema.snapshot(as_dict=True)
 
         if as_dict:
             return data
@@ -402,8 +425,6 @@ class Backend(TimestampedModelMixin, OperatorModelMixin):
     name = models.CharField(max_length=64)
     description = models.CharField(max_length=512, default="")
 
-    objects: ClassVar[managers.BackendManager] = managers.BackendManager()
-
     class Meta:
         unique_together = ("gateway", "name")
         db_table = "core_backend"
@@ -422,6 +443,9 @@ class BackendConfig(TimestampedModelMixin, OperatorModelMixin):
     gateway = models.ForeignKey(Gateway, on_delete=models.PROTECT)
     backend = models.ForeignKey(Backend, on_delete=models.PROTECT)
     stage = models.ForeignKey(Stage, on_delete=models.PROTECT)
+    if TYPE_CHECKING:
+        _config: JSONField[dict[str, Any]]
+
     _config = JSONField(db_column="config", default=dict, dump_kwargs={"indent": None}, blank=True)
 
     @property
@@ -624,6 +648,12 @@ class ReleasedResource(TimestampedModelMixin):
     is_public = models.BooleanField(default=False)
     oauth2_public_client_enabled = models.BooleanField(default=False)
     oauth2_personal_client_enabled = models.BooleanField(default=False)
+    # 由资源认证配置推导，不含网关开关：用户委托 token 为 U && A，应用 token 为 !U && A
+    oauth2_app_delegated_enabled = models.BooleanField(default=False, db_default=False)
+    oauth2_app_only_enabled = models.BooleanField(default=False, db_default=False)
+    if TYPE_CHECKING:
+        data: JSONField[dict[str, Any]]
+
     data = JSONField(help_text="resource data in resource version")
 
     objects: ClassVar[managers.ReleasedResourceManager] = managers.ReleasedResourceManager()
@@ -655,6 +685,26 @@ class ReleasedResource(TimestampedModelMixin):
                     "resource_id",
                 ],
                 name="rr_oauth_personal_scope_idx",
+            ),
+            models.Index(
+                fields=[
+                    "oauth2_app_delegated_enabled",
+                    "is_public",
+                    "gateway",
+                    "resource_version_id",
+                    "resource_id",
+                ],
+                name="rr_oauth_app_dlg_scope_idx",
+            ),
+            models.Index(
+                fields=[
+                    "oauth2_app_only_enabled",
+                    "is_public",
+                    "gateway",
+                    "resource_version_id",
+                    "resource_id",
+                ],
+                name="rr_oauth_app_only_scope_idx",
             ),
         ]
         db_table = "core_released_resource"
@@ -766,15 +816,17 @@ class PublishEvent(TimestampedModelMixin, OperatorModelMixin):
     def get_release_history_status(self):
         """通过 end event 来返回 release_history 状态"""
         # 如果状态是 Doing 并且该状态已经过去了 10min，这种也认失败
-        now = datetime.now().timestamp()
-        if self.status == PublishEventStatusEnum.DOING.value and now - self.created_time.timestamp() > 600:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+        if self.created_time is not None:
+            age = datetime.now().timestamp() - self.created_time.timestamp()
+            if self.status == PublishEventStatusEnum.DOING.value and age > 600:
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
-        # 如果是成功但不是最后一个节点并且该状态已经过去了 10min，这种也认失败
-        if (
-            self.status == PublishEventStatusEnum.SUCCESS.value and not self.is_last
-        ) and now - self.created_time.timestamp() > EVENT_FAIL_INTERVAL_TIME:
-            return ReleaseHistoryStatusEnum.FAILURE.value
+            if (
+                self.status == PublishEventStatusEnum.SUCCESS.value
+                and not self.is_last
+                and age > EVENT_FAIL_INTERVAL_TIME
+            ):
+                return ReleaseHistoryStatusEnum.FAILURE.value
 
         # 如果还在执行中
         if self.is_running:

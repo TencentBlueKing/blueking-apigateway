@@ -20,6 +20,7 @@ from typing import Any, Dict, List
 
 from rest_framework import serializers
 
+from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
     MCP_AGENT_CLIENT_CHOICES_WITHOUT_AIDEV,
@@ -28,7 +29,6 @@ from apigateway.apps.mcp_server.constants import (
     MCPServerStatusEnum,
 )
 from apigateway.biz.mcp_server import MCPServerHandler
-from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.constants import LanguageCodeEnum
 from apigateway.common.django.translation import get_current_language_code
 
@@ -197,7 +197,8 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
 
 
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerListOutputSLZ"
 
 
@@ -254,7 +255,7 @@ class MCPServerRetrieveOutputSLZ(MCPServerBaseOutputSLZ):
     maintainers = serializers.ListField(child=serializers.CharField(), help_text="MCPServer 维护者")
     user_custom_doc = serializers.SerializerMethodField(help_text="用户自定义文档")
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerRetrieveOutputSLZ"
 
     def get_user_custom_doc(self, obj) -> str:

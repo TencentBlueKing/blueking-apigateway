@@ -216,12 +216,12 @@
 
 <script lang="ts" setup>
 import { t } from '@/locales';
-import {
-  type IChartDataLoading,
-  type IChartDataType,
-  type IObservabilitySearchParams,
-  type IStatisticsType,
-} from '@/services/source/observability';
+import type {
+  IChartDataLoading,
+  IChartDataType,
+  IObservabilitySearchParams,
+  IStatisticsType,
+} from '@/types/observability';
 import LineChart from '@/views/mcp-server/components/DashboardLineChart.vue';
 
 interface IProps {
@@ -241,17 +241,17 @@ const { chartLoading = {}, chartData = {}, statistics } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
 
-const requestsRef = ref<InstanceType<typeof LineChart>>();
-const successRequestsRef = ref<InstanceType<typeof LineChart>>();
-const errorRequestsRef = ref<InstanceType<typeof LineChart>>();
-const appRequestsRef = ref<InstanceType<typeof LineChart>>();
-const toolRequestsRef = ref<InstanceType<typeof LineChart>>();
-const methodRequestsRef = ref<InstanceType<typeof LineChart>>();
-const requestBodySizeRef = ref<InstanceType<typeof LineChart>>();
-const responseBodySizeRef = ref<InstanceType<typeof LineChart>>();
-const responseTime50Ref = ref<InstanceType<typeof LineChart>>();
-const responseTime95Ref = ref<InstanceType<typeof LineChart>>();
-const responseTime99Ref = ref<InstanceType<typeof LineChart>>();
+const requestsRef = useTemplateRef<InstanceType<typeof LineChart>>('requestsRef');
+const successRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('successRequestsRef');
+const errorRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('errorRequestsRef');
+const appRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('appRequestsRef');
+const toolRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('toolRequestsRef');
+const methodRequestsRef = useTemplateRef<InstanceType<typeof LineChart>>('methodRequestsRef');
+const requestBodySizeRef = useTemplateRef<InstanceType<typeof LineChart>>('requestBodySizeRef');
+const responseBodySizeRef = useTemplateRef<InstanceType<typeof LineChart>>('responseBodySizeRef');
+const responseTime50Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime50Ref');
+const responseTime95Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime95Ref');
+const responseTime99Ref = useTemplateRef<InstanceType<typeof LineChart>>('responseTime99Ref');
 
 const syncParamsToCharts = () => {
   const params = { ...searchParams.value };
@@ -297,16 +297,16 @@ defineExpose({ syncParamsToCharts });
 
     .metrics-card {
       display: flex;
-      background-color: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
       flex: 1;
       align-items: center;
       justify-content: center;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
 
       .metrics-card-content {
         width: 100%;
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         text-align: center;
 
         .title {
@@ -320,10 +320,10 @@ defineExpose({ syncParamsToCharts });
       }
 
       &.requests-total-card {
+        flex: none;
         width: fit-content;
         min-width: 200px;
         padding: 8px 24px;
-        flex: none;
 
         .requests-total-number {
           display: inline-block;
@@ -339,43 +339,26 @@ defineExpose({ syncParamsToCharts });
 
   .chart-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
     margin-bottom: 16px;
-    flex-wrap: wrap;
 
     // 图表卡片
 
     .chart-card {
+      box-sizing: border-box;
       flex: 1;
       min-width: 300px;
-      background-color: #fff;
-      border-radius: 2px;
-      box-shadow: 0 2px 4px 0 #1919290d;
-      box-sizing: border-box;
-    }
-  }
-
-  // 全屏容器样式
-
-  .full-line {
-    padding-bottom: 12px;
-    margin-bottom: 16px;
-    background-color: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
-
-    .full-box {
-      width: 100%;
-      height: 100%;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
+      box-shadow: var(--ag-shadow-card);
     }
   }
 }
 
 // 响应式适配
 @media (max-width: 768px) {
-
   .dashboard-monitor-wrapper {
-
     .metrics-cards,
     .chart-row {
       flex-direction: column;
@@ -387,17 +370,15 @@ defineExpose({ syncParamsToCharts });
       }
 
       .requests-total-card {
-        width: 100%;
         flex: 1;
+        width: 100%;
       }
     }
   }
 }
 
 @media (min-width: 769px) and (max-width: 1200px) {
-
   .dashboard-monitor-wrapper {
-
     .chart-card {
       min-width: 350px;
     }

@@ -31,7 +31,7 @@
       <!-- 资源版本提示与路由冲突汇总合并到同一个提示框内，两者显隐条件各自独立 -->
       <div
         v-if="needNewVersion"
-        class="version-tips"
+        class="lh-20px color-#63656e"
       >
         {{ versionMessage }}
         <BkButton
@@ -53,6 +53,7 @@
           <a
             class="tips-link"
             target="_blank"
+            rel="noopener noreferrer"
             :href="envStore.env.DOC_LINKS.ROUTE_MATCH_RULES"
           >
             {{ t('查看路由匹配规则') }}
@@ -83,15 +84,13 @@
             :immediate="false"
             :show-pagination="false"
             :show-settings="false"
-            :cache-identifier="TABLE_CACHE_IDENTIFIER"
-            :cache-settings-in-local-storage="false"
             expand-on-row-click
             :expanded-row-keys="expandedRowKeys"
             @expand-change="handleExpandChange"
           >
             <template #expandedRow="{ row }">
               <div class="conflict-detail">
-                <div class="detail-title">
+                <div class="mb-8px color-#313238">
                   {{ t('可能与以下 {count} 个资源冲突：', { count: row.conflicts.length }) }}
                 </div>
                 <div class="detail-list">
@@ -140,14 +139,13 @@
 </template>
 
 <script lang="tsx" setup>
-import type { PrimaryTableProps, TableRowData } from '@blueking/tdesign-ui';
-import type { IResourcePathConflictGroupOutput } from '@/services/types/responses/gateways.ts';
-import { getResourcePathConflicts } from '@/services/source/resource';
-import { useEnv } from '@/stores';
+import type { IResourcePathConflictGroupOutput } from '@/services/types/gateway/resource.ts';
+import { getResourcePathConflicts } from '@/services/source/gateway/resource';
+import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { METHOD_THEMES } from '@/enums';
-import AgTable from '@/components/ag-table/Index.vue';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import AgTable, { type ExpandOptions, type ITableColumn } from '@/components/base/ag-table';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IConflictPartner {
   id: number
@@ -203,9 +201,6 @@ const detailOverflow = ref<Record<number, Partial<Record<IDetailField, boolean>>
 const DEFAULT_VISIBLE_CARDS = 12;
 // 紧凑表最大高度，超出后表格内部滚动
 const TABLE_MAX_HEIGHT = 360;
-// 与主表同处一个路由，表格设置的缓存 key 会退化成路由名而互相串用，
-// 主表隐藏的列会把紧凑表的列一起隐藏掉，因此这里单独给一个标识
-const TABLE_CACHE_IDENTIFIER = 'resource-path-conflicts';
 // 冲突资源不超过该数量时不收起，直接展示明细
 const COLLAPSE_THRESHOLD = 3;
 // 明细卡片 tooltip 的最大宽度
@@ -219,7 +214,7 @@ const showTips = computed(() => !hidden && (needNewVersion || showConflictTips.v
 const maxConflictCount = computed(
   () => conflictRows.value.reduce((max, row) => Math.max(max, row.conflicts.length), 0),
 );
-const columns = computed<PrimaryTableProps['columns']>(() => [
+const columns = computed<ITableColumn<IConflictRow>[]>(() => [
   {
     colKey: 'name',
     title: t('资源'),
@@ -230,7 +225,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     colKey: 'method',
     title: t('请求方法'),
     width: 140,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => (
+    cell: (_h, { row }) => (
       <bk-tag theme={METHOD_THEMES[row.method as keyof typeof METHOD_THEMES]}>
         {row.method}
       </bk-tag>
@@ -246,7 +241,7 @@ const columns = computed<PrimaryTableProps['columns']>(() => [
     colKey: 'conflicts',
     title: t('冲突数'),
     width: 200,
-    cell: (_h: unknown, { row }: { row: TableRowData }) => (
+    cell: (_h, { row }) => (
       <span class="conflict-count">{t('与 {count} 个资源冲突', { count: row.conflicts.length })}</span>
     ),
   },
@@ -366,7 +361,7 @@ const showAllDetail = () => {
 // 一次只保留一行明细展开
 const handleExpandChange = (
   expandedKeys: Array<string | number>,
-  { currentRowData }: { currentRowData: TableRowData },
+  { currentRowData }: ExpandOptions<IConflictRow>,
 ) => {
   expandedRowKeys.value = expandedKeys.includes(currentRowData.id) ? [currentRowData.id] : [];
   // 切换展开行时，明细卡片回到默认展示的数量
@@ -380,11 +375,11 @@ defineExpose({ refresh: fetchConflicts });
 .resource-alert-tips {
   display: flex;
   padding: 8px 10px;
-  color: #63656E;
-  font-size: 12px;
-  background-color: #FFF4E2;
-  border: 1px solid #FFDFAC;
-  border-radius: 2px;
+  font-size: var(--ag-font-size-xs);
+  color: var(--ag-text-regular);
+  background-color: var(--ag-color-warning-light);
+  border: 1px solid #ffdfac;
+  border-radius: var(--ag-radius-sm);
 
   .tips-icon {
     flex-shrink: 0;
@@ -402,25 +397,22 @@ defineExpose({ refresh: fetchConflicts });
     }
   }
 
-  .version-tips {
-    line-height: 20px;
-  }
-
   .conflict-title {
     margin-top: 12px;
     font-weight: 700;
-    color: #FF9C01;
     line-height: 20px;
+    color: var(--ag-color-warning);
   }
 
   .conflict-desc {
     margin-top: 4px;
     line-height: 20px;
+    color: var(--ag-text-regular);
   }
 
   .tips-link {
     margin-left: 8px;
-    color: #3A84FF;
+    color: var(--ag-color-primary);
     cursor: pointer;
   }
 
@@ -428,12 +420,12 @@ defineExpose({ refresh: fetchConflicts });
     display: inline-flex;
     align-items: center;
     margin-left: 8px;
-    color: #3A84FF;
+    color: var(--ag-color-primary);
     cursor: pointer;
 
     .tips-toggle-icon {
       margin-left: 4px;
-      transition: transform .3s;
+      transition: transform var(--ag-transition-slow);
 
       &.is-expanded {
         transform: rotate(180deg);
@@ -444,31 +436,16 @@ defineExpose({ refresh: fetchConflicts });
   .tips-table {
     margin-top: 12px;
     overflow: hidden;
-    background-color: #FFF;
-    border-radius: 2px;
-
-    :deep([data-colkey='__col_setting__']),
-    :deep(.t-table__cell--fixed-right) {
-      display: none;
-    }
-
-    :deep(colgroup col:last-child) {
-      width: 0 !important;
-      min-width: 0 !important;
-    }
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
   }
 
   :deep(.conflict-count) {
-    color: #FF9C01;
+    color: var(--ag-color-warning);
   }
 
   .conflict-detail {
     text-align: left;
-
-    .detail-title {
-      margin-bottom: 8px;
-      color: #313238;
-    }
 
     .detail-list {
       display: flex;
@@ -488,16 +465,16 @@ defineExpose({ refresh: fetchConflicts });
       min-width: 200px;
       max-width: 320px;
       padding: 8px 12px;
-      background-color: #FFF;
-      border: 1px solid #DCDEE5;
-      border-radius: 2px;
+      background-color: var(--ag-bg-surface);
+      border: 1px solid var(--ag-border-color);
+      border-radius: var(--ag-radius-sm);
     }
 
     .detail-item-name {
       overflow: hidden;
-      color: #313238;
-      font-weight: 700;
       text-overflow: ellipsis;
+      font-weight: 700;
+      color: var(--ag-text-primary);
       white-space: nowrap;
     }
 
@@ -510,8 +487,8 @@ defineExpose({ refresh: fetchConflicts });
     .detail-item-path-text {
       margin-left: 4px;
       overflow: hidden;
-      color: #63656E;
       text-overflow: ellipsis;
+      color: var(--ag-text-regular);
       white-space: nowrap;
     }
   }

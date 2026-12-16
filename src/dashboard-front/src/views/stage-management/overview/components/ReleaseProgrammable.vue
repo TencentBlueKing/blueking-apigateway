@@ -49,7 +49,7 @@
                   class="mt-16px"
                   theme="info"
                 >
-                  <div class="alert-content">
+                  <div class="flex items-center">
                     <span class="pr-12px">
                       <span class="pr-4px">{{ t('当前版本号') }}: </span>
                       <span class="pr-4px">{{ stageDetail.version || '--' }}</span>
@@ -88,14 +88,14 @@
                       required
                     >
                       <div class="repo-item-wrapper">
-                        <div class="input-item-wrapper">
+                        <div class="grow">
                           <BkInput
                             v-model="stageDetail.repo_info.repo_url"
                             disabled
                           />
                         </div>
                         <div class="icon-wrapper">
-                          <CopyButton
+                          <AgCopyButton
                             class="mr-8px"
                             :source="stageDetail.repo_info.repo_url"
                           />
@@ -159,7 +159,7 @@
                     >
                       <div class="commit-id-wrapper">
                         <span class="id-content">{{ currentCommitInfo.commit_id }}</span>
-                        <span class="commit-suffix">{{
+                        <span class="text-12px color-#979ba5">{{
                           `${
                             currentCommitInfo.last_update ?
                               dayjs(currentCommitInfo.last_update).format('YYYY-MM-DD HH:mm:ss')
@@ -184,7 +184,7 @@
                 </div>
               </div>
             </div>
-            <div class="operate1">
+            <div class="pt-8px px-24px pb-24px">
               <BkButton
                 class="w-100px"
                 theme="primary"
@@ -220,16 +220,14 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import dayjs from 'dayjs';
-import {
-  type IStageListItem,
-  getStageList,
-} from '@/services/source/stage';
+import type { IStageListItem } from '@/types/stage';
 import {
   deployReleases,
   getProgrammableStageDetail,
   getStageNextVersion,
-} from '@/services/source/programmable';
+} from '@/services/source/gateway/programmable';
 import {
   useRoute,
   useRouter,
@@ -237,10 +235,11 @@ import {
 import ReleaseProgrammableEvent from '../../components/ReleaseProgrammableEvent.vue';
 import { Divider, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import { usePopInfoBox } from '@/hooks';
-import { useFeatureFlag } from '@/stores';
+import { popInfoBox } from '@/utils/pop-info-box';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { getApiErrorInfo } from '@/utils/error';
 
-interface FormData {
+interface IFormData {
   stage_id: number
   branch: string
   commit_id: string
@@ -280,11 +279,11 @@ const router = useRouter();
 const featureFlagStore = useFeatureFlag();
 
 const isShow = ref(false);
-const formRef = ref();
-const logDetailsRef = ref();
+const formRef = useTemplateRef('formRef');
+const logDetailsRef = useTemplateRef('logDetailsRef');
 
 // 提交数据
-const formData = ref<FormData>({
+const formData = ref<IFormData>({
   stage_id: 0,
   branch: '',
   commit_id: '',
@@ -292,7 +291,7 @@ const formData = ref<FormData>({
   comment: '',
   version_type: '',
 });
-const localStage = ref<any>({});
+const localStage = ref<Partial<ILocalStageItem>>({});
 const stageDetail = ref<IPaasInfo>({
   branch: '',
   commit_id: '',
@@ -317,7 +316,6 @@ const stageDetail = ref<IPaasInfo>({
 });
 
 const deployId = ref('');
-const stageList = ref<IStageListItem[]>([]);
 const semVerType = ref('minor');
 const currentCommitInfo = ref<ICommitInfo>({
   commit_id: '',
@@ -364,7 +362,6 @@ watch(isShow, async (val: boolean) => {
   if (val) {
     try {
       isLoading.value = true;
-      await fetchStageList();
       stageDetail.value = await getProgrammableStageDetail(apigwId.value, currentStage?.id as number);
       const { version } = await getVersion();
       formData.value.version = version;
@@ -395,12 +392,8 @@ watchEffect(() => {
   localStage.value = cloneDeep(currentStage);
 });
 
-const fetchStageList = async () => {
-  stageList.value = await getStageList(apigwId.value);
-};
-
 const showPublishDia = () => {
-  usePopInfoBox({
+  popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('确认发布 {version} 版本至 {stage} 环境？', {
@@ -429,13 +422,13 @@ const handlePublish = async () => {
     const res = await deployReleases(apigwId.value, params);
     deployId.value = res.deploy_id;
     isShow.value = false;
-    logDetailsRef.value.showSideslider();
+    logDetailsRef.value?.showSideslider();
     emit('closed-on-publishing');
   }
-  catch (e: any) {
+  catch (e: unknown) {
     // 自定义错误处理
+    const { code, message: msg } = getApiErrorInfo(e);
     const regex = /`([^`]+?)`/;
-    const msg = e?.error?.message ?? e?.message ?? '';
     const match = msg.match(regex);
     if (match?.[1]?.includes('后端服务')) {
       // 后端服务地址为空需要单独处理
@@ -455,11 +448,11 @@ const handlePublish = async () => {
           },
         ],
         message: {
-          code: e?.error?.code ?? e?.code,
+          code: code ?? '',
           overview: msg || '',
           suggestion: '',
         },
-        extCls: 'customize-error-message-cls',
+        extCls: 'form-item-error-inline',
       });
     }
     else {
@@ -521,7 +514,7 @@ const resetSliderData = () => {
 };
 
 const handleRepoClick = () => {
-  window.open(stageDetail.value.repo_info.repo_url);
+  openExternalLink(stageDetail.value.repo_info.repo_url);
 };
 
 const getVersion = async (): Promise<{ version: string }> => {
@@ -548,7 +541,6 @@ defineExpose({ showReleaseSideslider });
 
 <style lang="scss" scoped>
 .release-sideslider {
-
   :deep(.bk-modal-content) {
     overflow-y: auto;
   }
@@ -562,28 +554,6 @@ defineExpose({ showReleaseSideslider });
       :deep(.bk-alert-wraper) {
         align-items: center;
       }
-
-      .alert-content {
-        display: flex;
-        align-items: center;
-      }
-    }
-
-    .resource-diff-main {
-      padding: 18px 24px 24px;
-    }
-
-    .operate1 {
-      padding: 8px 24px 24px;
-    }
-
-    .operate2 {
-      padding: 8px 24px 24px;
-    }
-
-    .change-msg {
-      font-size: 12px;
-      color: #63656e;
     }
   }
 
@@ -591,15 +561,10 @@ defineExpose({ showReleaseSideslider });
     display: flex;
     gap: 6px;
 
-    .input-item-wrapper {
-      flex-grow: 1;
-    }
-
     .icon-wrapper {
-
       .apigateway-icon {
-        font-size: 14px;
-        color: #979ba5;
+        font-size: var(--ag-font-size-base);
+        color: var(--ag-text-muted);
 
         &:hover {
           color: #3c96ff;
@@ -610,63 +575,10 @@ defineExpose({ showReleaseSideslider });
   }
 
   .commit-id-wrapper {
-
     .id-content {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       line-height: 22px;
-      color: #4d4f56;
-    }
-
-    .commit-suffix {
-      font-size: 12px;
-      color: #979ba5;
-    }
-  }
-}
-
-.custom-main-dialog {
-
-  :deep(.bk-dialog-title) {
-    display: none;
-  }
-
-  :deep(.bk-dialog-footer) {
-    display: none;
-  }
-
-  .dialog-content {
-
-    .dialog-icon {
-      margin-bottom: 18px;
-      text-align: center;
-
-      .apigateway-icon {
-        font-size: 42px;
-        color: #ff9c01;
-      }
-    }
-
-    .dialog-main {
-
-      .dialog-title {
-        margin-bottom: 8px;
-        font-size: 20px;
-        line-height: 32px;
-        color: #313238;
-        text-align: center;
-      }
-
-      .dialog-subtitle {
-        font-size: 14px;
-        line-height: 22px;
-        color: #63656e;
-        text-align: center;
-      }
-    }
-
-    .dialog-footer {
-      margin-top: 24px;
-      text-align: center;
+      color: var(--ag-text-secondary);
     }
   }
 }
@@ -679,21 +591,9 @@ defineExpose({ showReleaseSideslider });
     top: 0;
     left: 56px;
     width: 14px;
-    color: #ea3636;
+    color: var(--ag-color-danger);
     text-align: center;
-    content: "*";
-  }
-}
-</style>
-
-<style lang="scss">
-.customize-error-message-cls .bk-message-content .overview .tools {
-
-  .assistant,
-  .details,
-  .fix {
-    display: none !important;
-    opacity: 0% !important;
+    content: '*';
   }
 }
 </style>

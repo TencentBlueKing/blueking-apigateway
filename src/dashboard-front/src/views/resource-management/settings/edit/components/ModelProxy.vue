@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="model-proxy-wrapper">
+  <div>
     <!-- 基础信息面板 -->
     <BkCollapsePanel name="baseInfo">
       <template #header>
@@ -32,6 +32,25 @@
           ref="baseInfoRef"
           :detail="resourceDetail"
           :is-clone="isClone"
+        />
+      </template>
+    </BkCollapsePanel>
+
+    <!-- 认证方式面板 -->
+    <BkCollapsePanel name="authConfig">
+      <template #header>
+        <div class="panel-header">
+          <AngleUpFill :class="getIconClass('authConfig')" />
+          <div class="title">
+            {{ t('认证方式') }}
+          </div>
+        </div>
+      </template>
+      <template #content>
+        <AuthConfig
+          ref="authConfigRef"
+          :detail="resourceDetail"
+          :editing-existing="!!resourceDetail.id && !isClone"
         />
       </template>
     </BkCollapsePanel>
@@ -71,6 +90,7 @@
           ref="backConfigRef"
           service-label="模型服务"
           is-model-proxy
+          :app-verified-required="authConfigRef?.formData?.auth_config?.app_verified_required ?? true"
           :detail="resourceDetail"
           :front-config="frontConfig"
           @service-init="getServiceInit"
@@ -83,12 +103,14 @@
 <script setup lang="ts">
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
+import AuthConfig from '@/views/resource-management/components/AuthConfig.vue';
 import BaseInfo from '@/views/resource-management/components/BaseInfo.vue';
 import BackConfig from '@/views/resource-management/components/BackConfig.vue';
 import FrontConfig from '@/views/resource-management/components/FrontConfig.vue';
+import type { IResourceRetrieveOutput } from '@/services/types/gateway/resource.ts';
 
 interface IProps {
-  resourceDetail?: Record<string, any>
+  resourceDetail?: Partial<IResourceRetrieveOutput>
   isClone?: boolean
   activeIndex?: string[]
   frontConfig?: {
@@ -118,9 +140,10 @@ const {
 
 const emits = defineEmits<IEmits>();
 
-const baseInfoRef = ref<InstanceType<typeof BaseInfo>>();
-const backConfigRef = ref<InstanceType<typeof BackConfig>>();
-const frontConfigRef = ref<InstanceType<typeof FrontConfig>>();
+const baseInfoRef = useTemplateRef<InstanceType<typeof BaseInfo>>('baseInfoRef');
+const authConfigRef = useTemplateRef<InstanceType<typeof AuthConfig>>('authConfigRef');
+const backConfigRef = useTemplateRef<InstanceType<typeof BackConfig>>('backConfigRef');
+const frontConfigRef = useTemplateRef<InstanceType<typeof FrontConfig>>('frontConfigRef');
 
 const getIconClass = (activeCollapse: string) => {
   return activeIndex?.includes(activeCollapse) ? 'panel-header-show' : 'panel-header-hide';
@@ -135,6 +158,7 @@ const handleFrontConfigChange = (config: typeof frontConfig) => {
 };
 
 defineExpose({
+  authConfigRef,
   baseInfoRef,
   backConfigRef,
   frontConfigRef,

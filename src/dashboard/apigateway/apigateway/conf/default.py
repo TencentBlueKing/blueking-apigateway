@@ -18,6 +18,7 @@
 #
 import hashlib
 import os
+import ssl
 from pathlib import Path
 from typing import List
 from urllib.parse import quote
@@ -64,8 +65,8 @@ BK_APP_SECRET = env.str("BK_APP_SECRET")
 SECRET_KEY = env.str("SECRET_KEY", BK_APP_SECRET)
 
 DEFAULT_TEST_APP = {
-    "bk_app_code": env.str("DEFAULT_TEST_APP_CODE", BK_APP_CODE),
-    "bk_app_secret": env.str("DEFAULT_TEST_APP_SECRET", BK_APP_SECRET),
+    "bk_app_code": env.str("DEFAULT_TEST_APP_CODE", ""),
+    "bk_app_secret": env.str("DEFAULT_TEST_APP_SECRET", ""),
 }
 
 # ==============================================================================
@@ -129,6 +130,7 @@ INSTALLED_APPS = [
     "apigateway.apps.docs",
     "apigateway.apps.api_debug",
     "apigateway.apps.mcp_server",
+    "apigateway.apps.skill",
     "apigateway.apps.bk_itsm",
     "apigateway.apps.data_plane",
     "apigw_manager.apigw",
@@ -394,9 +396,27 @@ REDIS_TLS_CERT_CA_FILE = env.str("BK_APIGW_REDIS_TLS_CERT_CA_FILE", "")
 REDIS_TLS_CERT_FILE = env.str("BK_APIGW_REDIS_TLS_CERT_FILE", "")
 REDIS_TLS_CERT_KEY_FILE = env.str("BK_APIGW_REDIS_TLS_CERT_KEY_FILE", "")
 REDIS_TLS_CHECK_HOSTNAME = env.bool("BK_APIGW_REDIS_TLS_CHECK_HOSTNAME", True)
+# redis 部署模式：single / sentinel / cluster
+# 注意：cluster 模式下 celery 不能使用 redis，需要配置 rabbitmq 作为 broker，详见下方 celery 配置
+REDIS_MODE = env.str("BK_APIGW_REDIS_MODE", "") or "single"
+# sentinel / cluster 模式的节点地址（sentinel 模式为 sentinel 节点地址），格式：host1:port1,host2:port2
+REDIS_ADDRS = [addr.strip() for addr in env.list("BK_APIGW_REDIS_ADDRS", default=[])]
+# sentinel 节点自身的密码和 tls，与 redis 节点分开配置
+REDIS_SENTINEL_MASTER_NAME = env.str("BK_APIGW_REDIS_SENTINEL_MASTER_NAME", "mymaster")
+REDIS_SENTINEL_PASSWORD = env.str("BK_APIGW_REDIS_SENTINEL_PASSWORD", "")
+REDIS_SENTINEL_TLS_ENABLED = env.bool("BK_APIGW_REDIS_SENTINEL_TLS_ENABLED", REDIS_TLS_ENABLED)
+
+if REDIS_MODE not in ("single", "sentinel", "cluster"):
+    raise ImproperlyConfigured(f"unsupported BK_APIGW_REDIS_MODE: {REDIS_MODE}, should be single / sentinel / cluster")
+if REDIS_MODE != "single" and not REDIS_ADDRS:
+    raise ImproperlyConfigured(f"BK_APIGW_REDIS_ADDRS is required in redis {REDIS_MODE} mode")
+if REDIS_MODE == "cluster" and REDIS_DB != 0:
+    raise ImproperlyConfigured("redis cluster only support db 0, please set BK_APIGW_REDIS_DB to 0")
 
 
 DEFAULT_REDIS_CONFIG = CHANNEL_REDIS_CONFIG = {
+    "mode": REDIS_MODE,
+    "addrs": REDIS_ADDRS,
     "host": REDIS_HOST,
     "port": REDIS_PORT,
     "password": REDIS_PASSWORD,
@@ -407,6 +427,9 @@ DEFAULT_REDIS_CONFIG = CHANNEL_REDIS_CONFIG = {
     "tls_cert_file": REDIS_TLS_CERT_FILE,
     "tls_cert_key_file": REDIS_TLS_CERT_KEY_FILE,
     "tls_check_hostname": REDIS_TLS_CHECK_HOSTNAME,
+    "sentinel_master_name": REDIS_SENTINEL_MASTER_NAME,
+    "sentinel_password": REDIS_SENTINEL_PASSWORD,
+    "sentinel_tls_enabled": REDIS_SENTINEL_TLS_ENABLED,
 }
 
 # redis lock 配置
@@ -445,7 +468,8 @@ RABBITMQ_PORT = env.str("BK_APIGW_RABBITMQ_PORT", "")
 RABBITMQ_HOST = env.str("BK_APIGW_RABBITMQ_HOST", "")
 RABBITMQ_USER = env.str("BK_APIGW_RABBITMQ_USER", "")
 RABBITMQ_PASSWORD = env.str("BK_APIGW_RABBITMQ_PASSWORD", "")
-if all([RABBITMQ_VHOST, RABBITMQ_PORT, RABBITMQ_HOST, RABBITMQ_USER, RABBITMQ_PASSWORD]):
+RABBITMQ_ENABLED = all([RABBITMQ_VHOST, RABBITMQ_PORT, RABBITMQ_HOST, RABBITMQ_USER, RABBITMQ_PASSWORD])
+if RABBITMQ_ENABLED:
     # this section not support tls, both rabbitmq and redis
     # KMS credentials are literal strings and may contain URL delimiters.
     # Keep the legacy URL construction unchanged when KMS is disabled.
@@ -481,6 +505,43 @@ else:
         broker_url = f"rediss://:{_redis_password}@{REDIS_HOST}:{REDIS_PORT}/{REDIS_DB}?{urllib.parse.urlencode(query_string_params)}"
         CELERY_BROKER_URL = broker_url
         CELERY_RESULT_BACKEND = broker_url
+
+# redis sentinel 模式：celery 通过 sentinel 获取 master 地址
+if REDIS_MODE == "sentinel":
+    _redis_password = quote(REDIS_PASSWORD, safe="")
+    CELERY_RESULT_BACKEND = ";".join(f"sentinel://:{_redis_password}@{addr}/{REDIS_DB}" for addr in REDIS_ADDRS)
+    _redis_ssl_options = {
+        "ssl_cert_reqs": ssl.CERT_REQUIRED,
+        "ssl_ca_certs": REDIS_TLS_CERT_CA_FILE or None,
+        "ssl_certfile": REDIS_TLS_CERT_FILE or None,
+        "ssl_keyfile": REDIS_TLS_CERT_KEY_FILE or None,
+        "ssl_check_hostname": REDIS_TLS_CHECK_HOSTNAME,
+    }
+    CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {
+        "master_name": REDIS_SENTINEL_MASTER_NAME,
+        "sentinel_kwargs": {
+            "password": REDIS_SENTINEL_PASSWORD,
+            "socket_timeout": REDIS_CONNECTION_OPTIONS["socket_timeout"],
+            "socket_connect_timeout": REDIS_CONNECTION_OPTIONS["socket_connect_timeout"],
+            **({"ssl": True, **_redis_ssl_options} if REDIS_SENTINEL_TLS_ENABLED else {}),
+        },
+    }
+    # support tls
+    if REDIS_TLS_ENABLED:
+        CELERY_REDIS_BACKEND_USE_SSL = _redis_ssl_options
+
+    if not RABBITMQ_ENABLED:
+        CELERY_BROKER_URL = CELERY_RESULT_BACKEND
+        CELERY_BROKER_TRANSPORT_OPTIONS = {**REDIS_CONNECTION_OPTIONS, **CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS}
+        if REDIS_TLS_ENABLED:
+            CELERY_BROKER_USE_SSL = _redis_ssl_options
+elif REDIS_MODE == "cluster":
+    # celery（kombu）不支持 redis cluster：
+    # - broker 必须使用 rabbitmq，未配置时启动直接报错，避免运行时才发现任务无法投递
+    # - 任务都不保存结果（CELERY_TASK_IGNORE_RESULT = True），不需要 result backend
+    if not RABBITMQ_ENABLED:
+        raise ImproperlyConfigured("redis cluster mode requires rabbitmq as celery broker")
+    CELERY_RESULT_BACKEND = None
 
 # 清理任务相关配置
 CLEAN_TABLE_INTERVAL_DAYS = env.int("CLEAN_TABLE_INTERVAL_DAYS", 365)
@@ -526,7 +587,6 @@ CRYPTO_TYPE_APIGW_CUSTOM = "APIGW_CUSTOM"
 
 ENCRYPT_KEY = env.str("ENCRYPT_KEY")
 JWT_CRYPTO_KEY = ENCRYPT_KEY
-LOG_LINK_SECRET = ENCRYPT_KEY
 
 # bk crypto, support 'SHANGMI' , 'CLASSIC'
 BK_CRYPTO_TYPE = env.str("BK_CRYPTO_TYPE", CRYPTO_TYPE_APIGW_CUSTOM)
@@ -567,11 +627,20 @@ BK_AUTH_SERVER_URL = env.str("BK_AUTH_SERVER_URL", "")
 
 # IAM V4 RBAC
 BK_IAM_V4_ENABLED = env.bool("BK_IAM_V4_ENABLED", False)
-BK_IAM_V4_MANAGERS = [manager.strip() for manager in env.list("BK_IAM_V4_MANAGERS", default=[]) if manager.strip()]
+BK_IAM_V4_EXCLUDED_USERNAMES = frozenset(
+    username.strip()
+    for username in env.list(
+        "BK_IAM_V4_EXCLUDED_USERNAMES",
+        default=["admin", "bk_admin"],
+    )
+    if username.strip()
+)
 
 BK_MCP_SERVER_PERMISSION_APPROVAL_URL_TMPL = (
     env.str("DASHBOARD_FE_URL", "").rstrip("/") + "/{gateway_id}/mcp/permission?serverId={mcp_server_id}"
 )
+# TODO: bk_aidev 切换分页协议后，删除此临时开关及 API 中的旧版响应分支。
+ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT = env.bool("ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", default=False)
 
 # ==============================================================================
 # AI Open API 配置
@@ -609,7 +678,7 @@ BK_ITSM4_URL_PREFIX = (
 )
 BK_ITSM4_API_TIMEOUT = env.int("BK_ITSM4_API_TIMEOUT", 30)
 BK_ITSM4_SYSTEM_TOKEN = env.str("BK_ITSM4_SYSTEM_TOKEN", default="")
-BK_ITSM4_QUERY_OPERATOR = env.str("BK_ITSM4_QUERY_OPERATOR", default="admin")
+# BK_ITSM4_QUERY_OPERATOR = env.str("BK_ITSM4_QUERY_OPERATOR", default="admin")
 BK_ITSM4_CALLBACK_APP_CODE = env.str(
     "BK_ITSM4_CALLBACK_APP_CODE",
     default="bk-itsm4" if EDITION == "te" else "cw_aitsm",
@@ -623,6 +692,8 @@ BK_ITSM4_CALLBACK_PATH = env.str(
     "BK_ITSM4_CALLBACK_PATH",
     f"/{BK_ITSM4_CALLBACK_STAGE}/api/v2/inner/itsm/callback/",
 )
+# 非空时作为 ITSM 回调的完整 URL，优先于 BK_API_URL_TMPL + BK_ITSM4_CALLBACK_PATH
+BK_ITSM4_CALLBACK_URL = env.str("BK_ITSM4_CALLBACK_URL", default="").strip()
 # ITSM 单据中心 URL 模板，使用 {ticket_id} 占位符
 BK_ITSM4_TICKET_URL_TEMPLATE = env.str("BK_ITSM4_TICKET_URL_TEMPLATE", default="")
 # 是否启用 ITSM 权限申请工单（环境变量名保持兼容）
@@ -656,7 +727,9 @@ RESERVED_GATEWAY_NAME_PREFIXES = ["bk-", "bp-"]
 # 官方网关命名前缀，仅做标记
 OFFICIAL_GATEWAY_NAME_PREFIXES = ["bk-"]
 # 网关名校验白名单
-IGNORE_GATEWAY_NAME_CHECK_WHITELIST = env.list("IGNORE_GATEWAY_NAME_CHECK_WHITELIST", default=["bkpaas3", "paasv3"])
+IGNORE_GATEWAY_NAME_CHECK_WHITELIST = env.list(
+    "IGNORE_GATEWAY_NAME_CHECK_WHITELIST", default=["bkpaas3", "paasv3", "bkiam", "bcs-api-gateway", "cw-aitsm"]
+)
 
 # 允许管理端更新网关认证信息
 DEFAULT_ALLOW_UPDATE_API_AUTH = True
@@ -706,13 +779,11 @@ REQUESTS_POOL_MAXSIZE = env.int("REQUESTS_POOL_MAXSIZE", default=20)
 # API 使用指南文档地址
 # ==============================================================================
 # 可编程网关开发文档链接地址
-PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_PYTHON_URL = env.str(
-    "PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_PYTHON_URL",
-    "https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/python.md",
+PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_PYTHON_URL = (
+    "https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/python.md"
 )
-PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_GO_URL = env.str(
-    "PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_GO_URL",
-    "https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/golang.md",
+PROGRAMMABLE_GATEWAY_DEV_GUIDELINE_GO_URL = (
+    "https://github.com/TencentBlueKing/bk-apigateway-framework/blob/master/docs/golang.md"
 )
 
 # access token 文档链接地址
@@ -742,14 +813,14 @@ BKAUTH_SESSION_TIMEOUT = 60
 # 启用多租户模式
 BKAUTH_ENABLE_MULTI_TENANT_MODE = ENABLE_MULTI_TENANT_MODE
 
-# 验证用户信息的网关 API(租户版本) => 走网关，不走 esb
-# FIXME: remove `and ENABLE_MULTI_TENANT_MODE` when all env has the newest bk-login
-if EDITION == "ee" and ENABLE_MULTI_TENANT_MODE:
+# EE 可通过 USE_LOGIN_V3_URL 使用 bk-login v3 网关 API 验证用户信息
+USE_LOGIN_V3_URL = env.bool("USE_LOGIN_V3_URL", default=False)
+if EDITION == "ee" and USE_LOGIN_V3_URL:
     BKAUTH_USER_INFO_APIGW_URL = (
         BK_API_URL_TMPL.format(api_name="bk-login") + "/prod/login/api/v3/open/bk-tokens/userinfo/"
     )
 else:
-    # 只在 te 生效，并且会被 te_default.py 中的值覆盖
+    # 使用 v2 接口验证用户信息，TE 可在 te_default.py 中覆盖
     BKAUTH_USER_COOKIE_VERIFY_URL = f"{BK_COMPONENT_API_INNER_URL}/api/c/compapi/v2/bk_login/is_login/"
     BKAUTH_TOKEN_USER_INFO_ENDPOINT = f"{BK_COMPONENT_API_INNER_URL}/api/c/compapi/v2/bk_login/get_user/"
 
@@ -759,8 +830,8 @@ else:
 BK_LOGIN_URL = env.str("BK_LOGIN_URL", default="/")
 # 登录小窗相关
 BK_LOGIN_PLAIN_URL = env.str("BK_LOGIN_PLAIN_URL", default=BK_LOGIN_URL.rstrip("/") + "/plain/")
-BK_LOGIN_PLAIN_WINDOW_WIDTH = env.int("BK_LOGIN_PLAIN_WINDOW_WIDTH", default=700)
-BK_LOGIN_PLAIN_WINDOW_HEIGHT = env.int("BK_LOGIN_PLAIN_WINDOW_HEIGHT", default=550)
+BK_LOGIN_PLAIN_WINDOW_WIDTH = 700
+BK_LOGIN_PLAIN_WINDOW_HEIGHT = 550
 
 # ==============================================================================
 # bkrepo 配置
@@ -803,16 +874,19 @@ VERSION_LOG_DIR = os.path.join(BASE_DIR, "data/version_log")
 API_RESPONSE_ERR_CODE_DOC_DIR = os.path.join(BASE_DIR, "data/knowledge_doc/api_response")
 
 # ==============================================================================
+# 内置 Skill 声明与模板
+# ==============================================================================
+SKILL_DATA_DIR = os.path.join(BASE_DIR, "data/skill")
+
+# ==============================================================================
 # 访问日志
 # ==============================================================================
+# Additional credential keys/headers; built-in log masking rules always apply.
+LOG_SENSITIVE_KEYS = env.list("BK_APIGW_LOG_SENSITIVE_KEYS", default=[])
+
 ACCESS_LOG_CONFIG = {
     "es_time_field_name": "dtEventTimeStamp",
     "es_index": env.str("BK_APIGW_API_LOG_ES_INDEX", "2_bklog_bkapigateway_apigateway_container*"),
-}
-
-BK_ESB_ACCESS_LOG_CONFIG = {
-    "es_time_field_name": "dtEventTimeStamp",
-    "es_index": env.str("BK_ESB_API_LOG_ES_INDEX", "2_bklog_bkapigateway_esb_container*"),
 }
 
 MCP_SERVER_ACCESS_LOG_CONFIG = {
@@ -857,6 +931,8 @@ BCS_CLUSTER_BK_BIZ_ID = env.str("BCS_CLUSTER_BK_BIZ_ID", "2")
 # apisix
 # ==============================================================================
 PLUGIN_METADATA_CONFIG = get_plugin_metadata_config(env)
+
+GATEWAY_DEBUG_PLUGIN_ENABLED = env.bool("GATEWAY_DEBUG_PLUGIN_ENABLED", default=False)
 
 # 是否启用网关并发限制，默认启用；
 # 目前这个插件有缺陷，暂时支持关闭; https://github.com/apache/apisix/issues/11868

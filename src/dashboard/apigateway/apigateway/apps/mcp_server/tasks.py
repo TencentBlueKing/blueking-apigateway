@@ -19,7 +19,7 @@
 import logging
 from collections import defaultdict
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
 import redis_lock
 from celery import shared_task
@@ -27,11 +27,11 @@ from django.conf import settings
 
 from apigateway.apps.mcp_server.constants import (
     ADD_STAGE_MCP_SERVER_PERMISSIONS_BEFORE_RELEASE_UPDATE_TASK_NAME,
-    OFFICIAL_MCP_CATEGORY_NAME,
     RECONCILE_STAGE_MCP_SERVER_PERMISSIONS_AFTER_RELEASE_TASK_NAME,
 )
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerCategory
+from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.biz.mcp_server import (
+    MCPServerCategoryHandler,
     MCPServerHandler,
     MCPServerPromptHandler,
 )
@@ -39,16 +39,16 @@ from apigateway.core.constants import ReleaseHistoryStatusEnum
 from apigateway.core.models import PublishEvent, Release, ReleaseHistory, ResourceVersion
 from apigateway.service.release import wait_release_ready
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import get_default_redis_client
+from apigateway.utils.redis_utils import get_default_redis_client, get_redis_lock_name
 
 logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Iterator[None]:
+def _stage_mcp_server_permission_sync_lock(stage_id: int) -> Generator[None]:
     lock = redis_lock.Lock(
         get_default_redis_client(),
-        f"mcp_server_permission_sync:{stage_id}",
+        get_redis_lock_name(f"bk_apigw:mcp_server_permission_sync:{stage_id}"),
         expire=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
         auto_renewal=True,
         strict=False,
@@ -131,7 +131,7 @@ def reconcile_stage_mcp_server_permissions_after_release(
         with _stage_mcp_server_permission_sync_lock(stage_id):
             release = Release.objects.filter(stage_id=stage_id).select_related("resource_version").first()
             current_resource_version_id = release.resource_version_id if release else None
-            if current_resource_version_id != expected_resource_version_id:
+            if release is None or current_resource_version_id != expected_resource_version_id:
                 logger.info(
                     "skip stale mcp server permission reconciliation, stage_id=%d, "
                     "expected_resource_version_id=%d, current_resource_version_id=%s",
@@ -450,20 +450,6 @@ def sync_mcp_server_after_release(
 @shared_task(name="apigateway.apps.mcp_server.tasks.refresh_official_mcp_server_category", ignore_result=True)
 def refresh_official_mcp_server_category() -> None:
     """定时给官方网关下的 MCP Server 补齐「官方」分类，只补不删。"""
-    official_category = MCPServerCategory.objects.filter(name=OFFICIAL_MCP_CATEGORY_NAME, is_active=True).first()
-    if official_category is None:
-        return
-
-    missing_ids = list(
-        MCPServer.objects.filter(gateway__is_official=True)
-        .exclude(categories=official_category)
-        .values_list("id", flat=True)
-    )
-    if not missing_ids:
-        return
-
-    batch_size = 500
-    for start in range(0, len(missing_ids), batch_size):
-        official_category.mcp_servers.add(*missing_ids[start : start + batch_size])
-
-    logger.info("refresh_official_mcp_server_category completed, added=%d", len(missing_ids))
+    added = MCPServerCategoryHandler.refresh_official_category()
+    if added:
+        logger.info("refresh_official_mcp_server_category completed, added=%d", added)

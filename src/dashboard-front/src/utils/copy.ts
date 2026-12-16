@@ -51,3 +51,23 @@ export function copy(value: string) {
     dismissable: false,
   });
 }
+
+/**
+ * 创建代码块复制按钮（使用 DOM API 组装，避免 innerHTML 拼接图标）
+ * @param code 需要复制的代码文本
+ * @param title 按钮提示文案
+ */
+export function createCodeCopyButton(code: string, title = '复制'): HTMLButtonElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ag-copy-btn';
+  btn.title = title;
+
+  const icon = document.createElement('i');
+  icon.className = 'apigateway-icon icon-ag-copy-info';
+  btn.appendChild(icon);
+
+  btn.addEventListener('click', () => copy(code));
+
+  return btn;
+}

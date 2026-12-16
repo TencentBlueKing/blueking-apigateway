@@ -17,9 +17,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from typing import cast
 
 from blue_krill.web.drf_utils import stringify_validation_error
 from django.conf import settings
+from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.exceptions import (
     APIException,
@@ -29,11 +31,13 @@ from rest_framework.exceptions import (
     PermissionDenied,
     ValidationError,
 )
+from rest_framework.fields import get_error_detail
 from rest_framework.response import Response
 from rest_framework.utils.serializer_helpers import ReturnList
 from rest_framework.views import exception_handler, set_rollback
 
 from apigateway.common.error_codes import APIError, error_codes
+from apigateway.common.exceptions import RequestValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +52,10 @@ STATUS_CODE_DEFAULT_ERROR = {
 }
 
 
-def one_line_error(error: ValidationError):
-    """Extract one line error from ValidationError"""
+def one_line_error(error: APIException):
+    """Extract one line from a DRF exception detail."""
+    # blue_krill reads only .detail, inherited from APIException.
+    validation_error = cast("ValidationError", error)
     try:
         # 处理 many=True 场景，找出第几个数据出现的错误
         if isinstance(error.detail, (ReturnList, list, tuple)):
@@ -57,9 +63,11 @@ def one_line_error(error: ValidationError):
                 if err == {}:
                     continue
 
-                return "index={index}, {error}".format(index=index, error=stringify_validation_error(error)[0])
+                return "index={index}, {error}".format(
+                    index=index, error=stringify_validation_error(validation_error)[0]
+                )
 
-        return stringify_validation_error(error)[0]
+        return stringify_validation_error(validation_error)[0]
     except Exception:  # pylint: disable=broad-except
         logger.exception("Error getting one line error from %s", error)
         return "format error message failed"
@@ -81,6 +89,9 @@ def custom_exception_handler(exc, context):  # noqa: PLR0911
             }
         )
         return Response(error.code.as_json(is_legacy), status=error.code.status_code, headers={})
+
+    if isinstance(exc, RequestValidationError):
+        exc = ValidationError(get_error_detail(exc))
 
     if isinstance(exc, ValidationError):
         set_rollback()
@@ -114,5 +125,5 @@ def custom_exception_handler(exc, context):  # noqa: PLR0911
 
     set_rollback()
 
-    error = error_codes.UNKNOWN.format(message=str(exc))
+    error = error_codes.UNKNOWN.format(message=None if isinstance(exc, IntegrityError) else str(exc))
     return Response(error.code.as_json(is_legacy), status=error.code.status_code, headers={})

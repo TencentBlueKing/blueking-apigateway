@@ -15,12 +15,22 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import re
+from typing import TYPE_CHECKING, TypedDict
 
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-ES_LOG_FIELDS = [
+if TYPE_CHECKING:
+    from django.utils.functional import Promise
+
+
+class _LogDisplayField(TypedDict):
+    label: str | Promise
+    field: str
+    is_filter: bool
+
+
+ES_LOG_FIELDS: list[_LogDisplayField] = [
     {
         "label": _("请求ID"),
         "field": "request_id",
@@ -185,55 +195,14 @@ if settings.ENABLE_MULTI_TENANT_MODE:
 
 ES_OUTPUT_FIELDS = [field["field"] for field in ES_LOG_FIELDS]
 
-# 工具箱 access-log 字段映射（ES 字段 -> 接口返回字段）
-TOOLBOX_LOG_FIELD_MAPPINGS = [
-    {
-        "es_field": "api_name",
-        "output_field": "gateway_name",
-        "label": _("网关名称"),
-        "is_filter": True,
-        "insert_at": 5,
-    }
-]
+
+def _build_toolbox_log_fields() -> list[_LogDisplayField]:
+    """工具箱把 ES 字段 api_name 以 gateway_name 返回，展示在环境字段前"""
+    gateway_name_field: _LogDisplayField = {"label": _("网关名称"), "field": "gateway_name", "is_filter": True}
+    fields = list(ES_LOG_FIELDS)
+    stage_index = next((i for i, field in enumerate(fields) if field["field"] == "stage"), len(fields))
+    fields.insert(stage_index, gateway_name_field)
+    return fields
 
 
-# 完全匹配的敏感 key，如 key access_token 仅匹配字段 access_token
-SENSITIVE_KEYS = [
-    # apigateway sensitive keys
-    "skey",
-    "openkey",
-    "auth_token",
-    "access_token",
-    "bk_token",
-    "bk_ticket",
-    "oa_ticket",
-    "app_secret",
-    "signature",
-    "bk_nonce",
-    "bk_timestamp",
-    "bk_app_secret",
-    "bk_signature",
-]
-
-
-# 部分匹配的敏感 key，如 key password 匹配字段 my_password
-SENSITIVE_KEYS_PART_MATCH = [
-    # sentry Server-Side Scrubbing, https://docs.sentry.io/data-management/sensitive-data/#server-side-scrubbing
-    "password",
-    "secret",
-    "passwd",
-    "api_key",
-    "apikey",
-    "credentials",
-    "mysql_pwd",
-    "stripetoken",
-]
-
-
-SENSITIVE_KEYS_MATCH_PATTERN = re.compile(r"\b(%s)\b" % "|".join(SENSITIVE_KEYS))
-SENSITIVE_KEYS_PART_MATCH_PATTERN = re.compile(r"(%s)" % "|".join(SENSITIVE_KEYS_PART_MATCH))
-
-
-LOG_LINK_EXPIRE_SECONDS = 24 * 60 * 60
-
-LOG_LINK_SHARED_PATH = "/{gateway_id}/access-log/{request_id}/"
+TOOLBOX_LOG_FIELDS = _build_toolbox_log_fields()

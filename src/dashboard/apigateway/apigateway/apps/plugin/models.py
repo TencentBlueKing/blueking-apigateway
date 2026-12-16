@@ -120,8 +120,15 @@ class PluginConfig(OperatorModelMixin, TimestampedModelMixin):
     def config(self, yaml_: str):
         self.yaml = yaml_
 
+    def require_type(self) -> PluginType:
+        plugin_type = self.type
+        if plugin_type is None:
+            raise ValueError(f"Plugin configuration {self.pk} has no type")
+        return plugin_type
+
     def __str__(self) -> str:
-        return f"<PluginConfig {self.pk}/{self.type.code}>"
+        code = self.type.code if self.type is not None else None
+        return f"<PluginConfig {self.pk}/{code}>"
 
 
 class PluginBinding(TimestampedModelMixin, OperatorModelMixin):
@@ -152,19 +159,28 @@ class PluginBinding(TimestampedModelMixin, OperatorModelMixin):
         db_table = "plugin_binding"
         unique_together = ("scope_id", "scope_type", "config")
 
+    def require_config(self) -> PluginConfig:
+        config = self.config
+        if config is None:
+            raise ValueError(f"Plugin binding {self.pk} has no configuration")
+        return config
+
     def get_config(self):
-        return self.config.config
+        return self.require_config().config
 
     def get_type(self):
-        return self.config.type.code
+        return self.require_config().require_type().code
 
     def snapshot(self):
+        config = self.require_config()
+        plugin_type = config.require_type()
         return {
             "id": self.id,
-            "type": self.get_type(),
-            "name": self.config.type.name,
-            "config": self.get_config(),
+            "type": plugin_type.code,
+            "name": plugin_type.name,
+            "config": config.config,
         }
 
     def __str__(self) -> str:
-        return f"<PluginBinding {self.pk}/{self.scope_type}/{self.scope_id}/{self.config.type}>"
+        plugin_type = self.config.type if self.config is not None else None
+        return f"<PluginBinding {self.pk}/{self.scope_type}/{self.scope_id}/{plugin_type}>"

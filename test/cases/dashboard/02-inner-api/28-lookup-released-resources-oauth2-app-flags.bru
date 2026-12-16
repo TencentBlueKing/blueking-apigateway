@@ -1,0 +1,39 @@
+meta {
+  name: v2-inner-lookup-released-resources-oauth2-app-flags
+  type: http
+  seq: 28
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/gateways/{{gateway_name}}/released-resources/-/lookup/?names=ua_p1,app_p1,u_personal,ua_personal,ats_apikey,ats_bearer
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Released lookups reflect OAuth2 app switch=true": ({ namesOf, enabled, byName }, assert, data) => {
+      assert(namesOf(data)).to.have.members(['echo', 'public', 'personal']);
+      if (enabled) {
+        assert(byName(data, 'echo')).to.include({
+          oauth2_app_only_enabled: true,
+          oauth2_app_delegated_enabled: false
+        });
+        assert(byName(data, 'public').oauth2_public_client_enabled).to.equal(true);
+      } else {
+        assert(data.every(row => !row.oauth2_app_delegated_enabled && !row.oauth2_app_only_enabled)).to.equal(true);
+      }
+      assert(byName(data, 'personal').oauth2_personal_client_enabled).to.equal(true);
+    },
+  });
+}

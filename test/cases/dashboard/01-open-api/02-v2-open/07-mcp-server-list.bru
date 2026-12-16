@@ -14,17 +14,23 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data.count: isDefined
-  res.body.data.results: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
-script:post-response {
-  const results = res.body.data.results;
-  if (Array.isArray(results) && results.length > 0) {
-    bru.setVar('mcp_server_id', results[0].id);
-  } else {
-    throw new Error('No MCP servers found, cannot set mcp_server_id for downstream tests');
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "inner MCP list pagination": ({ server }, assert, data, v) => assert([data.count, data.results[0].id]).to.eql([1, server(v).id]),
+    "Filter MCP by its synced category": ({ server }, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([server(v).id]),
+  });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      const body = res.getBody();
+      expect(body).to.have.property('data');
+      expect(body.data).to.include.all.keys('count', 'results');
+    });
   }
 }

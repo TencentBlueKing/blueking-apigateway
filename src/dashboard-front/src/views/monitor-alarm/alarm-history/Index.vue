@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="page-wrapper-padding alarm-history-container">
+  <div class="p-24px">
     <div class="header flex justify-between">
       <BkForm
         class="flex gap-16px"
@@ -81,10 +81,11 @@
         </BkFormItem>
       </BkForm>
     </div>
-    <div class="alarm-history-content">
+    <div>
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
+        cache-identifier="MonitorAlarmHistory"
         show-settings
         resizable
         :filter-value="filterData"
@@ -105,7 +106,7 @@
       quick-close
     >
       <template #default>
-        <div class="history-form p-30px">
+        <div class="p-30px">
           <section class="ag-kv-list">
             <div class="item">
               <div class="key">
@@ -159,7 +160,7 @@
                   class="mr-4px ag-outline-dot"
                   :class="[sliderConfig.data?.status]"
                 />
-                <span class="status-text">
+                <span>
                   {{ getAlarmStatusText(sliderConfig.data?.status) }}
                 </span>
               </div>
@@ -172,13 +173,22 @@
 </template>
 
 <script lang="tsx" setup>
-import type { ITableMethod } from '@/types/common';
-import { useAccessLog, useGateway } from '@/stores';
-import { useDatePicker } from '@/hooks';
-import type { FilterValue, PrimaryTableProps } from '@blueking/tdesign-ui';
-import { type IAlarmRecord, getRecordList, getStrategyList } from '@/services/source/monitor';
+import { useGateway } from '@/stores/useGateway';
+import { ALARM_STATUS as alarmStatus } from '../constants';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { getRecordList, getStrategyList } from '@/services/source/gateway/monitor';
+import type { ITimeRangeFilter } from '@/types/common';
+import type { IAlarmRecordListOutput } from '@/services/types/gateway/monitor';
 import type { IExtractListApiResults } from '@/services/types/utils';
-import AgTable from '@/components/ag-table/Index.vue';
+import AgTable, {
+  type FilterValue,
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+  type RowEventContext,
+  type TableRow,
+} from '@/components/base/ag-table';
+import { DatePicker as BkDatePicker } from 'bkui-vue';
 
 type IStrategyOptionItem = {
   id: number
@@ -188,21 +198,23 @@ type IStrategyOptionItem = {
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
-const accessLogStore = useAccessLog();
-const { alarmStatus } = accessLogStore;
 
-const tableRef = useTemplateRef<InstanceType<typeof AgTable> & ITableMethod>('tableRef');
+const tableRef = useTemplateRef<IAgTableInstance<IAlarmRecordListOutput>>('tableRef');
 const dateKey = ref('dateKey');
 const curStrategyCount = ref(0);
 const scrollLoading = ref(false);
-const tableData = ref([]);
+const tableData = ref<IAlarmRecordListOutput[]>([]);
 const alarmStrategyOption = ref<IStrategyOptionItem[]>([]);
 const initParams = reactive({
   limit: 10,
   offset: 0,
   order_by: 'name' as const,
 });
-let sliderConfig = reactive({
+let sliderConfig = reactive<{
+  isShow: boolean
+  title: string
+  data: Partial<IAlarmRecordListOutput>
+}>({
   isShow: false,
   title: t('告警详情'),
   data: {
@@ -213,7 +225,7 @@ let sliderConfig = reactive({
     status: '',
   },
 });
-const filterData = ref<Record<string, any>>({});
+const filterData = ref<ITimeRangeFilter & Record<string, unknown>>({});
 
 const {
   dateValue,
@@ -221,13 +233,14 @@ const {
   shortcutSelectedIndex,
   handleChange,
   handleClear,
+  resetSelection,
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(filterData);
+} = useDatePicker(filterData, { presets: RECENT_DATE_PRESETS });
 
 const apigwId = computed(() => gatewayStore.apigwId);
-const tableColumns = computed((): any[] => ([
+const tableColumns = computed<ITableColumn<IAlarmRecordListOutput>[]>(() => ([
   {
     title: t('告警ID'),
     colKey: 'id',
@@ -248,19 +261,19 @@ const tableColumns = computed((): any[] => ([
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
       list: alarmStrategyOption.value,
     },
-    cell: (_h: any, { row }: { row: Partial<IAlarmRecord> }) => {
+    cell: (_h, { row }) => {
       if (row.alarm_strategy_names?.length) {
         return (
           <div class="lh-1">
             <span
               v-bk-tooltips={{
-                content: row.alarm_strategy_names?.join('; '),
+                content: row.alarm_strategy_names.join('; '),
                 placement: 'top',
               }}
               class="strategy-names"
             >
               {
-                row.alarm_strategy_names!.map((strategy, index) => {
+                row.alarm_strategy_names.map((strategy, index) => {
                   if (index < 4) {
                     return (
                       <span class="ag-label">
@@ -268,7 +281,7 @@ const tableColumns = computed((): any[] => ([
                       </span>
                     );
                   }
-                  if (index === row.alarm_strategy_names!.length - 1 && index > 3) {
+                  if (index === row.alarm_strategy_names.length - 1 && index > 3) {
                     return <span class="ag-label">...</span>;
                   }
                 })
@@ -284,7 +297,7 @@ const tableColumns = computed((): any[] => ([
     title: t('告警内容'),
     colKey: 'message',
     ellipsis: true,
-    cell: (_h: any, { row }: { row: Partial<IAlarmRecord> }) => {
+    cell: (_h, { row }) => {
       return (
         <span>
           { row.message || '--' }
@@ -301,7 +314,7 @@ const tableColumns = computed((): any[] => ([
       popupProps: { overlayInnerClassName: 'custom-radio-filter-wrapper' },
       list: alarmStatus,
     },
-    cell: (_h: any, { row }: { row: Partial<IAlarmRecord> }) => {
+    cell: (_h, { row }) => {
       return (
         <span>
           <span class={['m-r-4px', 'ag-outline-dot', row.status]} />
@@ -310,9 +323,8 @@ const tableColumns = computed((): any[] => ([
               content: row.comment || '--',
               disabled: !['skipped'].includes(row.status ?? ''),
             }}
-            class="status-text"
           >
-            { getAlarmStatusText(row.status ?? '') }
+            { getAlarmStatusText(row.status) }
           </span>
         </span>
       );
@@ -328,12 +340,15 @@ function getList() {
   tableRef.value!.fetchData(filterData.value, { resetPage: true });
 };
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery) => {
   const results = await getRecordList(apigwId.value, params);
-  return results ?? [];
+  return results ?? {
+    count: 0,
+    results: [],
+  };
 };
 
-const handleFilterChange: PrimaryTableProps['onFilterChange'] = (filterItem: FilterValue | any) => {
+const handleFilterChange = (filterItem: FilterValue) => {
   filterData.value = Object.assign(filterData.value, filterItem);
 };
 
@@ -355,9 +370,9 @@ const handlePickSuccess = () => {
 };
 
 // 获取状态name
-const getAlarmStatusText = (status: string) => {
-  const curStatus = alarmStatus.find((item: any) => item.value === status) ?? {} as any;
-  return curStatus.label ?? '--';
+const getAlarmStatusText = (status?: string) => {
+  const curStatus = alarmStatus.find(item => item.value === status);
+  return curStatus?.label ?? '--';
 };
 
 // 获取告警策略list
@@ -400,7 +415,7 @@ const handleToggle = (value: boolean) => {
 };
 
 // 鼠标点击
-const handleRowClick = ({ row }: { row: IAlarmRecord }) => {
+const handleRowClick = ({ row }: RowEventContext<TableRow<IAlarmRecordListOutput>>) => {
   sliderConfig = Object.assign(sliderConfig, {
     isShow: true,
     data: row,
@@ -408,62 +423,25 @@ const handleRowClick = ({ row }: { row: IAlarmRecord }) => {
 };
 
 const handleClearFilter = () => {
-  dateValue.value = [];
-  shortcutSelectedIndex.value = -1;
+  resetSelection();
   dateKey.value = String(+new Date());
   filterData.value = {};
 };
 </script>
 
 <style lang="scss" scoped>
-.w300 {
-  width: 300px;
-}
-
-.w80 {
-  width: 80px;
-}
-
-.w88 {
-  width: 88px;
-}
-
-:deep(.alarm-history-table) {
-
-  .bk-table-body {
-
-    table {
-
-      tbody {
-
-        tr {
-          cursor: pointer;
-
-          td {
-
-            .cell {
-              height: auto !important;
-              line-height: normal;
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
 .ag-kv-list {
   padding: 10px 20px;
-  background-color: #fafbfd;
-  border: 1px solid #f0f1f5;
-  border-radius: 2px;
+  background-color: var(--ag-bg-subtle);
+  border: 1px solid var(--ag-border-color-subtle);
+  border-radius: var(--ag-radius-sm);
 
   .item {
     display: flex;
     min-height: 40px;
-    font-size: 14px;
+    font-size: var(--ag-font-size-base);
     line-height: 40px;
-    border-bottom: 1px dashed #dcdee5;
+    border-bottom: 1px dashed var(--ag-border-color);
 
     &:last-child {
       border-bottom: none;
@@ -472,17 +450,17 @@ const handleClearFilter = () => {
     .key {
       min-width: 120px;
       padding-right: 24px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .value {
-      color: #313238;
       flex: 1;
+      color: var(--ag-text-primary);
 
       pre {
         margin: 0;
-        font-family: monospace;
+        font-family: var(--ag-font-family-mono);
         word-break: break-all;
         white-space: pre-wrap;
       }
@@ -497,8 +475,8 @@ const handleClearFilter = () => {
 
 .strategy-name-list {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   margin: 6px 0;
 
   .name-item {
@@ -513,20 +491,19 @@ const handleClearFilter = () => {
 
 .strategy-name-list,
 :deep(.strategy-names) {
-
   .ag-label {
     display: inline-block;
     height: 24px;
     padding: 0 10px;
     margin-right: 4px;
     overflow: hidden;
+    text-overflow: ellipsis;
     line-height: 22px;
     text-align: center;
-    text-overflow: ellipsis;
     white-space: normal;
     white-space: nowrap;
-    border: 1px solid #dcdee5;
-    border-radius: 2px;
+    border: 1px solid var(--ag-border-color);
+    border-radius: var(--ag-radius-sm);
   }
 }
 
@@ -536,8 +513,8 @@ const handleClearFilter = () => {
   height: 10px;
   line-height: 1;
   vertical-align: middle;
-  border: 2px solid #c4c6cc;
-  border-radius: 50%;
+  border: 2px solid var(--ag-border-color-strong);
+  border-radius: var(--ag-radius-full);
 
   &.success {
     border-color: #34d97b;
@@ -545,24 +522,16 @@ const handleClearFilter = () => {
 
   &.failure,
   &.fail {
-    border-color: #ea3536;
+    border-color: var(--ag-color-danger);
   }
 
   &.skipped,
   &.unknown {
-    border-color: #979ba5;
+    border-color: var(--ag-text-muted);
   }
 
   &.received {
-    border-color: #3a84ff;
+    border-color: var(--ag-color-primary);
   }
-}
-</style>
-
-<style lang="scss">
-.bk-popper.monitor-tooltips {
-  width: 520px;
-  word-break: break-all;
-  white-space: pre-wrap;
 }
 </style>

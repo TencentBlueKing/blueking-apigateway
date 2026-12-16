@@ -16,11 +16,17 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import io
 import json
+import zipfile
 from datetime import datetime
 from unittest import mock
 from zoneinfo import ZoneInfo
 
+import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django_dynamic_fixture import G
 
 import apigateway.apis.v2.open.serializers as open_serializers
@@ -29,16 +35,31 @@ from apigateway.apps.audit.constants import OpObjectTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.apps.mcp_server.constants import (
+    UNCATEGORIZED_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
+    MCPServerLeastPrivilegeEnum,
     MCPServerProtocolTypeEnum,
     MCPServerStatusEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply, MCPServerCategory
+from apigateway.apps.openapi.models import OpenAPIResourceSchema
+from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.apps.skill.constants import SkillStatusEnum
+from apigateway.apps.skill.models import SkillMetadata
 from apigateway.biz.released_resource import ReleasedResourceData
+from apigateway.biz.skill import (
+    SKILL_BUNDLES_DIR,
+    SKILL_PACKAGE_MAX_SIZE,
+    SkillSyncStatusEnum,
+    check_platform_bundles,
+    save_platform_skills,
+)
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
+from apigateway.tests.biz.skill.conftest import create_skill
 from apigateway.tests.utils.testing import get_response_json
 
 
@@ -157,6 +178,146 @@ class TestGatewayRetrieveApi:
         assert result["data"]["kind"] == "ai"
 
 
+@pytest.fixture
+def app_permissions(fake_gateway):
+    """
+    应用 test：fake_gateway 网关权限永久有效、other_gateway 网关权限已过期；
+    fake_gateway r1、r2 资源权限永久有效、other_gateway r3 资源权限已过期
+    应用 other：fake_gateway 网关权限、r1 资源权限
+    """
+    other_gateway = G(Gateway, is_public=True, tenant_mode="global")
+    r1 = G(Resource, gateway=fake_gateway, name="r1")
+    r2 = G(Resource, gateway=fake_gateway, name="r2")
+    r3 = G(Resource, gateway=other_gateway, name="r3")
+    expired = datetime(2020, 1, 1, tzinfo=ZoneInfo("UTC"))
+
+    legacy_gateway_permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="test", expires=None)
+    G(AppGatewayPermission, gateway=other_gateway, bk_app_code="test", expires=expired)
+    G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="other", expires=None)
+    legacy_resource_permission = G(
+        AppResourcePermission, gateway=fake_gateway, resource_id=r1.id, bk_app_code="test", expires=None
+    )
+    G(AppResourcePermission, gateway=fake_gateway, resource_id=r2.id, bk_app_code="test", expires=None)
+    G(AppResourcePermission, gateway=other_gateway, resource_id=r3.id, bk_app_code="test", expires=expired)
+    G(AppResourcePermission, gateway=fake_gateway, resource_id=r1.id, bk_app_code="other", expires=None)
+
+    # Seed historical rows without going through the current expiration write rule.
+    with connection.cursor() as cursor:
+        for permission in (legacy_gateway_permission, legacy_resource_permission):
+            table = connection.ops.quote_name(permission._meta.db_table)
+            cursor.execute(f"UPDATE {table} SET expires = NULL WHERE id = %s", [permission.pk])
+    return other_gateway
+
+
+class TestCurrentAppPermissionListApi:
+    def test_list_gateway_dimension(self, request_view, fake_gateway, app_permissions):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"grant_dimension": "gateway"},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert result["data"]["count"] == 2
+        results = {item["gateway_name"]: item for item in result["data"]["results"]}
+        assert set(results) == {fake_gateway.name, app_permissions.name}
+        assert results[fake_gateway.name]["bk_app_code"] == "test"
+        assert results[fake_gateway.name]["resource_name"] == ""
+        assert results[fake_gateway.name]["expires"] is None
+        assert results[app_permissions.name]["expires"] is not None
+
+    def test_list_resource_dimension(self, request_view, app_permissions):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"grant_dimension": "resource"},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        results = {item["resource_name"]: item for item in result["data"]["results"]}
+        assert set(results) == {"r1", "r2", "r3"}
+        assert results["r1"]["expires"] is None
+        assert results["r2"]["expires"] is not None
+        assert results["r3"]["expires"] is not None
+
+    @pytest.mark.parametrize(
+        "params, expected_resource_names",
+        [
+            ({"resource_name": "r2"}, ["r2"]),
+            ({"gateway_name": "not-exist"}, []),
+        ],
+    )
+    def test_list_filter(self, request_view, app_permissions, params, expected_resource_names):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"grant_dimension": "resource", **params},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert [item["resource_name"] for item in result["data"]["results"]] == expected_resource_names
+
+    def test_list_filter_by_gateway_name(self, request_view, app_permissions):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"grant_dimension": "resource", "gateway_name": app_permissions.name},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert [item["resource_name"] for item in result["data"]["results"]] == ["r3"]
+
+    def test_list_filter_by_tenant(self, mocker, request_view, fake_gateway, app_permissions):
+        tenant_gateway = G(Gateway, is_public=True, tenant_mode="single", tenant_id="other-tenant")
+        G(AppGatewayPermission, gateway=tenant_gateway, bk_app_code="test", expires=None)
+        mocker.patch("apigateway.apis.v2.open.views.get_request_tenant_id", return_value="default")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"grant_dimension": "gateway"},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert {item["gateway_name"] for item in result["data"]["results"]} == {
+            fake_gateway.name,
+            app_permissions.name,
+        }
+
+
+class TestGatewayAppPermissionListApi:
+    @pytest.mark.parametrize(
+        "grant_dimension, expected_resource_names",
+        [
+            ("gateway", [""]),
+            ("resource", ["r1"]),
+        ],
+    )
+    def test_list(self, request_view, fake_gateway, app_permissions, grant_dimension, expected_resource_names):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.gateway.app.permissions.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"target_app_code": "other", "grant_dimension": grant_dimension},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert [item["resource_name"] for item in result["data"]["results"]] == expected_resource_names
+        assert {item["bk_app_code"] for item in result["data"]["results"]} == {"other"}
+        assert {item["gateway_name"] for item in result["data"]["results"]} == {fake_gateway.name}
+
+
 class TestMCPServerAppPermissionApplyCreateApi:
     def test_create_returns_approval_url(self, request_view, fake_gateway, settings):
         """测试创建 MCP Server 权限申请时返回 approval_url"""
@@ -257,6 +418,61 @@ class TestMCPServerAppPermissionApplyCreateApi:
 
 
 class TestMCPServerAppPermissionRecordListApi:
+    @pytest.mark.parametrize(
+        "app_code, compat_enabled, legacy_response",
+        [
+            ("bk_aidev", True, True),
+            ("bk_aidev", False, False),
+            ("test", True, False),
+            ("test", False, False),
+            ("bk_aidev_test", True, False),
+        ],
+    )
+    def test_list_response_contract(
+        self, request_view, fake_gateway, settings, monkeypatch, app_code, compat_enabled, legacy_response
+    ):
+        settings.ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT = compat_enabled
+        # 请求阶段应使用已初始化的 settings，不重新读取环境变量。
+        monkeypatch.setenv("ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT", str(not compat_enabled))
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        first_server = G(MCPServer, gateway=fake_gateway, stage=stage)
+        second_server = G(MCPServer, gateway=fake_gateway, stage=stage)
+        G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=first_server,
+            applied_time=datetime(2025, 1, 1, tzinfo=ZoneInfo("UTC")),
+        )
+        latest_first_record = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=first_server,
+            applied_time=datetime(2025, 1, 3, tzinfo=ZoneInfo("UTC")),
+        )
+        second_record = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="bk_aidev",
+            mcp_server=second_server,
+            applied_time=datetime(2025, 1, 2, tzinfo=ZoneInfo("UTC")),
+        )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.app.permissions.apply-records.list",
+            app=mock.MagicMock(app_code=app_code),
+            data={"bk_app_code": "bk_aidev", "limit": 1, "offset": 1},
+        )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        if legacy_response:
+            assert isinstance(data, list)
+            assert [item["id"] for item in data] == [latest_first_record.id, second_record.id]
+        else:
+            assert set(data) == {"count", "results"}
+            assert data["count"] == 2
+            assert [item["id"] for item in data["results"]] == [second_record.id]
+
     def test_list_returns_approval_url(self, request_view, fake_gateway, settings):
         """测试获取 MCP Server 权限申请记录时返回 approval_url"""
         settings.BK_MCP_SERVER_PERMISSION_APPROVAL_URL_TMPL = (
@@ -473,6 +689,36 @@ class TestMCPServerAppPermissionRecordLookupApi:
         assert resp.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "view_name, method, data",
+    [
+        ("openapi.v2.open.tools.time.get_datetime", "GET", {}),
+        ("openapi.v2.open.tools.time.get_current_unix_timestamp", "GET", {}),
+        (
+            "openapi.v2.open.tools.time.parse_datetime_str_to_timestamp",
+            "POST",
+            {"datetime": "2025-01-07 15:30:45"},
+        ),
+        (
+            "openapi.v2.open.tools.log.query_by_request_id",
+            "GET",
+            {"request_id": "2ea4000d-5676-4ae7-a3b5-a07f3dc59a6e"},
+        ),
+    ],
+)
+@pytest.mark.parametrize("authenticated_user", [False, True], ids=["anonymous", "superuser"])
+def test_tools_require_app(request_view, mocker, view_name, method, data, authenticated_user):
+    search_logs = mocker.patch(
+        "apigateway.apis.v2.open.views.LogHandler.search_logs_by_request_id", return_value=(0, [])
+    )
+    user_kwargs = {} if authenticated_user else {"user": AnonymousUser()}
+
+    resp = request_view(method=method, view_name=view_name, data=data, **user_kwargs)
+
+    assert resp.status_code in (401, 403)
+    search_logs.assert_not_called()
+
+
 class TestGetDatetimeApi:
     def test_get_datetime_with_default_timezone(self, request_view, settings):
         """测试使用默认时区获取当前时间"""
@@ -489,6 +735,7 @@ class TestGetDatetimeApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.time.get_datetime",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
             )
 
             assert resp.status_code == 200
@@ -509,6 +756,7 @@ class TestGetDatetimeApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.time.get_datetime",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
                 data={"tz_name": "UTC"},
             )
 
@@ -524,6 +772,7 @@ class TestGetDatetimeApi:
             method="GET",
             view_name="openapi.v2.open.tools.time.get_datetime",
             app=mock.MagicMock(app_code="test"),
+            user=AnonymousUser(),
             data={"tz_name": "Invalid/Timezone"},
         )
 
@@ -542,6 +791,7 @@ class TestGetCurrentUnixTimestampApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.time.get_current_unix_timestamp",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
             )
 
             assert resp.status_code == 200
@@ -559,6 +809,7 @@ class TestGetCurrentUnixTimestampApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.time.get_current_unix_timestamp",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
             )
 
             assert resp.status_code == 200
@@ -577,6 +828,7 @@ class TestParseDatetimeStrToTimestampApi:
                 method="POST",
                 view_name="openapi.v2.open.tools.time.parse_datetime_str_to_timestamp",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
                 data={
                     "datetime": "2025-01-07 15:30:45",
                 },
@@ -597,6 +849,7 @@ class TestParseDatetimeStrToTimestampApi:
                 method="POST",
                 view_name="openapi.v2.open.tools.time.parse_datetime_str_to_timestamp",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
                 data={
                     "datetime": "2025/01/07 15:30:45",
                     "datetime_format": "%Y/%m/%d %H:%M:%S",
@@ -615,6 +868,7 @@ class TestParseDatetimeStrToTimestampApi:
             method="POST",
             view_name="openapi.v2.open.tools.time.parse_datetime_str_to_timestamp",
             app=mock.MagicMock(app_code="test"),
+            user=AnonymousUser(),
             data={
                 "datetime": "2025-01-07 15:30:45",
                 "datetime_format": "%Y/%m/%d",
@@ -631,6 +885,7 @@ class TestParseDatetimeStrToTimestampApi:
             method="POST",
             view_name="openapi.v2.open.tools.time.parse_datetime_str_to_timestamp",
             app=mock.MagicMock(app_code="test"),
+            user=AnonymousUser(),
             data={
                 "datetime": "invalid-datetime-string",
                 "datetime_format": "%Y-%m-%d %H:%M:%S",
@@ -688,6 +943,7 @@ class TestLogSearchByRequestIdApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.log.query_by_request_id",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
                 data={"request_id": "2ea4000d-5676-4ae7-a3b5-a07f3dc59a6e"},
             )
 
@@ -712,6 +968,7 @@ class TestLogSearchByRequestIdApi:
                 method="GET",
                 view_name="openapi.v2.open.tools.log.query_by_request_id",
                 app=mock.MagicMock(app_code="test"),
+                user=AnonymousUser(),
                 data={"request_id": "00000000-0000-0000-0000-000000000000"},
             )
 
@@ -1801,6 +2058,93 @@ class TestGatewayResourceListApiFields:
         assert set(result["data"][0].keys()) == {"id", "name"}
 
 
+class TestGatewayResourceListApiOpenAPISchema:
+    @pytest.mark.parametrize(
+        "has_openapi_schema, expected_name",
+        [
+            ("true", "get_user_info"),
+            ("false", "create_order"),
+        ],
+    )
+    def test_list_with_has_openapi_schema(
+        self, request_to_view, request_factory, fake_gateway, has_openapi_schema, expected_name
+    ):
+        resource_with_schema = G(
+            Resource,
+            gateway=fake_gateway,
+            name="get_user_info",
+            description="获取用户信息",
+            method="GET",
+            path="/api/v1/users/",
+            is_public=True,
+        )
+        G(OpenAPIResourceSchema, resource=resource_with_schema, schema={"none_schema": True})
+
+        G(
+            Resource,
+            gateway=fake_gateway,
+            name="create_order",
+            description="创建订单",
+            method="POST",
+            path="/api/v1/orders/",
+            is_public=True,
+        )
+
+        request = request_factory.get("", data={"has_openapi_schema": has_openapi_schema})
+        request.gateway = fake_gateway
+        request.app = mock.MagicMock(app_code="test")
+
+        response = request_to_view(
+            request,
+            view_name="openapi.v2.open.gateway.resources.list",
+            path_params={"gateway_name": fake_gateway.name},
+        )
+        result = get_response_json(response)
+
+        assert response.status_code == 200
+        assert len(result["data"]) == 1
+        assert result["data"][0]["name"] == expected_name
+
+    def test_list_with_fields_has_openapi_schema(self, request_to_view, request_factory, fake_gateway):
+        resource_with_schema = G(
+            Resource,
+            gateway=fake_gateway,
+            name="get_user_info",
+            description="获取用户信息",
+            method="GET",
+            path="/api/v1/users/",
+            is_public=True,
+        )
+        G(OpenAPIResourceSchema, resource=resource_with_schema, schema={"none_schema": True})
+
+        G(
+            Resource,
+            gateway=fake_gateway,
+            name="create_order",
+            description="创建订单",
+            method="POST",
+            path="/api/v1/orders/",
+            is_public=True,
+        )
+
+        request = request_factory.get("", data={"fields": "name,has_openapi_schema"})
+        request.gateway = fake_gateway
+        request.app = mock.MagicMock(app_code="test")
+
+        response = request_to_view(
+            request,
+            view_name="openapi.v2.open.gateway.resources.list",
+            path_params={"gateway_name": fake_gateway.name},
+        )
+        result = get_response_json(response)
+
+        assert response.status_code == 200
+        assert {item["name"]: item["has_openapi_schema"] for item in result["data"]} == {
+            "get_user_info": True,
+            "create_order": False,
+        }
+
+
 class TestMCPServerListApiCategory:
     def test_list_with_category_filter(self, request_view, fake_gateway):
         stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
@@ -1837,6 +2181,266 @@ class TestMCPServerListApiCategory:
         names = [item["name"] for item in result["data"]["results"]]
         assert "mcp-with-category" in names
         assert "mcp-without-category" not in names
+
+    def test_list_with_uncategorized_filter(self, request_view, fake_gateway):
+        MCPServerCategory.objects.all().delete()
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        uncategorized_cat = G(MCPServerCategory, name=UNCATEGORIZED_MCP_CATEGORY_NAME, is_active=True)
+        devops_cat = G(MCPServerCategory, name="DevOps", is_active=True)
+
+        G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=stage,
+            name="mcp-without-category",
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        mcp2 = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=stage,
+            name="mcp-uncategorized-devops",
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        mcp2.categories.add(uncategorized_cat, devops_cat)
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"category": UNCATEGORIZED_MCP_CATEGORY_NAME},
+        )
+
+        assert resp.status_code == 200
+        result = resp.json()
+        names = [item["name"] for item in result["data"]["results"]]
+        assert "mcp-without-category" in names
+        assert "mcp-uncategorized-devops" not in names
+
+
+class TestMCPServerListApiKeyword:
+    def _create_server(self, gateway, stage, name, **kwargs):
+        fields = {
+            "title": "",
+            "description": "plain description",
+            "_labels": "",
+            "_resource_names": "plain_resource",
+            "status": MCPServerStatusEnum.ACTIVE.value,
+            "is_public": True,
+        }
+        fields.update(kwargs)
+        return G(MCPServer, n=1, gateway=gateway, stage=stage, name=name, **fields)
+
+    def _list_ids(self, request_view, data):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data=data,
+        )
+        assert resp.status_code == 200
+        return [item["id"] for item in resp.json()["data"]["results"]]
+
+    @pytest.mark.parametrize(
+        "field, value",
+        [
+            ("name", "bk-PhoneCall-server"),
+            ("title", "PhoneCall 服务"),
+            ("description", "支持 PhoneCall 语音通知"),
+            ("_labels", "通知;PhoneCall"),
+            ("_resource_names", "send_voice@PhoneCall_tool"),
+            ("_resource_names", "phonecall_resource"),
+        ],
+    )
+    def test_keyword_matches_fields(self, request_view, fake_gateway, field, value):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        name = value if field == "name" else "matched-server"
+        fields = {} if field == "name" else {field: value}
+        matched = self._create_server(fake_gateway, stage, name, **fields)
+        self._create_server(fake_gateway, stage, "unmatched-server")
+
+        assert self._list_ids(request_view, {"keyword": "phonecall"}) == [matched.id]
+
+    def test_keyword_only_public_and_active(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        public_server = self._create_server(fake_gateway, stage, "phone-public")
+        self._create_server(fake_gateway, stage, "phone-private", is_public=False)
+        self._create_server(fake_gateway, stage, "phone-inactive", status=MCPServerStatusEnum.INACTIVE.value)
+
+        assert self._list_ids(request_view, {"keyword": "phone"}) == [public_server.id]
+
+    def test_keyword_ordered_by_updated_time(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        older = self._create_server(fake_gateway, stage, "older-phone-server")
+        newer = self._create_server(fake_gateway, stage, "newer-phone-server")
+        tz = ZoneInfo("Asia/Shanghai")
+        MCPServer.objects.filter(id=older.id).update(updated_time=datetime(2026, 1, 1, tzinfo=tz))
+        MCPServer.objects.filter(id=newer.id).update(updated_time=datetime(2026, 1, 2, tzinfo=tz))
+
+        assert self._list_ids(request_view, {"keyword": "phone"}) == [newer.id, older.id]
+
+    def test_keyword_with_category(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="Notice", display_name="通知", is_active=True)
+        in_category = self._create_server(fake_gateway, stage, "phone-in-category")
+        in_category.categories.add(category)
+        self._create_server(fake_gateway, stage, "phone-no-category")
+        self._create_server(fake_gateway, stage, "other-in-category").categories.add(category)
+
+        assert self._list_ids(request_view, {"keyword": "phone", "category": "Notice"}) == [in_category.id]
+
+    def test_search_output(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, name="prod", status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="JobPlatform", display_name="作业平台", is_active=True)
+        matched = self._create_server(
+            fake_gateway,
+            stage,
+            "job-server",
+            title="蓝鲸作业平台",
+            _labels="作业平台;脚本",
+            _resource_names="fast_execute_script@execute_script;get_job_instance_status",
+            protocol_type=MCPServerProtocolTypeEnum.STREAMABLE_HTTP.value,
+            oauth2_public_client_enabled=True,
+            oauth2_personal_client_enabled=False,
+        )
+        matched.categories.add(category)
+        self._create_server(fake_gateway, stage, "other-server")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "EXECUTE_SCRIPT"},
+        )
+
+        assert resp.status_code == 200
+        result = resp.json()
+        assert result["data"]["count"] == 1
+        item = result["data"]["results"][0]
+        assert set(item.keys()) == set(open_serializers.MCPServerBaseOutputSLZ().fields.keys())
+        assert item["id"] == matched.id
+        assert item["title"] == "蓝鲸作业平台"
+        assert item["categories"] == [{"name": "JobPlatform", "display_name": "作业平台"}]
+        assert item["labels"] == ["作业平台", "脚本"]
+        assert item["resource_names"] == ["fast_execute_script", "get_job_instance_status"]
+        assert item["tool_names"] == ["execute_script", "get_job_instance_status"]
+        assert item["tools_count"] == 2
+        assert item["protocol_type"] == MCPServerProtocolTypeEnum.STREAMABLE_HTTP.value
+        assert item["oauth2_public_client_enabled"] is True
+        assert item["oauth2_personal_client_enabled"] is False
+        assert item["url"].endswith("/api/v2/mcp-servers/job-server/mcp/")
+        assert item["gateway"]["name"] == fake_gateway.name
+        assert item["stage"]["name"] == "prod"
+
+    def test_search_paginated(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        self._create_server(fake_gateway, stage, "phone-a")
+        self._create_server(fake_gateway, stage, "phone-b")
+        self._create_server(fake_gateway, stage, "phone-private", is_public=False)
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "phone", "limit": 1, "offset": 0},
+        )
+
+        assert resp.status_code == 200
+        result = resp.json()
+        assert result["data"]["count"] == 2
+        assert len(result["data"]["results"]) == 1
+
+    @pytest.mark.parametrize("data", [{}, {"keyword": ""}])
+    def test_empty_keyword_returns_all(self, request_view, fake_gateway, data):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        self._create_server(fake_gateway, stage, "phone-server")
+        self._create_server(fake_gateway, stage, "job-server")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data=data,
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["data"]["count"] == 2
+
+    def test_url_uses_least_privileges(self, mocker, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        application_server = self._create_server(
+            fake_gateway, stage, "application-server", protocol_type=MCPServerProtocolTypeEnum.SSE.value
+        )
+        user_server = self._create_server(
+            fake_gateway, stage, "user-server", protocol_type=MCPServerProtocolTypeEnum.SSE.value
+        )
+        mocker.patch.object(
+            open_views.MCPServerHandler,
+            "get_least_privileges_by_server",
+            return_value={
+                application_server.id: MCPServerLeastPrivilegeEnum.APPLICATION.value,
+                user_server.id: MCPServerLeastPrivilegeEnum.APPLICATION_AND_USER.value,
+            },
+        )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+        )
+
+        assert resp.status_code == 200
+        urls = {item["id"]: item["url"] for item in resp.json()["data"]["results"]}
+        assert urls[application_server.id].endswith("/application/sse/")
+        assert "/application/" not in urls[user_server.id]
+
+    def test_search_filter_by_tenant(self, mocker, request_view, fake_gateway):
+        fake_gateway.tenant_mode = "global"
+        fake_gateway.save(update_fields=["tenant_mode"])
+        other_gateway = G(Gateway, status=GatewayStatusEnum.ACTIVE.value, tenant_mode="single", tenant_id="other")
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        other_stage = G(Stage, gateway=other_gateway, status=StageStatusEnum.ACTIVE.value)
+        visible = self._create_server(fake_gateway, stage, "phone-global")
+        self._create_server(other_gateway, other_stage, "phone-other-tenant")
+        mocker.patch("apigateway.apis.v2.open.views.get_request_tenant_id", return_value="default")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "phone"},
+        )
+
+        assert resp.status_code == 200
+        assert [item["id"] for item in resp.json()["data"]["results"]] == [visible.id]
+
+    def test_search_query_count_is_constant(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="Notice", display_name="通知", is_active=True)
+
+        def search_query_count() -> int:
+            with CaptureQueriesContext(connection) as ctx:
+                resp = request_view(
+                    method="GET",
+                    view_name="openapi.v2.open.mcp_server.list",
+                    app=mock.MagicMock(app_code="test"),
+                    data={"keyword": "server"},
+                )
+            assert resp.status_code == 200
+            return len(ctx.captured_queries)
+
+        self._create_server(fake_gateway, stage, "server-0").categories.add(category)
+        single_count = search_query_count()
+
+        other_gateway = G(Gateway, status=GatewayStatusEnum.ACTIVE.value)
+        other_stage = G(Stage, gateway=other_gateway, status=StageStatusEnum.ACTIVE.value)
+        for i in range(1, 4):
+            self._create_server(other_gateway, other_stage, f"server-{i}").categories.add(category)
+
+        assert search_query_count() == single_count
 
 
 class TestMCPServerBatchQueryApi:
@@ -2038,3 +2642,313 @@ def test_v2_open_does_not_import_shared_api_mcp_module():
     assert not any(
         getattr(obj, "__module__", "") == shared_api_mcp_module for obj in open_serializers.__dict__.values()
     )
+
+
+SKILL_DECLARATION = """\
+name: demo-check
+display_name: 示例
+description: 示例
+tags: [demo]
+version: "1.0"
+changelog:
+  date: 2026-12-03
+  content: 首个版本
+orchestration:
+  description: 示例
+  inputs:
+    limit:
+      type: integer
+      required: false
+      example: 5
+  outputs:
+    tasks:
+      type: array<object>
+      description: 任务
+      value: ${{ steps.list.outputs.data }}
+  steps:
+  - id: list
+    uses: bk-sops/get_task_list@prod
+    description: 列出任务
+    if: true
+    with:
+      limit: ${{ inputs.limit }}
+  - id: get
+    uses: bk-sops-get_task_status
+    description: 查询状态
+  guide:
+    not_for: 无
+    constraints: 无
+    errors: 无
+    example: 无
+"""
+
+
+class TestSkillDeclarationCheckApi:
+    def _post(self, request_view, data, **kwargs):
+        return request_view(
+            method="POST",
+            view_name="openapi.v2.open.skill.declaration.check",
+            data=data,
+            format="json",
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    def test_all_errors(self, request_view):
+        resp = self._post(request_view, {"declaration": SKILL_DECLARATION})
+
+        assert resp.status_code == 400
+        error = resp.json()["error"]
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert error["message"] == "Skill 声明校验不通过"
+        details = error["details"]
+        assert [(item["code"], item["file"], item["field"]) for item in details] == [
+            ("INVALID_DECLARATION", "declaration.yaml", "version"),
+            ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[0].if"),
+            ("INVALID_DECLARATION", "declaration.yaml", "orchestration.steps[1].uses"),
+        ]
+        assert details[0]["message"] == "版本号应为 major.minor.patch（如 1.0.0），当前为：1.0"
+        assert details[2]["message"].endswith("：bk-sops-get_task_status")
+
+    def test_ok(self, request_view):
+        text = (
+            SKILL_DECLARATION.replace('version: "1.0"', "version: 1.0.0")
+            .replace("    if: true\n", "")
+            .replace("uses: bk-sops-get_task_status", "uses: bk-sops/get_task_status@prod")
+        )
+
+        resp = self._post(request_view, {"declaration": text})
+
+        assert resp.status_code == 200
+        assert resp.json() == {"data": {}}
+
+    def test_yaml_error(self, request_view):
+        resp = self._post(request_view, {"declaration": "name: a\n  b: [1\n"})
+
+        assert resp.status_code == 400
+        [error] = resp.json()["error"]["details"]
+        assert error["code"] == "INVALID_DECLARATION"
+        assert error["file"] == "declaration.yaml"
+        assert error["field"] is None
+        assert "YAML 解析失败" in error["message"]
+        assert "line 2, column 4" in error["message"]
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {},
+            {"declaration": ""},
+            {"declaration": ["name: a"]},
+            {"declaration": "a" * (SKILL_PACKAGE_MAX_SIZE + 1)},
+        ],
+        ids=["missing", "blank", "list", "too-long"],
+    )
+    def test_invalid_request(self, request_view, data):
+        resp = self._post(request_view, data)
+
+        assert resp.status_code == 400
+        assert not resp.json()["error"].get("details")
+
+    @pytest.mark.parametrize("authenticated_user", [False, True], ids=["anonymous", "superuser"])
+    def test_require_app(self, request_view, mocker, authenticated_user):
+        check = mocker.patch("apigateway.apis.v2.open.views.check_declaration_yaml")
+        user_kwargs = {} if authenticated_user else {"user": AnonymousUser()}
+
+        resp = request_view(
+            method="POST",
+            view_name="openapi.v2.open.skill.declaration.check",
+            data={"declaration": SKILL_DECLARATION},
+            format="json",
+            **user_kwargs,
+        )
+
+        assert resp.status_code in (401, 403)
+        check.assert_not_called()
+
+
+@pytest.fixture
+def market_skills():
+    demo_gateway = G(
+        Gateway,
+        name="demo",
+        display_name="演示网关",
+        status=GatewayStatusEnum.ACTIVE.value,
+        tenant_mode=TenantModeEnum.SINGLE.value,
+        tenant_id="default",
+    )
+    other_tenant_gateway = G(
+        Gateway,
+        name="other",
+        status=GatewayStatusEnum.ACTIVE.value,
+        tenant_mode=TenantModeEnum.SINGLE.value,
+        tenant_id="other",
+    )
+    create_skill("platform-skill", tags=["日志"])
+    create_skill("release-check", gateway=demo_gateway, version="1.1.0")
+    gateway_skill = create_skill(
+        "release-check",
+        gateway=demo_gateway,
+        version="1.2.0",
+        display_name="发布核对",
+        tags=["日志", "只读"],
+    )
+    create_skill("hidden", gateway=other_tenant_gateway)
+    archived = create_skill("archived", gateway=demo_gateway)
+    SkillMetadata.objects.filter(id=archived.id).update(status=SkillStatusEnum.ARCHIVED.value)
+    return gateway_skill
+
+
+@pytest.fixture
+def multi_tenant(settings):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    return {"HTTP_X_BK_TENANT_ID": "default"}
+
+
+class TestSkillListApi:
+    def _list(self, request_view, **kwargs):
+        return request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.list",
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    def test_list(self, request_view, market_skills, multi_tenant):
+        resp = self._list(request_view, **multi_tenant)
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert result["data"]["count"] == 2
+        items = {item["skill_id"]: item for item in result["data"]["results"]}
+        assert set(items) == {"p_platform-skill", "g_demo_release-check"}
+        assert items["g_demo_release-check"] == {
+            "skill_id": "g_demo_release-check",
+            "type": "gateway",
+            "name": "release-check",
+            "display_name": "发布核对",
+            "description": items["g_demo_release-check"]["description"],
+            "tags": mock.ANY,
+            "gateway": {"name": "demo", "display_name": "演示网关"},
+            "version": "1.2.0",
+            "published_time": mock.ANY,
+            "related_gateways": [{"name": "jobv3-cloud", "display_name": "jobv3-cloud"}],
+            "download_count": 0,
+        }
+        assert sorted(items["g_demo_release-check"]["tags"]) == ["只读", "日志"]
+        assert items["p_platform-skill"]["gateway"] is None
+
+    def test_other_tenant_visible_in_single_tenant_mode(self, request_view, market_skills):
+        resp = self._list(request_view, data={"type": "gateway", "order_by": "name"})
+        assert [item["skill_id"] for item in resp.json()["data"]["results"]] == [
+            "g_other_hidden",
+            "g_demo_release-check",
+        ]
+
+    @pytest.mark.parametrize(
+        "params, expected",
+        [
+            ({"type": "platform"}, ["p_platform-skill"]),
+            ({"tag": "只读"}, ["g_demo_release-check"]),
+            ({"keyword": "RELEASE"}, ["g_demo_release-check"]),
+            ({"keyword": "not-exist"}, []),
+            ({"order_by": "name"}, ["p_platform-skill", "g_demo_release-check"]),
+        ],
+    )
+    def test_filter(self, request_view, market_skills, multi_tenant, params, expected):
+        resp = self._list(request_view, data=params, **multi_tenant)
+        assert [item["skill_id"] for item in resp.json()["data"]["results"]] == expected
+
+    def test_pagination(self, request_view, market_skills, multi_tenant):
+        resp = self._list(request_view, data={"order_by": "name", "limit": 1, "offset": 1}, **multi_tenant)
+        data = resp.json()["data"]
+
+        assert data["count"] == 2
+        assert [item["skill_id"] for item in data["results"]] == ["g_demo_release-check"]
+
+    def test_invalid_order_by(self, request_view, market_skills):
+        resp = self._list(request_view, data={"order_by": "id"})
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "INVALID_ARGUMENT"
+
+    def test_require_app(self, request_view, market_skills):
+        resp = request_view(method="GET", view_name="openapi.v2.open.skill.list")
+        assert resp.status_code in (401, 403)
+
+
+class TestSkillDownloadApi:
+    def _download(self, request_view, skill_id="g_demo_release-check", **kwargs):
+        return request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.download",
+            path_params={"skill_id": skill_id},
+            app=mock.MagicMock(app_code="test"),
+            **kwargs,
+        )
+
+    @staticmethod
+    def _zip_names(resp):
+        with zipfile.ZipFile(io.BytesIO(b"".join(resp.streaming_content))) as archive:
+            return archive.namelist()
+
+    def test_current_version(self, request_view, market_skills, multi_tenant):
+        resp = self._download(request_view, **multi_tenant)
+
+        assert resp.status_code == 200
+        assert resp["Content-Type"] == "application/octet-stream"
+        assert resp["Content-Disposition"] == 'attachment;filename="g_demo_release-check-1.2.0.zip"'
+        names = self._zip_names(resp)
+        assert "release-check/SKILL.md" in names
+        assert "release-check/references/how-to-call-apis.md" in names
+        assert "release-check/declaration.yaml" not in names
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 1
+
+    def test_specified_version(self, request_view, market_skills, multi_tenant):
+        resp = self._download(request_view, data={"version": "1.1.0"}, **multi_tenant)
+
+        assert resp.status_code == 200
+        assert resp["Content-Disposition"] == 'attachment;filename="g_demo_release-check-1.1.0.zip"'
+
+    @pytest.mark.parametrize(
+        "skill_id, params, status_code, code",
+        [
+            ("g_demo_release-check", {"version": "9.9.9"}, 404, "NOT_FOUND"),
+            ("g_demo_archived", {}, 404, "NOT_FOUND"),
+            ("g_demo_unknown", {}, 404, "NOT_FOUND"),
+            ("bad", {}, 404, "NOT_FOUND"),
+            ("g_other_hidden", {}, 404, "NOT_FOUND"),
+        ],
+    )
+    def test_not_downloadable(self, request_view, market_skills, multi_tenant, skill_id, params, status_code, code):
+        resp = self._download(request_view, skill_id, data=params, **multi_tenant)
+
+        assert resp.status_code == status_code
+        assert resp.json()["error"]["code"] == code
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 0
+
+    def test_inactive_gateway(self, request_view, market_skills, multi_tenant):
+        Gateway.objects.filter(name="demo").update(status=GatewayStatusEnum.INACTIVE.value)
+        assert self._download(request_view, **multi_tenant).status_code == 404
+
+    def test_skill_creator(self, request_view):
+        [result] = check_platform_bundles(SKILL_BUNDLES_DIR, name="bk-apigateway-skill-creator")
+        save_platform_skills([result])
+        assert result.status == SkillSyncStatusEnum.CREATED.value, result.reasons
+
+        resp = self._download(request_view, "p_bk-apigateway-skill-creator")
+
+        assert resp.status_code == 200
+        assert sorted(self._zip_names(resp)) == [
+            "bk-apigateway-skill-creator/SKILL.md",
+            "bk-apigateway-skill-creator/assets/declaration.yaml",
+            "bk-apigateway-skill-creator/references/how-to-call-apis.md",
+            "bk-apigateway-skill-creator/references/permissions.md",
+        ]
+
+    def test_require_app(self, request_view, market_skills):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.skill.download",
+            path_params={"skill_id": "g_demo_release-check"},
+        )
+        assert resp.status_code in (401, 403)
+        assert SkillMetadata.objects.get(id=market_skills.id).download_count == 0

@@ -473,8 +473,8 @@ class TestAIProxyConvertor:
 
 class TestPluginConvertorFactory:
     def test_get_convertor(self):
-        convertor = PluginConvertorFactory.get_convertor(PluginTypeCodeEnum.BK_IP_RESTRICTION)
+        convertor = PluginConvertorFactory.get_convertor(PluginTypeCodeEnum.BK_IP_RESTRICTION.value)
         assert isinstance(convertor, IPRestrictionConvertor)
 
-        convertor = PluginConvertorFactory.get_convertor(PluginTypeCodeEnum.BK_RATE_LIMIT)
+        convertor = PluginConvertorFactory.get_convertor(PluginTypeCodeEnum.BK_RATE_LIMIT.value)
         assert isinstance(convertor, DefaultPluginConvertor)

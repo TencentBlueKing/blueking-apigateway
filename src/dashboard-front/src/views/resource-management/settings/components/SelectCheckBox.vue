@@ -90,9 +90,9 @@
             :value="option.name"
             size="small"
             :placeholder="t('请输入标签，enter保存')"
-            @click="(e: any) => stopEvent(e)"
-            @change="(v: string, e: any) => handleChange(option, v, e)"
-            @blur="(e: any) => stopEvent(e)"
+            @click="stopEvent"
+            @change="(v: string, e: Event) => handleChange(option, v, e)"
+            @blur="stopEvent"
             @enter="() => updateOption(option)"
           />
         </div>
@@ -135,19 +135,22 @@
 
 <script setup lang="ts">
 import { Message } from 'bkui-vue';
-import { updateResourceLabels } from '@/services/source/resource';
-import {
-  createLabels,
-  deleteLabels,
-  updateLabel,
-} from '@/services/source/labels';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
+import { updateResourceLabels } from '@/services/source/gateway/resource';
+import { createLabel, deleteLabel, updateLabel } from '@/services/source/gateway/label';
 import { useRouteParams } from '@vueuse/router';
 
+interface ILabelOption {
+  id: number
+  name: string
+  isEdited?: boolean
+}
+
 interface IProps {
-  modelValue?: any[]
-  curSelectLabelIds?: any[]
+  modelValue?: number[]
+  curSelectLabelIds?: number[]
   resourceId?: number
-  labelsData?: any[]
+  labelsData?: ILabelOption[]
   width?: number
   isAdd?: boolean
   forceFocus?: boolean
@@ -169,22 +172,23 @@ const {
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'close': [data: any[]]
+  'close': [data: ILabelOption[]]
   'updated': [void]
   'added': [id: number]
-  'update:modelValue': [data: any[]]
+  'update:modelValue': [data: number[]]
 }>();
 
 const { t } = useI18n();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
-const curLabelIds = ref([...curSelectLabelIds]);
-const curLabelIdsbackUp = ref([...curLabelIds.value]);
+const curLabelIds = ref<number[]>([...curSelectLabelIds]);
+const curLabelIdsbackUp = ref<number[]>([...curLabelIds.value]);
 const showEdit = ref(false);
 const optionName = ref('');
-const inputRef = ref();
-const selectRef = ref();
-const editInputRef = ref();
+const inputRef = useTemplateRef<IBkInputInstance>('inputRef');
+const selectRef = useTemplateRef<{ showPopover?: () => void }>('selectRef');
+// eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
+const editInputRef = ref<IBkInputInstance[] | null>(null);
 const hoverIndex = ref<number | null>(null);
 const isIconClick = ref(false); // 是否点击了icon
 const _forceFocus = ref(forceFocus);
@@ -239,11 +243,11 @@ const handleToggle = async (v: boolean) => {
         emit('updated');
       }
       else {
-        labelsData.forEach((item: any) => {
+        labelsData.forEach((item) => {
           item.isEdited = false;
         });
         // 把新的标签数据传递出去
-        const newLabelData = labelsData.filter((label: any) => curLabelIds.value.includes(label.id));
+        const newLabelData = labelsData.filter(label => curLabelIds.value.includes(label.id));
         emit('close', newLabelData);
       }
     }
@@ -254,7 +258,7 @@ const handleToggle = async (v: boolean) => {
 const addOption = async () => {
   const optionNameTmp = optionName.value.trim();
   if (optionNameTmp) {
-    const ret = await createLabels(gatewayId.value, { name: optionNameTmp });
+    const ret = await createLabel(gatewayId.value, { name: optionNameTmp });
     Message({
       message: t('标签新建成功'),
       theme: 'success',
@@ -272,29 +276,26 @@ const addOption = async () => {
   showEdit.value = false;
 };
 
-const handleChange = async (option: any, v: string, e: any) => {
+const handleChange = async (option: ILabelOption, v: string, e: Event) => {
   e.stopPropagation();
   e.preventDefault();
   option.name = v;
   await updateOption(option);
 };
 
-const stopEvent = (e: any) => {
+const stopEvent = (e: Event) => {
   e.stopPropagation();
   e.preventDefault();
 };
 
 // 更新标签
-const updateOption = async (option: any) => {
+const updateOption = async (option: ILabelOption) => {
   await new Promise(resolve => setTimeout(resolve, 100));
   if (isUpdatingOption.value) {
     return;
   }
 
-  const { name, id }: {
-    name: string
-    id: number
-  } = option;
+  const { name, id } = option;
   try {
     if (name.trim()) {
       isUpdatingOption.value = true;
@@ -304,7 +305,7 @@ const updateOption = async (option: any) => {
         theme: 'success',
         width: 'auto',
       });
-      labelsData.forEach((item: any) => {
+      labelsData.forEach((item) => {
         item.isEdited = false;
       });
       emit('updated');
@@ -328,17 +329,17 @@ const updateOption = async (option: any) => {
 const handleShowEdit = () => {
   showEdit.value = true;
   setTimeout(() => {
-    inputRef.value.focus();
+    inputRef.value?.focus?.();
   });
 };
 
-const handleEditOptionItem = (e: any) => {
-  labelsData.forEach((item: any) => {
+const handleEditOptionItem = (e: ILabelOption) => {
+  labelsData.forEach((item) => {
     item.isEdited = false;
   });
   e.isEdited = true;
   setTimeout(() => {
-    editInputRef.value[0]?.focus();
+    editInputRef.value?.[0]?.focus?.();
   }, 500);
 };
 
@@ -348,15 +349,15 @@ const handleDeleteOptionItem = () => {
 };
 
 // 删除某个标签
-const handleDeleteOptionItemConfirm = async (e: any) => {
+const handleDeleteOptionItemConfirm = async (e: ILabelOption) => {
   curLabelIds.value = curLabelIds.value.filter((item: number) => item !== e.id);
-  await deleteLabels(gatewayId.value, e.id);
+  await deleteLabel(gatewayId.value, e.id);
   Message({
     message: t('删除标签成功'),
     theme: 'success',
     width: 'auto',
   });
-  selectRef.value.showPopover();
+  selectRef.value?.showPopover?.();
   emit('updated');
 };
 
@@ -379,7 +380,7 @@ const handleMouseLeave = () => {
 
 // select 失焦时，移除所有 input 的编辑态
 const handleBlur = () => {
-  labelsData.forEach((item: any) => {
+  labelsData.forEach((item) => {
     item.isEdited = false;
   });
 };
@@ -406,24 +407,8 @@ const handleBlur = () => {
 }
 
 .select-check-box-popover-wrapper {
-  // .item-container {
-  //   width: 100%;
-  //   position: relative;
-  //   .icon-container {
-  //     position: absolute;
-  //     right: -20px;
-  //     .icon {
-  //       &:hover {
-  //         color: #3a84ff;
-  //       }
-  //     }
-  //   }
-  // }
-
   &.bk-popover.bk-pop2-content.bk-select-popover {
-
     .bk-select-content-wrapper {
-
       .bk-select-option.is-multiple {
         padding-right: 10px;
       }
@@ -436,8 +421,8 @@ const handleBlur = () => {
 
     .plus-icon {
       margin-right: 5px;
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
     }
   }
 
@@ -453,9 +438,8 @@ const handleBlur = () => {
       right: 0;
 
       .icon {
-
         &:hover {
-          color: #3a84ff;
+          color: var(--ag-color-primary);
         }
       }
     }

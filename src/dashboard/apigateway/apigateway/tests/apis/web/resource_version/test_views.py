@@ -20,15 +20,32 @@ import datetime
 import json
 import operator
 from copy import deepcopy
+from typing import NotRequired, TypedDict
 
 from django_dynamic_fixture import G
 
 from apigateway.apps.openapi.models import OpenAPIFileResourceSchemaVersion, OpenAPIResourceSchemaVersion
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc, ResourceDoc, ResourceDocVersion
-from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, ResourceKindEnum
-from apigateway.core.models import BackendConfig, Proxy, Release, ReleasedResource, Resource, ResourceVersion, Stage
+from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, ResourceKindEnum, ResourceVersionSchemaEnum
+from apigateway.core.models import (
+    BackendConfig,
+    Gateway,
+    Proxy,
+    Release,
+    ReleasedResource,
+    Resource,
+    ResourceVersion,
+    Stage,
+)
 from apigateway.tests.utils.testing import create_gateway, dummy_time
 from apigateway.utils.yaml import yaml_loads
+
+
+class _VersionCheckCase(TypedDict):
+    gateway: Gateway
+    expected: NotRequired[dict[str, bool]]
+    will_error: NotRequired[bool]
 
 
 class TestResourceVersionListCreateApi:
@@ -179,6 +196,8 @@ class TestResourceVersionRetrieveDestroyApi:
                 {
                     "id": fake_resource_version_v2.data[0]["id"],
                     "kind": ResourceKindEnum.STANDARD.value,
+                    "is_deprecated": False,
+                    "deprecated_note": "",
                     "name": fake_resource_version_v2.data[0]["name"],
                     "method": fake_resource_version_v2.data[0]["method"],
                     "path": fake_resource_version_v2.data[0]["path"],
@@ -295,14 +314,20 @@ class TestResourceVersionRetrieveDestroyApi:
         assert resp.status_code == 200
         config = resp.json()["data"]["resources"][0]["proxy"]["backend"]["config"]
         assert config == {
-            "provider": "openai",
-            "endpoint": "https://api.openai.com/v1/chat/completions",
-            "model_endpoint": "https://api.openai.com/v1/models",
-            "api_key": "se****et",
-            "auth_header": None,
-            "model": "gpt-4o",
-            "model_options": {},
             "timeout": 300,
+            "instances": [
+                {
+                    "name": "primary",
+                    "priority": 10,
+                    "provider": "openai",
+                    "endpoint": "https://api.openai.com/v1/chat/completions",
+                    "model_endpoint": "https://api.openai.com/v1/models",
+                    "api_key": "se****et",
+                    "auth_header": None,
+                    "model": "gpt-4o",
+                    "model_options": {},
+                }
+            ],
         }
 
     def test_destroy(self, request_view, fake_gateway):
@@ -413,7 +438,7 @@ class TestResourceVersionNeedNewVersionRetrieveApi:
             _data=json.dumps([{"id": 1}]),
         )
 
-        data = [
+        data: list[_VersionCheckCase] = [
             {
                 "gateway": gateway_1,
                 "will_error": True,
@@ -464,6 +489,35 @@ class TestResourceVersionNeedNewVersionRetrieveApi:
 
 
 class TestResourceVersionDiffApi:
+    def test_resource_version_diff_with_deep_plugin_config(
+        self, request_view, fake_gateway, fake_resource, echo_plugin_resource_binding
+    ):
+        plugin = echo_plugin_resource_binding.config
+        # Shallow YAML with aliases can produce deeply nested configuration.
+        plugin.yaml = "body: test\nn0: &n0 {leaf: false}\n" + "".join(
+            f"n{i}: &n{i} {{value: *n{i - 1}}}\n" for i in range(1, 501)
+        )
+        plugin.save(update_fields=["yaml"])
+        resource_version = G(
+            ResourceVersion,
+            gateway=fake_gateway,
+            version="1.0.0",
+            schema_version=ResourceVersionSchemaEnum.V2.value,
+        )
+        resource_version.data = ResourceVersionHandler.make_version(fake_gateway)
+        resource_version.save()
+
+        resp = request_view(
+            method="GET",
+            view_name="gateway.resource_version.diff",
+            gateway=fake_gateway,
+            path_params={"gateway_id": fake_gateway.id},
+            data={"source_resource_version_id": resource_version.id, "target_resource_version_id": ""},
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["data"] == {"add": [], "delete": [], "update": []}
+
     def test_resource_version_diff_without_resource_version(
         self,
         request_view,
@@ -492,6 +546,8 @@ class TestResourceVersionDiffApi:
                     {
                         "id": fake_resource.id,
                         "kind": ResourceKindEnum.STANDARD.value,
+                        "is_deprecated": False,
+                        "deprecated_note": "",
                         "name": fake_resource.name,
                         "description": fake_resource.description,
                         "method": fake_resource.method,

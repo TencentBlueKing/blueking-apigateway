@@ -29,11 +29,11 @@ class RequestIDMiddleware(MiddlewareMixin):
 
     def __call__(self, request):
         local.request = request
-        request.request_id = generate_unique_id()
-
-        response = self.get_response(request)
-        response["X-Request-Id"] = request.request_id
-
-        local.release()
-
-        return response
+        try:
+            request.request_id = generate_unique_id()
+            response = self.get_response(request)
+            # Dashboard runs under WSGI, so the downstream handler is synchronous.
+            response["X-Request-Id"] = request.request_id  # ty: ignore[invalid-assignment]
+            return response
+        finally:
+            local.release()

@@ -21,9 +21,9 @@
     <div class="page-header">
       <BkInput
         v-model.trim="requestId"
-        class="header-input"
+        class="w-640px mr-8px"
         clearable
-        :placeholder="t('请输入 request_id 进行查询')"
+        :placeholder="t('请输入 X-Bkapi-Request-ID 进行查询')"
         @enter="getDetailData"
         @clear="handleClear"
       />
@@ -42,7 +42,7 @@
           {{ t('查询结果') }}
         </div>
 
-        <div class="body-copy-btn">
+        <div class="text-12px">
           <BkButton
             v-show="!isEmpty"
             theme="primary"
@@ -53,7 +53,7 @@
               class="icon"
               name="copy-shape"
             />
-            <span class="copy-text">
+            <span class="ml-2px">
               {{ t('复制日志链接') }}
             </span>
           </BkButton>
@@ -91,7 +91,7 @@
                 <dd class="value">
                   <span
                     v-if="field === 'response_body' && details.result?.status === '200'"
-                    class="respond"
+                    class="response-status"
                   >
                     <!-- <info-line class="respond-icon" /> -->
                     <span>{{ t('状态码为 200 时不记录响应正文') }}</span>
@@ -102,11 +102,11 @@
 
                   <span
                     v-if="details.result[field]"
-                    class="opt-btns"
+                    class="action-btns"
                   >
                     <AgIcon
                       v-bk-tooltips="t('复制')"
-                      class="opt-copy"
+                      class="text-14px"
                       name="copy-shape"
                       @click="() => handleRowCopy(field, details.result)"
                     />
@@ -119,9 +119,9 @@
 
         <div
           v-show="isEmpty"
-          class="empty-wrapper"
+          class="pt-126px"
         >
-          <TableEmpty
+          <AgTableEmpty
             :empty-type="tableEmptyConf.emptyType"
             :abnormal="tableEmptyConf.isAbnormal"
             @refresh="refreshData"
@@ -134,20 +134,31 @@
 </template>
 
 <script lang="ts" setup>
-import AgIcon from '@/components/ag-icon/Index.vue';
-import { copy as copyToClipboard } from '@/utils';
-import TableEmpty from '@/components/table-empty/Index.vue';
-import { getLogsInfo } from '@/services/source/access-log';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import { copy as copyToClipboard } from '@/utils/copy';
+import { buildToolboxLink } from '@/utils/toolbox-link';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import { queryAccessLogByRequestId } from '@/services/source/platform/toolbox';
+import type { IRequestLogDetailOutput } from '@/services/types/gateway/access-log.ts';
 import dayjs from 'dayjs';
-import { useGateway } from '@/stores';
+import { useGateway } from '@/stores/useGateway';
+
+interface IQueryLogDetails {
+  fields: IRequestLogDetailOutput['fields']
+  result: Record<string, unknown> & {
+    request_id?: string
+    status?: string | number
+  }
+}
 
 const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
 const isDataLoading = ref<boolean>(false);
 const requestId = ref<string>('');
-const details = ref<any>({
+const details = ref<IQueryLogDetails>({
   fields: [],
   result: {},
 });
@@ -196,9 +207,9 @@ const getDetailData = async () => {
   isDataLoading.value = true;
 
   try {
-    const res = await getLogsInfo(requestId.value) as any;
-    details.value.result = res.results?.[0] || {};
-    details.value.fields = res.fields;
+    const res = await queryAccessLogByRequestId(requestId.value);
+    details.value.result = (res.results?.[0] as unknown as IQueryLogDetails['result']) || {};
+    details.value.fields = res.fields ?? [];
   }
   catch (error) {
     console.error(error);
@@ -225,9 +236,9 @@ const updateTableEmptyConfig = () => {
   tableEmptyConf.value.emptyType = undefined;
 };
 
-const formatValue = (value: any, field: string) => {
+const formatValue = (value: unknown, field: string) => {
   if (value && ['timestamp'].includes(field)) {
-    return dayjs.unix(value).format('YYYY-MM-DD HH:mm:ss ZZ');
+    return dayjs.unix(Number(value)).format('YYYY-MM-DD HH:mm:ss ZZ');
   }
   if (field === 'llm_summary') {
     return JSON.stringify(value, null, 2);
@@ -235,7 +246,7 @@ const formatValue = (value: any, field: string) => {
   return value || '--';
 };
 
-const handleRowCopy = (field: string, row: any) => {
+const handleRowCopy = (field: string, row: Record<string, unknown>) => {
   let copyStr = `${field}: ${row[field]}`;
   if (field === 'llm_summary') {
     copyStr = `${field}: ${JSON.stringify(row[field], null, 2)}`;
@@ -247,14 +258,7 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
   if (!request_id) {
     return;
   }
-
-  try {
-    const link = `${window.location.href}/?request_id=${request_id}`;
-    copyToClipboard(link || '');
-  }
-  catch (e) {
-    console.error(e);
-  }
+  copyToClipboard(buildToolboxLink(router, request_id));
 };
 
 </script>
@@ -268,11 +272,6 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
     align-items: center;
     justify-content: center;
     margin-bottom: 24px;
-
-    .header-input {
-      width: 640px;
-      margin-right: 8px;
-    }
   }
 
   .query-log-body {
@@ -285,58 +284,27 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
       margin-bottom: 12px;
 
       .body-title {
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: bold;
         line-height: 22px;
-        color: #4D4F56;
-      }
-
-      .body-copy-btn {
-        font-size: 12px;
-
-        .copy-text {
-          margin-left: 2px;
-        }
+        color: var(--ag-text-secondary);
       }
     }
 
     .body-content {
+      box-sizing: border-box;
       height: calc(100vh - 276px);
       padding: 24px;
       overflow-y: auto;
-      border: 1px solid #DCDEE5;
-      box-sizing: border-box;
-    }
-  }
-
-  .empty-wrapper {
-    padding-top: 126px;
-
-    .exception-part {
-
-      :deep(.bk-exception-img) {
-        width: 220px;
-        height: 112px;
-      }
-
-      :deep(.bk-exception-title) {
-        margin-top: -8px;
-        font-size: 14px;
-        color: #4D4F56;
-      }
-
-      :deep(.bk-exception-description) {
-        font-size: 12px;
-        color: #979BA5;
-      }
+      border: 1px solid var(--ag-border-color);
     }
   }
 }
 
 .details {
   position: relative;
-  font-size: 12px;
-  background-color: #fff;
+  font-size: var(--ag-font-size-xs);
+  background-color: var(--ag-bg-surface);
 
   .item {
     display: flex;
@@ -345,74 +313,52 @@ const handleClickCopyLink = ({ request_id }: { request_id?: string }) => {
 
     .label {
       position: relative;
+      flex: none;
       width: 212px;
       margin-right: 12px;
-      font-size: 12px;
-      color: #63656E;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       text-align: right;
-      flex: none;
 
       .fields {
-        color: #979BA5;
+        color: var(--ag-text-muted);
 
         .fields-main {
           cursor: pointer;
 
           &:hover {
-            background-color: #f0f1f5;
+            background-color: var(--ag-bg-hover);
           }
-        }
-      }
-
-      .copy-btn {
-        position: absolute;
-        top: 4px;
-        right: -18px;
-        font-size: 12px;
-        color: #c4c6cc;
-        cursor: pointer;
-
-        &:hover {
-          color: #3a84ff;
         }
       }
     }
 
     .value {
       display: flex;
-      width: calc(100% - 400px);
-      font-family: "Courier New", Courier, monospace;
-      line-height: 20px;
-      color: #313238;
-      word-break: break-word;
-      white-space: pre-wrap;
       flex: none;
       align-items: center;
+      width: calc(100% - 400px);
+      font-family: var(--ag-font-family-mono);
+      line-height: 20px;
+      color: var(--ag-text-primary);
+      overflow-wrap: break-word;
+      white-space: pre-wrap;
 
-      .respond {
+      .response-status {
         display: flex;
-        font-size: 12px;
-        color: #FF9C01;
         align-items: center;
-
-        .respond-icon {
-          margin-top: -2px;
-          margin-right: 4px;
-        }
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-color-warning);
       }
 
-      .opt-btns {
+      .action-btns {
         padding-top: 3px;
         margin-left: 10px;
-        font-size: 16px;
-        color: #979BA5;
+        font-size: var(--ag-font-size-md);
+        color: var(--ag-text-muted);
 
         &:hover {
-          color: #1768EF;
-        }
-
-        .opt-copy {
-          font-size: 14px;
+          color: var(--ag-color-primary-hover);
         }
 
         span {

@@ -1,0 +1,18 @@
+meta {
+  name: traffic-label-match
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/traffic-label?track=canary
+  body: none
+  auth: none
+}
+
+tests {
+  test("httpbin receives the label on matching traffic", () => {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().headers["X-E2E-Track"]).to.equal("canary");
+  });
+}

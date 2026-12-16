@@ -1,21 +1,27 @@
-# V2 API Contracts
+# V2 API contracts
 
-## Collections and lookup
+Check the owning Open, Inner or Sync route and its permissions. Similar gateway
+URLs serve different callers. Test affected query bounds, visibility, lookup
+scope, response shape and permissions.
 
-- Collections retain discovery, filtering, visibility and pagination semantics.
-  Exact batch retrieval by identifiers uses a separate non-paginated `-/lookup/`
-  route returning `data: [...]`.
-- Lists use `limit`/`offset` with `data: {"count": <int>, "results": [...]}`.
-  Use configured `StandardLimitOffsetPagination` through
-  `paginate_queryset()` / `get_paginated_response()` for new or changed v2
-  endpoints, rather than `utils.paginator.LimitOffsetPaginator`.
-- If a downstream source already paginates and provides a total, retain this
-  envelope without paginating the returned page again.
+## Lists and lookup
 
-`urls.py` registers Open, Inner and Sync separately. Keep their existing
-authentication/permission entrypoints: public application access, internal
-callers and related-app gateway automation have different contracts. Do not
-infer authorization from sharing a gateway-shaped URL.
+- Preserve existing response shapes. Inner permission resources and Open MCP
+  categories return arrays. [MCP application records](open/views.py) also return
+  an array for `bk_aidev` when `ENABLE_BK_AIDEV_MCP_APPLY_RECORDS_COMPAT` is on.
+- New discovery lists default to DRF `limit`/`offset` pagination with
+  `data: {count, results}`. Respect endpoint-specific bounds. Reuse a downstream
+  page and its total without paginating twice.
+- Exact batch reads by identifier use `-/lookup/` with an unpaginated array.
 
-Tests mirror `tests/apis/v2/<surface>/`; exercise query bounds and envelopes,
-lookup scope/visibility, and the owning surface's permissions when affected.
+## Inner consumers
+
+- [Resource and MCP scopes](../../service/oauth2_client_scope.py) accept different
+  client types. Resource app flags combine the version projection with the current
+  gateway switch. Scope spans stage releases. A matching scope or lookup does
+  not prove that a particular stage has loaded the route.
+- The developer center searches public resources, including those requiring no
+  permission application. Preserve [Inner listing semantics](inner/views.py)
+  and the separate v1 filter. See
+  [the OAuth2 design](../../../../../../docs/design/resource-oauth2-app-access-design.md)
+  sections 5.5 and 5.6 for the eligibility rules.

@@ -16,7 +16,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from .auth import (
-    clear_gateway_iam_auth_cache,
     is_iam_auth_active,
     is_iam_gateway_action_allowed,
 )
@@ -27,9 +26,11 @@ from .authorization import (
     build_gateway_authorization,
     build_gateway_member_snapshot,
     build_gateway_revoke_authorization,
-    get_gateway_iam_system_operator,
+    grant_gateway_authorizations,
 )
+from .constants import BK_IAM_V4_SYSTEM_ID
 from .model import GatewayIAMModelSyncer, GatewayIAMModelSyncResult
+from .renewal import renew_gateway_member_authorizations
 from .sync import (
     GatewayIAMAuthorization,
     GatewayIAMAuthorizationSynchronizer,
@@ -39,6 +40,7 @@ from .sync import (
 
 __all__ = [
     # constant
+    "BK_IAM_V4_SYSTEM_ID",
     # Enum
     # class
     "GatewayIAMAuthorization",
@@ -53,10 +55,10 @@ __all__ = [
     "build_gateway_authorization",
     "build_gateway_member_snapshot",
     "build_gateway_revoke_authorization",
-    "clear_gateway_iam_auth_cache",
-    "get_gateway_iam_system_operator",
+    "grant_gateway_authorizations",
     "is_iam_auth_active",
     "is_iam_gateway_action_allowed",
+    "renew_gateway_member_authorizations",
     # others
     "GatewayMemberSnapshot",
 ]

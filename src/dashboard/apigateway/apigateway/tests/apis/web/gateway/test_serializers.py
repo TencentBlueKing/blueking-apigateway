@@ -36,6 +36,7 @@ from apigateway.core.constants import GatewayTypeEnum
 from apigateway.core.models import Gateway, Resource, Stage
 from apigateway.service.contexts import GatewayAuthConfig
 from apigateway.service.gateway_jwt import GatewayJWTHandler
+from apigateway.tests.utils.testing import require_value
 from apigateway.utils.crypto import calculate_fingerprint
 
 
@@ -64,6 +65,7 @@ class TestGatewayListOutputSLZ:
             {
                 "id": gateway_1.id,
                 "name": gateway_1.name,
+                "display_name": gateway_1.display_name_i18n,
                 "description": gateway_1.description,
                 "created_by": gateway_1.created_by,
                 "stages": [
@@ -85,8 +87,10 @@ class TestGatewayListOutputSLZ:
                 "kind": 0,
                 "is_public": True,
                 "is_official": True,
-                "created_time": DateTimeField().to_representation(gateway_1.created_time),
-                "updated_time": DateTimeField().to_representation(gateway_1.updated_time),
+                "is_deprecated": False,
+                "deprecated_note": None,
+                "created_time": DateTimeField().to_representation(require_value(gateway_1.created_time)),
+                "updated_time": DateTimeField().to_representation(require_value(gateway_1.updated_time)),
                 "extra_info": {},
                 "operation_status": {
                     "status": "active",
@@ -97,6 +101,7 @@ class TestGatewayListOutputSLZ:
             {
                 "id": gateway_2.id,
                 "name": gateway_2.name,
+                "display_name": gateway_2.display_name_i18n,
                 "description": gateway_2.description,
                 "created_by": gateway_2.created_by,
                 "stages": [],
@@ -107,8 +112,10 @@ class TestGatewayListOutputSLZ:
                 "kind": 0,
                 "is_public": False,
                 "is_official": False,
-                "created_time": DateTimeField().to_representation(gateway_2.created_time),
-                "updated_time": DateTimeField().to_representation(gateway_2.updated_time),
+                "is_deprecated": False,
+                "deprecated_note": None,
+                "created_time": DateTimeField().to_representation(require_value(gateway_2.created_time)),
+                "updated_time": DateTimeField().to_representation(require_value(gateway_2.updated_time)),
                 "extra_info": {},
                 "operation_status": {
                     "status": "active",
@@ -304,7 +311,7 @@ class TestGatewayCreateInputSLZ:
             assert slz.errors
             return
 
-        assert slz.validated_data == expected
+        assert slz.validated_data == {**expected, "display_name": expected["name"]}
 
 
 class TestGatewayRetrieveOutputSLZ:
@@ -336,6 +343,7 @@ class TestGatewayRetrieveOutputSLZ:
         expected = {
             "id": fake_gateway.id,
             "name": fake_gateway.name,
+            "display_name": fake_gateway.display_name_i18n,
             "description": fake_gateway.description,
             "maintainers": gateway_administrators,
             "doc_maintainers": {
@@ -350,6 +358,7 @@ class TestGatewayRetrieveOutputSLZ:
             "status": fake_gateway.status,
             "kind": fake_gateway.kind,
             "is_public": fake_gateway.is_public,
+            "oauth2_app_enabled": True,
             "created_by": fake_gateway.created_by,
             "created_time": DateTimeField().to_representation(fake_gateway.created_time),
             "updated_time": DateTimeField().to_representation(fake_gateway.updated_time),
@@ -520,6 +529,21 @@ class TestGatewayAPIDocMaintainerSLZ:
 
 
 class TestGatewayUpdateInputSLZ:
+    @pytest.mark.parametrize(
+        ("serializer", "data"),
+        [(GatewayUpdateInputSLZ, {"description": "edited"}), (GatewayUpdateStatusInputSLZ, {"status": 0})],
+    )
+    def test_omitting_app_channel_preserves_a_later_update(self, fake_gateway, serializer, data):
+        slz = serializer(instance=fake_gateway, data=data, partial=True)
+        slz.is_valid(raise_exception=True)
+        Gateway.objects.filter(pk=fake_gateway.pk).update(oauth2_app_enabled=False)
+
+        slz.save(updated_by="editor")
+
+        fake_gateway.refresh_from_db()
+        assert fake_gateway.updated_by == "editor"
+        assert fake_gateway.oauth2_app_enabled is False
+
     @pytest.mark.parametrize(
         "data, expected",
         [

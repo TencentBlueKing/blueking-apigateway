@@ -17,11 +17,14 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import copy
-from typing import Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.exceptions import APIException
+
+if TYPE_CHECKING:
+    from django.utils.functional import Promise
 
 
 class APIError(APIException):
@@ -67,7 +70,7 @@ class ErrorCode:
         self,
         code_name: str,
         code: int,
-        message: str,
+        message: str | Promise,
         status_code: int = status.HTTP_400_BAD_REQUEST,
         data: Optional[Dict] = None,
     ):

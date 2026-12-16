@@ -50,7 +50,7 @@ def test_list_gateway_administrators(fake_gateway):
     assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
 
 
-def test_list_gateway_approvers_prefers_operators(fake_gateway):
+def test_list_gateway_approvers_includes_members_with_approve_permission(fake_gateway):
     G(
         GatewayMember,
         gateway=fake_gateway,
@@ -58,10 +58,10 @@ def test_list_gateway_approvers_prefers_operators(fake_gateway):
         role=GatewayRoleEnum.OPERATOR.value,
     )
 
-    assert GatewayMember.objects.list_gateway_approvers(fake_gateway.id) == ["operator"]
+    assert GatewayMember.objects.list_gateway_approvers(fake_gateway.id) == ["admin", "operator"]
 
 
-def test_list_gateway_approvers_falls_back_to_administrators(fake_gateway):
+def test_list_gateway_approvers_includes_administrators(fake_gateway):
     assert GatewayMember.objects.list_gateway_approvers(fake_gateway.id) == ["admin"]
 
 
@@ -74,7 +74,9 @@ def test_build_gateway_member_maps(fake_gateway):
     )
 
     assert GatewayMember.objects.build_gateway_administrators_map([fake_gateway.id]) == {fake_gateway.id: ["admin"]}
-    assert GatewayMember.objects.build_gateway_approvers_map([fake_gateway.id]) == {fake_gateway.id: ["operator"]}
+    assert GatewayMember.objects.build_gateway_approvers_map([fake_gateway.id]) == {
+        fake_gateway.id: ["admin", "operator"]
+    }
 
 
 def test_gateway_member_maps_use_one_query_for_multiple_gateways(django_assert_num_queries, fake_gateway):
@@ -117,7 +119,7 @@ def test_list_gateway_ids_by_username(fake_gateway):
     assert operator_gateway_ids == []
 
 
-def test_list_gateway_ids_by_approver_prefers_operators(fake_gateway):
+def test_list_gateway_ids_by_approver_includes_administrators_and_operators(fake_gateway):
     G(
         GatewayMember,
         gateway=fake_gateway,
@@ -125,11 +127,11 @@ def test_list_gateway_ids_by_approver_prefers_operators(fake_gateway):
         role=GatewayRoleEnum.OPERATOR.value,
     )
 
-    assert GatewayMember.objects.list_gateway_ids_by_approver("admin") == []
+    assert GatewayMember.objects.list_gateway_ids_by_approver("admin") == [fake_gateway.id]
     assert GatewayMember.objects.list_gateway_ids_by_approver("operator") == [fake_gateway.id]
 
 
-def test_list_gateway_ids_by_approver_falls_back_to_administrators(fake_gateway):
+def test_list_gateway_ids_by_approver_includes_administrators(fake_gateway):
     assert GatewayMember.objects.list_gateway_ids_by_approver("admin") == [fake_gateway.id]
 
 
@@ -216,16 +218,20 @@ def test_update_gateway_member_role_refreshes_expiry(fake_gateway):
     assert updated_member.expires > before + timedelta(days=364)
 
 
-def test_update_gateway_member_role_rejects_last_administrator(fake_gateway):
+def test_update_gateway_member_role_persists_last_administrator_demotion(fake_gateway):
     member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
 
-    with pytest.raises(APIError):
-        GatewayMember.objects.update_gateway_member_role(
-            fake_gateway.id,
-            member.id,
-            GatewayRoleEnum.OPERATOR,
-            "operator-user",
-        )
+    updated_member, previous_role, changed = GatewayMember.objects.update_gateway_member_role(
+        fake_gateway.id,
+        member.id,
+        GatewayRoleEnum.OPERATOR,
+        "operator-user",
+    )
+
+    assert changed
+    assert previous_role == GatewayRoleEnum.ADMINISTRATOR.value
+    updated_member.refresh_from_db()
+    assert updated_member.role == GatewayRoleEnum.OPERATOR.value
 
 
 def test_delete_gateway_member(fake_gateway):
@@ -242,11 +248,13 @@ def test_delete_gateway_member(fake_gateway):
     assert not GatewayMember.objects.filter(id=operator.id).exists()
 
 
-def test_delete_gateway_member_rejects_last_administrator(fake_gateway):
+def test_delete_gateway_member_persists_last_administrator_deletion(fake_gateway):
     member = GatewayMember.objects.get(gateway=fake_gateway, username="admin")
 
-    with pytest.raises(APIError):
-        GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
+    deleted_member = GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
+
+    assert deleted_member.id == member.id
+    assert not GatewayMember.objects.filter(id=member.id).exists()
 
 
 def test_delete_gateway_member_rejects_member_from_another_gateway(fake_gateway):
@@ -258,5 +266,36 @@ def test_delete_gateway_member_rejects_member_from_another_gateway(fake_gateway)
         role=GatewayRoleEnum.OPERATOR.value,
     )
 
-    with pytest.raises(APIError):
+    with pytest.raises(GatewayMember.DoesNotExist):
         GatewayMember.objects.delete_gateway_member(fake_gateway.id, member.id)
+
+
+def test_delete_gateway_members_by_usernames_deletes_matches_and_skips_missing(fake_gateway):
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+    operator = G(
+        GatewayMember,
+        gateway=fake_gateway,
+        username="operator",
+        role=GatewayRoleEnum.OPERATOR.value,
+    )
+
+    deleted = GatewayMember.objects.delete_gateway_members_by_usernames(
+        fake_gateway.id,
+        ["second-admin", "operator", "missing", "operator"],
+    )
+
+    assert [member.username for member in deleted] == ["operator", "second-admin"]
+    assert GatewayMember.objects.list_gateway_administrators(fake_gateway.id) == ["admin"]
+    assert not GatewayMember.objects.filter(id=operator.id).exists()
+
+
+def test_delete_gateway_members_by_usernames_persists_deleting_all_administrators(fake_gateway):
+    GatewayMember.objects.add_gateway_administrators(fake_gateway.id, ["second-admin"], "operator-user")
+
+    deleted = GatewayMember.objects.delete_gateway_members_by_usernames(
+        fake_gateway.id,
+        ["admin", "second-admin"],
+    )
+
+    assert [member.username for member in deleted] == ["admin", "second-admin"]
+    assert not GatewayMember.objects.filter(gateway=fake_gateway).exists()

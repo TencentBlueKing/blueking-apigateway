@@ -20,13 +20,15 @@
 from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 
 class ApplyStatusEnum(StructuredEnum):
-    PARTIAL_APPROVED = EnumField("partial_approved", label=_("部分通过"))
-    APPROVED = EnumField("approved", label=_("全部通过"))
-    REJECTED = EnumField("rejected", label=_("全部驳回"))
-    PENDING = EnumField("pending", label=_("待审批"))
-    CANCELED = EnumField("canceled", label=_("已取消"))
+    PARTIAL_APPROVED = enum_field("partial_approved", label=_("部分通过"))
+    APPROVED = enum_field("approved", label=_("全部通过"))
+    REJECTED = enum_field("rejected", label=_("全部驳回"))
+    PENDING = enum_field("pending", label=_("待审批"))
+    CANCELED = enum_field("canceled", label=_("已取消"))
 
 
 # Restricted Enum subclassing
@@ -47,31 +49,31 @@ class PermissionActionEnum(StructuredEnum):
 
 
 class PermissionLevelEnum(StructuredEnum):
-    UNLIMITED = EnumField("unlimited", label=_("无限制"))
-    NORMAL = EnumField("normal", label=_("普通"))
-    SENSITIVE = EnumField("sensitive", label=_("敏感"))
-    SPECIAL = EnumField("special", label=_("特殊"))
+    UNLIMITED = enum_field("unlimited", label=_("无限制"))
+    NORMAL = enum_field("normal", label=_("普通"))
+    SENSITIVE = enum_field("sensitive", label=_("敏感"))
+    SPECIAL = enum_field("special", label=_("特殊"))
 
 
 class PermissionApplyExpireDaysEnum(StructuredEnum):
-    FOREVER = EnumField(0, label=_("永久"))
-    SIX_MONTH = EnumField(180, label=_("6个月"))
-    TWELVE_MONTH = EnumField(360, label=_("12个月"))
+    FOREVER = enum_field(0, label=_("永久"))
+    SIX_MONTH = enum_field(180, label=_("6个月"))
+    TWELVE_MONTH = enum_field(360, label=_("12个月"))
 
 
 class GrantTypeEnum(StructuredEnum):
     # 初始化方式主动授权
-    INITIALIZE = EnumField("initialize", label=_("主动授权"))
+    INITIALIZE = enum_field("initialize", label=_("主动授权"))
     # 申请审批方式授权
-    APPLY = EnumField("apply", label=_("申请审批"))
+    APPLY = enum_field("apply", label=_("申请审批"))
     # 续期
-    RENEW = EnumField("renew", label=_("续期"))
+    RENEW = enum_field("renew", label=_("续期"))
     # 自动续期
-    AUTO_RENEW = EnumField("auto_renew", label=_("自动续期"))
+    AUTO_RENEW = enum_field("auto_renew", label=_("自动续期"))
     # 资源权限同步自按网关权限
-    SYNC = EnumField("sync", label=_("按网关授权同步"))
+    SYNC = enum_field("sync", label=_("按网关授权同步"))
     # OAuth2 public/personal 内置应用授权
-    OAUTH2_BUILTIN = EnumField("oauth2_builtin", label=_("OAuth2 内置应用授权"))
+    OAUTH2_BUILTIN = enum_field("oauth2_builtin", label=_("OAuth2 内置应用授权"))
 
 
 class GrantDimensionEnum(StructuredEnum):
@@ -79,8 +81,8 @@ class GrantDimensionEnum(StructuredEnum):
     授权维度
     """
 
-    API = EnumField("api", label=_("按网关"))
-    RESOURCE = EnumField("resource", label=_("按资源"))
+    API = enum_field("api", label=_("按网关"))
+    RESOURCE = enum_field("resource", label=_("按资源"))
 
 
 class FormattedGrantDimensionEnum(StructuredEnum):
@@ -88,9 +90,9 @@ class FormattedGrantDimensionEnum(StructuredEnum):
     格式化后的授权维度，放在 v2 api 中使用，仅对外，往 db 中写入还是得用 GrantDimensionEnum(存量数据)
     """
 
-    GATEWAY = EnumField("gateway", label=_("网关"))
-    RESOURCE = EnumField("resource", label=_("资源"))
-    MCP_SERVER = EnumField("mcp_server", label=_("MCPServer"))
+    GATEWAY = enum_field("gateway", label=_("网关"))
+    RESOURCE = enum_field("resource", label=_("资源"))
+    MCP_SERVER = enum_field("mcp_server", label=_("MCPServer"))
 
 
 # v2 api 对外的授权维度 -> db 中使用的授权维度
@@ -107,6 +109,10 @@ RENEWABLE_EXPIRE_DAYS = 360
 
 # 虚拟应用前缀
 VIRTUAL_APP_CODE_PREFIX = "v_mcp_"
+
+# 保留完整任务名，兼容已经入队的 ITSM 审批人回填消息。
+GATEWAY_BACKFILL_TASK_NAME = "apigateway.apps.permission.tasks.async_fill_gateway_or_resource_itsm_approver"
+MCP_BACKFILL_TASK_NAME = "apigateway.apps.permission.tasks.async_fill_mcp_server_itsm_approver"
 
 # OAuth2 public/personal 内置应用，其 API 权限由系统管理
 OAUTH2_PUBLIC_CLIENT_APP_CODE = "public"

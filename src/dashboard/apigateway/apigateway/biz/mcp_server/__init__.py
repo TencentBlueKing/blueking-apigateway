@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from .category import MCPServerCategoryHandler
 from .mcp_server import MCPServerHandler
 from .permission import MCPServerPermissionHandler
 from .prompt import MCPServerPromptHandler
@@ -24,6 +25,7 @@ __all__ = [
     # constant
     # Enum
     # class
+    "MCPServerCategoryHandler",
     "MCPServerHandler",
     "MCPServerPermissionHandler",
     "MCPServerPromptHandler",

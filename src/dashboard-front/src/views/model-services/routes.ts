@@ -28,6 +28,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'ModelService',
       topMenu: 'Home',
       permission: 'model',
+      requireAIGateway: true,
     },
   },
 ];

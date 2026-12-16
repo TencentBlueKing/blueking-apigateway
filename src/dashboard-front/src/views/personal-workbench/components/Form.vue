@@ -35,32 +35,31 @@
     >
       <BkFormItem
         :label="t('申请时间')"
-        class="form-item form-item--date"
+        class="form-item--date"
       >
         <DatePicker
-          ref="datePickerRef"
           :key="dateKey"
           v-model="dateValue"
           type="datetimerange"
-          :clearable="false"
+          clearable
           :placeholder="t('请选择申请时间')"
           use-shortcut-text
           :shortcuts="shortcutsRange"
           :shortcut-selected-index="shortcutSelectedIndex"
           @change="handleChange"
+          @clear="handleClear"
           @shortcut-change="handleShortcutChange"
           @pick-success="handlePickerConfirm"
           @selection-mode-change="handleSelectionModeChange"
         />
       </BkFormItem>
       <BkFormItem
-        :label="t('蓝鲸应用ID')"
-        class="form-item"
+        :label="t('蓝鲸应用 ID')"
       >
         <BkInput
           v-model="formData.bk_app_code"
           clearable
-          :placeholder="t('请输入应用ID')"
+          :placeholder="t('请输入应用 ID')"
         />
       </BkFormItem>
       <template v-if="isShowApplicant">
@@ -68,20 +67,11 @@
           :label="t('申请人')"
           property="applied_by"
           :required="false"
-          class="form-item"
         >
-          <BkUserSelector
-            v-if="featureFlagStore.isTenantMode"
-            v-model="formData.applied_by"
-            :api-base-url="envStore.tenantUserDisplayAPI"
-            :tenant-id="getTenantId"
+          <UserSelector
+            v-model="appliedByUsers"
+            :class="[{ 'is-exist-member': appliedByUsers.length > 0 }]"
             :multiple="false"
-            :placeholder="t('请输入用户')"
-          />
-          <MemberSelector
-            v-else
-            v-model="formData.applied_by"
-            :class="[{ 'is-exist-member': formData.applied_by?.length > 0 }]"
             :copyable="false"
             :placeholder="t('请输入用户')"
             has-delete-icon
@@ -94,19 +84,12 @@
 
 <script setup lang="tsx">
 import { DatePicker } from 'bkui-vue';
-import type { FilterValue } from '@blueking/tdesign-ui';
+import type { FilterValue } from '@/components/base/ag-table';
 import { t } from '@/locales';
-import {
-  useAccessLog,
-  useEnv,
-  useFeatureFlag,
-  useUserInfo,
-} from '@/stores';
-import { useDatePicker } from '@/hooks';
-import { DEFAULT_FORM_DATA } from '@/views/personal-workbench/common/constants';
-import type { IPersonalWorkbenchListQuery, IPersonalWorkbenchUIState } from '@/services/types/query/personal-workbench.ts';
-import BkUserSelector from '@blueking/bk-user-selector';
-import MemberSelector from '@/components/member-selector';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import { getDefaultFormData } from '@/views/personal-workbench/common/constants';
+import type { IPersonalWorkbenchFilter, IPersonalWorkbenchUIState } from '@/types/personal-workbench.ts';
+import UserSelector from '@/components/user/user-selector/Index.vue';
 
 interface IProps {
   isShowSelection?: boolean
@@ -118,9 +101,10 @@ interface IEmits {
   'batch-approval': [void]
 }
 
-const formData = defineModel<FilterValue | IPersonalWorkbenchListQuery>('formData', {
+const formData = defineModel<FilterValue | IPersonalWorkbenchFilter>('formData', {
   type: Object,
-  default: DEFAULT_FORM_DATA,
+  // 对象默认值需用工厂函数，每次返回全新默认筛选对象，避免各实例共享同一引用
+  default: () => getDefaultFormData(),
 });
 
 const {
@@ -131,42 +115,40 @@ const {
 
 const emit = defineEmits<IEmits>();
 
-const envStore = useEnv();
-const userStore = useUserInfo();
-const featureFlagStore = useFeatureFlag();
-const accessLogStore = useAccessLog();
 const {
   dateValue,
   shortcutsRange,
   shortcutSelectedIndex,
   handleChange,
+  handleClear,
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(formData);
+  applySelectedRange,
+  resetSelection,
+} = useDatePicker(formData, { presets: ['today', ...RECENT_DATE_PRESETS] });
 
-const datePickerRef = ref<InstanceType<typeof DatePicker>>();
 const dateKey = ref('dateKey');
 
-const getTenantId = computed(() => userStore?.info?.tenant_id as string);
+// 统一将 applied_by 桥接为 UserSelector 所需的 string[]
+const appliedByUsers = computed<string[]>({
+  get: () => {
+    const raw = formData.value.applied_by;
+    if (Array.isArray(raw)) return raw as string[];
+    return typeof raw === 'string' && raw ? [raw] : [];
+  },
+  set: (users) => {
+    formData.value.applied_by = users;
+  },
+});
 
-const formatDatetime = (timeRange: (number | string | Date)[]) => {
-  return [+new Date(`${timeRange[0]}`) / 1000, +new Date(`${timeRange[1]}`) / 1000];
-};
-
-// 设置日期选择
-const handleSearchTimeRange = () => {
-  let timeRange = dateValue.value;
-  // 选择的是时间快捷项，需要实时计算时间值
-  if (shortcutSelectedIndex.value !== -1) {
-    timeRange = accessLogStore.datepickerShortcuts[shortcutSelectedIndex.value].value();
-  }
-  const formatTimeRange = formatDatetime(timeRange);
-  formData.value = Object.assign(formData.value ?? {}, {
-    time_start: formatTimeRange?.[0],
-    time_end: formatTimeRange?.[1],
-  });
-};
+/**
+ * 设置日期选择：计算本次查询的秒级区间并写入查询参数
+ * - 未选择：清空时间条件
+ * - 无法得到有效区间：提示错误，保留原有时间条件
+ * @returns 时间条件是否有效
+ */
+const handleSearchTimeRange = () => applySelectedRange();
 
 const handleBatchApply = () => {
   emit('batch-approval');
@@ -174,15 +156,11 @@ const handleBatchApply = () => {
 
 const handlePickerConfirm = () => {
   handleConfirm();
-  handleSearchTimeRange();
 };
 
 const handleResetFormData = () => {
-  if (datePickerRef.value) {
-    datePickerRef.value.shortcut = accessLogStore.datepickerShortcuts[0];
-  }
-  dateValue.value = [];
-  shortcutSelectedIndex.value = -1;
+  // 恢复默认（不限时间）后重建日期组件
+  resetSelection();
   dateKey.value = String(+new Date());
   handleSearchTimeRange();
 };
@@ -196,12 +174,12 @@ defineExpose({
 <style lang="scss" scoped>
 .personal-workbench-form {
   display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
   min-height: 32px;
-  flex-wrap: wrap;
+  margin-bottom: 16px;
 
   .batch-approval {
     flex-shrink: 0;
@@ -210,25 +188,26 @@ defineExpose({
 
   .search-form {
     display: flex;
-    align-items: center;
-    justify-content: flex-end;
+    flex: 1;
     flex-wrap: wrap;
     gap: 24px;
-    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
     min-width: 0;
 
     :deep(.bk-form-item) {
-      margin: 0;
       display: flex;
-      align-items: center;
       flex: 1;
+      align-items: center;
       min-width: 0;
       max-width: fit-content;
+      margin: 0;
 
       .bk-form-label {
         width: auto;
-        white-space: nowrap;
+        padding-right: 8px;
         text-align: right;
+        white-space: nowrap;
       }
 
       .bk-form-content {
@@ -236,10 +215,14 @@ defineExpose({
 
         .bk-date-picker,
         .bk-input,
-        .bk-user-selector,
-        .member-selector {
+        .bk-user-selector {
           width: 100%;
         }
+      }
+
+      &.form-item--date .bk-form-content {
+        // 选择具体时间范围后文本较长（约 300px），230px 会被截断
+        width: 320px;
       }
     }
   }

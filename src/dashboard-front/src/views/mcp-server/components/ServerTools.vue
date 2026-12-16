@@ -28,94 +28,113 @@
     >
       <!--  左栏，API 列表  -->
       <template #aside>
-        <div :class="`${toolCollapseMargin} left-aside-wrap`">
-          <!--  筛选器  -->
-          <header class="left-aside-header">
-            <header class="title">
-              {{ t('可用工具') }}
+        <BkLoading :loading="serverToolLoading">
+          <div
+            class="left-aside-wrap"
+            :class="toolCollapseMargin"
+          >
+            <!--  筛选器  -->
+            <header class="left-aside-header">
+              <header class="title">
+                {{ t('可用工具') }}
+              </header>
+              <main>
+                <BkInput
+                  v-model="keyword"
+                  :placeholder="t('请输入工具名称，描述搜索')"
+                  clearable
+                  type="search"
+                />
+              </main>
             </header>
-            <main class="nav-filters">
-              <BkInput
-                v-model="keyword"
-                :placeholder="t('请输入工具名称，描述搜索')"
-                clearable
-                type="search"
-              />
-            </main>
-          </header>
-          <!--  API 列表  -->
-          <main class="tool-list custom-scroll-bar h-full">
-            <template v-if="filteredToolList.length">
-              <BkCollapse
-                v-model="activeGroupPanelNames"
-                class="tool-group-collapse"
-              >
-                <BkCollapsePanel
-                  v-for="group of toolGroupList"
-                  :key="group.id"
-                  :name="group.name"
+            <!--  API 列表  -->
+            <main class="tool-list custom-scroll-bar h-full">
+              <template v-if="filteredToolList.length">
+                <BkCollapse
+                  v-model="activeGroupPanelNames"
+                  class="tool-group-collapse"
                 >
-                  <template #header>
-                    <div class="tool-group-collapse-header">
-                      <AngleUpFill
-                        :class="{ fold: !activeGroupPanelNames.includes(group.name) }"
-                        class="menu-header-icon"
-                      />
-                      <div class="tool-group-collapse-title">
-                        {{ group.name }}
+                  <BkCollapsePanel
+                    v-for="group of toolGroupList"
+                    :key="group.id"
+                    :name="group.name"
+                  >
+                    <template #header>
+                      <div class="tool-group-collapse-header">
+                        <AngleUpFill
+                          :class="{ fold: !activeGroupPanelNames.includes(group.name) }"
+                          class="menu-header-icon"
+                        />
+                        <div class="tool-group-collapse-title">
+                          {{ group.name }}
+                        </div>
                       </div>
-                    </div>
-                  </template>
-                  <template #content>
-                    <article
-                      v-for="tool in group.toolList"
-                      :key="tool.id"
-                      :class="{ active: tool.id === selectedTool?.id }"
-                      class="tool-item"
-                      @click="handleToolClick(tool.id, tool.name)"
-                    >
-                      <header
-                        v-bk-xss-html="getHighlightedHtml(tool.tool_name || tool.name)"
-                        v-bk-tooltips="{
-                          placement:'top',
-                          content: `${t('名称')}: ${tool.tool_name || tool.name}
-                            ${t('描述')}: ${tool.description}`,
-                          disabled: !tool.isOverflow,
-                          extCls: 'max-w-480px',
-                          delay: 0
-                        }"
-                        class="truncate color-#4d4f56 tool-item-name"
-                        @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
-                        @mouseleave="() => handleToolMouseleave(tool)"
-                      />
-                      <main
-                        v-bk-xss-html="getHighlightedHtml(tool.description)"
-                        v-bk-tooltips="{
-                          placement:'top',
-                          content: `${t('名称')}: ${tool.tool_name || tool.name}
-                          ${t('描述')}: ${tool.description}`,
-                          disabled: !tool.isOverflow,
-                          extCls: 'max-w-480px',
-                          delay: 0
-                        }"
-                        class="truncate color-#979ba5 tool-item-desc"
-                        @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
-                        @mouseleave="() => handleToolMouseleave(tool)"
-                      />
-                    </article>
-                  </template>
-                </BkCollapsePanel>
-              </BkCollapse>
-            </template>
-            <template v-else-if="keyword">
-              <TableEmpty
-                empty-type="searchEmpty"
-                @clear-filter="keyword = ''"
-              />
-            </template>
-            <TableEmpty v-else />
-          </main>
-        </div>
+                    </template>
+                    <template #content>
+                      <article
+                        v-for="tool in group.toolList"
+                        :key="tool.id"
+                        :class="{ active: tool.id === selectedTool?.id }"
+                        class="tool-item"
+                        @click="handleToolClick(tool.id, tool.name)"
+                      >
+                        <header
+                          v-bk-tooltips="{
+                            placement:'top',
+                            content: `${t('名称')}: ${tool.tool_name || tool.name}
+                            ${t('描述')}: ${tool.description ?? ''}`,
+                            disabled: !tool.isOverflow,
+                            extCls: 'max-w-480px',
+                            delay: 0
+                          }"
+                          class="truncate color-#4d4f56 tool-item-name"
+                          @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
+                          @mouseleave="() => handleToolMouseleave(tool)"
+                        >
+                          <span
+                            v-for="(segment, index) of getHighlightedSegments(tool.tool_name || tool.name)"
+                            :key="`${index}-${segment.text}`"
+                            :class="{ 'ag-keyword': segment.highlight }"
+                          >
+                            {{ segment.text }}
+                          </span>
+                        </header>
+                        <main
+                          v-bk-tooltips="{
+                            placement:'top',
+                            content: `${t('名称')}: ${tool.tool_name || tool.name}
+                          ${t('描述')}: ${tool.description ?? ''}`,
+                            disabled: !tool.isOverflow,
+                            extCls: 'max-w-480px',
+                            delay: 0
+                          }"
+                          class="truncate color-#979ba5 tool-item-desc"
+                          @mouseenter="(e: MouseEvent) => handleToolMouseenter(e, tool)"
+                          @mouseleave="() => handleToolMouseleave(tool)"
+                        >
+                          <span
+                            v-for="(segment, index) of getHighlightedSegments(tool.description)"
+                            :key="`${index}-${segment.text}`"
+                            :class="{ 'ag-keyword': segment.highlight }"
+                          >
+                            {{ segment.text }}
+                          </span>
+                        </main>
+                      </article>
+                    </template>
+                  </BkCollapsePanel>
+                </BkCollapse>
+              </template>
+              <template v-else>
+                <AgTableEmpty
+                  v-if="!serverToolLoading"
+                  :empty-type="keyword ? 'searchEmpty' : 'empty'"
+                  @clear-filter="keyword = ''"
+                />
+              </template>
+            </main>
+          </div>
+        </BkLoading>
       </template>
       <!--  中间栏，当前 API 文档内容  -->
       <template #main>
@@ -198,20 +217,33 @@
               <div class="color-#4d4f56 font-700 mb-16px">
                 {{ t('描述') }}
               </div>
-              <AgDescription
+              <AgExpandableText
                 ref="descriptionRef"
                 class="color-#4d4f56 break-all gap-4px"
                 :max-lines="5"
-                :line-height="'22px'"
+                line-height="22px"
               >
                 <template #description>
                   {{ selectedTool?.description }}
                 </template>
-              </AgDescription>
+              </AgExpandableText>
             </div>
           </template>
           <!--  API markdown 文档  -->
-          <article class="tool-detail-content">
+          <article
+            v-bkloading="{ loading: isLoading }"
+            class="tool-detail-content min-h-120px"
+          >
+            <div
+              v-if="selectedToolMarkdownHtml"
+              class="mb-24px"
+            >
+              <div
+                id="toolDocMarkdown"
+                v-bk-xss-html="selectedToolMarkdownHtml"
+                class="ag-markdown-view"
+              />
+            </div>
             <div class="schema-wrapper">
               <article class="schema-group">
                 <h3 class="title mt-0!">
@@ -243,7 +275,7 @@
               </article>
             </div>
           </article>
-          <!-- <TableEmpty v-else /> -->
+          <!-- <AgTableEmpty v-else /> -->
         </div>
       </template>
     </BkResizeLayout>
@@ -251,25 +283,25 @@
 </template>
 
 <script lang="ts" setup>
+import { openExternalLink } from '@/utils/safe-open';
 import { truncate } from 'lodash-es';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
-import { useGateway } from '@/stores';
-import {
-  type IMCPServerTool,
-  getServer,
-  getServerToolDoc,
-  getServerTools,
-} from '@/services/source/mcp-server';
-import type { IMCPServerToolOutput } from '@/services/types/responses/gateways.ts';
-import { getMcpServerToolDoc } from '@/services/source/mcp-market';
-import { copy } from '@/utils';
+import { useGateway } from '@/stores/useGateway';
+import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
+import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
+import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
+import { createCodeCopyButton } from '@/utils/copy';
+import { splitByKeyword } from '@/utils/highlight-keyword';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js';
-import ResponseParams from '@/views/resource-management/components/response-params-v2/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params-v2/Index.vue';
-import AgDescription from '@/components/ag-description/Index.vue';
-import TableEmpty from '@/components/table-empty/Index.vue';
+import { highlightCode } from '@/utils/highlight';
+import {
+  RequestParams,
+  type ResourceProtocolSchema,
+  ResponseParams,
+} from '@/components/resource-protocol';
+import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 
 type MCPServerType = Awaited<ReturnType<typeof getServer>>;
 
@@ -293,47 +325,47 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
-const descriptionRef = ref<InstanceType<typeof AgDescription> | null>(null);
-const toolList = ref<IMCPServerToolOutput[]>([]);
+type IToolItem = IMCPServerToolOutput & { isOverflow?: boolean };
+
+const descriptionRef = useTemplateRef<InstanceType<typeof AgExpandableText>>('descriptionRef');
+const toolList = ref<IToolItem[]>([]);
 const keyword = ref(''); // 筛选器输入框的搜索关键字
 const activeGroupPanelNames = ref<string[]>([]); // 分类 collapse 展开的 panel
 const selectedTool = ref<IMCPServerToolOutput | null>(null); // 当前选中的 tool
 const selectedToolName = ref('');
 const selectedToolMarkdownHtml = ref('');
-const selectedToolSchema = ref();
+const selectedToolSchema = ref<ResourceProtocolSchema>();
 const updatedTime = ref<string | null>(null);
 const isLoading = ref(false);
+const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
 
+interface IToolGroup {
+  id: number
+  name: string
+  toolList: IToolItem[]
+}
+
 const filteredToolList = computed(() => {
-  const regex = new RegExp(keyword.value, 'i');
-  return toolList.value.filter((tool: any) => {
-    const searchName = tool.tool_name || tool.name;
-    return regex.test(searchName) || regex.test(tool.description);
+  const normalizedKeyword = keyword.value.toLowerCase();
+  if (!normalizedKeyword) {
+    return toolList.value;
+  }
+  return toolList.value.filter((tool) => {
+    const searchName = (tool.tool_name || tool.name || '').toLowerCase();
+    const description = (tool.description || '').toLowerCase();
+    return searchName.includes(normalizedKeyword) || description.includes(normalizedKeyword);
   });
 });
 // tool 分类列表
 const toolGroupList = computed(() => {
-  return filteredToolList.value?.reduce((groupList: any, tool: any) => {
+  return filteredToolList.value?.reduce<IToolGroup[]>((groupList, tool) => {
     if (tool.labels[0]) {
       const { id, name } = tool.labels[0];
-      const group = groupList.find((item: any) => item.id === id);
+      const group = groupList.find(item => item.id === id);
       if (group) {
         group.toolList.push(tool);
       }
@@ -346,7 +378,7 @@ const toolGroupList = computed(() => {
       }
     }
     else {
-      const group = groupList.find((item: any) => item.id === 0);
+      const group = groupList.find(item => item.id === 0);
       if (group) {
         group.toolList.push(tool);
       }
@@ -360,11 +392,7 @@ const toolGroupList = computed(() => {
     }
 
     return groupList;
-  }, [] as {
-    id: number
-    name: string
-    toolList: any[]
-  }[]);
+  }, []);
 });
 
 // 这里初始化、或者修改别名的时候触发监听
@@ -374,7 +402,7 @@ watch(() => [server?.id, server?.name], () => {
 
 // 分类列表变化时更新 collapse 展开状态
 watch(toolGroupList, () => {
-  activeGroupPanelNames.value = toolGroupList.value.map((item: any) => item.name);
+  activeGroupPanelNames.value = toolGroupList.value.map(item => item.name);
 });
 
 watch(selectedToolMarkdownHtml, () => {
@@ -387,9 +415,11 @@ watch(toolList, () => {
 
 const fetchToolList = async () => {
   if (!server?.id) {
+    serverToolLoading.value = false;
     return;
   }
   try {
+    serverToolLoading.value = true;
     if (page === 'market') {
       toolList.value = server?.tools ?? [];
     }
@@ -402,17 +432,23 @@ const fetchToolList = async () => {
       selectedToolName.value = route.query.tool_name as string;
     }
     if (selectedToolName.value) {
-      selectedTool.value = toolList.value.find((tool: any) => tool.name === selectedToolName.value) ?? null;
+      selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
     }
     else {
       selectedTool.value = toolList.value[0] ?? null;
     }
+    // 工具列表已就绪即解除 loading：工具文档是独立的慢请求，不应阻塞列表展示
+    serverToolLoading.value = false;
     if (selectedTool.value) {
       await getDoc();
     }
   }
   catch {
     toolList.value = [];
+  }
+  finally {
+    // 兜底：请求异常或提前 return 时也确保 loading 收起（成功路径已在上面提前解除）
+    serverToolLoading.value = false;
   }
 };
 
@@ -423,7 +459,7 @@ const handleToolClick = async (resId: number, toolName: string) => {
   try {
     isLoading.value = true;
     selectedToolName.value = toolName;
-    selectedTool.value = toolList.value.find((tool: any) => tool.name === selectedToolName.value) ?? null;
+    selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
     if (selectedTool.value) {
       await getDoc();
     }
@@ -442,25 +478,44 @@ const handleToolClick = async (resId: number, toolName: string) => {
   // });
 };
 
+/** 文档请求序号：快速切换工具时丢弃过期响应，避免 A 的正文覆盖 B */
+let docRequestSeq = 0;
+
 const getDoc = async () => {
+  const tool = selectedTool.value;
+  if (!tool) return;
+
+  const seq = ++docRequestSeq;
   try {
     isLoading.value = true;
+    // 切换工具时先清空上一工具的正文与参数，避免旧内容滞留
+    selectedToolMarkdownHtml.value = '';
+    selectedToolSchema.value = undefined;
+    updatedTime.value = null;
 
-    let res: any = {};
-    if (page === 'market') {
-      res = await getMcpServerToolDoc(server.id, selectedTool.value!.name);
-    }
-    else {
-      res = await getServerToolDoc(gatewayId.value, server.id, selectedTool.value!.name);
-    }
+    const res = page === 'market'
+      ? await getMcpServerToolDoc(server.id, tool.name)
+      : await getServerToolDoc(gatewayId.value, server.id, tool.name);
+
+    if (seq !== docRequestSeq) return;
 
     const { content, updated_time, schema } = res;
     selectedToolMarkdownHtml.value = md.render(content);
     updatedTime.value = updated_time;
-    selectedToolSchema.value = schema || '';
+    selectedToolSchema.value = schema && typeof schema === 'object' ? schema : undefined;
+  }
+  catch {
+    // 失败时保持明确的空态，避免展示上一个工具的内容
+    if (seq === docRequestSeq) {
+      selectedToolMarkdownHtml.value = '';
+      selectedToolSchema.value = undefined;
+      updatedTime.value = null;
+    }
   }
   finally {
-    isLoading.value = false;
+    if (seq === docRequestSeq) {
+      isLoading.value = false;
+    }
   }
 };
 
@@ -470,55 +525,43 @@ const initMarkdownHtml = (box: string) => {
     // 复制代码
     markdownDom?.querySelectorAll('a')?.forEach((item) => {
       item.target = '_blank';
+      item.rel = 'noopener noreferrer';
     });
     markdownDom?.querySelectorAll('pre')?.forEach((item) => {
       const parentDiv = document.createElement('div');
-      const btn = document.createElement('button');
       const codeBox = document.createElement('div');
-      const code = item?.querySelector('code')?.innerText;
+      const codeEl = item.querySelector('code');
+      const code = codeEl?.innerText ?? '';
       parentDiv.className = 'pre-wrapper';
-      btn.className = 'ag-copy-btn';
       codeBox.className = 'code-box';
-      btn.innerHTML = '<span title="复制"><i class="apigateway-icon icon-ag-copy-info"></i></span>';
-      btn.setAttribute('data-copy', code!);
-      parentDiv?.appendChild(btn);
-      codeBox?.appendChild(item?.querySelector('code') as Node);
-      item?.appendChild(codeBox);
-      item?.parentNode?.replaceChild(parentDiv, item);
-      parentDiv?.appendChild(item);
+      parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
+      if (codeEl) codeBox.appendChild(codeEl);
+      item.appendChild(codeBox);
+      item.parentNode?.replaceChild(parentDiv, item);
+      parentDiv.appendChild(item);
     });
-
-    setTimeout(() => {
-      const copyDoms = Array.from(document.getElementsByClassName('ag-copy-btn'));
-
-      const handleCopy = function (this: any) {
-        copy(this.dataset?.copy);
-      };
-
-      copyDoms.forEach((dom: any) => {
-        dom.onclick = handleCopy;
-      });
-    }, 1000);
   });
 };
 
-const getHighlightedHtml = (value: string) => {
-  if (keyword.value) {
-    return value.replace(new RegExp(`(${keyword.value})`, 'i'), '<em class="ag-keyword">$1</em>');
-  }
-  return value;
-};
+/**
+ * 将工具名称/描述按搜索关键字拆分为高亮片段
+ * - 与 filteredToolList 的过滤规则一致：字面量匹配、忽略大小写
+ * - 关键字中的正则元字符（方括号、点号、反斜杠等）由 splitByKeyword 转义，不做正则解析
+ * - 返回片段交由模板文本插值渲染，由 Vue 转义，避免拼接 HTML
+ * - 资源描述可能为 null（后端未填写描述），这里统一兜底为空串，避免渲染期抛错导致列表卡在加载态
+ */
+const getHighlightedSegments = (value?: string | null) => splitByKeyword(value ?? '', keyword.value);
 
 const handleNavDocDetail = () => {
   const routeData = router.resolve({
     name: 'ApiDocDetail',
     params: {
       curTab: 'gateway',
-      targetName: gatewayStore?.currentGateway?.name || (server as any)?.gateway?.name || '',
+      targetName: gatewayStore?.currentGateway?.name || server?.gateway?.name || '',
     },
     query: { apiName: selectedTool.value!.name },
   });
-  window.open(routeData.href, '_blank');
+  openExternalLink(routeData.href, '_blank');
 };
 
 const handleToolCollapseChange = (isCollapse: boolean) => {
@@ -531,14 +574,14 @@ const handleToolCollapseChange = (isCollapse: boolean) => {
   descriptionRef.value?.updateCheckOverflow();
 };
 
-const handleToolMouseenter = (e: MouseEvent, row: IMCPServerTool) => {
+const handleToolMouseenter = (e: MouseEvent, row: IToolItem) => {
   const cell = (e.target as HTMLElement).closest('.truncate');
   if (cell) {
     row.isOverflow = (cell as HTMLElement).scrollWidth > (cell as HTMLElement).offsetWidth;
   }
 };
 
-const handleToolMouseleave = (row: IMCPServerTool) => {
+const handleToolMouseleave = (row: IToolItem) => {
   delete row.isOverflow;
 };
 
@@ -549,35 +592,31 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
-
-$primary-color: #3a84ff;
-$code-bc: #f6f8fa;
-$code-color: #63656e;
+@use '@/styles/mixins' as *;
 
 .mcp-tool-wrapper {
   flex: 1;
   height: 100%;
-  box-shadow: 0 2px 4px 0 #1919290d;
+  box-shadow: var(--ag-shadow-card);
 
   .left-aside-wrap {
     width: auto;
-    height: 100%;
     min-width: 230px;
-    background-color: #fff;
-    border-radius: 2px;
+    height: 100%;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
 
     .left-aside-header {
       padding: 24px 16px;
 
       .title {
         display: flex;
+        align-items: center;
         margin-bottom: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 22px;
-        color: #4d4f56;
-        align-items: center;
+        color: var(--ag-text-secondary);
       }
     }
 
@@ -596,16 +635,7 @@ $code-color: #63656e;
           display: none;
         }
 
-        &::-webkit-scrollbar {
-          width: 4px;
-          background-color: color.scale(#c4c6cc, $lightness: 80%);
-        }
-
-        &::-webkit-scrollbar-thumb {
-          height: 5px;
-          background-color: #c4c6cc;
-          border-radius: 2px;
-        }
+        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -616,20 +646,20 @@ $code-color: #63656e;
 
         .tool-group-collapse-header {
           display: flex;
+          align-items: center;
           padding: 4px 16px;
           cursor: pointer;
-          align-items: center;
 
           .tool-group-collapse-title {
             margin-left: 8px;
-            font-size: 12px;
-            color: #4d4f56;
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-text-secondary);
           }
 
           .menu-header-icon {
-            font-size: 12px;
-            color: #979ba5;
-            transition: all .2s;
+            font-size: var(--ag-font-size-xs);
+            color: var(--ag-text-muted);
+            transition: all var(--ag-transition-base);
 
             &.fold {
               transform: rotate(-90deg);
@@ -644,31 +674,30 @@ $code-color: #63656e;
 
       .tool-item {
         display: flex;
+        flex-direction: column;
+        justify-content: center;
         height: 48px;
         padding-left: 52px;
         cursor: pointer;
-        background: #fff;
-        flex-direction: column;
-        justify-content: center;
+        background: var(--ag-bg-surface);
 
         .tool-item-name,
         .tool-item-desc {
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           line-height: 20px;
         }
 
         &:hover,
         &.active {
-          background: #e1ecff;
+          background: var(--ag-color-primary-light);
 
           .tool-item-name,
           .tool-item-desc {
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
 
         &.active {
-
           .tool-item-name {
             font-weight: 700;
           }
@@ -679,26 +708,26 @@ $code-color: #63656e;
 
   .main-content-wrap {
     overflow-y: auto;
-    background-color: #fff;
+    background-color: var(--ag-bg-surface);
 
     .tool-name,
     .tool-basics,
     .tool-detail-content {
       margin: 24px 40px;
-      background-color: #fff;
-      border-radius: 2px;
+      background-color: var(--ag-bg-surface);
+      border-radius: var(--ag-radius-sm);
     }
 
     .tool-name {
       display: flex;
-      align-items: center;
       gap: 6px;
+      align-items: center;
 
       .name {
-        font-size: 16px;
+        font-size: var(--ag-font-size-md);
         font-weight: 700;
         line-height: 22px;
-        color: #313238;
+        color: var(--ag-text-primary);
       }
     }
 
@@ -706,29 +735,29 @@ $code-color: #63656e;
       display: grid;
       grid-template-columns: 264px 264px;
       padding-block: 12px;
-      background-color: #f5f7fa;
+      background-color: var(--ag-bg-page);
 
       @container (width < 640px) {
-        padding-block: 12px;
         grid-template-columns: 1fr;
+        padding-block: 12px;
       }
 
       .basic-cell {
         display: flex;
-        padding: 0 12px;
-        font-size: 12px;
-        line-height: 20px;
-        color: #63656e;
         align-items: center;
+        padding: 0 12px;
+        font-size: var(--ag-font-size-xs);
+        line-height: 20px;
+        color: var(--ag-text-regular);
 
         .label {
-          color: #979ba5;
-          border-bottom: 1px dashed #979ba5;
+          color: var(--ag-text-muted);
+          border-bottom: 1px dashed var(--ag-text-muted);
         }
 
         .colon {
           margin: 0 2px;
-          color: #979ba5;
+          color: var(--ag-text-muted);
         }
 
         &:last-of-type .label {
@@ -762,17 +791,7 @@ $code-color: #63656e;
 }
 
 .custom-scroll-bar {
-
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -780,194 +799,47 @@ $code-color: #63656e;
 }
 
 :deep(.ag-markdown-view) {
-  font-size: 14px;
-  font-style: normal;
-  line-height: 19px;
-  color: $code-color;
-  text-align: left;
-
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    padding: 0;
     margin: 25px 0 10px !important;
-    font-weight: bold;
     line-height: 22px;
-    color: #313238;
-    text-align: left;
   }
 
-  h1 {
-    font-size: 18px;
+  h3:first-of-type {
+    margin-top: 0 !important;
   }
 
-  h2 {
-    font-size: 17px;
-  }
-
-  h3 {
-    font-size: 16px;
-
-    &:first-of-type {
-      margin-top: 0 !important;
-    }
-  }
-
-  h4 {
-    font-size: 13px;
-  }
-
-  h5 {
-    font-size: 12px;
-  }
-
-  h6 {
-    font-size: 12px;
-  }
-
-  p {
-    font-size: 14px;
-    line-height: 22px;
-    color: $code-color;
-    word-break: break-all;
-    white-space: normal;
-  }
-
-  ul {
-    padding-left: 17px;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: disc;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  ol {
-    padding-left: 15px;
-    margin: 14px 0;
-    line-height: 22px;
-
-    li {
-      margin-bottom: 8px;
-      list-style: decimal;
-
-      &:last-child {
-        margin-bottom: 0;
-      }
-    }
-  }
-
-  a {
-    color: #3a84ff;
-  }
-
-  tt {
-    padding: 0 5px;
-    margin: 0 2px;
-    font-size: 75%;
-    white-space: nowrap;
-    background-color: #f8f8f8;
-    border: 1px solid #eaeaea;
-    border-radius: 3px;
-  }
-
-  table {
-    width: 100%;
-    margin: 10px 0;
-    font-size: 14px;
-    font-style: normal;
-    color: $code-color;
-    text-align: left;
-    border: 1px solid #dcdee5;
-
-    &.field-list {
-
-      th {
-        width: 12%;
-      }
-    }
-
-    em {
-      font-style: normal;
-    }
-
-    th {
-      min-width: 70px;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: bold;
-      color: $code-color;
-      background: #f0f1f5;
-      border-bottom: 1px solid #dcdee5;
-
-    }
-
-    th:nth-child(1) {
-      width: 20%;
-    }
-
-    td {
-      max-width: 250px;
-      padding: 10px;
-      font-size: 13px;
-      font-style: normal;
-      color: $code-color;
-      word-break: break-all;
-      border-bottom: 1px solid #dcdee5;
-    }
-  }
-
+  ol,
   pre {
-    position: relative;
-    padding: 10px;
-    margin: 14px 0;
-    overflow: auto;
-    font-size: 14px;
-    line-height: 24px;
-    text-align: left;
-    border-radius: 2px;
+    margin-top: 14px;
+  }
 
-    code {
-      font-family: "Lucida Console", "Courier New", Monaco, monospace;
-      text-wrap: wrap;
-    }
-
-    .hljs {
-      margin: -10px;
-    }
+  pre code {
+    font-family: var(--ag-font-family-mono);
   }
 }
 
 .schema-wrapper {
-
   .schema-group {
-
     .title {
       padding: 0;
       margin: 24px 0 16px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: #4d4f56;
+      color: var(--ag-text-secondary);
       text-align: left;
     }
   }
 }
 
 @media (min-width: 769px) and (max-width: 1500px) {
-
   .mcp-tool-wrapper {
-
     .main-content-wrap {
-
       .tool-basics {
         grid-template-columns: 204px 264px;
       }

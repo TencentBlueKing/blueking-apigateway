@@ -16,9 +16,9 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <div class="permission-app-container page-wrapper-padding">
+  <div class="p-24px">
     <div class="flex justify-between">
-      <div class="flex items-center header-btn">
+      <div class="flex items-center">
         <BkButton
           v-bk-tooltips="{
             content: t('没有选中可续期的权限'),
@@ -67,7 +67,7 @@
             :data="filterConditions"
             :validate-values="validateSearchSelect"
             :placeholder="t('搜索')"
-            :value-split-code="'+'"
+            value-split-code="+"
             clearable
             unique-select
             value-behavior="need-key"
@@ -77,10 +77,11 @@
       </BkForm>
     </div>
 
-    <div class="mt-24px app-content">
+    <div class="mt-24px">
       <AgTable
         ref="tableRef"
         v-model:table-data="tableData"
+        cache-identifier="PermissionApp"
         resizable
         show-settings
         show-selection
@@ -141,44 +142,54 @@
 
 <script lang="tsx" setup>
 import { cloneDeep } from 'lodash-es';
-import { Button, Message } from 'bkui-vue';
+import { Button, Message, SearchSelect } from 'bkui-vue';
 import { type ISearchItem, type ISearchValue } from 'bkui-vue/lib/search-select/utils.d';
-import type { IGatewaysResourcesListQuery } from '@/services/types/query/gateways';
-import { useTableFilterChange } from '@/hooks/use-table-filter-change';
+import type { IGatewaysResourcesListQuery } from '@/services/types/gateway/resource.ts';
+import { getRequestErrorMessage } from '@/utils/error';
+import { handleTableFilterChange } from '@/utils/table-filter';
 import {
-  type IAuthData,
-  type IExportParams,
   batchDeletePermission,
   batchUpdatePermission,
   deleteApiPermission,
   deleteResourcePermission,
   exportPermissionList,
   getPermissionList,
-  getResourceListData,
   getResourcePermissionAppList,
-} from '@/services/source/permission';
-import { useFeatureFlag, useGateway, usePermission } from '@/stores';
-import type { IDropList, ITableMethod } from '@/types/common';
-import type { IPermission, IResource } from '@/types/permission';
-import { sortByKey } from '@/utils';
+} from '@/services/source/gateway/permission';
+import { getResourceList } from '@/services/source/gateway/resource';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import type { IDropList } from '@/types/common';
+import type { IAuthData, IPermission, IPermissionExportParams, IResource } from '@/types/permission';
+import type { ICountAndResults } from '@/services/types/utils.ts';
+import { getDurationText, getDurationTextColor, sortByKey } from '../utils';
 import { GRANT_DIMENSION_TYPE_LIST } from '@/constants';
 import ProactiveAuthorization from '@/views/permission/app/components/ProactiveAuthorization.vue';
 import RenewalDialog from '@/views/permission/app/components/Renewal.vue';
 import BatchRenewal from '@/views/permission/app/components/BatchRenewal.vue';
 import BatchRemove from '@/views/permission/app/components/BatchRemove.vue';
 import DeletePermission from '@/views/permission/app/components/DeletePermission.vue';
-import AgTable from '@/components/ag-table/Index.vue';
+import type { Component } from 'vue';
+import AgTable, {
+  type FilterValue,
+  type IAgTableInstance,
+  type ITableColumn,
+  type ITableQuery,
+  type ITableSelection,
+  type TableRow,
+} from '@/components/base/ag-table';
+
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkSearchSelect: Component = SearchSelect;
 
 const { t } = useI18n();
-const { handleTableFilterChange } = useTableFilterChange();
 const gatewayStore = useGateway();
-const permissionStore = usePermission();
 const featureFlagStore = useFeatureFlag();
 
-const tableRef = useTemplateRef<InstanceType<typeof AgTable> & ITableMethod>('tableRef');
-const tableColumns = shallowRef<any[]>([
+const tableRef = useTemplateRef<IAgTableInstance<IPermission>>('tableRef');
+const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
   {
-    title: t('蓝鲸应用ID'),
+    title: t('蓝鲸应用 ID'),
     colKey: 'bk_app_code',
     ellipsis: true,
     width: 200,
@@ -188,9 +199,9 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'grant_dimension',
     ellipsis: true,
     width: 120,
-    cell: (h: any, { row }: { row: IPermission }) => {
+    cell: (_h, { row }) => {
       return (
-        <span class="ag-auto-text">
+        <span>
           { getSearchDimensionText(row.grant_dimension) }
         </span>
       );
@@ -206,10 +217,9 @@ const tableColumns = shallowRef<any[]>([
     title: t('资源名称'),
     colKey: 'resource_name',
     ellipsis: true,
-    cell: (h: any, { row }: { row: IPermission }) => {
-      const data = row as IPermission;
+    cell: (_h, { row }) => {
       return (
-        <span>{ data.resource_name || '--' }</span>
+        <span>{ row.resource_name || '--' }</span>
       );
     },
   },
@@ -217,10 +227,9 @@ const tableColumns = shallowRef<any[]>([
     title: t('请求路径'),
     colKey: 'resource_path',
     ellipsis: true,
-    cell: (h: any, { row }: { row: IPermission }) => {
-      const data = row as IPermission;
+    cell: (_h, { row }) => {
       return (
-        <span>{ data.resource_path || '--' }</span>
+        <span>{ row.resource_path || '--' }</span>
       );
     },
   },
@@ -229,11 +238,10 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'expires',
     ellipsis: true,
     width: 100,
-    cell: (h: any, { row }: { row: IPermission }) => {
-      const data = row as IPermission;
+    cell: (_h, { row }) => {
       return (
-        <span style={{ color: permissionStore.getDurationTextColor(data.expires) }}>
-          { permissionStore.getDurationText(data.expires) }
+        <span style={{ color: getDurationTextColor(row.expires) }}>
+          { getDurationText(row.expires) }
         </span>
       );
     },
@@ -243,11 +251,10 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'grant_type',
     ellipsis: true,
     width: 120,
-    cell: (h: any, { row }: { row: IPermission }) => {
-      const data = row as IPermission;
+    cell: (_h, { row }) => {
       return (
         <span>
-          { t(['initialize'].includes(data.grant_type) ? '主动授权' : '申请审批') }
+          { t(['initialize'].includes(row.grant_type) ? '主动授权' : '申请审批') }
         </span>
       );
     },
@@ -257,12 +264,11 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'handled_by',
     ellipsis: true,
     width: 100,
-    cell: (h: any, { row }: { row: IPermission }) => {
-      const data = row as IPermission;
+    cell: (_h, { row }) => {
       return (
         !featureFlagStore.isEnableDisplayName
-          ? <span>{data.handled_by || '--'}</span>
-          : <span><bk-user-display-name user-id={data.handled_by} /></span>
+          ? <span>{row.handled_by || '--'}</span>
+          : <span><bk-user-display-name user-id={row.handled_by} /></span>
       );
     },
   },
@@ -271,7 +277,7 @@ const tableColumns = shallowRef<any[]>([
     colKey: 'operate',
     fixed: 'right',
     width: 120,
-    cell: (h: any, { row }: { row: IPermission }) => {
+    cell: (_h, { row }) => {
       return (
         <div>
           <Button
@@ -375,7 +381,7 @@ const batchRemoveSliderConf = ref({
   title: t('批量删除'),
 });
 // 导出参数
-const exportParams = ref<IExportParams>({ export_type: 'all' });
+const exportParams = ref<IPermissionExportParams>({ export_type: 'all' });
 const filterValues = ref<ISearchValue[]>([]);
 const filterConditions = ref<ISearchItem[]>([
   {
@@ -395,7 +401,7 @@ const filterConditions = ref<ISearchItem[]>([
     noValidate: true,
   },
   {
-    name: t('蓝鲸应用ID'),
+    name: t('蓝鲸应用 ID'),
     id: 'bk_app_code',
     children: [],
     onlyRecommendChildren: true,
@@ -416,7 +422,7 @@ const filterConditions = ref<ISearchItem[]>([
     noValidate: true,
   },
 ]);
-const tableData = ref([]);
+const tableData = ref<IPermission[]>([]);
 
 const apigwId = computed(() => gatewayStore.apigwId);
 // 可续期的数量
@@ -466,9 +472,12 @@ watch(
   { deep: true },
 );
 
-const getTableData = async (params: Record<string, any> = {}) => {
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IPermission>> => {
   const results = await getPermissionList(apigwId.value, params);
-  return results ?? [];
+  return results ?? {
+    count: 0,
+    results: [],
+  };
 };
 
 function getList() {
@@ -498,13 +507,13 @@ function handleSearch() {
   getList();
 }
 
-const handleSelectionChange = ({ selections }: { selections: any[] }) => {
+const handleSelectionChange = ({ selections }: ITableSelection<TableRow<IPermission>>) => {
   isBatchRenewal.value = true;
-  curSelections.value = selections as IPermission[];
+  curSelections.value = selections;
 };
 
 // 处理表头筛选联动搜索框
-const handleFilterChange = (filterItem: any) => {
+const handleFilterChange = (filterItem: FilterValue) => {
   handleTableFilterChange({
     filterItem,
     filterData,
@@ -543,9 +552,9 @@ const getApigwResources = async () => {
   const resourceIdOption = filterConditions.value.find(
     (condition: ISearchItem) => condition.id === 'resource_id',
   );
-  const response = await getResourceListData(apigwId.value, pageParams);
+  const response = await getResourceList(apigwId.value, pageParams);
   const resources = response.results || [];
-  const results = resources.map((resource: any) => ({
+  const results = resources.map(resource => ({
     id: resource.id,
     name: resource.name,
     path: resource.path,
@@ -570,6 +579,12 @@ const handleExport = async () => {
     Message({
       message: t('导出成功'),
       theme: 'success',
+    });
+  }
+  catch (err: unknown) {
+    Message({
+      message: await getRequestErrorMessage(err, t('导出失败')),
+      theme: 'error',
     });
   }
   finally {
@@ -739,36 +754,3 @@ const validateSearchSelect = async (item: ISearchItem, values: {
   }
 };
 </script>
-
-<style lang="scss" scoped>
-.attention-dialog {
-
-  :deep(.bk-dialog-header) {
-    padding: 5px !important;
-  }
-
-  :deep(.bk-modal-footer) {
-    background-color: #fff;
-    border-top: none;
-  }
-
-  .title {
-    font-size: 20px;
-    color: #313238;
-    text-align: center;
-  }
-
-  .sub-title {
-    margin-top: 14px;
-    margin-bottom: 20px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #63656e;
-    text-align: center;
-  }
-
-  .btn {
-    text-align: center;
-  }
-}
-</style>

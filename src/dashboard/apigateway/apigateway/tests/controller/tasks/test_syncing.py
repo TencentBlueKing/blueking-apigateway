@@ -18,13 +18,18 @@
 
 from unittest.mock import Mock
 
+import pytest
+from django_dynamic_fixture import G
+
 from apigateway.controller.constants import DELETE_PUBLISH_ID
 from apigateway.controller.tasks.syncing import (
     distribute_global_resources,
     revoke_release,
     rolling_update_release,
+    wait_another_release_done,
 )
 from apigateway.core.constants import PublishSourceEnum
+from apigateway.core.models import ReleaseHistory
 
 
 class TestDistributeGlobalResources:
@@ -176,3 +181,20 @@ def test_delete_revoke_does_not_reconcile_before_release_is_deleted(mocker):
 
     assert result is True
     reconciler.assert_not_called()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("missing_time", ["current", "previous"])
+def test_waits_for_previous_release_when_its_interval_is_unknown(
+    mocker, fake_gateway, fake_stage, default_data_plane, missing_time
+):
+    previous = G(ReleaseHistory, gateway=fake_gateway, stage=fake_stage, data_plane=default_data_plane)
+    current = G(ReleaseHistory, gateway=fake_gateway, stage=fake_stage, data_plane=default_data_plane)
+    release = current if missing_time == "current" else previous
+    ReleaseHistory.objects.filter(pk=release.pk).update(created_time=None)
+    release.refresh_from_db()
+    wait = mocker.patch("apigateway.controller.tasks.syncing.wait_release_done")
+
+    wait_another_release_done(current, default_data_plane.id)
+
+    assert wait.call_args.args == (previous.id,)

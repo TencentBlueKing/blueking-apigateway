@@ -187,7 +187,7 @@
         ({{ t('不推荐，建议使用Streamable HTTP') }})
       </div>
     </BkRadioGroup>
-    <div class="flex items-center bg-#f5f7fa h-32px text-12px pl-8px url">
+    <div class="flex items-center bg-#f5f7fa h-32px text-12px pl-8px">
       <div class="min-w-55px color-#4d4f56">
         {{ t('访问地址') }}:
       </div>
@@ -248,12 +248,14 @@
 <script lang="tsx" setup>
 import { Input, TagInput } from 'bkui-vue';
 import { InfoLine } from 'bkui-vue/lib/icon';
-import { escape } from 'lodash-es';
-import type { IMCPFormData, IMCPServerCategory } from '@/services/source/mcp-server';
-import type { IStageListItem } from '@/services/source/stage.ts';
+import type { IMCPFormData, IMCPServerCategory } from '@/types/mcp-server';
+import type { IStageListItem } from '@/types/stage';
 import { MCP_PROTOCOL_TYPE } from '@/constants';
-import { useEnv, useGateway } from '@/stores';
-import { copy } from '@/utils';
+import { useEnv } from '@/stores/useEnv';
+import { useGateway } from '@/stores/useGateway';
+import { copy } from '@/utils/copy';
+import { splitByKeyword } from '@/utils/highlight-keyword';
+import type { Component } from 'vue';
 import { t } from '@/locales';
 
 interface IProps {
@@ -285,15 +287,20 @@ const {
 
 const emit = defineEmits<IEmits>();
 
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTagInput: Component = TagInput;
+
 const envStore = useEnv();
 const gatewayStore = useGateway();
 
-const nameRef = ref<BkInputInstance | null>(null);
-const titleRef = ref<BkInputInstance | null>(null);
-const descriptionRef = ref<BkInputInstance | null>(null);
-const categoriesRef = ref<InstanceType<typeof TagInput> | null>(null);
+const nameRef = useTemplateRef<BkInputInstance>('nameRef');
+const titleRef = useTemplateRef<BkInputInstance>('titleRef');
+const descriptionRef = useTemplateRef<BkInputInstance>('descriptionRef');
+const categoriesRef = useTemplateRef<InstanceType<typeof TagInput>>('categoriesRef');
 const isOverflow = ref(false);
 const isCategoryFocus = ref(false);
+/** 分类下拉的搜索关键字，用于渲染匹配文本的高亮片段 */
+const categorySearchKeyword = ref('');
 
 const isCategoryEmpty = computed(() => !formData.value.categories.length && isCategoryFocus.value);
 const stage = computed(() => stageList.find(st => st.id === formData.value.stage_id));
@@ -324,26 +331,26 @@ const handleStageSelectChange = (value: number) => {
 };
 
 /**
+ * 将文本按搜索关键字拆分为普通文本与高亮节点，由 Vue 渲染文本时自动转义，避免使用 innerHTML
+ */
+const renderHighlightedText = (text: string, keyword: string, renderH: typeof h): Array<string | VNode> =>
+  splitByKeyword(text, keyword).map(segment =>
+    segment.highlight ? renderH('strong', { class: 'highlight-text' }, segment.text) : segment.text,
+  );
+
+/**
  * TagInput下拉选项渲染模板
  */
 const renderCategoryTpl = (
   node: IMCPServerCategory,
-  highlightKeyword: (text: string) => string,
+  _highlightKeyword: (text: string) => string,
   renderH: typeof h,
-): VNode => {
-  // 先转义原始内容，再执行高亮（确保高亮后的 HTML 仅包含安全标签）
-  const escapedName = escape(node.name);
-  const escapedDisplayName = escape(node.display_name);
-  const highlightedName = highlightKeyword(escapedName);
-  const innerHTML = `${highlightedName} (${escapedDisplayName})`;
-
-  return renderH('div', { class: 'bk-selector-node' }, [
-    renderH('span', {
-      class: 'text',
-      innerHTML,
-    }),
-  ]);
-};
+): VNode => renderH('div', { class: 'bk-selector-node' }, [
+  renderH('span', { class: 'text' }, [
+    ...renderHighlightedText(node.name ?? '', categorySearchKeyword.value, renderH),
+    ` (${node.display_name ?? ''})`,
+  ]),
+]);
 
 /**
  * TagInput选中标签渲染模板
@@ -351,25 +358,22 @@ const renderCategoryTpl = (
 const renderCategoryTagTpl = (
   node: IMCPServerCategory,
   renderH: typeof h,
-): VNode => {
-  // 转义所有用户输入内容，避免恶意代码执行
-  const escapedName = escape(node.name);
-  const escapedDisplayName = escape(node.display_name);
-  const innerHTML = `<span>${escapedName}</span> (${escapedDisplayName})`;
+): VNode => renderH('div', { class: 'tag' }, [
+  renderH('span', { class: 'text' }, [
+    renderH('span', node.name),
+    ` (${node.display_name ?? ''})`,
+  ]),
+]);
 
-  return renderH('div', { class: 'tag' }, [
-    renderH('span', {
-      class: 'text',
-      innerHTML,
-    }),
-  ]);
-};
-
-const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) =>
-  list.filter((cg: IMCPServerCategory) => {
+const handleSearchCategory = (tagValue: string, tagKey: string, list: IMCPServerCategory[]) => {
+  categorySearchKeyword.value = tagValue;
+  return list.filter((cg: IMCPServerCategory) => {
     if (!tagValue) return list;
-    return cg.name?.toLowerCase().indexOf(tagValue) > -1 || (cg as Record<string, any>)[tagKey].indexOf(tagValue) > -1;
+    const fieldVal = (cg as unknown as Record<string, unknown>)[tagKey];
+    return cg.name?.toLowerCase().indexOf(tagValue) > -1
+      || (typeof fieldVal === 'string' && fieldVal.indexOf(tagValue) > -1);
   });
+};
 
 const handleCategoryFocus = () => {
   isCategoryFocus.value = true;
@@ -434,9 +438,7 @@ defineExpose({
 
 <style lang="scss" scoped>
 .form-protocol-type {
-
   :deep(.bk-form-label) {
-
     &::after {
       display: none;
     }
@@ -448,9 +450,9 @@ defineExpose({
         position: absolute;
         top: 0;
         width: 14px;
-        color: #ea3636;
+        color: var(--ag-color-danger);
         text-align: center;
-        content: "*";
+        content: '*';
       }
     }
   }
@@ -460,14 +462,13 @@ defineExpose({
   position: relative;
 
   :deep(.bk-form-label) {
-
     &::after {
       position: absolute;
       top: 0;
       width: 14px;
-      color: #ea3636;
+      color: var(--ag-color-danger);
       text-align: center;
-      content: "*";
+      content: '*';
     }
   }
 }

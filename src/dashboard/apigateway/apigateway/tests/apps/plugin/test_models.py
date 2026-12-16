@@ -15,14 +15,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
-
 import pytest
-from jsonschema import validate
 
-from apigateway.apps.plugin.models import PluginConfig
-from apigateway.schema.models import Schema
-from apigateway.service.plugin import PluginConvertorFactory
+from apigateway.apps.plugin.models import PluginBinding, PluginConfig
 from apigateway.utils.yaml import yaml_dumps
 
 
@@ -34,28 +29,23 @@ class TestPluginConfig:
         assert fake_plugin_config.yaml == "foo: bar\n"
         assert PluginConfig.objects.get(id=fake_plugin_config.id).config == {"foo": "bar"}
 
-        # schema check ok
-        fake_plugin_config.type.schema = Schema(
-            schema=json.dumps(
-                {
-                    "type": "object",
-                    "properties": {"foo": {"type": "string"}},
-                }
-            )
-        )
-        fake_plugin_config.config = yaml_dumps({"foo": "bar2"})
-        assert fake_plugin_config.yaml == "foo: bar2\n"
-
-        # schema check error
-        with pytest.raises(Exception):
-            fake_plugin_config.config = yaml_dumps({"foo": 1})
-
-            convertor = PluginConvertorFactory("")
-            _data = convertor.convert(fake_plugin_config.config)
-            validate(_data, schema=fake_plugin_config.type.schema.schema)
-
 
 class TestPluginBinding:
     def test_get_config_with_plugin_config(self, echo_plugin, echo_plugin_stage_binding):
         assert echo_plugin_stage_binding.get_config() == echo_plugin.config
         assert echo_plugin_stage_binding.get_type() == echo_plugin.type.code
+
+    def test_missing_configuration_is_printable_but_cannot_be_published(self):
+        binding = PluginBinding(pk=9, config=None, scope_type="stage", scope_id=3)
+
+        assert str(binding) == "<PluginBinding 9/stage/3/None>"
+        with pytest.raises(ValueError, match="Plugin binding 9 has no configuration"):
+            binding.snapshot()
+
+    def test_missing_type_is_printable_but_cannot_be_published(self):
+        config = PluginConfig(pk=7, type=None)
+        binding = PluginBinding(config=config, scope_type="stage", scope_id=3)
+
+        assert str(config) == "<PluginConfig 7/None>"
+        with pytest.raises(ValueError, match="Plugin configuration 7 has no type"):
+            binding.snapshot()

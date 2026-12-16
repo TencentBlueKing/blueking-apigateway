@@ -89,7 +89,7 @@ func setupProxyWithServers(count, toolsPerServer, resourceVersion int) *proxy.MC
 	for i := 0; i < count; i++ {
 		name := fmt.Sprintf("server_%d", i)
 		_ = p.AddMCPServerFromOpenAPISpec(
-			name,
+			name, "",
 			resourceVersion,
 			spec,
 			ops,
@@ -197,7 +197,7 @@ func BenchmarkAddMCPServerFromOpenAPISpec(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				p := proxy.NewMCPProxy("", "")
 				_ = p.AddMCPServerFromOpenAPISpec(
-					"bench-server", 1, spec, ops, nil, constant.MCPServerProtocolTypeSSE,
+					"bench-server", "", 1, spec, ops, nil, constant.MCPServerProtocolTypeSSE,
 					false,
 				)
 			}
@@ -216,7 +216,13 @@ func BenchmarkAddMCPServerFromOpenAPISpec_StreamableHTTP(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				p := proxy.NewMCPProxy("", "")
 				_ = p.AddMCPServerFromOpenAPISpec(
-					"bench-server", 1, spec, ops, nil, constant.MCPServerProtocolTypeStreamableHTTP,
+					"bench-server",
+					"",
+					1,
+					spec,
+					ops,
+					nil,
+					constant.MCPServerProtocolTypeStreamableHTTP,
 					false,
 				)
 			}
@@ -400,6 +406,7 @@ func BenchmarkAddMultipleServers(b *testing.B) {
 							"server_%d",
 							j,
 						),
+						"",
 						1,
 						spec,
 						ops,
@@ -430,7 +437,13 @@ func BenchmarkAddMCPServerWithToolNameMap(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				p := proxy.NewMCPProxy("", "")
 				_ = p.AddMCPServerFromOpenAPISpec(
-					"bench-server", 1, spec, ops, toolNameMap, constant.MCPServerProtocolTypeSSE,
+					"bench-server",
+					"",
+					1,
+					spec,
+					ops,
+					toolNameMap,
+					constant.MCPServerProtocolTypeSSE,
 					false,
 				)
 			}

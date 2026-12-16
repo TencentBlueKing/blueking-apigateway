@@ -16,14 +16,47 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import type { AxiosRequestConfig, AxiosResponse } from 'axios';
+
+export interface IHttpErrorDetail {
+  code: string
+  message: string
+  data?: {
+    login_url?: string
+    [key: string]: unknown
+  }
+}
+
+export interface IHttpErrorResponseBody {
+  error?: IHttpErrorDetail
+}
+
+export type HttpErrorRequestConfig = AxiosRequestConfig & {
+  payload?: {
+    catchError?: boolean
+    [key: string]: unknown
+  }
+};
+
+export type HttpErrorResponse = Partial<AxiosResponse<IHttpErrorResponseBody>> & {
+  config?: HttpErrorRequestConfig
+};
+
 export default class RequestError extends Error {
   code: number | string;
   message: string;
-  response: any;
-  constructor(code: number | string, message: string, response?: any) {
-    super();
+  response?: HttpErrorResponse;
+  config?: HttpErrorRequestConfig;
+  constructor(
+    code: number | string,
+    message: string,
+    response?: HttpErrorResponse,
+    config?: HttpErrorRequestConfig,
+  ) {
+    super(message);
     this.code = code;
     this.message = message;
     this.response = response;
+    this.config = config ?? response?.config;
   }
 }

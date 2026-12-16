@@ -45,10 +45,6 @@ msgstr ""
 "cornerstone and provides app with configuration data services in various "
 "O&M scenarios."
 
-#: common/flocale.py:32 common/flocale.py:33
-msgid "蓝鲸管控平台"
-msgstr "Control System"
-
 #: common/flocale.py:37
 msgid "蓝鲸作业平台V2(不推荐)"
 msgstr "Job System V2(Deprecated)"
@@ -138,10 +134,6 @@ msgstr "General Parameters"
 #: components/bk/apis/bk_login/get_user.py:57
 #: components/bk/apis/bk_login/is_login.py:21
 #: components/bk/apis/bk_paas/get_app_info.py:23
-#: components/bk/apis/gse/proc_create_session.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:78
-#: components/bk/apis/gse/proc_run_command.py:31
 #: components/bk/apis/job/change_cron_status.py:26
 #: components/bk/apis/job/execute_platform_task.py:26
 #: components/bk/apis/job/execute_platform_task.py:35
@@ -198,10 +190,6 @@ msgstr "Field"
 #: components/bk/apis/bk_login/get_user.py:57
 #: components/bk/apis/bk_login/is_login.py:21
 #: components/bk/apis/bk_paas/get_app_info.py:23
-#: components/bk/apis/gse/proc_create_session.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:78
-#: components/bk/apis/gse/proc_run_command.py:31
 #: components/bk/apis/job/change_cron_status.py:26
 #: components/bk/apis/job/execute_platform_task.py:26
 #: components/bk/apis/job/execute_platform_task.py:35
@@ -252,9 +240,6 @@ msgstr "Type"
 #: components/bk/apis/bk_login/get_batch_user_platform_role.py:26
 #: components/bk/apis/bk_login/is_login.py:21
 #: components/bk/apis/bk_paas/get_app_info.py:23
-#: components/bk/apis/gse/proc_create_session.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:27
-#: components/bk/apis/gse/proc_run_command.py:31
 #: components/bk/apis/job/change_cron_status.py:26
 #: components/bk/apis/job/execute_platform_task.py:26
 #: components/bk/apis/job/execute_platform_task.py:35
@@ -308,10 +293,6 @@ msgstr "Required"
 #: components/bk/apis/bk_login/get_user.py:57
 #: components/bk/apis/bk_login/is_login.py:21
 #: components/bk/apis/bk_paas/get_app_info.py:23
-#: components/bk/apis/gse/proc_create_session.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:27
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:78
-#: components/bk/apis/gse/proc_run_command.py:31
 #: components/bk/apis/job/change_cron_status.py:26
 #: components/bk/apis/job/execute_platform_task.py:26
 #: components/bk/apis/job/execute_platform_task.py:35
@@ -362,12 +343,6 @@ msgstr "Description"
 #: components/bk/apis/bk_login/is_login.py:23
 #: components/bk/apis/bk_login/is_login.py:24
 #: components/bk/apis/bk_login/is_login.py:25
-#: components/bk/apis/gse/proc_create_session.py:29
-#: components/bk/apis/gse/proc_create_session.py:30
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:29
-#: components/bk/apis/gse/proc_run_command.py:33
-#: components/bk/apis/gse/proc_run_command.py:34
-#: components/bk/apis/gse/proc_run_command.py:35
 #: components/bk/apis/job/change_cron_status.py:28
 #: components/bk/apis/job/change_cron_status.py:29
 #: components/bk/apis/job/change_cron_status.py:30
@@ -481,7 +456,6 @@ msgstr ""
 
 #: components/bk/apis/bk_login/get_all_user.py:27
 #: components/bk/apis/bk_paas/get_app_info.py:25
-#: components/bk/apis/gse/proc_run_command.py:36
 #: components/bk/apis/job/execute_platform_task.py:29
 #: components/bk/apis/job/execute_platform_task.py:31
 #: components/bk/apis/job/execute_platform_task.py:37
@@ -573,9 +547,6 @@ msgstr "get all users"
 #: components/bk/apis/bk_login/is_login.py:15
 #: components/bk/apis/bk_paas/get_app_info.py:13
 #: components/bk/apis/devops/devops_component.py:11
-#: components/bk/apis/gse/proc_create_session.py:17
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:17
-#: components/bk/apis/gse/proc_run_command.py:21
 #: components/bk/apis/job/change_cron_status.py:16
 #: components/bk/apis/job/execute_platform_task.py:16
 #: components/bk/apis/job/execute_task.py:16
@@ -609,9 +580,6 @@ msgstr "Functional description"
 #: components/bk/apis/bk_login/is_login.py:19
 #: components/bk/apis/bk_paas/get_app_info.py:17
 #: components/bk/apis/devops/devops_component.py:15
-#: components/bk/apis/gse/proc_create_session.py:21
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:21
-#: components/bk/apis/gse/proc_run_command.py:25
 #: components/bk/apis/job/change_cron_status.py:20
 #: components/bk/apis/job/execute_platform_task.py:20
 #: components/bk/apis/job/execute_task.py:20
@@ -642,9 +610,6 @@ msgstr "Request Parameters"
 #: components/bk/apis/bk_login/get_batch_user.py:21
 #: components/bk/apis/bk_login/get_batch_user_platform_role.py:24
 #: components/bk/apis/bk_paas/get_app_info.py:21
-#: components/bk/apis/gse/proc_create_session.py:25
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:25
-#: components/bk/apis/gse/proc_run_command.py:29
 #: components/bk/apis/job/change_cron_status.py:24
 #: components/bk/apis/job/execute_platform_task.py:24
 #: components/bk/apis/job/execute_task.py:24
@@ -685,9 +650,6 @@ msgstr "User role, 0: staff, 1: superuser, 2: developer, 3: operator, 4: auditor
 #: components/bk/apis/bk_login/is_login.py:27
 #: components/bk/apis/bk_paas/get_app_info.py:27
 #: components/bk/apis/devops/devops_component.py:19
-#: components/bk/apis/gse/proc_create_session.py:32
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:31
-#: components/bk/apis/gse/proc_run_command.py:38
 #: components/bk/apis/job/change_cron_status.py:32
 #: components/bk/apis/job/execute_platform_task.py:56
 #: components/bk/apis/job/execute_task.py:53
@@ -721,9 +683,6 @@ msgstr "Request Parameters Example"
 #: components/bk/apis/bk_login/is_login.py:37
 #: components/bk/apis/bk_paas/get_app_info.py:37
 #: components/bk/apis/devops/devops_component.py:29
-#: components/bk/apis/gse/proc_create_session.py:44
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:42
-#: components/bk/apis/gse/proc_run_command.py:52
 #: components/bk/apis/job/change_cron_status.py:45
 #: components/bk/apis/job/execute_platform_task.py:84
 #: components/bk/apis/job/execute_task.py:84
@@ -763,7 +722,6 @@ msgstr "Username list for information to be got"
 #: components/bk/apis/bk_login/get_batch_user.py:58
 #: components/bk/apis/bk_login/get_batch_user_platform_role.py:58
 #: components/bk/apis/bk_login/get_user.py:49
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:74
 #: components/bk/apis/job/get_proc_result.py:72
 msgid "返回结果参数说明"
 msgstr "Return Result Parameters Description"
@@ -813,79 +771,6 @@ msgstr "Target BlueKing APP ID, separated by commas, and Empty represents all ap
 #: components/bk/apis/devops/devops_component.py:13
 msgid "Devops Component"
 msgstr "Devops Component"
-
-#: components/bk/apis/gse/proc_create_session.py:14
-#: components/bk/apis/gse/proc_create_session.py:19
-msgid "进程管理：新建 session"
-msgstr "Process management: new session"
-
-#: components/bk/apis/gse/proc_create_session.py:29
-msgid "配置平台业务ID，在[配置平台]-[开发商视图]的业务管理页面可查询"
-msgstr ""
-"Configuration system business ID, Get on the business management page of "
-"[Configuration system] - [Developer View]"
-
-#: components/bk/apis/gse/proc_create_session.py:30
-msgid "环境类型，配置平台集群的标准属性；可选值为 1（中文含义：测试环境），2（体验环境），3（正式环境）"
-msgstr ""
-"Environment type, standard properties of the configuration system set; "
-"optional values: 1: test environment, 2: experience environment, and 3: "
-"production environment"
-
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:14
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:19
-msgid "进程管理：获取任务结果"
-msgstr "Process management: get task result"
-
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:29
-msgid "执行命令后产生的任务ID，可在proc_run_command接口中找到"
-msgstr ""
-"The task ID generated after executing the command, can be found in the "
-"proc_run_command interface"
-
-#: components/bk/apis/gse/proc_get_task_result_by_id.py:80
-msgid "任务状态码，0表示成功，804表示执行中，其他表示失败"
-msgstr ""
-"Task status codes: 0 means success, 804 means in execution, and other "
-"means failure"
-
-#: components/bk/apis/gse/proc_run_command.py:18
-#: components/bk/apis/gse/proc_run_command.py:23
-msgid "进程管理：执行命令"
-msgstr "Process management: run command"
-
-#: components/bk/apis/gse/proc_run_command.py:33
-msgid "新建Session后产生的会话ID，可在proc_create_session接口中找到"
-msgstr ""
-"The session ID generated after the new session is created, can be found "
-"in the proc_create_session interface"
-
-#: components/bk/apis/gse/proc_run_command.py:34
-msgid "命令动作，可选值：createcfg（含义：从配置模板生成配置），pushcfg（将createcfg生成的配置下发至服务器），start（启动进程），stop（停止进程），restart（重启进程），reload（重新加载进程），kill（Kill进程），noauto（将进程注册为非托管状态，进程crash后不自动拉起），autoproc（将进程注册为托管状态，进程crash后可自动拉起），check（检查进程实例），getremotecfg（获取业务机器的配置文件）"
-msgstr ""
-"Command actions, optional values: createcfg (meaning: generate "
-"configuration from the configuration template), pushcfg (send the "
-"configuration generated by createcfg to the server), start (start "
-"process), stop (stop process), restart (restart process), reload (reload "
-"process), kill (Kill process), noauto (the process is registered as an "
-"unmanaged state, so the process does not automatically pull up after the "
-"crash), autoproc (the process registered as a managed state, so the "
-"process can be automatically pulled up after the crash), check (Check the"
-" process instance), and getremotecfg (get the configuration file of the "
-"business machine)"
-
-#: components/bk/apis/gse/proc_run_command.py:35
-msgid "进程实例ID，可在[配置平台]-[进程管理]-[进程模块绑定]页面找到，例如 \"公共组件.nginx.1.1\""
-msgstr ""
-"The process instance ID, can be found in the [Configuration system] - "
-"[Process Management] - [Process Module Binding] page, such as "
-"\"common.nginx.1.1\""
-
-#: components/bk/apis/gse/proc_run_command.py:36
-msgid "过滤主机IP。比如进程实例ID为*.*.*.*，ipaddr为\"1.0.0.1\"，则执行1.0.0.1上的所有进程实例"
-msgstr ""
-"Filtered host IP. For example, the process instance ID is *. *. *. *, and"
-" ipaddr is \"1.0.0.1\", then execute all process instances on 1.0.0.1"
 
 #: components/bk/apis/job/change_cron_status.py:13
 msgid "更新定时作业状态"

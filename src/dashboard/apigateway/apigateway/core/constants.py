@@ -22,6 +22,8 @@ from enum import Enum
 from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 
 class GatewayKindEnum(StructuredEnum):
     NORMAL = EnumField(0, "普通网关")
@@ -45,14 +47,16 @@ _GATEWAY_KIND_NAME_TO_VALUE = {
     GatewayKindNameEnum.PROGRAMMABLE.value: GatewayKindEnum.PROGRAMMABLE.value,
     GatewayKindNameEnum.AI.value: GatewayKindEnum.AI.value,
 }
-_GATEWAY_KIND_VALUE_TO_NAME = {value: name for name, value in _GATEWAY_KIND_NAME_TO_VALUE.items()}
+_GATEWAY_KIND_VALUE_TO_NAME: dict[int | None, str] = {
+    value: name for name, value in _GATEWAY_KIND_NAME_TO_VALUE.items()
+}
 
 
 def convert_gateway_kind_name_to_value(kind: str) -> int:
     return _GATEWAY_KIND_NAME_TO_VALUE[kind]
 
 
-def convert_gateway_kind_to_name(kind: int) -> str:
+def convert_gateway_kind_to_name(kind: int | None) -> str:
     return _GATEWAY_KIND_VALUE_TO_NAME.get(kind, GatewayKindNameEnum.NORMAL.value)
 
 
@@ -108,14 +112,14 @@ class ReleaseHistoryStatusEnum(StructuredEnum):
 class PublishEventEnum(StructuredEnum):
     # dashboard
     # NOTE: typo here, but it been stored in database, so keep it
-    VALIDATE_CONFIGURATION = EnumField("validata_configuration", _("配置校验"))
-    GENERATE_TASK = EnumField("generate_release_task", _("生成发布任务"))
-    DISTRIBUTE_CONFIGURATION = EnumField("distribute_configuration", _("下发配置"))
+    VALIDATE_CONFIGURATION = enum_field("validata_configuration", _("配置校验"))
+    GENERATE_TASK = enum_field("generate_release_task", _("生成发布任务"))
+    DISTRIBUTE_CONFIGURATION = enum_field("distribute_configuration", _("下发配置"))
     # operator
-    PARSE_CONFIGURATION = EnumField("parse_configuration", _("解析配置"))
-    APPLY_CONFIGURATION = EnumField("apply_configuration", _("应用配置"))
+    PARSE_CONFIGURATION = enum_field("parse_configuration", _("解析配置"))
+    APPLY_CONFIGURATION = enum_field("apply_configuration", _("应用配置"))
     # apisix
-    LOAD_CONFIGURATION = EnumField("load_configuration", _("加载配置"))
+    LOAD_CONFIGURATION = enum_field("load_configuration", _("加载配置"))
 
 
 # 因为 get_event_step 依赖字段顺序，所以继承 Enum，以便于 get_event_step 获取 step
@@ -216,9 +220,9 @@ class ProxyTypeEnum(StructuredEnum):
 
 
 class ScopeTypeEnum(StructuredEnum):
-    GATEWAY = EnumField("api", _("网关"))
-    STAGE = EnumField("stage", _("环境"))
-    RESOURCE = EnumField("resource", _("资源"))
+    GATEWAY = enum_field("api", _("网关"))
+    STAGE = enum_field("stage", _("环境"))
+    RESOURCE = enum_field("resource", _("资源"))
 
 
 class ContextScopeTypeEnum(StructuredEnum):
@@ -278,6 +282,11 @@ class AIBackendProviderEnum(StructuredEnum):
     OPENAI_COMPATIBLE = EnumField("openai-compatible", "OpenAI Compatible")
 
 
+class AIBackendFallbackStrategyEnum(StructuredEnum):
+    HTTP_429 = EnumField("http_429", "HTTP 429")
+    HTTP_5XX = EnumField("http_5xx", "HTTP 5xx")
+
+
 AI_BACKEND_BUILTIN_PROVIDERS = frozenset(("openai", "deepseek"))
 
 
@@ -295,6 +304,9 @@ DEFAULT_STAGE_NAME = "prod"
 DEFAULT_LB_HOST_WEIGHT = 100
 DEFAULT_BACKEND_NAME = "default"
 
+# 与 apps.plugin.constants.PluginTypeCodeEnum.BK_ACCESS_TOKEN_SOURCE 相同；core 不能依赖 apps
+BK_ACCESS_TOKEN_SOURCE_PLUGIN_TYPE = "bk-access-token-source"
+
 # Stage
 STAGE_NAME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,19}$")
 STAGE_VAR_REFERENCE_PATTERN = re.compile(r"env\.([a-zA-Z][a-zA-Z0-9_]{0,49})")
@@ -308,6 +320,8 @@ HOST_WITHOUT_SCHEME_PATTERN = re.compile(
     + DOMAIN_WITH_IPV6_PATTERN.pattern
 )
 
+# 资源名：字母开头，字母、数字、下划线，最长 256
+RESOURCE_NAME_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,255}$")
 # 资源路径转换为名称正则
 PATH_TO_NAME_PATTERN = re.compile(r"[a-zA-Z0-9]+")
 

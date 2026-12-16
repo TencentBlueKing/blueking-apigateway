@@ -41,6 +41,9 @@ from apigateway.utils.responses import OKJsonResponse
 class EnvVarListApi(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         env_vars = copy.copy(settings.ENV_VARS_FOR_FRONTEND)
+        env_vars["USE_BK_USER_WEB"] = settings.EDITION == "ee" and (
+            settings.ENABLE_MULTI_TENANT_MODE or not settings.ESB_ENABLED
+        )
 
         language_code = get_current_language_code()
         lang = "EN" if language_code == "en" else "ZH"
@@ -69,23 +72,6 @@ class FeatureFlagListApi(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         """获取特性开关列表"""
         feature_flags = copy.copy(settings.DEFAULT_FEATURE_FLAG)
-
-        # 未启用 ESB 时，没有 esb 相关的页面：组件管理 + 组件 API 文档
-        if not settings.ESB_ENABLED:
-            feature_flags.update(
-                {
-                    "MENU_ITEM_ESB_API": False,
-                    "MENU_ITEM_ESB_API_DOC": False,
-                }
-            )
-        # 启用 ESB 时才会有 esb 相关的页面：组件管理 + 组件 API 文档
-        else:
-            feature_flags.update(
-                {
-                    "MENU_ITEM_ESB_API": feature_flags.get("MENU_ITEM_ESB_API", False) and request.user.is_superuser,
-                    # "MENU_ITEM_ESB_API_DOC": feature_flags.get("MENU_ITEM_ESB_API_DOC", False),
-                }
-            )
 
         user_feature_flags = UserFeatureFlag.objects.get_feature_flags(request.user.username)
         feature_flags.update(user_feature_flags)

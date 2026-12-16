@@ -57,8 +57,13 @@ import (
 	"mcp_proxy/pkg/util"
 )
 
-// maxResponseBodyPreallocateSize limits only the initial allocation; response bodies are always read to EOF.
-const maxResponseBodyPreallocateSize = 10 << 20
+const (
+	maxRequestBodySize             = 50 << 20
+	maxResponseBodySize            = 100 << 20
+	maxResponseBodyPreallocateSize = 10 << 20
+)
+
+var errResponseBodyTooLarge = fmt.Errorf("upstream response body exceeds %d MiB limit", maxResponseBodySize>>20)
 
 // sharedTransport 是所有 tool call 共用的 HTTP Transport，避免每次调用创建新连接池。
 // 通过 InitSharedTransport 从配置初始化，参数可在 config.yaml 的 mcpServer.transport 段调整。
@@ -209,18 +214,21 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 				server, httpHandler, config.Name, config.ResourceVersionID, config.RawResponseEnabled,
 			)
 		} else {
-			// 默认使用 SSE Handler
-			sseHandler := mcp.NewSSEHandler(func(r *http.Request) *mcp.Server {
+			getServer := func(_ *http.Request) *mcp.Server {
 				return server
-			}, nil)
+			}
 			mcpServer = NewMCPServer(
 				server,
-				sseHandler,
+				mcp.NewSSEHandler(getServer, nil),
+				mcp.NewSSEHandler(getServer, nil),
 				config.Name,
 				config.ResourceVersionID,
 				config.RawResponseEnabled,
 			)
 		}
+
+		mcpServer.SetDescription(config.Description)
+		server.AddReceivingMiddleware(mcpServer.withServerDescription)
 
 		// register tool
 		for _, toolConfig := range config.Tools {
@@ -235,7 +243,7 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 // AddMCPServerFromOpenAPISpec nolint:gofmt
 // operationIDList: 需要注册的 operationID 列表（即纯资源名列表）
 // toolNameMap: 资源名到工具名的映射，如果为 nil 则使用资源名作为工具名
-func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name string,
+func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name, description string,
 	resourceVersionID int, openAPISpec *openapi3.T, operationIDList []string,
 	toolNameMap map[string]string, protocolType string, rawResponseEnabled bool,
 ) error {
@@ -245,6 +253,7 @@ func (m *MCPProxy) AddMCPServerFromOpenAPISpec(name string,
 	}
 	mcpServerConfig := &MCPServerConfig{
 		Name:               name,
+		Description:        description,
 		Tools:              OpenapiToMcpToolConfig(openAPISpec, operationIDMap, toolNameMap),
 		ResourceVersionID:  resourceVersionID,
 		ProtocolType:       protocolType,
@@ -283,15 +292,17 @@ func (m *MCPProxy) UpdateMCPServerFromOpenApiSpec(
 
 // SseHandler 用户态 SSE（/:name/sse）。
 func (m *MCPProxy) SseHandler() gin.HandlerFunc {
-	return m.sseHandlerWithPrefix(m.sseUserPublicPathPrefix)
+	return m.sseHandlerWithPrefix(m.sseUserPublicPathPrefix, (*MCPServer).HandleSSE)
 }
 
 // SseHandlerApplication 应用态 SSE（/:name/application/sse）。
 func (m *MCPProxy) SseHandlerApplication() gin.HandlerFunc {
-	return m.sseHandlerWithPrefix(m.sseAppPublicPathPrefix)
+	return m.sseHandlerWithPrefix(m.sseAppPublicPathPrefix, (*MCPServer).HandleApplicationSSE)
 }
 
-func (m *MCPProxy) sseHandlerWithPrefix(publicPathPrefix string) gin.HandlerFunc {
+func (m *MCPProxy) sseHandlerWithPrefix(
+	publicPathPrefix string, getHandler func(*MCPServer) http.Handler,
+) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		name := c.Param("name")
 		mcpServer := m.GetMCPServer(name)
@@ -300,7 +311,7 @@ func (m *MCPProxy) sseHandlerWithPrefix(publicPathPrefix string) gin.HandlerFunc
 			logging.GetLogger().Warnf("mcp server name %s does not exist", name)
 			return
 		}
-		handler := mcpServer.HandleSSE()
+		handler := getHandler(mcpServer)
 		if handler == nil {
 			util.BadRequestErrorJSONResponse(
 				c,
@@ -309,6 +320,9 @@ func (m *MCPProxy) sseHandlerWithPrefix(publicPathPrefix string) gin.HandlerFunc
 			return
 		}
 		req := util.RequestWithPublicPathPrefix(c.Request, publicPathPrefix)
+		if !limitRequestBody(c, req) {
+			return
+		}
 		handler.ServeHTTP(c.Writer, req)
 	}
 }
@@ -331,8 +345,26 @@ func (m *MCPProxy) StreamableHTTPHandler() gin.HandlerFunc {
 			)
 			return
 		}
+		if !limitRequestBody(c, c.Request) {
+			return
+		}
 		handler.ServeHTTP(c.Writer, c.Request)
 	}
+}
+
+func limitRequestBody(c *gin.Context, req *http.Request) bool {
+	if req.Method != http.MethodPost || req.Body == nil {
+		return true
+	}
+	if req.ContentLength > maxRequestBodySize {
+		c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+			"error": fmt.Sprintf("request body exceeds %d MiB limit", maxRequestBodySize>>20),
+		})
+		return false
+	}
+	// The SDK reads POST bodies for both protocols and reports read errors as HTTP 400.
+	req.Body = http.MaxBytesReader(c.Writer, req.Body, maxRequestBodySize)
+	return true
 }
 
 // Run ...
@@ -591,11 +623,23 @@ func setHandlerRequestParams(
 	handlerRequest *HandlerRequest,
 	headerInfo map[string]string,
 	auditLog *zap.Logger,
+	pathPattern string,
 ) error {
+	if err := validatePathParams(pathPattern, handlerRequest.PathParam); err != nil {
+		return err
+	}
 	if handlerRequest.HeaderParam != nil {
 		for k, value := range handlerRequest.HeaderParam {
 			if err := req.SetHeaderParam(k, value); err != nil {
-				auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
+				if util.IsSensitiveHeader(k) {
+					// A setter error can also include the attempted credential value.
+					auditLog.Error(
+						"set header param err",
+						zap.String(k, util.MaskSensitiveHeaderValue(value)),
+					)
+				} else {
+					auditLog.Error("set header param err", zap.String(k, value), zap.Error(err))
+				}
 				return err
 			}
 			headerInfo[k] = value
@@ -809,8 +853,7 @@ func handleToolCallError(
 		IsError: true,
 	}
 
-	var apiErr *runtime.APIError
-	if !errors.As(err, &apiErr) {
+	if _, ok := errors.AsType[*runtime.APIError](err); !ok {
 		// For non-APIError, append trace_id to the error message for traceability
 		if traceID := trace.GetTraceIDFromContext(ctx); traceID != "" {
 			msg = fmt.Sprintf("%s (trace_id=%s)", msg, traceID)
@@ -974,7 +1017,8 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 
 		// Prepare audit log with request context
 		auditLog, requestID, xRequestID, appCode, username, _ := prepareToolCallAuditLog(
-			ctx, req, toolApiConfig.Name, toolApiConfig.String())
+			ctx, req, toolApiConfig.Name, toolApiConfig.String(),
+		)
 		// 延迟签发 inner JWT - 只有在调用外部 API 时才签发
 		innerJwt, err := util.SignInnerJWTFromContext(ctx)
 		if err != nil {
@@ -1024,13 +1068,13 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				panic(recoveredPanic)
 			}
 		}()
-		requestPayload, err = newToolRequestPayload(arguments)
+		logLimit := max(logTruncate.GetAuditLogMaxBodySize(), logTruncate.GetAPILogRequestSize())
+		requestPayload, err = newToolRequestPayload(arguments, logLimit)
 		if err != nil {
-			requestBody = util.TruncateJSON(arguments, logTruncate.GetAuditLogMaxBodySize())
-			requestBodySize = int64(len(requestBody))
+			requestBodySize = int64(len(arguments))
 			auditLog.Error(
 				"marshal arguments err",
-				zap.Any("arguments", req.Params.Arguments),
+				zap.Int64("request_body_size", requestBodySize),
 				zap.Error(err),
 			)
 			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
@@ -1041,7 +1085,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 		handlerRequest, err := requestPayload.decodeHandlerRequest()
 		if err != nil {
 			auditLog.Error("unmarshal handler request err", zap.String("request",
-				string(requestPayload.rawArguments)), zap.Error(err))
+				requestBody), zap.Error(err))
 			markAuditCallFailed(start, err, &auditStatus, &auditLatency, &auditResponse)
 			return nil, trace.WrapErrorWithTraceID(ctx, err)
 		}
@@ -1057,23 +1101,23 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 				innerJwtConfig := map[string]string{
 					"inner_jwt": innerJwt,
 				}
-				innerJwtHeaderValue, err := json.Marshal(innerJwtConfig)
+				innerJwtHeader, err := json.Marshal(innerJwtConfig)
 				if err != nil {
 					return err
 				}
-				headerInfo[constant.BkApiAuthorizationHeaderKey] = string(innerJwtHeaderValue)
+				innerJwtHeaderValue := string(innerJwtHeader)
+				headerInfo[constant.BkApiAuthorizationHeaderKey] = innerJwtHeaderValue
 				err = req.SetHeaderParam(
 					constant.BkApiAuthorizationHeaderKey,
-					string(innerJwtHeaderValue),
+					innerJwtHeaderValue,
 				)
 				if err != nil {
 					auditLog.Error(
 						"set header param err",
 						zap.String(
 							constant.BkApiAuthorizationHeaderKey,
-							innerJwt,
+							util.MaskSensitiveHeaderValue(innerJwtHeaderValue),
 						),
-						zap.Error(err),
 					)
 					return err
 				}
@@ -1105,6 +1149,7 @@ func genToolHandler(toolApiConfig *ToolConfig, serverName string, rawResponseEna
 					handlerRequest,
 					headerInfo,
 					auditLog,
+					toolApiConfig.Url,
 				); err != nil {
 					return err
 				}
@@ -1336,13 +1381,22 @@ func recordToolCallMetrics(
 
 func readResponseBody(body io.Reader, contentLength string) ([]byte, error) {
 	size, err := strconv.ParseInt(contentLength, 10, 64)
-	if err != nil || size <= 0 || size > maxResponseBodyPreallocateSize {
-		return io.ReadAll(body)
+	if err == nil && size > maxResponseBodySize {
+		return nil, errResponseBodyTooLarge
 	}
-
-	buffer := bytes.NewBuffer(make([]byte, 0, int(size)+bytes.MinRead))
-	_, err = buffer.ReadFrom(body)
-	return buffer.Bytes(), err
+	limitedBody := io.LimitReader(body, maxResponseBodySize+1)
+	var result []byte
+	if err != nil || size <= 0 || size > maxResponseBodyPreallocateSize {
+		result, err = io.ReadAll(limitedBody)
+	} else {
+		buffer := bytes.NewBuffer(make([]byte, 0, int(size)+bytes.MinRead))
+		_, err = buffer.ReadFrom(limitedBody)
+		result = buffer.Bytes()
+	}
+	if len(result) > maxResponseBodySize {
+		return nil, errResponseBodyTooLarge
+	}
+	return result, err
 }
 
 // logToolCall logs MCP protocol-level request/response for tools/call.
@@ -1465,7 +1519,7 @@ func serializeToolCallRequest(
 		return "", 0
 	}
 	requestBodySize := int64(len(paramsBytes))
-	params := stringx.Truncate(string(paramsBytes), logTruncate.GetAPILogRequestSize())
+	params := string(util.ToolArgumentsLogPreview(paramsBytes, logTruncate.GetAPILogRequestSize()))
 	return params, requestBodySize
 }
 

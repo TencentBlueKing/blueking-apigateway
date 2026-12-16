@@ -17,8 +17,6 @@
 #
 """Define which plugins can be configured for a resource kind."""
 
-from __future__ import annotations
-
 from apigateway.apps.plugin.constants import PluginTypeCodeEnum
 from apigateway.core.constants import ResourceKindEnum
 

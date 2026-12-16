@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 <template>
-  <AgSideSlider
+  <AgSideslider
     v-model="renewalSliderConfig.isShow"
     :width="960"
     quick-close
@@ -62,6 +62,7 @@
                 <AgTable
                   v-model:table-data="resourceTableList"
                   local-page
+                  :auto-height="false"
                   :columns="tableColumns"
                   :show-pagination="false"
                 />
@@ -87,6 +88,7 @@
                   v-model:table-data="apiTableList"
                   :columns="tableColumns"
                   local-page
+                  :auto-height="false"
                   :show-pagination="false"
                 />
               </template>
@@ -114,16 +116,16 @@
         </BkButton>
       </div>
     </template>
-  </AgSideSlider>
+  </AgSideslider>
 </template>
 
 <script lang="tsx" setup>
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { t } from '@/locales';
-import { usePermission } from '@/stores';
+import { getDurationAfterRenew, getDurationText, getDurationTextColor } from '../../utils';
 import { type IPermission } from '@/types/permission';
-import AgTable from '@/components/ag-table/Index.vue';
-import AgSideSlider from '@/components/ag-sideslider/Index.vue';
+import AgTable, { type ITableColumn } from '@/components/base/ag-table';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import ExpireDaySelector from '@/views/permission/app/components/ExpireDaySelector.vue';
 
 type ISliderParams = {
@@ -163,12 +165,10 @@ const {
 } = defineProps<IProps>();
 const emits = defineEmits<IEmits>();
 
-const permissionStore = usePermission();
-
 const activeIndex = ref(['resource', 'gateway']);
-const tableColumns = shallowRef<any[]>([
+const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
   {
-    title: t('蓝鲸应用ID'),
+    title: t('蓝鲸应用 ID'),
     colKey: 'bk_app_code',
     ellipsis: true,
   },
@@ -176,9 +176,9 @@ const tableColumns = shallowRef<any[]>([
     title: t('资源名称'),
     colKey: 'resource_name',
     ellipsis: true,
-    cell: (h: any, { row }: { row?: IPermission }) => {
+    cell: (_h, { row }) => {
       return (
-        <span>{ row!.resource_name || '--' }</span>
+        <span>{ row.resource_name || '--' }</span>
       );
     },
   },
@@ -186,21 +186,21 @@ const tableColumns = shallowRef<any[]>([
     title: t('有效期'),
     colKey: 'expires',
     ellipsis: true,
-    cell: (h: any, { row }: { row?: IPermission }) => {
+    cell: (_h, { row }) => {
       return (
         <div>
-          <span style={{ color: permissionStore.getDurationTextColor(row!.expires ?? null) }}>
-            { permissionStore.getDurationText(row?.expires ?? null) }
+          <span style={{ color: getDurationTextColor(row.expires ?? null) }}>
+            { getDurationText(row.expires ?? null) }
           </span>
           <span class="ml-4px mr-4px">
             <ag-icon name="arrows--right--line" style="color: #699df4;" />
           </span>
           <span>
             {
-              row!.renewable
+              row.renewable
                 ? (
                   <span class="ag-normal primary">
-                    { permissionStore.getDurationAfterRenew(row?.expires ?? null, expireDays.value) }
+                    { getDurationAfterRenew(row.expires ?? null, expireDays.value) }
                   </span>
                 )
                 : (
@@ -219,7 +219,7 @@ const initData = reactive({ expireDays: 0 });
 
 const renewalSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
+  set: (params: ISliderParams) => {
     emits('update:sliderParams', params);
   },
 });
@@ -228,7 +228,7 @@ const resourceTableList = computed(() => resourceList);
 // 网关表格
 const apiTableList = computed(() => apiList);
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: { expireDays: number }) => void) => {
   callback({ expireDays: expireDays.value });
 };
 
@@ -244,38 +244,36 @@ const handleCancel = () => {
 
 <style lang="scss" scoped>
 .app-renewal-slider {
-
   .collapse-wrap {
-
     :deep(.collapse-cls) {
       margin-bottom: 24px;
 
       .bk-collapse-item {
         margin-bottom: 16px;
-        background-color: #f0f1f5;
+        background-color: var(--ag-bg-hover);
         box-shadow: none;
       }
     }
 
     .panel-header {
       padding: 10px 12px;
-      color: #63656e;
+      color: var(--ag-text-regular);
       cursor: pointer;
 
       .title {
         margin-left: 8px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
       }
 
       .panel-header-show {
         transform: rotate(0deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
 
       .panel-header-hide {
         transform: rotate(-90deg);
-        transition: 0.2s;
+        transition: var(--ag-transition-base);
       }
     }
 

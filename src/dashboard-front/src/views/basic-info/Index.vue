@@ -32,107 +32,103 @@
             { 'header-info-left-disabled': !basicInfoData.status }
           ]"
         >
-          <span class="name">{{ basicInfoData?.name?.[0]?.toUpperCase() }}</span>
+          <span class="name">{{ getGatewayDisplayName(basicInfoData)[0]?.toUpperCase() }}</span>
         </div>
         <div class="header-info-right">
-          <div class="header-info-name">
-            <span class="name">{{ basicInfoData.name }}</span>
-            <div class="header-info-tag">
-              <BkTag
-                v-if="basicInfoData.kind === 0"
-                theme="info"
-              >
-                {{ t('普通网关') }}
-              </BkTag>
-              <BkTag
-                v-if="basicInfoData.kind === 1"
-                theme="success"
-              >
-                {{ t('可编程网关') }}
-              </BkTag>
-              <BkTag
-                v-if="basicInfoData.kind === 2"
-                theme="warning"
-              >
-                {{ t('AI 网关') }}
-              </BkTag>
-              <BkTag
-                v-if="basicInfoData.is_official"
-                class="website"
-              >
-                {{ t('官方') }}
-              </BkTag>
-              <div v-if="basicInfoData.status > 0">
-                <BkTag class="enabling">
-                  <AgIcon name="yiqiyong" />
-                  {{ t('启用中') }}
+          <div class="header-info-main">
+            <div class="header-info-name">
+              <div class="gateway-name">
+                <span class="name">{{ getGatewayDisplayName(basicInfoData) }}</span>
+                <span
+                  v-if="hasDistinctDisplayName(basicInfoData)"
+                  class="gateway-id"
+                >
+                  {{ basicInfoData.name }}
+                </span>
+              </div>
+              <div class="header-info-tag">
+                <BkTag
+                  v-if="basicInfoData.kind === 0"
+                  theme="info"
+                >
+                  {{ t('普通网关') }}
+                </BkTag>
+                <BkTag
+                  v-if="basicInfoData.kind === 1"
+                  theme="success"
+                >
+                  {{ t('可编程网关') }}
+                </BkTag>
+                <BkTag
+                  v-if="basicInfoData.kind === 2"
+                  theme="warning"
+                >
+                  {{ t('AI 网关') }}
+                </BkTag>
+                <BkTag
+                  v-if="basicInfoData.is_official"
+                  class="website"
+                >
+                  {{ t('官方') }}
+                </BkTag>
+                <div v-if="basicInfoData.status > 0">
+                  <BkTag class="enabling">
+                    <AgIcon name="yiqiyong" />
+                    {{ t('启用中') }}
+                  </BkTag>
+                </div>
+                <BkTag
+                  v-if="!basicInfoData.status"
+                  class="deactivated"
+                >
+                  <AgIcon name="minus-circle" />
+                  {{ t('已停用') }}
+                </BkTag>
+                <BkTag
+                  v-if="basicInfoData.status && basicInfoData.is_deprecated"
+                  theme="danger"
+                >
+                  deprecated
                 </BkTag>
               </div>
-              <BkTag
-                v-if="!basicInfoData.status"
-                class="deactivated"
-              >
-                <AgIcon name="minus-circle" />
-                {{ t('已停用') }}
-              </BkTag>
-              <BkTag
-                v-if="basicInfoData.status && basicInfoData.is_deprecated"
-                theme="danger"
-              >
-                deprecated
-              </BkTag>
             </div>
-          </div>
-          <div class="header-info-description">
-            <EditDesc
-              field="description"
-              width="1008px"
-              :placeholder="t('请输入描述')"
-              :content="basicInfoData.description ?? ''"
-              :mode="canEditBasicInfo ? 'edit' : 'detail'"
-              @on-change="(e:Record<string, string>) => handleInfoChange(e)"
-            />
+            <div class="header-info-description">
+              <EditDesc
+                field="description"
+                width="100%"
+                :placeholder="t('请输入描述')"
+                :content="basicInfoData.description ?? ''"
+                :mode="canEditBasicInfo ? 'edit' : 'detail'"
+                @on-change="(e:Record<string, string>) => handleInfoChange(e)"
+              />
+            </div>
           </div>
           <div
             v-if="canEditBasicInfo || basicInfoData.kind === 1"
             class="header-info-button"
           >
             <template v-if="canEditBasicInfo">
-              <div>
-                <BkButton
-                  v-if="basicInfoData.status > 0"
-                  v-bk-tooltips="{ content: t('正在发布环境，请稍后再试'), disabled: !releasingStatus }"
-                  class="deactivate-btn operate-btn"
-                  :disabled="releasingStatus"
-                  @click="() => handleOperate('enable')"
-                >
-                  {{ t('停用') }}
-                </BkButton>
-                <BkButton
-                  v-else
-                  v-bk-tooltips="{ content: t('正在发布环境，请稍后再试'), disabled: !releasingStatus }"
-                  theme="primary"
-                  class="operate-btn"
-                  :disabled="releasingStatus"
-                  @click="() => handleOperate('deactivate')"
-                >
-                  {{ t('立即启用') }}
-                </BkButton>
-              </div>
               <BkButton
-                v-bk-tooltips="{ content: t('请先停用才可删除'), disabled: basicInfoData.status <= 0 }"
-                class="operate-btn"
-                :disabled="basicInfoData.status > 0"
-                @click="() => handleOperate('delete')"
+                v-if="basicInfoData.status > 0"
+                v-bk-tooltips="{ content: t('正在发布环境，请稍后再试'), disabled: !releasingStatus }"
+                class="deactivate-btn operate-btn"
+                :disabled="releasingStatus"
+                @click="() => handleOperate('enable')"
               >
-                {{ t('删除') }}
+                {{ t('停用') }}
+              </BkButton>
+              <BkButton
+                v-else
+                v-bk-tooltips="{ content: t('正在发布环境，请稍后再试'), disabled: !releasingStatus }"
+                theme="primary"
+                class="operate-btn"
+                :disabled="releasingStatus"
+                @click="() => handleOperate('deactivate')"
+              >
+                {{ t('立即启用') }}
               </BkButton>
             </template>
             <template v-if="basicInfoData.kind === 1">
-              <span
-                v-if="canEditBasicInfo"
-                class="btn-line"
-              />
               <BkButton
                 class="operate-btn"
                 @click="showGuide"
@@ -147,7 +143,7 @@
             <BkDropdown
               v-if="canEditBasicInfo"
               :popover-options="{ clickContentAutoHide: true }"
-              placement="right"
+              placement="bottom-end"
             >
               <div class="icon-deprecated">
                 <AgIcon
@@ -159,9 +155,13 @@
                   <BkDropdownItem
                     v-for="item in dropdownList"
                     :key="item.value"
+                    v-bk-tooltips="{
+                      content: t('请先停用才可删除'),
+                      disabled: item.value !== 'delete' || basicInfoData.status <= 0,
+                    }"
                     :disabled="dropdownItemDisabled(item)"
                     :ext-cls="{ 'is-disabled': dropdownItemDisabled(item) }"
-                    @click="handleDeprecatedClick(item.value)"
+                    @click="handleDropdownClick(item)"
                   >
                     {{ item.name }}
                   </BkDropdownItem>
@@ -174,18 +174,17 @@
 
       <BkCollapse
         v-model="activeIndex"
-        class="collapse-cls"
         use-card-theme
       >
         <!-- 基础信息 -->
         <BkCollapsePanel
           name="baseInfo"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('baseInfo')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('基础信息') }}
                 <div
                   v-if="canEditBasicInfo"
@@ -198,9 +197,25 @@
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
+              <div class="info-panel-item">
+                <div class="label">
+                  {{ `${t('网关展示名')}：` }}
+                </div>
+                <div class="value">
+                  <span>{{ getGatewayDisplayName(basicInfoData) }}</span>
+                </div>
+              </div>
+              <div class="info-panel-item">
+                <div class="label">
+                  {{ `${t('网关 ID')}：` }}
+                </div>
+                <div class="value">
+                  <span>{{ basicInfoData.name || '--' }}</span>
+                </div>
+              </div>
               <template v-if="featureFlagStore.isTenantMode">
-                <div class="pannel-content-item">
+                <div class="info-panel-item">
                   <div class="label">
                     {{ `${t('租户模式')}：` }}
                   </div>
@@ -208,19 +223,19 @@
                     <span>{{ TENANT_MODE_TEXT_MAP[basicInfoData.tenant_mode] || '--' }}</span>
                   </div>
                 </div>
-                <div class="pannel-content-item">
+                <div class="info-panel-item">
                   <div class="label">
                     {{ `${t('租户 ID')}：` }}
                   </div>
-                  <div class="value url">
+                  <div class="value">
                     <span>{{ basicInfoData.tenant_id || '--' }}</span>
-                    <CopyButton :source="basicInfoData.tenant_id" />
+                    <AgCopyButton :source="basicInfoData.tenant_id" />
                   </div>
                 </div>
               </template>
               <div
                 v-if="basicInfoData.kind === 1"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('开发语言')}：` }}
@@ -231,7 +246,7 @@
               </div>
               <div
                 v-if="basicInfoData.kind === 1"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('代码仓库')}：` }}
@@ -244,7 +259,7 @@
                   />
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('是否公开')}：` }}
                 </div>
@@ -260,16 +275,24 @@
                   <span v-else>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
+                <div class="label">
+                  {{ `${t('认证协议')}：` }}
+                </div>
+                <div class="value">
+                  {{ gatewayStore.isResourceAuthV2 ? t('蓝鲸认证 V2') : t('蓝鲸认证 V1') }}
+                </div>
+              </div>
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('访问域名')}：` }}
                 </div>
-                <div class="value url">
+                <div class="value">
                   <span>{{ basicInfoData.api_domain || '--' }}</span>
-                  <CopyButton :source="basicInfoData.api_domain" />
+                  <AgCopyButton :source="basicInfoData.api_domain" />
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('创建人')}：` }}
                 </div>
@@ -279,7 +302,7 @@
                   </span>
                 </div>
               </div>
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('创建时间')}：` }}
                 </div>
@@ -289,7 +312,7 @@
               </div>
               <div
                 v-if="featureFlagStore.flags.GATEWAY_APP_BINDING_ENABLED"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('关联蓝鲸应用')}：` }}
@@ -298,21 +321,15 @@
                   <span class="link">{{ basicInfoData.bk_app_codes?.join(',') || '--' }}</span>
                 </div>
               </div>
-              <div
-                class="pannel-content-item app-codes"
-                style="max-width: 960px"
-              >
+              <div class="info-panel-item app-codes max-w-960px">
                 <div class="label">
                   {{ `${t('管理网关的应用列表')}：` }}
                 </div>
-                <div
-                  class="value"
-                  style="width: calc(100% - 128px)"
-                >
+                <div class="value w-[calc(100%-128px)]">
                   <EditRelatedAppCodes
                     field="related_app_codes"
                     width="100%"
-                    :placeholder="t('请输入应用ID，以回车键确认')"
+                    :placeholder="t('请输入应用 ID，以回车键确认')"
                     :content="basicInfoData.related_app_codes ?? []"
                     :mode="canEditBasicInfo ? 'edit' : 'detail'"
                     @on-submit="(e: Record<string, string[]>) => handleRelatedAppCodesChange(e)"
@@ -326,12 +343,12 @@
         <!-- API文档 -->
         <BkCollapsePanel
           name="apiDoc"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('apiDoc')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('API文档') }}
                 <div
                   v-if="canEditBasicInfo"
@@ -344,8 +361,8 @@
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
-              <div class="pannel-content-item">
+            <div class="info-panel-content">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('联系人类型')}：` }}
                 </div>
@@ -356,7 +373,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'user'"
-                class="pannel-content-item contact"
+                class="info-panel-item contact"
               >
                 <div class="label">
                   {{ `${t('联系人')}：` }}
@@ -370,7 +387,7 @@
                       field="contacts"
                       :content="basicInfoData.doc_maintainers?.contacts"
                     />
-                    <TenantUserSelector
+                    <TenantUserEditor
                       v-else
                       :content="basicInfoData.doc_maintainers?.contacts"
                       field="contacts"
@@ -378,7 +395,7 @@
                       width="600px"
                     />
                   </span>
-                  <div class="sub-explain">
+                  <div class="sub-description">
                     {{ t('文档页面上展示出来的文档咨询接口人') }}
                   </div>
                 </div>
@@ -386,7 +403,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'service_account'"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('服务号名称')}：` }}
@@ -398,7 +415,7 @@
 
               <div
                 v-show="basicInfoData.doc_maintainers?.type === 'service_account'"
-                class="pannel-content-item"
+                class="info-panel-item"
               >
                 <div class="label">
                   {{ `${t('服务号链接')}：` }}
@@ -408,11 +425,11 @@
                 </div>
               </div>
 
-              <div class="pannel-content-item">
+              <div class="info-panel-item">
                 <div class="label">
                   {{ `${t('文档地址')}：` }}
                 </div>
-                <div class="value url">
+                <div class="value">
                   <span
                     v-bk-tooltips="{
                       content: t('网关未开启或公开，暂无文档地址'),
@@ -428,7 +445,7 @@
                       name="jump"
                       @click.stop="handleOpenNav(basicInfoData.docs_url)"
                     />
-                    <CopyButton :source="basicInfoData.docs_url" />
+                    <AgCopyButton :source="basicInfoData.docs_url" />
                   </template>
                 </div>
               </div>
@@ -439,27 +456,27 @@
         <!-- API公钥（指纹） -->
         <BkCollapsePanel
           name="publicKey"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('publicKey')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('API公钥（指纹）') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <BkAlert
                 theme="warning"
                 class="mb-24px"
               >
                 <template #title>
-                  <div class="warning-header">
+                  <div>
                     {{ t('为确保后端服务接入网关的安全性，必须使用 API 公钥解析 X-Bkapi-JWT 头：') }}
                   </div>
-                  <div class="warning-main">
+                  <div class="my-24px mx-0">
                     <div>- {{ t('验证请求来源：必须确保请求来自合法网关，非网关请求应直接拒绝，以防止非法访问。') }}</div>
                     <div>- {{ t('获取认证信息：提取应用（如 app_code）和用户（如 username）的认证状态，用于业务鉴权逻辑') }}</div>
                   </div>
@@ -468,6 +485,7 @@
                     <a
                       :href="envStore.env.DOC_LINKS.JWT"
                       target="_blank"
+                      rel="noopener noreferrer"
                       class="more-detail"
                     >
                       <AgIcon name="link" />
@@ -476,8 +494,8 @@
                   </div>
                 </template>
               </BkAlert>
-              <div class="pannel-content-item">
-                <div class="label w-0px" />
+              <div class="info-panel-item">
+                <div class="label w-0px min-w-0!" />
                 <div class="value public-key-content">
                   <div class="value-icon-lock">
                     <AgIcon name="lock-fill1" />
@@ -487,7 +505,7 @@
                       {{ basicInfoData.public_key_fingerprint }}
                     </span>
                     <div>
-                      <CopyButton :source="basicInfoData.public_key" />
+                      <AgCopyButton :source="basicInfoData.public_key" />
                       <AgIcon
                         name="download"
                         size="16"
@@ -497,7 +515,7 @@
                   </div>
                 </div>
               </div>
-            <!-- <div class="pannel-content-item">
+            <!-- <div class="info-panel-item">
               <div class="label w-0px" />
               <div class="value more-tip">
               <AgIcon name="info" />
@@ -517,22 +535,26 @@
         <BkCollapsePanel
           v-if="basicInfoData.kind === 1"
           name="programProcess"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('programProcess')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('可编程网关工作流') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <img
                 class="process-img"
                 :src="ProgramProcess"
                 :alt="t('可编程网关的流程图')"
+                width="1824"
+                height="446"
+                loading="lazy"
+                decoding="async"
               >
             </div>
           </template>
@@ -542,18 +564,18 @@
         <BkCollapsePanel
           v-if="basicInfoData.kind === 1"
           name="relatedOperation"
-          class="pannel"
+          class="info-panel"
         >
           <template #header>
             <div class="panel-header flex">
               <AngleUpFill :class="getIconClass('relatedOperation')" />
-              <div class="pannel-title">
+              <div class="info-panel-title">
                 {{ t('关联操作指引') }}
               </div>
             </div>
           </template>
           <template #content>
-            <div class="pannel-content">
+            <div class="info-panel-content">
               <div class="explain">
                 {{ t('可编程网关发布后，系统将在蓝鲸开发者中心部署一个 SaaS 来提供 API 的后端服务，与蓝鲸 SaaS 开发相关的操作均可在蓝鲸开发者中心完成') }}
               </div>
@@ -572,6 +594,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.develop?.length ?? 0) - 1"
@@ -595,6 +618,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.logging?.length ?? 0) - 1"
@@ -618,6 +642,7 @@
                         class="value"
                         :href="item.link"
                         target="_blank"
+                        rel="noopener noreferrer"
                       >{{ item.name }}</a>
                       <span
                         v-if="index !== (linksData.more?.length ?? 0) - 1"
@@ -636,11 +661,11 @@
     <BkDialog
       width="540"
       :is-show="delApigwDialog.isShow"
-      :title="t(`确认删除网关【{basicInfoDataName}】？`, { basicInfoDataName: basicInfoData.name })"
-      :theme="'primary'"
+      :title="t(`确认删除网关【{basicInfoDataName}】？`, { basicInfoDataName: getGatewayFullName(basicInfoData) })"
+      theme="primary"
       @closed="delApigwDialog.isShow = false"
     >
-      <div class="ps-form">
+      <div>
         <div
           v-bk-xss-html="delTips"
           class="form-tips"
@@ -670,10 +695,10 @@
       :is-show="deprecatedDialog.isShow"
       :title="t(`确认标记为弃用？`)"
       header-align="center"
-      :theme="'primary'"
+      theme="primary"
       @closed="deprecatedDialog.isShow = false"
     >
-      <div class="ps-form">
+      <div>
         <BkAlert
           class="mb-16px"
           theme="warning"
@@ -725,9 +750,9 @@
       </template>
     </BkDialog>
 
-    <CreateGateway
+    <EditBasicInfoDialog
       v-model="createGatewayShow"
-      :init-data="(basicInfoDetailData as ParamType)"
+      :init-data="basicInfoDetailData"
       @done="getBasicInfo()"
     />
     <EditAPIDoc
@@ -740,14 +765,15 @@
       :title="t('查看开发指引')"
       :width="960"
     >
-      <section class="markdown-box">
-        <Guide :markdown-html="markdownHtml" />
+      <section class="py-20px px-24px">
+        <AgMarkdownViewer :markdown-html="markdownHtml" />
       </section>
     </AgSideslider>
   </div>
 </template>
 
 <script setup lang="ts">
+import { openExternalLink } from '@/utils/safe-open';
 import {
   InfoBox,
   Message,
@@ -757,35 +783,36 @@ import {
   getGatewayDetail,
   getGuideDocs,
   patchGateway,
-  putGatewayBasics,
-  toggleStatus,
-} from '@/services/source/gateway.ts';
+  updateGateway,
+  updateGatewayStatus,
+} from '@/services/source/gateway/gateway';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type { IGatewayUpdateInputSLZ } from '@/services/types/body/patch/gateways.ts';
+import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts';
 import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js';
-import ProgramProcess from '@/images/program-process.png';
+import { highlightCode } from '@/utils/highlight';
+import ProgramProcess from '@/images/program-process.webp';
 import EditMember from './components/EditMember.vue';
 import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
-import AgSideslider from '@/components/ag-sideslider/Index.vue';
-import Guide from '@/components/guide/Index.vue';
-import CreateGateway, { type ParamType } from '@/components/create-gateway/Index.vue';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
+import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
+import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
 import { TENANT_MODE_TEXT_MAP } from '@/enums';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-  useGatewayRoleStore,
-} from '@/stores';
-import { useGatewayRole, usePopInfoBox } from '@/hooks';
-import TenantUserSelector from '@/components/tenant-user-selector/Index.vue';
+import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
+import { useGatewayRoleStore } from '@/stores/useGatewayRole';
+import { useGatewayRole } from '@/hooks/use-gateway-role';
+import { popInfoBox } from '@/utils/pop-info-box';
+import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import EditAPIDoc from '@/views/basic-info/components/EditAPIDoc.vue';
-import { useGatewayReleasingStatus } from '@/hooks/use-gateway-releasing-status';
+import { useGatewayReleasingStatus } from './use-gateway-releasing-status';
 import { getGatewayErrorRoute } from '@/utils/gateway-access-error';
 import { isGatewayNavigationPending } from '@/router/gateway-role-guard';
+import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
+import { downloadBlob } from '@/utils/download';
 
 interface IBasicInfoType extends IExtractApiReturn<typeof getGatewayDetail> {
   programmable_gateway_git_info?: {
@@ -811,14 +838,20 @@ const basicInfoDetailLoading = ref(false);
 const isShowMarkdown = ref(false);
 const markdownHtml = ref('');
 const isShowApiDoc = ref(false);
-const dropdownList = ref([
+// 弃用操作互斥：未弃用仅显示「标记为弃用」，已弃用仅显示「取消弃用标记」
+const dropdownList = computed(() => [
+  basicInfoData.value.is_deprecated
+    ? {
+      name: t('取消弃用标记'),
+      value: 'undeprecated',
+    }
+    : {
+      name: t('标记为弃用'),
+      value: 'deprecated',
+    },
   {
-    name: t('标记为弃用'),
-    value: 'deprecated',
-  },
-  {
-    name: t('去除弃用标记'),
-    value: 'undeprecated',
+    name: t('删除'),
+    value: 'delete',
   },
 ]);
 
@@ -829,13 +862,23 @@ const {
 } = useGatewayReleasingStatus(apigwId, canEditBasicInfo);
 
 const dropdownItemDisabled = (item: { value: string }) => {
-  if (item?.value === 'deprecated') {
-    return basicInfoData.value.is_deprecated || !basicInfoData.value.status;
+  if (item?.value === 'delete') {
+    return basicInfoData.value.status > 0;
   }
-  if (item?.value === 'undeprecated') {
-    return !basicInfoData.value.is_deprecated || !basicInfoData.value.status;
+  // 弃用/取消弃用：仅启用中的网关可操作
+  return !basicInfoData.value.status;
+};
+
+const handleDropdownClick = (item: { value: string }) => {
+  if (dropdownItemDisabled(item)) {
+    return;
   }
-  return false;
+  if (item.value === 'delete') {
+    handleOperate('delete');
+  }
+  else {
+    handleDeprecatedClick(item.value);
+  }
 };
 
 // 当前网关基本信息（默认值仅在 API 数据加载前作为占位，会在 getBasicInfo 中立即替换）
@@ -843,6 +886,7 @@ const basicInfoData = ref<IBasicInfoType>({
   id: 0,
   status: 1,
   name: '',
+  display_name: '',
   description: '',
   description_en: '',
   public_key_fingerprint: '',
@@ -895,7 +939,7 @@ const delApigwDialog = ref({
 const statusChanging = ref(false);
 const createGatewayShow = ref(false);
 const basicInfoDetailData = ref(cloneDeep(basicInfoData.value));
-const deprecatedFormRef = ref<InstanceType<typeof import('bkui-vue')['Form']>>();
+const deprecatedFormRef = useTemplateRef<InstanceType<typeof import('bkui-vue')['Form']>>('deprecatedFormRef');
 const deprecatedDialog = ref({
   isShow: false,
   loading: false,
@@ -910,8 +954,18 @@ const formRemoveApigw = computed(() => {
 });
 
 const delTips = computed(() => {
-  return t(`请完整输入<code class="gateway-del-tips">${basicInfoData.value.name}</code> 来确认删除网关！`);
+  return t('请完整输入 <code class="gateway-del-tips">{name}</code> 来确认删除网关！', {
+    name: basicInfoData.value.name,
+  });
 });
+
+// 展示名和认证协议在基本信息弹窗中更新，其他入口保存时省略。
+const buildUpdatePayload = (data: object) => {
+  const payload = cloneDeep(data) as Record<string, unknown>;
+  delete payload.display_name;
+  delete payload.oauth2_app_enabled;
+  return payload as IGatewayUpdateInputSLZ;
+};
 
 const linksData = computed(() => (basicInfoData.value.links as unknown) as {
   develop?: {
@@ -989,20 +1043,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const showGuide = async () => {
@@ -1046,7 +1087,7 @@ const handleDeleteApigw = async () => {
 
 const handleChangePublic = async (value: boolean) => {
   basicInfoData.value.is_public = value;
-  await patchGateway(apigwId.value, basicInfoData.value as IGatewayUpdateInputSLZ);
+  await patchGateway(apigwId.value, buildUpdatePayload(basicInfoData.value));
   syncBasicInfo();
   Message({
     message: t('更新成功'),
@@ -1059,7 +1100,7 @@ const handleChangeApigwStatus = async () => {
   const status = basicInfoData.value.status === 1 ? 0 : 1;
   try {
     statusChanging.value = true;
-    await toggleStatus(apigwId.value, { status });
+    await updateGatewayStatus(apigwId.value, { status });
     basicInfoData.value = Object.assign(basicInfoData.value, { status });
     syncBasicInfo();
     Message({
@@ -1091,16 +1132,16 @@ const handleDeprecatedClick = (type: string) => {
     }, 0);
   }
   else if (type === 'undeprecated' && basicInfoData.value.is_deprecated) {
-    usePopInfoBox({
+    popInfoBox({
       isShow: true,
-      title: t('确认去除弃用标记？'),
+      title: t('确认取消弃用标记？'),
       subTitle: t('去除后，API 文档中的“deprecated”标记将被移除'),
       cancelText: t('取消'),
       onConfirm: async () => {
         basicInfoData.value.is_deprecated = false;
         basicInfoData.value.deprecated_note = '';
 
-        await patchGateway(apigwId.value, basicInfoData.value as IGatewayUpdateInputSLZ);
+        await patchGateway(apigwId.value, buildUpdatePayload(basicInfoData.value));
         syncBasicInfo();
         Message({
           message: t('更新成功'),
@@ -1121,7 +1162,7 @@ const handleDeprecatedConfirm = async () => {
     basicInfoData.value.is_deprecated = true;
     basicInfoData.value.deprecated_note = deprecated_note;
 
-    await patchGateway(apigwId.value, basicInfoData.value as IGatewayUpdateInputSLZ);
+    await patchGateway(apigwId.value, buildUpdatePayload(basicInfoData.value));
     syncBasicInfo();
     Message({
       message: t('更新成功'),
@@ -1161,7 +1202,7 @@ const handleOperate = async (type: string) => {
     let title = t('确认要启用网关？');
     let subTitle = '';
     if (basicInfoData.value.status > 0) {
-      title = t('确认是否停用网关？');
+      title = t('确认是否停用网关【{name}】？', { name: getGatewayFullName(basicInfoData.value) });
       subTitle = t('网关停用后，网关下所有资源不可访问，请确认是否继续操作？');
     }
 
@@ -1194,7 +1235,7 @@ const handleOperate = async (type: string) => {
 
 const handleOpenNav = (url?: string) => {
   if (url) {
-    window.open(url, '_blank');
+    openExternalLink(url, '_blank');
   }
   else {
     Message({
@@ -1207,12 +1248,7 @@ const handleOpenNav = (url?: string) => {
 
 const handleDownload = () => {
   const { name, public_key } = basicInfoData.value;
-  const element = document.createElement('a');
-  const blob: any = new Blob([public_key], { type: 'text/plain' });
-  element.download = `bk_apigw_public_key_${name}.pub`;
-  element.href = URL.createObjectURL(blob);
-  element.click();
-  URL.revokeObjectURL(blob);
+  downloadBlob(new Blob([public_key], { type: 'text/plain' }), `bk_apigw_public_key_${name}.pub`);
 };
 
 const handleInfoChange = async (payload: Record<string, string>) => {
@@ -1220,7 +1256,7 @@ const handleInfoChange = async (payload: Record<string, string>) => {
     ...basicInfoData.value,
     ...payload,
   };
-  await patchGateway(apigwId.value, params as IGatewayUpdateInputSLZ);
+  await patchGateway(apigwId.value, buildUpdatePayload(params));
   basicInfoData.value = Object.assign(basicInfoData.value, params);
   syncBasicInfo();
   Message({
@@ -1235,7 +1271,7 @@ const handleRelatedAppCodesChange = async (payload: Record<string, string[]>) =>
     ...basicInfoData.value,
     ...payload,
   };
-  await putGatewayBasics(apigwId.value, params as IGatewayUpdateInputSLZ);
+  await updateGateway(apigwId.value, buildUpdatePayload(params));
   basicInfoData.value = Object.assign(basicInfoData.value, params);
   syncBasicInfo();
   Message({
@@ -1252,63 +1288,79 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.markdown-box {
-  padding: 20px 24px;
-}
-
 .basic-info-wrapper {
   padding: 24px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
 
   .header-info {
     display: flex;
     padding: 24px;
     margin-bottom: 24px;
-    background: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     &-left {
       position: relative;
       display: flex;
-      width: 80px;
-      height: 80px;
-      background: #f0f5ff;
-      border-radius: 8px;
       align-items: center;
       justify-content: center;
+      width: 80px;
+      height: 80px;
+      background: var(--ag-color-primary-lighter);
+      border-radius: var(--ag-radius-lg);
 
       .name {
         font-size: 40px;
         font-weight: 700;
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
 
       &-disabled {
-        background: #F0F1F5;
+        background: var(--ag-bg-hover);
 
         .name {
-          color: #C4C6CC;
+          color: var(--ag-text-disabled);
         }
       }
     }
 
     &-right {
+      display: flex;
       flex: 1;
-      padding: 16px 16px 0;
+      align-items: center;
+      min-width: 0;
+      padding: 0 16px;
+
+      .header-info-main {
+        flex: 1;
+        min-width: 0;
+      }
 
       .header-info-name {
         display: flex;
 
-        .name {
-          font-size: 16px;
-          font-weight: 700;
-          color: #313238;
+        .gateway-name {
+          display: flex;
+          flex-direction: column;
+
+          .name {
+            font-size: var(--ag-font-size-md);
+            font-weight: 700;
+            line-height: 24px;
+            color: var(--ag-text-secondary);
+          }
+
+          .gateway-id {
+            font-size: var(--ag-font-size-xs);
+            line-height: 20px;
+            color: var(--ag-text-muted);
+          }
         }
 
         .header-info-tag {
           display: flex;
           margin-left: 8px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
 
           .bk-tag {
             margin: 2px 4px 2px 0;
@@ -1316,48 +1368,37 @@ onUnmounted(() => {
 
           .website {
             padding: 8px;
-            color: #3a84ff;
-            background-color: #EDF4FF;
-          }
-
-          .vip {
-            color: #FE9C00;
-            background-color: #FFF1DB;
+            color: var(--ag-color-primary);
+            background-color: #edf4ff;
           }
 
           .enabling {
-            color: #14A568;
-            background-color: #E4FAF0;
+            color: #14a568;
+            background-color: #e4faf0;
           }
 
           .deactivated {
-            color: #63656E;
-            background-color: #F0F1F5;
+            color: var(--ag-text-regular);
+            background-color: var(--ag-bg-hover);
           }
 
           .icon-ag-yiqiyong,
           .icon-ag-minus-circle {
-            font-size: 14px;
+            font-size: var(--ag-font-size-base);
           }
         }
       }
 
       .header-info-description {
-        margin-top: 8px;
-        margin-bottom: 23px;
+        margin-top: 12px;
+        margin-bottom: 24px;
       }
 
       .header-info-button {
         display: flex;
+        flex: none;
         align-items: center;
-
-        .btn-line {
-          width: 1px;
-          height: 16px;
-          margin-top: 8px;
-          margin-right: 8px;
-          background-color: #DCDEE5;
-        }
+        margin-left: 16px;
 
         .operate-btn {
           min-width: 88px;
@@ -1365,33 +1406,32 @@ onUnmounted(() => {
 
           .icon-help {
             margin-right: 2px;
-            color: #c4c6cc;
+            color: var(--ag-text-disabled);
           }
         }
 
         .deactivate-btn {
-
           &:hover {
-            color: #fff;
-            background-color: #ff5656;
-            border-color: #ff5656;
+            color: var(--ag-text-inverse);
+            background-color: var(--ag-color-danger-hover);
+            border-color: var(--ag-color-danger-hover);
           }
 
           &.is-disabled:hover {
-            color: #dcdee5;
+            color: var(--ag-border-color);
             background-color: #f9fafd;
-            border-color: #dcdee5;
+            border-color: var(--ag-border-color);
           }
         }
       }
     }
   }
 
-  .pannel {
+  .info-panel {
     padding: 12px 24px;
     margin-bottom: 24px;
-    background-color: #fff;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background-color: var(--ag-bg-surface);
+    box-shadow: var(--ag-shadow-card);
 
     .panel-header {
       cursor: pointer;
@@ -1399,39 +1439,39 @@ onUnmounted(() => {
 
     .panel-header-show {
       transform: rotate(0deg);
-      transition: 0.2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
       transform: rotate(-90deg);
-      transition: 0.2s;
+      transition: var(--ag-transition-base);
     }
 
-    .pannel-title {
+    .info-panel-title {
       display: flex;
-      margin-left: 4px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #313238;
       align-items: center;
+      margin-left: 4px;
+      font-size: var(--ag-font-size-base);
+      font-weight: 700;
+      color: var(--ag-text-primary);
 
       .area-edit {
         margin-left: 14px;
-        color: #979BA5;
+        color: var(--ag-text-muted);
         cursor: pointer;
 
         &:hover {
-          color: #1768ef;
+          color: var(--ag-color-primary-hover);
         }
       }
     }
 
-    .pannel-content {
+    .info-panel-content {
       max-width: 1060px;
       padding-top: 24px;
       padding-left: 100px;
 
-      .pannel-content-item {
+      .info-panel-item {
         display: flex;
         align-items: center;
         line-height: 32px;
@@ -1447,30 +1487,26 @@ onUnmounted(() => {
 
         .label {
           min-width: 120px;
-          color: #63656E;
+          color: var(--ag-text-regular);
           text-align: right;
-
-          &.w-0px {
-            min-width: 0;
-          }
         }
 
         .value {
           display: flex;
-          margin-left: 8px;
-          color: #313238;
-          vertical-align: middle;
-          align-items: center;
           flex: 1;
+          align-items: center;
+          margin-left: 8px;
+          vertical-align: middle;
+          color: var(--ag-text-primary);
 
           &.contact {
             display: block;
 
-            .sub-explain {
+            .sub-description {
               margin-bottom: 6px;
-              font-size: 12px;
+              font-size: var(--ag-font-size-xs);
               line-height: 12px;
-              color: #979BA5;
+              color: var(--ag-text-muted);
             }
           }
 
@@ -1478,7 +1514,7 @@ onUnmounted(() => {
           .icon-ag-jump {
             padding: 3px;
             margin-left: 3px;
-            color: #3A84FF;
+            color: var(--ag-color-primary);
             cursor: pointer;
           }
 
@@ -1487,23 +1523,22 @@ onUnmounted(() => {
           }
 
           .more-detail {
-            color: #3A84FF;
+            color: var(--ag-color-primary);
             cursor: pointer;
           }
 
           .apigateway-icon {
-            font-size: 16px;
-            color: #979BA5;
+            font-size: var(--ag-font-size-md);
+            color: var(--ag-text-muted);
 
             &:hover {
-              color: #3A84FF;
+              color: var(--ag-color-primary);
               cursor: pointer;
             }
 
             &.icon-ag-lock-fill1 {
-
               &:hover {
-                color: #979BA5;
+                color: var(--ag-text-muted);
                 cursor: default;
               }
             }
@@ -1515,32 +1550,32 @@ onUnmounted(() => {
 
             .icon-ag-info {
               margin-right: 5px;
-              color: #63656E;
+              color: var(--ag-text-regular);
             }
           }
 
           &.public-key-content {
+            flex: none;
             width: 100%;
             height: 40px;
             margin-left: 0;
             line-height: 40px;
-            color: #63656E;
-            background-color: #F5F7FA;
-            flex: none;
+            color: var(--ag-text-regular);
+            background-color: var(--ag-bg-page);
 
             .value-icon-lock {
               width: 40px;
               text-align: center;
-              background-color: #F0F1F5;
-              border-radius: 2px 0 0 2px;
+              background-color: var(--ag-bg-hover);
+              border-radius: var(--ag-radius-sm) 0 0 var(--ag-radius-sm);
             }
 
             .value-public-key {
               display: flex;
+              justify-content: space-between;
               width: calc(100% - 40px);
               padding-right: 12px;
               padding-left: 32px;
-              justify-content: space-between;
             }
           }
         }
@@ -1548,24 +1583,24 @@ onUnmounted(() => {
 
       .explain {
         margin-bottom: 14px;
-        font-size: 12px;
-        color: #4D4F56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
       }
 
       .guide-wrapper {
-        border-top: 1px solid #DCDEE5;
+        border-top: 1px solid var(--ag-border-color);
 
         .guide-item {
           display: flex;
           height: 42px;
           padding-left: 16px;
           line-height: 42px;
-          border-bottom: 1px solid #DCDEE5;
+          border-bottom: 1px solid var(--ag-border-color);
 
           .item-name {
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             font-weight: bold;
-            color: #4D4F56;
+            color: var(--ag-text-secondary);
           }
 
           .item-values {
@@ -1580,12 +1615,12 @@ onUnmounted(() => {
               width: 1px;
               height: 13px;
               margin: 15px 8px 0;
-              background-color: #C4C6CC;
+              background-color: var(--ag-border-color-strong);
             }
 
             .value {
-              font-size: 12px;
-              color: #3A84FF;
+              font-size: var(--ag-font-size-xs);
+              color: var(--ag-color-primary);
               cursor: pointer;
             }
           }
@@ -1595,7 +1630,7 @@ onUnmounted(() => {
       .process-img {
         width: 100%;
         height: auto;
-        background: #F5F7FA;
+        background: var(--ag-bg-page);
       }
     }
   }
@@ -1605,56 +1640,51 @@ onUnmounted(() => {
   width: 24px;
   height: 24px;
   line-height: 24px;
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
   text-align: center;
   cursor: pointer;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 
   &:hover {
-    background: #EAEBF0;
+    background: var(--ag-bg-muted);
   }
 }
 
 .bk-dropdown-item.is-disabled {
-  color: #dcdee5 !important;
+  color: var(--ag-border-color) !important;
   cursor: not-allowed;
 }
 
 .form-item-name {
-
   :deep(.bk-form-error) {
     position: relative;
   }
 }
 
-.warning-main {
-  margin: 24px 0;
-}
-
 .warning-more .more-detail {
-  color: #3A84FF;
+  color: var(--ag-color-primary);
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
-</style>
 
-<style>
-.gateway-del-tips {
-  padding: 3px 4px;
-  margin: 0;
-  color: #c7254e;
-  background-color: rgb(0 0 0 / 4%);
-  border-radius: 3px;
+.form-tips {
+  :deep(.gateway-del-tips) {
+    padding: 3px 4px;
+    margin: 0;
+    color: #c7254e;
+    background-color: rgb(0 0 0 / 4%);
+    border-radius: 3px;
+  }
 }
 </style>

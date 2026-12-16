@@ -26,6 +26,7 @@ from apigateway.apis.web.docs.gateway.mixins import GatewayDocsPermissionMixin
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import GatewayHandler
 from apigateway.biz.sdk import GatewaySDKHandler
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.query import gateway_filter_by_app_tenant_id
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.core.constants import PLUGIN_GATEWAY_PREFIX
@@ -61,7 +62,9 @@ class GatewayListApi(generics.ListAPIView):
         # 根据网关名称、描述过滤
         keyword = slz.validated_data.get("keyword")
         if keyword:
-            queryset = queryset.filter(Q(name__icontains=keyword) | Q(description__icontains=keyword))
+            queryset = queryset.filter(
+                Q(name__icontains=keyword) | Q(description__icontains=keyword) | Q(display_name__icontains=keyword)
+            )
 
         show_plugin_gateway = slz.validated_data["show_plugin_gateway"]
         if not show_plugin_gateway:
@@ -78,7 +81,7 @@ class GatewayListApi(generics.ListAPIView):
         )
 
         # id__in 查询不能保证按 id 顺序返回结果，因此要做一层转换
-        page = self.paginate_queryset(sorted_candidates)
+        page = require_page(self.paginate_queryset(sorted_candidates))
         page_gateway_ids = [gateway["id"] for gateway in page]
         gateway_map = {gateway.id: gateway for gateway in queryset.filter(id__in=page_gateway_ids)}
         gateways = [gateway_map[gateway_id] for gateway_id in page_gateway_ids]

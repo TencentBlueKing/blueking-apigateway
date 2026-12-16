@@ -28,6 +28,7 @@ DDD 中，**限界上下文（Bounded Context）**指语义与规则的责任边
 | 发布事件接收 | core-api | 接收 operator 事件、关联 ReleaseHistory、去重落库；不发起发布。 |
 | MCP 服务定义 | dashboard `apps/mcp_server`、`biz/mcp_server` | 定义服务、工具选择与别名、协议、扩展及应用权限。 |
 | MCP 协议代理 | mcp-proxy | 加载定义与版本 OpenAPI 制品，生成工具、管理协议实例、检查访问权限并经网关调用 API。 |
+| Skill 定义 | dashboard `apps/skill` | 定义内置 Skill 与网关 Skill 的元数据、编排、版本、标签与引用资源。 |
 | 产品交互 | dashboard-front | 通过控制面 API 展示编辑对象，适配 DTO；路由与 store 不重新定义领域概念。 |
 | 数据面执行 | APISIX（独立仓库 `blueking-apigateway-apisix`） | 加载配置，执行匹配、认证、鉴权、插件与转发。 |
 
@@ -65,11 +66,14 @@ dashboard、core-api、mcp-proxy 访问同一网关业务 MySQL 数据库；模�
 | 中文 / English | 代码名与身份范围 | 定义与约束 |
 | --- | --- | --- |
 | 网关 / Gateway | `Gateway`；id；name 全局唯一 | 一组 API 的管理与发布归属，拥有环境、资源、后端等。 |
+| 网关展示名 / Gateway Display Name | `Gateway.display_name`；最长 64 字符；全局唯一 | 用于展示的网关名称，不填时为 name。 |
+| 网关英文展示名 / Gateway English Display Name | `Gateway.display_name_en`；最长 64 字符；非空时全局唯一 | 网关的英文展示名，仅支持自动化同步配置。 |
 | 网关类别 / Gateway Kind | `Gateway.kind` | `normal`、`programmable`、`ai`；ORM 分别存 `0`、`1`、`2`，API 按 GatewayKindEnum/GatewayKindNameEnum 转换。与认证配置的网关类型区分。 |
 | 网关弃用 / Gateway Deprecation | `is_deprecated`、`deprecated_note` | 弃用标记及原因，与启停、公开、官方、删除分别表达。 |
 | 环境 / Stage | `Stage`；id；`(gateway, name)` 唯一 | 网关内的发布目标，如 prod、test，带变量、状态和环境配置；与 DataPlane 是不同维度。 |
 | 环境变量 / Stage Variable | `Stage.vars` | 环境级键值，用于受支持的路径或配置渲染；可引用范围由配置契约决定，与进程环境变量区分。 |
 | 资源 / Resource | `Resource`；id；归属 Gateway | 可编辑的 API 定义，含名称、方法、路径、类别与代理；不直接归属 Stage。 |
+| 资源弃用 / Resource Deprecation | `Resource.is_deprecated`、`deprecated_note`；资源 ID | 管理员通过资源列表独立操作或 OpenAPI 导入标记；保存为编辑态配置，随 ResourceVersion 发布后在对应环境文档展示。取消／回滚同样遵循版本语义，不改变转发、认证、授权或公开性；网关级弃用保持独立。OpenAPI 使用 Operation `deprecated` 与 `x-bk-apigateway-resource.deprecatedNote`。 |
 | 资源名称 / Resource Name | `Resource.name` | 网关内业务标识，用于快照、OpenAPI、MCP 映射；与主键、METHOD path、工具别名区分。Web 写入校验网关内 name 及 `(gateway, method, path)` 唯一、lower-dash 归一撞名（getFoo/get_foo）、同路径 ANY 与其他方法互斥；不能都称为 ORM 唯一约束。 |
 | 资源类别 / Resource Kind | `Resource.kind` | `standard` 或 `ai`；缺少 kind 的历史快照按 standard 解释。 |
 | 资源代理配置 / Resource Proxy | `Proxy`；`(resource, type)` 唯一 | `Resource.proxy_id` 选择代理，`Proxy.backend` 引用 Backend；与 mcp-proxy 和 ai-proxy 插件区分。 |
@@ -151,9 +155,14 @@ operator 同步/加载探测事件 -> core-api -> MySQL PublishEvent
 | 运行时权限查询 / Runtime Permission Query | core-api `AppPermissionService.Query` | 通过 Stage 的 Release/ResourceVersion 将资源名映射为 ID，不能只查当前草稿。 |
 | MCP 服务应用权限 / MCP Server App Permission | `MCPServerAppPermission`；`(bk_app_code, mcp_server)` | 特定 MCP Server 的应用授权，与工具 API 调用授权是两个检查边界。 |
 | OAuth2 内置应用 / OAuth2 Built-in Application | public/personal 及 enabled 字段 | 内置客户端模式授权，由发布与权限协调流程维护。 |
+| 资源认证策略 / Resource Auth Policy | 资源认证 Context 的 `auth_verified_required`（用户认证 U）、`app_verified_required`（应用认证 A）、`resource_perm_required`（校验应用权限 P）；资源顶层 `allow_apply_permission`、`is_public` | 每个资源一套策略，旧认证头入口与 OAuth2 Bearer 入口共用。层级约束：P 依赖 A，允许申请权限依赖公开与 P；上层关闭时下层保存为 false，不记忆原值。 |
+| 资源认证场景 / Resource Authentication Mode | 由用户认证 U 与应用认证 A 表达 | U 开启时属于用户认证，A 可同时开启。仅 A 开启时属于应用认证，两者都关闭时无需认证。 |
+| OAuth 应用通道 / OAuth2 App Channel | 网关开关 `Gateway.oauth2_app_enabled`（可写，默认开启）；已发布投影 `ReleasedResource.oauth2_app_delegated_enabled`（U && A）、`oauth2_app_only_enabled`（非 U 且 A） | 真实蓝鲸应用持 bkauth Bearer 调用：用户委托 token（scope `app_delegated`）只用于要求用户的资源，应用 token（scope `app_only`）只用于仅应用认证的资源。网关开关同时控制两者：发布时读取当前值、重新发布后在数据面生效，scope/lookup 按当前值立即过滤。与 public/personal 内置应用区分；MCP Server 没有应用通道开关。 |
 | 公开可见 / Public Visibility | 各对象 `is_public` | 对象各自的公开范围，不能统一解释为匿名、免认证或免授权。 |
 
 权限由 dashboard 写入；core-api DAO/缓存是运行时表示，缓存可能滞后。
+网关和资源调用权限的永久有效期使用 `NeverExpiresTime.time`（2100-01-01 UTC）。
+Dashboard 写入这两种权限的 `expires` 时，空有效期保存为该日期。存量数据由原记录保留，直到对应有效期被重新写入。
 权限通常不以 Stage 为授权键，查询参数 Stage 用于选择快照。
 MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其 AppResourcePermission 由 dashboard MCP 权限流程同步。
 
@@ -161,9 +170,12 @@ MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其
 [RBAC 模型](../src/dashboard/apigateway/apigateway/apps/rbac/models.py)、
 [角色动作](../src/dashboard/apigateway/apigateway/apps/rbac/constants.py)、
 [core-api 权限查询](../src/core-api/pkg/service/app_permission.go)、
-[OAuth2 权限协调](../src/dashboard/apigateway/apigateway/controller/tasks/oauth2_builtin.py)。
+[OAuth2 权限协调](../src/dashboard/apigateway/apigateway/controller/oauth2_builtin.py)、
+[资源认证推导](../src/dashboard/apigateway/apigateway/service/contexts/resource_auth.py)、
+[OAuth2 scope 查询](../src/dashboard/apigateway/apigateway/service/oauth2_client_scope.py)、
+[OAuth2 插件下发](../src/dashboard/apigateway/apigateway/controller/convertor/route.py)。
 
-## 6. 插件、接口制品与 MCP
+## 6. 插件、接口制品、MCP 与 Skill
 
 | 中文 / English | 代码名 | 统一含义 |
 | --- | --- | --- |
@@ -181,17 +193,30 @@ MCP 使用 `v_mcp_{mcp_server_id}_{app_code}` 虚拟应用调用工具 API，其
 | MCP 提示模板 / MCP Prompt | `MCPServerExtend(type=prompts)` | 服务扩展中的提示模板，与工具、后端 provider、API 请求体区分。 |
 | MCP 协议类型 / MCP Protocol Type | protocol_type | SSE / Streamable HTTP，与 Backend.type、Resource.kind 区分。 |
 | MCP 原始响应模式 / Raw Response Mode | raw_response_enabled | 工具结果返回原始 API 响应体，不改变身份、授权或版本选择。 |
+| Skill 元数据 / Skill Metadata | `SkillMetadata`；`(type, gateway, name)` 唯一 | 编排网关 API 的 Skill；type 为 platform（内置，gateway 为空）或 gateway（属于某个网关）。name 是 Agent Skills 规范名，即 SKILL.md 的 name 和包目录名，在同一来源内唯一：同一网关内由唯一约束保证；内置 Skill 的 gateway 为空，数据库约束拦不住，由内置 Skill 注入保证；display_name / display_name_en 是展示名。status：published（使用中，市场可见）、archived（已归档，市场、v2 open 搜索和下载（给 bk-cli 使用，应用认证）、免登录下载（web 接口，给 npx 临时使用）都不可见，网关内仍可查看、下载、恢复；只有已归档的网关 Skill 能删除）；unpublished 只作模型默认值。网关 Skill 随网关删除级联删除。 |
+| Skill ID | `SkillMetadata.code`（property） | 不入库，读取时由 type、网关名、name 拼出：`p_{name}` 或 `g_{网关名}_{name}`，即对外的 skill_id。 |
+| Skill 编排 / Skill Orchestration | `SkillConfig.orchestration` | 可编辑草稿，预留给页面编辑：保存只写草稿、不产生版本，发版时复制到 SkillVersion；目前每次注入、上传发版都用这次的编排覆盖草稿，切换线上版本不改草稿。按 GitHub Actions composite action 的骨架写：每个 step 用 `uses` 调一个网关 API，`with` 传参，`${{ }}` 引用输入和之前步骤的响应；`description` 是给 AI 读的自然语言，执行条件、轮询、逐个调用都写在里面。 |
+| Skill 版本 / Skill Version | `SkillVersion`；`(metadata, version)` 唯一 | 一次发版的编排副本和 SKILL.md 正文。version 为 major.minor.patch（无预发布、构建后缀），按三段整数比较。内置 Skill 注入时，版本号与当前版本相同则原地覆盖，不新增行。网关 Skill 上传的版本号已存在时，确认后覆盖该版本（不限线上版本）并设为线上版本；不存在时须大于已有的最高版本。覆盖不改 `created_time`，它是下载包 `metadata.datetime` 的来源，输出为 RFC 3339 UTC 秒精度。线上版本（`current_version`）可切换到任一已有版本。与 ResourceVersion 区分。 |
+| Skill 引用资源 / Skill Version Relation | `SkillVersionRelation` | 某一版 steps[].uses 里的网关名、资源名，供检索；按名称引用，不是外键。 |
+| 内置 Skill 声明 / Platform Skill Declaration | `data/skill/declarations/{name}.yaml`；`SkillDeclaration` | 随代码发布的内置 Skill 源文件；部署时注入为 platform 类型的 SkillMetadata 与 SkillVersion。版本号与当前版本一致时覆盖当前版本，不另建一行；已存在但不是当前版本，或低于当前版本的声明跳过。 |
+| 目录型内置 Skill / Directory-type Platform Skill | `data/skill/bundles/{name}/`；`skill.yaml` | 正文和文件都手写的内置 Skill（如 Skill Creator），没有编排，不关联资源；`skill.yaml` 只写基本信息、版本号和 changelog，目录里的其他文件原样进包。版本号和注入规则同内置 Skill 声明。 |
+| Skill 资源定义 / Skill Resource Definition | `SkillResource`；`(gateway, stage, resource)` | 校验和渲染 Skill 时看到的一个 API。它包装目标环境当前发布的 ReleasedResourceData（方法、路径、说明和全部认证，含 OAuth2）；参数和响应由该版本 OpenAPI schema 转换得到，schema 缺的部分可由声明 `orchestration.resources` 补写（只补缺，网关已定义的以网关为准）；非对象的 JSON 请求体整体作为参数 `$body`，2xx 响应可以是文件。不是 Resource 或 ReleasedResource 本身。 |
 
+内置 Skill 绑定启用中网关、启用中环境当前发布版本里的普通资源（旧快照缺 kind 按 standard）。已写入的版本是注入当时资源定义的快照，网关之后的发布不改写它。再次注入且版本号与当前版本一致时，用这次注入时的资源定义覆盖这一版。
 MCP 候选资源来自活跃 Stage 的 Release 所引用版本，筛选 kind=standard（旧快照缺 kind 按 standard），排除 AI 资源。
 **存量兼容：当前候选校验不筛选 disabled_stages；APISIX Route 编译仍跳过历史快照中该环境禁用的资源。候选合法不保证工具 API 在目标环境可调用。**
 mcp-proxy 按原资源名选择版本 OpenAPI operation、按别名暴露工具，再经网关调用；别名变化不改变资源 ID 或权限归属。
 MCP 协议的 resources 能力与网关 Resource/MCP Tool 是不同概念。
+SKILL.md frontmatter 以 Agent Skills 规范为基础，依次只有 name、description、display_name、display_name_en、metadata；metadata 只有 type、version、author、datetime、source。展示名和描述在下载时取 SkillMetadata 的当前值，改基本信息不产生新版本。code 和 `SkillMetadata.metadata` 扩展 JSON 不写入 SKILL.md。
+网关 Skill 上传包只导入 declaration.yaml，SKILL.md 正文由网关按声明渲染；声明原文不存，网关 Skill 管理页的下载包按库里的数据重新生成 declaration.yaml，Skill 市场、v2 open 下载和免登录下载（web 接口，给 npx 临时使用）的包不含它。
 
 核对：[插件模型](../src/dashboard/apigateway/apigateway/apps/plugin/models.py)、
 [OpenAPI 模型](../src/dashboard/apigateway/apigateway/apps/openapi/models.py)、
 [文档与 SDK](../src/dashboard/apigateway/apigateway/apps/support/models.py)、
 [审计模型](../src/dashboard/apigateway/apigateway/apps/audit/models.py)、
 [MCP 模型](../src/dashboard/apigateway/apigateway/apps/mcp_server/models.py)、
+[Skill 模型](../src/dashboard/apigateway/apigateway/apps/skill/models.py)、
+[Skill 生成与注入](../src/dashboard/apigateway/apigateway/biz/skill/AGENTS.md)、
 [MCP 校验与权限同步](../src/dashboard/apigateway/apigateway/biz/mcp_server/mcp_server.py)、
 [候选类别筛选](../src/dashboard/apigateway/apigateway/service/resource_version/schema.py)、
 [环境禁用路由过滤](../src/dashboard/apigateway/apigateway/controller/convertor/route.py)、
@@ -208,7 +233,7 @@ AI Gateway 也可含普通后端/资源；不能以 Gateway.kind 代替子对象
 | 模型厂商 / Provider | AIBackendConfig | 存储值为 openai、deepseek、openai-compatible；前两者发布时转为 openai-compatible 并使用注册表 endpoint，自定义 openai-compatible 要求并保留 override.endpoint。 |
 | 模型实例配置 / AI Backend Instance | AIBackendConfig.instances | provider/auth/options/override 等配置，不是独立数据库实体或进程实例。 |
 | 模型名 / Model Name | instance options.model 等 | 厂商模型标识，与 Backend.name、Resource.name、工具名区分。 |
-| Web 配置 / Web DTO | `AIBackendWebConfigAdapter` | 扁平前端表示，经边界适配；布局、掩码、输入限制不成为核心存储定义。 |
+| Web 配置 / Web DTO | `AIBackendWebConfigAdapter` | 统一使用 instances 数组，经边界适配；凭据按稳定实例 name 匹配；布局与掩码不成为核心存储定义。 |
 | 规范化存储配置 / Stored Configuration | `core.backend_config.AIBackendConfig`、BackendConfig | 类型化存储契约；AI 配置在 ORM 持久化边界加密，不以 DTO 或发布结构绕过写入。 |
 | 运行插件配置 / Published Plugin Configuration | controller AI Service 转换 | 编译 ai-proxy/ai-proxy-multi，适配 provider/endpoint/timeout 等。 |
 
@@ -223,6 +248,7 @@ AI Gateway 也可含普通后端/资源；不能以 Gateway.kind 代替子对象
 | --- | --- |
 | gateway_id；兼容 api_id/core_api | 新增逻辑使用 gateway_id 表达 Gateway 主键；api_id 与表名 core_api 仅为存量兼容。“API”指接口时须明确 Resource，不能由 api_id 推断单个接口。 |
 | gateway_name；兼容 api_name/{api_name} | 新增逻辑使用 gateway_name 表达 Gateway.name；api_name 及历史地址/模板占位符仅为存量兼容，与 Resource.name 区分。 |
+| display_name / gateway_display_name | 网关展示名。 |
 | 前端 apigwId | 相关网关接口的 Gateway.id；按 services/source 请求路径核对。 |
 | stage_id/stage_name | Stage 主键/网关内环境名；同名环境可属不同网关。 |
 | resource_id/resource_name | 资源主键/业务名；权限、版本、MCP 按所用快照映射，与 APISIX resourceID 区分。 |
@@ -247,4 +273,4 @@ operator/APISIX 用 gateway.bk.tencent.com/{gateway,stage,publish-id,apisix-vers
 [operator 保留 ID](../src/operator/pkg/constant/event.go)、
 [dashboard 保留 ID](../src/dashboard/apigateway/apigateway/controller/constants.py)、
 [全局下发](../src/dashboard/apigateway/apigateway/controller/tasks/syncing.py)、
-[前端发布映射](../src/dashboard-front/src/services/source/release.ts)。
+[前端发布映射](../src/dashboard-front/src/services/source/gateway/release.ts)。

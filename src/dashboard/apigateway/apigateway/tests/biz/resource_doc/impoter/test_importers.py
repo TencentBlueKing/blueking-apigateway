@@ -22,6 +22,7 @@ from apigateway.apps.support.constants import DocLanguageEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.resource_doc.importer import ArchiveDoc, DocImporter
 from apigateway.core.models import Resource
+from apigateway.tests.utils.testing import require_value
 
 
 class TestDocImporter:
@@ -32,20 +33,21 @@ class TestDocImporter:
 
         docs = [
             ArchiveDoc(
-                resource_name=fake_resource.name,
+                resource_name=require_value(fake_resource.name),
                 language=DocLanguageEnum(fake_resource_doc.language),
                 content=faker.pystr(),
                 resource=fake_resource,
                 resource_doc=fake_resource_doc,
+                content_changed=True,
             ),
             ArchiveDoc(
-                resource_name=resource_2.name,
+                resource_name=require_value(resource_2.name),
                 language=DocLanguageEnum.ZH,
                 content=faker.pystr(),
                 resource=resource_2,
             ),
             ArchiveDoc(
-                resource_name=resource_2.name,
+                resource_name=require_value(resource_2.name),
                 language=DocLanguageEnum.ZH,
                 content=faker.pystr(),
             ),
@@ -55,6 +57,11 @@ class TestDocImporter:
         importer.import_docs(docs)
 
         assert ResourceDoc.objects.filter(gateway=fake_gateway).count() == 2
+        for doc in docs[:2]:
+            saved = ResourceDoc.objects.get(
+                gateway=fake_gateway, resource_id=require_value(doc.resource).id, language=doc.language.value
+            )
+            assert saved.content == doc.content
 
     def test_filter_valid_docs(self, faker, fake_resource):
         importer = DocImporter(1, None)
@@ -140,14 +147,15 @@ class TestDocImporter:
 
         docs = [
             ArchiveDoc(
-                resource_name=fake_resource.name,
+                resource_name=require_value(fake_resource.name),
                 language=DocLanguageEnum(fake_resource_doc.language),
                 content=faker.pystr(),
                 resource=fake_resource,
                 resource_doc=fake_resource_doc,
+                content_changed=True,
             ),
             ArchiveDoc(
-                resource_name=resource_2.name,
+                resource_name=require_value(resource_2.name),
                 language=DocLanguageEnum.ZH,
                 content=faker.pystr(),
                 resource=resource_2,
@@ -158,6 +166,11 @@ class TestDocImporter:
         importer._save_docs(docs)
 
         assert ResourceDoc.objects.filter(gateway=fake_gateway).count() == 2
+        for doc in docs[:2]:
+            saved = ResourceDoc.objects.get(
+                gateway=fake_gateway, resource_id=require_value(doc.resource).id, language=doc.language.value
+            )
+            assert saved.content == doc.content
 
     @pytest.mark.parametrize(
         "selected_resource_docs, expected",
@@ -185,3 +198,39 @@ class TestDocImporter:
         importer = DocImporter(1, selected_resource_docs=selected_resource_docs)
         result = importer._get_selected_resource_doc_keys()
         assert result == expected
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_import_preserves_or_updates_existing_content(fake_resource_doc, changed):
+    resource = Resource.objects.get(id=fake_resource_doc.resource_id)
+    before = ResourceDoc.objects.get(id=fake_resource_doc.id)
+    incoming = ArchiveDoc(
+        resource_name=require_value(resource.name),
+        language=DocLanguageEnum(before.language),
+        content="# updated documentation",
+        resource=resource,
+        resource_doc=fake_resource_doc,
+        content_changed=changed,
+    )
+    DocImporter(require_value(before.gateway_id), None).import_docs([incoming])
+    after = ResourceDoc.objects.get(id=before.id)
+    assert after.content == (incoming.content if changed else before.content)
+    assert after.resource_id == before.resource_id
+    assert after.language == before.language
+    if changed:
+        assert after.type == "markdown"
+        assert after.source == "import"
+        assert require_value(after.updated_time) >= require_value(before.updated_time)
+    else:
+        assert (after.type, after.source, after.updated_time) == (before.type, before.source, before.updated_time)
+
+
+def test_empty_selection_does_not_import(fake_resource):
+    doc = ArchiveDoc(
+        resource_name=require_value(fake_resource.name),
+        language=DocLanguageEnum.ZH,
+        content="not selected",
+        resource=fake_resource,
+    )
+    DocImporter(fake_resource.gateway_id, []).import_docs([doc])
+    assert not ResourceDoc.objects.filter(gateway_id=fake_resource.gateway_id).exists()

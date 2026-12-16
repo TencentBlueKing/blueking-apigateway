@@ -190,14 +190,6 @@ BK_SYSTEMS = {
         "remark_en": "BK Base",
         "doc_category": SystemDocCategoryEnum.MANAGEMENT_TOOLS.value,
     },
-    "GSE": {
-        "name": "GSE",
-        "label": _("蓝鲸管控平台"),
-        "label_en": "Control System",
-        "remark": _("蓝鲸管控平台"),
-        "remark_en": "Control System",
-        "doc_category": SystemDocCategoryEnum.HOST_MANAGEMENT.value,
-    },
     # not public
     "APPROVAL": {
         "name": "APPROVAL",
@@ -250,15 +242,6 @@ BK_SYSTEMS = {
         "label_en": "DEVOPS",
         "remark": "DEVOPS",
         "remark_en": "DEVOPS",
-        "doc_category": SystemDocCategoryEnum.DEFAULT.value,
-        "is_public": False,
-    },
-    "FTA": {
-        "name": "FTA",
-        "label": "FTA",
-        "label_en": "FTA",
-        "remark": "FTA",
-        "remark_en": "FTA",
         "doc_category": SystemDocCategoryEnum.DEFAULT.value,
         "is_public": False,
     },

@@ -21,14 +21,14 @@
     v-model="isShow"
     :title="t('调用历史')"
     :scrollbar="false"
-    ext-cls="sutra-scrollbar"
+    ext-cls="request-record-slider"
   >
     <template #default>
       <div class="history-container">
         <div class="history-search">
           <BkInput
             v-model="filterData.resource_name"
-            class="search-input"
+            class="w-420px mr-8px"
             type="search"
             :placeholder="t('请输入资源名称')"
             @enter="getList()"
@@ -38,9 +38,9 @@
             ref="topDatePicker"
             :key="dateKey"
             v-model="dateValue"
-            class="search-date"
+            class="flex-1"
             :placeholder="t('选择日期时间范围')"
-            :type="'datetimerange'"
+            type="datetimerange"
             :shortcuts="shortcutsRange"
             use-shortcut-text
             :shortcut-selected-index="shortcutSelectedIndex"
@@ -52,10 +52,11 @@
           />
         </div>
 
-        <div class="history-data">
+        <div>
           <AgTable
             ref="tableRef"
             v-model:table-data="tableData"
+            cache-identifier="OnlineDebugging"
             row-class-name="cursor-pointer"
             :columns="columns"
             resizable
@@ -71,7 +72,7 @@
             <template #expandedRow="{ row }">
               <div class="details-tab">
                 <div class="tab-header">
-                  <div class="header-title">
+                  <div class="flex items-center">
                     <div
                       v-for="item in tabList"
                       :key="item.id"
@@ -83,7 +84,7 @@
                     </div>
                   </div>
                   <div
-                    v-show="!['requestHeader', 'responseHeader']?.includes(row?.activeIndex)"
+                    v-show="!['requestHeader', 'responseHeader'].includes(row?.activeIndex ?? '')"
                     class="header-copy"
                   >
                     <CopyShape @click="() => handleCopyDetails(row)" />
@@ -95,7 +96,7 @@
                     class="content-item code"
                     :class="`code-${row?.id}`"
                   >
-                    <EditorMonaco
+                    <AgCodeEditor
                       v-if="row?.editorText"
                       ref="resourceEditorRef"
                       v-model="row.editorText"
@@ -120,14 +121,13 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
-                      table-row-key="value"
-                      local-page
+                      table-row-key="name"
+                      :immediate="false"
                       :show-pagination="false"
                       :show-settings="false"
-                      :table-data="getRequestHeader(row)"
+                      :table-data="row?.requestHeaderList ?? []"
                       :columns="requestHeaderCols"
                     />
                   </div>
@@ -137,7 +137,7 @@
                     class="content-item request-body"
                     :class="`request-body-${row?.id}`"
                   >
-                    <EditorMonaco
+                    <AgCodeEditor
                       v-if="row?.requestBody"
                       v-model="row.requestBody"
                       theme="Visual Studio"
@@ -153,7 +153,7 @@
                     class="content-item response-body"
                     :class="`response-body-${row?.id}`"
                   >
-                    <EditorMonaco
+                    <AgCodeEditor
                       v-if="row?.responseBody"
                       v-model="row.responseBody"
                       theme="Visual Studio"
@@ -169,14 +169,13 @@
                     class="content-item request-header"
                   >
                     <AgTable
-                      class="request-header-table"
                       size="small"
                       max-height="400px"
-                      table-row-key="value"
-                      local-page
+                      table-row-key="name"
+                      :immediate="false"
                       :show-pagination="false"
                       :show-settings="false"
-                      :table-data="getResponseHeader(row)"
+                      :table-data="row?.responseHeaderList ?? []"
                       :columns="requestHeaderCols"
                     />
                   </div>
@@ -191,25 +190,36 @@
 </template>
 
 <script lang="tsx" setup>
-import { useGateway } from '@/stores';
-import { useDatePicker } from '@/hooks';
-import EditorMonaco from '@/components/ag-editor/Index.vue';
-import AgSideslider from '@/components/ag-sideslider/Index.vue';
-import AgTable from '@/components/ag-table/Index.vue';
-import type { ExpandOptions, PrimaryTableProps } from '@blueking/tdesign-ui';
-import {
-  getTestHistories,
-  getTestHistoriesDetails,
-} from '@/services/source/online-debugging';
+import { useGateway } from '@/stores/useGateway';
+import { RECENT_DATE_PRESETS, useDatePicker } from '@/hooks/use-date-picker';
+import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
+import AgTable, {
+  type ExpandOptions,
+  type IAgTableInstance,
+  type ITableColumn,
+  type TableRow,
+} from '@/components/base/ag-table';
+import { getApiTestHistoryDetail, getApiTestHistoryList } from '@/services/source/gateway/api-test';
+import type { IAPIDebugHistoriesListOutput } from '@/services/types/gateway/api-test';
+import { createNameValueColumns, objectToKvRows } from '@/views/online-debugging/utils';
 import { CopyShape } from 'bkui-vue/lib/icon';
-import { copy } from '@/utils';
+import { copy } from '@/utils/copy';
+import { toTimeRangeQuery } from '@/utils/time-range';
+import type { ITimeRangeFilter } from '@/types/common';
+import type { IHeaderRow, IRequestRecordRow } from '@/views/online-debugging/types';
+import { DatePicker as BkDatePicker } from 'bkui-vue';
 
-const emit = defineEmits<{ retry: [data: any] }>();
+interface IRequestRecordFilter extends ITimeRangeFilter {
+  resource_name: string
+}
+
+const emit = defineEmits<{ retry: [data: IRequestRecordRow] }>();
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
 const isShow = ref<boolean>(false);
-const filterData = ref<any>({
+const filterData = ref<IRequestRecordFilter>({
   resource_name: '',
   time_start: '',
   time_end: '',
@@ -221,17 +231,18 @@ const {
   shortcutSelectedIndex,
   handleChange,
   handleClear,
+  resetSelection,
   handleConfirm,
   handleShortcutChange,
   handleSelectionModeChange,
-} = useDatePicker(filterData);
+} = useDatePicker(filterData, { presets: RECENT_DATE_PRESETS });
 
 const dateKey = ref<string>('dateKey');
-const topDatePicker = ref();
-const tableData = ref<any[]>([]);
+const topDatePicker = useTemplateRef('topDatePicker');
+const tableData = ref<IRequestRecordRow[]>([]);
 const expandedRowKeys = ref<Array<string | number>>([]);
-const tableRef = useTemplateRef<InstanceType<typeof AgTable>>('tableRef');
-const resourceEditorRef: any = ref<InstanceType<typeof EditorMonaco>>();
+const tableRef = useTemplateRef<IAgTableInstance<IRequestRecordRow>>('tableRef');
+const resourceEditorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('resourceEditorRef');
 const tabList = ref([
   {
     name: t('请求代码'),
@@ -258,18 +269,9 @@ const tabList = ref([
     id: 'responseHeader',
   },
 ]);
-const requestHeaderCols = [
-  {
-    title: t('名称'),
-    colKey: 'name',
-  },
-  {
-    title: t('值'),
-    colKey: 'value',
-  },
-];
+const requestHeaderCols: ITableColumn<IHeaderRow>[] = createNameValueColumns(t);
 
-const columns = shallowRef<PrimaryTableProps['columns']>([
+const columns = shallowRef<ITableColumn<IRequestRecordRow>[]>([
   {
     title: t('资源名称'),
     colKey: 'resource_name',
@@ -280,7 +282,7 @@ const columns = shallowRef<PrimaryTableProps['columns']>([
     colKey: 'status_code',
     ellipsis: true,
     width: 120,
-    cell: (h: any, { row }: { row: Record<string, any> }) => (
+    cell: (_h, { row }) => (
       <div>
         <span
           class={[String(row.response?.data?.status_code)?.startsWith('2') ? 'dot success' : 'dot failure']}
@@ -294,7 +296,7 @@ const columns = shallowRef<PrimaryTableProps['columns']>([
     colKey: 'proxy_time',
     ellipsis: true,
     width: 120,
-    cell: (h: any, { row }: { row: Record<string, any> }) => (
+    cell: (_h, { row }) => (
       <span>
         { row.response?.data?.proxy_time }
         ms
@@ -310,20 +312,20 @@ const columns = shallowRef<PrimaryTableProps['columns']>([
     title: t('操作'),
     colKey: 'act',
     width: 140,
-    cell: (h: any, { row }: { row: Record<string, any> }) => (
+    cell: (_h, { row }) => (
       <div class="flex items-center">
         <bk-button
           theme="primary"
           class="mr-10px"
           text
-          onClick={(e: any) => handleShowDetails(e, row)}
+          onClick={(e: MouseEvent) => handleShowDetails(e, row)}
         >
           { t('请求详情') }
         </bk-button>
         <bk-button
           theme="primary"
           text
-          onClick={(e: any) => handleRetry(e, row)}
+          onClick={(e: MouseEvent) => handleRetry(e, row)}
         >
           { t('去重试') }
         </bk-button>
@@ -334,66 +336,44 @@ const columns = shallowRef<PrimaryTableProps['columns']>([
 
 const apigwId = computed(() => gatewayStore.apigwId);
 
-const handleTabClick = (row: Record<string, any>, id: string) => {
+const handleTabClick = (row: IRequestRecordRow, id: string) => {
   row.activeIndex = id;
 };
 
-const handleCopyDetails = (row: Record<string, any>) => {
+const handleCopyDetails = (row: IRequestRecordRow) => {
   const { activeIndex } = row;
 
   let copyValue = '';
   switch (activeIndex) {
     case 'code':
-      copyValue = row.editorText;
+      copyValue = row.editorText ?? '';
       break;
     case 'url':
-      copyValue = row.request.request_url;
+      copyValue = row.request?.request_url ?? '';
       break;
     case 'requestBody':
-      copyValue = row.requestBody;
+      copyValue = row.requestBody ?? '';
       break;
     case 'responseBody':
-      copyValue = row.responseBody;
+      copyValue = row.responseBody ?? '';
       break;
   }
 
   copy(copyValue);
 };
 
-const getRequestHeader = (row: Record<string, any>) => {
+const formatHeaders = (headers?: Record<string, string | null>): IHeaderRow[] => objectToKvRows(headers ?? {});
+
+const getRequestHeader = (row: IAPIDebugHistoriesListOutput): IHeaderRow[] => {
   if (!row) return [];
 
-  const { headers } = row.request;
-  const keys = Object.keys(headers);
-
-  if (!keys?.length) {
-    return [];
-  }
-
-  return keys.map((key) => {
-    return {
-      name: key,
-      value: headers[key],
-    };
-  });
+  return formatHeaders(row.request?.headers);
 };
 
-const getResponseHeader = (row: Record<string, any>) => {
+const getResponseHeader = (row: IAPIDebugHistoriesListOutput): IHeaderRow[] => {
   if (!row) return [];
 
-  const { headers } = row.response.data;
-  const keys = Object.keys(headers);
-
-  if (!keys?.length) {
-    return [];
-  }
-
-  return keys.map((key) => {
-    return {
-      name: key,
-      value: headers[key],
-    };
-  });
+  return formatHeaders(row.response?.data?.headers);
 };
 
 const handlePickClear = () => {
@@ -402,7 +382,9 @@ const handlePickClear = () => {
 };
 
 const handlePickSuccess = () => {
-  handleConfirm();
+  if (!handleConfirm()) {
+    return;
+  }
   getList();
 };
 
@@ -410,8 +392,7 @@ const clear = () => {
   filterData.value.resource_name = '';
   filterData.value.time_start = '';
   filterData.value.time_end = '';
-  shortcutSelectedIndex.value = -1;
-  dateValue.value = [];
+  resetSelection();
   expandedRowKeys.value = [];
 };
 
@@ -422,21 +403,25 @@ const show = () => {
 };
 
 const getList = async () => {
+  const { resource_name } = filterData.value;
+  // 后端直接把时间按整数解析：只在两端都是有效秒数时成对传，不传空字符串
   const data = {
     offset: 0,
     limit: 10000,
-    ...filterData.value,
+    resource_name: resource_name || undefined,
+    ...toTimeRangeQuery(filterData.value),
   };
-  const results = await getTestHistories(apigwId.value, data);
+  const results = await getApiTestHistoryList(apigwId.value, data);
 
-  results?.forEach((item: any) => {
-    item.editorText = '';
-    item.requestBody = '';
-    item.responseBody = '';
-    item.activeIndex = 'code';
-  });
-
-  tableData.value = results || [];
+  tableData.value = (results || []).map(item => ({
+    ...item,
+    editorText: '',
+    requestBody: '',
+    responseBody: '',
+    activeIndex: 'code',
+    requestHeaderList: getRequestHeader(item),
+    responseHeaderList: getResponseHeader(item),
+  }));
 };
 
 const handleClearFilterKey = () => {
@@ -451,17 +436,17 @@ const handleInput = () => {
   }
 };
 
-const getDetails = async (id: number, row: Record<string, any>) => {
-  const response = await getTestHistoriesDetails(apigwId.value, id);
+const getDetails = async (id: number, row: IRequestRecordRow) => {
+  const response = await getApiTestHistoryDetail(apigwId.value, id);
 
-  row.editorText = response?.response?.data?.curl;
-  row.requestBody = response?.request?.body;
-  row.responseBody = response?.response?.data?.body;
+  row.editorText = response?.response?.data?.curl ?? '';
+  row.requestBody = response?.request?.body ?? '';
+  row.responseBody = response?.response?.data?.body ?? '';
 
   nextTick(() => {
-    const editorTextLen = Math.ceil(row.editorText?.length / 200);
-    const requestBodyLen = Math.ceil(row.requestBody?.length / 200);
-    const responseBodyLen = Math.ceil(row.responseBody?.length / 200);
+    const editorTextLen = Math.ceil((row.editorText?.length ?? 0) / 200);
+    const requestBodyLen = Math.ceil((row.requestBody?.length ?? 0) / 200);
+    const responseBodyLen = Math.ceil((row.responseBody?.length ?? 0) / 200);
 
     const styleElement = document.createElement('style');
     styleElement.textContent = `
@@ -479,7 +464,7 @@ const getDetails = async (id: number, row: Record<string, any>) => {
   });
 };
 
-const handleShowDetails = async (event: Event, row: Record<string, any>) => {
+const handleShowDetails = async (event: Event, row: IRequestRecordRow) => {
   event.stopPropagation();
 
   if (!expandedRowKeys.value.includes(row.id)) {
@@ -491,8 +476,10 @@ const handleShowDetails = async (event: Event, row: Record<string, any>) => {
   }
 };
 
-const handleExpandChange = async (expandedKeys: Array<string | number>,
-  expandedRowData: ExpandOptions<Record<string, any>>) => {
+const handleExpandChange = async (
+  expandedKeys: Array<string | number>,
+  expandedRowData: ExpandOptions<TableRow<IRequestRecordRow>>,
+) => {
   expandedRowKeys.value = expandedKeys;
   const { currentRowData } = expandedRowData;
 
@@ -501,7 +488,7 @@ const handleExpandChange = async (expandedKeys: Array<string | number>,
   }
 };
 
-const handleRetry = (event: Event, row: Record<string, any>) => {
+const handleRetry = (event: Event, row: IRequestRecordRow) => {
   event.stopPropagation();
   emit('retry', row);
   isShow.value = false;
@@ -512,80 +499,63 @@ defineExpose({ show });
 
 <style lang="scss" scoped>
 .history-container {
-  height: calc(100vh - 52px);
-  padding: 20px 24px;
   box-sizing: border-box;
+  height: calc(100vh - var(--ag-header-height));
+  padding: 20px 24px;
 
   .history-search {
     display: flex;
     align-items: center;
     margin-bottom: 18px;
-
-    .search-input {
-      width: 420px;
-      margin-right: 8px;
-    }
-
-    .search-date {
-      flex: 1;
-    }
   }
 }
 
-.sutra-scrollbar {
-
+.request-record-slider {
   :deep(.bk-modal-content) {
     scrollbar-gutter: auto;
   }
-
 }
 
 .details-tab {
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 
   .tab-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
 
-    .header-title {
-      display: flex;
-      align-items: center;
-    }
-
     .header-copy {
       margin-right: 18px;
-      color: #4D4F56;
+      color: var(--ag-text-secondary);
       cursor: pointer;
     }
 
     .title {
       position: relative;
       padding: 8px 24px;
-      font-family: PingFangSC-Regular;
-      font-size: 12px;
-      font-weight: regular;
-      color: #313238;
+      font-family: PingFangSC-Regular, sans-serif;
+      font-size: var(--ag-font-size-xs);
+      font-weight: normal;
+      color: var(--ag-text-primary);
       cursor: pointer;
 
       &:not(:nth-last-child(1)) {
-
         &::after {
           position: absolute;
           top: 50%;
           right: 0;
           width: 1px;
           height: 10px;
-          background: #DCDEE5;
           content: ' ';
+          background: var(--ag-border-color);
           transform: translateY(-50%);
         }
       }
 
       &.active {
-        font-family: PingFangSC-Semibold;
+        font-family: PingFangSC-Semibold, sans-serif;
         font-weight: bold;
-        color: #313238;
+        color: var(--ag-text-primary);
 
         &::before {
           position: absolute;
@@ -593,8 +563,8 @@ defineExpose({ show });
           left: 50%;
           width: 96px;
           height: 2px;
-          background: #313238;
           content: ' ';
+          background: var(--ag-bg-dark);
           transform: translateX(-50%);
         }
       }
@@ -602,13 +572,12 @@ defineExpose({ show });
   }
 
   .tab-content {
-
     .code,
     .request-body,
     .response-body {
       width: 100%;
-      max-height: 400px;
       min-height: 100px;
+      max-height: 400px;
       transition: all, .1s;
     }
 
@@ -622,21 +591,21 @@ defineExpose({ show });
       .tag {
         padding: 1px 4px;
         font-size: 10px;
-        color: #299E56;
-        background: #DAF6E5;
-        border-radius: 8px;
+        color: #299e56;
+        background: #daf6e5;
+        border-radius: var(--ag-radius-lg);
       }
 
       .url {
         margin-left: 4px;
-        font-size: 12px;
-        color: #313238;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-primary);
       }
     }
 
     .request-header {
       padding: 12px 24px 24px;
-      border: 1px solid #F0F1F5;
+      border: 1px solid var(--ag-border-color-subtle);
     }
   }
 }
@@ -647,51 +616,38 @@ defineExpose({ show });
   height: 8px;
   margin-right: 2px;
   vertical-align: middle;
-  border-radius: 50%;
+  border-radius: var(--ag-radius-full);
 
   &.warning {
-    background: #FFF3E1;
-    border: 1px solid #FF9C01;
+    background: var(--ag-color-warning-light);
+    border: 1px solid var(--ag-color-warning);
   }
 
   &.success {
-    background: #E5F6EA;
-    border: 1px solid #3FC06D;
+    background: var(--ag-color-success-light);
+    border: 1px solid #3fc06d;
   }
 
   &.failure {
-    background: #FFE6E6;
-    border: 1px solid #EA3636;
+    background: var(--ag-color-danger-light);
+    border: 1px solid var(--ag-color-danger);
   }
-}
-</style>
-
-<style lang="scss">
-/* .td-highlight-bg {
-  background: #f5f7fa !important;
-} */
-
-.request-header-table.bk-table .bk-table-body table tbody tr td {
-  background: none !important;
 }
 
 .content-item {
-
-  .monaco-editor, .monaco-editor-background, .monaco-editor .inputarea.ime-input {
-    background-color: #f5f7fa !important;
+  :deep(.monaco-editor),
+  :deep(.monaco-editor-background),
+  :deep(.monaco-editor .inputarea.ime-input) {
+    background-color: var(--ag-bg-page) !important;
   }
 
-  .monaco-editor .margin {
-    background-color: #f5f7fa !important;
+  :deep(.monaco-editor .margin) {
+    background-color: var(--ag-bg-page) !important;
   }
 
-  .monaco-editor .line-numbers {
-    color: #979BA5 !important;
-  }
-
-  .monaco-editor .current-line ~ .line-numbers {
-    color: #979BA5 !important;
+  :deep(.monaco-editor .line-numbers),
+  :deep(.monaco-editor .current-line ~ .line-numbers) {
+    color: var(--ag-text-muted) !important;
   }
 }
-
 </style>

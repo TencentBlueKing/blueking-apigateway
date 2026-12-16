@@ -26,26 +26,16 @@ from apigateway.utils.django import get_model_dict
 
 def get_mcp_server_sync_data_before_map(
     gateway_id: int,
-    gateway_name: str,
-    stage_name: str,
-    mcp_servers_data: List[Dict[str, Any]],
+    full_names: List[str],
 ) -> Dict[str, Dict[str, Any]]:
-    full_names = [f"{gateway_name}-{stage_name}-{mcp_data['name']}" for mcp_data in mcp_servers_data]
     instances = MCPServer.objects.filter(gateway_id=gateway_id, name__in=full_names)
     return {instance.name: get_model_dict(instance) for instance in instances}
 
 
 def get_mcp_server_permission_sync_data_before_map(
     gateway_id: int,
-    gateway_name: str,
-    stage_name: str,
-    mcp_servers_data: List[Dict[str, Any]],
+    full_names: List[str],
 ) -> Dict[str, Dict[str, Dict[str, Any]]]:
-    full_names = [
-        f"{gateway_name}-{stage_name}-{mcp_data['name']}"
-        for mcp_data in mcp_servers_data
-        if mcp_data.get("target_app_codes")
-    ]
     if not full_names:
         return {}
 

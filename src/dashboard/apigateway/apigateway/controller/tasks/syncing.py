@@ -24,8 +24,8 @@ from apigateway.apps.data_plane.models import DataPlane
 from apigateway.common.constants import RELEASE_GATEWAY_INTERVAL_SECOND
 from apigateway.controller.constants import DELETE_PUBLISH_ID, GLOBAL_PUBLISH_ID, NO_NEED_REPORT_EVENT_PUBLISH_ID
 from apigateway.controller.distributor.etcd import GatewayResourceDistributor, GlobalResourceDistributor
+from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.release_logger import ReleaseProcedureLogger
-from apigateway.controller.tasks.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.core.constants import (
     PublishSourceEnum,
     StageStatusEnum,
@@ -250,9 +250,14 @@ def wait_another_release_done(release_history: ReleaseHistory, data_plane_id: in
     if other_latest_release is None:
         return
 
-    release_interval = (release_history.created_time - other_latest_release.created_time).total_seconds()
-    if release_interval >= RELEASE_GATEWAY_INTERVAL_SECOND:
-        return
+    current_created = release_history.created_time
+    previous_created = other_latest_release.created_time
+    if current_created is not None and previous_created is not None:
+        release_interval = (current_created - previous_created).total_seconds()
+        if release_interval >= RELEASE_GATEWAY_INTERVAL_SECOND:
+            return
+
+    # Legacy rows can lack a timestamp. Wait when the interval cannot be established.
 
     wait_release_done(
         other_latest_release.id,

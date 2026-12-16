@@ -1,22 +1,22 @@
 /*
- * TencentBlueKing is pleased to support the open source community by making
- * 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
- * Copyright (C) Tencent. All rights reserved.
- * Licensed under the MIT License (the "License"); you may not use this file except
- * in compliance with the License. You may obtain a copy of the License at
- *
- *     http://opensource.org/licenses/MIT
- *
- * Unless required by applicable law or agreed to in writing, software distributed under
- * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
- * either express or implied. See the License for the specific language governing permissions and
- * limitations under the License.
- *
- * We undertake not to change the open source license (MIT license) applicable
- * to the current version of the project delivered to anyone in the future.
- */
+* TencentBlueKing is pleased to support the open source community by making
+* 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+* Copyright (C) Tencent. All rights reserved.
+* Licensed under the MIT License (the "License"); you may not use this file except
+* in compliance with the License. You may obtain a copy of the License at
+*
+*     http://opensource.org/licenses/MIT
+*
+* Unless required by applicable law or agreed to in writing, software distributed under
+* the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+* either express or implied. See the License for the specific language governing permissions and
+* limitations under the License.
+*
+* We undertake not to change the open source license (MIT license) applicable
+* to the current version of the project delivered to anyone in the future.
+*/
 <template>
-  <AgSideSlider
+  <AgSideslider
     v-model="authSliderConfig.isShow"
     :width="800"
     :init-data="initData"
@@ -28,7 +28,7 @@
     <template #default>
       <div class="app-auth-slider-content">
         <div class="ag-span-title">
-          {{ t("你将对指定的蓝鲸应用添加访问资源的权限") }}
+          {{ t('你将对指定的蓝鲸应用添加访问资源的权限') }}
         </div>
         <BkForm
           ref="authFormRef"
@@ -37,7 +37,7 @@
           :model="curAuthData"
         >
           <BkFormItem
-            :label="t('蓝鲸应用ID')"
+            :label="t('蓝鲸应用 ID')"
             :rules="rules.bk_app_code"
             property="bk_app_code"
             class="m-l-15px"
@@ -46,8 +46,8 @@
             <BkInput
               ref="appCodeRef"
               v-model="curAuthData.bk_app_code"
-              class="code-input"
-              :placeholder="t('请输入应用ID')"
+              class="w-256px"
+              :placeholder="t('请输入应用 ID')"
             />
           </BkFormItem>
           <BkFormItem
@@ -62,19 +62,21 @@
                 label="permanent"
                 class="m-r-15px"
               >
-                {{ t("永久有效") }}
+                {{ t('永久有效') }}
               </BkRadio>
               <BkRadio label="custom">
                 <BkInput
                   ref="expireTypeRef"
                   v-model="curAuthData.expire_days"
                   type="number"
-                  :min="0"
+                  :min="1"
+                  :max="MAX_EXPIRE_DAYS"
+                  :precision="0"
                   :placeholder="t('请输入正整数')"
                   class="w-117px m-r-5px"
                   @focus="curAuthData.expire_type = 'custom'"
                 />
-                {{ t("天") }}
+                {{ t('天') }}
               </BkRadio>
             </BkRadioGroup>
           </BkFormItem>
@@ -86,7 +88,7 @@
             required
           >
             <div class="ag-span-title mb-16px!">
-              {{ t("请选择要授权的资源") }}
+              {{ t('请选择要授权的资源') }}
             </div>
             <div class="m-l-20px">
               <BkRadioGroup
@@ -94,7 +96,7 @@
                 class="ag-resource-radio"
               >
                 <BkRadio label="api">
-                  {{ t("按网关") }}
+                  {{ t('按网关') }}
                   <span v-bk-tooltips="t('包括网关下所有资源，包括未来新创建的资源')">
                     <i class="apigateway-icon icon-ag-help" />
                   </span>
@@ -103,7 +105,7 @@
                   label="resource"
                   class="m-l-0!"
                 >
-                  {{ t("按资源") }}
+                  {{ t('按资源') }}
                   <span v-bk-tooltips="t('仅包含当前选择的资源')">
                     <i class="apigateway-icon icon-ag-help" />
                   </span>
@@ -116,8 +118,8 @@
                 <BkTransfer
                   ref="dimensionRef"
                   :source-list="resourceTransferList"
-                  :display-key="'name'"
-                  :setting-key="'id'"
+                  display-key="name"
+                  setting-key="id"
                   :title="[t('未选资源'), t('已选资源')]"
                   class="proactive-auth-transfer"
                   searchable
@@ -159,31 +161,31 @@
           theme="primary"
           @click="handleSave"
         >
-          {{ t("保存") }}
+          {{ t('保存') }}
         </BkButton>
         <BkButton
           class="m-l-8px w-88px"
           @click="handleCancel"
         >
-          {{ t("取消") }}
+          {{ t('取消') }}
         </BkButton>
       </div>
     </template>
-  </AgSideSlider>
+  </AgSideslider>
 </template>
 
 <script lang="ts" setup>
-import { Form, Input, Transfer } from 'bkui-vue';
+import { Transfer as BkTransfer, Form } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { t } from '@/locales';
+import type { IBkInputInstance } from '@/types/bkui-extensions';
 import type { IFormMethod } from '@/types/common';
-import { type IResource } from '@/types/permission';
+import type { IAuthData, IResource } from '@/types/permission';
 import {
-  type IAuthData,
   authApiPermission,
   authResourcePermission,
-} from '@/services/source/permission';
-import AgSideSlider from '@/components/ag-sideslider/Index.vue';
+} from '@/services/source/gateway/permission';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
 type ISliderParams = {
   isShow: boolean
@@ -198,8 +200,16 @@ interface IProps {
 }
 
 interface IEmits {
-  (e: 'update:sliderParams', value: ISliderParams): void
-  (e: 'update:authData', value: IAuthData): void
+  (
+    e: 'update:sliderParams',
+    value: ISliderParams,
+  ): void
+
+  (
+    e: 'update:authData',
+    value: IAuthData,
+  ): void
+
   (e: 'confirm'): void
 }
 
@@ -220,12 +230,23 @@ const {
 
 const emits = defineEmits<IEmits>();
 
+// 后端以 2100-01-01（UTC）作为永久授权的到期时间，到期时间达到该时刻的授权会被展示为“永久”。
+// 后端对 expire_days 没有上下界校验（负数会立即过期，过大会报错），自定义天数只能由前端约束
+const NEVER_EXPIRES_AT = Date.UTC(
+  2100,
+  0,
+  1,
+);
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 自定义有效期的最大天数：保证“当前时间 + 天数”早于永久授权的到期时间
+const MAX_EXPIRE_DAYS = Math.floor((NEVER_EXPIRES_AT - Date.now()) / DAY_MS) - 1;
+
 const route = useRoute();
 
-const authFormRef = ref<InstanceType<typeof Form> & IFormMethod>();
-const appCodeRef = ref<InstanceType<typeof Input> | null>(null);
-const expireTypeRef = ref<InstanceType<typeof Input> | null>(null);
-const dimensionRef = ref<InstanceType<typeof Transfer> | null>(null);
+const authFormRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('authFormRef');
+const appCodeRef = useTemplateRef<IBkInputInstance>('appCodeRef');
+const expireTypeRef = useTemplateRef<IBkInputInstance>('expireTypeRef');
+const dimensionRef = useTemplateRef<InstanceType<typeof BkTransfer>>('dimensionRef');
 const transferIsAllEl = ref<Element | null>(null);
 const transferInputEl = ref<HTMLInputElement | null>(null);
 const clearIconEl = ref<Element | null>(null);
@@ -245,7 +266,7 @@ const rules = reactive({
   bk_app_code: [
     {
       required: true,
-      message: t('请输入蓝鲸应用ID'),
+      message: t('请输入蓝鲸应用 ID'),
       trigger: 'blur',
     },
     {
@@ -256,19 +277,22 @@ const rules = reactive({
         }
         return true;
       },
-      message: t('蓝鲸应用ID格式不正确，只能包含：小写字母、数字、连字符(-)、下划线(_)，首字母必须是字母'),
+      message: t('蓝鲸应用 ID 格式不正确，只能包含：小写字母、数字、连字符(-)、下划线(_)，首字母必须是字母'),
       trigger: 'blur',
     },
   ],
   expire_type: [
     {
       validator: (value: string) => {
-        if (['custom'].includes(value) && !curAuthData.value.expire_days) {
+        if (['custom'].includes(value) && !isValidExpireDays(curAuthData.value.expire_days)) {
           return false;
         }
         return true;
       },
-      message: t('请输入有效时间'),
+      message: t(
+        '请输入 1 到 {max} 之间的整数天数',
+        { max: MAX_EXPIRE_DAYS },
+      ),
       trigger: 'change',
     },
   ],
@@ -288,47 +312,75 @@ const rules = reactive({
 
 const authSliderConfig = computed({
   get: () => sliderParams,
-  set: (params: any) => {
-    emits('update:sliderParams', params);
+  set: (params: ISliderParams) => {
+    emits(
+      'update:sliderParams',
+      params,
+    );
   },
 });
 
 const curAuthData = computed({
   get: () => authData,
-  set: (params: any) => {
-    emits('update:authData', params);
+  set: (params: IAuthData) => {
+    emits(
+      'update:authData',
+      params,
+    );
   },
 });
 
-watch(authSliderConfig.value, ({ isShow }: { isShow: boolean }) => {
-  if (isShow) {
-    resourceTransferList.value = cloneDeep(resourceList);
-    resourceTransferListBack.value = cloneDeep(resourceList);
-  }
-}, { immediate: true });
+watch(
+  authSliderConfig.value,
+  ({ isShow }: { isShow: boolean }) => {
+    if (isShow) {
+      resourceTransferList.value = cloneDeep(resourceList);
+      resourceTransferListBack.value = cloneDeep(resourceList);
+    }
+  },
+  { immediate: true },
+);
 
-watch(curAuthData.value, (authData: IAuthData) => {
-  if (['resource'].includes(authData.dimension)) {
-    nextTick(() => {
-      const transferSourceEl = document.querySelector('.proactive-auth-transfer .source-list');
-      transferIsAllEl.value = transferSourceEl?.querySelector('.select-all') ?? null;
-      transferInputEl.value = transferSourceEl?.querySelector('input') ?? null;
-      transferIsAllEl.value?.addEventListener('click', handleSetSearchAll, { capture: true });
-      transferInputEl.value?.addEventListener('input', getTransferSearch as EventListener, { capture: true });
-    });
+watch(
+  curAuthData.value,
+  (authData: IAuthData) => {
+    if (['resource'].includes(authData.dimension)) {
+      nextTick(() => {
+        const transferSourceEl = document.querySelector('.proactive-auth-transfer .source-list');
+        transferIsAllEl.value = transferSourceEl?.querySelector('.select-all') ?? null;
+        transferInputEl.value = transferSourceEl?.querySelector('input') ?? null;
+        transferIsAllEl.value?.addEventListener(
+          'click',
+          handleSetSearchAll,
+          { capture: true },
+        );
+        transferInputEl.value?.addEventListener(
+          'input',
+          getTransferSearch as EventListener,
+          { capture: true },
+        );
+      });
+    }
+  },
+);
+
+// 自定义有效期：1 到 MAX_EXPIRE_DAYS 之间的整数天（“永久”只通过单选项提交 null）
+const isValidExpireDays = (value: number | string | null | undefined) => {
+  if (value === null || value === undefined || value === '') {
+    return false;
   }
-});
+  const days = Number(value);
+  return Number.isInteger(days) && days >= 1 && days <= MAX_EXPIRE_DAYS;
+};
 
 // 主动授权 不同选项，数据的更改
 const formatData = () => {
-  const params: IAuthData = cloneDeep(curAuthData.value);
-  if (params.expire_type.includes('permanent')) {
-    params.expire_days = null;
-  }
-  if (params.dimension.includes('api')) {
-    params.resource_ids = null as any;
-  }
-  return params;
+  const cloned = cloneDeep(curAuthData.value);
+  return {
+    ...cloned,
+    expire_days: cloned.expire_type.includes('permanent') ? null : cloned.expire_days,
+    resource_ids: cloned.dimension.includes('api') ? null : cloned.resource_ids,
+  };
 };
 
 const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
@@ -338,7 +390,7 @@ const handleScrollView = (el: HTMLInputElement | HTMLElement) => {
   });
 };
 
-const handleCompare = (callback: any) => {
+const handleCompare = (callback: (data: IAuthData) => void) => {
   callback(cloneDeep(curAuthData.value));
 };
 
@@ -349,22 +401,25 @@ const handleResourceChange = (
   targetValueList: number[],
 ) => {
   // 这里change会触发两次
-  setTimeout(() => {
-    transferSourceList.value = [...sourceList];
-    transferTargetList.value = [...targetList];
-    const isTargetEmpty = document.querySelector('.proactive-auth-transfer .target-list .empty');
-    if (isTargetEmpty && dimensionRef.value!.selectListSearch.length < resourceTransferListBack.value.length) {
-      searchTargetList.value = [];
-      curAuthData.value.resource_ids = [];
-      resourceTransferList.value = cloneDeep(resourceTransferListBack.value);
-    }
-    if (searchTargetList.value.length) {
-      curAuthData.value.resource_ids = searchTargetList.value.map((item: any) => item.id);
-    }
-    else {
-      curAuthData.value.resource_ids = targetValueList;
-    }
-  }, 100);
+  setTimeout(
+    () => {
+      transferSourceList.value = [...sourceList];
+      transferTargetList.value = [...targetList];
+      const isTargetEmpty = document.querySelector('.proactive-auth-transfer .target-list .empty');
+      if (isTargetEmpty && dimensionRef.value!.selectListSearch.length < resourceTransferListBack.value.length) {
+        searchTargetList.value = [];
+        curAuthData.value.resource_ids = [];
+        resourceTransferList.value = cloneDeep(resourceTransferListBack.value);
+      }
+      if (searchTargetList.value.length) {
+        curAuthData.value.resource_ids = searchTargetList.value.map(item => item.id);
+      }
+      else {
+        curAuthData.value.resource_ids = targetValueList;
+      }
+    },
+    100,
+  );
 };
 
 // 设置transfer组件搜索状态选择全部交互
@@ -378,34 +433,40 @@ function handleSetSearchAll() {
     // 获取所有li下transfer-source-item元素
     const sourceItems = sourceEl?.querySelectorAll('.transfer-source-item');
     if (sourceItems) {
-      const itemTexts = Array.from(sourceItems).map((item: any) => {
+      const itemTexts = Array.from(sourceItems).map((item) => {
         return item.textContent!.trim();
       });
-      searchTargetList.value = resourceTransferListBack.value.filter((item: any) =>
-        itemTexts.includes(item.name) || transferTargetList.value.map((target: any) => target.id).includes(item.id),
+      searchTargetList.value = resourceTransferListBack.value.filter(item =>
+        itemTexts.includes(item.name) || transferTargetList.value.map(target => target.id).includes(item.id),
       );
     }
     // 重置已选资源
-    setTimeout(() => {
-      dimensionRef.value!.selectedList = searchTargetList.value;
-    }, 0);
+    setTimeout(
+      () => {
+        dimensionRef.value!.selectedList = searchTargetList.value;
+      },
+      0,
+    );
   }
 };
 
 const handleResetTransferData = () => {
   if (!curAuthData.value.resource_ids.length) {
-    searchTargetList.value.map((item: any) => item.id);
+    searchTargetList.value.map(item => item.id);
   }
-  const hasSelected = resourceTransferListBack.value.filter((item: any) =>
+  const hasSelected = resourceTransferListBack.value.filter(item =>
     curAuthData.value.resource_ids.includes(item.id),
   );
-  resourceTransferList.value = resourceTransferListBack.value.filter((item: any) =>
+  resourceTransferList.value = resourceTransferListBack.value.filter(item =>
     item.name.indexOf(dimensionRef.value!.selectSearchQuery) > -1
-    && !hasSelected.map((target: any) => target.id).includes(item.id),
+    && !hasSelected.map(target => target.id).includes(item.id),
   );
-  setTimeout(() => {
-    dimensionRef.value!.selectedList = hasSelected;
-  }, 0);
+  setTimeout(
+    () => {
+      dimensionRef.value!.selectedList = hasSelected;
+    },
+    0,
+  );
 };
 
 function handleClearTransferSearch() {
@@ -420,7 +481,11 @@ function getTransferSearch(e: InputEvent) {
   // 清空按钮实例
   nextTick(() => {
     clearIconEl.value = document.querySelector('.proactive-auth-transfer .source-list .bk-input--clear-icon');
-    clearIconEl.value?.addEventListener('click', handleClearTransferSearch, { capture: true });
+    clearIconEl.value?.addEventListener(
+      'click',
+      handleClearTransferSearch,
+      { capture: true },
+    );
   });
   handleResetTransferData();
 };
@@ -438,12 +503,12 @@ const handleSave = async () => {
       resource_ids,
     } = curAuthData.value;
     if (!bk_app_code) {
-      (appCodeRef.value as any)?.focus();
+      appCodeRef.value?.focus?.();
       handleScrollView(appCodeRef?.value?.$el);
       return;
     }
-    if (['custom'].includes(expire_type) && !expire_days) {
-      (expireTypeRef.value as any)?.focus();
+    if (['custom'].includes(expire_type) && !isValidExpireDays(expire_days)) {
+      expireTypeRef.value?.focus?.();
       handleScrollView(expireTypeRef?.value?.$el);
       return;
     }
@@ -456,7 +521,10 @@ const handleSave = async () => {
   const fetchMethod = ['resource'].includes(params.dimension)
     ? authResourcePermission
     : authApiPermission;
-  await fetchMethod(route.params.id as any, params as any);
+  await fetchMethod(
+    Number(route.params.id),
+    params,
+  );
   handleCancel();
   emits('confirm');
 };
@@ -464,9 +532,21 @@ const handleSave = async () => {
 const handleCancel = () => {
   authFormRef?.value?.clearValidate();
   curAuthData.value = cloneDeep(initData.value);
-  clearIconEl.value?.removeEventListener('click', handleClearTransferSearch, { capture: true });
-  transferIsAllEl.value?.removeEventListener('click', handleSetSearchAll, { capture: true });
-  transferInputEl.value?.removeEventListener('input', getTransferSearch as EventListener, { capture: true });
+  clearIconEl.value?.removeEventListener(
+    'click',
+    handleClearTransferSearch,
+    { capture: true },
+  );
+  transferIsAllEl.value?.removeEventListener(
+    'click',
+    handleSetSearchAll,
+    { capture: true },
+  );
+  transferInputEl.value?.removeEventListener(
+    'input',
+    getTransferSearch as EventListener,
+    { capture: true },
+  );
   transferIsAllEl.value = null;
   transferInputEl.value = null;
   clearIconEl.value = null;
@@ -479,21 +559,15 @@ const handleCancel = () => {
 
 <style lang="scss" scoped>
 .app-auth-slider {
-
   .app-auth-slider-content {
-    padding: 30px;
-    padding-bottom: 0;
-
-    .code-input {
-      width: 256px;
-    }
+    padding: 30px 30px 0;
 
     .ag-span-title {
       margin-bottom: 20px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: bold;
       line-height: 1;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     .ag-resource-radio {
@@ -506,12 +580,12 @@ const handleCancel = () => {
 
     .ag-transfer-box {
       padding: 20px;
-      background: #fafbfd;
-      border: 1px solid #f0f1f5;
-      border-radius: 2px;
+      background: var(--ag-bg-subtle);
+      border: 1px solid var(--ag-border-color-subtle);
+      border-radius: var(--ag-radius-sm);
 
       .bk-transfer {
-        color: #63656e;
+        color: var(--ag-text-regular);
 
         :deep(.header) {
           font-weight: normal;
@@ -526,7 +600,6 @@ const handleCancel = () => {
     }
 
     .auth-resource {
-
       :deep(.bk-form-error) {
         margin-top: 4px;
         margin-left: 20px;

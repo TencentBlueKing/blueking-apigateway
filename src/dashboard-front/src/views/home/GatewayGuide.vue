@@ -27,12 +27,12 @@
           />
         </p>
         <div class="title">
-          {{ t('网关（{name}）创建成功', { name: gateway.name }) }}
+          {{ t('网关（{name}）创建成功', { name: gatewayName }) }}
         </div>
         <div class="tips">
           {{ t('接下来您可以按照开发指引，完成网关的开发，或进入环境概览查看环境信息') }}
         </div>
-        <div class="btn-wrapper">
+        <div>
           <BkButton
             theme="primary"
             @click="handleGoToEnvOverview"
@@ -49,9 +49,9 @@
       </section>
       <section
         v-bkloading="{ loading: isLoading }"
-        class="markdown-box"
+        class="min-h-200px"
       >
-        <Guide
+        <AgMarkdownViewer
           v-if="markdownHtml"
           :markdown-html="markdownHtml"
         />
@@ -60,7 +60,6 @@
           class="text-center"
         >
           <BkException
-            class="exception-wrap-item exception-part"
             scene="part"
             :type="isError ? '500' : 'empty'"
             :description="isError ? t('开发指引获取失败') : t('暂无数据')"
@@ -81,10 +80,11 @@
 
 <script lang="ts" setup>
 import MarkdownIt from 'markdown-it';
-import hljs from 'highlight.js';
-import AgIcon from '@/components/ag-icon/Index.vue';
-import Guide from '@/components/guide/Index.vue';
-import { getGuideDocs } from '@/services/source/gateway.ts';
+import { highlightCode } from '@/utils/highlight';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
+import { getGuideDocs } from '@/services/source/gateway/gateway';
+import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -92,8 +92,10 @@ const route = useRoute();
 
 const gateway = computed(() => ({
   name: route.params.name as string,
+  display_name: route.query.displayName as string,
   id: Number(route.params.id),
 }));
+const gatewayName = computed(() => getGatewayDisplayName(gateway.value));
 
 const markdownHtml = ref('');
 const isLoading = ref(false);
@@ -103,20 +105,7 @@ const md = new MarkdownIt({
   linkify: false,
   html: true,
   breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
 });
 
 const getGuide = async () => {
@@ -162,16 +151,16 @@ const handleClose = () => {
 
 <style lang="scss" scoped>
 .guide-wrapper {
-  width: 1280px;
-  margin: 0 auto;
-  padding: 16px 0 24px 0;
   box-sizing: border-box;
+  width: 1280px;
+  padding: 16px 0 24px;
+  margin: 0 auto;
 
   .main {
     padding: 24px;
-    background: #FFF;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
   }
 
   .header {
@@ -182,37 +171,33 @@ const handleClose = () => {
       margin-bottom: 18px;
 
       i {
-        color: #65C389;
+        color: #65c389;
       }
     }
 
     .title {
-      font-size: 20px;
-      color: #313238;
+      font-size: var(--ag-font-size-xl);
+      color: var(--ag-text-primary);
     }
 
     .tips {
       margin: 12px 0 24px;
-      font-size: 14px;
-      color: #4D4F56;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
     }
-  }
-
-  .markdown-box {
-    min-height: 200px;
   }
 }
 
 :deep(.timeline-title-with-tag) {
   display: inline-flex;
-  align-items: center;
   gap: 6px;
+  align-items: center;
 }
 
 :deep(.progress-subtitle) {
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 20px;
-  color: #979BA5;
+  color: var(--ag-text-muted);
 }
 
 :deep(.progress-p) {
@@ -224,16 +209,16 @@ const handleClose = () => {
 }
 
 :deep(.ag-markdown-view pre) {
-  background: #F5F7FA;
+  background: var(--ag-bg-page);
 }
 
 :deep(.ag-markdown-view code) {
-  color: #4D4F56;
+  color: var(--ag-text-secondary);
 }
 
 :deep(.ag-markdown-view .ag-copy-btn) {
-  color: #3A84FF;
-  background: #F5F7FA;
+  color: var(--ag-color-primary);
+  background: var(--ag-bg-page);
 }
 
 </style>

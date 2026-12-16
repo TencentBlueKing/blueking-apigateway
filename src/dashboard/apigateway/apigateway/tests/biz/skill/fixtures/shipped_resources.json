@@ -1,0 +1,1169 @@
+{
+  "resources": [
+    {
+      "gateway": "bk-cmdb",
+      "stage": "prod",
+      "resource": "open_list_biz_hosts",
+      "method": "POST",
+      "path": "/api/v3/open/hosts/app/{bk_biz_id}/list_hosts",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "fields",
+          "in": "body",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "host_property_filter",
+          "in": "body",
+          "type": "object"
+        },
+        {
+          "name": "page",
+          "in": "body",
+          "type": "object",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "number"
+        },
+        {
+          "field": "data.count",
+          "type": "number"
+        },
+        {
+          "field": "data.info",
+          "type": "array"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-cmdb",
+      "stage": "prod",
+      "resource": "open_search_business",
+      "method": "POST",
+      "path": "/api/v3/open/biz/search/{bk_supplier_account}",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "bk_supplier_account",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "biz_property_filter",
+          "in": "body",
+          "type": "object"
+        },
+        {
+          "name": "page",
+          "in": "body",
+          "type": "object"
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "number"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-itsm4",
+      "stage": "prod",
+      "resource": "ticket_detail",
+      "method": "GET",
+      "path": "/api/v1/ticket/detail/",
+      "schema": {}
+    },
+    {
+      "gateway": "bk-itsm4",
+      "stage": "prod",
+      "resource": "ticket_list",
+      "method": "GET",
+      "path": "/api/v1/ticket/list/",
+      "schema": {}
+    },
+    {
+      "gateway": "bk-monitor",
+      "stage": "prod",
+      "resource": "get_alert_info",
+      "method": "GET",
+      "path": "/mcp/get_alert_info/",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false,
+        "oauth2_personal_client_enabled": true
+      },
+      "params": [
+        {
+          "name": "bk_biz_id",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "id",
+          "in": "query",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "gateway": "bk-monitor",
+      "stage": "prod",
+      "resource": "list_alerts",
+      "method": "POST",
+      "path": "/mcp/list_alerts/",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false,
+        "oauth2_personal_client_enabled": true
+      },
+      "params": [
+        {
+          "name": "bk_biz_id",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_ids",
+          "in": "body",
+          "type": "array<string>",
+          "required": true
+        },
+        {
+          "name": "end_time",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "ordering",
+          "in": "body",
+          "type": "array<string>"
+        },
+        {
+          "name": "page",
+          "in": "body",
+          "type": "string"
+        },
+        {
+          "name": "page_size",
+          "in": "body",
+          "type": "string"
+        },
+        {
+          "name": "query_string",
+          "in": "body",
+          "type": "string"
+        },
+        {
+          "name": "show_aggs",
+          "in": "body",
+          "type": "boolean"
+        },
+        {
+          "name": "show_overview",
+          "in": "body",
+          "type": "boolean"
+        },
+        {
+          "name": "start_time",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "in": "body",
+          "type": "array<string>"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-nodeman",
+      "stage": "prod",
+      "resource": "job_install_job",
+      "method": "POST",
+      "path": "/api/job/install/",
+      "params": [
+        {
+          "name": "hosts",
+          "in": "body",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "job_type",
+          "in": "body",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "number"
+        },
+        {
+          "field": "data.job_id",
+          "type": "number"
+        },
+        {
+          "field": "data.job_url",
+          "type": "string"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-nodeman",
+      "stage": "prod",
+      "resource": "job_retrieve_job",
+      "method": "POST",
+      "path": "/api/job/{pk}/details/",
+      "params": [
+        {
+          "name": "pk",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "pagesize",
+          "in": "body",
+          "type": "number"
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "number"
+        },
+        {
+          "field": "data.list",
+          "type": "array<object>"
+        },
+        {
+          "field": "data.statistics",
+          "type": "object"
+        },
+        {
+          "field": "data.status",
+          "type": "string"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "create_task",
+      "method": "POST",
+      "path": "/create_task/{template_id}/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "template_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "constants",
+          "in": "body",
+          "type": "object"
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "template_source",
+          "in": "body",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "integer"
+        },
+        {
+          "field": "data.task_id",
+          "type": "integer"
+        },
+        {
+          "field": "data.task_url",
+          "type": "string"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "get_task_detail",
+      "method": "GET",
+      "path": "/get_task_detail/{task_id}/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "task_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "response": [
+        {
+          "field": "data.elapsed_time",
+          "type": "integer"
+        },
+        {
+          "field": "data.outputs",
+          "type": "array<object>"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "get_task_list",
+      "method": "GET",
+      "path": "/get_task_list/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "keyword",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "is_finished",
+          "in": "query",
+          "type": "boolean"
+        },
+        {
+          "name": "template_id",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "create_time_start",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer"
+        }
+      ],
+      "response": [
+        {
+          "field": "count",
+          "type": "integer"
+        },
+        {
+          "field": "data[].id",
+          "type": "integer"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "get_task_status",
+      "method": "GET",
+      "path": "/get_task_status/{task_id}/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "task_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "with_ex_data",
+          "in": "query",
+          "type": "boolean"
+        }
+      ],
+      "response": [
+        {
+          "field": "data.ex_data",
+          "type": "object"
+        },
+        {
+          "field": "data.state",
+          "type": "string"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "get_tasks_status",
+      "method": "POST",
+      "path": "/get_tasks_status/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "task_id_list",
+          "in": "body",
+          "type": "array<integer>",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "integer"
+        },
+        {
+          "field": "data[].id",
+          "type": "integer"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "get_template_info",
+      "method": "GET",
+      "path": "/get_template_info/{template_id}/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "template_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "data.editor",
+          "type": "string"
+        },
+        {
+          "field": "data.name",
+          "type": "string"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "bk-sops",
+      "stage": "prod",
+      "resource": "start_task",
+      "method": "POST",
+      "path": "/start_task/{task_id}/{bk_biz_id}/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "task_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_biz_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "integer"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "ai_user_build_start",
+      "method": "POST",
+      "path": "/ai/apigw-user/projects/{projectId}/build_start",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false,
+        "oauth2_personal_client_enabled": true
+      },
+      "request_body": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "pipelineId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "buildNo",
+          "in": "query",
+          "type": "integer"
+        },
+        {
+          "name": "branch",
+          "in": "query",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "ai_user_build_status",
+      "method": "GET",
+      "path": "/ai/apigw-user/projects/{projectId}/build_status",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false,
+        "oauth2_personal_client_enabled": true
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "pipelineId",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "buildId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "user_artifactory_thirdPartyDownloadUrl",
+      "method": "GET",
+      "path": "/v2/apigw-user/artifactories/projects/{projectId}/thirdPartyDownloadUrl",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "artifactoryType",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "path",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "ttl",
+          "in": "query",
+          "type": "number"
+        }
+      ],
+      "response": [
+        {
+          "field": "data",
+          "type": "array"
+        },
+        {
+          "field": "status",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "v4_user_artifactory_list",
+      "method": "GET",
+      "path": "/v4/apigw-user/projects/{projectId}/artifactories/file_info",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "pipelineId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "buildId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "pageSize",
+          "in": "query",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "data.records[].artifactoryType",
+          "type": "string"
+        },
+        {
+          "field": "data.records[].fullPath",
+          "type": "string"
+        },
+        {
+          "field": "status",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "v4_user_build_detail",
+      "method": "GET",
+      "path": "/v4/apigw-user/projects/{projectId}/build_detail",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "v4_user_build_list",
+      "method": "GET",
+      "path": "/v4/apigw-user/projects/{projectId}/build_histories",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false
+      },
+      "params": [
+        {
+          "name": "pipelineId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "buildNoEnd",
+          "in": "query",
+          "type": "number"
+        },
+        {
+          "name": "buildNoStart",
+          "in": "query",
+          "type": "number"
+        },
+        {
+          "name": "status",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "type": "number"
+        },
+        {
+          "name": "pageSize",
+          "in": "query",
+          "type": "number"
+        },
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "v4_user_build_status",
+      "method": "GET",
+      "path": "/v4/apigw-user/projects/{projectId}/build_status",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false,
+        "oauth2_personal_client_enabled": true
+      },
+      "params": [
+        {
+          "name": "buildId",
+          "in": "query",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "data.status",
+          "type": "string"
+        },
+        {
+          "field": "status",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "gateway": "devops",
+      "stage": "prod",
+      "resource": "v4_user_log_after",
+      "method": "GET",
+      "path": "/v4/apigw-user/projects/{projectId}/logs/after_line_logs",
+      "auth": {
+        "app_verified_required": false,
+        "user_verified_required": true,
+        "resource_perm_required": false
+      },
+      "params": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ]
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "batch_get_job_instance_ip_log",
+      "method": "POST",
+      "path": "/api/v3/batch_get_job_instance_ip_log",
+      "auth": {
+        "user_verified_required": true
+      },
+      "schema": {
+        "none_schema": true
+      }
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "execute_job_plan",
+      "method": "POST",
+      "path": "/api/v3/execute_job_plan",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "bk_scope_id",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "bk_scope_type",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "global_var_list",
+          "in": "body",
+          "type": "array<object>"
+        },
+        {
+          "name": "job_plan_id",
+          "in": "body",
+          "type": "number",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "code",
+          "type": "number"
+        },
+        {
+          "field": "data.job_instance_id",
+          "type": "number"
+        },
+        {
+          "field": "message",
+          "type": "string"
+        },
+        {
+          "field": "result",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "fast_execute_script",
+      "method": "POST",
+      "path": "/api/v3/fast_execute_script",
+      "auth": {
+        "user_verified_required": true
+      },
+      "schema": {}
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "fast_transfer_file",
+      "method": "POST",
+      "path": "/api/v3/fast_transfer_file",
+      "auth": {
+        "user_verified_required": true
+      },
+      "schema": {}
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "get_job_instance_ip_log",
+      "method": "GET",
+      "path": "/api/v3/get_job_instance_ip_log",
+      "auth": {
+        "user_verified_required": true
+      },
+      "schema": {}
+    },
+    {
+      "gateway": "jobv3-cloud",
+      "stage": "prod",
+      "resource": "get_job_instance_status",
+      "method": "GET",
+      "path": "/api/v3/get_job_instance_status",
+      "auth": {
+        "user_verified_required": true
+      },
+      "schema": {}
+    },
+    {
+      "gateway": "paasv3",
+      "stage": "prod",
+      "resource": "deploy_with_module",
+      "method": "POST",
+      "path": "/bkapps/applications/{app_code}/modules/{module}/envs/{env}/deployments/",
+      "auth": {
+        "user_verified_required": true,
+        "oauth2_personal_client_enabled": true
+      },
+      "params": [
+        {
+          "name": "app_code",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "module",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "env",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "version_name",
+          "in": "body",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "version_type",
+          "in": "body",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "deployment_id",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "gateway": "paasv3",
+      "stage": "prod",
+      "resource": "get_deployment_result",
+      "method": "GET",
+      "path": "/bkapps/applications/{app_code}/modules/{module}/deployments/{deployment_id}/result/",
+      "auth": {
+        "user_verified_required": true
+      },
+      "params": [
+        {
+          "name": "app_code",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "module",
+          "in": "path",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "deployment_id",
+          "in": "path",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "response": [
+        {
+          "field": "error_detail",
+          "type": "string"
+        },
+        {
+          "field": "error_tips.possible_reason",
+          "type": "string"
+        },
+        {
+          "field": "status",
+          "type": "string"
+        }
+      ]
+    }
+  ]
+}

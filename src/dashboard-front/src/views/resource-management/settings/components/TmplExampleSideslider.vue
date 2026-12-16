@@ -17,17 +17,17 @@
  */
 
 <template>
-  <div class="tmpl-example-sideslider-wrapper">
+  <div>
     <BkSideslider
       v-model:is-show="renderShow"
       quick-close
       :title="t('模板示例')"
       width="660"
-      ext-cls="stage-sideslider-cls"
       @hidden="handleHidden"
     >
       <div class="tmpl-example-monaco-editor">
-        <editor-monaco
+        <AgCodeEditor
+          v-if="renderShow"
           v-model="editorText"
           read-only
         />
@@ -37,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import editorMonaco from '@/components/ag-editor/Index.vue';
+import AgCodeEditor from '@/components/base/ag-code-editor/async';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 
 interface IProps { isShow?: boolean }
@@ -65,6 +65,6 @@ watch(() => isShow, (val) => {
 <style scoped lang="scss">
 .tmpl-example-monaco-editor {
   width: 100%;
-  height: calc(100vh - 52px);
+  height: calc(100vh - var(--ag-header-height));
 }
 </style>

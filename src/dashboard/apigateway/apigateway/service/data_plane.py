@@ -18,9 +18,8 @@
 
 from typing import TYPE_CHECKING
 
-from rest_framework.exceptions import ValidationError
-
 from apigateway.apps.data_plane.constants import get_ai_gateway_data_planes_compatibility_error
+from apigateway.common.exceptions import RequestValidationError
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -37,4 +36,4 @@ def validate_gateway_data_plane_compatibility(gateway: Gateway, data_planes: Ite
         (data_plane.name, data_plane.apisix_version) for data_plane in data_planes
     )
     if compatibility_error:
-        raise ValidationError({"data_planes": compatibility_error})
+        raise RequestValidationError({"data_planes": compatibility_error})

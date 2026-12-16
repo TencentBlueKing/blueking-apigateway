@@ -21,10 +21,11 @@ from unittest.mock import Mock
 
 import pytest
 from django_dynamic_fixture import G
-from rest_framework import serializers
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
+from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.biz.stage import StageHandler, StageSyncHandler
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.models import Gateway
 
 
@@ -81,7 +82,7 @@ class TestStageHandler:
             "apigateway.biz.stage.stage.OAuth2BuiltinPermissionReconciler"
         ).return_value.reconcile_gateway
 
-        with pytest.raises(serializers.ValidationError, match="环境下架失败"):
+        with pytest.raises(RequestValidationError, match="环境下架失败"):
             StageHandler.delete(stage)
 
         backend_configs.assert_not_called()
@@ -147,7 +148,7 @@ def test_build_backend_config_with_chash_and_checks():
 
 
 def test_validate_stage_plugin_configs_rejects_duplicate_types():
-    with pytest.raises(serializers.ValidationError, match="插件类型重复"):
+    with pytest.raises(RequestValidationError, match="插件类型重复"):
         StageSyncHandler.validate_plugin_configs(
             [
                 {"type": "bk-test", "yaml": "enabled: true"},
@@ -162,7 +163,7 @@ def test_validate_stage_plugin_configs_rejects_not_exist_types(mocker):
     mock_queryset.__iter__.return_value = iter([])
     mocker.patch("apigateway.biz.stage.sync.PluginType.objects.all", return_value=mock_queryset)
 
-    with pytest.raises(serializers.ValidationError, match="不存在"):
+    with pytest.raises(RequestValidationError, match="不存在"):
         StageSyncHandler.validate_plugin_configs([{"type": "bk-test", "yaml": "enabled: true"}])
 
 
@@ -170,6 +171,7 @@ def test_validate_stage_plugin_configs_raises_on_yaml_error(mocker):
     fake_plugin_type = mocker.MagicMock()
     fake_plugin_type.code = "bk-test"
     fake_plugin_type.schema = None
+    fake_plugin_type.scope = "stage"
 
     mock_queryset = mocker.MagicMock()
     mock_queryset.values_list.return_value = ["bk-test"]
@@ -181,7 +183,7 @@ def test_validate_stage_plugin_configs_raises_on_yaml_error(mocker):
         side_effect=Exception("invalid yaml"),
     )
 
-    with pytest.raises(serializers.ValidationError, match="插件配置校验失败"):
+    with pytest.raises(RequestValidationError, match="插件配置校验失败"):
         StageSyncHandler.validate_plugin_configs([{"type": "bk-test", "yaml": "enabled: true"}])
 
 
@@ -195,3 +197,47 @@ def test_sync_stage_plugin_configs_clears_when_plugin_configs_none(mocker):
     assert kwargs["gateway_id"] == 1
     assert kwargs["scope_type"] == PluginBindingScopeEnum.STAGE
     assert kwargs["scope_id_to_plugin_configs"] == {2: []}
+
+
+@pytest.mark.parametrize(
+    "code, scope, multi_tenant",
+    [
+        ("bk-verified-user-exempted-apps", "stage", True),
+        ("bk-oauth2-verify", "stage_and_resource", False),
+        ("ai-proxy", "stage", False),
+        ("test-resource-only", "resource", False),
+    ],
+)
+def test_stage_binding_restrictions(settings, code, scope, multi_tenant):
+    settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+    G(PluginType, code=code, schema=None, scope=scope, is_public=False)
+    with pytest.raises(RequestValidationError, match=code):
+        StageSyncHandler.validate_plugin_configs([{"type": code, "yaml": "{}"}])
+
+
+def test_stage_hidden_plugin_preserves_yaml(fake_gateway, settings):
+    settings.ENABLE_MULTI_TENANT_MODE = False
+    code = "bk-verified-user-exempted-apps"
+    G(PluginType, code=code, schema=None, scope="stage", is_public=False)
+    for value in [r"label: '中文\new'", r"label: '更新\test'"]:
+        configs = [{"type": code, "yaml": value}]
+        StageSyncHandler.validate_plugin_configs(configs)
+        StageSyncHandler.sync_plugin_configs(fake_gateway.id, 1, configs)
+        assert PluginConfig.objects.get(gateway=fake_gateway).yaml == value
+
+
+def test_stage_validates_the_yaml_that_is_stored(fake_gateway, mocker):
+    plugin = G(PluginType, schema=None, scope="stage")
+    configs = [{"type": plugin.code, "yaml": "label: 中文\npattern: foo\\n\n"}]
+    validate = mocker.patch("apigateway.biz.stage.sync.PluginConfigYamlValidator.validate")
+    StageSyncHandler.validate_plugin_configs(configs)
+    StageSyncHandler.sync_plugin_configs(fake_gateway.id, 1, configs)
+    stored = PluginConfig.objects.get(gateway=fake_gateway).yaml
+    assert stored == configs[0]["yaml"]
+    validate.assert_called_once_with(plugin.code, stored, None)
+
+
+def test_stage_rejects_double_encoded_yaml_without_schema():
+    plugin = G(PluginType, schema=None, scope="stage")
+    with pytest.raises(RequestValidationError, match="YAML"):
+        StageSyncHandler.validate_plugin_configs([{"type": plugin.code, "yaml": r"label: 中文\ncount: 2"}])

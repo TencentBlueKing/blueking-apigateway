@@ -1,5 +1,5 @@
 <template>
-  <div class="release-sideslider">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       :width="960"
@@ -71,10 +71,7 @@
                 <div class="ag-value tags">
                   <template v-if="currentSource.gateway_label_ids?.length">
                     <BkTag
-                      v-for="tag in labels?.filter((label: IGatewayLabelItem) => {
-                        if (currentSource.gateway_label_ids?.includes(label.id))
-                          return true;
-                      })"
+                      v-for="tag in matchedLabels"
                       :key="tag.id"
                     >
                       {{ tag.name }}
@@ -89,50 +86,28 @@
 
             <BkRow>
               <BkCol :span="4">
-                <label class="ag-key">{{ t('认证方式') }}:</label>
+                <label class="ag-key">{{ gatewayStore.isResourceAuthV2 ? t('认证类型') : t('认证方式') }}:</label>
               </BkCol>
               <BkCol :span="10">
                 <div class="ag-value">
-                  {{ resourceAuthText }}
+                  {{ getAuthTypeLabel(authConfig, t, gatewayStore.isResourceAuthV2) }}
                 </div>
               </BkCol>
             </BkRow>
 
-            <!-- 只有打开“用户认证”才展示 oauth2 相关配置 -->
-            <template v-if="authConfig.auth_verified_required">
-              <!-- 2026.08.10 暂不支持 oauth2_public_client_enabled，先隐藏 -->
-              <!--              <BkRow> -->
-              <!--                <BkCol :span="4"> -->
-              <!--                  <label class="ag-key">{{ t('OAuth2 公开客户端模式') }}:</label> -->
-              <!--                </BkCol> -->
-              <!--                <BkCol :span="10"> -->
-              <!--                  <div class="ag-value"> -->
-              <!--                    {{ authConfig.oauth2_public_client_enabled ? t('是') : t('否') }} -->
-              <!--                  </div> -->
-              <!--                </BkCol> -->
-              <!--              </BkRow> -->
+            <!-- 只有打开“用户认证”才展示用户认证方式 -->
+            <template v-if="authConfig?.auth_verified_required">
               <BkRow>
                 <BkCol :span="4">
-                  <label class="ag-key">{{ t('个人令牌') }}:</label>
+                  <label class="ag-key">{{ gatewayStore.isResourceAuthV2 ? t('用户认证方式') : t('个人令牌') }}:</label>
                 </BkCol>
                 <BkCol :span="10">
                   <div class="ag-value">
-                    {{ authConfig.oauth2_personal_client_enabled ? t('是') : t('否') }}
+                    {{ getUserAuthMethodsLabel(authConfig, t, gatewayStore.isResourceAuthV2) }}
                   </div>
                 </BkCol>
               </BkRow>
             </template>
-
-            <BkRow>
-              <BkCol :span="4">
-                <label class="ag-key">{{ t('校验应用权限') }}:</label>
-              </BkCol>
-              <BkCol :span="10">
-                <div class="ag-value">
-                  {{ permRequiredText }}
-                </div>
-              </BkCol>
-            </BkRow>
 
             <BkRow>
               <BkCol :span="4">
@@ -141,11 +116,28 @@
               <BkCol :span="10">
                 <div class="ag-value">
                   {{ currentSource?.is_public ? t('是') : t('否') }}
-                  {{
-                    currentSource?.allow_apply_permission
-                      ? `(${t('允许申请权限')})`
-                      : `(${t('不允许申请权限')})`
-                  }}
+                </div>
+              </BkCol>
+            </BkRow>
+
+            <BkRow v-if="canAllowApplyPermission(Boolean(currentSource?.is_public), authConfig)">
+              <BkCol :span="4">
+                <label class="ag-key">{{ t('允许申请权限') }}:</label>
+              </BkCol>
+              <BkCol :span="10">
+                <div class="ag-value">
+                  {{ currentSource?.allow_apply_permission ? t('是') : t('否') }}
+                </div>
+              </BkCol>
+            </BkRow>
+
+            <BkRow v-if="canConfigureResourcePerm(authConfig)">
+              <BkCol :span="4">
+                <label class="ag-key">{{ t('校验应用权限') }}:</label>
+              </BkCol>
+              <BkCol :span="10">
+                <div class="ag-value">
+                  {{ authConfig?.resource_perm_required ? t('是') : t('否') }}
                 </div>
               </BkCol>
             </BkRow>
@@ -167,7 +159,7 @@
               </BkCol>
               <BkCol :span="10">
                 <div class="ag-value">
-                  <BkTag :theme="getMethodsTheme(currentSource.method)">
+                  <BkTag :theme="getMethodTheme(currentSource.method)">
                     {{ currentSource.method }}
                   </BkTag>
                 </div>
@@ -257,7 +249,7 @@
                 </BkCol>
                 <BkCol :span="10">
                   <div class="ag-value">
-                    <BkTag :theme="getMethodsTheme(currentSource?.proxy?.config?.method)">
+                    <BkTag :theme="getMethodTheme(currentSource?.proxy?.config?.method)">
                       {{ currentSource?.proxy?.config?.method }}
                     </BkTag>
                   </div>
@@ -368,73 +360,73 @@
 </template>
 
 <script lang="ts" setup>
-import { getGatewayLabels } from '@/services/source/gateway';
-import { getMethodsTheme } from '@/utils';
-import { useGateway } from '@/stores';
+import { getLabelList } from '@/services/source/gateway/label';
+import { getMethodTheme } from '@/enums';
+import { useGateway } from '@/stores/useGateway';
+import {
+  canAllowApplyPermission,
+  canConfigureResourcePerm,
+  getAuthTypeLabel,
+  getUserAuthMethodsLabel,
+  parseResourceAuthConfig,
+} from '@/utils/auth-config';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import ConfigDisplayTable from '@/components/plugin-manage/ConfigDisplayTable.vue';
-import ResponseParams from '@/views/resource-management/components/response-params-v2/Index.vue';
-import RequestParams from '@/views/resource-management/components/request-params-v2/Index.vue';
+import type {
+  IResourceVersionProxyConfig,
+  IResourceVersionRetrieveOutput,
+} from '@/services/types/gateway/resource-version';
+import ConfigDisplayTable from '@/components/plugin/plugin-manage/config-display/Index.vue';
+import {
+  RequestParams,
+  type ResourceProtocolSchema,
+  ResponseParams,
+} from '@/components/resource-protocol';
+import { Container as BkContainer } from 'bkui-vue';
 
-type IGatewayLabelItem = IExtractApiReturn<typeof getGatewayLabels>[number];
+type IGatewayLabelItem = IExtractApiReturn<typeof getLabelList>[number];
+type IVersionResourceItem = IResourceVersionRetrieveOutput['resources'][number];
 
-interface IAuthConfig {
-  app_verified_required: boolean
-  auth_verified_required: boolean
-  resource_perm_required: boolean
-  // oauth2_public_client_enabled: boolean
-  oauth2_personal_client_enabled: boolean
+interface IParsedResourceDetail extends Omit<Partial<IVersionResourceItem>, 'proxy' | 'openapi_schema'> {
+  proxy?: Omit<IVersionResourceItem['proxy'], 'config'> & {
+    config?: IResourceVersionProxyConfig
+  }
+  openapi_schema?: ResourceProtocolSchema | null
 }
 
 interface IProps {
-  info: any
+  info: Partial<IVersionResourceItem>
 }
 
 const { info } = defineProps<IProps>();
 
 const emit = defineEmits<{ hidden: [void] }>();
 
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
+
 const { t } = useI18n();
 const route = useRoute();
 const gatewayStore = useGateway();
 
 const isShow = ref(false);
-const currentSource = ref<any>({});
+const currentSource = ref<IParsedResourceDetail>({});
 
 // 网关标签
 const labels = ref<IGatewayLabelItem[]>([]);
 
+// 当前资源已绑定的标签列表
+const matchedLabels = computed(() => {
+  const labelIds = currentSource.value.gateway_label_ids;
+  if (!labelIds?.length) {
+    return [];
+  }
+  return labels.value.filter(label => labelIds.includes(label.id));
+});
+
 // 网关id
 const apigwId = computed(() => +route.params.id);
 
-const authConfig = computed<IAuthConfig>(() => {
-  try {
-    return JSON.parse(info.contexts?.resource_auth?.config);
-  }
-  catch {
-    return {
-      app_verified_required: false,
-      auth_verified_required: false,
-      resource_perm_required: false,
-      // oauth2_public_client_enabled: false,
-      oauth2_personal_client_enabled: false,
-    };
-  }
-});
-
-const resourceAuthText = computed(() => {
-  const tmpArr: string[] = [];
-
-  if (authConfig.value.app_verified_required) {
-    tmpArr.push(`${t('应用认证')}`);
-  }
-  if (authConfig.value.auth_verified_required) {
-    tmpArr.push(`${t('用户认证')}`);
-  }
-  return tmpArr.join(', ');
-});
-
-const permRequiredText = computed(() => authConfig.value.resource_perm_required ? t('校验') : t('不校验'));
+const authConfig = computed(() => parseResourceAuthConfig(info.contexts?.resource_auth?.config));
 
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 
@@ -454,15 +446,23 @@ watch(
 // 获取详情数据
 const getInfo = () => {
   if (!info) return;
-  currentSource.value = info || {};
-  if (currentSource.value?.proxy?.config) {
-    if (typeof currentSource.value?.proxy?.config === 'string') {
-      currentSource.value.proxy.config = JSON.parse(currentSource.value?.proxy?.config);
-    }
-    else {
-      currentSource.value.proxy.config = {};
-    }
+  const rawProxy = info.proxy;
+  let parsedConfig: IResourceVersionProxyConfig | undefined;
+  if (rawProxy?.config) {
+    parsedConfig = typeof rawProxy.config === 'string'
+      ? JSON.parse(rawProxy.config) as IResourceVersionProxyConfig
+      : {};
   }
+  currentSource.value = {
+    ...info,
+    openapi_schema: info.openapi_schema as unknown as ResourceProtocolSchema | null | undefined,
+    proxy: rawProxy
+      ? {
+        ...rawProxy,
+        config: parsedConfig ?? {},
+      }
+      : undefined,
+  };
 };
 getInfo();
 
@@ -472,7 +472,7 @@ const showSideslider = () => {
 };
 
 const getLabels = async () => {
-  labels.value = await getGatewayLabels(apigwId.value);
+  labels.value = await getLabelList(apigwId.value);
 };
 getLabels();
 
@@ -481,26 +481,19 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
-
 .sideslider-content {
+  box-sizing: border-box;
   width: 100%;
   padding: 24px 24px 12px;
   overflow-y: auto;
-  box-sizing: border-box;
-
-  .log-name {
-    font-size: 12px;
-    font-weight: 700;
-    color: #63656e;
-  }
 
   .title {
     padding-bottom: 10px;
     margin-bottom: 17px;
     font-size: 13px;
     font-weight: bold;
-    color: #63656e;
-    border-bottom: 1px solid #dcdee5;
+    color: var(--ag-text-regular);
+    border-bottom: 1px solid var(--ag-border-color);
 
     &.plugin-display {
       padding-bottom: 0;
@@ -511,7 +504,6 @@ defineExpose({ showSideslider });
   }
 
   .ag-kv-box {
-
     .bk-grid-row {
       margin-bottom: 12px;
     }
@@ -519,34 +511,21 @@ defineExpose({ showSideslider });
     .ag-key {
       display: block;
       padding-right: 0;
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
       text-align: right;
     }
 
     .ag-value {
-      font-size: 14px;
-      color: #313238;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-primary);
 
       &.tags {
         display: flex;
-        gap: 4px;
         flex-wrap: wrap;
+        gap: 4px;
       }
     }
-  }
-}
-</style>
-
-<style lang="scss">
-.sideslider-rg-version-collapse .bk-collapse-source {
-
-  .bk-collapse-header {
-    background-color: #f0f1f5;
-  }
-
-  .bk-collapse-content {
-    padding: 12px 0 24px;
   }
 }
 </style>

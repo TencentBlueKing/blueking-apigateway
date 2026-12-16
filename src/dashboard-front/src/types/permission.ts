@@ -16,24 +16,6 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-export interface IApprovalListItem {
-  bk_app_code: string
-  applied_by: string
-  applied_time: string
-  handled_by: string
-  handled_time: string
-  reason: string
-  status: string
-  comment: string
-  grant_dimension_display: string
-  itsm_ticket_url: string
-  itsm_ticket_id: string
-  expire_days_display: number
-  resourceList: any[]
-  resource_ids: any[]
-  handled_resources: any[]
-}
-
 export interface IPermission {
   id: number // 权限ID
   bk_app_code: string // 蓝鲸应用编码
@@ -61,14 +43,24 @@ export interface IFilterValue {
   name: string // 过滤器值名称
 };
 
-export interface IFilterSearchParams {
-  op_type: string // 操作类型
-  op_status: string // 操作状态
-  op_object?: string // 操作对象（可选）
-  op_object_type: string // 操作对象类型
-  username?: string // 用户名（可选）
-  time_start?: string // 开始时间（可选）
-  time_end?: string // 结束时间（可选）
-  keyword?: string // 关键词（可选）
-  order_by?: string // 排序字段（可选）
+// 应用权限导出参数
+export interface IPermissionExportParams {
+  [key: string | number]: unknown
+  export_type: string
+  bk_app_code?: string
+  keyword?: string
+  grant_type?: string
+  dimension?: string
+  resource_name?: string
+  resource_ids?: number
+  resource_permission_ids?: number[]
+  gateway_permission_ids?: number[]
+}
+
+export interface IAuthData {
+  bk_app_code: string
+  expire_type: string
+  expire_days: number | null
+  resource_ids: number[]
+  dimension: string
 }

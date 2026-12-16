@@ -75,6 +75,7 @@ func BkGatewayJWTAuthMiddlewareV1() func(c *gin.Context) {
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				util.LegacyErrorJSONResponse(c, util.NotFoundError, http.StatusNotFound, err.Error())
+				c.Abort()
 				return
 			}
 			util.LegacyErrorJSONResponse(c, util.SystemError, http.StatusInternalServerError, err.Error())
@@ -117,6 +118,7 @@ func BkGatewayJWTAuthMiddlewareV2() func(c *gin.Context) {
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				util.NotFoundJSONResponse(c, err.Error())
+				c.Abort()
 				return
 			}
 			util.SystemErrorJSONResponse(c, err)
@@ -158,8 +160,7 @@ func parseBKJWTToken(tokenString string, publicKey []byte) (jwt.MapClaims, error
 	claims := jwt.MapClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, keyFunc)
 	if err != nil {
-		var verr *jwt.ValidationError
-		if errors.As(err, &verr) {
+		if verr, ok := errors.AsType[*jwt.ValidationError](err); ok {
 			switch {
 			case verr.Errors&jwt.ValidationErrorExpired > 0:
 				return nil, ErrExpired

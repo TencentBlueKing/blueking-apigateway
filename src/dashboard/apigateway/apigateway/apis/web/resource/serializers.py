@@ -26,7 +26,10 @@ from pydantic import ValidationError as PydanticValidationError
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
+from apigateway.apis.validators import MaxCountPerGatewayValidator
 from apigateway.apis.web.constants import ExportTypeEnum
+from apigateway.apis.web.mcp_server.serializers import MCPServerBaseSLZ
+from apigateway.apis.web.release.serializers import ReleaseStageSLZ
 from apigateway.apis.web.resource.validators import (
     BackendPathVarsValidator,
     LowerDashCaseNameDuplicationValidator,
@@ -35,22 +38,29 @@ from apigateway.apis.web.resource.validators import (
 from apigateway.apps.support.constants import DocLanguageEnum, OpenAPIFormatEnum
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayLabelHandler
-from apigateway.biz.resource import ResourceAuthConfig, ResourceHandler
-from apigateway.biz.validators import MaxCountPerGatewayValidator
+from apigateway.biz.openapi import ResourceImportChangeTypeEnum
+from apigateway.biz.resource import ResourceAuthConfig, ResourceAuthFilterType, ResourceHandler
 from apigateway.common.django.validators import NameValidator
 from apigateway.common.fields import CurrentGatewayDefault
 from apigateway.common.gateway_limits import get_max_resource_count
-from apigateway.core.constants import HTTP_METHOD_ANY, RESOURCE_METHOD_CHOICES, ResourceKindEnum
+from apigateway.core.constants import (
+    HTTP_METHOD_ANY,
+    RESOURCE_METHOD_CHOICES,
+    RESOURCE_NAME_PATTERN,
+    ResourceKindEnum,
+)
 from apigateway.core.models import Backend, Gateway, Resource
 from apigateway.core.utils import get_path_display
-from apigateway.service.contexts import RESOURCE_OAUTH2_CLIENT_FIELDS
+from apigateway.service.contexts import RESOURCE_OAUTH2_CLIENT_FIELDS, ResourceAuthContext
 from apigateway.utils.openapi import extract_openapi_parameters_from_path
 
-from .constants import MAX_LABEL_COUNT_PER_RESOURCE, PATH_PATTERN, RESOURCE_NAME_PATTERN
+from .constants import MAX_LABEL_COUNT_PER_RESOURCE, PATH_PATTERN
 from .legacy_serializers import LegacyTransformHeadersSLZ, LegacyUpstreamsSLZ
 
 if TYPE_CHECKING:
     from apigateway.apps.plugin.models import PluginConfig
+
+RESOURCE_AUTH_REQUIREMENT_FIELDS = ("auth_verified_required", "app_verified_required", "resource_perm_required")
 
 
 class ResourceQueryInputSLZ(serializers.Serializer):
@@ -84,6 +94,28 @@ class ResourceQueryInputSLZ(serializers.Serializer):
             raise serializers.ValidationError(_("标签 ID 请用逗号分割"))
 
 
+class ResourceListQueryInputSLZ(ResourceQueryInputSLZ):
+    auth_type = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        help_text="认证方式，多个值用逗号分隔并取并集。none：不认证，app：应用认证，personal：个人令牌，"
+        "public：公开客户端，oauth：OAuth 授权",
+    )
+
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
+        ref_name = "apigateway.apis.web.resource.serializers.ResourceListQueryInputSLZ"
+
+    def validate_auth_type(self, value: str) -> set[ResourceAuthFilterType]:
+        if not value:
+            return set()
+
+        try:
+            return {ResourceAuthFilterType(auth_type.strip()) for auth_type in value.split(",")}
+        except ValueError as err:
+            raise serializers.ValidationError(_("认证方式仅支持 none、app、personal、public、oauth")) from err
+
+
 class ResourceListOutputSLZ(serializers.ModelSerializer):
     path = serializers.CharField(source="path_display", read_only=True, help_text="前端请求路径")
     labels = serializers.SerializerMethodField(help_text="标签列表")
@@ -99,6 +131,8 @@ class ResourceListOutputSLZ(serializers.ModelSerializer):
         fields = [
             "id",
             "name",
+            "is_deprecated",
+            "deprecated_note",
             "description",
             "kind",
             "method",
@@ -236,23 +270,23 @@ class OpenapiSchemaSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.OpenapiSchemaSLZ"
 
-    def validate(self, value):
+    def validate(self, attrs):
         # 如果 none_schema 为 True，则不需要校验其他参数
-        if value.get("none_schema"):
-            return value
+        if attrs.get("none_schema"):
+            return attrs
         # 校验 request_body
-        version = value.get("version", str(OPENAPIV30))
+        version = attrs.get("version", str(OPENAPIV30))
         validator = OAS31Validator if version == str(OPENAPIV31) else OAS30Validator
         # 暂时只校验 request_body
-        if value.get("request_body"):
-            if "content" not in value:
+        if attrs.get("request_body"):
+            if "content" not in attrs:
                 raise serializers.ValidationError(_("request_body 必须包含 content"))
             # 校验 content
-            for content_type, schema in value["request_body"]["content"].items():
+            for content_type, schema in attrs["request_body"]["content"].items():
                 if content_type not in ["application/json"]:
                     raise serializers.ValidationError(_("content_type 目前只支持： application/json"))
                 validator.check_schema(schema=schema)
-        return value
+        return attrs
 
 
 class ResourceInputSLZ(serializers.ModelSerializer):
@@ -354,47 +388,56 @@ class ResourceInputSLZ(serializers.ModelSerializer):
         # 因此，前端未传入有效 description_en 时，将其设置为 None
         return value or None
 
-    def validate(self, data):
+    def validate(self, attrs):
         if self.instance:
-            auth_config = data["auth_config"]
+            # 更新时，未传的认证与公开配置保留当前存储值，而不是取创建时的缺省值
+            current_auth_config = ResourceAuthContext().get_config_for_resource(self.instance)
+            auth_config = attrs["auth_config"]
+            for field_name in RESOURCE_AUTH_REQUIREMENT_FIELDS:
+                if field_name in current_auth_config:
+                    auth_config.setdefault(field_name, current_auth_config[field_name])
             for field_name in RESOURCE_OAUTH2_CLIENT_FIELDS:
                 auth_config.setdefault(field_name, getattr(self.instance, field_name))
+            for field_name in ("is_public", "allow_apply_permission"):
+                attrs.setdefault(field_name, getattr(self.instance, field_name))
             ResourceAuthConfigSLZ._validate_auth_config(auth_config)
 
-        self._validate_method(data["gateway"], data["path"], data["method"])
-        self._validate_openapi_schema(data)
+        self._validate_method(attrs["gateway"], attrs["path"], attrs["method"])
+        self._validate_openapi_schema(attrs)
 
-        kind = data.get(
+        kind = attrs.get(
             "kind",
             self.instance.kind if self.instance else ResourceKindEnum.STANDARD.value,
         )
         if self.instance and kind != self.instance.kind:
             raise serializers.ValidationError({"kind": _("资源类型创建后不能修改。")})
 
-        data["resource"] = self.instance
-        data["kind"] = kind
+        attrs["resource"] = self.instance
+        attrs["kind"] = kind
 
-        backend_input = data["backend"]
-        backend = self._validate_backend_id(data["gateway"], backend_input["id"])
+        backend_input = attrs["backend"]
+        backend = self._validate_backend_id(attrs["gateway"], backend_input["id"])
         if backend.kind != kind:
             raise serializers.ValidationError({"backend": _("资源类型与后端服务类型不匹配。")})
 
         if kind == ResourceKindEnum.AI.value:
-            data.setdefault("match_subpath", False)
-            data.setdefault("enable_websocket", False)
-            self._validate_ai_resource(data, backend_input["config"])
-            data["backend_config"] = None
+            attrs.setdefault("match_subpath", False)
+            attrs.setdefault("enable_websocket", False)
+            self._validate_ai_resource(attrs, backend_input["config"])
+            attrs["backend_config"] = None
         else:
+            if self.instance:
+                attrs.setdefault("enable_websocket", self.instance.enable_websocket)
             config_slz = HttpBackendConfigSLZ(data=backend_input["config"])
             config_slz.is_valid(raise_exception=True)
             backend_input["config"] = config_slz.validated_data
-            self._validate_match_subpath(data)
-            data["backend_config"] = config_slz.validated_data
+            self._validate_match_subpath(attrs)
+            attrs["backend_config"] = config_slz.validated_data
 
         # NOTE: 使用 backend 对象覆盖了原有的 backend 输入数据
-        data["backend"] = backend
+        attrs["backend"] = backend
 
-        return data
+        return attrs
 
     def _validate_ai_resource(self, data, backend_config):
         if not data["gateway"].is_ai_gateway:
@@ -483,6 +526,8 @@ class ResourceOutputSLZ(serializers.ModelSerializer):
         fields = [
             "id",
             "name",
+            "is_deprecated",
+            "deprecated_note",
             "description",
             "description_en",
             "kind",
@@ -583,6 +628,20 @@ class ResourceBatchUpdateInputSLZ(serializers.Serializer):
 
         return value
 
+    def validate(self, attrs):
+        if not attrs["is_update_labels"] or "label_ids" not in attrs:
+            return attrs
+
+        gateway_id = self.context["gateway_id"]
+        value = attrs["label_ids"]
+        not_exist_ids = set(value) - set(GatewayLabelHandler.get_valid_ids(gateway_id, value))
+        if not_exist_ids:
+            raise serializers.ValidationError(
+                {"label_ids": _("标签不存在，id={ids}").format(ids=", ".join(map(str, not_exist_ids)))}
+            )
+
+        return attrs
+
 
 class ResourceBatchDestroyInputSLZ(serializers.Serializer):
     ids = serializers.ListField(child=serializers.IntegerField(min_value=1), help_text="资源 ID 列表")
@@ -597,6 +656,24 @@ class ResourceBatchDestroyInputSLZ(serializers.Serializer):
             raise serializers.ValidationError(_("资源不存在，id={ids}").format(ids=", ".join(map(str, not_exist_ids))))
 
         return value
+
+
+class ResourceDeleteCheckOutputSLZ(serializers.Serializer):
+    resource_id = serializers.IntegerField(read_only=True, help_text="资源 ID")
+    resource_name = serializers.CharField(read_only=True, help_text="资源名称")
+    tool_name = serializers.CharField(read_only=True, help_text="MCP 工具名称")
+    mcp_server = MCPServerBaseSLZ(read_only=True, help_text="MCP Server")
+    stage = ReleaseStageSLZ(read_only=True, help_text="环境")
+
+
+class ResourceDeprecationInputSLZ(serializers.Serializer):
+    is_deprecated = serializers.BooleanField(help_text="是否弃用")
+    deprecated_note = serializers.CharField(default="", allow_blank=True, max_length=2048, help_text="弃用说明")
+
+    def validate(self, attrs):
+        if not attrs["is_deprecated"]:
+            attrs["deprecated_note"] = ""
+        return attrs
 
 
 class ResourceLabelUpdateInputSLZ(serializers.Serializer):
@@ -621,7 +698,7 @@ class ResourceLabelUpdateInputSLZ(serializers.Serializer):
 
 class PluginConfigImportSLZ(serializers.Serializer):
     type = serializers.CharField(help_text="插件类型")
-    yaml = serializers.CharField(allow_blank=True, help_text="插件 yaml 格式配置")
+    yaml = serializers.CharField(allow_blank=True, trim_whitespace=False, help_text="插件 yaml 格式配置")
 
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.PluginConfigImportSLZ"
@@ -665,6 +742,8 @@ class ResourceDataImportSLZ(serializers.ModelSerializer):
             # 基本信息
             "kind",
             "name",
+            "is_deprecated",
+            "deprecated_note",
             "description",
             "description_en",
             "method",
@@ -723,26 +802,26 @@ class ResourceDataImportSLZ(serializers.ModelSerializer):
         # 因此，前端未传入有效 description_en 时，将其设置为 None
         return value or None
 
-    def validate(self, data):
-        if data["kind"] == ResourceKindEnum.AI.value:
-            if data["method"] != "POST" or data.get("match_subpath", False) or data.get("enable_websocket", False):
+    def validate(self, attrs):
+        if attrs["kind"] == ResourceKindEnum.AI.value:
+            if attrs["method"] != "POST" or attrs.get("match_subpath", False) or attrs.get("enable_websocket", False):
                 raise serializers.ValidationError({"kind": _("模型代理 API 配置不合法。")})
-            if data.get("backend_config"):
+            if attrs.get("backend_config"):
                 raise serializers.ValidationError({"backend_config": _("模型代理 API 不支持普通后端配置。")})
-        elif data.get("backend_config") is None:
+        elif attrs.get("backend_config") is None:
             raise serializers.ValidationError({"backend_config": _("普通 API 必须配置后端请求信息。")})
 
         gateway = self.context.get("gateway")
         if gateway:
-            if data["kind"] == ResourceKindEnum.AI.value and not gateway.is_ai_gateway:
+            if attrs["kind"] == ResourceKindEnum.AI.value and not gateway.is_ai_gateway:
                 raise serializers.ValidationError({"kind": _("普通网关不支持模型代理 API。")})
             try:
-                backend = Backend.objects.get(gateway=gateway, name=data["backend_name"])
+                backend = Backend.objects.get(gateway=gateway, name=attrs["backend_name"])
             except Backend.DoesNotExist:
                 raise serializers.ValidationError({"backend_name": _("后端服务不存在。")}) from None
-            if backend.kind != data["kind"]:
+            if backend.kind != attrs["kind"]:
                 raise serializers.ValidationError({"backend_name": _("资源类型与后端服务类型不匹配。")})
-        return data
+        return attrs
 
 
 class ResourceImportInputSLZ(serializers.Serializer):
@@ -784,7 +863,11 @@ class ResourceImportDocPreviewInputSLZ(serializers.Serializer):
 
 
 class ResourceImportCheckInputSLZ(serializers.Serializer):
-    content = serializers.CharField(allow_blank=False, required=True, help_text="导入内容，yaml/json 格式字符串")
+    # 文件末尾可能是 YAML 块字符串。拒绝纯空白输入，但保留块内的空格和换行。
+    content = serializers.RegexField(r"\S", trim_whitespace=False, help_text="导入内容，yaml/json 格式字符串")
+    include_change_type = serializers.BooleanField(
+        default=False, help_text="是否返回资源配置变化类型，不包含 Markdown 文档和 Schema 版本变化，默认不返回"
+    )
 
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.ResourceImportCheckInputSLZ"
@@ -800,6 +883,11 @@ class ResourceImportCheckFailOutputSLZ(serializers.Serializer):
 
 class ResourceImportInfoSLZ(serializers.Serializer):
     id = serializers.SerializerMethodField(help_text="资源 ID")
+    change_type = serializers.ChoiceField(
+        choices=ResourceImportChangeTypeEnum.get_choices(),
+        required=False,
+        help_text="仅 include_change_type=true 时返回：add 新增，update 更新，unchanged 配置未变化；不比较 Markdown 文档和 Schema 版本，跳过导入时需单独处理版本变化",
+    )
     name = serializers.CharField(read_only=True, help_text="资源名称")
     kind = serializers.ChoiceField(choices=ResourceKindEnum.get_choices(), help_text="资源类型")
     description = serializers.CharField(read_only=True, help_text="资源描述")
@@ -809,6 +897,8 @@ class ResourceImportInfoSLZ(serializers.Serializer):
     path_display = serializers.SerializerMethodField(required=False, help_text="请求路径(需要体现是否匹配所有子路径)")
     match_subpath = serializers.BooleanField(help_text="是否匹配所有子路径")
     enable_websocket = serializers.BooleanField(help_text="是否启用 websocket")
+    is_deprecated = serializers.BooleanField(default=False, help_text="是否弃用")
+    deprecated_note = serializers.CharField(default="", allow_blank=True, help_text="弃用说明")
     is_public = serializers.BooleanField(help_text="是否公开")
     allow_apply_permission = serializers.BooleanField(help_text="是否允许应用在开发者中心申请访问资源的权限")
 
@@ -827,6 +917,13 @@ class ResourceImportInfoSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.web.resource.serializers.ResourceImportInfoSLZ"
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        change_types = self.context.get("change_types")
+        if change_types is not None:
+            data["change_type"] = change_types[instance.name]
+        return data
 
     def get_id(self, obj):
         return obj.resource and obj.resource.id
@@ -892,6 +989,8 @@ class ResourceExportOutputSLZ(serializers.Serializer):
     path = serializers.CharField(help_text="请求路径")
     match_subpath = serializers.BooleanField(help_text="是否匹配所有子路径")
     enable_websocket = serializers.BooleanField(help_text="是否启用 websocket")
+    is_deprecated = serializers.BooleanField(default=False, help_text="是否弃用")
+    deprecated_note = serializers.CharField(default="", allow_blank=True, help_text="弃用说明")
     is_public = serializers.BooleanField(help_text="是否公开")
     allow_apply_permission = serializers.BooleanField(help_text="是否允许应用在开发者中心申请访问资源的权限")
 
@@ -1030,10 +1129,10 @@ class ResourcePathConflictBaseSLZ(serializers.Serializer):
 
 
 class ResourcePathConflictListOutputSLZ(ResourcePathConflictBaseSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictListOutputSLZ"
 
 
 class ResourcePathConflictCheckOutputSLZ(ResourcePathConflictBaseSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.web.resource.serializers.ResourcePathConflictCheckOutputSLZ"

@@ -267,10 +267,10 @@ func prefetchSingleServer(
 		s.Name, time.Since(releaseStart))
 
 	result.isNew = !mcpProxy.IsMCPServerExist(s.Name)
-	result.needLoad = checkNeedLoad(mcpProxy, s, release)
+	result.needLoad = checkNeedLoadOpenAPISpec(mcpProxy, s, release)
 
 	if !result.needLoad {
-		result.skipped = true
+		result.skipped = !checkNeedLoad(mcpProxy, s, release)
 		return
 	}
 
@@ -287,8 +287,17 @@ func prefetchSingleServer(
 		s.Name, time.Since(specStart))
 }
 
-// checkNeedLoad 检查是否需要重新加载 openapi spec
+// checkNeedLoad 检查工具集合或配置是否需要更新
 func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.Release) bool {
+	if checkNeedLoadOpenAPISpec(mcpProxy, s, release) {
+		return true
+	}
+	// 所有期望工具都已存在时，数量不同意味着有工具被移除。
+	return len(mcpProxy.GetMCPServer(s.Name).GetTools()) != len(s.GetToolNames())
+}
+
+// checkNeedLoadOpenAPISpec 检查是否需要重新加载 openapi spec；仅移除工具可复用现有配置。
+func checkNeedLoadOpenAPISpec(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.Release) bool {
 	if !mcpProxy.IsMCPServerExist(s.Name) {
 		return true
 	}
@@ -298,7 +307,8 @@ func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.
 	if mcpServer.GetProtocolType() != s.GetProtocolType() {
 		logging.GetLogger().Infof(
 			"mcp server[%s] protocol type changed from %s to %s, will recreate",
-			s.Name, mcpServer.GetProtocolType(), s.GetProtocolType())
+			s.Name, mcpServer.GetProtocolType(), s.GetProtocolType(),
+		)
 		return true
 	}
 
@@ -315,7 +325,8 @@ func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.
 	for _, toolName := range s.GetToolNames() {
 		if _, exists := currentToolSet[toolName]; !exists {
 			logging.GetLogger().Infof(
-				"mcp server[%s] resource_names changed, will reload openapi spec", s.Name)
+				"mcp server[%s] resource_names changed, will reload openapi spec", s.Name,
+			)
 			return true
 		}
 	}
@@ -324,11 +335,12 @@ func checkNeedLoad(mcpProxy *proxy.MCPProxy, s *model.MCPServer, release *model.
 	if mcpServer.RawResponseEnabled() != s.RawResponseEnabled {
 		logging.GetLogger().Infof(
 			"mcp server[%s] raw_response_enabled changed from %v to %v, will reload",
-			s.Name, mcpServer.RawResponseEnabled(), s.RawResponseEnabled)
+			s.Name, mcpServer.RawResponseEnabled(), s.RawResponseEnabled,
+		)
 		return true
 	}
 
-	logging.GetLogger().Debugf("mcp server[%s] version unchanged, skip reload", s.Name)
+	logging.GetLogger().Debugf("mcp server[%s] no new tools or configuration changes, skip openapi reload", s.Name)
 	return false
 }
 
@@ -388,10 +400,12 @@ func applyServerChange(
 		existingServer := mcpProxy.GetMCPServer(svr.Name)
 		if existingServer.GetProtocolType() != svr.GetProtocolType() {
 			mcpProxy.DeleteMCPServer(svr.Name)
+		} else {
+			existingServer.SetDescription(svr.Description)
 		}
 	}
 
-	// 如果不需要重新加载 openapi spec（版本未变化）
+	// 工具集合和配置均未变化时，仅刷新描述和 Prompts
 	if result.skipped {
 		prompts := loadMCPServerPrompts(ctx, svr.ID)
 		mcpProxy.UpdateMCPServerPrompts(svr.Name, prompts)
@@ -433,7 +447,7 @@ func addMCPServer(
 	resourceNames := svr.GetResourceNames()
 
 	err := mcpProxy.AddMCPServerFromOpenAPISpec(
-		svr.Name, conf.resourceVersion, conf.openapiFileData,
+		svr.Name, svr.Description, conf.resourceVersion, conf.openapiFileData,
 		resourceNames, svr.GetToolNameMap(), svr.GetProtocolType(), svr.RawResponseEnabled,
 	)
 	if err != nil {
@@ -464,7 +478,8 @@ func addMCPServer(
 	}
 	logging.GetLogger().Infof(
 		"add mcp server[%s] protocol:%s, tool:%d, prompt:%d, duration=%s",
-		svr.Name, svr.GetProtocolType(), len(resourceNames), len(prompts), time.Since(addStart))
+		svr.Name, svr.GetProtocolType(), len(resourceNames), len(prompts), time.Since(addStart),
+	)
 	return true
 }
 
@@ -511,7 +526,8 @@ func updateMCPServer(
 	if toolUpdated || resourceVersionUpdated {
 		logging.GetLogger().Infof(
 			"updated prompts:%d, tools_changed:%v, resource_version_changed:%v for mcp server[%s]",
-			len(prompts), toolUpdated, resourceVersionUpdated, svr.Name)
+			len(prompts), toolUpdated, resourceVersionUpdated, svr.Name,
+		)
 		return true, nil
 	}
 	return false, nil

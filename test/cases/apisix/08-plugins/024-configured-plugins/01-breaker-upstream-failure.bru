@@ -1,0 +1,22 @@
+meta {
+  name: breaker-upstream-failure
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/breaker/{{breakerRun}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  bru.setVar("breakerRun", `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("the first failure comes from the upstream", () => {
+    expect(res.getStatus()).to.equal(500);
+    expect(res.getHeader("x-e2e-circuit")).to.be.undefined;
+  });
+}

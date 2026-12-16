@@ -17,13 +17,13 @@
 */
 
 <template>
-  <div class="sideslider-wrapper">
+  <div>
     <BkSideslider
       v-model:is-show="isShow"
       render-directive="if"
       quick-close
       :width="960"
-      ext-cls="stage-sideslider-cls"
+      ext-cls="stage-sideslider"
       transfer
       @animation-end="handleAnimationEnd"
       @hidden="emit('hidden')"
@@ -50,7 +50,7 @@
           >
             <BkCollapse
               v-model="activeKey"
-              class="bk-collapse-service"
+              class="service-collapse"
             >
               <BkCollapsePanel name="base-info">
                 <template #header>
@@ -92,12 +92,12 @@
                           <label>{{ t('访问地址') }}：</label>
                           <!-- 网关名/环境名 -->
                           <span>{{ stageAddress || '--' }}</span>
-                          <CopyButton :source="stageAddress" />
+                          <AgCopyButton :source="stageAddress" />
                         </div>
                       </BkFormItem>
                       <BkFormItem
                         :label="t('描述')"
-                        class="last-form-item"
+                        class="mb-32px"
                       >
                         <BkInput
                           v-model="curStageData.description"
@@ -165,6 +165,7 @@
                               theme="primary"
                               :href="envStore.env.DOC_LINKS.LOADBALANCE"
                               target="_blank"
+                              @click.prevent="openExternalLink(envStore.env.DOC_LINKS.LOADBALANCE)"
                             >
                               <AgIcon
                                 name="jump"
@@ -214,8 +215,8 @@
                             required
                             :property="`config.hosts.${index}.host`"
                             :rules="rules.host"
-                            class="backend-item-cls"
-                            :class="[{ 'form-item-special': index !== 0 }]"
+                            class="backend-form-item"
+                            :class="[{ 'form-item-compact': index !== 0 }]"
                           >
                             <div class="host-item">
                               <BkInput
@@ -226,7 +227,7 @@
                                 <template #prefix>
                                   <BkSelect
                                     v-model="hostItem.scheme"
-                                    class="scheme-select-cls"
+                                    class="scheme-select"
                                     :clearable="false"
                                   >
                                     <BkOption
@@ -252,7 +253,7 @@
                                   >
                                     <BkInput
                                       v-model="hostItem.weight"
-                                      class="suffix-slot-cls weights-input"
+                                      class="input-suffix-slot"
                                       :class="[{ 'is-error': hostItem.isRoles }]"
                                       :placeholder="t('权重')"
                                       type="number"
@@ -283,10 +284,10 @@
                           <BkFormItem
                             :label="t('超时时间')"
                             required
-                            :property="'config.timeout'"
-                            class="timeout-item-cls"
+                            property="config.timeout"
+                            class="timeout-form-item"
                             :rules="rules.timeout"
-                            :error-display-type="'normal'"
+                            error-display-type="normal"
                           >
                             <BkInput
                               v-model="backend.config.timeout"
@@ -296,7 +297,7 @@
                             >
                               <template #suffix>
                                 <div
-                                  class="group-text group-text-style"
+                                  class="input-group-unit"
                                   :class="locale === 'en' ? 'long' : ''"
                                 >
                                   {{ t('秒') }}
@@ -313,7 +314,7 @@
 
                           <HealthChecks
                             v-if="featureFlagStore.flags.ENABLE_HEALTH_CHECK"
-                            :ref="(el: any) => setHealthChecksRef(el as InstanceType<typeof HealthChecks>, backend)"
+                            :ref="(el) => setHealthChecksRef(el, backend)"
                             :disabled="backend.config.hosts.length < 2"
                             :checks="backend.config.checks"
                           />
@@ -343,7 +344,7 @@
                   </template>
                   <template #content>
                     <BkAlert
-                      class="ai-backend-alert"
+                      class="mt-8px mx-0 mb-12px"
                       theme="info"
                     >
                       <template #icon>
@@ -356,10 +357,7 @@
                         </div>
                       </template>
                       <template #title>
-                        <div>
-                          <div>• {{ t('每个环境（Stage）需单独配置一份模型服务，暂不支持同一环境下多渠道负载均衡') }}</div>
-                          <div>• {{ t('任一环境的配置变更后，需重新连通测试通过才可保存') }}</div>
-                        </div>
+                        <div>{{ t('每个环境（Stage）单独配置，可添加多个实例做负载均衡与故障切换') }}</div>
                       </template>
                     </BkAlert>
                     <BkCollapse
@@ -380,24 +378,16 @@
                                 ? 'panel-header-show'
                                 : 'panel-header-hide'"
                             />
-                            <span class="ai-backend-name">{{ backend.name }}</span>
-                            <BkTag :theme="AI_BACKEND_TEST_STATUS_META[backend.config.testStatus].theme">
-                              <div class="flex items-center">
-                                <status-tag
-                                  type="filled"
-                                  :theme="AI_BACKEND_TEST_STATUS_META[backend.config.testStatus].tagTheme"
-                                  status=""
-                                  class="mr--4px"
-                                />
-                                <span>{{ t(AI_BACKEND_TEST_STATUS_META[backend.config.testStatus].text) }}</span>
-                              </div>
+                            <span class="flex-1 font-bold">{{ backend.name }}</span>
+                            <BkTag :theme="getAIBackendConfigStatusMeta(backend.config).theme">
+                              {{ t(getAIBackendConfigStatusMeta(backend.config).text) }}
                             </BkTag>
                           </div>
                         </template>
                         <template #content>
                           <div class="ai-backend-content">
-                            <AIBackendConfigForm
-                              :ref="(el: any) => setAIBackendFormRef(el, index)"
+                            <AIBackendInstancesForm
+                              :ref="(el) => setAIBackendFormRef(el, index)"
                               v-model="backend.config"
                               :apigw-id="gatewayId"
                               :backend-id="backend.id"
@@ -446,7 +436,7 @@
                 <BkCol :span="12">
                   <div class="ag-value address">
                     <span>{{ stageAddress || '--' }}</span>
-                    <CopyButton :source="stageAddress" />
+                    <AgCopyButton :source="stageAddress" />
                   </div>
                 </BkCol>
               </BkRow>
@@ -531,7 +521,7 @@
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ `${backend.config.timeout}秒` }}
+                      {{ t('{count}秒', { count: backend.config.timeout }) }}
                     </div>
                   </BkCol>
                 </BkRow>
@@ -834,33 +824,37 @@
                 :class="{ highlighted: modelServices.name === selectedBackendName }"
                 :col="14"
               >
-                <BkRow>
+                <BkRow
+                  v-for="(instance, instanceIndex) in modelServices.config.instances"
+                  :key="instance.uid"
+                >
                   <BkCol :span="2">
-                    <label class="ag-key">Provider:</label>
+                    <label class="ag-key">{{ getAIBackendInstanceLabel(modelServices.config, instanceIndex) }}:</label>
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ modelServices.config.provider }}
+                      {{ formatAIBackendInstanceSummary(instance) }}
                     </div>
                   </BkCol>
                 </BkRow>
-                <BkRow>
+                <BkRow v-if="shouldShowAIBackendBalancer(modelServices.config)">
                   <BkCol :span="2">
-                    <label class="ag-key">Endpoint:</label>
+                    <label class="ag-key">{{ t('负载均衡算法') }}:</label>
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ modelServices.config.endpoint }}
+                      {{ t(AI_BACKEND_BALANCER_TEXT[modelServices.config.balancerAlgorithm]) }}
                     </div>
                   </BkCol>
                 </BkRow>
-                <BkRow>
+                <BkRow v-if="shouldShowAIBackendFallback(modelServices.config)">
                   <BkCol :span="2">
-                    <label class="ag-key">Model:</label>
+                    <label class="ag-key">{{ t('故障切换条件') }}:</label>
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ modelServices.config.model }}
+                      {{ modelServices.config.fallbackStrategy.map(item => t(AI_BACKEND_FALLBACK_TEXT[item])).join('、')
+                        || t('不重试') }}
                     </div>
                   </BkCol>
                 </BkRow>
@@ -870,7 +864,7 @@
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ `${modelServices.config.timeout}秒` }}
+                      {{ t('{count}秒', { count: modelServices.config.timeout }) }}
                     </div>
                   </BkCol>
                 </BkRow>
@@ -922,37 +916,43 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import {
   createStage,
   getStageBackends,
   getStageDetail,
-  putStage,
-} from '@/services/source/stage';
-import { getBackendServiceList } from '@/services/source/backend-services.ts';
-import { Form, Message } from 'bkui-vue';
+  updateStage,
+} from '@/services/source/gateway/stage';
+import { getBackendServiceList } from '@/services/source/gateway/backend';
+import { Container as BkContainer, Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
-import {
-  useEnv,
-  useFeatureFlag,
-  useGateway,
-} from '@/stores';
+import { useEnv } from '@/stores/useEnv';
+import { openExternalLink } from '@/utils/safe-open';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useGateway } from '@/stores/useGateway';
 import KeyFormItem from '@/views/backend-services/components/KeyFormItem.vue';
 import HealthChecks from '@/views/backend-services/components/health-checks/Index.vue';
 import type { IExtractApiReturn } from '@/services/types/utils';
-import AIBackendConfigForm from '@/views/model-services/components/AIBackendConfigForm.vue';
+import AIBackendInstancesForm from '@/views/model-services/components/AIBackendInstancesForm.vue';
 import {
-  AI_BACKEND_TEST_STATUS_META,
+  AI_BACKEND_BALANCER_TEXT,
+  AI_BACKEND_FALLBACK_TEXT,
   type IAIBackendConfigFormData,
   type IAIBackendConfigFormMethod,
   type IStageAIBackendConfigOutput,
   buildStageAIBackendConfig,
   createDefaultAIBackendConfigFormData,
   createEditAIBackendConfigFormData,
+  getAIBackendConfigStatusMeta,
+  getAIBackendInstanceLabel,
   isAIBackendConfigTestPassed,
+  shouldShowAIBackendBalancer,
+  shouldShowAIBackendFallback,
 } from '@/views/model-services/utils/ai-backend-config.ts';
 
 type IStageBackend = IExtractApiReturn<typeof getStageBackends>[number];
 type IStandardStageBackendConfig = Extract<IStageBackend['config'], { hosts: unknown }>;
+type IAIBackendInstance = IAIBackendConfigFormData['instances'][number];
 
 interface IStandardStageBackend {
   id: number
@@ -986,11 +986,22 @@ const emit = defineEmits<{
   done: [void]
 }>();
 
+const BkRow = BkContainer.Row;
+const BkCol = BkContainer.Col;
+
 const { t, locale } = useI18n();
 const route = useRoute();
 const envStore = useEnv();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
+
+// 格式化模型服务实例的摘要展示文案
+const formatAIBackendInstanceSummary = (instance: IAIBackendInstance) => [
+  instance.name.trim(),
+  instance.provider,
+  `${instance.endpointScheme}://${instance.endpoint}`,
+  instance.model || '--',
+].filter(Boolean).join(' | ');
 
 const isShow = ref(false);
 const isAdsorb = ref(false);
@@ -1012,7 +1023,7 @@ const curStageData = ref<ICurStageData>({
 const isDialogLoading = ref(true);
 
 // 获取对应Ref
-const baseInfoRef = ref();
+const baseInfoRef = useTemplateRef('baseInfoRef');
 
 // 默认为新建
 const isAdd = ref(true);
@@ -1124,7 +1135,6 @@ const rules = {
 
 const backendConfigFormRefs: InstanceType<typeof Form>[] = [];
 const aiBackendFormRefs = ref<Array<IAIBackendConfigFormMethod | null>>([]);
-
 const healthCheckRefMap: Record<number, InstanceType<typeof HealthChecks>> = {};
 
 // 网关id
@@ -1136,16 +1146,15 @@ const title = computed(() => {
 
 // 访问地址
 const stageAddress = computed(() => {
-  const keys: any = {
-    api_name: gatewayStore.currentGateway!.name,
+  const keys: Record<string, string> = {
+    api_name: gatewayStore.currentGateway?.name ?? '',
     stage_name: curStageData.value.name,
     resource_path: '',
   };
 
   let url = envStore.env.BK_API_RESOURCE_URL_TMPL;
   for (const name of Object.keys(keys)) {
-    const reg = new RegExp(`{${name}}`);
-    url = url?.replace(reg, keys[name]);
+    url = url?.replace(`{${name}}`, () => keys[name]);
   }
   return url;
 });
@@ -1187,14 +1196,14 @@ const setBackendConfigRef = (el: InstanceType<typeof Form>) => {
   }
 };
 
-const setAIBackendFormRef = (el: IAIBackendConfigFormMethod, index: number) => {
+const setAIBackendFormRef = (el: Element | ComponentPublicInstance | null, index: number) => {
   if (el) {
-    aiBackendFormRefs.value[index] = el;
+    aiBackendFormRefs.value[index] = el as unknown as IAIBackendConfigFormMethod;
   }
 };
-const setHealthChecksRef = (el: InstanceType<typeof HealthChecks>, backend: { id: number }) => {
+const setHealthChecksRef = (el: Element | ComponentPublicInstance | null, backend: { id: number }) => {
   if (el && backend.id) {
-    healthCheckRefMap[backend.id] = el;
+    healthCheckRefMap[backend.id] = el as unknown as InstanceType<typeof HealthChecks>;
   }
 };
 
@@ -1213,10 +1222,7 @@ const setStageBackendList = (backendList: IStageBackend[]) => {
       id: backend.id,
       name: backend.name,
       kind: 'ai',
-      config: createEditAIBackendConfigFormData(
-        backend.config as IStageAIBackendConfigOutput,
-        stageId,
-      ),
+      config: createEditAIBackendConfigFormData(backend.config as IStageAIBackendConfigOutput),
     }));
   activeIndex.value = curStageData.value.backends.map((_, index) => index);
   activeAIBackendIds.value = curStageData.value.aiBackends.map(backend => backend.id);
@@ -1364,9 +1370,12 @@ const handleHashOnChange = (value: string, stageId: number) => {
   }
 };
 
-const handleHashOnKeyChange = (config: any) => {
+const handleHashOnKeyChange = (config: {
+  id: number
+  config?: { key?: string }
+}) => {
   const stage = curStageData.value.backends.find((item: IStandardStageBackend) => item.id === config.id);
-  if (stage) {
+  if (stage && config.config) {
     stage.config.key = config.config.key;
   }
 };
@@ -1394,18 +1403,20 @@ const validateForms = async () => {
     }
   }
 
-  const untestedBackend = curStageData.value.aiBackends.find((backend) => {
-    return !isAIBackendConfigTestPassed(backend.config, stageId);
+  const untestedIndex = curStageData.value.aiBackends.findIndex((backend) => {
+    return !isAIBackendConfigTestPassed(backend.config);
   });
-  if (untestedBackend) {
+  if (untestedIndex > -1) {
+    const untestedBackend = curStageData.value.aiBackends[untestedIndex];
     if (!activeKey.value.includes('ai-backend-config')) {
       activeKey.value.push('ai-backend-config');
     }
     if (!activeAIBackendIds.value.includes(untestedBackend.id)) {
       activeAIBackendIds.value.push(untestedBackend.id);
     }
+    aiBackendFormRefs.value[untestedIndex]?.expandUntested?.();
     Message({
-      message: t('配置变更后需重新测试'),
+      message: t('存在未通过连通测试的实例，请测试通过后再保存'),
       theme: 'warning',
     });
     return false;
@@ -1469,7 +1480,7 @@ const handleConfirmCreate = async () => {
 
 // 编辑环境
 const handleConfirmEdit = async () => {
-  await putStage(gatewayId.value, stageId, buildStageParams());
+  await updateStage(gatewayId.value, stageId, buildStageParams());
   Message({
     message: t('更新成功'),
     theme: 'success',
@@ -1514,9 +1525,9 @@ const handleDeleteServiceAddress = (name: string, index: number) => {
 };
 
 // 获取按钮底部距离
-const getDistanceToBottom = (element: any) => {
+const getDistanceToBottom = (element: Element | null) => {
   const rect = element?.getBoundingClientRect();
-  return Math.max(0, window?.innerHeight - rect?.bottom);
+  return Math.max(0, window?.innerHeight - (rect?.bottom ?? 0));
 };
 
 // 元素滚动判断元素是否吸顶
@@ -1554,12 +1565,11 @@ defineExpose({ handleShowSideslider });
 </script>
 
 <style lang="scss" scoped>
-.stage-sideslider-cls {
-
+.stage-sideslider {
   :deep(.bk-sideslider-footer) {
     position: absolute;
     bottom: 0;
-    box-shadow: 0 -1px 0 0 #dcdee5;
+    box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }
 
   :deep(.bk-modal-content) {
@@ -1580,16 +1590,16 @@ defineExpose({ handleShowSideslider });
     align-items: center;
 
     i {
-      font-size: 14px;
-      color: #979ba5;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
       cursor: pointer;
 
       &:hover {
-        color: #63656e;
+        color: var(--ag-text-regular);
       }
 
       &.disabled {
-        color: #dcdee5;
+        color: var(--ag-border-color);
         cursor: not-allowed;
       }
     }
@@ -1603,51 +1613,54 @@ defineExpose({ handleShowSideslider });
     height: 40px;
     padding: 0 12px;
     line-height: 40px;
-    background-color: #f5f7fa;
+    background-color: var(--ag-bg-page);
 
     label {
       height: 22px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     span {
-      font-size: 14px;
-      color: #63656e;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-regular);
     }
 
     i {
       padding: 3px;
       margin-left: 4px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
     }
   }
 
-  // .weights-input {
-  //   :deep(.bk-input--number-control) {
-  //     display: none;
-  //   }
-  // }
+  /* .weights-input { */
+
+  /*   :deep(.bk-input--number-control) { */
+
+  /*     display: none; */
+
+  /*   } */
+
+  /* } */
 
   &.check-mode {
-
     .title {
       height: 40px;
       padding: 0 8px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       font-weight: 700;
       line-height: 40px;
-      color: #63656e;
-      border-bottom: 1px solid #dcdee5;
+      color: var(--ag-text-regular);
+      border-bottom: 1px solid var(--ag-border-color);
 
       &.highlighted {
-        color: #4d4f56;
+        color: var(--ag-text-secondary);
         background-color: #cddffe;
         border-bottom: none;
-        box-shadow: inset 0 -1px 0 0 #a3c5fd;
+        box-shadow: inset 0 -1px 0 0 var(--ag-color-primary-border);
       }
     }
 
@@ -1668,18 +1681,18 @@ defineExpose({ handleShowSideslider });
       }
 
       .ag-key {
-        font-size: 12px;
-        color: #4d4f56;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-secondary);
         text-align: right;
       }
 
       .ag-value {
-        font-size: 12px;
-        color: #313238;
+        font-size: var(--ag-font-size-xs);
+        color: var(--ag-text-primary);
       }
 
       &.highlighted {
-        background-color: #f0f5ff;
+        background-color: var(--ag-color-primary-lighter);
       }
     }
   }
@@ -1687,19 +1700,15 @@ defineExpose({ handleShowSideslider });
 
 .weight-input {
   margin-bottom: 0;
-  border-left: 1px solid #c4c6cc !important;
-
-  // :deep(.bk-form-content) {
-  //   margin-top: -1px;
-  // }
+  border-left: 1px solid var(--ag-border-color-strong) !important;
 }
 
-.suffix-slot-cls {
+.input-suffix-slot {
   width: 80px;
   height: 28px;
-  font-size: 12px;
+  font-size: var(--ag-font-size-xs);
   line-height: 28px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: center;
   border: none;
   box-shadow: none !important;
@@ -1709,48 +1718,47 @@ defineExpose({ handleShowSideslider });
   }
 }
 
-.group-text-style {
+.input-group-unit {
   width: 20px;
-  color: #63656e;
+  color: var(--ag-text-regular);
   text-align: left;
-  background: #f5f7fa;
+  background: var(--ag-bg-page);
 
   &.long {
     width: 50px;
   }
 }
 
-.scheme-select-cls {
+.scheme-select {
   width: 120px;
   overflow: hidden;
-  color: #63656e;
+  color: var(--ag-text-regular);
 
   :deep(.bk-input--default) {
     border: none;
-    border-right: 1px solid #c4c6cc;
+    border-right: 1px solid var(--ag-border-color-strong);
   }
 }
 
 .slash {
   padding: 0 10px;
-  color: #63656e;
-  background: #fafbfd;
-  border-right: 1px solid #c4c6cc;
+  color: var(--ag-text-regular);
+  background: var(--ag-bg-subtle);
+  border-right: 1px solid var(--ag-border-color-strong);
 }
 
-.timeout-item-cls {
+.timeout-form-item {
   position: relative;
   width: 240px;
 
   :deep(.bk-form-content) {
-
     .timeout-tip {
       position: absolute;
       top: 1px;
       right: -77px;
       margin-left: 13px;
-      font-size: 12px;
-      color: #63656e;
+      font-size: var(--ag-font-size-xs);
+      color: var(--ag-text-regular);
       white-space: nowrap;
 
       &.long {
@@ -1760,14 +1768,13 @@ defineExpose({ handleShowSideslider });
   }
 }
 
-.form-item-special {
-
+.form-item-compact {
   :deep(.bk-form-label) {
     display: none;
   }
 }
 
-.backend-item-cls {
+.backend-form-item {
   margin-bottom: 18px;
 
   :deep(.bk-form-error) {
@@ -1776,7 +1783,7 @@ defineExpose({ handleShowSideslider });
 
   &:last-child {
     margin-bottom: 50px !important;
-    background: #3a84ff;
+    background: var(--ag-color-primary);
   }
 }
 
@@ -1794,17 +1801,16 @@ defineExpose({ handleShowSideslider });
   width: 100%;
   max-width: 960px;
   padding: 10px 0 10px 40px;
-  background-color: #fff;
-  box-shadow: 0 -1px 0 0 #dcdee5;
-  transition: .2s;
+  background-color: var(--ag-bg-surface);
+  box-shadow: 0 -1px 0 0 var(--ag-border-color);
+  transition: var(--ag-transition-base);
 }
 
 .is-pinned {
   opacity: 0%;
 }
 
-.bk-collapse-service {
-
+.service-collapse {
   .panel-header {
     display: flex;
     align-items: center;
@@ -1814,16 +1820,16 @@ defineExpose({ handleShowSideslider });
 
     .title {
       margin-left: 8px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .panel-header-show,
     .panel-header-hide {
-      color: #63656e;
+      color: var(--ag-text-regular);
       transform: rotate(0deg);
-      transition: .2s;
+      transition: var(--ag-transition-base);
     }
 
     .panel-header-hide {
@@ -1836,23 +1842,22 @@ defineExpose({ handleShowSideslider });
   }
 
   .stage {
-
     :deep(.bk-collapse-title) {
       margin-left: 24px;
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-collapse-item) {
       margin-bottom: 16px;
-      background-color: #f5f7fb;
+      background-color: var(--ag-bg-page);
 
       .bk-collapse-header {
         height: 40px;
         line-height: 40px;
-        background-color: #f0f1f5;
-        border-radius: 2px;
+        background-color: var(--ag-bg-hover);
+        border-radius: var(--ag-radius-sm);
       }
 
       .bk-collapse-content {
@@ -1865,14 +1870,14 @@ defineExpose({ handleShowSideslider });
     }
 
     .stage-name {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
-      color: #63656E;
+      color: var(--ag-text-regular);
     }
 
     :deep(.bk-collapse-icon) {
       left: 17px;
-      color: #979aa2;
+      color: var(--ag-text-muted);
 
       svg {
         font-size: 13px;
@@ -1880,20 +1885,15 @@ defineExpose({ handleShowSideslider });
     }
   }
 
-  .ai-backend-alert {
-    margin: 8px 0 12px;
-  }
-
   .ai-backend-list {
-
     :deep(.bk-collapse-item) {
       margin-bottom: 24px;
-      background: #f5f7fb;
+      background: var(--ag-bg-page);
 
       .bk-collapse-header {
         height: 40px;
         line-height: 40px;
-        background: #f0f1f5;
+        background: var(--ag-bg-hover);
       }
 
       .bk-collapse-content {
@@ -1907,18 +1907,18 @@ defineExpose({ handleShowSideslider });
   }
 
   .ai-backend-header {
+    box-sizing: border-box;
     display: flex;
+    align-items: center;
     width: 100%;
     height: 40px;
     padding: 0 16px;
-    color: #4d4f56;
-    background: #eaebf0;
-    align-items: center;
-    box-sizing: border-box;
+    color: var(--ag-text-secondary);
+    background: var(--ag-bg-muted);
 
     .ai-backend-toggle {
       margin-right: 8px;
-      transition: transform .2s;
+      transition: transform var(--ag-transition-base);
     }
 
     .panel-header-show {
@@ -1928,20 +1928,11 @@ defineExpose({ handleShowSideslider });
     .panel-header-hide {
       transform: rotate(-90deg);
     }
-
-    .ai-backend-name {
-      font-weight: 700;
-      flex: 1;
-    }
   }
 
   .ai-backend-content {
     padding: 20px 0 24px;
-    background: #f5f7fa;
-  }
-
-  .last-form-item {
-    margin-bottom: 32px;
+    background: var(--ag-bg-page);
   }
 }
 </style>

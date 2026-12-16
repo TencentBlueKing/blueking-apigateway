@@ -24,7 +24,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from apigateway.apps.permission.models import AppResourcePermission
-from apigateway.controller.tasks.oauth2_builtin import (
+from apigateway.controller.oauth2_builtin import (
     OAuth2BuiltinPermissionResult,
     ReconciliationBlocker,
 )
@@ -36,7 +36,7 @@ COMMAND_NAME = "reconcile_oauth2_builtin_permissions"
 
 @pytest.fixture(autouse=True)
 def mock_permission_lock(mocker):
-    lock = mocker.patch("apigateway.controller.tasks.oauth2_builtin.redis_lock.Lock").return_value
+    lock = mocker.patch("apigateway.controller.oauth2_builtin.redis_lock.Lock").return_value
     lock.acquire.return_value = True
     return lock
 

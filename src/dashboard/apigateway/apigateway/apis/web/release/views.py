@@ -18,7 +18,6 @@
 #
 import logging
 
-from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
@@ -28,11 +27,13 @@ from openapi_schema_to_json_schema import to_json_schema
 from rest_framework import generics, status
 
 import apigateway.biz.release as release_biz
+from apigateway.apis.request_context import get_request_gateway
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.biz.programmable import ProgrammableGatewayReleaser
 from apigateway.biz.released_resource import ReleasedResourceHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.components.bkpaas import (
     get_paas_deploy_phases_framework,
@@ -47,8 +48,8 @@ from apigateway.service.resource import get_resource_id_to_labels_by_label_ids
 from apigateway.service.resource_version import get_resource_schema
 from apigateway.utils import openapi as openapi_utils
 from apigateway.utils.exception import LockTimeout
-from apigateway.utils.redis_utils import Lock
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
+from apigateway.utils.stage_publish_lock import stage_publish_lock
 
 from .serializers import (
     DeployHistoryOutputSLZ,
@@ -77,7 +78,7 @@ class ReleaseAvailableResourceListApi(generics.ListAPIView):
     lookup_field = "stage_id"
 
     def get_queryset(self):
-        return Release.objects.filter(gateway=self.request.gateway)
+        return Release.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, *args, **kwargs):
         """
@@ -116,7 +117,7 @@ class ReleaseAvailableResourceSchemaRetrieveApi(generics.RetrieveAPIView):
     serializer_class = ReleaseResourceSchemaOutputSLZ
 
     def get_queryset(self):
-        return Release.objects.filter(gateway=self.request.gateway)
+        return Release.objects.filter(gateway=get_request_gateway(self.request))
 
     def retrieve(self, request, *args, **kwargs):
         """
@@ -189,7 +190,7 @@ class ReleaseCreateApi(generics.CreateAPIView):
             )
 
     def get_queryset(self):
-        return Release.objects.filter(gateway=self.request.gateway)
+        return Release.objects.filter(gateway=get_request_gateway(self.request))
 
     def create(self, request, *args, **kwargs):
         slz = ReleaseInputSLZ(data=request.data, context={"gateway": request.gateway})
@@ -204,11 +205,7 @@ class ReleaseCreateApi(generics.CreateAPIView):
             self._check_resource_version_backend(resource_version_id)
 
         try:
-            with Lock(
-                f"{gateway_id}_{stage_id}",
-                timeout=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
-                try_get_times=settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES,
-            ):
+            with stage_publish_lock(gateway_id, stage_id):
                 stage_publish_status = release_biz.ReleaseHandler.batch_get_stage_release_status([stage_id]).get(
                     stage_id, {}
                 )
@@ -258,7 +255,7 @@ class ReleaseHistoryListApi(generics.ListAPIView):
     serializer_class = ReleaseHistoryOutputSLZ
 
     def get_queryset(self):
-        return ReleaseHistory.objects.filter(gateway=self.request.gateway)
+        return ReleaseHistory.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, *args, **kwargs):
         slz = ReleaseHistoryQueryInputSLZ(data=request.query_params)
@@ -276,7 +273,7 @@ class ReleaseHistoryListApi(generics.ListAPIView):
             order_by="-created_time",
             fuzzy=True,
         )
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
 
         slz = self.get_serializer(
             page,
@@ -303,7 +300,7 @@ class DeployHistoryListApi(generics.ListAPIView):
     serializer_class = DeployHistoryOutputSLZ
 
     def get_queryset(self):
-        return ProgrammableGatewayDeployHistory.objects.filter(gateway=self.request.gateway)
+        return ProgrammableGatewayDeployHistory.objects.filter(gateway=get_request_gateway(self.request))
 
     def list(self, request, *args, **kwargs):
         slz = ReleaseHistoryQueryInputSLZ(data=request.query_params)
@@ -320,7 +317,7 @@ class DeployHistoryListApi(generics.ListAPIView):
             order_by="-created_time",
             fuzzy=True,
         )
-        page = self.paginate_queryset(queryset)
+        page = require_page(self.paginate_queryset(queryset))
         slz = self.get_serializer(
             page,
             many=True,
@@ -346,7 +343,7 @@ class RelishHistoryEventsRetrieveAPI(generics.RetrieveAPIView):
     lookup_url_kwarg = "history_id"
 
     def get_queryset(self):
-        return ReleaseHistory.objects.filter(gateway=self.request.gateway).select_related(
+        return ReleaseHistory.objects.filter(gateway=get_request_gateway(self.request)).select_related(
             "stage",
             "resource_version",
             "data_plane",
@@ -418,7 +415,7 @@ class ProgrammableDeployCreateApi(generics.CreateAPIView):
 )
 class ProgrammableDeployRetrieveApi(generics.RetrieveAPIView):
     def get_queryset(self):
-        return ProgrammableGatewayDeployHistory.objects.filter(gateway=self.request.gateway)
+        return ProgrammableGatewayDeployHistory.objects.filter(gateway=get_request_gateway(self.request))
 
     def get(self, request, *args, **kwargs):
         instance = get_object_or_404(self.get_queryset(), deploy_id=self.kwargs["deploy_id"])
@@ -451,17 +448,18 @@ class BaseProgrammableDeployEventsRetrieveApi(generics.RetrieveAPIView):
 
         # 获取发布历史事件
         release_history = ReleaseHistory.objects.filter(id=instance.publish_id).first()
+        gateway = get_request_gateway(self.request)
         if not is_offline:
             # 获取部署阶段框架数据
             events_framework = get_paas_deploy_phases_framework(
-                app_code=self.request.gateway.name,
+                app_code=gateway.name,
                 module="default",
                 env=instance.stage.name,
                 user_credentials=user_credentials,
             )
             # 获取部署实例阶段数据
             events_instance = get_paas_deploy_phases_instance(
-                app_code=self.request.gateway.name,
+                app_code=gateway.name,
                 env=instance.stage.name,
                 module="default",
                 deploy_id=instance.deploy_id,
@@ -475,14 +473,14 @@ class BaseProgrammableDeployEventsRetrieveApi(generics.RetrieveAPIView):
             if len(events) == 0:
                 # 如果 paas event 没有了，补充返回 result
                 deploy_result = get_paas_deployment_result(
-                    app_code=self.request.gateway.name,
+                    app_code=gateway.name,
                     module="default",
                     deploy_id=instance.deploy_id,
                     user_credentials=user_credentials,
                 )
         else:
             deploy_result = get_paas_offline_result(
-                app_code=self.request.gateway.name,
+                app_code=gateway.name,
                 module="default",
                 deploy_id=instance.deploy_id,
                 user_credentials=user_credentials,
@@ -513,7 +511,7 @@ class BaseProgrammableDeployEventsRetrieveApi(generics.RetrieveAPIView):
             release_history
             or ReleaseHistory(
                 stage=instance.stage,
-                resource_version=ResourceVersion(version=instance.version, gateway=self.request.gateway),
+                resource_version=ResourceVersion(version=instance.version, gateway=get_request_gateway(self.request)),
             ),
             context=self.get_common_context(instance),
         )
@@ -544,7 +542,7 @@ class DeployIdEventsRetrieveApi(BaseProgrammableDeployEventsRetrieveApi):
     def get_object(self):
         """通过 deploy_id 获取部署历史"""
         return get_object_or_404(
-            ProgrammableGatewayDeployHistory.objects.filter(gateway=self.request.gateway),
+            ProgrammableGatewayDeployHistory.objects.filter(gateway=get_request_gateway(self.request)),
             deploy_id=self.kwargs["deploy_id"],
         )
 
@@ -576,7 +574,7 @@ class HistoryIdEventsRetrieveApi(BaseProgrammableDeployEventsRetrieveApi):
         """通过 history_id 获取部署历史"""
         # 再获取对应的部署记录
         return get_object_or_404(
-            ProgrammableGatewayDeployHistory.objects.filter(gateway=self.request.gateway),
+            ProgrammableGatewayDeployHistory.objects.filter(gateway=get_request_gateway(self.request)),
             publish_id=self.kwargs["history_id"],
         )
 

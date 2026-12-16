@@ -26,6 +26,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"mcp_proxy/pkg/metric"
+	"mcp_proxy/pkg/util"
 )
 
 // Metrics ...
@@ -37,11 +38,15 @@ func Metrics() gin.HandlerFunc {
 
 		duration := time.Since(start)
 		status := strconv.Itoa(c.Writer.Status())
+		mcpServerName := util.GetMCPServerName(c)
+		if mcpServerName == "" {
+			mcpServerName = "unknown"
+		}
 		metric.RequestCount.With(prometheus.Labels{
 			"method":          c.Request.Method,
 			"path":            c.FullPath(),
 			"status":          status,
-			"mcp_server_name": c.Param("name"),
+			"mcp_server_name": mcpServerName,
 		}).Inc()
 
 		// request duration, in ms
@@ -49,7 +54,7 @@ func Metrics() gin.HandlerFunc {
 			"method":          c.Request.Method,
 			"path":            c.FullPath(),
 			"status":          status,
-			"mcp_server_name": c.Param("name"),
+			"mcp_server_name": mcpServerName,
 		}).Observe(float64(duration) / float64(time.Microsecond))
 	}
 }

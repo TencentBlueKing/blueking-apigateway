@@ -16,7 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from typing import ClassVar, Dict, List
+from typing import TYPE_CHECKING, ClassVar, Dict, List, Protocol, Sequence
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -43,8 +43,17 @@ POSITION_RESOURCE_NAME = 0
 POSITION_TOOL_NAME = 1
 
 
+if TYPE_CHECKING:
+
+    class _CategoryServers(Protocol):
+        def add(self, *servers: int | "MCPServer") -> None: ...
+
+
 class MCPServerCategory(TimestampedModelMixin, OperatorModelMixin):
     """MCPServer 分类表"""
+
+    if TYPE_CHECKING:
+        mcp_servers: _CategoryServers
 
     name = models.CharField(max_length=64, unique=True, help_text=_("分类名称（英文标识）"))
     display_name = models.CharField(max_length=128, help_text=_("分类显示名称"))
@@ -78,6 +87,12 @@ class MCPServerCategory(TimestampedModelMixin, OperatorModelMixin):
 
 
 class MCPServer(TimestampedModelMixin, OperatorModelMixin):
+    if TYPE_CHECKING:
+        # Populated for the retrieve serializers by MCPServerHandler.build_retrieve_context().
+        guideline: str
+        tools: Sequence[object]
+        maintainers: list[str]
+
     name = models.CharField(max_length=64, unique=True)
     title = models.CharField(max_length=128, blank=True, default="", help_text="MCPServer 中文名/显示名称")
     description = models.TextField(blank=True, null=True)

@@ -17,7 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import operator
-from typing import List
+from typing import TYPE_CHECKING, List
 
 from django.db import transaction
 from django.utils.decorators import method_decorator
@@ -28,11 +28,15 @@ from apigateway.apis.v2.permissions import OpenAPIV2Permission
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem, ESBChannel
 from apigateway.biz.esb import ComponentPermissionManager
 from apigateway.common.error_codes import error_codes
+from apigateway.common.pagination import require_page
 from apigateway.core.models import Gateway
 from apigateway.utils.responses import OKJsonResponse
 
 from . import serializers_esb as serializers
 from .serializers import GatewayAppPermissionApplyCreateOutputSLZ
+
+if TYPE_CHECKING:
+    from django.db.models import QuerySet
 
 
 @method_decorator(
@@ -228,7 +232,7 @@ class EsbAppPermissionApplyRecordListApi(generics.ListAPIView):
         data = slz.validated_data
 
         queryset = AppPermissionApplyRecord.objects.all()
-        queryset = AppPermissionApplyRecord.objects.filter_record(
+        queryset: QuerySet[AppPermissionApplyRecord] = AppPermissionApplyRecord.objects.filter_record(
             queryset=queryset,
             bk_app_code=data["target_app_code"],
             applied_by=data.get("applied_by"),
@@ -239,7 +243,7 @@ class EsbAppPermissionApplyRecordListApi(generics.ListAPIView):
             order_by="-id",
         )
 
-        page = list(self.paginate_queryset(queryset))
+        page = require_page(self.paginate_queryset(queryset))
 
         manager = ComponentPermissionManager.get_manager()
         manager.patch_permission_apply_records(page)

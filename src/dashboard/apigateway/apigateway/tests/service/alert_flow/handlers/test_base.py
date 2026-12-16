@@ -23,6 +23,7 @@ from apigateway.apps.monitor.constants import AlarmTypeEnum
 from apigateway.apps.monitor.models import AlarmRecord
 from apigateway.core.models import Gateway
 from apigateway.service.alert_flow import base as base_handlers
+from apigateway.tests.utils.testing import require_value
 
 pytestmark = [pytest.mark.django_db]
 
@@ -30,7 +31,7 @@ pytestmark = [pytest.mark.django_db]
 class TestAlarmRecordCreator:
     def test_do(self, mocker, faker, mock_event):
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
+        result = require_value(record_creator._do(mock_event))
         assert result.alarm_record_id != 0
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == mock_event.event_dimensions["app_code"]
@@ -42,7 +43,7 @@ class TestAlarmRecordCreator:
         mock_event.event_dimensions["app_code"] = None
 
         record_creator = base_handlers.AlarmRecordCreator()
-        result = record_creator._do(mock_event)
+        result = require_value(record_creator._do(mock_event))
 
         record = AlarmRecord.objects.get(id=result.alarm_record_id)
         assert record.app_code == ""
@@ -90,6 +91,10 @@ class TestRelatedLogRecordsFetcher:
         assert result == [{"api_id": 1}]
 
     def test_filter_request_log_records(self, mocker):
+        get_filter_config = mocker.patch(
+            "apigateway.service.alert_flow.base.AlarmFilterConfig.objects.get_filter_config",
+            return_value=[],
+        )
         mocker.patch(
             "apigateway.service.alert_flow.base.RelatedLogRecordsFetcher._is_record_need_alert",
             side_effect=[True, False, True],
@@ -98,21 +103,18 @@ class TestRelatedLogRecordsFetcher:
         result = self.fetcher._filter_request_log_records(AlarmTypeEnum.APP_REQUEST, records)
 
         assert len(result) == 2
+        # 过滤条件只获取一次
+        get_filter_config.assert_called_once_with(AlarmTypeEnum.APP_REQUEST.value)
 
     def test_is_record_need_alert(self, mocker):
-        mocker.patch(
-            "apigateway.service.alert_flow.base.AlarmFilterConfig.objects.get_filter_config",
-            return_value={},
-        )
-
         mocker.patch(
             "apigateway.service.alert_flow.base.Matcher.is_match",
             side_effect=[True, False],
         )
-        result = self.fetcher._is_record_need_alert(AlarmTypeEnum.APP_REQUEST, {})
+        result = self.fetcher._is_record_need_alert([], {})
         assert result is False
 
-        result = self.fetcher._is_record_need_alert(AlarmTypeEnum.APP_REQUEST, {})
+        result = self.fetcher._is_record_need_alert([], {})
         assert result is True
 
     def test_do(self, mocker, faker, mock_event):

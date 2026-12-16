@@ -24,7 +24,7 @@
       :min="locale === 'en' ? 472 : 360"
       :border="false"
       collapsible
-      style="height: 100%;"
+      class="h-full"
     >
       <template #aside>
         <div class="resize-left-wrapper">
@@ -58,8 +58,9 @@
 </template>
 
 <script lang="ts" setup>
+import type { Component } from 'vue';
 import { locale, t } from '@/locales';
-import { useFeatureFlag } from '@/stores';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import QueryLog from './components/QueryLog.vue';
 import QueryTraceChain from './components/QueryTraceChain.vue';
 import JwtDecoder from './components/JwtDecoder.vue';
@@ -78,7 +79,7 @@ const route = useRoute();
 const router = useRouter();
 const featureFlagStore = useFeatureFlag();
 
-const toolCompMap: Record<string, any> = {
+const toolCompMap: Record<string, Component> = {
   queryLog: QueryLog,
   queryTraceChain: QueryTraceChain,
   jwtDecoder: JwtDecoder,
@@ -97,7 +98,7 @@ const toolList = shallowRef([
   {
     id: 2,
     name: t('MCP Server 调用链查询'),
-    desc: t('根据 request_id 或 x_request_id 查询请求调用链'),
+    desc: t('根据 X-Bkapi-Request-ID 查询请求调用链'),
     comp: 'queryTraceChain',
   },
   {
@@ -151,58 +152,57 @@ watch(() => route.query.toolbox_id, (value) => {
 </script>
 
 <style lang="scss" scoped>
-
 .toolbox-page-wrapper {
-  height: calc(100vh - 104px);
-  background-color: #f5f7fa;
+  height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+  background-color: var(--ag-bg-page);
 }
 
 .resize-left-wrapper {
-  padding-block: 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 12px;
+  align-items: center;
   max-height: calc(100% - 24px);
+  padding-block: 20px;
   overflow-y: auto;
 
   .tool-nav-item {
     height: 58px;
     padding: 8px 16px;
     cursor: pointer;
-    background: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
+    background: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
 
     &:hover {
-      background: #e1ecff;
+      background: var(--ag-color-primary-light);
     }
 
     &.active {
-      background: #e1ecff;
+      background: var(--ag-color-primary-light);
 
       .tool-nav-item-name {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
 
       .tool-nav-item-desc {
-        color: #3a84ff;
+        color: var(--ag-color-primary);
       }
     }
 
     .tool-nav-item-name {
-      font-size: 14px;
+      font-size: var(--ag-font-size-base);
       font-weight: 700;
       line-height: 22px;
-      color: #313238;
+      color: var(--ag-text-primary);
     }
 
     .tool-nav-item-desc {
       overflow: hidden;
-      font-size: 12px;
-      line-height: 20px;
-      color: #979ba5;
       text-overflow: ellipsis;
+      font-size: var(--ag-font-size-xs);
+      line-height: 20px;
+      color: var(--ag-text-muted);
       white-space: nowrap;
     }
   }
@@ -211,13 +211,6 @@ watch(() => route.query.toolbox_id, (value) => {
 .main-content-wrap {
   height: 100%;
   padding: 20px 24px 0 32px;
-  background-color: #fff;
+  background-color: var(--ag-bg-surface);
 }
-
-// 变更伸缩线样式
-
-:deep(.bk-resizeLayout-left > .bk-resizeLayout-aside) {
-  border-right: none;
-}
-
 </style>

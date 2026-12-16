@@ -29,6 +29,7 @@
   >
     <BkTableColumn
       :width="55"
+      :min-width="55"
       type="selection"
       align="center"
     />
@@ -181,12 +182,12 @@
     <BkTableColumn :label="t('操作')">
       <template #default="{ index }">
         <AgIcon
-          class="tb-btn add-btn"
+          class="table-action-btn add-btn"
           name="plus-circle-shape"
           @click="() => addRow(index)"
         />
         <AgIcon
-          class="tb-btn delete-btn"
+          class="table-action-btn"
           name="minus-circle-shape"
           @click="() => delRow(index)"
         />
@@ -196,26 +197,25 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag, useUserInfo } from '@/stores';
-import { Message } from 'bkui-vue';
-import AgIcon from '@/components/ag-icon/Index.vue';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useUserInfo } from '@/stores/useUserInfo';
+import { Message, Table } from 'bkui-vue';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
 import headersNames from '@/constants/headers-name';
 import headersValues from '@/constants/headers-value';
+import type { Component } from 'vue';
+import type { IEditTableRow, IPayloadRowInput } from '@/views/online-debugging/types';
 
 interface IProps {
-  list?: Array<IRowType>
+  list?: Array<IPayloadRowInput>
   type?: string
 }
 
-interface IRowType {
-  id?: number | string
-  name: string
-  value: string
-  type: string
-  instructions: string
-  required?: boolean
-  options?: unknown
-  default?: string
+type IRowType = IEditTableRow;
+
+interface ISelectInputInstance {
+  handleInputChange?: (value: string) => void
+  $el?: HTMLElement
 }
 
 interface ISelectPayload {
@@ -232,6 +232,10 @@ const {
 
 const emit = defineEmits<{ change: [data: IRowType[]] }>();
 
+// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
+const BkTable: Component = Table;
+const BkTableColumn: Component = Table.Column;
+
 const { t } = useI18n();
 const userStore = useUserInfo();
 const featureFlagStore = useFeatureFlag();
@@ -244,7 +248,17 @@ const getDefaultTbRow = () => {
     instructions: '',
   };
 };
-const tableData = ref<IRowType[]>(list?.length ? list : [getDefaultTbRow()]);
+const tableData = ref<IRowType[]>(
+  list?.length
+    ? list.map(item => ({
+      ...getDefaultTbRow(),
+      ...item,
+      value: item.value ?? '',
+      type: item.type ?? 'string',
+      instructions: item.instructions ?? item.description ?? '',
+    }))
+    : [getDefaultTbRow()],
+);
 const checkedList = ref<IRowType[]>([]);
 const typeList = ref<{
   label: string
@@ -271,7 +285,7 @@ const setRefs = (el: HTMLElement | null, prefix: string, index: number) => {
   }
 };
 
-const formInputRef = ref(new Map());
+const formInputRef = ref(new Map<string, HTMLElement | ISelectInputInstance>());
 const setInputRefs = (el: HTMLElement | null, prefix: string, index: number, columnIndex: number) => {
   if (el && index !== undefined && columnIndex !== undefined) {
     formInputRef.value?.set(`${prefix}${index}-${columnIndex}`, el);
@@ -305,18 +319,18 @@ const handleNameChange = (index: number, name: string) => {
   tableData.value[index].value = '';
 
   nextTick(() => {
-    const selectRef = formInputRef.value?.get(`name-input-${index}-1`);
+    const selectRef = formInputRef.value?.get(`name-input-${index}-1`) as ISelectInputInstance | undefined;
     if (selectRef) {
-      (selectRef as any).handleInputChange?.(name);
+      selectRef.handleInputChange?.(name);
     }
   });
 };
 
 // BkSelect allow-create 失焦时自动提交自定义输入值
-const handleSelectBlur = (index: number, row: Record<string, any>) => {
+const handleSelectBlur = (index: number, row: IRowType) => {
   // 直接从 DOM input 读取用户输入，避免组件内部状态在 blur 时被清空
-  const selectRef = formInputRef.value?.get(`name-input-${index}-1`);
-  const inputEl = (selectRef as any)?.$el?.querySelector?.('input');
+  const selectRef = formInputRef.value?.get(`name-input-${index}-1`) as ISelectInputInstance | undefined;
+  const inputEl = selectRef?.$el?.querySelector<HTMLInputElement>('input');
   const typedValue = inputEl?.value || '';
   if (!typedValue || row.name === typedValue) return;
 
@@ -401,35 +415,39 @@ const handleSelectAll = ({ checked, data }: ISelectPayload) => {
 
 watch(
   () => list,
-  (v: IRowType[]) => {
-    const list: IRowType[] = [];
-    v?.forEach((item: any) => {
-      list.push({
+  (v: IPayloadRowInput[]) => {
+    const nextList: IRowType[] = [];
+    v?.forEach((item) => {
+      const defaultVal = item.schema?.default !== undefined ? String(item.schema.default) : item.default;
+      const schemaType = Array.isArray(item.schema?.type) ? item.schema.type[0] : item.schema?.type;
+      nextList.push({
         id: generateUniqueId(),
         name: item.name,
-        value: item.schema?.default || item.value || '',
-        instructions: item.description || item.instructions,
+        value: (item.schema?.default !== undefined ? String(item.schema.default) : '') || item.value || '',
+        instructions: item.description || item.instructions || '',
         required: !!item.required,
-        type: item.schema?.type || item.type || 'string',
+        type: schemaType || item.type || 'string',
         options: item.schema?.enum || item.options || [],
-        default: item.schema?.default || item.default,
+        default: defaultVal,
       });
     });
 
-    if (!list?.length) {
+    if (!nextList?.length) {
       tableData.value = [{
         ...getDefaultTbRow(),
         id: generateUniqueId(),
       }];
     }
     else {
-      tableData.value = list;
+      tableData.value = nextList;
     }
 
-    if (type === 'headers' && featureFlagStore.isTenantMode) {
+    const tenantHeader = 'x-bk-tenant-id';
+    if (type === 'headers' && featureFlagStore.isTenantMode
+      && !tableData.value.some(item => item.name.toLowerCase() === tenantHeader)) {
       tableData.value.unshift({
         id: generateUniqueId(),
-        name: 'x-bk-tenant-id',
+        name: tenantHeader,
         value: userStore.info?.tenant_id || '',
         instructions: t('租户id'),
         required: false,
@@ -464,13 +482,13 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
-.tb-btn {
-  font-size: 14px;
-  color: #C4C6CC;
+.table-action-btn {
+  font-size: var(--ag-font-size-base);
+  color: var(--ag-text-disabled);
   cursor: pointer;
 
   &:hover {
-    color: #979BA5;
+    color: var(--ag-text-muted);
   }
 
   &.add-btn {
@@ -483,12 +501,12 @@ defineExpose({
   border: none;
 
   &.is-focused:not(.is-readonly) {
-    border: 1px solid #3A84FF;
+    border: 1px solid var(--ag-color-primary);
     box-shadow: none;
   }
 
   &:hover {
-    border: 1px solid #A3C5FD;
+    border: 1px solid var(--ag-color-primary-border);
   }
 }
 
@@ -509,7 +527,7 @@ defineExpose({
     }
 
     &:hover {
-      border: 1px solid #A3C5FD;
+      border: 1px solid var(--ag-color-primary-border);
 
       .angle-up {
         display: inline-flex !important;
@@ -518,23 +536,17 @@ defineExpose({
   }
 
   &.is-focus {
-
     :deep(.bk-input) {
-    border: 1px solid #3A84FF;
+      border: 1px solid var(--ag-color-primary);
 
-    .angle-up {
-      display: inline-flex !important;
+      .angle-up {
+        display: inline-flex !important;
+      }
     }
-  }
   }
 }
 
 .variable-table {
-
-  .td-text {
-    // padding: 0 16px;
-  }
-
   :deep(.bk-form-error-tips) {
     transform: translate(-50%, 4px);
   }
@@ -562,38 +574,33 @@ defineExpose({
           border-radius: 0;
 
           &:hover {
-            border: 1px solid #A3C5FD;
+            border: 1px solid var(--ag-color-primary-border);
           }
 
           &.is-focused {
-            border: 1px solid #3A84FF;
+            border: 1px solid var(--ag-color-primary);
           }
         }
 
         .bk-select {
-
           &:hover {
-
             .bk-input {
-              border: 1px solid #A3C5FD;
+              border: 1px solid var(--ag-color-primary-border);
             }
           }
 
           &.is-focus {
-
             .bk-input {
-              border: 1px solid #3A84FF;
+              border: 1px solid var(--ag-color-primary);
             }
           }
         }
       }
 
       &.is-error {
-
         .bk-form-content {
-
           .bk-input--text {
-            background: #FEE;
+            background: #fee;
           }
         }
       }
@@ -601,9 +608,7 @@ defineExpose({
   }
 
   :deep(.bk-table-body-content) {
-
     .custom-table-cell {
-
       .cell {
         padding: 0;
 
@@ -616,7 +621,7 @@ defineExpose({
 
   :deep(.bk-scrollbar .bk__rail-x) {
     display: none;
-    opacity: 0%
+    opacity: 0%;
   }
 }
 </style>

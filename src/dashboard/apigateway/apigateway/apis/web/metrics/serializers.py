@@ -21,6 +21,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from apigateway.apis.validators import validate_metrics_label_value
+from apigateway.apis.web.validators import MetricsTimeRangeValidator
 from apigateway.apps.metrics.constants import (
     MetricsInstantEnum,
     MetricsRangeEnum,
@@ -32,39 +34,47 @@ from apigateway.apps.metrics.constants import (
 
 class MetricsQueryRangeInputSLZ(serializers.Serializer):
     stage_id = serializers.IntegerField(required=True, help_text="环境 id")
-    backend_name = serializers.CharField(allow_blank=True, required=False, help_text="后端服务名称")
+    backend_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="后端服务名称",
+    )
     resource_id = serializers.IntegerField(allow_null=True, required=False, help_text="资源 id")
     metrics = serializers.ChoiceField(choices=MetricsRangeEnum.get_choices(), help_text="metric 类型")
-    time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围")
+    time_range = serializers.IntegerField(
+        required=False, min_value=0, help_text="时间范围（秒，最多 180 天；有效起止时间优先）"
+    )
     time_start = serializers.IntegerField(required=False, min_value=0, help_text="开始时间")
     time_end = serializers.IntegerField(required=False, min_value=0, help_text="结束时间")
     step = serializers.ChoiceField(choices=MetricsStepEnum.get_choices(), required=False, help_text="精度")
 
     class Meta:
         ref_name = "apigateway.apis.web.metrics.serializers.MetricsQueryRangeInputSLZ"
-
-    def validate(self, data):
-        if not (data.get("time_start") and data.get("time_end") or data.get("time_range")):
-            raise serializers.ValidationError(_("参数 time_start+time_end, time_range 必须一组有效。"))
-        return data
+        validators = [MetricsTimeRangeValidator()]
 
 
 class MetricsQueryInstantInputSLZ(serializers.Serializer):
     stage_id = serializers.IntegerField(required=True, help_text="环境 id")
-    backend_name = serializers.CharField(allow_blank=True, required=False, help_text="后端服务名称")
+    backend_name = serializers.CharField(
+        max_length=64,
+        validators=[validate_metrics_label_value],
+        allow_blank=True,
+        required=False,
+        help_text="后端服务名称",
+    )
     resource_id = serializers.IntegerField(allow_null=True, required=False, help_text="资源 id")
     metrics = serializers.ChoiceField(choices=MetricsInstantEnum.get_choices(), help_text="metric 类型")
-    time_range = serializers.IntegerField(required=False, min_value=0, help_text="时间范围")
+    time_range = serializers.IntegerField(
+        required=False, min_value=0, help_text="时间范围（秒，最多 180 天；有效起止时间优先）"
+    )
     time_start = serializers.IntegerField(required=False, min_value=0, help_text="开始时间")
     time_end = serializers.IntegerField(required=False, min_value=0, help_text="结束时间")
 
     class Meta:
         ref_name = "apigateway.apis.web.metrics.serializers.MetricsQueryInstantInputSLZ"
-
-    def validate(self, data):
-        if not (data.get("time_start") and data.get("time_end") or data.get("time_range")):
-            raise serializers.ValidationError(_("参数 time_start+time_end, time_range 必须一组有效。"))
-        return data
+        validators = [MetricsTimeRangeValidator()]
 
 
 class MetricsQuerySummaryBaseInputSLZ(serializers.Serializer):
@@ -73,14 +83,14 @@ class MetricsQuerySummaryBaseInputSLZ(serializers.Serializer):
     time_start = serializers.IntegerField(required=False, min_value=0, help_text="开始时间")
     time_end = serializers.IntegerField(required=False, min_value=0, help_text="结束时间")
 
-    def validate(self, data):
-        if not (data.get("time_start") and data.get("time_end")):
+    def validate(self, attrs):
+        if not (attrs.get("time_start") and attrs.get("time_end")):
             raise serializers.ValidationError(_("参数 time_start+time_end 必须同时有效。"))
 
         time_interval = int((timezone.now() - relativedelta(months=6)).timestamp())
-        if data["time_start"] < time_interval:
+        if attrs["time_start"] < time_interval:
             raise serializers.ValidationError(_("查询时间范围不可超过半年"))
-        return data
+        return attrs
 
 
 class MetricsQuerySummaryInputSLZ(MetricsQuerySummaryBaseInputSLZ):
@@ -109,11 +119,11 @@ class MetricsQuerySummaryCallerListInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.metrics.serializers.MetricsQuerySummaryCallerListInputSLZ"
 
-    def validate(self, data):
-        if not (data.get("time_start") and data.get("time_end")):
+    def validate(self, attrs):
+        if not (attrs.get("time_start") and attrs.get("time_end")):
             raise serializers.ValidationError(_("参数 time_start+time_end 必须同时有效。"))
 
         time_interval = int((timezone.now() - relativedelta(months=6)).timestamp())
-        if data["time_start"] < time_interval:
+        if attrs["time_start"] < time_interval:
             raise serializers.ValidationError(_("查询时间范围不可超过半年"))
-        return data
+        return attrs

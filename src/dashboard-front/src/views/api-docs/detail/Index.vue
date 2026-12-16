@@ -27,7 +27,21 @@
           class="icon apigateway-icon icon-ag-return-small"
           @click="handleGoBack"
         />
-        {{ curTab === 'gateway' ? curTargetName : curTargetBasics?.description ?? '' }}
+        <div
+          v-if="curTab === 'gateway'"
+          class="gateway-header-name"
+        >
+          <span class="display-name">{{ gatewayHeaderName }}</span>
+          <span
+            v-if="curTargetName"
+            class="sub-title"
+          >
+            ({{ curTargetName }})
+          </span>
+        </div>
+        <template v-else>
+          {{ curTargetBasics?.description ?? '' }}
+        </template>
         <!--  组件系统下拉菜单  -->
         <template v-if="curTab === 'component'">
           <BkDivider direction="vertical" />
@@ -35,10 +49,10 @@
             <BkDropdown :popover-options="{ boundary: 'body', placement: 'bottom-start' }">
               <div class="dropdown-trigger-btn">
                 <span>{{ curTargetName }}</span>
-                <i class="ag-doc-icon doc-down-shape apigateway-icon icon-ag-down-shape" />
+                <i class="ag-doc-icon apigateway-icon icon-ag-down-shape" />
               </div>
               <template #content>
-                <BkDropdownMenu class="dropdown-trigger-content bk-dropdown-list">
+                <BkDropdownMenu class="dropdown-trigger-content">
                   <BkDropdownItem
                     v-for="system in allSystemList"
                     :key="system.name"
@@ -155,7 +169,7 @@
                               {{ t('模型代理 API') }}
                             </BkTag>
                             <BkTag
-                              v-if="curTargetBasics?.is_deprecated"
+                              v-if="curTargetBasics?.is_deprecated || api.is_deprecated"
                               theme="danger"
                             >
                               deprecated
@@ -173,7 +187,7 @@
                   </BkCollapse>
                 </template>
                 <template v-else-if="keyword">
-                  <TableEmpty
+                  <AgTableEmpty
                     :empty-type="!!keyword ? 'searchEmpty' : 'empty'"
                     @clear-filter="keyword = ''"
                   />
@@ -184,25 +198,27 @@
         </template>
         <!--  中间栏，当前 API 文档内容  -->
         <template #main>
-          <div class="main-content-wrap">
+          <div
+            v-bkloading="{ loading: isLoading }"
+            class="main-content-wrap"
+          >
             <DocDetailMainContent
               v-if="apiList.length && curApi"
-              v-bkloading="{ loading: isLoading }"
               :api="curApi"
               :basics="curTargetBasics"
               :nav-list="navList"
               :markdown-html="curApiMarkdownHtml"
-              :extra-markdown-html="extraMarkdownHtml"
+              :auth-markdown-html="authMarkdownHtml"
               :updated-time="updatedTime"
-              :doc="curDoc"
+              :method="curMethod"
               :resource-url="resourceUrl"
               @show-gateway-detail="handleShowGatewayDetail"
               @show-apply-permission="handleShowApplyPermission"
             />
-            <TableEmpty
-              v-else
+            <AgTableEmpty
+              v-else-if="!isLoading"
               empty-type="empty"
-              class="empty-wrapper"
+              class="h-full"
             />
           </div>
         </template>
@@ -215,7 +231,7 @@
       ext-cls="gateway-detail-sideslider"
       quick-close
     >
-      <div class="gateway-detail-slider">
+      <div class="p-0 bg-#f5f7fa">
         <DocDetailSideContent
           v-if="curTargetBasics"
           :basics="curTargetBasics"
@@ -227,8 +243,8 @@
     <ApplyPermissionDialog
       v-if="curApi"
       v-model:is-show="isApplyDialogShow"
-      :gateway-name="curTargetName"
-      :resource-name="curApi.name"
+      :submit-permission="submitPermissionApply"
+      :get-success-message="getPermissionApplySuccessMessage"
     />
   </div>
 </template>
@@ -236,44 +252,34 @@
 <script lang="ts" setup>
 import { refDebounced } from '@vueuse/core';
 import {
-  getApigwResourceDocDocs,
-  getApigwResourcesDocs,
-  getApigwStagesDocs,
-  getGatewaysDetailsDocs,
-} from '@/services/source/docs';
+  applyDocsResourcePermission,
+  getDocsGatewayDetail,
+  getDocsResourceDoc,
+  getDocsResourceList,
+  getDocsStageList,
+} from '@/services/source/docs/gateway';
 import {
   getComponentSystemDetail,
   getComponentSystemList,
   getESBSDKDetail,
   getSystemAPIList,
   getSystemComponentDoc,
-} from '@/services/source/docs-esb.ts';
+} from '@/services/source/docs/esb';
 import type { ComponentPublicInstance } from 'vue';
-import type {
-  IDocsEsbBoardsSystemsListResponse as IBoard,
-  IDocsGatewaysStagesListResponse as IStage,
-  ISystemSLZ as ISystem,
-} from '@/services/types/responses/docs';
+import type { IDocsEsbBoardsSystemsListResponse as IBoard, ISystemSLZ as ISystem } from '@/services/types/docs/esb.ts';
+import type { IDocsGatewaysStagesListResponse as IStage } from '@/services/types/docs/gateway.ts';
 import type { INavItem } from '../components/DocDetailSideNav.vue';
 import type { ISdkItem } from '../components/DocSdkSection.vue';
-import { type DocTab, docTabKey } from '../utils/doc-context';
-import MarkdownIt from 'markdown-it';
+import { API_DOC_DETAIL_ROUTE_NAME, type DocTab, docTabKey } from '../utils/doc-context';
+import { createMarkdownRenderer } from '@/utils/markdown';
 import DocDetailMainContent, { type IDocApi, type IDocContent } from '../components/DocDetailMainContent.vue';
 import DocDetailSideContent, { type IDocBasics } from '../components/DocDetailSideContent.vue';
-import ApplyPermissionDialog from '../components/ApplyPermissionDialog.vue';
-import TableEmpty from '@/components/table-empty/Index.vue';
+import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
+import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import hljs from 'highlight.js';
-import { useEnv, useFeatureFlag } from '@/stores';
-import {
-  buildResourceUrl,
-  getContentSchema,
-  isStructuredDoc,
-  mergeGatewayConfigIntoSchema,
-  needsAuthSection,
-  shouldRenderSchemaParams,
-  stripOverlappingMarkdown,
-} from '../utils/compose-doc';
+import { useEnv } from '@/stores/useEnv';
+import { buildResourceUrl } from '../utils/compose-doc';
+import { getGatewayDisplayName } from '@/utils/gateway-name';
 
 interface IApiGroup {
   id: number
@@ -281,22 +287,38 @@ interface IApiGroup {
   apiList: IDocApi[]
 }
 
-interface IMarkdownRenderEnv {
-  headings: INavItem[]
+interface ITargetContext {
+  tab: DocTab
+  boardName: string
+  targetName: string
 }
 
-interface IRenderedMarkdown {
-  html: string
-  headings: INavItem[]
+interface IListContext extends ITargetContext {
+  stageName: string
+}
+
+interface ISelectedApiContext extends IListContext {
+  apiName: string
+}
+
+interface IRequestScope {
+  isLoaded: (key: string) => boolean
+  isPending: (key: string) => boolean
+  isLatest: (seq: number) => boolean
+  begin: (key: string) => number
+  complete: (seq: number, key: string) => boolean
+  fail: (seq: number) => boolean
+  invalidate: () => void
 }
 
 type TemplateElement = Element | ComponentPublicInstance | null;
+
+const DEFAULT_STAGE_NAME = 'prod';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const envStore = useEnv();
-const featureFlagStore = useFeatureFlag();
 
 const curTab = ref<DocTab>('gateway');
 const board = ref('default');
@@ -311,11 +333,10 @@ const curTargetName = ref(''); // 当前文档所属的网关或组件名称
 const curTargetBasics = ref<IDocBasics | null>(null); // 当前文档所属的target主要信息
 const apiList = ref<IDocApi[]>([]); // 当前target下的所有api
 const boardList = ref<IBoard[]>([]);
-const curComponentApiName = ref(''); // 当前组件api名称，路由用
 const curApi = ref<IDocApi | null>(null); // 当前选中的 api
 const curDoc = ref<IDocContent | null>(null);
 const curApiMarkdownHtml = ref('');
-const extraMarkdownHtml = ref('');
+const authMarkdownHtml = ref('');
 const updatedTime = ref<string | null>(null);
 const sdks = ref<ISdkItem[]>([]);
 const isGatewayDetailSliderShow = ref(false);
@@ -332,6 +353,25 @@ const handleShowApplyPermission = () => {
   isApplyDialogShow.value = true;
 };
 
+// 提交当前 API 的资源权限申请，返回 ITSM 单据地址
+const submitPermissionApply = async (bkAppCode: string) => {
+  const res = await applyDocsResourcePermission(curTargetName.value, {
+    bk_app_code: bkAppCode,
+    reason: t('申请权限'),
+    resource_name: curApi.value?.name ?? '',
+  });
+  return res?.itsm_ticket_url ?? '';
+};
+
+// 申请成功提示文案
+const getPermissionApplySuccessMessage = (appName: string) => t(
+  '申请成功后，{name} 应用将拥有资源 {resource} 的访问权限。权限审批通过后即可正常使用。',
+  {
+    name: appName,
+    resource: curApi.value?.name ?? '',
+  },
+);
+
 watch(curApi, () => {
   isApplyDialogShow.value = false;
 });
@@ -341,13 +381,7 @@ const debouncedKeyword = refDebounced(keyword, 500);
 const activeGroupPanelNames = ref<string[]>([]); // API分类 collapse 展开的 panel
 
 const searchPlaceholder = computed(() => {
-  return t(
-    '在{resourceLength}个{type}中搜索...',
-    {
-      resourceLength: apiList.value.length,
-      type: curTab.value === 'gateway' ? t('资源') : 'API',
-    },
-  );
+  return curTab.value === 'gateway' ? t('搜索资源名称、资源描述') : t('搜索 API 名称、API 描述');
 });
 
 const filteredApiList = computed(() => {
@@ -364,24 +398,27 @@ const defaultApiCategory = computed(() => ({
   name: t('默认分类'),
 }));
 
-// API 分类列表
+// API 分类列表：资源挂多个标签时，在每个所属标签的分组下都会展示
 const apiGroupList = computed(() => {
-  return filteredApiList.value.reduce<IApiGroup[]>((groupList, api) => {
-    const { id, name } = api.labels?.[0] || defaultApiCategory.value;
-    const group = groupList.find(item => item.id === id);
-
-    if (group) {
+  const groups: IApiGroup[] = [];
+  const labelIdToGroup = new Map<number, IApiGroup>();
+  filteredApiList.value.forEach((api) => {
+    const labels = api.labels?.length ? api.labels : [defaultApiCategory.value];
+    labels.forEach(({ id, name }) => {
+      let group = labelIdToGroup.get(id);
+      if (!group) {
+        group = {
+          id,
+          name,
+          apiList: [],
+        };
+        labelIdToGroup.set(id, group);
+        groups.push(group);
+      }
       group.apiList.push(api);
-    }
-    else {
-      groupList.push({
-        id,
-        name,
-        apiList: [api],
-      });
-    }
-    return groupList;
-  }, []);
+    });
+  });
+  return groups;
 });
 
 const allSystemList = computed(() => {
@@ -393,9 +430,21 @@ const allSystemList = computed(() => {
   return systems;
 });
 
+const gatewayHeaderName = computed(() => getGatewayDisplayName({
+  name: curTargetName.value,
+  display_name: curTargetBasics.value?.display_name,
+}));
+
+// 请求方法，优先取接口返回，兜底用资源自身的方法
+const curMethod = computed(() => (curDoc.value?.method || curApi.value?.method || '').toUpperCase());
+
+// 调用地址，优先取接口返回的完整地址，兜底用环境模板拼接
 const resourceUrl = computed(() => {
   if (!curApi.value || curTab.value !== 'gateway') {
     return '';
+  }
+  if (curDoc.value?.resource_url) {
+    return curDoc.value.resource_url;
   }
   const urlTemplate = envStore.env.BK_API_RESOURCE_URL_TMPL;
   if (!urlTemplate) {
@@ -419,127 +468,408 @@ watch([filteredApiList, debouncedKeyword], async () => {
   checkOverflow();
 });
 
-watch(() => route.query, async () => {
-  if (route.query?.stage) {
-    curStageName.value = String(route.query.stage);
-    await fetchApiList();
-  }
+// 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开、### 标题收集导航
+const { renderMarkdown } = createMarkdownRenderer({ withHeadingIds: true });
 
-  const apiName = String(route.query.apiName ?? '');
+const normalizeRouteParam = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return value[0] ? String(value[0]) : '';
+  }
+  return value ? String(value) : '';
+};
+
+// 从当前路由提取文档上下文，统一作为详情页加载的数据源
+const routeContext = computed(() => ({
+  isDetailRoute: !route.name || route.name === API_DOC_DETAIL_ROUTE_NAME,
+  tab: (route.params.curTab === 'component' ? 'component' : 'gateway') as DocTab,
+  boardName: normalizeRouteParam(route.params.board) || 'default',
+  targetName: normalizeRouteParam(route.params.targetName),
+  stage: normalizeRouteParam(route.query.stage),
+  apiName: normalizeRouteParam(route.query.apiName) || normalizeRouteParam(route.params.componentName),
+}));
+
+// --- 路由同步与异步请求竞态控制开始 ---
+// 轻量收拢单级异步请求的状态：统一维护递增序号、已加载键与在途键，避免分散重置漏同步
+const createRequestScope = (): IRequestScope => {
+  let seq = 0;
+  let loadedKey = '';
+  let pendingKey = '';
+
+  return {
+    isLoaded: (key: string) => loadedKey === key,
+    isPending: (key: string) => pendingKey === key,
+    isLatest: (token: number) => token === seq,
+    begin: (key: string) => {
+      seq += 1;
+      loadedKey = '';
+      pendingKey = key;
+      return seq;
+    },
+    complete: (token: number, key: string) => {
+      if (token !== seq) {
+        return false;
+      }
+      loadedKey = key;
+      pendingKey = '';
+      return true;
+    },
+    fail: (token: number) => {
+      if (token !== seq) {
+        return false;
+      }
+      loadedKey = '';
+      pendingKey = '';
+      return true;
+    },
+    invalidate: () => {
+      seq += 1;
+      loadedKey = '';
+      pendingKey = '';
+    },
+  };
+};
+
+const targetScope = createRequestScope();
+const listScope = createRequestScope();
+const docScope = createRequestScope();
+
+const buildTargetKey = ({ tab, boardName, targetName }: ITargetContext) =>
+  `${tab}::${boardName}::${targetName}`;
+
+const buildListKey = ({ tab, boardName, targetName, stageName }: IListContext) =>
+  `${buildTargetKey({
+    tab,
+    boardName,
+    targetName,
+  })}::${tab === 'gateway' ? stageName : ''}`;
+
+const buildDocKey = (context: IListContext, apiName: string) =>
+  `${buildListKey(context)}::${apiName}`;
+
+const clearDocState = () => {
+  curDoc.value = null;
+  curApiMarkdownHtml.value = '';
+  authMarkdownHtml.value = '';
+  updatedTime.value = null;
+  navList.value = [];
+};
+
+const invalidateAllRequests = () => {
+  targetScope.invalidate();
+  listScope.invalidate();
+  docScope.invalidate();
+};
+
+const resolveStageName = (requestedStage: string, stages: IStage[]): string => {
+  if (!stages.length) {
+    return requestedStage;
+  }
+  const requested = stages.find(stage => stage.name === requestedStage);
+  if (requested) {
+    return requested.name;
+  }
+  const prodStage = stages.find(stage => stage.name === DEFAULT_STAGE_NAME);
+  return prodStage?.name || stages[0]?.name || '';
+};
+
+const resolveSelectedApi = (list: IDocApi[], apiName: string): IDocApi | null => {
   if (apiName) {
-    curComponentApiName.value = apiName;
-    curApi.value = apiList.value.find(api => api.name === curComponentApiName.value) ?? null;
-    navList.value = [];
-
-    if (curApi.value) {
-      await getApigwResourceDoc();
-    }
+    return list.find(api => api.name === apiName) ?? null;
   }
-}, { deep: true });
+  return list[0] ?? null;
+};
 
-const fetchTargetBasics = async () => {
+const fetchTargetBasics = async (
+  { tab, boardName, targetName }: ITargetContext,
+  targetSeq: number,
+) => {
   try {
-    if (curTab.value === 'gateway') {
-      const { sdks: sdksResponse, ...restResponse } = await getGatewaysDetailsDocs(curTargetName.value);
+    if (tab === 'gateway') {
+      const { sdks: sdksResponse, ...restResponse } = await getDocsGatewayDetail(targetName);
+      if (!targetScope.isLatest(targetSeq)) {
+        return;
+      }
       curTargetBasics.value = restResponse;
       sdks.value = Array.isArray(sdksResponse) ? sdksResponse : [];
     }
-    else if (curTab.value === 'component') {
-      curTargetBasics.value = await getComponentSystemDetail(board.value, curTargetName.value);
+    else if (tab === 'component') {
+      const response = await getComponentSystemDetail(boardName, targetName);
+      if (!targetScope.isLatest(targetSeq)) {
+        return;
+      }
+      curTargetBasics.value = response;
     }
   }
   catch {
+    if (!targetScope.isLatest(targetSeq)) {
+      return;
+    }
     curTargetBasics.value = null;
   }
 };
 
-const fetchEsbSdks = async () => {
-  if (curTab.value !== 'component') {
-    return;
-  }
+const fetchEsbSdks = async (boardName: string, targetSeq: number) => {
   try {
-    const response = await getESBSDKDetail(board.value, { language: 'python' });
+    const response = await getESBSDKDetail(boardName, { language: 'python' });
+    if (!targetScope.isLatest(targetSeq)) {
+      return;
+    }
     sdks.value = [{
       language: 'python',
       ...response,
     }];
   }
   catch {
+    if (!targetScope.isLatest(targetSeq)) {
+      return;
+    }
     sdks.value = [];
   }
 };
 
-const fetchApigwStages = async () => {
+const fetchApigwStages = async (targetName: string, targetSeq: number): Promise<IStage[]> => {
   try {
-    const query = {
+    const stages = await getDocsStageList(targetName, {
       limit: 10000,
       offset: 0,
-    };
-
-    stageList.value = await getApigwStagesDocs(curTargetName.value, query);
-
-    const requestedStage = stageList.value.find((stage: IStage) => stage.name === route.query?.stage);
-    if (requestedStage) {
-      curStageName.value = requestedStage.name;
+    });
+    if (!targetScope.isLatest(targetSeq)) {
+      return [];
     }
-    else {
-      const prodStage = stageList.value.find((stage: IStage) => stage.name === 'prod');
-      curStageName.value = prodStage?.name || stageList.value[0]?.name || '';
-    }
+    return stages ?? [];
   }
   catch {
-    stageList.value = [];
+    return [];
   }
 };
 
-const fetchApiList = async () => {
+const fetchBoardList = async (boardName: string, targetSeq: number) => {
   try {
-    let res: IDocApi[] = [];
-    navList.value = [];
-    if (curTab.value === 'gateway') {
-      const query = {
-        limit: 10000,
-        offset: 0,
-        stage_name: curStageName.value,
-      };
-      res = await getApigwResourcesDocs(curTargetName.value, query);
+    const response = await getComponentSystemList(boardName);
+    if (!targetScope.isLatest(targetSeq)) {
+      return;
     }
-    else if (curTab.value === 'component') {
-      res = await getSystemAPIList(board.value, curTargetName.value);
-    }
-    apiList.value = res ?? [];
-    // 为 api 添加默认分类
-    apiList.value.forEach((api) => {
-      if (!api.labels?.length) {
-        api.labels = [{ ...defaultApiCategory.value }];
-      }
-    });
-
-    if (route.query?.apiName) {
-      curComponentApiName.value = String(route.query.apiName);
-    }
-
-    if (curComponentApiName.value) {
-      curApi.value = apiList.value.find(api => api.name === curComponentApiName.value)
-        ?? null;
-    }
-    else {
-      curApi.value = apiList.value[0] ?? null;
-    }
-    if (curApi.value) {
-      await getApigwResourceDoc();
-    }
+    boardList.value = response ?? [];
   }
   catch {
-    apiList.value = [];
+    if (!targetScope.isLatest(targetSeq)) {
+      return;
+    }
+    boardList.value = [];
   }
+};
+
+const loadResourceDoc = async (api: IDocApi, context: IListContext) => {
+  const docKey = buildDocKey(context, api.name);
+  if (docScope.isLoaded(docKey) || docScope.isPending(docKey)) {
+    return;
+  }
+
+  const currentDocSeq = docScope.begin(docKey);
+  // 切换文档时先清空旧正文与调用地址，避免在途或失败场景残留上一资源的展示内容
+  clearDocState();
+  isLoading.value = true;
+
+  try {
+    let res: IDocContent | undefined;
+    if (context.tab === 'gateway') {
+      res = await getDocsResourceDoc(context.targetName, api.name, { stage_name: context.stageName });
+    }
+    else if (context.tab === 'component') {
+      res = await getSystemComponentDoc(context.boardName, context.targetName, api.name);
+    }
+
+    if (!docScope.isLatest(currentDocSeq)) {
+      return;
+    }
+
+    const {
+      content,
+      updated_time,
+      auth_content,
+      body_content,
+      resource_url,
+    } = res || {};
+    curDoc.value = res ?? null;
+    updatedTime.value = updated_time ?? null;
+
+    if (context.tab === 'gateway' && (auth_content || body_content || resource_url)) {
+      // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
+      const renderedAuth = renderMarkdown(auth_content || '');
+      const renderedBody = renderMarkdown(body_content || '');
+      authMarkdownHtml.value = renderedAuth.html;
+      curApiMarkdownHtml.value = renderedBody.html;
+      navList.value = [
+        {
+          id: 'doc-heading-调用地址',
+          name: t('调用地址'),
+        },
+        ...(auth_content
+          ? [
+            {
+              id: 'doc-heading-认证方式',
+              name: t('认证方式'),
+            },
+          ]
+          : []),
+        ...renderedBody.headings,
+      ];
+    }
+    else {
+      // 组件文档或后端未升级时，仍按完整文档渲染
+      const renderedMarkdown = renderMarkdown(content || '');
+      authMarkdownHtml.value = '';
+      curApiMarkdownHtml.value = renderedMarkdown.html;
+      navList.value = renderedMarkdown.headings;
+    }
+
+    docScope.complete(currentDocSeq, docKey);
+  }
+  catch {
+    if (!docScope.fail(currentDocSeq)) {
+      return;
+    }
+    clearDocState();
+  }
+  finally {
+    if (docScope.isLatest(currentDocSeq)) {
+      isLoading.value = false;
+    }
+  }
+};
+
+const syncSelectedApiAndDoc = async (context: ISelectedApiContext) => {
+  const nextApi = resolveSelectedApi(apiList.value, context.apiName);
+  curApi.value = nextApi;
+
+  if (!nextApi) {
+    docScope.invalidate();
+    clearDocState();
+    isLoading.value = false;
+    return;
+  }
+
+  await loadResourceDoc(nextApi, context);
+};
+
+const loadApiList = async (context: IListContext) => {
+  const listKey = buildListKey(context);
+  if (listScope.isLoaded(listKey) || listScope.isPending(listKey)) {
+    return;
+  }
+
+  const currentListSeq = listScope.begin(listKey);
+  docScope.invalidate();
+  // 切换环境或重新拉取列表时同步清空旧选中资源，避免在途窗口用目标环境名拼接旧资源 path/method
+  curApi.value = null;
+  clearDocState();
+  isLoading.value = true;
+
+  try {
+    let res: IDocApi[] = [];
+    if (context.tab === 'gateway') {
+      res = await getDocsResourceList(context.targetName, {
+        limit: 10000,
+        offset: 0,
+        stage_name: context.stageName,
+      });
+    }
+    else if (context.tab === 'component') {
+      res = await getSystemAPIList(context.boardName, context.targetName);
+    }
+
+    if (!listScope.complete(currentListSeq, listKey)) {
+      return;
+    }
+
+    // 为未配置标签的资源补充默认分类，避免原地修改响应对象
+    apiList.value = (res ?? []).map(api => ({
+      ...api,
+      labels: api.labels?.length ? api.labels : [{ ...defaultApiCategory.value }],
+    }));
+
+    await syncSelectedApiAndDoc({
+      ...context,
+      apiName: routeContext.value.apiName,
+    });
+  }
+  catch {
+    if (!listScope.fail(currentListSeq)) {
+      return;
+    }
+    apiList.value = [];
+    curApi.value = null;
+    docScope.invalidate();
+    clearDocState();
+    isLoading.value = false;
+  }
+};
+
+const initTarget = async (context: ITargetContext) => {
+  const targetKey = buildTargetKey(context);
+  const currentTargetSeq = targetScope.begin(targetKey);
+  const prevBoard = board.value;
+
+  listScope.invalidate();
+  docScope.invalidate();
+
+  curTab.value = context.tab;
+  board.value = context.boardName;
+  curTargetName.value = context.targetName;
+  curTargetBasics.value = null;
+  sdks.value = [];
+  stageList.value = [];
+  curStageName.value = '';
+  apiList.value = [];
+  curApi.value = null;
+  keyword.value = '';
+  clearDocState();
+  isLoading.value = true;
+  if (context.tab !== 'component' || prevBoard !== context.boardName) {
+    boardList.value = [];
+  }
+
+  const basicsPromise = fetchTargetBasics(context, currentTargetSeq);
+  const esbSdksPromise = context.tab === 'component'
+    ? fetchEsbSdks(context.boardName, currentTargetSeq)
+    : Promise.resolve();
+  const boardListPromise = context.tab === 'component'
+    ? fetchBoardList(context.boardName, currentTargetSeq)
+    : Promise.resolve();
+
+  let effectiveStage = '';
+  if (context.tab === 'gateway') {
+    const stages = await fetchApigwStages(context.targetName, currentTargetSeq);
+    if (!targetScope.isLatest(currentTargetSeq)) {
+      return;
+    }
+    stageList.value = stages;
+    effectiveStage = resolveStageName(routeContext.value.stage, stages);
+    curStageName.value = effectiveStage;
+  }
+
+  if (!targetScope.complete(currentTargetSeq, targetKey)) {
+    return;
+  }
+
+  await Promise.all([
+    basicsPromise,
+    esbSdksPromise,
+    boardListPromise,
+    loadApiList({
+      ...context,
+      stageName: effectiveStage,
+    }),
+  ]);
 };
 
 const handleApiClick = (resId: number, apiName: string) => {
-  if (curApi.value?.id === resId) return;
+  if (curApi.value?.id === resId) {
+    return;
+  }
 
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: { ...route.params },
     query: {
       ...route.query,
@@ -548,164 +878,19 @@ const handleApiClick = (resId: number, apiName: string) => {
   });
 };
 
-const md = new MarkdownIt({
-  linkify: false,
-  html: true,
-  breaks: true,
-  highlight(str: string, lang: string) {
-    try {
-      if (lang && hljs.getLanguage(lang)) {
-        return hljs.highlight(str, {
-          language: lang,
-          ignoreIllegals: true,
-        }).value;
-      }
-    }
-    catch {
-      return str;
-    }
-    return str;
-  },
-});
-
-// markdown 解析器自定义规则，用于给 ### 标题添加 id，导航要用
-md.renderer.rules.heading_open = function (tokens, idx, options, env, self) {
-  const curToken = tokens[idx];
-  const nextToken = tokens[idx + 1];
-  const renderEnv = env as IMarkdownRenderEnv;
-  // 找到 ### 标题，并且只包含一行文本的 token
-  if (curToken.markup === '###' && nextToken?.type === 'inline') {
-    const headingText = nextToken.content;
-    const duplicateCount = renderEnv.headings.filter(item => item.name === headingText).length;
-    const headingIdText = duplicateCount ? `${headingText}${duplicateCount + 1}` : headingText;
-    // 给标题元素ID一个前缀，便于导航目录识别
-    const idPrefix = 'doc-heading-';
-    curToken.attrPush([
-      'id',
-      `${idPrefix}${headingIdText}`,
-    ]);
-    renderEnv.headings.push({
-      id: `${idPrefix}${headingIdText}`,
-      name: headingText,
-    });
-  }
-  return self.renderToken(tokens, idx, options);
-};
-
-const renderMarkdown = (content = ''): IRenderedMarkdown => {
-  const renderEnv: IMarkdownRenderEnv = { headings: [] };
-  return {
-    html: md.render(content, renderEnv),
-    headings: renderEnv.headings,
-  };
-};
-
-const getApigwResourceDoc = async () => {
-  try {
-    isLoading.value = true;
-    const api = curApi.value;
-    if (!api) {
-      return;
-    }
-    let res: IDocContent | undefined;
-    if (curTab.value === 'gateway') {
-      const query = { stage_name: curStageName.value };
-      res = await getApigwResourceDocDocs(curTargetName.value, api.name, query);
-    }
-    else if (curTab.value === 'component') {
-      res = await getSystemComponentDoc(board.value, curTargetName.value, api.name);
-    }
-    const { content, updated_time } = res || {};
-    curDoc.value = res ?? null;
-    updatedTime.value = updated_time ?? null;
-    navList.value = [];
-
-    if (curTab.value === 'gateway' && res && isStructuredDoc(res) && curApi.value) {
-      const extra = stripOverlappingMarkdown(content || '', shouldRenderSchemaParams(res));
-      const renderedExtra = renderMarkdown(extra);
-      const structuredNav = buildStructuredNav(res, curApi.value, extra);
-      extraMarkdownHtml.value = renderedExtra.html;
-      curApiMarkdownHtml.value = '';
-      navList.value = [
-        ...structuredNav,
-        ...renderedExtra.headings.filter(item => !structuredNav.some(nav => nav.id === item.id)),
-      ];
-    }
-    else {
-      const renderedMarkdown = renderMarkdown(content || '');
-      extraMarkdownHtml.value = '';
-      curApiMarkdownHtml.value = renderedMarkdown.html;
-      navList.value = renderedMarkdown.headings;
-    }
-  }
-  finally {
-    isLoading.value = false;
-  }
-};
-
-const buildStructuredNav = (
-  doc: IDocContent,
-  api: IDocApi,
-  extraMarkdown = '',
-): INavItem[] => {
-  const nav: INavItem[] = [
-    {
-      id: 'doc-heading-调用地址',
-      name: t('调用地址'),
-    },
-  ];
-  if (needsAuthSection({
-    plugins: doc.plugins,
-    verifiedAppRequired: api.verified_app_required,
-    verifiedUserRequired: api.verified_user_required,
-    isTenantMode: featureFlagStore.isTenantMode,
-  })) {
-    nav.push({
-      id: 'doc-heading-认证方式',
-      name: t('认证方式'),
-    });
-  }
-  if (shouldRenderSchemaParams(doc)) {
-    const schema = mergeGatewayConfigIntoSchema(doc.openapi_schema, {
-      path: api.path,
-      plugins: doc.plugins,
-    });
-    if (schema.parameters?.length || getContentSchema(schema.requestBody?.content)) {
-      nav.push({
-        id: 'doc-heading-请求参数',
-        name: t('请求参数'),
-      });
-    }
-    const hasResponseContent = Object.values(schema.responses || {}).some((response) => {
-      return Boolean(response.description || getContentSchema(response.content));
-    });
-    if (hasResponseContent) {
-      nav.push({
-        id: 'doc-heading-响应参数',
-        name: t('响应参数'),
-      });
-    }
-  }
-  if (extraMarkdown && !/^#{1,6}\s+/m.test(extraMarkdown)) {
-    nav.push({
-      id: 'doc-heading-补充说明',
-      name: t('补充说明'),
-    });
-  }
-  return nav;
-};
-
-const handleStageChange = () => {
+const handleStageChange = (stage?: unknown) => {
+  const nextStage = typeof stage === 'string' && stage ? stage : curStageName.value;
+  curStageName.value = nextStage;
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: { ...route.params },
     query: {
       ...route.query,
-      stage: curStageName.value,
+      stage: nextStage,
     },
   });
-  // await fetchApiList();
 };
+// --- 路由同步与异步请求竞态控制结束 ---
 
 const getHighlightedHtml = (value: string = '') => {
   const keyword = debouncedKeyword.value;
@@ -742,8 +927,7 @@ type IOverflow = {
   desc: boolean
 };
 
-const overflowMapRef = ref<Record<number, IOverflow>>({});
-const overflowMap = computed(() => overflowMapRef.value);
+const overflowMap = ref<Record<number, IOverflow>>({});
 
 const toHTMLElement = (el: TemplateElement): HTMLElement | null => {
   if (!el) return null;
@@ -773,61 +957,38 @@ const setDescRef = (el: TemplateElement, id: number) => {
 const checkOverflow = () => {
   nameRefs.forEach((el, id) => {
     const nameOverflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
-    if (!overflowMapRef.value[id]) {
-      overflowMapRef.value[id] = {
+    if (!overflowMap.value[id]) {
+      overflowMap.value[id] = {
         name: false,
         desc: false,
       };
     }
-    overflowMapRef.value[id].name = nameOverflow;
+    overflowMap.value[id].name = nameOverflow;
   });
   descRefs.forEach((el, id) => {
     const descOverflow = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight;
-    if (!overflowMapRef.value[id]) {
-      overflowMapRef.value[id] = {
+    if (!overflowMap.value[id]) {
+      overflowMap.value[id] = {
         name: false,
         desc: false,
       };
     }
-    overflowMapRef.value[id].desc = descOverflow;
+    overflowMap.value[id].desc = descOverflow;
   });
 };
 
-const fetchBoardList = async () => {
-  try {
-    boardList.value = await getComponentSystemList(board.value);
+const handleSystemChange = (system: ISystem) => {
+  if (system.name === curTargetName.value) {
+    return;
   }
-  catch {
-    boardList.value = [];
-  }
-};
-
-const handleSystemChange = async (system: ISystem) => {
-  if (system.name === curTargetName.value) return;
-  curTargetName.value = system.name;
-  curComponentApiName.value = '';
   router.replace({
-    name: 'ApiDocDetail',
+    name: API_DOC_DETAIL_ROUTE_NAME,
     params: {
-      ...route.params,
-      targetName: curTargetName.value,
+      curTab: curTab.value,
+      board: board.value,
+      targetName: system.name,
     },
   });
-  await init();
-};
-
-const init = async () => {
-  if (curTab.value === 'gateway') {
-    await fetchApigwStages();
-  }
-  await Promise.all([
-    fetchTargetBasics(),
-    fetchEsbSdks(),
-    fetchApiList(),
-  ]);
-  if (curTab.value === 'component') {
-    await fetchBoardList();
-  }
 };
 
 const handleGoBack = () => {
@@ -837,25 +998,71 @@ const handleGoBack = () => {
   });
 };
 
-onBeforeMount(() => {
-  const { params } = route;
-  curTab.value = params.curTab === 'component' ? 'component' : 'gateway';
-  curTargetName.value = String(params.targetName ?? '');
-  curComponentApiName.value = String(params.componentName ?? '');
-  board.value = String(params.board || 'default');
-  init();
+watch(
+  routeContext,
+  (next) => {
+    if (!next.isDetailRoute || !next.targetName) {
+      invalidateAllRequests();
+      isLoading.value = false;
+      return;
+    }
+
+    const targetContext: ITargetContext = {
+      tab: next.tab,
+      boardName: next.boardName,
+      targetName: next.targetName,
+    };
+    const targetKey = buildTargetKey(targetContext);
+    if (targetScope.isPending(targetKey)) {
+      return;
+    }
+    if (!targetScope.isLoaded(targetKey)) {
+      void initTarget(targetContext);
+      return;
+    }
+
+    const effectiveStage = next.tab === 'gateway'
+      ? resolveStageName(next.stage, stageList.value)
+      : '';
+    if (next.tab === 'gateway') {
+      curStageName.value = effectiveStage;
+    }
+
+    const listContext: IListContext = {
+      ...targetContext,
+      stageName: effectiveStage,
+    };
+    const listKey = buildListKey(listContext);
+    if (listScope.isPending(listKey)) {
+      return;
+    }
+    if (!listScope.isLoaded(listKey)) {
+      void loadApiList(listContext);
+      return;
+    }
+
+    void syncSelectedApiAndDoc({
+      ...listContext,
+      apiName: next.apiName,
+    });
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  invalidateAllRequests();
 });
 </script>
 
 <style lang="scss" scoped>
-@use "sass:color";
+@use '@/styles/mixins' as *;
 
 .page-wrap {
   display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  flex-direction: column;
 }
 
 .page-header {
@@ -863,28 +1070,53 @@ onBeforeMount(() => {
   top: 0;
   z-index: 1;
   display: flex;
-  height: 52px;
-  background: #fff;
-  border-bottom: 1px solid #dcdee5;
-  box-shadow: 0 3px 4px 0 #0000000a;
-  padding-inline: 24px;
-  justify-content: space-between;
-  align-items: center;
   flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding-inline: 24px;
+  background: var(--ag-bg-surface);
+  border-bottom: 1px solid var(--ag-border-color);
+  box-shadow: var(--ag-shadow-header);
 
   .header-main {
-    display: flex;
-    margin-right: auto;
-    font-size: 16px;
-    color: #313238;
     box-sizing: border-box;
+    display: flex;
     flex-grow: 1;
     flex-basis: 52px;
+    margin-right: auto;
+    font-size: var(--ag-font-size-md);
+    color: var(--ag-text-primary);
 
     .icon-ag-return-small {
       font-size: 32px;
-      color: #3a84ff;
+      color: var(--ag-color-primary);
       cursor: pointer;
+    }
+
+    .gateway-header-name {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+
+      .display-name,
+      .sub-title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .display-name {
+        flex-shrink: 0;
+        line-height: 22px;
+      }
+
+      .sub-title {
+        font-size: var(--ag-font-size-xs);
+        line-height: 20px;
+        color: var(--ag-text-muted);
+      }
     }
 
     .system-dropdown-wrap {
@@ -893,18 +1125,17 @@ onBeforeMount(() => {
 
       .dropdown-trigger-btn {
         display: flex;
-        height: 30px;
-        font-size: 12px;
-        line-height: 28px;
-        color: #3a84ff;
-        padding-inline: 6px;
         gap: 4px;
         align-items: center;
+        height: 30px;
+        padding-inline: 6px;
+        font-size: var(--ag-font-size-xs);
+        line-height: 28px;
+        color: var(--ag-color-primary);
         cursor: pointer;
       }
 
       .dropdown-trigger-content {
-
         :deep(.bk-dropdown-item) {
           max-width: 300px;
           overflow: hidden;
@@ -914,61 +1145,40 @@ onBeforeMount(() => {
       }
     }
   }
-
-  .detail-toggle {
-    display: flex;
-    width: 28px;
-    height: 28px;
-    color: #63656e;
-    cursor: pointer;
-    background: #fff;
-    border-radius: 2px;
-    justify-content: center;
-    align-items: center;
-
-    &:hover {
-      background: #f0f1f5;
-    }
-
-    &.active {
-      color: #3a84ff;
-      background: #e1ecff;
-    }
-  }
 }
 
 .page-content {
+  box-sizing: border-box;
   display: flex;
+  flex: 1;
   width: 100%;
   min-height: 0;
   padding: 16px 0;
   margin: 0 auto;
-  box-sizing: border-box;
-  flex: 1;
 
   .detail-resize-layout {
+    flex-grow: 1;
     height: 100%;
     min-height: 0;
     margin-left: 40px;
-    flex-grow: 1;
   }
 
   .left {
+    box-sizing: border-box;
     height: 100%;
     padding-right: 8px;
-    box-sizing: border-box;
   }
 
   .left-aside-wrap {
     display: flex;
-    width: auto;
-    height: 100%;
-    min-width: 280px;
-    min-height: 0;
-    background-color: #fff;
-    border-radius: 2px;
-    box-shadow: 0 2px 4px 0 #1919290d;
     flex-direction: column;
+    width: auto;
+    min-width: 280px;
+    height: 100%;
+    min-height: 0;
+    background-color: var(--ag-bg-surface);
+    border-radius: var(--ag-radius-sm);
+    box-shadow: var(--ag-shadow-card);
 
     .left-aside-header {
       flex-shrink: 0;
@@ -976,28 +1186,28 @@ onBeforeMount(() => {
 
       .title {
         display: flex;
+        align-items: center;
         margin-bottom: 12px;
-        font-size: 14px;
+        font-size: var(--ag-font-size-base);
         font-weight: 700;
         line-height: 22px;
+        color: var(--ag-text-primary);
         letter-spacing: 0;
-        color: #313238;
-        align-items: center;
 
         .sub-title {
           display: inline-flex;
-          height: 16px;
+          align-items: center;
+          justify-content: center;
           min-width: 16px;
+          height: 16px;
           padding: 0 5px;
           margin-left: 8px;
-          font-size: 12px;
+          font-size: var(--ag-font-size-xs);
           font-weight: 400;
           line-height: 16px;
-          color: #979ba5;
-          background: #f0f1f5;
-          border-radius: 8px;
-          justify-content: center;
-          align-items: center;
+          color: var(--ag-text-muted);
+          background: var(--ag-bg-hover);
+          border-radius: var(--ag-radius-lg);
         }
       }
 
@@ -1040,16 +1250,7 @@ onBeforeMount(() => {
           display: none;
         }
 
-        &::-webkit-scrollbar {
-          width: 4px;
-          background-color: color.scale(#c4c6cc, $lightness: 80%);
-        }
-
-        &::-webkit-scrollbar-thumb {
-          height: 5px;
-          background-color: #c4c6cc;
-          border-radius: 2px;
-        }
+        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -1060,22 +1261,22 @@ onBeforeMount(() => {
 
         .api-group-collapse-header {
           display: flex;
+          align-items: center;
           padding: 6px 16px;
           cursor: pointer;
-          align-items: center;
 
           .api-group-collapse-title {
             margin-left: 4px;
-            font-size: 12px;
+            font-size: var(--ag-font-size-xs);
             font-weight: 700;
             line-height: 20px;
-            color: #63656e;
+            color: var(--ag-text-regular);
           }
 
           .menu-header-icon {
-            font-size: 14px;
-            color: #979ba5;
-            transition: all .2s;
+            font-size: var(--ag-font-size-base);
+            color: var(--ag-text-muted);
+            transition: all var(--ag-transition-base);
 
             &.fold {
               transform: rotate(-90deg);
@@ -1086,86 +1287,43 @@ onBeforeMount(() => {
         :deep(.bk-collapse-content) {
           padding: 0;
         }
-
-        .component-list {
-          padding: 0;
-          margin: 0;
-          list-style: none;
-
-          >li {
-            position: relative;
-            padding: 6px 36px 6px 56px;
-            overflow: hidden;
-            font-size: 12px;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            cursor: pointer;
-
-            &:hover,
-            &.active {
-              background: #f0f5ff;
-
-              .name,
-              .label {
-                color: #3a84ff;
-              }
-            }
-          }
-
-          .name {
-            font-weight: 700;
-            color: #63656e;
-          }
-
-          .label {
-            color: #979ba5;
-          }
-
-          .name,
-          .label {
-            overflow: hidden;
-            line-height: 20px;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-        }
       }
 
       .resource-item {
         display: flex;
+        flex-direction: column;
+        justify-content: center;
         min-height: 48px;
         padding: 8px 16px 8px 32px;
         cursor: pointer;
-        background: #fff;
-        flex-direction: column;
-        justify-content: center;
+        background: var(--ag-bg-surface);
 
         .res-item-desc {
           display: -webkit-box;
           overflow: hidden;
-          font-size: 12px;
-          line-height: 20px;
-          color: #979ba5;
-          -webkit-box-orient: vertical;
           -webkit-line-clamp: 1;
+          font-size: var(--ag-font-size-xs);
+          line-height: 20px;
+          color: var(--ag-text-muted);
+          -webkit-box-orient: vertical;
         }
 
         .res-item-name {
           display: block;
           overflow: hidden;
-          font-size: 14px;
-          line-height: 22px;
-          color: #313238;
           text-overflow: ellipsis;
+          font-size: var(--ag-font-size-base);
+          line-height: 22px;
+          color: var(--ag-text-primary);
           white-space: nowrap;
         }
 
         &:hover,
         &.active {
-          background: #e1ecff;
+          background: var(--ag-color-primary-light);
 
           .res-item-name {
-            color: #3a84ff;
+            color: var(--ag-color-primary);
           }
         }
       }
@@ -1173,44 +1331,31 @@ onBeforeMount(() => {
   }
 
   .main-content-wrap {
+    position: relative;
+    box-sizing: border-box;
     height: 100%;
     min-height: 0;
     padding-right: 8px;
-    box-sizing: border-box;
   }
 
-  .empty-wrapper {
-    height: 100%;
-  }
-
-  .aside-right {
-    padding-top: 16px;
-
-    .apigw-desc-wrap {
-      height: calc(100vh - 144px);
-      overflow-y: scroll;
-      background-color: #fff;
-    }
-  }
-
-  // 去掉左侧伸缩栏的拉伸线
+  /* 去掉左侧伸缩栏的拉伸线 */
 
   :deep(.bk-resize-layout-left > .bk-resize-layout-aside) {
     padding-right: 8px;
     border-right: none;
   }
 
-  // 去掉右侧伸缩栏的拉伸线
+  /* 去掉右侧伸缩栏的拉伸线 */
 
   :deep(.bk-resize-layout-right > .bk-resize-layout-aside) {
     border-left: none;
     transition: none !important;
   }
 
-  // 隐藏的折叠按钮
+  /* 隐藏的折叠按钮 */
 
   :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
-    // 避免折叠按钮溢出制造横向滚动条
+    /* 避免折叠按钮溢出制造横向滚动条 */
 
     svg {
       width: 16px !important;
@@ -1219,23 +1364,8 @@ onBeforeMount(() => {
   }
 }
 
-.gateway-detail-slider {
-  padding: 0;
-  background: #f5f7fa;
-}
-
 .custom-scroll-bar {
-
-  &::-webkit-scrollbar {
-    width: 4px;
-    background-color: color.scale(#c4c6cc, $lightness: 80%);
-  }
-
-  &::-webkit-scrollbar-thumb {
-    height: 5px;
-    background-color: #c4c6cc;
-    border-radius: 2px;
-  }
+  @include custom-scrollbar;
 
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -1243,9 +1373,9 @@ onBeforeMount(() => {
 }
 </style>
 
+<!-- eslint-disable-next-line vue/enforce-style-attribute -- 覆盖挂载在 body 下的侧滑抽屉标题样式 -->
 <style lang="scss">
 .gateway-detail-sideslider {
-
   .bk-sideslider-title {
     display: flex;
     width: 100%;

@@ -22,6 +22,7 @@ import math
 from django.conf import settings
 from rest_framework import serializers
 
+from apigateway.apis.validators import BKAppCodeValidator
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord
 from apigateway.apps.esb.helpers import BoardConfigManager
 from apigateway.apps.esb.utils import get_related_boards
@@ -34,7 +35,6 @@ from apigateway.apps.permission.constants import (
     PermissionStatusEnum,
 )
 from apigateway.biz.permission import ResourcePermissionHandler
-from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.constants import UserAuthTypeEnum
 from apigateway.common.fields import TimestampField
 from apigateway.common.i18n.field import SerializerTranslatedField
@@ -94,7 +94,8 @@ class EsbAppPermissionApplyCreateInputSLZ(AppPermissionBaseSLZ):
     )
     reason = serializers.CharField(allow_blank=True, required=False, default="")
 
-    class Meta:
+    # DRF reads a separate Meta class from each serializer.
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbAppPermissionApplyCreateInputSLZ"
 
 
@@ -106,7 +107,7 @@ class EsbAppPermissionRenewInputSLZ(AppPermissionBaseSLZ):
         max_length=100,
     )
 
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbAppPermissionRenewInputSLZ"
 
 
@@ -177,12 +178,12 @@ class AppPermissionComponentBaseSLZ(serializers.Serializer):
 
 
 class EsbPermissionComponentListOutputSLZ(AppPermissionComponentBaseSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbPermissionComponentListOutputSLZ"
 
 
 class EsbAppPermissionOutputSLZ(AppPermissionComponentBaseSLZ):
-    class Meta:
+    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.inner.serializers.EsbAppPermissionOutputSLZ"
 
 

@@ -1,6 +1,6 @@
 <template>
-  <div class="tab-content function-overview">
-    <div class="tab-description">
+  <div class="function-overview">
+    <div class="text-12px lh-20px color-#4d4f56">
       {{ t('覆盖蓝鲸生态核心系统，一个 CLI 工具打通所有能力。') }}
     </div>
 
@@ -25,7 +25,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEnv } from '@/stores';
+import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
 const envStore = useEnv();
@@ -40,34 +40,28 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
   flex-direction: column;
   gap: 16px;
 
-  .tab-description {
-    font-size: 12px;
-    line-height: 20px;
-    color: #4d4f56;
-  }
-
   .overview-table {
     width: 100%;
-    border: 1px solid #dcdee5;
     border-collapse: collapse;
+    border: 1px solid var(--ag-border-color);
 
     th,
     td {
       padding: 12px 24px;
-      font-size: 12px;
+      font-size: var(--ag-font-size-xs);
       line-height: 20px;
       text-align: left;
-      border-bottom: 1px solid #dcdee5;
+      border-bottom: 1px solid var(--ag-border-color);
     }
 
     th {
       font-weight: 700;
-      color: #313238;
-      background: #fafbfd;
+      color: var(--ag-text-primary);
+      background: var(--ag-bg-subtle);
     }
 
     td {
-      color: #63656e;
+      color: var(--ag-text-regular);
     }
 
     td:first-child {
@@ -79,7 +73,7 @@ const overviewList = computed(() => envStore.env.CLI.OVERVIEW ?? []);
     }
 
     tbody tr:hover {
-      background: #f5f7fa;
+      background: var(--ag-bg-page);
     }
   }
 }

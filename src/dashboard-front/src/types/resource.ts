@@ -18,14 +18,17 @@
 
 type TRequestMethod = 'ANY' | 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 type ActionType = 'add' | 'update';
+type ResourceChangeType = ActionType | 'unchanged';
 
 interface IAuthConfig {
   auth_verified_required: boolean
   app_verified_required: boolean
   resource_perm_required: boolean
-  // oauth2_public_client_enabled: boolean
+  oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
 }
+
+type IResourceAuthFormConfig = Required<IAuthConfig>;
 
 interface IBackendConfig {
   method: TRequestMethod
@@ -36,7 +39,7 @@ interface IBackendConfig {
 
 interface IBackend {
   name: string
-  config: IBackendConfig
+  config: IBackendConfig | null
   path?: string
 }
 
@@ -67,11 +70,11 @@ interface IImportedResource {
   is_public: boolean
   kind?: 'standard' | 'ai'
   label_ids?: number[]
-  labels: any[] | null
+  labels: string[] | null
   match_subpath: boolean
   method: TRequestMethod
   name: string
-  openapi_schema: Record<string, any>
+  openapi_schema: Record<string, unknown>
   path: string
   plugin_configs?: IPluginConfig[] | null
   enable_websocket: boolean
@@ -80,9 +83,10 @@ interface IImportedResource {
 interface ILocalImportedResource extends Partial<IImportedResource> {
   _localId: number
   _unchecked: boolean
+  path_display?: string
 }
 
-interface ResourcesItem {
+interface IResourcesItem {
   id: number
   name: string
   description: string
@@ -110,9 +114,11 @@ export type {
   IBackend,
   IBackendConfig,
   IAuthConfig,
+  IResourceAuthFormConfig,
   IPluginConfig,
   IPublicConfig,
   IImportedResource,
   ILocalImportedResource,
-  ResourcesItem,
+  ResourceChangeType,
+  IResourcesItem,
 };

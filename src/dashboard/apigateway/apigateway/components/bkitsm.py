@@ -83,8 +83,8 @@ class ItsmApprovalTask(BaseModel):
     USER_OPERATOR_TYPE: ClassVar[str] = "user"
 
     status: str = ""
-    operator: str = ""
-    operator_type: str = ""
+    operator: Optional[str] = None
+    operator_type: Optional[str] = None
 
 
 class ItsmApprovalTaskList(BaseModel):
@@ -104,7 +104,7 @@ class ItsmApprovalTaskList(BaseModel):
         if last_approved.operator_type != ItsmApprovalTask.USER_OPERATOR_TYPE:
             return ""
 
-        return last_approved.operator.strip()
+        return (last_approved.operator or "").strip()
 
 
 def _call_bkitsm_api(
@@ -155,7 +155,8 @@ def _system_workflow_list_http_get(system_id: str):
         if not ok:
             response_data = resp_data.get("response_data") or {}
             try:
-                code = int(response_data.get("code"))
+                raw_code = response_data.get("code")
+                code = int(raw_code) if raw_code is not None else None
             except TypeError, ValueError:
                 code = None
 

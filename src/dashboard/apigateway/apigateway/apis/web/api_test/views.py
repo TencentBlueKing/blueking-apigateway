@@ -17,8 +17,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import json
+import logging
+from datetime import datetime
 from html import escape as html_escape
-from typing import Any, Dict
+from typing import Dict
 
 import requests
 from django.conf import settings
@@ -28,11 +30,14 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
+from rest_framework.exceptions import ValidationError
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.api_debug.constants import SPEC_VERSION
 from apigateway.apps.api_debug.models import APIDebugHistory
 from apigateway.biz.permission import ResourcePermissionHandler
 from apigateway.biz.released_resource import get_released_resource_data
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.models import Stage
 from apigateway.utils.curlify import to_curl
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
@@ -41,9 +46,11 @@ from apigateway.utils.time import convert_second_to_epoch_millisecond
 from .data_models import ApiDebugHistoryRequest, ApiDebugHistoryResponse
 from .filters import APIDebugHistoryRecordFilter
 from .prepared_request import PreparedRequestHeaders, PreparedRequestURL
+from .sensitive import DebugDataSanitizer
 from .serializers import APIDebugHistoriesListOutputSLZ, APITestInputSLZ, APITestOutputSLZ
 
 TEST_PERMISSION_EXPIRE_DAYS = 1
+logger = logging.getLogger(__name__)
 
 
 class APITestApi(generics.CreateAPIView):
@@ -64,36 +71,57 @@ class APITestApi(generics.CreateAPIView):
         if not released_resource:
             raise Http404
 
+        try:
+            prepared_request_url = PreparedRequestURL(
+                resource_path=released_resource.path,
+                subpath=data.get("subpath", ""),
+                match_subpath=released_resource.match_subpath,
+                path_params=data["path_params"],
+                gateway_name=request.gateway.name,
+                stage_name=stage.name,
+            )
+        except ValueError:
+            raise ValidationError(_("在线调试请求路径无效。")) from None
+
         authorization = data.get("authorization", {})
-        if data.get("use_test_app") and released_resource.resource_perm_required:
-            # 为测试账号临时授权
+        authorization_from_cookies = (
+            self._get_authorization_from_cookies() if data.get("use_user_from_cookies") else {}
+        )
+        prepared_request_headers = PreparedRequestHeaders()
+        prepared_request_headers.prepare_headers(
+            headers=data["headers"],
+            allow_tenant_header=(
+                settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode == TenantModeEnum.GLOBAL.value
+            ),
+            authorization=authorization,
+            authorization_from_cookies=authorization_from_cookies,
+        )
+
+        if (
+            data.get("use_test_app")
+            and not prepared_request_headers.uses_access_token
+            and authorization.get("bk_app_code", "").strip()
+            and authorization.get("bk_app_secret", "").strip()
+            and released_resource.resource_perm_required
+        ):
+            # Token requests use the token's application identity, not the test app.
             ResourcePermissionHandler().grant_or_renewal_expire_soon(
                 request.gateway, released_resource.id, authorization["bk_app_code"], TEST_PERMISSION_EXPIRE_DAYS, 300
             )
 
-        prepared_request_headers = PreparedRequestHeaders()
-        prepared_request_headers.prepare_headers(
-            headers=data["headers"],
-            authorization=authorization,
-            authorization_from_cookies=self._get_authorization_from_cookies()
-            if data.get("use_user_from_cookies")
-            else {},
-        )
-
-        prepared_request_url = PreparedRequestURL(
-            resource_path=released_resource.path,
-            subpath=data.get("subpath", ""),
-            match_subpath=released_resource.match_subpath,
-            path_params=data["path_params"],
-            gateway_name=request.gateway.name,
-            stage_name=stage.name,
-        )
+        sanitizer = DebugDataSanitizer()
+        sanitizer.add_authorization(authorization)
+        sanitizer.add_authorization(authorization_from_cookies)
+        sanitizer.add_headers(data["headers"])
+        sanitizer.add_headers(prepared_request_headers.headers)
+        sanitizer.add_authorization(data["query_params"])
 
         # 开始时间
         request_time = timezone.now()
 
         # 入参检查
         body = data.get("body", "")
+        sanitizer.add_authorization(body)
         history_request = {
             "request_url": prepared_request_url.request_url,
             "request_method": data["method"],
@@ -101,13 +129,15 @@ class APITestApi(generics.CreateAPIView):
             "path_params": data.get("path_params", {}),
             "query_params": data.get("query_params", {}),
             "body": body,
-            "headers": data.get("headers", {}),
+            "headers": data["headers"],
             "subpath": data.get("subpath", ""),
             "use_test_app": data.get("use_test_app", True),
             "use_user_from_cookies": data.get("use_user_from_cookies", False),
             "spec_version": SPEC_VERSION,
         }
-        validated_request = ApiDebugHistoryRequest(**history_request)
+        response_data_dict = None
+        error_message = None
+        request_error_type = None
         try:
             response = requests.request(
                 method=data["method"],
@@ -125,46 +155,51 @@ class APITestApi(generics.CreateAPIView):
             response_data_dict = self._get_response_data(
                 response, prepared_request_headers.headers_without_sensitive, verify=False
             )
-            # 结果检查
-            success_history_response = {
-                "data": response_data_dict,
-                "spec_version": SPEC_VERSION,
-            }
-            validated_response = ApiDebugHistoryResponse(**success_history_response)
-            success_history_data = {
-                "gateway": request.gateway,
-                "stage": stage,
-                "resource_name": released_resource.name,
-                "request": validated_request.model_dump(),
-                "response": validated_response.model_dump(),
-            }
-            APIDebugHistory.objects.create(**success_history_data)
+            sanitizer.add_headers(response.headers)
+            sanitizer.add_authorization(response_data_dict["body"])
+            response_data_dict = sanitizer.clean_response_data(response_data_dict)
         except Exception as err:  # pylint: disable=broad-except
-            # 结果检查
-            error_history_response = {
-                "error": err,
-                "spec_version": SPEC_VERSION,
-            }
-            validated_response = ApiDebugHistoryResponse(**error_history_response)
-            fail_history_data = {
-                "gateway": request.gateway,
-                "stage": stage,
-                "resource_name": released_resource.name,
-                "request": validated_request.model_dump(),
-                "response": validated_response.model_dump(),
-            }
-            APIDebugHistory.objects.create(**fail_history_data)
+            error_message = sanitizer.clean(str(err))
+            request_error_type = type(err).__name__
+            response_data_dict = None
+
+        # History failures must not replace the gateway result or trigger another save.
+        try:
+            validated_request = ApiDebugHistoryRequest(**sanitizer.clean_request(history_request))
+            validated_response = ApiDebugHistoryResponse(
+                data=response_data_dict, error=error_message, spec_version=SPEC_VERSION
+            )
+            APIDebugHistory.objects.create(
+                gateway=request.gateway,
+                stage=stage,
+                resource_name=released_resource.name,
+                request=validated_request.model_dump(),
+                response=validated_response.model_dump(),
+            )
+        except Exception as err:  # pylint: disable=broad-except
+            # Exception messages and tracebacks may contain unregistered credentials.
+            logger.error(  # noqa: TRY400
+                "Failed to save API debug history: gateway_id=%s stage_id=%s resource_id=%s "
+                "request_error_type=%s history_error_type=%s",
+                request.gateway.id,
+                stage.id,
+                released_resource.id,
+                request_error_type,
+                type(err).__name__,
+            )
+
+        if error_message is not None:
             return FailJsonResponse(
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 code="UNKNOWN",
-                message=_("请求网关资源失败，错误消息：{err}。").format(err=html_escape(str(err))),
+                message=_("请求网关资源失败，错误消息：{err}。").format(err=html_escape(error_message)),
             )
 
         return OKJsonResponse(
             data=response_data_dict,
         )
 
-    def _get_response_data(self, response, headers_without_sensitive=Dict[str, Any], verify=False):
+    def _get_response_data(self, response, headers_without_sensitive, verify=False):
         # 去掉 curl 字符串的换行
         original_curl = to_curl(
             response.request,
@@ -191,10 +226,10 @@ class APITestApi(generics.CreateAPIView):
         }
 
 
-class APIDebugHistoriesQuerySetMixin:
+class APIDebugHistoriesQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         queryset = super().get_queryset()
-        return queryset.filter(gateway=self.request.gateway)
+        return queryset.filter(gateway=get_request_gateway(self.request))
 
 
 @method_decorator(
@@ -218,9 +253,9 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         time_start = None
         time_end = None
         if time_start_stamp:
-            time_start = timezone.datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
+            time_start = datetime.fromtimestamp(int(time_start_stamp), timezone.get_current_timezone())
         if time_end_stamp:
-            time_end = timezone.datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
+            time_end = datetime.fromtimestamp(int(time_end_stamp), timezone.get_current_timezone())
 
         # 过滤查询集
         queryset = self.get_queryset()
@@ -231,7 +266,8 @@ class APIDebugHistoryListApi(APIDebugHistoriesQuerySetMixin, generics.ListAPIVie
         page = self.paginate_queryset(queryset)
 
         # 序列化查询集
-        serializer = self.serializer_class(page, many=True)
+        serializer_class = self.get_serializer_class()
+        serializer = serializer_class(page, many=True)
 
         # 返回响应
         return OKJsonResponse(data=serializer.data)

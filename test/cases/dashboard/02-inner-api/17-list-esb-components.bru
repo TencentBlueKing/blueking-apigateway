@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/esb/systems/{{esb_system_id}}/permissions/components/?target_app_code={{test_bk_app_code}}
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/inner/esb/systems/{{system_id}}/permissions/components/?target_app_code={{test_bk_app_code}}
   body: none
   auth: none
 }
@@ -14,30 +14,31 @@ headers {
   X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
-assert {
-  res.status: eq 200
-  res.body.data: isDefined
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
 }
 
 tests {
-  var data = res.getBody();
-  test("status is 200", function() {
-    expect(res.getStatus()).to.equal(200);
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "ESB components retain system and permission ownership": ({ esbIds }, assert, data, v, env) => {
+      assert(data.find(row => row.id === esbIds(env).target).system_name).to.equal(v.esbSystemName);
+      assert(data.find(row => row.id === esbIds(env).granted).permission_status).to.equal('owned');
+    },
   });
-  test("response data is array", function() {
-    expect(data.data).to.be.an('array');
-  });
-  if (data.data.length > 0) {
-    var item = data.data[0];
-    bru.setVar("esb_component_id", String(item.id));
-    test("field id exists", function() { expect(item).to.have.property('id'); });
-    test("field name exists", function() { expect(item).to.have.property('name'); });
-    test("field system_name exists", function() { expect(item).to.have.property('system_name'); });
-    test("field system_id exists", function() { expect(item).to.have.property('system_id'); });
-    test("field description exists", function() { expect(item).to.have.property('description'); });
-    test("field permission_level exists", function() { expect(item).to.have.property('permission_level'); });
-    test("field permission_status exists", function() { expect(item).to.have.property('permission_status'); });
-    test("field doc_link exists", function() { expect(item).to.have.property('doc_link'); });
-    test("field tag exists", function() { expect(item).to.have.property('tag'); });
+
+  if (res.getStatus() === 200) {
+    test("Required response fields are preserved", function () {
+      expect(res.getBody()).to.have.property('data');
+      const data = res.getBody().data;
+      expect(data).to.be.an('array');
+      for (const item of data) {
+        expect(item).to.include.all.keys(
+          'id', 'name', 'system_name', 'system_id', 'description', 'permission_level',
+          'permission_status', 'doc_link', 'tag'
+        );
+      }
+    });
   }
 }

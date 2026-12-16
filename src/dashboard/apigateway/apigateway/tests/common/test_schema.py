@@ -16,22 +16,26 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import importlib
+import json
+from contextlib import contextmanager
 
 import pytest
 import yaml
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import NoReverseMatch, clear_url_caches, reverse, set_urlconf
 from drf_spectacular.validation import validate_schema
 
 import apigateway.urls
-from apigateway.apis.v2.inner import serializers, views
+from apigateway.apis.v2.inner import monitor_views, serializers
+
+pytestmark = pytest.mark.no_meta_schema
 
 
 class TestUrls:
     def test_inner_monitor_apis_own_pagination_parameters_once(self):
         assert "offset" not in serializers.AppAlarmRecordListInputSLZ().fields
         assert "limit" not in serializers.AppAlarmRecordListInputSLZ().fields
-        assert views.AppRequestLogListApi.pagination_class is None
+        assert monitor_views.AppRequestLogListApi.pagination_class is None
 
     def test_schema_generation_succeeds_with_explicit_query_parameters(self, caplog, client):
         try:
@@ -122,7 +126,7 @@ class TestUrls:
             set_urlconf(None)
 
 
-@pytest.fixture
+@contextmanager
 def documentation_urls():
     try:
         with override_settings(DEBUG=True):
@@ -136,16 +140,27 @@ def documentation_urls():
         set_urlconf(None)
 
 
+@pytest.fixture(scope="module")
+def swagger_json():
+    with documentation_urls():
+        response = Client().get("/backend/docs/auto/swagger.json")
+        assert response.status_code == 200
+        return response.content
+
+
+@pytest.fixture
+def document(swagger_json):
+    # Share the response bytes, but keep mutable documents isolated between tests.
+    return json.loads(swagger_json)
+
+
 def resolve_schema(document, schema):
     if "$ref" in schema:
         return document["components"]["schemas"][schema["$ref"].rsplit("/", 1)[1]]
     return schema
 
 
-def test_oas3_response_and_upload_contracts(client, documentation_urls):
-    response = client.get("/backend/docs/auto/swagger.json")
-    assert response.status_code == 200
-    document = response.json()
+def test_oas3_response_and_upload_contracts(document):
     validate_schema(document)
     assert document["servers"] == [{"url": "/backend"}]
     operation = document["paths"]["/gateways/{gateway_id}/resources/"]["get"]
@@ -168,16 +183,18 @@ def test_oas3_response_and_upload_contracts(client, documentation_urls):
     assert "content" not in document["paths"]["/gateways/{gateway_id}/resources/{id}/"]["delete"]["responses"]["204"]
 
 
-def test_yaml_and_offline_documentation_viewers(client, documentation_urls):
-    response = client.get("/backend/docs/auto/swagger.yaml")
-    assert response.status_code == 200
-    assert yaml.safe_load(response.content)["openapi"] == "3.1.0"
-    for url in ("/backend/docs/auto/swagger/", "/backend/docs/auto/redoc/"):
-        response = client.get(url)
+def test_yaml_and_offline_documentation_viewers(client):
+    with documentation_urls():
+        response = client.get("/backend/docs/auto/swagger.yaml")
         assert response.status_code == 200
-        assert b"/backend/static/drf_spectacular_sidecar/" in response.content
-        assert b"/backend/docs/auto/swagger.json" in response.content
-        assert b"cdn.jsdelivr.net" not in response.content
+        loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+        assert yaml.load(response.content, Loader=loader)["openapi"] == "3.1.0"
+        for url in ("/backend/docs/auto/swagger/", "/backend/docs/auto/redoc/"):
+            response = client.get(url)
+            assert response.status_code == 200
+            assert b"/backend/static/drf_spectacular_sidecar/" in response.content
+            assert b"/backend/docs/auto/swagger.json" in response.content
+            assert b"cdn.jsdelivr.net" not in response.content
 
 
 @pytest.mark.parametrize(
@@ -192,8 +209,7 @@ def test_yaml_and_offline_documentation_viewers(client, documentation_urls):
         ("/api/v2/inner/monitor/alarm-types/{alarm_type}/callback/", "post", {"code", "result", "message", "data"}),
     ],
 )
-def test_raw_json_responses_are_not_wrapped(client, documentation_urls, path, method, fields):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_raw_json_responses_are_not_wrapped(document, path, method, fields):
     schema = document["paths"][path][method]["responses"]["200"]["content"]["application/json"]["schema"]
     assert set(schema["properties"]) == fields
 
@@ -207,8 +223,7 @@ def test_raw_json_responses_are_not_wrapped(client, documentation_urls, path, me
         "/api/v1/esb/systems/permissions/apply-records/",
     ],
 )
-def test_legacy_pagination_uses_boolean_navigation(client, documentation_urls, path):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_legacy_pagination_uses_boolean_navigation(document, path):
     envelope = document["paths"][path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     page = resolve_schema(document, envelope["properties"]["data"])
     assert set(page["properties"]) == {"count", "results", "has_next", "has_previous"}
@@ -216,8 +231,7 @@ def test_legacy_pagination_uses_boolean_navigation(client, documentation_urls, p
     assert page["properties"]["has_previous"]["type"] == "boolean"
 
 
-def test_legacy_alarm_callback_accepts_json_object(client, documentation_urls):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_legacy_alarm_callback_accepts_json_object(document):
     operation = document["paths"]["/api/v1/apis/monitor/alarm-types/{alarm_type}/callback/"]["post"]
     content = operation["requestBody"]["content"]
     assert set(content) == {"application/json"}
@@ -268,8 +282,7 @@ def test_legacy_alarm_callback_accepts_json_object(client, documentation_urls):
         ),
     ],
 )
-def test_permission_filters_are_documented_without_request_context(client, documentation_urls, path, filters):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_permission_filters_are_documented_without_request_context(document, path, filters):
     parameters = document["paths"][path]["get"]["parameters"]
     names = [parameter["name"] for parameter in parameters if parameter["in"] == "query"]
     assert set(names) == filters | {"limit", "offset"}
@@ -279,7 +292,6 @@ def test_permission_filters_are_documented_without_request_context(client, docum
 @pytest.mark.parametrize(
     "path, fields",
     [
-        ("/esb/components/batch/", {"ids"}),
         (
             "/gateways/{gateway_id}/permissions/app-permissions/batch/",
             {"gateway_dimension_ids", "resource_dimension_ids"},
@@ -288,8 +300,7 @@ def test_permission_filters_are_documented_without_request_context(client, docum
         ("/gateways/{gateway_id}/resources/batch/", {"ids"}),
     ],
 )
-def test_delete_json_request_bodies_are_preserved(client, documentation_urls, path, fields):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_delete_json_request_bodies_are_preserved(document, path, fields):
     operation = document["paths"][path]["delete"]
     assert operation["requestBody"]["required"] is True
     schema = resolve_schema(document, operation["requestBody"]["content"]["application/json"]["schema"])
@@ -297,8 +308,7 @@ def test_delete_json_request_bodies_are_preserved(client, documentation_urls, pa
     assert all(schema["properties"][field]["type"] == "array" for field in fields)
 
 
-def test_gateway_permission_delete_uses_query_ids(client, documentation_urls):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_gateway_permission_delete_uses_query_ids(document):
     operation = document["paths"]["/gateways/{gateway_id}/permissions/app-gateway-permissions/delete/"]["delete"]
     assert "requestBody" not in operation
     ids = next(parameter for parameter in operation["parameters"] if parameter["name"] == "ids")
@@ -314,8 +324,7 @@ def test_gateway_permission_delete_uses_query_ids(client, documentation_urls):
         ("/gateways/{gateway_id}/stages/{id}/backends/{backend_id}/", "patch"),
     ],
 )
-def test_dynamic_json_request_bodies_are_preserved(client, documentation_urls, path, method):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_dynamic_json_request_bodies_are_preserved(document, path, method):
     body = document["paths"][path][method]["requestBody"]
     assert body["content"]["application/json"]["schema"] == {"type": "object", "additionalProperties": True}
 
@@ -345,8 +354,7 @@ def test_dynamic_json_request_bodies_are_preserved(client, documentation_urls, p
         ("/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/user-custom-doc/", {"content"}),
     ],
 )
-def test_patch_handlers_that_validate_full_payload_keep_required_fields(client, documentation_urls, path, required):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_patch_handlers_that_validate_full_payload_keep_required_fields(document, path, required):
     body = document["paths"][path]["patch"]["requestBody"]
     schema = resolve_schema(document, body["content"]["application/json"]["schema"])
     assert set(schema["required"]) == required
@@ -354,16 +362,14 @@ def test_patch_handlers_that_validate_full_payload_keep_required_fields(client, 
 
 
 @pytest.mark.parametrize("path", ["/gateways/{gateway_id}/", "/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/"])
-def test_patch_handlers_that_support_partial_payload_keep_optional_fields(client, documentation_urls, path):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_patch_handlers_that_support_partial_payload_keep_optional_fields(document, path):
     body = document["paths"][path]["patch"]["requestBody"]
     schema = resolve_schema(document, body["content"]["application/json"]["schema"])
     assert not schema.get("required")
     assert not body.get("required")
 
 
-def test_gateway_member_and_current_user_role_contracts(client, documentation_urls):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_gateway_member_and_current_user_role_contracts(document):
     members = document["paths"]["/gateways/{gateway_id}/members/"]
     listing = members["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert listing["properties"]["data"]["type"] == "array"
@@ -395,12 +401,10 @@ def test_gateway_member_and_current_user_role_contracts(client, documentation_ur
     assert set(resolve_schema(document, envelope["properties"]["data"])["properties"]) == {"role"}
 
 
-def test_operation_tags_keep_api_families_and_http_methods_together(client, documentation_urls):
-    document = client.get("/backend/docs/auto/swagger.json").json()
+def test_operation_tags_keep_api_families_and_http_methods_together(document):
     expected_groups = {
         "/accounts/userinfo/": "WebAPI.Account",
         "/version-log/": "WebAPI.VersionLog",
-        "/esb/status/": "ESB.Status",
         "/api/v1/apis/": "OpenAPI.V1",
         "/api/v1/esb/systems/permissions/": "OpenAPI.ESB.Permission",
         "/api/v2/inner/": "OpenAPI.V2.Inner",
@@ -421,7 +425,7 @@ def test_operation_tags_keep_api_families_and_http_methods_together(client, docu
         assert len(tags) == 1, (path, tags)
         for method, operation in operations.items():
             assert len(operation["tags"]) == 1, (method, path)
-            assert operation["tags"][0].startswith(("WebAPI.", "OpenAPI.", "ESB.")), (method, path)
+            assert operation["tags"][0].startswith(("WebAPI.", "OpenAPI.")), (method, path)
             for prefix, expected in expected_groups.items():
                 if path.startswith(prefix):
                     assert operation["tags"] == [expected], (method, path)

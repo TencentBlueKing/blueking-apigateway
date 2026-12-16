@@ -17,7 +17,7 @@
  */
 
 <template>
-  <div class="observability-wrapper">
+  <div class="box-border">
     <!-- 顶部tab -->
     <ObservabilityTopBar
       v-model:active-tab="activeTab"
@@ -35,11 +35,15 @@
 import ObservabilityTopBar from '@/views/mcp-server/components/ObservabilityTopBar.vue';
 import ObservabilityFlowLog from '@/views/mcp-server/components/ObservabilityFlowLog.vue';
 import ObservabilityDashboard from '@/views/mcp-server/components/ObservabilityDashboard.vue';
+import { provideObservabilityDashboard } from './use-observability-dashboard';
 
 const observabilityCompMap = {
   FlowLog: ObservabilityFlowLog,
   Dashboard: ObservabilityDashboard,
 };
+
+// 仪表盘状态由本页面创建一次，工具栏、仪表盘、图表通过 inject 共享同一份；随页面（网关切换时重建）释放
+provideObservabilityDashboard();
 
 const activeTab = shallowRef('FlowLog');
 
@@ -59,43 +63,3 @@ onMounted(() => {
   handleResetScroll();
 });
 </script>
-
-<style lang="scss" scoped>
-.observability-wrapper {
-  box-sizing: border-box;
-
-  .observability-tab {
-    padding: 0 24px;
-    background-color: #ffffff;
-
-    &-header {
-      display: flex;
-      align-items: items-center;
-
-      .tab-item {
-        padding: 10px 20px;
-        position: relative;
-        cursor: pointer;
-
-        &.active {
-          color: #3a84ff;
-
-          &::after {
-            content: '';
-            position: absolute;
-            bottom: -1px;
-            left: 0;
-            width: 100%;
-            height: 2px;
-            background-color: #409eff;
-          }
-        }
-      }
-    }
-
-    &-content {
-      padding: 0 24px;
-    }
-  }
-}
-</style>

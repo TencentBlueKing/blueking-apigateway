@@ -1,0 +1,20 @@
+meta {
+  name: response-rewrite
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/plugin-e2e/prod/rewrite-response?X-E2E-Remove=upstream
+  body: none
+  auth: none
+}
+
+tests {
+  test("the plugin rewrites status, body and headers", () => {
+    expect(res.getStatus()).to.equal(202);
+    expect(res.getBody()).to.equal("e2e rewritten response");
+    expect(res.getHeader("x-e2e-rewritten")).to.equal("gateway");
+    expect(res.getHeader("x-e2e-remove")).to.be.undefined;
+  });
+}

@@ -16,6 +16,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import re
+
+PATH_PARAMETER_PATTERN = re.compile(r"\{\w+\}")
+
 
 def url_join(host: str, path: str) -> str:
     """

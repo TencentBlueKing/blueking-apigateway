@@ -16,77 +16,23 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import redis_lock
 from celery import shared_task
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
 from apigateway.apps.rbac.constants import GATEWAY_MEMBER_EXPIRE_DAYS
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.biz.iam import build_gateway_authorization, get_gateway_iam_system_operator
-from apigateway.components.bkiam import add_authorization, chunked
-from apigateway.core.models import Gateway
-from apigateway.utils.redis_utils import get_default_redis_client
+from apigateway.biz.iam import renew_gateway_member_authorizations
+from apigateway.utils.redis_utils import get_default_redis_client, get_redis_lock_name
 
 logger = logging.getLogger(__name__)
 
 RENEWAL_WINDOW_DAYS = 30
-RENEWAL_LOCK_NAME = "renew_gateway_member_iam_authorizations"
-
-
-def _due_members(gateway_id: int, due_before: datetime) -> list[GatewayMember]:
-    return list(
-        GatewayMember.objects.filter(gateway_id=gateway_id)
-        .filter(Q(expires__isnull=True) | Q(expires__lte=due_before))
-        .order_by("username", "id")
-    )
-
-
-@transaction.atomic
-def _renew_gateway_member_iam_authorizations(
-    gateway_id: int,
-    due_before: datetime,
-    renewed_expires: datetime,
-) -> int:
-    """按网关执行续期；单批失败只记录并继续后续批次。"""
-    # Member writes use this same gateway row lock, so role changes and deletes
-    # cannot race the snapshot sent to IAM.
-    gateway = Gateway.objects.select_for_update().filter(id=gateway_id).first()
-    if gateway is None:
-        return 0
-
-    operator = get_gateway_iam_system_operator()
-    members = _due_members(gateway.id, due_before)
-    failed_batches = 0
-    for batch_members in chunked(members):
-        member_ids = [member.id for member in batch_members]
-        authorizations = [
-            build_gateway_authorization(
-                member.username,
-                member.role,
-                gateway.id,
-                renewed_expires,
-            )
-            for member in batch_members
-        ]
-        try:
-            add_authorization(authorizations, operator)
-        except Exception:
-            failed_batches += 1
-            logger.exception(
-                "failed to renew gateway member IAM authorizations, gateway_id=%d, member_ids=%s",
-                gateway.id,
-                member_ids,
-            )
-            continue
-
-        GatewayMember.objects.filter(id__in=member_ids).update(expires=renewed_expires)
-
-    return failed_batches
+RENEWAL_LOCK_NAME = "bk_apigw:renew_gateway_member_iam_authorizations"
 
 
 @shared_task(
@@ -100,7 +46,7 @@ def renew_gateway_member_iam_authorizations() -> None:
 
     lock = redis_lock.Lock(
         get_default_redis_client(),
-        RENEWAL_LOCK_NAME,
+        get_redis_lock_name(RENEWAL_LOCK_NAME),
         expire=settings.REDIS_PUBLISH_LOCK_TIMEOUT,
         auto_renewal=True,
         strict=False,
@@ -123,7 +69,7 @@ def renew_gateway_member_iam_authorizations() -> None:
         failed_batches = 0
         for gateway_id in gateway_ids:
             try:
-                failed_batches += _renew_gateway_member_iam_authorizations(
+                failed_batches += renew_gateway_member_authorizations(
                     gateway_id,
                     due_before,
                     renewed_expires,

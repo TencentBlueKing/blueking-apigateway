@@ -34,6 +34,8 @@ from django.core.exceptions import ImproperlyConfigured
 from apigateway.common.env import Env
 from apigateway.conf import default, kms
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.fixture(scope="module")
 def private_key():
@@ -131,6 +133,19 @@ def test_disabled_keeps_original_env_without_loading_sdk(monkeypatch, flag):
     assert runpy.run_path(default.__file__)["ENABLE_KMS"] is False
 
 
+def test_unconfigured_test_app(monkeypatch):
+    monkeypatch.setenv("ENABLE_KMS", "False")
+    monkeypatch.delenv("DEFAULT_TEST_APP_CODE", raising=False)
+    monkeypatch.delenv("DEFAULT_TEST_APP_SECRET", raising=False)
+    assert runpy.run_path(default.__file__)["DEFAULT_TEST_APP"] == {"bk_app_code": "", "bk_app_secret": ""}
+
+
+def test_kms_without_test_app(envelope, credentials):
+    del credentials["bkapp_id_secret"]["bk_apigw_test"]
+    envelope(credentials)
+    assert runpy.run_path(default.__file__)["DEFAULT_TEST_APP"] == {"bk_app_code": "", "bk_app_secret": ""}
+
+
 @pytest.mark.parametrize("flag", ["true", "True"])
 def test_real_envelope_overrides_settings_without_mutating_environment(monkeypatch, envelope, credentials, flag):
     envelope(credentials)
@@ -154,7 +169,7 @@ def test_real_envelope_overrides_settings_without_mutating_environment(monkeypat
     assert "redis%40%3A%E5%AF%86%E7%A0%81@" in settings["CELERY_BROKER_URL"]
     assert settings["ETCD_CONFIG"]["user"] == "etcd-user"
     assert settings["ETCD_CONFIG"]["password"] == "etcd-password"
-    assert settings["JWT_CRYPTO_KEY"] == settings["LOG_LINK_SECRET"] == "encryption-key"
+    assert settings["JWT_CRYPTO_KEY"] == "encryption-key"
     assert dict(os.environ) == before
 
 

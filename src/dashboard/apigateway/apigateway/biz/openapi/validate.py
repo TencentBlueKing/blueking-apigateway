@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from collections import defaultdict
+from functools import cached_property
 from typing import TYPE_CHECKING, Any, Dict, List, Set
 
 from blue_krill.cubing_case import shortcuts
@@ -24,12 +25,18 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from apigateway.apps.label.models import APILabel
+from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginType
 from apigateway.common.gateway_limits import get_max_resource_count
 from apigateway.core.constants import HTTP_METHOD_ANY, ResourceKindEnum
 from apigateway.core.models import Backend, Gateway, Resource
-from apigateway.service.plugin import PluginConfigYamlValidator, is_plugin_compatible_with_resource_kind
+from apigateway.service.plugin import (
+    PluginConfigYamlValidator,
+    get_plugin_binding_error,
+    is_plugin_compatible_with_resource_kind,
+)
 from apigateway.utils.list import get_duplicate_items
+from apigateway.utils.url import PATH_PARAMETER_PATTERN
 
 from .schema import SchemaValidateErr
 
@@ -58,6 +65,7 @@ class ResourceImportValidator:
 
     def validate(self):
         self._validate_method_path()
+        self._validate_route_changes()
         self._validate_method()
         self._validate_kind()
         self._validate_name()
@@ -67,7 +75,7 @@ class ResourceImportValidator:
         self._validate_label_count()
         self._validate_label_name()
         self._validate_plugin_type()
-        self._validate_ai_only_plugins()
+        self._validate_plugin_bindings()
         self._validate_plugin_config()
         self._validate_backend()
         return self.schema_validate_result
@@ -130,6 +138,55 @@ class ResourceImportValidator:
 
             resource_keys.add(key)
 
+    def _validate_route_changes(self):
+        route_changes = [item for item in self.resource_data_list if item.metadata.get("route_change")]
+        if not route_changes:
+            return
+
+        # APISIX route matching ignores parameter names and accepts paths with or without a trailing slash.
+        def route_key(path: str) -> str:
+            return PATH_PARAMETER_PATTERN.sub("{}", path.strip("/"))
+
+        # Check current routes as well as the requested routes. A resource's current
+        # route still counts as occupied if this batch moves it or prunes it with delete=true.
+        # For example, a moving to GET /b/{id} conflicts with b's current GET /b/{bid},
+        # even if the same batch moves b to GET /c.
+        routes_by_path: dict[str, list[tuple[int | None, str, str, str]]] = defaultdict(list)
+        for pk, name, method, path in Resource.objects.filter(gateway=self.gateway).values_list(
+            "id", "name", "method", "path"
+        ):
+            routes_by_path[route_key(path)].append((pk, name, method, path))
+
+        for item in self.resource_data_list:
+            pk = item.resource.id if item.resource else None
+            routes_by_path[route_key(item.path)].append((pk, item.name, item.method, item.path))
+
+        for item in route_changes:
+            resource = item.resource
+            assert resource is not None  # Only a matched resource can have a route change.
+            for pk, name, method, path in routes_by_path[route_key(item.path)]:
+                if pk == resource.id:
+                    continue
+                if method == item.method or HTTP_METHOD_ANY in (method, item.method):
+                    self.schema_validate_result.append(
+                        SchemaValidateErr(
+                            _(
+                                "资源 {name} 无法迁移到 {method} {path}。目标路由与资源 {other_name} 的 "
+                                "{other_method} {other_path} 冲突。"
+                            ).format(
+                                name=item.name,
+                                method=item.method,
+                                path=item.path,
+                                other_name=name,
+                                other_method=method,
+                                other_path=path,
+                            ),
+                            f"$.paths.{item.path}.{item.method.lower()}",
+                            absolute_path=[],
+                        )
+                    )
+                    break
+
     def _validate_method(self):
         """
         校验请求方法
@@ -159,10 +216,33 @@ class ResourceImportValidator:
         resource_names = set()
 
         for obj in Resource.objects.filter(gateway=self.gateway):
+            if obj.name is None:
+                continue
             lower_obj_name = shortcuts.to_lower_dash_case(obj.name)
             lower_resource_names[lower_obj_name].append(obj.id)
 
         for resource_data in self.resource_data_list:
+            match_conflict = resource_data.metadata.get("resource_match_conflict")
+            if match_conflict:
+                if match_conflict["allow_route_change"]:
+                    message = _(
+                        "资源路由迁移冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+                        "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+                    )
+                else:
+                    message = _(
+                        "路径参数改名冲突。本次导入的 operationId={operation_id}（{method} {path}）"
+                        "已匹配到同一个已有资源。请只保留一个条目更新该资源。"
+                    )
+                self.schema_validate_result.append(
+                    SchemaValidateErr(
+                        message.format(**match_conflict),
+                        f"$.paths.{resource_data.path}.{resource_data.method.lower()}.operationId",
+                        absolute_path=[],
+                    )
+                )
+                continue
+
             if resource_data.name in unchanged_resource_names:
                 validate_err = SchemaValidateErr(
                     _("资源名称重复，operationId={name} 已被现有资源占用，请检查。").format(name=resource_data.name),
@@ -193,7 +273,11 @@ class ResourceImportValidator:
             ):
                 validate_err = SchemaValidateErr(
                     _(
-                        "网关下资源名称 {name} 或其同名驼峰名称已被占用（如 get_foo 会与 getFoo 冲突），请使用其他命名，建议使用统一的命名格式。"
+                        "网关下资源名称 {name} 已被占用，可能原因："
+                        "1. 名称与已有资源完全相同；"
+                        "2. 名称归一化后与已有资源相同（如 get_foo 与 getFoo）；"
+                        "3. 名称未变，但请求方法（method）或请求路径（path）已修改，导入时被识别为新增资源。"
+                        "请检查 operationId、method 和 path，确保资源名称及其归一化名称唯一。"
                     ).format(name=resource_data.name),
                     f"$.paths.{resource_data.path}.{resource_data.method.lower()}.operationId",
                     absolute_path=[],
@@ -339,10 +423,12 @@ class ResourceImportValidator:
         if not label_names:
             return
 
+        # 仅忽略大小写判重，保留分隔符差异。资源删除后网关标签仍会保留，
+        # 若使用 to_lower_dash_case，旧标签 a-bc 会阻止新版本导入 a_bc。
         conflict_names = set()
         label_name_map = defaultdict(list)
         for name in label_names:
-            lower_name = shortcuts.to_lower_dash_case(name)
+            lower_name = name.lower()
             label_name_map[lower_name].append(name)
 
             if len(label_name_map[lower_name]) > 1:
@@ -352,7 +438,7 @@ class ResourceImportValidator:
         for name in conflict_names:
             validate_err = SchemaValidateErr(
                 _("当前配置数据的标签存在大小写冲突：【{import_label_names}】，请使用统一的命名格式。").format(
-                    import_label_names="，".join(label_name_map.get(name))
+                    import_label_names="，".join(label_name_map[name])
                 ),
                 "$.paths.*.tags",
                 absolute_path=[],
@@ -361,13 +447,13 @@ class ResourceImportValidator:
 
         exist_label_name_map = {}
         for name in APILabel.objects.filter(gateway=self.gateway).values_list("name", flat=True):
-            exist_label_name_map[shortcuts.to_lower_dash_case(name)] = name
+            exist_label_name_map[name.lower()] = name
 
         if not exist_label_name_map:
             return
 
         for name in label_names:
-            lower_name = shortcuts.to_lower_dash_case(name)
+            lower_name = name.lower()
 
             # 检查是否与数据库中的标签存在大小写冲突
             exist_label_name = exist_label_name_map.get(lower_name)
@@ -381,13 +467,16 @@ class ResourceImportValidator:
                 )
                 self.schema_validate_result.append(validate_err)
 
+    @cached_property
+    def _plugin_types(self) -> Dict[str, PluginType]:
+        return {plugin.code: plugin for plugin in PluginType.objects.all()}
+
     def _validate_plugin_type(self):
         """
         校验插件类型
         - 1. 资源绑定的插件，插件类型不能重复
         - 2. 插件类型必须已存在
         """
-        exist_plugin_types = set(PluginType.objects.all().values_list("code", flat=True))
         for resource_data in self.resource_data_list:
             if resource_data.plugin_configs is None:
                 continue
@@ -406,7 +495,7 @@ class ResourceImportValidator:
                 self.schema_validate_result.append(validate_err)
             # 校验插件类型
             types = set(resource_plugin_types)
-            not_exist_types = types - exist_plugin_types
+            not_exist_types = types - self._plugin_types.keys()
             if not_exist_types:
                 validate_err = SchemaValidateErr(
                     _("插件类型 {not_exist_types} 不存在。").format(not_exist_types=", ".join(not_exist_types)),
@@ -420,7 +509,6 @@ class ResourceImportValidator:
         校验插件配置
         - 1. 插件配置，必须符合插件类型的 schema 约束
         """
-        plugin_types = {plugin_type.code: plugin_type for plugin_type in PluginType.objects.all()}
         yaml_validator = PluginConfigYamlValidator()
 
         for resource_data in self.resource_data_list:
@@ -428,12 +516,15 @@ class ResourceImportValidator:
                 continue
 
             for plugin_config_data in resource_data.plugin_configs:
-                plugin_type = plugin_types[plugin_config_data.type]
+                plugin_type = self._plugin_types.get(plugin_config_data.type)
+                if plugin_type is None:
+                    # 不存在的插件已由 _validate_plugin_type 报错。
+                    continue
                 try:
                     yaml_validator.validate(
                         plugin_type.code,
-                        plugin_config_data.yaml.encode().decode("unicode_escape"),
-                        plugin_type.schema and plugin_type.schema.schema,
+                        plugin_config_data.yaml,
+                        plugin_type.schema.schema if plugin_type.schema is not None else None,
                     )
                 except Exception as err:  # pylint: disable=broad-except
                     validate_err = SchemaValidateErr(
@@ -449,19 +540,30 @@ class ResourceImportValidator:
                     )
                     self.schema_validate_result.append(validate_err)
 
-    def _validate_ai_only_plugins(self):
+    def _validate_plugin_bindings(self):
         for resource_data in self.resource_data_list:
             if resource_data.plugin_configs is None:
                 continue
 
-            incompatible_plugin_codes = [
-                config.type
-                for config in resource_data.plugin_configs
-                if not is_plugin_compatible_with_resource_kind(
-                    config.type,
-                    resource_data.kind,
-                )
-            ]
+            incompatible_plugin_codes = []
+            for config in resource_data.plugin_configs:
+                plugin_type = self._plugin_types.get(config.type)
+                if plugin_type is None:
+                    continue
+                if not is_plugin_compatible_with_resource_kind(config.type, resource_data.kind):
+                    incompatible_plugin_codes.append(config.type)
+                    continue
+
+                error = get_plugin_binding_error(plugin_type, PluginBindingScopeEnum.RESOURCE)
+                if error:
+                    self.schema_validate_result.append(
+                        SchemaValidateErr(
+                            _("资源 {name} 的插件绑定失败：{error}").format(name=resource_data.name, error=error),
+                            f"$.paths.{resource_data.path}.{resource_data.method.lower()}.x-bk-apigateway-resource",
+                            absolute_path=[],
+                        )
+                    )
+
             if not incompatible_plugin_codes:
                 continue
 

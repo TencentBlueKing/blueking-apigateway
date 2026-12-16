@@ -18,28 +18,31 @@
 #
 import json
 import logging
-from typing import TYPE_CHECKING, Tuple
+from typing import Tuple
 
+from django.db import transaction
 from django.utils.html import escape as html_escape
 
 from apigateway.apps.support.constants import DocLanguageEnum
 from apigateway.biz.openapi import OpenAPIImportManager
 from apigateway.biz.resource_doc.importer import DocImporter, OpenAPIParser
+from apigateway.common.error_codes import error_codes
+from apigateway.core.models import Gateway
 
 from .importers import ResourcesImporter
-
-if TYPE_CHECKING:
-    from apigateway.core.models import Gateway
 
 logger = logging.getLogger(__name__)
 
 
+@transaction.atomic
 def sync_openapi_resources_from_content(
     gateway: Gateway,
     username: str,
     content: str,
     delete_missing_resources: bool,
     doc_language: str = "",
+    *,
+    allow_route_change: bool = False,
 ) -> Tuple[bool, str, dict]:
     """
     Sync OpenAPI resources from content.
@@ -48,13 +51,15 @@ def sync_openapi_resources_from_content(
         Tuple[bool, str, dict]: (ok, message, data)
             - ok: True if sync succeeded, False otherwise
             - message: Error message if failed, empty string if succeeded
-            - data: Dict with keys "added", "updated", "deleted" if succeeded, empty dict if failed
+            - data: Resource changes if succeeded, empty dict if failed. With allow_route_change,
+              the response also includes the routes that were moved.
     """
     try:
         openapi_manager = OpenAPIImportManager.load_from_content(
             gateway,
             content,
             need_delete_unspecified_resources=delete_missing_resources,
+            allow_route_change=allow_route_change,
         )
     except Exception as err:
         logger.exception("failed to load openapi content")
@@ -64,6 +69,12 @@ def sync_openapi_resources_from_content(
             {},
         )
 
+    # Both sync APIs reserve the gateway before reading its routes. This also serializes
+    # ordinary syncs with migrations, since either can claim a migration's destination.
+    try:
+        Gateway.objects.select_for_update().only("id").get(pk=gateway.pk)
+    except Gateway.DoesNotExist as err:
+        raise error_codes.NOT_FOUND from err
     validate_err_list = openapi_manager.validate()
     if validate_err_list:
         error_dicts = [error.to_dict() for error in validate_err_list]
@@ -89,18 +100,25 @@ def sync_openapi_resources_from_content(
 
     added = []
     updated = []
+    route_changes = []
     for resource_data in importer.get_selected_resource_data_list():
+        resource_id = resource_data.resource.id
         if resource_data.metadata.get("is_created"):
-            added.append({"id": resource_data.resource.id})
+            added.append({"id": resource_id})
         else:
-            updated.append({"id": resource_data.resource.id})
+            updated.append({"id": resource_id})
+        if route_change := resource_data.metadata.get("route_change"):
+            route_changes.append(
+                {
+                    "id": resource_id,
+                    "name": resource_data.name,
+                    **route_change,
+                    "new_method": resource_data.method,
+                    "new_path": resource_data.path,
+                }
+            )
 
-    return (
-        True,
-        "",
-        {
-            "added": added,
-            "updated": updated,
-            "deleted": importer.get_deleted_resources(),
-        },
-    )
+    data = {"added": added, "updated": updated, "deleted": importer.get_deleted_resources()}
+    if allow_route_change:
+        data["route_changes"] = route_changes
+    return True, "", data

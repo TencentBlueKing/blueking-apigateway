@@ -20,14 +20,17 @@ import json
 import tempfile
 import uuid
 from copy import deepcopy
+from datetime import timedelta
 from functools import partial
+from pathlib import Path
 
 import pytest
 from celery import shared_task
-from ddf import G
+from ddf import C, G, teach
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import resolve, reverse
+from django.utils import timezone
 from rest_framework.test import APIRequestFactory as DRFAPIRequestFactory
 
 from apigateway.apps.data_plane.constants import DEFAULT_DATA_PLANE_NAME
@@ -39,11 +42,13 @@ from apigateway.apps.openapi.models import (
 )
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum, PluginTypeCodeEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
+from apigateway.apps.rbac.constants import GATEWAY_MEMBER_EXPIRE_DAYS, GatewayRoleEnum
+from apigateway.apps.rbac.models import GatewayMember
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc, ResourceDoc, ResourceDocVersion
-from apigateway.biz.gateway import replace_gateway_administrators
 from apigateway.biz.resource import ResourceHandler
 from apigateway.biz.resource.models import ResourceAuthConfig, ResourceBackendConfig, ResourceData
 from apigateway.biz.resource_version import ResourceDocVersionHandler, ResourceVersionHandler
+from apigateway.common.cache import CACHE_REGIONS
 from apigateway.common.factories import SchemaFactory
 from apigateway.core.constants import (
     ContextScopeTypeEnum,
@@ -71,7 +76,7 @@ from apigateway.core.models import (
 from apigateway.schema.data.meta_schema import init_meta_schemas
 from apigateway.service.contexts import GatewayAuthContext
 from apigateway.tests.utils.testing import dummy_time, get_response_json
-from apigateway.utils.yaml import yaml_dumps
+from apigateway.utils.yaml import yaml_dumps, yaml_loads
 
 UserModel = get_user_model()
 
@@ -79,6 +84,21 @@ FAKE_USERNAME = "admin"
 
 
 # pytest fixtures
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    # Apply the filename convention before pytest evaluates its -m expression.
+    for item in items:
+        if item.path.match("test_migration*.py") and item.get_closest_marker("migration") is None:
+            item.add_marker(pytest.mark.migration)
+        # Declare dynamic DB access before pytest-django chooses database aliases.
+        if (
+            "meta_schemas" in item.fixturenames
+            and not item.get_closest_marker("no_meta_schema")
+            and not item.get_closest_marker("django_db")
+        ):
+            item.add_marker(pytest.mark.django_db)
 
 
 def pytest_sessionstart(session):
@@ -89,7 +109,9 @@ def pytest_sessionstart(session):
     #   to ensure proper test isolation and silence this failure
     from django.test import TestCase  # noqa
 
-    TestCase.multi_db = True
+    # DDF 负责生成完整的测试数据，展示名默认值由业务入口处理。
+    teach(Gateway, display_name=C("name"))
+
     TestCase.databases = "__all__"
 
 
@@ -99,6 +121,13 @@ class APIRequestFactory(DRFAPIRequestFactory):
         request.user = UserModel(username=FAKE_USERNAME, is_superuser=True)
         request.COOKIES[settings.BK_LOGIN_TICKET_KEY] = "access_token"
         return request
+
+
+@pytest.fixture(scope="session")
+def registered_resource_paths():
+    # Read-only contract shared by the registration and sync tests in each worker.
+    path = Path(__file__).resolve().parents[1] / "data/apigw-definitions/bk-apigateway-resources.yaml"
+    return yaml_loads(path.read_text(encoding="utf-8"))["paths"]
 
 
 @pytest.fixture(scope="class")
@@ -125,7 +154,6 @@ def fake_request(request_factory):
 
 @pytest.fixture
 def fake_gateway(faker):
-    maintainers = [FAKE_USERNAME]
     gateway = G(
         Gateway,
         name=faker.pystr(),
@@ -134,9 +162,19 @@ def fake_gateway(faker):
         tenant_mode="single",
         tenant_id="default",
     )
-    replace_gateway_administrators(gateway, maintainers, FAKE_USERNAME)
-
-    GatewayAuthContext().save(gateway.pk, {})
+    # A fresh gateway has no members or auth context to reconcile.
+    GatewayMember.objects.create(
+        gateway=gateway,
+        username=FAKE_USERNAME,
+        role=GatewayRoleEnum.ADMINISTRATOR.value,
+        expires=timezone.now() + timedelta(days=GATEWAY_MEMBER_EXPIRE_DAYS),
+        created_by=FAKE_USERNAME,
+        updated_by=FAKE_USERNAME,
+    )
+    auth = GatewayAuthContext()
+    Context.objects.create(
+        scope_type=auth.scope_type, scope_id=gateway.pk, type=auth.type, schema=auth.schema, config={}
+    )
 
     return gateway
 
@@ -335,10 +373,16 @@ def fake_resource1(faker, fake_resource):
         },
     )
 
-    proxy = deepcopy(Proxy.objects.get(resource_id=fake_resource.id))
-    proxy.pk = None
-    proxy.resource = resource
-    proxy.save()
+    proxy = Proxy.objects.get(resource_id=fake_resource.id)
+    Proxy.objects.create(
+        resource=resource,
+        type=proxy.type,
+        backend_id=proxy.backend_id,
+        schema_id=proxy.schema_id,
+        _config=proxy._config,
+        created_by=proxy.created_by,
+        updated_by=proxy.updated_by,
+    )
 
     return resource
 
@@ -352,10 +396,16 @@ def fake_resource2(faker, fake_resource):
 
     ResourceHandler.save_auth_config(resource.id, {})
 
-    proxy = deepcopy(Proxy.objects.get(resource_id=fake_resource.id))
-    proxy.pk = None
-    proxy.resource = resource
-    proxy.save()
+    proxy = Proxy.objects.get(resource_id=fake_resource.id)
+    Proxy.objects.create(
+        resource=resource,
+        type=proxy.type,
+        backend_id=proxy.backend_id,
+        schema_id=proxy.schema_id,
+        _config=proxy._config,
+        created_by=proxy.created_by,
+        updated_by=proxy.updated_by,
+    )
 
     return resource
 
@@ -634,9 +684,44 @@ def fake_openapi_file_resource_schema_version(fake_resource_version):
 
 
 @pytest.fixture(autouse=True)
-def meta_schemas(db):
+def meta_schemas(request):
+    if request.node.get_closest_marker("no_meta_schema"):
+        return
+
+    # Existing integration fixtures rely on both DB access and these schema rows.
+    request.getfixturevalue("db")
+    _ensure_meta_schemas()
+
+
+def _ensure_meta_schemas():
+    """Restore seed data without rewriting rows that already match."""
     schemas = init_meta_schemas()
+    existing = {
+        schema.natural_key(): schema for schema in Schema.objects.filter(name__in=[schema.name for schema in schemas])
+    }
+    if not existing:
+        # --nomigrations starts without seed rows, and each test rolls back its inserts.
+        Schema.objects.bulk_create(schemas)
+        return
+
     for s in schemas:
+        current = existing.get(s.natural_key())
+        # Preserve per-test isolation while avoiding saves of unchanged seed data.
+        try:
+            unchanged = (
+                current is not None
+                and (
+                    current._schema == s._schema
+                    or json.dumps(current.schema, sort_keys=True) == json.dumps(s.schema, sort_keys=True)
+                )
+                and current.description == s.description
+                and current.example == s.example
+            )
+        except json.JSONDecodeError:
+            # Repair malformed seed rows through the normal save path below.
+            unchanged = False
+        if unchanged:
+            continue
         Schema.objects.update_or_create(
             name=s.name,
             type=s.type,
@@ -736,6 +821,16 @@ def request_view(request_factory):
 @pytest.fixture(autouse=True)
 def mock_rest_framework_settings(settings):
     settings.REST_FRAMEWORK.update({"DATETIME_FORMAT": "%Y-%m-%d %H:%M:%S"})
+
+
+@pytest.fixture(autouse=True)
+def memory_cache_regions():
+    """use memory backend instead of redis, and isolate cache between tests"""
+    for region in CACHE_REGIONS:
+        # memory_pickle 与 redis 一样会序列化缓存值，可以发现无法 pickle 的返回值
+        region.configure(
+            "dogpile.cache.memory_pickle", expiration_time=region.expiration_time, replace_existing_backend=True
+        )
 
 
 @pytest.fixture(autouse=True)

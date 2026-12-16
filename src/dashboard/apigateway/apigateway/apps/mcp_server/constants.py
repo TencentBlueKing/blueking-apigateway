@@ -22,6 +22,8 @@ from blue_krill.data_types.enum import EnumField, StructuredEnum
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
+from apigateway.utils.enum import enum_field
+
 ADD_STAGE_MCP_SERVER_PERMISSIONS_BEFORE_RELEASE_UPDATE_TASK_NAME = (
     "apigateway.apps.mcp_server.tasks.add_stage_mcp_server_permissions_before_release_update"
 )
@@ -36,24 +38,24 @@ class MCPServerStatusEnum(StructuredEnum):
 
 
 class MCPServerAppPermissionApplyExpireDaysEnum(StructuredEnum):
-    FOREVER = EnumField(0, label=_("永久"))
+    FOREVER = enum_field(0, label=_("永久"))
 
 
 class MCPServerAppPermissionGrantTypeEnum(StructuredEnum):
-    GRANT = EnumField("grant", label=_("授权"))
-    APPLY = EnumField("apply", label=_("申请"))
+    GRANT = enum_field("grant", label=_("授权"))
+    APPLY = enum_field("apply", label=_("申请"))
 
 
 class MCPServerAppPermissionApplyStatusEnum(StructuredEnum):
-    APPROVED = EnumField("approved", label=_("通过"))
-    REJECTED = EnumField("rejected", label=_("驳回"))
-    PENDING = EnumField("pending", label=_("待审批"))
-    CANCELED = EnumField("canceled", label=_("已取消"))
+    APPROVED = enum_field("approved", label=_("通过"))
+    REJECTED = enum_field("rejected", label=_("驳回"))
+    PENDING = enum_field("pending", label=_("待审批"))
+    CANCELED = enum_field("canceled", label=_("已取消"))
 
 
 class MCPServerAppPermissionApplyProcessedStateEnum(StructuredEnum):
-    PROCESSED = EnumField("processed", label=_("已处理"))
-    UNPROCESSED = EnumField("unprocessed", label=_("未处理"))
+    PROCESSED = enum_field("processed", label=_("已处理"))
+    UNPROCESSED = enum_field("unprocessed", label=_("未处理"))
 
     @classmethod
     def get_status_list(cls, state: Optional[str] = None) -> List[str]:
@@ -89,15 +91,15 @@ class MCPServerLeastPrivilegeEnum(StructuredEnum):
 class MCPServerExtendTypeEnum(StructuredEnum):
     """MCPServer 扩展配置类型"""
 
-    USER_CUSTOM_DOC = EnumField("user_custom_doc", label=_("用户自定义文档"))
-    PROMPTS = EnumField("prompts", label=_("Prompts 配置"))
+    USER_CUSTOM_DOC = enum_field("user_custom_doc", label=_("用户自定义文档"))
+    PROMPTS = enum_field("prompts", label=_("Prompts 配置"))
 
 
 class MCPServerProtocolTypeEnum(StructuredEnum):
     """MCPServer 协议类型"""
 
-    SSE = EnumField("sse", label=_("SSE"))
-    STREAMABLE_HTTP = EnumField("streamable_http", label=_("Streamable HTTP"))
+    SSE = enum_field("sse", label=_("SSE"))
+    STREAMABLE_HTTP = enum_field("streamable_http", label=_("Streamable HTTP"))
 
 
 class MCPTransportTypeEnum(StructuredEnum):

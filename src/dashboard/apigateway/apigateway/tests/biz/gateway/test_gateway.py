@@ -16,12 +16,12 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from datetime import timedelta
+from typing import TypedDict
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 from django_dynamic_fixture import G
-from rest_framework.exceptions import ValidationError
 
 from apigateway.apps.data_plane.constants import DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
@@ -30,8 +30,12 @@ from apigateway.apps.metrics.models import StatisticsGatewayRequestByDay
 from apigateway.apps.monitor.models import AlarmStrategy
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
+from apigateway.apps.skill.constants import SkillStatusEnum
+from apigateway.apps.skill.models import SkillMetadata, SkillVersion
 from apigateway.apps.support.models import ReleasedResourceDoc
 from apigateway.biz.gateway import OPERATION_STATUS_DELTA_DAYS, GatewayHandler
+from apigateway.biz.iam.constants import BK_IAM_V4_SYSTEM_ID
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import (
     ContextScopeTypeEnum,
     ContextTypeEnum,
@@ -50,6 +54,12 @@ from apigateway.core.models import (
     Resource,
     Stage,
 )
+from apigateway.tests.biz.skill.conftest import create_skill
+
+
+class _ResourceCountCase(TypedDict):
+    gateway_ids: list[int]
+    expected: dict[int, int]
 
 
 class TestGatewayHandler:
@@ -137,7 +147,8 @@ class TestGatewayHandler:
         assert unreleased.id not in gateway_ids
         assert inactive.id not in gateway_ids
 
-    def test_get_operation_statuses_checks_recent_start_time_only(self):
+    @pytest.mark.parametrize("has_created_time", [True, False])
+    def test_get_operation_statuses_checks_recent_start_time_only(self, has_created_time):
         now = timezone.now()
         gateway = G(
             Gateway,
@@ -152,6 +163,10 @@ class TestGatewayHandler:
             stage_name="prod",
             resource_id=1,
         )
+
+        if not has_created_time:
+            Gateway.objects.filter(pk=gateway.pk).update(created_time=None)
+            gateway.refresh_from_db()
 
         result = GatewayHandler.get_operation_statuses([gateway])
 
@@ -411,6 +426,19 @@ class TestGatewayHandler:
             with pytest.raises(ObjectDoesNotExist):
                 model.refresh_from_db()
 
+    def test_delete_gateway_cascades_gateway_skills(self, fake_gateway):
+        published = create_skill("published", gateway=fake_gateway)
+        archived = create_skill("archived", gateway=fake_gateway)
+        SkillMetadata.objects.filter(id=archived.id).update(status=SkillStatusEnum.ARCHIVED.value)
+        other = create_skill("published", gateway=G(Gateway, name="other-gateway"))
+        platform = create_skill("platform-skill")
+
+        GatewayHandler.delete_gateway(gateway_id=fake_gateway.pk)
+
+        assert not SkillMetadata.objects.filter(id__in=[published.id, archived.id]).exists()
+        assert not SkillVersion.objects.filter(metadata_id__in=[published.id, archived.id]).exists()
+        assert set(SkillMetadata.objects.values_list("id", flat=True)) == {other.id, platform.id}
+
     def test_delete_gateway_revokes_member_authorizations(self, settings, mocker, fake_gateway):
         settings.BK_IAM_V4_ENABLED = True
         G(
@@ -441,6 +469,7 @@ class TestGatewayHandler:
                 },
             ],
             "request-user",
+            tenant_id="default",
         )
 
     def test_delete_gateway_does_not_call_iam_when_disabled(self, settings, mocker, fake_gateway):
@@ -455,7 +484,6 @@ class TestGatewayHandler:
 
     def test_delete_gateway_rolls_back_local_deletions_when_iam_fails(self, settings, mocker, fake_gateway):
         settings.BK_IAM_V4_ENABLED = True
-        settings.BK_IAM_V4_MANAGERS = ["admin"]
         GatewayHandler.save_auth_config(fake_gateway.id, user_auth_type="default")
         context = Context.objects.get(
             scope_type=ContextScopeTypeEnum.GATEWAY.value,
@@ -482,35 +510,36 @@ class TestGatewayHandler:
 
     def test_delete_gateway_restores_iam_when_final_delete_fails(self, settings, mocker, fake_gateway):
         settings.BK_IAM_V4_ENABLED = True
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = "global"
+        fake_gateway.tenant_id = ""
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
         G(
             GatewayMember,
             gateway=fake_gateway,
             username="alice",
             role=GatewayRoleEnum.ADMINISTRATOR.value,
         )
-        apply_snapshots = mocker.patch(
-            "apigateway.biz.gateway.gateway.apply_gateway_member_snapshots_to_iam",
-        )
+        revoke_authorization = mocker.patch("apigateway.biz.iam.authorization.revoke_authorization")
+        add_authorization = mocker.patch("apigateway.biz.iam.authorization.add_authorization")
         mocker.patch.object(Gateway, "delete", side_effect=RuntimeError("delete failed"))
 
         with pytest.raises(RuntimeError, match="delete failed"):
             GatewayHandler.delete_gateway(fake_gateway.id, operated_by="request-user")
 
-        assert apply_snapshots.call_count == 2
-        revoke_call, restore_call = apply_snapshots.call_args_list
-        assert revoke_call.args[0] == fake_gateway.id
-        assert revoke_call.args[1]["alice"].role == GatewayRoleEnum.ADMINISTRATOR.value
-        assert revoke_call.args[2] == {}
-        assert revoke_call.args[3] == "request-user"
-        assert restore_call.args[0] == fake_gateway.id
-        assert restore_call.args[1] == {}
-        assert restore_call.args[2]["alice"].role == GatewayRoleEnum.ADMINISTRATOR.value
-        assert restore_call.args[3] == "request-user"
+        revoke_authorization.assert_called_once()
+        add_authorization.assert_called_once()
+        assert revoke_authorization.call_args.kwargs == {"tenant_id": "system"}
+        assert add_authorization.call_args.kwargs == {
+            "tenant_id": "system",
+            "skip_missing_users": False,
+            "gateway_id": fake_gateway.id,
+            "gateway_name": fake_gateway.name,
+        }
         assert Gateway.objects.filter(id=fake_gateway.id).exists()
 
-    def test_delete_gateway_uses_system_operator_when_omitted(self, settings, mocker, fake_gateway):
+    def test_delete_gateway_revokes_iam_when_operated_by_is_omitted(self, settings, mocker, fake_gateway):
         settings.BK_IAM_V4_ENABLED = True
-        settings.BK_IAM_V4_MANAGERS = ["iam-admin", "other"]
         apply_snapshots = mocker.patch(
             "apigateway.biz.gateway.gateway.apply_gateway_member_snapshots_to_iam",
         )
@@ -518,7 +547,7 @@ class TestGatewayHandler:
         GatewayHandler.delete_gateway(fake_gateway.id)
 
         apply_snapshots.assert_called_once()
-        assert apply_snapshots.call_args.args[3] == "iam-admin"
+        assert apply_snapshots.call_args.args[3] == BK_IAM_V4_SYSTEM_ID
 
     def test_get_docs_url(self, settings, fake_gateway, fake_stage, fake_resource_version):
         settings.API_DOCS_URL_TMPL = "http://apigw.example.com/docs/{api_name}"
@@ -581,7 +610,7 @@ class TestGatewayHandler:
         G(Resource, gateway=gateway_1)
         G(Resource, gateway=gateway_2)
 
-        data = [
+        data: list[_ResourceCountCase] = [
             {
                 "gateway_ids": [gateway_1.id, gateway_2.id, gateway_3.id],
                 "expected": {
@@ -642,7 +671,7 @@ class TestGatewayHandler:
         gateway = G(Gateway, kind=GatewayKindEnum.AI.value, tenant_mode="single", tenant_id="default")
         data_plane = G(DataPlane, name="apisix-3-13", apisix_version="3.13")
 
-        with pytest.raises(ValidationError, match="APISIX 3.16 or later"):
+        with pytest.raises(RequestValidationError, match="APISIX 3.16 or later"):
             GatewayHandler.bind_to_data_planes(gateway=gateway, data_plane_ids=[data_plane.id])
 
         assert not GatewayDataPlaneBinding.objects.filter(gateway=gateway).exists()

@@ -19,7 +19,7 @@
 import csv
 import logging
 from io import StringIO
-from typing import Any, List
+from typing import TYPE_CHECKING, Any, List, cast
 
 from blue_krill.async_utils.django_utils import apply_async_on_commit
 from django.conf import settings
@@ -29,8 +29,9 @@ from django.http import Http404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics, serializers, status
+from rest_framework import generics, status
 
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apis.web.constants import ExportTypeEnum
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.permission.constants import (
@@ -50,7 +51,9 @@ from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.audit import Auditor
 from apigateway.biz.permission import PermissionDimensionManager, ResourcePermissionHandler
 from apigateway.biz.resource import ResourceHandler
+from apigateway.common.pagination import require_page
 from apigateway.core.models import Resource
+from apigateway.utils.csv import sanitize_csv_cell
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.responses import DownloadableResponse, OKJsonResponse
 
@@ -74,24 +77,28 @@ from .serializers import (
     AppPermissionRenewInputSLZ,
 )
 
+if TYPE_CHECKING:
+    from rest_framework.serializers import ListSerializer
+
 logger = logging.getLogger(__name__)
 
 
-class AppGatewayPermissionQuerySetMixin:
+class AppGatewayPermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return (
-            AppGatewayPermission.objects.filter(gateway=self.request.gateway)
+            AppGatewayPermission.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
             .order_by("-id")
         )
 
 
-class AppResourcePermissionQuerySetMixin:
+class AppResourcePermissionQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         # 仅展示资源存在的权限
-        resource_ids = Resource.objects.filter(gateway=self.request.gateway).values_list("id", flat=True)
+        gateway = get_request_gateway(self.request)
+        resource_ids = Resource.objects.filter(gateway=gateway).values_list("id", flat=True)
         return (
-            AppResourcePermission.objects.filter(gateway=self.request.gateway, resource_id__in=resource_ids)
+            AppResourcePermission.objects.filter(gateway=gateway, resource_id__in=resource_ids)
             .exclude(
                 Q(bk_app_code=settings.DEFAULT_TEST_APP["bk_app_code"])
                 | Q(bk_app_code__startswith=VIRTUAL_APP_CODE_PREFIX)
@@ -176,8 +183,8 @@ class AppPermissionListApi(AppPermissionQuerySetMixin, generics.ListAPIView):
         slz = AppPermissionQueryInputSLZ(data=request.query_params)
         slz.is_valid(raise_exception=True)
 
-        queryset = self.get_queryset()
-        page = self.paginate_queryset(queryset)
+        queryset: list[dict[str, Any]] = self.get_queryset()
+        page = require_page(self.paginate_queryset(queryset))
         resource_ids = [perm["resource_id"] for perm in page if perm.get("resource_id")]
         resources = Resource.objects.filter(id__in=resource_ids)
         serializer = AppPermissionOutputSLZ(
@@ -312,14 +319,12 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
             gateway_queryset = self.get_gateway_queryset()
             resource_queryset = self.get_resource_queryset()
         elif data["export_type"] == ExportTypeEnum.FILTERED.value:
-            gateway_queryset = AppGatewayPermissionFilter(self.request.data, queryset=self.get_gateway_queryset()).qs
+            gateway_queryset = AppGatewayPermissionFilter(request.data, queryset=self.get_gateway_queryset()).qs
             # 查询维度为资源或查询某个资源时，忽略网关维度权限
             if data.get("grant_dimension") == GrantDimensionEnum.RESOURCE.value or data.get("resource_id"):
                 gateway_queryset = []
 
-            resource_queryset = AppResourcePermissionFilter(
-                self.request.data, queryset=self.get_resource_queryset()
-            ).qs
+            resource_queryset = AppResourcePermissionFilter(request.data, queryset=self.get_resource_queryset()).qs
             if data.get("grant_dimension") == GrantDimensionEnum.API.value:
                 resource_queryset = []
 
@@ -343,14 +348,14 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         slz = AppPermissionExportOutputSLZ(
             app_permissions, many=True, context={"resource_map": {resource.id: resource for resource in resources}}
         )
-        content = self._get_csv_content(slz.data)
+        content = self._get_csv_content(cast("ListSerializer", slz).data)
 
-        response = DownloadableResponse(content, filename=f"{self.request.gateway.name}-permissions.csv")
         # FIXME: change to export excel directly, while the exported csv file copy from mac to windows is not ok now!
         # use utf-8-sig for windows
-        response.charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
-
-        return response
+        charset = "utf-8-sig" if "windows" in request.headers.get("User-Agent", "").lower() else "utf-8"
+        return DownloadableResponse(
+            content, filename=f"{get_request_gateway(self.request).name}-permissions.csv", charset=charset
+        )
 
     def _get_csv_content(self, data: List[Any]) -> str:
         """
@@ -377,9 +382,9 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         }
 
         content = StringIO()
-        io_csv = csv.DictWriter(content, fieldnames=headers, extrasaction="ignore")
+        io_csv = csv.DictWriter(content, fieldnames=headers, extrasaction="ignore", quoting=csv.QUOTE_NONNUMERIC)
         io_csv.writerow(header_row)
-        io_csv.writerows(data)
+        io_csv.writerows({key: sanitize_csv_cell(value) for key, value in row.items()} for row in data)
 
         return content.getvalue()
 
@@ -393,7 +398,7 @@ class AppPermissionExportApi(AppPermissionQuerySetMixin, generics.CreateAPIView)
         tags=["WebAPI.Permission"],
     ),
 )
-class AppPermissionDeleteApi(AppPermissionQuerySetMixin, generics.DestroyAPIView):
+class AppPermissionDeleteApi(generics.DestroyAPIView):
     gateway_action = GatewayActionEnum.APPROVE_GATEWAY_PERMISSION.value
     schema_delete_request_body = True
 
@@ -402,58 +407,12 @@ class AppPermissionDeleteApi(AppPermissionQuerySetMixin, generics.DestroyAPIView
         slz.is_valid(raise_exception=True)
 
         data = slz.validated_data
-        resource_dimension_ids = data.get("resource_dimension_ids", [])
-        gateway_dimension_ids = data.get("gateway_dimension_ids", [])
-
-        resource_query_set = (
-            self.get_resource_queryset().filter(id__in=resource_dimension_ids) if resource_dimension_ids else None
+        ResourcePermissionHandler.revoke_permissions_by_ids(
+            gateway=request.gateway,
+            resource_dimension_ids=data.get("resource_dimension_ids", []),
+            gateway_dimension_ids=data.get("gateway_dimension_ids", []),
+            username=request.user.username,
         )
-        gateway_query_set = (
-            self.get_gateway_queryset().filter(id__in=gateway_dimension_ids) if gateway_dimension_ids else None
-        )
-
-        resource_permissions = list(resource_query_set) if resource_query_set is not None else []
-        gateway_permissions = list(gateway_query_set) if gateway_query_set is not None else []
-
-        if not resource_permissions and not gateway_permissions:
-            raise serializers.ValidationError(_("权限不存在。"))
-
-        if resource_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(resource_query_set)
-        if gateway_query_set is not None:
-            ResourcePermissionHandler.validate_user_managed_permissions(gateway_query_set)
-
-        if resource_permissions:
-            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in resource_permissions]
-            resource_query_set.delete()
-
-            for instance_id, instance_name, data_before in audit_data:
-                Auditor.record_permission_op_success(
-                    op_type=OpTypeEnum.DELETE,
-                    username=request.user.username,
-                    gateway_id=request.gateway.id,
-                    instance_id=instance_id,
-                    instance_name=instance_name,
-                    data_before=data_before,
-                    data_after={},
-                    comment="授权维度：资源",
-                )
-
-        if gateway_permissions:
-            audit_data = [(instance.id, str(instance), get_model_dict(instance)) for instance in gateway_permissions]
-            gateway_query_set.delete()
-
-            for instance_id, instance_name, data_before in audit_data:
-                Auditor.record_permission_op_success(
-                    op_type=OpTypeEnum.DELETE,
-                    username=request.user.username,
-                    gateway_id=request.gateway.id,
-                    instance_id=instance_id,
-                    instance_name=instance_name,
-                    data_before=data_before,
-                    data_after={},
-                    comment="授权维度：网关",
-                )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
@@ -725,10 +684,10 @@ class AppGatewayPermissionDeleteApi(AppGatewayPermissionQuerySetMixin, generics.
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
 
-class AppPermissionApplyQuerySetMixin:
+class AppPermissionApplyQuerySetMixin(GenericAPIViewBaseForTyping):
     def get_queryset(self):
         return (
-            AppPermissionApply.objects.filter(gateway=self.request.gateway)
+            AppPermissionApply.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(status=ApplyStatusEnum.CANCELED.value)
             .order_by("-id")
         )
@@ -800,7 +759,7 @@ class AppPermissionRecordListApi(generics.ListAPIView):
 
     def get_queryset(self):
         return (
-            AppPermissionRecord.objects.filter(gateway=self.request.gateway)
+            AppPermissionRecord.objects.filter(gateway=get_request_gateway(self.request))
             .exclude(status__in=[ApplyStatusEnum.PENDING.value, ApplyStatusEnum.CANCELED.value])
             .order_by("-handled_time")
         )
@@ -833,7 +792,7 @@ class AppPermissionRecordRetrieveApi(generics.RetrieveAPIView):
     lookup_field = "id"
 
     def get_queryset(self):
-        return AppPermissionRecord.objects.filter(gateway=self.request.gateway).order_by("-handled_time")
+        return AppPermissionRecord.objects.filter(gateway=get_request_gateway(self.request)).order_by("-handled_time")
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()

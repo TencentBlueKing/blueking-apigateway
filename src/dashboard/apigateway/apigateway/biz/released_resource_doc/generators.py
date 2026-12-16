@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 
 from django.conf import settings
 
+from apigateway.common.doc_link import get_doc_link
 from apigateway.core.utils import get_path_display
 from apigateway.service.resource import get_resource_url_tmpl
 from apigateway.service.utils import get_resource_url
@@ -62,6 +63,8 @@ class DocGenerator:
         return {
             "type": APIDocTypeEnum.MARKDOWN.value,
             "content": "\n\n".join(filter(None, [resource_url_content, auth_content, body_content])),
+            "is_deprecated": self.resource_data.is_deprecated,
+            "deprecated_note": self.resource_data.deprecated_note,
             "method": self.resource_data.method,
             "resource_url": self._get_resource_url(),
             "auth_content": auth_content,
@@ -81,10 +84,21 @@ class DocGenerator:
 
     def _get_common_request_params_part(self) -> str:
         """公共请求参数"""
+        personal_token_enabled = self.resource_data.oauth2_personal_client_enabled
+        public_client_enabled = self.resource_data.oauth2_public_client_enabled
+        oauth2_authorization_enabled = (
+            self.gateway.oauth2_app_enabled and self.resource_data.oauth2_app_delegated_enabled
+        )
+        bearer_token_enabled = personal_token_enabled or public_client_enabled or oauth2_authorization_enabled
         description = render_to_string(
             BKAPI_AUTHORIZATION_DESCRIPTIONS.get(self.language, ""),
             verified_app_required=self.resource_data.verified_app_required,
             verified_user_required=self.resource_data.verified_user_required,
+            personal_token_enabled=personal_token_enabled,
+            public_client_enabled=public_client_enabled,
+            oauth2_authorization_enabled=oauth2_authorization_enabled,
+            bearer_token_enabled=bearer_token_enabled,
+            personal_token_doc_url=get_doc_link("PERSONAL_TOKEN") if bearer_token_enabled else "",
             docs_urls=getattr(settings, "DOCS_URLS", {}),
             settings=settings,
         )
