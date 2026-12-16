@@ -34,11 +34,13 @@
   `gatewayStore.apigwId`；管理列表按 `currentRole === 'administrator'` 控制上传入口。
 - 上传/更新统一走 [UploadSlider.vue](skill/components/UploadSlider.vue)，列表和详情都通过 ref 调 `show()` /
   `show(skill)`。更新必须重新上传包；侧滑不再提供可编辑表单，只展示「解析信息」只读表格。
-- 上传仅接受 `.zip` 且不超过 2 M。先 `checkSkill` 预检，再用 `package` 渲染 ID、名称、英文名、描述、发布版本和标签。
-  预检字段有 `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；声明字段校验失败时后端仍回显
-  可解析部分 `package`，前端按 `field` 及必填项缺失在对应行标红并汇总「N 项待修正」（未落到行的 errors 逐条计入）；
-  只有压缩包或 YAML 解析失败时 `package` 为空，展示可关闭的解析失败原因列表；两种情况均禁止提交；
-  `existing_skill.status` 为归档时提示先恢复，warnings 只提示。
+- 上传仅接受 `.zip` 且不超过 2 M。先 `checkSkill` 预检，通过后才用 `package` 渲染 ID、名称、英文名、描述、发布版本和标签。
+  预检字段有 `errors`、`warnings`、`package`、`existing_skill`、`basic_info_diffs`；有 `errors` 时按数量展示「{count} 项待修正」及详细原因
+  并禁止提交、不展示解析信息；`warnings` 按后端返回的条数提示「{count} 项注意事项」，两者同时存在时文件卡片按 danger 在前、
+  warning 在后的顺序展示「{count} 项待修正」和「{count} 项注意事项」两个标签；两者均无且解析出内容时展示 success 的「校验通过」标签；
+  上传失败时展示后端返回的详细错误信息；
+  只有压缩包或 YAML 解析失败时 `package` 为空，展示可关闭的解析失败原因列表并禁止提交；
+  `existing_skill.status` 为归档时提示先恢复。
 - 更新态额外展示「分类 / 变更前 / 变更后」三列表格，变更前取 `show(skill)` 传入的线上信息，变更后取上传包；
   逐字段本地比对（含版本号），`basic_info_diffs` 不含版本，不能再用于汇总展示；未实质变化的字段统一显示「无变化」。
 - 文件卡片默认展示状态，hover 时替换为删除图标；换包直接重新上传。关闭侧滑通过

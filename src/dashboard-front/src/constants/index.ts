@@ -356,7 +356,7 @@ export const MCP_MARKET_SOURCE_TAB_LIST = [
   },
 ];
 
-// Skill市场 来源选项卡
+// Skill市场 来源选项卡：网关来源暂不提供独立筛选
 export const SKILL_MARKET_SOURCE_TAB_LIST = [
   {
     id: 'all' as const,
@@ -365,10 +365,6 @@ export const SKILL_MARKET_SOURCE_TAB_LIST = [
   {
     id: 'platform' as const,
     label: t('平台内置'),
-  },
-  {
-    id: 'gateway' as const,
-    label: t('网关'),
   },
 ];
 

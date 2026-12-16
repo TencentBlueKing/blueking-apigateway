@@ -145,6 +145,8 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
 .agent-market-categorize {
   position: sticky;
   top: 24px;
@@ -168,8 +170,10 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     box-sizing: border-box;
     flex: 1;
     min-height: 0;
-    padding-bottom: 16px;
+    margin-bottom: 16px;
     overflow-y: auto;
+
+    @include custom-scrollbar;
   }
 
   .categorize-item {

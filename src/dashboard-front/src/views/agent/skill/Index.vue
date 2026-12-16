@@ -74,10 +74,11 @@
       >
         <template #externalTag>
           <BkTag
+            v-if="item.type !== 'gateway'"
             theme="success"
             class="h-18px flex-shrink-0"
           >
-            {{ item.type === 'gateway' ? t('网关') : t('平台内置') }}
+            {{ t('平台内置') }}
           </BkTag>
         </template>
         <template
@@ -222,6 +223,11 @@ const counts = ref<ISkillCountsOutput>({
 });
 // counts 对应的分类，切换分类后旧结果不再用于显示
 const countsTag = ref('all');
+// 不按标签过滤的 Skill 数，用于左侧「全部」；标签的 skill_count 求和会重复统计多标签 Skill
+const allTagsCounts = ref<ISkillCountsOutput>({
+  platform: 0,
+  gateway: 0,
+});
 // 按当前类型取数量：全部为 platform + gateway，平台内置取 platform，网关取 gateway
 const pickCount = (value: ISkillCountsOutput) => (
   source.value === 'all' ? value.platform + value.gateway : value[source.value] ?? 0
@@ -248,9 +254,8 @@ const visibleCategories = computed<ICategorizeItem[]>(() => {
   if (!word) return categorizeItems.value;
   return categorizeItems.value.filter(item => item.label.toLowerCase().includes(word));
 });
-// 左侧「全部」= 各分类数量之和，取全量分类而不是标签搜索过滤后的结果：
-// 「全部」代表整个分类集合，搜到「全部」本身时仍应显示总数
-const allCategoryCount = computed(() => categorizeItems.value.reduce((sum, item) => sum + item.count, 0));
+// 左侧「全部」= 当前关键词/来源下去重后的 Skill 数，与标签搜索和选中分类无关
+const allCategoryCount = computed(() => pickCount(allTagsCounts.value));
 
 const sortOptions = computed<IMarketToolbarSortOption[]>(() => SKILL_MARKET_SORT_LIST.map(item => ({
   label: item.label,
@@ -293,15 +298,21 @@ const fetcher = ({ offset, limit }: IFetcherParams): Promise<ICountAndResults<IM
 let countsSeq = 0;
 const loadCounts = async () => {
   const currentTag = activeTag.value;
+  const currentKeyword = keyword.value.trim() || undefined;
   const seq = ++countsSeq;
-  const result = await getSkillCounts({
-    tag: currentTag === 'all' ? undefined : currentTag,
-    keyword: keyword.value.trim() || undefined,
-  });
+  const [result, allResult] = await Promise.all([
+    getSkillCounts({
+      tag: currentTag === 'all' ? undefined : currentTag,
+      keyword: currentKeyword,
+    }),
+    // 左侧「全部」要按 Skill 去重统计；选中「全部」时直接复用同一请求
+    currentTag === 'all' ? null : getSkillCounts({ keyword: currentKeyword }),
+  ]);
   // 已被后续请求取代，丢弃本次结果
   if (seq !== countsSeq) return;
   counts.value = result;
   countsTag.value = currentTag;
+  allTagsCounts.value = allResult ?? result;
 };
 
 // 默认分类：标签接口按来源统计，标签面板的搜索由左侧组件在本地过滤

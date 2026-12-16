@@ -105,12 +105,13 @@ src/dashboard-front/
 - 删除前先归档。归档后仍能从管理页登录下载，但需恢复后才能修改或切换版本。`download_url` 需登录，
   `public_download_url` 免登录且归档时为 null。
 
-[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要求 ZIP，由后端 `-/check/` 预检通过并解析出包后才能提交。
+[上传与更新](../src/views/mcp-server/skill/components/UploadSlider.vue)都要求 ZIP，由后端 `-/check/` 预检通过后展示只读信息并允许提交。
 新建时向网关 Skill 列表地址发送 `POST`，更新时向 `{skill_id}/versions/` 发送 `POST`。
-侧栏不提供可编辑表单：预检 `package` 解析出的 ID、名称、英文名、描述、发布版本和标签以只读表格展示；
-声明字段校验失败时后端仍回显可解析部分的 `package`，前端按 `errors` 的 `field` 及必填项缺失在对应行标红，
-并汇总「N 项待修正」（未落到表格行的错误逐条计入）；只有压缩包或 YAML 解析失败时 `package` 为空，展示解析失败原因；
-以上情况均禁止提交，`warnings` 只提示。更新态额外展示变更前（来自 `show(skill)`）与变更后（来自上传包）的逐字段比对，
+侧栏不提供可编辑表单：仅预检通过时用 `package` 解析出的 ID、名称、英文名、描述、发布版本和标签以只读表格展示；
+预检有 `errors` 时按数量展示「{count} 项待修正」及详细错误原因并禁止提交，不展示解析信息；`warnings` 按后端返回的条数提示「{count} 项注意事项」，
+两者同时存在时文件卡片按 danger 在前、warning 在后的顺序展示「{count} 项待修正」和「{count} 项注意事项」两个标签；既无 `errors` 也无 `warnings` 且解析出内容时展示 success 的「校验通过」标签；上传失败时展示后端返回的详细错误信息；
+只有压缩包或 YAML 解析失败时 `package` 为空，展示可关闭的解析失败原因列表并禁止提交。
+更新态额外展示变更前（来自 `show(skill)`）与变更后（来自上传包）的逐字段比对，
 版本号也参与比对，因此不依赖不含版本的 `basic_info_diffs`。
 
 - 换包直接重新上传，每次选择文件都作废在途预检；文件卡片默认展示状态，hover 时替换为删除图标，

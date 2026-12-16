@@ -125,7 +125,7 @@
                 content: skill.description || '--',
                 placement: 'top-start',
                 disabled: !descriptionOverflow,
-                extCls: 'max-w-[calc(100%-450px)] break-all'
+                extCls: 'max-w-500px break-all'
               }"
               class="truncate description"
               @mouseenter="handleDescriptionMouseEnter"
@@ -264,7 +264,7 @@ const handleDescriptionMouseLeave = () => {
 
       .label {
         margin-right: 8px;
-        color: var(--ag-text-secondary);
+        color: var(--ag-text-muted);
         text-align: right;
       }
 

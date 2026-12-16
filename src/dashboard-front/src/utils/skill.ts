@@ -23,7 +23,6 @@ type SkillTranslate = (key: string, params?: Record<string, string>) => string;
 export interface ISkillInfoCell {
   text: string
   tags: string[]
-  invalid: boolean
   changed: boolean
 }
 
@@ -31,8 +30,6 @@ export interface ISkillInfoRow {
   key: string
   label: string
   cells: ISkillInfoCell[]
-  // 实际承载的后端错误字段名，用于判定哪些错误已落到表格行
-  errorFields: string[]
 }
 
 export interface ISkillInfoOriginal {
@@ -47,11 +44,19 @@ export interface ISkillInfoOriginal {
 
 interface IBuildSkillInfoRowsOptions {
   pkg: ISkillCheckPackage
-  errors: ISkillValidationMessage[]
   original: ISkillInfoOriginal | null
   idPrefix: string
   isEditing: boolean
   t: SkillTranslate
+}
+
+export interface IDrawerSnapshot {
+  fileName: string
+}
+
+export interface IStatusTag {
+  theme: 'success' | 'warning' | 'danger'
+  text: string
 }
 
 export const formatSkillIssue = (issue: ISkillValidationMessage): string => {
@@ -74,29 +79,18 @@ const isFieldChanged = (key: string, before: string | string[], after: string | 
 };
 
 /**
- * 将预检 package 转为只读表格行，并把同一字段的多条错误全部挂在对应行上。
- * 后端在声明字段校验失败时可能返回 package: null，此时调用方应改为逐条展示 errors。
+ * 将预检 package 转为只读表格行。
  */
 export const buildSkillInfoRows = ({
   pkg,
-  errors,
   original,
   idPrefix,
   isEditing,
   t,
 }: IBuildSkillInfoRowsOptions): ISkillInfoRow[] => {
-  const errorsByField = new Map<string, ISkillValidationMessage[]>();
-  errors.forEach((issue) => {
-    if (!issue.field) return;
-    const issues = errorsByField.get(issue.field) || [];
-    issues.push(issue);
-    errorsByField.set(issue.field, issues);
-  });
-
-  const makeCell = (text: string, tags: string[] = [], invalid = false, changed = false): ISkillInfoCell => ({
+  const makeCell = (text: string, tags: string[] = [], changed = false): ISkillInfoCell => ({
     text,
     tags,
-    invalid,
     changed,
   });
   const buildRow = (
@@ -104,26 +98,14 @@ export const buildSkillInfoRows = ({
     label: string,
     after: string | string[],
     before: string | string[] = '',
-    errorField = key,
-    required = true,
   ): ISkillInfoRow => {
     const afterText = Array.isArray(after) ? '' : after;
     const afterTags = Array.isArray(after) ? after : [];
     const beforeText = Array.isArray(before) ? '' : before;
     const beforeTags = Array.isArray(before) ? before : [];
-    const fieldIssues = errorsByField.get(errorField) || [];
-    const hasAfter = key === 'id'
-      ? !!pkg.name
-      : Array.isArray(after) ? afterTags.length > 0 : !!afterText.trim();
-    const missingText = t('包内未解析到{field}', { field: label });
-    const invalidText = fieldIssues.length
-      ? (hasAfter ? fieldIssues.map(formatSkillIssue).join('；') : missingText)
-      : (required && !hasAfter ? missingText : '');
     const changed = isEditing && key !== 'id' && isFieldChanged(key, before, after);
-    const afterCell = invalidText
-      ? makeCell(invalidText, [], true, changed)
-      : makeCell(afterText, afterTags, false, changed);
-    const afterCellForEdit = invalidText || changed
+    const afterCell = makeCell(afterText, afterTags, changed);
+    const afterCellForEdit = changed
       ? afterCell
       : makeCell(t('无变化'));
     return {
@@ -132,34 +114,17 @@ export const buildSkillInfoRows = ({
       cells: isEditing
         ? [makeCell(beforeText, beforeTags), afterCellForEdit]
         : [afterCell],
-      errorFields: [errorField],
     };
   };
 
   return [
-    buildRow('id', 'ID', `${idPrefix}${pkg.name || ''}`, original?.skill_id || '', 'name'),
+    buildRow('id', 'ID', `${idPrefix}${pkg.name || ''}`, original?.skill_id || ''),
     buildRow('display_name', t('名称'), pkg.display_name || '', original?.display_name || ''),
-    buildRow('display_name_en', t('英文名'), pkg.display_name_en || '', original?.display_name_en || '', 'display_name_en', false),
+    buildRow('display_name_en', t('英文名'), pkg.display_name_en || '', original?.display_name_en || ''),
     buildRow('description', t('描述'), pkg.description || '', original?.description || ''),
     buildRow('version', t('发布版本'), pkg.version || '', original?.version || ''),
     buildRow('tags', t('标签'), pkg.tags || [], original?.tags || []),
   ];
-};
-
-/**
- * 待修正数量口径：每个无效表格行算 1 项；未落到任何表格行的错误逐条算 1 项。
- */
-export const getSkillPendingCount = (
-  rows: ISkillInfoRow[],
-  errors: ISkillValidationMessage[],
-): number => {
-  const mappedFields = new Set(rows.flatMap(row => row.errorFields));
-  const invalidRows = rows.filter((row) => {
-    const afterCell = row.cells[row.cells.length - 1];
-    return afterCell?.invalid;
-  }).length;
-  const unmatchedErrors = errors.filter(issue => !issue.field || !mappedFields.has(issue.field));
-  return invalidRows + unmatchedErrors.length;
 };
 
 /**

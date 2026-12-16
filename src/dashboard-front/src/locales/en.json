@@ -2830,6 +2830,7 @@
   "内置 Skill": "Built-in Skills",
   "Skill 详情": "Skill details",
   "上传 Skill": "Upload Skill",
+  "立即上传": "Upload now",
   "上传": "Upload",
   "暂无 Skill": "No Skills yet",
   "上传一份 SKILL.md，Agent 会按其中的说明工作": "Upload a SKILL.md file. Agents follow the instructions in it.",
@@ -2866,7 +2867,7 @@
   "文件大小": "File size",
   "更新内容": "Changes",
   "发布者": "Published by",
-  "切换到此版本": "Switch to this version",
+  "切换为线上版本": "Switch to live version",
   "回滚到此版本": "Roll back to this version",
   "搜索 Skill 名称、描述、标签": "Search Skill name, description or tag",
   "确定将线上版本从 v{from} 切换到 v{to}？": "Switch the live version from v{from} to v{to}?",
@@ -3144,7 +3145,6 @@
   "仅支持 2M 以内的 .zip 文件，Skill 信息将从压缩包内自动解析。": "Only .zip files up to 2 MB are supported. Skill information is parsed from the archive automatically.",
   "查看 Skill 生成指引": "View the Skill creation guide",
   "解析失败": "Parsing failed",
-  "{count} 项待修正": "{count} items need fixing",
   "当前包解析失败，请修改后重新上传": "The current package could not be parsed. Fix it and upload again",
   "不支持该压缩格式，请使用 zip": "The archive format is not supported. Use a zip file",
   "分包压缩不全，请上传全部 part": "The split archive is incomplete. Upload all parts",
@@ -3154,7 +3154,9 @@
   "变更前": "Before",
   "变更后": "After",
   "无变化": "No change",
-  "包内未解析到{field}": "No {field} found in the package",
-  "当前包有 {count} 项待修正，请修改后重新上传": "The current package has {count} items that need fixing. Fix them and upload again",
-  "上传提示": "Upload tips"
+  "上传提示": "Upload tips",
+  "解析成功": "Parsed successfully",
+  "{count} 项待修正": "{count} items need fixing",
+  "{count} 项注意事项": "{count} notes",
+  "{count} 项待修正，请修改后重新上传": "{count} items need fixing. Fix them and upload again"
 }

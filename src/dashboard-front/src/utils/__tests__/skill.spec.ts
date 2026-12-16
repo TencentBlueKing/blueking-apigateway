@@ -17,11 +17,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { ISkillCheckPackage, ISkillValidationMessage } from '@/services/types/gateway/skill';
+import type { ISkillCheckPackage } from '@/services/types/gateway/skill';
 import {
   buildSkillInfoRows,
   compareSkillVersion,
-  getSkillPendingCount,
 } from '@/utils/skill';
 
 const t = (key: string, params?: Record<string, string>) => (
@@ -40,34 +39,10 @@ const createPackage = (): ISkillCheckPackage => ({
   apis: [],
 });
 
-const createErrors = (): ISkillValidationMessage[] => [
-  {
-    file: 'skill.yaml',
-    field: 'display_name',
-    message: '名称不能为空',
-  },
-  {
-    file: 'skill.yaml',
-    field: 'display_name',
-    message: '名称过长',
-  },
-  {
-    file: null,
-    field: 'unknown',
-    message: '未知字段',
-  },
-  {
-    file: null,
-    field: null,
-    message: '压缩包损坏',
-  },
-];
-
-describe('utils/skill 表格与错误统计', () => {
-  it('同一字段多条错误全部落到对应行，未知字段不进入表格', () => {
+describe('utils/skill 表格', () => {
+  it('新建态按包内容生成只读表格行', () => {
     const rows = buildSkillInfoRows({
       pkg: createPackage(),
-      errors: createErrors(),
       original: null,
       idPrefix: 'g_demo_',
       isEditing: false,
@@ -76,11 +51,8 @@ describe('utils/skill 表格与错误统计', () => {
 
     expect(rows).toHaveLength(6);
     expect(rows.find(row => row.key === 'id')?.cells[0].text).toBe('g_demo_demo');
-    const nameCell = rows.find(row => row.key === 'display_name')?.cells[0];
-    expect(nameCell?.invalid).toBe(true);
-    expect(nameCell?.text).toContain('名称不能为空');
-    expect(nameCell?.text).toContain('名称过长');
-    expect(rows.flatMap(row => row.errorFields)).not.toContain('unknown');
+    expect(rows.find(row => row.key === 'display_name')?.cells[0].text).toBe('Demo Skill');
+    expect(rows.find(row => row.key === 'tags')?.cells[0].tags).toEqual(['gateway']);
   });
 
   it('更新态未实质变化的字段展示无变化，标签顺序变化不算变更', () => {
@@ -93,7 +65,6 @@ describe('utils/skill 表格与错误统计', () => {
         version: '1.1.0',
         tags: ['只读', '资源'],
       },
-      errors: [],
       original: {
         skill_id: 'g_demo_demo',
         name: 'demo',
@@ -115,22 +86,6 @@ describe('utils/skill 表格与错误统计', () => {
     expect(afterText('tags')).toBe('无变化');
     expect(afterText('display_name')).toBe('发布检查');
     expect(afterText('version')).toBe('1.1.0');
-  });
-
-  it('无效行按一行一项计数，未落行错误逐条计数', () => {
-    const rows = buildSkillInfoRows({
-      pkg: createPackage(),
-      errors: createErrors(),
-      original: null,
-      idPrefix: 'g_demo_',
-      isEditing: false,
-      t,
-    });
-    expect(getSkillPendingCount(rows, createErrors())).toBe(3);
-  });
-
-  it('package 为空时全部错误逐条计数', () => {
-    expect(getSkillPendingCount([], createErrors())).toBe(4);
   });
 
   it('三段版本号按数值大小比较而非字典序', () => {
