@@ -245,6 +245,52 @@ describe('home/CreateGateway 代码仓库授权与轮询', () => {
     vi.useRealTimers();
   });
 
+  it.each([0, 1, 2] as const)('EE 从可编程网关切换到选项 %i 后只提交当前类型需要的 Git 信息', async (index) => {
+    const wrapper = mountCreateGateway({ edition: 'ee' });
+    await flushPromises();
+    await selectGatewayKind(wrapper, 2);
+    await setGatewayName(wrapper, 'demo-gw');
+    const repository = 'https://git.example.com/repo.git';
+    await wrapper.get('[data-property="programmable_gateway_git_info.repository"] input').setValue(repository);
+    await selectGatewayKind(wrapper, index);
+    await findConfirmButton(wrapper)!.trigger('click');
+    await flushPromises();
+    expect(createGatewayMock).toHaveBeenCalledTimes(1);
+    const [payload] = createGatewayMock.mock.calls[0];
+    if (index === 2) {
+      expect(payload.programmable_gateway_git_info.repository).toBe(repository);
+      expect(payload.extra_info.repository).toBe(repository);
+    }
+    else {
+      expect(payload).not.toHaveProperty('programmable_gateway_git_info');
+      expect(payload.extra_info).toBeUndefined();
+    }
+    wrapper.unmount();
+  });
+
+  it('EE 仓库地址校验拒绝内嵌凭据、查询、片段和非法端口', async () => {
+    const wrapper = mountCreateGateway({ edition: 'ee' });
+    await selectGatewayKind(wrapper, 2);
+    type GitRule = { validator: (value: string) => boolean };
+    const rules = wrapper.getComponent(BkFormStub).vm.$attrs.rules as Record<string, GitRule[]>;
+    const { validator } = rules['programmable_gateway_git_info.repository'][1];
+    expect(validator('https://git.example.com:8443/group/repo.git')).toBe(true);
+    expect(validator('http://[fd12::1]:8080/repo.git')).toBe(true);
+    for (const url of [
+      'https://user@git.example.com/repo.git',
+      'https://git.example.com/repo?query=.git',
+      'https://git.example.com/repo#fragment.git',
+      'https://git.example.com:0/repo.git',
+      'https://git.example.com:65536/repo.git',
+      'https://git.example.com:/repo.git',
+      'https://git.example.com/repo',
+      'https://example.git',
+    ]) {
+      expect(validator(url), url).toBe(false);
+    }
+    wrapper.unmount();
+  });
+
   it('连续输入网关 ID 只触发一次授权检测，点击去授权后仅保留单定时器并在授权成功后停止轮询', async () => {
     checkRepoAuthorizationMock
       .mockResolvedValueOnce({

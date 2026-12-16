@@ -641,8 +641,17 @@ const rules = {
     },
     {
       validator: (value: string) => {
-        const reg = /^https?:\/\/[^\s]+\.git$/;
-        return reg.test(value);
+        const authority = /^https?:\/\/([^/]+)\//.exec(value)?.[1];
+        if (!authority || /[@%]/.test(authority) || authority.endsWith(':') || /[\s?#\\]/.test(value)) {
+          return false;
+        }
+        try {
+          const url = new URL(value);
+          return url.port !== '0' && url.pathname.endsWith('.git');
+        }
+        catch {
+          return false;
+        }
       },
       message: t('请输入正确的代码仓库地址，http(s)://xxx.git'),
       trigger: 'change',
@@ -1076,9 +1085,6 @@ const handleConfirmCreate = async () => {
     }
     else {
       const extraInfo = data.kind === 1 ? data.extra_info : undefined;
-      if (extraInfo && envStore.env.EDITION === 'ee') {
-        extraInfo.repository = data.programmable_gateway_git_info.repository;
-      }
       const payload: IGatewayCreateInputSLZ = {
         name: submittedGatewayName(),
         display_name: data.display_name,
@@ -1091,8 +1097,13 @@ const handleConfirmCreate = async () => {
         bk_app_codes: data.bk_app_codes,
         tenant_mode: data.tenant_mode,
         tenant_id: data.tenant_id,
-        programmable_gateway_git_info: data.programmable_gateway_git_info,
       };
+      if (data.kind === 1 && envStore.env.EDITION === 'ee') {
+        payload.programmable_gateway_git_info = data.programmable_gateway_git_info;
+        if (extraInfo) {
+          extraInfo.repository = data.programmable_gateway_git_info.repository;
+        }
+      }
       const response = await createGateway(payload);
 
       reset();
