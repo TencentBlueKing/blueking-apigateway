@@ -175,4 +175,41 @@ describe('services/http/lib/request', () => {
     expect('setCancelTokenSource' in httpModule).toBe(false);
     expect(typeof httpModule.withExtraQuery).toBe('function');
   });
+
+  it('缺失 CSRF Cookie 时仅写方法输出 console.warn，只读 GET/download 请求不产生首屏控制台噪音', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    cookieGetMock.mockReturnValue(undefined);
+    axiosMock.mockResolvedValue({ data: {} });
+
+    // 首屏 env-vars/ 返回前 BK_DASHBOARD_CSRF_COOKIE_NAME 为空，只读请求不应触发告警
+    await new Request({
+      url: '/accounts/userinfo/',
+      method: 'get',
+    }).run();
+    await new Request({
+      url: '/gateways/1/export/',
+      method: 'download',
+    }).run();
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    // 需要携带 X-CSRFToken 的写方法在缺失 Cookie 时仍输出提示
+    for (const method of ['post', 'put', 'patch', 'delete'] as const) {
+      warnSpy.mockClear();
+      await new Request({
+        url: '/gateways/',
+        method,
+      }).run();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy).toHaveBeenCalledWith('Can not find csrftoken in document.cookie');
+    }
+
+    // 命中 Cookie 后写方法不再触发告警
+    warnSpy.mockClear();
+    cookieGetMock.mockReturnValue('token-ready');
+    await new Request({
+      url: '/gateways/',
+      method: 'post',
+    }).run();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
 });
