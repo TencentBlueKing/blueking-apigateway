@@ -16,7 +16,7 @@
 
 以下依赖暂不升级或替换，升级前需先确认对应原因已解决：
 
-- **`tdesign-vue-next`（保持 1.18）**：项目版本满足 `@blueking/tdesign-ui` 的范围后两者会合并为同一份，合并为 1.20.11 时 `ag-table` 的单选筛选失效（选中不生效、不触发 `filter-change`）。单选确认依赖弹层 DOM 和选中时序，适配集中在 `src/components/base/ag-table/use-tdesign-table-adapter.ts`，升级时运行 `pnpm test:ag-table`。
+- **`tdesign-vue-next`（保持 1.18）**：项目版本满足 `@blueking/tdesign-ui` 的范围后两者会合并为同一份，合并为 1.20.11 时 `ag-table` 的单选筛选失效（选中不生效、不触发 `filter-change`）。单选确认依赖弹层 DOM 和选中时序，适配集中在 `src/components/base/ag-table/use-tdesign-table-adapter.ts`，升级时运行 `pnpm test:ag-table`。此外 `@blueking/tdesign-ui@0.0.7` 预打包产物内联了私有 `tdesign-vue-next`（含独立 `Symbol("configProvide")`），本仓通过 `scripts/vite-tdesign-locale-bridge.mjs` 统一桥接为全局 `Symbol.for(...)` 以打通 `<ConfigProvider>` 国际化，待上游将其设为 external 后可移除该桥接插件。
 - **`@blueking/bk-user-selector`（保持 0.1.1）**：0.1.2 起硬依赖 `bkui-vue` 2，会把 `bkui-vue` 2 部分打包进来。
 - **`@blueking/login-userinfo`（保持 0.0.13）**：0.0.14 起内嵌整个 `tippy.js`，首屏 chunk 增加约 36 KB。
 - **`bkui-vue` 内嵌 DOMPurify**：`bkui-vue` 在 `lib/tag-input`、`lib/timeline` 内嵌了 DOMPurify 3.2.6，`overrides` 改不了产物，需等 `bkui-vue` 升级。

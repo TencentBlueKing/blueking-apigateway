@@ -560,7 +560,8 @@ const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IMerg
 ### 国际化语言包按需加载说明
 
 - 默认中文界面同步复用 `tdesign-vue-next` 内置中文语言包，不产生英文语言包 chunk 下载；
-- 英文界面首次渲染表格时通过 `tdesign-locale.ts` 按需懒加载 `tdesign-vue-next/es/locale/en_US`（约 `2.3 kB` gzip）并写入模块级单例缓存；在英文 chunk 返回前的短暂窗口内，TDesign 内置分页/筛选文案会回退展示默认中文，加载完成后自动响应式切换为英文，全站后续表格均直接命中缓存；若加载失败则输出 `console.warn` 并保持中文兜底，下次切换英文时可自动重试。
+- 英文界面首次渲染表格时通过 `tdesign-locale.ts` 按需懒加载 `tdesign-vue-next/es/locale/en_US`（约 `2.3 kB` gzip）并写入模块级单例缓存；在英文 chunk 返回前的短暂窗口内，TDesign 内置分页/筛选文案会回退展示默认中文，加载完成后自动响应式切换为英文，全站后续表格均直接命中缓存；若加载失败则输出 `console.warn` 并保持中文兜底，下次切换英文时可自动重试；
+- 由于 `@blueking/tdesign-ui@0.0.7` 内联打包了独立的 `tdesign-vue-next` 副本，两端 `Symbol("configProvide")` 默认隔离；项目通过 `scripts/vite-tdesign-locale-bridge.mjs` 在开发、测试与构建链路中将其统一桥接为 `Symbol.for('bk-apigw:tdesign-config-provide')`，确保外层 `<ConfigProvider>` 可驱动分页、简洁分页、筛选弹层与排序提示的完整国际化。
 
 ### Emits
 
