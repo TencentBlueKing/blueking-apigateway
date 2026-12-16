@@ -18,7 +18,6 @@
 
 from typing import Any, Dict
 
-from django.conf import settings
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
@@ -29,10 +28,9 @@ from apigateway.apps.permission.constants import GrantDimensionEnum, PermissionA
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.common.error_codes import error_codes
-from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.request import get_user_tenant_id
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.components.bkpaas import get_paas_apps_by_username
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.responses import OKJsonResponse
 
@@ -66,16 +64,15 @@ class GatewayPermissionApplyCreateApi(GatewayDocsPermissionMixin, generics.Creat
             raise error_codes.INVALID_ARGUMENT.format(_("请选择当前用户有权限的蓝鲸应用。"))
 
         gateway = request.gateway
-        if settings.ENABLE_MULTI_TENANT_MODE and gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(bk_app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway.tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    _("应用【{bk_app_code}】不属于网关【{gateway_name}】所在租户，不能申请该网关资源权限。").format(
-                        bk_app_code=bk_app_code,
-                        gateway_name=gateway.name,
-                    ),
-                    replace=True,
-                )
+        allowed, _reason = check_app_can_apply_permission_for_gateways(bk_app_code, (gateway,))
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(
+                _("应用【{bk_app_code}】不属于网关【{gateway_name}】所在租户，不能申请该网关资源权限。").format(
+                    bk_app_code=bk_app_code,
+                    gateway_name=gateway.name,
+                ),
+                replace=True,
+            )
 
         resource = self._get_applicable_resource(gateway.id, data["resource_name"])
         manager = PermissionDimensionManager.get_manager(GrantDimensionEnum.RESOURCE.value)

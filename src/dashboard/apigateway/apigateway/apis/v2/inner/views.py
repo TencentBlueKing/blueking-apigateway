@@ -64,13 +64,11 @@ from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.biz.validators import BKAppCodeValidator
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import BoundedLimitOffsetPagination
-from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.common.tenant.query import (
     gateway_filter_by_app_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
     mcp_server_related_filter_by_user_tenant_id,
 )
-from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.core.constants import (
     GatewayKindNameEnum,
@@ -79,6 +77,7 @@ from apigateway.core.constants import (
     convert_gateway_kind_name_to_value,
 )
 from apigateway.core.models import Gateway, Release, Resource
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.service.gateway_released_resource import get_gateway_released_resources
 from apigateway.service.oauth2_client_scope import (
@@ -614,15 +613,9 @@ class GatewayAppPermissionApplyCreateApi(generics.CreateAPIView):
         data = slz.validated_data
 
         app_code = data["target_app_code"]
-        # 全租户网关，谁都可以申请，单租户网关，只能本租户应用/全租户应用申请
-        if settings.ENABLE_MULTI_TENANT_MODE and request.gateway.tenant_mode != TenantModeEnum.GLOBAL.value:
-            gateway_tenant_id = request.gateway.tenant_id
-            app_tenant_mode, app_tenant_id = get_app_tenant_info(app_code)
-            if app_tenant_mode != TenantModeEnum.GLOBAL.value and app_tenant_id != gateway_tenant_id:
-                raise error_codes.NO_PERMISSION.format(
-                    f"app_code={app_code} is belongs to tenant {app_tenant_id}, should not apply the gateway of tenant {gateway_tenant_id}",
-                    replace=True,
-                )
+        allowed, reason = check_app_can_apply_permission_for_gateways(app_code, (request.gateway,))
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(reason, replace=True)
 
         resource_ids = data.get("resource_ids") or []
         if resource_ids:

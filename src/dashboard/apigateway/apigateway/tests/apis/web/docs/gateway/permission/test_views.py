@@ -186,6 +186,10 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "other-app"}],
         )
 
+        check_tenant = mocker.patch(
+            "apigateway.apis.web.docs.gateway.permission.views.check_app_can_apply_permission_for_gateways"
+        )
+
         response = request_view(
             method="POST",
             view_name="docs.gateway.permission.apply",
@@ -199,6 +203,7 @@ class TestGatewayPermissionApplyCreateApi:
 
         assert response.status_code == 400
         assert not AppPermissionApply.objects.filter(bk_app_code="test-app").exists()
+        check_tenant.assert_not_called()
 
     def test_create_rejects_app_from_another_tenant(
         self,
@@ -219,7 +224,7 @@ class TestGatewayPermissionApplyCreateApi:
             return_value=[{"code": "test-app"}],
         )
         mocker.patch(
-            "apigateway.apis.web.docs.gateway.permission.views.get_app_tenant_info",
+            "apigateway.service.app_tenant.get_app_tenant_info",
             return_value=(TenantModeEnum.SINGLE.value, "tenant-b"),
         )
 
