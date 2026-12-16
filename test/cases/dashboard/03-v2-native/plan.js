@@ -130,6 +130,11 @@ add('POST', s + 'related-apps/', 'Link the managing application', (v, e) => ({
   path: gateway(v, 'release'), body: { related_app_codes: [e('bk_app_code')] }, status: 201,
 }));
 stage('release', 'prod');
+add('POST', s + 'stages/', 'Reject a loopback backend on a stage', (v, e) => {
+  const body = stageBody('test', e);
+  body.backends[0].config.hosts[0].host = 'http://localhost:8080';
+  return { path: gateway(v, 'release'), body, status: 400 };
+}, { name: 'Loopback backend rejected on stage' });
 add('POST', s + 'stages/', 'Reject a resource-only plugin on a stage', (v, e) => ({
   path: gateway(v, 'release'),
   body: { ...stageBody('test', e), plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }] },

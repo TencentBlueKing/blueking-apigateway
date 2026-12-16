@@ -65,8 +65,10 @@ def _validate_ai_endpoint(endpoint: str, path: str) -> str:
         raise ValueError(f"{path}: userinfo is not allowed")
     if is_forbidden_host(parsed.hostname):
         raise ValueError(f"{path}: host is forbidden")
-    if port is not None and is_forbidden_host(f"{parsed.hostname}:{port}"):
-        raise ValueError(f"{path}: port is forbidden")
+    if port is not None:
+        host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
+        if is_forbidden_host(f"{host}:{port}"):
+            raise ValueError(f"{path}: port is forbidden")
     return endpoint
 
 

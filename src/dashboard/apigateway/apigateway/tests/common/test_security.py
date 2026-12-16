@@ -25,6 +25,23 @@ from apigateway.common.security import is_forbidden_host
 class TestIsForbiddenHost:
     """Test cases for is_forbidden_host function"""
 
+    def test_default_forbidden_hosts(self):
+        assert is_forbidden_host("LOCALHOST:8000")
+        assert is_forbidden_host("169.254.169.254:80")
+        assert not is_forbidden_host("10.0.0.1:8080")
+        assert not is_forbidden_host("[fd00::1]:8080")
+
+    def test_custom_forbidden_hosts(self, settings):
+        settings.FORBIDDEN_HOSTS = ["Blocked.example.com", "example.com:8443"]
+        assert is_forbidden_host("blocked.example.com:443")
+        assert is_forbidden_host("EXAMPLE.COM:8443")
+        assert not is_forbidden_host("example.com:443")
+        assert is_forbidden_host("127.0.0.2:8080")
+        assert is_forbidden_host("0.0.0.0")
+        assert is_forbidden_host("::1")
+        assert is_forbidden_host("[::]:8080")
+        assert is_forbidden_host("[::ffff:127.0.0.1]:8080")
+
     @patch("apigateway.common.security.settings")
     def test_hosts_with_forbidden_ports(self, mock_settings):
         """Test hosts with ports that are in FORBIDDEN_PORTS"""

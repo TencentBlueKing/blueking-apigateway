@@ -1090,5 +1090,7 @@ USER_AUTH_TYPE = {
 # ==============================================================================
 # 安全相关
 # ==============================================================================
-FORBIDDEN_HOSTS = env.list("FORBIDDEN_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0"])
-FORBIDDEN_PORTS = env.list("FORBIDDEN_PORTS", default=[])
+FORBIDDEN_HOSTS = env.list(
+    "FORBIDDEN_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0", "::1", "::", "169.254.169.254"]
+)
+FORBIDDEN_PORTS = env.list("FORBIDDEN_PORTS", cast=int, default=[])
