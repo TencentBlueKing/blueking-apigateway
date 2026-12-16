@@ -224,63 +224,45 @@ func ReportLoadConfigurationResultEvent(ctx context.Context, release *entity.Rel
 		time.Sleep(reporter.versionProbe.waitTime)
 		eventReq := parseEventInfo(release)
 		reportCtx, cancelFunc := context.WithTimeout(ctx, reporter.versionProbe.timeout)
-		errChan := make(chan error, 1)
-		defer func() {
-			cancelFunc()
-			close(errChan)
-		}()
+		defer cancelFunc()
 
-		// publish probe
+		// Allow a single late result after timeout without blocking the probe.
+		type probeResult struct {
+			version *client.VersionRouteResp
+			err     error
+		}
+		results := make(chan probeResult, 1)
 		utils.GoroutineWithRecovery(ctx, func() {
-			// begin publish probe
-			versionInfo, err := client.GetApisixClient().
+			version, err := client.GetApisixClient().
 				GetReleaseVersion(eventReq.BkGatewayName, eventReq.BkStageName, eventReq.PublishID)
-			errChan <- err
-			if err != nil {
+			results <- probeResult{version: version, err: err}
+		})
+
+		event := reportEvent{
+			ctx:     ctx,
+			release: release,
+			Event:   constant.EventNameLoadConfiguration,
+			status:  constant.EventStatusFailure,
+		}
+		select {
+		case result := <-results:
+			if result.err != nil {
 				logging.GetLogger().Errorf(
 					"get release[gateway:%s,release:%s,publish_id:%s] version from apisix err:%v",
-					eventReq.BkGatewayName, eventReq.BkStageName, eventReq.PublishID, err)
-				return
-			}
-			event := reportEvent{
-				ctx:     ctx,
-				release: release,
-				Event:   constant.EventNameLoadConfiguration,
-				status:  constant.EventStatusSuccess,
-				detail: map[string]any{
-					"publish_id": versionInfo.PublishID,
-					"start_time": versionInfo.StartTime,
-				},
-				ts: time.Now().Unix(),
-			}
-			reporter.eventChain <- event
-		})
-		select {
-		case err := <-errChan:
-			if err != nil {
-				event := reportEvent{
-					ctx:     ctx,
-					release: release,
-					Event:   constant.EventNameLoadConfiguration,
-					status:  constant.EventStatusFailure,
-					detail:  map[string]any{"err_msg": err.Error()},
-					ts:      time.Now().Unix(),
+					eventReq.BkGatewayName, eventReq.BkStageName, eventReq.PublishID, result.err)
+				event.detail = map[string]any{"err_msg": result.err.Error()}
+			} else {
+				event.status = constant.EventStatusSuccess
+				event.detail = map[string]any{
+					"publish_id": result.version.PublishID,
+					"start_time": result.version.StartTime,
 				}
-				reporter.eventChain <- event
 			}
-			return
 		case <-reportCtx.Done():
-			// version publish probe timeout
-			event := reportEvent{
-				ctx:     ctx,
-				release: release,
-				Event:   constant.EventNameLoadConfiguration,
-				status:  constant.EventStatusFailure,
-				detail:  map[string]any{"err_msg": "version publish probe timeout"},
-				ts:      time.Now().Unix(),
-			}
-			reporter.eventChain <- event
+			event.detail = map[string]any{"err_msg": "version publish probe timeout"}
 		}
+		event.ts = time.Now().Unix()
+		reporter.eventChain <- event
 	})
 }
 

@@ -263,9 +263,11 @@ func (r *APIGWEtcdRegistry) extractResourceMetadata(key string, value []byte) (e
 	}
 	// remove leading /
 	matches := strings.Split(key[1:], "/")
-	if len(matches) == 0 {
-		r.logger.Error(nil, "regex match failed, not found", "key", key)
-		return ret, eris.Errorf("regex match failed, not found")
+	if len(matches) < 2 {
+		return ret, eris.Errorf("missing resource kind or id in etcd key: %s", key)
+	}
+	if ret.Labels == nil {
+		return ret, eris.Errorf("missing resource labels for key: %s", key)
 	}
 	ret.Ctx = context.Background()
 	resourceKind := constant.APISIXResource(matches[len(matches)-2])
