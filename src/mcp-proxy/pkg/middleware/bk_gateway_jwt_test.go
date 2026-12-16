@@ -115,6 +115,15 @@ var _ = Describe("BkGatewayJWT", func() {
 			Expect(err).To(HaveOccurred())
 		})
 
+		It("rejects RS256 even when signed with the same RSA key", func() {
+			token := jwt.New(jwt.SigningMethodRS256)
+			tokenString, err := token.SignedString(privateKey)
+			Expect(err).NotTo(HaveOccurred())
+
+			_, err = middleware.ParseBKJWTToken(tokenString, publicKeyPEM)
+			Expect(err).To(HaveOccurred())
+		})
+
 		It("should parse valid token successfully", func() {
 			claims := &middleware.CustomClaims{
 				App:  middleware.AppInfo{AppCode: "test-app", Verified: true},

@@ -20,7 +20,11 @@ package middleware
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"database/sql"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,7 +33,9 @@ import (
 
 	gomonkey "github.com/agiledragon/gomonkey/v2"
 	"github.com/gin-gonic/gin"
+	jwt "github.com/golang-jwt/jwt/v4"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"core/pkg/cacheimpls"
 	"core/pkg/config"
@@ -168,5 +174,30 @@ func TestBkGatewayJWTAuthMiddlewareNotFoundAborts(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestParseBKJWTTokenSigningMethod(t *testing.T) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	publicKeyDER, err := x509.MarshalPKIXPublicKey(&privateKey.PublicKey)
+	require.NoError(t, err)
+	publicKey := pem.EncodeToMemory(&pem.Block{
+		Type:  "PUBLIC KEY",
+		Bytes: publicKeyDER,
+	})
+
+	for _, method := range []*jwt.SigningMethodRSA{jwt.SigningMethodRS512, jwt.SigningMethodRS256} {
+		t.Run(method.Alg(), func(t *testing.T) {
+			token, err := jwt.New(method).SignedString(privateKey)
+			require.NoError(t, err)
+
+			_, err = parseBKJWTToken(token, publicKey)
+			if method == jwt.SigningMethodRS512 {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+		})
 	}
 }
