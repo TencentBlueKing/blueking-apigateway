@@ -103,7 +103,7 @@ def test_pinned_https_probe(mocker, dns, connection, username, ip):
     assert ctor.call_args.kwargs["cert_reqs"] == "CERT_REQUIRED"
     connection.request.assert_called_once_with(
         "GET",
-        "/repo.git/info/refs?service=git-upload-pack",
+        "/repo.git.git/info/refs?service=git-upload-pack",
         headers={
             "Host": "git.example.com:8443",
             "authorization": "Basic " + b64encode(f"{username}:token".encode()).decode(),
@@ -124,10 +124,10 @@ def test_http_ipv6(mocker, dns, connection):
     assert ctor.call_args.args == ("fd12::1", 8080)
     assert 0 < ctor.call_args.kwargs["timeout"] <= 10
     assert connection.request.call_args.kwargs["headers"]["Host"] == "[fd12::1]:8080"
-    assert connection.request.call_args.args[1] == "/repo;variant/info/refs?service=git-upload-pack"
+    assert connection.request.call_args.args[1] == "/repo;variant.git/info/refs?service=git-upload-pack"
 
 
-@pytest.mark.parametrize("status", [201, 204, 301, 302, 303, 304, 307, 308, 400, 401, 403, 404, 429, 500, 502, 503])
+@pytest.mark.parametrize("status", [201, 204, 301, 302, 303, 304, 307, 308, 400, 401, 403, 429, 500, 502, 503])
 def test_http_failure_never_follows_redirect_or_reads_body(connection, status):
     response = connection.getresponse.return_value
     response.status = status
@@ -136,6 +136,36 @@ def test_http_failure_never_follows_redirect_or_reads_body(connection, status):
     connection.request.assert_called_once()
     response.read.assert_not_called()
     response.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "fallback_status, expected",
+    [(200, (True, "")), (404, (False, "http_error")), (301, (False, "http_error"))],
+)
+def test_probe_suffixless_path_after_not_found(mocker, dns, connection, fallback_status, expected):
+    first = mocker.Mock()
+    first_response = first.getresponse.return_value
+    first_response.status = 404
+    fallback_response = connection.getresponse.return_value
+    fallback_response.status = fallback_status
+    ctor = mocker.patch("apigateway.common.git.HTTPSConnection", side_effect=[first, connection])
+
+    assert check_git_credentials(REPO_URL, "user", "token") == expected
+
+    dns.assert_called_once_with("git.example.com", 443, type=socket.SOCK_STREAM)
+    assert [call.args for call in ctor.call_args_list] == [("10.1.2.3", 443)] * 2
+    assert all(call.kwargs["server_hostname"] == "git.example.com" for call in ctor.call_args_list)
+    assert all(call.kwargs["cert_reqs"] == "CERT_REQUIRED" for call in ctor.call_args_list)
+    first.request.assert_called_once()
+    connection.request.assert_called_once()
+    assert first.request.call_args.args == ("GET", "/repo.git/info/refs?service=git-upload-pack")
+    assert connection.request.call_args.args == ("GET", "/repo/info/refs?service=git-upload-pack")
+    assert connection.request.call_args.kwargs == first.request.call_args.kwargs
+    first_response.read.assert_not_called()
+    first_response.close.assert_called_once()
+    first.close.assert_called_once()
+    fallback_response.close.assert_called_once()
+    connection.close.assert_called_once()
 
 
 @pytest.mark.parametrize(
@@ -212,7 +242,7 @@ def test_http_wire_response(mocker, dns):
         )
         assert check_git_credentials("http://git.example.com/repo.git", "user", "token") == (True, "")
         request = server.recv(4096)
-        assert request.startswith(b"GET /repo/info/refs?service=git-upload-pack HTTP/1.1\r\n")
+        assert request.startswith(b"GET /repo.git/info/refs?service=git-upload-pack HTTP/1.1\r\n")
         assert b"Host: git.example.com\r\n" in request
         assert b"authorization: Basic dXNlcjp0b2tlbg==\r\n" in request
 

@@ -33,6 +33,30 @@ import (
 	"mcp_proxy/pkg/util"
 )
 
+// logGatewayJWTFailure records early authentication exits before APILogger can identify the MCP server.
+func logGatewayJWTFailure(c *gin.Context, elapsed time.Duration) {
+	const message = "gateway JWT authentication failed"
+	requestID := c.GetString(util.RequestIDKey)
+	xRequestID := c.GetString(util.XRequestIDKey)
+	status := c.Writer.Status()
+	latency := elapsed.String()
+
+	logging.GetAPILogger().Info(message,
+		zap.String("request_id", requestID),
+		zap.String("x_request_id", xRequestID),
+		zap.Int("status", status),
+		zap.String("latency", latency),
+	)
+	if status >= http.StatusInternalServerError {
+		sentry.ReportToSentry(message, nil, map[string]any{
+			"request_id":   requestID,
+			"x_request_id": xRequestID,
+			"status":       status,
+			"latency":      latency,
+		})
+	}
+}
+
 // APILogger is a middleware to log request
 // 优化：移除 bodyLogWriter 避免 SSE 长连接场景下的内存泄露。
 // 在 SSE 场景中，bodyLogWriter 会持续缓存整个连接生命周期的所有响应数据，

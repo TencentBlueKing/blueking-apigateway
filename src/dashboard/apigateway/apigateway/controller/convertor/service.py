@@ -115,7 +115,6 @@ class ServiceConvertor(GatewayResourceConvertor):
         if self._revoke_flag:
             return []
 
-        # FIXME: should not generate service if the backend is not related to any resource
         backend_configs = self._release_data.stage_backend_configs
         if not backend_configs:
             return []
@@ -129,11 +128,13 @@ class ServiceConvertor(GatewayResourceConvertor):
             if stage_backend_config.backend_kind != BackendKindEnum.STANDARD.value:
                 raise ValueError(f"unsupported backend kind: {stage_backend_config.backend_kind}")
 
-            services.append(self._build_standard_service(stage_backend_config))
+            service = self._build_standard_service(stage_backend_config)
+            if service is not None:
+                services.append(service)
 
         return services
 
-    def _build_standard_service(self, stage_backend_config: StageBackendConfig) -> Service:
+    def _build_standard_service(self, stage_backend_config: StageBackendConfig) -> Optional[Service]:
         backend_id = stage_backend_config.backend_id
         backend_name = stage_backend_config.backend_name
         backend_kind = stage_backend_config.backend_kind
@@ -175,7 +176,11 @@ class ServiceConvertor(GatewayResourceConvertor):
                 host = node["scheme"] + "://" + host
             url_info = UrlInfo(host)
             if is_forbidden_host(url_info.netloc):
-                raise ValueError(f"backend {backend_id} has a forbidden host or port")
+                if backend_id in self._release_data.referenced_backend_ids:
+                    raise ValueError(f"backend {backend_id} has a forbidden host or port")
+
+                logger.warning("skip unreferenced backend %s with a forbidden host or port", backend_id)
+                return None
 
             try:
                 upstream.scheme = UpstreamSchemeEnum(url_info.scheme)
