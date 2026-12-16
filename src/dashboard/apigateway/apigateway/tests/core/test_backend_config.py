@@ -394,11 +394,23 @@ def test_ai_backend_config_validates_override_endpoint(ai_backend_config, endpoi
         AIBackendConfig.model_validate(ai_backend_config)
 
 
-def test_ai_backend_config_rejects_forbidden_override_endpoint_port(ai_backend_config, settings):
+def test_ai_backend_config_checks_normalized_port(ai_backend_config, settings):
+    settings.FORBIDDEN_HOSTS = ["example.com:8443"]
+    instance = ai_backend_config["instances"][0]
+    instance["provider"] = "openai-compatible"
+    instance["override"] = {"endpoint": "https://example.com:08443/v1"}
+    instance["model_endpoint"] = "https://example.com/models"
+
+    with pytest.raises(ValueError, match="port is forbidden"):
+        AIBackendConfig.model_validate(ai_backend_config)
+
+
+@pytest.mark.parametrize("host", ["example.com", "[fd00::1]"])
+def test_ai_backend_config_rejects_forbidden_override_endpoint_port(ai_backend_config, settings, host):
     settings.FORBIDDEN_PORTS = [22]
     instance = ai_backend_config["instances"][0]
     instance["provider"] = "openai-compatible"
-    instance["override"] = {"endpoint": "https://example.com:22/v1"}
+    instance["override"] = {"endpoint": f"https://{host}:22/v1"}
     instance["model_endpoint"] = "https://example.com/models"
 
     with pytest.raises(ValueError, match="port is forbidden"):

@@ -25,6 +25,7 @@ from django.conf import settings
 from django.utils.encoding import force_bytes, force_str
 
 from apigateway.common.constants import DEFAULT_BACKEND_HOST_FOR_MISSING
+from apigateway.common.security import is_forbidden_host
 from apigateway.controller.models import (
     ActiveCheck,
     ActiveHealthy,
@@ -174,6 +175,8 @@ class ServiceConvertor(GatewayResourceConvertor):
             if "scheme" in node:
                 host = node["scheme"] + "://" + host
             url_info = UrlInfo(host)
+            if is_forbidden_host(url_info.netloc):
+                raise ValueError(f"backend {backend_id} has a forbidden host or port")
 
             try:
                 upstream.scheme = UpstreamSchemeEnum(url_info.scheme)

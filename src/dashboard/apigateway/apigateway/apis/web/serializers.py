@@ -179,6 +179,6 @@ class BaseBackendConfigSLZ(serializers.Serializer):
             unique_combinations.add(scheme_host_combination)
 
             if is_forbidden_host(host_data["host"]):
-                raise serializers.ValidationError(f"host: {host_data['host']} 不能使用该端口。")
+                raise serializers.ValidationError(f"host: {host_data['host']} 不能使用该地址或端口。")
 
         return value

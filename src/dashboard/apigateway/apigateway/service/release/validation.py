@@ -26,6 +26,7 @@ from rest_framework import serializers
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginBinding
 from apigateway.common.constants import STAGE_VAR_FOR_PATH_PATTERN
+from apigateway.common.security import is_forbidden_host
 from apigateway.core import constants as core_constants
 from apigateway.core.backend_config import AIBackendConfig
 from apigateway.core.constants import (
@@ -107,7 +108,7 @@ class StageVarsValuesValidator:
                     ).format(stage_name=stage_name, key=key),
                 )
 
-            if not HOST_WITHOUT_SCHEME_PATTERN.match(_value):
+            if not HOST_WITHOUT_SCHEME_PATTERN.match(_value) or is_forbidden_host(_value):
                 raise serializers.ValidationError(
                     _(
                         '环境【{stage_name}】中，环境变量【{key}】在发布版本的资源配置中被用作 Host 变量，变量值不是一个合法的 Host（不包含"http(s)://"）。'
@@ -145,7 +146,8 @@ class PublishValidator:
                 self._raise_invalid_backend_config(backend_config)
 
             for host in hosts:
-                if not core_constants.HOST_WITHOUT_SCHEME_PATTERN.match(host.get("host", "")):
+                address = host.get("host", "")
+                if not core_constants.HOST_WITHOUT_SCHEME_PATTERN.match(address) or is_forbidden_host(address):
                     self._raise_invalid_backend_config(backend_config)
 
     def _validate_stage_backends(self):

@@ -19,7 +19,6 @@
 import re
 from urllib.parse import urlparse
 
-from django.conf import settings
 from django.db.models import Count
 from django.utils.translation import gettext as _
 from rest_framework import serializers
@@ -28,6 +27,7 @@ from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
 from apigateway.common.constants import STAGE_VAR_NAME_PATTERN, CallSourceTypeEnum, GatewayAPIDocMaintainerTypeEnum
 from apigateway.common.mixins.contexts import GetGatewayFromContextMixin
+from apigateway.common.security import is_forbidden_host
 from apigateway.core.constants import (
     BackendTypeEnum,
     HashOnTypeEnum,
@@ -227,7 +227,7 @@ class SchemeHostInputValidator:
 
                 # 检查 host 是否在禁止列表中
                 # 由于 web api 已经通过 is_forbidden_host 方法进行校验，所以 open api 需要单独增加校验
-                if parsed_url.netloc in settings.FORBIDDEN_HOSTS:
+                if is_forbidden_host(parsed_url.netloc):
                     raise serializers.ValidationError(
                         _(
                             "后端服务【{backend_name}】的配置，host: {host} 不能使用该地址。".format(

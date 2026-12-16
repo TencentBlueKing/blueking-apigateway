@@ -17,26 +17,38 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from ipaddress import ip_address
+from ipaddress import IPv6Address, ip_address
+from urllib.parse import urlsplit
 
 from django.conf import settings
 
 
 def is_forbidden_host(host: str) -> bool:
-    if host.casefold() in {str(item).casefold() for item in settings.FORBIDDEN_HOSTS}:
+    """检查主机或主机与端口组合，保留部署方针对特定端口的限制。"""
+    forbidden_hosts = {str(item).casefold() for item in settings.FORBIDDEN_HOSTS}
+    if host.casefold() in forbidden_hosts:
         return True
 
-    if ":" not in host:
-        return False
+    # 调用方也会直接传入不带方括号的 IPv6 地址。
+    if host.count(":") > 1 and not host.startswith("["):
+        host = f"[{host}]"
 
     try:
-        ip_address(host)
+        parsed = urlsplit(f"//{host}")
+        hostname = parsed.hostname
+        port = parsed.port
     except ValueError:
-        port_str = host.rsplit(":", 1)[-1]
-        if not port_str.isdigit():
-            return True
+        return True
+    if not hostname or host.endswith(":") or parsed.username is not None:
+        return True
+    if hostname.casefold() in forbidden_hosts or port == 0 or port in settings.FORBIDDEN_PORTS:
+        return True
 
-        port_int = int(port_str)
-        return port_int < 1 or port_int > 65535 or port_int in settings.FORBIDDEN_PORTS
+    try:
+        address = ip_address(hostname)
+    except ValueError:
+        return False
 
-    return False
+    if isinstance(address, IPv6Address) and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address.is_loopback or address.is_unspecified
