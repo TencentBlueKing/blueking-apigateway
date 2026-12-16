@@ -26,9 +26,9 @@ from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission,
 from apigateway.apps.permission.constants import GrantTypeEnum
 from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
-from apigateway.common.error_codes import error_codes
-from apigateway.core.constants import ResourceKindEnum
-from apigateway.core.models import Release, Resource, ResourceVersion
+from apigateway.common.error_codes import APIError, error_codes
+from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
+from apigateway.core.models import Gateway, Release, Resource, ResourceVersion, Stage
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -310,6 +310,81 @@ class TestMCPServerPermissionHandler:
 
         assert list(applies.values_list("mcp_server_id", flat=True)) == [mcp_server.id]
         mock_dispatch.assert_called_once()
+
+    @pytest.mark.parametrize(
+        ("multi_tenant", "single_tenant_target", "app_tenant", "allowed"),
+        [
+            (True, True, ("single", "tenant-a"), True),
+            (True, True, ("global", ""), True),
+            (True, True, ("single", "tenant-b"), False),
+            (True, False, ("single", "tenant-b"), True),
+            (False, True, ("single", "tenant-b"), True),
+        ],
+        ids=["same-tenant", "global-app", "incompatible-app", "global-gateway", "multi-tenancy-disabled"],
+    )
+    def test_create_apply_checks_app_eligibility_for_the_batch(
+        self, mocker, settings, fake_gateway, fake_stage, multi_tenant, single_tenant_target, app_tenant, allowed
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = multi_tenant
+        gateway = G(Gateway, status=GatewayStatusEnum.ACTIVE.value, tenant_mode="global", tenant_id="")
+        stage = G(Stage, gateway=gateway, status=StageStatusEnum.ACTIVE.value)
+        mcp_server = G(MCPServer, gateway=gateway, stage=stage, status=MCPServerStatusEnum.ACTIVE.value)
+        mcp_server_ids = [mcp_server.id]
+        if single_tenant_target:
+            fake_gateway.tenant_mode = "single"
+            fake_gateway.tenant_id = "tenant-a"
+            fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+            for _ in range(2):
+                mcp_server = G(
+                    MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value
+                )
+                mcp_server_ids.append(mcp_server.id)
+        lookup = mocker.patch(
+            "apigateway.service.app_tenant.get_app_tenant_info",
+            return_value=app_tenant,
+        )
+        create_tickets = mocker.patch.object(MCPServerPermissionHandler, "_create_itsm_tickets_for_applies")
+
+        if allowed:
+            applies = MCPServerPermissionHandler.create_apply(
+                "test-app", mcp_server_ids, "for test", "tester", tenant_id="tenant-a" if multi_tenant else None
+            )
+            assert set(applies.values_list("mcp_server_id", flat=True)) == set(mcp_server_ids)
+            create_tickets.assert_called_once()
+        else:
+            with pytest.raises(APIError) as exc:
+                MCPServerPermissionHandler.create_apply(
+                    "test-app", mcp_server_ids, "for test", "tester", tenant_id="tenant-a"
+                )
+            assert exc.value.code.code_name == "NO_PERMISSION"
+            assert not MCPServerAppPermissionApply.objects.filter(bk_app_code="test-app").exists()
+            create_tickets.assert_not_called()
+
+        if multi_tenant and single_tenant_target:
+            lookup.assert_called_once_with("test-app")
+        else:
+            lookup.assert_not_called()
+
+    def test_create_apply_requires_app_tenant_lookup_before_writing(self, mocker, settings, fake_gateway, fake_stage):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = "single"
+        fake_gateway.tenant_id = "tenant-a"
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)
+        mocker.patch(
+            "apigateway.service.app_tenant.get_app_tenant_info",
+            side_effect=RuntimeError("app lookup failed"),
+        )
+        create_apply = mocker.patch.object(
+            MCPServerAppPermissionApply.objects, "create", side_effect=AssertionError("write before tenant lookup")
+        )
+        create_tickets = mocker.patch.object(MCPServerPermissionHandler, "_create_itsm_tickets_for_applies")
+
+        with pytest.raises(RuntimeError, match="app lookup failed"):
+            MCPServerPermissionHandler.create_apply("test-app", [mcp_server.id], "for test", "tester")
+
+        create_apply.assert_not_called()
+        create_tickets.assert_not_called()
 
     def test_create_apply_should_reject_partial_invalid_mcp_server_ids(self, mocker, fake_gateway, fake_stage):
         active_mcp_server = G(

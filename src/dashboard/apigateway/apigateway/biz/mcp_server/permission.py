@@ -38,6 +38,7 @@ from apigateway.common.tenant.query import (
 )
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import Gateway
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
@@ -81,9 +82,16 @@ class MCPServerPermissionHandler:
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
-        selected_mcp_server_ids = list(queryset.values_list("id", flat=True))
-        if set(selected_mcp_server_ids) != set(mcp_server_ids):
+        mcp_servers = list(queryset.select_related("gateway"))
+        selected_mcp_server_ids = {mcp_server.id for mcp_server in mcp_servers}
+        if selected_mcp_server_ids != set(mcp_server_ids):
             raise error_codes.NOT_FOUND.format(_("请检查对应 mcp server /环境/网关是否都已启用。"), replace=True)
+
+        allowed, _reason = check_app_can_apply_permission_for_gateways(
+            bk_app_code, (mcp_server.gateway for mcp_server in mcp_servers)
+        )
+        if not allowed:
+            raise error_codes.NO_PERMISSION.format(_("应用与目标 MCP Server 所属网关的租户不兼容。"), replace=True)
 
         existing_permissions = MCPServerAppPermissionApply.objects.filter(
             bk_app_code=bk_app_code,
@@ -101,10 +109,10 @@ class MCPServerPermissionHandler:
 
         current_time = now_datetime()
         created_apply_ids = []
-        for obj in queryset:
+        for mcp_server in mcp_servers:
             apply = MCPServerAppPermissionApply.objects.create(
                 bk_app_code=bk_app_code,
-                mcp_server=obj,
+                mcp_server=mcp_server,
                 reason=reason,
                 applied_by=applied_by,
                 applied_time=current_time,
