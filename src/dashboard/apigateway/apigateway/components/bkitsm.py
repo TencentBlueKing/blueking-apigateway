@@ -116,7 +116,8 @@ class ItsmTicket(BaseModel):
     REVOKED_STATUS: ClassVar[str] = "revoked"
     TERMINATED_STATUS: ClassVar[str] = "terminated"
 
-    id: str
+    # ticket/create 的 id 可能是数字，落库前已经 str()；list 同样转成字符串，避免整批校验失败。
+    id: str = Field(coerce_numbers_to_str=True)
     status: str = ""
     approve_result: Optional[bool] = None
 

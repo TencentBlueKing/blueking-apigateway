@@ -25,6 +25,7 @@ from apigateway.components.bkitsm import (
     ItsmApprovalTaskList,
     ItsmFormModelUpdateResult,
     ItsmTicket,
+    ItsmTicketList,
     ItsmWorkflowList,
     _build_system_token_headers,
     _call_bkitsm_api,
@@ -382,6 +383,21 @@ def test_list_system_tickets(settings, mocker):
 
 def test_itsm_ticket_normalizes_status_case():
     assert ItsmTicket(id="t-001", status="FINISHED").status == ItsmTicket.FINISHED_STATUS
+
+
+def test_itsm_ticket_list_coerces_numeric_id():
+    tickets = ItsmTicketList.from_response(
+        {
+            "results": [
+                {"id": 102025092210362600001802, "status": "FINISHED", "approve_result": True},
+                {"id": "t-002", "status": "running"},
+            ]
+        }
+    ).results
+
+    assert [ticket.id for ticket in tickets] == ["102025092210362600001802", "t-002"]
+    assert tickets[0].status == ItsmTicket.FINISHED_STATUS
+    assert tickets[0].approve_result is True
 
 
 def test_list_system_tickets_keeps_absent_approve_result(mocker):
