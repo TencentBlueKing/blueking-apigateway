@@ -96,7 +96,7 @@
 <script lang="ts" setup>
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 import { copy as copyToClipboard } from '@/utils/copy';
-import highlightJs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 
 const { t } = useI18n();
 
@@ -132,13 +132,7 @@ const handleCopyClick = () => {
   copyToClipboard(result.value);
 };
 
-const highlightJson = (value: string) => {
-  if (!value) {
-    return '';
-  }
-
-  return highlightJs.highlight(value, { language: 'json' }).value;
-};
+const highlightJson = (value: string) => highlightCode(value, 'json');
 
 </script>
 

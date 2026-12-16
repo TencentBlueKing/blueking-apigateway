@@ -842,11 +842,38 @@ msgstr "The plugin type is not allowed to change."
 msgid "此插件类型未公开，不能用于绑定插件。"
 msgstr "The plugin type is not public, cannot be used to create new plugin."
 
-#: apigateway/apis/web/plugin/serializers.py:169
-msgid "多租户模式，不支持免用户认证应用白名单插件。"
-msgstr ""
-"Multi-tenant mode does not support whitelist plugins for unauthenticated "
-"applications."
+#: apigateway/biz/openapi/validate.py:561
+#, python-brace-format
+msgid "资源 {name} 的插件绑定失败：{error}"
+msgstr "Failed to bind a plugin to resource {name}: {error}"
+
+#: apigateway/biz/plugin/synchronizers.py:50
+#, python-brace-format
+msgid "插件类型 {code} 不存在。"
+msgstr "Plugin type {code} does not exist."
+
+#: apigateway/service/plugin/binding.py:36
+#, python-brace-format
+msgid "插件 {code} 由控制器管理，不允许手动绑定。"
+msgstr "The controller manages plugin {code}. You cannot bind it manually."
+
+#: apigateway/service/plugin/binding.py:39
+#, python-brace-format
+msgid "插件 {code} 不支持绑定到 {scope}。"
+msgstr "Plugin {code} does not support binding to {scope}."
+
+#: apigateway/service/plugin/binding.py:45
+#, python-brace-format
+msgid "多租户模式，不支持免用户认证应用白名单插件 {code}。"
+msgstr "Multi-tenant mode does not support plugin {code} for exempting applications from user authentication."
+
+#: apigateway/service/plugin/validator.py:35
+msgid "插件配置不是有效的 YAML。"
+msgstr "The plugin configuration is invalid YAML."
+
+#: apigateway/service/plugin/validator.py:39
+msgid "插件配置必须是 YAML 对象。"
+msgstr "The plugin configuration must be a YAML mapping."
 
 #: apigateway/apis/web/plugin/views.py:214
 #, python-brace-format
@@ -3203,6 +3230,14 @@ msgstr "Request Failed"
 #: apigateway/common/factories/schema.py:31
 msgid "Schema 不存在。"
 msgstr "Schema does not exist."
+
+#: apigateway/common/fields.py:72
+msgid "无效的加密值格式。"
+msgstr "Invalid encrypted value format."
+
+#: apigateway/common/fields.py:73
+msgid "解密失败，请刷新页面后重试。"
+msgstr "Decryption failed. Please refresh the page and try again."
 
 #: apigateway/common/pagination.py:97
 msgid "limit 必须为整数。"

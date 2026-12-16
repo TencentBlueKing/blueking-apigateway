@@ -15,11 +15,15 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
+
+import pytest
 from ddf import G
 
 from apigateway.apps.plugin.constants import PluginBindingScopeEnum
 from apigateway.apps.plugin.models import PluginBinding, PluginConfig, PluginType
 from apigateway.biz.plugin import PluginConfigData, PluginSynchronizer
+from apigateway.utils.yaml import yaml_loads
 
 
 class TestPluginSynchronizer:
@@ -79,3 +83,49 @@ class TestPluginSynchronizer:
 
         assert PluginConfig.objects.filter(gateway=fake_gateway).count() == 1
         assert PluginBinding.objects.filter(gateway=fake_gateway).count() == 1
+
+
+def test_invalid_batch_preserves_existing_bindings(fake_gateway):
+    valid = G(PluginType, schema=None, scope="stage", is_public=False)
+    invalid = G(PluginType, schema=None, scope="resource")
+    sync = PluginSynchronizer()
+    sync.sync(fake_gateway.id, PluginBindingScopeEnum.STAGE, {1: [PluginConfigData(type=valid.code, yaml="{}")]})
+    with pytest.raises(ValueError, match=invalid.code):
+        sync.sync(
+            fake_gateway.id,
+            PluginBindingScopeEnum.STAGE,
+            {1: [], 2: [PluginConfigData(type=invalid.code, yaml="{}")]},
+        )
+    assert PluginBinding.objects.get(gateway=fake_gateway).scope_id == 1
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        r"uri: /echo\n",
+        r"uri: /echo\r\n",
+        r"pattern: foo\\n",
+        r"pattern: '^\d+\\test$'",
+        r"label: '中文\n\t\u4e2d'",
+        r"label: first # note\ncount: 2\n",
+        'label: "first\\nsecond"\ncount: 2\n',
+    ],
+)
+def test_imported_plugin_yaml(fake_gateway, raw):
+    plugin = G(PluginType, schema=None, scope="resource")
+    config = PluginConfigData(type=plugin.code, yaml=raw)
+    PluginSynchronizer().sync(fake_gateway.id, PluginBindingScopeEnum.RESOURCE, {1: [config]})
+    assert PluginConfig.objects.get(gateway=fake_gateway).yaml == raw
+
+
+@pytest.mark.parametrize("prefix", ["", "response_status: 200\n"])
+def test_mock_response_example_is_not_unescaped(prefix):
+    raw = prefix + r"""response_example: '{\"hello\": \"world\"}'"""
+    assert PluginConfigData(type="bk-mock", yaml=raw).yaml == raw
+
+
+def test_mock_preserves_json_escapes():
+    body = {"msg": '中文 "quote"', "text": "don't", "path": r"foo\bar"}
+    example = json.dumps(body, ensure_ascii=False).replace("'", "''")
+    config = PluginConfigData(type="bk-mock", yaml=f"response_example: '{example}'")
+    assert json.loads(yaml_loads(config.yaml)["response_example"]) == body

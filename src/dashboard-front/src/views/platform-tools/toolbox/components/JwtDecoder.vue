@@ -83,7 +83,7 @@ import {
   type JwtPayload,
   jwtDecode,
 } from 'jwt-decode';
-import highlightJs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import Collapse from '@/views/platform-tools/components/Collapse.vue';
 
 const { t } = useI18n();
@@ -120,9 +120,7 @@ const handleClear = () => {
   decodedPayload.value = {};
 };
 
-const highlightJson = (value: unknown) => {
-  return highlightJs.highlight(JSON.stringify(value, null, 4), { language: 'json' }).value;
-};
+const highlightJson = (value: unknown) => highlightCode(JSON.stringify(value, null, 4), 'json');
 
 </script>
 

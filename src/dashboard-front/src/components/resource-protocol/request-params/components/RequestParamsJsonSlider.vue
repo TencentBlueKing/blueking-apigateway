@@ -108,7 +108,7 @@
 
 <script lang="ts" setup>
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
-import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import AgCodeEditor, { type AgCodeEditorInstance } from '@/components/base/ag-code-editor/async';
 import { useFileSystemAccess } from '@vueuse/core';
 import { Message } from 'bkui-vue';
 import type { RequestParamsImportMode } from '../types';
@@ -135,7 +135,7 @@ const { t } = useI18n();
 
 const syntaxError = ref('');
 
-const editorRef = useTemplateRef<InstanceType<typeof AgCodeEditor>>('editorRef');
+const editorRef = useTemplateRef<AgCodeEditorInstance>('editorRef');
 
 const {
   data: importedJsonText,

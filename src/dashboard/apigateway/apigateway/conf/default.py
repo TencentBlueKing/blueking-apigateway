@@ -40,6 +40,7 @@ from apigateway.conf.utils import (
     get_default_feature_flags,
     get_default_keepalive_options,
     get_esb_board_configs,
+    get_frontend_encrypt_key_pair,
     get_frontend_env_vars,
     get_gateway_quota_config,
     get_plugin_metadata_config,
@@ -603,6 +604,10 @@ if BK_CRYPTO_TYPE != CRYPTO_TYPE_APIGW_CUSTOM and BKKRILL_ENCRYPT_SECRET_KEY == 
 # use the same nonce, should not be changed at all!!!!!!
 CRYPTO_NONCE = env.str("BK_APIGW_CRYPTO_NONCE", "q76rE8srRuYM")
 
+# frontend encrypt, the cipher is RSA-OAEP with SHA-256
+ENABLE_FRONTEND_ENCRYPT = env.bool("ENABLE_FRONTEND_ENCRYPT", False)
+FRONTEND_ENCRYPT_PUBLIC_KEY, FRONTEND_ENCRYPT_PRIVATE_KEY = get_frontend_encrypt_key_pair(env, ENABLE_FRONTEND_ENCRYPT)
+
 # ==============================================================================
 # 模板变量
 # ==============================================================================
@@ -764,6 +769,9 @@ USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS = env.bool("USE_GATEWAY_BK_ESB_M
 # paas 开发者中心权限续期地址
 BK_PAAS3_URL = env.str("BK_PAAS3_URL", "")
 PAAS_RENEW_API_PERMISSION_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/cloudapi"
+# paas 开发者中心应用告警记录 / 云 API 调用流水地址
+PAAS_APP_ALERTS_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/default/alerts"
+PAAS_APP_CALL_LOGS_URL = f"{BK_PAAS3_URL}/developer-center/apps/{{bk_app_code}}/cloudapi?tab=callLogs"
 
 # Requests pool config
 REQUESTS_POOL_CONNECTIONS = env.int("REQUESTS_POOL_CONNECTIONS", default=20)
@@ -1015,6 +1023,8 @@ ENV_VARS_FOR_FRONTEND = get_frontend_env_vars(
     bk_login_url=BK_LOGIN_URL,
     bk_sdk_languages=BK_SDK_LANGUAGES,
     bk_paas3_url=BK_PAAS3_URL,
+    enable_frontend_encrypt=ENABLE_FRONTEND_ENCRYPT,
+    frontend_encrypt_public_key=FRONTEND_ENCRYPT_PUBLIC_KEY,
 )
 
 
@@ -1083,5 +1093,12 @@ USER_AUTH_TYPE = {
 # ==============================================================================
 # 安全相关
 # ==============================================================================
-FORBIDDEN_HOSTS = env.list("FORBIDDEN_HOSTS", default=["localhost", "127.0.0.1", "0.0.0.0"])
-FORBIDDEN_PORTS = env.list("FORBIDDEN_PORTS", default=[])
+FORBIDDEN_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "::1",
+    "::",
+    "169.254.169.254",
+] + env.list("FORBIDDEN_HOSTS", default=[])
+FORBIDDEN_PORTS = env.list("FORBIDDEN_PORTS", cast=int, default=[])

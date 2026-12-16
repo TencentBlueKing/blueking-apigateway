@@ -49,6 +49,9 @@
         <img
           :src="progressImg"
           :alt="t('网关工作流')"
+          width="589"
+          height="168"
+          decoding="async"
         >
       </div>
       <div>
@@ -431,8 +434,8 @@ import { getGatewayList } from '@/services/source/gateway/gateway';
 import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import GatewayEmpty from '@/images/gateway-empty.png';
-import GatewayEmpty2 from '@/images/gateway-empty2.png';
+import GatewayEmpty from '@/images/gateway-empty.webp';
+import GatewayEmpty2 from '@/images/gateway-empty2.webp';
 import type { IExtractListApiResults } from '@/services/types/utils.ts';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';

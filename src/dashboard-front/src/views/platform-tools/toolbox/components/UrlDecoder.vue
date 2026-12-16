@@ -102,7 +102,7 @@
 <script lang="ts" setup>
 import type { IBkInputInstance } from '@/types/bkui-extensions';
 import { copy } from '@/utils/copy';
-import highlightJs from 'highlight.js/lib/common';
+import { highlightCode } from '@/utils/highlight';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
@@ -182,13 +182,7 @@ const handleCopyClick = () => {
   copy(result.value);
 };
 
-const highlightString = (value: string) => {
-  if (!value) {
-    return '';
-  }
-
-  return highlightJs.highlight(value, { language: 'json' }).value;
-};
+const highlightString = (value: string) => highlightCode(value, 'json');
 
 </script>
 

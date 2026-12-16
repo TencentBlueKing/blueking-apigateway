@@ -40,6 +40,7 @@ from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandl
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.common.error_codes import error_codes
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
+from apigateway.utils.crypto import secrets_match
 from apigateway.utils.time import now_datetime
 
 logger = logging.getLogger(__name__)
@@ -163,7 +164,7 @@ class ItsmCallbackResultHandler:
         log_id_value: int,
     ):
         # 校验回调 token: 为空或不一致，则抛出异常；仅回调入口调用
-        if not local_callback_token or local_callback_token != callback_token:
+        if not secrets_match(callback_token, local_callback_token):
             logger.warning(
                 "%s callback token mismatch, %s=%s, local_callback_token=%s",
                 log_prefix,

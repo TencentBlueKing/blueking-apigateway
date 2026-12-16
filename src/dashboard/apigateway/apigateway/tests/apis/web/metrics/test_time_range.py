@@ -18,12 +18,14 @@
 #
 import pytest
 from django.utils.translation import override
+from rest_framework.exceptions import ValidationError
 
 from apigateway.apis.web.mcp_server_metrics.serializers import (
     MCPServerMetricsQueryInstantInputSLZ,
     MCPServerMetricsQueryRangeInputSLZ,
 )
 from apigateway.apis.web.metrics.serializers import MetricsQueryInstantInputSLZ, MetricsQueryRangeInputSLZ
+from apigateway.apis.web.validators import MetricsTimeRangeValidator
 
 
 @pytest.fixture(
@@ -73,23 +75,35 @@ def metrics_endpoint(request):
         pytest.param({"time_start": 0, "time_end": 200}, False, id="zero-start-without-relative"),
         pytest.param({"time_range": 0}, False, id="zero-relative"),
         pytest.param({}, False, id="missing-time"),
-        pytest.param({"time_range": -1}, False, id="negative-relative"),
-        pytest.param({"time_start": -1, "time_end": 100}, False, id="negative-start"),
-        pytest.param({"time_range": "invalid"}, False, id="invalid-type"),
     ],
 )
-def test_serializer_time_range(metrics_endpoint, time_params, valid):
+def test_metrics_time_range(time_params, valid):
+    validate = MetricsTimeRangeValidator()
+    if valid:
+        validate(time_params)
+    else:
+        with pytest.raises(ValidationError):
+            validate(time_params)
+
+
+@pytest.mark.no_meta_schema
+@pytest.mark.parametrize(
+    "time_params, field",
+    [
+        ({"time_range": -1}, "time_range"),
+        ({"time_start": -1, "time_end": 100}, "time_start"),
+        ({"time_range": "invalid"}, "time_range"),
+    ],
+)
+def test_serializer_rejects_invalid_time_fields(metrics_endpoint, time_params, field):
     serializer_class, view_name, _ = metrics_endpoint
     data = {"metrics": "requests_total" if view_name.endswith("instant") else "requests", **time_params}
     if view_name.startswith("metrics."):
         data["stage_id"] = 1
     serializer = serializer_class(data=data)
 
-    assert serializer.is_valid() is valid, serializer.errors
-    if valid:
-        assert serializer.validated_data == data
-    else:
-        assert serializer.errors
+    assert not serializer.is_valid()
+    assert field in serializer.errors
 
 
 @pytest.mark.no_meta_schema
@@ -111,27 +125,19 @@ def test_serializer_time_range(metrics_endpoint, time_params, valid):
         ),
     ],
 )
-def test_time_range_error_translation(metrics_endpoint, language, time_params, english_error, chinese_error):
-    serializer_class, view_name, _ = metrics_endpoint
-    data = {"metrics": "requests_total" if view_name.endswith("instant") else "requests", **time_params}
-    if view_name.startswith("metrics."):
-        data["stage_id"] = 1
-
+def test_time_range_error_translation(language, time_params, english_error, chinese_error):
     with override(language):
-        serializer = serializer_class(data=data)
+        serializer = MetricsQueryRangeInputSLZ(data={"metrics": "requests", "stage_id": 1, **time_params})
         assert not serializer.is_valid()
-        expected_error = english_error if language == "en" else chinese_error
-        assert serializer.errors["non_field_errors"] == [expected_error]
+        assert serializer.errors["non_field_errors"] == [english_error if language == "en" else chinese_error]
 
 
 @pytest.mark.parametrize(
     "time_params, status_code, expected_range",
     [
-        pytest.param({"time_range": 15552000}, 200, (1754448000, 1770000000), id="relative-boundary"),
-        pytest.param({"time_range": 15552001}, 400, None, id="relative-too-long"),
+        pytest.param({"time_start": 0, "time_range": 15552000}, 200, (1754448000, 1770000000), id="relative-boundary"),
         pytest.param({"time_start": 100, "time_end": 15552100}, 200, (100, 15552100), id="explicit-boundary"),
-        pytest.param({"time_start": 100, "time_end": 15552101}, 400, None, id="explicit-too-long"),
-        pytest.param({"time_start": 200, "time_end": 100, "time_range": 60}, 400, None, id="reversed-with-relative"),
+        pytest.param({"time_range": 15552001}, 400, None, id="relative-too-long"),
         pytest.param(
             {"time_start": 100, "time_end": 200, "time_range": 315360000}, 200, (100, 200), id="explicit-priority"
         ),

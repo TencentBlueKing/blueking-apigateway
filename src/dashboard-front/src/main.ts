@@ -45,8 +45,6 @@ import { pruneTablePreferences } from '@/components/base/ag-table/settings/table
 import { registerHttpEnvProvider } from '@/services/http/lib/env-provider';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
-//  highlight.js github代码高亮风格
-import 'highlight.js/styles/github.css';
 // 多租户组件样式
 import '@blueking/bk-user-selector/vue3/vue3.css';
 

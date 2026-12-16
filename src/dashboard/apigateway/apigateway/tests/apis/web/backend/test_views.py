@@ -517,6 +517,7 @@ class TestBackendConnectivityApi:
             timeout=30,
             verify=True,
             allow_redirects=False,
+            request_session=mocker.ANY,
         )
 
     @pytest.mark.parametrize(
@@ -567,6 +568,7 @@ class TestBackendConnectivityApi:
             timeout=30,
             verify=True,
             allow_redirects=False,
+            request_session=mocker.ANY,
         )
         assert resolver.call_count == 2
 

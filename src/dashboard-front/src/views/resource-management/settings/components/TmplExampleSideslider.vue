@@ -27,6 +27,7 @@
     >
       <div class="tmpl-example-monaco-editor">
         <AgCodeEditor
+          v-if="renderShow"
           v-model="editorText"
           read-only
         />
@@ -36,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import AgCodeEditor from '@/components/base/ag-code-editor/async';
 import { RESOURCE_IMPORT_EXAMPLE } from '@/constants';
 
 interface IProps { isShow?: boolean }

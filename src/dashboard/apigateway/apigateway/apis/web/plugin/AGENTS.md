@@ -9,12 +9,13 @@
   parsed YAML, so formatting-only edits may leave stored text unchanged.
   [Publication conversion](../../../service/plugin/convertor.py) has its own
   registry. Check scope-specific names in [PluginData](../../../controller/release_data.py).
-- [Validation](../../../service/plugin/validator.py) runs semantic checks first.
-  A nonempty schema validates the converted configuration. Add a checker only
-  for missing semantics or clearer errors.
+- [Validation](../../../service/plugin/validator.py) requires a YAML mapping,
+  then runs semantic checks. A nonempty schema validates the converted
+  configuration. Add a checker only for missing semantics or clearer errors.
 - Visibility and [resource compatibility](../../../service/plugin/compatibility.py)
   are independent. Apply the same kind policy on create, update and import.
-  Stage bindings still validate ownership and configuration. AI Service
+  Use [binding rules](../../../service/plugin/binding.py) for scope, controller ownership
+  and tenant restrictions. Automation may bind hidden plugins. AI Service
   compilation filters stage plugins at publication.
 
 For catalog-only edits inspect actual fixture records and schema references.

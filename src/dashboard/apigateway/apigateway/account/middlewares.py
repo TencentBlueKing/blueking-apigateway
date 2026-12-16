@@ -28,6 +28,8 @@ from django.conf import settings
 from django.utils import timezone as dj_timezone
 from django.utils.deprecation import MiddlewareMixin
 
+from apigateway.utils.crypto import secrets_match
+
 logger = logging.getLogger(__name__)
 
 
@@ -63,7 +65,7 @@ class SelfAppCodeAppSecretLoginMiddleware:
 
     def __call__(self, request):
         bk_app_code, bk_app_secret = self._get_app_code_app_secret_from_header(request)
-        if not (bk_app_code == settings.BK_APP_CODE and bk_app_secret == settings.BK_APP_SECRET):
+        if bk_app_code != settings.BK_APP_CODE or not secrets_match(bk_app_secret, settings.BK_APP_SECRET):
             return self.get_response(request)
 
         request.app = self.App(app_code=bk_app_code)

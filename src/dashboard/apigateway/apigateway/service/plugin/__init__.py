@@ -15,6 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from .binding import get_plugin_binding_error
 from .checker import (
     AIRateLimitingChecker,
     BkAccessTokenSourceChecker,
@@ -105,6 +106,7 @@ __all__ = [
     "check_vars",
     "format_fault_injection_config",
     "format_response_rewrite_config",
+    "get_plugin_binding_error",
     "is_plugin_compatible_with_resource_kind",
     # others
 ]

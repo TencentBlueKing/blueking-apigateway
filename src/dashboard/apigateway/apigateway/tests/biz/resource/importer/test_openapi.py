@@ -19,14 +19,16 @@
 import json
 
 import pytest
+from apigw_manager.plugin.config import build_bk_mock
 from ddf import G
 from django.utils.translation import override
 from openapi_spec_validator.versions import get_spec_version
 from ruamel.yaml.constructor import DuplicateKeyError
+from ruamel.yaml.scalarstring import DoubleQuotedScalarString, LiteralScalarString
 
 from apigateway.apps.openapi.models import OpenAPIResourceSchema
 from apigateway.apps.plugin.constants import PluginTypeScopeEnum
-from apigateway.apps.plugin.models import PluginType
+from apigateway.apps.plugin.models import PluginConfig, PluginType
 from apigateway.apps.support.constants import OpenAPIFormatEnum
 from apigateway.apps.support.models import ResourceDoc
 from apigateway.biz.openapi import OpenAPIImportManager
@@ -36,11 +38,10 @@ from apigateway.core.constants import DEFAULT_BACKEND_NAME
 from apigateway.core.models import Backend, Gateway, Proxy, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
 from apigateway.tests.utils.testing import require_value
-from apigateway.utils.yaml import yaml_loads
+from apigateway.utils.yaml import yaml_dumps, yaml_loads
 
 
 class TestOpenAPIManger:
-    @pytest.mark.parametrize("language", ["zh-hans", "en"])
     @pytest.mark.parametrize("delete_unspecified", [False, True])
     @pytest.mark.parametrize(
         "name, method, path, existing_path",
@@ -55,8 +56,31 @@ class TestOpenAPIManger:
         ],
     )
     def test_resource_name_conflict_explains_possible_causes(
-        self, fake_gateway, fake_default_backend, language, delete_unspecified, name, method, path, existing_path
+        self, fake_gateway, fake_default_backend, delete_unspecified, name, method, path, existing_path
     ):
+        with override("zh-hans"):
+            messages = self._validate_name_conflict(
+                fake_gateway, delete_unspecified, name, method, path, existing_path
+            )
+        assert "名称与已有资源完全相同" in messages
+        assert "名称归一化后与已有资源相同" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "请求方法（method）或请求路径（path）已修改" in messages
+        assert "导入时被识别为新增资源" in messages
+        assert "请检查 operationId、method 和 path" in messages
+
+    def test_resource_name_conflict_english_message(self, fake_gateway, fake_default_backend):
+        with override("en"):
+            messages = self._validate_name_conflict(fake_gateway, False, "getFoo", "GET", "/foo/new", "/foo")
+        assert "identical to an existing resource name" in messages
+        assert "matches an existing resource name after normalization" in messages
+        assert "get_foo" in messages and "getFoo" in messages
+        assert "method or path was changed" in messages
+        assert "treated as a new resource during import" in messages
+        assert "Check operationId, method and path" in messages
+
+    @staticmethod
+    def _validate_name_conflict(fake_gateway, delete_unspecified, name, method, path, existing_path):
         existing = G(Resource, gateway=fake_gateway, name="get_foo", method="GET", path=existing_path)
         manager = OpenAPIImportManager(
             fake_gateway,
@@ -68,8 +92,7 @@ class TestOpenAPIManger:
             need_delete_unspecified_resources=delete_unspecified,
         )
 
-        with override(language):
-            errors = manager.validate()
+        errors = manager.validate()
 
         resource_data = manager.get_resource_list()[0]
         assert resource_data.resource is None
@@ -78,22 +101,9 @@ class TestOpenAPIManger:
         assert all(error.json_path == f"$.paths.{path}.{method.lower()}.operationId" for error in errors)
         messages = " ".join(error.message for error in errors)
         assert name in messages
-        if language == "en":
-            assert "identical to an existing resource name" in messages
-            assert "matches an existing resource name after normalization" in messages
-            assert "get_foo" in messages and "getFoo" in messages
-            assert "method or path was changed" in messages
-            assert "treated as a new resource during import" in messages
-            assert "Check operationId, method and path" in messages
-        else:
-            assert "名称与已有资源完全相同" in messages
-            assert "名称归一化后与已有资源相同" in messages
-            assert "get_foo" in messages and "getFoo" in messages
-            assert "请求方法（method）或请求路径（path）已修改" in messages
-            assert "导入时被识别为新增资源" in messages
-            assert "请检查 operationId、method 和 path" in messages
         existing.refresh_from_db()
         assert (existing.name, existing.method, existing.path) == ("get_foo", "GET", existing_path)
+        return messages
 
     def test_name_validation_ignores_legacy_nameless_resources(self, fake_gateway, fake_default_backend):
         G(Resource, gateway=fake_gateway, name=None, method="GET", path="/old")
@@ -1855,6 +1865,39 @@ class TestOpenAPIImportManagerValidateRefs:
 
 
 class TestSyncOpenAPIResourcesFromContent:
+    @pytest.mark.parametrize("scalar_style", [LiteralScalarString, DoubleQuotedScalarString], ids=["block", "quoted"])
+    @pytest.mark.parametrize("label_yaml", [r"label: 中文\n", r"label: '中文\n'"], ids=["plain-value", "quoted-value"])
+    def test_plugin_yaml_survives_sync_and_export(
+        self, fake_gateway, fake_default_backend, fake_resource_dict, scalar_style, label_yaml
+    ):
+        response = {"message": r"中文\n"}
+        mock_config = build_bk_mock(json.dumps(response, ensure_ascii=False), {"Content-Type": "application/json"})
+        original_yaml = {"test-label": label_yaml, "bk-mock": mock_config["yaml"]}
+        for code in original_yaml:
+            G(PluginType, code=code, schema=None, scope=PluginTypeScopeEnum.RESOURCE.value)
+
+        exporter = OpenAPIExportManager()
+        resource = dict(
+            fake_resource_dict,
+            plugin_configs=[{"type": code, "yaml": scalar_style(value)} for code, value in original_yaml.items()],
+        )
+        content = yaml_dumps(exporter.get_openapi_content([resource]))
+
+        for _ in range(2):
+            ok, message, _ = sync_openapi_resources_from_content(
+                gateway=fake_gateway,
+                username="admin",
+                content=content,
+                delete_missing_resources=False,
+            )
+            assert ok, message
+            configs = {code: PluginConfig.objects.get(gateway=fake_gateway, type__code=code) for code in original_yaml}
+            assert {code: config.yaml for code, config in configs.items()} == original_yaml
+            assert configs["test-label"].config["label"] == r"中文\n"
+            assert json.loads(configs["bk-mock"].config["response_example"]) == response
+
+            content = exporter.export_openapi([dict(resource, plugin_configs=list(configs.values()))])
+
     @pytest.mark.parametrize("delete_missing_resources", [False, True])
     def test_path_parameter_rename_updates_existing_resource(
         self, fake_gateway, fake_default_backend, delete_missing_resources

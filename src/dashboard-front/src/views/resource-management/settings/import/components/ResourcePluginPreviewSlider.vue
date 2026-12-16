@@ -62,7 +62,7 @@
 
 <script setup lang="ts">
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import yaml from 'js-yaml';
+import { parse as parseYamlDocument } from 'yaml';
 
 type PluginType = {
   id?: number
@@ -95,7 +95,13 @@ const handleHidden = () => {
 
 const parseYaml = (yamlStr: string) => {
   try {
-    return (yamlStr && typeof yamlStr === 'string') ? JSON.stringify(yaml.load(yamlStr, { json: true })) : '{}';
+    return (yamlStr && typeof yamlStr === 'string')
+      // 对齐原 js-yaml { json: true } 语义：允许重复键并支持 << 合并键
+      ? JSON.stringify(parseYamlDocument(yamlStr, {
+        merge: true,
+        uniqueKeys: false,
+      }))
+      : '{}';
   }
   catch {
     return yamlStr;

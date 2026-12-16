@@ -77,6 +77,7 @@
         </div>
         <div class="flex-1 h-full">
           <AgCodeEditor
+            v-if="isShow"
             v-model="logBody"
             read-only
           />
@@ -94,7 +95,7 @@ import { useStage } from '@/stores/useStage';
 import { getReleaseEvents } from '@/services/source/gateway/release';
 import type { IReleaseHistoryEventRetrieveOutput } from '@/services/types/gateway/release';
 import type { Component } from 'vue';
-import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
+import AgCodeEditor from '@/components/base/ag-code-editor/async';
 
 interface IStep {
   name?: string

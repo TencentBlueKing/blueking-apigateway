@@ -22,10 +22,11 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, status
 
 from apigateway.apis.web.docs.gateway.mixins import GatewayDocsPermissionMixin
-from apigateway.biz.permission import apply_web_document_resource_permission, check_app_can_apply_gateway_permission
+from apigateway.biz.permission import apply_web_document_resource_permission
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.components.bkpaas import get_paas_apps_by_username
+from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.responses import OKJsonResponse
 
@@ -59,7 +60,7 @@ class GatewayPermissionApplyCreateApi(GatewayDocsPermissionMixin, generics.Creat
             raise error_codes.INVALID_ARGUMENT.format(_("请选择当前用户有权限的蓝鲸应用。"))
 
         gateway = request.gateway
-        allowed, _reason = check_app_can_apply_gateway_permission(bk_app_code, gateway)
+        allowed, _reason = check_app_can_apply_permission_for_gateways(bk_app_code, (gateway,))
         if not allowed:
             raise error_codes.NO_PERMISSION.format(
                 _("应用【{bk_app_code}】不属于网关【{gateway_name}】所在租户，不能申请该网关资源权限。").format(
