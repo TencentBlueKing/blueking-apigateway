@@ -65,6 +65,19 @@ var _ = Describe("APIGWEtcdRegistry", func() {
 			}
 		})
 
+		It("rejects a key without a kind", func() {
+			_, err := registry.extractResourceMetadata("/only", []byte(`{"labels":{}}`))
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("rejects missing labels", func() {
+			_, err := registry.extractResourceMetadata(
+				"/bk-gateway-apigw/v2/gateway/g/s/route/r",
+				[]byte(`{"id":"r"}`),
+			)
+			Expect(err).To(HaveOccurred())
+		})
+
 		Context("when parsing plugin_metadata", func() {
 			It("should extract plugin_metadata correctly", func() {
 				key := "/bk-gateway-apigw/v2/global/plugin_metadata/bk-concurrency-limit"
