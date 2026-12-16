@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING
 from django.conf import settings
 
 from apigateway.common.tenant.constants import TenantModeEnum
+from apigateway.common.tenant.validators import is_app_tenant_compatible_with_gateway
 from apigateway.components.bkauth import get_app_tenant_info
 
 if TYPE_CHECKING:
@@ -32,9 +33,8 @@ if TYPE_CHECKING:
 def check_app_can_apply_permission_for_gateways(bk_app_code: str, gateways: Iterable[Gateway]) -> tuple[bool, str]:
     """Check tenant eligibility before creating permission applications.
 
-    Global gateways accept every application; single-tenant gateways accept
-    applications in their tenant and global applications. API surfaces retain
-    their error presentation; the reason preserves the V2 application contract.
+    Look up the application once when the batch includes non-global gateways.
+    The reason preserves the V2 application error message.
     """
     if not settings.ENABLE_MULTI_TENANT_MODE:
         return True, ""
@@ -44,11 +44,10 @@ def check_app_can_apply_permission_for_gateways(bk_app_code: str, gateways: Iter
         return True, ""
 
     app_tenant_mode, app_tenant_id = get_app_tenant_info(bk_app_code)
-    if app_tenant_mode == TenantModeEnum.GLOBAL.value:
-        return True, ""
-
     for gateway in single_tenant_gateways:
-        if app_tenant_id != gateway.tenant_id:
+        if not is_app_tenant_compatible_with_gateway(
+            app_tenant_mode, app_tenant_id, gateway.tenant_mode, gateway.tenant_id
+        ):
             return False, (
                 f"app_code={bk_app_code} is belongs to tenant {app_tenant_id}, "
                 f"should not apply the gateway of tenant {gateway.tenant_id}"
