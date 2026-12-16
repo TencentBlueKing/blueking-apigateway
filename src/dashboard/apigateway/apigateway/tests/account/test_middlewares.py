@@ -35,6 +35,9 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
             "{}",
             '{"bk_app_code": "wrong", "bk_app_secret": "app-secret"}',
             '{"bk_app_code": "app-code", "bk_app_secret": "wrong"}',
+            '{"bk_app_code": "app-code", "bk_app_secret": 123}',
+            '{"bk_app_code": "app-code", "bk_app_secret": "错误"}',
+            r'{"bk_app_code": "app-code", "bk_app_secret": "\ud800"}',
             '{"bk_app_code": "app-code"}',
             '{"bk_app_secret": "app-secret"}',
         ],
@@ -60,6 +63,13 @@ class TestSelfAppCodeAppSecretLoginMiddleware:
         assert request.user is user
         assert not hasattr(request, "app")
         assert not hasattr(request, "_dont_enforce_csrf_checks")
+
+    def test_empty_secret_does_not_authenticate(self, settings):
+        settings.BK_APP_CODE, settings.BK_APP_SECRET = "app-code", ""
+        header = json.dumps({"bk_app_code": "app-code", "bk_app_secret": ""})
+        request = SimpleNamespace(META={"HTTP_X_BKAPI_AUTHORIZATION": header})
+        SelfAppCodeAppSecretLoginMiddleware(lambda request: request)(request)
+        assert not hasattr(request, "app")
 
     @pytest.mark.parametrize("already_authenticated", [False, True])
     def test_valid_credentials_set_only_app_identity(self, settings, already_authenticated):

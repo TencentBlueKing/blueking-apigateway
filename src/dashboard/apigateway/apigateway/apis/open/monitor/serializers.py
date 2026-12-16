@@ -19,11 +19,13 @@
 from django.conf import settings
 from rest_framework import serializers
 
+from apigateway.utils.crypto import secrets_match
+
 
 class MonitorCallbackSLZ(serializers.Serializer):
     token = serializers.CharField(max_length=64, required=True, allow_blank=False)
 
     def validate_token(self, value: str) -> str:
-        if value != getattr(settings, "BKMONITOR_CALLBACK_TOKEN", None):
+        if not secrets_match(value, getattr(settings, "BKMONITOR_CALLBACK_TOKEN", None)):
             raise serializers.ValidationError("token 验证失败")
         return value

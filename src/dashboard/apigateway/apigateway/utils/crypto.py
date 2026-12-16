@@ -18,6 +18,7 @@
 #
 import base64
 import hashlib
+import hmac
 from typing import Tuple, Union
 
 from bkcrypto import constants as bkcrypto_constants
@@ -30,6 +31,17 @@ from django.conf import settings
 from django.utils.encoding import force_bytes
 
 from .cipher import AESGCMCipher
+
+
+def secrets_match(value: object, expected: object) -> bool:
+    if not isinstance(value, str) or not isinstance(expected, str) or not value or not expected:
+        return False
+
+    # compare_digest 只支持 ASCII 字符串，转为 UTF-8 字节以兼容非 ASCII 凭证。
+    try:
+        return hmac.compare_digest(value.encode("utf-8"), expected.encode("utf-8"))
+    except UnicodeEncodeError:
+        return False
 
 
 class RSAKeyValidationError(Exception):

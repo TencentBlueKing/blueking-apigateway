@@ -62,6 +62,7 @@ from apigateway.service.mcp import (
 )
 from apigateway.service.oauth2_client_scope import OAUTH2_MCP_SERVER_CLIENT_TYPES, OAUTH2_RESOURCE_CLIENT_TYPES
 from apigateway.utils import time
+from apigateway.utils.crypto import secrets_match
 
 from .helpers import build_gateway_permission_approval_url
 
@@ -1000,7 +1001,7 @@ class MonitorCallbackInputSLZ(serializers.Serializer):
     token = serializers.CharField(max_length=64, required=True, allow_blank=False)
 
     def validate_token(self, value: str) -> str:
-        if value != getattr(settings, "BKMONITOR_CALLBACK_TOKEN", None):
+        if not secrets_match(value, getattr(settings, "BKMONITOR_CALLBACK_TOKEN", None)):
             raise serializers.ValidationError("token 验证失败")
         return value
 
