@@ -19,11 +19,17 @@ from typing import Dict, List
 
 from django.db.models import Count
 from django.db.transaction import atomic
+from django.template.loader import render_to_string
+from django.utils.timezone import now as timezone_now
 
 from apigateway.apps.support.models import GatewaySDK
-from apigateway.core.models import Release
+from apigateway.biz.gateway import GatewayHandler
+from apigateway.common.django.translation import get_current_language_code
+from apigateway.core.models import Gateway, Release, ReleasedResource
+from apigateway.service.resource_version import get_resource_schema
+from apigateway.utils import openapi
 
-from .models import SDKFactory
+from .models import SDKDocContext, SDKFactory
 
 
 class GatewaySDKHandler:
@@ -118,3 +124,32 @@ class GatewaySDKHandler:
         sdk.is_public_latest = True
         sdk.is_recommended = True
         sdk.save(update_fields=["is_public_latest", "is_recommended"])
+
+    @staticmethod
+    def render_usage_example(
+        gateway: Gateway, stage_name: str, released_resource: ReleasedResource, programming_language: str
+    ) -> str:
+        """渲染已发布资源的 SDK 调用示例"""
+        sdk = GatewaySDK.objects.filter(
+            gateway_id=gateway.id,
+            is_recommended=True,
+            language=programming_language,
+        ).last()
+
+        resource_schema = get_resource_schema(released_resource.resource_version_id, released_resource.resource_id)
+        example = openapi.get_openapi_example(resource_schema)
+
+        return render_to_string(
+            f"api_sdk/{get_current_language_code()}/{programming_language}_sdk_usage_example.md",
+            context=SDKDocContext(
+                gateway_name=gateway.name,
+                stage_name=stage_name,
+                resource_name=released_resource.resource_name,
+                sdk_created_time=(sdk and sdk.created_time) or timezone_now(),
+                body_example=example.get("body_example", {}),
+                path_params=example.get("path_params", {}),
+                query_params=example.get("query_params", {}),
+                headers=example.get("headers", {}),
+                bk_api_url_tmpl=GatewayHandler.get_bk_api_url_tmpl(gateway.id),
+            ).as_dict(),
+        )

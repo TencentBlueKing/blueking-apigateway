@@ -86,10 +86,6 @@ class GatewayOperationSourceEnum(StructuredEnum):
     PAAS3 = EnumField("paas3", "开发者中心")
 
 
-class GatewaySourceEnum(StructuredEnum):
-    API_DEBUG = EnumField("api_debug")
-
-
 class StageStatusEnum(StructuredEnum):
     INACTIVE = EnumField(0, "INACTIVE")
     ACTIVE = EnumField(1, "ACTIVE")

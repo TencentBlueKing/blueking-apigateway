@@ -26,7 +26,6 @@ from apigateway.apis.web.docs.gateway.permissions import GatewayDisplayablePermi
 from apigateway.apis.web.docs.gateway.resource.doc.views import DocRetrieveApi
 from apigateway.apis.web.docs.gateway.resource.views import ResourceListApi
 from apigateway.apis.web.docs.gateway.stage.views import StageListApi
-from apigateway.core.constants import GatewaySourceEnum
 
 
 class TestDocsGatewayPermissionClasses:
@@ -47,7 +46,6 @@ class TestDocsGatewayPermissionClasses:
 
 
 class TestDocsGatewayTenantIsolation:
-    @pytest.mark.parametrize("source", ["", GatewaySourceEnum.API_DEBUG.value])
     @pytest.mark.parametrize(
         ("tenant_mode", "gateway_tenant_id", "user_tenant_id", "expected_status"),
         [
@@ -64,7 +62,6 @@ class TestDocsGatewayTenantIsolation:
         request_view,
         fake_gateway,
         fake_admin_user,
-        source,
         tenant_mode,
         gateway_tenant_id,
         user_tenant_id,
@@ -82,15 +79,13 @@ class TestDocsGatewayTenantIsolation:
             view_name="docs.gateway.retrieve",
             path_params={"gateway_name": fake_gateway.name},
             user=fake_admin_user,
-            data={"source": source},
         )
 
         assert response.status_code == expected_status
         if expected_status == 200:
             assert response.json()["data"]["id"] == fake_gateway.id
 
-    @pytest.mark.parametrize("source", ["", GatewaySourceEnum.API_DEBUG.value])
-    def test_gateway_access_after_tenant_switch(self, settings, request_view, fake_gateway, fake_admin_user, source):
+    def test_gateway_access_after_tenant_switch(self, settings, request_view, fake_gateway, fake_admin_user):
         settings.ENABLE_MULTI_TENANT_MODE = True
         fake_gateway.tenant_id = "tenant-a"
         fake_gateway.save(update_fields=["tenant_id"])
@@ -103,12 +98,10 @@ class TestDocsGatewayTenantIsolation:
                 view_name="docs.gateway.retrieve",
                 path_params={"gateway_name": fake_gateway.name},
                 user=fake_admin_user,
-                data={"source": source},
             )
 
             assert response.status_code == expected_status
 
-    @pytest.mark.parametrize("source", ["", GatewaySourceEnum.API_DEBUG.value])
     @pytest.mark.parametrize(
         ("method", "view_name", "extra_path_params"),
         [
@@ -121,7 +114,7 @@ class TestDocsGatewayTenantIsolation:
         ],
     )
     def test_subresource_rejects_other_tenant(
-        self, settings, request_view, fake_gateway, fake_admin_user, source, method, view_name, extra_path_params
+        self, settings, request_view, fake_gateway, fake_admin_user, method, view_name, extra_path_params
     ):
         settings.ENABLE_MULTI_TENANT_MODE = True
         fake_gateway.tenant_id = "tenant-b"
@@ -134,38 +127,22 @@ class TestDocsGatewayTenantIsolation:
             view_name=view_name,
             path_params={"gateway_name": fake_gateway.name, **extra_path_params},
             user=fake_admin_user,
-            # POST must also select the debug branch through the query string.
-            QUERY_STRING=f"source={source}",
         )
 
         assert response.status_code == 404
 
-    @pytest.mark.parametrize(
-        ("source", "username", "expected_status"),
-        [
-            ("", "admin", 404),
-            (GatewaySourceEnum.API_DEBUG.value, "admin", 200),
-            (GatewaySourceEnum.API_DEBUG.value, "non-admin", 404),
-        ],
-    )
-    def test_debug_requires_gateway_administrator(
-        self, settings, request_view, fake_gateway, fake_admin_user, source, username, expected_status
-    ):
-        settings.ENABLE_MULTI_TENANT_MODE = True
-        fake_gateway.tenant_id = "tenant-a"
+    def test_hidden_gateway_invisible_to_administrator(self, request_view, fake_gateway, fake_admin_user):
+        # 文档中心只按普通登录用户视角展示，管理员查看非公开网关应走网关管理接口
         fake_gateway.is_public = False
-        fake_gateway.status = 0
-        fake_gateway.save(update_fields=["tenant_id", "is_public", "status"])
-        fake_admin_user.username = username
+        fake_gateway.save(update_fields=["is_public"])
         fake_admin_user.is_superuser = False
-        fake_admin_user.tenant_id = "tenant-a"
 
         response = request_view(
             method="GET",
             view_name="docs.gateway.retrieve",
             path_params={"gateway_name": fake_gateway.name},
             user=fake_admin_user,
-            data={"source": source},
+            data={"source": "api_debug"},
         )
 
-        assert response.status_code == expected_status
+        assert response.status_code == 404
