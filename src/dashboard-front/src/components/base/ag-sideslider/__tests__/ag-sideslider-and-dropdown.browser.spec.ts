@@ -24,6 +24,7 @@ import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgStatusDot from '@/components/base/ag-status-dot/Index.vue';
 import { renderWithApp } from '@/components/__tests__/browser-render';
+import { createMarkdownRenderer } from '@/utils/markdown';
 
 /** 拦截真实 copy() 执行的 document.execCommand('copy')，捕获被选中复制的文本 */
 const spyCopyCommand = () => {
@@ -142,7 +143,7 @@ describe('基础通用组件浏览器交互（Sideslider / Dropdown / MarkdownVi
     }));
   });
 
-  it('AgMarkdownViewer 自动补齐链接 target、注入代码块复制/安装按钮，且内容更新不重复包裹', async () => {
+  it('AgMarkdownViewer 自动补齐外链 target、注入代码块复制/安装按钮，且内容更新不重复包裹', async () => {
     const { copiedTexts } = spyCopyCommand();
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const html = ref('<p><a href="https://example.com">外链</a></p><pre><code>curl https://api.test</code></pre>');
@@ -155,27 +156,211 @@ describe('基础通用组件浏览器交互（Sideslider / Dropdown / MarkdownVi
     await renderWithApp(Host);
 
     await vi.waitFor(() => {
-      const link = document.querySelector<HTMLAnchorElement>('#resMarkdown a');
+      const link = document.querySelector<HTMLAnchorElement>('.ag-markdown-view a');
       expect(link?.target).toBe('_blank');
-      expect(document.querySelectorAll('#resMarkdown .pre-wrapper')).toHaveLength(1);
-      expect(document.querySelector('#resMarkdown .ag-markdown-view__copy-btn')).not.toBeNull();
-      expect(document.querySelector('#resMarkdown .ag-markdown-view__install-btn')).not.toBeNull();
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelector('.ag-markdown-view .ag-markdown-view__copy-btn')).not.toBeNull();
+      expect(document.querySelector('.ag-markdown-view .ag-markdown-view__install-btn')).not.toBeNull();
     });
 
     // 点击复制与安装按钮
-    document.querySelector<HTMLButtonElement>('#resMarkdown .ag-markdown-view__copy-btn')!.click();
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__copy-btn')!.click();
     expect(copiedTexts.at(-1)).toBe('curl https://api.test');
 
-    document.querySelector<HTMLButtonElement>('#resMarkdown .ag-markdown-view__install-btn')!.click();
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__install-btn')!.click();
     expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install', '_blank', 'noopener,noreferrer');
 
     // 更新内容后仅保留一层 .pre-wrapper，不重复嵌套
     html.value = '<pre><code>echo second</code></pre>';
     await vi.waitFor(() => {
-      expect(document.querySelectorAll('#resMarkdown .pre-wrapper')).toHaveLength(1);
-      document.querySelector<HTMLButtonElement>('#resMarkdown .ag-markdown-view__copy-btn')!.click();
-      expect(copiedTexts.at(-1)).toBe('echo second');
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
     });
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('echo second');
+  });
+
+  it('同页两份 Markdown 各自保留复制/安装按钮，更新或卸载其中一份不影响另一份', async () => {
+    const { copiedTexts } = spyCopyCommand();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const htmlA = ref('<pre><code>code A</code></pre>');
+    const htmlB = ref('<pre><code>code B</code></pre>');
+    const installUrl = ref('https://a.example.com/install');
+    const showA = ref(true);
+
+    const Host = () => h('div', [
+      showA.value
+        ? h('div', { class: 'viewer-a' }, [
+          h(AgMarkdownViewer, {
+            markdownHtml: htmlA.value,
+            installUrl: installUrl.value,
+          }),
+        ])
+        : null,
+      h('div', { class: 'viewer-b' }, [
+        h(AgMarkdownViewer, { markdownHtml: htmlB.value }),
+      ]),
+    ]);
+
+    await renderWithApp(Host);
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.viewer-a .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelectorAll('.viewer-b .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelectorAll('.viewer-a .ag-markdown-view__install-btn')).toHaveLength(1);
+      expect(document.querySelectorAll('.viewer-b .ag-markdown-view__install-btn')).toHaveLength(0);
+    });
+
+    document.querySelector<HTMLButtonElement>('.viewer-a .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('code A');
+    document.querySelector<HTMLButtonElement>('.viewer-b .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('code B');
+    document.querySelector<HTMLButtonElement>('.viewer-a .ag-markdown-view__install-btn')!.click();
+    expect(openSpy).toHaveBeenCalledWith('https://a.example.com/install', '_blank', 'noopener,noreferrer');
+
+    // 更新 A 后只影响 A 自身，B 仍保留原内容
+    htmlA.value = '<pre><code>code A updated</code></pre>';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.viewer-a .pre-wrapper')).toHaveLength(1);
+    });
+    document.querySelector<HTMLButtonElement>('.viewer-a .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('code A updated');
+    document.querySelector<HTMLButtonElement>('.viewer-b .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('code B');
+
+    // 安装地址被移除后不再残留安装按钮
+    installUrl.value = '';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.viewer-a .ag-markdown-view__install-btn')).toHaveLength(0);
+    });
+
+    // 卸载 A 后 B 仍可用
+    showA.value = false;
+    await vi.waitFor(() => {
+      expect(document.querySelector('.viewer-a .ag-markdown-view')).toBeNull();
+    });
+    document.querySelector<HTMLButtonElement>('.viewer-b .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts.at(-1)).toBe('code B');
+  });
+
+  it('渲染工具已装饰的代码块不再重复包裹，页内锚点保持原行为', async () => {
+    const { copiedTexts } = spyCopyCommand();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const { renderMarkdown } = createMarkdownRenderer();
+    const html = ref(renderMarkdown('[目录](#doc-heading-目录) [外链](https://example.com)\n\n```\nfrom renderer\n```').html);
+    const installUrl = ref('https://docs.example.com/install');
+
+    const Host = () => h(AgMarkdownViewer, {
+      markdownHtml: html.value,
+      installUrl: installUrl.value,
+    });
+    await renderWithApp(Host);
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelectorAll('.ag-markdown-view .ag-copy-btn')).toHaveLength(1);
+      expect(document.querySelectorAll('.ag-markdown-view .ag-markdown-view__copy-btn')).toHaveLength(0);
+      expect(document.querySelectorAll('.ag-markdown-view .ag-markdown-view__install-btn')).toHaveLength(1);
+      expect(document.querySelector<HTMLAnchorElement>('.ag-markdown-view a[href^="#"]')?.target).toBe('');
+      expect(document.querySelector<HTMLAnchorElement>('.ag-markdown-view a[href^="https"]')?.target).toBe('_blank');
+    });
+
+    // 渲染工具生成的复制按钮可正常复制，且仅复制一次
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-copy-btn')!.click();
+    expect(copiedTexts.at(-1)?.trim()).toBe('from renderer');
+    expect(copiedTexts).toHaveLength(1);
+
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__install-btn')!.click();
+    expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install', '_blank', 'noopener,noreferrer');
+
+    // 仅变更安装地址：仍保持单层包裹与单次复制
+    openSpy.mockClear();
+    copiedTexts.length = 0;
+    installUrl.value = 'https://docs.example.com/install-v2';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelectorAll('.ag-markdown-view .ag-copy-btn')).toHaveLength(1);
+    });
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-copy-btn')!.click();
+    expect(copiedTexts).toHaveLength(1);
+    expect(copiedTexts.at(-1)?.trim()).toBe('from renderer');
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__install-btn')!.click();
+    expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install-v2', '_blank', 'noopener,noreferrer');
+
+    // 移除安装地址后不残留安装按钮
+    installUrl.value = '';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view .ag-markdown-view__install-btn')).toHaveLength(0);
+    });
+
+    // HTML 更新后仍单层包裹且复制正常
+    html.value = renderMarkdown('```\nupdated code\n```').html;
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
+      expect(document.querySelectorAll('.ag-markdown-view .ag-copy-btn')).toHaveLength(1);
+    });
+    copiedTexts.length = 0;
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-copy-btn')!.click();
+    expect(copiedTexts.at(-1)?.trim()).toBe('updated code');
+  });
+
+  it('仅修改 installUrl 时重装饰不累积空 code-box 且安装按钮随地址增删', async () => {
+    const { copiedTexts } = spyCopyCommand();
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const installUrl = ref('https://docs.example.com/install');
+
+    const Host = () => h(AgMarkdownViewer, {
+      markdownHtml: '<pre><code>echo stable</code></pre>',
+      installUrl: installUrl.value,
+    });
+    await renderWithApp(Host);
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view pre > .code-box')).toHaveLength(1);
+      expect(document.querySelectorAll('.ag-markdown-view .pre-wrapper')).toHaveLength(1);
+    });
+
+    installUrl.value = 'https://docs.example.com/install-new';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view pre > .code-box')).toHaveLength(1);
+    });
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__install-btn')!.click();
+    expect(openSpy).toHaveBeenCalledWith('https://docs.example.com/install-new', '_blank', 'noopener,noreferrer');
+    copiedTexts.length = 0;
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view .ag-markdown-view__copy-btn')!.click();
+    expect(copiedTexts).toEqual(['echo stable']);
+
+    installUrl.value = '';
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-markdown-view .ag-markdown-view__install-btn')).toHaveLength(0);
+      expect(document.querySelectorAll('.ag-markdown-view pre > .code-box')).toHaveLength(1);
+    });
+  });
+
+  it('Viewer 装饰不会绕过 XSS 过滤，也不会打开危险协议安装地址', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const maliciousHtml = [
+      '<script>Reflect.set(window, "__viewerXssMarker", true)</script>',
+      '<img src="x" onerror="Reflect.set(window, \'__viewerXssMarker\', true)">',
+      '<p><a href="javascript:Reflect.set(window,\'__viewerXssMarker\',true)">危险链接</a></p>',
+      '<pre><code>echo safe</code></pre>',
+    ].join('');
+
+    const Host = () => h(AgMarkdownViewer, {
+      markdownHtml: maliciousHtml,
+      installUrl: 'javascript:Reflect.set(window,\'__viewerXssMarker\',true)',
+    });
+    await renderWithApp(Host);
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('.ag-markdown-view script')).toBeNull();
+      expect(document.querySelector('.ag-markdown-view [onerror]')).toBeNull();
+      expect(Reflect.get(window, '__viewerXssMarker')).toBeUndefined();
+      expect(document.querySelector('.ag-markdown-view__install-btn')).not.toBeNull();
+    });
+
+    document.querySelector<HTMLButtonElement>('.ag-markdown-view__install-btn')!.click();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(Reflect.get(window, '__viewerXssMarker')).toBeUndefined();
   });
 
   it('AgCopyButton 与 AgStatusDot 渲染与点击复制行为符合预期', async () => {

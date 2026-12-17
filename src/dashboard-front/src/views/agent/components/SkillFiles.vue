@@ -171,7 +171,8 @@ const fileMode = ref<'preview' | 'source'>('preview');
 const selectedPath = ref('SKILL.md');
 const collapsedDirs = ref(new Set<string>());
 
-const { renderMarkdown } = createMarkdownRenderer();
+// 代码块复制按钮统一由 Viewer 装饰，避免渲染器与 Viewer 对同一份内容重复包裹
+const { renderMarkdown } = createMarkdownRenderer({ withCopyButton: false });
 
 // 文件接口返回的内容与下载包逐字相同，直接展示包内的 SKILL.md
 const skillFile = computed(() => skill.files?.find(file => file.path === 'SKILL.md')?.content || '');
