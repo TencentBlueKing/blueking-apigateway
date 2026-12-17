@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import pytest
 from django.test import Client
 from django.urls import reverse
 
@@ -78,3 +79,28 @@ class TestDocListApi:
             gateway=fake_gateway,
         )
         assert resp.status_code == 404
+
+    @pytest.mark.parametrize(
+        "source, username, status", [("", "admin", 404), ("api_debug", "admin", 200), ("api_debug", "member", 404)]
+    )
+    def test_hidden_resource(
+        self, request_view, fake_gateway, fake_stage, fake_released_resource, fake_admin_user, source, username, status
+    ):
+        resource = fake_released_resource
+        resource.is_public = False
+        resource.data = {**resource.data, "is_public": False}
+        resource.save()
+        fake_admin_user.username = username
+        fake_admin_user.is_superuser = False
+
+        resp = request_view(
+            method="GET",
+            view_name="docs.gateway.resource.doc.retrieve",
+            path_params={"gateway_name": fake_gateway.name, "resource_name": resource.resource_name},
+            data={"stage_name": fake_stage.name, "source": source},
+            user=fake_admin_user,
+        )
+
+        assert resp.status_code == status
+        if status == 200:
+            assert resp.json()["data"]["content"]
