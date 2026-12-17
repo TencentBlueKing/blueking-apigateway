@@ -16,62 +16,17 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import vueJsx from '@vitejs/plugin-vue-jsx';
 import { playwright } from '@vitest/browser-playwright';
-import { chromium } from 'playwright';
 import AutoImport from 'unplugin-auto-import/vite';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { resolveBrowserExecutable } from './scripts/browser-executable.mjs';
 import { createBkuiCollapseIconTrimPlugin } from './scripts/vite-bkui-collapse-icons.mjs';
 import { createTDesignLocaleBridgePlugin } from './scripts/vite-tdesign-locale-bridge.mjs';
 
 const rootDir = fileURLToPath(new URL('./', import.meta.url));
-
-/**
- * 解析无头 Chromium 可执行文件路径：
- * 1. 优先尊重显式环境变量 CHROME_BIN
- * 2. 若 Playwright 管理的 Chromium 已安装，使用其默认路径（返回 undefined）
- * 3. 否则自动回退到本机已安装的 Chrome / Chromium，免去本地重复下载
- */
-const resolveBrowserExecutable = (): string | undefined => {
-  if (process.env.CHROME_BIN) {
-    return process.env.CHROME_BIN;
-  }
-
-  try {
-    const playwrightBinary = chromium.executablePath();
-    if (playwrightBinary && existsSync(playwrightBinary)) {
-      return undefined;
-    }
-  }
-  catch {
-    // 探测异常时继续回退到系统浏览器路径
-  }
-
-  if (process.platform === 'win32') {
-    const candidates = [
-      path.join(process.env.ProgramFiles || 'C:/Program Files', 'Google/Chrome/Application/chrome.exe'),
-      path.join(process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)', 'Google/Chrome/Application/chrome.exe'),
-    ];
-    return candidates.find(candidate => existsSync(candidate));
-  }
-
-  if (process.platform === 'darwin') {
-    const chromeApp = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-    return existsSync(chromeApp) ? chromeApp : undefined;
-  }
-
-  const linuxCandidates = [
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ];
-  return linuxCandidates.find(candidate => existsSync(candidate));
-};
-
 const browserExecutablePath = resolveBrowserExecutable();
 
 export default defineConfig({
@@ -161,6 +116,7 @@ export default defineConfig({
           exclude: [
             ...configDefaults.exclude,
             'src/**/*.browser.{test,spec}.{ts,tsx}',
+            'scripts/e2e/**',
           ],
           server: {
             deps: {

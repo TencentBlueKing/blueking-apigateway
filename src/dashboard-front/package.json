@@ -17,6 +17,7 @@
     "test:browser": "vitest run --project browser",
     "test:browser:watch": "vitest --project browser",
     "test:ag-table": "vitest run --project browser src/components/base/ag-table",
+    "test:subpath": "vitest run --config vitest.subpath.config.ts",
     "lint:oxlint": "oxlint . --fix --ignore-path .gitignore",
     "lint:eslint": "eslint . --fix",
     "lint:ci": "eslint . --max-warnings 0",
@@ -118,9 +119,12 @@
     "commit-msg": "cd src/dashboard-front && npx commitlint --edit $1"
   },
   "lint-staged": {
-    "*.{js,jsx,ts,tsx}": [
+    "*.{js,jsx,ts,mts,tsx}": [
       "oxlint --no-error-on-unmatched-pattern",
       "eslint --fix"
+    ],
+    "*.mjs": [
+      "oxlint --no-error-on-unmatched-pattern"
     ],
     "*.vue": [
       "oxlint --no-error-on-unmatched-pattern",

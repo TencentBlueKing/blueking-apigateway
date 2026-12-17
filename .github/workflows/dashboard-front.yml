@@ -98,3 +98,8 @@ jobs:
     - name: Build and check chunk cycles
       run: pnpm run build-only && pnpm run check:chunks
       working-directory: src/dashboard-front
+
+    # 验证生产构建产物在根路径、带/不带尾斜杠子路径及多级嵌套子路径下首屏、静态资源、Monaco Worker 与多语言均正常
+    - name: Subpath deployment e2e baseline
+      run: pnpm run test:subpath
+      working-directory: src/dashboard-front
