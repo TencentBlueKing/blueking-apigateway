@@ -3158,5 +3158,8 @@
   "解析成功": "Parsed successfully",
   "{count} 项待修正": "{count} items need fixing",
   "{count} 项注意事项": "{count} notes",
-  "{count} 项待修正，请修改后重新上传": "{count} items need fixing. Fix them and upload again"
+  "{count} 项待修正，请修改后重新上传": "{count} items need fixing. Fix them and upload again",
+  "密码长度不能超过 {max} 字节": "Password length cannot exceed {max} bytes",
+  "加密配置异常，请刷新页面后重试": "Encryption configuration is invalid, please refresh the page and try again",
+  "密码加密失败，请刷新页面后重试": "Failed to encrypt password, please refresh the page and try again"
 }

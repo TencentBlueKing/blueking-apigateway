@@ -38,10 +38,11 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 - 切换筛选或路由后，旧响应不得覆盖新数据。卸载时清理轮询和订阅。
 - 人员选择用 `user-selector` 适配租户模式。富文本用 `v-bk-xss-html`。图表通过 `@/utils/echarts` 的 `createChart` 按需引入。
 - [新窗口打开链接](docs/coding-style.md#外部链接与新窗口打开)统一通过 `@/utils/safe-open` 的 `openExternalLink` 打开，勿直接调用 `window.open`；原生 `<a target="_blank">` 补 `rel="noopener noreferrer"`，`<BkLink target="_blank">` 用 `@click.prevent="openExternalLink(...)"` 接管。
+- [前端字段加密](docs/frontend-encrypt.md)统一通过 `@/utils/frontend-encrypt` 的 `buildEncryptedFieldValue` 与 `getUtf8ByteLength` 处理（读取 `useEnv().env.FRONTEND_ENCRYPT`，兼容 HTTP/HTTPS，按 UTF-8 字节数校验 190 字节上限，开启状态下缺公钥或加密失败须阻断提交，不得静默回退明文）。
 - 文案同步维护 `src/locales/cn.json` 和 `en.json`。图标生成物 `src/assets/bk_icon_font` 默认不手改。
 
 ## 按任务查阅
 
-- [架构与模块](docs/architecture.md)、[编码示例](docs/coding-style.md)、[Skill 管理与市场](docs/architecture.md#skill-管理与市场)
+- [架构与模块](docs/architecture.md)、[编码示例](docs/coding-style.md)、[前端字段加密](docs/frontend-encrypt.md)、[Skill 管理与市场](docs/architecture.md#skill-管理与市场)
 - [AgTable](src/components/base/ag-table/README.md)、[插件管理](src/components/plugin/plugin-manage/README.md)
 - [设计稿还原](.agents/skills/bkui-builder/SKILL.md)、[BKUI 组件速查](.agents/skills/bkui-cheatsheet/SKILL.md)、[翻译同步](.agents/skills/i18n-maintainer/SKILL.md)

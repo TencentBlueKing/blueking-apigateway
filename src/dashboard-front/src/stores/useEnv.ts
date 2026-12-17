@@ -45,6 +45,9 @@ export const useEnv = defineStore('useEnv', {
       BK_USER_WEB_API_URL: '',
       CREATE_CHAT_API: '',
       EDITION: '',
+      FRONTEND_ENCRYPT: {
+        enabled: false,
+      },
       USE_BK_USER_WEB: false,
       BK_SDK_LANGUAGES: [],
       SEND_CHAT_API: '',

@@ -327,6 +327,7 @@
           >
             <BkInput
               v-model.trim="formData.programmable_gateway_git_info.password"
+              type="password"
               :placeholder="t('建议使用 access_token')"
             />
           </BkFormItem>
@@ -469,6 +470,14 @@
 </template>
 
 <script lang="ts" setup>
+import { getStructuredApiError } from '@/utils/error';
+import {
+  FrontendEncryptError,
+  buildEncryptedFieldValue,
+  getMaxPlaintextBytes,
+  getUtf8ByteLength,
+  isEncryptedFieldValue,
+} from '@/utils/frontend-encrypt';
 import { openExternalLink } from '@/utils/safe-open';
 import { getEnvVars } from '@/services/source/platform/setting';
 import {
@@ -541,7 +550,12 @@ let authPollingTimer: ReturnType<typeof setTimeout> | null = null;
 let authPollingVersion = 0;
 let authRequestVersion = 0;
 let pendingAuthCheck: Promise<RepoAuthStatus | null> | null = null;
+// 提交代际控制与在途环境配置刷新 Promise（取消/卸载时作废在途异步提交，重试时等待刷新完成）
+let submitVersion = 0;
+let pendingEnvRefresh: Promise<unknown> | null = null;
 let isUnmounted = false;
+
+const maxPasswordBytes = computed(() => getMaxPlaintextBytes(envStore.env.FRONTEND_ENCRYPT?.public_key));
 
 const defaultFormData = ref(cloneDeep(formData.value));
 
@@ -654,6 +668,18 @@ const rules = {
         }
       },
       message: t('请输入正确的代码仓库地址，http(s)://xxx.git'),
+      trigger: 'change',
+    },
+  ],
+  'programmable_gateway_git_info.password': [
+    {
+      validator: (value: string) => {
+        if (!envStore.env.FRONTEND_ENCRYPT?.enabled || !value) {
+          return true;
+        }
+        return getUtf8ByteLength(value) <= maxPasswordBytes.value;
+      },
+      message: () => t('密码长度不能超过 {max} 字节', { max: maxPasswordBytes.value }),
       trigger: 'change',
     },
   ],
@@ -1015,13 +1041,48 @@ const handleTenantModeChange = (tenant_mode: string) => {
   }
 };
 
+const isSubmitStale = (version: number) => isUnmounted || version !== submitVersion;
+
+const refreshEnvConfig = () => {
+  if (!pendingEnvRefresh) {
+    pendingEnvRefresh = envStore.fetchEnv()
+      .catch(() => undefined)
+      .finally(() => {
+        pendingEnvRefresh = null;
+      });
+  }
+  return pendingEnvRefresh;
+};
+
+const getEncryptErrorMessage = (err: unknown): string => {
+  if (err instanceof FrontendEncryptError) {
+    if (err.code === 'PLAINTEXT_TOO_LONG') {
+      return t('密码长度不能超过 {max} 字节', { max: maxPasswordBytes.value });
+    }
+    if (err.code === 'PUBLIC_KEY_MISSING' || err.code === 'PUBLIC_KEY_INVALID') {
+      return t('加密配置异常，请刷新页面后重试');
+    }
+  }
+  return t('密码加密失败，请刷新页面后重试');
+};
+
 const handleConfirmCreate = async () => {
   if (submitLoading.value) {
     return;
   }
 
+  const currentSubmitVersion = ++submitVersion;
+
   try {
-    await formRef.value?.validate();
+    try {
+      await formRef.value?.validate();
+    }
+    catch {
+      return;
+    }
+    if (isSubmitStale(currentSubmitVersion)) {
+      return;
+    }
 
     if (!isNameAvailable.value) {
       return;
@@ -1035,6 +1096,9 @@ const handleConfirmCreate = async () => {
     if (isTeProgrammableCreate.value && repoAuthStatus.value !== 'authorized') {
       submitLoading.value = true;
       const authStatus = await checkAuthorization();
+      if (isSubmitStale(currentSubmitVersion)) {
+        return;
+      }
 
       if (authStatus === 'unauthorized') {
         popInfoBox({
@@ -1070,6 +1134,9 @@ const handleConfirmCreate = async () => {
         featureFlagStore.flags.GATEWAY_APP_BINDING_ENABLED ?? false,
       );
       await patchGateway(id, payload);
+      if (isSubmitStale(currentSubmitVersion)) {
+        return;
+      }
       Message({
         message: t('编辑成功'),
         theme: 'success',
@@ -1098,13 +1165,65 @@ const handleConfirmCreate = async () => {
         tenant_mode: data.tenant_mode,
         tenant_id: data.tenant_id,
       };
+      let usedEncryptedPassword = false;
       if (data.kind === 1 && envStore.env.EDITION === 'ee') {
-        payload.programmable_gateway_git_info = data.programmable_gateway_git_info;
+        // 若上一次失败触发的环境变量刷新仍在途，先等待刷新完成再读取最新配置
+        if (pendingEnvRefresh) {
+          await pendingEnvRefresh;
+          if (isSubmitStale(currentSubmitVersion)) {
+            return;
+          }
+        }
+        try {
+          const encryptedPassword = await buildEncryptedFieldValue(
+            data.programmable_gateway_git_info.password,
+            envStore.env.FRONTEND_ENCRYPT,
+          );
+          if (isSubmitStale(currentSubmitVersion)) {
+            return;
+          }
+          usedEncryptedPassword = isEncryptedFieldValue(encryptedPassword);
+          payload.programmable_gateway_git_info = {
+            ...data.programmable_gateway_git_info,
+            password: encryptedPassword,
+          };
+        }
+        catch (err) {
+          if (isSubmitStale(currentSubmitVersion)) {
+            return;
+          }
+          if (
+            err instanceof FrontendEncryptError
+            && (err.code === 'PUBLIC_KEY_MISSING' || err.code === 'PUBLIC_KEY_INVALID')
+          ) {
+            void refreshEnvConfig();
+          }
+          Message({
+            message: getEncryptErrorMessage(err),
+            theme: 'error',
+          });
+          return;
+        }
         if (extraInfo) {
           extraInfo.repository = data.programmable_gateway_git_info.repository;
         }
       }
-      const response = await createGateway(payload);
+
+      let response: Awaited<ReturnType<typeof createGateway>>;
+      try {
+        response = await createGateway(payload);
+      }
+      catch (err) {
+        // 加密提交遇到参数校验失败（如后端公钥切换或开关变更）时刷新环境配置，便于重试
+        if (usedEncryptedPassword && getStructuredApiError(err)?.code === 'INVALID_ARGUMENT') {
+          void refreshEnvConfig();
+        }
+        return;
+      }
+
+      if (isSubmitStale(currentSubmitVersion)) {
+        return;
+      }
 
       reset();
       if (payload.kind === 1) {
@@ -1129,7 +1248,9 @@ const handleConfirmCreate = async () => {
     }
   }
   finally {
-    submitLoading.value = false;
+    if (currentSubmitVersion === submitVersion) {
+      submitLoading.value = false;
+    }
   }
 };
 
@@ -1141,13 +1262,16 @@ const reset = () => {
 };
 
 const handleCancel = () => {
+  submitVersion += 1;
+  submitLoading.value = false;
   reset();
   router.back();
 };
 
-// 未取消就离开页面时也要停止授权状态轮询并丢弃在途结果
+// 未取消就离开页面时也要停止授权状态轮询并丢弃在途异步提交结果
 onBeforeUnmount(() => {
   isUnmounted = true;
+  submitVersion += 1;
   resetRepoAuthorization();
 });
 

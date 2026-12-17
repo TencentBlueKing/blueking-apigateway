@@ -195,5 +195,6 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
 
 ## 延伸参考
 
+- 涉及后端公钥加密提交表单字段时，遵循 [frontend-encrypt.md](./frontend-encrypt.md) 的协议、字节上限校验与接入规范。
 - 修改特定领域模块时，核对对应局部指南：[stage-management](../src/views/stage-management/AGENTS.md)、[resource-management](../src/views/resource-management/AGENTS.md)、[mcp-server](../src/views/mcp-server/AGENTS.md)（含 Skill 模块）、[plugin-manage](../src/components/plugin/plugin-manage/README.md)。
 - 搭建标准业务页（列表/仪表盘/详情/向导）时，直接参考 [bkui-builder](../.agents/skills/bkui-builder/SKILL.md) 内的完整页面模板。
