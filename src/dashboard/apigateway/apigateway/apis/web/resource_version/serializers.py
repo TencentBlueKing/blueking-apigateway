@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from openapi_spec_validator.versions import OPENAPIV2
 from rest_framework import serializers
 
 from apigateway.apis.web.ai_backend import serialize_ai_backend_config_for_web
@@ -145,9 +146,20 @@ class ResourceInfoSLZ(serializers.Serializer):
         return ResourceOpenAPISchemaHandler.has_openapi_schema(schema)
 
     def get_openapi_schema(self, obj):
+        schema = self.context["resource_id_with_schema_dict"].get(obj["id"]) or {}
         if self._has_openapi_schema(obj):
-            return self.context["resource_id_with_schema_dict"].get(obj["id"])
-        return {}
+            return schema
+
+        # 导出时自动补齐的默认响应不代表用户配置了响应参数。
+        responses = schema.get("responses")
+        if not responses or responses == {"default": {"description": ""}}:
+            return {}
+        # Swagger 2.0 导入时会为默认响应补上空的 JSON Schema。
+        if schema.get("version") == str(OPENAPIV2) and responses == {
+            "default": {"description": "", "content": {"application/json": {"schema": {}}}}
+        }:
+            return {}
+        return schema
 
 
 class ResourceVersionRetrieveOutputSLZ(serializers.Serializer):

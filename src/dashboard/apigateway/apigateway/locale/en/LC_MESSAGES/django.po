@@ -998,8 +998,8 @@ msgstr ""
 "already exists under the same request path."
 
 #: apigateway/apis/web/resource/serializers.py:445
-msgid "OpenAPI Schema 中必须包含 requestBody 或者 parameters。"
-msgstr "The OpenAPI Schema must contain requestBody or parameters."
+msgid "OpenAPI Schema 中必须包含请求参数或响应参数。"
+msgstr "The OpenAPI Schema must define request parameters or responses."
 
 #: apigateway/apis/web/resource/serializers.py:450
 msgid ""
