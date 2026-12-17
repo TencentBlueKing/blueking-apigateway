@@ -3,13 +3,18 @@
 ## 创建与编辑
 
 - 列表创建/编辑与详情编辑共用 [CreateSlider.vue](components/CreateSlider.vue)；基础表单由
-  [ServerBasicForm.vue](components/ServerBasicForm.vue) 承接，工具和提示选择表在 Slider 内实现。
+  [ServerBasicForm.vue](components/ServerBasicForm.vue) 承接。数据加载与分片回显在
+  [use-mcp-server-slider-data.ts](hooks/use-mcp-server-slider-data.ts)，表格列与工具名校验在
+  [mcp-server-table-columns.tsx](components/mcp-server-table-columns.tsx)，结果预览在
+  [McpSelectionPreview.vue](components/McpSelectionPreview.vue)，Prompt 过滤与工具鉴权解析分别在
+  `components/mcp-server-prompt-filter.ts` / `components/mcp-server-tool-auth.ts`。
   详情用 [ServerTools.vue](components/ServerTools.vue) / [ServerPrompts.vue](components/ServerPrompts.vue)，
   权限审批在 `permission/`，观测在 `observability/`（日志、图表等 UI 组件在 `components/`）。
 - `resource_names` 与 `tool_names` 从同一 `toolSelections` 按索引生成，回显靠资源名到索引的映射；
   别名按资源 id 同步候选源与选中项，删除和失效过滤按 id + name 处理。没有独立排序动作，顺序即工具表顺序，
   不要在 Web 表单拼接代理库里的存储表示。
-- 创建走 `createServer`（POST），编辑走 `patchServer`（PATCH）；编辑只提交字段白名单，不含 `name`、
+- 创建走 `createServer`（POST），编辑走 `patchServer`（PATCH）；提交体由
+  [mcp-server-submit-payload.ts](components/mcp-server-submit-payload.ts) 分别组装，编辑只提交字段白名单，不含 `name`、
   `stage_id`、`url`。接口返回但不在可视分类列表中的隐藏分类 ID 需回填到 `category_ids`，避免被清除。
 - `protocol_type`、`raw_response_enabled`、两个 OAuth 客户端开关独立透传，不互相推断。新建 URL 预览由
   `ServerBasicForm.vue` 按“模板 URL + 网关/环境前缀 + 服务名 + 协议”生成；编辑态按接口返回的 `url`

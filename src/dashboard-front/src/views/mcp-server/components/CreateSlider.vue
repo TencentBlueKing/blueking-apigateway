@@ -332,94 +332,15 @@
                         </template>
                       </template>
                       <template #main>
-                        <div
-                          :style="{ width: resizePreviewWidth }"
-                          class="px-24px py-16px result-preview"
-                        >
-                          <div class="min-h-0 flex-1 flex flex-col">
-                            <div class="header-title-wrapper">
-                              <div class="font-bold color-#4d4f56 text-14px lh-22px">
-                                {{ t('结果预览') }}
-                              </div>
-                              <BkButton
-                                text
-                                theme="primary"
-                                :disabled="!activeSelections.length"
-                                @click="handleClearSelections(activeTab)"
-                              >
-                                {{ t('清空') }}
-                              </BkButton>
-                            </div>
-                            <div
-                              v-if="activeSelections.length"
-                              class="sticky top-0 result-preview-list"
-                              :style="selectionPreviewStyle"
-                            >
-                              <div
-                                v-for="selection in activeSelections"
-                                :key="selection.id ?? selection.name"
-                                class="list-main"
-                              >
-                                <div class="list-item">
-                                  <div class="list-item-content">
-                                    <div
-                                      v-bk-tooltips="{
-                                        placement:'top',
-                                        content: selection.tool_name || selection.name,
-                                        disabled: !isOverflow
-                                      }"
-                                      class="truncate name"
-                                      @mouseenter="(e: MouseEvent) => handleMouseenter(e)"
-                                      @mouseleave="handleMouseleave"
-                                    >
-                                      {{ selection.tool_name || selection.name }}
-                                    </div>
-                                    <div
-                                      v-if="activeTab === 'prompt' || isEnabledOAuth"
-                                      class="list-tags"
-                                    >
-                                      <BkTag
-                                        v-if="activeTab === 'prompt'"
-                                        :theme="selection.is_public ? 'success' : 'warning'"
-                                      >
-                                        {{ t(selection.is_public ? '公开' : '私有') }}
-                                      </BkTag>
-                                      <template v-if="activeTab === 'tool' && isEnabledOAuth">
-                                        <BkTag
-                                          v-if="renderOAuthConfig(selection).auth_verified_required"
-                                          theme="info"
-                                        >
-                                          {{ t('用户态') }}
-                                        </BkTag>
-                                        <template v-if="renderOAuthConfig(selection).app_verified_required">
-                                          <BkTag theme="warning">
-                                            {{ t('应用态') }}
-                                          </BkTag>
-                                          <BkTag theme="danger">
-                                            <template #icon>
-                                              <AgIcon name="zhiming" />
-                                            </template>
-                                            {{ t('风险') }}
-                                          </BkTag>
-                                        </template>
-                                      </template>
-                                    </div>
-                                  </div>
-                                  <AgIcon
-                                    class="delete-icon"
-                                    name="icon-close"
-                                    size="20"
-                                    @click="removePreviewSelection(selection)"
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                            <AgTableEmpty
-                              v-else
-                              class="h-[calc(100%-50px)]"
-                            />
-                          </div>
-                        </div>
+                        <McpSelectionPreview
+                          :active-tab="activeTab"
+                          :selections="activeSelections"
+                          :is-enabled-o-auth="isEnabledOAuth"
+                          :preview-width="resizePreviewWidth"
+                          :preview-list-style="selectionPreviewStyle"
+                          @remove="removePreviewSelection"
+                          @clear="handleClearSelections(activeTab)"
+                        />
                       </template>
                     </BkResizeLayout>
                   </div>
@@ -466,76 +387,58 @@
 
 <script lang="tsx" setup>
 import { openExternalLink } from '@/utils/safe-open';
-import { cloneDeep, uniq } from 'lodash-es';
-import { Tag as BkTag, Divider, Form, Input, Message, PopConfirm, Popover, ResizeLayout, SearchSelect } from 'bkui-vue';
+import { cloneDeep } from 'lodash-es';
+import { Tag as BkTag, Form, Input, Message, PopConfirm, ResizeLayout, SearchSelect } from 'bkui-vue';
 import type { ISearchItem } from 'bkui-vue/lib/search-select/utils.d';
-import type { IOptions } from 'bkui-vue/lib/directives';
-import type {
-  IFormMethod,
-  IMethodFilterItem,
-  ISearchSelectFilter,
-} from '@/types/common';
-import type { IAuthConfig } from '@/types/resource';
-import { BK_POP_CONFIRM_MANUAL_TRIGGER } from '@/types/bkui-extensions';
-import { getStageList } from '@/services/source/gateway/stage';
-import { getVersionDetail } from '@/services/source/gateway/resource-version';
-import {
-  createServer,
-  getMcpCategoryList,
-  getServer,
-  getServerPrompts,
-  getServerPromptsDetail,
-  patchServer,
-} from '@/services/source/gateway/mcp-server/server';
+import type { IFormMethod, ISearchSelectFilter } from '@/types/common';
+import { createServer, patchServer } from '@/services/source/gateway/mcp-server/server';
 import type {
   IMCPFormData,
-  IMCPServerCategory,
+  IMCPSelections,
   IMCPServerPrompt,
   IMCPServerTool,
   IMCPTabType,
   IMCPToolSelections,
-  IResourceAuthConfig,
   ToolNameRowType,
 } from '@/types/mcp-server';
 import { refDebounced, useElementSize } from '@vueuse/core';
-import type {
-  IMCPServerRemotePromptsOutput,
-  IMCPServerRetrieveOutput,
-} from '@/services/types/gateway/mcp-server/server.ts';
-import type { IStageListOutput } from '@/services/types/gateway/stage.ts';
 import { useSidebar } from '@/hooks/use-sidebar';
 import { popInfoBox } from '@/utils/pop-info-box';
-import { HTTP_METHODS } from '@/constants';
 import { useEnv } from '@/stores/useEnv';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
+import { useMcpServerSliderData } from '@/views/mcp-server/hooks/use-mcp-server-slider-data';
 import { t } from '@/locales';
 import ServerBasicForm from '@/views/mcp-server/components/ServerBasicForm.vue';
 import OAuthSwitcher from '@/views/mcp-server/components/OAuthSwitcher.vue';
 import OAuthAlert from '@/views/mcp-server/components/OAuthAlert.vue';
-import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import McpSelectionPreview from '@/views/mcp-server/components/McpSelectionPreview.vue';
+import {
+  buildMcpServerCreatePayload,
+  buildMcpServerUpdatePayload,
+} from '@/views/mcp-server/components/mcp-server-submit-payload';
+import { DEFAULT_MCP_FORM_DATA } from '@/views/mcp-server/components/mcp-server-form-defaults';
+import { filterMcpPrompts } from '@/views/mcp-server/components/mcp-server-prompt-filter';
+import { getMcpToolAuthConfig } from '@/views/mcp-server/components/mcp-server-tool-auth';
+import {
+  createPrivatePromptColumns,
+  createPromptTableColumns,
+  createToolNameRules,
+  createToolTableColumns,
+} from '@/views/mcp-server/components/mcp-server-table-columns';
 import AgTable, {
   type FilterValue,
   type IAgTableInstance,
-  type ITableColumn,
   type ITableEmptyType,
   type ITableSelection,
   type RowEventContext,
   type TableRow,
 } from '@/components/base/ag-table';
 
-type IResourceTabItem = {
-  label: string
-  value: IMCPTabType
-  required: boolean
-};
-
 type IResizeLayoutConfig = {
   min: number
   max: number
 };
-
-type IMCPSelections = (Partial<IMCPServerTool> | Partial<IMCPServerPrompt>) & IMCPToolSelections;
 
 interface IProps { serverId?: number }
 
@@ -553,11 +456,6 @@ const featureFlagStore = useFeatureFlag();
 const { initSidebarFormData, isSidebarClosed } = useSidebar();
 
 let loadingTimer: ReturnType<typeof setTimeout> | null = null;
-let clearMapTimer: ReturnType<typeof setTimeout> | null = null;
-
-// 持久化实例，仅创建一次
-const resourceNameToIndexMap = new Map<string, number>();
-const authorizedPromptIds = new Set<number>();
 
 const footerRef = useTemplateRef<HTMLDivElement>('footerRef');
 const resourceRef = useTemplateRef<HTMLDivElement>('resourceRef');
@@ -573,451 +471,75 @@ const toolNameRef = ref<InstanceType<typeof Form> & IFormMethod>();
 const popoverConfirmRef = ref<InstanceType<typeof PopConfirm>>();
 const serverBasicFormRef = useTemplateRef<InstanceType<typeof ServerBasicForm>>('serverBasicFormRef');
 const toolNameInputRef = ref<InstanceType<typeof Input> & { focus: () => void }>();
-const defaultFormData = ref<IMCPFormData>({
-  name: '',
-  title: '',
-  url: '',
-  description: '',
-  protocol_type: 'streamable_http',
-  stage_id: 0,
-  is_public: true,
-  oauth2_public_client_enabled: false,
-  oauth2_personal_client_enabled: false,
-  raw_response_enabled: false,
-  labels: [] as string[],
-  categories: [] as string[],
-});
+const defaultFormData = ref<IMCPFormData>(cloneDeep(DEFAULT_MCP_FORM_DATA));
 const isShow = ref(false);
 const submitLoading = ref(false);
-const searchLoading = ref(false);
-const promptDetailLoading = ref(false);
 const isOverflow = ref(false);
 const filterKeyword = ref('');
 const activeTab = ref<IMCPTabType>('tool');
-const promptTableEmptyType = ref<ITableEmptyType>('empty');
 const resizePreviewWidth = ref('100%');
 const formData = ref<IMCPFormData>(cloneDeep(defaultFormData.value));
 const toolFilterData = ref<{
   method?: string[]
   [key: string]: unknown
 }>({});
-const curPromptData = ref<Partial<IMCPServerPrompt>>({});
-const stageList = ref<IStageListOutput[]>([]);
-const resourceList = ref<IMCPServerTool[]>([]);
-const promptTableData = ref<IMCPServerPrompt[]>([]);
 const toolSelections = ref<IMCPSelections[]>([]);
 const promptSelections = ref<IMCPServerPrompt[]>([]);
-const noPermPrompt = ref<IMCPServerPrompt[]>([]);
-const promptLabels = ref<ISearchItem[]>([]);
 const filterPromptValues = ref<ISearchSelectFilter[]>([]);
-const categoriesList = ref<IMCPServerCategory[]>([]);
-const hiddenCategoriesList = ref<IMCPServerCategory[]>([]);
-const resourceNameList = ref<string[]>([]);
-
-const customMethodsList = computed<IMethodFilterItem[]>(() => {
-  const methods = HTTP_METHODS.map(item => ({
-    label: item.name,
-    value: item.id,
-  }));
-
-  return [
-    {
-      label: 'All',
-      checkAll: true,
-    },
-    ...methods,
-  ];
-});
-
 const toolNameRowData = ref<ToolNameRowType>({} as ToolNameRowType);
-const resourceTabList = shallowRef<IResourceTabItem[]>([
-  {
-    label: t('工具'),
-    value: 'tool',
-    required: true,
-  },
-  {
-    label: 'Prompt',
-    value: 'prompt',
-    required: false,
-  },
-]);
-const toolTableColumns = shallowRef<ITableColumn<IMCPServerTool>[]>([
-  {
-    title: t('资源名称'),
-    colKey: 'name',
-    cell: (_h, { row }) => {
-      if (!row.name) {
-        return '--';
-      };
 
-      return (
-        <div class="flex items-center relative overflow-hidden">
-          <div
-            v-bk-tooltips={{
-              placement: 'top',
-              content: row.name ?? '',
-              disabled: !row.isOverflow,
-            }}
-            class={[
-              'truncate mr-4px',
-              gatewayStore.currentGateway?.kind === 0
-                ? 'color-#3a84ff cursor-pointer'
-                : '',
-              !row.has_openapi_schema && 'color-#979ba5!',
-            ]}
-            onMouseenter={(e: MouseEvent) => {
-              toolTableRef.value?.handleCellEnter({
-                e,
-                row,
-              });
-            }}
-            onMouseleave={() => {
-              toolTableRef.value?.handleCellLeave({ row });
-            }}
-            onClick={() => {
-              if (isToolSelectionDisabled(row) && !row.has_openapi_schema) return;
-
-              handleToolNameClick(row);
-            }}
-          >
-            {row.name}
-          </div>
-
-          {(isToolSelectionDisabled(row) && !row.has_openapi_schema) && (
-            <Popover
-              trigger="hover"
-              placement="top"
-              popoverDelay={300}
-            >
-              {{
-                default: () => (
-                  <ag-icon
-                    name="exclamation-circle-fill"
-                    class="min-w-14px flex-shrink-0 color-#f59500 cursor-pointer"
-                  />
-                ),
-                content: () => (
-                  <div class="flex items-center">
-                    <div>
-                      { getToolSelectionTip(row) }
-                    </div>
-                    {!isProgrammableGateway.value && (
-                      <div
-                        class="ml-16px color-#699df4 cursor-pointer"
-                        onClick={() => handleToolNameClick(row)}
-                      >
-                        <ag-icon
-                          name="jump"
-                          color="#699df4"
-                          class="mr-6px"
-                        />
-                        {t('去配置')}
-                      </div>
-                    )}
-                  </div>
-                ),
-              }}
-            </Popover>
-          )}
-        </div>
-      );
-    },
-  },
-  {
-    title: t('工具名称'),
-    colKey: 'tool_name',
-    cell: (_h, { row }) => {
-      const toolName = row.tool_name ?? row.name;
-
-      if (!toolName) {
-        return '--';
-      }
-
-      return (
-        <div class="flex items-center relative overflow-hidden tool-name">
-          <div
-            v-bk-tooltips={{
-              placement: 'top',
-              content: toolName,
-              disabled: !row.isOverflow,
-            }}
-            class={[
-              'truncate mr-4px',
-              { 'cursor-pointer': gatewayStore.currentGateway?.kind === 0 },
-              { 'color-#979ba5': !row.has_openapi_schema },
-            ]}
-            onMouseenter={(e: MouseEvent) =>
-              toolTableRef.value?.handleCellEnter({
-                e,
-                row,
-              })}
-            onMouseleave={() =>
-              toolTableRef.value?.handleCellLeave({ row })}
-          >
-            { toolName }
-          </div>
-          { row.has_openapi_schema && (
-            <div class="flex items-center">
-              <PopConfirm
-                ref={popoverConfirmRef}
-                trigger={BK_POP_CONFIRM_MANUAL_TRIGGER}
-                width="400"
-                placement="right"
-                // @ts-expect-error bkui-vue PopConfirm 未声明 extCls
-                extCls="tool-name-popover"
-                arrow={false}
-                is-show={toolNameRowData.value.id === row.id && toolNameRowData.value.isShow}
-                onConfirm={() => handleConfirmToolName(row)}
-                onCancel={() => handleCancelToolName()}
-              >
-                {{
-                  default: () => (
-                    <ag-icon
-                      name="edit-line"
-                      class="invisible cursor-pointer vertical-mid"
-                      onClick={(e: MouseEvent) => {
-                        e?.stopPropagation();
-                        handleEditToolName(row);
-                      }}
-                    />
-                  ),
-                  content: () => (
-                    <div class="w-full break-all">
-                      <span class="text-16px color-#313238">
-                        <span class="min-w-64px lh-24px">
-                          {t('工具名称')}
-                        </span>
-                        <Divider
-                          direction="vertical"
-                          type="solid"
-                        />
-                        <span class="text-14px color-#979ba5 lh-22px">
-                          { t('资源名称：{value}', { value: toolName }) }
-                        </span>
-                      </span>
-                      <div class="mt-16px">
-                        <Form
-                          ref={toolNameRef}
-                          form-type="vertical"
-                          model={toolNameRowData.value}
-                          rules={toolNameRules}
-                        >
-                          <Form.FormItem
-                            label={t('工具名称')}
-                            required={true}
-                            property="tool_name"
-                          >
-                            <Input
-                              v-model={toolNameRowData.value.tool_name}
-                              ref={toolNameInputRef}
-                              placeholder={t('请输入工具名称')}
-                              maxlength={toolNameLengthLimit.value}
-                              tooltipsOptions={{
-                                content: (
-                                  <div>
-                                    { t('MCP Server 名称 + 工具名称不得超过 64 字符') }
-                                    ，
-                                    { t('剩余可输入 {count} 字符', { count: remainingToolNameCharacters.value }) }
-                                    <br />
-                                    { t('首尾字符：必须以字母或数字开头和结尾（a-z、A-Z、0-9）') }
-                                    <br />
-                                    { t('中间字符：允许字母、数字、连字符（-）、下划线（_）、点号（.）') }
-                                  </div>
-                                ),
-                                placement: 'right',
-                                disabled: false,
-                                allowHtml: true,
-                              } as Partial<IOptions>}
-                            />
-                          </Form.FormItem>
-                        </Form>
-                      </div>
-                    </div>
-                  ),
-                }}
-              </PopConfirm>
-              { requiresShorterToolName(row) && (
-                <Popover
-                  trigger="hover"
-                  placement="top"
-                  popoverDelay={0}
-                >
-                  {{
-                    default: () => (
-                      <ag-icon
-                        name="exclamation-circle-fill"
-                        class="ml-4px min-w-14px color-#f59500 cursor-pointer"
-                      />
-                    ),
-                    content: () => (
-                      <div>
-                        <span class="font-400">
-                          {t('MCP Server 名称 + 工具名称不得超过 64 字符，超限可能导致部分客户端调用失败。')}
-                        </span>
-                        <span class="font-700">
-                          {t('请缩短工具名称。')}
-                        </span>
-                      </div>
-                    ),
-                  }}
-                </Popover>
-              )}
-            </div>
-          )}
-        </div>
-      );
-    },
-  },
-  {
-    title: t('请求方法'),
-    colKey: 'method',
-    filter: {
-      type: 'multiple',
-      popupProps: {
-        placement: 'bottom',
-        attach: 'body',
-      },
-      showConfirmAndReset: true,
-      resetValue: [],
-      list: customMethodsList.value,
-    },
-    cell: (_h, { row }) => (
-      <BkTag
-        theme={methodTagThemeMap[row.method as keyof typeof methodTagThemeMap]}
-      >
-        {row.method}
-      </BkTag>
-    ),
-  },
-  {
-    title: t('请求路径'),
-    colKey: 'path',
-    ellipsis: true,
-  },
-  {
-    title: t('描述'),
-    colKey: 'description',
-    ellipsis: true,
-  },
-]);
-const promptTableColumns = shallowRef<ITableColumn<IMCPServerPrompt>[]>([
-  {
-    title: t('Prompt 名称'),
-    colKey: 'name',
-    cell: (_h, { row }) => {
-      if (!row.name) {
-        return '--';
-      }
-
-      return (
-        <div class="flex">
-          <div
-            v-bk-tooltips={{
-              content: row.name ?? '',
-              placement: 'top',
-              disabled: !row.isOverflow,
-              extCls: 'max-w-480px',
-            }}
-            class="truncate color-#4d4f56 mr-4px prompt-name"
-            onMouseenter={(e: MouseEvent) =>
-              promptTableRef.value?.handleCellEnter({
-                e,
-                row,
-              })}
-            onMouseleave={() =>
-              promptTableRef.value?.handleCellLeave({ row })}
-          >
-            { row.name }
-          </div>
-          <bk-tag theme={row.is_public ? 'success' : 'warning'}>
-            { t(row.is_public ? '公开' : '私有') }
-          </bk-tag>
-          {row.is_no_perm && (
-            <bk-tag
-              class="ml-4px"
-            >
-              { t('无权限') }
-            </bk-tag>
-          )}
-        </div>
-      );
-    },
-  },
-]);
-const privatePromptColumns = shallowRef<ITableColumn<IMCPServerPrompt>[]>([
-  {
-    title: 'Prompt',
-    colKey: 'name',
-    ellipsis: true,
-    cell: (_h, { row }) => {
-      return row.name || '--';
-    },
-  },
-]);
-const filterKeywordDebounced = refDebounced(filterKeyword, 300);
-
-const toolNameRules = {
-  tool_name: [
-    {
-      required: true,
-      message: t('请输入工具名称'),
-      trigger: 'blur',
-    },
-    {
-      validator: (value: string) => value?.length > 0 && value.length <= toolNameLengthLimit.value,
-      message: () => `${t('MCP Server 名称 + 工具名称不得超过 64 字符')}, ${t('剩余可输入 {count} 字符', { count: remainingToolNameCharacters.value })}`,
-      trigger: 'change',
-    },
-    {
-      validator: (value: string) => {
-        const reg = /^[a-zA-Z0-9][a-zA-Z0-9\-._]*[a-zA-Z0-9]$/;
-        return reg.test(value);
-      },
-      message: () => `${t('首尾字符：必须以字母或数字开头和结尾（a-z、A-Z、0-9）')}, ${t('中间字符：允许字母、数字、连字符（-）、下划线（_）、点号（.）')}`,
-      trigger: 'blur',
-    },
-    {
-      validator: (value: string) => {
-        const trimValue = value.trim();
-        if (!trimValue) return;
-
-        const sameNameItems = resourceList.value?.filter((item: IMCPServerTool) => {
-          return item.tool_name?.trim() === trimValue;
-        }) || [];
-
-        const currentEditRowId = toolNameRowData.value?.id;
-        const filteredSameItems = currentEditRowId
-          ? sameNameItems.filter((item: IMCPServerTool) => item.id !== currentEditRowId)
-          : sameNameItems;
-
-        return filteredSameItems.length === 0;
-      },
-      message: t('工具名称不可重复'),
-      trigger: 'blur',
-    },
-  ],
-};
-
-const methodTagThemeMap: Record<string, '' | 'success' | 'warning' | 'info' | 'danger'> = {
-  POST: 'info',
-  GET: 'success',
-  DELETE: 'danger',
-  PUT: 'warning',
-  PATCH: 'info',
-  ANY: 'success',
-};
-
-let resizeLayoutConfig: IResizeLayoutConfig = {
-  min: 794,
-  max: 800,
+const clearValidate = () => {
+  formRef.value?.clearValidate();
 };
 
 const gatewayId = computed<number | undefined>(() => gatewayStore.currentGateway?.id);
 const isProgrammableGateway = computed<boolean>(() => gatewayStore.isProgrammableGateway);
 const isEditMode = computed<boolean>(() => !!serverId);
 const isEnablePrompt = computed<boolean>(() => featureFlagStore?.flags?.ENABLE_MCP_SERVER_PROMPT);
-const stage = computed<IStageListOutput | undefined>(() =>
+
+const {
+  resourceTabList,
+  stageList,
+  resourceList,
+  promptTableData,
+  promptLabels,
+  categoriesList,
+  hiddenCategoriesList,
+  resourceNameList,
+  curPromptData,
+  searchLoading,
+  promptDetailLoading,
+  getDiffFormData,
+  handleIsShowChange,
+  fetchStageList,
+  fetchStageResources,
+  fetchPromptResourcesDetail,
+  resetServerData,
+} = useMcpServerSliderData({
+  gatewayId,
+  getServerId: () => serverId ?? 0,
+  isEditMode,
+  isEnablePrompt,
+  formData,
+  toolSelections,
+  promptSelections,
+  clearValidate,
+  initSidebarFormData,
+  syncToolTableSelection: (selections) => {
+    toolTableRef.value?.setSelectionData(selections as IMCPServerTool[]);
+  },
+  syncPromptTableSelection: (selections) => {
+    promptTableRef.value?.setSelectionData(selections);
+  },
+});
+const filterKeywordDebounced = refDebounced(filterKeyword, 300);
+
+let resizeLayoutConfig: IResizeLayoutConfig = {
+  min: 794,
+  max: 800,
+};
+
+const stage = computed(() =>
   stageList.value.find(sg => sg.id === formData.value.stage_id),
 );
 const stageName = computed<string>(() => stage.value?.name || '');
@@ -1059,57 +581,11 @@ const filteredToolList = computed<IMCPServerTool[]>(() => {
     return matchKeyword && matchMethods;
   });
 });
-const filteredPromptList = computed<IMCPServerPrompt[]>(() => {
-  const hasSearchCondition = filterPromptValues.value.length > 0;
-  if (hasSearchCondition) {
-    handleSetLoading(true);
-  }
-
-  const searchConditions = {
-    name: filterPromptValues.value.find(item => item.id === 'name')?.values[0]?.id ?? '',
-    content: filterPromptValues.value.find(item => item.id === 'content')?.values[0]?.id ?? '',
-    updated_by: filterPromptValues.value.find(item => item.id === 'updated_by')?.values[0]?.id ?? '',
-    labels: filterPromptValues.value.find(item => item.id === 'labels')?.values.map(v => String(v.id)) ?? [],
-  };
-  const nameKeyword = String(searchConditions.name).toLowerCase();
-  const contentKeyword = String(searchConditions.content).toLowerCase();
-  const userKeyword = String(searchConditions.updated_by).toLowerCase();
-  const results = promptTableData.value?.filter((item: IMCPServerPrompt) => {
-    const { name, code, content, updated_by = '', labels = [] } = item;
-    let isMatch = true;
-
-    // 匹配中英文名
-    if (nameKeyword) {
-      isMatch = isMatch && (
-        Boolean(name?.toLowerCase().includes(nameKeyword))
-        || Boolean(code?.toLowerCase().includes(nameKeyword))
-      );
-    }
-
-    // 匹配内容
-    if (contentKeyword) {
-      isMatch = isMatch && Boolean(content?.toLowerCase().includes(contentKeyword));
-    }
-
-    // 匹配修改人
-    if (userKeyword) {
-      isMatch = isMatch && Boolean(updated_by?.toLowerCase().includes(userKeyword));
-    }
-
-    // 匹配标签
-    if (searchConditions?.labels?.length) {
-      // 表格项的labels与搜索标签有交集则匹配
-      const hasLabel = searchConditions.labels.some((label: string) => (labels as string[]).includes(label));
-      isMatch = isMatch && hasLabel;
-    }
-
-    return isMatch;
-  });
-
-  promptTableEmptyType.value = results.length < 1 && hasSearchCondition ? 'searchEmpty' : 'empty';
-
-  return results;
-});
+const filteredPromptList = computed<IMCPServerPrompt[]>(() =>
+  filterMcpPrompts(promptTableData.value, filterPromptValues.value));
+const promptTableEmptyType = computed<ITableEmptyType>(() =>
+  filteredPromptList.value.length < 1 && filterPromptValues.value.length > 0 ? 'searchEmpty' : 'empty',
+);
 // 预览和提交读取同一批选中项，行内编辑工具别名后两处会一起更新。
 const activeSelections = computed<IMCPSelections[]>(() =>
   activeTab.value === 'tool' ? toolSelections.value : promptSelections.value);
@@ -1156,12 +632,12 @@ const isEnabledOAuth = computed<boolean>(() => isEnabledPublicClient.value || is
 // 选中的应用态工具数据
 const appAuthStatusList = computed<IMCPSelections[]>(() => {
   if (!isEnabledOAuth.value) return [];
-  return toolSelections.value.filter(item => renderOAuthConfig(item)?.app_verified_required);
+  return toolSelections.value.filter(item => getMcpToolAuthConfig(item)?.app_verified_required);
 });
 // 选中工具项是否存在应用态或用户态数据
 const isExistOAuthData = computed<boolean>(() =>
   isEnabledOAuth.value && toolSelections.value.some(auth =>
-    renderOAuthConfig(auth).auth_verified_required || renderOAuthConfig(auth).app_verified_required,
+    getMcpToolAuthConfig(auth).auth_verified_required || getMcpToolAuthConfig(auth).app_verified_required,
   ),
 );
 const mcpServerName = computed(() => isEditMode.value ? formData.value.name : `${serverNamePrefix.value}${formData.value.name}`);
@@ -1172,102 +648,16 @@ const remainingToolNameCharacters = computed(() =>
 const personalTokenLink = computed(() => envStore?.env?.DOC_LINKS?.AUTH_PERSONAL_TOKEN);
 // 翻页、加载内容或切换页签后，右侧预览按当前表格容器的高度调整。
 // 表格容器高度未测量完成时不下发 max-height，避免把预览列表压缩成只剩滚动条的细条。
-const selectionPreviewStyle = computed(() => {
+const selectionPreviewStyle = computed<Record<string, string>>(() => {
   const tableHeight = activeTab.value === 'tool' ? toolTableHeight.value : promptTableHeight.value;
-  return tableHeight > 0 ? { maxHeight: `${tableHeight + 32}px` } : {};
+  const style: Record<string, string> = {};
+  if (tableHeight > 0) {
+    style.maxHeight = `${tableHeight + 32}px`;
+  }
+  return style;
 });
 
-// 选择的工具配置解析
-const renderOAuthConfig = (payload: IMCPSelections): IAuthConfig => {
-  const config = payload?.contexts?.resource_auth?.config as string | IResourceAuthConfig;
-
-  const defaultConfig: IAuthConfig = {
-    auth_verified_required: false,
-    app_verified_required: false,
-    resource_perm_required: false,
-  };
-
-  if (typeof config === 'string') {
-    try {
-      return JSON.parse(config) as IAuthConfig;
-    }
-    catch {
-      return defaultConfig;
-    }
-  }
-  else if (config && typeof config === 'object') {
-    return {
-      auth_verified_required: config.auth_verified_required ?? false,
-      app_verified_required: config.app_verified_required ?? false,
-      resource_perm_required: config.resource_perm_required ?? false,
-    };
-  }
-  else {
-    return defaultConfig;
-  }
-};
-
-/**
- * 获取公共异步数据（提取重复逻辑，降低耦合）
- * @param {boolean} isEnablePrompt  是否启用 Prompt 功能
- */
-const fetchCommonData = async (isEnablePrompt: boolean) => {
-  // 定义基础请求列表
-  const requestList = isEditMode.value ? [] : [fetchStageList(), fetchCategoryList()];
-  // 启用 Prompt 时，追加 Prompt 资源请求
-  if (isEnablePrompt) {
-    requestList.push(fetchPromptResources());
-  }
-  else {
-    // 禁用 Prompt 时，过滤掉 prompt 相关的标签
-    resourceTabList.value = resourceTabList.value.filter(item => !['prompt'].includes(item.value));
-  }
-  if (requestList.length) {
-    const results = await Promise.allSettled(requestList);
-    // 处理单个请求的失败情况
-    results.forEach((result) => {
-      if (result.status === 'rejected') {
-        Message({
-          theme: 'error',
-          message: JSON.stringify(result?.reason?.stack),
-        });
-      }
-    });
-  }
-};
-
-// 获取常用环境列表 分类列表数据，设置默认初始化表单
-const getCommonListData = async () => {
-  await fetchCommonData(isEnablePrompt.value);
-  initSidebarFormData(getDiffFormData());
-};
-
-/**
- * 处理 isShow 状态变化的核心逻辑
- * @param {boolean} isShowVal 当前 isShow 的值
- */
-const handleIsShowChange = async (isShowVal: boolean) => {
-  // 仅在 isShow 为 true 时执行后续逻辑
-  if (!isShowVal) return;
-
-  clearValidate();
-  if (isEditMode.value) {
-    // 需要优先获取分类列表，再从列表筛选不需要展示的分类
-    await fetchCategoryList();
-    await fetchServer();
-  }
-  getCommonListData();
-};
-
 watch(isShow, handleIsShowChange, { immediate: false });
-
-const getDiffFormData = () => {
-  return {
-    formData: formData.value,
-    toolSelections: toolSelections.value,
-    promptSelections: promptSelections.value,
-  };
-};
 
 const resetResizeLayout = () => {
   nextTick(() => {
@@ -1325,10 +715,6 @@ const handleMouseleave = () => {
   isOverflow.value = false;
 };
 
-const clearValidate = () => {
-  formRef.value?.clearValidate();
-};
-
 const handleSetToolRowClass = ({ row }: { row: IMCPServerTool }) => {
   if (!row.has_openapi_schema) {
     return 'is-disabled-tool';
@@ -1356,8 +742,8 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
   serverBasicFormRef.value?.handleCategoriesBlur();
   const privateData = promptSelections.value.filter(item => !item.is_public);
   if (!privateData.length) {
-    // @ts-expect-error 返回 true 代表无私有 Prompt，可继续
-    return true;
+    // 无私有 Prompt 时直接返回 true 表示可继续
+    return Promise.resolve(true);
   }
   return new Promise((resolve) => {
     popInfoBox({
@@ -1373,7 +759,7 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
             </div>
             <AgTable
               tableData={privateData}
-              columns={privatePromptColumns.value}
+              columns={privatePromptColumns}
               resizable
               localPage
               maxHeight={300}
@@ -1395,22 +781,35 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
 };
 
 const handleSubmit = async (): Promise<void> => {
+  if (submitLoading.value) return;
+
   // 基础表单验证
   const basicFormValidate = serverBasicFormRef.value?.validateForm();
   const isBasicValidate = typeof basicFormValidate === 'boolean' && basicFormValidate;
+  const scrollToBasicFormError = () => {
+    if (typeof basicFormValidate === 'boolean') return;
+    (basicFormValidate as { focus?: () => void }).focus?.();
+    const basicFormErrorEl = (basicFormValidate as { $el?: HTMLElement } | undefined)?.$el;
+    if (basicFormErrorEl) {
+      handleScrollView(basicFormErrorEl);
+    }
+  };
   try {
     await formRef.value?.validate();
   }
   catch {
+    // 外层表单校验失败（如环境、名称格式等）必须阻止提交
     if (!isBasicValidate) {
-      (basicFormValidate as { focus?: () => void }).focus?.();
-      handleScrollView((basicFormValidate as { $el?: HTMLElement }).$el!);
-      return;
+      scrollToBasicFormError();
     }
+    return;
   }
 
   if (!isBasicValidate) {
-    handleScrollView(basicFormValidate?.$el);
+    const basicFormErrorEl = (basicFormValidate as { $el?: HTMLElement } | undefined)?.$el;
+    if (basicFormErrorEl) {
+      handleScrollView(basicFormErrorEl);
+    }
     return;
   }
 
@@ -1430,52 +829,24 @@ const handleSubmit = async (): Promise<void> => {
 
   try {
     submitLoading.value = true;
-    let categoryIds = categoriesList.value
-      .filter(cg => formData.value.categories.includes(cg.name))
-      .map(cname => cname.id);
-    if (hiddenCategoriesList.value.length) {
-      categoryIds = [...categoryIds, ...hiddenCategoriesList.value.map(item => item.id)];
-    }
-    const config = {
-      resource_names: toolSelections.value.map(item => item.name),
-      tool_names: toolSelections.value.map(item => item.tool_name ?? item.name),
-      prompts: isEnablePrompt.value ? promptSelections.value : undefined,
-      category_ids: categoryIds,
+    const submitSource = {
+      formData: formData.value,
+      toolSelections: toolSelections.value,
+      promptSelections: promptSelections.value,
+      categoriesList: categoriesList.value,
+      hiddenCategoriesList: hiddenCategoriesList.value,
+      isPromptEnabled: isEnablePrompt.value,
     };
     if (isEditMode.value) {
-      const {
-        title,
-        description,
-        is_public,
-        oauth2_public_client_enabled,
-        oauth2_personal_client_enabled,
-        raw_response_enabled,
-        protocol_type,
-        labels,
-      } = formData.value;
-      const params = {
-        ...config,
-        description,
-        is_public,
-        oauth2_public_client_enabled,
-        oauth2_personal_client_enabled,
-        raw_response_enabled,
-        protocol_type,
-        labels,
-        title,
-      };
-      await patchServer(gatewayId.value!, serverId!, params);
+      const params = buildMcpServerUpdatePayload(submitSource);
+      await patchServer(gatewayId.value!, serverId ?? 0, params);
       Message({
         theme: 'success',
         message: t('编辑成功'),
       });
     }
     else {
-      const params = {
-        ...config,
-        ...formData.value,
-        name: mcpServerName.value,
-      };
+      const params = buildMcpServerCreatePayload(submitSource, mcpServerName.value);
       await createServer(gatewayId.value!, params);
       Message({
         theme: 'success',
@@ -1489,347 +860,6 @@ const handleSubmit = async (): Promise<void> => {
   finally {
     submitLoading.value = false;
   }
-};
-
-const fetchStageList = async ({ preserveAliases = false } = {}) => {
-  const response = await getStageList(gatewayId.value!);
-  stageList.value = response || [];
-  if (!formData.value.stage_id) {
-    formData.value.stage_id = stageList.value.find(sg => sg.status === 1)?.id ?? 0;
-  }
-  if (formData.value.stage_id) {
-    await fetchStageResources({ preserveAliases });
-  }
-};
-
-// 兼容旧版浏览器无法识别requestIdleCallback
-const scheduleIdle = (callback: () => void, timeout = 3000): void => {
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(callback, { timeout });
-  }
-  else {
-    setTimeout(callback, 0);
-  }
-};
-
-/**
- * 工具资源渲染（分片处理，不阻塞主线程）
- * @param resource_names 资源名称列表
- * @param tool_names 工具名称列表
- */
-const renderToolResource = (resource_names: string[], tool_names: string[]) => {
-  if (clearMapTimer) {
-    clearTimeout(clearMapTimer);
-    clearMapTimer = null;
-  }
-
-  try {
-    if (!resource_names?.length) {
-      return;
-    }
-
-    // 清空复用的Map（避免旧数据干扰）
-    resourceNameToIndexMap.clear();
-    const chunkSize = 50;
-    let currentIndex = 0;
-    const hasToolNames = tool_names?.length > 0;
-
-    const processChunk = () => {
-      const endIndex = Math.min(currentIndex + chunkSize, resource_names.length);
-      for (let i = currentIndex; i < endIndex; i++) {
-        resourceNameToIndexMap.set(resource_names[i], i);
-      }
-      currentIndex = endIndex;
-
-      // 未处理完则继续分片
-      if (currentIndex < resource_names.length) {
-        // 兼容旧版浏览器无法识别requestIdleCallback
-        scheduleIdle(processChunk);
-        return;
-      }
-
-      // 给 resourceList 追加 tool_name
-      const updatedResourceList = resourceList.value.map((item: IMCPServerTool) => {
-        const nameIndex = resourceNameToIndexMap.get(item.name);
-        return {
-          ...item,
-          tool_name: hasToolNames && nameIndex !== undefined ? (tool_names[nameIndex] || item.name) : item.name,
-        };
-      });
-      resourceList.value = updatedResourceList;
-
-      // 过滤出匹配的资源项
-      const resourceToolData = updatedResourceList.filter(item =>
-        resourceNameToIndexMap.has(item.name),
-      );
-        // 分片更新：先更20条，快速渲染
-      toolSelections.value = resourceToolData.slice(0, 20).map(({
-        id,
-        name,
-        tool_name,
-        contexts,
-      }: IMCPToolSelections) => {
-        return {
-          name,
-          id,
-          tool_name: tool_name || name,
-          contexts,
-        };
-      });
-
-      // 剩余数据异步更新，确保DOM挂载
-      setTimeout(() => {
-        toolSelections.value = resourceToolData.map(({ name, tool_name, id, contexts }: IMCPSelections) => {
-          return {
-            name,
-            id,
-            tool_name: tool_name || name,
-            contexts,
-          };
-        });
-        toolTableRef.value?.setSelectionData(toolSelections.value as IMCPServerTool[]);
-        // 延迟清空Map，确保数据使用完成
-        clearMapTimer = setTimeout(() => {
-          resourceNameToIndexMap.clear();
-          clearMapTimer = null;
-        }, 500);
-      }, 0);
-    };
-
-    // 启动分片处理
-    processChunk();
-  }
-  catch {
-    resourceNameToIndexMap.clear();
-  }
-};
-
-/**
- * Prompt 资源渲染（分片处理，不阻塞主线程）
- * @param prompts Prompt 数据列表
- */
-const renderPromptResource = (prompts: IMCPServerPrompt[]) => {
-  try {
-    if (!prompts?.length) {
-      return;
-    }
-
-    // 清空复用的Set
-    authorizedPromptIds.clear();
-    const chunkSize = 50;
-    let currentIndex = 0;
-
-    const processPromptChunk = () => {
-      const endIndex = Math.min(currentIndex + chunkSize, promptTableData.value.length);
-      for (let i = currentIndex; i < endIndex; i++) {
-        authorizedPromptIds.add(promptTableData.value[i].id);
-      }
-      currentIndex = endIndex;
-
-      if (currentIndex < promptTableData.value.length) {
-        // 兼容旧版浏览器无法识别requestIdleCallback
-        scheduleIdle(processPromptChunk);
-      }
-      else {
-        // 处理无权限数据
-        noPermPrompt.value = prompts
-          .filter((item: IMCPServerPrompt) => !authorizedPromptIds.has(item.id))
-          .map((item: IMCPServerPrompt) => ({
-            ...item,
-            is_no_perm: true,
-          }));
-
-        // 分片更新
-        promptSelections.value = prompts.slice(0, 20).map((item: IMCPServerPrompt) => ({
-          ...item,
-          is_no_perm: !authorizedPromptIds.has(item.id),
-        }));
-
-        setTimeout(() => {
-          promptSelections.value = prompts.map((item: IMCPServerPrompt) => ({
-            ...item,
-            is_no_perm: !authorizedPromptIds.has(item.id),
-          }));
-
-          // 合并无权限数据（避免重复创建数组）
-          if (noPermPrompt.value.length) {
-            promptTableData.value.push(...noPermPrompt.value);
-            if (Object.keys(curPromptData.value).length === 0 && promptTableData.value.length) {
-              curPromptData.value = { ...promptTableData.value[0] };
-            }
-          }
-          promptTableRef.value?.setSelectionData(promptSelections.value);
-          // 延迟清空Set
-          setTimeout(() => authorizedPromptIds.clear(), 500);
-        }, 0);
-      }
-    };
-
-    processPromptChunk();
-  }
-  catch {
-    authorizedPromptIds?.clear();
-  }
-};
-
-const fetchServer = async () => {
-  try {
-    const response = await getServer(gatewayId.value!, serverId!);
-
-    const {
-      name = '',
-      title = '',
-      description = '',
-      url = '',
-      protocol_type = 'streamable_http',
-      labels = [] as string[],
-      oauth2_public_client_enabled = false,
-      oauth2_personal_client_enabled = false,
-      is_public = true,
-      raw_response_enabled = false,
-      stage = { id: 0 },
-      resource_names = [],
-      tool_names = [],
-      prompts = [],
-      categories = [],
-    } = (response ?? {}) as IMCPServerRetrieveOutput;
-
-    formData.value = {
-      ...formData.value,
-      name,
-      title,
-      url,
-      description,
-      labels,
-      is_public,
-      oauth2_public_client_enabled,
-      oauth2_personal_client_enabled,
-      raw_response_enabled,
-      stage_id: stage.id || 0,
-      protocol_type,
-      categories: (categories as IMCPServerCategory[]).map((item: IMCPServerCategory) => item.name || ''),
-    };
-    // 缓存已存量的工具
-    resourceNameList.value = resource_names;
-    // 获取已存在但不需要显示在页面上的分类
-    hiddenCategoriesList.value = (categories as IMCPServerCategory[]).filter((item: IMCPServerCategory) =>
-      !categoriesList.value.map((v: IMCPServerCategory) => v.name).includes(item.name));
-
-    try {
-      await fetchStageList();
-    }
-    finally {
-      // 启动资源渲染（微任务执行，不阻塞主线程）
-      queueMicrotask(() => renderToolResource(resource_names, tool_names));
-      queueMicrotask(() => renderPromptResource(prompts as IMCPServerPrompt[]));
-    }
-  }
-  catch {
-    formData.value = cloneDeep(defaultFormData.value);
-  }
-  finally {
-    initSidebarFormData(getDiffFormData());
-  }
-};
-
-// 收集当前未提交的自定义工具别名（排除与资源原名一致的默认值），刷新候选列表时按资源 ID 保留
-const collectCustomToolAliases = () => {
-  const aliasById = new Map<number, string>();
-  for (const item of resourceList.value) {
-    if (item.id != null && item.tool_name && item.tool_name !== item.name) {
-      aliasById.set(item.id, item.tool_name);
-    }
-  }
-  for (const item of toolSelections.value) {
-    if (item.id != null && item.tool_name && item.tool_name !== item.name && !aliasById.has(item.id)) {
-      aliasById.set(item.id, item.tool_name);
-    }
-  }
-  return aliasById;
-};
-
-const fetchStageResources = async ({ preserveAliases = false } = {}) => {
-  const aliasById = preserveAliases ? collectCustomToolAliases() : undefined;
-  try {
-    searchLoading.value = true;
-    if (stage.value?.resource_version?.id) {
-      const response = await getVersionDetail(
-        gatewayId.value!,
-        stage.value.resource_version.id,
-        {
-          stage_id: stage.value.id,
-          // @ts-expect-error source 参数用于 MCP Server 筛选
-          source: 'mcp_server',
-        },
-      );
-      const nextResources = response.resources || [];
-      resourceList.value = aliasById?.size
-        ? nextResources.map((item) => {
-          const alias = aliasById.get(item.id);
-          return alias
-            ? {
-              ...item,
-              tool_name: alias,
-            }
-            : item;
-        })
-        : nextResources;
-    }
-    else {
-      resourceList.value = [];
-    }
-  }
-  finally {
-    searchLoading.value = false;
-  }
-};
-
-const fetchPromptResources = async () => {
-  const res: IMCPServerRemotePromptsOutput = await getServerPrompts(gatewayId.value!);
-  promptTableData.value = res?.prompts ?? [];
-
-  if (promptTableData.value.length) {
-    curPromptData.value = promptTableData.value[0];
-    const allLabels = promptTableData.value.map((item: IMCPServerPrompt) => item?.labels ?? []).flat(1);
-    promptLabels.value = uniq(allLabels).map((item: string) => {
-      return {
-        name: item,
-        id: item,
-      };
-    });
-    await fetchPromptResourcesDetail();
-  }
-};
-
-const fetchPromptResourcesDetail = async () => {
-  promptDetailLoading.value = true;
-  try {
-    const res: IMCPServerRemotePromptsOutput = await getServerPromptsDetail(
-      gatewayId.value!,
-      {
-        ids: [curPromptData.value.id as number],
-      },
-    );
-    curPromptData.value = Object.assign(curPromptData.value, res?.prompts?.[0] ?? {});
-  }
-  catch {
-    curPromptData.value = {};
-  }
-  finally {
-    promptDetailLoading.value = false;
-  }
-};
-
-// 获取MCP分类
-const fetchCategoryList = async () => {
-  const res = await getMcpCategoryList(gatewayId.value!);
-  categoriesList.value = (res ?? []).map((cg: IMCPServerCategory) => {
-    return {
-      ...cg,
-      tips: cg.description,
-      id: cg.id,
-    };
-  });
 };
 
 const handlePromptRowClick = ({ e, row }: RowEventContext<TableRow<IMCPServerPrompt>>) => {
@@ -1935,6 +965,12 @@ const handleSetLoading = (isLoading: boolean, delay = 500) => {
   }
 };
 
+// 筛选条件变化时触发搜索 loading，避免在 computed 中执行副作用
+watch(filterPromptValues, () => {
+  if (!isShow.value || filterPromptValues.value.length <= 0) return;
+  handleSetLoading(true);
+}, { deep: true });
+
 const handleClearSelections = (type?: string) => {
   const typeMap: Record<string, () => void> = {
     tool: () => {
@@ -1981,11 +1017,18 @@ const handleRefreshClick = async () => {
   filterKeyword.value = '';
   toolNameRowData.value = {};
   searchLoading.value = true;
-  await fetchStageList({ preserveAliases: true });
-  toolSelections.value = toolSelections.value.filter(item =>
-    resourceList.value.some(resource => resource.id === item.id),
-  );
-  searchLoading.value = false;
+  try {
+    await fetchStageList({ preserveAliases: true });
+    toolSelections.value = toolSelections.value.filter(item =>
+      resourceList.value.some(resource => resource.id === item.id),
+    );
+  }
+  catch {
+    // 刷新失败保留当前选择，loading 状态由 finally 恢复
+  }
+  finally {
+    searchLoading.value = false;
+  }
 };
 
 const handleStageSelectChange = () => {
@@ -2005,6 +1048,36 @@ const handleToolNameClick = (row: IMCPServerTool) => {
   });
   openExternalLink(routeData.href, '_blank');
 };
+
+const privatePromptColumns = createPrivatePromptColumns();
+const promptTableColumns = createPromptTableColumns({
+  getPromptTable: () => promptTableRef.value,
+});
+const toolNameRules = createToolNameRules({
+  resourceList,
+  toolNameRowData,
+  getToolNameLengthLimit: () => toolNameLengthLimit.value,
+  getRemainingToolNameCharacters: () => remainingToolNameCharacters.value,
+});
+const toolTableColumns = createToolTableColumns({
+  getGatewayKind: () => gatewayStore.currentGateway?.kind ?? undefined,
+  getIsProgrammableGateway: () => isProgrammableGateway.value,
+  getToolTable: () => toolTableRef.value,
+  isToolSelectionDisabled,
+  getToolSelectionTip,
+  requiresShorterToolName,
+  handleToolNameClick,
+  handleEditToolName,
+  handleConfirmToolName,
+  handleCancelToolName,
+  toolNameRowData,
+  toolNameRef,
+  toolNameInputRef,
+  popoverConfirmRef,
+  toolNameRules,
+  getToolNameLengthLimit: () => toolNameLengthLimit.value,
+  getRemainingToolNameCharacters: () => remainingToolNameCharacters.value,
+});
 
 const handleMcpTypeChange = (tab: string) => {
   activeTab.value = tab as 'tool' | 'prompt';
@@ -2032,18 +1105,18 @@ const handleViewDoc = () => {
 };
 
 const resetSliderData = () => {
+  if (loadingTimer) {
+    clearTimeout(loadingTimer);
+    loadingTimer = null;
+  }
+  resetServerData();
   formData.value = cloneDeep(defaultFormData.value);
-  stageList.value = [];
-  resourceList.value = [];
   toolSelections.value = [];
   promptSelections.value = [];
-  noPermPrompt.value = [];
-  categoriesList.value = [];
-  hiddenCategoriesList.value = [];
-  resourceNameList.value = [];
+  filterPromptValues.value = [];
   filterKeyword.value = '';
   activeTab.value = 'tool';
-  curPromptData.value = {};
+  toolNameRowData.value = {};
   resizeLayoutConfig = {
     min: 794,
     max: 800,
@@ -2217,86 +1290,6 @@ defineExpose({
         color: var(--ag-text-secondary);
         border: 1px solid var(--ag-border-color);
         border-radius: var(--ag-radius-sm);
-      }
-    }
-
-    .result-preview {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-
-      .header-title-wrapper {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 16px;
-        font-size: var(--ag-font-size-base);
-
-        .name {
-          font-weight: 700;
-          color: var(--ag-text-secondary);
-        }
-      }
-
-      &-list {
-        flex: 1;
-        min-height: 0;
-        overflow: hidden auto;
-
-        @include custom-scrollbar;
-
-        .list-main {
-          .list-item {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            min-height: 32px;
-            padding: 6px 8px 6px 10px;
-            margin-bottom: 4px;
-            background-color: var(--ag-bg-surface);
-            border-radius: var(--ag-radius-sm);
-
-            .list-item-content {
-              display: flex;
-              flex: 1;
-              flex-wrap: nowrap;
-              gap: 6px;
-              align-items: center;
-              min-width: 0;
-            }
-
-            .name {
-              flex: 1;
-              min-width: 0;
-              max-width: 100%;
-              overflow: hidden;
-              text-overflow: ellipsis;
-              font-size: var(--ag-font-size-xs);
-              line-height: 20px;
-              color: var(--ag-text-secondary);
-              white-space: nowrap;
-            }
-
-            .list-tags {
-              display: flex;
-              flex-shrink: 0;
-              flex-wrap: nowrap;
-              gap: 4px;
-              align-items: center;
-            }
-
-            .delete-icon {
-              flex-shrink: 0;
-              color: var(--ag-text-disabled);
-              cursor: pointer;
-              transition: color var(--ag-transition-base);
-
-              &:hover {
-                color: var(--ag-color-primary);
-              }
-            }
-          }
-        }
       }
     }
 
