@@ -56,7 +56,7 @@ tests {
       paths,
     });
     return axios.post(url, { content, delete: false, ...options }, {
-      headers, timeout: 15000, validateStatus: () => true,
+      headers, timeout: 15000, validateStatus: null,
     });
   }
 
@@ -142,12 +142,11 @@ tests {
   });
 
   // Move the resource back through v1 so the same collection can run again.
-  const v1Url = new URL(req.getUrl());
-  v1Url.pathname = v1Url.pathname.replace(
+  const v1Url = req.getUrl().replace(
     /\/api\/v2\/sync\/gateways\/([^/]+)\/resources\/$/,
     '/api/v1/apis/$1/resources/sync/',
   );
-  const v1 = await syncResources([renamed], options, v1Url.toString());
+  const v1 = await syncResources([renamed], options, v1Url);
   test('V1 route migration preserves the resource ID and reports the new route', function () {
     expect(v1.status).to.equal(200);
     expect(v1.data.code).to.equal(0);
