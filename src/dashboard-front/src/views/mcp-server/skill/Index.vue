@@ -194,7 +194,7 @@ const renderSkillStatus = (status: SkillStatus) => {
           archived ? 'border-#c4c6cc bg-#f5f7fa' : 'border-#2caf5e bg-#daf6e5',
         ]}
       />
-      <span>{t(archived ? '已归档' : '使用中')}</span>
+      <span>{archived ? t('已归档') : t('使用中')}</span>
     </div>
   );
 };

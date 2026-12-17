@@ -533,12 +533,16 @@ const formData = ref({
     password: '',
   },
 });
-const gatewayKindLabelMap: Record<number, string> = {
-  0: '普通网关发布流程',
-  1: '可编程网关发布流程',
-  2: 'AI 网关发布流程',
-};
-const gatewayKindLabel = computed(() => t(gatewayKindLabelMap[formData.value.kind] ?? '普通网关发布流程'));
+const gatewayKindLabel = computed(() => {
+  switch (formData.value.kind) {
+    case 1:
+      return t('可编程网关发布流程');
+    case 2:
+      return t('AI 网关发布流程');
+    default:
+      return t('普通网关发布流程');
+  }
+});
 const AUTH_POLLING_INTERVAL = 3000;
 const submitLoading = ref(false);
 const isShowMemberError = ref(false);

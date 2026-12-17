@@ -380,7 +380,7 @@
                             />
                             <span class="flex-1 font-bold">{{ backend.name }}</span>
                             <BkTag :theme="getAIBackendConfigStatusMeta(backend.config).theme">
-                              {{ t(getAIBackendConfigStatusMeta(backend.config).text) }}
+                              {{ getAIBackendConfigStatusMeta(backend.config).text }}
                             </BkTag>
                           </div>
                         </template>
@@ -843,7 +843,7 @@
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ t(AI_BACKEND_BALANCER_TEXT[modelServices.config.balancerAlgorithm]) }}
+                      {{ AI_BACKEND_BALANCER_TEXT[modelServices.config.balancerAlgorithm] }}
                     </div>
                   </BkCol>
                 </BkRow>
@@ -853,7 +853,7 @@
                   </BkCol>
                   <BkCol :span="12">
                     <div class="ag-value">
-                      {{ modelServices.config.fallbackStrategy.map(item => t(AI_BACKEND_FALLBACK_TEXT[item])).join('、')
+                      {{ modelServices.config.fallbackStrategy.map(item => AI_BACKEND_FALLBACK_TEXT[item]).join('、')
                         || t('不重试') }}
                     </div>
                   </BkCol>

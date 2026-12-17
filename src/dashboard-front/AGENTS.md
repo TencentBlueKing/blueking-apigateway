@@ -39,7 +39,7 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 - 人员选择用 `user-selector` 适配租户模式。富文本用 `v-bk-xss-html`。图表通过 `@/utils/echarts` 的 `createChart` 按需引入。
 - [新窗口打开链接](docs/coding-style.md#外部链接与新窗口打开)统一通过 `@/utils/safe-open` 的 `openExternalLink` 打开，勿直接调用 `window.open`；原生 `<a target="_blank">` 补 `rel="noopener noreferrer"`，`<BkLink target="_blank">` 用 `@click.prevent="openExternalLink(...)"` 接管。
 - [前端字段加密](docs/frontend-encrypt.md)统一通过 `@/utils/frontend-encrypt` 的 `buildEncryptedFieldValue` 与 `getUtf8ByteLength` 处理（读取 `useEnv().env.FRONTEND_ENCRYPT`，兼容 HTTP/HTTPS，按 UTF-8 字节数校验 190 字节上限，开启状态下缺公钥或加密失败须阻断提交，不得静默回退明文）。
-- 文案同步维护 `src/locales/cn.json` 和 `en.json`。图标生成物 `src/assets/bk_icon_font` 默认不手改。
+- [国际化文案](docs/coding-style.md#国际化与静态词条约定)必须使用静态字面量 key（禁止动态拼 key、模板硬编码中文与 `te()/$te()`，`<I18nT>` 按需导入），同步维护 `src/locales/cn.json` 与 `en.json` 并保持同行号。图标生成物 `src/assets/bk_icon_font` 默认不手改。
 
 ## 按任务查阅
 

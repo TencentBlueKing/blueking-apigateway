@@ -149,7 +149,37 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
   - Composable 返回包含 `ref` 的普通对象（禁止直接 `return reactive(...)`），对外只读状态用 `readonly()` 包装，复用型入参使用 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`，内部监听器/定时器/请求在 `onUnmounted` / `onScopeDispose` 中清理。
   - 多层级 `provide`/`inject` 必须使用强类型 `InjectionKey<IXxxContext>`，对外暴露 `readonly` 状态与变更方法。
 - **路由模块**：在视图目录新建 `routes.ts`（或 `route.ts`），默认导出 `getXxxRoutes(): RouteRecordRaw[]`（参考 [agent/routes.ts](../src/views/agent/routes.ts)），在 [src/router/index.ts](../src/router/index.ts) 注册；页面入口命名为大写 `Index.vue`。
-- **国际化**：中文展示文本直接作为 key，同步维护 `src/locales/cn.json` 与 `src/locales/en.json`（组件内用自动导入的 `useI18n()`，非组件模块导入 `@/locales` 的 `t`）。
+- **国际化**：中文展示文本直接作为 key，同步维护 [cn.json](../src/locales/cn.json) 与 [en.json](../src/locales/en.json)，详细写法与静态约束见[国际化与静态词条约定](#国际化与静态词条约定)。
+
+### 国际化与静态词条约定
+
+全仓 `t('...')` / `$t('...')` 首参及 `<I18nT keypath="...">` **必须使用静态字符串字面量**，禁止动态拼 key（由 [eslint.config.ts](../eslint.config.ts) 与 `pnpm check:i18n` 双重拦截）；组件内使用自动导入的 `useI18n()`，非组件模块导入 `@/locales` 的 `t`。
+
+- **带运行时变量**：使用 `vue-i18n` 具名插值 `t('确定删除【{name}】该服务？', { name })`，禁止用模板字符串 ``t(`确定删除【${name}】`)`` 拼入 key。
+- **条件分支与长文本**：分支拆写为 `cond ? t('A') : t('B')`（不要写 `t(cond ? 'A' : 'B')`）；长文案保持单条完整字面量（`@stylistic/max-len` 已启用 `ignoreStrings: true`，若在 `<template>` 中超行宽可抽为 `computed(() => t('...'))`），不要用 `'...' + '...'` 折行拼接。
+- **跨组件透传与枚举查表**：组件 props / 错误消息在调用方或产生源头完成静态 `t('...')`，下游直接渲染、不做二次 `t(prop)`；枚举映射在组件内用 `computed(() => ({ a: t('文案A') }))` 或模块顶层静态 `t('...')`，带动态插值参数或纯工具层（外部注入 `t`）时用 `switch` 或函数映射表 `Record<K, (t) => string>` 返回静态 `t('...')`。
+- **模板与构建约束**：`<I18nT>` 须按需局部导入（`import { I18nT } from 'vue-i18n'`，构建期关闭 `LEGACY_API` 与 `FULL_INSTALL`）；`<template>` 静态文本与静态属性禁止硬编码中文（`keypath`、`id` 除外）；禁止调用依赖完整词条字典存在性的 `te()/$te()`（生产构建由 [vite-i18n-cn-trim.mjs](../scripts/vite-i18n-cn-trim.mjs) 裁剪 `cn.json` 纯文本同键条目）。
+- **词条包同步**：新增或修改词条须同时更新 `cn.json` 与 `en.json` 并保持相同行号，词条消息语法与中英文 `{placeholder}` 占位符集合须一致（由 `pnpm check:i18n` 校验）。
+
+```typescript
+// 推荐：静态字面量 + 具名插值 / 分支拆写 / 映射函数返回静态 t()
+const confirmTitle = t('确定删除【{name}】该服务？', { name: row.name });
+const statusLabel = isActive ? t('已启用') : t('已停用');
+
+function getMethodLabel(method: 'personal' | 'oauth', translate: (key: string) => string) {
+  switch (method) {
+    case 'personal':
+      return translate('个人令牌');
+    case 'oauth':
+      return translate('OAuth2 授权');
+  }
+}
+
+// 避免：动态拼 key、三元包在 t() 内部或下游二次 t(prop)
+// t(`确定删除【${row.name}】该服务？`)
+// t(isActive ? '已启用' : '已停用')
+// t(METHOD_KEY_MAP[method])
+```
 
 ### 外部链接与新窗口打开
 

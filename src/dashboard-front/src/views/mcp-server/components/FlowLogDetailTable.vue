@@ -210,93 +210,83 @@ interface IFieldItem {
 }
 const expandedFields = shallowRef<IFieldItem[]>([
   {
-    label: '请求ID',
+    label: t('请求ID'),
     field: 'request_id',
   },
   {
-    label: '全链路请求ID',
+    label: t('全链路请求ID'),
     field: 'x_request_id',
   },
   {
-    label: '请求时间',
+    label: t('请求时间'),
     field: 'timestamp',
-
   },
   {
-    label: '网关ID',
+    label: t('网关ID'),
     field: 'gateway_id',
-
   },
   {
-    label: '网关名称',
+    label: t('网关名称'),
     field: 'gateway_name',
-
   },
   {
     label: 'MCP Server ID',
     field: 'mcp_server_id',
-
   },
   {
     label: 'MCP Server',
     field: 'mcp_server_name',
-
   },
   {
-    label: 'MCP 方法',
+    label: t('MCP 方法'),
     field: 'mcp_method',
-
   },
   {
-    label: '工具名称',
+    label: t('工具名称'),
     field: 'tool_name',
-
   },
   {
-    label: 'Prompt 名称',
+    label: t('Prompt 名称'),
     field: 'prompt_name',
-
   },
   {
-    label: '蓝鲸应用',
+    label: t('蓝鲸应用'),
     field: 'app_code',
   },
   {
-    label: '蓝鲸用户',
+    label: t('蓝鲸用户'),
     field: 'bk_username',
-
   },
   {
-    label: '客户端IP',
+    label: t('客户端IP'),
     field: 'client_ip',
-
   },
   {
-    label: '客户端ID',
+    label: t('客户端ID'),
     field: 'client_id',
   },
   {
-    label: '会话ID',
+    label: t('会话ID'),
     field: 'session_id',
   },
   {
-    label: '请求参数',
+    label: t('请求参数'),
     field: 'params',
   },
   {
-    label: '响应内容',
+    label: t('响应内容'),
     field: 'response',
   },
   {
-    label: '请求体大小',
+    label: t('请求体大小'),
     field: 'request_body_size',
   },
   {
-    label: '响应体大小',
+    label: t('响应体大小'),
     field: 'response_body_size',
   },
   {
-    label: '耗时',
+    label: t('耗时'),
     field: 'latency',
   },
   {
@@ -304,17 +294,14 @@ const expandedFields = shallowRef<IFieldItem[]>([
     field: 'trace_id',
   },
   {
-    label: '状态',
+    label: t('状态'),
     field: 'status',
   },
   {
-    label: '错误',
+    label: t('错误'),
     field: 'error',
   },
-].map(item => ({
-  ...item,
-  label: ['trace_id', 'mcp_server_name', 'mcp_server_id'].includes(item.field) ? item.label : t(item.label),
-})));
+]);
 
 // 表格列配置
 const tableColumns = shallowRef<ITableColumn<IFlowLogTableUIState>[]>([
@@ -382,7 +369,7 @@ const tableColumns = shallowRef<ITableColumn<IFlowLogTableUIState>[]>([
         <AgStatusDot
           class="lh-20px"
           type={isSuccessStatus(row) ? 'success' : 'error'}
-          text={t(isSuccessStatus(row) ? '成功' : '失败')}
+          text={isSuccessStatus(row) ? t('成功') : t('失败')}
         />
       );
     },

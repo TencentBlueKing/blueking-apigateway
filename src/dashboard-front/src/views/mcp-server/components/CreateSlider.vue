@@ -372,7 +372,7 @@
           :loading="submitLoading"
           @click="handleSubmit"
         >
-          {{ t(appAuthStatusList.length > 0 ? '已知晓风险并提交' : '确定') }}
+          {{ appAuthStatusList.length > 0 ? t('已知晓风险并提交') : t('确定') }}
         </BkButton>
         <BkButton
           class="min-w-88px ml-8px"

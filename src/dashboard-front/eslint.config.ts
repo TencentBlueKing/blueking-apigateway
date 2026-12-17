@@ -265,6 +265,11 @@ const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE = {
   message: 'RegExp 模板字符串中的所有动态插值必须经 lodash-es 的 escapeRegExp 转义，防止正则注入与 SyntaxError。',
 };
 
+const RESTRICTED_SYNTAX_DYNAMIC_I18N_KEY = {
+  selector: 'CallExpression:matches([callee.name=/^\\$?t$/], [callee.type="MemberExpression"][callee.property.name="$t"], [callee.type="MemberExpression"][callee.object.name="i18n"][callee.property.name="t"], [callee.type="MemberExpression"][callee.object.type="MemberExpression"][callee.object.property.name="global"][callee.property.name="t"])[arguments.length>0]:not([arguments.0.type="Literal"][arguments.0.raw=/^[\'"]/]):not([arguments.0.type="TemplateLiteral"][arguments.0.expressions.length=0])',
+  message: 't() 首参必须为静态字符串字面量，禁止动态变量、三元或模板插值拼 key（带变量请用具名插值 t(\'...{name}...\', { name })，分支请写成 cond ? t(\'A\') : t(\'B\')）。',
+};
+
 const COMMON_RESTRICTED_SYNTAX = [
   RESTRICTED_SYNTAX_WITH_DEFAULTS,
   RESTRICTED_SYNTAX_AG_TABLE_INSTANCE_TYPE,
@@ -287,6 +292,7 @@ const BASE_NON_TEST_SYNTAX = [
   RESTRICTED_SYNTAX_TIME_RANGE_PROP,
   RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG,
   RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE,
+  RESTRICTED_SYNTAX_DYNAMIC_I18N_KEY,
 ];
 
 const DEFAULT_NON_TEST_SYNTAX = [
@@ -337,6 +343,22 @@ const VUE_TEMPLATE_RESTRICTED_SYNTAX = [
       '))',
     ].join(''),
     message: 'AgTable 开启 show-settings 时必须传唯一 cache-identifier 以隔离本地缓存，或显式设置 :cache-settings-in-local-storage="false"。',
+  },
+  {
+    // 拦截 <template> 静态文本节点中的硬编码中文，防止漏包 t()（限定在 template 子树内以排除顶层版权头、script 与 style 文本）
+    selector: 'VElement[name="template"] VText[value=/[\\u4e00-\\u9fff]/]',
+    message: '模板禁止硬编码中文文本，请使用 {{ t(\'...\') }} 进行国际化包装。',
+  },
+  {
+    // 拦截 <template> 静态属性中的硬编码中文（放行接收词条 key 的 keypath 与 DOM 锚点 id）
+    selector: 'VElement[name="template"] VAttribute[directive=false][key.name!=/^(keypath|id)$/][value.value=/[\\u4e00-\\u9fff]/]',
+    message: '模板静态属性禁止硬编码中文文案，请改用动态绑定如 :label="t(\'...\')" / :title="t(\'...\')"。',
+  },
+  RESTRICTED_SYNTAX_DYNAMIC_I18N_KEY,
+  {
+    // 拦截 <I18nT :keypath="..."> 动态绑定非静态字面量
+    selector: 'VElement[rawName=/^(?:I18nT|i18n-t)$/] > VStartTag > VAttribute[directive=true][key.name.name="bind"][key.argument.name="keypath"]:not([value.expression.type="Literal"][value.expression.raw=/^[\'"]/]):not([value.expression.type="TemplateLiteral"][value.expression.expressions.length=0])',
+    message: '<I18nT> 的 keypath 必须为静态字符串字面量，禁止绑定动态表达式。',
   },
 ];
 

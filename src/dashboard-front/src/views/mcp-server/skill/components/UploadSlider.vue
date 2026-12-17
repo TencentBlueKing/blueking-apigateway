@@ -311,6 +311,7 @@
 </template>
 
 <script setup lang="ts">
+import { I18nT } from 'vue-i18n';
 import { Upload as BkUpload, Divider, Message } from 'bkui-vue';
 import { ArchiveFill, Del } from 'bkui-vue/lib/icon';
 import type { UploadRequestOptions } from 'bkui-vue/lib/upload/upload.type';

@@ -3,7 +3,7 @@
     <BkAlert
       v-if="errorMessage"
       theme="error"
-      :title="t(errorMessage)"
+      :title="errorMessage"
     />
     <template v-else-if="definition">
       <BkAlert
@@ -11,7 +11,7 @@
         :key="code"
         class="mb-24px"
         theme="warning"
-        :title="t(definition.notice)"
+        :title="definition.notice"
         closable
       />
       <div class="p-16px overflow-x-auto bg-#f5f7fa rounded-2px">
@@ -70,7 +70,7 @@ const formRef = useTemplateRef<PluginFormHandle>('formRef');
 const editor = computed(() => definition?.editor);
 const errorMessage = computed(() => {
   if (!definition) {
-    return '暂不支持配置此插件';
+    return t('暂不支持配置此插件');
   }
   return initializationError.value;
 });
@@ -89,14 +89,14 @@ const resetForm = () => {
     if (editor.value?.kind === 'whitelist' && type === 'edit') {
       config.exempted_apps ??= [];
       if (!Array.isArray(config.exempted_apps)) {
-        throw new PluginEditorError('插件配置格式错误，请检查后重试');
+        throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
       }
       whitelistYaml.value = serializePluginConfig(config);
     }
     formData.value = config;
   }
   catch (error) {
-    initializationError.value = error instanceof PluginEditorError ? error.message : '表单加载失败';
+    initializationError.value = error instanceof PluginEditorError ? error.message : t('表单加载失败');
   }
 };
 
@@ -104,7 +104,7 @@ watch(() => [code, type, initialYaml, definition] as const, resetForm, { immedia
 
 const getYaml = async () => {
   if (!isReady.value || !editor.value) {
-    throw new PluginEditorError(errorMessage.value || '表单加载失败');
+    throw new PluginEditorError(errorMessage.value || t('表单加载失败'));
   }
   return await collectPluginYaml(editor.value, formRef.value);
 };

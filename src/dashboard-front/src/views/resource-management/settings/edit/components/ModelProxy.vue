@@ -88,7 +88,6 @@
       <template #content>
         <BackConfig
           ref="backConfigRef"
-          service-label="模型服务"
           is-model-proxy
           :app-verified-required="authConfigRef?.formData?.auth_config?.app_verified_required ?? true"
           :detail="resourceDetail"

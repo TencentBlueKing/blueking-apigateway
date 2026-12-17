@@ -264,8 +264,10 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 ### 国际化 (`src/locales/`)
 
-- vue-i18n Composition API 模式，语言文件为 `cn.json`（`zh-cn`，默认）与 `en.json`（`en`），语言由 Cookie `blueking_language` 决定。
-- 组件内使用 `const { t } = useI18n()`（已自动导入），非组件模块直接引入导出的 `t` 函数。
+- vue-i18n Composition API 模式，语言文件为 `cn.json`（`zh-cn`，默认）与 `en.json`（`en`），按 Cookie `blueking_language` 仅懒加载当前语言包（模块顶层 `await` + 单次重试 + 失败降级为空字典回退中文源 key）。
+- 组件内使用 `const { t } = useI18n()`（已自动导入），非组件模块直接引入 `@/locales` 导出的 `t` 函数；`<I18nT>` 需显式按需 `import { I18nT } from 'vue-i18n'`。
+- **构建期优化**：`vite.config.ts`（及 `vitest.config.ts`）显式关闭 `__VUE_I18N_LEGACY_API__` 与 `__VUE_I18N_FULL_INSTALL__`；生产构建由 [vite-i18n-cn-trim.mjs](../scripts/vite-i18n-cn-trim.mjs) 裁剪 `cn.json` 中与 key 完全一致且不含 `{}\\|@` 消息语法的纯文本条目（源码仍完整保留并与 `en.json` 逐行对齐，运行时配合 `missingWarn: false` 缺键回退源 key，因此全仓禁止调用依赖词条存在性的 `te()/$te()`）。
+- **静态门禁**：`pnpm check:i18n`（[check-i18n.mjs](../scripts/check-i18n.mjs)）校验双语同步/行号、基于 `@intlify/message-compiler` 的消息语法与中英占位符集合一致、以及全量 `t()/$t()/<I18nT>` 静态命中并拦截动态 key；[eslint.config.ts](../eslint.config.ts) 同步拦截 `<template>` 硬编码中文与动态翻译 key（详细写法见 [coding-style.md](./coding-style.md#国际化与静态词条约定)）。
 
 ### 样式系统
 

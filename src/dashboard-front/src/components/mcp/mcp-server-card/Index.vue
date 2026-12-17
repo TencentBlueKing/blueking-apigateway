@@ -228,7 +228,7 @@
           v-if="showPublic"
           :theme="server?.is_public ? 'success' : 'warning'"
         >
-          {{ t(server?.is_public ? '公开' : '不公开') }}
+          {{ server?.is_public ? t('公开') : t('不公开') }}
         </BkTag>
 
         <template v-if="categoriesFilter?.length">

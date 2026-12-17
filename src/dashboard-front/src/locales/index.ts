@@ -73,6 +73,9 @@ const i18n = createI18n({
   // 因此将 fallbackLocale 与当前语言对齐，避免指向未加载的另一份语言包。
   fallbackLocale: cookieLocale,
   fallbackWarn: false,
+  // 生产构建会裁剪 cn.json 中与 key 完全一致且不含插值/转义语法的纯文本条目，
+  // 命中缺键时直接回退展示中文源 key；词条完整性由 pnpm check:i18n 静态门禁保证
+  missingWarn: false,
   // 部分词条（如删除确认的 <code> 高亮）按设计包含 HTML，
   // 渲染处统一通过 v-bk-xss-html 过滤，这里关闭开发期的 HTML 提示
   warnHtmlMessage: false,

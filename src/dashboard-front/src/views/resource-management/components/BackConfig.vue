@@ -29,7 +29,7 @@
       id="back-config-id"
       class="item-service"
       property="id"
-      :label="t(serviceLabel)"
+      :label="serviceLabelText"
       required
     >
       <div class="flex items-center gap-10px">
@@ -37,7 +37,7 @@
           v-model="backConfigData.id"
           :input-search="false"
           class="service"
-          :placeholder="t(`请选择${serviceLabel}`)"
+          :placeholder="servicePlaceholderText"
           :popover-options="{ extCls: 'service-select-popover' }"
           @change="handleServiceChange"
         >
@@ -329,7 +329,6 @@ interface IProps {
     match_subpath: boolean
     enable_websocket: boolean
   }
-  serviceLabel?: string
   isModelProxy?: boolean
   // 资源是否开启了应用认证，模型服务使用一致性哈希时需要
   appVerifiedRequired?: boolean
@@ -338,13 +337,15 @@ interface IProps {
 const {
   detail = {},
   frontConfig,
-  serviceLabel = '服务',
   isModelProxy = false,
   appVerifiedRequired = true,
 } = defineProps<IProps>();
 
 // 获取到服务数据后抛出一个事件
 const emit = defineEmits(['service-init']);
+
+const serviceLabelText = computed(() => (isModelProxy ? t('模型服务') : t('服务')));
+const servicePlaceholderText = computed(() => (isModelProxy ? t('请选择模型服务') : t('请选择服务')));
 
 const BkTableColumn = BkTable.Column;
 
@@ -385,11 +386,11 @@ const isTimeEmpty = ref(false);
 const addBackendServiceRef = useTemplateRef<InstanceType<typeof AddBackendService>>('addBackendServiceRef');
 const isServiceInit = ref(false);
 
-const rules = {
+const rules = computed(() => ({
   'id': [
     {
       required: true,
-      message: t(`请选择${serviceLabel}`),
+      message: servicePlaceholderText.value,
       trigger: 'change',
     },
   ],
@@ -405,7 +406,7 @@ const rules = {
       trigger: 'blur',
     },
   ],
-};
+}));
 
 // 后端地址是否校验通过
 const isPathValid = ref(false);

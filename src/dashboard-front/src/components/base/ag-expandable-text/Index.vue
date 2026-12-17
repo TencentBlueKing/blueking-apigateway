@@ -50,18 +50,16 @@
         class="apigateway-icon text-20px"
         :class="isExpanded ? 'icon-ag-arrows-up' : 'icon-ag-arrows-down'"
       />
-      <span>{{ i18n.global.t(isExpanded ? collapseText : expandText) }}</span>
+      <span>{{ isExpanded ? (collapseText ?? t('收起')) : (expandText ?? t('展开')) }}</span>
     </BkButton>
   </div>
 </template>
 
 <script setup lang="ts">
-import i18n from '@/locales';
-
 interface IProps {
   maxLines?: number // 默认显示行数（仅未设置dynamicMaxHeight时生效）
-  expandText?: string // 展开按钮文字
-  collapseText?: string // 收起按钮文字
+  expandText?: string // 展开按钮文字（调用方传入已翻译文案，缺省默认使用 t('展开')）
+  collapseText?: string // 收起按钮文字（调用方传入已翻译文案，缺省默认使用 t('收起')）
   dynamicMaxHeight?: number // 动态最大高度（优先级高于maxLines）
   showExpandIcon?: boolean // 显示展开/收缩按钮
   fontSize?: number | string // 字体大小，支持数字(px)或字符串(如'16px'/'1.2rem')
@@ -71,12 +69,14 @@ interface IProps {
 const {
   maxLines = 3,
   dynamicMaxHeight = 0,
-  expandText = '展开',
-  collapseText = '收起',
+  expandText = undefined,
+  collapseText = undefined,
   showExpandIcon = true,
   fontSize = 14,
   lineHeight = 1.5,
 } = defineProps<IProps>();
+
+const { t } = useI18n();
 
 const slots = useSlots();
 

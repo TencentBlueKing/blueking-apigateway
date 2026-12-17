@@ -36,7 +36,7 @@
       class="mt-8px mr-16px mb-24px"
     >
       <BkFormItem
-        label="备注"
+        :label="t('备注')"
         property="comment"
         required
       >
@@ -49,7 +49,7 @@
         <BkInput
           v-model="formData.comment"
           type="textarea"
-          placeholder="请输入备注"
+          :placeholder="t('请输入备注')"
           :rows="4"
           :maxlength="100"
         />

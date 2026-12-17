@@ -29,10 +29,10 @@
     >
       <BkRadioButton
         v-for="protocol in protocols"
-        :key="protocol.name"
+        :key="protocol.key"
         :label="protocol.enabled"
       >
-        {{ t(protocol.name) }}
+        {{ protocol.name }}
         <BkTag
           v-if="protocol.enabled"
           theme="success"
@@ -70,16 +70,18 @@ const enabled = defineModel<boolean>({ required: true });
 const { disabled = false } = defineProps<IProps>();
 
 const { t } = useI18n();
-const protocols = [
+const protocols = computed(() => [
   {
-    name: '蓝鲸认证 V1',
+    key: 'v1',
+    name: t('蓝鲸认证 V1'),
     enabled: false,
   },
   {
-    name: '蓝鲸认证 V2',
+    key: 'v2',
+    name: t('蓝鲸认证 V2'),
     enabled: true,
   },
-] as const;
+] as const);
 </script>
 
 <style lang="scss" scoped>

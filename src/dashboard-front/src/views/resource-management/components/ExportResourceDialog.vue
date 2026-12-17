@@ -67,7 +67,7 @@
               :key="item.label"
               :label="item.label"
             >
-              {{ t(item.text) }}
+              {{ item.text }}
             </BkRadio>
           </BkRadioGroup>
         </BkFormItem>
@@ -141,11 +141,11 @@ const fileTypeList = computed(() => {
       return [
         {
           label: 'yaml',
-          text: 'YAML格式',
+          text: t('YAML格式'),
         },
         {
           label: 'json',
-          text: 'JSON格式',
+          text: t('JSON格式'),
         },
       ];
     },

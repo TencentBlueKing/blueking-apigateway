@@ -521,10 +521,9 @@ const handleImportDoc = async () => {
         language: language.value,
       });
     }
-    const message = docType.value === 'archive' ? '资源文档' : '资源';
     Message({
       theme: 'success',
-      message: t(`${message}导入成功`),
+      message: docType.value === 'archive' ? t('资源文档导入成功') : t('资源导入成功'),
     });
     goBack();
   }

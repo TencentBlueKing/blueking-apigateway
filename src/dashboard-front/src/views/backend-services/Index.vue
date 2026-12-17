@@ -308,7 +308,7 @@ const handleDelete = (row: IBackendListOutput) => {
   popInfoBox({
     isShow: true,
     type: 'warning',
-    title: t(`确定删除【${row.name}】该服务？`),
+    title: t('确定删除【{name}】该服务？', { name: row.name }),
     subTitle: t('删除操作无法撤回，请谨慎操作'),
     confirmText: t('删除'),
     confirmButtonTheme: 'danger',

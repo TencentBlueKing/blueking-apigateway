@@ -68,7 +68,7 @@
               @click.stop="() => handleEditOptionItem(option)"
             />
             <BkPopConfirm
-              title="确认删除该标签？"
+              :title="t('确认删除该标签？')"
               width="288"
               trigger="click"
               @confirm="() => handleDeleteOptionItemConfirm(option)"

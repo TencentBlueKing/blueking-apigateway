@@ -277,7 +277,7 @@ const getChartOption = (): EChartsOption => {
     const countVal = dataPoint[1];
     return `<div>
   <p>${dayjs(dateVal).format('YYYY-MM-DD')}</p>
-  <p><span class="tooltip-icon">${item.marker ?? ''}${t(title)}: </span><span>${countVal !== null && countVal !== undefined ? Number(countVal).toLocaleString() : '0'} ${t('次')}</span></p>
+  <p><span class="tooltip-icon">${item.marker ?? ''}${title}: </span><span>${countVal !== null && countVal !== undefined ? Number(countVal).toLocaleString() : '0'} ${t('次')}</span></p>
   </div>`;
   };
   return merge(baseOption, chartOption, moreOption);

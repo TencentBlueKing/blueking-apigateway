@@ -122,7 +122,7 @@ const formattedLatency = computed(() => {
 const renderStatusDot = () => {
   return {
     type: (isSuccessStatus.value ? 'success' : 'error') as 'success' | 'error',
-    text: t(isSuccessStatus.value ? '成功' : '失败'),
+    text: isSuccessStatus.value ? t('成功') : t('失败'),
   };
 };
 

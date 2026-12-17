@@ -1,4 +1,5 @@
 import { isPlainObject } from 'lodash-es';
+import { t } from '@/locales';
 import { PluginEditorError } from '@/components/plugin/plugin-manage/config-editor/form-adapter';
 
 export interface IUserRateLimitRule {
@@ -47,13 +48,13 @@ export const getUserRateLimitFormData = (config: Record<string, unknown>): IUser
     };
   }
   if (!isPlainObject(config.rates)) {
-    throw new PluginEditorError('插件配置格式错误，请检查后重试');
+    throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
   }
 
   const rates = config.rates as Record<string, unknown>;
   // 默认限制固定为一条，异常数据直接报错，避免回显时静默丢弃额外规则。
   if (!Array.isArray(rates.__default) || rates.__default.length !== 1) {
-    throw new PluginEditorError('插件配置格式错误，请检查后重试');
+    throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
   }
 
   const form: IUserRateLimitFormData = {
@@ -65,11 +66,11 @@ export const getUserRateLimitFormData = (config: Record<string, unknown>): IUser
   };
   for (const [username, rules] of Object.entries(rates)) {
     if (!username.trim() || !Array.isArray(rules) || !rules.length) {
-      throw new PluginEditorError('插件配置格式错误，请检查后重试');
+      throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
     }
     for (const rule of rules) {
       if (!isPlainObject(rule) || !isPositiveInteger(rule.tokens) || !isPositiveInteger(rule.period)) {
-        throw new PluginEditorError('插件配置格式错误，请检查后重试');
+        throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
       }
       if (username === '__default') {
         form.default = {
@@ -92,23 +93,23 @@ export const hasDuplicateUsername = (rows: IUserRateLimitRow[], current: IUserRa
 
 export const getUserRateLimitConfig = (form: IUserRateLimitFormData): IUserRateLimitConfig => {
   if (!form.default || !isPositiveInteger(form.default.tokens) || !isPositiveInteger(form.default.period)) {
-    throw new PluginEditorError('请输入正整数');
+    throw new PluginEditorError(t('请输入正整数'));
   }
 
   // 每个用户只输出一条规则，保留后端要求的数组结构。
   const rates = new Map<string, IUserRateLimitRule[]>([['__default', [{ ...form.default }]]]);
   for (const row of form.specials) {
     if (!row.username.trim()) {
-      throw new PluginEditorError('请选择用户');
+      throw new PluginEditorError(t('请选择用户'));
     }
     if (row.username === '__default') {
-      throw new PluginEditorError('用户名不能为 __default');
+      throw new PluginEditorError(t('用户名不能为 __default'));
     }
     if (!isPositiveInteger(row.tokens) || !isPositiveInteger(row.period)) {
-      throw new PluginEditorError('请输入正整数');
+      throw new PluginEditorError(t('请输入正整数'));
     }
     if (hasDuplicateUsername(form.specials, row)) {
-      throw new PluginEditorError('同一用户只能配置一条频率限制');
+      throw new PluginEditorError(t('同一用户只能配置一条频率限制'));
     }
     rates.set(row.username, [{
       period: row.period,

@@ -305,4 +305,89 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(namedOk.filter(msg => msg.ruleId === 'no-restricted-imports')).toEqual([]);
     });
   });
+
+  describe('Vue 模板硬编码中文国际化门禁', () => {
+    it('拦截模板硬编码中文文本与静态中文属性，放行 t()、keypath、id 及纯英文标签', async () => {
+      const badVue = [
+        '<template>',
+        '  <div title="删除确认">',
+        '    <span>硬编码中文</span>',
+        '  </div>',
+        '</template>',
+        '<script setup lang="ts">',
+        '</script>',
+      ].join('\n');
+      const badMsgs = await lintSnippet(badVue, 'src/views/demo/BadI18n.vue');
+      const syntaxHits = badMsgs.filter(msg => msg.ruleId === 'vue/no-restricted-syntax');
+      expect(syntaxHits).toHaveLength(2);
+      expect(syntaxHits.some(msg => msg.message.includes('禁止硬编码中文文本'))).toBe(true);
+      expect(syntaxHits.some(msg => msg.message.includes('静态属性禁止硬编码中文'))).toBe(true);
+
+      const goodVue = [
+        '/* 蓝鲸智云中文版权注释 */',
+        '<template>',
+        '  <div',
+        '    id="doc-heading-调用地址"',
+        '    :title="t(\'删除确认\')"',
+        '  >',
+        '    <span>{{ t(\'已国际化中文\') }}</span>',
+        '    <span>HTTP API</span>',
+        '    <I18nT keypath="由 {user} 发布" />',
+        '  </div>',
+        '</template>',
+        '<script setup lang="ts">',
+        '// 脚本中文注释不误报',
+        'import { I18nT } from \'vue-i18n\';',
+        'import { t } from \'@/locales\';',
+        '</script>',
+        '<style lang="scss" scoped>',
+        '/* 样式中文注释不误报 */',
+        '</style>',
+      ].join('\n');
+      const goodMsgs = await lintSnippet(goodVue, 'src/views/demo/GoodI18n.vue');
+      expect(goodMsgs.filter(msg => msg.ruleId === 'vue/no-restricted-syntax')).toEqual([]);
+    });
+
+    it('拦截脚本与模板中的动态 t() key 及动态 <I18nT :keypath>，放行静态字面量与具名插值', async () => {
+      const badScript = [
+        'import { t } from \'@/locales\';',
+        'export const a = (name: string) => t(`删除【${name}】`);',
+        'export const b = (ok: boolean) => t(ok ? \'成功\' : \'失败\');',
+        'export const c = (key: string) => t(key);',
+      ].join('\n');
+      const badScriptMsgs = await lintSnippet(badScript, 'src/views/demo/bad-dynamic-i18n.ts');
+      expect(
+        badScriptMsgs.filter(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('静态字符串字面量')),
+      ).toHaveLength(3);
+
+      const goodScript = [
+        'import { t } from \'@/locales\';',
+        'export const a = (name: string) => t(\'确定删除【{name}】该服务？\', { name });',
+        'export const b = (ok: boolean) => (ok ? t(\'成功\') : t(\'失败\'));',
+        'export const c = () => t(`静态无插值`);',
+      ].join('\n');
+      const goodScriptMsgs = await lintSnippet(goodScript, 'src/views/demo/good-static-i18n.ts');
+      expect(goodScriptMsgs.filter(msg => msg.ruleId === 'no-restricted-syntax')).toEqual([]);
+
+      const badTemplate = [
+        '<template>',
+        '  <div>',
+        '    <span>{{ t(ok ? \'是\' : \'否\') }}</span>',
+        '    <I18nT :keypath="dynamicKey" />',
+        '  </div>',
+        '</template>',
+        '<script setup lang="ts">',
+        'import { I18nT } from \'vue-i18n\';',
+        'import { t } from \'@/locales\';',
+        'const ok = true;',
+        'const dynamicKey = \'test\';',
+        '</script>',
+      ].join('\n');
+      const badTplMsgs = await lintSnippet(badTemplate, 'src/views/demo/BadDynamicTemplate.vue');
+      const tplHits = badTplMsgs.filter(msg => msg.ruleId === 'vue/no-restricted-syntax');
+      expect(tplHits).toHaveLength(2);
+      expect(tplHits.some(msg => msg.message.includes('静态字符串字面量'))).toBe(true);
+      expect(tplHits.some(msg => msg.message.includes('keypath'))).toBe(true);
+    });
+  });
 });

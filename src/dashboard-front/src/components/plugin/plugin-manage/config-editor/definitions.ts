@@ -1,4 +1,5 @@
 import type { Component } from 'vue';
+import { t } from '@/locales';
 import ProxyCacheForm from '@/components/plugin/plugin-form/proxy-cache/Index.vue';
 import BkUserRestriction from '@/components/plugin/plugin-form/bk-user-restriction/Index.vue';
 import BkRequestBodyLimit from '@/components/plugin/plugin-form/bk-request-body-limit/Index.vue';
@@ -45,7 +46,7 @@ export const pluginDefinitions = {
   'bk-traffic-label': custom(BkTrafficLabel),
   'uri-blocker': custom(UriBlocker),
   'bk-query-string-rewrite': custom(BkQueryStringRewrite),
-  'bk-cors': custom(BkCors, 'allow_origins 与 allow_origins_by_regex 不能同时为空'),
+  'bk-cors': custom(BkCors, t('allow_origins 与 allow_origins_by_regex 不能同时为空')),
   'bk-ip-restriction': custom(BkIpRestriction),
   'bk-header-rewrite': custom(BkHeaderRewrite),
   'bk-rate-limit': custom(BkRateLimit),
