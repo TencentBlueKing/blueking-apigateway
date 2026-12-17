@@ -172,3 +172,9 @@ export interface ISkillTag {
   name: string
   skill_count: number
 }
+
+export interface IErrorBody {
+  code?: string | number
+  message?: string
+  data?: unknown
+}

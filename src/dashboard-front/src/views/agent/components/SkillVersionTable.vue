@@ -131,7 +131,7 @@ const renderActions = (row: ISkillVersion) => (
           class="text-12px!"
           onClick={() => emit('rollback', row)}
         >
-          {isNewer(row) ? t('切换到此版本') : t('回滚到此版本')}
+          {isNewer(row) ? t('切换为线上版本') : t('回滚到此版本')}
         </bk-button>
       )
       : null}

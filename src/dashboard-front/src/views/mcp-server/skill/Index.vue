@@ -63,7 +63,7 @@
                   class="mt-8px"
                   @click="handleUpload"
                 >
-                  {{ t('上传 Skill') }}
+                  {{ t('立即上传') }}
                 </BkButton>
               </template>
             </AgTableEmpty>

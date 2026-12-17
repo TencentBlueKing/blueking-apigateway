@@ -128,35 +128,48 @@
             class="skill-file-card-delete"
             @click="handleRemoveFile"
           />
-          <span
+          <div
             v-else
             class="skill-file-card-status"
-            :class="{
-              'is-loading': fileStatus.state === 'loading',
-              'is-error': fileStatus.state === 'error',
-              'is-success': fileStatus.state === 'success',
-            }"
           >
-            {{ fileStatus.text }}
-          </span>
+            <template v-if="statusTags.length">
+              <BkTag
+                v-for="tag of statusTags"
+                :key="tag.theme"
+                :theme="tag.theme"
+              >
+                {{ tag.text }}
+              </BkTag>
+            </template>
+            <span
+              v-else
+              class="skill-file-card-state"
+              :class="{
+                'is-loading': fileStatus.state === 'loading',
+                'is-error': fileStatus.state === 'error',
+              }"
+            >
+              {{ fileStatus.text }}
+            </span>
+          </div>
         </div>
 
         <BkAlert
-          v-if="isParseFailed && !parseErrorDismissed"
+          v-if="hasPrecheckFailure && !parseErrorDismissed"
           class="skill-notice-alert"
           theme="danger"
           closable
           @close="parseErrorDismissed = true"
         >
           <div class="skill-notice-alert-title">
-            {{ t('当前包解析失败，请修改后重新上传') }}
+            {{ precheckFailureTitle }}
           </div>
           <div class="skill-notice-alert-hint">
             {{ t('失败原因：') }}
           </div>
           <ul class="skill-notice-alert-list">
             <li
-              v-for="(reason, index) of parseFailureReasons"
+              v-for="(reason, index) of precheckFailureReasons"
               :key="index"
             >
               {{ reason }}
@@ -164,7 +177,7 @@
           </ul>
         </BkAlert>
 
-        <template v-if="parsedInfo">
+        <template v-if="showParsedInfo">
           <div class="skill-section-title">
             <span>{{ t('解析信息') }}</span>
             <I18nT
@@ -204,7 +217,6 @@
                   class="skill-info-cell"
                   :class="{
                     'is-after': isEditing && index === 1 && row.key !== 'id',
-                    'is-invalid': cell.invalid,
                     'is-muted': isMutedCell(index, cell),
                   }"
                 >
@@ -242,16 +254,20 @@
 
         <BkAlert
           v-if="submitIssues.length"
-          class="skill-form-issues"
+          class="skill-notice-alert"
           theme="danger"
         >
-          <div
-            v-for="(issue, index) in submitIssues"
-            :key="index"
-            class="skill-form-issues-item"
-          >
-            {{ formatIssue(issue) }}
+          <div class="skill-notice-alert-title">
+            {{ t('上传失败') }}
           </div>
+          <ul class="skill-notice-alert-list">
+            <li
+              v-for="(issue, index) in submitIssues"
+              :key="index"
+            >
+              {{ formatIssue(issue) }}
+            </li>
+          </ul>
         </BkAlert>
         <BkAlert
           v-if="warningIssues.length && !warningDismissed"
@@ -261,7 +277,7 @@
           @close="warningDismissed = true"
         >
           <div class="skill-notice-alert-title">
-            {{ t('上传提示') }}
+            {{ t('{count} 项注意事项', { count: warningCount }) }}
           </div>
           <ul class="skill-notice-alert-list">
             <li
@@ -304,6 +320,7 @@ import type {
   ISkillVersionPayload,
 } from '@/services/types/gateway/skill';
 import type {
+  IErrorBody,
   IGatewaySkillDetail,
   IGatewaySkillListItem,
   ISkillVersion as ISkillVersionItem,
@@ -316,12 +333,13 @@ import {
 import { popInfoBox } from '@/utils/pop-info-box';
 import { openExternalLink } from '@/utils/safe-open';
 import {
+  type IDrawerSnapshot,
   type ISkillInfoCell,
   type ISkillInfoOriginal,
   type ISkillInfoRow,
+  type IStatusTag,
   buildSkillInfoRows,
   formatSkillIssue as formatIssue,
-  getSkillPendingCount,
 } from '@/utils/skill';
 import { useGateway } from '@/stores/useGateway';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
@@ -333,16 +351,6 @@ interface IProps {
 interface IEmits {
   // 新建、发布新版本成功时带上 skill_id，调用方据此跳转详情
   done: [skillId?: string]
-}
-
-interface IDrawerSnapshot {
-  fileName: string
-}
-
-interface IErrorBody {
-  code?: string | number
-  message?: string
-  data?: unknown
 }
 
 const { gatewayId } = defineProps<IProps>();
@@ -408,8 +416,45 @@ const idPrefix = computed(() => `g_${gatewayName.value}_`);
 const parsedInfo = computed(() => checkResult.value?.package || null);
 const checkErrors = computed(() => checkResult.value?.errors || []);
 const warningIssues = computed(() => checkResult.value?.warnings || []);
+const errorCount = computed(() => checkErrors.value.length);
+const warningCount = computed(() => warningIssues.value.length);
 const isParseFailed = computed(() => !!fileError.value
   || (!!selectedFile.value && !checking.value && !parsedInfo.value));
+// 预检有 errors 时（即使包已解析出内容）也需要按失败展示详细错误
+const hasPrecheckFailure = computed(() => isParseFailed.value || errorCount.value > 0);
+// 只有预检通过才展示解析信息，失败时只展示错误详情
+const showParsedInfo = computed(() => !!parsedInfo.value && !hasPrecheckFailure.value);
+
+// 文件卡片汇总标签：先放待修正（danger）再放注意事项（warning），与下方提示顺序一致；
+// 既无 errors 也无 warnings 且解析出内容时展示校验通过（success）
+const statusTags = computed<IStatusTag[]>(() => {
+  const tags: IStatusTag[] = [];
+  if (errorCount.value) {
+    tags.push({
+      theme: 'danger',
+      text: t('{count} 项待修正', { count: errorCount.value }),
+    });
+  }
+  if (warningCount.value) {
+    tags.push({
+      theme: 'warning',
+      text: t('{count} 项注意事项', { count: warningCount.value }),
+    });
+  }
+  if (!tags.length && !checking.value && !isParseFailed.value && parsedInfo.value) {
+    tags.push({
+      theme: 'success',
+      text: t('校验通过'),
+    });
+  }
+  return tags;
+});
+
+const precheckFailureTitle = computed(() => (
+  errorCount.value
+    ? t('{count} 项待修正', { count: errorCount.value })
+    : t('当前包解析失败，请修改后重新上传')
+));
 
 const fileStatus = computed(() => {
   if (checking.value) {
@@ -424,25 +469,13 @@ const fileStatus = computed(() => {
       text: t('解析失败'),
     };
   }
-  if (pendingCount.value || checkErrors.value.length) {
-    return {
-      state: 'error',
-      text: t('{count} 项待修正', { count: pendingCount.value || checkErrors.value.length }),
-    };
-  }
-  if (parsedInfo.value) {
-    return {
-      state: 'success',
-      text: t('校验通过'),
-    };
-  }
   return {
     state: '',
     text: '',
   };
 });
 
-const parseFailureReasons = computed(() => {
+const precheckFailureReasons = computed(() => {
   const reasons = [
     ...(fileError.value ? [fileError.value] : []),
     ...checkErrors.value.map(formatIssue),
@@ -463,7 +496,6 @@ const infoRows = computed<ISkillInfoRow[]>(() => {
   }
   return buildSkillInfoRows({
     pkg,
-    errors: checkErrors.value,
     original: originalInfo.value,
     idPrefix: idPrefix.value,
     isEditing: isEditing.value,
@@ -471,28 +503,23 @@ const infoRows = computed<ISkillInfoRow[]>(() => {
   });
 });
 
-// 缺失必填项和字段错误按表格行计，未落到行的错误逐条计
-const pendingCount = computed(() => getSkillPendingCount(infoRows.value, checkErrors.value));
-
 // 包内字段与线上不同即计为一项变更；版本号由前端比对，后端 basic_info_diffs 不含版本
 const changeCount = computed(() => infoRows.value.filter(row => row.cells[1]?.changed).length);
 
-// 变更前一列与变更后未变化的单元格弱化，实际变更和校验错误保持高亮
+// 变更前一列与变更后未变化的单元格弱化，实际变更保持高亮
 const isMutedCell = (index: number, cell: ISkillInfoCell) => isEditing.value
-  && (index === 0 || (!cell.invalid && !cell.changed));
+  && (index === 0 || !cell.changed);
 
 // 提交按钮禁用时给出具体原因，避免用户不知道为什么点不了
 const submitDisabledReason = computed(() => {
   if (checking.value) {
     return t('预检中...');
   }
+  if (errorCount.value) {
+    return t('{count} 项待修正，请修改后重新上传', { count: errorCount.value });
+  }
   if (isParseFailed.value) {
     return t('当前包解析失败，请修改后重新上传');
-  }
-  if (pendingCount.value || checkErrors.value.length) {
-    return t('当前包有 {count} 项待修正，请修改后重新上传', {
-      count: pendingCount.value || checkErrors.value.length,
-    });
   }
   if (checkResult.value?.existing_skill?.status === 'archived') {
     return t('该 ID 的 Skill 已归档，请先恢复后再上传新版本。');
@@ -741,10 +768,19 @@ const submitVersion = async (payload: ISkillVersionPayload, overwrite = false) =
       }
     }
     const issueData = errorBody.data as { errors?: ISkillValidationMessage[] } | null;
-    submitIssues.value = issueData?.errors || [];
+    const errorMessage = errorBody.message || t('系统错误');
+    const issues = issueData?.errors || [];
+    // 上传失败没有逐条 errors 时，也把错误信息留在弹窗里，避免只弹一次提示
+    submitIssues.value = issues.length
+      ? issues
+      : [{
+        file: null,
+        field: null,
+        message: errorMessage,
+      }];
     Message({
       theme: 'error',
-      message: errorBody.message || t('系统错误'),
+      message: errorMessage,
     });
   }
   finally {
@@ -781,12 +817,9 @@ $skill-zip-warning-color: #f59500;
   &-name {
     flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-size: var(--ag-font-size-xs);
     line-height: 20px;
     color: var(--ag-text-muted);
-    white-space: nowrap;
   }
 
   &-version {
@@ -894,6 +927,21 @@ $skill-zip-warning-color: #f59500;
     flex-shrink: 0;
     gap: 4px;
     align-items: center;
+
+    :deep(.bk-tag) {
+      height: 22px;
+      padding: 0 6px;
+      font-size: var(--ag-font-size-xs);
+      line-height: 22px;
+      border-radius: 2px;
+    }
+  }
+
+  &-state {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 4px;
+    align-items: center;
     justify-content: center;
     min-width: 56px;
     padding: 0 6px;
@@ -912,11 +960,6 @@ $skill-zip-warning-color: #f59500;
     &.is-error {
       color: var(--ag-color-danger);
       background: var(--ag-color-danger-light);
-    }
-
-    &.is-success {
-      color: var(--ag-color-success-dark);
-      background: var(--ag-color-success-light);
     }
   }
 
@@ -949,7 +992,7 @@ $skill-zip-warning-color: #f59500;
   }
 
   &-list {
-    padding-left: 12px;
+    padding-left: 0;
 
     li {
       position: relative;
@@ -1025,13 +1068,18 @@ $skill-zip-warning-color: #f59500;
   }
 
   &.is-compare {
-    th:first-child,
-    .skill-info-label {
-      width: 132px;
-    }
+    th {
+      &:first-child {
+        .skill-info-label {
+          width: 132px;
+        }
+      }
 
-    tr:last-child td {
-      border-bottom: 0;
+      &:last-child {
+        td {
+          border-bottom: 0;
+        }
+      }
     }
   }
 
@@ -1053,10 +1101,6 @@ $skill-zip-warning-color: #f59500;
       color: var(--ag-color-warning);
       background: var(--ag-color-warning-light);
     }
-  }
-
-  .is-invalid {
-    color: var(--ag-color-danger);
   }
 
   .is-muted {
@@ -1089,16 +1133,6 @@ $skill-zip-warning-color: #f59500;
       background: var(--ag-bg-hover);
       border-radius: 2px;
     }
-  }
-}
-
-.skill-form-issues {
-  margin-top: 16px;
-  font-size: var(--ag-font-size-xs);
-  line-height: 20px;
-
-  &-item + &-item {
-    margin-top: 4px;
   }
 }
 

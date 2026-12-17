@@ -285,6 +285,8 @@ watch(() => skill?.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
 .skill-files {
   display: flex;
   flex: 1;
@@ -410,8 +412,10 @@ watch(() => skill?.skillId, () => {
   .skill-file-body {
     flex: 1;
     min-height: 0;
-    padding: 20px 32px;
+    padding: 24px;
     overflow: auto;
+
+    @include custom-scrollbar;
 
     // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大；
     // 各级标题保留字号差（18 / 14 / 13 / 12），否则一级与二级标题看起来一样大
