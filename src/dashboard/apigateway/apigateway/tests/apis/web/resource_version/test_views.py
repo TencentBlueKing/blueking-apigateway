@@ -22,7 +22,9 @@ import operator
 from copy import deepcopy
 from typing import NotRequired, TypedDict
 
+import pytest
 from django_dynamic_fixture import G
+from openapi_spec_validator.versions import OPENAPIV2
 
 from apigateway.apps.openapi.models import OpenAPIFileResourceSchemaVersion, OpenAPIResourceSchemaVersion
 from apigateway.apps.support.models import GatewaySDK, ReleasedResourceDoc, ResourceDoc, ResourceDocVersion
@@ -174,6 +176,38 @@ class TestResourceVersionListCreateApi:
 
 
 class TestResourceVersionRetrieveDestroyApi:
+    @pytest.mark.parametrize(
+        ("schema", "visible"),
+        [
+            ({"responses": {"200": {"description": "OK"}}}, True),
+            ({"responses": {"default": {"description": ""}}}, False),
+            (
+                {
+                    "version": str(OPENAPIV2),
+                    "responses": {"default": {"description": "", "content": {"application/json": {"schema": {}}}}},
+                },
+                False,
+            ),
+        ],
+    )
+    def test_response_only_schema(self, request_view, fake_gateway, fake_resource_version_v2, schema, visible):
+        version = fake_resource_version_v2
+        G(
+            OpenAPIResourceSchemaVersion,
+            resource_version=version,
+            schema=[{"resource_id": version.data[0]["id"], "schema": schema}],
+        )
+        response = request_view(
+            method="GET",
+            view_name="gateway.resource_version.retrieve_destroy",
+            gateway=fake_gateway,
+            path_params={"gateway_id": fake_gateway.id, "id": version.id},
+        )
+        assert response.status_code == 200
+        resource = response.json()["data"]["resources"][0]
+        assert resource["has_openapi_schema"] is False
+        assert resource["openapi_schema"] == (schema if visible else {})
+
     def test_retrieve(
         self, request_view, fake_backend, fake_stage, fake_gateway, fake_resource_version_v2, echo_plugin_stage_binding
     ):
