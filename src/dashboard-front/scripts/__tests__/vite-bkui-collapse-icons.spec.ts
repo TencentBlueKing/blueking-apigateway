@@ -92,11 +92,11 @@ describe('scripts/vite-bkui-collapse-icons', () => {
       {} as never,
     )).toBeNull();
 
-    const virtualCode = loadHook?.call({} as never, BKUI_COLLAPSE_ICONS_VIRTUAL_ID);
+    const virtualCode = loadHook?.call({} as never, BKUI_COLLAPSE_ICONS_VIRTUAL_ID, {} as never);
     expect(virtualCode).toBe(buildCollapseIconsVirtualModule());
     expect(virtualCode).toContain('RightShape,');
     expect(virtualCode).toContain('AngleRight,');
     expect(virtualCode).not.toContain('Weixin');
-    expect(loadHook?.call({} as never, '\0other')).toBeNull();
+    expect(loadHook?.call({} as never, '\0other', {} as never)).toBeNull();
   });
 });

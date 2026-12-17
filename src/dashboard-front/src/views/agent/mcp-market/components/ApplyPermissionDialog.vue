@@ -197,12 +197,10 @@ const handleApplyConfirm = async () => {
       content: () => (
         <div>
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
-            {t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。',
-              {
-                name,
-                mcp: mcpName,
-              },
-            )}
+            {t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。', {
+              name,
+              mcp: mcpName,
+            })}
           </div>
           {
             itsmTicketUrl.value && (

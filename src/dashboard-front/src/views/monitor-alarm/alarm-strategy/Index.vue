@@ -384,7 +384,8 @@ const handleDelete = (
   }: {
     id: number
     name: string
-  }) => {
+  },
+) => {
   popInfoBox({
     isShow: true,
     title: t(`确定要删除告警策略【${name}】?`),

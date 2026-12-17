@@ -429,20 +429,16 @@ const apigwId = computed(() => gatewayStore.apigwId);
 const renewableCount = computed(() => curSelections.value.filter((item: IPermission) => item.renewable).length);
 // 资源维度权限列表
 const selectedResourcePermList = computed(() =>
-  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'resource'),
-);
+  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'resource'));
 // 网关维度权限列表
 const selectedApiPermList = computed(() =>
-  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'api'),
-);
+  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'api'));
 // 资源维度可续期权限列表
 const selectedRenewableResourcePermList = computed(() =>
-  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'resource' && perm.renewable),
-);
+  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'resource' && perm.renewable));
 // 网关维度可续期权限列表
 const selectedRenewableApiPermList = computed(() =>
-  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'api' && perm.renewable),
-);
+  curSelections.value.filter((perm: IPermission) => perm.grant_dimension === 'api' && perm.renewable));
 
 // 监听搜索是否变化
 watch(

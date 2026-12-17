@@ -50,8 +50,7 @@ export function handleTableFilterChange<TFilter extends Record<string, unknown> 
       const filterOption = searchParams?.value?.find((searchItem: ISearchValue) => searchItem.id === colKey);
       if (searchOption?.children) {
         const filterChildren = searchOption.children.filter((item: ISearchItem) =>
-          isMultiple ? checkValues.includes(item.id) : item.id === filterData.value[colKey],
-        );
+          isMultiple ? checkValues.includes(item.id) : item.id === filterData.value[colKey]);
         if (filterOption) {
           filterOption.values = filterChildren ?? [];
         }

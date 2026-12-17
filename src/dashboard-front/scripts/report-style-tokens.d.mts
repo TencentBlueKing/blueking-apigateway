@@ -40,7 +40,6 @@ export interface IScssVarReference {
 export interface IAnalyzeStyleTokensOptions {
   rootDir?: string
   srcDir?: string
-  postcssRootDir?: string
   includeThirdParty?: boolean
 }
 

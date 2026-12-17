@@ -1,3 +1,26 @@
+// 纯排版格式约束（与 JS/TS 侧 @stylistic/eslint-plugin 对齐，全部支持 --fix 自动修复）
+const STYLISTIC_RULES = {
+  'max-empty-lines': 1,
+  'no-empty-first-line': true,
+  'indentation': 2,
+  'no-eol-whitespace': true,
+  'no-missing-end-of-source-newline': true,
+  'no-extra-semicolons': true,
+  'block-opening-brace-space-before': 'always',
+  'block-closing-brace-empty-line-before': 'never',
+  'declaration-colon-space-before': 'never',
+  'declaration-colon-space-after': 'always-single-line',
+  'declaration-block-trailing-semicolon': 'always',
+  'declaration-bang-space-before': 'always',
+  'declaration-bang-space-after': 'never',
+  'string-quotes': 'single',
+  'color-hex-case': 'lower',
+};
+
+const prefixStylisticRules = prefix => Object.fromEntries(
+  Object.entries(STYLISTIC_RULES).map(([rule, value]) => [`${prefix}/${rule}`, value]),
+);
+
 /** @type {import('stylelint').Config} */
 export default {
   extends: [
@@ -44,28 +67,21 @@ export default {
     'alpha-value-notation': 'percentage',
     'no-descending-specificity': null,
     'selector-id-pattern': null,
-    // 纯排版格式约束（与 JS/TS 侧 @stylistic/eslint-plugin 对齐，全部支持 --fix 自动修复）
-    '@stylistic/max-empty-lines': 1,
-    '@stylistic/no-empty-first-line': true,
-    '@stylistic/indentation': 2,
-    '@stylistic/no-eol-whitespace': true,
-    '@stylistic/no-missing-end-of-source-newline': true,
-    '@stylistic/no-extra-semicolons': true,
-    '@stylistic/block-opening-brace-space-before': 'always',
-    '@stylistic/block-closing-brace-empty-line-before': 'never',
-    '@stylistic/declaration-colon-space-before': 'never',
-    '@stylistic/declaration-colon-space-after': 'always-single-line',
-    '@stylistic/declaration-block-trailing-semicolon': 'always',
-    '@stylistic/declaration-bang-space-before': 'always',
-    '@stylistic/declaration-bang-space-after': 'never',
-    '@stylistic/string-quotes': 'single',
-    '@stylistic/color-hex-case': 'lower',
   },
 
   overrides: [
     {
+      files: ['*.css', './**/*.css'],
+      rules: prefixStylisticRules('@stylistic'),
+    },
+    {
+      files: ['*.scss', './**/*.scss'],
+      rules: prefixStylisticRules('@stylistic/scss'),
+    },
+    {
       files: ['*.vue', './**/*.vue'],
       customSyntax: 'postcss-html',
+      rules: prefixStylisticRules('@stylistic/scss'),
     },
   ],
 };

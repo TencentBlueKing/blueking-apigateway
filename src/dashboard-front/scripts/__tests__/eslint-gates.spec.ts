@@ -155,13 +155,22 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
     });
   });
 
-  describe('多行对象花括号换行风格（@stylistic/object-curly-newline）', () => {
+  describe('多行对象花括号换行风格（@stylistic/list-style）', () => {
     it('拦截半换行对象并在 autofix 时规范为标准多行块', async () => {
       const halfWrapped = await lintSnippet(
         'export const opts = { deep: true,\n  immediate: true };\n',
         'src/views/demo/half-wrapped.ts',
       );
-      expect(halfWrapped.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toHaveLength(2);
+      expect(halfWrapped.filter(msg => msg.ruleId === '@stylistic/list-style')).toHaveLength(1);
+
+      const fixedHalfWrapped = await lintAndFixSnippet(
+        'export const opts = { deep: true,\n  immediate: true };\n',
+        'src/views/demo/autofix-half-wrapped.ts',
+      );
+      expect(fixedHalfWrapped.output).toBe(
+        'export const opts = {\n  deep: true,\n  immediate: true,\n};\n',
+      );
+      expect(fixedHalfWrapped.messages).toEqual([]);
 
       const fixedResult = await lintAndFixSnippet(
         'export const opts = { deep: true, immediate: true };\n',
@@ -178,13 +187,13 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
         'export const opts = { immediate: true };\n',
         'src/views/demo/single-prop-one-line.ts',
       );
-      expect(singlePropOneLine.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toEqual([]);
+      expect(singlePropOneLine.filter(msg => msg.ruleId === '@stylistic/list-style')).toEqual([]);
 
       const singlePropMultiline = await lintSnippet(
         'export const opts = {\n  immediate: true,\n};\n',
         'src/views/demo/single-prop-multiline.ts',
       );
-      expect(singlePropMultiline.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toEqual([]);
+      expect(singlePropMultiline.filter(msg => msg.ruleId === '@stylistic/list-style')).toEqual([]);
     });
   });
 

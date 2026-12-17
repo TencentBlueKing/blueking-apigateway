@@ -390,8 +390,7 @@ const filteredApiList = computed(() => {
     return apiList.value;
   }
   return apiList.value.filter(api =>
-    api.name?.toLowerCase().includes(keyword) || api.description?.toLowerCase().includes(keyword),
-  );
+    api.name?.toLowerCase().includes(keyword) || api.description?.toLowerCase().includes(keyword));
 });
 const defaultApiCategory = computed(() => ({
   id: -1,

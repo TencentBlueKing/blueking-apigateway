@@ -1,9 +1,7 @@
 import type { IGatewayRetrieveOutput, IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts';
 
-export type GatewayFormSource = Partial<Pick<IGatewayRetrieveOutput,
-  'id' | 'name' | 'display_name' | 'description' | 'maintainers' | 'developers' | 'is_public' | 'kind'
-  | 'extra_info' | 'bk_app_codes' | 'related_app_codes' | 'oauth2_app_enabled'
->>;
+export type GatewayFormSource = Partial<Pick<IGatewayRetrieveOutput, 'id' | 'name' | 'display_name' | 'description' | 'maintainers' | 'developers' | 'is_public' | 'kind'
+  | 'extra_info' | 'bk_app_codes' | 'related_app_codes' | 'oauth2_app_enabled'>>;
 
 export const toGatewayFormData = (gateway: GatewayFormSource = {
   extra_info: {

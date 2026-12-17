@@ -17,7 +17,6 @@
  */
 
 import { cloneDeep } from 'lodash-es';
-import { useRequest } from 'vue-request';
 import type { TableRowData } from '@blueking/tdesign-ui';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';
 import type { ITablePagination, ITableQuery, TableApiMethod, TablePage, TableRow } from './types';
@@ -112,10 +111,28 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     limit: pagination.pageSize,
   });
 
-  const remoteRequest = useRequest(async (query: ITableQuery) => options.apiMethod()?.(query), {
-    manual: true,
-    defaultParams: [getPageQuery()],
-    onSuccess: (result) => {
+  const remoteLoading = ref(false);
+  const remoteError = shallowRef<Error | Record<string, unknown> | undefined>(undefined);
+  const remoteParams = shallowRef<ITableQuery[]>([]);
+  let remoteRequestSeq = 0;
+
+  const cancelRemoteRequest = () => {
+    remoteRequestSeq += 1;
+    remoteLoading.value = false;
+  };
+
+  const runRemoteRequest = async (query: ITableQuery) => {
+    remoteRequestSeq += 1;
+    const requestSeq = remoteRequestSeq;
+    remoteLoading.value = true;
+    // 在请求发起前同步记录查询参数，确保在途筛选期间翻页仍能沿用当前筛选条件。
+    remoteParams.value = [query];
+
+    try {
+      const result = await options.apiMethod()?.(query);
+      if (requestSeq !== remoteRequestSeq) return;
+      remoteLoading.value = false;
+      remoteError.value = undefined;
       if (!result || dataMode.value !== 'remote') return;
       // 业务页面通过 v-model 补充行字段，先复制一次以保护请求层缓存的响应。
       const fetchedRows = cloneDeep(result.results ?? []) as TableRow<TRow>[];
@@ -127,14 +144,19 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
       pagination.total = result.count ?? 0;
       sourceRows.value = fetchedRows;
       options.onRequestDone();
-    },
-    onError: (error) => {
+    }
+    catch (error: unknown) {
+      if (requestSeq !== remoteRequestSeq) return;
+      remoteLoading.value = false;
+      remoteError.value = error instanceof Error || (typeof error === 'object' && error !== null)
+        ? error as Error | Record<string, unknown>
+        : new Error(String(error));
       if (dataMode.value !== 'remote') return;
       sourceRows.value = [];
       pagination.total = 0;
       console.error(error);
-    },
-  });
+    }
+  };
 
   const fetchData = (filters: object = {}, { resetPage = false } = {}) => {
     if (dataMode.value !== 'remote') return;
@@ -145,7 +167,7 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     }
     hasRemoteFetched = true;
     if (resetPage) pagination.current = 1;
-    remoteRequest.run({
+    void runRemoteRequest({
       ...filterSimpleEmpty(filters),
       ...getPageQuery(),
     });
@@ -156,7 +178,8 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
       fetchData();
       return;
     }
-    remoteRequest.refresh();
+    const [lastQuery] = remoteParams.value;
+    void runRemoteRequest(lastQuery ?? getPageQuery());
   };
 
   const localLoading = ref(false);
@@ -195,9 +218,9 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
       pagination.pageSizeOptions = buildPageSizeOptions(pageSize);
     }
     if (dataMode.value === 'remote') {
-      // vue-request 在请求开始时记录参数，因此在筛选请求尚未返回时翻页也能沿用该筛选；
-      // immediate=false 首次请求前 params.value 为 undefined，需要空数组兜底。
-      const [lastQuery] = remoteRequest.params.value ?? [];
+      // 请求开始时已同步记录参数，因此在筛选请求尚未返回时翻页也能沿用该筛选；
+      // immediate=false 首次请求前 remoteParams 为空数组，解构结果为 undefined。
+      const [lastQuery] = remoteParams.value;
       fetchData(lastQuery);
     }
     if (dataMode.value === 'local') showLocalLoading(LOCAL_PAGE_CHANGE_LOADING_MS);
@@ -219,9 +242,15 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     showLocalLoading(INITIAL_LOCAL_LOADING_TIMEOUT_MS);
   }
 
-  onScopeDispose(stopLocalLoading);
+  onScopeDispose(() => {
+    stopLocalLoading();
+    cancelRemoteRequest();
+  });
 
-  watch(dataMode, () => remoteRequest.cancel());
+  watch(dataMode, () => {
+    cancelRemoteRequest();
+    remoteError.value = undefined;
+  });
 
   onMounted(() => {
     if (options.immediate()) fetchData();
@@ -230,7 +259,7 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
   const tableLoading = computed(() => {
     if (options.externalLoading()) return true;
     if (dataMode.value === 'local') return localLoading.value;
-    return dataMode.value === 'remote' && remoteRequest.loading.value;
+    return dataMode.value === 'remote' && remoteLoading.value;
   });
 
   return {
@@ -239,8 +268,8 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     pagination,
     tableLoading,
     // AgTableEmpty 按请求参数区分“暂无数据”和“搜索结果为空”。切走远程模式时使用当前数据源的空态。
-    requestParams: computed(() => dataMode.value === 'remote' ? (remoteRequest.params.value ?? []) : []),
-    requestError: computed(() => dataMode.value === 'remote' ? remoteRequest.error.value : undefined),
+    requestParams: computed(() => dataMode.value === 'remote' ? remoteParams.value : []),
+    requestError: computed(() => dataMode.value === 'remote' ? remoteError.value : undefined),
     fetchData,
     refresh,
     setPagination,

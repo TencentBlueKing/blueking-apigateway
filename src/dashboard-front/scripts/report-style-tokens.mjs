@@ -30,8 +30,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import postcssScss from 'postcss-scss';
 import { parse as parseSfc } from 'vue/compiler-sfc';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -41,44 +41,6 @@ const SKIP_DIR_NAMES = new Set(['node_modules', 'bk_icon_font', '.git', 'dist', 
 const TEST_FILE_RE = /\.(test|spec)\.[tj]sx?$/;
 const CONTROL_FLOW_AT_RULES = new Set(['if', 'else', 'for', 'each', 'while']);
 const SCSS_VAR_NAME_RE = /^\$[a-zA-Z_][\w-]*$/;
-
-/** 兼容 pnpm 与 npm 扁平结构加载 postcss-scss */
-function loadPostcssScss(rootDir = ROOT_DIR) {
-  const req = createRequire(path.join(rootDir, 'package.json'));
-  try {
-    return req('postcss-scss');
-  }
-  catch {
-    // pnpm 嵌套依赖兜底：沿 stylelint-config-standard-scss -> stylelint-config-recommended-scss -> postcss-scss 查找
-  }
-
-  const stdScssEntry = path.join(rootDir, 'node_modules', 'stylelint-config-standard-scss', 'index.js');
-  if (fs.existsSync(stdScssEntry)) {
-    try {
-      const realStd = fs.realpathSync(stdScssEntry);
-      const pnpmNodeModules = path.resolve(path.dirname(realStd), '..');
-      const recEntry = path.join(pnpmNodeModules, 'stylelint-config-recommended-scss', 'index.js');
-      if (fs.existsSync(recEntry)) {
-        const realRec = fs.realpathSync(recEntry);
-        const recReq = createRequire(realRec);
-        return recReq('postcss-scss');
-      }
-    }
-    catch {
-      // 继续尝试扫描 .pnpm 目录
-    }
-  }
-
-  const pnpmDir = path.join(rootDir, 'node_modules', '.pnpm');
-  if (fs.existsSync(pnpmDir)) {
-    const match = fs.readdirSync(pnpmDir).find(name => name.startsWith('postcss-scss@'));
-    if (match) {
-      return req(path.join(pnpmDir, match, 'node_modules', 'postcss-scss'));
-    }
-  }
-
-  throw new Error('未能在 node_modules 中解析 postcss-scss，请先安装前端依赖。');
-}
 
 function toRel(fullPath, rootDir = ROOT_DIR) {
   return path.relative(rootDir, fullPath).replace(/\\/g, '/');
@@ -628,14 +590,12 @@ function isEngineRuntimeCssVar(name) {
  * @param {object} [options]
  * @param {string} [options.rootDir] 项目根目录
  * @param {string} [options.srcDir] 源码目录
- * @param {string} [options.postcssRootDir] 加载 postcss-scss 的依赖根目录
  * @param {boolean} [options.includeThirdParty] 是否扫描第三方库 CSS 变量（默认 true，单测可关闭以提速）
  */
 export function analyzeStyleTokens(options = {}) {
   const rootDir = options.rootDir || ROOT_DIR;
   const srcDir = options.srcDir || path.join(rootDir, 'src');
   const includeThirdParty = options.includeThirdParty ?? true;
-  const postcssScss = loadPostcssScss(options.postcssRootDir || ROOT_DIR);
 
   const thirdParty = includeThirdParty
     ? collectThirdPartyCssVars(rootDir)

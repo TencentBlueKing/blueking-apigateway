@@ -24,12 +24,12 @@ export type {
   IFrontendEncryptConfig,
 };
 
-export type FrontendEncryptErrorCode
-  = | 'PUBLIC_KEY_MISSING'
-    | 'PUBLIC_KEY_INVALID'
-    | 'PLAINTEXT_TOO_LONG'
-    | 'CRYPTO_UNAVAILABLE'
-    | 'ENCRYPT_FAILED';
+export type FrontendEncryptErrorCode =
+  | 'PUBLIC_KEY_MISSING'
+  | 'PUBLIC_KEY_INVALID'
+  | 'PLAINTEXT_TOO_LONG'
+  | 'CRYPTO_UNAVAILABLE'
+  | 'ENCRYPT_FAILED';
 
 export interface IRsaEncryptOptions {
   /** 强制使用纯 TypeScript 降级实现（主要用于单元测试覆盖 HTTP 场景） */

@@ -382,7 +382,7 @@ const timeOutValue = ref('');
 const isShowPopConfirm = ref(false);
 const isTimeEmpty = ref(false);
 // const timeInputRef = ref(null);
-const addBackendServiceRef = useTemplateRef<InstanceType <typeof AddBackendService>>('addBackendServiceRef');
+const addBackendServiceRef = useTemplateRef<InstanceType<typeof AddBackendService>>('addBackendServiceRef');
 const isServiceInit = ref(false);
 
 const rules = {

@@ -270,7 +270,8 @@ const operateColumnWidth = computed(() => {
 const batchApplyDialogConfTitle = computed(() => {
   return t(
     '将对以下{permissionSelectListTemplate}个权限申请单进行审批',
-    { permissionSelectListTemplate: selectedRows.value.length });
+    { permissionSelectListTemplate: selectedRows.value.length },
+  );
 });
 const approvalStatusMap = computed(() => isGateway.value ? APPROVAL_HISTORY_STATUS_MAP : APPROVAL_STATUS_MAP);
 const approvalStatusList = computed(() =>
@@ -285,8 +286,7 @@ const approvalStatusList = computed(() =>
     .map(([value, label]) => ({
       value,
       label,
-    })),
-);
+    })));
 
 // 授权维度：资源维度需要带上资源数量
 const getGrantDimensionText = (row: IWorkbenchRow) =>
@@ -311,8 +311,7 @@ const handleDimensionMouseLeave = (row: IWorkbenchRow) => {
 const getWorkbenchGateway = (row: IWorkbenchRow) => {
   const name = row.gateway_name || row?.mcp_server?.gateway_name || '';
   const matchedGateway = gatewayList.value.find(item =>
-    item.id === row.gateway_id || item.name === name,
-  );
+    item.id === row.gateway_id || item.name === name);
   const displayName = row.gateway_display_name
     || row?.mcp_server?.gateway_display_name
     || matchedGateway?.display_name;
@@ -709,8 +708,7 @@ const tableColumns = computed<ITableColumn<IPersonalWorkbenchUIState>[]>(() => {
   return isGateway.value ? gatewayColumns : mcpColumns;
 });
 const getAppliedBy = computed(() =>
-  Array.isArray(filterData.value.applied_by) ? filterData.value.applied_by.join() : filterData.value.applied_by,
-);
+  Array.isArray(filterData.value.applied_by) ? filterData.value.applied_by.join() : filterData.value.applied_by);
 const cacheIdentifier = computed(() => `personal-workbench-${applyStatus}-${activeTab}`);
 
 const getList = async () => {
@@ -884,8 +882,7 @@ const handleGatewayApproveReject = async () => {
     const validUniqueIds = [...new Set(gatewayIdList.filter(id => id && !isNaN(id)))];
 
     const requestPromises = validUniqueIds.map(agId =>
-      updatePermissionStatus(agId as number, params as IAppPermissionApplyApprovalInputSLZ),
-    );
+      updatePermissionStatus(agId as number, params as IAppPermissionApplyApprovalInputSLZ));
 
     await Promise.all(requestPromises);
 

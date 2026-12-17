@@ -93,6 +93,7 @@ describe('scripts/vite-tdesign-locale-bridge', () => {
       { debug: viteDebug } as never,
       sampleCode,
       '/app/node_modules/@blueking/tdesign-ui/vue3/index.es.min.js',
+      {} as never,
     );
     expect(transformed).toEqual({
       code: `var configProviderInjectKey = Symbol.for('${TDESIGN_CONFIG_PROVIDE_GLOBAL_KEY}');`,
@@ -100,12 +101,13 @@ describe('scripts/vite-tdesign-locale-bridge', () => {
     });
     expect(viteDebug).toHaveBeenCalledTimes(1);
     expect(viteDebug).toHaveBeenCalledWith(expect.stringContaining('1 处 Symbol("configProvide")'));
-    expect(transformHook?.call({ debug: viteDebug } as never, sampleCode, '/app/src/other.ts')).toBeNull();
+    expect(transformHook?.call({ debug: viteDebug } as never, sampleCode, '/app/src/other.ts', {} as never)).toBeNull();
     // 命中目标路径但源码不包含目标符号时原样返回 null，不产生无效改写
     expect(transformHook?.call(
       { debug: viteDebug } as never,
       unrelatedTargetCode,
       '/app/node_modules/@blueking/tdesign-ui/vue3/index.es.min.js',
+      {} as never,
     )).toBeNull();
     expect(viteDebug).toHaveBeenCalledTimes(1);
 

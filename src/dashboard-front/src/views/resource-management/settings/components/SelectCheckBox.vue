@@ -212,9 +212,11 @@ watch(
 );
 
 watch(
-  () => curLabelIds.value, () => {
+  () => curLabelIds.value,
+  () => {
     emit('update:modelValue', curLabelIds.value || []);
-  });
+  },
+);
 
 //
 const handleToggle = async (v: boolean) => {

@@ -155,8 +155,7 @@ export default defineComponent({
             'data-ancestor-id': id,
             'onMouseenter': (e: MouseEvent) => handleMouseEnter(e, id),
             'onMouseleave': (e: MouseEvent) => handleMouseLeave(e, id),
-          }),
-        ),
+          })),
 
         iconName && h(
           'span',

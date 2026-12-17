@@ -335,8 +335,7 @@ const handleStageSelectChange = (value: number) => {
  */
 const renderHighlightedText = (text: string, keyword: string, renderH: typeof h): Array<string | VNode> =>
   splitByKeyword(text, keyword).map(segment =>
-    segment.highlight ? renderH('strong', { class: 'highlight-text' }, segment.text) : segment.text,
-  );
+    segment.highlight ? renderH('strong', { class: 'highlight-text' }, segment.text) : segment.text);
 
 /**
  * TagInput下拉选项渲染模板

@@ -111,6 +111,7 @@ import {
   exportMcpLogs,
   getMcpLogTimechart,
 } from '@/services/source/gateway/mcp-server/log';
+import type { ITableEmptyType } from '@/types/common';
 import type { IObservabilityBasicForm } from '@/types/observability';
 import ObservabilityBasicForm from '@/views/mcp-server/components/ObservabilityBasicForm.vue';
 import FlowLogChart from '@/views/mcp-server/components/FlowLogChart.vue';
@@ -149,7 +150,10 @@ const searchParams = ref<IObservabilityBasicForm>({
   mcp_server_name: '',
 });
 // 请求数空状态
-const chartEmptyConf = ref({
+const chartEmptyConf = ref<{
+  emptyType: ITableEmptyType | ''
+  isAbnormal: boolean
+}>({
   emptyType: '',
   isAbnormal: false,
 });

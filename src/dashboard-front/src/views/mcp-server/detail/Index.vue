@@ -384,11 +384,9 @@ const editingServerId = ref<number>();
 const isShowConfig = computed(() => ['guide'].includes(active.value) && mcpConfigList.value.length > 0);
 const isEnablePrompt = computed(() => featureFlagStore?.flags?.ENABLE_MCP_SERVER_PROMPT);
 const isEnabledOAuth = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT && server.value?.oauth2_public_client_enabled,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT && server.value?.oauth2_public_client_enabled);
 const isEnablePersonalClient = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT && server.value?.oauth2_personal_client_enabled,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT && server.value?.oauth2_personal_client_enabled);
 const statusTag = computed(() => {
   const enabled = Boolean(server.value?.status);
   return {

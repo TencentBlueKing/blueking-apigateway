@@ -437,8 +437,7 @@ function handleSetSearchAll() {
         return item.textContent!.trim();
       });
       searchTargetList.value = resourceTransferListBack.value.filter(item =>
-        itemTexts.includes(item.name) || transferTargetList.value.map(target => target.id).includes(item.id),
-      );
+        itemTexts.includes(item.name) || transferTargetList.value.map(target => target.id).includes(item.id));
     }
     // 重置已选资源
     setTimeout(
@@ -455,12 +454,10 @@ const handleResetTransferData = () => {
     searchTargetList.value.map(item => item.id);
   }
   const hasSelected = resourceTransferListBack.value.filter(item =>
-    curAuthData.value.resource_ids.includes(item.id),
-  );
+    curAuthData.value.resource_ids.includes(item.id));
   resourceTransferList.value = resourceTransferListBack.value.filter(item =>
     item.name.indexOf(dimensionRef.value!.selectSearchQuery) > -1
-    && !hasSelected.map(target => target.id).includes(item.id),
-  );
+    && !hasSelected.map(target => target.id).includes(item.id));
   setTimeout(
     () => {
       dimensionRef.value!.selectedList = hasSelected;

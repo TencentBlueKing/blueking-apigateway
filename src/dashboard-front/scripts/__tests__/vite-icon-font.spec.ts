@@ -94,13 +94,14 @@ describe('scripts/vite-icon-font', () => {
     expect(transformHook).toBeTypeOf('function');
 
     const rawCss = fs.readFileSync(ICON_FONT_CSS_PATH, 'utf8');
-    const unrelatedResult = transformHook?.call({} as never, rawCss, 'C:\\repo\\src\\styles\\common.css');
+    const unrelatedResult = transformHook?.call({} as never, rawCss, 'C:\\repo\\src\\styles\\common.css', {} as never);
     expect(unrelatedResult).toBeNull();
 
     const matchedResult = transformHook?.call(
       {} as never,
       rawCss,
       'C:\\repo\\src\\assets\\bk_icon_font\\style.css?direct',
+      {} as never,
     );
     expect(matchedResult).toEqual({
       code: rewriteIconFontFace(rawCss),

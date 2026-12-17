@@ -540,8 +540,7 @@ let resizeLayoutConfig: IResizeLayoutConfig = {
 };
 
 const stage = computed(() =>
-  stageList.value.find(sg => sg.id === formData.value.stage_id),
-);
+  stageList.value.find(sg => sg.id === formData.value.stage_id));
 const stageName = computed<string>(() => stage.value?.name || '');
 const serverNamePrefix = computed<string>(() => `${gatewayStore.currentGateway?.name}-${stageName.value}-`);
 const sliderTitle = computed<string>(() => {
@@ -584,8 +583,7 @@ const filteredToolList = computed<IMCPServerTool[]>(() => {
 const filteredPromptList = computed<IMCPServerPrompt[]>(() =>
   filterMcpPrompts(promptTableData.value, filterPromptValues.value));
 const promptTableEmptyType = computed<ITableEmptyType>(() =>
-  filteredPromptList.value.length < 1 && filterPromptValues.value.length > 0 ? 'searchEmpty' : 'empty',
-);
+  filteredPromptList.value.length < 1 && filterPromptValues.value.length > 0 ? 'searchEmpty' : 'empty');
 // 预览和提交读取同一批选中项，行内编辑工具别名后两处会一起更新。
 const activeSelections = computed<IMCPSelections[]>(() =>
   activeTab.value === 'tool' ? toolSelections.value : promptSelections.value);
@@ -621,12 +619,10 @@ const isShowPublicClient = computed(() => featureFlagStore?.flags?.ENABLE_MCP_SE
 const isShowPersonalClient = computed(() => featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT);
 // 公开客户端
 const isEnabledPublicClient = computed<boolean>(() =>
-  isShowPublicClient.value && formData.value.oauth2_public_client_enabled,
-);
+  isShowPublicClient.value && formData.value.oauth2_public_client_enabled);
 // 个人令牌
 const isEnabledPersonalClient = computed<boolean>(() =>
-  isShowPersonalClient.value && formData.value.oauth2_personal_client_enabled,
-);
+  isShowPersonalClient.value && formData.value.oauth2_personal_client_enabled);
 // 处理工具oauth态
 const isEnabledOAuth = computed<boolean>(() => isEnabledPublicClient.value || isEnabledPersonalClient.value);
 // 选中的应用态工具数据
@@ -637,9 +633,7 @@ const appAuthStatusList = computed<IMCPSelections[]>(() => {
 // 选中工具项是否存在应用态或用户态数据
 const isExistOAuthData = computed<boolean>(() =>
   isEnabledOAuth.value && toolSelections.value.some(auth =>
-    getMcpToolAuthConfig(auth).auth_verified_required || getMcpToolAuthConfig(auth).app_verified_required,
-  ),
-);
+    getMcpToolAuthConfig(auth).auth_verified_required || getMcpToolAuthConfig(auth).app_verified_required));
 const mcpServerName = computed(() => isEditMode.value ? formData.value.name : `${serverNamePrefix.value}${formData.value.name}`);
 // 服务名称和工具名称共用 64 个字符的限额。
 const toolNameLengthLimit = computed(() => 64 - mcpServerName.value.length);
@@ -1020,8 +1014,7 @@ const handleRefreshClick = async () => {
   try {
     await fetchStageList({ preserveAliases: true });
     toolSelections.value = toolSelections.value.filter(item =>
-      resourceList.value.some(resource => resource.id === item.id),
-    );
+      resourceList.value.some(resource => resource.id === item.id));
   }
   catch {
     // 刷新失败保留当前选择，loading 状态由 finally 恢复

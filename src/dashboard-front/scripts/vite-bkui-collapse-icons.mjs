@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT_DIR = fileURLToPath(new URL('../', import.meta.url));
 const BKUI_PACKAGE_JSON_PATH = path.join(ROOT_DIR, 'node_modules/bkui-vue/package.json');
 
-export const BKUI_COLLAPSE_EXPECTED_VERSION = '3.0.10';
+export const BKUI_COLLAPSE_EXPECTED_VERSION = '3.0.12';
 export const BKUI_COLLAPSE_ICONS_VIRTUAL_ID = '\0virtual:bkui-collapse-icons';
 
 /**
@@ -119,7 +119,7 @@ export function buildCollapseIconsVirtualModule() {
 }
 
 /**
- * bkui-vue@3.0.10 的 Collapse 内部通过 `import * as icons from '../icon'` 动态查找图标，
+ * bkui-vue@3.0.12 的 Collapse 内部通过 `import * as icons from '../icon'` 动态查找图标，
  * 会将全量 87 个内置图标全部打入产物。本插件在 dev / build / vitest 环境中统一将其定向收窄为白名单集合，
  * 避免开发/测试环境与生产构建行为不一致，并释放未用图标体积。
  */

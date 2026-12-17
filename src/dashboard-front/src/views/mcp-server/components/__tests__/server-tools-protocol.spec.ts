@@ -312,8 +312,7 @@ describe('views/mcp-server ServerTools 协议只读展示', () => {
     };
 
     mockGetServerToolDoc.mockImplementation((_gwId: number, _serverId: number, toolName: string) =>
-      Promise.resolve(docMap[toolName]),
-    );
+      Promise.resolve(docMap[toolName]));
   });
 
   it('只读展示嵌套请求和响应协议，并在切换至空协议工具时正确回显空态', async () => {

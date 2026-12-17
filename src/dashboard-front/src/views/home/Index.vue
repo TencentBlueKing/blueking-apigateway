@@ -827,8 +827,7 @@ const tipsContent = (data: Array<{
     }, [h('i', {
       class: `ag-dot ${item.released ? 'success' : ''}`,
       style: 'margin-right: 5px',
-    }),
-    item.name])),
+    }), item.name])),
   ]);
 };
 
