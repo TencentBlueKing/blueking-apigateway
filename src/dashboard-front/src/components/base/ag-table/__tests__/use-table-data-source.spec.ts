@@ -163,6 +163,7 @@ describe('useTableDataSource', () => {
     const localPage = ref(false);
     const queries: ITableQuery[] = [];
     let attempt = 0;
+    const retryDeferred = createDeferred<ICountAndResults<IDemoRow>>();
     const lateInFlight = createDeferred<ICountAndResults<IDemoRow>>();
 
     const apiMethod: TableApiMethod<IDemoRow> = (query) => {
@@ -172,15 +173,7 @@ describe('useTableDataSource', () => {
         return Promise.reject(new Error('network error'));
       }
       if (attempt === 2) {
-        return Promise.resolve({
-          count: 1,
-          results: [
-            {
-              id: 10,
-              name: 'recovered',
-            },
-          ],
-        });
+        return retryDeferred.promise;
       }
       return lateInFlight.promise;
     };
@@ -205,8 +198,19 @@ describe('useTableDataSource', () => {
     expect(ds.requestError.value).toBeInstanceOf(Error);
     expect(sourceRows.value).toEqual([]);
 
-    // refresh 沿用上次查询参数并清空错误态
+    // refresh 发起重试时立即清空陈旧错误态，并沿用上次查询参数
     ds.refresh();
+    expect(ds.tableLoading.value).toBe(true);
+    expect(ds.requestError.value).toBeUndefined();
+    retryDeferred.resolve({
+      count: 1,
+      results: [
+        {
+          id: 10,
+          name: 'recovered',
+        },
+      ],
+    });
     await flushMicrotasks();
     expect(queries[1]).toEqual(queries[0]);
     expect(ds.requestError.value).toBeUndefined();
@@ -243,5 +247,162 @@ describe('useTableDataSource', () => {
     ]);
 
     scope.stop();
+  });
+
+  it('immediate=false 首次调用 refresh 触发初始页大小准备，且在途筛选期间翻页沿用筛选条件', async () => {
+    const sourceRows = ref<IDemoRow[]>([]);
+    const queries: ITableQuery[] = [];
+    const prepareInitialPageSize = vi.fn(() => 25);
+    const onPageChange = vi.fn();
+    const first = createDeferred<ICountAndResults<IDemoRow>>();
+    const filtered = createDeferred<ICountAndResults<IDemoRow>>();
+    const paged = createDeferred<ICountAndResults<IDemoRow>>();
+    const queue = [first, filtered, paged];
+
+    const scope = effectScope();
+    const ds = scope.run(() => useTableDataSource<IDemoRow>({
+      sourceRows,
+      apiMethod: () => (query) => {
+        queries.push(query);
+        return queue.shift()!.promise;
+      },
+      localPage: () => false,
+      immediate: () => false,
+      externalLoading: () => undefined,
+      tableRowKey: () => 'id',
+      isExistUniqueKey: () => true,
+      initialPageSize: 10,
+      prepareInitialPageSize,
+      onPageChange,
+      onRequestDone: () => undefined,
+    }))!;
+
+    // 首次 refresh 走 fetchData 兜底，应用 prepareInitialPageSize 返回的页大小
+    ds.refresh();
+    expect(prepareInitialPageSize).toHaveBeenCalledTimes(1);
+    expect(ds.pagination.pageSize).toBe(25);
+    expect(queries[0]).toEqual({
+      offset: 0,
+      limit: 25,
+    });
+    first.resolve({
+      count: 60,
+      results: [
+        {
+          id: 1,
+          name: 'first',
+        },
+      ],
+    });
+    await flushMicrotasks();
+
+    // 发起筛选请求且尚未返回时翻页，新请求应保留筛选条件并更新 offset / limit
+    ds.fetchData({
+      keyword: 'api',
+      status: 'active',
+    }, { resetPage: true });
+    expect(queries[1]).toEqual({
+      keyword: 'api',
+      status: 'active',
+      offset: 0,
+      limit: 25,
+    });
+
+    ds.setPagination({
+      current: 2,
+      pageSize: 50,
+    });
+    expect(onPageChange).toHaveBeenCalledWith({
+      current: 2,
+      pageSize: 50,
+    });
+    expect(queries[2]).toEqual({
+      keyword: 'api',
+      status: 'active',
+      offset: 50,
+      limit: 50,
+    });
+
+    paged.resolve({
+      count: 60,
+      results: [
+        {
+          id: 2,
+          name: 'page-2',
+        },
+      ],
+    });
+    await flushMicrotasks();
+    expect(sourceRows.value).toEqual([
+      {
+        id: 2,
+        name: 'page-2',
+      },
+    ]);
+
+    scope.stop();
+  });
+
+  it('onRequestDone 回调抛错不会被误判为请求失败，不清空已拉取的表格数据与分页总数', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const sourceRows = ref<IDemoRow[]>([]);
+    const consumerError = new Error('consumer listener error');
+    const unhandled: unknown[] = [];
+    const nodeProcess = (globalThis as {
+      process?: {
+        on: (event: string, listener: (reason: unknown) => void) => void
+        off: (event: string, listener: (reason: unknown) => void) => void
+      }
+    }).process;
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    nodeProcess?.on('unhandledRejection', onUnhandled);
+
+    const scope = effectScope();
+    try {
+      const ds = scope.run(() => useTableDataSource<IDemoRow>({
+        sourceRows,
+        apiMethod: () => () => Promise.resolve({
+          count: 1,
+          results: [
+            {
+              id: 7,
+              name: 'ok',
+            },
+          ],
+        }),
+        localPage: () => false,
+        immediate: () => false,
+        externalLoading: () => undefined,
+        tableRowKey: () => 'id',
+        isExistUniqueKey: () => true,
+        initialPageSize: 10,
+        onPageChange: () => undefined,
+        onRequestDone: () => {
+          throw consumerError;
+        },
+      }))!;
+
+      ds.fetchData();
+      await flushMicrotasks();
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(ds.tableLoading.value).toBe(false);
+      expect(ds.requestError.value).toBeUndefined();
+      expect(ds.pagination.total).toBe(1);
+      expect(sourceRows.value).toEqual([
+        {
+          id: 7,
+          name: 'ok',
+        },
+      ]);
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(unhandled).toEqual([consumerError]);
+    }
+    finally {
+      nodeProcess?.off('unhandledRejection', onUnhandled);
+      scope.stop();
+    }
   });
 });

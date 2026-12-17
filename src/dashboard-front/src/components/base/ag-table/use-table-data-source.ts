@@ -125,25 +125,13 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
     remoteRequestSeq += 1;
     const requestSeq = remoteRequestSeq;
     remoteLoading.value = true;
+    remoteError.value = undefined;
     // 在请求发起前同步记录查询参数，确保在途筛选期间翻页仍能沿用当前筛选条件。
     remoteParams.value = [query];
 
+    let result: Awaited<ReturnType<TableApiMethod<TRow>>> | undefined;
     try {
-      const result = await options.apiMethod()?.(query);
-      if (requestSeq !== remoteRequestSeq) return;
-      remoteLoading.value = false;
-      remoteError.value = undefined;
-      if (!result || dataMode.value !== 'remote') return;
-      // 业务页面通过 v-model 补充行字段，先复制一次以保护请求层缓存的响应。
-      const fetchedRows = cloneDeep(result.results ?? []) as TableRow<TRow>[];
-      if (!options.isExistUniqueKey()) {
-        fetchedRows.forEach((row, index) => {
-          row.tempUniqueId = `row_${row[options.tableRowKey()]}_${index}_${Math.random().toString(36).slice(2)}`;
-        });
-      }
-      pagination.total = result.count ?? 0;
-      sourceRows.value = fetchedRows;
-      options.onRequestDone();
+      result = await options.apiMethod()?.(query);
     }
     catch (error: unknown) {
       if (requestSeq !== remoteRequestSeq) return;
@@ -155,7 +143,22 @@ export const useTableDataSource = <TRow extends TableRowData = TableRowData>(
       sourceRows.value = [];
       pagination.total = 0;
       console.error(error);
+      return;
     }
+
+    if (requestSeq !== remoteRequestSeq) return;
+    remoteLoading.value = false;
+    if (!result || dataMode.value !== 'remote') return;
+    // 业务页面通过 v-model 补充行字段，先复制一次以保护请求层缓存的响应。
+    const fetchedRows = cloneDeep(result.results ?? []) as TableRow<TRow>[];
+    if (!options.isExistUniqueKey()) {
+      fetchedRows.forEach((row, index) => {
+        row.tempUniqueId = `row_${row[options.tableRowKey()]}_${index}_${Math.random().toString(36).slice(2)}`;
+      });
+    }
+    pagination.total = result.count ?? 0;
+    sourceRows.value = fetchedRows;
+    options.onRequestDone();
   };
 
   const fetchData = (filters: object = {}, { resetPage = false } = {}) => {
