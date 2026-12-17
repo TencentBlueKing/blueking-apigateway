@@ -1,0 +1,27 @@
+name: mcp-proxy image
+
+on:
+  push:
+    branches: [ master, pre_*, ft_*, release/* ]
+    paths: &image-inputs
+      - .github/workflows/mcp-proxy-image.yml
+      - src/mcp-proxy/Dockerfile
+      - src/mcp-proxy/.dockerignore
+      - src/mcp-proxy/Makefile
+      - src/mcp-proxy/go.mod
+      - src/mcp-proxy/go.sum
+  pull_request:
+    branches: [ master, pre_*, ft_*, release/* ]
+    paths: *image-inputs
+
+permissions:
+  contents: read
+
+jobs:
+  build-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build mcp-proxy image
+        run: docker build .
+        working-directory: src/mcp-proxy

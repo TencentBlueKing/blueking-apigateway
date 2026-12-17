@@ -1,6 +1,6 @@
 FROM tencentos/tencentos4-minimal:4.4-v20250922
 
 RUN mkdir -p /app/logs
-COPY --chmod=755 bk-apigateway-mcp-proxy /app/bk-apigateway-mcp-proxy
+COPY bk-apigateway-mcp-proxy /app/bk-apigateway-mcp-proxy
 
 CMD ["/app/bk-apigateway-mcp-proxy", "-c", "/app/config.yaml"]

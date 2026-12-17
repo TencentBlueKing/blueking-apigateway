@@ -74,6 +74,6 @@ jobs:
 
     - name: Run Integration Tests
       run: |
-        chmod +x integration.test
+        chmod +x bk-apigateway-mcp-proxy integration.test
         make integration INTEGRATION_PREBUILT=1
       working-directory: src/mcp-proxy
