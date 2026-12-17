@@ -341,6 +341,9 @@ export interface IMCPToolSelections {
   contexts?: IResourceAuthResponse
 }
 
+// MCP Server 工具/提示模板选择项
+export type IMCPSelections = (Partial<IMCPServerTool> | Partial<IMCPServerPrompt>) & IMCPToolSelections;
+
 //  UI 扩展类型
 export type IMCPServerWithUIState = IMCPServer & { is_checked?: boolean };
 
