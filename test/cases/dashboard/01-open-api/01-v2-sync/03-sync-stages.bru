@@ -59,7 +59,7 @@ tests {
       }),
     },
     timeout: 15000,
-    validateStatus: () => true,
+    validateStatus: null,
   };
   const rejected = await axios.post(req.getUrl(), {
     ...stage,
