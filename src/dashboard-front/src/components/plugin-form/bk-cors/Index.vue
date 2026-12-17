@@ -111,8 +111,7 @@ const formRules = computed(() => ({
         const { allow_origins } = getSchemaForm();
         const allowOrigins = value || allow_origins || '';
         if (!allowOrigins) return true;
-        const originRegexStr = '^(?:\\*|\\*\\*|null|https?:\\/\\/[-a-zA-Z0-9:\\[\\]\\.\\/\\?&=]+)(?:,\\s*https?:\\/\\/[-a-zA-Z0-9:\\[\\]\\.\\/\\?&=]+)*$';
-        const originRegex = new RegExp(originRegexStr);
+        const originRegex = /^(?:\*|\*\*|null|https?:\/\/[-a-zA-Z0-9:[\]./?&=]+)(?:,\s*https?:\/\/[-a-zA-Z0-9:[\]./?&=]+)*$/;
         return originRegex.test(allowOrigins);
       },
     },

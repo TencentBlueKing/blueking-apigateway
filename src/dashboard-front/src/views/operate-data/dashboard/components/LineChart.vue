@@ -68,7 +68,7 @@
 
 <script lang="ts" setup>
 import * as echarts from 'echarts';
-import { merge } from 'lodash-es';
+import { escapeRegExp, merge } from 'lodash-es';
 import dayjs from 'dayjs';
 import { useChartIntervalOption } from '@/hooks';
 import type { ISearchParamsType, ISeriesItemType } from '@/services/source/dashboard';
@@ -177,7 +177,7 @@ const getSeriesLabel = (item: ISeriesItemType, label: string) => {
   if (dimensionValue) {
     return String(dimensionValue);
   }
-  return new RegExp(`${label}="([^"]*)"`).exec(item.target)?.[1] || '';
+  return new RegExp(`${escapeRegExp(label)}="([^"]*)"`).exec(item.target)?.[1] || '';
 };
 
 const getSeriesName = (item: ISeriesItemType) => {

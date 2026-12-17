@@ -41,6 +41,17 @@ const RESTRICTED_SYNTAX_DOCUMENT_WRITE = {
   message: '禁止使用 document.write / document.writeln，请改用安全 DOM API。',
 };
 
+// 动态正则构造门禁：要求动态参数经 escapeRegExp 转义或改为字符串匹配
+const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG = {
+  selector: ':matches(NewExpression, CallExpression):matches([callee.name="RegExp"], [callee.type="MemberExpression"][callee.property.name="RegExp"])[arguments.length>0]:not([arguments.0.type="Literal"]):not([arguments.0.type="TemplateLiteral"]):not([arguments.0.type="CallExpression"][arguments.0.callee.name="escapeRegExp"])',
+  message: '禁止直接将动态表达式传入 RegExp，请改用字符串包含匹配或先经 lodash-es 的 escapeRegExp 转义。',
+};
+
+const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE = {
+  selector: ':matches(NewExpression, CallExpression):matches([callee.name="RegExp"], [callee.type="MemberExpression"][callee.property.name="RegExp"])[arguments.0.type="TemplateLiteral"] > TemplateLiteral.arguments:first-child > :not(CallExpression[callee.name="escapeRegExp"]).expressions',
+  message: 'RegExp 模板字符串中的所有动态插值必须经 lodash-es 的 escapeRegExp 转义，避免元字符冲突与 SyntaxError。',
+};
+
 export default defineConfigWithVueTs(
   {
     name: 'app/files-to-lint',
@@ -81,6 +92,8 @@ export default defineConfigWithVueTs(
         RESTRICTED_SYNTAX_INSERT_ADJACENT_HTML,
         RESTRICTED_SYNTAX_DYNAMIC_OUTER_HTML,
         RESTRICTED_SYNTAX_DOCUMENT_WRITE,
+        RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG,
+        RESTRICTED_SYNTAX_DYNAMIC_REGEXP_TEMPLATE,
       ],
       'sort-imports': ['error', { ignoreDeclarationSort: true }],
       // ESLint - stylistic

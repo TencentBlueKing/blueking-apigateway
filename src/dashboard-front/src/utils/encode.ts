@@ -21,14 +21,7 @@
  * @param { String } paramStr
  * @returns { String }
  */
-export const encodeRegexp = (paramStr: string) => {
-  const regexpKeyword = ['\\', '.', '*', '-', '{', '}', '[', ']', '^', '(', ')', '$', '+', '?', '|'];
-  const res = regexpKeyword.reduce(
-    (result, charItem) => result.replace(new RegExp(`\\${charItem}`, 'g'), `\\${charItem}`),
-    paramStr,
-  );
-  return res;
-};
+export const encodeRegexp = (paramStr: string) => paramStr.replace(/[\\.*{}[\]^()$+?|-]/g, '\\$&');
 
 /**
  * @desc 多行文本处理
