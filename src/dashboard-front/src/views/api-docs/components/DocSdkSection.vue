@@ -90,6 +90,7 @@
               <div
                 v-if="markdownHtml"
                 :id="markdownId"
+                ref="markdownRef"
                 :key="renderHtmlIndex"
                 v-bk-xss-html="markdownHtml"
                 class="ag-markdown-view"
@@ -119,6 +120,7 @@ import type { ISdk, ISdkDoc } from './SDKDetail.vue';
 import { docTabKey } from '../utils/doc-context';
 import DocDetailField from './DocDetailField.vue';
 import { createCodeCopyButton } from '@/utils/copy';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 
 // 兼容按环境嵌套的 SDK 数据和历史平铺字段。
 export interface ISdkItem extends ISdk, Partial<ISdkDoc> {
@@ -146,6 +148,10 @@ const curTab = inject(docTabKey);
 
 const markdownHtml = ref('');
 const renderHtmlIndex = ref(0);
+const markdownRef = useTemplateRef<HTMLElement>('markdownRef');
+
+useMarkdownTables(markdownRef);
+
 const isLoading = ref(false);
 const activeDocPanels = ref<string[]>(defaultExpandDoc ? ['sdk-doc'] : []);
 

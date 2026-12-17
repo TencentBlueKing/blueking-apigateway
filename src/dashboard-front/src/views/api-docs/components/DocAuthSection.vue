@@ -52,6 +52,7 @@
       </header>
       <div
         v-show="isExpanded"
+        ref="markdownContentRef"
         v-bk-xss-html="markdownHtml"
         class="mt-12px"
       />
@@ -60,6 +61,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 
 interface IProps {
   // 认证说明 markdown 渲染后的 html
@@ -69,6 +71,10 @@ interface IProps {
 const { markdownHtml = '' } = defineProps<IProps>();
 
 const { t } = useI18n();
+
+const markdownContentRef = useTemplateRef<HTMLElement>('markdownContentRef');
+
+useMarkdownTables(markdownContentRef);
 
 const isExpanded = ref(false);
 

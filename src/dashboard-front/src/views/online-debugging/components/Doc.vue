@@ -133,6 +133,7 @@
           <!--  文档正文：请求参数、接口说明等，由后端接口的 body_content 返回  -->
           <div
             id="markdown"
+            ref="markdownViewRef"
             :key="renderHtmlIndex"
             v-bk-xss-html="curComponent.markdownHtml"
             class="ag-markdown-view"
@@ -147,6 +148,7 @@
 import { useGateway } from '@/stores/useGateway';
 import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import {
   getDocsGatewayDetail,
   getDocsResourceDoc,
@@ -218,6 +220,9 @@ const curDocUpdated = ref('');
 const sdkMarkdownHtml = ref('');
 const renderHtmlIndex = ref(0);
 const componentContentRef = useTemplateRef<HTMLElement>('componentContentRef');
+const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
+
+useMarkdownTables(markdownViewRef);
 
 // 请求方法统一大写，用于调用地址徽标展示
 const curMethod = computed(() => (curComponent.value.method || '').toUpperCase());

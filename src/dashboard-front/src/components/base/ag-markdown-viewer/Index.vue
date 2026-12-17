@@ -35,6 +35,7 @@
 import { openExternalLink } from '@/utils/safe-open';
 import { t } from '@/locales';
 import { copy } from '@/utils/copy';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 
 interface IProps {
   markdownHtml?: string
@@ -52,6 +53,8 @@ const {
 const markdownRef = useTemplateRef<HTMLElement>('markdownRef');
 // 缓存代码内容，避免DOM存储大文本
 const codeContentMap = new Map<HTMLElement, string>();
+
+useMarkdownTables(markdownRef);
 
 /**
  * 处理安装按钮点击事件

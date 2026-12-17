@@ -38,6 +38,7 @@
     <div
       v-if="sdkDoc"
       id="sdk-instruction-markdown"
+      ref="markdownRef"
       :key="renderHtmlIndex"
       v-bk-xss-html="markdownHtml"
       class="ag-markdown-view"
@@ -55,6 +56,7 @@
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import { createCodeCopyButton } from '@/utils/copy';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { getESBSDKDoc } from '@/services/source/docs/esb';
 import { getGatewaySDKDoc } from '@/services/source/docs/gateway';
 import { docTabKey } from '../utils/doc-context';
@@ -86,6 +88,9 @@ const sdkDoc = ref('');
 const markdownHtml = ref('');
 const renderKey = ref(0);
 const renderHtmlIndex = ref(0);
+const markdownRef = useTemplateRef<HTMLElement>('markdownRef');
+
+useMarkdownTables(markdownRef);
 const isLoading = ref(false);
 const pagination = ref({
   offset: 0,

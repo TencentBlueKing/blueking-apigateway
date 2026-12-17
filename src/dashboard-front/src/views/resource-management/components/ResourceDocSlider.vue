@@ -187,6 +187,7 @@ import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { useResourceDoc } from '../hooks/use-resource-doc';
 import {
   type IResourceDocTarget,
@@ -225,6 +226,8 @@ const featureFlagStore = useFeatureFlag();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
 const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
+
+useMarkdownTables(markdownViewRef);
 
 // --- 共享文档操作与抽屉生命周期开始 ---
 const syncCodeCopyButtons = () => {

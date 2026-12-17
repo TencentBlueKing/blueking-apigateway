@@ -73,6 +73,35 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
     };
   }
 
+  // 表格：外包横向滚动容器，单元格内容包一层便于折叠展示与 hover 查看完整内容
+  const defaultTableOpen = md.renderer.rules.table_open || function (tokens, idx, options, env, self) {
+    return self.renderToken(tokens, idx, options);
+  };
+  md.renderer.rules.table_open = (tokens, idx, options, env, self) => (
+    `<div class="ag-markdown-table-wrapper">${defaultTableOpen(tokens, idx, options, env, self)}`
+  );
+
+  const defaultTableClose = md.renderer.rules.table_close || function (tokens, idx, options, env, self) {
+    return self.renderToken(tokens, idx, options);
+  };
+  md.renderer.rules.table_close = (tokens, idx, options, env, self) => (
+    `${defaultTableClose(tokens, idx, options, env, self)}</div>`
+  );
+
+  const defaultTdOpen = md.renderer.rules.td_open || function (tokens, idx, options, env, self) {
+    return self.renderToken(tokens, idx, options);
+  };
+  md.renderer.rules.td_open = (tokens, idx, options, env, self) => (
+    `${defaultTdOpen(tokens, idx, options, env, self)}<div class="ag-markdown-table-cell">`
+  );
+
+  const defaultTdClose = md.renderer.rules.td_close || function (tokens, idx, options, env, self) {
+    return self.renderToken(tokens, idx, options);
+  };
+  md.renderer.rules.td_close = (tokens, idx, options, env, self) => (
+    `</div>${defaultTdClose(tokens, idx, options, env, self)}`
+  );
+
   // 链接：非页内锚点默认在新窗口打开
   const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
     return self.renderToken(tokens, idx, options);

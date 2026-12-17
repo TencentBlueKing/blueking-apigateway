@@ -119,6 +119,7 @@
           </div>
           <div
             v-show="!isEdited"
+            ref="markdownViewRef"
             v-bk-xss-html="markdownHtml"
             class="ag-markdown-view"
           />
@@ -190,6 +191,7 @@ import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useStage } from '@/stores/useStage';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { useResourceDoc } from '../../hooks/use-resource-doc';
 import {
   type IResourceDocTarget,
@@ -252,6 +254,10 @@ const handleFullscreen = (full: boolean) => {
 // --- 面板布局控制结束 ---
 
 // --- 共享文档操作逻辑开始 ---
+const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
+
+useMarkdownTables(markdownViewRef);
+
 const effectiveGatewayId = computed(() => gatewayId || routeGatewayId.value);
 // 显式传入 resourceId 时优先使用，避免跨页跳转后 curResource 尚未更新导致继续请求旧资源
 const effectiveResourceId = computed(() => resourceId || curResource.id || 0);
@@ -296,6 +302,7 @@ watch(
   },
   { immediate: true },
 );
+
 // --- 共享文档操作逻辑结束 ---
 </script>
 
