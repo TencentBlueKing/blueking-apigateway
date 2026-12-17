@@ -78,9 +78,8 @@ def _resolve_git_host(host: str, port: int) -> list[str]:
     return addresses
 
 
-def _connect(host: str, port: int, addresses: list[str], *, https: bool) -> HTTPConnection:
+def _connect(host: str, port: int, addresses: list[str], *, https: bool, deadline: float) -> HTTPConnection:
     # 双栈域名允许在建连失败时尝试下一个已校验的 IP，共用连接超时预算。
-    deadline = time.monotonic() + 10
     for address in addresses:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -134,19 +133,26 @@ def check_git_credentials(repo_url: str, username: str, token: str) -> tuple[boo
         # 直接连接已校验的 IP，保留原始 Host、SNI 和证书校验域名。
         headers = urllib3.make_headers(basic_auth=f"{username}:{token}")
         headers["Host"] = _authority(host, parsed.port)
-        path = quote(parsed.path.removesuffix(".git"), safe="/%:@!$&'()*+,;=-._~")
-        target = f"{path}/info/refs?service=git-upload-pack"
-        # 单次请求，不跟随重定向，也不预加载或解压完整响应体。
-        with closing(_connect(host, port, addresses, https=parsed.scheme == "https")) as connection:
-            connection.request("GET", target, headers=headers, preload_content=False, decode_content=False)
-            with closing(connection.getresponse()) as response:
-                if response.status != 200:
-                    return False, "http_error"
-                content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-                if content_type != "application/x-git-upload-pack-advertisement" or not response.read(64).startswith(
-                    _GIT_PREFIXES
-                ):
-                    return False, "invalid_response"
-                return True, ""
+        deadline = time.monotonic() + 10
+        # 仅当原路径返回 404 时尝试无后缀路径。两次探测共用已校验的地址和连接超时预算。
+        for repo_path in (parsed.path, parsed.path.removesuffix(".git")):
+            path = quote(repo_path, safe="/%:@!$&'()*+,;=-._~")
+            target = f"{path}/info/refs?service=git-upload-pack"
+            with closing(
+                _connect(host, port, addresses, https=parsed.scheme == "https", deadline=deadline)
+            ) as connection:
+                connection.request("GET", target, headers=headers, preload_content=False, decode_content=False)
+                with closing(connection.getresponse()) as response:
+                    if response.status == 404:
+                        continue
+                    if response.status != 200:
+                        break
+                    content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+                    if content_type != "application/x-git-upload-pack-advertisement" or not response.read(
+                        64
+                    ).startswith(_GIT_PREFIXES):
+                        return False, "invalid_response"
+                    return True, ""
+        return False, "http_error"
     except OSError, HTTPException, urllib3.exceptions.HTTPError, ValueError:
         return False, "request_failed"
