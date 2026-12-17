@@ -11,7 +11,7 @@ services:
     volumes:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysql -uroot -p123456 -e 'SELECT 1' || exit 1"]
+      test: ["CMD-SHELL", "mysql -h127.0.0.1 -uroot -p123456 -e 'SELECT 1' || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -28,7 +28,7 @@ services:
   mcp-proxy:
     build:
       context: ../..
-      dockerfile: Dockerfile
+      dockerfile: ${MCP_PROXY_DOCKERFILE:-Dockerfile}
     container_name: mcp-proxy-test
     restart: on-failure:3
     ports:

@@ -1,15 +1,13 @@
 VERSION = `git describe --tags --abbrev=0`
 COMMIT=`git rev-parse HEAD`
 GOLANGCI_LINT_VERSION ?= v2.15.0
-GINKGO_VERSION := $(shell go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
+GINKGO_VERSION = $(shell go list -m -f '{{.Version}}' github.com/onsi/ginkgo/v2)
 
 # 检测 Docker Compose 命令（兼容 V1 和 V2）
 DOCKER_COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; elif command -v docker-compose >/dev/null 2>&1; then echo "docker-compose"; else echo ""; fi)
 
 .PHONY: init
-init: install-ginkgo
-	# go get -u github.com/golangci/golangci-lint/cmd/golangci-lint
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(LOCALBIN) $(GOLANGCI_LINT_VERSION)
+init: install-ginkgo install-golangci-lint
 	# for make mock
 	GOBIN=$(LOCALBIN) go install github.com/golang/mock/mockgen@v1.6.0
 	# for gofumpt
@@ -20,6 +18,10 @@ init: install-ginkgo
 	GOBIN=$(LOCALBIN) go install -v github.com/incu6us/goimports-reviser/v3@latest
 	# for swag
 	GOBIN=$(LOCALBIN) go install github.com/swaggo/swag/cmd/swag@latest
+
+.PHONY: install-golangci-lint
+install-golangci-lint: | $(LOCALBIN)
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $(LOCALBIN) $(GOLANGCI_LINT_VERSION)
 
 .PHONY: install-ginkgo
 install-ginkgo: | $(LOCALBIN)
@@ -54,20 +56,28 @@ fmt:
 	$(GOLINTER) fmt
 
 
-.PHONY: test
-test: install-ginkgo
-	$(GINKGO) -r -mod=vendor --output-dir=$(CURDIR) --cover --coverprofile=.coverage.cov ./...
+.PHONY: test test-unit
+test: TEST_FLAGS :=
+test-unit: TEST_FLAGS := --skip-package=tests/integration
+test test-unit: install-ginkgo
+	$(GINKGO) -r -mod=vendor $(TEST_FLAGS) --output-dir=$(CURDIR) --cover --coverprofile=.coverage.cov ./...
+
+ifeq ($(INTEGRATION_PREBUILT),1)
+export MCP_PROXY_DOCKERFILE := tests/integration/Dockerfile.ci
+INTEGRATION_TEST := cd tests/integration && ../../integration.test -test.v
+else
+integration: install-ginkgo
+INTEGRATION_TEST = $(GINKGO) -r -mod=vendor ./tests/integration/...
+endif
 
 .PHONY: integration
-integration: install-ginkgo
+integration:
 	@if [ -z "$(DOCKER_COMPOSE)" ]; then \
 		echo "Neither 'docker compose' nor 'docker-compose' found. Please install Docker Compose."; \
 		exit 1; \
 	fi
 	cd tests/integration && $(DOCKER_COMPOSE) down -v || true
 	cd tests/integration && $(DOCKER_COMPOSE) up -d --build
-	@echo "Waiting for services to be ready..."
-	@sleep 5
 	@echo "Checking mcp-proxy container status..."
 	@cd tests/integration && $(DOCKER_COMPOSE) ps
 	@echo "Waiting for mcp-proxy to be healthy..."
@@ -84,7 +94,7 @@ integration: install-ginkgo
 			exit 1; \
 		fi; \
 	done
-	$(GINKGO) -r -mod=vendor ./tests/integration/... || (cd tests/integration && $(DOCKER_COMPOSE) logs mcp-proxy && exit 1)
+	($(INTEGRATION_TEST)) || (cd tests/integration && $(DOCKER_COMPOSE) logs mcp-proxy && exit 1)
 	cd tests/integration && $(DOCKER_COMPOSE) down -v
 
 .PHONY: integration-down
