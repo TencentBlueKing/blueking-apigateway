@@ -16,6 +16,13 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// Markdown 表格与 tooltip 尺寸约束（tooltip 边距与 markdown-table.ts 中 VIEWPORT_MARGIN 保持一致）
+$markdown-table-cell-max-width: 250px;
+$markdown-table-cell-max-lines: 3;
+$markdown-table-tooltip-max-width: 420px;
+$markdown-table-tooltip-z-index: 3000;
+$markdown-table-tooltip-edge: 8px;
+
 .ag-markdown-view {
   font-size: var(--ag-font-size-md) !important;
   font-style: normal;
@@ -121,9 +128,16 @@
     border-radius: 3px;
   }
 
-  table {
+  .ag-markdown-table-wrapper {
     width: 100%;
     margin: 10px 0;
+    overflow-x: auto;
+  }
+
+  table {
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
     font-size: var(--ag-font-size-base);
     font-style: normal;
     color: var(--ag-text-regular);
@@ -140,23 +154,29 @@
       font-size: 13px;
       font-weight: bold;
       color: var(--ag-text-regular);
+      white-space: nowrap;
       background: var(--ag-bg-hover);
       border-bottom: 1px solid var(--ag-border-color);
     }
 
-    th:nth-child(1) {
-      width: 20%;
-    }
-
     td {
-      max-width: 250px;
+      max-width: $markdown-table-cell-max-width;
       padding: 10px;
       font-size: 13px;
       font-style: normal;
       color: var(--ag-text-regular);
-      word-break: break-all;
       border-bottom: 1px solid var(--ag-border-color);
     }
+  }
+
+  .ag-markdown-table-cell {
+    display: -webkit-box;
+    max-width: $markdown-table-cell-max-width;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: $markdown-table-cell-max-lines;
+    line-clamp: $markdown-table-cell-max-lines;
+    overflow-wrap: anywhere;
   }
 
   pre {
@@ -232,4 +252,23 @@
 
 .pre-wrapper {
   position: relative;
+}
+
+.ag-markdown-table-tooltip {
+  position: fixed;
+  z-index: $markdown-table-tooltip-z-index;
+  max-width: $markdown-table-tooltip-max-width;
+  max-height: calc(100vh - #{$markdown-table-tooltip-edge} * 2);
+  padding: 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--ag-font-size-xs);
+  line-height: 20px;
+  color: var(--ag-text-inverse);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  pointer-events: auto;
+  background: var(--ag-bg-dark);
+  border-radius: var(--ag-radius-sm);
+  box-shadow: var(--ag-shadow-elevated);
 }

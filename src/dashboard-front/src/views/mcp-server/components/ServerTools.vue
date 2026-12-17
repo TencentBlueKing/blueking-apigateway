@@ -240,6 +240,7 @@
             >
               <div
                 id="toolDocMarkdown"
+                ref="markdownViewRef"
                 v-bk-xss-html="selectedToolMarkdownHtml"
                 class="ag-markdown-view"
               />
@@ -292,6 +293,7 @@ import { getServer, getServerToolDoc, getServerTools } from '@/services/source/g
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
 import { createCodeCopyButton } from '@/utils/copy';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { splitByKeyword } from '@/utils/highlight-keyword';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
@@ -337,6 +339,10 @@ const activeGroupPanelNames = ref<string[]>([]); // 分类 collapse 展开的 pa
 const selectedTool = ref<IMCPServerToolOutput | null>(null); // 当前选中的 tool
 const selectedToolName = ref('');
 const selectedToolMarkdownHtml = ref('');
+const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
+
+useMarkdownTables(markdownViewRef);
+
 const selectedToolSchema = ref<ResourceProtocolSchema>();
 const updatedTime = ref<string | null>(null);
 const isLoading = ref(false);

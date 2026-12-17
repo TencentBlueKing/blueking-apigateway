@@ -191,6 +191,7 @@
           <div
             v-if="markdownHtml"
             id="resMarkdown"
+            ref="markdownContentRef"
             v-bk-xss-html="markdownHtml"
             class="ag-markdown-view"
           />
@@ -218,6 +219,7 @@ import type {
 import type { IDocBasics } from './DocDetailSideContent.vue';
 import { docTabKey } from '../utils/doc-context';
 import { copy } from '@/utils/copy';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { useScroll } from '@vueuse/core';
 
 // 两类 API 的公共字段必填，网关资源或 ESB 组件特有的字段按需提供。
@@ -269,6 +271,9 @@ const { t } = useI18n();
 const curTab = inject(docTabKey);
 
 const detailWrapRef = useTemplateRef<HTMLElement>('detailWrapRef');
+const markdownContentRef = useTemplateRef<HTMLElement>('markdownContentRef');
+
+useMarkdownTables(markdownContentRef);
 // API 文档大标题元素集合
 const docHeadingElements = ref<HTMLElement[]>([]);
 // 当前应该高亮右侧导航的文档标题ID

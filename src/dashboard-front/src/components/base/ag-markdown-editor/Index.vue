@@ -329,6 +329,7 @@
       >
         <div
           v-if="renderedHtml"
+          ref="previewRef"
           v-bk-xss-html="sanitizedPreviewPayload"
           class="ag-markdown-view ag-md-preview-content"
           @click="handlePreviewClick"
@@ -347,6 +348,7 @@
 <script setup lang="ts">
 import { MARKDOWN_XSS_OPTIONS } from '@/constants/markdown-xss-options';
 import { createMarkdownRenderer } from '@/utils/markdown';
+import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { openExternalLink } from '@/utils/safe-open';
 import {
   type IHistoryEntry,
@@ -415,6 +417,9 @@ const textareaId = useId();
 const editorRootRef = useTemplateRef<HTMLElement>('editorRootRef');
 const textareaRef = useTemplateRef<HTMLTextAreaElement>('textareaRef');
 const toolbarRef = useTemplateRef<HTMLElement>('toolbarRef');
+const previewRef = useTemplateRef<HTMLElement>('previewRef');
+
+useMarkdownTables(previewRef);
 
 const { renderMarkdown } = createMarkdownRenderer({ withCopyButton: false });
 
