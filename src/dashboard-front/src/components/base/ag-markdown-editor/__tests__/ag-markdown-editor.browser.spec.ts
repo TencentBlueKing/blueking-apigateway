@@ -413,7 +413,7 @@ describe('AgMarkdownEditor 轻量 Markdown 编辑器浏览器回归', () => {
       expect(textarea.selectionEnd).toBe(selectionEnd + 2);
       expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
 
-      // 按 Tab 缩进同样保持原滚动位置
+      // 按 Tab 缩进同样保持原滚动位置，并实际完成 4 空格行首缩进与选区平移
       textarea.dispatchEvent(new KeyboardEvent('keydown', {
         key: 'Tab',
         bubbles: true,
@@ -421,20 +421,155 @@ describe('AgMarkdownEditor 轻量 Markdown 编辑器浏览器回归', () => {
       }));
       await nextTick();
       await waitFrame();
+      expect(content.value).toContain(`\n    **${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 6);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 6);
       expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
 
-      // 点击工具栏撤销与重做按钮，编辑区滚动位置依然保持不跳底
+      // 点击工具栏撤销与重做按钮，编辑区内容/选区准确恢复且滚动位置保持不跳底
       undoBtn.focus();
       undoBtn.click();
       await nextTick();
       await waitFrame();
+      expect(content.value).not.toContain(`\n    **${targetPhrase}**`);
+      expect(content.value).toContain(`\n**${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 2);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 2);
       expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
 
       redoBtn.focus();
       redoBtn.click();
       await nextTick();
       await waitFrame();
+      expect(content.value).toContain(`\n    **${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 6);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 6);
       expect(Math.abs(textarea.scrollTop - 120)).toBeLessThanOrEqual(2);
+    }
+    finally {
+      await screen.unmount();
+    }
+  });
+
+  it('滚离编辑位置后执行撤销或重做时，自动将落在视口外的历史光标滚回可见区域', async () => {
+    const lines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1}: Markdown paragraph sample text.`);
+    const initialValue = lines.join('\n');
+    const targetPhrase = 'Line 8: Markdown';
+    const selectionStart = initialValue.indexOf(targetPhrase);
+    const selectionEnd = selectionStart + targetPhrase.length;
+
+    const { Host, content } = createEditorHost({
+      initialValue,
+      subfield: true,
+    });
+    const { screen } = await renderWithApp(Host);
+
+    const waitFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    try {
+      const textarea = screen.container.querySelector<HTMLTextAreaElement>('textarea.ag-md-textarea')!;
+      const boldBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="加粗"]')!;
+      const undoBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="撤销"]')!;
+      const redoBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="重做"]')!;
+
+      // 在第 8 行连续产生两条历史记录（加粗 + Tab 缩进）
+      textarea.focus();
+      textarea.scrollTop = 120;
+      textarea.setSelectionRange(selectionStart, selectionEnd);
+
+      boldBtn.focus();
+      boldBtn.click();
+      await nextTick();
+      await waitFrame();
+
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      }));
+      await nextTick();
+      await waitFrame();
+      expect(content.value).toContain(`\n    **${targetPhrase}**`);
+
+      // 滚动到文档最底部（第 8 行已完全离开当前视口）
+      const bottomScrollTop = textarea.scrollHeight - textarea.clientHeight;
+      expect(bottomScrollTop).toBeGreaterThan(800);
+      textarea.scrollTop = bottomScrollTop;
+
+      // 撤销后光标回到第 8 行，视口自动将其滚入可见范围，而非冻结在底部
+      undoBtn.focus();
+      undoBtn.click();
+      await nextTick();
+      await waitFrame();
+
+      expect(content.value).not.toContain(`\n    **${targetPhrase}**`);
+      expect(content.value).toContain(`\n**${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 2);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 2);
+      expect(textarea.scrollTop).toBeLessThan(300);
+
+      // 再次滚动到底部且保持 textarea 聚焦，按 Ctrl+Y 重做同样自动将第 8 行光标滚回可见范围
+      textarea.scrollTop = bottomScrollTop;
+      textarea.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'y',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }));
+      await nextTick();
+      await waitFrame();
+
+      expect(content.value).toContain(`\n    **${targetPhrase}**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(selectionStart + 6);
+      expect(textarea.selectionEnd).toBe(selectionEnd + 6);
+      expect(textarea.scrollTop).toBeLessThan(300);
+      expect(redoBtn.getAttribute('aria-disabled')).toBe('true');
+    }
+    finally {
+      await screen.unmount();
+    }
+  });
+
+  it('单栏纯预览态点击工具栏按钮切回编辑态时，不强制回写隐藏态零偏移并将新增格式化内容带入视野', async () => {
+    const lines = Array.from({ length: 120 }, (_, index) => `Line ${index + 1}: Markdown paragraph sample text.`);
+    const initialValue = lines.join('\n');
+
+    const { Host, content } = createEditorHost({
+      initialValue,
+      subfield: false,
+      defaultOpen: 'preview',
+    });
+    const { screen } = await renderWithApp(Host);
+
+    const waitFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+    try {
+      const editPane = screen.container.querySelector<HTMLElement>('.ag-md-edit-pane')!;
+      const textarea = screen.container.querySelector<HTMLTextAreaElement>('textarea.ag-md-textarea')!;
+      const boldBtn = screen.container.querySelector<HTMLButtonElement>('button[aria-label="加粗"]')!;
+
+      // 初始单栏纯预览态下编辑面板隐藏（captureScrollPosition 命中 !showEditPane 分支返回 null）
+      expect(getComputedStyle(editPane).display).toBe('none');
+      // 模拟文档末尾光标，验证切回编辑态后不会把滚动条强制钉回 0
+      textarea.setSelectionRange(initialValue.length, initialValue.length);
+
+      boldBtn.focus();
+      boldBtn.click();
+      await nextTick();
+      await waitFrame();
+
+      expect(getComputedStyle(editPane).display).not.toBe('none');
+      expect(content.value).toBe(`${initialValue}**加粗**`);
+      expect(document.activeElement).toBe(textarea);
+      expect(textarea.selectionStart).toBe(initialValue.length + 2);
+      expect(textarea.selectionEnd).toBe(initialValue.length + 4);
+      // 编辑面板恢复显示后，新增在文档末尾的加粗内容应处于可见区底部附近而非停在顶部 0
+      expect(textarea.scrollTop).toBeGreaterThan(textarea.scrollHeight - textarea.clientHeight - 100);
     }
     finally {
       await screen.unmount();

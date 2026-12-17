@@ -619,13 +619,99 @@ const captureScrollPosition = (): IScrollPosition | null => {
   };
 };
 
+// 通过临时离屏镜像容器按 textarea 实际排版样式测量光标纵向区间（兼容长行软换行）
+const measureCaretVerticalBounds = (
+  el: HTMLTextAreaElement,
+  position: number,
+): {
+  top: number
+  bottom: number
+} | null => {
+  if (typeof document === 'undefined' || el.clientWidth <= 0 || el.clientHeight <= 0) {
+    return null;
+  }
+
+  const style = getComputedStyle(el);
+  const mirror = document.createElement('div');
+  const mirrorStyle = mirror.style;
+
+  mirrorStyle.position = 'fixed';
+  mirrorStyle.top = '0';
+  mirrorStyle.left = '-99999px';
+  mirrorStyle.visibility = 'hidden';
+  mirrorStyle.pointerEvents = 'none';
+  mirrorStyle.boxSizing = 'border-box';
+  mirrorStyle.width = `${el.clientWidth}px`;
+  mirrorStyle.paddingTop = style.paddingTop;
+  mirrorStyle.paddingRight = style.paddingRight;
+  mirrorStyle.paddingBottom = style.paddingBottom;
+  mirrorStyle.paddingLeft = style.paddingLeft;
+  mirrorStyle.fontFamily = style.fontFamily;
+  mirrorStyle.fontSize = style.fontSize;
+  mirrorStyle.fontWeight = style.fontWeight;
+  mirrorStyle.fontStyle = style.fontStyle;
+  mirrorStyle.letterSpacing = style.letterSpacing;
+  mirrorStyle.textTransform = style.textTransform;
+  mirrorStyle.textIndent = style.textIndent;
+  mirrorStyle.lineHeight = style.lineHeight;
+  mirrorStyle.tabSize = style.tabSize;
+  mirrorStyle.whiteSpace = 'pre-wrap';
+  mirrorStyle.wordWrap = 'break-word';
+  mirrorStyle.overflowWrap = 'break-word';
+  mirrorStyle.wordBreak = style.wordBreak;
+
+  const clampedPos = Math.max(0, Math.min(position, el.value.length));
+  mirror.textContent = el.value.slice(0, clampedPos);
+  const nextChar = el.value.slice(clampedPos, clampedPos + 1);
+  const marker = document.createElement('span');
+  // 光标位于行尾（换行前）或文本末尾时使用零宽空格占位，保证 marker 落在光标所在真实行
+  marker.textContent = nextChar && nextChar !== '\n' ? nextChar : '\u200b';
+  mirror.appendChild(marker);
+
+  document.body.appendChild(mirror);
+  try {
+    const parsedLineHeight = Number.parseFloat(style.lineHeight);
+    const lineHeight = Number.isFinite(parsedLineHeight) && parsedLineHeight > 0
+      ? parsedLineHeight
+      : (marker.offsetHeight || (Number.parseFloat(style.fontSize) || 14) * 1.6);
+    const top = marker.offsetTop;
+    return {
+      top,
+      bottom: top + lineHeight,
+    };
+  }
+  finally {
+    mirror.remove();
+  }
+};
+
+// 若恢复后的光标仍在当前视口内则保持原滚动位置不动；
+// 若已落在视口外（如滚动浏览远端后触发撤销/重做，或纯预览态切回编辑态），则将光标居中滚入可见区
+const ensureCaretInView = (el: HTMLTextAreaElement, caretPos: number) => {
+  const bounds = measureCaretVerticalBounds(el, caretPos);
+  if (!bounds) {
+    return;
+  }
+
+  const visibleTop = el.scrollTop;
+  const visibleBottom = el.scrollTop + el.clientHeight;
+  if (bounds.top >= visibleTop && bounds.bottom <= visibleBottom) {
+    return;
+  }
+
+  const maxScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+  const caretCenter = (bounds.top + bounds.bottom) / 2;
+  const targetScrollTop = Math.round(caretCenter - el.clientHeight / 2);
+  el.scrollTop = Math.max(0, Math.min(maxScrollTop, targetScrollTop));
+};
+
 // Vue 重写受控 textarea.value 时，浏览器会将原生光标重置至文本末尾；
 // 若先 focus() 再 setSelectionRange()，Chromium 会立即将滚动条拉到最底。
-// 这里改为先恢复选区、再以 preventScroll 聚焦，最后还原操作前的滚动偏移，避免视口跳动。
+// 这里改为先恢复选区、再以 preventScroll 聚焦，回写原滚动偏移，并仅在光标越界时将其滚入可见区。
 const restoreSelection = (
   selectionStart: number,
   selectionEnd: number,
-  scrollPosition: IScrollPosition | null = null,
+  scrollPosition: IScrollPosition | null,
 ) => {
   nextTick(() => {
     const el = textareaRef.value;
@@ -638,6 +724,7 @@ const restoreSelection = (
       el.scrollTop = scrollPosition.scrollTop;
       el.scrollLeft = scrollPosition.scrollLeft;
     }
+    ensureCaretInView(el, selectionStart);
   });
 };
 
@@ -662,7 +749,7 @@ watch(content, (nextVal) => {
 
 const applySelectionResult = (
   result: ITextSelectionResult,
-  scrollPosition: IScrollPosition | null = captureScrollPosition(),
+  scrollPosition: IScrollPosition | null,
 ) => {
   if (result.value !== content.value) {
     pushHistory(result);
@@ -821,8 +908,9 @@ const handleEditorKeydown = (event: KeyboardEvent) => {
 
   if (event.key === 'Tab') {
     event.preventDefault();
+    const scrollPosition = captureScrollPosition();
     const result = applyTabIndent(content.value, el.selectionStart, el.selectionEnd, tabSize, event.shiftKey);
-    applySelectionResult(result);
+    applySelectionResult(result, scrollPosition);
     return;
   }
 
