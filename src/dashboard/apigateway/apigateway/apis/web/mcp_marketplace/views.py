@@ -237,6 +237,9 @@ class MCPMarketplaceServerToolDocRetrieveApi(generics.RetrieveAPIView):
         check_user_can_access_gateway(instance.gateway.tenant_mode, instance.gateway.tenant_id, user_tenant_id)
 
         resource_name = kwargs["tool_name"]
+        # 市场工具由 Server 选取，资源在 API 文档中心的公开性不影响工具展示。
+        if resource_name not in instance.resource_names:
+            raise error_codes.NOT_FOUND
 
         doc = MCPServerHandler.get_tool_doc(
             gateway_id=instance.gateway.id,

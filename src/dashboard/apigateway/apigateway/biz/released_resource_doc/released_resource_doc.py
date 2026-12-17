@@ -16,12 +16,15 @@
 # to the current version of the project delivered to anyone in the future.
 #
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 from apigateway.apps.support.constants import DocLanguageEnum
 from apigateway.apps.support.models import ReleasedResourceDoc
 from apigateway.biz.released_resource import ReleasedResourceData, ReleasedResourceHandler
 from apigateway.service.resource import get_resource_updated_time
+
+if TYPE_CHECKING:
+    from apigateway.core.models import ReleasedResource
 
 
 @dataclass
@@ -55,23 +58,34 @@ class ReleasedResourceDocHandler:
         stage_name: str,
         resource_name: str,
         language: str = DocLanguageEnum.ZH.value,
+        *,
+        public_only: bool = False,
     ) -> Tuple[Optional[ReleasedResourceData], Optional[ResourceDocData]]:
         released_resource = ReleasedResourceHandler.get_released_resource(
             gateway_id=gateway_id,
             stage_name=stage_name,
             resource_name=resource_name,
+            public_only=public_only,
         )
         if not released_resource:
             return None, None
 
+        return ReleasedResourceDocHandler.get_doc_for_resource(released_resource, language)
+
+    @staticmethod
+    def get_doc_for_resource(
+        released_resource: ReleasedResource, language: str
+    ) -> Tuple[ReleasedResourceData, ResourceDocData]:
         doc = ReleasedResourceDoc.objects.filter(
-            gateway_id=gateway_id,
+            gateway_id=released_resource.gateway_id,
             resource_version_id=released_resource.resource_version_id,
             resource_id=released_resource.resource_id,
             language=language,
         ).first()
 
-        resource_updated_time = get_resource_updated_time(gateway_id, resource_name)
+        resource_updated_time = get_resource_updated_time(
+            released_resource.gateway_id, released_resource.resource_name
+        )
         if not doc:
             doc_data = DummyResourceDocData.create(language)
             doc_data.updated_time = resource_updated_time

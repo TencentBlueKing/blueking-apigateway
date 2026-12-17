@@ -153,14 +153,12 @@ class MCPServerHandler:
 
     @staticmethod
     def get_tool_doc(gateway_id: int, stage_name: str, tool_name: str) -> Dict:
-        resource_data, doc_data = ReleasedResourceDocHandler.get_released_resource_doc_data(
-            gateway_id=gateway_id,
-            stage_name=stage_name,
-            resource_name=tool_name,
-            language=ResourceDocHandler.get_doc_language(get_current_language_code()),
-        )
-        if not (resource_data and doc_data):
+        resource = ReleasedResourceHandler.get_released_resource(gateway_id, stage_name, tool_name)
+        if not resource:
             raise error_codes.NOT_FOUND
+
+        language = ResourceDocHandler.get_doc_language(get_current_language_code())
+        resource_data, doc_data = ReleasedResourceDocHandler.get_doc_for_resource(resource, language)
 
         gateway = Gateway.objects.get(id=gateway_id)
 
@@ -169,23 +167,12 @@ class MCPServerHandler:
             stage_name=stage_name,
             resource_data=resource_data,
             doc_data=doc_data,
-            language=ResourceDocHandler.get_doc_language(get_current_language_code()),
+            language=language,
             with_common_request_params_part=False,
         )
 
         data = generator.get_doc()
-        resource_version_id = (
-            Release.objects.filter(
-                gateway_id=gateway_id,
-                stage__name=stage_name,
-            )
-            .values_list("resource_version_id", flat=True)
-            .first()
-        )
-        # 查询哪些资源有配置对应的 schema
-        schema = get_resource_schema(resource_version_id, resource_data.id) if resource_version_id is not None else {}
-        data["schema"] = schema
-
+        data["schema"] = get_resource_schema(resource.resource_version_id, resource.resource_id)
         return data
 
     @staticmethod
