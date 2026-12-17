@@ -21,14 +21,18 @@ package middleware_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/gopkg/cache"
 	"github.com/TencentBlueKing/gopkg/cache/memory"
+	sentrysdk "github.com/getsentry/sentry-go"
 	"github.com/gin-gonic/gin"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -37,8 +41,10 @@ import (
 
 	"mcp_proxy/pkg/cacheimpls"
 	"mcp_proxy/pkg/config"
+	"mcp_proxy/pkg/constant"
 	"mcp_proxy/pkg/entity/model"
 	"mcp_proxy/pkg/infra/logging"
+	"mcp_proxy/pkg/infra/sentry"
 	"mcp_proxy/pkg/metric"
 	"mcp_proxy/pkg/middleware"
 	"mcp_proxy/pkg/util"
@@ -48,37 +54,73 @@ var _ = Describe("Request handling", func() {
 	BeforeEach(func() { gin.SetMode(gin.TestMode) })
 
 	DescribeTable(
-		"stops the chain when gateway credentials cannot be loaded",
-		func(lookupErr error, status int) {
+		"records an early JWT authentication failure",
+		func(token string, lookupErr error, status int) {
+			events := captureSentryEvents()
+			lookups := 0
 			original := cacheimpls.GetGatewayNameCache()
 			DeferCleanup(func() { cacheimpls.SetGatewayNameCache(original) })
 			cacheimpls.SetGatewayNameCache(
 				memory.NewCache("request-test", func(context.Context, cache.Key) (any, error) {
+					lookups++
 					return nil, lookupErr
 				}, time.Minute, nil),
 			)
 			called := false
 			router := gin.New()
+			router.Use(middleware.RequestID())
 			router.GET("/:name/mcp", middleware.BkGatewayJWTAuthMiddleware(), func(c *gin.Context) {
 				called = true
 				c.Status(http.StatusOK)
 			})
-			request := httptest.NewRequest(http.MethodGet, "/sample/mcp", nil)
-			request.Header.Set("X-Bkapi-Jwt", "token")
+			const privateValue = "not-for-telemetry"
+			requestID := util.GenUUID4()
+			request := httptest.NewRequest(http.MethodGet, "/"+privateValue+"/mcp", nil)
+			request.Header.Set(constant.BkGatewayRequestIDKey, requestID)
+			request.Header.Set(constant.RequestIDHeaderKey, "chain-id")
+			request.Header.Set(constant.BkGatewayJWTHeaderKey, token)
+			request.Header.Set("Authorization", privateValue)
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, request)
 			Expect(response.Code).To(Equal(status))
 			Expect(called).To(BeFalse())
+			if token == "" {
+				Expect(lookups).To(BeZero())
+			}
+
+			logged := apiLogsForRequest(requestID)
+			Expect(logged).To(HaveLen(1))
+			Expect(logged[0]).NotTo(ContainSubstring(privateValue))
+			var fields map[string]any
+			Expect(json.Unmarshal([]byte(logged[0]), &fields)).To(Succeed())
+			Expect(fields).To(HaveKeyWithValue("x_request_id", "chain-id"))
+			Expect(fields).To(HaveKeyWithValue("status", float64(status)))
+			Expect(fields).To(HaveKeyWithValue("latency", Not(BeEmpty())))
+			Expect(fields).NotTo(HaveKey("gateway_id"))
+
+			if status == http.StatusInternalServerError {
+				Expect(*events).To(HaveLen(1))
+				Expect((*events)[0].Extra).To(HaveKeyWithValue("request_id", requestID))
+				Expect((*events)[0].Extra).To(HaveKeyWithValue("status", status))
+				Expect((*events)[0].Request).To(BeNil())
+				encoded, err := json.Marshal((*events)[0])
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(encoded)).NotTo(ContainSubstring(privateValue))
+			} else {
+				Expect(*events).To(BeEmpty())
+			}
 		},
-		Entry("SQL missing row", sql.ErrNoRows, http.StatusNotFound),
-		Entry("wrapped SQL missing row", fmt.Errorf("lookup: %w", sql.ErrNoRows), http.StatusNotFound),
-		Entry("GORM missing row", gorm.ErrRecordNotFound, http.StatusNotFound),
+		Entry("missing token", "", nil, http.StatusUnauthorized),
+		Entry("SQL missing row", "not-for-telemetry", sql.ErrNoRows, http.StatusNotFound),
+		Entry("wrapped SQL missing row", "not-for-telemetry", fmt.Errorf("lookup: %w", sql.ErrNoRows), http.StatusNotFound),
+		Entry("GORM missing row", "not-for-telemetry", gorm.ErrRecordNotFound, http.StatusNotFound),
 		Entry(
 			"wrapped GORM missing row",
+			"not-for-telemetry",
 			fmt.Errorf("lookup: %w", gorm.ErrRecordNotFound),
 			http.StatusNotFound,
 		),
-		Entry("lookup failure", errors.New("lookup unavailable"), http.StatusInternalServerError),
+		Entry("lookup failure", "not-for-telemetry", errors.New("not-for-telemetry"), http.StatusInternalServerError),
 	)
 
 	Describe("HTTP metrics", func() {
@@ -244,3 +286,39 @@ var _ = Describe("Request handling", func() {
 		)
 	})
 })
+
+func apiLogsForRequest(requestID string) []string {
+	logs, err := os.ReadFile(apiLogPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	Expect(err).NotTo(HaveOccurred())
+	var matches []string
+	for _, line := range strings.Split(string(logs), "\n") {
+		if strings.Contains(line, requestID) {
+			matches = append(matches, line)
+		}
+	}
+	return matches
+}
+
+func captureSentryEvents() *[]*sentrysdk.Event {
+	hub := sentrysdk.CurrentHub()
+	previous := hub.Client()
+	DeferCleanup(func() { hub.BindClient(previous) })
+	Expect(sentry.Init(config.Sentry{DSN: "http://public@localhost/1"})).To(Succeed())
+	hub.Client().Transport.Close()
+
+	var events []*sentrysdk.Event
+	client, err := sentrysdk.NewClient(sentrysdk.ClientOptions{
+		Dsn:       "http://public@localhost/1",
+		Transport: sentrysdk.NewHTTPSyncTransport(),
+		BeforeSend: func(event *sentrysdk.Event, _ *sentrysdk.EventHint) *sentrysdk.Event {
+			events = append(events, event)
+			return nil
+		},
+	})
+	Expect(err).NotTo(HaveOccurred())
+	hub.BindClient(client)
+	return &events
+}

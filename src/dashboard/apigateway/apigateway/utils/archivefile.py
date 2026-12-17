@@ -24,7 +24,7 @@ from typing import IO, AnyStr, Dict, Iterable, List, Tuple, TypeVar
 
 MAX_ARCHIVE_SIZE = 100 * 1024 * 1024
 MAX_ARCHIVE_FILE_SIZE = 100 * 1024 * 1024
-MAX_ARCHIVE_MEMBERS = 5000
+MAX_ARCHIVE_MEMBERS = 12000
 ArchiveMember = TypeVar("ArchiveMember")
 
 

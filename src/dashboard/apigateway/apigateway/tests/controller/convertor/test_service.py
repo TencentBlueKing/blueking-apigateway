@@ -149,6 +149,7 @@ class TestServiceConvertor:
     def test_forbidden_rendered_host(self, mock_release_data, settings):
         settings.FORBIDDEN_HOSTS = ["example.com:8443"]
         mock_release_data.stage.vars = {"domain": "example.com"}
+        mock_release_data.referenced_backend_ids = {1}
         config = _standard_backend_config(
             1, "backend-service", {"hosts": [{"scheme": "https", "host": "{env.domain}:8443"}]}
         )

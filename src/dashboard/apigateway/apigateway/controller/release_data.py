@@ -83,6 +83,10 @@ class ReleaseData:
         return self.resource_version.data
 
     @cached_property
+    def referenced_backend_ids(self) -> set[int]:
+        return {resource["proxy"]["backend_id"] for resource in self.resource_configs}
+
+    @cached_property
     def jwt_private_key(self) -> str:
         return GatewayJWTHandler.get_private_key(self.gateway.pk)
 

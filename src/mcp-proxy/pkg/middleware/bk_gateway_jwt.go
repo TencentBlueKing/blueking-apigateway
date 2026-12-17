@@ -73,21 +73,27 @@ var (
 // JWT 签发只在调用外部 API 的 tool handler 中进行，其他 MCP 操作（如 tools/list, prompts/get）不需要签发
 func BkGatewayJWTAuthMiddleware() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		start := time.Now()
+		abort := func() {
+			c.Abort()
+			logGatewayJWTFailure(c, time.Since(start))
+		}
+
 		signedToken := c.GetHeader(constant.BkGatewayJWTHeaderKey)
 		if signedToken == "" {
 			util.UnauthorizedJSONResponse(c, "no authorization credentials provided")
-			c.Abort()
+			abort()
 			return
 		}
 		jwtInfo, err := biz.GetJWTInfoByGatewayName(c.Request.Context(), constant.OfficialGatewayName)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) || errors.Is(err, gorm.ErrRecordNotFound) {
 				util.NotFoundJSONResponse(c, err.Error())
-				c.Abort()
+				abort()
 				return
 			}
 			util.SystemErrorJSONResponse(c, err)
-			c.Abort()
+			abort()
 			return
 		}
 
@@ -95,14 +101,14 @@ func BkGatewayJWTAuthMiddleware() func(c *gin.Context) {
 		claims, err := parseBKJWTToken(signedToken, []byte(jwtInfo.PublicKey))
 		if err != nil {
 			util.UnauthorizedJSONResponse(c, err.Error())
-			c.Abort()
+			abort()
 			return
 		}
 		// verify token
 		err = verifyJWTToken(claims)
 		if err != nil {
 			util.UnauthorizedJSONResponse(c, err.Error())
-			c.Abort()
+			abort()
 			return
 		}
 		util.SetBkAppCode(c, claims.App.AppCode)
