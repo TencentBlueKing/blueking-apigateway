@@ -208,24 +208,22 @@ class ReleasedResourceHandler:
         return [resource for resource in resources if resource.kind == ResourceKindEnum.STANDARD.value]
 
     @staticmethod
-    def get_released_resource(gateway_id: int, stage_name: str, resource_name: str) -> Optional[ReleasedResource]:
-        resource_version_id = (
-            Release.objects.filter(
-                gateway_id=gateway_id,
-                stage__name=stage_name,
-            )
-            .values_list("resource_version_id", flat=True)
-            .first()
-        )
+    def get_released_resource(
+        gateway_id: int, stage_name: str, resource_name: str, *, public_only: bool = False
+    ) -> Optional[ReleasedResource]:
+        releases = Release.objects.filter(gateway_id=gateway_id, stage__name=stage_name)
+        if public_only:
+            # 首次发布会预建 Release，同一版本的已发布资源也可能来自其他环境。
+            releases = releases.filter(stage__status=StageStatusEnum.ACTIVE.value)
+        resource_version_id = releases.values_list("resource_version_id", flat=True).first()
         if not resource_version_id:
             return None
 
-        resource = ReleasedResource.objects.filter(
+        resources = ReleasedResource.objects.filter(
             gateway_id=gateway_id,
             resource_version_id=resource_version_id,
             resource_name=resource_name,
-        ).first()
-        if not resource:
-            return None
-
-        return resource
+        )
+        if public_only:
+            resources = resources.filter(is_public=True)
+        return resources.first()
