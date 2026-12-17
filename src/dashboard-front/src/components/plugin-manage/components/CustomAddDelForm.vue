@@ -267,6 +267,7 @@ const renderFormatArrayFormItem = (
         // @ts-ignore
         const value = child[displayKey] ?? '';
         if ([displayKey].includes(name)) {
+          // eslint-disable-next-line no-restricted-syntax -- pattern 为插件 JSON Schema 提供的正则校验规则
           const patternReg = new RegExp(renderPropertyPattern(row));
           return patternReg.test(value);
         }
