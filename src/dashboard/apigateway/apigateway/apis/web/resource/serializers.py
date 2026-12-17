@@ -433,17 +433,16 @@ class ResourceInputSLZ(serializers.ModelSerializer):
             )
 
     def _validate_openapi_schema(self, data):
-        if not data.get("openapi_schema"):
+        schema = data.get("openapi_schema")
+        if not schema or schema.get("none_schema") or schema.get("requestBody") or schema.get("parameters"):
             return
 
-        if "none_schema" in data.get("openapi_schema") and data.get("openapi_schema").get("none_schema") is True:
-            return
+        if not schema.get("responses"):
+            raise serializers.ValidationError(_("OpenAPI Schema 中必须包含请求参数或响应参数。"))
 
-        openapi_schema = data.get("openapi_schema")
-        request_body = openapi_schema.get("requestBody")
-        parameters = openapi_schema.get("parameters")
-        if not request_body and not parameters:
-            raise serializers.ValidationError(_("OpenAPI Schema 中必须包含 requestBody 或者 parameters。"))
+        # MCP 按键是否存在判断请求参数是否已确认，仅配置响应时移除空的请求字段。
+        schema.pop("requestBody", None)
+        schema.pop("parameters", None)
 
     def _validate_match_subpath(self, data):
         if data.get("match_subpath", False) != data["backend"]["config"].get("match_subpath", False):

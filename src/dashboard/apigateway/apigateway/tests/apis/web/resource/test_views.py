@@ -50,6 +50,41 @@ from apigateway.service.contexts import ResourceAuthContext
 
 
 class TestResourceListCreateApi:
+    def test_response_only_schema(self, request_view, fake_gateway, fake_backend):
+        data = {
+            "name": "echo",
+            "description": "echo",
+            "method": "GET",
+            "path": "/echo/",
+            "match_subpath": False,
+            "enable_websocket": False,
+            "is_public": True,
+            "label_ids": [],
+            "backend": {"id": fake_backend.id, "config": {"method": "GET", "path": "/echo/", "timeout": 30}},
+            "auth_config": {
+                "auth_verified_required": False,
+                "app_verified_required": True,
+                "resource_perm_required": True,
+            },
+            "openapi_schema": {"responses": {"200": {"description": "OK"}}},
+        }
+        created = request_view(
+            method="POST", view_name="resource.list_create", path_params={"gateway_id": fake_gateway.id}, data=data
+        )
+        assert created.status_code == 201, created.json()
+        resource = Resource.objects.get(gateway=fake_gateway, name="echo")
+        path_params = {"gateway_id": fake_gateway.id, "id": resource.id}
+        view_name = "resource.retrieve_update_destroy"
+        detail = request_view(method="GET", view_name=view_name, path_params=path_params)
+        assert detail.json()["data"]["schema"] == data["openapi_schema"]
+
+        responses = {"204": {"description": "No Content"}}
+        data["openapi_schema"] = {"parameters": [], "request_body": {}, "responses": responses}
+        updated = request_view(method="PUT", view_name=view_name, path_params=path_params, data=data)
+        assert updated.status_code == 204, updated.data
+        detail = request_view(method="GET", view_name=view_name, path_params=path_params)
+        assert detail.json()["data"]["schema"] == {"responses": responses}
+
     def test_create_list_and_retrieve_ai_resource(self, request_view, fake_gateway):
         fake_gateway.kind = GatewayKindEnum.AI.value
         fake_gateway.save()
