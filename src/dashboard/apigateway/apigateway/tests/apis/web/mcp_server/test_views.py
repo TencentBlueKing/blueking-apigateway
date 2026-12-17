@@ -48,6 +48,7 @@ from apigateway.apps.permission.constants import (
     OAUTH2_PUBLIC_CLIENT_APP_CODE,
 )
 from apigateway.biz.bk_itsm import ITSM_PERMISSION_APPROVAL_HANDLER
+from apigateway.biz.released_resource_doc import DocGenerator
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.constants import TENANT_MODE_SINGLE_DEFAULT_TENANT_ID
 from apigateway.core.constants import StageStatusEnum
@@ -1020,6 +1021,54 @@ class TestMCPServerConfigListApi:
 
 
 class TestMCPServerToolDocRetrieveApi:
+    def test_hidden_tool_uses_document_version(
+        self,
+        mocker,
+        request_view,
+        fake_gateway,
+        fake_mcp_server,
+        fake_released_resource,
+        fake_released_resource_doc,
+        fake_release,
+        fake_resource_version_v2,
+        fake_openapi_resource_schema_version,
+    ):
+        resource = fake_released_resource
+        resource.is_public = False
+        resource.data = {**resource.data, "is_public": False}
+        resource.save()
+        fake_mcp_server.update_resource_names([resource.resource_name], ["alias"])
+        fake_mcp_server.save()
+        schema = {"summary": "document version"}
+        fake_openapi_resource_schema_version.schema = [{"resource_id": resource.resource_id, "schema": schema}]
+        fake_openapi_resource_schema_version.save()
+
+        fake_released_resource_doc.data = {**fake_released_resource_doc.data, "content": "original tool doc"}
+        fake_released_resource_doc.save()
+        get_doc = DocGenerator.get_doc
+
+        # 模拟生成文档时环境切换到另一个版本。
+        def switch_version(generator):
+            fake_release.resource_version = fake_resource_version_v2
+            fake_release.save()
+            return get_doc(generator)
+
+        mocker.patch.object(DocGenerator, "get_doc", switch_version)
+        resp = request_view(
+            method="GET",
+            view_name="mcp_server.tool_doc_retrieve",
+            path_params={
+                "gateway_id": fake_gateway.id,
+                "mcp_server_id": fake_mcp_server.id,
+                "tool_name": resource.resource_name,
+            },
+            gateway=fake_gateway,
+        )
+
+        assert resp.status_code == 200
+        assert "original tool doc" in resp.json()["data"]["content"]
+        assert resp.json()["data"]["schema"] == schema
+
     def test_retrieve(self, mocker, request_view, fake_gateway, fake_mcp_server):
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tool_doc",

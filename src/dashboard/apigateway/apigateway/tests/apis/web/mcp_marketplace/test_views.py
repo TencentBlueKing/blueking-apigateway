@@ -678,6 +678,56 @@ class TestMCPMarketplaceServerRetrieveApi:
 
 
 class TestMCPMarketplaceServerToolDocRetrieveApi:
+    @pytest.mark.parametrize("selected, public, status", [(True, False, 200), (False, True, 404), (False, False, 404)])
+    def test_server_selection(
+        self,
+        request_view,
+        fake_public_mcp_server,
+        fake_released_resource,
+        fake_openapi_resource_schema_version,
+        selected,
+        public,
+        status,
+    ):
+        resource = fake_released_resource
+        resource.is_public = public
+        resource.data = {**resource.data, "is_public": public}
+        resource.save()
+        schema = {"summary": "selected version"}
+        fake_openapi_resource_schema_version.schema = [{"resource_id": resource.resource_id, "schema": schema}]
+        fake_openapi_resource_schema_version.save()
+        server = fake_public_mcp_server
+        server.update_resource_names([resource.resource_name if selected else "other"], ["alias"])
+        server.save()
+
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.tool_doc_retrieve",
+            path_params={"mcp_server_id": server.id, "tool_name": resource.resource_name},
+        )
+        assert resp.status_code == status
+        if status == 200:
+            assert resp.json()["data"]["content"]
+            assert resp.json()["data"]["schema"] == schema
+
+    @pytest.mark.parametrize(
+        "view_name",
+        [
+            "mcp_marketplace.server.retrieve",
+            "mcp_marketplace.server.config_list",
+            "mcp_marketplace.server.tool_doc_retrieve",
+        ],
+    )
+    def test_other_tenant(self, settings, request_view, fake_admin_user, fake_public_mcp_server, view_name):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_admin_user.is_superuser = False
+        fake_admin_user.tenant_id = "other"
+        params = {"mcp_server_id": fake_public_mcp_server.id}
+        if view_name == "mcp_marketplace.server.tool_doc_retrieve":
+            params["tool_name"] = "resource1"
+        resp = request_view(method="GET", view_name=view_name, path_params=params, user=fake_admin_user)
+        assert resp.status_code == 403
+
     def test_retrieve(self, mocker, request_view, fake_public_mcp_server):
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tool_doc",

@@ -22,8 +22,8 @@ class GatewayDisplayablePermission(permissions.BasePermission):
         queryset = gateway_filter_by_app_tenant_id(
             Gateway.objects.filter(name=gateway_name), get_user_tenant_id(request)
         )
-        source = request.GET.get("source")
-        if source == GatewaySourceEnum.API_DEBUG.value:
+        is_debug = request.GET.get("source") == GatewaySourceEnum.API_DEBUG.value
+        if is_debug:
             gateway = self._get_gateway_with_permission(request, queryset)
         else:
             gateway = self._get_displayable_gateway(queryset)
@@ -31,6 +31,7 @@ class GatewayDisplayablePermission(permissions.BasePermission):
             raise Http404
 
         request.gateway = gateway
+        request.is_gateway_admin_debug = is_debug
         return True
 
     def _get_displayable_gateway(self, queryset):
