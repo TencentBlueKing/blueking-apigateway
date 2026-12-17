@@ -9,7 +9,7 @@
 ```text
 src/dashboard-front/
 ├── bin/                        # 构建脚本（nginx 配置、Docker 入口脚本）
-├── docs/                       # 前端工程参考文档（编码规范、架构地图、依赖约束）
+├── docs/                       # 前端工程参考文档（编码规范、架构地图、依赖约束、字段加密）
 ├── public/                     # 静态资源
 ├── src/
 │   ├── App.vue                 # 根布局（BkNavigation 导航、菜单、用户信息）
@@ -129,7 +129,7 @@ src/dashboard-front/
 | --- | --- |
 | `useGateway` | 当前网关数据（**核心 Store**，大多数视图依赖） |
 | `useGatewayRoleStore` | 当前用户在网关中的角色与缓存（`useGatewayRole.ts`，Setup Store） |
-| `useEnv` | 环境配置（`BK_DASHBOARD_URL`、站点路径） |
+| `useEnv` | 环境配置（`BK_DASHBOARD_URL`、站点路径、`FRONTEND_ENCRYPT` 前端加密配置等） |
 | `usePlatformConfig` | 平台级配置（标题、品牌、页脚等） |
 | `useUserInfo` | 当前用户和租户信息 |
 | `useFeatureFlag` | 功能开关 |
@@ -309,3 +309,4 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 6. **首屏体积**：`main.ts` 和顶部导航直接引用的内容都会进首屏；`src/hooks/` 与 `src/utils/` 不再设置桶文件，使用处统一按具体文件路径引入，避免无关模块汇入首屏共享 chunk。只在少数场景用到的大组件或大库（如版本日志 `@blueking/release-note`、统一使用的 `yaml` 解析库）用动态 `import()` 按需加载或按路径引入。iconcool 的 SVG 雪碧图在空闲时异步加载，`AgIcon` 的 `svg` 模式图标会稍晚出现，首屏立即可见的图标优先用字体模式。
 7. **图标生成物**：`src/assets/bk_icon_font` 包含静态图标字体与 SVG 雪碧图，默认不手改；排查图标引用或构建问题时可查看。开发与构建期由 [vite-icon-font.mjs](../scripts/vite-icon-font.mjs) 自动重排 `style.css` 中 `apigateway` `@font-face` 的加载顺序（`woff2 -> woff -> truetype`）、注入 `font-display: swap`，并剔除已废弃的 `@font-face` `.svg`/`.eot` 字体引用（不影响 `iconcool.js` SVG 雪碧图，`<AgIcon svg />` 与 `<use>` 图标不受影响）；契约由 [vite-icon-font.spec.ts](../scripts/__tests__/vite-icon-font.spec.ts) 在单测中校验。
 8. **外链与新窗口打开**：`@/utils/safe-open`（[safe-open.ts](../src/utils/safe-open.ts)）提供 `isSafeExternalUrl` 与 `openExternalLink` 两个纯工具函数，作为全站新窗口打开链接的统一入口。`isSafeExternalUrl` 基于当前 `window.location.origin` 解析 URL，仅放行 `http:` / `https:` 协议（兼容站内相对路径与 `router.resolve` 生成的 `href`），格式异常或空值返回 `false` 不抛异常；`openExternalLink(url?, target = '_blank')` 校验通过后调用 `window.open(url, target, 'noopener,noreferrer')`，未通过时返回 `null`。脚本内统一用 `openExternalLink` 替代裸 `window.open`，模板 `<a target="_blank">`、`BkLink` 及 Markdown 渲染链接写法详见 [coding-style.md](./coding-style.md#外部链接与新窗口打开)。
+9. **前端字段加密**：`@/utils/frontend-encrypt`（[frontend-encrypt.ts](../src/utils/frontend-encrypt.ts)）基于 `useEnv().env.FRONTEND_ENCRYPT` 实现 `RSA-OAEP (SHA-256)` 单块字段加密。安全上下文优先使用原生 `crypto.subtle`，纯 HTTP 非安全上下文自动降级为纯 TypeScript 实现（SPKI DER 解析 + `crypto.getRandomValues` + 动态按需加载 `@noble/hashes/sha2.js` + 原生 `BigInt` 模幂），不进入首屏包。协议约定、接入规范与已接入清单详见 [frontend-encrypt.md](./frontend-encrypt.md)。

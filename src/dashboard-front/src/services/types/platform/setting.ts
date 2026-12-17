@@ -1,3 +1,5 @@
+import type { IFrontendEncryptConfig } from '@/utils/frontend-encrypt';
+
 // GET /settings/feature-flags/（前端现有调用附带的分页参数）
 export interface IFeatureFlagsQuery {
   limit?: number
@@ -55,6 +57,7 @@ export interface IEnvVarsOutput {
   BK_USER_WEB_API_URL: string
   CREATE_CHAT_API: string
   EDITION: string
+  FRONTEND_ENCRYPT?: IFrontendEncryptConfig
   USE_BK_USER_WEB: boolean
   SEND_CHAT_API: string
   BK_USER_PERSONAL_CENTER_LINK: string

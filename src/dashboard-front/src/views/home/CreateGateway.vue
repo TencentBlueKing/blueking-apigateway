@@ -327,6 +327,7 @@
           >
             <BkInput
               v-model.trim="formData.programmable_gateway_git_info.password"
+              type="password"
               :placeholder="t('建议使用 access_token')"
             />
           </BkFormItem>
@@ -469,6 +470,14 @@
 </template>
 
 <script lang="ts" setup>
+import { getStructuredApiError } from '@/utils/error';
+import {
+  FrontendEncryptError,
+  RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES,
+  buildEncryptedFieldValue,
+  getUtf8ByteLength,
+  isEncryptedFieldValue,
+} from '@/utils/frontend-encrypt';
 import { openExternalLink } from '@/utils/safe-open';
 import { getEnvVars } from '@/services/source/platform/setting';
 import {
@@ -654,6 +663,23 @@ const rules = {
         }
       },
       message: t('请输入正确的代码仓库地址，http(s)://xxx.git'),
+      trigger: 'change',
+    },
+  ],
+  'programmable_gateway_git_info.password': [
+    {
+      required: true,
+      message: t('请填写密码'),
+      trigger: 'change',
+    },
+    {
+      validator: (value: string) => {
+        if (!envStore.env.FRONTEND_ENCRYPT?.enabled || !value) {
+          return true;
+        }
+        return getUtf8ByteLength(value) <= RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES;
+      },
+      message: () => t('密码长度不能超过 {max} 字节', { max: RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES }),
       trigger: 'change',
     },
   ],
@@ -1015,6 +1041,18 @@ const handleTenantModeChange = (tenant_mode: string) => {
   }
 };
 
+const getEncryptErrorMessage = (err: unknown): string => {
+  if (err instanceof FrontendEncryptError) {
+    if (err.code === 'PLAINTEXT_TOO_LONG') {
+      return t('密码长度不能超过 {max} 字节', { max: RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES });
+    }
+    if (err.code === 'PUBLIC_KEY_MISSING' || err.code === 'PUBLIC_KEY_INVALID') {
+      return t('加密配置异常，请刷新页面后重试');
+    }
+  }
+  return t('密码加密失败，请刷新页面后重试');
+};
+
 const handleConfirmCreate = async () => {
   if (submitLoading.value) {
     return;
@@ -1098,13 +1136,48 @@ const handleConfirmCreate = async () => {
         tenant_mode: data.tenant_mode,
         tenant_id: data.tenant_id,
       };
+      let usedEncryptedPassword = false;
       if (data.kind === 1 && envStore.env.EDITION === 'ee') {
-        payload.programmable_gateway_git_info = data.programmable_gateway_git_info;
+        try {
+          const encryptedPassword = await buildEncryptedFieldValue(
+            data.programmable_gateway_git_info.password,
+            envStore.env.FRONTEND_ENCRYPT,
+          );
+          usedEncryptedPassword = isEncryptedFieldValue(encryptedPassword);
+          payload.programmable_gateway_git_info = {
+            ...data.programmable_gateway_git_info,
+            password: encryptedPassword,
+          };
+        }
+        catch (err) {
+          if (
+            err instanceof FrontendEncryptError
+            && (err.code === 'PUBLIC_KEY_MISSING' || err.code === 'PUBLIC_KEY_INVALID')
+          ) {
+            void envStore.fetchEnv().catch(() => undefined);
+          }
+          Message({
+            message: getEncryptErrorMessage(err),
+            theme: 'error',
+          });
+          return;
+        }
         if (extraInfo) {
           extraInfo.repository = data.programmable_gateway_git_info.repository;
         }
       }
-      const response = await createGateway(payload);
+
+      let response: Awaited<ReturnType<typeof createGateway>>;
+      try {
+        response = await createGateway(payload);
+      }
+      catch (err) {
+        // 加密提交遇到参数校验失败（如后端公钥切换或开关变更）时刷新环境配置，便于重试
+        if (usedEncryptedPassword && getStructuredApiError(err)?.code === 'INVALID_ARGUMENT') {
+          void envStore.fetchEnv().catch(() => undefined);
+        }
+        return;
+      }
 
       reset();
       if (payload.kind === 1) {

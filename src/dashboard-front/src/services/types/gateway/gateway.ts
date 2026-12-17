@@ -1,3 +1,5 @@
+import type { IEncryptedFieldValue } from '@/utils/frontend-encrypt';
+
 /** /gateways/ [GET] */
 export interface IGatewaysListQuery {
   /** Number of results to return per page. */
@@ -63,7 +65,7 @@ export interface IGatewayCreateInputSLZ {
   programmable_gateway_git_info?: {
     repository: string
     account: string
-    password: string
+    password: string | IEncryptedFieldValue
   }
 }
 

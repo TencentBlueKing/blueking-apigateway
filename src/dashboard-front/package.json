@@ -43,6 +43,7 @@
     "@blueking/release-note": "0.0.1-beta.17",
     "@blueking/tdesign-ui": "0.0.7",
     "@blueking/xss-filter": "^0.0.11",
+    "@noble/hashes": "^2.5.0",
     "@unocss/reset": "^66.12.0",
     "@vue/devtools-api": "^8.2.1",
     "@vueuse/components": "^15.0.0",
