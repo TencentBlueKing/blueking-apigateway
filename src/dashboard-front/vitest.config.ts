@@ -26,6 +26,7 @@ import { chromium } from 'playwright';
 import AutoImport from 'unplugin-auto-import/vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { createBkuiCollapseIconTrimPlugin } from './scripts/vite-bkui-collapse-icons.mjs';
+import { createTDesignLocaleBridgePlugin } from './scripts/vite-tdesign-locale-bridge.mjs';
 
 const rootDir = fileURLToPath(new URL('./', import.meta.url));
 
@@ -79,6 +80,7 @@ export default defineConfig({
   },
   plugins: [
     createBkuiCollapseIconTrimPlugin(),
+    createTDesignLocaleBridgePlugin(),
     vue({
       template: {
         compilerOptions: {
