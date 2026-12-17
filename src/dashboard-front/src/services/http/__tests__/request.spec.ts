@@ -63,6 +63,8 @@ import Request from '@/services/http/lib/request';
 import { useEnv } from '@/stores/useEnv';
 
 describe('services/http/lib/request', () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     setActivePinia(createPinia());
     registerHttpEnvProvider(() => useEnv().env);
@@ -70,7 +72,7 @@ describe('services/http/lib/request', () => {
     axiosMock.mockReset();
     cancelTokenSourceMock.mockClear();
     cookieGetMock.mockReset();
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   it('按方法类型区分 query 参数与 body 数据，注入 CSRF 请求头，且普通请求不创建无用途的 CancelToken', async () => {
@@ -176,12 +178,11 @@ describe('services/http/lib/request', () => {
     expect(typeof httpModule.withExtraQuery).toBe('function');
   });
 
-  it('缺失 CSRF Cookie 时仅写方法输出 console.warn，只读 GET/download 请求不产生首屏控制台噪音', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  it('缺失 CSRF Cookie 时仅写方法输出 console.warn，非写方法（GET/download）不产生控制台噪音', async () => {
     cookieGetMock.mockReturnValue(undefined);
     axiosMock.mockResolvedValue({ data: {} });
 
-    // 首屏 env-vars/ 返回前 BK_DASHBOARD_CSRF_COOKIE_NAME 为空，只读请求不应触发告警
+    // 首屏 env-vars/ 返回前 BK_DASHBOARD_CSRF_COOKIE_NAME 为空，非写方法不应触发告警
     await new Request({
       url: '/accounts/userinfo/',
       method: 'get',

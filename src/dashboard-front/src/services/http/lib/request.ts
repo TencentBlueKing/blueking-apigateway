@@ -79,7 +79,7 @@ export default class Request {
       defaultConfig.headers['X-CSRFToken'] = CSRFToken;
     }
     // 后端 CSRF Cookie 名称带域名哈希，需等首屏 env-vars/ 返回后才写入 BK_DASHBOARD_CSRF_COOKIE_NAME；
-    // 首屏初始化阶段的只读请求（GET / download）不依赖 X-CSRFToken，仅在写方法缺失该 Cookie 时告警，避免控制台无效噪音
+    // 非写方法（get / download）不依赖 X-CSRFToken，仅在写方法缺失该 Cookie 时告警，避免首屏初始化阶段产生控制台无效噪音
     else if (Request.bodyDataMethods.includes(this.config.method)) {
       console.warn('Can not find csrftoken in document.cookie');
     }
