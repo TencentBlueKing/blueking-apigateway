@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from typing import Tuple
 
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -27,11 +28,15 @@ from openapi_schema_to_json_schema import to_json_schema
 from rest_framework import generics, status
 
 import apigateway.biz.release as release_biz
-from apigateway.apis.request_context import get_request_gateway
+from apigateway.apis.request_context import GenericAPIViewBaseForTyping, get_request_gateway
 from apigateway.apps.programmable_gateway.models import ProgrammableGatewayDeployHistory
 from apigateway.biz.programmable import ProgrammableGatewayReleaser
 from apigateway.biz.released_resource import ReleasedResourceHandler
+from apigateway.biz.released_resource_doc import DocGenerator, ReleasedResourceDocHandler
+from apigateway.biz.resource_doc import ResourceDocHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
+from apigateway.biz.sdk import GatewaySDKHandler
+from apigateway.common.django.translation import get_current_language_code
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import require_page
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
@@ -43,7 +48,7 @@ from apigateway.components.bkpaas import (
     get_pass_deploy_streams_history_events,
 )
 from apigateway.core.constants import PublishSourceEnum, ReleaseHistoryStatusEnum, ReleaseStatusEnum
-from apigateway.core.models import Backend, PublishEvent, Release, ReleaseHistory, ResourceVersion
+from apigateway.core.models import Backend, PublishEvent, Release, ReleasedResource, ReleaseHistory, ResourceVersion
 from apigateway.service.resource import get_resource_id_to_labels_by_label_ids
 from apigateway.service.resource_version import get_resource_schema
 from apigateway.utils import openapi as openapi_utils
@@ -59,7 +64,10 @@ from .serializers import (
     ReleaseHistoryOutputSLZ,
     ReleaseHistoryQueryInputSLZ,
     ReleaseInputSLZ,
+    ReleaseResourceDocOutputSLZ,
     ReleaseResourceSchemaOutputSLZ,
+    ReleaseResourceSDKUsageExampleInputSLZ,
+    ReleaseResourceSDKUsageExampleOutputSLZ,
     ResourceOutputSLZ,
 )
 
@@ -151,6 +159,80 @@ class ReleaseAvailableResourceSchemaRetrieveApi(generics.RetrieveAPIView):
 
         slz = self.get_serializer(schema_result)
         return OKJsonResponse(data=slz.data)
+
+
+class ReleasedResourceMixin(GenericAPIViewBaseForTyping):
+    """网关管理视角下，按环境当前发布版本获取资源，包含非公开资源"""
+
+    lookup_field = "stage_id"
+
+    def get_queryset(self):
+        return Release.objects.filter(gateway=get_request_gateway(self.request)).select_related("stage")
+
+    def get_release_and_resource(self) -> Tuple[Release, ReleasedResource]:
+        try:
+            release = self.get_object()
+        except Http404:
+            raise error_codes.NOT_FOUND.format(_("当前选择环境未发布版本，请先发布版本到该环境。"))
+
+        released_resource = ReleasedResource.objects.filter(
+            gateway_id=release.gateway_id,
+            resource_version_id=release.resource_version_id,
+            resource_id=self.kwargs["resource_id"],
+        ).first()
+        if not released_resource:
+            raise error_codes.NOT_FOUND
+
+        return release, released_resource
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        tags=["WebAPI.Release"],
+        description="获取环境下已发布资源的文档（在线调试、MCP 工具），包含非公开资源",
+        responses={status.HTTP_200_OK: ReleaseResourceDocOutputSLZ()},
+    ),
+)
+class ReleaseAvailableResourceDocRetrieveApi(ReleasedResourceMixin, generics.RetrieveAPIView):
+    def retrieve(self, request, *args, **kwargs):
+        release, released_resource = self.get_release_and_resource()
+
+        language = ResourceDocHandler.get_doc_language(get_current_language_code())
+        resource_data, doc_data = ReleasedResourceDocHandler.get_doc_for_resource(released_resource, language)
+        doc = DocGenerator(
+            gateway=request.gateway,
+            stage_name=release.stage.name,
+            resource_data=resource_data,
+            doc_data=doc_data,
+            language=language,
+        ).get_doc()
+
+        slz = ReleaseResourceDocOutputSLZ(doc)
+        return OKJsonResponse(data=slz.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        tags=["WebAPI.Release"],
+        description="获取环境下已发布资源的 SDK 调用示例（在线调试、MCP 工具），包含非公开资源",
+        parameters=[ReleaseResourceSDKUsageExampleInputSLZ],
+        responses={status.HTTP_200_OK: ReleaseResourceSDKUsageExampleOutputSLZ()},
+    ),
+)
+class ReleaseAvailableResourceSDKUsageExampleRetrieveApi(ReleasedResourceMixin, generics.RetrieveAPIView):
+    def retrieve(self, request, *args, **kwargs):
+        slz = ReleaseResourceSDKUsageExampleInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+
+        release, released_resource = self.get_release_and_resource()
+        content = GatewaySDKHandler.render_usage_example(
+            request.gateway, release.stage.name, released_resource, slz.validated_data["language"]
+        )
+
+        output_slz = ReleaseResourceSDKUsageExampleOutputSLZ({"content": content})
+        return OKJsonResponse(data=output_slz.data)
 
 
 @method_decorator(

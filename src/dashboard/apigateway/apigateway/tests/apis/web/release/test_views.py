@@ -238,6 +238,68 @@ class TestReleaseResourceSchemaRetrieve:
             pytest.fail(f"Example data is invalid: {e}")
 
 
+class TestReleaseAvailableResourceDocRetrieveApi:
+    def test_retrieve_hidden_resource(
+        self, request_view, fake_gateway, fake_stage, fake_released_resource, fake_released_resource_doc
+    ):
+        resource = fake_released_resource
+        resource.is_public = False
+        resource.data = {**resource.data, "is_public": False}
+        resource.save()
+
+        resp = request_view(
+            method="GET",
+            view_name="gateway.releases.available_resource.doc",
+            path_params={"gateway_id": fake_gateway.id, "stage_id": fake_stage.id, "resource_id": resource.resource_id},
+        )
+
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["method"] == resource.data["method"]
+        assert data["resource_url"] in data["content"]
+
+    @pytest.mark.parametrize("target", ["unreleased_stage", "missing_resource"])
+    def test_not_found(self, request_view, fake_gateway, fake_stage, fake_released_resource, target):
+        stage_id, resource_id = fake_stage.id, fake_released_resource.resource_id
+        if target == "unreleased_stage":
+            stage_id = G(Stage, gateway=fake_gateway).id
+        else:
+            resource_id += 1
+
+        resp = request_view(
+            method="GET",
+            view_name="gateway.releases.available_resource.doc",
+            path_params={"gateway_id": fake_gateway.id, "stage_id": stage_id, "resource_id": resource_id},
+        )
+
+        assert resp.status_code == 404
+
+
+class TestReleaseAvailableResourceSDKUsageExampleRetrieveApi:
+    def test_retrieve_hidden_resource(
+        self, request_view, fake_gateway, fake_stage, fake_released_resource, fake_openapi_resource_schema_version
+    ):
+        resource = fake_released_resource
+        resource.is_public = False
+        resource.data = {**resource.data, "is_public": False}
+        resource.save()
+        schema = {"parameters": [{"in": "query", "name": "page", "example": "sample-page"}]}
+        fake_openapi_resource_schema_version.schema = [{"resource_id": resource.resource_id, "schema": schema}]
+        fake_openapi_resource_schema_version.save()
+
+        resp = request_view(
+            method="GET",
+            view_name="gateway.releases.available_resource.sdk_usage_example",
+            path_params={"gateway_id": fake_gateway.id, "stage_id": fake_stage.id, "resource_id": resource.resource_id},
+            data={"language": "python"},
+        )
+
+        assert resp.status_code == 200
+        content = resp.json()["data"]["content"]
+        assert resource.resource_name in content
+        assert "sample-page" in content
+
+
 class TestReleaseHistoryListApi:
     def test_list(self, request_view, fake_gateway, request_factory):
         stage_1 = G(Stage, gateway=fake_gateway, name="test-01")

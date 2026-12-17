@@ -24,8 +24,10 @@ from .views import (
     HistoryIdEventsRetrieveApi,
     ProgrammableDeployCreateApi,
     ProgrammableDeployRetrieveApi,
+    ReleaseAvailableResourceDocRetrieveApi,
     ReleaseAvailableResourceListApi,
     ReleaseAvailableResourceSchemaRetrieveApi,
+    ReleaseAvailableResourceSDKUsageExampleRetrieveApi,
     ReleaseCreateApi,
     ReleaseHistoryListApi,
     RelishHistoryEventsRetrieveAPI,
@@ -65,6 +67,16 @@ urlpatterns = [
                     "<int:resource_id>/schema/",
                     ReleaseAvailableResourceSchemaRetrieveApi.as_view(),
                     name="gateway.releases.available_resource.schema",
+                ),
+                path(
+                    "<int:resource_id>/doc/",
+                    ReleaseAvailableResourceDocRetrieveApi.as_view(),
+                    name="gateway.releases.available_resource.doc",
+                ),
+                path(
+                    "<int:resource_id>/sdk-usage-example/",
+                    ReleaseAvailableResourceSDKUsageExampleRetrieveApi.as_view(),
+                    name="gateway.releases.available_resource.sdk_usage_example",
                 ),
             ]
         ),
