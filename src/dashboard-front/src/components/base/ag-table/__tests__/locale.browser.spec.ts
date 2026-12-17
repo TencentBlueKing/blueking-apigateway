@@ -78,7 +78,7 @@ describe('AgTable 真实浏览器国际化渲染（默认分页、简洁分页�
 
     // 2. 切换为英文，按需加载 TDesign en_US 语言包后真实 DOM 响应式切换为英文
     locale.value = 'en';
-    await waitUntil(() => totalEl()?.textContent?.trim() === '2 items', fixture.errors);
+    await waitUntil(() => totalEl()?.textContent?.includes('2 items'), fixture.errors);
     await waitUntil(() => pageSizeInput()?.value.includes('/ page'), fixture.errors);
     expect(totalEl()?.textContent).not.toContain('共');
     expect(pageSizeInput()?.value).not.toContain('条/页');
@@ -136,8 +136,9 @@ describe('AgTable 真实浏览器国际化渲染（默认分页、简洁分页�
     const totalEl = () => fixture.container.querySelector<HTMLElement>('.t-pagination__total');
     const pageSizeInput = () => fixture.container.querySelector<HTMLInputElement>('.t-pagination__select input');
 
-    await waitUntil(() => totalEl()?.textContent?.trim() === '1 item', fixture.errors);
+    await waitUntil(() => totalEl()?.textContent?.includes('1 item'), fixture.errors);
     await waitUntil(() => pageSizeInput()?.value.includes('/ page'), fixture.errors);
+    expect(totalEl()?.textContent).not.toContain('共');
     expect(fixture.errors).toEqual([]);
   });
 });

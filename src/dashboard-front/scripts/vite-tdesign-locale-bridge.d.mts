@@ -18,9 +18,14 @@
 
 import type { Plugin } from 'vite';
 
+export interface ITDesignLocaleBridgePluginOptions {
+  rootDir?: string
+}
+
 export declare const TDESIGN_UI_EXPECTED_VERSION: string;
 export declare const TDESIGN_CONFIG_PROVIDE_GLOBAL_KEY: string;
 
 export declare function isTDesignConfigProvideTarget(id: string): boolean;
 export declare function rewriteTDesignConfigProvideKey(code: string): string;
-export declare function createTDesignLocaleBridgePlugin(): Plugin;
+export declare function assertTDesignLocaleBridgeContracts(rootDir?: string): void;
+export declare function createTDesignLocaleBridgePlugin(options?: ITDesignLocaleBridgePluginOptions): Plugin;
