@@ -47,7 +47,7 @@ import ObservabilityTimeInterval from '@/views/mcp-server/components/Observabili
 
 interface IEmits { 'tab-change': [value: string] }
 
-const activeTab = defineModel('activeTab', { type: String });
+const activeTab = defineModel<string>('activeTab');
 
 const emit = defineEmits<IEmits>();
 

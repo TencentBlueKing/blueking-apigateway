@@ -174,13 +174,11 @@ const invalidFormElementIds = ref<string[]>([]);
 
 const renderPathPlaceholder = computed(() => isModelProxy.value
   ? t('斜线(/)开头的合法URL路径，不包含http(s)开头的域名，如/ai/chat/completions')
-  : standardPathPlaceholder,
-);
+  : standardPathPlaceholder);
 
 const renderPathDesc = computed(() => isModelProxy.value
   ? t('网关对外暴露的调用路径：模型代理API不支持「匹配所有子路径」与WebSocket')
-  : t('资源请求路径支持路径变量，包含在{\'{}\'}中，如：/users/{id}/', { id: '{id}' }),
-);
+  : t('资源请求路径支持路径变量，包含在{\'{}\'}中，如：/users/{id}/', { id: '{id}' }));
 
 watch(
   () => detail,

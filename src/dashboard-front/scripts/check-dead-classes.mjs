@@ -311,8 +311,6 @@ function collectThirdPartyClasses() {
     '@blueking/notice-component/dist/style.css',
     '@blueking/bk-user-selector/vue3/vue3.css',
     'highlight.js/styles/github.css',
-    'mavon-editor/dist/css/index.css',
-    'diff2html/bundles/css/diff2html.min.css',
   ];
 
   for (const spec of directCssSpecs) {

@@ -126,8 +126,7 @@ interface IEmits {
   (e: 'confirm'): void
 }
 
-const expireDays = defineModel('expireDate', {
-  type: Number,
+const expireDays = defineModel<number>('expireDate', {
   required: true,
   default: 0,
 });

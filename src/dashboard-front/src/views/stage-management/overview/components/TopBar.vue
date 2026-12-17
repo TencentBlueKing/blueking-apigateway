@@ -183,8 +183,7 @@ const displayStageList = computed(() =>
       status,
       statusText: getStageStatusText(status),
     };
-  }),
-);
+  }));
 
 // 监听环境列表与展示模式变化，在详情模式下更新对应 DOM 滚动尺寸
 watch(

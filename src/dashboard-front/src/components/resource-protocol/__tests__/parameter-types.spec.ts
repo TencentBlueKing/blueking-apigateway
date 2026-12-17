@@ -260,14 +260,10 @@ describe('parameter editor type alignment', () => {
     expect(requestParamsStateToValue(state).requestBody).toMatchObject(operation.requestBody);
   });
 
-  it.each([{ type: 'null' },
-    { type: ['integer', 'null'] },
-    true,
-    false,
-    {
-      type: 'array',
-      prefixItems: [{ type: 'integer' }],
-    }])('rejects 3.1-only syntax in 3.0 imports and accepts it in OpenAPIV3.1 / 3.1.0: %j', (schema) => {
+  it.each([{ type: 'null' }, { type: ['integer', 'null'] }, true, false, {
+    type: 'array',
+    prefixItems: [{ type: 'integer' }],
+  }])('rejects 3.1-only syntax in 3.0 imports and accepts it in OpenAPIV3.1 / 3.1.0: %j', (schema) => {
     const operation = { requestBody: { content: { 'application/json': { schema } } } };
     expect(() => openApiJsonToState(operation)).toThrow();
     expect(() => openApiJsonToState(operation, 'OpenAPIV3.0')).toThrow();

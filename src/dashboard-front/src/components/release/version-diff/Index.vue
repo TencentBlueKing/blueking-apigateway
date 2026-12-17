@@ -592,25 +592,20 @@ const filteredDiffData = computed(() => filterDiffData(diffData, {
 }));
 
 const hasResult = computed(() =>
-  Object.values(filteredDiffData.value).some(items => items.length > 0) || isDataLoading.value,
-);
+  Object.values(filteredDiffData.value).some(items => items.length > 0) || isDataLoading.value);
 
 const hasFilter = computed(() =>
-  Boolean(appliedKeyword.value || searchParams.diffType || searchParams.hideOnlyDiffInDocUpdatedTime),
-);
+  Boolean(appliedKeyword.value || searchParams.diffType || searchParams.hideOnlyDiffInDocUpdatedTime));
 
 // 空状态类型直接由筛选状态派生，避免回车搜索或切换筛选后未同步更新
 const emptyType = computed<ITableEmptyType>(() =>
-  (hasFilter.value && !hasResult.value ? 'searchEmpty' : 'empty'),
-);
+  (hasFilter.value && !hasResult.value ? 'searchEmpty' : 'empty'));
 
 const sourceVersion = computed(() =>
-  localVersionList.value.find(item => item.id === localSourceId.value) ?? EMPTY_VERSION,
-);
+  localVersionList.value.find(item => item.id === localSourceId.value) ?? EMPTY_VERSION);
 
 const targetVersion = computed(() =>
-  localVersionList.value.find(item => item.id === localTargetId.value) ?? EMPTY_VERSION,
-);
+  localVersionList.value.find(item => item.id === localTargetId.value) ?? EMPTY_VERSION);
 
 // 下拉触发器文案按数值 ID 匹配：'current' 转为 NaN 不命中，自动回落为「当前最新资源列表」
 const localSourceTriggerLabel = computed(() => {

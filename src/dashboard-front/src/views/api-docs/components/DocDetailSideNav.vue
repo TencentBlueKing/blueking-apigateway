@@ -62,7 +62,9 @@ watch(
   () => list,
   () => {
     activeId.value = list[0]?.id || '';
-  }, { deep: true });
+  },
+  { deep: true },
+);
 
 </script>
 

@@ -501,8 +501,7 @@ const authConfig = computed(() => parseResourceAuthConfig(normalizedResource.val
 const userRequiredChanged = computed(() => checkDiff('contexts.resource_auth.config.auth_verified_required'));
 const appRequiredChanged = computed(() => checkDiff('contexts.resource_auth.config.app_verified_required'));
 const resourcePermissionChanged = computed(() =>
-  hasEffectiveResourcePermDiff(normalizedResource.value, diffData),
-);
+  hasEffectiveResourcePermDiff(normalizedResource.value, diffData));
 
 // V2 下开启用户认证时，app_verified_required 表示「OAuth 授权」而非独立的「应用认证」类型
 const authTypeChanged = computed(() => userRequiredChanged.value || (
@@ -514,20 +513,16 @@ const userAuthMethodsChanged = computed(() =>
     checkDiff('contexts.resource_auth.config.oauth2_public_client_enabled')
     || userRequiredChanged.value
     || (authConfig.value?.auth_verified_required && appRequiredChanged.value)
-  )),
-);
+  )));
 
 const canApplyPermission = computed(() =>
-  canAllowApplyPermission(!!normalizedResource.value.is_public, authConfig.value),
-);
+  canAllowApplyPermission(!!normalizedResource.value.is_public, authConfig.value));
 const applyPermissionChanged = computed(() =>
-  hasEffectiveAllowApplyDiff(normalizedResource.value, diffData),
-);
+  hasEffectiveAllowApplyDiff(normalizedResource.value, diffData));
 const showResourcePermission = computed(() =>
   canConfigureResourcePerm(authConfig.value)
   || resourcePermissionChanged.value
-  || appRequiredChanged.value,
-);
+  || appRequiredChanged.value);
 
 // --- 各配置分组标题的差异状态 ---
 
@@ -540,14 +535,12 @@ const hasBasicInfoDiff = computed(() =>
   || checkDiff('is_public')
   || userAuthMethodsChanged.value
   || applyPermissionChanged.value
-  || resourcePermissionChanged.value,
-);
+  || resourcePermissionChanged.value);
 const hasRequestConfigDiff = computed(() =>
   checkDiff('method')
   || checkDiff('path')
   || checkDiff('match_subpath')
-  || checkDiff('enable_websocket'),
-);
+  || checkDiff('enable_websocket'));
 const hasOpenapiSchemaDiff = computed(() => checkDiff('openapi_schema'));
 const hasBackendConfigDiff = computed(() => hasProxyDisplayDiff(diffIndex.value));
 const hasAiBackendDiff = computed(() => checkDiff('proxy.backend_id'));
@@ -561,13 +554,11 @@ const matchedLabels = computed(() => {
     return [];
   }
   return (gatewayStore.labels || []).filter(label =>
-    labelIds.includes(label.id) || labelIds.includes(String(label.id)),
-  );
+    labelIds.includes(label.id) || labelIds.includes(String(label.id)));
 });
 
 const hasMockHeaders = computed(() =>
-  Object.keys(normalizedResource.value.proxy.config.headers ?? {}).length > 0,
-);
+  Object.keys(normalizedResource.value.proxy.config.headers ?? {}).length > 0);
 </script>
 
 <style lang="scss" scoped>

@@ -715,8 +715,7 @@ const isRepoAuthError = computed(() => repoAuthStatus.value === 'error');
 const nameInputPlaceholder = computed(() =>
   formData.value.kind !== 1
     ? t('请输入小写字母、数字、连字符(-)，以小写字母开头')
-    : t('只能包含小写字母(a-z)、数字(0-9)和半角连接符(-)，长度在 3-16 之间'),
-);
+    : t('只能包含小写字母(a-z)、数字(0-9)和半角连接符(-)，长度在 3-16 之间'));
 
 const progressList = computed(() => {
   if (formData.value.kind === 0) {

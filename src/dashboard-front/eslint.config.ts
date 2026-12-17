@@ -381,7 +381,8 @@ export default [
         '@stylistic/comma-dangle': ['error', 'always-multiline'],
         '@stylistic/quotes': ['error', 'single'],
         '@stylistic/indent': ['error', 2],
-        '@stylistic/max-len': ['error',
+        '@stylistic/max-len': [
+          'error',
           {
             code: 120,
             ignoreComments: true,
@@ -389,20 +390,19 @@ export default [
             ignoreStrings: true,
             ignoreTemplateLiterals: true,
             ignoreRegExpLiterals: true,
-          }],
-        '@stylistic/object-property-newline': ['error'],
-        '@stylistic/object-curly-newline': ['error',
+          },
+        ],
+        '@stylistic/list-style': [
+          'error',
           {
-            multiline: true,
-            consistent: true,
-          }],
+            overrides: {
+              ObjectExpression: { singleLine: { maxItems: 1 } },
+              TSTypeLiteral: { singleLine: { maxItems: 1 } },
+              TSInterfaceBody: { singleLine: { maxItems: 1 } },
+            },
+          },
+        ],
         '@stylistic/curly-newline': ['error', 'always'],
-        '@stylistic/array-bracket-newline': ['error', 'consistent'],
-        '@stylistic/array-element-newline': ['error',
-          {
-            multiline: true,
-            consistent: true,
-          }],
         // Vue
         'vue/block-lang': [
           'error',

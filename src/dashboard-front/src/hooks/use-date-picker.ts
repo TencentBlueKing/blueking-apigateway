@@ -33,16 +33,16 @@ import {
 } from '@/utils/time-range';
 
 /** 快捷项的稳定标识；页面按 ID 声明可选项与默认项，不依赖数组下标 */
-export type DatePresetId
-  = | 'today'
-    | 'last-5m'
-    | 'last-1h'
-    | 'last-6h'
-    | 'last-12h'
-    | 'last-1d'
-    | 'last-7d'
-    | 'last-15d'
-    | 'last-30d';
+export type DatePresetId =
+  | 'today'
+  | 'last-5m'
+  | 'last-1h'
+  | 'last-6h'
+  | 'last-12h'
+  | 'last-1d'
+  | 'last-7d'
+  | 'last-15d'
+  | 'last-30d';
 
 /** 快捷项配置：ID，或 ID 加页面自定义的文案 */
 export type DatePresetOption = DatePresetId | {

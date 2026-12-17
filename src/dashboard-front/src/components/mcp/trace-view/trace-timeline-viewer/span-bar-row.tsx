@@ -131,8 +131,7 @@ export default defineComponent({
     const crossRelationInfo = computed(() =>
       Object.keys(props.span?.cross_relation || {}).length
         ? props.span?.cross_relation
-        : false,
-    );
+        : false);
     const ellipsisDirection = computed(() => traceStore?.ellipsisDirection);
     // 是否显示耗时
     const showDuration = computed(() => traceStore?.traceViewFilters.includes('duration'));

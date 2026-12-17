@@ -155,13 +155,22 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
     });
   });
 
-  describe('多行对象花括号换行风格（@stylistic/object-curly-newline）', () => {
+  describe('多行对象与数组换行风格（@stylistic/list-style）', () => {
     it('拦截半换行对象并在 autofix 时规范为标准多行块', async () => {
       const halfWrapped = await lintSnippet(
         'export const opts = { deep: true,\n  immediate: true };\n',
         'src/views/demo/half-wrapped.ts',
       );
-      expect(halfWrapped.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toHaveLength(2);
+      expect(halfWrapped.filter(msg => msg.ruleId === '@stylistic/list-style')).toHaveLength(1);
+
+      const fixedHalfWrapped = await lintAndFixSnippet(
+        'export const opts = { deep: true,\n  immediate: true };\n',
+        'src/views/demo/autofix-half-wrapped.ts',
+      );
+      expect(fixedHalfWrapped.output).toBe(
+        'export const opts = {\n  deep: true,\n  immediate: true,\n};\n',
+      );
+      expect(fixedHalfWrapped.messages).toEqual([]);
 
       const fixedResult = await lintAndFixSnippet(
         'export const opts = { deep: true, immediate: true };\n',
@@ -173,18 +182,52 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(fixedResult.messages).toEqual([]);
     });
 
+    it('拦截半换行数组并按首括号风格 autofix 归一化，兼容单行多元素与标准多行数组', async () => {
+      const halfWrappedSingleHead = await lintSnippet(
+        'export const items = [1,\n  2];\n',
+        'src/views/demo/half-wrapped-array.ts',
+      );
+      expect(halfWrappedSingleHead.filter(msg => msg.ruleId === '@stylistic/list-style').length).toBeGreaterThanOrEqual(1);
+
+      const fixedToSingleLine = await lintAndFixSnippet(
+        'export const items = [1,\n  2];\n',
+        'src/views/demo/autofix-single-head-array.ts',
+      );
+      expect(fixedToSingleLine.output).toBe('export const items = [1, 2];\n');
+      expect(fixedToSingleLine.messages).toEqual([]);
+
+      const halfWrappedMultiHead = await lintSnippet(
+        'export const items = [\n  1, 2,\n];\n',
+        'src/views/demo/half-wrapped-multiline-array.ts',
+      );
+      expect(halfWrappedMultiHead.filter(msg => msg.ruleId === '@stylistic/list-style').length).toBeGreaterThanOrEqual(1);
+
+      const fixedToMultiLine = await lintAndFixSnippet(
+        'export const items = [\n  1, 2,\n];\n',
+        'src/views/demo/autofix-multiline-array.ts',
+      );
+      expect(fixedToMultiLine.output).toBe('export const items = [\n  1,\n  2,\n];\n');
+      expect(fixedToMultiLine.messages).toEqual([]);
+
+      const singleLineArray = await lintSnippet(
+        'export const items = [1, 2, 3];\n',
+        'src/views/demo/single-line-array.ts',
+      );
+      expect(singleLineArray.filter(msg => msg.ruleId === '@stylistic/list-style')).toEqual([]);
+    });
+
     it('兼容单属性单行与单属性多行写法', async () => {
       const singlePropOneLine = await lintSnippet(
         'export const opts = { immediate: true };\n',
         'src/views/demo/single-prop-one-line.ts',
       );
-      expect(singlePropOneLine.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toEqual([]);
+      expect(singlePropOneLine.filter(msg => msg.ruleId === '@stylistic/list-style')).toEqual([]);
 
       const singlePropMultiline = await lintSnippet(
         'export const opts = {\n  immediate: true,\n};\n',
         'src/views/demo/single-prop-multiline.ts',
       );
-      expect(singlePropMultiline.filter(msg => msg.ruleId === '@stylistic/object-curly-newline')).toEqual([]);
+      expect(singlePropMultiline.filter(msg => msg.ruleId === '@stylistic/list-style')).toEqual([]);
     });
   });
 

@@ -231,8 +231,7 @@ const createObservabilityDashboard = () => {
    */
   const fetchPageMetricsData = (token: number) => {
     const requests = METRICS_LIST.map(metrics =>
-      fetchSingleMetricsData(metrics, token),
-    );
+      fetchSingleMetricsData(metrics, token));
     return Promise.all(requests);
   };
 
@@ -241,8 +240,7 @@ const createObservabilityDashboard = () => {
    */
   const fetchInstantMetricsData = (token: number) => {
     const requests = STATISTICS_TYPES.map(metrics =>
-      fetchSingleInstantData(metrics, token),
-    );
+      fetchSingleInstantData(metrics, token));
     return Promise.all(requests);
   };
 

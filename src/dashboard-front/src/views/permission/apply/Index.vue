@@ -273,7 +273,8 @@ const appliedByUsers = computed<string[]>({
 const batchApplyDialogConfTitle = computed(() => {
   return t(
     '将对以下{permissionSelectListTemplate}个权限申请单进行审批',
-    { permissionSelectListTemplate: selections.value.length });
+    { permissionSelectListTemplate: selections.value.length },
+  );
 });
 
 // 监听授权维度的变化

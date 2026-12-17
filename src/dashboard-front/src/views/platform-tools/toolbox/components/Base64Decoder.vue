@@ -119,8 +119,7 @@ const errorMsg = ref('');
  */
 const mltBase64Encode = (str: string) => {
   // 标准 Base64 编码
-  const base64 = btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g,
-    (_match, encode) => String.fromCharCode(Number('0x' + encode))));
+  const base64 = btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (_match, encode) => String.fromCharCode(Number('0x' + encode))));
 
   // 转换为 URL 安全格式并去除填充字符
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -141,8 +140,7 @@ const mltBase64Decode = (str: string) => {
       base64 += '=';
     }
 
-    return decodeURIComponent(Array.prototype.map.call(atob(base64),
-      code => '%' + ('00' + code.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    return decodeURIComponent(Array.prototype.map.call(atob(base64), code => '%' + ('00' + code.charCodeAt(0).toString(16)).slice(-2)).join(''));
   }
   catch (e) {
     console.error('Invalid MLT Base64 encoding:', (e as Error).message);

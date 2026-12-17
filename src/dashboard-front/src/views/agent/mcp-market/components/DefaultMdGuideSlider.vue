@@ -19,10 +19,7 @@ import { highlightCode } from '@/utils/highlight';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 
-const isShow = defineModel('isShow', {
-  type: Boolean,
-  default: false,
-});
+const isShow = defineModel<boolean>('isShow', { default: false });
 
 const { markdownText = '' } = defineProps<IProps>();
 

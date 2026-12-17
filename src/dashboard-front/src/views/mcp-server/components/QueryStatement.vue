@@ -58,7 +58,7 @@ interface IProps { placeholder?: string }
 
 interface IEmits { search: [data: string] }
 
-const localValue = defineModel('localValue', { type: String });
+const localValue = defineModel<string>('localValue');
 
 const { placeholder = '' } = defineProps<IProps>();
 

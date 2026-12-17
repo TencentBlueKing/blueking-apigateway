@@ -28,7 +28,7 @@
           />
           <AgTableEmpty
             v-show="!isDisplayChart && !chartLoading"
-            :empty-type="chartEmptyConf.emptyType"
+            :empty-type="chartEmptyConf.emptyType || undefined"
             :abnormal="chartEmptyConf.isAbnormal"
             @refresh="handleRefresh"
             @clear-filter="handleClearFilter"
@@ -46,7 +46,13 @@ import { debounce, merge } from 'lodash-es';
 import { t } from '@/locales';
 import { getChartIntervalOption } from '@/utils/chart';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import type { ITableEmptyType } from '@/types/common';
 import { type TimeRangeSeconds, getBucketRange } from '@/utils/time-range';
+
+interface IChartEmptyConf {
+  emptyType: ITableEmptyType | ''
+  isAbnormal: boolean
+}
 
 interface IEmits {
   'clear-filter': [void]
@@ -56,8 +62,7 @@ interface IEmits {
 }
 
 // 空数据配置
-const chartEmptyConf = defineModel('chartEmptyConf', {
-  type: Object,
+const chartEmptyConf = defineModel<IChartEmptyConf>('chartEmptyConf', {
   default: () => ({
     emptyType: '',
     isAbnormal: false,
@@ -65,10 +70,7 @@ const chartEmptyConf = defineModel('chartEmptyConf', {
 });
 
 // 图表加载状态
-const chartLoading = defineModel('chartLoading', {
-  type: Boolean,
-  default: false,
-});
+const chartLoading = defineModel<boolean>('chartLoading', { default: false });
 
 const emit = defineEmits<IEmits>();
 

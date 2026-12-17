@@ -207,15 +207,16 @@ watch(
     if (basics) {
       configureDisplayName({ tenantId: basics?.tenant_mode === 'global' ? 'system' : (userStore.info.tenant_id ?? undefined) });
     }
-  }, {
+  },
+  {
     deep: true,
     immediate: true,
-  });
+  },
+);
 
 watch(sdkLangList, (list) => {
   if (!list.includes(sdkLanguage.value)
-    || (generatedSdkLanguages.value.length && !generatedSdkLanguages.value.includes(sdkLanguage.value))
-  ) {
+    || (generatedSdkLanguages.value.length && !generatedSdkLanguages.value.includes(sdkLanguage.value))) {
     sdkLanguage.value = generatedSdkLanguages.value[0] || list[0] || 'python';
   }
 }, { immediate: true });

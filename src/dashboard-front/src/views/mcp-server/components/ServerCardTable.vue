@@ -134,8 +134,7 @@ const RISK_TAG_SPACE = 24;
 
 const apigwId = computed(() => gatewayStore.apigwId);
 const isEnabledOAuth = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT);
 
 // 需要隐藏的列
 const hiddenColumn = computed(() => {

@@ -118,6 +118,7 @@ $markdown-table-tooltip-edge: 8px;
     color: var(--ag-color-primary);
   }
 
+  /* stylelint-disable-next-line selector-no-deprecated -- 兼容用户历史文档中的 <tt> 标签 */
   tt {
     padding: 0 5px;
     margin: 0 2px;

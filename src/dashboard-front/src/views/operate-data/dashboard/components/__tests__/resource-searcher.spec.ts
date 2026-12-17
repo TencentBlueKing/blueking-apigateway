@@ -56,8 +56,7 @@ const BkSelectStub = defineComponent({
       'div',
       { class: 'bk-select-stub' },
       (props.list as IOptionItem[]).map(item =>
-        h('div', { class: 'option-item' }, slots.optionRender?.({ item })),
-      ),
+        h('div', { class: 'option-item' }, slots.optionRender?.({ item }))),
     );
   },
 });

@@ -369,14 +369,11 @@ const operateIconRefs: Ref<Map<string, HTMLElement | null>> = ref(new Map());
 
 const isChecked = computed(() => server?.is_checked ?? false);
 const isEnablePrompt = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_PROMPT && (server?.prompts_count ?? 0) > 0,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_PROMPT && (server?.prompts_count ?? 0) > 0);
 const isEnablePersonalClient = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT && server?.oauth2_personal_client_enabled,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT && server?.oauth2_personal_client_enabled);
 const isEnabledOAuth = computed(() =>
-  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT && server?.oauth2_public_client_enabled,
-);
+  featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PUBLIC_CLIENT && server?.oauth2_public_client_enabled);
 const categoriesFilter = computed(() =>
   (server?.categories ?? []).filter((cg: IMCPServerCategory) => !['Official', 'Featured'].includes(cg.name)));
 

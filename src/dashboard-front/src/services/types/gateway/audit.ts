@@ -1,19 +1,19 @@
 /** 操作对象类型（对齐后端 OpObjectTypeEnum） */
-export type AuditOpObjectType
-  = | 'gateway'
-    | 'stage'
-    | 'backend'
-    | 'stage_backend'
-    | 'resource'
-    | 'resource_version'
-    | 'release'
-    | 'gateway_label'
-    | 'plugin'
-    | 'resource_doc'
-    | 'mcp_server'
-    | 'mcp_server_permission'
-    | 'permission'
-    | 'skill';
+export type AuditOpObjectType =
+  | 'gateway'
+  | 'stage'
+  | 'backend'
+  | 'stage_backend'
+  | 'resource'
+  | 'resource_version'
+  | 'release'
+  | 'gateway_label'
+  | 'plugin'
+  | 'resource_doc'
+  | 'mcp_server'
+  | 'mcp_server_permission'
+  | 'permission'
+  | 'skill';
 
 /** /gateways/{gateway_id}/audits/logs/ [GET] */
 export interface IGatewaysAuditsLogsListQuery {

@@ -443,10 +443,7 @@ interface IEmits {
   'done': [void]
 }
 
-const effectiveStageType = defineModel('effectiveStage', {
-  type: String,
-  default: 'all',
-});
+const effectiveStageType = defineModel<string>('effectiveStage', { default: 'all' });
 
 const {
   sliderParams = {

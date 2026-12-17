@@ -433,8 +433,7 @@ const isAIGateway = computed(() => gatewayStore.isAIGateway);
 const isModelProxy = computed(() => currentSource.value.kind === 'ai');
 
 const isNoneSchema = computed(() =>
-  !Object.keys(currentSource.value.openapi_schema ?? {})?.length || currentSource.value?.openapi_schema?.none_schema,
-);
+  !Object.keys(currentSource.value.openapi_schema ?? {})?.length || currentSource.value?.openapi_schema?.none_schema);
 
 watch(
   () => info,

@@ -48,10 +48,7 @@ interface IProps {
   list?: IMCPAIConfig[]
 }
 
-const isShow = defineModel('isShow', {
-  type: Boolean,
-  default: false,
-});
+const isShow = defineModel<boolean>('isShow', { default: false });
 
 const { loading = false, list = [] } = defineProps<IProps>();
 </script>

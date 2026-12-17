@@ -408,8 +408,7 @@ const generateChartLegend = () => {
   const option = myChart.value?.getOption() as EChartsOption | undefined;
   if (!option
     || !(option.series as SeriesOption[] | undefined)?.length
-    || hiddenLegend.includes(instanceId as typeof hiddenLegend[number])
-  ) {
+    || hiddenLegend.includes(instanceId as typeof hiddenLegend[number])) {
     chartLegend.value[instanceId] = null;
     return;
   }

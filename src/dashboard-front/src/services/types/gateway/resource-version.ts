@@ -244,9 +244,9 @@ export interface INextResourceVersionOutput {
 }
 
 /** GET /gateways/{gateway_id}/resource-versions/need-new-version/ */
-export type INeedNewResourceVersionOutput
-  = | { need_new_version: false }
-    | {
-      need_new_version: true
-      msg: string
-    };
+export type INeedNewResourceVersionOutput =
+  | { need_new_version: false }
+  | {
+    need_new_version: true
+    msg: string
+  };

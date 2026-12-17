@@ -223,10 +223,8 @@ import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { useScroll } from '@vueuse/core';
 
 // 两类 API 的公共字段必填，网关资源或 ESB 组件特有的字段按需提供。
-export interface IDocApi extends Pick<IDocsGatewaysResourcesListResponse,
-  'id' | 'name' | 'description' | 'verified_app_required' | 'verified_user_required'>,
-  Partial<Pick<IDocsGatewaysResourcesListResponse,
-    'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'labels' | 'is_deprecated' | 'deprecated_note'>>,
+export interface IDocApi extends Pick<IDocsGatewaysResourcesListResponse, 'id' | 'name' | 'description' | 'verified_app_required' | 'verified_user_required'>,
+  Partial<Pick<IDocsGatewaysResourcesListResponse, 'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'labels' | 'is_deprecated' | 'deprecated_note'>>,
   Partial<Pick<IDocsEsbBoardsSystemsComponentsListResponse, 'component_permission_required'>> {}
 
 export type IDocContent = Omit<IDocsGatewaysResourcesDocReadResponse, 'is_deprecated' | 'deprecated_note'>

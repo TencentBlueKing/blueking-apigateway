@@ -170,10 +170,7 @@ interface IEmits {
   'service-init': [void]
 }
 
-const hasNoRequestParams = defineModel('hasNoRequestParams', {
-  type: Boolean,
-  default: true,
-});
+const hasNoRequestParams = defineModel<boolean>('hasNoRequestParams', { default: true });
 
 const {
   isClone = false,

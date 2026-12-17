@@ -120,7 +120,7 @@
 
 <script lang="ts" setup>
 import { t } from '@/locales';
-import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
+import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import type { IMCPServerWithUIState } from '@/types/mcp-server';
 import type { IMarketplaceItemWithUIState } from '@/types/mcp-marketplace';
 import type { Component } from 'vue';
@@ -158,15 +158,9 @@ interface IEmits {
   'tab-change': [id: string]
 }
 
-const searchValue = defineModel('searchValue', {
-  required: false,
-  type: Array,
-});
+const searchValue = defineModel<ISearchValue[]>('searchValue');
 
-const publishTime = defineModel('publishTime', {
-  type: String,
-  default: '-updated_time',
-});
+const publishTime = defineModel<string>('publishTime', { default: '-updated_time' });
 
 const {
   placeholder = '',

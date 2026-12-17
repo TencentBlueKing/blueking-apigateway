@@ -43,8 +43,7 @@
 import { EXPIRE_DAYS_CONSTANTS } from '@/constants';
 import { t } from '@/locales';
 
-const expireDays = defineModel('expireDays', {
-  type: Number,
+const expireDays = defineModel<number>('expireDays', {
   required: true,
   default: 0,
 });

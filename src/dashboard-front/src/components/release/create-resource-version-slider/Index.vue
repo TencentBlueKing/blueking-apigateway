@@ -509,7 +509,8 @@ watch(
   () => {
     hasDuplicateVersionError.value = false;
     duplicateVersionErrorMsg.value = '';
-  });
+  },
+);
 
 defineExpose({ showReleaseSideslider });
 </script>

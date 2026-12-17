@@ -93,10 +93,7 @@ interface IProps {
   markdownText?: string
 }
 
-const isShow = defineModel('isShow', {
-  type: Boolean,
-  default: false,
-});
+const isShow = defineModel<boolean>('isShow', { default: false });
 
 const {
   gatewayId = 0,

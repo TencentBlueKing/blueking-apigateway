@@ -120,7 +120,7 @@ export default defineConfig(({ mode, command }) => {
               },
               {
                 name: 'vendor-tdesign-table',
-                test: /node_modules[\\/](?:@blueking[\\/]tdesign-ui|tdesign-vue-next|vue-request)[\\/]/,
+                test: /node_modules[\\/](?:@blueking[\\/]tdesign-ui|tdesign-vue-next)[\\/]/,
                 priority: 35,
               },
               {

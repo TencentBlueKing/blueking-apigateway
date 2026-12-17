@@ -332,8 +332,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
 
         // 过滤出匹配的资源项
         const resourceToolData = updatedResourceList.filter(item =>
-          resourceNameToIndexMap.has(item.name),
-        );
+          resourceNameToIndexMap.has(item.name));
         // 分片更新：先更20条，快速渲染
         toolSelections.value = resourceToolData.slice(0, 20).map(({
           id,
