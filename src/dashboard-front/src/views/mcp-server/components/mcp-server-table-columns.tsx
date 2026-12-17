@@ -444,7 +444,7 @@ export const createPromptTableColumns = (
             { row.name }
           </div>
           <bk-tag theme={row.is_public ? 'success' : 'warning'}>
-            { t(row.is_public ? '公开' : '私有') }
+            { row.is_public ? t('公开') : t('私有') }
           </bk-tag>
           {row.is_no_perm && (
             <bk-tag

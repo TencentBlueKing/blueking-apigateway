@@ -40,6 +40,7 @@
           size="18"
           name="toggle-chinese"
         />
+        <!-- eslint-disable-next-line vue/no-restricted-syntax -- 语言切换选项固定展示中文自称 -->
         <span>中文</span>
       </div>
       <div

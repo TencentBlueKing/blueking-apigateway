@@ -23,8 +23,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  analyzeLocaleMessage,
   checkSourceI18nKeys,
   compareLocales,
+  extractI18nCallsFromSource,
   extractStaticI18nCallsFromSource,
   parseJsonWithLocations,
 } from '../check-i18n.mjs';
@@ -108,6 +110,40 @@ describe('scripts/check-i18n', () => {
         expect.stringContaining('词条行号不一致'),
       ]));
     });
+
+    it('检测非法 vue-i18n 消息语法与中英文插值占位符不一致，并放行合法转义与占位符调序', () => {
+      expect(analyzeLocaleMessage('变量包含在{\'{\'}和{\'}\'}与{\'|\'}中')).toEqual({
+        syntaxErrors: [],
+        placeholders: [],
+      });
+      expect(analyzeLocaleMessage('包含 <code>{name}</code> 与 {0}')).toEqual({
+        syntaxErrors: [],
+        placeholders: ['{0}', '{name}'],
+      });
+
+      const cnRaw = [
+        '{',
+        '  "合法调序": "由 {user} 于 {time} 发布",',
+        '  "占位符失配": "共 {count} 条（{type}）",',
+        '  "坏语法": "变量在{}中，如/{env.type}"',
+        '}',
+      ].join('\n');
+      const enRaw = [
+        '{',
+        '  "合法调序": "Published at {time} by {user}",',
+        '  "占位符失配": "Total {total} items",',
+        '  "坏语法": "In {}, e.g. /{env.type}"',
+        '}',
+      ].join('\n');
+
+      const errors = compareLocales(parseJsonWithLocations(cnRaw), parseJsonWithLocations(enRaw));
+      expect(errors.some(err => err.includes('合法调序'))).toBe(false);
+      expect(errors).toEqual(expect.arrayContaining([
+        expect.stringContaining('词条 "占位符失配"（第 3 行）中英文插值占位符不一致'),
+        expect.stringContaining('cn.json 第 4 行词条 "坏语法" 消息语法错误'),
+        expect.stringContaining('en.json 第 4 行词条 "坏语法" 消息语法错误'),
+      ]));
+    });
   });
 
   describe('真实 SFC / TS / TSX AST 静态 i18n 提取（extractStaticI18nCallsFromSource / checkSourceI18nKeys）', () => {
@@ -122,6 +158,9 @@ describe('scripts/check-i18n', () => {
         '    {{ t("插值正文") }}',
         '    {{ $t("全局正文") }}',
         '    {{ t(dynamicKey) }}',
+        '    <I18nT keypath="组件静态词条" />',
+        '    <i18n-t :keypath="\'组件绑定词条\'" />',
+        '    <I18nT :keypath="dynamicKey" />',
         '  </div>',
         '</template>',
         '<script setup lang="ts">',
@@ -133,21 +172,29 @@ describe('scripts/check-i18n', () => {
         '</script>',
       ].join('\n');
 
-      const calls = extractStaticI18nCallsFromSource(vueSource, 'src/views/Demo.vue');
-      expect(calls.map(c => c.key)).toEqual([
+      const extracted = extractI18nCallsFromSource(vueSource, 'src/views/Demo.vue');
+      expect(extracted.calls.map(c => c.key)).toEqual([
         '绑定标题',
         '事件提示',
         '插值正文',
         '全局正文',
+        '组件静态词条',
+        '组件绑定词条',
         '脚本静态',
         '无插值模板',
       ]);
+      expect(extracted.dynamicCalls.map(c => c.expression)).toEqual([
+        't(dynamicKey)',
+        '<I18nT :keypath="dynamicKey" />',
+        't(`动态_${a}`)',
+      ]);
+      expect(extractStaticI18nCallsFromSource(vueSource, 'src/views/Demo.vue')).toEqual(extracted.calls);
     });
 
-    it('扫描目录并精准报告缺失词条，跳过 __tests__ 与 .spec.ts', () => {
+    it('扫描目录并精准报告缺失词条与动态翻译调用，跳过 __tests__ 与 .spec.ts', () => {
       const srcDir = createTempSrc({
-        'views/Demo.vue': '<template><div>{{ t("存在词条") }}{{ t("缺失词条") }}</div></template>',
-        'utils/helper.ts': 'export const label = () => i18n.global.t("存在词条");',
+        'views/Demo.vue': '<template><div>{{ t("存在词条") }}{{ t("缺失词条") }}{{ t(cond ? "存在词条" : "缺失词条") }}</div></template>',
+        'utils/helper.ts': 'export const label = (name: string) => `${i18n.global.t("存在词条")}:${t(`删除${name}`)}`;',
         'utils/__tests__/helper.spec.ts': 'export const ignored = t("测试中忽略的词条");',
       });
       const locale = parseJsonWithLocations('{\n  "存在词条": "存在词条"\n}');
@@ -157,6 +204,11 @@ describe('scripts/check-i18n', () => {
       expect(result.totalCalls).toBe(3);
       expect(result.missing).toHaveLength(1);
       expect(result.missing[0].key).toBe('缺失词条');
+      expect(result.dynamicCalls).toHaveLength(2);
+      expect(result.dynamicCalls.map(item => item.expression)).toEqual(expect.arrayContaining([
+        't(cond ? "存在词条" : "缺失词条")',
+        't(`删除${name}`)',
+      ]));
     });
   });
 });

@@ -387,7 +387,7 @@ const handleDelete = (
   }) => {
   popInfoBox({
     isShow: true,
-    title: t(`确定要删除告警策略【${name}】?`),
+    title: t('确定要删除告警策略【{name}】？', { name }),
     type: 'warning',
     subTitle: t('策略删除后，将不再接收相关通知'),
     confirmText: t('删除'),

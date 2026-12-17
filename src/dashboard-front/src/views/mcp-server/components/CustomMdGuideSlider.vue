@@ -182,7 +182,7 @@ const handleConfirm = async () => {
       await updateCustomServerGuideDoc(gatewayId, serverId.value, formData.value);
     }
     Message({
-      message: t(isAdd ? '新增成功' : '编辑成功'),
+      message: isAdd ? t('新增成功') : t('编辑成功'),
       theme: 'success',
     });
     handleCancel();

@@ -375,7 +375,7 @@ const tableColumns = computed<ITableColumn<IMCPServerListOutput>[]>(() => [
           class="border-transparent"
           theme={row?.is_public ? 'success' : 'warning'}
         >
-          {t(row?.is_public ? '公开' : '不公开')}
+          {row?.is_public ? t('公开') : t('不公开')}
         </Tag>
       );
     },
@@ -395,7 +395,7 @@ const tableColumns = computed<ITableColumn<IMCPServerListOutput>[]>(() => [
             ]
           }
         >
-          {t(row?.oauth2_public_client_enabled ? '已开启' : '未开启')}
+          {row?.oauth2_public_client_enabled ? t('已开启') : t('未开启')}
         </Tag>
       );
     },
@@ -415,7 +415,7 @@ const tableColumns = computed<ITableColumn<IMCPServerListOutput>[]>(() => [
             ]
           }
         >
-          {t(row?.oauth2_personal_client_enabled ? '已开启' : '未开启')}
+          {row?.oauth2_personal_client_enabled ? t('已开启') : t('未开启')}
         </Tag>
       );
     },
@@ -439,7 +439,7 @@ const tableColumns = computed<ITableColumn<IMCPServerListOutput>[]>(() => [
           theme="primary"
           onClick={() => row.status ? handleEditClick(row) : handleEnableClick(row)}
         >
-          {t(row.status ? '编辑' : '启用')}
+          {row.status ? t('编辑') : t('启用')}
         </Button>
         <div
           class="ml-12px"

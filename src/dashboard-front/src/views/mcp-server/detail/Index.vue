@@ -83,7 +83,7 @@
             {{ t('编辑') }}
           </BkButton>
           <BkButton @click="handleSuspendToggle">
-            {{ t(Boolean(server.status) ? '停用' : '启用') }}
+            {{ Boolean(server.status) ? t('停用') : t('启用') }}
           </BkButton>
           <BkDropdown
             v-model:is-show="showDropdown"
@@ -165,7 +165,7 @@
             </div>
             <div class="flex flex-wrap gap-8px lh-22px value">
               <BkTag :theme="server?.is_public ? 'success' : 'warning'">
-                {{ t(server?.is_public ? '公开' : '不公开') }}
+                {{ server?.is_public ? t('公开') : t('不公开') }}
               </BkTag>
             </div>
           </div>

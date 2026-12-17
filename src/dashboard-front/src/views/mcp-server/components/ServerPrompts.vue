@@ -61,7 +61,7 @@
               <BkTag
                 :theme="prompt.is_public ? 'success' : 'warning'"
               >
-                {{ t(prompt.is_public ? '公开' : '私有') }}
+                {{ prompt.is_public ? t('公开') : t('私有') }}
               </BkTag>
             </div>
           </main>
@@ -99,7 +99,7 @@
                   <BkTag
                     :theme="curPromptData?.is_public ? 'success' : 'warning'"
                   >
-                    {{ t(curPromptData?.is_public ? '公开' : '私有') }}
+                    {{ curPromptData?.is_public ? t('公开') : t('私有') }}
                   </BkTag>
                 </div>
               </div>

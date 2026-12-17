@@ -77,6 +77,9 @@ const browserExecutablePath = resolveBrowserExecutable();
 export default defineConfig({
   define: {
     __APP_BUILD_ID__: JSON.stringify('test'),
+    // 与 vite.config.ts 对齐，确保单测与浏览器测试在相同的 vue-i18n 特性裁剪环境下运行
+    __VUE_I18N_LEGACY_API__: false,
+    __VUE_I18N_FULL_INSTALL__: false,
   },
   plugins: [
     createBkuiCollapseIconTrimPlugin(),

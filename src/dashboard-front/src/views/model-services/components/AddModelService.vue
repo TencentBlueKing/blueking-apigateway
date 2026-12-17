@@ -27,7 +27,7 @@
     <template #header>
       <div class="custom-side-header">
         <div class="title">
-          {{ t(isEditing ? '编辑模型服务' : '新建模型服务') }}
+          {{ isEditing ? t('编辑模型服务') : t('新建模型服务') }}
         </div>
         <template v-if="isEditing">
           <span />
@@ -139,7 +139,7 @@
                         {{ t('{count} 个实例', { count: stage.config.instances.length }) }}
                       </span>
                       <BkTag :theme="getAIBackendConfigStatusMeta(stage.config).theme">
-                        {{ t(getAIBackendConfigStatusMeta(stage.config).text) }}
+                        {{ getAIBackendConfigStatusMeta(stage.config).text }}
                       </BkTag>
                     </div>
                   </template>

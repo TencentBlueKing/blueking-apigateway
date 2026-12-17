@@ -4,7 +4,7 @@
       v-if="errorMessage"
       class="mb-16px"
       theme="error"
-      :title="t(errorMessage)"
+      :title="errorMessage"
     />
     <BkForm
       v-if="!initializationError"
@@ -185,7 +185,7 @@ watch(() => data, () => {
     formData.value = getUserRateLimitFormData(data);
   }
   catch {
-    initializationError.value = '插件配置格式错误，请检查后重试';
+    initializationError.value = t('插件配置格式错误，请检查后重试');
   }
 }, { immediate: true });
 
@@ -303,7 +303,7 @@ const getValue = async () => {
     return getUserRateLimitConfig(formData.value);
   }
   catch (error) {
-    submissionError.value = error instanceof PluginEditorError ? error.message : '插件配置转换失败';
+    submissionError.value = error instanceof PluginEditorError ? error.message : t('插件配置转换失败');
     throw error;
   }
 };

@@ -19,7 +19,13 @@
 export interface ILocaleEntry {
   line: number
   kind: string
+  value?: string
   displayPath: string
+}
+
+export interface ILocaleMessageAnalysis {
+  syntaxErrors: string[]
+  placeholders: string[]
 }
 
 export interface ILocaleDuplicate {
@@ -39,14 +45,28 @@ export interface II18nCallSite {
   key: string
 }
 
+export interface IDynamicI18nCallSite {
+  file: string
+  line: number
+  expression: string
+}
+
+export interface IExtractedI18nCalls {
+  calls: II18nCallSite[]
+  dynamicCalls: IDynamicI18nCallSite[]
+}
+
 export interface ISourceI18nCheckResult {
   fileCount: number
   totalCalls: number
   missing: II18nCallSite[]
+  dynamicCalls: IDynamicI18nCallSite[]
 }
 
 export declare function parseJsonWithLocations(source: string): IParsedLocale;
+export declare function analyzeLocaleMessage(message: string): ILocaleMessageAnalysis;
 export declare function compareLocales(cn: IParsedLocale, en: IParsedLocale): string[];
+export declare function extractI18nCallsFromSource(source: string, relPath: string): IExtractedI18nCalls;
 export declare function extractStaticI18nCallsFromSource(source: string, relPath: string): II18nCallSite[];
 export declare function checkSourceI18nKeys(
   srcDir: string,

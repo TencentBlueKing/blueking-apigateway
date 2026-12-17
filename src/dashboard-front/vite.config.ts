@@ -14,6 +14,7 @@ import {
   createBkuiCollapseIconTrimPlugin,
 } from './scripts/vite-bkui-collapse-icons.mjs';
 import { createIconFontOrderPlugin } from './scripts/vite-icon-font.mjs';
+import { createI18nCnTrimPlugin } from './scripts/vite-i18n-cn-trim.mjs';
 import { createTDesignLocaleBridgePlugin } from './scripts/vite-tdesign-locale-bridge.mjs';
 
 // https://vite.dev/config/
@@ -33,6 +34,10 @@ export default defineConfig(({ mode, command }) => {
   return {
     define: {
       __APP_BUILD_ID__: JSON.stringify(appBuildId),
+      // 全仓统一使用 Composition API（legacy: false）并按需显式导入 I18nT，
+      // 编译期裁掉 Legacy API、全局组件注册及 v-t 指令以缩减 vendor-vue 体积
+      __VUE_I18N_LEGACY_API__: false,
+      __VUE_I18N_FULL_INSTALL__: false,
     },
     server: {
       host: env.VITE_DEV_SERVER_HOST,
@@ -66,6 +71,7 @@ export default defineConfig(({ mode, command }) => {
       // 仅开发时启用：生产构建下它的功能全部关闭，但仍会逐个解析源文件，白白拖慢构建
       command === 'serve' && TurboConsole({}),
       createBkuiCollapseIconTrimPlugin(),
+      createI18nCnTrimPlugin(),
       createTDesignLocaleBridgePlugin(),
       // 仅开发时启用：生产构建下无需启动自签名 HTTPS 证书插件
       command === 'serve' && basicSsl(),

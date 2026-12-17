@@ -254,7 +254,7 @@ const tableColumns = shallowRef<ITableColumn<IPermission>[]>([
     cell: (_h, { row }) => {
       return (
         <span>
-          { t(['initialize'].includes(row.grant_type) ? '主动授权' : '申请审批') }
+          { ['initialize'].includes(row.grant_type) ? t('主动授权') : t('申请审批') }
         </span>
       );
     },

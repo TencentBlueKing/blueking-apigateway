@@ -28,7 +28,7 @@
       <template #header>
         <div class="custom-side-header">
           <div class="title">
-            {{ t(editId ? "编辑后端服务" : "新建后端服务") }}
+            {{ editId ? t('编辑后端服务') : t('新建后端服务') }}
           </div>
           <template v-if="editId">
             <span />
@@ -746,7 +746,7 @@ const handleConfirm = async () => {
     }
     else {
       Message({
-        message: t(!backendId ? '新建成功' : '更新成功'),
+        message: !backendId ? t('新建成功') : t('更新成功'),
         theme: 'success',
       });
       sliderConfig.isShow = false;

@@ -152,7 +152,7 @@
                     },
                   ]"
                 >
-                  {{ t(Boolean(server.status) ? "已启用" : "已停用") }}
+                  {{ Boolean(server.status) ? t('已启用') : t('已停用') }}
                 </div>
               </template>
               <template

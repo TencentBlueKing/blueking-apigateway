@@ -34,7 +34,7 @@
           class="shrink-0"
           :theme="AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].theme"
         >
-          {{ t(AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].text) }}
+          {{ AI_BACKEND_TEST_STATUS_META[getAIBackendInstanceTestStatus(instance)].text }}
         </BkTag>
         <span
           v-bk-tooltips="{
@@ -134,7 +134,7 @@
               :key="algorithm"
               :label="algorithm"
             >
-              {{ t(text) }}<span class="color-#979ba5">（{{ t(AI_BACKEND_BALANCER_DESC[algorithm]) }}）</span>
+              {{ text }}<span class="color-#979ba5">（{{ AI_BACKEND_BALANCER_DESC[algorithm] }}）</span>
             </BkRadio>
           </BkRadioGroup>
           <BkAlert
@@ -173,7 +173,7 @@
               :key="item"
               :label="item"
             >
-              {{ t(text) }}
+              {{ text }}
             </BkCheckbox>
           </BkCheckboxGroup>
           <p

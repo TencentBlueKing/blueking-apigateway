@@ -220,6 +220,7 @@
 </template>
 
 <script lang="ts" setup>
+import { I18nT } from 'vue-i18n';
 import { openExternalLink } from '@/utils/safe-open';
 import dayjs from 'dayjs';
 import type { IStageListItem } from '@/types/stage';

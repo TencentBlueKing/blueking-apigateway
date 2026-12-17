@@ -39,12 +39,19 @@ const RESOURCE_AUTH_FILTER_TYPES: readonly ResourceAuthFilterType[] = [
 
 const RESOURCE_AUTH_FILTER_TYPE_SET = new Set<string>(RESOURCE_AUTH_FILTER_TYPES);
 
-const RESOURCE_AUTH_FILTER_LABELS: Record<ResourceAuthFilterType, string> = {
-  app: '应用认证',
-  personal: '用户认证-个人令牌',
-  public: '用户认证-公开客户端',
-  oauth: '用户认证-OAuth2 授权',
-  none: '不认证',
+const getResourceAuthFilterLabel = (id: ResourceAuthFilterType, t: Translate): string => {
+  switch (id) {
+    case 'app':
+      return t('应用认证');
+    case 'personal':
+      return t('用户认证-个人令牌');
+    case 'public':
+      return t('用户认证-公开客户端');
+    case 'oauth':
+      return t('用户认证-OAuth2 授权');
+    case 'none':
+      return t('不认证');
+  }
 };
 
 export const DEFAULT_AUTH_CONFIG: IResourceAuthFormConfig = {
@@ -157,14 +164,19 @@ export const getAuthTypeLabel = (input: ResourceAuthInput, t: Translate, isV2: b
   return isAuthConfigEmpty(config) ? t('不认证') : '--';
 };
 
-const USER_AUTH_METHOD_LABELS = {
-  personal: '个人令牌',
-  public: '公开客户端',
-  oauth: 'OAuth2 授权',
-} as const;
+const getUserAuthMethodLabel = (method: UserAuthMethod, t: Translate): string => {
+  switch (method) {
+    case 'personal':
+      return t('个人令牌');
+    case 'public':
+      return t('公开客户端');
+    case 'oauth':
+      return t('OAuth2 授权');
+  }
+};
 
 export const getUserAuthMethodLabels = (input: ResourceAuthInput, t: Translate): string[] =>
-  getUserAuthMethods(input).map(method => t(USER_AUTH_METHOD_LABELS[method]));
+  getUserAuthMethods(input).map(method => getUserAuthMethodLabel(method, t));
 
 export const getUserAuthMethodsLabel = (input: ResourceAuthInput, t: Translate, isV2: boolean): string => {
   if (isV2) return getUserAuthMethodLabels(input, t).join('、') || '--';
@@ -182,7 +194,7 @@ export const canAllowApplyPermission = (isPublic: boolean, input: ResourceAuthIn
 export const getResourceAuthFilterOptions = (t: Translate): IResourceAuthFilterOption[] =>
   RESOURCE_AUTH_FILTER_TYPES.map(id => ({
     id,
-    name: t(RESOURCE_AUTH_FILTER_LABELS[id]),
+    name: getResourceAuthFilterLabel(id, t),
   }));
 
 // 解析 URL 或筛选器中的 auth_type 参数，过滤非法取值并保持原顺序去重

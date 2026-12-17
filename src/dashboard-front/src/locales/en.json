@@ -1549,7 +1549,6 @@
   "请填写请求路径": "Please fill in the request path",
   "服务": "Service",
   "后端服务地址不允许为空，请更新": "The backend service address cannot be empty. Please update it",
-  "后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在{}中，比如：/users/{id}/{env.type}/。": "Path of backend service, does not contain domain or IP, supports path variables, stage variables, variable contained in {}, e.g. /users/{id}/{env.type}/.",
   "后端接口地址的 Path，不包含域名或 IP，支持路径变量、环境变量，变量包含在{'{}'}中": "Path of backend service, does not contain domain or IP, supports path variables, stage variables, variable contained in {'{}'}.",
   "路径校验通过，路径合法，请求将被转发到以下地址": "Path Verified. Requests will be redirected to following address.",
   "校验并查看地址": "Verify and view address",
@@ -3161,5 +3160,9 @@
   "{count} 项待修正，请修改后重新上传": "{count} items need fixing. Fix them and upload again",
   "密码长度不能超过 {max} 字节": "Password length cannot exceed {max} bytes",
   "加密配置异常，请刷新页面后重试": "Encryption configuration is invalid, please refresh the page and try again",
-  "密码加密失败，请刷新页面后重试": "Failed to encrypt password, please refresh the page and try again"
+  "密码加密失败，请刷新页面后重试": "Failed to encrypt password, please refresh the page and try again",
+  "确认删除该标签？": "Confirm to delete this label?",
+  "确定删除【{name}】该服务？": "Confirm to delete service [{name}]?",
+  "确定要删除告警策略【{name}】？": "Confirm to delete alarm strategy [{name}]?",
+  "资源文档导入成功": "Resource documentation imported successfully"
 }

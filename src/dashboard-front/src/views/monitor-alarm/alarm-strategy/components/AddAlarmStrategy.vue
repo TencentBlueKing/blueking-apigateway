@@ -20,7 +20,7 @@
     v-model="sliderConfig.isShow"
     ext-cls="alarm-strategy-slider"
     :width="640"
-    :title="t(strategyId ? '编辑告警策略' : '新建告警策略')"
+    :title="strategyId ? t('编辑告警策略') : t('新建告警策略')"
     :init-data="initData"
     @compare="handleCompare"
     @closed="handleCancel"
@@ -219,10 +219,9 @@
                       :class="['all'].includes(effectiveStageType) ? 'mt-4px' : 'mt-8px'"
                     >
                       {{
-                        t(['all'].includes(effectiveStageType)
-                          ? '选择后，当前所有环境及后续新增环境都将生效'
-                          : '仅对已选择的环境生效'
-                        )
+                        ['all'].includes(effectiveStageType)
+                          ? t('选择后，当前所有环境及后续新增环境都将生效')
+                          : t('仅对已选择的环境生效')
                       }}
                     </div>
                   </div>
@@ -731,7 +730,7 @@ const handleSave = async () => {
       await createStrategy(apigwId.value, params);
     }
     Message({
-      message: t(strategyId.value ? '编辑成功' : '新建成功'),
+      message: strategyId.value ? t('编辑成功') : t('新建成功'),
       theme: 'success',
     });
     sliderConfig.value.isShow = false;

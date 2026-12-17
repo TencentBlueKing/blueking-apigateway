@@ -242,7 +242,7 @@ const handleSubmit = async () => {
     }
 
     Message({
-      message: t(`${resourceId.value && !unref(isClone) ? '更新' : '新建'}成功`),
+      message: resourceId.value && !unref(isClone) ? t('更新成功') : t('新建成功'),
       theme: 'success',
     });
 

@@ -67,7 +67,7 @@
                   v-if="activeTab === 'prompt'"
                   :theme="selection.is_public ? 'success' : 'warning'"
                 >
-                  {{ t(selection.is_public ? '公开' : '私有') }}
+                  {{ selection.is_public ? t('公开') : t('私有') }}
                 </BkTag>
                 <template v-if="activeTab === 'tool' && isEnabledOAuth">
                   <BkTag

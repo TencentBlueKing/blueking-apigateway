@@ -49,10 +49,7 @@
           Django Command
         </div>
         <div class="desc">
-          {{
-            t('SDK 提供了 Django Command，支持网关注册、同步、发布等功能。' +
-              '您可以根据需要编排指令，以满足您的特定需求，并集成到您的项目自动执行 API 网关同步过程，以便更轻松地管理 API 网关。')
-          }}
+          {{ djangoCommandDesc }}
         </div>
       </div>
       <div class="title-desc-group">
@@ -70,11 +67,7 @@
           {{ t('Django 中间件') }}
         </div>
         <div class="desc">
-          {{
-            t('SDK 还提供了 Django 中间件，' +
-              '用于解析 API 网关请求后端接口时添加的请求头 X-Bkapi-JWT，以方便后端服务校验请求是否来自 API 网关。' +
-              '这个中间件可以确保只有来自蓝鲸 API 网关的请求才能访问您的后端服务，从而提高系统的安全性。')
-          }}
+          {{ djangoMiddlewareDesc }}
         </div>
       </div>
     </div>
@@ -86,6 +79,9 @@ import { openExternalLink } from '@/utils/safe-open';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 const { t } = useI18n();
+
+const djangoCommandDesc = computed(() => t('SDK 提供了 Django Command，支持网关注册、同步、发布等功能。您可以根据需要编排指令，以满足您的特定需求，并集成到您的项目自动执行 API 网关同步过程，以便更轻松地管理 API 网关。'));
+const djangoMiddlewareDesc = computed(() => t('SDK 还提供了 Django 中间件，用于解析 API 网关请求后端接口时添加的请求头 X-Bkapi-JWT，以方便后端服务校验请求是否来自 API 网关。这个中间件可以确保只有来自蓝鲸 API 网关的请求才能访问您的后端服务，从而提高系统的安全性。'));
 
 const handleDetailClick = () => {
   openExternalLink('https://github.com/TencentBlueKing/bkpaas-python-sdk/tree/master/sdks/apigw-manager');

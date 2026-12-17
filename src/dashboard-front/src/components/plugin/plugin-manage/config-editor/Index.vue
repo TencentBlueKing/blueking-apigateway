@@ -403,7 +403,7 @@ const handleAdd = async () => {
   catch (error) {
     if (error instanceof PluginEditorError) {
       Message({
-        message: t(error.message),
+        message: error.message,
         theme: 'error',
       });
     }

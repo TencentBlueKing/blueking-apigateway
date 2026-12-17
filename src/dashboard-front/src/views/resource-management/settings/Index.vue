@@ -974,7 +974,7 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
             ]
           }
         >
-          {t(enabled ? '已开启' : '未开启')}
+          {enabled ? t('已开启') : t('未开启')}
         </bk-tag>
       );
     },

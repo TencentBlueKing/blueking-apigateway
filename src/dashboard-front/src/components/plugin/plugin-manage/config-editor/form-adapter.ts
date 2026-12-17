@@ -1,4 +1,5 @@
 import { isPlainObject } from 'lodash-es';
+import { t } from '@/locales';
 import { json2Yaml, yaml2Json } from './yaml';
 import type { PluginConfigData, PluginEditorDefinition, PluginFormHandle } from './types';
 
@@ -16,14 +17,14 @@ export const parsePluginConfig = (yaml?: string | null): PluginConfigData => {
   }
   const result = yaml2Json(yaml);
   if (result.error || !isPlainObject(result.data)) {
-    throw new PluginEditorError('插件配置格式错误，请检查后重试');
+    throw new PluginEditorError(t('插件配置格式错误，请检查后重试'));
   }
   return result.data as PluginConfigData;
 };
 
 export const serializePluginConfig = (config: unknown): string => {
   if (!isPlainObject(config)) {
-    throw new PluginEditorError('插件配置转换失败');
+    throw new PluginEditorError(t('插件配置转换失败'));
   }
   try {
     const result = json2Yaml(JSON.stringify(config));
@@ -34,7 +35,7 @@ export const serializePluginConfig = (config: unknown): string => {
   catch {
     // 调用 YAML 转换函数前，JSON.stringify 本身也可能失败。
   }
-  throw new PluginEditorError('插件配置转换失败');
+  throw new PluginEditorError(t('插件配置转换失败'));
 };
 
 export const collectPluginYaml = async (
@@ -45,20 +46,20 @@ export const collectPluginYaml = async (
     return '{}';
   }
   if (!form) {
-    throw new PluginEditorError('表单加载失败');
+    throw new PluginEditorError(t('表单加载失败'));
   }
   if (editor.kind === 'whitelist') {
     if (!('sendPolicyData' in form)) {
-      throw new PluginEditorError('表单加载失败');
+      throw new PluginEditorError(t('表单加载失败'));
     }
     const result = form.sendPolicyData();
     if (result.error || !result.data) {
-      throw new PluginEditorError('插件配置转换失败');
+      throw new PluginEditorError(t('插件配置转换失败'));
     }
     return result.data;
   }
   if (!('getValue' in form)) {
-    throw new PluginEditorError('表单加载失败');
+    throw new PluginEditorError(t('表单加载失败'));
   }
 
   let config: unknown;

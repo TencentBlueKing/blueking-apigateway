@@ -57,17 +57,32 @@ function getEnabledOAuthClientModes(
 type RiskModeKey = OAuthClientMode | 'both';
 
 /** 模式组合 -> 风险概述文案 */
-const RISK_SUMMARY_I18N_MAP: Record<RiskModeKey, string> = {
-  both: '此 MCP Server 已开启 OAuth2公开客户端与个人令牌模式，且包含{count}个应用态鉴权工具({content})',
-  public: '此 MCP Server 已开启 OAuth2公开客户端模式，且包含{count}个应用态鉴权工具({content})',
-  personal: '此 MCP Server 已开启个人令牌模式，且包含{count}个应用态鉴权工具({content})',
-};
+function getRiskSummaryTip(
+  modeKey: RiskModeKey,
+  options: {
+    count: number
+    content: string
+  },
+): string {
+  switch (modeKey) {
+    case 'both':
+      return t('此 MCP Server 已开启 OAuth2公开客户端与个人令牌模式，且包含{count}个应用态鉴权工具({content})', options);
+    case 'public':
+      return t('此 MCP Server 已开启 OAuth2公开客户端模式，且包含{count}个应用态鉴权工具({content})', options);
+    case 'personal':
+      return t('此 MCP Server 已开启个人令牌模式，且包含{count}个应用态鉴权工具({content})', options);
+  }
+}
 
 /** 模式 -> 调用身份说明文案 */
-const RISK_IDENTITY_I18N_MAP: Record<OAuthClientMode, string> = {
-  public: '该工具通过 public 应用身份调用，所有 OAuth2 授权用户均可访问。',
-  personal: '该工具通过个人令牌调用，用户授权后即可访问。',
-};
+function getRiskIdentityTip(mode: OAuthClientMode): string {
+  switch (mode) {
+    case 'public':
+      return t('该工具通过 public 应用身份调用，所有 OAuth2 授权用户均可访问。');
+    case 'personal':
+      return t('该工具通过个人令牌调用，用户授权后即可访问。');
+  }
+}
 
 export function useMcpAuthRisk() {
   const featureFlagStore = useFeatureFlag();
@@ -97,8 +112,8 @@ export function useMcpAuthRisk() {
     const modeKey: RiskModeKey = modes.length > 1 ? 'both' : modes[0];
 
     return [
-      t(RISK_SUMMARY_I18N_MAP[modeKey], options),
-      ...modes.map(mode => t(RISK_IDENTITY_I18N_MAP[mode])),
+      getRiskSummaryTip(modeKey, options),
+      ...modes.map(mode => getRiskIdentityTip(mode)),
     ];
   };
 
