@@ -135,7 +135,6 @@ class TestSyncPlatformSkillDeclarationsCommand:
             "job-script-status-log",
             "job-transfer-status-log",
             "monitor-alert-list-detail",
-            "nodeman-install-track",
             "paasv3-deploy-track",
             "sops-create-and-start",
             "sops-task-list-and-status",
@@ -146,7 +145,7 @@ class TestSyncPlatformSkillDeclarationsCommand:
 
         lines = [line.split(": ", 1)[0] for line in output.splitlines() if line.startswith("[")]
         assert lines == [f"[跳过] {name}" for name in names]
-        assert "total 14: 跳过 14" in output
+        assert "total 13: 跳过 13" in output
         assert not SkillMetadata.objects.exists()
 
     @pytest.mark.parametrize("edition", ["te", "ee"])
@@ -162,7 +161,7 @@ class TestSyncPlatformSkillDeclarationsCommand:
 
         output = _call()
 
-        assert "total 14: 新建 14" in output, output
+        assert "total 13: 新建 13" in output, output
 
     def test_name_not_found(self, declarations_dir):
         output = _call("--dir", str(declarations_dir), "--name", "missing-skill")
