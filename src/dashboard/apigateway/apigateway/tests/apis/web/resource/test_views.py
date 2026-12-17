@@ -59,6 +59,7 @@ class TestResourceListCreateApi:
             "match_subpath": False,
             "enable_websocket": False,
             "is_public": True,
+            "allow_apply_permission": True,
             "label_ids": [],
             "backend": {"id": fake_backend.id, "config": {"method": "GET", "path": "/echo/", "timeout": 30}},
             "auth_config": {
