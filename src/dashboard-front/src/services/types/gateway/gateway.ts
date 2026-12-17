@@ -1,4 +1,4 @@
-import type { IEncryptedFieldValue } from '@/utils/frontend-encrypt';
+import type { IEncryptedFieldValue } from '@/services/types/utils';
 
 /** /gateways/ [GET] */
 export interface IGatewaysListQuery {

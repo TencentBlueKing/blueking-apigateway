@@ -22,16 +22,19 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
+import type { IFrontendEncryptConfig } from '@/services/types/platform/setting';
 import { useEnv } from '@/stores/useEnv';
 import { useUserInfo } from '@/stores/useUserInfo';
-import { type IFrontendEncryptConfig, isEncryptedFieldValue } from '@/utils/frontend-encrypt';
+import { isEncryptedFieldValue } from '@/utils/frontend-encrypt';
 
 const {
+  backMock,
   createGatewayMock,
   getEnvVarsMock,
   messageMock,
   pushMock,
 } = vi.hoisted(() => ({
+  backMock: vi.fn(),
   createGatewayMock: vi.fn().mockResolvedValue({ id: 99 }),
   getEnvVarsMock: vi.fn().mockResolvedValue({
     EDITION: 'ee',
@@ -47,7 +50,7 @@ vi.mock('vue-router', async (importOriginal) => {
     ...actual,
     useRoute: () => ({ query: {} }),
     useRouter: () => ({
-      back: vi.fn(),
+      back: backMock,
       push: pushMock,
     }),
   };
@@ -107,13 +110,39 @@ const base64ToBytes = (base64: string): Uint8Array<ArrayBuffer> => {
   return bytes;
 };
 
-let rsaPublicKeyPem = '';
-let rsaPrivateKey: CryptoKey;
+const createRsaKeyPair = async (modulusLength = 2048) => {
+  const keyPair = await nativeSubtle.generateKey(
+    {
+      name: 'RSA-OAEP',
+      modulusLength,
+      publicExponent: new Uint8Array([0x01, 0x00, 0x01]),
+      hash: 'SHA-256',
+    },
+    true,
+    ['encrypt', 'decrypt'],
+  );
+  return {
+    publicKeyPem: toSpkiPem(await nativeSubtle.exportKey('spki', keyPair.publicKey)),
+    privateKey: keyPair.privateKey,
+  };
+};
 
-const decryptPassword = async (base64Cipher: string): Promise<string> => {
+let rsaKeyPair: {
+  publicKeyPem: string
+  privateKey: CryptoKey
+};
+let rsaKeyPairNext: {
+  publicKeyPem: string
+  privateKey: CryptoKey
+};
+
+const decryptPassword = async (
+  base64Cipher: string,
+  privateKey: CryptoKey = rsaKeyPair.privateKey,
+): Promise<string> => {
   const plaintextBuffer = await nativeSubtle.decrypt(
     { name: 'RSA-OAEP' },
-    rsaPrivateKey,
+    privateKey,
     base64ToBytes(base64Cipher),
   );
   return textDecoder.decode(plaintextBuffer);
@@ -127,11 +156,29 @@ type FormRuleItem = {
 
 let capturedFormRules: Record<string, FormRuleItem[]> = {};
 
+const getValueByPath = (source: Record<string, unknown>, path: string): unknown => path
+  .split('.')
+  .reduce<unknown>((current, key) => {
+    if (current && typeof current === 'object') {
+      return (current as Record<string, unknown>)[key];
+    }
+    return undefined;
+  }, source);
+
+/**
+ * 模拟 BkForm.validate：针对本次新增校验的 Git 密码字段真实执行 rules，
+ * 避免仅靠恒真 stub 遗漏规则执行路径回归。
+ */
 const BkFormStub = defineComponent({
   name: 'BkFormStub',
   inheritAttrs: false,
 
   props: {
+    model: {
+      type: Object,
+      default: () => ({}),
+    },
+
     rules: {
       type: Object,
       default: () => ({}),
@@ -140,13 +187,47 @@ const BkFormStub = defineComponent({
 
   setup(props, { slots, expose }) {
     capturedFormRules = props.rules as Record<string, FormRuleItem[]>;
+
+    const validate = async () => {
+      const passwordPath = 'programmable_gateway_git_info.password';
+      const passwordRules = (props.rules as Record<string, FormRuleItem[]>)[passwordPath] ?? [];
+      const passwordValue = String(getValueByPath(props.model as Record<string, unknown>, passwordPath) ?? '');
+
+      for (const rule of passwordRules) {
+        if (rule.required && !passwordValue) {
+          throw new Error(typeof rule.message === 'function' ? rule.message() : (rule.message ?? 'required'));
+        }
+        if (rule.validator) {
+          const valid = await rule.validator(passwordValue);
+          if (!valid) {
+            throw new Error(typeof rule.message === 'function' ? rule.message() : (rule.message ?? 'invalid'));
+          }
+        }
+      }
+      return true;
+    };
+
     expose({
-      validate: () => Promise.resolve(true),
+      validate,
       clearValidate: () => undefined,
     });
     return () => h('form', slots.default?.());
   },
 });
+
+const createDeferred = <T>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return {
+    promise,
+    resolve,
+    reject,
+  };
+};
 
 const mountEeProgrammableGateway = async (encryptConfig?: IFrontendEncryptConfig) => {
   const pinia = createPinia();
@@ -222,22 +303,13 @@ const mountEeProgrammableGateway = async (encryptConfig?: IFrontendEncryptConfig
 
 describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
   beforeAll(async () => {
-    const keyPair = await nativeSubtle.generateKey(
-      {
-        name: 'RSA-OAEP',
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([0x01, 0x00, 0x01]),
-        hash: 'SHA-256',
-      },
-      true,
-      ['encrypt', 'decrypt'],
-    );
-    rsaPublicKeyPem = toSpkiPem(await nativeSubtle.exportKey('spki', keyPair.publicKey));
-    rsaPrivateKey = keyPair.privateKey;
+    rsaKeyPair = await createRsaKeyPair(2048);
+    rsaKeyPairNext = await createRsaKeyPair(2048);
   });
 
   beforeEach(() => {
     capturedFormRules = {};
+    backMock.mockReset();
     createGatewayMock.mockReset().mockResolvedValue({ id: 99 });
     getEnvVarsMock.mockReset().mockResolvedValue({
       EDITION: 'ee',
@@ -251,11 +323,16 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
     vi.unstubAllGlobals();
   });
 
-  it('密码输入框设置 type=password，未开启加密时原样提交明文字符串', async () => {
+  it('密码输入框设置 type=password，未开启加密时原样提交明文字符串且不触发字节上限拦截', async () => {
     const { wrapper, passwordInput } = await mountEeProgrammableGateway({ enabled: false });
 
     expect(passwordInput.attributes('type')).toBe('password');
-    await passwordInput.setValue('plain-git-token');
+    // 密码自定义规则仅保留长度规则（必填校验由 BkFormItem required 属性统一承接，与 account 一致）
+    const passwordRules = capturedFormRules['programmable_gateway_git_info.password'] ?? [];
+    expect(passwordRules.some(rule => rule.required)).toBe(false);
+
+    const longPlainPassword = 'p'.repeat(220);
+    await passwordInput.setValue(longPlainPassword);
 
     const confirmBtn = wrapper.findAll('button').find(btn => btn.text().trim() === '确定')!;
     await confirmBtn.trigger('click');
@@ -266,7 +343,7 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
     expect(payload.programmable_gateway_git_info).toEqual({
       repository: 'https://git.example.com/demo.git',
       account: 'git-user',
-      password: 'plain-git-token',
+      password: longPlainPassword,
     });
   });
 
@@ -279,7 +356,7 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
 
     const { wrapper, passwordInput } = await mountEeProgrammableGateway({
       enabled: true,
-      public_key: rsaPublicKeyPem,
+      public_key: rsaKeyPair.publicKeyPem,
     });
 
     await passwordInput.setValue('glpat-http-中文密码-2026');
@@ -299,15 +376,16 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
     }
   });
 
-  it('开启加密时表单规则按 UTF-8 字节数拦截超过 190 字节的密码，提交阶段亦同步拦截', async () => {
+  it('开启加密时真实表单 validate 路径按 UTF-8 字节数拦截超过 190 字节的密码', async () => {
     const { wrapper, passwordInput } = await mountEeProgrammableGateway({
       enabled: true,
-      public_key: rsaPublicKeyPem,
+      public_key: rsaKeyPair.publicKeyPem,
     });
 
     const passwordRules = capturedFormRules['programmable_gateway_git_info.password'] ?? [];
     const lengthRule = passwordRules.find(rule => typeof rule.validator === 'function')!;
     expect(lengthRule).toBeDefined();
+    expect(lengthRule.validator!('')).toBe(true);
     expect(lengthRule.validator!('密'.repeat(63))).toBe(true);
     expect(lengthRule.validator!('密'.repeat(64))).toBe(false);
 
@@ -317,9 +395,6 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
     await flushPromises();
 
     expect(createGatewayMock).not.toHaveBeenCalled();
-    expect(messageMock).toHaveBeenCalledWith(expect.objectContaining({
-      theme: 'error',
-    }));
   });
 
   it('开启加密但缺失公钥时阻断提交、不回退明文，并尝试刷新环境变量配置', async () => {
@@ -337,32 +412,121 @@ describe('home/CreateGateway 可编程网关 Git 密码加密提交', () => {
       theme: 'error',
     }));
     expect(getEnvVarsMock).toHaveBeenCalledTimes(1);
-    // 确认输入框明文未被污染
     expect((passwordInput.element as HTMLInputElement).value).toBe('token-should-not-leak');
   });
 
-  it('加密提交遇后端 INVALID_ARGUMENT 时保留输入框明文并刷新环境变量配置', async () => {
-    createGatewayMock.mockRejectedValueOnce({
-      error: {
-        code: 'INVALID_ARGUMENT',
-        message: '解密失败，请刷新页面后重试。',
+  it('异步加密等待期间点击取消或卸载组件，丢弃在途提交且不发起创建请求或跳转', async () => {
+    const originalCrypto = globalThis.crypto;
+    const encryptGate = createDeferred<ArrayBuffer>();
+    vi.stubGlobal('crypto', {
+      getRandomValues: originalCrypto.getRandomValues.bind(originalCrypto),
+      subtle: {
+        importKey: nativeSubtle.importKey.bind(nativeSubtle),
+        encrypt: vi.fn(() => encryptGate.promise),
       },
     });
 
     const { wrapper, passwordInput } = await mountEeProgrammableGateway({
       enabled: true,
-      public_key: rsaPublicKeyPem,
+      public_key: rsaKeyPair.publicKeyPem,
+    });
+
+    await passwordInput.setValue('cancel-during-encrypt');
+    const confirmBtn = wrapper.findAll('button').find(btn => btn.text().trim() === '确定')!;
+    const cancelBtn = wrapper.findAll('button').find(btn => btn.text().trim() === '取消')!;
+
+    await confirmBtn.trigger('click');
+    await vi.waitFor(() => {
+      expect(globalThis.crypto.subtle.encrypt).toHaveBeenCalledTimes(1);
+    });
+
+    // 加密尚未完成时用户点击取消
+    await cancelBtn.trigger('click');
+    expect(backMock).toHaveBeenCalledTimes(1);
+
+    // 放行在途加密结果，不应再创建网关或跳转到引导页
+    encryptGate.resolve(new Uint8Array([1, 2, 3]).buffer);
+    await flushPromises();
+
+    expect(createGatewayMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
+
+    // 再次验证组件卸载场景
+    const unmountGate = createDeferred<ArrayBuffer>();
+    vi.mocked(globalThis.crypto.subtle.encrypt).mockImplementationOnce(() => unmountGate.promise);
+    const second = await mountEeProgrammableGateway({
+      enabled: true,
+      public_key: rsaKeyPair.publicKeyPem,
+    });
+    await second.passwordInput.setValue('unmount-during-encrypt');
+    const secondConfirmBtn = second.wrapper.findAll('button').find(btn => btn.text().trim() === '确定')!;
+    await secondConfirmBtn.trigger('click');
+    await vi.waitFor(() => {
+      expect(globalThis.crypto.subtle.encrypt).toHaveBeenCalledTimes(2);
+    });
+
+    second.wrapper.unmount();
+    unmountGate.resolve(new Uint8Array([4, 5, 6]).buffer);
+    await flushPromises();
+
+    expect(createGatewayMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('加密提交遇后端 INVALID_ARGUMENT 后立即重试，等待在途配置刷新完成再使用新公钥提交', async () => {
+    const envRefreshGate = createDeferred<{
+      EDITION: string
+      FRONTEND_ENCRYPT: IFrontendEncryptConfig
+    }>();
+    getEnvVarsMock.mockImplementationOnce(() => envRefreshGate.promise);
+    createGatewayMock
+      .mockRejectedValueOnce({
+        error: {
+          code: 'INVALID_ARGUMENT',
+          message: '解密失败，请刷新页面后重试。',
+        },
+      })
+      .mockResolvedValueOnce({ id: 100 });
+
+    const { wrapper, passwordInput } = await mountEeProgrammableGateway({
+      enabled: true,
+      public_key: rsaKeyPair.publicKeyPem,
     });
 
     await passwordInput.setValue('token-retry-case');
     const confirmBtn = wrapper.findAll('button').find(btn => btn.text().trim() === '确定')!;
-    await confirmBtn.trigger('click');
 
-    // Web Crypto 加密与后续请求/刷新均为异步操作，使用 waitFor 避免高并发下偶发竞态
+    // 首次提交使用旧公钥并触发在途配置刷新
+    await confirmBtn.trigger('click');
     await vi.waitFor(() => {
       expect(createGatewayMock).toHaveBeenCalledTimes(1);
       expect(getEnvVarsMock).toHaveBeenCalledTimes(1);
     });
     expect((passwordInput.element as HTMLInputElement).value).toBe('token-retry-case');
+
+    // 在刷新尚未返回前立即再次点击确定，不应重复刷新或使用旧公钥提前提交
+    await confirmBtn.trigger('click');
+    await flushPromises();
+    expect(getEnvVarsMock).toHaveBeenCalledTimes(1);
+    expect(createGatewayMock).toHaveBeenCalledTimes(1);
+
+    // 刷新返回新公钥后，重试提交自动使用新公钥加密并成功
+    envRefreshGate.resolve({
+      EDITION: 'ee',
+      FRONTEND_ENCRYPT: {
+        enabled: true,
+        public_key: rsaKeyPairNext.publicKeyPem,
+      },
+    });
+    await vi.waitFor(() => {
+      expect(createGatewayMock).toHaveBeenCalledTimes(2);
+    });
+
+    const [retryPayload] = createGatewayMock.mock.calls[1];
+    const retryPassword = retryPayload.programmable_gateway_git_info?.password;
+    expect(isEncryptedFieldValue(retryPassword)).toBe(true);
+    if (isEncryptedFieldValue(retryPassword)) {
+      expect(await decryptPassword(retryPassword._encrypted_value, rsaKeyPairNext.privateKey)).toBe('token-retry-case');
+    }
   });
 });

@@ -1,4 +1,8 @@
-import type { IFrontendEncryptConfig } from '@/utils/frontend-encrypt';
+/** 后端通过 /settings/env-vars/ 下发的前端加密配置 */
+export interface IFrontendEncryptConfig {
+  enabled: boolean
+  public_key?: string
+}
 
 // GET /settings/feature-flags/（前端现有调用附带的分页参数）
 export interface IFeatureFlagsQuery {

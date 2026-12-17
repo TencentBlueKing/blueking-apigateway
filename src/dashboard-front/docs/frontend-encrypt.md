@@ -50,7 +50,7 @@
 | 公钥格式 | SPKI PEM（`-----BEGIN PUBLIC KEY-----`） |
 | 明文编码 | UTF-8 |
 | 密文格式 | Base64 字符串 |
-| 分段加密 | 不支持（单块加密；2048 位密钥明文上限 **190 字节**，超长由前端拦截提示） |
+| 分段加密 | 不支持（单块加密；按实际公钥模数推导上限 `modulusBytes - 66`，2048 位密钥为 **190 字节**，超长由前端拦截提示） |
 
 ---
 
@@ -76,16 +76,17 @@
 
 1. **分离表单态与提交 DTO 类型**：
    - 组件内部 `v-model` 绑定的表单状态保持纯 `string`；
-   - `src/services/types/` 中对应的 `InputSLZ` 提交字段声明为 `string | IEncryptedFieldValue`。
+   - 协议类型归属接口层（`IFrontendEncryptConfig` 位于 [setting.ts](../src/services/types/platform/setting.ts)，`IEncryptedFieldValue` 位于 [utils.ts](../src/services/types/utils.ts)）；业务 `InputSLZ` 直接引用 `@/services/types/utils` 的 `IEncryptedFieldValue` 声明联合类型 `string | IEncryptedFieldValue`。
 2. **输入框属性与长度校验**：
    - 密码类 `<BkInput>` 补充 `type="password"`；
-   - 在表单 `rules` 中添加长度校验规则，**必须使用 `getUtf8ByteLength(value)` 按 UTF-8 字节数校验**（不要用 `value.length`，多字节中文/Emoji 会超过 190 字节上限）。
-3. **提交前构造副本加密，避免污染表单状态**：
+   - 在表单 `rules` 中添加长度校验规则，**必须使用 `getUtf8ByteLength(value)` 按 UTF-8 字节数与 `getMaxPlaintextBytes(publicKey)` 推导的上限校验**（不要用 `value.length`，多字节中文/Emoji 会超过单块字节上限）。
+3. **提交前构造副本加密与取消代际保护**：
    - 使用 `buildEncryptedFieldValue(value, envStore.env.FRONTEND_ENCRYPT)` 构造提交字段；
-   - 必须浅拷贝外层对象后再替换目标字段，禁止原地改写表单响应式数据，避免接口失败时输入框显示异常。
-4. **失败阻断与配置刷新**：
+   - 必须浅拷贝外层对象后再替换目标字段，禁止原地改写表单响应式数据；
+   - 维护提交代际并在取消/卸载时递增，在 `await buildEncryptedFieldValue(...)` 返回后检查代际与卸载标记，避免取消或离页后仍继续提交请求或跳转。
+4. **失败阻断与在途配置刷新等待**：
    - 当 `FRONTEND_ENCRYPT.enabled` 为 `true` 但缺失公钥、公钥无效、明文超长或加密抛错时，统一捕获 `FrontendEncryptError` 并提示用户阻断提交，**严禁静默回退为明文发送**；
-   - 若因公钥配置异常（`PUBLIC_KEY_MISSING` / `PUBLIC_KEY_INVALID`）或后端返回 `400 INVALID_ARGUMENT`（例如后端切换公钥或关闭加密开关）导致失败，静默调用 `void envStore.fetchEnv().catch(() => undefined)` 刷新最新配置，便于用户直接重试而无需整页刷新。
+   - 若因公钥配置异常（`PUBLIC_KEY_MISSING` / `PUBLIC_KEY_INVALID`）或后端返回 `400 INVALID_ARGUMENT` 导致失败，触发并缓存 `envStore.fetchEnv()` 刷新 Promise；下一次点击提交前若刷新仍在途，先等待刷新完成再读取最新配置。
 5. **同步国际化词条**：新增提示文案须同步维护 [cn.json](../src/locales/cn.json) 与 [en.json](../src/locales/en.json)（保持同行号）。
 
 ### 最小接入示例
@@ -95,11 +96,13 @@ import { Message } from 'bkui-vue';
 import { getStructuredApiError } from '@/utils/error';
 import {
   FrontendEncryptError,
-  RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES,
   buildEncryptedFieldValue,
+  getMaxPlaintextBytes,
   getUtf8ByteLength,
   isEncryptedFieldValue,
 } from '@/utils/frontend-encrypt';
+
+const maxBytes = computed(() => getMaxPlaintextBytes(envStore.env.FRONTEND_ENCRYPT?.public_key));
 
 // 1. 表单校验规则（开启加密时按 UTF-8 字节数校验）
 const passwordRules = [
@@ -108,9 +111,9 @@ const passwordRules = [
       if (!envStore.env.FRONTEND_ENCRYPT?.enabled || !value) {
         return true;
       }
-      return getUtf8ByteLength(value) <= RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES;
+      return getUtf8ByteLength(value) <= maxBytes.value;
     },
-    message: () => t('密码长度不能超过 {max} 字节', { max: RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES }),
+    message: () => t('密码长度不能超过 {max} 字节', { max: maxBytes.value }),
     trigger: 'change',
   },
 ];
@@ -138,7 +141,7 @@ catch (err) {
   }
   Message({
     message: err instanceof FrontendEncryptError && err.code === 'PLAINTEXT_TOO_LONG'
-      ? t('密码长度不能超过 {max} 字节', { max: RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES })
+      ? t('密码长度不能超过 {max} 字节', { max: maxBytes.value })
       : t('密码加密失败，请刷新页面后重试'),
     theme: 'error',
   });

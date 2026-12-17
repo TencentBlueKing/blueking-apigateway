@@ -22,6 +22,7 @@ import {
   RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES,
   buildEncryptedFieldValue,
   encryptWithRsaOaepSha256,
+  getMaxPlaintextBytes,
   getUtf8ByteLength,
   isEncryptedFieldValue,
 } from '../frontend-encrypt';
@@ -160,10 +161,25 @@ describe('utils/frontend-encrypt', () => {
     expect(await decryptWithNativeSubtle(cipher2)).toBe(plain);
   });
 
-  it('支持 4096 位 RSA SPKI 公钥加密与解密', async () => {
-    const plain = 'token-for-4096-rsa-key';
-    const cipher = await encryptWithRsaOaepSha256(plain, rsa4096.publicKeyPem, { forceFallback: true });
-    expect(await decryptWithNativeSubtle(cipher, rsa4096.privateKey)).toBe(plain);
+  it('支持 4096 位 RSA SPKI 公钥按实际模数推导上限并加密长明文', async () => {
+    expect(getMaxPlaintextBytes(rsa2048.publicKeyPem)).toBe(190);
+    expect(getMaxPlaintextBytes(rsa4096.publicKeyPem)).toBe(446);
+    expect(getMaxPlaintextBytes(undefined)).toBe(RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES);
+    expect(getMaxPlaintextBytes('invalid-pem')).toBe(RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES);
+
+    const longPlain = 'k'.repeat(220);
+    const wrapped = await buildEncryptedFieldValue(
+      longPlain,
+      {
+        enabled: true,
+        public_key: rsa4096.publicKeyPem,
+      },
+      { forceFallback: true },
+    );
+    expect(isEncryptedFieldValue(wrapped)).toBe(true);
+    if (isEncryptedFieldValue(wrapped)) {
+      expect(await decryptWithNativeSubtle(wrapped._encrypted_value, rsa4096.privateKey)).toBe(longPlain);
+    }
   });
 
   it('超过单块字节上限（191 字节 ASCII 或 64 个中文字符）时抛出 PLAINTEXT_TOO_LONG', async () => {

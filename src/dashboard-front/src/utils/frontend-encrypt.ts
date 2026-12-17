@@ -16,17 +16,13 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-/** 后端通过 /settings/env-vars/ 下发的前端加密配置 */
-export interface IFrontendEncryptConfig {
-  enabled: boolean
-  public_key?: string
-}
+import type { IFrontendEncryptConfig } from '@/services/types/platform/setting';
+import type { IEncryptedFieldValue } from '@/services/types/utils';
 
-/** 加密后的字段提交结构 */
-export interface IEncryptedFieldValue {
-  _encrypted: true
-  _encrypted_value: string
-}
+export type {
+  IEncryptedFieldValue,
+  IFrontendEncryptConfig,
+};
 
 export type FrontendEncryptErrorCode
   = | 'PUBLIC_KEY_MISSING'
@@ -77,6 +73,23 @@ interface IParsedRsaPublicKey {
 
 /** 计算字符串的 UTF-8 字节长度 */
 export const getUtf8ByteLength = (value: string): number => textEncoder.encode(value).byteLength;
+
+/**
+ * 按 SPKI PEM 公钥的实际模数推导 RSA-OAEP (SHA-256) 单块明文最大字节数；
+ * 未提供公钥或公钥格式无法解析时回退为 2048 位默认上限（190 字节）。
+ */
+export const getMaxPlaintextBytes = (publicKeyPem?: string): number => {
+  if (!publicKeyPem?.trim()) {
+    return RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES;
+  }
+  try {
+    const rsaKey = parseRsaPublicKeyFromSpki(pemToDerBytes(publicKeyPem));
+    return rsaKey.modulusByteLength - 2 * SHA256_HASH_LENGTH - 2;
+  }
+  catch {
+    return RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES;
+  }
+};
 
 /** 判断提交值是否为后端约定的加密包装对象 */
 export const isEncryptedFieldValue = (value: unknown): value is IEncryptedFieldValue => (
@@ -484,13 +497,6 @@ export const buildEncryptedFieldValue = async (
 
   if (!encryptConfig.public_key?.trim()) {
     throw new FrontendEncryptError('PUBLIC_KEY_MISSING', 'Frontend encryption is enabled without a public key');
-  }
-
-  if (getUtf8ByteLength(plaintext) > RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES) {
-    throw new FrontendEncryptError(
-      'PLAINTEXT_TOO_LONG',
-      `Plaintext byte length exceeds ${RSA_OAEP_SHA256_MAX_PLAINTEXT_BYTES} bytes`,
-    );
   }
 
   const encryptedValue = await encryptWithRsaOaepSha256(plaintext, encryptConfig.public_key, options);
