@@ -32,16 +32,12 @@
     @clear-filter="clearFilter"
   >
     <template #banner>
-      <div class="skill-banner">
-        <div class="banner-text">
-          <div class="banner-text-header">
-            {{ t('让网关接口，成为 Agent 可用的') }} <em>Skill</em>
-          </div>
-          <div class="text-13px lh-17px color-#000000 mt-8px">
-            {{ t('平台和网关把接口按业务场景编排为标准 Agent Skill，可在市场浏览，也可通过 bk-cli 获取最新版本') }}
-          </div>
-        </div>
-      </div>
+      <img
+        :src="bannerImg"
+        alt="banner"
+        class="banner"
+        loading="lazy"
+      >
     </template>
 
     <template #toolbar>
@@ -166,6 +162,8 @@ import {
   SKILL_MARKET_SOURCE_TAB_LIST,
 } from '@/constants';
 import { skillToServerCard } from '@/types/skill';
+import skillBanner from '@/images/skill-banner.jpg';
+import skillBannerEn from '@/images/skill-banner-en.jpg';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
 import SkillInstallDialog from '@/views/agent/components/SkillInstallDialog.vue';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
@@ -190,6 +188,7 @@ const router = useRouter();
 const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
 
 const bannerVisible = ref(true);
+const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBanner : skillBannerEn));
 // 左侧分类面板的搜索只在本地过滤分类，不影响列表结果，因此不写入 URL
 const tagKeyword = ref('');
 const activeTag = ref('all');
@@ -374,26 +373,9 @@ onUnmounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.skill-banner {
-  display: flex;
-  align-items: center;
-  height: 160px;
-  padding-left: 51px;
-  background: linear-gradient(90deg, var(--ag-bg-surface) 0%, var(--ag-color-primary-light) 100%);
-  border-radius: var(--ag-radius-sm);
-
-  .banner-text {
-    &-header {
-      font-size: 32px;
-      font-weight: 600;
-      color: #000;
-
-      em {
-        font-style: normal;
-        color: var(--ag-color-primary);
-      }
-    }
-  }
+.banner {
+  display: block;
+  width: 100%;
 }
 
 .agent-market-home {

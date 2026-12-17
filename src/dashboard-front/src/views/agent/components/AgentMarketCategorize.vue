@@ -170,7 +170,6 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     box-sizing: border-box;
     flex: 1;
     min-height: 0;
-    margin-bottom: 16px;
     overflow-y: auto;
 
     @include custom-scrollbar;
