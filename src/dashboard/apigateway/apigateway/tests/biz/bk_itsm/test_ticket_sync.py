@@ -36,6 +36,7 @@ from apigateway.biz.bk_itsm import (
     ItsmResolvedResult,
     ItsmTicketStatusSyncer,
 )
+from apigateway.biz.bk_itsm.bk_itsm import ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY
 from apigateway.biz.bk_itsm.ticket_sync import ITSM_TICKET_SYNC_DAYS
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
@@ -129,6 +130,8 @@ class TestItsmTicketStatusSyncerHandling:
                 "ticket_id": "ticket-001",
             },
             ignore_result=True,
+            retry=True,
+            retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
         )
 
     def test_approved_mcp_server_ticket_grants_permission(self, mocker, fake_gateway, fake_stage, backfill_signature):
@@ -156,6 +159,8 @@ class TestItsmTicketStatusSyncerHandling:
         backfill_signature.return_value.apply_async.assert_called_once_with(
             kwargs={"apply_id": apply.id, "ticket_id": "ticket-002"},
             ignore_result=True,
+            retry=True,
+            retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
         )
 
     @pytest.mark.parametrize(

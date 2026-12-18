@@ -21,7 +21,7 @@ import inspect
 import pytest
 from celery import current_app, signature
 from ddf import G
-from django.db import connection
+from django.db import DatabaseError, connection
 from django.test import override_settings
 from django.utils import timezone
 
@@ -37,6 +37,7 @@ from apigateway.apps.permission.tasks import (
     sync_pending_itsm_ticket_status,
 )
 from apigateway.biz.bk_itsm import fill_gateway_or_resource_itsm_approver, fill_mcp_server_itsm_approver
+from apigateway.common.error_codes import APIError, error_codes
 from apigateway.utils.time import NeverExpiresTime, now_datetime, to_datetime_from_now
 
 
@@ -356,8 +357,91 @@ class TestAppPermissionExpiringSoonAlerter:
 def test_itsm_backfill_task_contract(task, business_function, legacy_name, kwargs):
     assert task.name == legacy_name
     assert task.ignore_result is True
+    assert task.autoretry_for == (APIError, DatabaseError)
+    assert task.max_retries == 5
+    assert task.retry_backoff == 10
+    assert task.retry_backoff_max == 300
+    assert task.retry_jitter is True
     assert list(inspect.signature(task.run).parameters) == list(kwargs)
-    assert current_app.tasks[legacy_name].run is business_function
+    assert inspect.unwrap(current_app.tasks[legacy_name].run) is business_function
+
+
+@pytest.mark.parametrize("dimension", ["gateway", "mcp_server"])
+def test_itsm_backfill_task_retries_on_transient_error_and_recovers(dimension, fake_gateway, mocker):
+    ok_result = mocker.Mock(get_actual_approver=mocker.Mock(return_value="actual-approver"))
+    approval_tasks = mocker.patch(
+        "apigateway.biz.bk_itsm.approver.list_approval_tasks",
+        side_effect=[error_codes.REMOTE_REQUEST_ERROR.format("itsm timeout"), ok_result],
+    )
+    if dimension == "gateway":
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="retry-app",
+            status="approved",
+            handled_by="itsm",
+        )
+        permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="retry-app", handled_by="itsm")
+        task = async_fill_gateway_or_resource_itsm_approver
+        kwargs = {"grant_dimension": "api", "record_id": record.id, "ticket_id": "ticket-001"}
+    else:
+        record = G(MCPServerAppPermissionApply, status="approved", handled_by="itsm")
+        permission = None
+        task = async_fill_mcp_server_itsm_approver
+        kwargs = {"apply_id": record.id, "ticket_id": "ticket-001"}
+
+    result = task.apply(kwargs=kwargs)
+    assert result.get(propagate=True) is None
+    assert approval_tasks.call_count == 2
+
+    record.refresh_from_db()
+    assert record.handled_by == "actual-approver"
+    if permission is not None:
+        permission.refresh_from_db()
+        assert permission.handled_by == "actual-approver"
+
+
+@pytest.mark.parametrize("dimension", ["gateway", "mcp_server"])
+def test_itsm_backfill_task_raises_after_retries_exhausted(dimension, fake_gateway, mocker):
+    approval_tasks = mocker.patch(
+        "apigateway.biz.bk_itsm.approver.list_approval_tasks",
+        side_effect=error_codes.REMOTE_REQUEST_ERROR.format("itsm down"),
+    )
+    if dimension == "gateway":
+        record = G(AppPermissionRecord, gateway=fake_gateway, status="approved", handled_by="itsm")
+        task = async_fill_gateway_or_resource_itsm_approver
+        kwargs = {"grant_dimension": "api", "record_id": record.id, "ticket_id": "ticket-001"}
+    else:
+        record = G(MCPServerAppPermissionApply, status="approved", handled_by="itsm")
+        task = async_fill_mcp_server_itsm_approver
+        kwargs = {"apply_id": record.id, "ticket_id": "ticket-001"}
+
+    mocker.patch.object(task, "max_retries", 2)
+    result = task.apply(kwargs=kwargs)
+    with pytest.raises(APIError, match="itsm down"):
+        result.get(propagate=True)
+
+    assert approval_tasks.call_count == 3
+    record.refresh_from_db()
+    assert record.handled_by == "itsm"
+
+
+def test_itsm_backfill_task_does_not_retry_non_transient_error(fake_gateway, mocker):
+    approval_tasks = mocker.patch(
+        "apigateway.biz.bk_itsm.approver.list_approval_tasks",
+        side_effect=ValueError("unexpected schema"),
+    )
+    record = G(AppPermissionRecord, gateway=fake_gateway, status="approved", handled_by="itsm")
+
+    result = async_fill_gateway_or_resource_itsm_approver.apply(
+        kwargs={"grant_dimension": "api", "record_id": record.id, "ticket_id": "ticket-001"}
+    )
+    with pytest.raises(ValueError, match="unexpected schema"):
+        result.get(propagate=True)
+
+    assert approval_tasks.call_count == 1
+    record.refresh_from_db()
+    assert record.handled_by == "itsm"
 
 
 @pytest.mark.parametrize("dimension", ["gateway", "resource", "mcp_server"])

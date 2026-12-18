@@ -30,7 +30,7 @@ def _get_itsm_approver_for_backfill(ticket_id: str) -> str:
         approval_tasks = list_approval_tasks(ticket_id)
     except Exception:
         logger.warning("query or parse itsm approval tasks failed, ticket_id=%s", ticket_id, exc_info=True)
-        return ""
+        raise
 
     approver = approval_tasks.get_actual_approver()
     if not approver:

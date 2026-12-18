@@ -36,6 +36,7 @@ from apigateway.biz.bk_itsm import (
     ItsmCallbackResultHandler,
     ItsmResolvedResult,
 )
+from apigateway.biz.bk_itsm.bk_itsm import ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY
 from apigateway.utils.time import now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -179,6 +180,8 @@ class TestItsmCallbackResultHandler:
                 "ticket_id": "itsm-ticket-004",
             },
             ignore_result=True,
+            retry=True,
+            retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
         )
 
     def test_handle_mcp_callback_approved_updates_apply_and_sync_permissions(self, mocker, fake_gateway, fake_stage):
@@ -234,6 +237,8 @@ class TestItsmCallbackResultHandler:
                 "ticket_id": "itsm-mcp-001",
             },
             ignore_result=True,
+            retry=True,
+            retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
         )
 
     def test_handle_gateway_cancel_callback_marks_canceled(self, mocker, fake_gateway):
@@ -583,7 +588,12 @@ def test_callback_enqueues_only_after_commit(grant_dimension, outcome, fake_gate
         assert record.status == "pending"
         assert type(apply).objects.filter(id=apply.id).exists()
     else:
-        enqueue.assert_called_once_with(kwargs=kwargs, ignore_result=True)
+        enqueue.assert_called_once_with(
+            kwargs=kwargs,
+            ignore_result=True,
+            retry=True,
+            retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
+        )
         assert record.status == "rejected"
         assert record.handled_by == ITSM_PERMISSION_APPROVAL_HANDLER
         if grant_dimension != "mcp_server":
