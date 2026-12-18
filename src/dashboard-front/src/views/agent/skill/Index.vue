@@ -34,7 +34,7 @@
     <template #banner>
       <img
         :src="bannerImg"
-        alt="banner"
+        :alt="t('让网关接口，成为 Agent 可用的 Skill。平台和网关把接口按业务场景编排为标准 Agent Skill，可在市场浏览，也可通过 bk-cli 获取最新版本')"
         class="banner"
         loading="lazy"
       >
@@ -376,6 +376,7 @@ onUnmounted(() => {
 .banner {
   display: block;
   width: 100%;
+  height: auto;
 }
 
 .agent-market-home {

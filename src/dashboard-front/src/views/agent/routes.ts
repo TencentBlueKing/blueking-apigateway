@@ -25,7 +25,7 @@ const routes: RouteRecordRaw[] = [
     name: 'McpMarket',
     component: () => import('@/views/agent/mcp-market/Index.vue'),
     meta: {
-      title: t('MCP 市场'),
+      title: 'MCP',
       matchRoute: 'McpMarket',
       topMenu: 'Agent',
     },
@@ -46,7 +46,7 @@ const routes: RouteRecordRaw[] = [
     name: 'SkillMarket',
     component: () => import('@/views/agent/skill/Index.vue'),
     meta: {
-      title: t('Skill 市场'),
+      title: 'Skill',
       matchRoute: 'SkillMarket',
       topMenu: 'Agent',
       featureFlags: ['ENABLE_SKILL'],
