@@ -39,14 +39,17 @@ interface ICreateMarkdownRendererOptions {
   withHeadingIds?: boolean
   // 是否为代码块包裹复制按钮（默认开启；编辑器实时预览场景可传 false 关闭）
   withCopyButton?: boolean
+  // 是否渲染链接（默认开启；禁用后链接仅保留文本，不输出可点击的 a 标签）
+  withLink?: boolean
 }
 
 /**
  * 创建统一的 Markdown 渲染器
  * - 默认为代码块包裹复制按钮（可通过 withCopyButton: false 关闭）
- * - 非页内锚点链接默认在新窗口打开
+ * - 非页内锚点链接默认在新窗口打开（可通过 withLink: false 关闭）
  */
 export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions) {
+  const withLink = options?.withLink !== false;
   const md = new MarkdownIt({
     linkify: false,
     html: true,
@@ -102,31 +105,136 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
     `</div>${defaultTdClose(tokens, idx, options, env, self)}`
   );
 
-  // 链接：非页内锚点默认在新窗口打开
-  const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
-    return self.renderToken(tokens, idx, options);
-  };
-  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-    const token = tokens[idx];
-    const href = String(token.attrGet('href') ?? '').trim();
-    if (!href.startsWith('#')) {
-      const targetIndex = token.attrIndex('target');
-      if (targetIndex < 0) {
-        token.attrPush(['target', '_blank']);
+  // 链接：默认非页内锚点在新窗口打开；关闭链接渲染时只保留文本，不输出 a 标签
+  if (withLink) {
+    const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
+      return self.renderToken(tokens, idx, options);
+    };
+    md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+      const token = tokens[idx];
+      const href = String(token.attrGet('href') ?? '').trim();
+      if (!href.startsWith('#')) {
+        const targetIndex = token.attrIndex('target');
+        if (targetIndex < 0) {
+          token.attrPush(['target', '_blank']);
+        }
+        else {
+          token.attrs![targetIndex][1] = '_blank';
+        }
+        const relIndex = token.attrIndex('rel');
+        if (relIndex < 0) {
+          token.attrPush(['rel', 'noopener noreferrer']);
+        }
+        else {
+          token.attrs![relIndex][1] = 'noopener noreferrer';
+        }
       }
-      else {
-        token.attrs![targetIndex][1] = '_blank';
+      return defaultLinkOpen(tokens, idx, options, env, self);
+    };
+  }
+  else {
+    md.renderer.rules.link_open = () => '';
+    md.renderer.rules.link_close = () => '';
+  }
+
+  if (!withLink) {
+    // 按标签边界移除实际的 a 开闭标签并保留内部内容，避免误伤属性值里的字面量或拼接出新链接
+    const rawTextTags = new Set(['script', 'style', 'textarea', 'title']);
+    const stripAnchorTags = (html: string) => {
+      let result = '';
+      let index = 0;
+      let rawTextTag = '';
+      const lowerHtml = html.toLowerCase();
+      while (index < html.length) {
+        if (rawTextTag) {
+          const closeTag = `</${rawTextTag}`;
+          let closeIndex = lowerHtml.indexOf(closeTag, index);
+          while (closeIndex >= 0) {
+            const delimiter = lowerHtml[closeIndex + closeTag.length];
+            if (!delimiter || /[\s/>]/.test(delimiter)) break;
+            closeIndex = lowerHtml.indexOf(closeTag, closeIndex + closeTag.length);
+          }
+          if (closeIndex < 0) {
+            result += html.slice(index);
+            break;
+          }
+          result += html.slice(index, closeIndex);
+          index = closeIndex;
+          rawTextTag = '';
+          continue;
+        }
+        const ltIndex = html.indexOf('<', index);
+        if (ltIndex < 0) {
+          result += html.slice(index);
+          break;
+        }
+        result += html.slice(index, ltIndex);
+        if (html.startsWith('<!--', ltIndex)) {
+          const commentEnd = html.indexOf('-->', ltIndex + 4);
+          const sectionEnd = commentEnd < 0 ? html.length : commentEnd + 3;
+          result += html.slice(ltIndex, sectionEnd);
+          index = sectionEnd;
+          continue;
+        }
+        if (html[ltIndex + 1] === '!' || html[ltIndex + 1] === '?') {
+          const declarationEnd = html.indexOf('>', ltIndex + 2);
+          const sectionEnd = declarationEnd < 0 ? html.length : declarationEnd + 1;
+          result += html.slice(ltIndex, sectionEnd);
+          index = sectionEnd;
+          continue;
+        }
+        const tagMatch = /^<(\/?)([a-zA-Z][^\s/>]*)/.exec(html.slice(ltIndex));
+        if (!tagMatch) {
+          // 文本中的孤立 '<' 转义后再输出，避免删除标签后与后续内容拼接成新的标签
+          result += '&lt;';
+          index = ltIndex + 1;
+          continue;
+        }
+        let tagEnd = ltIndex + tagMatch[0].length;
+        let quote = '';
+        for (; tagEnd < html.length; tagEnd += 1) {
+          const char = html[tagEnd];
+          if (quote) {
+            if (char === quote) quote = '';
+          }
+          else if (char === '"' || char === '\'') {
+            quote = char;
+          }
+          else if (char === '>') {
+            break;
+          }
+        }
+        if (tagEnd >= html.length) {
+          result += '&lt;';
+          index = ltIndex + 1;
+          continue;
+        }
+        const tagSource = html.slice(ltIndex, tagEnd + 1);
+        const tagName = tagMatch[2].toLowerCase();
+        const isClosing = tagMatch[1] === '/';
+        if (tagName !== 'a') {
+          result += tagSource;
+          if (!isClosing && rawTextTags.has(tagName) && !tagSource.endsWith('/>')) {
+            rawTextTag = tagName;
+          }
+        }
+        index = tagEnd + 1;
       }
-      const relIndex = token.attrIndex('rel');
-      if (relIndex < 0) {
-        token.attrPush(['rel', 'noopener noreferrer']);
-      }
-      else {
-        token.attrs![relIndex][1] = 'noopener noreferrer';
-      }
-    }
-    return defaultLinkOpen(tokens, idx, options, env, self);
-  };
+      return result;
+    };
+    const defaultHtmlBlock = md.renderer.rules.html_block || function (tokens, idx) {
+      return tokens[idx].content;
+    };
+    md.renderer.rules.html_block = (tokens, idx, options, env, self) => (
+      stripAnchorTags(defaultHtmlBlock(tokens, idx, options, env, self))
+    );
+    const defaultHtmlInline = md.renderer.rules.html_inline || function (tokens, idx) {
+      return tokens[idx].content;
+    };
+    md.renderer.rules.html_inline = (tokens, idx, options, env, self) => (
+      stripAnchorTags(defaultHtmlInline(tokens, idx, options, env, self))
+    );
+  }
 
   const renderMarkdown = (content = ''): IRenderedMarkdown => {
     const renderEnv: IMarkdownRenderEnv = { headings: [] };
