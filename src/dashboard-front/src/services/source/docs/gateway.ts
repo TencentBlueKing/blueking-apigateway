@@ -53,7 +53,7 @@ export const getDocsGatewayList = (data: IDocsGatewaysListQuery = {}) =>
 /**
  * 获取网关文档详情
  * @param gatewayName 网关名称
- * @param data.source 访问来源，如 api_debug（在线调试）
+ * @param data 查询参数
  */
 export const getDocsGatewayDetail = (gatewayName: string, data: IDocsGatewaysReadQuery = {}) =>
   http.get<IDocsGatewaysReadResponse>(`${path}/${gatewayName}/`, data);

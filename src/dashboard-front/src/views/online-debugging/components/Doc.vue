@@ -150,72 +150,69 @@ import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import {
-  getDocsGatewayDetail,
-  getDocsResourceDoc,
-  getDocsSDKUsageExample,
-} from '@/services/source/docs/gateway';
-import { getReleasedStageResources } from '@/services/source/gateway/release';
+  getReleasedResourceDoc,
+  getReleasedResourceSDKUsageExample,
+} from '@/services/source/gateway/release';
 import DocAuthSection from '@/views/api-docs/components/DocAuthSection.vue';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type {
-  IDocsGatewaysResourcesListResponse,
-  IDocsGatewaysSdksUsageExampleReadQuery,
-} from '@/services/types/docs/gateway.ts';
+
+interface IDocResourceBase {
+  id?: number
+  name?: string
+  kind?: string
+  description?: string | null
+  method?: string
+  verified_user_required?: boolean
+  verified_app_required?: boolean
+  allow_apply_permission?: boolean
+}
 
 interface IProps {
-  stageName?: string
+  gatewayId?: number
   stageId?: number
-  resourceName?: string
+  resourceId?: number
+  resource?: IDocResourceBase
+}
+
+interface IDocCom {
+  name: string
+  kind?: string
+  description: string
+  method: string
+  verified_user_required: boolean
+  verified_app_required: boolean
+  allow_apply_permission: boolean
+  content: string
+  resource_url: string
+  authMarkdownHtml: string
+  markdownHtml: string
 }
 
 const {
-  stageName = '',
-  stageId = 0,
-  resourceName = '',
+  gatewayId = undefined,
+  stageId = undefined,
+  resourceId = undefined,
+  resource = undefined,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
-type IGatewayDocsDetail = IExtractApiReturn<typeof getDocsGatewayDetail>;
-
-type IDocCom = IDocsGatewaysResourcesListResponse & {
-  content: string
-  innerHtml: string
-  markdownHtml: string
-  // 后端拆分后的资源文档字段
-  resource_url?: string
-  auth_content?: string
-  body_content?: string
-  // 认证说明渲染结果
-  authMarkdownHtml: string
-  kind?: string
-};
+const createComponentState = (resource?: IDocResourceBase): IDocCom => ({
+  name: resource?.name ?? '',
+  kind: resource?.kind,
+  description: resource?.description ?? '',
+  method: resource?.method ?? '',
+  verified_user_required: resource?.verified_user_required ?? false,
+  verified_app_required: resource?.verified_app_required ?? false,
+  allow_apply_permission: resource?.allow_apply_permission ?? false,
+  content: '',
+  resource_url: '',
+  authMarkdownHtml: '',
+  markdownHtml: '',
+});
 
 const active = ref('doc');
-const curComponent = ref<IDocCom>({
-  id: 0,
-  name: '',
-  description: '',
-  method: '',
-  path: '',
-  verified_user_required: false,
-  verified_app_required: false,
-  resource_perm_required: false,
-  allow_apply_permission: false,
-  labels: [],
-  content: '',
-  innerHtml: '',
-  markdownHtml: '',
-  authMarkdownHtml: '',
-  resource_url: '',
-  is_deprecated: false,
-  deprecated_note: '',
-});
-const curApigw = ref<Partial<IGatewayDocsDetail>>({
-  name: '',
-  maintainers: [],
-});
+const curComponent = ref<IDocCom>(createComponentState(resource));
 const curDocUpdated = ref('');
 const sdkMarkdownHtml = ref('');
 const renderHtmlIndex = ref(0);
@@ -223,6 +220,10 @@ const componentContentRef = useTemplateRef<HTMLElement>('componentContentRef');
 const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
 
 useMarkdownTables(markdownViewRef);
+
+const resolvedGatewayId = computed(() => gatewayId ?? gatewayStore.currentGateway?.id ?? 0);
+const resolvedStageId = computed(() => stageId ?? 0);
+const resolvedResourceId = computed(() => resourceId ?? resource?.id ?? 0);
 
 // 请求方法统一大写，用于调用地址徽标展示
 const curMethod = computed(() => (curComponent.value.method || '').toUpperCase());
@@ -246,89 +247,82 @@ onUnmounted(() => {
   componentContentRef.value?.removeEventListener('click', handleCopyClick);
 });
 
-const getApigwAPIDetail = async () => {
-  curApigw.value = await getDocsGatewayDetail(gatewayStore.currentGateway?.name ?? '', { source: 'api_debug' });
-};
+let requestSeq = 0;
 
-const getApigwResourceDetail = async () => {
-  const query = {
-    limit: 10000,
-    offset: 0,
-  };
-  const res = await getReleasedStageResources(gatewayStore.currentGateway?.id ?? 0, stageId, query);
-
-  const match = res?.find((item) => {
-    return item.name === resourceName;
-  });
-  if (match) {
+const getApigwResourceDoc = async (seq: number) => {
+  if (!resolvedGatewayId.value || !resolvedStageId.value || !resolvedResourceId.value) {
+    return;
+  }
+  try {
+    const res = await getReleasedResourceDoc(
+      resolvedGatewayId.value,
+      resolvedStageId.value,
+      resolvedResourceId.value,
+    );
+    if (seq !== requestSeq) return;
+    const {
+      content,
+      method,
+      resource_url,
+      auth_content,
+      body_content,
+    } = res;
+    // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
+    const isSplitDoc = Boolean(resource_url || auth_content || body_content);
     curComponent.value = {
       ...curComponent.value,
-      ...match,
-      description: match.description ?? '',
-      labels: match.labels.map(label => (typeof label === 'string'
-        ? {
-          id: 0,
-          name: label,
-        }
-        : label)),
+      content,
+      method: method || curComponent.value.method,
+      resource_url: resource_url || '',
+      authMarkdownHtml: md.render(auth_content || ''),
+      markdownHtml: md.render(isSplitDoc ? (body_content || '') : (content || '')),
     };
+    curDocUpdated.value = res.updated_time ?? '';
+    renderHtmlIndex.value += 1;
+  }
+  catch {
+    if (seq === requestSeq) {
+      curComponent.value = {
+        ...curComponent.value,
+        content: '',
+        resource_url: '',
+        authMarkdownHtml: '',
+        markdownHtml: '',
+      };
+      curDocUpdated.value = '';
+      renderHtmlIndex.value += 1;
+    }
   }
 };
 
-const getApigwResourceDoc = async () => {
-  const query = {
-    stage_name: stageName,
-    source: 'api_debug',
-  };
-  const res = await getDocsResourceDoc(gatewayStore.currentGateway?.name ?? '', resourceName, query);
-  const {
-    content,
-    method,
-    resource_url,
-    auth_content,
-    body_content,
-  } = res;
-  // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
-  const isSplitDoc = Boolean(resource_url || auth_content || body_content);
-  curComponent.value.content = content;
-  curComponent.value.method = method || curComponent.value.method;
-  curComponent.value.resource_url = resource_url || '';
-  curComponent.value.authMarkdownHtml = md.render(auth_content || '');
-  curComponent.value.markdownHtml = md.render(isSplitDoc ? (body_content || '') : (content || ''));
-  renderHtmlIndex.value += 1;
-  curDocUpdated.value = res.updated_time ?? '';
+const getApigwResourceSDK = async (seq: number) => {
+  if (!resolvedGatewayId.value || !resolvedStageId.value || !resolvedResourceId.value) {
+    return;
+  }
+  try {
+    const res = await getReleasedResourceSDKUsageExample(
+      resolvedGatewayId.value,
+      resolvedStageId.value,
+      resolvedResourceId.value,
+      { language: 'python' },
+    );
+    if (seq !== requestSeq) return;
+    sdkMarkdownHtml.value = md.render(res.content || '');
+  }
+  catch {
+    if (seq === requestSeq) {
+      sdkMarkdownHtml.value = '';
+    }
+  }
 };
-
-const getApigwResourceSDK = async () => {
-  const query: IDocsGatewaysSdksUsageExampleReadQuery = {
-    language: 'python',
-    stage_name: stageName,
-    resource_name: resourceName,
-    source: 'api_debug',
-  };
-  const res = await getDocsSDKUsageExample(gatewayStore.currentGateway?.name ?? '', query);
-  const { content } = res;
-  sdkMarkdownHtml.value = md.render(content);
-};
-
-// const getApigwSDK = async (language: string) => {
-// const query = {
-//   limit: 10000,
-//   offset: 0,
-//   language,
-// };
-// const res = await getApigwSDKDocs(gatewayStore.currentGateway?.name, query);
-// sdks.value = res;
-// const match = sdks.value?.find(item => item?.stage?.name === stageName);
-// curSdk.value = match || {};
-// getApigwResourceSDK();
-// };
 
 const init = () => {
-  getApigwAPIDetail();
-  getApigwResourceDetail();
-  getApigwResourceDoc();
-  getApigwResourceSDK();
+  const seq = ++requestSeq;
+  curComponent.value = createComponentState(resource);
+  curDocUpdated.value = '';
+  sdkMarkdownHtml.value = '';
+  getApigwResourceDoc(seq);
+  getApigwResourceSDK(seq);
 };
 
 defineExpose({ init });
