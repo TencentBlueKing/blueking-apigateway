@@ -121,6 +121,59 @@ describe('AgentMarketHome 首屏列表请求', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('banner 高度变化后同步更新分类面板最大高度', async () => {
+    const bannerHeight = ref(120);
+    const fetcher = vi.fn(async () => ({
+      results: [],
+      count: 0,
+    }));
+
+    const Host = defineComponent({
+      setup() {
+        return () => h('div', {
+          class: 'default-header-view',
+          style: {
+            height: '816px',
+            overflow: 'auto',
+          },
+        }, h(AgentMarketHome, {
+          fetcher,
+          categories: [],
+          activeCategory: 'all',
+          allCount: 0,
+          bannerVisible: true,
+          filterKey: '',
+        }, {
+          banner: () => h('div', {
+            class: 'test-banner',
+            style: {
+              height: `${bannerHeight.value}px`,
+            },
+          }),
+        }));
+      },
+    });
+
+    await renderWithApp(Host, {
+      global: {
+        components: { BkLoading: Loading },
+        directives: { 'intersection-observer': vIntersectionObserver },
+      },
+    });
+
+    const categorize = () => document.querySelector<HTMLElement>('.agent-market-categorize');
+    // 156 = 顶部预留 132 + main 上内边距 24；浏览器会把 calc() 归一化为「-Npx + 100vh」
+    await vi.waitFor(() => {
+      expect(categorize()?.style.maxHeight).toBe(`calc(-${156 + 120}px + 100vh)`);
+    });
+
+    bannerHeight.value = 240;
+    await nextTick();
+    await vi.waitFor(() => {
+      expect(categorize()?.style.maxHeight).toBe(`calc(-${156 + 240}px + 100vh)`);
+    });
+  });
+
   it('关闭 banner 后只重载一次第一页', async () => {
     const calls: IFetcherParams[] = [];
     const fetcher = vi.fn(async ({ offset, limit }: IFetcherParams) => {

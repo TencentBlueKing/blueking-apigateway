@@ -70,7 +70,6 @@ import ContentHeader from '@/layout/components/content-header/Index.vue';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import type { IMenu } from '@/types/common';
 
-const { t } = useI18n();
 const route = useRoute();
 const featureFlagStore = useFeatureFlag();
 
@@ -91,13 +90,13 @@ const {
 const agentMenu = computed<IMenu[]>(() => [
   {
     name: 'McpMarket',
-    title: t('MCP 市场'),
+    title: 'MCP',
     icon: 'mcp',
     enabled: true,
   },
   {
     name: 'SkillMarket',
-    title: t('Skill 市场'),
+    title: 'Skill',
     icon: 'skill-shichang',
     enabled: featureFlagStore.flags.ENABLE_SKILL,
   },

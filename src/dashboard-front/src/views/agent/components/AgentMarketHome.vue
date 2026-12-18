@@ -191,6 +191,8 @@ const loadFailed = ref(false);
 // 触底触发器是否已就绪：只有触发器离开过视口，再次进入视口才认为是用户滚动到底
 const isBottomTriggerArmed = ref(true);
 const cachedViewportHeight = ref(0);
+// banner 实际高度：由 ResizeObserver 同步，供分类面板最大高度等布局计算响应式读取
+const bannerHeight = ref(0);
 const pagination = ref<IPagination & { hasNoMore?: boolean }>({
   current: 1,
   limit: 0,
@@ -202,7 +204,7 @@ const pagination = ref<IPagination & { hasNoMore?: boolean }>({
 // 132px = 通知栏占位 40 + 导航头部 52 + banner 上边距 24 + 底部预留 16
 // banner 显示时额外加上 banner 高度与 main 上内边距 24px（关闭 banner 后该内边距被移除）
 const categorizeMaxHeight = computed(() => {
-  const currentBannerHeight = bannerVisible ? (bannerWrapperRef.value?.offsetHeight ?? 0) : 0;
+  const currentBannerHeight = bannerVisible ? bannerHeight.value : 0;
   const mainPaddingTop = bannerVisible ? 24 : 0;
   return `calc(100vh - ${132 + mainPaddingTop + currentBannerHeight}px)`;
 });
@@ -444,9 +446,11 @@ const observeBanner = () => {
   const el = bannerWrapperRef.value;
   if (!el) return;
   let lastHeight = el.offsetHeight;
+  bannerHeight.value = lastHeight;
   let lastVisible = bannerVisible;
   bannerObserver = new ResizeObserver(() => {
     const height = el.offsetHeight;
+    bannerHeight.value = height;
     // 显隐切换引起的高度变化由下方 bannerVisible 监听统一重载第一页，
     // 这里必须跳过，否则一次关闭 banner 会同时触发「重载第一页」和「自动补载」两条列表请求
     const visibilityChanged = lastVisible !== bannerVisible;
