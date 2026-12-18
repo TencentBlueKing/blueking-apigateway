@@ -46,6 +46,13 @@ from apigateway.utils.time import now_datetime
 logger = logging.getLogger(__name__)
 
 ITSM_PERMISSION_APPROVAL_HANDLER = "itsm"
+# 有界入队重试（总额外等待上限约 1.9s），扛住瞬时 broker 抖动且避免阻塞回调请求
+ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY = {
+    "max_retries": 3,
+    "interval_start": 0.2,
+    "interval_step": 0.5,
+    "interval_max": 1.0,
+}
 
 
 class ItsmApprovalOutcome(str, Enum):
@@ -225,7 +232,12 @@ class ItsmCallbackResultHandler:
 
         def _safe_apply_async():
             try:
-                celery_task.apply_async(kwargs=task_kwargs, ignore_result=True)
+                celery_task.apply_async(
+                    kwargs=task_kwargs,
+                    ignore_result=True,
+                    retry=True,
+                    retry_policy=ITSM_APPROVER_BACKFILL_ENQUEUE_RETRY_POLICY,
+                )
             except Exception:
                 logger.warning(
                     "enqueue itsm approver backfill task failed, task_kwargs=%s",

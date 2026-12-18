@@ -50,10 +50,11 @@ class TestFillItsmApprover:
 
         assert _get_itsm_approver_for_backfill("ticket-001") == ""
 
-    def test_get_itsm_approver_returns_empty_when_query_failed(self, mocker):
-        mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks", side_effect=Exception("remote error"))
+    def test_get_itsm_approver_raises_when_query_failed(self, mocker):
+        mocker.patch("apigateway.biz.bk_itsm.approver.list_approval_tasks", side_effect=RuntimeError("remote error"))
 
-        assert _get_itsm_approver_for_backfill("ticket-001") == ""
+        with pytest.raises(RuntimeError, match="remote error"):
+            _get_itsm_approver_for_backfill("ticket-001")
 
 
 @pytest.fixture
@@ -211,8 +212,14 @@ def test_missing_approver_leaves_records_and_grants_unchanged(query_failed, fake
         handled_by="itsm",
     )
 
-    fill_gateway_or_resource_itsm_approver("api", record.id, "ticket-001")
-    fill_mcp_server_itsm_approver(apply.id, "ticket-002")
+    if query_failed:
+        with pytest.raises(RuntimeError, match="query or parse failed"):
+            fill_gateway_or_resource_itsm_approver("api", record.id, "ticket-001")
+        with pytest.raises(RuntimeError, match="query or parse failed"):
+            fill_mcp_server_itsm_approver(apply.id, "ticket-002")
+    else:
+        fill_gateway_or_resource_itsm_approver("api", record.id, "ticket-001")
+        fill_mcp_server_itsm_approver(apply.id, "ticket-002")
 
     record.refresh_from_db()
     permission.refresh_from_db()
@@ -220,3 +227,34 @@ def test_missing_approver_leaves_records_and_grants_unchanged(query_failed, fake
     assert record.handled_by == "itsm"
     assert permission.handled_by == "original"
     assert apply.handled_by == "itsm"
+
+
+def test_query_failure_recovers_on_subsequent_attempt(fake_gateway, fake_stage, mocker):
+    ok_result = mocker.Mock(get_actual_approver=mocker.Mock(return_value="admin"))
+    mocker.patch(
+        "apigateway.biz.bk_itsm.approver.list_approval_tasks",
+        side_effect=[RuntimeError("itsm timeout"), ok_result, RuntimeError("itsm timeout"), ok_result],
+    )
+    record = G(AppPermissionRecord, gateway=fake_gateway, bk_app_code="app", handled_by="itsm", status="approved")
+    permission = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="app", handled_by="itsm")
+    apply = G(
+        MCPServerAppPermissionApply,
+        mcp_server=G(MCPServer, gateway=fake_gateway, stage=fake_stage),
+        status="approved",
+        handled_by="itsm",
+    )
+
+    with pytest.raises(RuntimeError, match="itsm timeout"):
+        fill_gateway_or_resource_itsm_approver("api", record.id, "ticket-001")
+    fill_gateway_or_resource_itsm_approver("api", record.id, "ticket-001")
+
+    with pytest.raises(RuntimeError, match="itsm timeout"):
+        fill_mcp_server_itsm_approver(apply.id, "ticket-002")
+    fill_mcp_server_itsm_approver(apply.id, "ticket-002")
+
+    record.refresh_from_db()
+    permission.refresh_from_db()
+    apply.refresh_from_db()
+    assert record.handled_by == "admin"
+    assert permission.handled_by == "admin"
+    assert apply.handled_by == "admin"

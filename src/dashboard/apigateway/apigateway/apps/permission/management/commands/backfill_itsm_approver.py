@@ -18,10 +18,12 @@
 #
 import logging
 
-from django.core.management.base import BaseCommand, CommandParser
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from pydantic import BaseModel, Field
 
+from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum
 from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
+from apigateway.apps.permission.constants import ApplyStatusEnum
 from apigateway.apps.permission.models import AppPermissionRecord
 from apigateway.biz.bk_itsm import (
     ITSM_PERMISSION_APPROVAL_HANDLER,
@@ -54,7 +56,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--force",
             action="store_true",
-            help=f'Include records whose handled_by is not "{ITSM_PERMISSION_APPROVAL_HANDLER}"',
+            help=f'Include non-approved records and records whose handled_by is not "{ITSM_PERMISSION_APPROVAL_HANDLER}"',
         )
         parser.add_argument(
             "--type",
@@ -110,12 +112,24 @@ class Command(BaseCommand):
             f"mcp_total={mcp_stats.total} mcp_success={mcp_stats.success} mcp_failed={mcp_stats.failed}"
         )
 
-    def _build_queryset(self, model, force: bool, pk: int | None):
-        qs = model.objects.exclude(itsm_ticket_id="")
+        if not dry_run and (gateway_stats.failed > 0 or mcp_stats.failed > 0):
+            raise CommandError(
+                f"backfill completed with failures: "
+                f"gateway_failed={gateway_stats.failed}, mcp_failed={mcp_stats.failed}"
+            )
+
+    def _build_queryset(
+        self,
+        queryset,
+        force: bool,
+        pk: int | None,
+        approved_statuses: tuple[str, ...],
+    ):
+        qs = queryset.exclude(itsm_ticket_id="")
         if pk is not None:
             qs = qs.filter(id=pk)
         elif not force:
-            qs = qs.filter(handled_by=ITSM_PERMISSION_APPROVAL_HANDLER)
+            qs = qs.filter(handled_by=ITSM_PERMISSION_APPROVAL_HANDLER, status__in=approved_statuses)
         return qs.order_by("id")
 
     @staticmethod
@@ -125,7 +139,12 @@ class Command(BaseCommand):
     def _backfill_gateway_or_resource(
         self, dry_run: bool, force: bool, limit: int, record_id: int | None
     ) -> BackfillStats:
-        qs = self._build_queryset(AppPermissionRecord, force=force, pk=record_id)
+        qs = self._build_queryset(
+            AppPermissionRecord.objects.all(),
+            force=force,
+            pk=record_id,
+            approved_statuses=(ApplyStatusEnum.APPROVED.value, ApplyStatusEnum.PARTIAL_APPROVED.value),
+        )
         stats = BackfillStats()
 
         for record in qs.iterator():
@@ -173,7 +192,12 @@ class Command(BaseCommand):
         return stats
 
     def _backfill_mcp(self, dry_run: bool, force: bool, limit: int, mcp_apply_id: int | None) -> BackfillStats:
-        qs = self._build_queryset(MCPServerAppPermissionApply, force=force, pk=mcp_apply_id)
+        qs = self._build_queryset(
+            MCPServerAppPermissionApply.objects.filter(is_deleted=False),
+            force=force,
+            pk=mcp_apply_id,
+            approved_statuses=(MCPServerAppPermissionApplyStatusEnum.APPROVED.value,),
+        )
         stats = BackfillStats()
 
         for apply_obj in qs.iterator():

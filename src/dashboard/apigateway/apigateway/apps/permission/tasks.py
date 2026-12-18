@@ -26,6 +26,7 @@ from typing import Any, Dict, List
 from celery import shared_task
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from django.db import DatabaseError
 from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -51,6 +52,7 @@ from apigateway.biz.bk_itsm import (
     fill_mcp_server_itsm_approver,
 )
 from apigateway.biz.permission import PermissionDimensionManager
+from apigateway.common.error_codes import APIError
 from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkcmsi import cmsi_component
 from apigateway.components.bkpaas import get_app_maintainers, get_tenant_id_for_app_developers
@@ -245,12 +247,25 @@ def renew_app_resource_permission():
     )
 
 
-async_fill_gateway_or_resource_itsm_approver = shared_task(name=GATEWAY_BACKFILL_TASK_NAME, ignore_result=True)(
-    fill_gateway_or_resource_itsm_approver
-)
-async_fill_mcp_server_itsm_approver = shared_task(name=MCP_BACKFILL_TASK_NAME, ignore_result=True)(
-    fill_mcp_server_itsm_approver
-)
+# 仅对远端 ITSM 请求失败（APIError）及数据库瞬时故障（DatabaseError）做有界指数退避重试
+async_fill_gateway_or_resource_itsm_approver = shared_task(
+    name=GATEWAY_BACKFILL_TASK_NAME,
+    ignore_result=True,
+    autoretry_for=(APIError, DatabaseError),
+    max_retries=5,
+    retry_backoff=10,
+    retry_backoff_max=300,
+    retry_jitter=True,
+)(fill_gateway_or_resource_itsm_approver)
+async_fill_mcp_server_itsm_approver = shared_task(
+    name=MCP_BACKFILL_TASK_NAME,
+    ignore_result=True,
+    autoretry_for=(APIError, DatabaseError),
+    max_retries=5,
+    retry_backoff=10,
+    retry_backoff_max=300,
+    retry_jitter=True,
+)(fill_mcp_server_itsm_approver)
 
 
 @shared_task(name="apigateway.apps.permission.tasks.sync_pending_itsm_ticket_status", ignore_result=True)
