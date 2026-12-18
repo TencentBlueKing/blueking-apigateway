@@ -25,6 +25,9 @@ import type {
   IReleaseHistoryListOutput,
   IReleaseHistoryOutput,
   IReleaseInputSLZ,
+  IReleaseResourceDocOutput,
+  IReleaseResourceSDKUsageExampleOutput,
+  IReleaseResourceSDKUsageExampleQuery,
   IReleaseResourceSchemaOutput,
   IResourceListOutput,
 } from '@/services/types/gateway/release.ts';
@@ -76,3 +79,30 @@ export const getReleasedStageResources = (
  */
 export const getReleasedResourceSchema = (gatewayId: number, stageId: number, resourceId: number) =>
   http.get<IReleaseResourceSchemaOutput>(`${path}/${gatewayId}/releases/stages/${stageId}/resources/${resourceId}/schema/`);
+
+/**
+ * 获取环境下已发布的某个资源的文档
+ * @param gatewayId 网关id
+ * @param stageId 环境id
+ * @param resourceId 资源id
+ */
+export const getReleasedResourceDoc = (gatewayId: number, stageId: number, resourceId: number) =>
+  http.get<IReleaseResourceDocOutput>(`${path}/${gatewayId}/releases/stages/${stageId}/resources/${resourceId}/doc/`);
+
+/**
+ * 获取环境下已发布的某个资源的 SDK 调用示例
+ * @param gatewayId 网关id
+ * @param stageId 环境id
+ * @param resourceId 资源id
+ * @param data 查询参数
+ */
+export const getReleasedResourceSDKUsageExample = (
+  gatewayId: number,
+  stageId: number,
+  resourceId: number,
+  data: IReleaseResourceSDKUsageExampleQuery,
+) =>
+  http.get<IReleaseResourceSDKUsageExampleOutput>(
+    `${path}/${gatewayId}/releases/stages/${stageId}/resources/${resourceId}/sdk-usage-example/`,
+    data,
+  );

@@ -280,15 +280,45 @@
         </div>
       </template>
     </BkResizeLayout>
+
+    <AgSideslider v-model="isShowDoc">
+      <template #header>
+        <div class="custom-side-header">
+          <div class="title">
+            {{ t('查看文档详情') }}
+          </div>
+          <span />
+          <div class="subtitle">
+            {{ docToolName }}
+          </div>
+          <div class="action-btns">
+            <CloseLine
+              class="action-close"
+              @click="isShowDoc = false"
+            />
+          </div>
+        </div>
+      </template>
+      <template #default>
+        <div>
+          <Doc
+            v-if="isShowDoc && selectedTool"
+            ref="docContentRef"
+            :gateway-id="docGatewayId"
+            :stage-id="server?.stage?.id"
+            :resource-id="selectedTool.id"
+            :resource="docResource"
+          />
+        </div>
+      </template>
+    </AgSideslider>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { openExternalLink } from '@/utils/safe-open';
 import { truncate } from 'lodash-es';
-import { AngleUpFill } from 'bkui-vue/lib/icon';
+import { AngleUpFill, CloseLine } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
-import { useGateway } from '@/stores/useGateway';
 import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
@@ -303,7 +333,9 @@ import {
   ResponseParams,
 } from '@/components/resource-protocol';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import Doc from '@/views/online-debugging/components/Doc.vue';
 
 type MCPServerType = Awaited<ReturnType<typeof getServer>>;
 
@@ -318,10 +350,8 @@ const emit = defineEmits<{ 'update-count': [count: number] }>();
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 // 网关id
 const gatewayId = useRouteParams('id', 0, { transform: Number });
-const gatewayStore = useGateway();
 
 const md = new MarkdownIt({
   linkify: false,
@@ -348,6 +378,32 @@ const updatedTime = ref<string | null>(null);
 const isLoading = ref(false);
 const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
+const isShowDoc = ref(false);
+const docContentRef = useTemplateRef<{ init: () => void }>('docContentRef');
+
+const docGatewayId = computed(() => server?.gateway?.id || gatewayId.value);
+const docToolName = computed(() => selectedTool.value?.tool_name || selectedTool.value?.name || '');
+const docResource = computed(() => {
+  const tool = selectedTool.value;
+  if (!tool) return undefined;
+  return {
+    id: tool.id,
+    name: docToolName.value,
+    description: tool.description,
+    method: tool.method,
+    verified_app_required: tool.verified_app_required,
+    verified_user_required: tool.verified_user_required,
+    allow_apply_permission: tool.allow_apply_permission,
+  };
+});
+
+watch(isShowDoc, (show) => {
+  if (show) {
+    nextTick(() => {
+      docContentRef.value?.init();
+    });
+  }
+});
 
 interface IToolGroup {
   id: number
@@ -462,6 +518,7 @@ const handleToolClick = async (resId: number, toolName: string) => {
   if (selectedTool.value?.id === resId) {
     return;
   }
+  isShowDoc.value = false;
   try {
     isLoading.value = true;
     selectedToolName.value = toolName;
@@ -559,15 +616,8 @@ const initMarkdownHtml = (box: string) => {
 const getHighlightedSegments = (value?: string | null) => splitByKeyword(value ?? '', keyword.value);
 
 const handleNavDocDetail = () => {
-  const routeData = router.resolve({
-    name: 'ApiDocDetail',
-    params: {
-      curTab: 'gateway',
-      targetName: gatewayStore?.currentGateway?.name || server?.gateway?.name || '',
-    },
-    query: { apiName: selectedTool.value!.name },
-  });
-  openExternalLink(routeData.href, '_blank');
+  if (!selectedTool.value) return;
+  isShowDoc.value = true;
 };
 
 const handleToolCollapseChange = (isCollapse: boolean) => {
@@ -826,6 +876,32 @@ onMounted(() => {
 
   pre code {
     font-family: var(--ag-font-family-mono);
+  }
+}
+
+.custom-side-header {
+  position: relative;
+  width: 100%;
+
+  .action-btns {
+    position: absolute;
+    top: 50%;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    transform: translateY(-50%);
+
+    .action-close {
+      width: 16px;
+      margin: 0;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
+      cursor: pointer;
+
+      &:hover {
+        color: var(--ag-color-primary);
+      }
+    }
   }
 }
 

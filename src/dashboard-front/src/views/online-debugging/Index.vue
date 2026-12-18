@@ -508,9 +508,9 @@
       <div>
         <Doc
           ref="docContentRef"
-          :stage-name="getStageName"
           :stage-id="stage"
-          :resource-name="curResource?.name"
+          :resource-id="curResource?.id"
+          :resource="curResource"
         />
       </div>
     </template>
@@ -792,12 +792,6 @@ onBeforeUnmount(() => {
 });
 
 const isDefaultAppAuth = computed(() => formData.value.appAuth === 'use_test_app');
-
-const getStageName = computed(() => {
-  if (!stage.value) return '';
-  const target = stageList.value?.find(item => item.id === stage.value);
-  return target?.name;
-});
 
 const curGroup = computed(() => {
   for (const key of Object.keys(originResourceGroup.value)) {
