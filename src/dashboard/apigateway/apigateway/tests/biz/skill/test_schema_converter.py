@@ -379,6 +379,49 @@ def test_response_json_preferred_and_charset_ignored():
     assert not has_non_json_response(schema)
 
 
+def test_default_response_fallback_when_no_2xx():
+    body = {"type": "object", "properties": {"id": {"type": "integer"}}}
+    schema = {"responses": {"default": {"description": "ok", "content": {"application/json": {"schema": body}}}}}
+
+    assert get_response_schema(schema) is body
+    assert convert_schema_responses(schema) == [ResponseField(field="id", type=T({"type": "integer"}))]
+
+
+def test_2xx_response_takes_precedence_over_default():
+    ok_body = {"type": "object", "properties": {"id": {"type": "integer"}}}
+    err_body = {"type": "object", "properties": {"error": {"type": "string"}}}
+    schema = {
+        "responses": {
+            "default": {"content": {"application/json": {"schema": err_body}}},
+            "200": {"content": {"application/json": {"schema": ok_body}}},
+        }
+    }
+
+    assert get_response_schema(schema) is ok_body
+    assert convert_schema_responses(schema) == [ResponseField(field="id", type=T({"type": "integer"}))]
+
+
+def test_default_response_used_alongside_non_2xx_codes():
+    body = {"type": "object", "properties": {"id": {"type": "integer"}}}
+    schema = {
+        "responses": {
+            "400": {"content": {"application/json": {"schema": {"properties": {"error": {"type": "string"}}}}}},
+            "default": {"content": {"application/json": {"schema": body}}},
+        }
+    }
+
+    assert get_response_schema(schema) is body
+    assert convert_schema_responses(schema) == [ResponseField(field="id", type=T({"type": "integer"}))]
+
+
+def test_default_file_response_fallback_when_no_2xx():
+    content = {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+    schema = {"responses": {"default": {"description": "file", "content": content}}}
+
+    assert get_file_response(schema) == content
+    assert has_non_json_response(schema) is True
+
+
 def test_nullable_array_items_are_expanded():
     data_schema = {"type": ["array", "null"], "items": {"properties": {"id": {"type": "integer"}}}}
     schema = {
@@ -391,7 +434,21 @@ def test_nullable_array_items_are_expanded():
     ]
 
 
-@pytest.mark.parametrize("schema", [{}, {"responses": {"404": {}}}, {"responses": {"200": {"description": "ok"}}}])
+@pytest.mark.parametrize(
+    "schema",
+    [
+        {},
+        {"responses": {"404": {}}},
+        {
+            "responses": {
+                "400": {"content": {"application/json": {"schema": {"properties": {"err": {"type": "string"}}}}}}
+            }
+        },
+        {"responses": {"200": {"description": "ok"}}},
+        {"responses": {"default": {"description": ""}}},
+        {"responses": {"default": {"description": "", "content": {"application/json": {"schema": {}}}}}},
+    ],
+)
 def test_convert_empty(schema):
     assert convert_schema_params(schema) == []
     assert convert_schema_responses(schema) == []

@@ -69,10 +69,10 @@ class SkillResource:
     params: List[ResourceParam] = field(default_factory=list)
     # requestBody.required：请求体必须发送，与其中属性是否必填无关
     body_required: bool = False
-    # 第一个 2xx 响应的 schema 原样保留，用于渲染；responses 是它展开的字段路径，只用于查找引用的字段
+    # 第一个 2xx（无 2xx 时取 default）响应的 schema 原样保留，用于渲染；responses 是它展开的字段路径，只用于查找引用的字段
     response_schema: Dict[str, Any] = field(default_factory=dict)
     responses: List[ResponseField] = field(default_factory=list)
-    # 第一个 2xx 响应是文件时，原样保留它的 content，用于渲染；这时没有可引用的响应字段
+    # 第一个 2xx（无 2xx 时取 default）响应是文件时，原样保留它的 content，用于渲染；这时没有可引用的响应字段
     file_response: Dict[str, Any] = field(default_factory=dict)
     # 由声明补写补上的部分（如「参数 task_id（path）」「响应」），为空表示定义全部来自网关
     supplemented: List[str] = field(default_factory=list)
@@ -147,7 +147,7 @@ class ResourceProvider(ABC):
 
 
 def _undefined_definitions(schema: Dict[str, Any], responses: List[ResponseField]) -> List[str]:
-    """schema 缺的请求参数定义、响应定义；都有时为空列表。第一个 2xx 响应是文件（见 get_file_response）也算定义了响应
+    """schema 缺的请求参数定义、响应定义；都有时为空列表。成功响应（第一个 2xx 或回退 default）是文件（见 get_file_response）也算定义了响应
 
     例如：
         只有 parameters -> ["OpenAPI schema 的响应未定义字段"]
@@ -181,7 +181,7 @@ def _defines_request_body(schema: Dict[str, Any]) -> bool:
 
 
 def _defines_response(schema: Dict[str, Any]) -> bool:
-    """网关定义了响应：第一个 2xx 有 JSON 响应字段，或是写了 schema 的文件响应（见 get_file_response）。
+    """网关定义了响应：第一个 2xx（无 2xx 时取 default）有 JSON 响应字段，或是写了 schema 的文件响应（见 get_file_response）。
     导入生成的空占位、只有 */*、非 JSON 又都没写 schema（多半是 content type 写得不准）都算没定义
 
     例如：
@@ -213,7 +213,7 @@ def merge_supplement(schema: Dict[str, Any], supplement: Optional[Dict[str, Any]
       也不是 none_schema）时，补写 parameters: [] 表示没有请求参数
     - requestBody 只在网关的请求体既不是非 JSON 请求体、也转不出 body 参数时整体替换（没有 content、JSON 对象没有属性都算没定义）；
       网关写了 requestBody.required 时保留网关的值，见 _merge_request_body
-    - responses 只在网关第一个 2xx 既没有 JSON 响应字段、也不是写了 schema 的文件时整体替换（见 _defines_response）
+    - responses 只在网关第一个 2xx（无 2xx 时取 default）既没有 JSON 响应字段、也不是写了 schema 的文件时整体替换（见 _defines_response）
     - none_schema 只是一个标记，网关常用它表示「没写 schema」，不带任何参数或请求体定义，所以不挡补写
 
     例如：

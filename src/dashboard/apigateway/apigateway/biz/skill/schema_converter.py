@@ -259,10 +259,11 @@ def convert_schema_params(schema: Dict[str, Any]) -> List[ResourceParam]:
 
 
 def get_response_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
-    """第一个 2xx 响应的 application/json schema，原样返回；没有 2xx 响应或它没有 JSON 内容时为 {}
+    """第一个 2xx 响应（无 2xx 时取 default 响应）的 application/json schema，原样返回；没有或无 JSON 内容时为 {}
 
     例如：
         responses 有 200 和 400 -> 200 的 application/json schema
+        responses 只有 default -> default 的 application/json schema
         200 只有 text/plain -> {}
         只有 400 -> {}
     """
@@ -270,25 +271,25 @@ def get_response_schema(schema: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def has_non_json_response(schema: Dict[str, Any]) -> bool:
-    """第一个 2xx 响应有内容，但没有 application/json
+    """第一个 2xx 响应（无 2xx 时取 default 响应）有内容，但没有 application/json
 
     例如：
         200 只有 text/xml 或 */* -> True
         200 有 application/json; charset=utf-8 -> False
-        200 没有 content、没有 2xx 响应 -> False
+        200 没有 content、没有 2xx 和 default 响应 -> False
     """
     content = _first_success_response(schema).get("content") or {}
     return bool(content) and _json_media(content) is None
 
 
 def get_file_response(schema: Dict[str, Any]) -> Dict[str, Any]:
-    """第一个 2xx 响应是文件时，原样返回它的 content；不是文件时为 {}。
+    """第一个 2xx 响应（无 2xx 时取 default 响应）是文件时，原样返回它的 content；不是文件时为 {}。
     文件指有内容、没有 application/json，且不只有 */*：*/* 多半是导入时写的默认值，看不出返回的是什么
 
     例如：
-        200 只有 application/octet-stream 或 text/plain -> 原样返回该 content
+        200 或 default 只有 application/octet-stream 或 text/plain -> 原样返回该 content
         200 只有 */* -> {}
-        200 有 application/json、没有 content、没有 2xx 响应 -> {}
+        200 有 application/json、没有 content、没有 2xx 和 default 响应 -> {}
     """
     content = _first_success_response(schema).get("content") or {}
     if not content or _json_media(content) is not None:
@@ -299,11 +300,13 @@ def get_file_response(schema: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def convert_schema_responses(schema: Dict[str, Any]) -> List[ResponseField]:
-    """第一个 2xx 响应的 schema 展开成字段路径，用于查找引用的字段；数组元素的字段写成 `<数组>[].<字段>`
+    """第一个 2xx 响应（无 2xx 时取 default 响应）的 schema 展开成字段路径，用于查找引用的字段；
+    数组元素的字段写成 `<数组>[].<字段>`
 
     例如：200 响应为 {"properties": {"data": {"type": "array", "items": {"properties": {"id": {"type": "integer"}}}}}}
         -> [ResponseField("data", array<object>), ResponseField("data[].id", integer)]
-        没有 2xx 响应 -> []
+        只有 default 响应且有 JSON 字段 -> 展开 default 的字段
+        没有 2xx 和 default 响应 -> []
     """
     fields: List[ResponseField] = []
     _collect_fields(get_response_schema(schema), "", fields)
@@ -324,13 +327,19 @@ def _param_serialization(param: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _first_success_response(schema: Dict[str, Any]) -> Dict[str, Any]:
-    """按状态码排序后的第一个 2xx 响应对象；没有时为 {}
+    """按状态码排序后的第一个 2xx 响应对象；没有 2xx 时回退到 default 响应；都没有时为 {}
 
-    例如：responses 有 201 和 200 -> 200 的响应对象；只有 400 -> {}
+    例如：
+        responses 有 201 和 200 -> 200 的响应对象
+        responses 有 200 和 default -> 200 的响应对象
+        responses 只有 default 或 400 + default -> default 的响应对象
+        responses 只有 400 -> {}
     """
     responses = schema.get("responses") or {}
     success_codes = sorted(code for code in responses if str(code).startswith("2"))
-    return (responses[success_codes[0]] or {}) if success_codes else {}
+    if success_codes:
+        return responses[success_codes[0]] or {}
+    return responses.get("default") or {}
 
 
 def _json_content_schema(container: Dict[str, Any]) -> Dict[str, Any]:
