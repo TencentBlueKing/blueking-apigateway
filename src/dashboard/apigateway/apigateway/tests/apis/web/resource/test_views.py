@@ -1853,6 +1853,26 @@ class TestResourceImportApi:
 
 
 class TestResourceExportApi:
+    def test_filtered_export_defaults_to_descending_id(self, request_view, fake_gateway, fake_backend):
+        for name in ("first", "second"):
+            resource = G(Resource, gateway=fake_gateway, name=name, method="GET", path=f"/{name}/")
+            ResourceAuthContext().save(resource.id, ResourceHandler.get_default_auth_config())
+            G(Proxy, resource=resource, backend=fake_backend, _config=json.dumps({"method": "GET", "path": "/"}))
+
+        # 较小的 ID 对应最近更新的资源，确保默认排序不受更新时间影响。
+        Resource.objects.filter(gateway=fake_gateway, name="second").update(
+            updated_time=timezone.now() - timedelta(days=1)
+        )
+        response = request_view(
+            method="POST",
+            view_name="resource.export",
+            path_params={"gateway_id": fake_gateway.id},
+            data={"export_type": "filtered", "file_type": "json"},
+        )
+        assert response.status_code == 200
+        content = json.loads(b"".join(response.streaming_content))
+        assert list(content["paths"]) == ["/second/", "/first/"]
+
     @pytest.mark.parametrize(
         "data",
         [
