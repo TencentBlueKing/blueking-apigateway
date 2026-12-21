@@ -491,6 +491,10 @@ class TestMergeSupplement:
         "responses",
         [
             pytest.param({"default": {"description": ""}}, id="placeholder"),
+            pytest.param(
+                {"default": {"description": "", "content": {"application/json": {"schema": {}}}}},
+                id="default-empty-schema",
+            ),
             pytest.param({"200": {"content": {"*/*": {"schema": {"type": "object"}}}}}, id="any-content"),
             pytest.param({"200": {"content": {"application/json": {"schema": {"type": "object"}}}}}, id="no-fields"),
         ],
@@ -500,6 +504,16 @@ class TestMergeSupplement:
 
         assert (result.schema["responses"], result.supplemented) == (RESPONSES, ["响应"])
         assert result.response_supplemented is True
+
+    def test_default_response_with_fields_is_defined(self):
+        default_responses = {
+            "default": {"description": "", "content": {"application/json": {"schema": RESPONSE_SCHEMA}}}
+        }
+
+        result = merge_supplement({"responses": default_responses}, {"responses": RESPONSES})
+
+        assert (result.schema["responses"], result.ignored) == (default_responses, ["响应"])
+        assert result.response_supplemented is False
 
     def test_file_response_with_schema_is_defined(self):
         file_responses = {"200": {"content": {"application/octet-stream": {"schema": {"format": "binary"}}}}}
