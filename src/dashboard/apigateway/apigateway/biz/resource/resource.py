@@ -62,7 +62,9 @@ class ResourceHandler:
         ResourceAuthContext().save(resource_id, auth_config)
 
     @staticmethod
-    def filter_by_resource_filter_condition(gateway_id: int, condition: Dict[str, Any]) -> QuerySet[Resource]:
+    def filter_by_resource_filter_condition(
+        gateway_id: int, condition: Dict[str, Any], *, for_pagination: bool = False
+    ) -> QuerySet[Resource]:
         """根据前端资源列表筛选条件，筛选出符合条件的资源"""
         queryset = Resource.objects.filter(gateway_id=gateway_id)
 
@@ -106,12 +108,11 @@ class ResourceHandler:
         if auth_types := condition.get("auth_type"):
             queryset = ResourceHandler._filter_by_auth_type(queryset, auth_types)
 
-        if condition.get("order_by"):
-            queryset = queryset.order_by(condition["order_by"])
-        else:
-            queryset = queryset.order_by("-updated_time")
-
-        return queryset
+        order_by = condition.get("order_by") or "-updated_time"
+        # 分页时用资源 ID 固定同值记录的顺序，避免跨页重复或遗漏。
+        if for_pagination and order_by != "-id":
+            return queryset.order_by(order_by, "-id")
+        return queryset.order_by(order_by)
 
     @staticmethod
     def _filter_by_auth_type(
