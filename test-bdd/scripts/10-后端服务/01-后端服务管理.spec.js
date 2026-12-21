@@ -103,6 +103,7 @@ test.describe('功能: 后端服务 - 后端服务管理', () => {
     await search.fill('default');
     const row = getTableRowByText(page, 'default');
     await expect(row).toBeVisible();
+    await expect(row.getByRole('button', { name: '删除', exact: true })).toBeDisabled();
     const keyword = `bdd-no-backend-${Date.now().toString(36)}`;
     const [response] = await Promise.all([
       page.waitForResponse(r => {

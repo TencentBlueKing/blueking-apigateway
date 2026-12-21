@@ -1,5 +1,4 @@
 // @generated from: test-bdd/cases/29-AI网关/02-模型服务界面与异常.md
-// @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
 const { BASE_URL, pageApiGet, pageApiPost, unwrapApiResults } = require('../../runtime/helpers');
 const { createOwnedGateway, deleteOwnedGateway } = require('../../runtime/test-data');
@@ -67,7 +66,7 @@ test.describe('功能: AI网关 - 模型服务界面与异常', () => {
     await assertSaveBlocked(page, form, page.getByText(blockedMessage, { exact: true }));
     await modelName(form).fill('invalid_name');
     await form.getByPlaceholder('请输入描述').click();
-    await expect(form.locator('.bk-form-error').first()).toBeVisible();
+    await assertSaveBlocked(page, form, form.locator('.bk-form-error').first());
   });
 
   test('场景: 连通测试失败展示原因并禁止保存', async ({ page }) => {
@@ -78,6 +77,9 @@ test.describe('功能: AI网关 - 模型服务界面与异常', () => {
       form.getByRole('button', { name: '连通测试', exact: true }).click(),
     ]);
     expect(response.status(), await response.text()).toBe(400);
+    const error = (await response.json()).error;
+    expect(error.code).toBe('FAILED_PRECONDITION');
+    expect(error.message).toContain('模型服务地址不安全或无法解析');
     await expect(form).toContainText(/测试失败，原因[：:]/);
     await expect(form).toContainText(/无法解析|不安全|连接失败/);
     await assertSaveBlocked(page, form, page.getByText(blockedMessage, { exact: true }));
@@ -101,6 +103,8 @@ test.describe('功能: AI网关 - 模型服务界面与异常', () => {
       expect(result.status, JSON.stringify(result.data)).toBe(400);
       expect(result.data.error?.code).toBe('INVALID_ARGUMENT');
       expect(result.data.error?.message).toContain(field);
+      const rows = unwrapApiResults(await pageApiGet(page, serviceList()));
+      expect(rows.some(row => row.name === 'bdd-invalid'), 'Invalid configuration must not be persisted').toBe(false);
     }
   });
 });

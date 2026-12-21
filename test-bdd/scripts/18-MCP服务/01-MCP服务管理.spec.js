@@ -20,12 +20,8 @@ async function listMcpServers(page, gatewayId) {
   return unwrapApiResults(await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/`));
 }
 
-function isInactiveReleasedStageError(error) {
-  return String(error && error.message || error).includes('环境已下架或者未发布');
-}
-
 test.describe('功能: MCP服务 - MCP Server管理', () => {
-  test('场景: MCP Server 生命周期', async ({ page }, testInfo) => {
+  test('场景: MCP Server 生命周期', async ({ page }) => {
     const gatewayId = getGatewayId();
     const name = createTestName('bdd-mcp-life');
     const updatedTitle = `BDD MCP Updated ${name}`;
@@ -35,23 +31,11 @@ test.describe('功能: MCP服务 - MCP Server管理', () => {
     await expect(page).toHaveURL(new RegExp(`/${gatewayId}/mcp/server`));
 
     try {
-      let created;
-      try {
-        created = await createTestMcpServer(page, gatewayId, {
-          name,
-          title: `BDD MCP ${name}`,
-          description: `BDD MCP Server ${name}`,
-        });
-      } catch (error) {
-        if (isInactiveReleasedStageError(error)) {
-          testInfo.annotations.push({
-            type: 'backend-blocked',
-            description: 'MCP Server creation requires an active released stage, but the BDD setup stage is inactive in this environment',
-          });
-          return;
-        }
-        throw error;
-      }
+      const created = await createTestMcpServer(page, gatewayId, {
+        name,
+        title: `BDD MCP ${name}`,
+        description: `BDD MCP Server ${name}`,
+      });
       server = unwrapApiData(await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/${created.id}/`));
 
       let servers = await listMcpServers(page, gatewayId);

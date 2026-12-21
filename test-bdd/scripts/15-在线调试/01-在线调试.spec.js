@@ -1,66 +1,52 @@
 // @generated from: test-bdd/cases/15-在线调试/01-在线调试.md
-// @generated-date: 2026-03-31
-
+// Source-reviewed UI contract tests; request/response interception is intentional.
 const { test, expect } = require('../../runtime/bdd-test');
-const { reAuth, navigateToGatewayPage, BASE_URL, getGatewayId } = require("../../runtime/helpers");
+const { prepareDebugging, fillQuery, fillBody, send } = require('./debug-fixture');
 
-
-test.describe('功能: 在线调试 - API在线调试', () => {
+test.describe('功能: 在线调试 - API在线调试（模拟上游）', () => {
   test.setTimeout(90000);
 
-  test.beforeEach(async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '在线调试', '/online-debug');
+  for (const method of ['GET', 'POST']) {
+    test(`场景: ${method}请求提交参数并显示响应（模拟）`, async ({ page }, testInfo) => {
+      const fixture = await prepareDebugging(page, testInfo, method);
+      const body = JSON.stringify({ message: `bdd-${method.toLowerCase()}-body` });
+      await fillQuery(page, `bdd-${method.toLowerCase()}-query`);
+      await fillBody(page, body);
+      const payload = await send(page, fixture);
+      expect(payload.query_params).toEqual({ bdd_query: `bdd-${method.toLowerCase()}-query` });
+      expect(payload.headers).toMatchObject({ 'X-Bdd-Request': 'bdd-header' });
+      expect(JSON.parse(payload.body)).toEqual(JSON.parse(body));
+      const response = page.locator('.response-container');
+      await expect(response.locator('.response-status')).toContainText('200');
+      await expect(response.locator('.response-content .view-lines')).toContainText('bdd-debug-ok');
+      await response.getByText('Headers', { exact: true }).click();
+      await expect(response).toContainText('X-Bdd-Result');
+      await expect(response).toContainText('debug-response');
+    });
+  }
+
+  test('场景: 上游500显示错误状态和正文（模拟）', async ({ page }, testInfo) => {
+    const fixture = await prepareDebugging(page, testInfo);
+    // Dashboard HTTP succeeds; upstream status_code is 500. The global failure
+    // guard remains active for genuine dashboard/network failures.
+    fixture.setResponse({ status_code: 500, proxy_time: 5, size: 1,
+      body: '{"error":"bdd-controlled-upstream-failure"}', headers: { 'Content-Type': 'application/json' } });
+    await send(page, fixture);
+    const response = page.locator('.response-container');
+    await expect(response.locator('.response-status .error')).toHaveText('500');
+    await expect(response.locator('.response-content .view-lines')).toContainText('bdd-controlled-upstream-failure');
   });
 
-  test('场景: 发送调试请求', async ({ page }) => {
-    // Try to find any content area - select, resource list, send button, etc.
-    const contentArea = page.locator('.bk-select, [class*="resource"], [class*="api-list"], [class*="debug"], .bk-tree').first();
-    const contentVisible = await contentArea.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (contentVisible) {
-      await expect(contentArea).toBeVisible();
-
-      // 验证发送请求按钮存在
-      const sendBtn = page.locator('button, .bk-button').filter({ hasText: /发送|Send/ }).first();
-      if (await sendBtn.isVisible().catch(() => false)) {
-        await expect(sendBtn).toBeVisible();
-      }
-
-      // 验证 Headers、Query、Body 标签页存在
-      const tabArea = page.locator('[class*="tab"], .bk-tab').first();
-      if (await tabArea.isVisible().catch(() => false)) {
-        await expect(tabArea).toBeVisible();
-      }
-    } else {
-      await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-    }
-  });
-
-  test('场景: 设置请求参数', async ({ page }) => {
-    // Verify page loaded
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // 支持"自定义应用"选项
-    const customAppOption = page.locator('label, span, .bk-radio, .bk-checkbox').filter({ hasText: /自定义应用/ }).first();
-    if (await customAppOption.isVisible().catch(() => false)) {
-      await expect(customAppOption).toBeVisible();
-    }
-
-    // 支持在资源列表下方输入关键字搜索资源
-    const searchInput = page.locator('input[placeholder*="搜索"], input[placeholder*="资源"], .bk-input input').first();
-    if (await searchInput.isVisible().catch(() => false)) {
-      await expect(searchInput).toBeVisible();
-    }
-  });
-
-  test('场景: 查看调试响应', async ({ page }) => {
-    // Verify page loaded
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // 验证响应区域存在
-    const responseArea = page.locator('[class*="response"], [class*="result"], [class*="output"]').first();
-    if (await responseArea.isVisible().catch(() => false)) {
-      await expect(responseArea).toBeVisible();
-    }
+  test('场景: 资源关键字筛选排除不匹配项并可恢复', async ({ page }, testInfo) => {
+    const fixture = await prepareDebugging(page, testInfo);
+    const search = page.locator('.resize-aside input').last();
+    await search.fill(fixture.resource.name);
+    await expect(page.locator('.component-list li')).toHaveCount(1);
+    await expect(page.locator('.component-list li')).toContainText(fixture.resource.name);
+    await search.fill('bdd_resource_that_does_not_exist');
+    await expect(page.locator('.component-list li')).toHaveCount(0);
+    await search.fill('');
+    await expect(page.locator('.component-list li')).toHaveCount(1);
+    await expect(page.locator('.component-list li')).toContainText(fixture.resource.name);
   });
 });

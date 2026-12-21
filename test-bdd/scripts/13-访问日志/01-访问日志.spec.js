@@ -1,52 +1,62 @@
 // @generated from: test-bdd/cases/13-访问日志/01-访问日志.md
-// @generated-date: 2026-03-31
-
 const { test, expect } = require('../../runtime/bdd-test');
-const { dismissFloatingLayers, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
+const { BASE_URL, getFeatureFlags, getGatewayId } = require('../../runtime/helpers');
 
+function logsResponse(page, query) {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET'
+      && url.pathname === `/backend/gateways/${getGatewayId()}/logs/`
+      && (query === undefined || url.searchParams.get('query') === query);
+  });
+}
+
+async function checkList(page, response) {
+  expect(response.status()).toBe(200);
+  const { data } = await response.json();
+  expect(Array.isArray(data.results)).toBe(true);
+  expect(data.count).toBeGreaterThanOrEqual(data.results.length);
+  const content = page.locator('.access-log-wrapper');
+  await expect(content.getByText('日志详情', { exact: true })).toBeVisible();
+  if (data.results.length) {
+    expect(data.results[0].request_id).toBeTruthy();
+    await expect(content.getByText(data.results[0].request_id, { exact: true }).first()).toBeVisible();
+  } else {
+    await expect(content.getByText(/暂无数据|搜索结果为空/).last()).toBeVisible();
+  }
+  return data;
+}
 
 test.describe('功能: 访问日志 - 流水日志查看', () => {
   test.beforeEach(async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '流水日志', '/access-log');
+    test.skip(!(await getFeatureFlags(page)).ENABLE_RUN_DATA, 'ENABLE_RUN_DATA 未启用');
+    const pending = logsResponse(page);
+    await page.goto(`${BASE_URL.replace(/\/$/, '')}/${getGatewayId()}/log`);
+    await expect(page).toHaveURL(new RegExp(`/${getGatewayId()}/log$`));
+    await checkList(page, await pending);
   });
 
   test('场景: 查看访问日志', async ({ page }) => {
-    // Try to find any content area
-    const logContent = page.locator('.bk-table, [class*="log"], [class*="table"], [class*="search"]').first();
-    const contentVisible = await logContent.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (contentVisible) {
-      await expect(logContent).toBeVisible();
-
-      // 点击时间范围选择器
-      const timeRangePicker = page.locator('.bk-date-picker, [class*="date-picker"], [class*="time-range"]').first();
-      if (await timeRangePicker.isVisible().catch(() => false)) {
-        await timeRangePicker.click();
-        await page.waitForTimeout(300);
-        // Close picker by clicking elsewhere
-        await dismissFloatingLayers(page);
-      }
-    } else {
-      // Verify page loaded via URL
-      await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-    }
+    await page.locator('.access-log-wrapper .bk-date-picker').click();
+    await page.getByText('最近 1 小时', { exact: true }).click();
+    const pending = logsResponse(page);
+    await page.getByRole('button', { name: '确定', exact: true }).click();
+    const response = await pending;
+    const params = new URL(response.url()).searchParams;
+    expect(Number(params.get('time_start'))).toBeGreaterThan(0);
+    expect(Number(params.get('time_end')) - Number(params.get('time_start'))).toBe(3600);
+    await checkList(page, response);
   });
 
   test('场景: 日志搜索与筛选', async ({ page }) => {
-    // Verify page is loaded
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // Try search input
-    const searchInput = page.locator('.bk-search-select, .bk-textarea, textarea, input[placeholder*="搜索"], input[placeholder*="request"]').first();
-    if (await searchInput.isVisible().catch(() => false)) {
-      await searchInput.click();
-      await page.waitForTimeout(300);
-    }
-
-    // Try env select
-    const envSelect = page.locator('.bk-select').first();
-    if (await envSelect.isVisible().catch(() => false)) {
-      await expect(envSelect).toBeVisible();
-    }
+    const query = `request_id: bdd-no-such-request-${Date.now()}`;
+    const input = page.getByPlaceholder('请输入查询语句', { exact: true });
+    await input.fill(query);
+    const pending = logsResponse(page, query);
+    await input.press('Enter');
+    const data = await checkList(page, await pending);
+    expect(data.results).toEqual([]);
+    expect(data.count).toBe(0);
+    await expect(input).toHaveValue(query);
   });
 });

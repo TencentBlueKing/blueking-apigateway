@@ -18,13 +18,13 @@ const gatewayPages = [
   ['permission/apply', '权限审批', '.content-view', '批量审批'],
   ['permission/record', '审批历史', '.content-view', '审批状态'],
   ['permission/app', '应用权限', '.content-view', '主动授权'],
-  ['log', '流水日志', '.content-view', '日志详情'],
-  ['dashboard', '仪表盘', '.content-view', '选择时间'],
-  ['report', '统计报表', '.content-view', '环境'],
+  ['log', '流水日志', '.content-view', '日志详情', 'ENABLE_RUN_DATA'],
+  ['dashboard', '仪表盘', '.content-view', '选择时间', 'ENABLE_RUN_DATA', 'ENABLE_RUN_DATA_METRICS'],
+  ['report', '统计报表', '.content-view', '环境', 'ENABLE_RUN_DATA', 'ENABLE_RUN_DATA_METRICS'],
   ['online-debugging', '在线调试', '.content-view', '请求'],
   ['audit', '操作记录', '.content-view', '操作'],
-  ['monitor/alarm-strategy', '告警策略', '.content-view', '新建'],
-  ['monitor/alarm-history', '告警记录', '.content-view', '告警'],
+  ['monitor/alarm-strategy', '告警策略', '.content-view', '新建', 'ENABLE_MONITOR'],
+  ['monitor/alarm-history', '告警记录', '.content-view', '告警', 'ENABLE_MONITOR'],
   ['mcp/server', 'MCP Server', '.content-view', '批量复制'],
   ['mcp/permission', 'MCP权限', '.content-view', '权限'],
   ['mcp/observability', 'MCP可观测', '.content-view', '日志详情', 'ENABLE_MCP_SERVER_OBSERVABILITY'],
@@ -34,13 +34,13 @@ const globalPages = [
   ['/create-gateway', '新建网关', 'body', '网关类型'],
   ['/platform-tools/toolbox', '工具箱', 'body', '工具'],
   ['/platform-tools/automated-gateway', '自动化接入网关', 'body', '自动化'],
-  ['/platform-tools/bk-cli', '平台工具BK-CLI', 'body', 'CLI'],
+  ['/platform-tools/bk-cli', '平台工具BK-CLI', 'body', 'CLI', 'ENABLE_BK_CLI'],
   ['/platform-tools/programmable-gateway', '可编程网关', 'body', '可编程'],
   ['/platform-tools/micro-gateway', '蓝鲸微网关', 'body', '微网关'],
-  ['/bk-cli', '独立BK-CLI', 'body', 'CLI'],
+  ['/agent/bk-cli', '独立BK-CLI', 'body', 'CLI', 'ENABLE_BK_CLI'],
   ['/docs/api-docs/gateway', '网关API文档', 'body', '网关负责人'],
   ['/docs/api-docs/component', '组件API文档', 'body', '请输入 API 名称'],
-  ['/mcp-market', 'MCP市场', 'body', '批量复制'],
+  ['/agent/mcp-market', 'MCP市场', 'body', '批量复制'],
   ['/personal-workbench/my-apply', '我的申请', 'body', '授权维度'],
   ['/personal-workbench/my-pending', '我的待办', 'body', '批量审批'],
   ['/personal-workbench/my-handled', '我的已办', 'body', '审批状态'],
@@ -49,22 +49,20 @@ const globalPages = [
 async function visit(page, path, selector, text) {
   const response = await page.goto(`${BASE_URL.replace(/\/$/, '')}${path}`, { waitUntil: 'domcontentloaded' });
   expect(response.status(), `Document ${path}`).toBe(200);
-  await expect.poll(() => new URL(page.url()).pathname).toBe(path);
   if (text === '请输入 API 名称') await expect(page.getByPlaceholder(text)).toBeVisible();
   else await expect(page.locator(selector)).toContainText(text, { timeout: 15000 });
+  await expect.poll(() => new URL(page.url()).pathname).toBe(path);
   await expect(page.locator('.bk-loading-mask:visible')).toHaveCount(0, { timeout: 15000 });
 }
 
 test.describe('功能: 全站路由冒烟 - 独立深链接与内容检查', () => {
-  for (const [path, title, selector, text, flag] of gatewayPages) {
+  for (const [path, title, selector, text, ...required] of [...gatewayPages, ...globalPages]) {
     test(`场景: 深链接 - ${title}`, async ({ page }) => {
-      if (flag) test.skip(!(await getFeatureFlags(page))[flag], `${flag} 未启用`);
-      await visit(page, `/${getGatewayId()}/${path}`, selector, text);
-    });
-  }
-  for (const [path, title, selector, text] of globalPages) {
-    test(`场景: 深链接 - ${title}`, async ({ page }) => {
-      await visit(page, path, selector, text);
+      if (required.length) {
+        const flags = await getFeatureFlags(page);
+        for (const key of required) test.skip(!flags[key], `${key} 未启用`);
+      }
+      await visit(page, path.startsWith('/') ? path : `/${getGatewayId()}/${path}`, selector, text);
     });
   }
   for (const mode of ['edit', 'clone']) {

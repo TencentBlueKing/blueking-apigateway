@@ -1,5 +1,4 @@
 // @generated from: test-bdd/cases/29-AI网关/01-AI网关模型服务.md
-// @generated-date: 2026-07-23
 
 const { test, expect, chromium } = require('../../runtime/bdd-test');
 const {
@@ -15,6 +14,8 @@ const {
   getGatewayId,
   BASE_URL,
 } = require('../../runtime/helpers');
+
+const { deleteOwnedGateway } = require('../../runtime/test-data');
 
 const DEEPSEEK_API_KEY = process.env.TEST_BDD_DEEPSEEK_API_KEY || '';
 
@@ -33,6 +34,7 @@ let prodStageId;
 let deepseekBackendId;
 let aiResourceId;
 let versionId;
+let versionLabel;
 
 // Backend names: ^[a-zA-Z][a-zA-Z0-9-]{0,19}$  → hyphens, max 20 chars
 function backendName(prefix) {
@@ -45,24 +47,26 @@ function resourceName(prefix) {
 }
 
 function deepseekConfig(stageId, overrides = {}) {
+  const { timeout = 298, ...instanceOverrides } = overrides;
   return {
     stage_id: stageId,
-    provider: 'deepseek',
-    api_key: getDeepseekApiKey(),
-    timeout: 298,
-    model_options: { temperature: 0.7 },
-    ...overrides,
+    timeout,
+    instances: [{
+      name: 'primary', priority: 10, provider: 'deepseek',
+      api_key: getDeepseekApiKey(), model_options: { temperature: 0.7 },
+      ...instanceOverrides,
+    }],
   };
 }
 
-function openaiCompatibleConfig(stageId, overrides = {}) {
+function openaiCompatibleConfig(stageId) {
   return {
-    stage_id: stageId,
-    provider: 'openai-compatible',
-    endpoint: 'https://api.example.com/v1/chat/completions',
-    auth_header: { name: 'Authorization', value: 'Bearer sk-testcompatible' },
-    timeout: 300,
-    ...overrides,
+    stage_id: stageId, timeout: 300,
+    instances: [{
+      name: 'primary', priority: 10, provider: 'openai-compatible',
+      endpoint: 'https://api.example.com/v1/chat/completions',
+      auth_header: { name: 'Authorization', value: 'Bearer sk-testcompatible' },
+    }],
   };
 }
 
@@ -99,32 +103,27 @@ async function apiDelete(page, path) {
   return pageApiDelete(page, path, null, { allowFailure: true, retryHtml500: false });
 }
 async function apiGet(page, path, query) {
-  return pageApiGet(page, path, query, { allowFailure: true, retryHtml500: false });
+  const response = await pageApiGet(page, path, query, { allowFailure: true, retryHtml500: false });
+  expectOk(response, `GET ${path}`);
+  return response;
 }
 
 function bodyStr(resp) {
-  return typeof resp.data === 'string' ? resp.data : JSON.stringify(resp.data);
+  const body = typeof resp.data === 'string' ? resp.data : JSON.stringify(resp.data);
+  return DEEPSEEK_API_KEY ? body?.replaceAll(DEEPSEEK_API_KEY, '[redacted]') : body;
 }
 
 function expectOk(resp, context) {
   expect(resp.ok, `${context}: expected success but got ${resp.status} ${resp.statusText}: ${bodyStr(resp)}`).toBe(true);
 }
 
-function expect4xx(resp, context) {
-  expect(
-    resp.status >= 400 && resp.status < 500,
-    `${context}: expected 4xx validation error but got ${resp.status}: ${bodyStr(resp)}`
-  ).toBe(true);
-}
-
-function expectNo500(resp, context) {
-  expect(
-    resp.status < 500,
-    `${context}: got 500 SERVER ERROR (likely a genuine bug): ${resp.status}: ${bodyStr(resp)}`
-  ).toBe(true);
+function expectValidationError(resp, context) {
+  expect(resp.status, `${context}: expected validation failure`).toBe(400);
+  expect(resp.data.error?.code, context).toBe('INVALID_ARGUMENT');
 }
 
 test.describe('功能: AI 网关 - 模型服务全链路', () => {
+  test.describe.configure({ mode: 'serial' });
   test.skip(!DEEPSEEK_API_KEY, '需要 TEST_BDD_DEEPSEEK_API_KEY；无凭证时不声称真实模型全链路通过');
   test.beforeAll(async () => {
     const browser = await chromium.launch();
@@ -151,6 +150,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       const stagesResp = await apiGet(page, `/gateways/${aiGatewayId}/stages/`);
       const stages = unwrapApiResults(stagesResp);
       const prod = stages.find((s) => s.name === 'prod') || stages[0];
+      expect(prod, 'AI gateway must have a stage').toBeTruthy();
       prodStageId = prod.id;
 
       console.log(`[AI-BDD] AI gateway: ${aiGatewayName} (ID: ${aiGatewayId}), prod stage: ${prodStageId}`);
@@ -168,12 +168,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       await login(page);
       await page.goto(BASE_URL);
       await page.waitForTimeout(2000);
-      await apiPut(page, `/gateways/${aiGatewayId}/status/`, { status: 0 });
-      await page.waitForTimeout(3000);
-      await apiDelete(page, `/gateways/${aiGatewayId}/`);
-      console.log(`[AI-BDD] Cleanup: ${aiGatewayName} (ID: ${aiGatewayId})`);
-    } catch (err) {
-      console.log(`[AI-BDD] Cleanup error: ${err.message}`);
+      await deleteOwnedGateway(page, { id: aiGatewayId, name: aiGatewayName });
     } finally {
       await browser.close();
     }
@@ -188,7 +183,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
 
   test('场景: 创建AI网关', async ({ page }) => {
     const resp = await apiGet(page, '/gateways/', { keyword: aiGatewayName });
-    expectNo500(resp, 'list gateways');
+
     const gateways = unwrapApiResults(resp);
     const gw = gateways.find((g) => g.name === aiGatewayName);
     expect(gw, `AI gateway ${aiGatewayName} not found in list`).toBeTruthy();
@@ -206,13 +201,12 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [deepseekConfig(prodStageId)],
     });
-    expectNo500(resp, 'create deepseek backend');
+
     expectOk(resp, 'create deepseek backend');
 
     const listResp = await apiGet(page, `/gateways/${aiGatewayId}/backends/`);
     const backends = unwrapApiResults(listResp);
     const created = backends.find((b) => b.name === name);
-    expect(created, 'Created OpenAI-compatible service must be persisted').toBeTruthy();
     expect(created, `backend ${name} not in list`).toBeTruthy();
     expect(created.kind).toBe('ai');
     deepseekBackendId = created.id;
@@ -227,37 +221,40 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [openaiCompatibleConfig(prodStageId)],
     });
-    expectNo500(resp, 'create openai-compatible backend');
+
     expectOk(resp, 'create openai-compatible backend');
 
     const listResp = await apiGet(page, `/gateways/${aiGatewayId}/backends/`);
     const backends = unwrapApiResults(listResp);
     const created = backends.find((b) => b.name === name);
-    if (created) {
-      await apiDelete(page, `/gateways/${aiGatewayId}/backends/${created.id}/`);
-    }
+    expect(created, 'Created OpenAI-compatible service must be persisted').toBeTruthy();
+    const detail = unwrapApiData(await apiGet(page, `/gateways/${aiGatewayId}/backends/${created.id}/`));
+    expect(detail.configs[0].instances[0].provider).toBe('openai-compatible');
+    expect(detail.configs[0].instances[0].endpoint).toBe('https://api.example.com/v1/chat/completions');
+    expectOk(await apiDelete(page, `/gateways/${aiGatewayId}/backends/${created.id}/`), 'cleanup OpenAI-compatible backend');
   });
 
   test('场景: 查询模型服务列表与详情', async ({ page }) => {
     const listResp = await apiGet(page, `/gateways/${aiGatewayId}/backends/`);
-    expectNo500(listResp, 'list backends');
+
     const backends = unwrapApiResults(listResp);
     const found = backends.find((b) => b.id === deepseekBackendId);
     expect(found, `deepseek backend ${deepseekBackendId} not in list`).toBeTruthy();
     expect(found.kind).toBe('ai');
 
     const detailResp = await apiGet(page, `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`);
-    expectNo500(detailResp, 'backend detail');
+
     expectOk(detailResp, 'backend detail');
     const detail = unwrapApiData(detailResp);
     expect(detail.kind).toBe('ai');
     expect(detail.configs.length).toBeGreaterThanOrEqual(1);
     const cfg = detail.configs[0];
-    expect(cfg.provider).toBe('deepseek');
+    expect(cfg.instances).toHaveLength(1);
+    expect(cfg.instances[0].provider).toBe('deepseek');
     expect(cfg.timeout).toBe(298);
-    expect(cfg.api_key, 'api_key should be masked').toBeTruthy();
-    expect(cfg.api_key, 'api_key should NOT be plaintext').not.toBe(DEEPSEEK_API_KEY);
-    expect(cfg.api_key).toContain('****');
+    expect(cfg.instances[0].api_key, 'api_key should be masked').toBeTruthy();
+    const maskedKey = cfg.instances[0].api_key;
+    expect(maskedKey !== DEEPSEEK_API_KEY && maskedKey.includes('****'), 'Expected a masked API key').toBe(true);
   });
 
   test('场景: 编辑模型服务', async ({ page }) => {
@@ -271,7 +268,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [deepseekConfig(prodStageId, { timeout: 200, api_key: getDeepseekApiKey() })],
     });
-    expectNo500(updateResp, 'update backend');
+
     expectOk(updateResp, 'update backend');
 
     const updated = unwrapApiData(await apiGet(page, `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`));
@@ -282,17 +279,18 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     test.setTimeout(60000);
     const resp = await apiPost(page, `/gateways/${aiGatewayId}/backends/test-connection/`, {
       backend_id: deepseekBackendId,
-      config: deepseekConfig(prodStageId, { api_key: getDeepseekApiKey() }),
+      config: { stage_id: prodStageId, instance: deepseekConfig(prodStageId).instances[0] },
     });
-    expectNo500(resp, 'test-connection');
+
     expectOk(resp, 'test-connection with a valid provider credential');
-    if (resp.ok) {
-      const data = unwrapApiData(resp);
-      expect(data.models).toBeDefined();
-      console.log('[AI-BDD] Connection test models:', JSON.stringify(data.models).slice(0, 200));
-    } else {
-      console.log(`[AI-BDD] Connection test returned ${resp.status}: ${bodyStr(resp).slice(0, 200)}`);
-    }
+    const data = unwrapApiData(resp);
+    expect(Array.isArray(data.models)).toBe(true);
+    expect(data.models.length, 'A valid provider must return available models').toBeGreaterThan(0);
+    for (const model of data.models) expect(typeof model).toBe('string');
+  });
+
+  test('场景: 模型列表接口需要正向代理', async () => {
+    test.skip(true, '缺少隔离的代理/模型服务请求计数夹具；不能声称已验证零出站请求');
   });
 
   test('场景: 删除模型服务', async ({ page }) => {
@@ -310,7 +308,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     expect(created).toBeTruthy();
 
     const delResp = await apiDelete(page, `/gateways/${aiGatewayId}/backends/${created.id}/`);
-    expectNo500(delResp, 'delete backend');
+
     expectOk(delResp, 'delete backend');
 
     const afterDelete = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/backends/`));
@@ -328,8 +326,8 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [deepseekConfig(prodStageId)],
     });
-    expectNo500(resp, 'create AI backend on standard gateway');
-    expect4xx(resp, 'create AI backend on standard gateway');
+
+    expectValidationError(resp, 'create AI backend on standard gateway');
     expect(bodyStr(resp)).toContain('普通网关不支持模型服务');
   });
 
@@ -339,20 +337,21 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       name: backendName('badprov'),
       type: 'http',
       kind: 'ai',
-      configs: [{ stage_id: prodStageId, provider: 'anthropic', api_key: 'sk-test', timeout: 300 }],
+      configs: [{ stage_id: prodStageId, timeout: 300, instances: [{ name: 'primary', provider: 'not-a-provider', api_key: 'sk-test' }] }],
     });
-    expectNo500(r1, 'invalid provider');
-    expect4xx(r1, 'invalid provider');
+
+    expectValidationError(r1, 'invalid provider');
+    expect(bodyStr(r1)).toContain('provider');
 
     // deepseek without api_key
     const r2 = await apiPost(page, `/gateways/${aiGatewayId}/backends/`, {
       name: backendName('nokey'),
       type: 'http',
       kind: 'ai',
-      configs: [{ stage_id: prodStageId, provider: 'deepseek', timeout: 300 }],
+      configs: [{ stage_id: prodStageId, timeout: 300, instances: [{ name: 'primary', provider: 'deepseek' }] }],
     });
-    expectNo500(r2, 'deepseek without api_key');
-    expect4xx(r2, 'deepseek without api_key');
+
+    expectValidationError(r2, 'deepseek without api_key');
     expect(bodyStr(r2)).toContain('api_key');
 
     // openai-compatible without endpoint
@@ -360,10 +359,10 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       name: backendName('noendpoint'),
       type: 'http',
       kind: 'ai',
-      configs: [{ stage_id: prodStageId, provider: 'openai-compatible', timeout: 300 }],
+      configs: [{ stage_id: prodStageId, timeout: 300, instances: [{ name: 'primary', provider: 'openai-compatible' }] }],
     });
-    expectNo500(r3, 'openai-compatible without endpoint');
-    expect4xx(r3, 'openai-compatible without endpoint');
+
+    expectValidationError(r3, 'openai-compatible without endpoint');
     expect(bodyStr(r3)).toContain('endpoint');
   });
 
@@ -374,8 +373,9 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [deepseekConfig(prodStageId, { timeout: 0 })],
     });
-    expectNo500(r1, 'timeout=0');
-    expect4xx(r1, 'timeout=0');
+
+    expectValidationError(r1, 'timeout=0');
+    expect(bodyStr(r1)).toContain('timeout');
 
     const r2 = await apiPost(page, `/gateways/${aiGatewayId}/backends/`, {
       name: backendName('timeout301'),
@@ -383,8 +383,9 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'ai',
       configs: [deepseekConfig(prodStageId, { timeout: 301 })],
     });
-    expectNo500(r2, 'timeout=301');
-    expect4xx(r2, 'timeout=301');
+
+    expectValidationError(r2, 'timeout=301');
+    expect(bodyStr(r2)).toContain('timeout');
   });
 
   test('场景: 模型服务kind不可变', async ({ page }) => {
@@ -396,8 +397,8 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       kind: 'standard',
       configs: [deepseekConfig(prodStageId)],
     });
-    expectNo500(resp, 'change backend kind');
-    expect4xx(resp, 'change backend kind');
+
+    expectValidationError(resp, 'change backend kind');
     expect(bodyStr(resp)).toContain('不能修改');
   });
 
@@ -409,7 +410,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       path: '/chat/completions',
     });
     const resp = await apiPost(page, `/gateways/${aiGatewayId}/resources/`, payload);
-    expectNo500(resp, 'create AI resource');
+
     expectOk(resp, 'create AI resource');
 
     const resources = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/resources/`));
@@ -426,9 +427,10 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     expect(found.kind).toBe('ai');
 
     const detail = unwrapApiData(await apiGet(page, `/gateways/${aiGatewayId}/resources/${aiResourceId}/`));
+    const description = 'Updated AI resource ' + Date.now();
     const updateResp = await apiPut(page, `/gateways/${aiGatewayId}/resources/${aiResourceId}/`, {
       ...detail,
-      description: 'Updated AI resource ' + Date.now(),
+      description,
       backend: { id: deepseekBackendId, config: {} },
       auth_config: detail.auth_config || {
         app_verified_required: true,
@@ -437,8 +439,11 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       },
       label_ids: [],
     });
-    expectNo500(updateResp, 'update AI resource');
+
     expectOk(updateResp, 'update AI resource');
+    const updated = unwrapApiData(await apiGet(page, `/gateways/${aiGatewayId}/resources/${aiResourceId}/`));
+    expect(updated.description).toBe(description);
+    expect(updated.kind).toBe('ai');
   });
 
   test('场景: 删除模型代理API', async ({ page }) => {
@@ -453,7 +458,7 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     expect(created).toBeTruthy();
 
     const delResp = await apiDelete(page, `/gateways/${aiGatewayId}/resources/${created.id}/`);
-    expectNo500(delResp, 'delete AI resource');
+
     expectOk(delResp, 'delete AI resource');
 
     const afterDelete = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/resources/`));
@@ -469,8 +474,8 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       method: 'GET',
     });
     const resp = await apiPost(page, `/gateways/${aiGatewayId}/resources/`, payload);
-    expectNo500(resp, 'create AI resource with GET');
-    expect4xx(resp, 'create AI resource with GET');
+
+    expectValidationError(resp, 'create AI resource with GET');
     expect(bodyStr(resp)).toContain('POST');
   });
 
@@ -484,8 +489,8 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       path: '/mismatch/test',
     });
     const resp = await apiPost(page, `/gateways/${aiGatewayId}/resources/`, payload);
-    expectNo500(resp, 'create AI resource with standard backend');
-    expect4xx(resp, 'create AI resource with standard backend');
+
+    expectValidationError(resp, 'create AI resource with standard backend');
     expect(bodyStr(resp)).toContain('不匹配');
   });
 
@@ -502,34 +507,30 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       },
       label_ids: [],
     });
-    expectNo500(resp, 'change resource kind');
-    expect4xx(resp, 'change resource kind');
+
+    expectValidationError(resp, 'change resource kind');
     expect(bodyStr(resp)).toContain('不能修改');
   });
 
   // ==================== Version & Publish ====================
 
   test('场景: 生成资源版本', async ({ page }) => {
-    let version = '1.0.0';
-    try {
-      const nextResp = await apiGet(page, `/gateways/${aiGatewayId}/resource-versions/next-version/`);
-      if (nextResp.ok) {
-        const nextData = unwrapApiData(nextResp);
-        if (nextData && nextData.version) version = nextData.version;
-      }
-    } catch { /* use default */ }
+    const nextResp = await apiGet(page, `/gateways/${aiGatewayId}/resource-versions/next-version/`);
+    const { version } = unwrapApiData(nextResp);
+    expect(version, 'Next version API must return a version').toBeTruthy();
 
     const resp = await apiPost(page, `/gateways/${aiGatewayId}/resource-versions/`, {
       version,
       comment: 'AI gateway BDD version',
     });
-    expectNo500(resp, 'generate version');
+
     expectOk(resp, 'generate version');
 
     const versions = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/resource-versions/`));
     const created = versions.find((v) => v.version === version);
     expect(created, `version ${version} not in list`).toBeTruthy();
     versionId = created.id;
+    versionLabel = version;
   });
 
   test('场景: 发布模型代理API到环境', async ({ page }) => {
@@ -541,17 +542,19 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
       resource_version_id: versionId,
       comment: 'AI gateway BDD publish',
     });
-    expectNo500(resp, 'publish to prod');
+
     expectOk(resp, 'publish to prod');
 
-    if (resp.ok) {
-      // Publish is async (status "doing") — wait briefly then check release history
-      await page.waitForTimeout(5000);
-      const histories = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/releases/histories/`, { limit: 5 }));
-      expect(histories.length, 'should have release history after publish').toBeGreaterThan(0);
-      console.log('[AI-BDD] Publish OK, release history count:', histories.length);
-    } else {
-      console.log(`[AI-BDD] Publish returned ${resp.status} (may be expected if data plane < 3.16): ${bodyStr(resp).slice(0, 300)}`);
-    }
+    await expect.poll(async () => {
+      const stages = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/stages/`));
+      const current = stages.find(stage => stage.id === prodStageId);
+      expect(current, 'Published stage must still exist').toBeTruthy();
+      expect(current.release?.status, 'Release must not fail').not.toBe('failure');
+      return { status: current.release?.status, version: current.resource_version?.id };
+    }, { timeout: 90000, intervals: [500, 1000, 2000] }).toEqual({ status: 'success', version: versionId });
+    const histories = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/releases/histories/`, { limit: 100 }));
+    expect(histories.some(item => item.stage.id === prodStageId && item.resource_version_display === versionLabel && item.status === 'success'), 'History must identify the successful release of this version').toBe(true);
+    const released = unwrapApiResults(await apiGet(page, `/gateways/${aiGatewayId}/releases/stages/${prodStageId}/resources/`, { limit: 100 }));
+    expect(released.some(resource => resource.id === aiResourceId && resource.kind === 'ai'), 'Published environment must contain this AI resource').toBe(true);
   });
 });

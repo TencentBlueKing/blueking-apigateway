@@ -2,7 +2,9 @@
 // @generated-date: 2026-03-31
 
 const { test, expect } = require('../../runtime/bdd-test');
-const { getActiveDialog, navigateToGatewayPage, getGatewayId, pageApiGet, pageApiPatch, unwrapApiData } = require("../../runtime/helpers");
+const { readFile } = require('node:fs/promises');
+const { createOwnedGateway, deleteOwnedGateway } = require('../../runtime/test-data');
+const { BASE_URL, getActiveDialog, navigateToGatewayPage, getGatewayId, pageApiGet, pageApiPatch, unwrapApiData } = require("../../runtime/helpers");
 
 test.describe('功能: 基本信息 - 网关基本信息管理', () => {
   test.setTimeout(90000);
@@ -10,27 +12,25 @@ test.describe('功能: 基本信息 - 网关基本信息管理', () => {
   test('场景: 查看基本信息', async ({ page }) => {
     await navigateToGatewayPage(page, getGatewayId(), '基本信息', '/basic-info');
 
-    // 页面应展示网关名称、描述、维护人员、是否公开等基础信息
-    const basicInfoSection = page.locator('[class*="basic"], [class*="info"], .bk-form, .detail-info').first();
-    await expect(basicInfoSection).toBeVisible({ timeout: 10000 });
+    const gateway = unwrapApiData(await pageApiGet(page, `/gateways/${getGatewayId()}/`));
+    expect(gateway.name).toBe(process.env.TEST_GATEWAY_NAME);
+    await expect(page.locator('.header-info-name .gateway-name')).toContainText(gateway.name);
+    await expect(page.locator('.header-info-description')).toContainText(gateway.description);
+    await expect(page.locator('.header-info-tag .enabling')).toContainText('启用中');
+  });
 
-    // 支持复制网关API地址
-    const copyBtn = page.locator('button, .bk-button, [class*="copy"], .icon-copy').first();
-    if (await copyBtn.isVisible().catch(() => false)) {
-      await expect(copyBtn).toBeVisible();
-    }
-
-    // 支持复制和下载API公钥
-    const publicKeySection = page.locator('span, div, label').filter({ hasText: /公钥|Public Key/ }).first();
-    if (await publicKeySection.isVisible().catch(() => false)) {
-      await expect(publicKeySection).toBeVisible();
-    }
-
-    // 支持"更多详情"链接
-    const moreDetailLink = page.locator('a, span').filter({ hasText: /更多详情|详情/ }).first();
-    if (await moreDetailLink.isVisible().catch(() => false)) {
-      await expect(moreDetailLink).toBeVisible();
-    }
+  test('场景: 下载网关公钥', async ({ page }) => {
+    await navigateToGatewayPage(page, getGatewayId(), '基本信息', '/basic-info');
+    const gateway = unwrapApiData(await pageApiGet(page, `/gateways/${getGatewayId()}/`));
+    expect(gateway.public_key).toBeTruthy();
+    expect(gateway.public_key_fingerprint).toBeTruthy();
+    const key = page.locator('.value-public-key');
+    await expect(key.locator('.link')).toHaveText(gateway.public_key_fingerprint);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), key.locator('.icon-ag-download').click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(`bk_apigw_public_key_${gateway.name}.pub`);
+    expect(await readFile(await download.path(), 'utf8')).toBe(gateway.public_key);
   });
 
   test('场景: 编辑基本信息', async ({ page }) => {
@@ -68,14 +68,30 @@ test.describe('功能: 基本信息 - 网关基本信息管理', () => {
     }
   });
 
-  test('场景: 网关状态管理 (read-only verification)', async ({ page }) => {
-    const gwId = getGatewayId();
-    await navigateToGatewayPage(page, gwId, '基本信息', '/basic-info');
-
-    // 验证停用/启用按钮存在
-    const statusBtn = page.locator('button, .bk-button').filter({ hasText: /停用|启用/ }).first();
-    if (await statusBtn.isVisible().catch(() => false)) {
-      await expect(statusBtn).toBeVisible();
+  test('场景: 网关状态管理', async ({ page }) => {
+    await page.goto(BASE_URL);
+    const gateway = await createOwnedGateway(page);
+    const path = `/gateways/${gateway.id}/`;
+    try {
+      await navigateToGatewayPage(page, gateway.id, '基本信息', '/basic-info');
+      await expect(page.locator('.header-info-name')).toContainText(gateway.name);
+      for (const [label, status, text] of [['停用', 0, '已停用'], ['立即启用', 1, '启用中']]) {
+        await page.locator('.header-info-button').getByRole('button', { name: label, exact: true }).click();
+        const dialog = getActiveDialog(page);
+        await expect(dialog).toContainText(status ? '确认要启用网关' : '确认是否停用网关');
+        const [saved] = await Promise.all([
+          page.waitForResponse(r => r.url().endsWith(`${path}status/`) && r.request().method() === 'PUT'),
+          dialog.getByRole('button', { name: '确认', exact: true }).click(),
+        ]);
+        expect(saved.ok()).toBe(true);
+        expect(saved.request().postDataJSON()).toMatchObject({ status });
+        await expect(dialog).toBeHidden();
+        expect(unwrapApiData(await pageApiGet(page, path))).toMatchObject({ name: gateway.name, status });
+        await page.reload();
+        await expect(page.locator('.header-info-tag')).toContainText(text);
+      }
+    } finally {
+      await deleteOwnedGateway(page, gateway);
     }
   });
 });

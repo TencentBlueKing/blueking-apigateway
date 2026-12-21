@@ -926,10 +926,12 @@ function unwrapApiData(response) {
 }
 
 function unwrapApiResults(response) {
+  // A failed lookup must never count as proof of deletion or a legitimate empty list.
+  if (response?.ok === false) throw new Error(`Failed list response: HTTP ${response.status}`);
   const data = unwrapApiData(response);
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data && data.results)) return data.results;
-  return [];
+  if (Array.isArray(data?.results)) return data.results;
+  throw new Error('Invalid list response: expected an array or a results array');
 }
 
 function defaultBackendConfig(host = 'httpbin.org') {
@@ -1114,9 +1116,9 @@ async function createResourceDoc(page, gatewayId, resourceId, options = {}) {
 }
 
 async function cleanupResourceDocs(page, gatewayId, resourceId) {
-  const docs = unwrapApiResults(await pageApiGet(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/`, null, { allowFailure: true }));
+  const docs = unwrapApiResults(await pageApiGet(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/`));
   for (const doc of docs.filter(item => item.id)) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/${doc.id}/`, null, { allowFailure: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/${doc.id}/`);
   }
 }
 
@@ -1144,7 +1146,8 @@ async function createGatewayPermission(page, gatewayId, options = {}) {
 }
 
 async function cleanupPermissionsByAppCode(page, gatewayId, bkAppCode) {
-  const permissions = await listGatewayPermissions(page, gatewayId, bkAppCode);
+  const permissions = (await listGatewayPermissions(page, gatewayId, bkAppCode))
+    .filter(item => item.bk_app_code === bkAppCode);
   const gatewayIds = permissions
     .filter(item => item.grant_dimension === 'api')
     .map(item => item.id);
@@ -1153,10 +1156,10 @@ async function cleanupPermissionsByAppCode(page, gatewayId, bkAppCode) {
     .map(item => item.id);
 
   if (gatewayIds.length > 0) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-gateway-permissions/delete/`, { ids: gatewayIds }, { allowFailure: true, query: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-gateway-permissions/delete/`, { ids: gatewayIds }, { query: true });
   }
   if (resourceIds.length > 0) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-resource-permissions/delete/`, { ids: resourceIds }, { allowFailure: true, query: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-resource-permissions/delete/`, { ids: resourceIds }, { query: true });
   }
 }
 
