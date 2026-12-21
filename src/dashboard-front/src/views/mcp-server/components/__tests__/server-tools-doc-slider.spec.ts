@@ -20,10 +20,7 @@ import { defineComponent, h, ref } from 'vue';
 import { createPinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getReleasedResourceDoc,
-  getReleasedResourceSDKUsageExample,
-} from '@/services/source/gateway/release';
+import { getReleasedResourceDoc } from '@/services/source/gateway/release';
 import { getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
 import type {
   IMCPServerRetrieveOutput,
@@ -57,13 +54,6 @@ vi.mock('@/services/source/mcp-marketplace', () => ({
 
 vi.mock('@/services/source/gateway/release', () => ({
   getReleasedResourceDoc: vi.fn(),
-  getReleasedResourceSDKUsageExample: vi.fn(),
-}));
-
-vi.mock('@/services/source/docs/gateway', () => ({
-  getDocsGatewayDetail: vi.fn(),
-  getDocsResourceDoc: vi.fn(),
-  getDocsSDKUsageExample: vi.fn(),
 }));
 
 vi.mock('vue-i18n', async importOriginal => ({
@@ -209,17 +199,13 @@ describe('MCP 工具查看文档详情侧滑抽屉', () => {
       is_deprecated: false,
       deprecated_note: '',
     });
-    vi.mocked(getReleasedResourceSDKUsageExample).mockResolvedValue({
-      content: '```python\nprint("ok")\n```',
-    });
   });
 
-  it('打开抽屉后按网关、server.stage.id 和工具 id 获取发布资源文档与 SDK 示例', async () => {
+  it('打开抽屉后按网关、server.stage.id 和工具 id 获取发布资源文档', async () => {
     const wrapper = await mountServerTools();
     await openDocSlider(wrapper);
 
     expect(getReleasedResourceDoc).toHaveBeenCalledWith(99, 1, 501);
-    expect(getReleasedResourceSDKUsageExample).toHaveBeenCalledWith(99, 1, 501, { language: 'python' });
 
     const sliderText = wrapper.get('[data-test="doc-slider"]').text();
     expect(sliderText).toContain('get_user');
@@ -241,6 +227,5 @@ describe('MCP 工具查看文档详情侧滑抽屉', () => {
     await openDocSlider(wrapper);
 
     expect(getReleasedResourceDoc).toHaveBeenCalledWith(7, 1, 501);
-    expect(getReleasedResourceSDKUsageExample).toHaveBeenCalledWith(7, 1, 501, { language: 'python' });
   });
 });

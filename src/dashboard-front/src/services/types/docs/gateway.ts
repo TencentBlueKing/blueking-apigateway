@@ -21,15 +21,6 @@ export interface IDocsGatewaysResourcesDocReadQuery {
   source?: string
 }
 
-// GET /docs/gateways/{gateway_name}/sdks/usage-example/
-export interface IDocsGatewaysSdksUsageExampleReadQuery {
-  language: 'unknown' | 'python' | 'golang' | 'java'
-  stage_name: string
-  resource_name: string
-  resource_id?: number
-  source?: string
-}
-
 // GET /docs/gateways/{gateway_name}/stages/
 export interface IDocsGatewaysStagesListQuery {
   limit?: number
@@ -186,11 +177,6 @@ export interface ISDKSLZ {
   version: string
   url: string
   install_command: string
-}
-
-// /docs/gateways/{gateway_name}/sdks/usage-example/
-export interface IDocsGatewaysSdksUsageExampleReadResponse {
-  content: string
 }
 
 // /docs/gateways/{gateway_name}/stages/

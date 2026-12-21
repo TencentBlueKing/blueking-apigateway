@@ -23,8 +23,6 @@ import type {
   IDocsEsbBoardsSdksLatestReadResponse,
   IDocsEsbBoardsSdksListQuery,
   IDocsEsbBoardsSdksListResponse,
-  IDocsEsbBoardsSdksUsageExampleReadQuery,
-  IDocsEsbBoardsSdksUsageExampleReadResponse,
   IDocsEsbBoardsSystemsComponentsDocReadResponse,
   IDocsEsbBoardsSystemsComponentsListQuery,
   IDocsEsbBoardsSystemsComponentsListResponse,
@@ -86,14 +84,6 @@ export const searchAPI = (
  */
 export const getSystemComponentDoc = (board: string, system_name: string, component_name: string) =>
   http.get<IDocsEsbBoardsSystemsComponentsDocReadResponse>(`${path}/boards/${board}/systems/${system_name}/components/${component_name}/doc/`);
-
-/**
- *  获取指定组件的指定语言（python） SDK 的调用示例
- * @param board 组件文档看板标识，如 default
- * @param data 查询参数
- */
-export const getSDKDoc = (board: string, data: IDocsEsbBoardsSdksUsageExampleReadQuery) =>
-  http.get<IDocsEsbBoardsSdksUsageExampleReadResponse>(`${path}/boards/${board}/sdks/usage-example/`, data);
 
 /**
  *  获取所有的组件 SDK 列表，单个 SDK 仅返回最新版本 SDK 信息
