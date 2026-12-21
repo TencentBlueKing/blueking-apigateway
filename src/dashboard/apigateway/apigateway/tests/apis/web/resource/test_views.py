@@ -50,6 +50,40 @@ from apigateway.service.contexts import ResourceAuthContext
 
 
 class TestResourceListCreateApi:
+    @pytest.mark.parametrize(
+        ("query", "expected_order"),
+        [
+            ({}, [3, 2, 0, 1]),
+            ({"order_by": ""}, [3, 2, 1, 0]),
+            ({"order_by": "-updated_time"}, [3, 2, 0, 1]),
+            ({"order_by": "updated_time"}, [1, 3, 2, 0]),
+            ({"order_by": "-id"}, [3, 2, 1, 0]),
+        ],
+    )
+    def test_list_paginates_tied_resources(self, request_view, fake_gateway, fake_backend, query, expected_order):
+        resource_ids = []
+        for i in range(4):
+            resource = G(Resource, gateway=fake_gateway, name=f"echo_{i}", method="GET", path=f"/echo/{i}/")
+            ResourceAuthContext().save(resource.id, ResourceHandler.get_default_auth_config())
+            G(Proxy, resource=resource, backend=fake_backend)
+            resource_ids.append(resource.id)
+
+        # 三条同一时间更新的资源跨页，另一条用于验证主排序优先于 ID。
+        now = timezone.now()
+        Resource.objects.filter(gateway=fake_gateway).update(updated_time=now)
+        Resource.objects.filter(id=resource_ids[1]).update(updated_time=now - timedelta(days=1))
+
+        expected_ids = [resource_ids[i] for i in expected_order]
+        for offset in (0, 2):
+            response = request_view(
+                method="GET",
+                view_name="resource.list_create",
+                path_params={"gateway_id": fake_gateway.id},
+                data={**query, "limit": 2, "offset": offset},
+            )
+            assert response.status_code == 200
+            assert [item["id"] for item in response.json()["data"]["results"]] == expected_ids[offset : offset + 2]
+
     def test_response_only_schema(self, request_view, fake_gateway, fake_backend):
         data = {
             "name": "echo",
@@ -1393,6 +1427,33 @@ class TestResourceImportApi:
 
 
 class TestResourceExportApi:
+    @pytest.mark.parametrize(
+        ("params", "expected_paths"),
+        [
+            ({}, ["/second/", "/first/"]),
+            ({"resource_filter_condition": {}}, ["/first/", "/second/"]),
+        ],
+    )
+    def test_filtered_export_order(self, request_view, fake_gateway, fake_backend, params, expected_paths):
+        for name in ("first", "second"):
+            resource = G(Resource, gateway=fake_gateway, name=name, method="GET", path=f"/{name}/")
+            ResourceAuthContext().save(resource.id, ResourceHandler.get_default_auth_config())
+            G(Proxy, resource=resource, backend=fake_backend, _config=json.dumps({"method": "GET", "path": "/"}))
+
+        # 传入筛选条件时序列化器补齐默认排序，省略整个筛选条件时查询按 ID 降序。
+        Resource.objects.filter(gateway=fake_gateway, name="second").update(
+            updated_time=timezone.now() - timedelta(days=1)
+        )
+        response = request_view(
+            method="POST",
+            view_name="resource.export",
+            path_params={"gateway_id": fake_gateway.id},
+            data={"export_type": "filtered", "file_type": "json", **params},
+        )
+        assert response.status_code == 200
+        content = json.loads(b"".join(response.streaming_content))
+        assert list(content["paths"]) == expected_paths
+
     @pytest.mark.parametrize(
         "data",
         [
