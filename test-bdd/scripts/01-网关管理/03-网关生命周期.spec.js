@@ -3,11 +3,10 @@
 
 const { test, expect } = require('../../runtime/bdd-test');
 const {
-  clickConfirm,
   createTestName,
   getActiveDialog,
   getGatewayListItemByText,
-  getToastMessage,
+  getGatewaySearchInput,
   pageApiDelete,
   pageApiGet,
   pageApiPost,
@@ -47,20 +46,7 @@ async function cleanupLifecycleGateway(page, gateway) {
 async function findGatewayHomeRow(page, gatewayName) {
   await waitForGatewayHomeReady(page);
 
-  let searchInput = page.locator('input[placeholder*="网关名称"], input[placeholder*="搜索"]').first();
-  if (!await searchInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await page.locator('text=我的网关').first().click({ force: true });
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(1500);
-    searchInput = page.locator('input[placeholder*="网关名称"], input[placeholder*="搜索"]').first();
-  }
-
-  if (await searchInput.isVisible({ timeout: 5000 }).catch(() => false)) {
-    await searchInput.fill(gatewayName);
-    await searchInput.press('Enter').catch(() => {});
-    await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
-    await page.waitForTimeout(1500);
-  }
+  await getGatewaySearchInput(page).fill(gatewayName);
 
   const gatewayRow = getGatewayListItemByText(page, gatewayName);
   await expect(gatewayRow).toBeVisible({ timeout: 10000 });
@@ -104,27 +90,20 @@ async function waitForGatewayStatus(page, gatewayId, expectedStatus, timeout = 9
 }
 
 async function deleteGatewayFromHomeRow(page, gatewayRow, gateway) {
-  const deleteBtn = gatewayRow.locator('button, .bk-button').filter({ hasText: /删除网关|删除/ }).first();
-  await expect(deleteBtn).toBeEnabled({ timeout: 10000 });
-  await deleteBtn.click({ force: true });
-  await page.waitForTimeout(800);
+  await gatewayRow.getByRole('button', { name: '删除网关', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/${gateway.id}/basic-info$`));
+  await page.locator('.header-info-button .icon-deprecated').click();
+  await page.getByText('删除', { exact: true }).filter({ visible: true }).click();
 
   const dialog = getActiveDialog(page);
-  if (!await dialog.isVisible({ timeout: 3000 }).catch(() => false)) {
-    await pageApiDelete(page, `/gateways/${gateway.id}/`);
-    return;
-  }
-
-  await expect(dialog).toBeVisible({ timeout: 5000 });
-  const confirmInput = dialog.locator('input').first();
-  if (await confirmInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-    await confirmInput.fill(gateway.name);
-  }
-
-  await expect(clickConfirm(page, /确定|确认|删除/, dialog)).resolves.toBe(true);
-
-  const toast = await getToastMessage(page);
-  expect(toast).toMatch(/删除成功|成功/);
+  await expect(dialog).toContainText(`确认删除网关【${gateway.name}】`);
+  await dialog.getByRole('textbox').fill(gateway.name);
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`/gateways/${gateway.id}/`) && r.request().method() === 'DELETE'),
+    dialog.getByRole('button', { name: '确定', exact: true }).click(),
+  ]);
+  expect(response.status(), await response.text()).toBe(204);
+  await expect(dialog).toBeHidden();
 }
 
 
@@ -166,12 +145,15 @@ test.describe('功能: 网关管理 - 网关生命周期', () => {
       deleted = true;
 
       await waitForGatewayHomeReady(page);
-      const searchInput = page.locator('input[placeholder*="网关名称"], input[placeholder*="搜索"]').first();
-      await expect(searchInput).toBeVisible({ timeout: 10000 });
-      await searchInput.fill(gateway.name);
-      await searchInput.press('Enter').catch(() => {});
-      await page.locator('body').click({ position: { x: 10, y: 10 } }).catch(() => {});
-      await page.waitForTimeout(1500);
+      const [searched] = await Promise.all([
+        page.waitForResponse(r => {
+          const url = new URL(r.url());
+          return url.pathname === '/backend/gateways/' && url.searchParams.get('keyword') === gateway.name;
+        }),
+        getGatewaySearchInput(page).fill(gateway.name),
+      ]);
+      expect(searched.status()).toBe(200);
+      expect((await searched.json()).data.results.some(row => String(row.id) === gateway.id)).toBe(false);
 
       await expect(getGatewayListItemByText(page, gateway.name)).toHaveCount(0);
     } finally {

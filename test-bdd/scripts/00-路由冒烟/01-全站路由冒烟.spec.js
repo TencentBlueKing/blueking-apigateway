@@ -1,7 +1,7 @@
 // @generated from: test-bdd/cases/00-路由冒烟/01-全站路由冒烟.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, getGatewayId, pageApiGet, unwrapApiResults } = require('../../runtime/helpers');
+const { BASE_URL, getGatewayId, getFeatureFlags, pageApiGet, unwrapApiResults } = require('../../runtime/helpers');
 
 // Each page is an independent result. No single failed route blocks the remainder.
 const gatewayPages = [
@@ -27,7 +27,7 @@ const gatewayPages = [
   ['monitor/alarm-history', '告警记录', '.content-view', '告警'],
   ['mcp/server', 'MCP Server', '.content-view', '批量复制'],
   ['mcp/permission', 'MCP权限', '.content-view', '权限'],
-  ['mcp/observability', 'MCP可观测', '.content-view', '日志详情'],
+  ['mcp/observability', 'MCP可观测', '.content-view', '日志详情', 'ENABLE_MCP_SERVER_OBSERVABILITY'],
 ];
 const globalPages = [
   ['/', '网关首页', 'body', '新建网关'],
@@ -56,8 +56,9 @@ async function visit(page, path, selector, text) {
 }
 
 test.describe('功能: 全站路由冒烟 - 独立深链接与内容检查', () => {
-  for (const [path, title, selector, text] of gatewayPages) {
+  for (const [path, title, selector, text, flag] of gatewayPages) {
     test(`场景: 深链接 - ${title}`, async ({ page }) => {
+      if (flag) test.skip(!(await getFeatureFlags(page))[flag], `${flag} 未启用`);
       await visit(page, `/${getGatewayId()}/${path}`, selector, text);
     });
   }

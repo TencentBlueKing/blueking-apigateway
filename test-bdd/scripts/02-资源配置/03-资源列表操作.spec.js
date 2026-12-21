@@ -264,11 +264,11 @@ test.describe('功能: 资源配置 - 资源列表操作', () => {
       const deleteDialog = getActiveDialog(page);
       await expect(deleteDialog).toBeVisible({ timeout: 5000 });
       await expect(deleteDialog).toContainText(createdResources[0].path);
-      await expect(clickConfirm(page, /确定|确认/, deleteDialog)).resolves.toBe(true);
-      await page.waitForTimeout(1500);
-
-      const deleteToast = await getToastMessage(page);
-      expect(deleteToast).toMatch(/删除成功|成功/);
+      const [deleted] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith('/resources/batch/') && r.request().method() === 'DELETE'),
+        deleteDialog.getByRole('button', { name: '删除', exact: true }).click(),
+      ]);
+      expect(deleted.status(), await deleted.text()).toBe(204);
 
       const remainingRows = await listResourcesByNames(page, createdNames);
       expect(remainingRows).toHaveLength(0);

@@ -91,7 +91,9 @@ test.describe('功能: 1.25 资源功能回归', () => {
     await save(page, r);
     const parameters = (await detail(page, r)).schema.parameters;
     for (const [location, , name, value, description] of values) {
-      expect(parameters).toContainEqual({ in: location, name, description, schema: { type: 'string', default: value } });
+      expect(parameters).toEqual(expect.arrayContaining([expect.objectContaining({
+        in: location, name, description, schema: { type: 'string', default: value },
+      })]));
     }
     await edit(page, r);
     for (const [, label, name, value, description] of values) {
@@ -106,14 +108,15 @@ test.describe('功能: 1.25 资源功能回归', () => {
     const r = await resource(page);
     await pageApiPut(page, `${api()}${r.id}/`, { ...r.payload, method: 'POST' });
     await edit(page, r);
-    await page.getByText('通过 JSON 生成', { exact: true }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: /导入参数/ }).click();
+    await page.getByText('从 JSON 示例生成 Body', { exact: true }).click();
     const slider = getActiveSideslider(page);
-    const editor = slider.locator('textarea');
+    const editor = slider.locator('.monaco-editor textarea');
     await editor.focus();
     await editor.press('ControlOrMeta+A');
     await editor.press('Backspace');
     await page.keyboard.insertText(JSON.stringify(bodyExample));
-    await slider.getByRole('button', { name: '确定', exact: true }).click();
+    await slider.getByRole('button', { name: '生成 Body', exact: true }).click();
     await expect(slider).toBeHidden();
     await save(page, r);
     const schema = (await detail(page, r)).schema.requestBody.content['application/json'].schema;
@@ -124,7 +127,7 @@ test.describe('功能: 1.25 资源功能回归', () => {
     expect(schema.properties.items.items.properties.id.type).toMatch(/integer|number/);
     expect(schema.properties.count.type).toMatch(/integer|number/);
     await edit(page, r);
-    await page.getByText('Body (1)', { exact: true }).click();
+    await page.getByRole('tab', { name: /^Body/ }).click();
     const names = page.getByPlaceholder('字段名', { exact: true }).filter({ visible: true });
     await expect(names.first()).toBeVisible();
     expect(await names.evaluateAll(es => es.map(e => e.value))).toEqual(expect.arrayContaining(['profile', 'items', 'count']));

@@ -1,10 +1,11 @@
 // @generated from: test-bdd/cases/04-SDK列表/01-SDK列表.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, getGatewayId, waitForBackendRequests } = require('../../runtime/helpers');
+const { BASE_URL, getGatewayId, getFeatureFlags, waitForBackendRequests } = require('../../runtime/helpers');
 
 test.describe('功能: SDK列表 - SDK列表', () => {
   test.beforeEach(async ({ page }) => {
+    test.skip(!(await getFeatureFlags(page)).ENABLE_GATEWAY_SDK, 'ENABLE_GATEWAY_SDK 未启用');
     await page.goto(`${BASE_URL.replace(/\/$/, '')}/${getGatewayId()}/resource/version`);
     await page.getByText('SDK 列表', { exact: true }).click();
     await expect(page.getByPlaceholder('请输入 SDK 版本号，资源版本或语言')).toBeVisible();

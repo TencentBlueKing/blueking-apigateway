@@ -9,8 +9,8 @@ const RUNTIME_ENV_FILE = path.join(__dirname, '.env');
 const STORAGE_STATE_FILE = path.join(__dirname, 'storage-state.json');
 const TABLE_ROW_SELECTOR = 'table tbody tr, .bk-table-body tr, .table-row';
 const GATEWAY_LIST_SELECTOR = '.table-list .table-item, .table-item, .gateway-card, .gateway-item, table tbody tr, [class*="gateway-card"]';
-const PLUGIN_BINDING_SELECTOR = '.binding-plugins .bk-collapse-item, .binding-plugins .bk-collapse-panel, .binding-plugins [class*="collapse-item"]';
-const PLUGIN_SELECTION_SELECTOR = '.plugin-list .plugin';
+const PLUGIN_BINDING_SELECTOR = '.binding-plugins .bk-collapse-item';
+const PLUGIN_SELECTION_SELECTOR = '.plugin-list .plugin-card';
 
 function readRuntimeState() {
   if (!fs.existsSync(RUNTIME_ENV_FILE)) {
@@ -430,6 +430,20 @@ async function waitForPageReadyAndAssert(page, context = 'page ready') {
   await assertNoHardFailure(page, context);
 }
 
+function getGatewaySearchInput(page) {
+  return page.getByPlaceholder('请输入网关展示名或 ID', { exact: true });
+}
+
+async function getFeatureFlags(page) {
+  const response = await page.request.get(new URL('/backend/settings/feature-flags/', BASE_URL).href, {
+    params: { limit: 10000, offset: 0 },
+  });
+  if (!response.ok()) throw new Error(`Could not load dashboard feature flags: HTTP ${response.status()}`);
+  const { data } = await response.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid dashboard feature flags response');
+  return data;
+}
+
 async function waitForGatewayHomeReady(page) {
   await page.goto(`${BASE_URL}/`);
   await page.waitForLoadState('domcontentloaded');
@@ -736,8 +750,7 @@ function getPluginSelectionOptionByText(page, text) {
 }
 
 function getAvailablePluginSelectionOption(page, preferredText = null) {
-  // Every tile contains an "已添加" label, hidden when it is available.
-  const options = getPluginSelectionOptions(page).filter({ hasNot: page.locator('.bindding-text:visible') });
+  const options = page.locator(`${PLUGIN_SELECTION_SELECTOR}:not(.is-bound):visible`);
   if (preferredText) {
     return options.filter({ has: page.locator('.plugin-name').filter({ hasText: preferredText }) }).first();
   }
@@ -1249,6 +1262,8 @@ module.exports = {
   reAuth,
   waitForPageReady,
   waitForGatewayHomeReady,
+  getGatewaySearchInput,
+  getFeatureFlags,
   navigateToGatewayPage,
   openStageOverviewTab,
   navigateToStageOverviewTab,
@@ -1288,6 +1303,7 @@ module.exports = {
   pageApiDelete,
   unwrapApiData,
   unwrapApiResults,
+  defaultBackendConfig,
   listStages,
   listBackends,
   listResources,

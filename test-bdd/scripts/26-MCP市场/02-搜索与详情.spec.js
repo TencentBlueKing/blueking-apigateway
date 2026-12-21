@@ -15,14 +15,16 @@ test.describe('功能: MCP市场 - 搜索与详情', () => {
     ]);
     expect(response.status()).toBe(200);
     expect((await response.json()).data.results).toEqual([]);
-    await expect(page.locator('.mcp-market-list')).toContainText('搜索结果为空');
+    await expect(page.getByText('搜索结果为空', { exact: true })).toBeVisible();
     const [cleared] = await Promise.all([
       page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/mcp-marketplace/servers/')
         && !new URL(r.url()).searchParams.get('keyword')),
       input.fill(''),
     ]);
     expect(cleared.status()).toBe(200);
-    expect(Array.isArray((await cleared.json()).data.results)).toBe(true);
+    const { results } = (await cleared.json()).data;
+    expect(Array.isArray(results)).toBe(true);
+    if (results.length) await expect(page.getByText('搜索结果为空', { exact: true })).toBeHidden();
   });
 
   test('场景: 已公开MCP详情与刷新', async ({ page }) => {

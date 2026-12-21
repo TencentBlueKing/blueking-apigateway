@@ -21,8 +21,8 @@ test('selection waits for the rendered option and ignores a hidden duplicate', a
   expect(await page.evaluate(() => window.selected)).toBe('default');
 });
 
-test('a hidden added label does not exclude an available plugin', async ({ page }) => {
-  await page.setContent('<div class="plugin-list"><div class="plugin"><span class="bindding-text" style="display:none">已添加</span><p class="plugin-name">CORS</p></div><div class="plugin disabled"><span class="bindding-text">已添加</span><p class="plugin-name">Used</p></div></div>');
+test('only unbound plugin cards can be selected', async ({ page }) => {
+  await page.setContent('<div class="plugin-list"><div class="plugin-card"><button class="plugin-name">CORS</button></div><div class="plugin-card is-bound"><span class="plugin-name">Used</span><span class="plugin-bound-label">已添加</span></div></div>');
   await expect(getAvailablePluginSelectionOption(page, 'CORS')).toBeVisible();
   await expect(getAvailablePluginSelectionOption(page, 'Used')).toHaveCount(0);
 });
@@ -45,6 +45,6 @@ test('confirmation waits for the dialog after asynchronous delete preparation', 
 });
 
 test('plugin choice matches the title rather than another plugin description', async ({ page }) => {
-  await page.setContent('<div class="plugin-list"><div class="plugin"><p class="plugin-name">Token</p><div>Header 转换说明</div></div><div class="plugin"><p class="plugin-name">Header 转换</p></div></div>');
+  await page.setContent('<div class="plugin-list"><div class="plugin-card"><p class="plugin-name">Token</p><div>Header 转换说明</div></div><div class="plugin-card"><p class="plugin-name">Header 转换</p></div></div>');
   await expect(getAvailablePluginSelectionOption(page, /Header.*转换/).locator('.plugin-name')).toHaveText('Header 转换');
 });

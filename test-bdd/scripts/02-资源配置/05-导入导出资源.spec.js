@@ -1,7 +1,7 @@
 // @generated from: test-bdd/cases/02-资源配置/05-导入导出资源.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, getGatewayId, createTestIdentifier, pageApiGet, pageApiDelete, unwrapApiResults, getTableRowByText } = require('../../runtime/helpers');
+const { BASE_URL, getGatewayId, createTestIdentifier, pageApiGet, pageApiDelete, unwrapApiResults, getActiveDialog, getTableRowByText } = require('../../runtime/helpers');
 const { createOwnedResource } = require('../../runtime/test-data');
 const template = require('../../fixtures/resource-openapi.json');
 
@@ -60,8 +60,8 @@ test.describe('功能: 资源配置 - 导入导出资源', () => {
       expect(resources.length).toBeGreaterThan(0);
       await page.locator('button').filter({ hasText: /^导出/ }).first().click();
       await page.getByText('全部资源', { exact: true }).click();
-      const dialog = page.locator('.export-resource-dialog');
-      await dialog.getByText(`${format}格式`, { exact: true }).click();
+      const dialog = getActiveDialog(page);
+      await dialog.getByRole('radio', { name: `${format}格式`, exact: true }).click();
       const pending = page.waitForEvent('download');
       await dialog.getByRole('button', { name: '确定', exact: true }).click();
       const download = await pending;
@@ -94,9 +94,9 @@ test.describe('功能: 资源配置 - 导入导出资源', () => {
         }
         await page.locator('button:visible').filter({ hasText: /^导出/ }).click();
         await page.getByText('已选资源', { exact: true }).click();
-        const dialog = page.locator('.export-resource-dialog');
-        await expect(dialog).toContainText('已选择2个资源');
-        await dialog.getByText(`${format}格式`, { exact: true }).click();
+        const dialog = getActiveDialog(page);
+        await expect(dialog).toContainText(/已选择\s*2\s*个资源/);
+        await dialog.getByRole('radio', { name: `${format}格式`, exact: true }).click();
         const pending = page.waitForEvent('download');
         await dialog.getByRole('button', { name: '确定', exact: true }).click();
         const content = await downloadText(await pending);

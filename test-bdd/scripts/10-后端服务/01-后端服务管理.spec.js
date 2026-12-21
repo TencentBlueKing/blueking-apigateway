@@ -2,121 +2,120 @@
 // @generated-date: 2026-03-31
 
 const { test, expect } = require('../../runtime/bdd-test');
-const { clickConfirm, getFirstVisibleTableRow, getTableRowActionButton, getToastMessage, getTableRowCount, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
-
+const {
+  createTestName, defaultBackendConfig, getActiveDialog, getActiveSideslider, getGatewayId,
+  getTableRowByText, listBackends, listStages, navigateToGatewayPage, pageApiDelete, pageApiGet,
+  pageApiPost, unwrapApiData,
+} = require('../../runtime/helpers');
 
 test.describe('功能: 后端服务 - 后端服务管理', () => {
   test('场景: 创建后端服务', async ({ page }) => {
     await navigateToGatewayPage(page, getGatewayId(), '后端服务', '/backends');
 
-    // Verify page loaded
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
+    const gatewayId = getGatewayId();
+    const name = createTestName('bdd-backend');
+    await page.getByRole('button', { name: '新建', exact: true }).click();
+    const form = getActiveSideslider(page);
+    await form.getByPlaceholder(/请输入 1-20/).fill(name);
+    await form.getByPlaceholder('格式如：host:port', { exact: true }).first().fill('httpbin.org');
 
-    // 点击新建按钮
-    const addBtn = page.locator('button').filter({ hasText: '新建' }).first();
-    const addBtnVisible = await addBtn.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (addBtnVisible) {
-      await addBtn.click();
-      await page.waitForTimeout(1000);
-
-      // 输入服务名称（必填）— scope to sideslider to avoid matching sidebar inputs
-      const serviceName = `test-svc-${Date.now().toString(36)}`;
-      const nameInput = page.locator('.bk-sideslider input[type="text"]').first();
-      await nameInput.waitFor({ timeout: 10000 });
-      await nameInput.fill(serviceName);
-      await page.waitForTimeout(300);
-
-      // 选填描述
-      const descInput = page.locator('.bk-sideslider textarea, .bk-sideslider input[placeholder*="描述"]').first();
-      if (await descInput.isVisible().catch(() => false)) {
-        await descInput.fill('自动化测试创建的后端服务');
-      }
-
-      // 输入后端服务地址
-      const addrInput = page.locator('.bk-sideslider input[placeholder*="地址"], .bk-sideslider input[placeholder*="host"], .bk-sideslider input[placeholder*="http"]').first();
-      if (await addrInput.isVisible().catch(() => false)) {
-        await addrInput.fill('http://httpbin.org');
-      }
-
-      // 点击确定
-      await page.locator('.bk-sideslider button').filter({ hasText: /确定|确认/ }).first().click();
-      await page.waitForTimeout(2000);
-
-      // 验证新建成功
-      const toast = await getToastMessage(page);
-      expect(toast).toMatch(/成功|新建/);
+    let createdBackend;
+    try {
+      const [created] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith(`/gateways/${gatewayId}/backends/`) && r.request().method() === 'POST'),
+        form.getByRole('button', { name: '确定', exact: true }).click(),
+      ]);
+      expect(created.status(), await created.text()).toBe(201);
+      createdBackend = (await listBackends(page, gatewayId)).find(backend => backend.name === name);
+      expect(createdBackend?.id, 'Created backend must be returned by the list API').toBeTruthy();
+      await expect(form).toBeHidden();
+      await expect(getTableRowByText(page, name)).toBeVisible();
+    } finally {
+      if (createdBackend) await pageApiDelete(page, `/gateways/${gatewayId}/backends/${createdBackend.id}/`);
     }
   });
 
+  async function createUnusedBackend(page) {
+    const gatewayId = getGatewayId();
+    const name = createTestName('bdd-backend');
+    const stages = await listStages(page, gatewayId);
+    expect(stages.length).toBeGreaterThan(0);
+    await pageApiPost(page, `/gateways/${gatewayId}/backends/`, {
+      name, description: '', type: 'http',
+      configs: stages.map(stage => ({ stage_id: stage.id, ...defaultBackendConfig() })),
+    });
+    const backend = (await listBackends(page, gatewayId)).find(item => item.name === name);
+    expect(backend?.id).toBeTruthy();
+    return backend;
+  }
+
   test('场景: 编辑后端服务', async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '后端服务', '/backends');
-
-    // 点击编辑按钮
-    const firstRow = getFirstVisibleTableRow(page);
-    const editBtn = getTableRowActionButton(firstRow, '编辑');
-    if (await editBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
-      await editBtn.click();
-      await page.waitForTimeout(800);
-
-      // 修改描述信息
-      const descInput = page.locator('.bk-sideslider textarea, .bk-sideslider input[placeholder*="描述"]').first();
-      if (await descInput.isVisible().catch(() => false)) {
-        await descInput.clear();
-        await descInput.fill(`编辑更新 - ${Date.now()}`);
-      }
-
-      // 点击确定
-      await page.locator('.bk-sideslider button').filter({ hasText: /确定|确认/ }).first().click();
-      await page.waitForTimeout(2000);
-
-      // 验证保存成功
-      const toast = await getToastMessage(page);
-      expect(toast).toMatch(/成功|保存|发布/);
+    const gatewayId = getGatewayId();
+    await page.goto('/');
+    const backend = await createUnusedBackend(page);
+    const endpoint = `/gateways/${gatewayId}/backends/${backend.id}/`;
+    try {
+      await navigateToGatewayPage(page, gatewayId, '后端服务', '/backend');
+      const row = getTableRowByText(page, backend.name);
+      await row.getByRole('button', { name: '编辑', exact: true }).click();
+      const form = getActiveSideslider(page);
+      const description = `BDD backend edit ${Date.now()}`;
+      await form.getByPlaceholder('请输入描述', { exact: true }).fill(description);
+      const [response] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'PUT'),
+        form.getByRole('button', { name: '确定', exact: true }).click(),
+      ]);
+      expect(response.status(), await response.text()).toBe(200);
+      await expect(form).toBeHidden();
+      expect(unwrapApiData(await pageApiGet(page, endpoint)).description).toBe(description);
+    } finally {
+      await pageApiDelete(page, endpoint);
     }
   });
 
   test('场景: 删除后端服务', async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '后端服务', '/backends');
-
-    // 找到未关联资源的后端服务并点击删除
-    const firstRow = getFirstVisibleTableRow(page);
-    const deleteBtn = getTableRowActionButton(firstRow, '删除');
-    if (await deleteBtn.isVisible({ timeout: 10000 }).catch(() => false)) {
-      await deleteBtn.click();
-      await page.waitForTimeout(800);
-
-      // 确认删除操作
-      if (await clickConfirm(page, /确定|确认|删除/)) {
-        await page.waitForTimeout(2000);
-
-        // 验证删除成功
-        const toast = await getToastMessage(page);
-        expect(toast).toMatch(/成功|删除/);
-      }
+    const gatewayId = getGatewayId();
+    await page.goto('/');
+    const backend = await createUnusedBackend(page);
+    const endpoint = `/gateways/${gatewayId}/backends/${backend.id}/`;
+    let deleted = false;
+    try {
+      await navigateToGatewayPage(page, gatewayId, '后端服务', '/backend');
+      const row = getTableRowByText(page, backend.name);
+      await row.getByRole('button', { name: '删除', exact: true }).click();
+      const dialog = getActiveDialog(page);
+      await expect(dialog).toContainText(backend.name);
+      const [response] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'DELETE'),
+        dialog.getByRole('button', { name: '删除', exact: true }).click(),
+      ]);
+      expect(response.status(), await response.text()).toBe(204);
+      deleted = true;
+      await expect(row).toHaveCount(0);
+      expect((await listBackends(page, gatewayId)).some(item => item.id === backend.id)).toBe(false);
+    } finally {
+      if (!deleted) await pageApiDelete(page, endpoint);
     }
   });
 
   test('场景: 查看服务列表', async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '后端服务', '/backends');
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // 验证服务列表可见
-    const table = page.locator('table, .bk-table').first();
-    const tableVisible = await table.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (tableVisible) {
-      await expect(table).toBeVisible();
-
-      // 搜索服务名称
-      const searchInput = page.locator('input[placeholder*="搜索"], input[placeholder*="名称"], input[placeholder*="服务"]').first();
-      if (await searchInput.isVisible().catch(() => false)) {
-        await searchInput.fill('default');
-        await page.waitForTimeout(1500);
-
-        const rows = await getTableRowCount(page);
-        expect(rows).toBeGreaterThanOrEqual(0);
-      }
-    }
+    const gatewayId = getGatewayId();
+    await navigateToGatewayPage(page, gatewayId, '后端服务', '/backend');
+    const search = page.getByPlaceholder('请输入服务名称', { exact: true });
+    await search.fill('default');
+    const row = getTableRowByText(page, 'default');
+    await expect(row).toBeVisible();
+    const keyword = `bdd-no-backend-${Date.now().toString(36)}`;
+    const [response] = await Promise.all([
+      page.waitForResponse(r => {
+        const url = new URL(r.url());
+        return url.pathname === `/backend/gateways/${gatewayId}/backends/` && url.searchParams.get('name') === keyword;
+      }),
+      search.fill(keyword),
+    ]);
+    expect(response.status(), await response.text()).toBe(200);
+    expect((await response.json()).data.results).toEqual([]);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByText(/^(搜索结果为空|暂无数据)$/)).toBeVisible();
   });
 });

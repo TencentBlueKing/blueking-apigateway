@@ -2,54 +2,7 @@
 // @generated-date: 2026-03-31
 
 const { test, expect } = require('../../runtime/bdd-test');
-const { getActionButton, getToastMessage, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
-
-function normalizeDescription(value) {
-  const text = String(value || '').trim();
-  return text === '--' ? '' : text;
-}
-
-async function readHeaderDescription(page) {
-  const content = page.locator('.header-info-description .edit-content').first();
-  await expect(content).toBeVisible({ timeout: 10000 });
-  return normalizeDescription(await content.textContent());
-}
-
-async function updateHeaderDescription(page, value) {
-  const wrapper = page.locator('.header-info-description .gateways-edit-textarea').first();
-  await expect(wrapper).toBeVisible({ timeout: 10000 });
-  await wrapper.hover();
-
-  const editIcon = wrapper.locator('.edit-action, .icon-ag-edit-small').first();
-  await expect(editIcon).toBeVisible({ timeout: 5000 });
-  await editIcon.click();
-
-  const textarea = wrapper.locator('textarea').first();
-  await expect(textarea).toBeVisible({ timeout: 5000 });
-  await textarea.fill(value);
-  await textarea.blur();
-
-  await expect(wrapper.locator('.edit-content').first()).toContainText(value || '--', { timeout: 10000 });
-  const toast = await getToastMessage(page);
-  if (toast) {
-    expect(toast).toMatch(/编辑成功|成功/);
-  }
-}
-
-async function togglePublicSwitch(page) {
-  const publicRow = page.locator('.detail-item-content-item').filter({ hasText: /是否公开/ }).first();
-  await expect(publicRow).toBeVisible({ timeout: 10000 });
-
-  const switcher = publicRow.locator('.bk-switcher, [role="switch"]').first();
-  await expect(switcher).toBeVisible({ timeout: 5000 });
-  await switcher.click();
-
-  const toast = await getToastMessage(page);
-  if (toast) {
-    expect(toast).toMatch(/更新成功|成功/);
-  }
-}
-
+const { getActiveDialog, navigateToGatewayPage, getGatewayId, pageApiGet, pageApiPatch, unwrapApiData } = require("../../runtime/helpers");
 
 test.describe('功能: 基本信息 - 网关基本信息管理', () => {
   test.setTimeout(90000);
@@ -84,25 +37,34 @@ test.describe('功能: 基本信息 - 网关基本信息管理', () => {
     const gwId = getGatewayId();
     await navigateToGatewayPage(page, gwId, '基本信息', '/basic-info');
 
-    const detailSection = page.locator('.basic-info-detail-item').filter({ hasText: /基础信息/ }).first();
-    const editBtn = detailSection.locator('button, .bk-button').filter({ hasText: /编辑/ }).first();
-    await expect(editBtn).toBeVisible({ timeout: 10000 });
-
-    await editBtn.click();
-    const cancelBtn = page.locator('button:visible, .bk-button:visible').filter({ hasText: /取消/ }).last();
-    await expect(cancelBtn).toBeVisible({ timeout: 5000 });
-    await cancelBtn.click();
-    await expect(cancelBtn).toBeHidden({ timeout: 10000 });
-
-    const originalDescription = await readHeaderDescription(page);
+    const endpoint = `/gateways/${gwId}/`;
+    const read = async () => unwrapApiData(await pageApiGet(page, endpoint));
+    const original = await read();
     const updatedDescription = `bdd basic info ${Date.now().toString(36)}`;
+    const edit = page.locator('.info-panel-title').filter({ hasText: '基础信息' }).locator('.area-edit');
+    const dialog = getActiveDialog(page);
+    const description = dialog.getByPlaceholder('请输入网关描述', { exact: true });
+
+    await edit.click();
+    await expect(description).toHaveValue(original.description);
+    await description.fill('BDD unsaved description');
+    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect((await read()).description).toBe(original.description);
 
     try {
-      await updateHeaderDescription(page, updatedDescription);
-      await togglePublicSwitch(page);
+      await edit.click();
+      await description.fill(updatedDescription);
+      await dialog.locator('.bk-form-item').filter({ hasText: '是否公开' }).locator('.bk-switcher').click();
+      const [response] = await Promise.all([
+        page.waitForResponse(r => r.url().endsWith(endpoint) && r.request().method() === 'PATCH'),
+        dialog.getByRole('button', { name: '确定', exact: true }).click(),
+      ]);
+      expect(response.status(), await response.text()).toBe(204);
+      await expect(dialog).toBeHidden();
+      expect(await read()).toMatchObject({ description: updatedDescription, is_public: !original.is_public });
     } finally {
-      await updateHeaderDescription(page, originalDescription);
-      await togglePublicSwitch(page);
+      await pageApiPatch(page, endpoint, { description: original.description, is_public: original.is_public });
     }
   });
 

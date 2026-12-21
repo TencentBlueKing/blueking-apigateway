@@ -2,7 +2,7 @@
 // @generated-date: 2026-06-04
 
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, reAuth, waitForPageReady } = require('../../runtime/helpers');
+const { BASE_URL, getFeatureFlags, reAuth, waitForPageReady } = require('../../runtime/helpers');
 
 async function gotoPlatformTool(page, path) {
   const url = `${BASE_URL.replace(/\/$/, '')}${path}`;
@@ -48,20 +48,30 @@ test.describe('功能: 平台工具 - 平台工具集', () => {
     await expect(page.locator('body')).toContainText('bdd');
   });
 
+  async function queryByRequestId(page, view, endpoint) {
+    const requestId = `bdd-no-such-request-${Date.now()}`;
+    const scope = page.locator(view);
+    await scope.getByPlaceholder('请输入 X-Bkapi-Request-ID 进行查询', { exact: true }).fill(requestId);
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.request().method() === 'GET' && r.url().endsWith(`${endpoint}/${requestId}/`)),
+      scope.getByRole('button', { name: '查询', exact: true }).click(),
+    ]);
+    expect(response.status(), await response.text()).toBe(200);
+    await expect(scope.getByText(/^(搜索结果为空|暂无数据)$/)).toBeVisible();
+  }
+
   test('场景: 工具箱日志和 Trace 查询入口', async ({ page }) => {
     await useToolbox(page, 1);
-    await page.locator('input[placeholder*="request_id"]').first().fill('bdd-not-exist-request-id');
-    await page.locator('button').filter({ hasText: '查询' }).first().click();
-    await expect(page.locator('body')).toContainText(/查询结果|暂无数据|无数据|搜索/);
+    await queryByRequestId(page, '.query-log', '/gateways/logs/query');
 
-    await useToolbox(page, 2);
-    const traceEntry = page.locator('.tool-nav-item').filter({ hasText: /调用链/ }).first();
-    if (await traceEntry.isVisible()) {
-      await traceEntry.click();
-      await page.locator('input[placeholder*="request_id"]').first().fill('bdd-not-exist-trace-id');
-      await page.locator('button').filter({ hasText: '查询' }).first().click();
-      await expect(page.locator('body')).toContainText(/查询结果|暂无数据|无数据|搜索/);
+    const traceEntry = page.getByText('MCP Server 调用链查询', { exact: true });
+    if (!(await getFeatureFlags(page)).ENABLE_MCP_SERVER_OBSERVABILITY) {
+      await expect(traceEntry).toHaveCount(0);
+      test.info().annotations.push({ type: 'coverage', description: 'ENABLE_MCP_SERVER_OBSERVABILITY 未启用，未执行调用链查询' });
+      return;
     }
+    await traceEntry.click();
+    await queryByRequestId(page, '.query-trace-chain', '/gateways/mcp-server-logs/query');
   });
 
   test('场景: 查看平台工具子页', async ({ page }) => {
