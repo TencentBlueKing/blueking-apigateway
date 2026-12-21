@@ -26,11 +26,14 @@ from .views import (
     MCPMarketplaceServerListApi,
     MCPMarketplaceServerRetrieveApi,
     MCPMarketplaceServerToolDocRetrieveApi,
+    MCPMarketplaceStageListApi,
 )
 
 urlpatterns = [
     # 分类列表
     path("categories/", MCPMarketplaceCategoryListApi.as_view(), name="mcp_marketplace.category.list"),
+    # 环境列表
+    path("stages/", MCPMarketplaceStageListApi.as_view(), name="mcp_marketplace.stage.list"),
     # 批量获取配置
     path("batch-configs/", MCPMarketplaceBatchConfigApi.as_view(), name="mcp_marketplace.batch_configs"),
     path(

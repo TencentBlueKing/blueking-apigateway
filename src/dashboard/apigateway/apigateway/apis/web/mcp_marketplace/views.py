@@ -42,18 +42,22 @@ from apigateway.utils.responses import OKJsonResponse
 
 from .serializers import (
     MCPMarketplaceServerAppPermissionApplyCreateInputSLZ,
+    MCPMarketplaceStageListInputSLZ,
     MCPServerBatchConfigInputSLZ,
     MCPServerBatchConfigOutputSLZ,
     MCPServerCategoryOutputSLZ,
     MCPServerListInputSLZ,
     MCPServerListOutputSLZ,
     MCPServerRetrieveOutputSLZ,
+    MCPServerStageOutputSLZ,
     MCPServerToolDocOutputSLZ,
 )
 
 
-def _build_marketplace_mcp_server_queryset(request, validated_data) -> QuerySet:
-    """构建 MCP 市场可见的 MCPServer queryset，供列表和分类统计共用"""
+def _build_marketplace_mcp_server_queryset(request, validated_data=None) -> QuerySet:
+    """构建 MCP 市场可见的 MCPServer queryset，供列表、分类统计和环境统计共用"""
+    validated_data = validated_data or {}
+
     # mcp server should be public and active
     queryset = MCPServer.objects.filter(is_public=True, status=MCPServerStatusEnum.ACTIVE.value)
     # gateway should be active
@@ -74,6 +78,11 @@ def _build_marketplace_mcp_server_queryset(request, validated_data) -> QuerySet:
     categories = validated_data.get("categories")
     if categories:
         queryset = MCPServerHandler.apply_category_filter(queryset, categories)
+
+    # 环境筛选
+    stage_names = validated_data.get("stage_names")
+    if stage_names:
+        queryset = queryset.filter(stage__name__in=stage_names)
 
     # tenant_id filter here
     user_tenant_id = get_user_tenant_id(request)
@@ -330,6 +339,49 @@ class MCPMarketplaceCategoryListApi(generics.ListAPIView):
                 ).count()
 
         serializer = self.get_serializer(queryset, many=True, context={"category_stats": category_stats})
+        return OKJsonResponse(data=serializer.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="获取 MCP 市场环境列表",
+        parameters=[MCPMarketplaceStageListInputSLZ],
+        responses={status.HTTP_200_OK: MCPServerStageOutputSLZ(many=True)},
+        tags=["WebAPI.MCPMarketplace"],
+    ),
+)
+class MCPMarketplaceStageListApi(generics.ListAPIView):
+    """MCP 市场环境列表 API"""
+
+    pagination_class = None
+    serializer_class = MCPServerStageOutputSLZ
+
+    def list(self, request, *args, **kwargs):
+        slz = MCPMarketplaceStageListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+
+        base_queryset = _build_marketplace_mcp_server_queryset(request)
+        if slz.validated_data.get("keyword") or slz.validated_data.get("categories"):
+            filtered_mcp_server_ids = _build_marketplace_mcp_server_queryset(request, slz.validated_data).values("id")
+            count_expr = Count("id", filter=Q(id__in=filtered_mcp_server_ids))
+        else:
+            count_expr = Count("id")
+
+        stage_rows = (
+            base_queryset.values("stage__name")
+            .annotate(mcp_server_count=count_expr)
+            .order_by("-mcp_server_count", "stage__name")
+        )
+        stages = [
+            {
+                "name": row["stage__name"],
+                "mcp_server_count": row["mcp_server_count"],
+            }
+            for row in stage_rows
+        ]
+
+        serializer = self.get_serializer(stages, many=True)
         return OKJsonResponse(data=serializer.data)
 
 
