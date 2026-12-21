@@ -142,14 +142,42 @@ async function getCsrfToken(page) {
   }).catch(() => '');
 }
 
+// Only a 401 signals an expired session. Never retry writes or follow login redirects.
+async function getSessionUsername(request) {
+  const url = new URL('/backend/accounts/userinfo/', BASE_URL).href;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) await new Promise(resolve => setTimeout(resolve, 500 * (attempt - 1)));
+    let response;
+    try {
+      response = await request.get(url, { timeout: 10000, maxRedirects: 0 });
+    } catch (error) {
+      const transient = /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|timeout .*exceeded/i.test(error.message);
+      if (!transient || attempt === maxAttempts) throw error;
+      continue;
+    }
+    const status = response.status();
+    if (status === 401) return null;
+    if ([502, 503, 504].includes(status) && attempt < maxAttempts) continue;
+    if (status !== 200) throw new Error(`Dashboard session check failed: HTTP ${status}`);
+    const { data } = await response.json();
+    if (typeof data?.username !== 'string' || !data.username.trim()) {
+      throw new Error('Dashboard session check failed: missing username');
+    }
+    return data.username;
+  }
+}
+
 async function hasAuthenticatedSession(page) {
   return await page.evaluate(async () => {
     try {
-      const resp = await fetch('/backend/accounts/userinfo/', { credentials: 'include' });
+      const resp = await fetch('/backend/accounts/userinfo/', { credentials: 'include', redirect: 'error' });
       const match = document.cookie.match(
         /(?:bkapigw_csrftoken_[^=]*|bk_apigw_dashboard_csrftoken|bk_csrftoken|csrftoken)=([^;]+)/
       );
-      return resp.ok && Boolean(match);
+      if (!resp.ok || !match) return false;
+      const { data } = await resp.json();
+      return typeof data?.username === 'string' && Boolean(data.username.trim());
     } catch {
       return false;
     }
@@ -241,7 +269,9 @@ async function login(page) {
       { name: 'bk_token', value: COOKIE, domain: '.' + domain, path: '/' },
     ]);
     await page.goto(BASE_URL);
-    await page.waitForTimeout(3000);
+    if (!await waitForAuthenticatedSession(page)) {
+      throw new Error('Cookie login failed — dashboard session or CSRF cookie not ready');
+    }
     return;
   }
 
@@ -435,9 +465,7 @@ function getGatewaySearchInput(page) {
 }
 
 async function getFeatureFlags(page) {
-  const response = await page.request.get(new URL('/backend/settings/feature-flags/', BASE_URL).href, {
-    params: { limit: 10000, offset: 0 },
-  });
+  const response = await page.request.get(new URL('/backend/settings/feature-flags/', BASE_URL).href);
   if (!response.ok()) throw new Error(`Could not load dashboard feature flags: HTTP ${response.status()}`);
   const { data } = await response.json();
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid dashboard feature flags response');
@@ -1328,6 +1356,7 @@ module.exports = {
   cleanupByName,
   extractCsrfTokenFromCookieString,
   getCsrfToken,
+  getSessionUsername,
   hasAuthenticatedSession,
   waitForAuthenticatedSession,
   readRuntimeState,

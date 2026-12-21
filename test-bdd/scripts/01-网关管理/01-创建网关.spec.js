@@ -1,8 +1,7 @@
 // @generated from: test-bdd/cases/01-网关管理/01-创建网关.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, createTestName, pageApiGet, unwrapApiData, waitForBackendRequests } = require('../../runtime/helpers');
-const { USERNAME } = require('../../runtime/test-env');
+const { BASE_URL, createTestName, getSessionUsername, pageApiGet, unwrapApiData, waitForBackendRequests } = require('../../runtime/helpers');
 const { deleteOwnedGateway } = require('../../runtime/test-data');
 
 test.describe('功能: 网关管理 - 创建网关', () => {
@@ -17,6 +16,8 @@ test.describe('功能: 网关管理 - 创建网关', () => {
   });
 
   async function createGateway(page, isPublic, ai = false) {
+    const username = await getSessionUsername(page.request);
+    expect(username, 'Creating a gateway requires an authenticated user').toBeTruthy();
     const suffix = createTestName('bdd-ui');
     const nameInput = page.locator('input[placeholder*="小写字母"]');
     await nameInput.fill(suffix);
@@ -39,7 +40,7 @@ test.describe('功能: 网关管理 - 创建网关', () => {
     const detail = unwrapApiData(await pageApiGet(page, `/gateways/${id}/`));
     expect(detail.name).toBe(ownedGateway.name);
     expect(detail.display_name).toBe(displayName);
-    expect(detail.maintainers).toContain(USERNAME);
+    expect(detail.maintainers).toContain(username);
     expect(detail.is_public).toBe(isPublic);
     expect(Number(detail.kind)).toBe(ai ? 2 : 0);
     return detail;

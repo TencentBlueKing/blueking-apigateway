@@ -2,6 +2,7 @@
 // @generated-date: 2026-03-31
 
 const { test, expect } = require('../../runtime/bdd-test');
+const { getCreatedBackend } = require('../../runtime/test-data');
 const {
   createTestName, defaultBackendConfig, getActiveDialog, getActiveSideslider, getGatewayId,
   getTableRowByText, listBackends, listStages, navigateToGatewayPage, pageApiDelete, pageApiGet,
@@ -26,8 +27,7 @@ test.describe('功能: 后端服务 - 后端服务管理', () => {
         form.getByRole('button', { name: '确定', exact: true }).click(),
       ]);
       expect(created.status(), await created.text()).toBe(201);
-      createdBackend = (await listBackends(page, gatewayId)).find(backend => backend.name === name);
-      expect(createdBackend?.id, 'Created backend must be returned by the list API').toBeTruthy();
+      createdBackend = await getCreatedBackend(page, gatewayId, name);
       await expect(form).toBeHidden();
       await expect(getTableRowByText(page, name)).toBeVisible();
     } finally {
@@ -44,9 +44,7 @@ test.describe('功能: 后端服务 - 后端服务管理', () => {
       name, description: '', type: 'http',
       configs: stages.map(stage => ({ stage_id: stage.id, ...defaultBackendConfig() })),
     });
-    const backend = (await listBackends(page, gatewayId)).find(item => item.name === name);
-    expect(backend?.id).toBeTruthy();
-    return backend;
+    return getCreatedBackend(page, gatewayId, name);
   }
 
   test('场景: 编辑后端服务', async ({ page }) => {
