@@ -177,6 +177,44 @@
           </ul>
         </BkAlert>
 
+        <BkAlert
+          v-if="submitIssues.length"
+          class="skill-notice-alert"
+          theme="danger"
+        >
+          <div class="skill-notice-alert-title">
+            {{ t('上传失败') }}
+          </div>
+          <ul class="skill-notice-alert-list">
+            <li
+              v-for="(issue, index) in submitIssues"
+              :key="index"
+            >
+              {{ formatIssue(issue) }}
+            </li>
+          </ul>
+        </BkAlert>
+
+        <BkAlert
+          v-if="warningIssues.length && !warningDismissed"
+          class="skill-notice-alert"
+          theme="warning"
+          closable
+          @close="warningDismissed = true"
+        >
+          <div class="skill-notice-alert-title">
+            {{ t('{count} 项注意事项', { count: warningCount }) }}
+          </div>
+          <ul class="skill-notice-alert-list">
+            <li
+              v-for="(issue, index) in warningIssues"
+              :key="index"
+            >
+              {{ formatIssue(issue) }}
+            </li>
+          </ul>
+        </BkAlert>
+
         <template v-if="showParsedInfo">
           <div class="skill-section-title">
             <span>{{ t('解析信息') }}</span>
@@ -251,43 +289,6 @@
             </tbody>
           </table>
         </template>
-
-        <BkAlert
-          v-if="submitIssues.length"
-          class="skill-notice-alert"
-          theme="danger"
-        >
-          <div class="skill-notice-alert-title">
-            {{ t('上传失败') }}
-          </div>
-          <ul class="skill-notice-alert-list">
-            <li
-              v-for="(issue, index) in submitIssues"
-              :key="index"
-            >
-              {{ formatIssue(issue) }}
-            </li>
-          </ul>
-        </BkAlert>
-        <BkAlert
-          v-if="warningIssues.length && !warningDismissed"
-          class="skill-notice-alert"
-          theme="warning"
-          closable
-          @close="warningDismissed = true"
-        >
-          <div class="skill-notice-alert-title">
-            {{ t('{count} 项注意事项', { count: warningCount }) }}
-          </div>
-          <ul class="skill-notice-alert-list">
-            <li
-              v-for="(issue, index) in warningIssues"
-              :key="index"
-            >
-              {{ formatIssue(issue) }}
-            </li>
-          </ul>
-        </BkAlert>
       </div>
     </template>
 

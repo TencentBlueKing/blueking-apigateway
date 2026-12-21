@@ -35,8 +35,12 @@
       <template #aside>
         <nav class="file-tree">
           <div
+            v-bk-tooltips="{
+              content: skill.name,
+              placement: 'top-start',
+              disabled: !isRootNameOverflow,
+            }"
             class="tree-row"
-            :title="`${skill.name}/`"
             @click="toggleDir(ROOT_PATH)"
           >
             <AgIcon
@@ -44,7 +48,13 @@
               size="12"
               class="tree-caret"
             />
-            <span class="truncate">{{ skill.name }}/</span>
+            <span
+              ref="rootNameRef"
+              class="truncate"
+              @mouseenter="updateRootNameOverflow"
+            >
+              {{ skill.name }}
+            </span>
           </div>
           <template
             v-for="row in treeRows"
@@ -52,6 +62,10 @@
           >
             <div
               v-if="row.type === 'dir'"
+              v-bk-tooltips="{
+                content: `${skill.name}/${row.path}`,
+                placement: 'top-start',
+              }"
               class="tree-row"
               :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
               @click="toggleDir(row.path)"
@@ -65,10 +79,13 @@
             </div>
             <div
               v-else
+              v-bk-tooltips="{
+                content: `${skill.name}/${row.path}`,
+                placement: 'top-start',
+              }"
               class="tree-row"
               :class="{ active: row.path === selectedPath }"
               :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
-              :title="row.path"
               @click="selectFile(row.path)"
             >
               <AgIcon
@@ -170,9 +187,21 @@ const ROOT_PATH = '__root__';
 const fileMode = ref<'preview' | 'source'>('preview');
 const selectedPath = ref('SKILL.md');
 const collapsedDirs = ref(new Set<string>());
+// 仅当最外层目录名真实溢出截断时展示完整名称，侧栏拉伸改变宽度时同步更新
+const rootNameRef = useTemplateRef<HTMLElement>('rootNameRef');
+const isRootNameOverflow = ref(false);
 
-// 代码块复制按钮统一由 Viewer 装饰，避免渲染器与 Viewer 对同一份内容重复包裹
-const { renderMarkdown } = createMarkdownRenderer({ withCopyButton: false });
+const updateRootNameOverflow = () => {
+  const el = rootNameRef.value;
+  isRootNameOverflow.value = !!el && el.scrollWidth > el.clientWidth;
+};
+
+// 代码块复制按钮统一由 Viewer 装饰，避免渲染器与 Viewer 对同一份内容重复包裹；
+// Skill 包内 md 的链接为包内相对路径，网页上点击会 404，关闭链接渲染只保留文本
+const { renderMarkdown } = createMarkdownRenderer({
+  withCopyButton: false,
+  withLink: false,
+});
 
 // 文件接口返回的内容与下载包逐字相同，直接展示包内的 SKILL.md
 const skillFile = computed(() => skill.files?.find(file => file.path === 'SKILL.md')?.content || '');
@@ -281,7 +310,20 @@ watch(() => skill?.skillId, () => {
   selectedPath.value = 'SKILL.md';
   collapsedDirs.value = new Set();
   fileMode.value = 'preview';
+  nextTick(updateRootNameOverflow);
 });
+
+watch(() => skill?.name, () => {
+  nextTick(updateRootNameOverflow);
+});
+
+watch(rootNameRef, (el, _prev, onCleanup) => {
+  updateRootNameOverflow();
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(updateRootNameOverflow);
+  observer.observe(el);
+  onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
 </script>
 
 <style lang="scss" scoped>
