@@ -76,30 +76,39 @@
               <div
                 v-if="isEnabledOAuth"
                 v-bk-tooltips="t('已开启 OAuth2 公开客户端模式，用户通过浏览器授权即可使用')"
-                class="external-oauth-tag bg-#e1ecff cursor-pointer"
+                class="external-oauth-tag"
               >
                 <AgIcon
                   name="deqiu"
                   size="14"
                   color="#3a84ff"
                 />
+                <span>{{ t('OAuth2 公开客户端') }}</span>
               </div>
               <div
                 v-if="isEnablePersonalClient"
                 v-bk-tooltips="t('可用个人令牌调用该 MCP Server')"
-                class="external-oauth-tag bg-#e1ecff cursor-pointer"
+                class="external-oauth-tag"
               >
                 <AgIcon
                   name="key-fill"
                   size="14"
                   color="#3a84ff"
                 />
+                <span>{{ t('个人令牌') }}</span>
               </div>
             </div>
           </div>
 
           <div>
             <BkButton
+              v-if="hasAlternativeAuth"
+              @click="handleApplyPermission"
+            >
+              {{ t('申请应用权限') }}
+            </BkButton>
+            <BkButton
+              v-else
               theme="primary"
               @click="handleApplyPermission"
             >
@@ -107,6 +116,12 @@
             </BkButton>
           </div>
         </div>
+        <PermissionApplyAlert
+          v-if="hasAlternativeAuth"
+          class="mt-12px"
+          :oauth-enabled="isEnabledOAuth"
+          :personal-token-enabled="isEnablePersonalClient"
+        />
         <div class="info-content">
           <div class="info-column">
             <div class="info-item">
@@ -344,6 +359,8 @@
       v-model:is-show="isShowApplyPermissionDialog"
       :mcp-id="Number(mcpId)"
       :mcp-name="mcpDetails?.title ?? ''"
+      :oauth-enabled="isEnabledOAuth"
+      :personal-token-enabled="isEnablePersonalClient"
     />
   </div>
 </template>
@@ -363,6 +380,7 @@ import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
 import DefaultMdGuideSlider from '@/views/agent/mcp-market/components/DefaultMdGuideSlider.vue';
 import ApplyPermissionDialog from '@/views/agent/mcp-market/components/ApplyPermissionDialog.vue';
+import PermissionApplyAlert from '@/views/agent/mcp-market/components/PermissionApplyAlert.vue';
 import Guideline from '@/views/agent/mcp-market/components/GuideLine.vue';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import McpAccessConfig from '@/components/mcp/mcp-access-config/Index.vue';
@@ -404,6 +422,7 @@ const isEnablePersonalClient = computed(
   () => featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT
     && mcpDetails.value?.oauth2_personal_client_enabled,
 );
+const hasAlternativeAuth = computed(() => Boolean(isEnabledOAuth.value || isEnablePersonalClient.value));
 const isShowConfig = computed(() => ['tools', 'guide'].includes(active.value) && mcpConfigList.value.length > 0);
 const mcpServerInfo = computed(() => (mcpDetails.value ?? {}) as unknown as MCPServerType);
 
@@ -636,21 +655,19 @@ watch(
   }
 
   :deep(.external-oauth-tag) {
-    position: relative;
     box-sizing: border-box;
+    display: inline-flex;
     flex-shrink: 0;
-    width: 18px;
+    gap: 4px;
+    align-items: center;
     height: 18px;
-    font-size: 0;
+    padding: 0 6px;
+    font-size: var(--ag-font-size-xs);
     line-height: 1;
+    color: #1768ef;
+    white-space: nowrap;
+    background-color: var(--ag-color-primary-light);
     border-radius: var(--ag-radius-sm);
-
-    .apigateway-icon {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
   }
 }
 

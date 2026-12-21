@@ -19,11 +19,18 @@
 <template>
   <BkDialog
     v-model:is-show="isShow"
-    :title="t('申请权限')"
+    :title="hasAlternativeAuth ? t('申请应用权限') : t('申请权限')"
     :quick-close="false"
     width="480"
     @closed="handleCloseApplyPermissionDialog"
   >
+    <PermissionApplyAlert
+      v-if="hasAlternativeAuth"
+      theme="warning"
+      class="mb-16px"
+      :oauth-enabled="oauthEnabled"
+      :personal-token-enabled="personalTokenEnabled"
+    />
     <BkForm
       ref="formRef"
       :model="permissionFormData"
@@ -38,15 +45,6 @@
           <span class="flex items-center">
             {{ t('选择应用') }}
             <span class="color-#ea3636 pl-4px">*</span>
-            <AgIcon
-              v-bk-tooltips="t('刷新')"
-              name="refresh-line"
-              size="16"
-              color="#3A84FF"
-              class="refresh-apps cursor-pointer ml-8px"
-              :class="{ 'is-loading': isRefreshingApps }"
-              @click.stop="handleRefreshApps"
-            />
           </span>
         </template>
         <BkSelect
@@ -61,18 +59,35 @@
             :key="app.bk_app_code"
             :name="`${app.name} (${app.bk_app_code})`"
           />
+          <template #extension>
+            <div class="select-extension">
+              <div
+                class="select-extension-action"
+                @click.stop="handleCreateNewApp"
+              >
+                <AgIcon
+                  name="plus-circle"
+                  size="16"
+                  class="extension-icon"
+                />
+                <span>{{ t('新建应用') }}</span>
+              </div>
+              <div class="select-extension-divider" />
+              <div
+                class="select-extension-action"
+                @click.stop="handleRefreshApps"
+              >
+                <AgIcon
+                  name="refresh-line"
+                  size="16"
+                  class="extension-icon"
+                  :class="{ 'is-loading': isRefreshingApps }"
+                />
+                <span>{{ t('刷新') }}</span>
+              </div>
+            </div>
+          </template>
         </BkSelect>
-        <div
-          class="new-application flex items-center cursor-pointer"
-          @click="handleCreateNewApp"
-        >
-          <AgIcon
-            name="add-small"
-            size="22"
-            color="#3A84FF"
-          />
-          <span class="color-#3A84FF ml--2px">{{ t('新建应用') }}</span>
-        </div>
       </BkFormItem>
     </BkForm>
     <template #footer>
@@ -83,7 +98,7 @@
         :disabled="!permissionFormData.application"
         @click="handleApplyConfirm"
       >
-        {{ t('确定') }}
+        {{ hasAlternativeAuth ? t('仍要申请') : t('确定') }}
       </BkButton>
       <BkButton @click="handleCloseApplyPermissionDialog">
         {{ t('取消') }}
@@ -103,11 +118,14 @@ import { getUserApplicationList } from '@/services/source/me/application';
 import type { IMarketplacePermissionApplyOutput } from '@/services/types/mcp-marketplace.ts';
 import type { IUserApplicationOutput } from '@/services/types/me/application.ts';
 import { useEnv } from '@/stores/useEnv';
+import PermissionApplyAlert from '@/views/agent/mcp-market/components/PermissionApplyAlert.vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 
 interface IProps {
   mcpId: number
   mcpName?: string
+  oauthEnabled?: boolean
+  personalTokenEnabled?: boolean
 }
 
 const isShow = defineModel<boolean>('isShow', { default: false });
@@ -115,10 +133,14 @@ const isShow = defineModel<boolean>('isShow', { default: false });
 const {
   mcpId,
   mcpName = '',
+  oauthEnabled = false,
+  personalTokenEnabled = false,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const envStore = useEnv();
+
+const hasAlternativeAuth = computed(() => oauthEnabled || personalTokenEnabled);
 
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
 const applicableApps = ref<IUserApplicationOutput[]>([]);
@@ -242,14 +264,43 @@ watch(
 </script>
 
 <style lang="scss" scoped>
-.refresh-apps {
-  display: inline-flex;
-  vertical-align: middle;
+.select-extension {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 
-  &.is-loading {
-    cursor: not-allowed;
-    opacity: 70%;
-    animation: refresh-spin 0.8s linear infinite;
+  .select-extension-action {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    font-size: var(--ag-font-size-xs);
+    color: var(--ag-text-regular);
+    transition: color var(--ag-transition-base);
+
+    &:hover {
+      color: var(--ag-color-primary);
+    }
+  }
+
+  .select-extension-divider {
+    width: 1px;
+    height: 16px;
+    background-color: var(--ag-border-color);
+  }
+
+  .extension-icon {
+    margin-right: 4px;
+    color: var(--ag-text-muted);
+
+    &.is-loading {
+      cursor: not-allowed;
+      opacity: 70%;
+      animation: refresh-spin 0.8s linear infinite;
+    }
   }
 }
 
@@ -261,12 +312,5 @@ watch(
   to {
     transform: rotate(360deg);
   }
-}
-
-.new-application {
-  position: absolute;
-  top: -32px;
-  right: 0;
-  cursor: pointer;
 }
 </style>
