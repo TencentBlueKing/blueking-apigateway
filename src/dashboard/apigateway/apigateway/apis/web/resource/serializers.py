@@ -77,8 +77,8 @@ class ResourceQueryInputSLZ(serializers.Serializer):
     order_by = serializers.ChoiceField(
         choices=["-id", "name", "-name", "path", "-path", "updated_time", "-updated_time"],
         allow_blank=True,
-        default="-updated_time",
-        help_text="排序字段",
+        required=False,
+        help_text="排序字段，资源列表默认按 ID 降序，筛选导出默认按更新时间降序",
     )
 
     class Meta:
