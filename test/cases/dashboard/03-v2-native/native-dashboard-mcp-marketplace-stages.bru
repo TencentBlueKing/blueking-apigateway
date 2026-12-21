@@ -1,0 +1,43 @@
+meta {
+  name: native-dashboard-mcp-marketplace-stages
+  type: http
+  seq: 98
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/mcp-marketplace/stages/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP marketplace stages count active servers and sort deterministically": ({ byName }, assert, data) => {
+      assert(data).to.be.an('array');
+      assert(byName(data, 'prod')?.mcp_server_count).to.equal(1);
+      assert(byName(data, 'stag')?.mcp_server_count).to.equal(1);
+      assert(data.findIndex(row => row.name === 'prod')).to.be.lessThan(data.findIndex(row => row.name === 'stag'));
+      for (let idx = 1; idx < data.length; idx += 1) {
+        const prev = data[idx - 1];
+        const curr = data[idx];
+        assert(prev.mcp_server_count >= curr.mcp_server_count, `${prev.name}(${prev.mcp_server_count}) should have count >= ${curr.name}(${curr.mcp_server_count})`).to.equal(true);
+      }
+    },
+    "MCP marketplace stages preserve zero-count stages under category filter": ({ byName }, assert, data) => {
+      assert(data).to.be.an('array');
+      assert(byName(data, 'prod')?.mcp_server_count).to.equal(1);
+      assert(byName(data, 'stag')?.mcp_server_count).to.equal(0);
+      assert(data.findIndex(row => row.name === 'prod')).to.be.lessThan(data.findIndex(row => row.name === 'stag'));
+    },
+  });
+}

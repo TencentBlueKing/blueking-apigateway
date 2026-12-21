@@ -97,5 +97,8 @@ module.exports.names = {
   "GET /backend/gateways/{gateway_id}/permissions/app-permission-apply/": "native-dashboard-pending-api-applications",
   "POST /backend/gateways/{gateway_id}/permissions/app-permission-apply/approval/": "native-dashboard-approve-api-application",
   "PUT /backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/permissions/app-permission-apply/{record_id}/status/": "native-dashboard-approve-mcp-application",
+  "GET /backend/mcp-marketplace/stages/": "native-dashboard-mcp-marketplace-stages",
+  "GET /backend/mcp-marketplace/servers/": "native-dashboard-mcp-marketplace-servers",
+  "GET /backend/mcp-marketplace/categories/": "native-dashboard-mcp-marketplace-categories",
   "GET {download_url}": "native-sdk-download",
 };

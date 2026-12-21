@@ -1,0 +1,31 @@
+meta {
+  name: native-dashboard-mcp-marketplace-categories
+  type: http
+  seq: 100
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/mcp-marketplace/categories/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP marketplace category counts respond to stage filter": ({ byName, expectedCount }, assert, data, v) => {
+      const category = byName(data, v.category);
+      assert(category).to.be.an('object');
+      assert(category.mcp_server_count).to.equal(expectedCount);
+    },
+  });
+}
