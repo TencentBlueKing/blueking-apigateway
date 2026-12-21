@@ -60,9 +60,7 @@ class ResourceHandler:
         ResourceAuthContext().save(resource_id, auth_config)
 
     @staticmethod
-    def filter_by_resource_filter_condition(
-        gateway_id: int, condition: Dict[str, Any], *, for_pagination: bool = False
-    ):
+    def filter_by_resource_filter_condition(gateway_id: int, condition: Dict[str, Any]):
         """根据前端资源列表筛选条件，筛选出符合条件的资源"""
         queryset = Resource.objects.filter(gateway_id=gateway_id)
 
@@ -104,9 +102,6 @@ class ResourceHandler:
             )
 
         order_by = condition.get("order_by")
-        if not for_pagination:
-            return queryset.order_by(order_by or "-updated_time")
-
         if not order_by or order_by == "-id":
             return queryset.order_by("-id")
 
