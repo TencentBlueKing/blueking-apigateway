@@ -19,15 +19,11 @@
 import { createPinia } from 'pinia';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getReleasedResourceDoc,
-  getReleasedResourceSDKUsageExample,
-} from '@/services/source/gateway/release';
+import { getReleasedResourceDoc } from '@/services/source/gateway/release';
 import Doc from '../Doc.vue';
 
 vi.mock('@/services/source/gateway/release', () => ({
   getReleasedResourceDoc: vi.fn(),
-  getReleasedResourceSDKUsageExample: vi.fn(),
 }));
 
 vi.mock('vue-i18n', async importOriginal => ({
@@ -88,18 +84,14 @@ describe('在线调试资源文档 Doc', () => {
       is_deprecated: false,
       deprecated_note: '',
     });
-    vi.mocked(getReleasedResourceSDKUsageExample).mockResolvedValue({
-      content: '```python\nprint("ok")\n```',
-    });
   });
 
-  it('通过发布资源接口获取文档与 SDK 示例，并展示基础信息与拆分文档', async () => {
+  it('通过发布资源接口获取文档，并展示基础信息与拆分文档', async () => {
     const wrapper = mountDoc();
     (wrapper.vm as unknown as { init: () => void }).init();
     await flushPromises();
 
     expect(getReleasedResourceDoc).toHaveBeenCalledWith(12, 21, 31);
-    expect(getReleasedResourceSDKUsageExample).toHaveBeenCalledWith(12, 21, 31, { language: 'python' });
 
     const text = wrapper.text();
     expect(text).toContain('get_user');

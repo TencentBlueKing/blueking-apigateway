@@ -154,14 +154,3 @@ export interface IReleaseResourceDocOutput {
   is_deprecated: boolean
   deprecated_note: string
 }
-
-/**
- * GET /gateways/{gateway_id}/releases/stages/{stage_id}/resources/{resource_id}/sdk-usage-example/
- */
-export interface IReleaseResourceSDKUsageExampleQuery {
-  language: 'unknown' | 'python' | 'golang' | 'java'
-}
-
-export interface IReleaseResourceSDKUsageExampleOutput {
-  content: string
-}

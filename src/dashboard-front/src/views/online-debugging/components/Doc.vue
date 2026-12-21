@@ -149,10 +149,7 @@ import { useGateway } from '@/stores/useGateway';
 import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
-import {
-  getReleasedResourceDoc,
-  getReleasedResourceSDKUsageExample,
-} from '@/services/source/gateway/release';
+import { getReleasedResourceDoc } from '@/services/source/gateway/release';
 import DocAuthSection from '@/views/api-docs/components/DocAuthSection.vue';
 
 interface IDocResourceBase {
@@ -214,7 +211,6 @@ const createComponentState = (resource?: IDocResourceBase): IDocCom => ({
 const active = ref('doc');
 const curComponent = ref<IDocCom>(createComponentState(resource));
 const curDocUpdated = ref('');
-const sdkMarkdownHtml = ref('');
 const renderHtmlIndex = ref(0);
 const componentContentRef = useTemplateRef<HTMLElement>('componentContentRef');
 const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
@@ -295,34 +291,11 @@ const getApigwResourceDoc = async (seq: number) => {
   }
 };
 
-const getApigwResourceSDK = async (seq: number) => {
-  if (!resolvedGatewayId.value || !resolvedStageId.value || !resolvedResourceId.value) {
-    return;
-  }
-  try {
-    const res = await getReleasedResourceSDKUsageExample(
-      resolvedGatewayId.value,
-      resolvedStageId.value,
-      resolvedResourceId.value,
-      { language: 'python' },
-    );
-    if (seq !== requestSeq) return;
-    sdkMarkdownHtml.value = md.render(res.content || '');
-  }
-  catch {
-    if (seq === requestSeq) {
-      sdkMarkdownHtml.value = '';
-    }
-  }
-};
-
 const init = () => {
   const seq = ++requestSeq;
   curComponent.value = createComponentState(resource);
   curDocUpdated.value = '';
-  sdkMarkdownHtml.value = '';
   getApigwResourceDoc(seq);
-  getApigwResourceSDK(seq);
 };
 
 defineExpose({ init });
