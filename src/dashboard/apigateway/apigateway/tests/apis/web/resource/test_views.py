@@ -53,8 +53,9 @@ class TestResourceListCreateApi:
     @pytest.mark.parametrize(
         ("query", "expected_order"),
         [
-            ({}, [3, 2, 0, 1]),
-            ({"order_by": ""}, [3, 2, 0, 1]),
+            ({}, [3, 2, 1, 0]),
+            ({"order_by": ""}, [3, 2, 1, 0]),
+            ({"order_by": "-updated_time"}, [3, 2, 0, 1]),
             ({"order_by": "updated_time"}, [1, 3, 2, 0]),
             ({"order_by": "-id"}, [3, 2, 1, 0]),
         ],

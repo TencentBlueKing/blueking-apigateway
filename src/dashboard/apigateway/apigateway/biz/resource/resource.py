@@ -103,11 +103,15 @@ class ResourceHandler:
                 Q(path__icontains=keyword) | Q(name__icontains=keyword) | Q(description__icontains=keyword)
             )
 
-        order_by = condition.get("order_by") or "-updated_time"
+        order_by = condition.get("order_by")
+        if not for_pagination:
+            return queryset.order_by(order_by or "-updated_time")
+
+        if not order_by or order_by == "-id":
+            return queryset.order_by("-id")
+
         # 分页时用资源 ID 固定同值记录的顺序，避免跨页重复或遗漏。
-        if for_pagination and order_by != "-id":
-            return queryset.order_by(order_by, "-id")
-        return queryset.order_by(order_by)
+        return queryset.order_by(order_by, "-id")
 
     @staticmethod
     def get_default_auth_config():
