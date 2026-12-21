@@ -53,7 +53,7 @@ class TestResourceListCreateApi:
     @pytest.mark.parametrize(
         ("query", "expected_order"),
         [
-            ({}, [3, 2, 1, 0]),
+            ({}, [3, 2, 0, 1]),
             ({"order_by": ""}, [3, 2, 1, 0]),
             ({"order_by": "-updated_time"}, [3, 2, 0, 1]),
             ({"order_by": "updated_time"}, [1, 3, 2, 0]),
@@ -1427,13 +1427,20 @@ class TestResourceImportApi:
 
 
 class TestResourceExportApi:
-    def test_filtered_export_defaults_to_descending_id(self, request_view, fake_gateway, fake_backend):
+    @pytest.mark.parametrize(
+        ("params", "expected_paths"),
+        [
+            ({}, ["/second/", "/first/"]),
+            ({"resource_filter_condition": {}}, ["/first/", "/second/"]),
+        ],
+    )
+    def test_filtered_export_order(self, request_view, fake_gateway, fake_backend, params, expected_paths):
         for name in ("first", "second"):
             resource = G(Resource, gateway=fake_gateway, name=name, method="GET", path=f"/{name}/")
             ResourceAuthContext().save(resource.id, ResourceHandler.get_default_auth_config())
             G(Proxy, resource=resource, backend=fake_backend, _config=json.dumps({"method": "GET", "path": "/"}))
 
-        # 较小的 ID 对应最近更新的资源，确保默认排序不受更新时间影响。
+        # 传入筛选条件时序列化器补齐默认排序，省略整个筛选条件时查询按 ID 降序。
         Resource.objects.filter(gateway=fake_gateway, name="second").update(
             updated_time=timezone.now() - timedelta(days=1)
         )
@@ -1441,11 +1448,11 @@ class TestResourceExportApi:
             method="POST",
             view_name="resource.export",
             path_params={"gateway_id": fake_gateway.id},
-            data={"export_type": "filtered", "file_type": "json"},
+            data={"export_type": "filtered", "file_type": "json", **params},
         )
         assert response.status_code == 200
         content = json.loads(b"".join(response.streaming_content))
-        assert list(content["paths"]) == ["/second/", "/first/"]
+        assert list(content["paths"]) == expected_paths
 
     @pytest.mark.parametrize(
         "data",
