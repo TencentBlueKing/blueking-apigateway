@@ -50,6 +50,39 @@ from apigateway.service.contexts import ResourceAuthContext
 
 
 class TestResourceListCreateApi:
+    @pytest.mark.parametrize(
+        ("query", "expected_order"),
+        [
+            ({}, [3, 2, 0, 1]),
+            ({"order_by": ""}, [3, 2, 0, 1]),
+            ({"order_by": "updated_time"}, [1, 3, 2, 0]),
+            ({"order_by": "-id"}, [3, 2, 1, 0]),
+        ],
+    )
+    def test_list_paginates_tied_resources(self, request_view, fake_gateway, fake_backend, query, expected_order):
+        resource_ids = []
+        for i in range(4):
+            resource = G(Resource, gateway=fake_gateway, name=f"echo_{i}", method="GET", path=f"/echo/{i}/")
+            ResourceAuthContext().save(resource.id, ResourceHandler.get_default_auth_config())
+            G(Proxy, resource=resource, backend=fake_backend)
+            resource_ids.append(resource.id)
+
+        # 三条同一时间更新的资源跨页，另一条用于验证主排序优先于 ID。
+        now = timezone.now()
+        Resource.objects.filter(gateway=fake_gateway).update(updated_time=now)
+        Resource.objects.filter(id=resource_ids[1]).update(updated_time=now - timedelta(days=1))
+
+        expected_ids = [resource_ids[i] for i in expected_order]
+        for offset in (0, 2):
+            response = request_view(
+                method="GET",
+                view_name="resource.list_create",
+                path_params={"gateway_id": fake_gateway.id},
+                data={**query, "limit": 2, "offset": offset},
+            )
+            assert response.status_code == 200
+            assert [item["id"] for item in response.json()["data"]["results"]] == expected_ids[offset : offset + 2]
+
     def test_response_only_schema(self, request_view, fake_gateway, fake_backend):
         data = {
             "name": "echo",

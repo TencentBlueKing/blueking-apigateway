@@ -121,6 +121,7 @@ class ResourceListCreateApi(ResourceQuerySetMixin, generics.ListCreateAPIView):
         queryset = ResourceHandler.filter_by_resource_filter_condition(
             gateway_id=request.gateway.id,
             condition=slz.validated_data,
+            for_pagination=True,
         )
 
         page = self.paginate_queryset(queryset)
