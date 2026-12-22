@@ -48,7 +48,10 @@ test.describe('功能: MCP服务 - MCP Server配置', () => {
       expect(tools.length).toBeGreaterThan(0);
 
       const configs = unwrapApiData(await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/${server.id}/configs/`));
-      expect(configs).toBeTruthy();
+      expect(configs.configs).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: 'codebuddy', display_name: 'WorkBuddy Code' }),
+        expect.objectContaining({ name: 'cursor', display_name: 'Grok Build' }),
+      ]));
 
       const guideline = unwrapApiData(await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/${server.id}/guideline/`));
       expect(typeof guideline.content).toBe('string');

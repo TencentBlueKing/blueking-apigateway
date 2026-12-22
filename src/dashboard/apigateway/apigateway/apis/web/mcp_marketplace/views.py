@@ -263,7 +263,7 @@ class MCPMarketplaceServerToolDocRetrieveApi(generics.RetrieveAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
-        description="获取 MCP 市场中某个 Server 的配置列表（支持 Cursor、CodeBuddy、Claude、VSCode 等工具的配置）",
+        description="获取 MCP 市场中某个 Server 的配置列表（支持 WorkBuddy Code、Grok Build、Claude、VSCode 等工具的配置）",
         responses={status.HTTP_200_OK: MCPServerConfigListOutputSLZ()},
         tags=["WebAPI.MCPMarketplace"],
     ),

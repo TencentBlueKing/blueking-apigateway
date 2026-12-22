@@ -36,6 +36,9 @@ test.describe('功能: MCP市场 - 搜索与详情', () => {
     await page.goto(url);
     await expect(page.locator('.mcp-market-detail-wrapper')).toContainText(server.name);
     await expect(page.locator('.mcp-market-detail-wrapper')).toContainText('可用工具');
+    const configTabs = page.locator('.mcp-market-detail-wrapper .server-config-tab');
+    await expect(configTabs.getByText('WorkBuddy Code', { exact: true })).toBeVisible();
+    await expect(configTabs.getByText('Grok Build', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.locator('.mcp-market-detail-wrapper')).toContainText(server.name);
   });

@@ -2674,7 +2674,7 @@ class TestMCPServerHandler:
         assert result == {"mcpServers": {}}
 
     def test_build_batch_agent_client_config_cursor(self, fake_gateway, fake_stage):
-        """测试批量生成 Cursor 配置"""
+        """测试批量生成 Grok Build 配置"""
         server1 = G(
             MCPServer,
             name="server-1",
@@ -2704,7 +2704,7 @@ class TestMCPServerHandler:
         assert "server-1" in result["mcpServers"]
         assert "server-2" in result["mcpServers"]
 
-        # 验证 Cursor 配置结构（不带 type 字段）
+        # 验证 Grok Build 配置结构（不带 type 字段）
         config1 = result["mcpServers"]["server-1"]
         assert "url" in config1
         assert "type" not in config1
@@ -2712,7 +2712,7 @@ class TestMCPServerHandler:
         assert "X-Bkapi-Authorization" in config1["headers"]
 
     def test_build_batch_agent_client_config_codebuddy(self, fake_gateway, fake_stage):
-        """测试批量生成 CodeBuddy 配置（包含 transportType）"""
+        """测试批量生成 WorkBuddy Code 配置（包含 transportType）"""
         server = G(
             MCPServer,
             name="codebuddy-server",
@@ -2857,7 +2857,7 @@ class TestMCPServerHandler:
         )
 
         config = result["mcpServers"]["sse-server"]
-        # SSE 协议下 CodeBuddy 的 transportType 应为 sse
+        # SSE 协议下 WorkBuddy Code 的 transportType 应为 sse
         assert config["transportType"] == "sse"
 
     def test_build_batch_agent_client_config_per_server_least_privilege(self, fake_gateway, fake_stage):

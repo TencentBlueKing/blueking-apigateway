@@ -912,7 +912,7 @@ class TestMCPServerConfigListApi:
             assert "content" in config
             assert "install_url" in config
 
-        # 验证 Cursor 有 install_url（一键配置链接）
+        # 验证 Grok Build 有 install_url（一键配置链接）
         cursor_config = next((c for c in result["data"]["configs"] if c["name"] == "cursor"), None)
         assert cursor_config is not None
         assert cursor_config["install_url"].startswith("cursor://anysphere.cursor-deeplink/mcp/install")
@@ -934,8 +934,8 @@ class TestMCPServerConfigListApi:
         mocker.patch(
             "apigateway.biz.mcp_server.mcp_server.get_mcp_config_agent_clients",
             return_value=[
-                {"name": "codebuddy", "display_name": "CodeBuddy"},
-                {"name": "cursor", "display_name": "Cursor"},
+                {"name": "codebuddy", "display_name": "WorkBuddy Code"},
+                {"name": "cursor", "display_name": "Grok Build"},
                 {"name": "claude", "display_name": "Claude"},
                 {"name": "aidev", "display_name": "AIDev"},
             ],
@@ -979,8 +979,8 @@ class TestMCPServerConfigListApi:
 
         # 验证显示名称
         config_map = {config["name"]: config["display_name"] for config in result["data"]["configs"]}
-        assert config_map["cursor"] == "Cursor"
-        assert config_map["codebuddy"] == "CodeBuddy"
+        assert config_map["cursor"] == "Grok Build"
+        assert config_map["codebuddy"] == "WorkBuddy Code"
         assert config_map["claude"] == "Claude"
 
     def test_retrieve_config_list_oauth2_public_client_enabled(self, request_view, fake_gateway, fake_mcp_server):
@@ -3556,14 +3556,14 @@ class TestMCPServerBatchConfigApi:
 
         assert resp.status_code == 200
         assert result["data"]["client_type"] == "cursor"
-        assert result["data"]["display_name"] == "Cursor"
+        assert result["data"]["display_name"] == "Grok Build"
         assert "config" in result["data"]
         assert "mcpServers" in result["data"]["config"]
         assert "test-server-1" in result["data"]["config"]["mcpServers"]
         assert "test-server-2" in result["data"]["config"]["mcpServers"]
 
     def test_batch_config_codebuddy(self, request_view, fake_gateway, fake_stage, faker):
-        """测试批量获取 CodeBuddy 配置（包含 transportType）"""
+        """测试批量获取 WorkBuddy Code 配置（包含 transportType）"""
         server = G(
             MCPServer,
             name="test-server-codebuddy",
@@ -3590,7 +3590,7 @@ class TestMCPServerBatchConfigApi:
 
         assert resp.status_code == 200
         assert result["data"]["client_type"] == "codebuddy"
-        assert result["data"]["display_name"] == "CodeBuddy"
+        assert result["data"]["display_name"] == "WorkBuddy Code"
 
         server_config = result["data"]["config"]["mcpServers"]["test-server-codebuddy"]
         assert "transportType" in server_config
