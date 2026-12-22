@@ -17,13 +17,14 @@
  */
 
 import type { IMCPFormData } from '@/types/mcp-server';
+import { MCP_PROTOCOL_STREAMABLE_HTTP } from '@/constants';
 
 export const DEFAULT_MCP_FORM_DATA: IMCPFormData = {
   name: '',
   title: '',
   url: '',
   description: '',
-  protocol_type: 'streamable_http',
+  protocol_type: MCP_PROTOCOL_STREAMABLE_HTTP,
   stage_id: 0,
   is_public: true,
   oauth2_public_client_enabled: false,
