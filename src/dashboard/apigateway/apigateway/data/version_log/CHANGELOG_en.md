@@ -1,3 +1,55 @@
+<!-- 2026-12-25 -->
+# V1.26.0 Release Log
+
+### Features
+
+- Support OAuth2 application authentication with delegated user tokens and app-only tokens while retaining existing authentication methods
+- AI Gateway: support multiple instances, load balancing, primary/standby failover, and connectivity tests for model services
+- Skill Market: combine APIs across gateways and search, browse, preview, download, and install Skills
+- Skill Management: create Skills with Skill Creator, upload and validate files, manage versions, view files from previous versions, and archive Skills
+- Plugins: add the User Rate Limit plugin to set default and user-specific rate limits per resource
+- Resource Management: mark resources as deprecated and add deprecation notes that appear in the API documentation after publication
+- Gateway Management: support Chinese and English display names and improve gateway search and display
+- Online Debugging: authenticate with the current login session, a custom ticket, an access token, or a personal token
+
+### Enhancements
+
+- Resource Management: support path conflict detection
+- Resource List: filter resources by authentication method
+- Resource Import: inherit shared path-level parameters when importing OpenAPI files and improve conflict messages
+- Resource Editing: support `default` as a response status code and improve editing for complex schemas
+- Plugin Management: update plugin icons and improve the layout
+- Resource Management: check for linked MCP tools and show the impact before deleting a resource
+- MCP Server: support keyword searches in the public server list and Context
+- MCP Client: support retrieving the latest server description
+- Personal Workbench: show a red dot and the total number of pending tasks
+- MCP Permission Management and Permission Approval: show pending approval counts in the menus
+- Access Logs: add fields for the authentication flow, request size, and response size
+- Statistical Reports: support searching for applications
+- Improve masking of sensitive information in access logs, MCP pipeline logs, and online debugging history
+- Programmable Gateway: reduce duplicate queries to speed up the release page
+- Stage Overview: improve data loading and deployment status polling
+- Reduce the frontend bundle size and improve initial page loading and on-demand component loading
+
+### Bug Fixes
+
+- Fix: online debugging drafts and responses are not isolated by gateway, stage, and resource
+- Fix: MCP pipeline log tables, charts, and exports use inconsistent filters
+- Fix: stale results overwrite newer data and polling requests overlap on the MCP metrics dashboard
+- Fix: users cannot retry disabling a stage after a failed attempt
+- Fix: edits to an AI model service can be submitted to a different service than the one shown in the form
+- Fix: switching resources in the API documentation triggers duplicate requests and allows old content to overwrite new content
+- Fix: incomplete file validation and unclear error messages when importing resources and documentation
+
+### Other
+
+- ESB: remove the component management pages and management APIs. Existing ESB services, component documentation, SDKs, and background synchronization and publishing remain available
+- Gateway SDK: add a single setting to show or hide SDK entry points, which are hidden by default
+- Dashboard: support shared Redis caching and deployment with Redis Sentinel or Redis Cluster
+- Monitoring: limit each gateway or MCP metrics query to a maximum time range of 180 days
+
+---
+
 <!-- 2026-10-30 -->
 # V1.25.0 Release Log
 
