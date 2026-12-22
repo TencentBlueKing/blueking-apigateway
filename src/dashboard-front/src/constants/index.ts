@@ -162,15 +162,18 @@ export const USAGE_GUIDE_LIST = [
   },
 ];
 
+export const MCP_PROTOCOL_SSE = 'sse';
+export const MCP_PROTOCOL_STREAMABLE_HTTP = 'streamable_http';
+
 // MCPSever连接方式
 export const MCP_PROTOCOL_TYPE = [
   {
     label: 'Streamable HTTP',
-    value: 'streamable_http',
+    value: MCP_PROTOCOL_STREAMABLE_HTTP,
   },
   {
     label: 'SSE',
-    value: 'sse',
+    value: MCP_PROTOCOL_SSE,
   },
 ];
 

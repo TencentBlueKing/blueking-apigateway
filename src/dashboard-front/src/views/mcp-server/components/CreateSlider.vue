@@ -95,7 +95,10 @@
                 </template>
               </OAuthSwitcher>
               <!-- 资源选择表格 -->
-              <BkFormItem :class="`resource-table-form-item ${activeTab}`">
+              <BkFormItem
+                class="resource-table-form-item"
+                :class="`${activeTab}`"
+              >
                 <template #label>
                   <div class="resource-form-item-label">
                     <div
@@ -510,7 +513,7 @@ import type {
 } from '@/services/types/responses/gateways';
 import type { IMCPServerCreateInputSLZ } from '@/services/types/body/post/gateways';
 import { usePopInfoBox, useSidebar } from '@/hooks';
-import { HTTP_METHODS } from '@/constants';
+import { HTTP_METHODS, MCP_PROTOCOL_STREAMABLE_HTTP } from '@/constants';
 import {
   useEnv,
   useFeatureFlag,
@@ -572,12 +575,12 @@ const defaultFormData = ref<IMCPFormData>({
   title: '',
   url: '',
   description: '',
-  protocol_type: 'streamable_http',
+  protocol_type: MCP_PROTOCOL_STREAMABLE_HTTP,
   stage_id: 0,
   is_public: true,
   oauth2_public_client_enabled: false,
   oauth2_personal_client_enabled: false,
-  raw_response_enabled: false,
+  raw_response_enabled: true,
   labels: [] as string[],
   categories: [] as string[],
 });
@@ -1043,8 +1046,7 @@ const isProgrammableGateway = computed<boolean>(() => gatewayStore.isProgrammabl
 const isEditMode = computed<boolean>(() => !!serverId);
 const isEnablePrompt = computed<boolean>(() => featureFlagStore?.flags?.ENABLE_MCP_SERVER_PROMPT);
 const stage = computed<IStageListOutput | undefined>(() =>
-  stageList.value.find(sg => sg.id === formData.value.stage_id),
-);
+  stageList.value.find(sg => sg.id === formData.value.stage_id));
 const stageName = computed<string>(() => stage.value?.name || '');
 const serverNamePrefix = computed<string>(() => `${gatewayStore.currentGateway?.name}-${stageName.value}-`);
 const sliderTitle = computed<string>(() => {
@@ -1170,12 +1172,10 @@ const isShowPublicClient = computed(() => featureFlagStore?.flags?.ENABLE_MCP_SE
 const isShowPersonalClient = computed(() => featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT);
 // 公开客户端
 const isEnabledPublicClient = computed<boolean>(() =>
-  isShowPublicClient.value && formData.value.oauth2_public_client_enabled,
-);
+  isShowPublicClient.value && formData.value.oauth2_public_client_enabled);
 // 个人令牌
 const isEnabledPersonalClient = computed<boolean>(() =>
-  isShowPersonalClient.value && formData.value.oauth2_personal_client_enabled,
-);
+  isShowPersonalClient.value && formData.value.oauth2_personal_client_enabled);
 // 处理工具oauth态
 const isEnabledOAuth = computed<boolean>(() => isEnabledPublicClient.value || isEnabledPersonalClient.value);
 // 选中的应用态工具数据
@@ -1186,9 +1186,7 @@ const appAuthStatusList = computed<IMCPSelections[]>(() => {
 // 选中工具项是否存在应用态或用户态数据
 const isExistOAuthData = computed<boolean>(() =>
   isEnabledOAuth.value && toolSelections.value.some(auth =>
-    renderOAuthConfig(auth).auth_verified_required || renderOAuthConfig(auth).app_verified_required,
-  ),
-);
+    renderOAuthConfig(auth).auth_verified_required || renderOAuthConfig(auth).app_verified_required));
 // 获取动态的MCP Server 名称
 const mcpServerName = computed(() => isEditMode.value ? formData.value.name : `${serverNamePrefix.value}${formData.value.name}`);
 const toolNameMaxLen = computed(() => 64 - mcpServerName.value.length);
@@ -1632,8 +1630,7 @@ const renderToolResource = (resource_names: string[], tool_names: string[]) => {
 
       // 过滤出匹配的资源项
       const resourceToolData = updatedResourceList.filter(item =>
-        resourceNameToIndexMap.has(item.name),
-      );
+        resourceNameToIndexMap.has(item.name));
         // 分片更新：先更20条，快速渲染
       toolSelections.value = resourceToolData.slice(0, 20).map(({
         id,
@@ -1758,7 +1755,7 @@ const fetchServer = async () => {
       title = '',
       description = '',
       url = '',
-      protocol_type = 'streamable_http',
+      protocol_type = MCP_PROTOCOL_STREAMABLE_HTTP,
       labels = [] as string[],
       oauth2_public_client_enabled = false,
       oauth2_personal_client_enabled = false,
@@ -2082,8 +2079,7 @@ const handleRefreshClick = async () => {
   searchLoading.value = true;
   await fetchStageList();
   toolSelections.value = toolSelections.value.filter(item =>
-    resourceList.value.some(resource => resource.id === item.id),
-  );
+    resourceList.value.some(resource => resource.id === item.id));
   searchLoading.value = false;
 };
 
