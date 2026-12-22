@@ -27,44 +27,39 @@
     <template #title>
       {{ t('仅脚本、后台服务等需要使用应用凭证调用时，才需申请应用权限。') }}
     </template>
-    <div>{{ t('通过以下方式接入 MCP Server，无需申请应用权限：') }}</div>
-    <ul class="mx-0 mt-4px mb-0 lh-20px color-[var(--ag-text-secondary)]">
-      <li
-        v-if="oauthEnabled"
-        class="relative list-none pl-12px before:absolute before:top-8px before:left-2px before:w-4px
-          before:h-4px before:rounded-full before:bg-[var(--ag-color-primary)] before:content-['']
-          [.bk-alert-warning_&::before]:bg-[var(--ag-color-warning)]"
-      >
-        {{ oauthDescription }}
-      </li>
-      <li
-        v-if="personalTokenEnabled"
-        class="relative list-none pl-12px not-first:mt-4px before:absolute before:top-8px before:left-2px before:w-4px
-          before:h-4px before:rounded-full before:bg-[var(--ag-color-primary)] before:content-['']
-          [.bk-alert-warning_&::before]:bg-[var(--ag-color-warning)]"
-      >
-        {{ personalDescription }}
-        <span
-          v-if="personalTokenDocLink"
-          class="ml-4px color-[var(--ag-color-primary)] cursor-pointer hover:color-[var(--ag-color-primary-hover)]"
-          @click="handleOpenPersonalTokenDoc"
+    <template v-if="bothEnabled">
+      <div>{{ t('通过以下方式接入 MCP Server，无需申请应用权限：') }}</div>
+      <ul class="mx-0 mt-4px mb-0 lh-20px color-[var(--ag-text-secondary)]">
+        <li
+          v-for="item in tipList"
+          :key="item.key"
+          class="relative list-none pl-12px not-first:mt-4px before:absolute before:top-8px before:left-2px before:w-4px
+            before:h-4px before:rounded-full before:bg-[var(--ag-color-primary)] before:content-['']
+            [.bk-alert-warning_&::before]:bg-[var(--ag-color-warning)]"
         >
-          {{ t('查看文档') }}
-          <AgIcon
-            name="jump"
-            size="12"
-            class="ml-4px color-inherit"
-          />
-        </span>
-      </li>
-    </ul>
+          {{ item.description }}
+          <PersonalTokenDocLink v-if="item.showDoc" />
+        </li>
+      </ul>
+    </template>
+    <div
+      v-else-if="oauthEnabled"
+      class="color-[var(--ag-text-secondary)]"
+    >
+      {{ t('将配置导入 IDE 后，在自动打开的浏览器中完成授权即可使用，无需申请应用权限。') }}
+    </div>
+    <div
+      v-else-if="personalTokenEnabled"
+      class="color-[var(--ag-text-secondary)]"
+    >
+      {{ t('在请求头中配置个人令牌即可直接调用，无需申请应用权限。') }}
+      <PersonalTokenDocLink />
+    </div>
   </BkAlert>
 </template>
 
 <script lang="ts" setup>
-import { openExternalLink } from '@/utils/safe-open';
-import { useEnv } from '@/stores/useEnv';
-import AgIcon from '@/components/base/ag-icon/Index.vue';
+import PersonalTokenDocLink from '@/views/agent/mcp-market/components/PersonalTokenDocLink.vue';
 
 interface IProps {
   theme?: 'info' | 'warning'
@@ -79,11 +74,8 @@ const {
 } = defineProps<IProps>();
 
 const { t } = useI18n();
-const envStore = useEnv();
 
-const personalTokenDocLink = computed(
-  () => envStore.env.DOC_LINKS?.AUTH_PERSONAL_TOKEN || envStore.env.DOC_LINKS?.PERSONAL_TOKEN || '',
-);
+const bothEnabled = computed(() => oauthEnabled && personalTokenEnabled);
 
 const oauthDescription = computed(() => {
   if (theme === 'warning') {
@@ -99,9 +91,16 @@ const personalDescription = computed(() => {
   return t('个人令牌：在请求头中配置个人令牌即可直接调用。');
 });
 
-const handleOpenPersonalTokenDoc = () => {
-  if (personalTokenDocLink.value) {
-    openExternalLink(personalTokenDocLink.value, '_blank');
-  }
-};
+const tipList = computed(() => [
+  {
+    key: 'oauth',
+    description: oauthDescription.value,
+    showDoc: false,
+  },
+  {
+    key: 'personal',
+    description: personalDescription.value,
+    showDoc: true,
+  },
+]);
 </script>
