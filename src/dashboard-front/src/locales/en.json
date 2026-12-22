@@ -1526,6 +1526,8 @@
   "继续执行": "Continue execution",
   "此操作存在风险": "This operation carries risks",
   "不推荐，建议使用Streamable HTTP": "Not recommended, suggest using Streamable HTTP",
+  "SSE即将下线，建议使用Streamable HTTP": "SSE will be deprecated soon, suggest using Streamable HTTP",
+  "SSE即将下线，不支持新建，仅历史存量可选": "SSE will be deprecated soon and is not available for new servers; only existing SSE servers are selectable.",
   "切换连接方式后，客户端需要基于新协议重新建立连接": "After switching the connection method, the client needs to re-establish the connection based on the new protocol",
   "搜索中英文名、标签、内容、修改人": "Search for Chinese and English names, tags, content, and modifier",
   "以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息": "The following prompt is only available within the authorized space. After being added to MCP, all MCP authorized applications can access the prompt information",
