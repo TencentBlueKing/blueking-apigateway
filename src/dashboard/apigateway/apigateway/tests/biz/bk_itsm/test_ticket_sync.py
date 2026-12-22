@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import datetime
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -25,8 +26,9 @@ from ddf import G
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
+    MCPServerStatusEnum,
 )
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermissionApply
+from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionApply, AppPermissionRecord
 from apigateway.biz.bk_itsm import (
@@ -37,7 +39,10 @@ from apigateway.biz.bk_itsm import (
     ItsmTicketStatusSyncer,
 )
 from apigateway.biz.bk_itsm.ticket_sync import ITSM_TICKET_SYNC_DAYS
+from apigateway.biz.mcp_server.permission import MCP_SERVER_AUTO_APPROVE_HANDLER
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket
+from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
+from apigateway.core.models import Release, ResourceVersion
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.time import now_datetime
 
@@ -157,6 +162,134 @@ class TestItsmTicketStatusSyncerHandling:
             kwargs={"apply_id": apply.id, "ticket_id": "ticket-002"},
             ignore_result=True,
         )
+
+    def test_approved_auto_approve_mcp_server_ticket_passes_verified_resource_version(
+        self, mocker, fake_gateway, fake_stage, backfill_signature
+    ):
+        fake_gateway.status = GatewayStatusEnum.ACTIVE.value
+        fake_gateway.save(update_fields=["status"])
+        fake_stage.status = StageStatusEnum.ACTIVE.value
+        fake_stage.save(update_fields=["status"])
+
+        rv = G(
+            ResourceVersion,
+            gateway=fake_gateway,
+            _data=json.dumps(
+                [
+                    {
+                        "id": 31,
+                        "name": "tool_user",
+                        "kind": "standard",
+                        "contexts": {
+                            "resource_auth": {
+                                "config": json.dumps({"app_verified_required": False, "auth_verified_required": True})
+                            }
+                        },
+                    }
+                ]
+            ),
+        )
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=mcp_server,
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="alice",
+            applied_time=now_datetime(),
+            is_deleted=False,
+            is_auto_approve=True,
+            itsm_ticket_id="ticket-auto-001",
+            itsm_callback_token="callback-token",
+        )
+        mock_sync_permissions = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerHandler.sync_permissions")
+        mocker.patch(
+            LIST_SYSTEM_TICKETS,
+            return_value=[ItsmTicket(id="ticket-auto-001", status="finished", approve_result=True)],
+        )
+
+        ItsmTicketStatusSyncer().sync()
+
+        apply.refresh_from_db()
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+        assert MCPServerAppPermission.objects.filter(mcp_server=mcp_server, bk_app_code="test-app").exists()
+        mock_sync_permissions.assert_called_once_with(mcp_server.id, resource_version=rv)
+        backfill_signature.return_value.apply_async.assert_called_once()
+
+    def test_approved_auto_approve_mcp_server_ticket_rejected_when_eligibility_invalidated(
+        self, mocker, fake_gateway, fake_stage, backfill_signature
+    ):
+        fake_gateway.status = GatewayStatusEnum.ACTIVE.value
+        fake_gateway.save(update_fields=["status"])
+        fake_stage.status = StageStatusEnum.ACTIVE.value
+        fake_stage.save(update_fields=["status"])
+
+        rv = G(
+            ResourceVersion,
+            gateway=fake_gateway,
+            _data=json.dumps(
+                [
+                    {
+                        "id": 32,
+                        "name": "tool_app",
+                        "kind": "standard",
+                        "contexts": {
+                            "resource_auth": {
+                                "config": json.dumps({"app_verified_required": True, "auth_verified_required": True})
+                            }
+                        },
+                    }
+                ]
+            ),
+        )
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=False,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_app",
+        )
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=mcp_server,
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="alice",
+            applied_time=now_datetime(),
+            is_deleted=False,
+            is_auto_approve=True,
+            itsm_ticket_id="ticket-auto-002",
+            itsm_callback_token="callback-token",
+        )
+        mock_sync_permissions = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.MCPServerHandler.sync_permissions")
+        mock_audit = mocker.patch("apigateway.biz.bk_itsm.bk_itsm.Auditor.record_mcp_server_permission_op_success")
+        mocker.patch(
+            LIST_SYSTEM_TICKETS,
+            return_value=[ItsmTicket(id="ticket-auto-002", status="finished", approve_result=True)],
+        )
+
+        ItsmTicketStatusSyncer().sync()
+
+        apply.refresh_from_db()
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.REJECTED.value
+        assert apply.handled_by == MCP_SERVER_AUTO_APPROVE_HANDLER
+        assert apply.comment
+        assert not MCPServerAppPermission.objects.filter(mcp_server=mcp_server, bk_app_code="test-app").exists()
+        mock_sync_permissions.assert_not_called()
+        backfill_signature.assert_not_called()
+        mock_audit.assert_called_once()
 
     @pytest.mark.parametrize(
         "status, expected_status",
