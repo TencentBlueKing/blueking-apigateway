@@ -87,13 +87,16 @@ export function parseEntrypointPlaceholders(entrypointScript) {
 }
 
 /**
- * 按 bin/entrypoint.sh 相同的变量契约，将构建产物 index.html 中的占位符替换为部署态配置。
+ * 按 bin/entrypoint.sh 相同的变量契约，将构建产物 index.html 中的占位符替换为部署态配置：
+ * - 使用函数替换避免 String.prototype.replaceAll 将替换值中的 "$&" / "$$" 解释为特殊模式；
+ * - 刻意保留调用方传入的原始 subpath（不做 normalizeMountPrefix 规范化），
+ *   以与容器启动脚本直接替换 $BK_DASHBOARD_SUBPATH 的真实行为保持一致。
  */
 export function renderDeployedIndexHtml(rawHtml, { dashboardUrl, subpath }) {
   return rawHtml
-    .replaceAll('_BK_DASHBOARD_URL_', dashboardUrl)
-    .replaceAll('_BK_SITE_PATH_', subpath)
-    .replaceAll('_BK_STATIC_URL_', subpath);
+    .replaceAll('_BK_DASHBOARD_URL_', () => dashboardUrl)
+    .replaceAll('_BK_SITE_PATH_', () => subpath)
+    .replaceAll('_BK_STATIC_URL_', () => subpath);
 }
 
 /**

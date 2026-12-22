@@ -107,13 +107,24 @@ describe('scripts/subpath-deploy-harness 子路径部署模拟工具', () => {
     const rendered = renderDeployedIndexHtml(
       'u="_BK_DASHBOARD_URL_";p="_BK_SITE_PATH_";s="_BK_STATIC_URL_";',
       {
-        dashboardUrl: 'https://mock-backend.invalid/api',
+        dashboardUrl: 'https://mock-backend.invalid/api?k=$&$$',
         subpath: '/apigw/',
       },
     );
     expect(rendered).toBe(
-      'u="https://mock-backend.invalid/api";p="/apigw/";s="/apigw/";',
+      'u="https://mock-backend.invalid/api?k=$&$$";p="/apigw/";s="/apigw/";',
     );
+  });
+
+  it('缺少 dist/index.html 时启动本地静态服立即抛出明确提示', async () => {
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'subpath-harness-empty-'));
+    tempDirs.push(emptyDir);
+
+    await expect(startSubpathStaticServer({
+      distDir: emptyDir,
+      dashboardUrl: 'https://mock-backend.invalid/api',
+      subpath: '/apigw/',
+    })).rejects.toThrow('pnpm build-only');
   });
 
   it('本地子路径静态服正确处理静态资源、SPA 回退、逃逸路径 404 与缺失资产 404', async () => {
@@ -164,11 +175,15 @@ describe('scripts/subpath-deploy-harness 子路径部署模拟工具', () => {
       const missingJsRes = await fetch(`${server.origin}/apigw/assets/missing.js`);
       expect(missingJsRes.status).toBe(404);
 
-      // 5. 编码后的目录穿越请求返回 403
+      // 5. 畸形 URL 百分号编码返回 400
+      const malformedRes = await fetch(`${server.origin}/apigw/%E0%A4%A`);
+      expect(malformedRes.status).toBe(400);
+
+      // 6. 编码后的目录穿越请求返回 403
       const traversalRes = await fetch(`${server.origin}/apigw/..%2Fsecret.txt`);
       expect(traversalRes.status).toBe(403);
 
-      // 6. 逃逸到根路径的请求直接返回 404 并记录 escaped = true
+      // 7. 逃逸到根路径的请求直接返回 404 并记录 escaped = true
       const escapedRes = await fetch(`${server.origin}/assets/app.js`);
       expect(escapedRes.status).toBe(404);
 
