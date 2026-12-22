@@ -1611,6 +1611,8 @@
   "仍要申请": "Apply Anyway",
   "仅脚本、后台服务等需要使用应用凭证调用时，才需申请应用权限。": "Only scripts, backend services, and other scenarios that require calling with app credentials need to apply for app permission.",
   "通过以下方式接入 MCP Server，无需申请应用权限：": "Access the MCP Server in the following ways without applying for app permission:",
+  "将配置导入 IDE 后，在自动打开的浏览器中完成授权即可使用，无需申请应用权限。": "After importing the configuration into your IDE, complete authorization in the browser that opens automatically. No app permission application is required.",
+  "在请求头中配置个人令牌即可直接调用，无需申请应用权限。": "Configure a personal token in the request header to call directly. No app permission application is required.",
   "OAuth2 公开客户端：导入 IDE 配置后自动拉起浏览器授权。": "OAuth2 public client: The browser will open automatically for authorization after importing the IDE configuration.",
   "个人令牌：配置个人令牌即可直接调用。": "Personal token: Configure a personal token to call directly.",
   "OAuth2 公开客户端：将配置导入 IDE 或一键安装后，在自动打开的浏览器中完成授权。": "OAuth2 public client: Import the configuration into your IDE or install with one click, then complete authorization in the browser that opens automatically.",
