@@ -132,6 +132,12 @@ class MCPServer(TimestampedModelMixin, OperatorModelMixin):
         help_text=_("是否返回原始响应，开启后 mcp-proxy 将直接返回 API 响应结果，不添加 request_id 等额外信息"),
     )
 
+    permission_auto_approve_enabled = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=_("是否开启权限申请免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过"),
+    )
+
     # 分类关联（多对多关系）
     categories = models.ManyToManyField(
         MCPServerCategory,

@@ -1205,6 +1205,124 @@ class TestMCPServerHandler:
         assert mcp_server.id in result
         assert "tool_a" in result[mcp_server.id]
 
+    # ========== 免审批应用认证工具检查测试 ==========
+
+    def test_get_app_verified_resource_names_no_release(self, fake_gateway, fake_stage):
+        result = MCPServerHandler.get_app_verified_resource_names(
+            gateway_id=fake_gateway.id,
+            stage_id=fake_stage.id,
+            resource_names=["tool_a"],
+        )
+        assert result is None
+
+    def test_get_app_verified_resource_names_filters_and_maps_alias(self, fake_gateway, fake_stage):
+        rv = self._make_resource_version_with_data(
+            fake_gateway,
+            [
+                {"name": "res_app", "app_verified_required": True},
+                {"name": "res_user", "app_verified_required": False},
+            ],
+        )
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+
+        result = MCPServerHandler.get_app_verified_resource_names(
+            gateway_id=fake_gateway.id,
+            stage_id=fake_stage.id,
+            resource_names=["res_app", "res_user", "res_missing"],
+            tool_name_map={"res_app": "alias_app", "res_user": "alias_user", "res_missing": "alias_missing"},
+        )
+        assert result == ["alias_app", "alias_missing"]
+
+    def test_get_app_verified_resource_names_empty_when_all_skip_app_auth(self, fake_gateway, fake_stage):
+        rv = self._make_resource_version_with_data(
+            fake_gateway,
+            [
+                {"name": "tool_a", "app_verified_required": False},
+                {"name": "tool_b", "app_verified_required": False},
+            ],
+        )
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+
+        result = MCPServerHandler.get_app_verified_resource_names(
+            gateway_id=fake_gateway.id,
+            stage_id=fake_stage.id,
+            resource_names=["tool_a", "tool_b"],
+        )
+        assert result == []
+
+    def test_get_permission_auto_approve_map(self, fake_gateway, fake_stage):
+        rv = self._make_resource_version_with_data(
+            fake_gateway,
+            [
+                {"name": "tool_user", "app_verified_required": False},
+                {"name": "tool_app", "app_verified_required": True},
+            ],
+        )
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+        unreleased_stage = G(Stage, gateway=fake_gateway)
+
+        eligible = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            _resource_names="tool_user",
+        )
+        disabled = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=False,
+            _resource_names="tool_user",
+        )
+        private = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=False,
+            permission_auto_approve_enabled=True,
+            _resource_names="tool_user",
+        )
+        with_app_tool = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            _resource_names="tool_user;tool_app",
+        )
+        empty_tools = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            _resource_names="",
+        )
+        unreleased = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=unreleased_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            _resource_names="tool_user",
+        )
+
+        result = MCPServerHandler.get_permission_auto_approve_map(
+            [eligible, disabled, private, with_app_tool, empty_tools, unreleased]
+        )
+
+        assert result == {
+            eligible.id: True,
+            disabled.id: False,
+            private.id: False,
+            with_app_tool.id: False,
+            empty_tools.id: False,
+            unreleased.id: False,
+        }
+
     # ========== 最低权限级别计算测试 ==========
 
     def test_get_least_privileges_by_server_all_application(self, fake_gateway, fake_stage):

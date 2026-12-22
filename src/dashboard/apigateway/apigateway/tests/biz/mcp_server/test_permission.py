@@ -18,19 +18,26 @@
 
 
 import datetime
+import json
 
 import pytest
 from ddf import G
 
-from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum, MCPServerStatusEnum
+from apigateway.apps.mcp_server.constants import (
+    MCPServerAppPermissionApplyStatusEnum,
+    MCPServerAppPermissionGrantTypeEnum,
+    MCPServerStatusEnum,
+)
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantTypeEnum
+from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.biz.mcp_server import MCPServerPermissionHandler
+from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.common.error_codes import APIError, error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
-from apigateway.core.models import Gateway, Stage
+from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -388,7 +395,8 @@ class TestMCPServerPermissionHandlerItsm:
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
         MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+            MCPServerAppPermissionApply.objects.filter(id=apply.id),
+            auto_approve_map={},
         )
 
         apply.refresh_from_db()
@@ -414,7 +422,8 @@ class TestMCPServerPermissionHandlerItsm:
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
         MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+            MCPServerAppPermissionApply.objects.filter(id=apply.id),
+            auto_approve_map={},
         )
 
         apply.refresh_from_db()
@@ -441,7 +450,8 @@ class TestMCPServerPermissionHandlerItsm:
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
         MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+            MCPServerAppPermissionApply.objects.filter(id=apply.id),
+            auto_approve_map={},
         )
 
         apply.refresh_from_db()
@@ -470,7 +480,8 @@ class TestMCPServerPermissionHandlerItsm:
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
         MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+            MCPServerAppPermissionApply.objects.filter(id=apply.id),
+            auto_approve_map={},
         )
 
         apply.refresh_from_db()
@@ -573,3 +584,208 @@ class TestMCPServerPermissionHandlerItsm:
         permission = MCPServerAppPermission.objects.get(mcp_server_id=mcp_server.id, bk_app_code="test-app")
         assert permission.created_by is None
         assert permission.updated_by is None
+
+
+class TestMCPServerPermissionAutoApprove:
+    @staticmethod
+    def _create_release(gateway, stage, resources):
+        data = [
+            {
+                "id": idx + 1,
+                "name": res["name"],
+                "contexts": {
+                    "resource_auth": {
+                        "config": json.dumps(
+                            {
+                                "app_verified_required": res.get("app_verified_required", False),
+                                "auth_verified_required": res.get("auth_verified_required", True),
+                            }
+                        )
+                    }
+                },
+            }
+            for idx, res in enumerate(resources)
+        ]
+        rv = G(ResourceVersion, gateway=gateway, _data=json.dumps(data))
+        return G(Release, gateway=gateway, stage=stage, resource_version=rv)
+
+    @pytest.mark.parametrize("bk_app_code", ["public", "personal", "v_mcp_1_test"])
+    def test_create_apply_rejects_reserved_app_codes(self, mocker, fake_gateway, fake_stage, bk_app_code):
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        mock_dispatch = mocker.patch.object(MCPServerPermissionHandler, "_create_itsm_tickets_for_applies")
+
+        with pytest.raises(RequestValidationError):
+            MCPServerPermissionHandler.create_apply(
+                bk_app_code=bk_app_code,
+                mcp_server_ids=[mcp_server.id],
+                reason="for test",
+                applied_by="alice",
+            )
+
+        assert not MCPServerAppPermissionApply.objects.filter(bk_app_code=bk_app_code).exists()
+        mock_dispatch.assert_not_called()
+
+    def test_create_apply_itsm_mixed_batch_uses_self_approver_only_for_eligible(
+        self, mocker, settings, fake_gateway, fake_stage
+    ):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = True
+        fake_gateway.members.all().delete()
+        G(GatewayMember, gateway=fake_gateway, username="gw-admin", role=GatewayRoleEnum.ADMINISTRATOR.value)
+        self._create_release(
+            fake_gateway,
+            fake_stage,
+            [
+                {"name": "tool_user", "app_verified_required": False},
+                {"name": "tool_app", "app_verified_required": True},
+            ],
+        )
+
+        eligible_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        manual_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=False,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        private_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=False,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        drifted_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user;tool_app",
+        )
+
+        helper = mocker.MagicMock()
+        helper.is_ready.return_value = True
+        helper.generate_callback_token.side_effect = lambda: "cb-token"
+        helper.create_permission_apply_ticket.side_effect = [
+            {"id": "ticket-1"},
+            {"id": "ticket-2"},
+            {"id": "ticket-3"},
+            {"id": "ticket-4"},
+        ]
+        mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
+
+        MCPServerPermissionHandler.create_apply(
+            bk_app_code="caller-app",
+            mcp_server_ids=[eligible_mcp.id, manual_mcp.id, private_mcp.id, drifted_mcp.id],
+            reason="need access",
+            applied_by="alice",
+        )
+
+        assert helper.create_permission_apply_ticket.call_count == 4
+        approvers_by_mcp_name = {
+            call.kwargs["apply_resource_names"][0]: call.kwargs["approvers"]
+            for call in helper.create_permission_apply_ticket.call_args_list
+        }
+        assert approvers_by_mcp_name[eligible_mcp.name] == ["alice"]
+        assert approvers_by_mcp_name[manual_mcp.name] == ["gw-admin"]
+        assert approvers_by_mcp_name[private_mcp.name] == ["gw-admin"]
+        assert approvers_by_mcp_name[drifted_mcp.name] == ["gw-admin"]
+
+    @pytest.mark.parametrize("itsm_enabled", [False, True], ids=["itsm-disabled", "itsm-not-ready"])
+    def test_create_apply_local_auto_approve_fallback_and_sync(
+        self, mocker, settings, fake_gateway, fake_stage, itsm_enabled
+    ):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = itsm_enabled
+        self._create_release(
+            fake_gateway,
+            fake_stage,
+            [
+                {"name": "tool_user", "app_verified_required": False},
+                {"name": "tool_app", "app_verified_required": True},
+            ],
+        )
+
+        eligible_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        manual_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=False,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        drifted_mcp = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_app",
+        )
+
+        helper = mocker.MagicMock()
+        helper.is_ready.return_value = False
+        mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
+        mock_audit = mocker.patch(
+            "apigateway.biz.mcp_server.permission.Auditor.record_mcp_server_permission_op_success"
+        )
+
+        applies = MCPServerPermissionHandler.create_apply(
+            bk_app_code="caller-app",
+            mcp_server_ids=[eligible_mcp.id, manual_mcp.id, drifted_mcp.id],
+            reason="local fallback",
+            applied_by="alice",
+        )
+
+        applies_by_server = {apply.mcp_server_id: apply for apply in applies}
+
+        eligible_apply = applies_by_server[eligible_mcp.id]
+        assert eligible_apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+        assert eligible_apply.handled_by == "system"
+        assert eligible_apply.handled_time is not None
+
+        perm = MCPServerAppPermission.objects.get(mcp_server=eligible_mcp, bk_app_code="caller-app")
+        assert perm.grant_type == MCPServerAppPermissionGrantTypeEnum.APPLY.value
+        assert AppResourcePermission.objects.filter(
+            gateway=fake_gateway,
+            bk_app_code=MCPServerHandler._virtual_app_code(eligible_mcp.id, "caller-app"),
+            resource_id=1,
+        ).exists()
+        mock_audit.assert_called_once()
+
+        for pending_mcp in (manual_mcp, drifted_mcp):
+            pending_apply = applies_by_server[pending_mcp.id]
+            assert pending_apply.status == MCPServerAppPermissionApplyStatusEnum.PENDING.value
+            assert not MCPServerAppPermission.objects.filter(mcp_server=pending_mcp, bk_app_code="caller-app").exists()
