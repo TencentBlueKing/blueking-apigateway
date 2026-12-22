@@ -28,7 +28,7 @@ export const DEFAULT_MCP_FORM_DATA: IMCPFormData = {
   is_public: true,
   oauth2_public_client_enabled: false,
   oauth2_personal_client_enabled: false,
-  raw_response_enabled: false,
+  raw_response_enabled: true,
   labels: [],
   categories: [],
 };
