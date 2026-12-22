@@ -186,29 +186,36 @@ class MCPServerPermissionHandler:
             raise error_codes.CONFLICT.format(_(f"mcp server name：{existing_names} 已经存在待审批或已审批的记录"))
 
         auto_approve_map = MCPServerHandler.get_permission_auto_approve_map(mcp_servers)
+        has_auto_approve = any(auto_approve_map.values())
+        itsm_helper = MCPServerPermissionHandler._get_ready_itsm_helper() if has_auto_approve else None
 
         current_time = now_datetime()
         created_applies: List[MCPServerAppPermissionApply] = []
-        for mcp_server in mcp_servers:
-            apply = MCPServerAppPermissionApply.objects.create(
-                bk_app_code=bk_app_code,
-                mcp_server=mcp_server,
-                reason=reason,
-                applied_by=applied_by,
-                applied_time=current_time,
-                expire_days=MCPServerAppPermissionApplyExpireDaysEnum.FOREVER.value,
-                status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
-            )
-            created_applies.append(apply)
+        with transaction.atomic():
+            for mcp_server in mcp_servers:
+                apply = MCPServerAppPermissionApply.objects.create(
+                    bk_app_code=bk_app_code,
+                    mcp_server=mcp_server,
+                    reason=reason,
+                    applied_by=applied_by,
+                    applied_time=current_time,
+                    expire_days=MCPServerAppPermissionApplyExpireDaysEnum.FOREVER.value,
+                    status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+                )
+                created_applies.append(apply)
+
+            if has_auto_approve and itsm_helper is None:
+                MCPServerPermissionHandler._auto_approve_applies_locally(created_applies, auto_approve_map)
 
         new_applies = MCPServerAppPermissionApply.objects.filter(id__in=[apply.id for apply in created_applies])
 
-        # 创建 ITSM 工单（不阻塞主流程），ITSM 未开启时，对符合条件的免审批申请执行本地自动通过
-        dispatched_to_itsm = MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            new_applies, auto_approve_map=auto_approve_map
-        )
-        if not dispatched_to_itsm:
-            MCPServerPermissionHandler._auto_approve_applies_locally(created_applies, auto_approve_map)
+        # 创建 ITSM 工单（不阻塞主流程）
+        if not has_auto_approve or itsm_helper is not None:
+            MCPServerPermissionHandler._create_itsm_tickets_for_applies(
+                new_applies,
+                auto_approve_map=auto_approve_map,
+                helper=itsm_helper,
+            )
 
         return new_applies.select_related("mcp_server")
 
@@ -232,6 +239,18 @@ class MCPServerPermissionHandler:
         )
 
     @staticmethod
+    def _get_ready_itsm_helper() -> Optional[ItsmPermissionApplyHelper]:
+        """检查 MCP Server 维度的 ITSM 提单是否开启且就绪，就绪时返回可复用的 helper"""
+        if not settings.ENABLE_ITSM4_PERMISSION_APPLY:
+            return None
+
+        helper = ItsmPermissionApplyHelper()
+        if not helper.is_ready(FormattedGrantDimensionEnum.MCP_SERVER.value):
+            return None
+
+        return helper
+
+    @staticmethod
     def _can_auto_approve_in_itsm(apply: MCPServerAppPermissionApply, auto_approve_map: dict[int, bool]) -> bool:
         """判断是否可在 ITSM 中通过将审批人设为申请人自己（触发 creator_auto_approve）实现自动过单"""
         return bool(auto_approve_map.get(apply.mcp_server_id, False) and str(apply.applied_by or "").strip())
@@ -241,9 +260,11 @@ class MCPServerPermissionHandler:
         apply_list: List[MCPServerAppPermissionApply],
         auto_approve_map: dict[int, bool],
     ) -> None:
-        for apply in apply_list:
-            if not auto_approve_map.get(apply.mcp_server_id, False):
-                continue
+        eligible_applies = sorted(
+            (apply for apply in apply_list if auto_approve_map.get(apply.mcp_server_id, False)),
+            key=lambda apply: (apply.mcp_server_id, apply.id),
+        )
+        for apply in eligible_applies:
             MCPServerPermissionHandler._auto_approve_apply_locally(apply.id)
 
     @staticmethod
@@ -300,23 +321,24 @@ class MCPServerPermissionHandler:
             )
 
     @staticmethod
-    def _create_itsm_tickets_for_applies(applies, auto_approve_map: dict[int, bool]) -> bool:
-        """为 MCP Server 权限申请创建 ITSM 工单。
-
-        Returns:
-            bool: 是否已进入 ITSM 提单流程；False 表示 ITSM 未开启或未就绪。
-        """
+    def _create_itsm_tickets_for_applies(
+        applies,
+        auto_approve_map: dict[int, bool],
+        helper: Optional[ItsmPermissionApplyHelper] = None,
+    ) -> None:
+        """为 MCP Server 权限申请创建 ITSM 工单"""
         if not settings.ENABLE_ITSM4_PERMISSION_APPLY:
-            return False
+            return
 
         try:
-            helper = ItsmPermissionApplyHelper()
-            if not helper.is_ready():
-                logger.warning(
-                    "Skip creating ITSM tickets for mcp server applies because ITSM helper is not ready, apply_count=%s",
-                    applies.count(),
-                )
-                return False
+            if helper is None:
+                helper = ItsmPermissionApplyHelper()
+                if not helper.is_ready(FormattedGrantDimensionEnum.MCP_SERVER.value):
+                    logger.warning(
+                        "Skip creating ITSM tickets for mcp server applies because ITSM helper is not ready, apply_count=%s",
+                        applies.count(),
+                    )
+                    return
 
             apply_list = list(applies.select_related("mcp_server__gateway"))
 
@@ -366,7 +388,6 @@ class MCPServerPermissionHandler:
                     logger.exception("Failed to create ITSM ticket for mcp server apply, apply_id=%s", apply.id)
         except Exception:
             logger.exception("Failed to create ITSM tickets for mcp server applies")
-        return True
 
     @staticmethod
     def filter_records(

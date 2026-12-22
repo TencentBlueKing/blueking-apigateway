@@ -381,6 +381,46 @@ class TestItsmPermissionApplyHelper:
         assert "system_code=incomplete" in caplog.text
         assert "secret-system-token" not in caplog.text
 
+    @pytest.mark.parametrize(
+        "workflow_key_map",
+        [
+            {"gateway": "wf-001", "resource": "wf-001"},
+            {"gateway": "wf-001", "resource": "wf-001", "mcp_server": ""},
+            {"gateway": "wf-001", "resource": "wf-001", "mcp_server": "$Workflow"},
+        ],
+        ids=["missing-mcp-key", "empty-mcp-key", "prefix-only-mcp-key"],
+    )
+    def test_is_ready_for_grant_dimension_false_when_dimension_workflow_missing(self, caplog, workflow_key_map):
+        caplog.set_level("WARNING", logger="apigateway.service.bk_itsm")
+        config = G(
+            ItsmSystemConfig,
+            system_code="missing-mcp",
+            is_registered=True,
+            workflow_key_map=workflow_key_map,
+        )
+        helper = ItsmPermissionApplyHelper(system_code=config.system_code)
+
+        assert helper.is_ready() is True
+        assert helper.is_ready(FormattedGrantDimensionEnum.MCP_SERVER.value) is False
+        assert "grant_dimension=mcp_server" in caplog.text
+        assert "dimension_workflow_configured=False" in caplog.text
+
+    def test_is_ready_for_grant_dimension_true_when_dimension_workflow_configured(self, django_assert_num_queries):
+        config = G(
+            ItsmSystemConfig,
+            system_code="ready-mcp",
+            is_registered=True,
+            workflow_key_map={
+                "gateway": "wf-001",
+                "resource": "wf-001",
+                "mcp_server": "$Workflow20260804110000000201",
+            },
+        )
+        helper = ItsmPermissionApplyHelper(system_code=config.system_code)
+
+        with django_assert_num_queries(1):
+            assert helper.is_ready(FormattedGrantDimensionEnum.MCP_SERVER.value) is True
+
     def test_is_ready_logs_lookup_exception(self, mocker, caplog):
         caplog.set_level("WARNING", logger="apigateway.service.bk_itsm")
         mocker.patch.object(ItsmSystemConfig.objects, "get", side_effect=RuntimeError("database unavailable"))
