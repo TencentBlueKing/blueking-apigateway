@@ -259,12 +259,22 @@ class MCPServerPermissionHandler:
             if not apply:
                 return
 
+            verified_resource_version = MCPServerHandler.get_auto_approve_resource_version(apply.mcp_server_id)
+            if verified_resource_version is None:
+                logger.warning(
+                    "Skip local auto-approve because MCP server is no longer eligible: apply_id=%s, mcp_server_id=%s",
+                    apply.id,
+                    apply.mcp_server_id,
+                )
+                return
+
             data_before = get_model_dict(apply)
+            apply.is_auto_approve = True
             apply.status = MCPServerAppPermissionApplyStatusEnum.APPROVED.value
             apply.handled_by = MCP_SERVER_AUTO_APPROVE_HANDLER
             apply.handled_time = now_datetime()
             apply.comment = str(_("自动审批通过"))
-            apply.save(update_fields=["status", "handled_by", "handled_time", "comment"])
+            apply.save(update_fields=["is_auto_approve", "status", "handled_by", "handled_time", "comment"])
 
             MCPServerAppPermission.objects.save_permission(
                 mcp_server_id=apply.mcp_server_id,
@@ -273,7 +283,10 @@ class MCPServerPermissionHandler:
                 expire_days=None,
                 operator=MCP_SERVER_AUTO_APPROVE_HANDLER,
             )
-            MCPServerHandler.sync_permissions(apply.mcp_server_id)
+            MCPServerHandler.sync_permissions(
+                apply.mcp_server_id,
+                resource_version=verified_resource_version,
+            )
 
             Auditor.record_mcp_server_permission_op_success(
                 op_type=OpTypeEnum.MODIFY,
@@ -319,10 +332,11 @@ class MCPServerPermissionHandler:
                 try:
                     gateway = apply.mcp_server.gateway
                     callback_token = helper.generate_callback_token()
-                    apply.itsm_callback_token = callback_token
-                    apply.save(update_fields=["itsm_callback_token"])
-
                     is_auto_approve = MCPServerPermissionHandler._can_auto_approve_in_itsm(apply, auto_approve_map)
+                    apply.itsm_callback_token = callback_token
+                    apply.is_auto_approve = is_auto_approve
+                    apply.save(update_fields=["itsm_callback_token", "is_auto_approve"])
+
                     approvers = (
                         [str(apply.applied_by).strip()] if is_auto_approve else gateway_approvers.get(gateway.id, [])
                     )

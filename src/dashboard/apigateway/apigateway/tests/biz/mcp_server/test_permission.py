@@ -713,6 +713,15 @@ class TestMCPServerPermissionAutoApprove:
         assert approvers_by_mcp_name[private_mcp.name] == ["gw-admin"]
         assert approvers_by_mcp_name[drifted_mcp.name] == ["gw-admin"]
 
+        applies_by_server = {
+            apply.mcp_server_id: apply
+            for apply in MCPServerAppPermissionApply.objects.filter(bk_app_code="caller-app")
+        }
+        assert applies_by_server[eligible_mcp.id].is_auto_approve is True
+        assert applies_by_server[manual_mcp.id].is_auto_approve is False
+        assert applies_by_server[private_mcp.id].is_auto_approve is False
+        assert applies_by_server[drifted_mcp.id].is_auto_approve is False
+
     @pytest.mark.parametrize("itsm_enabled", [False, True], ids=["itsm-disabled", "itsm-not-ready"])
     def test_create_apply_local_auto_approve_fallback_and_sync(
         self, mocker, settings, fake_gateway, fake_stage, itsm_enabled
@@ -773,6 +782,7 @@ class TestMCPServerPermissionAutoApprove:
 
         eligible_apply = applies_by_server[eligible_mcp.id]
         assert eligible_apply.status == MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+        assert eligible_apply.is_auto_approve is True
         assert eligible_apply.handled_by == "system"
         assert eligible_apply.handled_time is not None
 
@@ -788,4 +798,115 @@ class TestMCPServerPermissionAutoApprove:
         for pending_mcp in (manual_mcp, drifted_mcp):
             pending_apply = applies_by_server[pending_mcp.id]
             assert pending_apply.status == MCPServerAppPermissionApplyStatusEnum.PENDING.value
+            assert pending_apply.is_auto_approve is False
             assert not MCPServerAppPermission.objects.filter(mcp_server=pending_mcp, bk_app_code="caller-app").exists()
+
+    def test_create_apply_local_auto_approve_passes_verified_resource_version(
+        self, mocker, settings, fake_gateway, fake_stage
+    ):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        release = self._create_release(
+            fake_gateway,
+            fake_stage,
+            [{"name": "tool_user", "app_verified_required": False}],
+        )
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+        spy_sync = mocker.spy(MCPServerHandler, "sync_permissions")
+
+        MCPServerPermissionHandler.create_apply(
+            bk_app_code="caller-app",
+            mcp_server_ids=[mcp_server.id],
+            reason="local verify rv",
+            applied_by="alice",
+        )
+
+        spy_sync.assert_called_once_with(mcp_server.id, resource_version=release.resource_version)
+
+    @pytest.mark.parametrize(
+        "mutation",
+        ["switch_tools", "republish_same_resource", "disable_auto_approve", "deactivate_server"],
+    )
+    def test_create_apply_local_auto_approve_skips_when_eligibility_changes_before_approval(
+        self, mocker, settings, fake_gateway, fake_stage, mutation
+    ):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        release = self._create_release(
+            fake_gateway,
+            fake_stage,
+            [
+                {"name": "tool_user", "app_verified_required": False},
+                {"name": "tool_app", "app_verified_required": True},
+            ],
+        )
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            _resource_names="tool_user",
+        )
+
+        def mutate_before_local_approve(*args, **kwargs):
+            if mutation == "switch_tools":
+                MCPServer.objects.filter(id=mcp_server.id).update(_resource_names="tool_app")
+            elif mutation == "republish_same_resource":
+                new_rv = G(
+                    ResourceVersion,
+                    gateway=fake_gateway,
+                    _data=json.dumps(
+                        [
+                            {
+                                "id": 101,
+                                "name": "tool_user",
+                                "contexts": {
+                                    "resource_auth": {
+                                        "config": json.dumps(
+                                            {"app_verified_required": True, "auth_verified_required": True}
+                                        )
+                                    }
+                                },
+                            }
+                        ]
+                    ),
+                )
+                Release.objects.filter(id=release.id).update(resource_version=new_rv)
+            elif mutation == "disable_auto_approve":
+                MCPServer.objects.filter(id=mcp_server.id).update(permission_auto_approve_enabled=False)
+            elif mutation == "deactivate_server":
+                MCPServer.objects.filter(id=mcp_server.id).update(status=MCPServerStatusEnum.INACTIVE.value)
+            return False
+
+        mocker.patch.object(
+            MCPServerPermissionHandler,
+            "_create_itsm_tickets_for_applies",
+            side_effect=mutate_before_local_approve,
+        )
+
+        applies = list(
+            MCPServerPermissionHandler.create_apply(
+                bk_app_code="caller-app",
+                mcp_server_ids=[mcp_server.id],
+                reason="race test",
+                applied_by="alice",
+            )
+        )
+
+        assert len(applies) == 1
+        apply = applies[0]
+        assert apply.status == MCPServerAppPermissionApplyStatusEnum.PENDING.value
+        assert apply.is_auto_approve is False
+        assert not MCPServerAppPermission.objects.filter(mcp_server=mcp_server, bk_app_code="caller-app").exists()
+        assert not AppResourcePermission.objects.filter(
+            gateway=fake_gateway,
+            bk_app_code=MCPServerHandler._virtual_app_code(mcp_server.id, "caller-app"),
+        ).exists()
