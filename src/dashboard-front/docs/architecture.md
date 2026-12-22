@@ -293,10 +293,11 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 ## 11. 自动化测试配置
 
-测试配置位于 `vitest.config.ts`，通过 `projects` 拆分为两层，类型检查均由 `tsconfig.vitest.json` 独立承接：
+测试配置位于 `vitest.config.ts`，通过 `projects` 拆分为两层，类型检查均由 `tsconfig.vitest.json` 独立承接；生产构建产物的子路径部署端到端基线测试由 `vitest.subpath.config.ts` 单独承接（类型检查归入 `tsconfig.node.json`）：
 
-- **`unit`**：匹配 `src/**/*.{test,spec}.{ts,tsx}`（排除 `*.browser.*`），默认在 `happy-dom` 环境下运行，纯 Node 用例可按文件通过 `// @vitest-environment node` 覆盖。
-- **`browser`**：匹配 `src/**/*.browser.{test,spec}.{ts,tsx}`，使用 `@vitest/browser-playwright` 在真实无头 Chromium（视口 `1280×920`）中运行，覆盖基础组件与核心业务表单（`AgTable` 回归用例位于 `src/components/base/ag-table/__tests__/*.browser.spec.ts`）。执行 `pnpm test:browser` 或 `pnpm test:ag-table` 时，默认优先使用 Playwright Chromium 或自动回退至本机 Chrome，也可通过 `CHROME_BIN` 指定浏览器可执行文件。
+- **`unit`**：匹配 `src/**/*.{test,spec}.{ts,tsx}`（排除 `*.browser.*`）与 `scripts/**/*.{test,spec}.{ts,tsx}`（排除 `scripts/e2e/**`），默认在 `happy-dom` 环境下运行，纯 Node 用例可按文件通过 `// @vitest-environment node` 覆盖。
+- **`browser`**：匹配 `src/**/*.browser.{test,spec}.{ts,tsx}`，使用 `@vitest/browser-playwright` 在真实无头 Chromium（视口 `1280×920`）中运行，覆盖基础组件与核心业务表单（`AgTable` 回归用例位于 `src/components/base/ag-table/__tests__/*.browser.spec.ts`）。执行 `pnpm test:browser` 或 `pnpm test:ag-table` 时，通过 `scripts/browser-executable.mjs` 优先使用 `CHROME_BIN`，其次使用 Playwright Chromium 或自动回退至本机 Chrome。
+- **`subpath`（生产构建产物子路径部署基线）**：通过 `pnpm test:subpath` 运行 `scripts/e2e/subpath-deploy.spec.ts`（需先执行 `pnpm build-only` 生成 `dist/`）。测试通过 `scripts/subpath-deploy-harness.mjs` 模拟 Nginx 子路径挂载与 `bin/entrypoint.sh` 占位符替换契约，离线驱动无头 Chromium 验证根路径（`/`）、带/不带尾斜杠子路径（`/apigw/`、`/apigw`）及多级嵌套子路径（`/bk/apigw/`）下的首屏挂载、静态资源防逃逸、深层路由刷新、Monaco Worker、多语言按 Cookie 按需加载与首屏加载链路基线。
 - **浏览器测试挂载辅助**：`src/components/__tests__/browser-render.ts` 提供 `renderWithApp`，统一装配 Pinia、与生产一致的按需 `bkuiPlugin`（不引入全量 `bkui-vue/dist/style.css`）、`i18n`、`BkXssFilterDirective`、自定义指令及全局基础组件（`AgIcon`、`AgIconButton`、`AgCopyButton`）。新增或修改浏览器组件测试时，须检查运行输出的 `stderr` 无 `[Vue warn]: Failed to resolve component` 告警：若被测页面或其子组件使用了未在 `src/plugins/bkui.ts` 全局注册的低频 `bkui-vue` 组件，应在组件内按需局部导入（而非补充全局兜底）；若引入了未预构建的新依赖（如 `@vueuse/components`），须同步补充到 `vitest.config.ts` 中 `browser` project 的 `optimizeDeps.include`，避免冷启动中途触发依赖重载中断测试。
 
 ---

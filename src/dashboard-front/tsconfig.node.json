@@ -3,12 +3,14 @@
   "include": [
     "vite.config.*",
     "vitest.config.*",
+    "vitest.subpath.config.*",
     "uno.config.*",
     "cypress.config.*",
     "nightwatch.conf.*",
     "playwright.config.*",
     "eslint.config.*",
-    "scripts/__tests__/**/*"
+    "scripts/__tests__/**/*",
+    "scripts/e2e/**/*"
   ],
   "compilerOptions": {
     "noEmit": true,
