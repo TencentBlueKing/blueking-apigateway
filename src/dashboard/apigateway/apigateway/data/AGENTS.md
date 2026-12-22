@@ -8,6 +8,11 @@ Keep affected API views/serializers under `../apis/`, resource YAML, and Markdow
 aligned by operationId: HTTP method/path, input/output, status and errors. Preserve
 backend ownership, authentication flags and visibility in the registration.
 
+The operation-level `description` and `x-bk-apigateway-resource.descriptionEn`
+appear in the resource list and under the API name. Use one short phrase
+to describe the action, e.g. “回收应用访问网关 API 的权限”. Put conditions, parameter
+rules and examples in the **描述** section of `apidocs/zh/<operationId>.md`.
+
 From the inherited Dashboard command root:
 
 ```bash
