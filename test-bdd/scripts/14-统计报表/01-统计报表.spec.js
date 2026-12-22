@@ -99,6 +99,7 @@ test.describe('功能: 统计报表 - 运行数据统计', () => {
 
   test('场景: 网关和 MCP 监控筛选条件校验', async ({ page }) => {
     const gatewayId = getGatewayId();
+    await page.goto(`${BASE_URL.replace(/\/$/, '')}/${gatewayId}/report`);
     const [stage] = await listStages(page, gatewayId);
     expect(stage?.id).toBeTruthy();
     const filters = [

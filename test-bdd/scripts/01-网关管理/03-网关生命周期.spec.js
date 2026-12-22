@@ -93,7 +93,7 @@ async function deleteGatewayFromHomeRow(page, gatewayRow, gateway) {
   await gatewayRow.getByRole('button', { name: '删除网关', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${gateway.id}/basic-info$`));
   await page.locator('.header-info-button .icon-deprecated').click();
-  await page.getByText('删除', { exact: true }).filter({ visible: true }).click();
+  await page.locator('.bk-dropdown-item:visible').filter({ hasText: /^\s*删除\s*$/ }).click();
 
   const dialog = getActiveDialog(page);
   await expect(dialog).toContainText(`确认删除网关【${gateway.name}】`);

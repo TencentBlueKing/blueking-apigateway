@@ -79,8 +79,15 @@ test.describe('功能: 后端服务 - 环境隔离与引用保护', () => {
       }
     } finally {
       // The backend is unused; remove it before removing stage fixtures, in reverse creation order.
-      try { if (backend) await pageApiDelete(page, backendPath(backend)); }
-      finally { for (const stage of stages.reverse()) await disposeOwnedStage(page, stage); }
+      try {
+        if (backend) await pageApiDelete(page, backendPath(backend));
+      } finally {
+        try {
+          await disposeOwnedStage(page, stages[1]);
+        } finally {
+          await disposeOwnedStage(page, stages[0]);
+        }
+      }
     }
   });
 
