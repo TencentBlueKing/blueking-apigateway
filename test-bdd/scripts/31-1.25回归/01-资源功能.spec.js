@@ -4,7 +4,7 @@ const bodyExample = require('../../fixtures/1.25/request-body.json');
 const { test, expect } = require('../../runtime/bdd-test');
 const {
   BASE_URL, getGatewayId, pageApiGet, pageApiPut, pageApiDelete,
-  unwrapApiData, createTestVersion, getActiveDialog, getActiveSideslider,
+  unwrapApiData, createTestVersion, getActiveDialog, getActiveSideslider, waitForBackendRequests,
 } = require('../../runtime/helpers');
 const { createOwnedResource } = require('../../runtime/test-data');
 const base = BASE_URL.replace(/\/$/, '');
@@ -48,11 +48,8 @@ test.describe('功能: 1.25 资源功能回归', () => {
     await update(post, '{third}', 'POST');
     let detected = await conflicts(page);
     const group = detected.conflicts.find(g => g.resources.some(r => r.id === a.id));
-    expect(group.method).toBe('GET');
+    expect(group).toMatchObject({ method: 'GET', type: 'normalized_path' });
     expect(group.resources.map(r => r.id).sort()).toEqual([a.id, b.id].sort());
-    await page.goto(`${base}/${getGatewayId()}/resource/setting`);
-    await expect(page.getByText(/检测到.*路由冲突/)).toBeVisible();
-    await expect(page.getByText(a.name, { exact: true }).first()).toBeVisible();
     await update(b, 'other/{second}');
     detected = await conflicts(page);
     expect(detected.conflicts.some(g => g.resources.some(r => r.id === a.id || r.id === b.id))).toBe(false);
@@ -62,6 +59,62 @@ test.describe('功能: 1.25 资源功能回归', () => {
     owned.splice(owned.indexOf(a), 1);
     expect((await conflicts(page)).conflicts.some(g => g.resources.some(r => r.id === b.id))).toBe(false);
   });
+
+  for (const enabled of [true, false]) {
+    const behavior = enabled ? '开启时展示真实冲突明细' : '关闭时不请求检测';
+    test(`场景: 路由冲突提示${behavior}（模拟开关）`, async ({ page }) => {
+      const a = await resource(page);
+      const b = await resource(page);
+      for (const [item, param] of [[a, 'first'], [b, 'second']]) {
+        await pageApiPut(page, `${api()}${item.id}/`, {
+          ...item.payload, path: `/bdd125/${a.name}/{${param}}/`,
+        });
+      }
+      const group = (await conflicts(page)).conflicts.find(g => g.resources.some(r => r.id === a.id));
+      expect(group?.type).toBe('normalized_path');
+      expect(group.resources.map(r => r.id).sort()).toEqual([a.id, b.id].sort());
+
+      // Keep the site's other flags and the actual conflict response intact.
+      let flagReads = 0;
+      await page.route(url => url.pathname === '/backend/settings/feature-flags/', async route => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(body.data).toBeTruthy();
+        await route.fulfill({ response, json: {
+          ...body, data: { ...body.data, ENABLE_RESOURCE_PATH_CONFLICT_CHECK: enabled },
+        } });
+        flagReads++;
+      });
+      const requests = [];
+      page.on('request', request => {
+        if (new URL(request.url()).pathname === `/backend${api()}-/path-conflicts/`) requests.push(request);
+      });
+      await page.goto(`${base}/${getGatewayId()}/resource/setting?keyword=${a.name}`);
+      await expect(page.locator('.resource-alert-tips + div').getByText(a.name, { exact: true })).toBeVisible();
+      await waitForBackendRequests(page);
+      expect(flagReads).toBeGreaterThan(0);
+
+      const tips = page.locator('.resource-alert-tips');
+      if (!enabled) {
+        expect(requests).toHaveLength(0);
+        await expect(tips.locator('.conflict-title')).toHaveCount(0);
+        return;
+      }
+      expect(requests.length).toBeGreaterThan(0);
+      await expect(tips.locator('.conflict-title')).toContainText('资源存在路由冲突');
+      const [primary, other] = group.resources;
+      const table = tips.locator('.tips-table');
+      const toggle = tips.locator('.tips-toggle');
+      if ((await toggle.innerText()).trim() === '展开') await toggle.click();
+      const row = table.getByRole('row').filter({ has: page.getByText(primary.name, { exact: true }) });
+      await expect(row).toContainText(primary.path);
+      await row.locator('.conflict-count').click();
+      const related = table.locator('.conflict-detail .detail-item');
+      await expect(related.locator('.detail-item-name')).toHaveText(other.name);
+      await expect(related.locator('.detail-item-path-text')).toHaveText(other.path);
+    });
+  }
 
   test('场景: 未配置请求参数不会默认声明无参数', async ({ page }) => {
     const r = await resource(page);

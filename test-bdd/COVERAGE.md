@@ -11,17 +11,17 @@
 | 可编程网关引导 | `/gateway-guide/:id/:name` | [00/04](scripts/00-路由冒烟/04-跳转与引导.spec.js) | 模拟开发指引，核对 Markdown 渲染和环境跳转 |
 | 环境概览 | `/:id/stage/overview` | [05/01](scripts/05-环境概览/01-环境概览.spec.js) [05/02](scripts/05-环境概览/02-环境生命周期.spec.js) [05/03](scripts/05-环境概览/03-版本回滚.spec.js) [06/01](scripts/06-环境资源信息/01-环境资源信息.spec.js) [07/01](scripts/07-环境插件管理/01-环境插件管理.spec.js) [08/01](scripts/08-环境变量管理/01-环境变量管理.spec.js) | 环境生命周期、资源和插件、同名变量隔离、发布下架、回滚取消及确认 |
 | 发布记录 | `/:id/stage/release-record` | [09/01](scripts/09-发布记录/01-发布记录.spec.js) [05/03](scripts/05-环境概览/03-版本回滚.spec.js) | 记录筛选、发布日志和回滚前后历史 |
-| 资源配置 | `/:id/resource/setting` | [02/03](scripts/02-资源配置/03-资源列表操作.spec.js) [02/04](scripts/02-资源配置/04-资源插件.spec.js) [02/06](scripts/02-资源配置/06-资源文档.spec.js) [02/09](scripts/02-资源配置/09-跨页选择与文档绑定.spec.js) | 资源列表、插件、文档、跨页选择和旧响应晚到，升序分页单独走 API |
+| 资源配置 | `/:id/resource/setting` | [02/03](scripts/02-资源配置/03-资源列表操作.spec.js) [02/04](scripts/02-资源配置/04-资源插件.spec.js) [02/06](scripts/02-资源配置/06-资源文档.spec.js) [02/09](scripts/02-资源配置/09-跨页选择与文档绑定.spec.js) [02/10](scripts/02-资源配置/10-用户频率限制.spec.js) [02/11](scripts/02-资源配置/11-认证方式与表头联动.spec.js) [17/02](scripts/17-基本信息/02-网关与资源弃用.spec.js) [31/01](scripts/31-1.25回归/01-资源功能.spec.js) | 资源列表、插件、文档、跨页选择、旧响应晚到、用户限流、V1/V2 认证和方法筛选、弃用标记。升序分页单独走 API，冲突提示模拟开关 |
 | 创建资源 | `/:id/resource/create` | [02/01](scripts/02-资源配置/01-创建资源.spec.js) [02/07](scripts/02-资源配置/07-认证依赖与重复资源.spec.js) | 新建、认证依赖和重复资源 |
 | 编辑资源 | `/:id/resource/edit/:resourceId` | [02/02](scripts/02-资源配置/02-编辑资源.spec.js) [10/02](scripts/10-后端服务/02-环境隔离与引用保护.spec.js) | 编辑和切换后端，验证引用解除 |
 | 克隆资源 | `/:id/resource/clone/:resourceId` | [02/08](scripts/02-资源配置/08-克隆资源.spec.js) | 克隆和源资源保护 |
 | 导入资源 | `/:id/resource/import` | [02/05](scripts/02-资源配置/05-导入导出资源.spec.js) | 资源导入导出 |
 | 导入资源文档 | `/:id/resource/import-doc` | [02/09](scripts/02-资源配置/09-跨页选择与文档绑定.spec.js) | Swagger 导入后核对目标文档和对照资源 |
 | 版本与 SDK | `/:id/resource/version` | [03/01](scripts/03-资源版本/01-版本管理.spec.js) [03/02](scripts/03-资源版本/02-版本界面合同.spec.js) [04/01](scripts/04-SDK列表/01-SDK列表.spec.js) | 生成、差异、导出、删除保护和 SDK 筛选，未验证 SDK 生成下载 |
-| 基本信息 | `/:id/basic-info` | [17/01](scripts/17-基本信息/01-基本信息.spec.js) [01/03](scripts/01-网关管理/03-网关生命周期.spec.js) | 信息修改、公钥下载、停用和删除 |
+| 基本信息 | `/:id/basic-info` | [17/01](scripts/17-基本信息/01-基本信息.spec.js) [01/03](scripts/01-网关管理/03-网关生命周期.spec.js) [17/02](scripts/17-基本信息/02-网关与资源弃用.spec.js) | 信息修改、公钥下载、停用和删除。网关与资源独立标记和取消弃用，未验证发布后文档 |
 | 成员管理 | `/:id/members` | [30/01](scripts/30-成员管理/01-成员表单与筛选.spec.js) [30/02](scripts/30-成员管理/02-角色与路由守卫.spec.js) | 必填、取消和筛选，模拟角色只读与重试，未变更真实成员 |
 | 后端服务 | `/:id/backend` | [10/01](scripts/10-后端服务/01-后端服务管理.spec.js) [10/02](scripts/10-后端服务/02-环境隔离与引用保护.spec.js) | 后端管理、分环境配置、非法地址和引用保护 |
-| 模型服务 | `/:id/model-services` | [29/01](scripts/29-AI网关/01-AI网关模型服务.spec.js) [29/02](scripts/29-AI网关/02-模型服务界面与异常.spec.js) | 模型配置和代理资源 API、掩码、界面校验和连接异常，真实连接及发布依赖凭证 |
+| 模型服务 | `/:id/model-services` | [29/01](scripts/29-AI网关/01-AI网关模型服务.spec.js) [29/02](scripts/29-AI网关/02-模型服务界面与异常.spec.js) [29/03](scripts/29-AI网关/03-多实例路由配置.spec.js) | 模型配置和代理资源 API、掩码、界面校验和连接异常。多实例轮询、一致性哈希及主备配置仅验证保存和回查，真实连接及发布依赖凭证 |
 | 审批 | `/:id/permission/apply` | [11/01](scripts/11-权限审批/01-权限审批.spec.js) | 真实列表，模拟审批通过和驳回 |
 | 审批历史 | `/:id/permission/record` | [11/01](scripts/11-权限审批/01-权限审批.spec.js) | 真实历史列表和模拟审批后的结果 |
 | 应用权限 | `/:id/permission/app` | [12/01](scripts/12-应用权限/01-应用权限.spec.js) [12/02](scripts/12-应用权限/02-权限续期与删除界面.spec.js) | 网关与资源权限续期、删除、取消和同应用隔离 |
