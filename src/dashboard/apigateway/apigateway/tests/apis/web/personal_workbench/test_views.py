@@ -1621,6 +1621,57 @@ class TestWorkbenchMyApplyGatewayPermissionListApi:
         assert result["data"]["count"] == 1
         assert result["data"]["results"][0]["resources"] == []
 
+    def test_list_ordered_by_applied_time_desc(self, request_view, fake_gateway):
+        """测试我的申请 - 默认按申请时间倒序、同时间按 ID 倒序分页"""
+        latest_time = now_datetime()
+        older_time = latest_time - datetime.timedelta(days=365)
+
+        first_latest = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="latest_first",
+            applied_by=FAKE_USERNAME,
+            applied_time=latest_time,
+            status=ApplyStatusEnum.APPROVED.value,
+        )
+        second_latest = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="latest_second",
+            applied_by=FAKE_USERNAME,
+            applied_time=latest_time,
+            status=ApplyStatusEnum.PENDING.value,
+        )
+        older_with_larger_id = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="older_larger_id",
+            applied_by=FAKE_USERNAME,
+            applied_time=older_time,
+            status=ApplyStatusEnum.APPROVED.value,
+        )
+        assert first_latest.id < second_latest.id < older_with_larger_id.id
+
+        page_1_resp = request_view(
+            method="GET",
+            view_name="workbench.permissions.gateway.applied",
+            data={"limit": 2, "offset": 0},
+        )
+        page_1 = page_1_resp.json()
+        assert page_1_resp.status_code == 200
+        assert page_1["data"]["count"] == 3
+        assert [item["id"] for item in page_1["data"]["results"]] == [second_latest.id, first_latest.id]
+
+        page_2_resp = request_view(
+            method="GET",
+            view_name="workbench.permissions.gateway.applied",
+            data={"limit": 2, "offset": 2},
+        )
+        page_2 = page_2_resp.json()
+        assert page_2_resp.status_code == 200
+        assert page_2["data"]["count"] == 3
+        assert [item["id"] for item in page_2["data"]["results"]] == [older_with_larger_id.id]
+
 
 class TestWorkbenchMyApplyGatewayPermissionCancelApi:
     def test_cancel_pending_apply(self, request_view, fake_gateway, mocker):
