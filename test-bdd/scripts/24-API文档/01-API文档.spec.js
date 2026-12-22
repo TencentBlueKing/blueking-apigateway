@@ -29,7 +29,13 @@ test.describe('功能: API文档 - API文档查看', () => {
     const { results } = (await matched.json()).data;
     expect(results.some(row => row.name === gateway.name)).toBe(true);
     const row = page.getByRole('row').filter({ has: page.getByText(gateway.name, { exact: true }) });
-    await row.getByText(gateway.name, { exact: true }).click();
+    const [detail] = await Promise.all([
+      page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/docs/gateways/${gateway.name}/`)
+        && r.request().method() === 'GET'),
+      row.getByText(gateway.name, { exact: true }).click(),
+    ]);
+    expect(detail.status()).toBe(200);
+    expect((await detail.json()).data).toMatchObject({ id: gateway.id, oauth2_app_enabled: expect.any(Boolean) });
     await expect.poll(() => new URL(page.url()).pathname).toBe(`/docs/api-docs/gateway/${gateway.name}`);
     await expect(page.locator('.page-wrap .page-content')).toContainText(/资源列表|API地址|暂无数据|未发布/);
   });
