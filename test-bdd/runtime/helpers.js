@@ -1070,11 +1070,15 @@ async function createTestResource(page, gatewayId, options = {}) {
 
 async function cleanupResourcesByName(page, gatewayId, names) {
   const nameSet = new Set([].concat(names || []).filter(Boolean));
-  if (nameSet.size === 0) return;
-
-  const resources = await listResources(page, gatewayId);
-  for (const resource of resources.filter(item => nameSet.has(item.name))) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resource.id}/`, null, { allowFailure: true });
+  const root = `/gateways/${gatewayId}/resources/`;
+  for (const name of nameSet) {
+    const findOwned = async () => unwrapApiResults(await pageApiGet(page, root, { name }))
+      .find(item => item.name === name);
+    const resource = await findOwned();
+    if (!resource) continue;
+    const response = await pageApiDelete(page, `${root}${resource.id}/`);
+    if (response.status !== 204) throw new Error(`Unexpected delete status for ${name}: ${response.status}`);
+    if (await findOwned()) throw new Error(`Resource ${name} still exists after deletion`);
   }
 }
 

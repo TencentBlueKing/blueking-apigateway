@@ -2,7 +2,7 @@
 const { expect } = require('./bdd-test');
 const {
   createTestIdentifier, createTestStage, getGatewayId, listStages, navigateToGatewayPage,
-  pageApiGet, pageApiPost, pageApiPut, pageApiDelete, unwrapApiData, selectDropdownOption,
+  pageApiGet, pageApiPost, pageApiPut, pageApiDelete, unwrapApiData,
   getActiveDialog, getActiveSideslider,
 } = require('./helpers');
 
@@ -73,24 +73,51 @@ async function openOwnedStage(page, fixture, tab = '资源信息') {
   await page.getByRole('tab', { name: tab, exact: true }).click();
 }
 
-async function publishOwnedStage(page, fixture, version = fixture.version) {
+async function previewOwnedRelease(page, fixture, version) {
   await navigateToGatewayPage(page, fixture.gatewayId, '环境概览');
   const card = page.locator('.stage-card-item').filter({ hasText: fixture.stage.name });
   await card.getByRole('button', { name: '发布资源', exact: true }).click();
   const slider = getActiveSideslider(page);
   await expect(slider).toContainText(fixture.stage.name);
-  expect(await selectDropdownOption(page, slider.locator('.bk-select').last(), version.version)).toBe(true);
+  await slider.locator('.bk-select').last().click();
+  // The version renderer handles clicks itself. Match the version span, not a prefix or a badge.
+  const option = page.locator('.custom-version-list .version-options:visible')
+    .filter({ has: page.getByText(version.version, { exact: true }) });
+  await expect(option).toBeVisible();
+  await expect(option).not.toHaveClass(/version-options-disabled/);
+  const [diff] = await Promise.all([
+    page.waitForResponse(r => {
+      const url = new URL(r.url());
+      return url.pathname === `/backend/gateways/${fixture.gatewayId}/resource-versions/diff/`
+        && url.searchParams.get('target_resource_version_id') === String(version.id);
+    }),
+    option.click(),
+  ]);
+  expect(diff.status()).toBe(200);
   await slider.getByRole('button', { name: '下一步', exact: true }).click();
-  await slider.getByRole('button', { name: '确认发布', exact: true }).click();
+  await expect(slider.getByRole('button', { name: '确认发布', exact: true })).toBeVisible();
+  return { slider, diff };
+}
+
+async function confirmOwnedRelease(page, fixture, version, action) {
   const dialog = getActiveDialog(page);
-  await expect(dialog).toContainText(fixture.stage.name);
+  await expect(dialog).toContainText(`${action} ${version.version} 版本至 ${fixture.stage.name} 环境`);
   const [response] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/gateways/${fixture.gatewayId}/releases/`) && r.request().method() === 'POST'),
-    dialog.getByRole('button', { name: /确认发布|确认回滚/, exact: true }).click(),
+    dialog.getByRole('button', { name: action, exact: true }).click(),
   ]);
   expect(response.ok(), await response.text()).toBe(true);
   expect(response.request().postDataJSON()).toMatchObject({ stage_id: fixture.stage.id, resource_version_id: version.id });
+  const { data } = await response.json();
+  expect(data).toMatchObject({ id: expect.any(Number), stage: { id: fixture.stage.id }, resource_version_display: version.version });
   await waitForRelease(page, fixture, version.id);
+  return data.id;
+}
+
+async function publishOwnedStage(page, fixture, version = fixture.version) {
+  const { slider } = await previewOwnedRelease(page, fixture, version);
+  await slider.getByRole('button', { name: '确认发布', exact: true }).click();
+  return confirmOwnedRelease(page, fixture, version, '确认发布');
 }
 
 async function unlistOwnedStage(page, fixture) {
@@ -122,4 +149,7 @@ async function disposeOwnedStage(page, fixture) {
   }
 }
 
-module.exports = { createOwnedStage, disposeOwnedStage, openOwnedStage, publishOwnedStage, unlistOwnedStage, stagePath };
+module.exports = {
+  createOwnedStage, disposeOwnedStage, openOwnedStage, publishOwnedStage, unlistOwnedStage,
+  previewOwnedRelease, confirmOwnedRelease, stagePath,
+};

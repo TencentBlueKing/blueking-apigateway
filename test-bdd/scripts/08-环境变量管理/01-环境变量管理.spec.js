@@ -63,4 +63,38 @@ test.describe('功能: 环境变量管理 - 环境变量管理', () => {
       expect(unwrapApiData(await pageApiGet(page, `${stagePath(fixture)}vars/`)).vars).toEqual({ bdd_var: 'original_value' });
     } finally { page.off('request', observe); }
   });
+
+  test('场景: 两环境同名变量切换和修改互不覆盖', async ({ page }) => {
+    let second;
+    try {
+      second = await createOwnedStage(page);
+      await pageApiPut(page, `${stagePath(fixture)}vars/`, { vars: { bdd_var: 'first_original' } });
+      await pageApiPut(page, `${stagePath(second)}vars/`, { vars: { bdd_var: 'second_original' } });
+      await openOwnedStage(page, fixture, '变量管理');
+      await expect(page.locator('.variable-table')).toContainText('first_original');
+      await page.locator('.title-edit .icon-ag-edit-line').click();
+      await fillRow(page, page.locator('.variable-table tbody tr').first(), 'bdd_var', 'first_updated');
+      await save(page, fixture, { bdd_var: 'first_updated' });
+      // Switch in the same mounted overview; a full navigation would hide stale-state bugs.
+      const secondTab = page.locator('.stage-list .stage-item').filter({ hasText: second.stage.name });
+      await secondTab.click();
+      await expect(secondTab).toHaveClass(/active/);
+      await expect(page.locator('.variable-table')).toContainText('second_original');
+      await expect(page.locator('.variable-table')).not.toContainText('first_updated');
+      await page.locator('.title-edit .icon-ag-edit-line').click();
+      await fillRow(page, page.locator('.variable-table tbody tr').first(), 'bdd_var', 'second_updated');
+      await save(page, second, { bdd_var: 'second_updated' });
+      const firstTab = page.locator('.stage-list .stage-item').filter({ hasText: fixture.stage.name });
+      await firstTab.click();
+      await expect(firstTab).toHaveClass(/active/);
+      await expect(page.locator('.variable-table')).toContainText('first_updated');
+      await expect(page.locator('.variable-table')).not.toContainText('second_updated');
+      expect(unwrapApiData(await pageApiGet(page, `${stagePath(fixture)}vars/`)).vars).toEqual({ bdd_var: 'first_updated' });
+      expect(unwrapApiData(await pageApiGet(page, `${stagePath(second)}vars/`)).vars).toEqual({ bdd_var: 'second_updated' });
+    } finally {
+      // second.shared includes fixture: remove the most recently created stage first.
+      await disposeOwnedStage(page, second);
+    }
+  });
+
 });

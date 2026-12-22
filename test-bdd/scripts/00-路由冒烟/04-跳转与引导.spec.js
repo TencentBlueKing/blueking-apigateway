@@ -37,20 +37,53 @@ test.describe('功能: 兼容入口和网关引导', () => {
     await expect(page.locator('.content-view')).toContainText('prod');
   });
 
-  test('场景: Skill 与 CLI 关闭时降级到 MCP 市场（模拟开关）', async ({ page }) => {
+  async function visitWithSkillDisabled(page, path, cliEnabled) {
+    const requests = [];
+    page.on('request', request => {
+      const pathname = new URL(request.url()).pathname;
+      if (pathname.startsWith('/backend/skill-marketplace/') ||
+          pathname.startsWith(`/backend/gateways/${getGatewayId()}/skills/`)) requests.push(pathname);
+    });
     let flagReads = 0;
     await page.route(url => url.pathname === '/backend/settings/feature-flags/', async route => {
       flagReads++;
       const response = await route.fetch();
       expect(response.status()).toBe(200);
       const body = await response.json();
+      expect(body.data).toEqual(expect.any(Object));
+      expect(Array.isArray(body.data)).toBe(false);
       await route.fulfill({ response, json: {
-        ...body, data: { ...body.data, ENABLE_SKILL: false, ENABLE_BK_CLI: false },
+        ...body, data: { ...body.data, ENABLE_SKILL: false, ENABLE_BK_CLI: cliEnabled },
       } });
     });
-    await page.goto(new URL('/agent/skill-market', BASE_URL).href);
+    await page.goto(new URL(path, BASE_URL).href);
+    return () => {
+      expect(flagReads).toBeGreaterThan(0);
+      expect(requests, 'Disabled Skill routes must not load Skill data').toEqual([]);
+    };
+  }
+
+  test('场景: Skill 与 CLI 关闭时降级到 MCP 市场（模拟开关）', async ({ page }) => {
+    const verify = await visitWithSkillDisabled(page, '/agent/skill-market', false);
     await expect(page).toHaveURL(url => url.pathname === '/agent/mcp-market');
-    expect(flagReads).toBeGreaterThan(0);
     await expect(page.getByPlaceholder('搜索 MCP 名称、展示名、描述')).toBeVisible();
+    verify();
   });
+
+  test('场景: Skill 关闭且 CLI 开启时市场详情降级到 CLI（模拟开关）', async ({ page }) => {
+    const verify = await visitWithSkillDisabled(page, '/agent/skill-market-detail/1', true);
+    await expect(page).toHaveURL(url => url.pathname === '/agent/bk-cli');
+    await expect(page.getByRole('columnheader', { name: '能力描述', exact: true })).toBeVisible();
+    verify();
+  });
+
+  for (const path of ['skill', 'skill-detail/1']) {
+    test(`场景: Skill 关闭时网关内访问 ${path} 保持网关上下文（模拟开关）`, async ({ page }) => {
+      const id = getGatewayId();
+      const verify = await visitWithSkillDisabled(page, `/${id}/mcp/${path}`, false);
+      await expect(page).toHaveURL(url => url.pathname === `/${id}/not-found`);
+      await expect(page.locator('.content-view').getByText('页面不存在', { exact: true })).toBeVisible();
+      verify();
+    });
+  }
 });

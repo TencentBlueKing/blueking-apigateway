@@ -19,13 +19,9 @@ const { deleteOwnedGateway } = require('../../runtime/test-data');
 
 const DEEPSEEK_API_KEY = process.env.TEST_BDD_DEEPSEEK_API_KEY || '';
 
-function getDeepseekApiKey() {
-  expect(
-    DEEPSEEK_API_KEY,
-    'TEST_BDD_DEEPSEEK_API_KEY is required for DeepSeek-backed AI gateway tests'
-  ).toBeTruthy();
-  return DEEPSEEK_API_KEY;
-}
+// The API validates and stores configuration without connecting to a model.
+// Never send a placeholder to the connectivity endpoint or publish it.
+const configKey = DEEPSEEK_API_KEY || 'bdd-placeholder-no-provider-access';
 
 // Shared state across tests (workers: 1, sequential)
 let aiGatewayId;
@@ -53,7 +49,7 @@ function deepseekConfig(stageId, overrides = {}) {
     timeout,
     instances: [{
       name: 'primary', priority: 10, provider: 'deepseek',
-      api_key: getDeepseekApiKey(), model_options: { temperature: 0.7 },
+      api_key: configKey, model_options: { temperature: 0.7 },
       ...instanceOverrides,
     }],
   };
@@ -124,7 +120,6 @@ function expectValidationError(resp, context) {
 
 test.describe('功能: AI 网关 - 模型服务全链路', () => {
   test.describe.configure({ mode: 'serial' });
-  test.skip(!DEEPSEEK_API_KEY, '需要 TEST_BDD_DEEPSEEK_API_KEY；无凭证时不声称真实模型全链路通过');
   test.beforeAll(async () => {
     const browser = await chromium.launch();
     const context = await browser.newContext();
@@ -145,7 +140,9 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
         tenant_id: 'default',
       });
       expectOk(createResp, 'create AI gateway');
-      aiGatewayId = String(unwrapApiData(createResp).id);
+      const created = unwrapApiData(createResp);
+      expect(created.id).toBeTruthy();
+      aiGatewayId = String(created.id);
 
       const stagesResp = await apiGet(page, `/gateways/${aiGatewayId}/stages/`);
       const stages = unwrapApiResults(stagesResp);
@@ -254,39 +251,36 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     expect(cfg.timeout).toBe(298);
     expect(cfg.instances[0].api_key, 'api_key should be masked').toBeTruthy();
     const maskedKey = cfg.instances[0].api_key;
-    expect(maskedKey !== DEEPSEEK_API_KEY && maskedKey.includes('****'), 'Expected a masked API key').toBe(true);
+    const expectedMask = configKey.length < 4 ? '****' : `${configKey.slice(0, 2)}****${configKey.slice(-2)}`;
+    expect(maskedKey !== configKey && maskedKey === expectedMask, 'Expected only the display mask').toBe(true);
   });
 
   test('场景: 编辑模型服务', async ({ page }) => {
-    const detailResp = await apiGet(page, `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`);
-    const detail = unwrapApiData(detailResp);
-
-    const updateResp = await apiPut(page, `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`, {
-      name: detail.name,
-      description: 'Updated ' + Date.now(),
-      type: 'http',
-      kind: 'ai',
-      configs: [deepseekConfig(prodStageId, { timeout: 200, api_key: getDeepseekApiKey() })],
+    const path = `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`;
+    const detail = unwrapApiData(await apiGet(page, path));
+    const mask = detail.configs[0].instances[0].api_key;
+    const description = `Updated ${Date.now()}`;
+    const updated = await apiPut(page, path, {
+      name: detail.name, description, type: 'http', kind: 'ai',
+      configs: [deepseekConfig(prodStageId, { timeout: 200, api_key: mask })],
     });
-
-    expectOk(updateResp, 'update backend');
-
-    const updated = unwrapApiData(await apiGet(page, `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`));
-    expect(updated.configs[0].timeout).toBe(200);
+    expectOk(updated, 'update using the unchanged credential mask');
+    expect(unwrapApiData(await apiGet(page, path))).toMatchObject({
+      description, configs: [{ stage: { id: prodStageId }, timeout: 200, instances: [{ name: 'primary', api_key: mask }] }],
+    });
   });
 
-  test('场景: 模型服务连接测试', async ({ page }) => {
-    test.setTimeout(60000);
-    const resp = await apiPost(page, `/gateways/${aiGatewayId}/backends/test-connection/`, {
-      backend_id: deepseekBackendId,
-      config: { stage_id: prodStageId, instance: deepseekConfig(prodStageId).instances[0] },
+  test('场景: 更名实例不能复用旧掩码', async ({ page }) => {
+    const path = `/gateways/${aiGatewayId}/backends/${deepseekBackendId}/`;
+    const before = unwrapApiData(await apiGet(page, path));
+    const mask = before.configs[0].instances[0].api_key;
+    const rejected = await apiPut(page, path, {
+      name: before.name, description: 'Must not be saved', type: 'http', kind: 'ai',
+      configs: [deepseekConfig(prodStageId, { name: 'renamed', timeout: 200, api_key: mask })],
     });
-
-    expectOk(resp, 'test-connection with a valid provider credential');
-    const data = unwrapApiData(resp);
-    expect(Array.isArray(data.models)).toBe(true);
-    expect(data.models.length, 'A valid provider must return available models').toBeGreaterThan(0);
-    for (const model of data.models) expect(typeof model).toBe('string');
+    expectValidationError(rejected, 'masked credential belongs to the previous instance');
+    expect(bodyStr(rejected)).toContain('掩码无法恢复');
+    expect(unwrapApiData(await apiGet(page, path))).toEqual(before);
   });
 
   test('场景: 模型列表接口需要正向代理', async () => {
@@ -533,7 +527,23 @@ test.describe('功能: AI 网关 - 模型服务全链路', () => {
     versionLabel = version;
   });
 
+  test('场景: 模型服务连接测试', async ({ page }) => {
+    test.skip(!DEEPSEEK_API_KEY, '需要 TEST_BDD_DEEPSEEK_API_KEY，不使用占位配置执行模型服务连接测试');
+    test.setTimeout(60000);
+    const resp = await apiPost(page, `/gateways/${aiGatewayId}/backends/test-connection/`, {
+      backend_id: deepseekBackendId,
+      config: { stage_id: prodStageId, instance: deepseekConfig(prodStageId, { api_key: DEEPSEEK_API_KEY }).instances[0] },
+    });
+
+    expectOk(resp, 'test-connection with a valid provider credential');
+    const data = unwrapApiData(resp);
+    expect(Array.isArray(data.models)).toBe(true);
+    expect(data.models.length, 'A valid provider must return available models').toBeGreaterThan(0);
+    for (const model of data.models) expect(typeof model).toBe('string');
+  });
+
   test('场景: 发布模型代理API到环境', async ({ page }) => {
+    test.skip(!DEEPSEEK_API_KEY, '需要 TEST_BDD_DEEPSEEK_API_KEY，不使用占位配置执行发布模型代理API到环境');
     test.setTimeout(120000);
     expect(versionId, 'no versionId — version generation may have failed').toBeTruthy();
 

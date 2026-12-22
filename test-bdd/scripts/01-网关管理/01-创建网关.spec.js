@@ -15,16 +15,18 @@ test.describe('功能: 网关管理 - 创建网关', () => {
     ownedGateway = undefined;
   });
 
-  async function createGateway(page, isPublic, ai = false) {
+  async function createGateway(page, isPublic, { ai = false, fromProgrammable = false } = {}) {
     const username = await getSessionUsername(page.request);
     expect(username, 'Creating a gateway requires an authenticated user').toBeTruthy();
     const suffix = createTestName('bdd-ui');
     const nameInput = page.locator('input[placeholder*="小写字母"]');
     await nameInput.fill(suffix);
-    if (ai) {
-      await page.getByText('AI 网关', { exact: true }).click();
-      await expect(nameInput).toHaveValue(suffix);
+    const activeType = page.locator('.type-wrapper .item.active');
+    if (ai && !fromProgrammable) {
+      await page.locator('.type-wrapper').getByText('AI 网关', { exact: true }).click();
     }
+    await expect(activeType.getByText(ai ? 'AI 网关' : 'API 网关', { exact: true })).toBeVisible();
+    await expect(nameInput).toHaveValue(suffix);
     const displayName = `BDD ${suffix}`;
     await page.getByPlaceholder('请输入网关展示名', { exact: true }).fill(displayName);
     const toggle = page.locator('.bk-switcher');
@@ -37,6 +39,10 @@ test.describe('功能: 网关管理 - 创建网关', () => {
     expect(response.status(), await response.text()).toBe(201);
     const id = (await response.json()).data.id;
     ownedGateway = { id, name: ai ? `bkai-${suffix}` : suffix };
+    const payload = response.request().postDataJSON();
+    expect(payload).not.toHaveProperty('programmable_gateway_git_info');
+    expect(payload).not.toHaveProperty('extra_info');
+    expect(payload.kind).toBe(ai ? 2 : 0);
     const detail = unwrapApiData(await pageApiGet(page, `/gateways/${id}/`));
     expect(detail.name).toBe(ownedGateway.name);
     expect(detail.display_name).toBe(displayName);
@@ -48,7 +54,25 @@ test.describe('功能: 网关管理 - 创建网关', () => {
 
   test('场景: 创建普通网关', async ({ page }) => { await createGateway(page, true); });
   test('场景: 创建私有网关', async ({ page }) => { await createGateway(page, false); });
-  test('场景: 创建AI网关并自动添加前缀', async ({ page }) => { await createGateway(page, false, true); });
+  test('场景: 创建AI网关并自动添加前缀', async ({ page }) => { await createGateway(page, false, { ai: true }); });
+  for (const ai of [false, true]) {
+    test(`场景: 企业版从可编程网关切换至${ai ? 'AI' : '普通'}网关不提交残留 Git 信息`, async ({ page }) => {
+      const env = unwrapApiData(await pageApiGet(page, '/settings/env-vars/'));
+      expect(env.EDITION).toBeTruthy();
+      test.skip(env.EDITION !== 'ee', '仅企业版新建可编程网关提供 Git 地址表单');
+      const types = page.locator('.type-wrapper');
+      await types.getByText('可编程网关', { exact: true }).click();
+      const repo = page.getByPlaceholder('http(s)://xxx.git', { exact: true });
+      await repo.fill('https://bdd@example.invalid/gateway.git');
+      await repo.blur();
+      await expect(page.locator('.bk-form-error').filter({ hasText: '请输入正确的代码仓库地址' })).toBeVisible();
+      await types.getByText(ai ? 'AI 网关' : 'API 网关', { exact: true }).click();
+      await expect(repo).toHaveCount(0);
+      await expect(types.locator('.item.active .type')).toHaveText(ai ? 'AI 网关' : 'API 网关');
+      await createGateway(page, false, { ai, fromProgrammable: true });
+    });
+  }
+
   test('场景: 创建可编程网关', async () => {
     test.skip(true, '需要可用代码仓库、开发语言及仓库访问凭证；不能用 example.com 声称发布成功');
   });
