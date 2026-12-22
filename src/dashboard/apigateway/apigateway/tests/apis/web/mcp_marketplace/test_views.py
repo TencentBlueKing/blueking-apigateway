@@ -130,6 +130,10 @@ class TestMCPMarketplaceServerListApi:
         assert "is_featured" in mcp_server_data
         assert "oauth2_public_client_enabled" in mcp_server_data
         assert mcp_server_data["oauth2_public_client_enabled"] is False
+        assert mcp_server_data["stage"] == {
+            "id": fake_public_mcp_server.stage.id,
+            "name": fake_public_mcp_server.stage.name,
+        }
 
     def test_list_with_oauth2_public_client_enabled(self, request_view, fake_public_mcp_server):
         """测试列表接口返回 oauth2_public_client_enabled 字段"""
@@ -461,6 +465,133 @@ class TestMCPMarketplaceServerListApi:
         assert {item["id"] for item in data["results"]} == ({fake_public_mcp_server.id} if matched else set())
         assert data["count"] == int(matched)
 
+    def test_list_with_stage_names_filter(self, request_view, fake_public_mcp_server, fake_categories, faker):
+        """测试列表接口按环境名称单选/多选及组合过滤"""
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+        fake_public_mcp_server.title = "AIDEV prod server"
+        fake_public_mcp_server.save()
+        fake_public_mcp_server.categories.add(fake_categories["official"])
+
+        stag_stage = G(
+            Stage,
+            gateway=fake_public_mcp_server.gateway,
+            name="stag",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        stag_server = G(
+            MCPServer,
+            name="stag_aidev_server",
+            title="AIDEV stag server",
+            gateway=fake_public_mcp_server.gateway,
+            stage=stag_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        stag_server.categories.add(fake_categories["devops"])
+
+        other_gateway = G(
+            Gateway,
+            name=faker.pystr()[:20],
+            status=GatewayStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        other_prod_stage = G(
+            Stage,
+            gateway=other_gateway,
+            name="prod",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        other_prod_server = G(
+            MCPServer,
+            name="other_gw_prod_server",
+            title="other server",
+            gateway=other_gateway,
+            stage=other_prod_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        dev_stage = G(
+            Stage,
+            gateway=other_gateway,
+            name="dev",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        dev_server = G(
+            MCPServer,
+            name="dev_server",
+            title="dev server",
+            gateway=other_gateway,
+            stage=dev_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        # 单选 prod：命中不同网关下的同名 prod 环境
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+            data={"stage_names": "prod"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["count"] == 2
+        assert {item["id"] for item in data["results"]} == {fake_public_mcp_server.id, other_prod_server.id}
+
+        # 多选（带空格）：命中 prod 和 stag，排除 dev
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+            data={"stage_names": " prod , stag "},
+        )
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["count"] == 3
+        assert {item["id"] for item in data["results"]} == {
+            fake_public_mcp_server.id,
+            stag_server.id,
+            other_prod_server.id,
+        }
+
+        # 空值返回全部
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+            data={"stage_names": ""},
+        )
+        assert resp.status_code == 200
+        assert {item["id"] for item in resp.json()["data"]["results"]} == {
+            fake_public_mcp_server.id,
+            stag_server.id,
+            other_prod_server.id,
+            dev_server.id,
+        }
+
+        # 不存在的环境返回空
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+            data={"stage_names": "nonexistent"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"]["count"] == 0
+        assert resp.json()["data"]["results"] == []
+
+        # 与 keyword 和 categories 组合过滤
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+            data={
+                "stage_names": "prod,stag",
+                "keyword": "AIDEV",
+                "categories": OFFICIAL_MCP_CATEGORY_NAME,
+            },
+        )
+        assert resp.status_code == 200
+        data = resp.json()["data"]
+        assert data["count"] == 1
+        assert data["results"][0]["id"] == fake_public_mcp_server.id
+
 
 class TestMCPMarketplaceServerRetrieveApi:
     def test_retrieve(self, mocker, request_view, fake_public_mcp_server, fake_categories):
@@ -501,6 +632,10 @@ class TestMCPMarketplaceServerRetrieveApi:
         # 验证 oauth2_public_client_enabled 字段
         assert "oauth2_public_client_enabled" in result["data"]
         assert result["data"]["oauth2_public_client_enabled"] is False
+        assert result["data"]["stage"] == {
+            "id": fake_public_mcp_server.stage.id,
+            "name": fake_public_mcp_server.stage.name,
+        }
 
     def test_retrieve_with_oauth2_public_client_enabled(self, mocker, request_view, fake_public_mcp_server):
         """测试详情接口返回 oauth2_public_client_enabled 字段"""
@@ -1225,6 +1360,357 @@ class TestMCPMarketplaceCategoryListApi:
             None,
         )
         assert require_value(devops_category)["mcp_server_count"] == 1
+
+    def test_list_categories_with_stage_names_filter(self, request_view, fake_categories, fake_public_mcp_server):
+        """测试分类列表统计支持按 stage_names（单选/多选）联动过滤，含未分类统计"""
+        G(
+            MCPServerCategory,
+            name=UNCATEGORIZED_MCP_CATEGORY_NAME,
+            display_name="未分类",
+            sort_order=0,
+            is_active=True,
+        )
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+        fake_public_mcp_server.categories.add(fake_categories["official"], fake_categories["devops"])
+
+        stag_stage = G(
+            Stage,
+            gateway=fake_public_mcp_server.gateway,
+            name="stag",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        # stag 环境下 1 个未分类 server
+        G(
+            MCPServer,
+            name="stag_uncategorized_server",
+            gateway=fake_public_mcp_server.gateway,
+            stage=stag_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        dev_stage = G(
+            Stage,
+            gateway=fake_public_mcp_server.gateway,
+            name="dev",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        dev_server = G(
+            MCPServer,
+            name="dev_devops_server",
+            gateway=fake_public_mcp_server.gateway,
+            stage=dev_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        dev_server.categories.add(fake_categories["devops"])
+
+        # 单选 prod：仅统计 prod 下的分类
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.category.list",
+            data={"stage_names": "prod"},
+        )
+        assert resp.status_code == 200
+        counts = {cat["name"]: cat["mcp_server_count"] for cat in resp.json()["data"]}
+        assert counts[OFFICIAL_MCP_CATEGORY_NAME] == 1
+        assert counts["DevOps"] == 1
+        assert counts[UNCATEGORIZED_MCP_CATEGORY_NAME] == 0
+
+        # 多选 prod,stag：包含 prod 的 DevOps/Official 与 stag 的未分类，排除 dev
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.category.list",
+            data={"stage_names": "prod,stag"},
+        )
+        assert resp.status_code == 200
+        counts = {cat["name"]: cat["mcp_server_count"] for cat in resp.json()["data"]}
+        assert counts[OFFICIAL_MCP_CATEGORY_NAME] == 1
+        assert counts["DevOps"] == 1
+        assert counts[UNCATEGORIZED_MCP_CATEGORY_NAME] == 1
+
+
+class TestMCPMarketplaceStageListApi:
+    """测试 MCP 市场环境列表 API"""
+
+    def test_list_stages_dedup_and_order(self, request_view, fake_public_mcp_server, faker):
+        """测试跨网关同名环境合并去重，以及按数量降序、名称升序排列"""
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+
+        gateway1 = fake_public_mcp_server.gateway
+        for stage_name in ["gray", "stag", "dev"]:
+            stage = G(Stage, gateway=gateway1, name=stage_name, status=StageStatusEnum.ACTIVE.value)
+            G(
+                MCPServer,
+                name=f"gw1_{stage_name}_server",
+                gateway=gateway1,
+                stage=stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+            )
+
+        gateway2 = G(
+            Gateway,
+            name=faker.pystr()[:20],
+            status=GatewayStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+        for stage_name in ["prod", "stage", "feature-2026-canary"]:
+            stage = G(Stage, gateway=gateway2, name=stage_name, status=StageStatusEnum.ACTIVE.value)
+            G(
+                MCPServer,
+                name=f"gw2_{stage_name}_server",
+                gateway=gateway2,
+                stage=stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+            )
+
+        resp = request_view(method="GET", view_name="mcp_marketplace.stage.list")
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "prod", "mcp_server_count": 2},
+            {"name": "dev", "mcp_server_count": 1},
+            {"name": "feature-2026-canary", "mcp_server_count": 1},
+            {"name": "gray", "mcp_server_count": 1},
+            {"name": "stag", "mcp_server_count": 1},
+            {"name": "stage", "mcp_server_count": 1},
+        ]
+
+    def test_list_stages_empty(self, request_view):
+        """测试无可见 MCPServer 时返回空列表"""
+        MCPServer.objects.all().delete()
+        resp = request_view(method="GET", view_name="mcp_marketplace.stage.list")
+        assert resp.status_code == 200
+        assert resp.json()["data"] == []
+
+    def test_list_stages_excludes_invisible_servers(self, request_view, fake_public_mcp_server, faker):
+        """测试排除非公开、未启用 MCPServer / Gateway / Stage 以及无 MCPServer 的环境"""
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+
+        gateway = fake_public_mcp_server.gateway
+        # 无任何 MCPServer 的启用环境不应出现
+        G(Stage, gateway=gateway, name="empty_stage", status=StageStatusEnum.ACTIVE.value)
+
+        # 仅有非公开 MCPServer 的环境不应出现
+        private_stage = G(Stage, gateway=gateway, name="private_stage", status=StageStatusEnum.ACTIVE.value)
+        G(
+            MCPServer,
+            name="private_server",
+            gateway=gateway,
+            stage=private_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=False,
+        )
+
+        # 仅有未启用 MCPServer 的环境不应出现
+        inactive_mcp_stage = G(Stage, gateway=gateway, name="inactive_mcp_stage", status=StageStatusEnum.ACTIVE.value)
+        G(
+            MCPServer,
+            name="inactive_server",
+            gateway=gateway,
+            stage=inactive_mcp_stage,
+            status=MCPServerStatusEnum.INACTIVE.value,
+            is_public=True,
+        )
+
+        # 未启用环境不应出现
+        inactive_stage = G(Stage, gateway=gateway, name="inactive_stage", status=StageStatusEnum.INACTIVE.value)
+        G(
+            MCPServer,
+            name="inactive_stage_server",
+            gateway=gateway,
+            stage=inactive_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        # 未启用网关下的环境不应出现
+        inactive_gateway = G(
+            Gateway,
+            name=faker.pystr()[:20],
+            status=GatewayStatusEnum.INACTIVE.value,
+            is_public=True,
+        )
+        inactive_gw_stage = G(
+            Stage,
+            gateway=inactive_gateway,
+            name="inactive_gw_stage",
+            status=StageStatusEnum.ACTIVE.value,
+        )
+        G(
+            MCPServer,
+            name="inactive_gw_server",
+            gateway=inactive_gateway,
+            stage=inactive_gw_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        resp = request_view(method="GET", view_name="mcp_marketplace.stage.list")
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [{"name": "prod", "mcp_server_count": 1}]
+
+    def test_list_stages_tenant_isolation(self, request_view, fake_public_mcp_server, faker):
+        """普通租户统计环境时，应包含全租户网关和本租户网关，排除其他租户网关"""
+        fake_public_mcp_server.gateway.tenant_mode = TenantModeEnum.GLOBAL.value
+        fake_public_mcp_server.gateway.tenant_id = ""
+        fake_public_mcp_server.gateway.save()
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+
+        same_tenant_gateway = G(
+            Gateway,
+            name=faker.pystr()[:20],
+            status=GatewayStatusEnum.ACTIVE.value,
+            is_public=True,
+            tenant_mode=TenantModeEnum.SINGLE.value,
+            tenant_id="default",
+        )
+        same_tenant_stage = G(
+            Stage,
+            gateway=same_tenant_gateway,
+            status=StageStatusEnum.ACTIVE.value,
+            name="stag",
+        )
+        G(
+            MCPServer,
+            name=faker.pystr()[:20],
+            gateway=same_tenant_gateway,
+            stage=same_tenant_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        other_tenant_gateway = G(
+            Gateway,
+            name=faker.pystr()[:20],
+            status=GatewayStatusEnum.ACTIVE.value,
+            is_public=True,
+            tenant_mode=TenantModeEnum.SINGLE.value,
+            tenant_id="other",
+        )
+        other_tenant_stage = G(
+            Stage,
+            gateway=other_tenant_gateway,
+            status=StageStatusEnum.ACTIVE.value,
+            name="other_only",
+        )
+        G(
+            MCPServer,
+            name=faker.pystr()[:20],
+            gateway=other_tenant_gateway,
+            stage=other_tenant_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        resp = request_view(method="GET", view_name="mcp_marketplace.stage.list")
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "prod", "mcp_server_count": 1},
+            {"name": "stag", "mcp_server_count": 1},
+        ]
+
+    def test_list_stages_with_keyword_and_categories_preserves_zero_counts(
+        self, request_view, fake_categories, fake_public_mcp_server
+    ):
+        """测试带 keyword / categories 联动统计时保留计数为 0 的环境，且多分类不会重复计数"""
+        fake_public_mcp_server.stage.name = "prod"
+        fake_public_mcp_server.stage.save()
+        fake_public_mcp_server.title = "AIDEV prod manager"
+        fake_public_mcp_server.save()
+        fake_public_mcp_server.categories.add(fake_categories["official"], fake_categories["devops"])
+
+        gateway = fake_public_mcp_server.gateway
+        # prod 下另建 1 个不匹配 AIDEV 的未分类 server
+        G(
+            MCPServer,
+            name="prod_other_server",
+            title="other tool",
+            gateway=gateway,
+            stage=fake_public_mcp_server.stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        stag_stage = G(Stage, gateway=gateway, name="stag", status=StageStatusEnum.ACTIVE.value)
+        for i in range(2):
+            server = G(
+                MCPServer,
+                name=f"stag_aidev_{i}",
+                title=f"AIDEV stag {i}",
+                gateway=gateway,
+                stage=stag_stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+            )
+            server.categories.add(fake_categories["devops"])
+
+        dev_stage = G(Stage, gateway=gateway, name="dev", status=StageStatusEnum.ACTIVE.value)
+        G(
+            MCPServer,
+            name="dev_unrelated_server",
+            title="unrelated",
+            gateway=gateway,
+            stage=dev_stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+        )
+
+        # 按 keyword=AIDEV 筛选：按数量降序、名称升序，dev 仍保留且计数为 0，总和 2 + 1 + 0 = 3
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.stage.list",
+            data={"keyword": "AIDEV"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "stag", "mcp_server_count": 2},
+            {"name": "prod", "mcp_server_count": 1},
+            {"name": "dev", "mcp_server_count": 0},
+        ]
+
+        # 按多分类（Official + DevOps）筛选：仅 prod 的 1 个命中，不会因 M2M join 重复计数
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.stage.list",
+            data={"categories": f"{OFFICIAL_MCP_CATEGORY_NAME},DevOps"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "prod", "mcp_server_count": 1},
+            {"name": "dev", "mcp_server_count": 0},
+            {"name": "stag", "mcp_server_count": 0},
+        ]
+
+        # 按未分类筛选：prod_other_server 与 dev_unrelated_server 命中，同为 1 按名称升序
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.stage.list",
+            data={"categories": UNCATEGORIZED_MCP_CATEGORY_NAME},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "dev", "mcp_server_count": 1},
+            {"name": "prod", "mcp_server_count": 1},
+            {"name": "stag", "mcp_server_count": 0},
+        ]
+
+        # 无匹配 keyword：所有市场环境仍保留且计数均为 0，按名称升序
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.stage.list",
+            data={"keyword": "no_such_mcp_server"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"] == [
+            {"name": "dev", "mcp_server_count": 0},
+            {"name": "prod", "mcp_server_count": 0},
+            {"name": "stag", "mcp_server_count": 0},
+        ]
 
 
 class TestMCPServerCategoryModel:

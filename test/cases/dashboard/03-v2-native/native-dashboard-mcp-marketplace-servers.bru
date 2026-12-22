@@ -1,0 +1,44 @@
+meta {
+  name: native-dashboard-mcp-marketplace-servers
+  type: http
+  seq: 99
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/mcp-marketplace/servers/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "MCP marketplace servers filter by single stage": ({ server }, assert, data, v) => {
+      assert(data.count).to.equal(1);
+      assert(data.results).to.have.length(1);
+      assert(data.results[0].id).to.equal(server(v, 'mcp', 'staghttp').id);
+      assert(data.results[0].stage.id).to.be.a('number').greaterThan(0);
+      assert(data.results[0].stage.name).to.equal('stag');
+    },
+    "MCP marketplace servers filter by multiple stages": ({ server }, assert, data, v) => {
+      assert(data.count).to.equal(2);
+      const ids = data.results.map(row => row.id).sort((a, b) => a - b);
+      const expected = [server(v, 'mcp', 'http').id, server(v, 'mcp', 'staghttp').id].sort((a, b) => a - b);
+      assert(ids).to.eql(expected);
+      assert(data.results.map(row => row.stage.name).sort()).to.eql(['prod', 'stag']);
+    },
+    "MCP marketplace servers return empty for unknown stage": (_context, assert, data) => {
+      assert(data.count).to.equal(0);
+      assert(data.results).to.eql([]);
+    },
+  });
+}

@@ -505,7 +505,7 @@ cleanup('records');
 const mcpDoc = [['echo', true, true, {}, false], ['ready']];
 const openMcp = '/open/mcp-servers/';
 const innerMcp = '/inner/mcp-server/permissions/';
-const serverName = (v, group, short) => g(v, group) + '-prod-' + short;
+const serverName = (v, group, short, stageName = 'prod') => g(v, group) + '-' + stageName + '-' + short;
 const serverKey = (group, short) => group + '_' + short;
 function rememberServer(group, short, v, data) {
   v[serverKey(group, short)] = data;
@@ -514,20 +514,21 @@ function server(v, group = 'mcp', short = 'http') {
   return v[serverKey(group, short)];
 }
 
-function syncMcp(group, short, changes = () => ({}), active = true) {
+function syncMcp(group, short, changes = () => ({}), active = true, stageName = 'prod') {
+  const stageServerName = (v, targetGroup, targetShort) => serverName(v, targetGroup, targetShort, stageName);
   add('POST', s + 'stages/{stage_name}/mcp-servers/', 'Sync MCP ' + group + '/' + short, (v, e) => ({
-    path: { ...gateway(v, group), stage_name: 'prod' },
+    path: { ...gateway(v, group), stage_name: stageName },
     body: { mcp_servers: [{
       name: short, description: 'MCP Bruno regression', title: 'E2E ' + short, resource_names: ['echo'],
       tool_names: ['echo_alias'], is_public: true, status: active ? 1 : 0, protocol_type: 'streamable_http',
       target_app_codes: [e('bk_app_code')], raw_response_enabled: true, ...changes(v, e),
     }] },
-  }), { name: "MCP sync result and identity", context: { serverName, group, short, active, server } }, (data, v) => {
+  }), { name: "MCP sync result and identity", context: { serverName: stageServerName, group, short, active, server } }, (data, v) => {
     if (data[0].id || !server(v, group, short)) rememberServer(group, short, v, data[0]);
   });
   get('/inner/mcp-servers/-/lookup/', 'Read visible MCP ' + group + '/' + short, v => ({
-    query: { names: serverName(v, group, short) },
-  }), { name: "MCP lookup visibility and identity", context: { active, serverName, group, short, server } }, active ? (data, v) => rememberServer(group, short, v, data[0]) : undefined,
+    query: { names: stageServerName(v, group, short) },
+  }), { name: "MCP lookup visibility and identity", context: { active, serverName: stageServerName, group, short, server } }, active ? (data, v) => rememberServer(group, short, v, data[0]) : undefined,
   active ? r => r.status === 200 && r.data.data.length === 1 : undefined);
 }
 function envelope(body, id) {
@@ -648,6 +649,31 @@ version('mcp', '1.1.0');
 publish('mcp', '1.1.0', ['prod']);
 mcpCall('mcp', 'admin', 'v2', true);
 rpc('mcp', 'unknown tool', 'tools/call', 'v2', 'admin', null, { tool: 'missing_tool' });
+stage('mcp', 'stag');
+publish('mcp', '1.1.0', ['stag']);
+syncMcp('mcp', 'staghttp', () => ({ title: 'E2E staghttp' }), true, 'stag');
+const marketplaceMcp = '/backend/mcp-marketplace/';
+get(marketplaceMcp + 'stages/', 'MCP marketplace stages list active counts and sort order', v => ({
+  query: { keyword: g(v, 'mcp') }, web: true,
+}), { name: "MCP marketplace stages count active servers and sort deterministically", context: { byName } });
+get(marketplaceMcp + 'stages/', 'MCP marketplace stages keep zero-count stages when filtered by category', v => ({
+  query: { keyword: g(v, 'mcp'), categories: v.category }, web: true,
+}), { name: "MCP marketplace stages preserve zero-count stages under category filter", context: { byName } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers filter by single stage', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'stag', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers filter by single stage", context: { server } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers filter by comma-separated stages', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'prod,stag', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers filter by multiple stages", context: { server } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers return empty list for unknown stage', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'nonexistent-e2e-stage', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers return empty for unknown stage" });
+get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect prod stage count', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'prod' }, web: true,
+}), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 1 } });
+get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag stage count', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'stag' }, web: true,
+}), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 0 } });
 cleanup('mcp');
 
 configure('mcpr', 'v1', mcpDoc);
