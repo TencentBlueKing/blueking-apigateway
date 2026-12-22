@@ -16,6 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import pytest
 from ddf import G
 from django.test import Client
 from django.urls import reverse
@@ -72,9 +73,24 @@ class TestGatewayListApi:
         assert len(result["data"]["results"]) == 1
         assert result["data"]["results"][0]["id"] == official_gateway.id
         assert result["data"]["results"][0]["is_official"] is True
+        assert "oauth2_app_enabled" not in result["data"]["results"][0]
 
 
 class TestGatewayRetrieveApi:
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_retrieve_oauth2_app_enabled(self, request_view, fake_gateway, enabled):
+        fake_gateway.oauth2_app_enabled = enabled
+        fake_gateway.save(update_fields=["oauth2_app_enabled"])
+
+        resp = request_view(
+            method="GET",
+            view_name="docs.gateway.retrieve",
+            path_params={"gateway_name": fake_gateway.name},
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["data"]["oauth2_app_enabled"] is enabled
+
     def test_retrieve_without_login(self, fake_gateway):
         resp = Client().get(reverse("docs.gateway.retrieve", kwargs={"gateway_name": fake_gateway.name}))
 
