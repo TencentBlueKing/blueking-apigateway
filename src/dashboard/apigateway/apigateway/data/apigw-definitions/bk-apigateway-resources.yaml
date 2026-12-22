@@ -476,7 +476,7 @@ paths:
         descriptionEn: None
     post:
       operationId: mcp_proxy_sse_post
-      description: mcp proxy sse POST（官方 SDK 客户端消息，与 GET 同路径）
+      description: 发送用户态 MCP SSE 消息
       tags:
         - v2_mcp
       responses:
@@ -565,7 +565,7 @@ paths:
         descriptionEn: None
     post:
       operationId: mcp_proxy_application_sse_post
-      description: mcp proxy sse POST 应用态（官方 SDK 客户端消息，与 GET 同路径）
+      description: 发送应用态 MCP SSE 消息
       tags:
         - v2_mcp
       responses:
@@ -921,7 +921,7 @@ paths:
   /api/v1/apis/{api_name}/released/stages/{stage_name}/resources/{resource_name}/:
     get:
       operationId: get_released_resource
-      description: 查询发布资源详情(包含接口参数)
+      description: 查询已发布资源详情
       tags:
       - v1
       parameters:
@@ -1011,7 +1011,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Query released resource details with parameters
+        descriptionEn: Get released resource details
   /api/v1/apis/{api_name}/resource-docs/import/by-archive/:
     post:
       operationId: import_resource_docs_by_archive
@@ -1375,7 +1375,7 @@ paths:
         descriptionEn: List resource versions
     post:
       operationId: create_resource_version
-      description: 创建资源版本，资源快照保留 standard/ai 类型
+      description: 创建资源版本
       tags:
       - v1
       parameters:
@@ -2468,7 +2468,7 @@ paths:
   /api/v2/open/gateways/-/lookup/:
     get:
       operationId: v2_open_lookup_gateways
-      description: 按 ID 或名称批量查询公开且已发布的网关
+      description: 批量查询公开网关
       tags:
       - v2_open
       parameters:
@@ -3454,7 +3454,7 @@ paths:
   /api/v2/open/mcp-servers/:
     get:
       operationId: v2_open_list_mcp_server
-      description: 获取或按关键字搜索蓝鲸网关上公开的 MCP Server（MCP Server 将某个网关环境下已发布的资源作为工具对外提供）。查找 MCP Server 时请传入 keyword，为单个关键字，不区分大小写，模糊匹配 MCP Server 名称、标题、描述、标签或工具名。请使用蓝鲸系统名、网关名或业务核心词，如“作业平台”、“bk-job”、“配置平台”、“cmdb”、“标准运维”、“告警”，不要传入“帮我在主机上执行脚本”这样的整句；无结果时换用中英文或同义词重试，如“作业平台”换“job”，“告警”换“alarm”或“监控”。结果按更新时间倒序分页返回，按 count 判断是否需要翻页。接入时使用返回的 url，oauth2_public_client_enabled 为 true 时客户端通过 OAuth2 授权即可使用，否则需在请求头配置 X-Bkapi-Authorization，完整配置和权限申请见 detail_url；可根据返回的 gateway.name 继续查询该网关的 API
+      description: 查询或搜索公开的 MCP Server
       tags:
         - v2_open
       parameters:
@@ -3624,7 +3624,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: List or search public MCP servers on BlueKing API Gateway (an MCP server exposes released resources of a gateway stage as tools). To find an MCP server, pass keyword, a single case-insensitive substring matched against the MCP server name, title, description, labels or tool names. Use a BlueKing system name, gateway name or business term such as "bk-job", "cmdb", "sops" or "alarm" instead of a full sentence like "run a script on my hosts"; when nothing matches, retry with a synonym or the Chinese name, e.g. "job" -> "作业平台", "alarm" -> "monitor". Results are paginated in descending update time, use count to decide whether to fetch more. Connect with the returned url; when oauth2_public_client_enabled is true the client only needs OAuth2 authorization, otherwise configure the X-Bkapi-Authorization header; see detail_url for full client configuration and permission application. Use the returned gateway.name to look up that gateway's APIs
+        descriptionEn: List or search public MCP servers
   /api/v2/open/mcp-servers/categories/:
     get:
       operationId: v2_open_list_mcp_server_categories
@@ -3670,7 +3670,7 @@ paths:
   /api/v2/open/mcp-servers/batch-query/:
     post:
       operationId: v2_open_batch_query_mcp_servers
-      description: 【已废弃，即将下线】批量按 MCPServer ID 或名称查询展示名称、描述和分类。
+      description: 批量查询 MCP Server（已废弃）
       deprecated: true
       tags:
         - v2_open
@@ -3747,7 +3747,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Deprecated and scheduled for removal. Batch query MCP server display names, descriptions, and categories by ID or name.
+        descriptionEn: Batch query MCP servers (deprecated)
   /api/v2/open/mcp-servers/{mcp_server_id}/:
     get:
       operationId: v2_open_retrieve_mcp_server
@@ -4753,7 +4753,7 @@ paths:
   /api/v2/open/skills/declaration/check/:
     post:
       operationId: v2_open_check_skill_declaration
-      description: 轻校验 Skill 声明的 YAML 和字段
+      description: 校验 Skill 声明文件格式
       tags:
         - v2_open
       responses:
@@ -4796,7 +4796,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: false
-        descriptionEn: Check the YAML and fields of a Skill declaration
+        descriptionEn: Validate the Skill declaration format
   /api/v2/open/tools/time/get_datetime/:
     get:
       operationId: v2_open_tools_time_get_datetime
@@ -5271,7 +5271,7 @@ paths:
   /api/v2/inner/apps/{app_code}/monitor/request-logs/:
     get:
       operationId: v2_inner_list_app_request_logs
-      description: 应用维度调用流水日志列表（开发者视角）
+      description: 查询应用调用日志
       tags:
         - v2_inner
       parameters:
@@ -6378,11 +6378,7 @@ paths:
   /api/v2/sync/gateways/{gateway_name}/permissions/grant/:
     post:
       operationId: v2_sync_grant_permission
-      description: |
-        网关权限授权，支持按网关维度或按资源维度为应用主动授权。
-
-        - grant_dimension 为 gateway 时，授权整个网关的所有资源（包括后续新建资源），无需传 resource_names。
-        - grant_dimension 为 resource 时，仅授权指定资源，需要通过 resource_names 指定资源列表。
+      description: 授予应用访问网关 API 的权限
       tags:
         - v2_sync
       parameters:
@@ -6466,12 +6462,7 @@ paths:
   /api/v2/sync/gateways/{gateway_name}/permissions/revoke/:
     delete:
       operationId: v2_sync_revoke_permission
-      description: |
-        回收应用访问网关 API 的权限，支持按网关维度或按资源维度回收。
-
-        - grant_dimension 为 gateway 时，回收应用在当前网关下按网关维度授予的权限，以及由按网关权限同步生成的资源权限，不影响其它按资源授予的权限。
-        - grant_dimension 为 resource 时，仅回收 resource_names 指定资源的权限；资源名称会匹配当前资源及各环境已发布版本中的资源，不存在的资源名称会被忽略。
-        - OAuth2 内置应用 public、personal 的权限由系统管理，不支持回收。
+      description: 回收应用访问网关 API 的权限
       tags:
         - v2_sync
       parameters:
@@ -6559,7 +6550,7 @@ paths:
   /api/v2/sync/gateways/{gateway_name}/resource_versions/:
     post:
       operationId: v2_sync_create_resource_version
-      description: 网关资源版本创建，资源快照保留 standard/ai 类型
+      description: 创建网关资源版本
       tags:
         - v2_sync
       parameters:
@@ -7175,7 +7166,7 @@ paths:
         descriptionEn: None
     delete:
       operationId: v2_inner_delete_gateway
-      description: 删除网关，仅支持 bp- 开头的网关
+      description: 删除网关
       tags:
       - v2_inner
       parameters:
@@ -7205,11 +7196,11 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Delete gateway, only supports gateways starting with bp-
+        descriptionEn: Delete a gateway
   /api/v2/inner/gateways/{gateway_name}/maintainers/:
     delete:
       operationId: v2_inner_delete_gateway_maintainers
-      description: 按用户名批量删除网关维护人，用户名通过查询参数传入
+      description: 批量移除网关维护人
       tags:
       - v2_inner
       parameters:
@@ -7260,11 +7251,11 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Delete gateway maintainers by username
+        descriptionEn: Remove gateway maintainers in bulk
   /api/v2/inner/gateways/{gateway_name}/status/:
     put:
       operationId: v2_inner_update_gateway_status
-      description: 更新网关状态（停用/启用），仅支持 bp- 开头的网关
+      description: 启用或停用网关
       tags:
       - v2_inner
       parameters:
@@ -7309,11 +7300,11 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Update gateway status (disable/enable), only supports gateways starting with bp-
+        descriptionEn: Enable or disable a gateway
   /api/v2/inner/gateways/{gateway_name}/released-resources/:
     get:
       operationId: v2_inner_list_gateway_released_resources
-      description: 获取网关当前已发布资源，仅统计启用环境（stage.status = ACTIVE）的 Release
+      description: 查询网关已发布资源列表
       tags:
       - v2_inner
       parameters:
@@ -7413,11 +7404,11 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: List resources referenced by the gateway current releases
+        descriptionEn: List released gateway resources
   /api/v2/inner/gateways/{gateway_name}/released-resources/-/lookup/:
     get:
       operationId: v2_inner_lookup_gateway_released_resources
-      description: 按名称查询网关当前已发布资源，仅统计启用环境（stage.status = ACTIVE）的 Release
+      description: 按名称查询网关已发布资源
       tags:
       - v2_inner
       parameters:
@@ -7500,7 +7491,7 @@ paths:
           userVerifiedRequired: false
           appVerifiedRequired: true
           resourcePermissionRequired: true
-        descriptionEn: Look up resources referenced by the gateway current releases
+        descriptionEn: Look up released gateway resources by name
   /api/v2/inner/gateways/{gateway_name}/permissions/resources/:
     get:
       operationId: v2_inner_list_gateway_permission_resources
@@ -9065,7 +9056,7 @@ paths:
   /api/v2/inner/mcp-servers/:
     get:
       operationId: v2_inner_list_mcp_server
-      description: 获取全量的 MCPServer 列表（应用态接口）
+      description: 查询已启用的 MCP Server 列表
       tags:
       - v2_inner
       parameters:
