@@ -66,6 +66,7 @@ module.exports.names = {
   "GET /open/mcp-servers/{mcp_server_id}/": "openapi-v2-mcp-server-retrieve",
   "GET /open/mcp-servers/{mcp_server_id}/permissions/": "openapi-v2-mcp-server-permission-list",
   "GET /open/skills/": "openapi-v2-skill-list",
+  "POST /open/skills/declaration/check/": "openapi-v2-skill-declaration-check",
   "GET /open/skills/{skill_id}/download/": "openapi-v2-skill-download",
   "GET /open/tools/log/query_by_request_id/": "open-tools-log-query-by-request-id",
   "GET /open/tools/time/get_current_unix_timestamp/": "openapi-v2-tools-time-get-current-unix-timestamp",

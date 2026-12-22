@@ -256,6 +256,40 @@ add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Parse exact lo
 add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Reject malformed datetime', () => ({
   body: { datetime: 'invalid-date' }, status: 400, error: 'INVALID_ARGUMENT',
 }));
+const checkSkill = '/open/skills/declaration/check/';
+const declaration = `name: demo-check
+display_name: List tasks
+description: List tasks
+tags: [demo]
+version: "1.0.0"
+changelog: {date: 2026-12-03, content: Initial release}
+orchestration:
+  description: List tasks
+  inputs: {}
+  outputs:
+    tasks:
+      type: array<object>
+      description: Tasks
+      value: \${{ steps.list.outputs.data }}
+  steps:
+    - id: list
+      uses: demo/list_tasks@prod
+      description: List tasks
+  guide: {not_for: none, constraints: none, errors: none, example: none}
+`;
+add('POST', checkSkill, 'Accept a valid Skill declaration', () => ({ body: { declaration } }),
+  { name: 'Valid Skill declaration' });
+add('POST', checkSkill, 'Report all invalid Skill declaration fields', () => ({
+  body: { declaration: declaration.replace('1.0.0', '1.0').replace('demo/list_tasks@prod', 'invalid') },
+  status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Skill declaration errors', context: { fields: ['version', 'orchestration.steps[0].uses'] } });
+add('POST', checkSkill, 'Reject malformed Skill YAML', () => ({
+  body: { declaration: 'name: [invalid' }, status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Skill declaration errors', context: { fields: [null] } });
+add('POST', checkSkill, 'Require the declaration parameter', () => ({
+  body: {}, status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Missing declaration parameter' });
+
 const creator = 'p_bk-apigateway-skill-creator';
 get('/open/skills/', 'Skill search finds the built-in Skill Creator', () => ({
   query: { keyword: 'bk-apigateway-skill-creator', type: 'platform' },
