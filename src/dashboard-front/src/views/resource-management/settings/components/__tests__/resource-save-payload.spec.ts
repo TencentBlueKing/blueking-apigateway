@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type IResourceDetailForm,
   buildResourceDetailSavePayload,
+  normalizeResourceOpenApiSchema,
 } from '../resource-save-payload';
 
 const createDetailForm = (overrides: Partial<IResourceDetailForm> = {}): IResourceDetailForm => ({
@@ -57,9 +58,15 @@ const createDetailForm = (overrides: Partial<IResourceDetailForm> = {}): IResour
   match_subpath_copy: true,
   released_stages: [],
   openapi_schema: {
-    version: '3.0.0',
+    version: 'OpenAPIV3.0',
     none_schema: false,
-    parameters: [],
+    parameters: [
+      {
+        name: 'page',
+        in: 'query',
+        schema: { type: 'integer' },
+      },
+    ],
   },
   ...overrides,
 });
@@ -102,6 +109,102 @@ describe('views/resource-management/settings/components/resource-save-payload', 
     expect(payload.backend.config.timeout).toBe(30);
     expect(typeof payload.backend.config.timeout).toBe('number');
     expect(payload.backend.config).not.toBe(form.backend.config);
-    expect(payload.openapi_schema).toEqual(form.openapi_schema);
+    expect(payload.openapi_schema).toEqual({
+      version: 'OpenAPIV3.0',
+      parameters: [
+        {
+          name: 'page',
+          in: 'query',
+          schema: { type: 'integer' },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['仅含孤立 version（导入无参资源）', { version: 'OpenAPIV3.0' }],
+    ['仅含空 parameters 数组（手建无参资源）', { parameters: [] }],
+    ['含 version、none_schema=false 与空 parameters', {
+      version: '3.0.0',
+      none_schema: false,
+      parameters: [],
+    }],
+    ['含空 responses 对象', {
+      version: 'OpenAPIV3.0',
+      responses: {},
+    }],
+  ])('空 Schema 归一化：%s 返回空对象，避免触发后端校验报错', (_label, schema) => {
+    const form = createDetailForm({ openapi_schema: schema });
+
+    const payload = buildResourceDetailSavePayload(form, false);
+
+    expect(payload.openapi_schema).toEqual({});
+  });
+
+  it('将详情返回的 requestBody 映射为更新接口约定的 request_body，并保留协议版本且不污染原表单', () => {
+    const requestBody = {
+      required: true,
+      content: {
+        'application/json': {
+          schema: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+            },
+          },
+        },
+      },
+    };
+    const form = createDetailForm({
+      openapi_schema: {
+        version: 'OpenAPIV3.1',
+        requestBody,
+      },
+    });
+
+    const payload = buildResourceDetailSavePayload(form, false);
+
+    expect(payload.openapi_schema).toEqual({
+      version: 'OpenAPIV3.1',
+      request_body: requestBody,
+    });
+    expect(payload.openapi_schema).not.toHaveProperty('requestBody');
+    // 原表单状态保持 requestBody，不影响详情抽屉展示
+    expect(form.openapi_schema?.requestBody).toEqual(requestBody);
+  });
+
+  it('仅配置响应参数时保留 responses 与 version，并剔除空 parameters', () => {
+    const responses = {
+      200: {
+        description: 'OK',
+      },
+    };
+
+    expect(normalizeResourceOpenApiSchema({
+      version: 'OpenAPIV3.0',
+      parameters: [],
+      responses,
+    })).toEqual({
+      version: 'OpenAPIV3.0',
+      responses,
+    });
+  });
+
+  it('勾选无请求参数（none_schema=true）时保留 none_schema、responses 与 version', () => {
+    const responses = {
+      200: {
+        description: 'OK',
+      },
+    };
+
+    expect(normalizeResourceOpenApiSchema({
+      version: 'OpenAPIV3.0',
+      none_schema: true,
+      responses,
+    })).toEqual({
+      version: 'OpenAPIV3.0',
+      none_schema: true,
+      responses,
+    });
   });
 });

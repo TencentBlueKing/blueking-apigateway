@@ -19,6 +19,7 @@
 import type { IDocsOpenAPISchema } from '@/services/types/docs/gateway';
 import type {
   IResourceInputSLZ,
+  IResourceOpenApiSchemaInput,
   IResourceRetrieveOutput,
 } from '@/services/types/gateway/resource';
 
@@ -44,6 +45,53 @@ export interface IResourceDetailForm extends Omit<IResourceRetrieveOutput, 'back
   schema?: IDocsOpenAPISchema
   openapi_schema?: IDocsOpenAPISchema
 }
+
+const isNonEmptyRecord = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object'
+  && value !== null
+  && !Array.isArray(value)
+  && Object.keys(value).length > 0
+);
+
+/**
+ * 将资源详情页持有的 Schema（GET 返回结构）归一化为后端更新接口契约：
+ * - 无有效请求参数、响应参数及 none_schema 标记时返回空对象，避免携带孤立 version 或空 parameters 导致保存报 400；
+ * - 将详情返回的 requestBody 映射为更新接口约定的 request_body，且不修改原对象。
+ */
+export const normalizeResourceOpenApiSchema = (
+  schema?: IDocsOpenAPISchema | IResourceOpenApiSchemaInput | null,
+): IResourceOpenApiSchemaInput => {
+  if (!schema) {
+    return {};
+  }
+
+  const normalized: IResourceOpenApiSchemaInput = {};
+
+  if (schema.none_schema) {
+    normalized.none_schema = true;
+  }
+  else {
+    if (Array.isArray(schema.parameters) && schema.parameters.length > 0) {
+      normalized.parameters = schema.parameters;
+    }
+
+    const rawRequestBody = ('requestBody' in schema ? schema.requestBody : undefined)
+      ?? ('request_body' in schema ? schema.request_body : undefined);
+    if (isNonEmptyRecord(rawRequestBody)) {
+      normalized.request_body = rawRequestBody;
+    }
+  }
+
+  if (isNonEmptyRecord(schema.responses)) {
+    normalized.responses = schema.responses;
+  }
+
+  if (Object.keys(normalized).length > 0 && schema.version) {
+    normalized.version = schema.version;
+  }
+
+  return normalized;
+};
 
 /**
  * 基于资源详情表单状态构建更新接口提交体。
@@ -79,7 +127,7 @@ export const buildResourceDetailSavePayload = (
     payload.match_subpath = formData.match_subpath;
     payload.enable_websocket = formData.enable_websocket;
     if (formData.openapi_schema !== undefined) {
-      payload.openapi_schema = formData.openapi_schema;
+      payload.openapi_schema = normalizeResourceOpenApiSchema(formData.openapi_schema);
     }
   }
 
