@@ -74,7 +74,7 @@ class ItsmPermissionApplyHelper:
                 )
         return self._config
 
-    def is_ready(self) -> bool:
+    def is_ready(self, grant_dimension: Optional[str] = None) -> bool:
         """检查 ITSM 集成是否已就绪"""
         try:
             if self._config is None:
@@ -83,16 +83,25 @@ class ItsmPermissionApplyHelper:
             workflow_key_map = cfg.workflow_key_map or {}
             gateway_workflow_configured = bool(workflow_key_map.get("gateway"))
             resource_workflow_configured = bool(workflow_key_map.get("resource"))
-            ready = cfg.is_registered and gateway_workflow_configured and resource_workflow_configured
+            dimension_workflow_configured = bool(self._get_workflow_key(grant_dimension)) if grant_dimension else True
+            ready = (
+                cfg.is_registered
+                and gateway_workflow_configured
+                and resource_workflow_configured
+                and dimension_workflow_configured
+            )
             if not ready:
                 logger.warning(
                     "ITSM integration is not ready: system_code=%s, is_registered=%s, "
-                    "gateway_workflow_configured=%s, resource_workflow_configured=%s; "
+                    "gateway_workflow_configured=%s, resource_workflow_configured=%s, "
+                    "grant_dimension=%s, dimension_workflow_configured=%s; "
                     "run register_to_itsm and check workflow mappings",
                     self.system_code,
                     cfg.is_registered,
                     gateway_workflow_configured,
                     resource_workflow_configured,
+                    grant_dimension or "",
+                    dimension_workflow_configured,
                 )
             return ready
         except ItsmSystemConfig.DoesNotExist:
