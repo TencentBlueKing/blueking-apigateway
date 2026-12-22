@@ -12,10 +12,24 @@ test.describe('功能: 个人工作台 - 我的申请', () => {
 
     const gatewayResponse = await pageApiGet(page, '/me/workbench/permissions/gateway/applied/');
     const mcpResponse = await pageApiGet(page, '/me/workbench/permissions/mcp/applied/');
-    for (const response of [gatewayResponse, mcpResponse]) {
-      const data = unwrapApiData(response);
+    const gatewayData = unwrapApiData(gatewayResponse);
+    const mcpData = unwrapApiData(mcpResponse);
+    for (const data of [gatewayData, mcpData]) {
       expect(data).toMatchObject({ results: expect.any(Array), count: expect.any(Number) });
       expect(data.count).toBeGreaterThanOrEqual(data.results.length);
+    }
+
+    for (let i = 1; i < gatewayData.results.length; i += 1) {
+      const prev = gatewayData.results[i - 1];
+      const curr = gatewayData.results[i];
+      const prevTime = Date.parse(prev.applied_time);
+      const currTime = Date.parse(curr.applied_time);
+      expect(Number.isFinite(prevTime)).toBe(true);
+      expect(Number.isFinite(currTime)).toBe(true);
+      expect(prevTime).toBeGreaterThanOrEqual(currTime);
+      if (prevTime === currTime) {
+        expect(prev.id).toBeGreaterThan(curr.id);
+      }
     }
 
     const tabs = page.locator('.personal-workbench-top-bar');
