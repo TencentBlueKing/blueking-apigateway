@@ -1320,6 +1320,46 @@ const handleCheckPath = async () => {
   servicesCheckData.value = await backendsPathCheck(gatewayId, params);
 };
 
+const isNonEmptyRecord = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object'
+  && value !== null
+  && !Array.isArray(value)
+  && Object.keys(value).length > 0
+);
+
+// 将详情页持有的 Schema（GET 返回结构）归一化为后端更新接口契约，避免孤立 version 或空参数触发 400 并保留 requestBody
+const normalizeOpenApiSchema = (schema?: Record<string, unknown> | null): Record<string, unknown> => {
+  if (!schema) {
+    return {};
+  }
+
+  const normalized: Record<string, unknown> = {};
+
+  if (schema.none_schema) {
+    normalized.none_schema = true;
+  }
+  else {
+    if (Array.isArray(schema.parameters) && schema.parameters.length > 0) {
+      normalized.parameters = schema.parameters;
+    }
+
+    const rawRequestBody = schema.requestBody ?? schema.request_body;
+    if (isNonEmptyRecord(rawRequestBody)) {
+      normalized.request_body = rawRequestBody;
+    }
+  }
+
+  if (isNonEmptyRecord(schema.responses)) {
+    normalized.responses = schema.responses;
+  }
+
+  if (Object.keys(normalized).length > 0 && schema.version) {
+    normalized.version = schema.version;
+  }
+
+  return normalized;
+};
+
 // 修改资源
 const handleEditSave = async () => {
   const params = { ...formData.value };
@@ -1329,6 +1369,9 @@ const handleEditSave = async () => {
     delete params.match_subpath;
     delete params.openapi_schema;
     params.backend.config = {};
+  }
+  else if (params.openapi_schema !== undefined) {
+    params.openapi_schema = normalizeOpenApiSchema(params.openapi_schema);
   }
 
   if (!isAIGateway.value) {

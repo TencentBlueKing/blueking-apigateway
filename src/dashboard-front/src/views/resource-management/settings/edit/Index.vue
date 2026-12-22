@@ -199,7 +199,11 @@ const handleSubmit = async () => {
     }
 
     if (resourceId.value && !unref(isClone)) {
-      if (activeComp.value !== 'modelProxy') {
+      if (
+        activeComp.value !== 'modelProxy'
+        && Object.keys(params.openapi_schema).length
+        && resourceDetail.value.schema?.version
+      ) {
         Object.assign(params.openapi_schema, { version: resourceDetail.value.schema.version });
       }
       await updateResources(gatewayId.value, resourceId.value, params);
