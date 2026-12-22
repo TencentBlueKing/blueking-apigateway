@@ -1,68 +1,46 @@
 // @generated from: test-bdd/cases/09-发布记录/01-发布记录.md
-// @generated-date: 2026-03-31
-
 const { test, expect } = require('../../runtime/bdd-test');
-const { dismissFloatingLayers, getTableRowCount, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
-
+const { navigateToGatewayPage, getActiveSideslider } = require('../../runtime/helpers');
+const { createOwnedStage, disposeOwnedStage } = require('../../runtime/stage-fixture');
 
 test.describe('功能: 发布记录 - 发布记录', () => {
+  test.setTimeout(120000);
+  let fixture;
   test.beforeEach(async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '发布记录', '/release/history');
+    fixture = undefined;
+    fixture = await createOwnedStage(page, { published: true });
+    await navigateToGatewayPage(page, fixture.gatewayId, '发布记录');
+    await page.getByPlaceholder('请输入已发布的环境或版本号', { exact: true }).fill(fixture.stage.name);
   });
+  test.afterEach(async ({ page }) => { await disposeOwnedStage(page, fixture); });
 
   test('场景: 查看发布记录', async ({ page }) => {
-    // Verify we are on the right gateway page
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // 验证发布记录列表展示
-    const table = page.locator('table, .bk-table').first();
-    const tableVisible = await table.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (tableVisible) {
-      await expect(table).toBeVisible();
-
-      const rows = await getTableRowCount(page);
-      expect(rows).toBeGreaterThanOrEqual(0);
-
-      // 点击某条发布记录的发布日志
-      const logLink = page.locator('table tbody tr a, .bk-table-body tr a, button').filter({ hasText: /日志|查看/ }).first();
-      if (await logLink.isVisible({ timeout: 5000 }).catch(() => false)) {
-        await logLink.click();
-        await page.waitForTimeout(800);
-
-        // 验证日志详情可见
-        const logContent = page.locator('.bk-sideslider, .log-content, [class*="log"], [class*="detail"]').first();
-        await expect(logContent).toBeVisible({ timeout: 10000 });
-      }
-    }
+    const row = page.getByRole('row').filter({ hasText: fixture.stage.name });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText(fixture.version.version);
+    await expect(row).toContainText('执行成功');
+    await row.getByRole('button', { name: '发布日志', exact: true }).click();
+    const slider = getActiveSideslider(page);
+    await expect(slider).toContainText('发布成功');
+    await expect(slider).toContainText(fixture.version.version);
   });
 
   test('场景: 记录筛选', async ({ page }) => {
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // 搜索环境名称
-    const searchInput = page.locator('input[placeholder*="搜索"], input[placeholder*="环境"]').first();
-    if (await searchInput.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await searchInput.fill('prod');
-      await page.waitForTimeout(1500);
-
-      // 验证筛选结果
-      const rows = await getTableRowCount(page);
-      expect(rows).toBeGreaterThanOrEqual(0);
-
-      // 清空搜索
-      await searchInput.clear();
-      await page.waitForTimeout(1500);
-    }
-
-    // 时间筛选
-    const datePickerInput = page.locator('.bk-date-picker, input[placeholder*="时间"], input[placeholder*="开始"]').first();
-    if (await datePickerInput.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await datePickerInput.click();
-      await page.waitForTimeout(300);
-
-      // 关闭日期选择器
-      await dismissFloatingLayers(page);
-    }
+    const search = page.getByPlaceholder('请输入已发布的环境或版本号', { exact: true });
+    const row = page.getByRole('row').filter({ hasText: fixture.stage.name });
+    await expect(row).toBeVisible();
+    const [response] = await Promise.all([
+      page.waitForResponse(r => {
+        const url = new URL(r.url());
+        return url.pathname.endsWith(`/gateways/${fixture.gatewayId}/releases/histories/`) && url.searchParams.get('keyword') === 'bdd-no-release-999999';
+      }),
+      search.fill('bdd-no-release-999999'),
+    ]);
+    expect(response.ok(), await response.text()).toBe(true);
+    expect((await response.json()).data.results).toEqual([]);
+    await expect(row).toHaveCount(0);
+    await expect(page.getByText(/^(搜索结果为空|暂无数据)$/)).toBeVisible();
+    await search.clear();
+    await expect(row).toBeVisible();
   });
 });

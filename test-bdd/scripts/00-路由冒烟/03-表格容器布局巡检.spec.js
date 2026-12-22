@@ -153,20 +153,11 @@ async function interceptVersionResources(page, gatewayId) {
 // 统一检查当前可见 AgTable：
 // 1. 已渲染多行数据且内容区应用了自适应 max-height（>= 200px）；
 // 2. 表格到 .content-view 之间的主滚动容器 / 视口裁切容器不出现多余纵向溢出（scrollHeight <= clientHeight）。
-async function assertTableLayoutFitsViewport(page, label, tableSelector = '.primary-table-wrapper.t-table') {
+async function assertTableLayoutFitsViewport(page, label, table = page.locator('.primary-table-wrapper.t-table:visible').first()) {
   await expect(page.locator('.bk-loading-mask:visible')).toHaveCount(0, { timeout: 15000 });
 
   await expect.poll(async () => {
-    return await page.evaluate((selector) => {
-      const tables = [...document.querySelectorAll(selector)];
-      const table = tables.find((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      });
-      if (!table) {
-        return { ready: false, reason: 'table-not-visible' };
-      }
-
+    return await table.evaluate((table) => {
       const contentEl = table.querySelector('.t-table__content');
       const rows = [...table.querySelectorAll('tbody tr')].filter(
         (tr) => tr.getBoundingClientRect().height > 0 && !tr.textContent.includes('暂无数据'),
@@ -227,7 +218,10 @@ async function assertTableLayoutFitsViewport(page, label, tableSelector = '.prim
         checkedContainers,
         overflowContainers,
       };
-    }, tableSelector);
+    }, undefined, { timeout: 1000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error;
+      return { ready: false, reason: 'table-not-visible' };
+    });
   }, {
     timeout: 15000,
     message: `[${label}] AgTable 应启用自适应限高且不撑出外层容器纵向滚动条/裁切`,
@@ -255,7 +249,11 @@ test.describe('功能: 全站路由冒烟 - AgTable 容器底部留白与外层�
     await expect(detailModeBtn).toBeVisible({ timeout: 15000 });
     await detailModeBtn.click();
 
-    await assertTableLayoutFitsViewport(page, '环境概览-详情模式-资源信息', '.resource-info .primary-table-wrapper.t-table');
+    const resources = page.locator('.primary-table-wrapper.t-table').filter({
+      has: page.getByRole('columnheader', { name: '前端请求路径', exact: true }),
+    });
+    await expect(resources).toBeVisible({ timeout: 15000 });
+    await assertTableLayoutFitsViewport(page, '环境概览-详情模式-资源信息', resources);
   });
 
   test('场景: MCP权限页多层嵌套容器表格无外层滚动条', async ({ page }) => {

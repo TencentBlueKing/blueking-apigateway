@@ -4,7 +4,7 @@ const bodyExample = require('../../fixtures/1.25/request-body.json');
 const { test, expect } = require('../../runtime/bdd-test');
 const {
   BASE_URL, getGatewayId, pageApiGet, pageApiPut, pageApiDelete,
-  unwrapApiData, createTestVersion, getActiveDialog, getActiveSideslider,
+  unwrapApiData, createTestVersion, getActiveDialog, getActiveSideslider, waitForBackendRequests,
 } = require('../../runtime/helpers');
 const { createOwnedResource } = require('../../runtime/test-data');
 const base = BASE_URL.replace(/\/$/, '');
@@ -48,11 +48,8 @@ test.describe('功能: 1.25 资源功能回归', () => {
     await update(post, '{third}', 'POST');
     let detected = await conflicts(page);
     const group = detected.conflicts.find(g => g.resources.some(r => r.id === a.id));
-    expect(group.method).toBe('GET');
+    expect(group).toMatchObject({ method: 'GET', type: 'normalized_path' });
     expect(group.resources.map(r => r.id).sort()).toEqual([a.id, b.id].sort());
-    await page.goto(`${base}/${getGatewayId()}/resource/setting`);
-    await expect(page.getByText(/检测到.*路由冲突/)).toBeVisible();
-    await expect(page.getByText(a.name, { exact: true }).first()).toBeVisible();
     await update(b, 'other/{second}');
     detected = await conflicts(page);
     expect(detected.conflicts.some(g => g.resources.some(r => r.id === a.id || r.id === b.id))).toBe(false);
@@ -62,6 +59,62 @@ test.describe('功能: 1.25 资源功能回归', () => {
     owned.splice(owned.indexOf(a), 1);
     expect((await conflicts(page)).conflicts.some(g => g.resources.some(r => r.id === b.id))).toBe(false);
   });
+
+  for (const enabled of [true, false]) {
+    const behavior = enabled ? '开启时展示真实冲突明细' : '关闭时不请求检测';
+    test(`场景: 路由冲突提示${behavior}（模拟开关）`, async ({ page }) => {
+      const a = await resource(page);
+      const b = await resource(page);
+      for (const [item, param] of [[a, 'first'], [b, 'second']]) {
+        await pageApiPut(page, `${api()}${item.id}/`, {
+          ...item.payload, path: `/bdd125/${a.name}/{${param}}/`,
+        });
+      }
+      const group = (await conflicts(page)).conflicts.find(g => g.resources.some(r => r.id === a.id));
+      expect(group?.type).toBe('normalized_path');
+      expect(group.resources.map(r => r.id).sort()).toEqual([a.id, b.id].sort());
+
+      // Keep the site's other flags and the actual conflict response intact.
+      let flagReads = 0;
+      await page.route(url => url.pathname === '/backend/settings/feature-flags/', async route => {
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(body.data).toBeTruthy();
+        await route.fulfill({ response, json: {
+          ...body, data: { ...body.data, ENABLE_RESOURCE_PATH_CONFLICT_CHECK: enabled },
+        } });
+        flagReads++;
+      });
+      const requests = [];
+      page.on('request', request => {
+        if (new URL(request.url()).pathname === `/backend${api()}-/path-conflicts/`) requests.push(request);
+      });
+      await page.goto(`${base}/${getGatewayId()}/resource/setting?keyword=${a.name}`);
+      await expect(page.locator('.resource-alert-tips + div').getByText(a.name, { exact: true })).toBeVisible();
+      await waitForBackendRequests(page);
+      expect(flagReads).toBeGreaterThan(0);
+
+      const tips = page.locator('.resource-alert-tips');
+      if (!enabled) {
+        expect(requests).toHaveLength(0);
+        await expect(tips.locator('.conflict-title')).toHaveCount(0);
+        return;
+      }
+      expect(requests.length).toBeGreaterThan(0);
+      await expect(tips.locator('.conflict-title')).toContainText('资源存在路由冲突');
+      const [primary, other] = group.resources;
+      const table = tips.locator('.tips-table');
+      const toggle = tips.locator('.tips-toggle');
+      if ((await toggle.innerText()).trim() === '展开') await toggle.click();
+      const row = table.getByRole('row').filter({ has: page.getByText(primary.name, { exact: true }) });
+      await expect(row).toContainText(primary.path);
+      await row.locator('.conflict-count').click();
+      const related = table.locator('.conflict-detail .detail-item');
+      await expect(related.locator('.detail-item-name')).toHaveText(other.name);
+      await expect(related.locator('.detail-item-path-text')).toHaveText(other.path);
+    });
+  }
 
   test('场景: 未配置请求参数不会默认声明无参数', async ({ page }) => {
     const r = await resource(page);
@@ -91,7 +144,9 @@ test.describe('功能: 1.25 资源功能回归', () => {
     await save(page, r);
     const parameters = (await detail(page, r)).schema.parameters;
     for (const [location, , name, value, description] of values) {
-      expect(parameters).toContainEqual({ in: location, name, description, schema: { type: 'string', default: value } });
+      expect(parameters).toEqual(expect.arrayContaining([expect.objectContaining({
+        in: location, name, description, schema: { type: 'string', default: value },
+      })]));
     }
     await edit(page, r);
     for (const [, label, name, value, description] of values) {
@@ -106,14 +161,15 @@ test.describe('功能: 1.25 资源功能回归', () => {
     const r = await resource(page);
     await pageApiPut(page, `${api()}${r.id}/`, { ...r.payload, method: 'POST' });
     await edit(page, r);
-    await page.getByText('通过 JSON 生成', { exact: true }).filter({ visible: true }).click();
+    await page.getByRole('button', { name: /导入参数/ }).click();
+    await page.getByText('从 JSON 示例生成 Body', { exact: true }).click();
     const slider = getActiveSideslider(page);
-    const editor = slider.locator('textarea');
+    const editor = slider.locator('.monaco-editor textarea');
     await editor.focus();
     await editor.press('ControlOrMeta+A');
     await editor.press('Backspace');
     await page.keyboard.insertText(JSON.stringify(bodyExample));
-    await slider.getByRole('button', { name: '确定', exact: true }).click();
+    await slider.getByRole('button', { name: '生成 Body', exact: true }).click();
     await expect(slider).toBeHidden();
     await save(page, r);
     const schema = (await detail(page, r)).schema.requestBody.content['application/json'].schema;
@@ -124,7 +180,7 @@ test.describe('功能: 1.25 资源功能回归', () => {
     expect(schema.properties.items.items.properties.id.type).toMatch(/integer|number/);
     expect(schema.properties.count.type).toMatch(/integer|number/);
     await edit(page, r);
-    await page.getByText('Body (1)', { exact: true }).click();
+    await page.getByRole('tab', { name: /^Body/ }).click();
     const names = page.getByPlaceholder('字段名', { exact: true }).filter({ visible: true });
     await expect(names.first()).toBeVisible();
     expect(await names.evaluateAll(es => es.map(e => e.value))).toEqual(expect.arrayContaining(['profile', 'items', 'count']));

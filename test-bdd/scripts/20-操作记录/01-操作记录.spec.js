@@ -1,65 +1,66 @@
 // @generated from: test-bdd/cases/20-操作记录/01-操作记录.md
-// @generated-date: 2026-03-31
-
 const { test, expect } = require('../../runtime/bdd-test');
-const { dismissFloatingLayers, navigateToGatewayPage, getGatewayId } = require("../../runtime/helpers");
+const { BASE_URL, getGatewayId } = require('../../runtime/helpers');
 
+function auditResponse(page, keyword) {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return response.request().method() === 'GET'
+      && url.pathname === `/backend/gateways/${getGatewayId()}/audits/logs/`
+      && (keyword === undefined || url.searchParams.get('keyword') === keyword);
+  });
+}
+
+async function checkList(page, response) {
+  expect(response.status()).toBe(200);
+  const { data } = await response.json();
+  expect(Array.isArray(data.results)).toBe(true);
+  const content = page.locator('.audit-log-content');
+  await expect(content.getByText('操作时间', { exact: true })).toBeVisible();
+  if (data.results.length) {
+    await expect(content.getByText(data.results[0].op_object || '--', { exact: true }).first()).toBeVisible();
+  } else {
+    expect(data.count).toBe(0);
+    await expect(content.getByText(/暂无数据|搜索结果为空/)).toBeVisible();
+  }
+  return data;
+}
 
 test.describe('功能: 操作记录 - 操作审计记录', () => {
   test.beforeEach(async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '操作记录', '/audit');
+    const pending = auditResponse(page);
+    await page.goto(`${BASE_URL.replace(/\/$/, '')}/${getGatewayId()}/audit`);
+    await expect(page).toHaveURL(new RegExp(`/${getGatewayId()}/audit$`));
+    await checkList(page, await pending);
   });
 
   test('场景: 查看操作记录', async ({ page }) => {
-    // Audit page has table with columns: 操作对象, 实例, 操作类型, 操作状态, 操作人, 操作时间, 描述
-    const table = page.locator('.bk-table').first();
-    const tableVisible = await table.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (tableVisible) {
-      await expect(table).toBeVisible();
-
-      // 点击时间选择框
-      const timeRangePicker = page.locator('.bk-date-picker, [class*="date-picker"], [class*="time-range"]').first();
-      if (await timeRangePicker.isVisible().catch(() => false)) {
-        await timeRangePicker.click();
-        await page.waitForTimeout(300);
-
-        const shortcutBtn = page.locator('.bk-picker-panel-shortcut, [class*="shortcut"]').first();
-        if (await shortcutBtn.isVisible().catch(() => false)) {
-          await expect(shortcutBtn).toBeVisible();
-        }
-
-        // Close picker
-        await dismissFloatingLayers(page);
-      }
-    } else {
-      const sidebar = page.locator('.bk-menu-item, [class*="menu-item"]').first();
-      await expect(sidebar).toBeVisible({ timeout: 10000 });
+    await page.locator('.audit-log-content .bk-date-picker').click();
+    await page.getByText('最近 1 小时', { exact: true }).click();
+    const pending = auditResponse(page);
+    await page.getByRole('button', { name: '确定', exact: true }).click();
+    const response = await pending;
+    const params = new URL(response.url()).searchParams;
+    const start = Number(params.get('time_start'));
+    const end = Number(params.get('time_end'));
+    expect(start).toBeGreaterThan(0);
+    expect(end - start).toBe(3600);
+    const data = await checkList(page, response);
+    for (const record of data.results) {
+      expect(record.op_time).toBeTruthy();
     }
   });
 
   test('场景: 记录筛选', async ({ page }) => {
-    // Verify page loaded
-    const sidebar = page.locator('.bk-menu-item, [class*="menu-item"]').first();
-    await expect(sidebar).toBeVisible({ timeout: 10000 });
-
-    // Try search input
-    const searchInput = page.locator('.bk-search-select, .bk-input input, input[placeholder*="搜索"], input[placeholder*="操作"]').first();
-    if (await searchInput.isVisible().catch(() => false)) {
-      await searchInput.click();
-      await page.waitForTimeout(300);
-    }
-
-    // Try table
-    const table = page.locator('.bk-table').first();
-    if (await table.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await expect(table).toBeVisible();
-
-      // Check for header filter icons — use broader selector
-      const headerCells = page.locator('.bk-table thead th, .bk-table-head th').first();
-      if (await headerCells.isVisible().catch(() => false)) {
-        await expect(headerCells).toBeVisible();
-      }
-    }
+    const keyword = `bdd-no-such-audit-${Date.now()}`;
+    await page.locator('.audit-log-search').click();
+    await page.getByText('模糊查询', { exact: true }).click();
+    await page.keyboard.type(keyword);
+    const pending = auditResponse(page, keyword);
+    await page.keyboard.press('Enter');
+    const data = await checkList(page, await pending);
+    expect(data.results).toEqual([]);
+    expect(data.count).toBe(0);
+    await expect(page.locator('.audit-log-search')).toContainText(keyword);
   });
 });

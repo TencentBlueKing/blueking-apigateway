@@ -7,6 +7,7 @@ const {
   cleanupMcpServersByName,
   createTestMcpServer,
   createTestName,
+  getFeatureFlags,
   getGatewayId,
   navigateToGatewayPage,
   pageApiDelete,
@@ -19,12 +20,8 @@ const {
   waitForPageReady,
 } = require('../../runtime/helpers');
 
-function isInactiveReleasedStageError(error) {
-  return String(error && error.message || error).includes('环境已下架或者未发布');
-}
-
 test.describe('功能: MCP服务 - MCP Server配置', () => {
-  test('场景: 查看详情、Tool、接入配置和自定义文档', async ({ page }, testInfo) => {
+  test('场景: 查看详情、Tool、接入配置和自定义文档', async ({ page }) => {
     const gatewayId = getGatewayId();
     const name = createTestName('bdd-mcp-config');
     let server;
@@ -34,23 +31,11 @@ test.describe('功能: MCP服务 - MCP Server配置', () => {
     await expect(page).toHaveURL(new RegExp(`/${gatewayId}/mcp/server`));
 
     try {
-      try {
-        server = await createTestMcpServer(page, gatewayId, {
-          name,
-          title: `BDD MCP ${name}`,
-          description: `BDD MCP Server ${name}`,
-        });
-      } catch (error) {
-        if (isInactiveReleasedStageError(error)) {
-          testInfo.annotations.push({
-            type: 'backend-blocked',
-            description: 'MCP Server configuration requires a creatable MCP Server, but the active released stage precondition is not met',
-          });
-          return;
-        }
-        throw error;
-      }
-
+      server = await createTestMcpServer(page, gatewayId, {
+        name,
+        title: `BDD MCP ${name}`,
+        description: `BDD MCP Server ${name}`,
+      });
       await page.goto(`${BASE_URL.replace(/\/$/, '')}/${gatewayId}/mcp/detail/${server.id}`, { waitUntil: 'domcontentloaded' });
       await waitForPageReady(page);
       await expect(page).toHaveURL(new RegExp(`/${gatewayId}/mcp/detail/${server.id}`));
@@ -89,9 +74,6 @@ test.describe('功能: MCP服务 - MCP Server配置', () => {
       const deletedDoc = await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/${server.id}/user-custom-doc/`, null, { allowFailure: true });
       expect(deletedDoc.ok).toBe(true);
       expect(String(unwrapApiData(deletedDoc).content || '')).not.toContain('updated');
-
-      const remotePrompts = await pageApiGet(page, `/gateways/${gatewayId}/mcp-servers/-/remote-prompts/`, null, { allowFailure: true });
-      expect([true, false]).toContain(remotePrompts.ok);
     } finally {
       if (customDocCreated && server) {
         await pageApiDelete(page, `/gateways/${gatewayId}/mcp-servers/${server.id}/user-custom-doc/`, null, { allowFailure: true });
@@ -101,5 +83,12 @@ test.describe('功能: MCP服务 - MCP Server配置', () => {
       }
       await cleanupMcpServersByName(page, gatewayId, name);
     }
+  });
+  test('场景: 远程 Prompt 列表返回有效结构', async ({ page }) => {
+    test.skip(!(await getFeatureFlags(page)).ENABLE_MCP_SERVER_PROMPT, 'ENABLE_MCP_SERVER_PROMPT 未启用');
+    await page.goto(BASE_URL);
+    const path = `/gateways/${getGatewayId()}/mcp-servers/-/remote-prompts/`;
+    const data = unwrapApiData(await pageApiGet(page, path));
+    expect(Array.isArray(data.prompts)).toBe(true);
   });
 });

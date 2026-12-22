@@ -2,7 +2,7 @@
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
 const {
-  BASE_URL, getGatewayId, pageApiGet, pageApiPut, pageApiPost, pageApiDelete,
+  BASE_URL, getGatewayId, getSessionUsername, pageApiGet, pageApiPut, pageApiPost, pageApiDelete,
   unwrapApiData, unwrapApiResults, createTestVersion, getActiveDialog, getActiveSideslider,
 } = require('../../runtime/helpers');
 const { createOwnedResource } = require('../../runtime/test-data');
@@ -65,7 +65,7 @@ test.describe('功能: 1.25 文档申请与工作台', () => {
       expect(response.request().postDataJSON()).toMatchObject({ bk_app_code: app.bk_app_code, resource_name: resource.name });
       await expect.poll(async () => findOwnedApplication(await applications())?.status).toBe('pending');
       application = findOwnedApplication(await applications());
-      expect(application.applied_by).toBe('admin');
+      expect(application.applied_by).toBe(await getSessionUsername(page.request));
       await testInfo.attach('owned-application', {
         body: JSON.stringify({ id: application.id, gatewayId, resourceId: resource.id, app: app.bk_app_code }),
         contentType: 'application/json',

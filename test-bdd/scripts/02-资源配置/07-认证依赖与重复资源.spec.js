@@ -6,8 +6,11 @@ const { createOwnedResource } = require('../../runtime/test-data');
 
 test.describe('功能: 资源配置 - 认证依赖与重复资源', () => {
   let resource;
+  let usesV2;
   test.beforeEach(async ({ page }) => {
     await page.goto(BASE_URL);
+    const gateway = unwrapApiData(await pageApiGet(page, `/gateways/${getGatewayId()}/`));
+    usesV2 = gateway.oauth2_app_enabled;
     resource = await createOwnedResource(page, getGatewayId());
     await page.goto(`${BASE_URL.replace(/\/$/, '')}/${getGatewayId()}/resource/edit/${resource.id}`);
     await expect(page.locator('input[placeholder*="字母"]').first()).toHaveValue(resource.name);
@@ -17,7 +20,7 @@ test.describe('功能: 资源配置 - 认证依赖与重复资源', () => {
     if (resource) await pageApiDelete(page, `/gateways/${getGatewayId()}/resources/${resource.id}/`);
     resource = undefined;
   });
-  const authSwitch = (page, label) => page.locator('.auth-child-row').filter({ hasText: label }).locator('.bk-switcher');
+  const legacySwitch = (page, label) => page.locator('.auth-child-row').filter({ hasText: label }).locator('.bk-switcher');
   async function save(page) {
     const [response] = await Promise.all([
       page.waitForResponse(r => r.url().endsWith(`/resources/${resource.id}/`) && r.request().method() === 'PUT'),
@@ -28,25 +31,47 @@ test.describe('功能: 资源配置 - 认证依赖与重复资源', () => {
   }
 
   test('场景: 关闭用户认证清除个人令牌并持久化', async ({ page }) => {
-    const token = authSwitch(page, '个人令牌');
-    await token.click();
-    await expect(token).toHaveClass(/is-checked/);
-    await page.getByText('用户认证', { exact: true }).click();
-    await expect(token).toHaveClass(/is-disabled/);
-    await expect(token).toHaveClass(/is-unchecked/);
+    if (usesV2) {
+      await page.getByText('用户认证', { exact: true }).click();
+      const token = page.getByRole('checkbox', { name: '个人令牌', exact: true });
+      await page.getByText('个人令牌', { exact: true }).click();
+      await expect(token).toBeChecked();
+      await page.getByText('应用认证', { exact: true }).click();
+      await expect(token).toBeHidden();
+    } else {
+      const token = legacySwitch(page, '个人令牌');
+      await token.click();
+      await expect(token).toHaveClass(/is-checked/);
+      await page.getByText('用户认证', { exact: true }).click();
+      await expect(token).toHaveClass(/is-disabled/);
+      await expect(token).toHaveClass(/is-unchecked/);
+    }
     const detail = await save(page);
     expect(detail.auth_config.auth_verified_required).toBe(false);
     expect(detail.auth_config.oauth2_personal_client_enabled).toBe(false);
   });
 
   test('场景: 关闭应用认证清除应用权限并禁止申请', async ({ page }) => {
-    const permission = authSwitch(page, '检验应用权限');
-    await permission.click();
-    await expect(permission).toHaveClass(/is-checked/);
-    await page.getByText('应用认证', { exact: true }).click();
-    await expect(permission).toHaveClass(/is-disabled/);
-    await expect(permission).toHaveClass(/is-unchecked/);
-    await expect(authSwitch(page, '允许申请权限')).toHaveClass(/is-disabled/);
+    if (usesV2) {
+      await page.getByText('应用认证', { exact: true }).click();
+      const permission = page.locator('.auth-followup-row').filter({ hasText: '校验应用权限' }).locator('.bk-switcher');
+      if (!(await permission.getAttribute('class')).includes('is-checked')) await permission.click();
+      await expect(permission).toHaveClass(/is-checked/);
+      await page.getByText('用户认证', { exact: true }).click();
+      await page.getByText('个人令牌', { exact: true }).click();
+      await page.getByText('OAuth2 授权', { exact: true }).click();
+      await page.getByRole('button', { name: '确定取消', exact: true }).click();
+      await expect(page.getByRole('checkbox', { name: 'OAuth2 授权', exact: true })).not.toBeChecked();
+      await expect(permission).toBeHidden();
+    } else {
+      const permission = legacySwitch(page, '检验应用权限');
+      await permission.click();
+      await expect(permission).toHaveClass(/is-checked/);
+      await page.getByText('应用认证', { exact: true }).click();
+      await expect(permission).toHaveClass(/is-disabled/);
+      await expect(permission).toHaveClass(/is-unchecked/);
+      await expect(legacySwitch(page, '允许申请权限')).toHaveClass(/is-disabled/);
+    }
     const detail = await save(page);
     expect(detail.auth_config.app_verified_required).toBe(false);
     expect(detail.auth_config.resource_perm_required).toBe(false);

@@ -1,28 +1,44 @@
 // @generated from: test-bdd/cases/30-成员管理/01-成员表单与筛选.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, getGatewayId } = require('../../runtime/helpers');
+const { BASE_URL, getGatewayId, pageApiGet, unwrapApiResults, getActiveSideslider, getTableRowByText } = require('../../runtime/helpers');
 
 test.describe('功能: 成员管理 - 表单与筛选', () => {
+  let administrator, beforeMembers, mutations;
+  test.afterEach(async ({ page }) => {
+    expect(mutations, 'Cancelled and invalid forms must not change any real member').toEqual([]);
+    expect(unwrapApiResults(await pageApiGet(page, `/gateways/${getGatewayId()}/members/`))).toEqual(beforeMembers);
+  });
   test.beforeEach(async ({ page }) => {
+    mutations = [];
+    await page.route(`**/backend/gateways/${getGatewayId()}/members/**`, async route => {
+      if (route.request().method() !== 'GET') {
+        mutations.push(route.request().method());
+        return route.abort('blockedbyclient');
+      }
+      return route.continue();
+    });
     await page.goto(`${BASE_URL.replace(/\/$/, '')}/${getGatewayId()}/members`);
     await expect(page.getByRole('button', { name: '新增成员', exact: true })).toBeVisible();
-    await expect(page.locator('.content-view table')).toContainText('admin');
+    beforeMembers = unwrapApiResults(await pageApiGet(page, `/gateways/${getGatewayId()}/members/`));
+    administrator = beforeMembers.find(member => member.role === 'administrator');
+    expect(administrator, 'The setup gateway must have an administrator').toBeTruthy();
+    await expect(getTableRowByText(page, administrator.username)).toContainText('管理员');
   });
 
   test('场景: 新增成员必须选择用户', async ({ page }) => {
     await page.getByRole('button', { name: '新增成员', exact: true }).click();
-    const form = page.locator('.bk-sideslider').filter({ hasText: '请输入人员名称搜索' });
+    const form = getActiveSideslider(page);
     await form.getByRole('button', { name: '确定', exact: true }).click();
     await expect(page.locator('body')).toContainText('请选择人员');
     await expect(form.getByRole('button', { name: '确定', exact: true })).toBeVisible();
     await form.getByRole('button', { name: '取消', exact: true }).click();
-    await expect(page.locator('.content-view table')).toContainText('admin');
+    await expect(getTableRowByText(page, administrator.username)).toContainText('管理员');
   });
 
   test('场景: 查看角色权限并取消变更', async ({ page }) => {
-    await page.getByRole('button', { name: '变更角色', exact: true }).click();
-    const form = page.locator('.bk-sideslider').filter({ hasText: '变更角色' });
+    await getTableRowByText(page, administrator.username).getByRole('button', { name: '变更角色', exact: true }).click();
+    const form = getActiveSideslider(page);
     await expect(form.getByRole('button', { name: '取消', exact: true })).toBeVisible();
     await expect(form).toContainText('管理员');
     await expect(form).toContainText('运营者');
@@ -36,9 +52,9 @@ test.describe('功能: 成员管理 - 表单与筛选', () => {
     await search.fill('bdd-no-such-user-1014');
     await search.press('Enter');
     await expect(page.locator('.content-view')).toContainText(/搜索结果为空|暂无数据/);
-    await expect(page.locator('.content-view table')).not.toContainText('admin');
+    await expect(getTableRowByText(page, administrator.username)).toHaveCount(0);
     await search.fill('');
     await search.press('Enter');
-    await expect(page.locator('.content-view table')).toContainText('admin');
+    await expect(getTableRowByText(page, administrator.username)).toContainText('管理员');
   });
 });

@@ -1,64 +1,54 @@
 // @generated from: test-bdd/cases/26-MCP市场/01-MCP市场.md
-// @generated-date: 2026-03-31
-
 const { test, expect } = require('../../runtime/bdd-test');
-const { reAuth, BASE_URL } = require("../../runtime/helpers");
+const { BASE_URL, pageApiGet, unwrapApiData } = require('../../runtime/helpers');
 
-const PAGE_PATH = 'mcp-market';
+async function filterMarket(page, key, value, apply) {
+  const [response] = await Promise.all([
+    page.waitForResponse(r => {
+      const url = new URL(r.url());
+      return url.pathname === '/backend/mcp-marketplace/servers/' && url.searchParams.get(key) === value;
+    }),
+    apply(),
+  ]);
+  expect(response.status()).toBe(200);
+  const { results } = (await response.json()).data;
+  const cards = page.locator('.ag-mcp-card-wrapper');
+  if (results.length) {
+    await expect(cards.getByText(results[0].name, { exact: true }).first()).toBeVisible();
+  } else {
+    await expect(page.getByText('搜索结果为空', { exact: true })).toBeVisible();
+    await expect(cards).toHaveCount(0);
+  }
+  return results;
+}
 
 test.describe('功能: MCP市场 - MCP Server市场浏览', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(`${BASE_URL}/${PAGE_PATH}`);
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(3000);
-    if (page.url().includes('/login/')) {
-      await reAuth(page);
-      await page.goto(`${BASE_URL}/${PAGE_PATH}`);
-      await page.waitForTimeout(3000);
-    }
-    // MCP market has category sidebar (全部, 未分类, 监控告警, etc.)
-    await page.locator('[class*="category"], [class*="sidebar"], [class*="menu-item"], .bk-menu-item').first().waitFor({ timeout: 15000 }).catch(() => {});
+    await page.goto(new URL('/agent/mcp-market', BASE_URL).href);
+    await expect(page.getByPlaceholder('搜索 MCP 名称、展示名、描述')).toBeVisible();
   });
 
   test('场景: 浏览MCP市场', async ({ page }) => {
-    // MCP market has card layout and search input
-    const contentArea = page.locator('[class*="card"], [class*="market"], [class*="mcp"], [class*="list"], [class*="empty"], .bk-exception').first();
-    const contentVisible = await contentArea.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (contentVisible) {
-      await expect(contentArea).toBeVisible();
-    }
-
-    // Verify page URL
-    expect(page.url()).toContain('mcp-market');
-
-    // Try search input
-    const searchInput = page.locator('input[placeholder*="搜索"], input[placeholder*="MCP"], input[placeholder*="名称"], .bk-search-select, .bk-input input').first();
-    if (await searchInput.isVisible().catch(() => false)) {
-      await searchInput.click();
-      await page.waitForTimeout(300);
-    }
-
-    // Verify MCP Server cards or empty state
-    const mcpCard = page.locator('[class*="card"], [class*="item"], [class*="mcp-server"]').first();
-    if (await mcpCard.isVisible().catch(() => false)) {
-      await expect(mcpCard).toBeVisible();
-    }
+    const { results } = unwrapApiData(await pageApiGet(page, '/mcp-marketplace/servers/', { limit: 1 }));
+    test.skip(!results.length, '没有公开的 MCP Server');
+    const { name, id } = results[0];
+    const rows = await filterMarket(page, 'keyword', name, () => page.getByPlaceholder('搜索 MCP 名称、展示名、描述').fill(name));
+    expect(rows.map(row => row.id)).toContain(id);
+    await page.locator('.ag-mcp-card-wrapper').filter({ has: page.getByText(name, { exact: true }) }).click();
+    await expect(page).toHaveURL(url => url.pathname === `/agent/mcp-market-details/${id}`);
+    await expect(page.locator('.mcp-market-detail-wrapper')).toContainText('可用工具');
   });
 
   test('场景: MCP分类筛选', async ({ page }) => {
-    // MCP market has category sidebar (全部, 未分类, 监控告警, etc.)
-    expect(page.url()).toContain('mcp-market');
-
-    const categoryArea = page.locator('[class*="category"], [class*="sidebar"], [class*="filter"], [class*="nav"]').first();
-    if (await categoryArea.isVisible().catch(() => false)) {
-      await expect(categoryArea).toBeVisible();
-    }
-
-    // Verify content area or empty state
-    const contentArea = page.locator('[class*="card"], [class*="list"], [class*="market"], [class*="mcp"], [class*="empty"], .bk-exception').first();
-    if (await contentArea.isVisible({ timeout: 10000 }).catch(() => false)) {
-      await expect(contentArea).toBeVisible();
-    }
+    const categories = unwrapApiData(await pageApiGet(page, '/mcp-marketplace/categories/'));
+    const category = categories.find(item => !['Official', 'Featured'].includes(item.name) && item.mcp_server_count > 0);
+    test.skip(!category, '无包含公开 MCP 的普通分类');
+    const option = page.locator('.categorize-item').filter({
+      has: page.getByText(category.display_name || category.name, { exact: true }),
+    });
+    const rows = await filterMarket(page, 'categories', category.name, () => option.click());
+    await expect(option).toHaveClass(/\bactive\b/);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.categories.map(item => item.name)).toContain(category.name);
   });
 });
