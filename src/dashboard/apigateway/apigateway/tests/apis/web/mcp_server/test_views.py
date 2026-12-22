@@ -4108,3 +4108,153 @@ class TestGatewayMCPServerAppPermissionExportApi:
             data={},
         )
         assert resp.status_code == 400
+
+
+class TestMCPServerAutoApproveEnabled:
+    @staticmethod
+    def _create_release(gateway, stage, resources):
+        data = [
+            {
+                "id": idx + 1,
+                "name": res["name"],
+                "contexts": {
+                    "resource_auth": {
+                        "config": json.dumps(
+                            {
+                                "app_verified_required": res.get("app_verified_required", False),
+                                "auth_verified_required": res.get("auth_verified_required", True),
+                            }
+                        )
+                    }
+                },
+            }
+            for idx, res in enumerate(resources)
+        ]
+        rv = G(ResourceVersion, gateway=gateway, _data=json.dumps(data))
+        return G(Release, gateway=gateway, stage=stage, resource_version=rv)
+
+    def test_create_with_permission_auto_approve_enabled(self, request_view, mocker, fake_gateway, fake_stage):
+        self._create_release(fake_gateway, fake_stage, [{"name": "resource1", "app_verified_required": False}])
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
+            return_value={"resource1"},
+        )
+        mocker.patch("apigateway.biz.mcp_server.MCPServerHandler.sync_permissions")
+
+        resp = request_view(
+            method="POST",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "name": "auto-approve-mcp",
+                "description": "auto approve test",
+                "stage_id": fake_stage.id,
+                "is_public": True,
+                "permission_auto_approve_enabled": True,
+                "resource_names": ["resource1"],
+                "tool_names": ["resource1"],
+            },
+        )
+        assert resp.status_code == 201
+        mcp_server = MCPServer.objects.get(id=resp.json()["data"]["id"])
+        assert mcp_server.permission_auto_approve_enabled is True
+
+    def test_create_rejects_auto_approve_when_private_or_app_verified(
+        self, request_view, mocker, fake_gateway, fake_stage
+    ):
+        self._create_release(
+            fake_gateway,
+            fake_stage,
+            [
+                {"name": "res_user", "app_verified_required": False},
+                {"name": "res_app", "app_verified_required": True},
+            ],
+        )
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
+            return_value={"res_user", "res_app"},
+        )
+
+        resp_private = request_view(
+            method="POST",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "name": "auto-approve-private-mcp",
+                "description": "private",
+                "stage_id": fake_stage.id,
+                "is_public": False,
+                "permission_auto_approve_enabled": True,
+                "resource_names": ["res_user"],
+                "tool_names": ["res_user"],
+            },
+        )
+        assert resp_private.status_code == 400
+
+        resp_app = request_view(
+            method="POST",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "name": "auto-approve-app-mcp",
+                "description": "app verified",
+                "stage_id": fake_stage.id,
+                "is_public": True,
+                "permission_auto_approve_enabled": True,
+                "resource_names": ["res_app"],
+                "tool_names": ["res_app"],
+            },
+        )
+        assert resp_app.status_code == 400
+
+    def test_patch_and_list_retrieve_permission_auto_approve_enabled(
+        self, request_view, mocker, fake_gateway, fake_stage
+    ):
+        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
+            return_value={"res_user"},
+        )
+        mocker.patch("apigateway.biz.mcp_server.MCPServerHandler.sync_permissions")
+
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=False,
+            _resource_names="res_user",
+        )
+
+        patch_resp = request_view(
+            method="PATCH",
+            view_name="mcp_server.retrieve_update_destroy",
+            path_params={"gateway_id": fake_gateway.id, "mcp_server_id": mcp_server.id},
+            gateway=fake_gateway,
+            data={"permission_auto_approve_enabled": True},
+        )
+        assert patch_resp.status_code == 204
+        mcp_server.refresh_from_db()
+        assert mcp_server.permission_auto_approve_enabled is True
+
+        list_resp = request_view(
+            method="GET",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+        )
+        assert list_resp.status_code == 200
+        item = next(row for row in list_resp.json()["data"]["results"] if row["id"] == mcp_server.id)
+        assert item["permission_auto_approve_enabled"] is True
+
+        retrieve_resp = request_view(
+            method="GET",
+            view_name="mcp_server.retrieve_update_destroy",
+            path_params={"gateway_id": fake_gateway.id, "mcp_server_id": mcp_server.id},
+            gateway=fake_gateway,
+        )
+        assert retrieve_resp.status_code == 200
+        assert retrieve_resp.json()["data"]["permission_auto_approve_enabled"] is True
