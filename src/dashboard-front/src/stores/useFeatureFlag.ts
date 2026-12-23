@@ -69,6 +69,8 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     isEnabledNotice: state => state.showNoticeAlert,
     // 是否显示组件管理
     isEnableComManagement: state => state.showComManagement,
+    // 是否展示组件 API 文档
+    isEnableEsbApiDoc: state => !!state.flags?.MENU_ITEM_ESB_API_DOC && !state.flags?.ENABLE_MULTI_TENANT_MODE,
     // 是否开启资源路由冲突检测
     isEnablePathConflictCheck: state => !!state.flags?.ENABLE_RESOURCE_PATH_CONFLICT_CHECK,
   },

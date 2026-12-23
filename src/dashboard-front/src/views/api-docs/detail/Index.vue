@@ -264,7 +264,7 @@ import DocDetailSideContent, { type IDocBasics } from '../components/DocDetailSi
 import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vue';
 import TableEmpty from '@/components/table-empty/Index.vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
-import { useEnv } from '@/stores';
+import { useEnv, useFeatureFlag } from '@/stores';
 import { buildResourceUrl } from '../utils/compose-doc';
 
 interface IApiGroup {
@@ -279,6 +279,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const envStore = useEnv();
+const featureFlagStore = useFeatureFlag();
 
 const curTab = ref<DocTab>('gateway');
 const board = ref('default');
@@ -424,7 +425,25 @@ watch([filteredApiList, debouncedKeyword], async () => {
   checkOverflow();
 });
 
+// 追踪组件文档请求代际，避免异步刷新关闭 ESB 开关后在途响应继续发后续请求或回写状态
+let esbRequestSeq = 0;
+
+const isDetailRoute = computed(() => route.name === 'ApiDocDetail');
+
+const redirectDisabledComponentDetail = () => {
+  esbRequestSeq += 1;
+  isLoading.value = false;
+  // 详情页的 stage/apiName 等查询参数对网关列表页无意义，重定向时主动丢弃
+  void router.replace({
+    name: 'ApiDocs',
+    params: { curTab: 'gateway' },
+  });
+};
+
 watch(() => route.query, async () => {
+  if (curTab.value === 'component' && !featureFlagStore.isEnableEsbApiDoc) {
+    return;
+  }
   if (route.query?.stage) {
     curStageName.value = String(route.query.stage);
     await fetchApiList();
@@ -498,6 +517,7 @@ const fetchApigwStages = async () => {
 };
 
 const fetchApiList = async () => {
+  const requestSeq = esbRequestSeq;
   try {
     let res: IDocApi[] = [];
     navList.value = [];
@@ -510,7 +530,13 @@ const fetchApiList = async () => {
       res = await getApigwResourcesDocs(curTargetName.value, query);
     }
     else if (curTab.value === 'component') {
+      if (!featureFlagStore.isEnableEsbApiDoc) {
+        return;
+      }
       res = await getSystemAPIList(board.value, curTargetName.value);
+      if (requestSeq !== esbRequestSeq || !featureFlagStore.isEnableEsbApiDoc) {
+        return;
+      }
     }
     apiList.value = res ?? [];
     // 为 api 添加默认分类
@@ -739,6 +765,7 @@ const handleSystemChange = async (system: ISystem) => {
 };
 
 const init = async () => {
+  const requestSeq = esbRequestSeq;
   if (curTab.value === 'gateway') {
     await fetchApigwStages();
   }
@@ -747,7 +774,7 @@ const init = async () => {
     fetchEsbSdks(),
     fetchApiList(),
   ]);
-  if (curTab.value === 'component') {
+  if (curTab.value === 'component' && requestSeq === esbRequestSeq && featureFlagStore.isEnableEsbApiDoc) {
     await fetchBoardList();
   }
 };
@@ -759,13 +786,36 @@ const handleGoBack = () => {
   });
 };
 
+watch(
+  [isDetailRoute, () => featureFlagStore.isEnableEsbApiDoc, () => route.params.curTab],
+  ([inDetailRoute, isEnableEsbApiDoc, routeCurTab]) => {
+    if (!inDetailRoute) {
+      esbRequestSeq += 1;
+      return;
+    }
+    // 异步刷新关闭组件 API 文档开关时，拦截并失效组件详情在途请求
+    if (!isEnableEsbApiDoc && (routeCurTab === 'component' || curTab.value === 'component')) {
+      redirectDisabledComponentDetail();
+    }
+  },
+);
+
 onBeforeMount(() => {
   const { params } = route;
+  // 未启用组件 API 文档时拦截组件详情访问，避免发 ESB 请求或把组件系统名当作网关名查询
+  if (params.curTab === 'component' && !featureFlagStore.isEnableEsbApiDoc) {
+    redirectDisabledComponentDetail();
+    return;
+  }
   curTab.value = params.curTab === 'component' ? 'component' : 'gateway';
   curTargetName.value = String(params.targetName ?? '');
   curComponentApiName.value = String(params.componentName ?? '');
   board.value = String(params.board || 'default');
   init();
+});
+
+onUnmounted(() => {
+  esbRequestSeq += 1;
 });
 </script>
 
