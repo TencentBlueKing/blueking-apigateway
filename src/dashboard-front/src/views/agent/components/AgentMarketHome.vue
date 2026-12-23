@@ -53,7 +53,7 @@
           :z-index="99"
           color="#f5f7fb"
           :class="[
-            { 'mt-100px': items.length < 1 && !isFirstLoad },
+            { 'mt-100px': items.length < 1 && !isFirstLoad && !isLoading },
             { 'min-h-200px': isLoading },
           ]"
         >
@@ -232,7 +232,15 @@ const getListViewportHeight = () => {
 };
 
 // 卡片高度由内容决定（标题行数、标签等），写死常量会和真实渲染高度有偏差，导致行数被多算、列表被撑出滚动条
-const getCardHeight = () => listRef.value?.querySelector<HTMLElement>('.ag-mcp-card-wrapper')?.offsetHeight || CARD_HEIGHT;
+// 筛选重载时列表已清空，沿用上一次实测高度，避免退回兜底值导致首屏取数不足再补载下一页
+let lastMeasuredCardHeight = 0;
+const getCardHeight = () => {
+  const measuredHeight = listRef.value?.querySelector<HTMLElement>('.ag-mcp-card-wrapper')?.offsetHeight || 0;
+  if (measuredHeight > 0) {
+    lastMeasuredCardHeight = measuredHeight;
+  }
+  return lastMeasuredCardHeight || CARD_HEIGHT;
+};
 
 /**
  * 最大行数 = (可视高度 + 卡片间距) / (单卡片高度 + 卡片间距)
@@ -251,7 +259,7 @@ let requestSeq = 0;
 // 同一次操作就会发出「重载第一页 + 补载下一页」两条列表请求
 let skipAutoFillAfterReload = false;
 
-const getList = async () => {
+const getList = async ({ fromReload = false }: { fromReload?: boolean } = {}) => {
   const { hasNoMore = false, current = 1, limit = 0 } = pagination.value;
   // 并发保护：加载中或已无更多数据时直接返回，防止 IntersectionObserver 连续回调重复请求、重复拼接
   if (isLoading.value || hasNoMore) return;
@@ -300,10 +308,19 @@ const getList = async () => {
     if (seq === requestSeq) {
       isFirstLoad.value = false;
       isLoading.value = false;
-      // 追加一页后视口可能仍未填满（如关闭 banner 后），继续加载直到填满或无更多数据
+      // 追加一页后视口可能仍未填满，继续加载直到填满或无更多数据
       nextTick(() => {
+        // 卡片渲染完成后记录实测高度，供后续筛选重载（列表已清空）继续使用
+        getCardHeight();
         if (skipAutoFillAfterReload) return;
-        syncBottomTriggerArmedState();
+        if (fromReload) {
+          // 重载时列表布局尚未稳定，延后一拍再校准，保证切换筛选只重载第一页
+          scheduleAutoFillCheck();
+        }
+        else {
+          // 常规翻页追加后卡片已渲染完成，立即校准，避免每页额外等待防抖
+          syncBottomTriggerArmedState();
+        }
       });
     }
   }
@@ -338,6 +355,13 @@ const syncBottomTriggerArmedState = () => {
   }
 };
 
+// 列表渲染后卡片高度可能尚未稳定（字体/布局异步变化），立即判断触底会误以为首屏没填满而补载下一页；
+// 延后一拍再校准，保证切换筛选等操作只重载第一页
+const scheduleAutoFillCheck = debounce(() => {
+  if (isFirstLoad.value || isLoading.value) return;
+  syncBottomTriggerArmedState();
+}, 200);
+
 /**
  * 重置分页并重新拉取列表；进行中的请求会被作废，避免筛选变化被并发保护吞掉
  * @param options.clearItems 筛选条件变化时清空旧列表：旧结果已不属于当前条件，
@@ -357,6 +381,8 @@ const reload = async ({ clearItems = false, fillAfterLoad = true }: {
   requestSeq += 1;
   isLoading.value = false;
   loadFailed.value = false;
+  // 重载期间列表尚未渲染，先禁用触底加载，等新列表渲染稳定后再校准
+  isBottomTriggerArmed.value = false;
   if (clearItems) {
     items.value = [];
     loadError.value = false;
@@ -368,14 +394,14 @@ const reload = async ({ clearItems = false, fillAfterLoad = true }: {
   });
   skipAutoFillAfterReload = !fillAfterLoad;
   try {
-    await getList();
+    await getList({ fromReload: true });
   }
   finally {
     nextTick(() => {
       skipAutoFillAfterReload = false;
       // 不补载时只校准触底触发器：用户继续滚动时仍会正常加载下一页
       if (fillAfterLoad) {
-        syncBottomTriggerArmedState();
+        scheduleAutoFillCheck();
       }
       else {
         isBottomTriggerArmed.value = !isBottomTriggerVisible();
@@ -489,6 +515,7 @@ onUnmounted(() => {
   handleResize.cancel();
   ensureListFillsViewport.cancel();
   reloadOnFilterChange.cancel();
+  scheduleAutoFillCheck.cancel();
   bannerObserver?.disconnect();
 });
 

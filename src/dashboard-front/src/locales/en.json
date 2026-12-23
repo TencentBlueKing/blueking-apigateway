@@ -2180,5 +2180,8 @@
   "确认删除该标签？": "Confirm to delete this label?",
   "确定删除【{name}】该服务？": "Confirm to delete service [{name}]?",
   "确定要删除告警策略【{name}】？": "Confirm to delete alarm strategy [{name}]?",
-  "资源文档导入成功": "Resource documentation imported successfully"
+  "资源文档导入成功": "Resource documentation imported successfully",
+  "全部环境": "All Stages",
+  "搜索环境": "Search stages",
+  "当前筛选环境不存在，已切换为全部环境": "The selected stage no longer exists. Switched to all stages."
 }

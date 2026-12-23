@@ -343,6 +343,10 @@ export const RESOURCE_TYPE_LIST = [
   },
 ];
 
+// MCP市场 环境筛选的「全部环境」哨兵值：环境名必须以字母开头（后端 STAGE_NAME_PATTERN），
+// 该值不可能与真实环境重名，避免真实环境 all 被当作默认未筛选
+export const MCP_MARKET_ALL_STAGE = '__all__';
+
 // MCP市场 来源选项卡
 export const MCP_MARKET_SOURCE_TAB_LIST = [
   {
