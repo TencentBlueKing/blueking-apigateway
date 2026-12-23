@@ -30,14 +30,13 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.programmable import ProgrammableGatewayReleaser
 from apigateway.biz.release import ReleaseHandler
 from apigateway.biz.released_resource import ReleasedResourceHandler
-from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.biz.stage import StageHandler
 from apigateway.common.error_codes import error_codes
 from apigateway.common.tenant.user_credentials import get_user_credentials_from_request
 from apigateway.components.bkpaas import get_paas_repo_branch_info
 from apigateway.controller.publisher.publish import trigger_gateway_publish
 from apigateway.core.constants import PublishSourceEnum, StageStatusEnum
-from apigateway.core.models import BackendConfig, Stage
+from apigateway.core.models import BackendConfig, ResourceVersion, Stage
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.responses import OKJsonResponse
 
@@ -107,7 +106,7 @@ class StageListCreateApi(StageQuerySetMixin, generics.ListCreateAPIView):
                 )
                 if request.gateway.is_programmable
                 else {},
-                "new_resource_version": ResourceVersionHandler.get_latest_version_by_gateway(request.gateway.id),
+                "latest_resource_version": ResourceVersion.objects.get_latest_version(request.gateway.id),
             },
         )
 
@@ -189,7 +188,7 @@ class StageRetrieveUpdateDestroyApi(StageQuerySetMixin, generics.RetrieveUpdateD
                 )
                 if request.gateway.is_programmable
                 else {},
-                "new_resource_version": ResourceVersionHandler.get_latest_version_by_gateway(request.gateway.id),
+                "latest_resource_version": ResourceVersion.objects.get_latest_version(request.gateway.id),
             },
         )
 
