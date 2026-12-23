@@ -67,8 +67,10 @@ func matchErrorCodeName(code int64) string {
 // Note: tools/call is skipped here because it is logged separately in the tool handler
 // (see genToolHandler in proxy.go), which has access to more detailed tool-specific information.
 func LoggingMiddleware(serverName string) mcp.Middleware {
-	logger := logging.GetAPILogger()
+	return loggingMiddleware(serverName, logging.GetAPILogger())
+}
 
+func loggingMiddleware(serverName string, logger *zap.Logger) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (result mcp.Result, err error) {
 			// Skip logging for tools/call when successful - it is logged separately in the tool handler
@@ -199,6 +201,8 @@ func logMCPRequest(
 	var sessionID string
 	if req != nil {
 		if ss, ok := req.GetSession().(*mcp.ServerSession); ok && ss != nil {
+			// Stateless Streamable HTTP has no session ID. SSE's transport sessionid
+			// is independent of the SDK session ID and is not exposed by ss.ID().
 			sessionID = ss.ID()
 			// Enrich client_id with clientInfo from initialize handshake
 			if initParams := ss.InitializeParams(); initParams != nil && initParams.ClientInfo != nil {
@@ -232,6 +236,7 @@ func logMCPRequest(
 		// 链路标识
 		zap.String("request_id", requestID),
 		zap.String("x_request_id", xRequestID),
+		// Keep the empty SDK session ID for compatibility. Use protocol_type to identify the transport.
 		zap.String("session_id", sessionID),
 		// 网关信息
 		zap.Int("gateway_id", gatewayID),
@@ -239,6 +244,7 @@ func logMCPRequest(
 		// MCP 请求信息
 		zap.String("mcp_server_name", serverName),
 		zap.Int("mcp_server_id", mcpServerID),
+		zap.String("protocol_type", util.GetMCPProtocolTypeFromContext(ctx)),
 		zap.String("mcp_method", method),
 		// HTTP 请求信息：MCP 协议层不需要展示 HTTP path/method，置空保持字段一致
 		zap.String("method", ""),

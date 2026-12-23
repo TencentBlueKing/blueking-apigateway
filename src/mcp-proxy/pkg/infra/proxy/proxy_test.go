@@ -438,7 +438,7 @@ var _ = Describe("MCPProxy", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(endpoint.Path).To(Equal(connectionPath))
 
-				postStatus := func(path string, body io.Reader) int {
+				postStatus := func(path, contentType string, body io.Reader) int {
 					message := *endpoint
 					message.Path = path
 					post, err := http.NewRequestWithContext(
@@ -448,7 +448,9 @@ var _ = Describe("MCPProxy", func() {
 						body,
 					)
 					Expect(err).NotTo(HaveOccurred())
-					post.Header.Set("Content-Type", "application/json")
+					if contentType != "" {
+						post.Header.Set("Content-Type", contentType)
+					}
 					response, err := client.Do(post)
 					Expect(err).NotTo(HaveOccurred())
 					defer response.Body.Close()
@@ -456,9 +458,18 @@ var _ = Describe("MCPProxy", func() {
 				}
 
 				// An empty body checks routing without dispatching a message.
-				Expect(postStatus(otherPath, nil)).To(Equal(http.StatusNotFound))
-				ping := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`)
-				Expect(postStatus(connectionPath, ping)).To(Equal(http.StatusAccepted))
+				Expect(postStatus(otherPath, "application/json", nil)).To(Equal(http.StatusNotFound))
+				const ping = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+				for _, contentType := range []string{"", "text/plain"} {
+					Expect(postStatus(connectionPath, contentType, strings.NewReader(ping))).
+						To(Equal(http.StatusUnsupportedMediaType))
+				}
+				status := postStatus(
+					connectionPath,
+					"application/json; charset=utf-8",
+					strings.NewReader(ping),
+				)
+				Expect(status).To(Equal(http.StatusAccepted))
 			},
 			Entry("user route", "/test-server/sse", "/test-server/application/sse"),
 			Entry("application route", "/test-server/application/sse", "/test-server/sse"),
@@ -486,6 +497,37 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
+
+		DescribeTable("negotiates the legacy protocol set without allocating an HTTP session",
+			func(ctx SpecContext, requested, expected string) {
+				callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				DeferCleanup(cancel)
+				Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
+					Name: "test-server", ProtocolType: constant.MCPServerProtocolTypeStreamableHTTP,
+				}})).To(Succeed())
+				server := httptest.NewServer(proxy.GetMCPServer("test-server").HandleMCP())
+				DeferCleanup(server.Close)
+				client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1"}, nil)
+				session, err := client.Connect(callCtx, &mcp.StreamableClientTransport{
+					Endpoint: server.URL, DisableStandaloneSSE: true,
+				}, &mcp.ClientSessionOptions{ProtocolVersion: requested})
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() { _ = session.Close() })
+				Expect(session.InitializeResult().ProtocolVersion).To(Equal(expected))
+				Expect(session.ID()).To(BeEmpty())
+				Expect(session.Ping(callCtx, nil)).To(Succeed())
+				tools, err := session.ListTools(callCtx, nil)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(tools.CacheScope).To(Equal("public"))
+				Expect(tools.TTLMs).To(BeZero())
+			},
+			Entry("oldest version", "2024-11-05", "2024-11-05"),
+			Entry("March 2025", "2025-03-26", "2025-03-26"),
+			Entry("June 2025", "2025-06-18", "2025-06-18"),
+			Entry("November 2025", "2025-11-25", "2025-11-25"),
+			Entry("unknown initialize version", "2024-03-26", "2025-11-25"),
+			Entry("falls back after server/discover", "2026-07-28", "2025-11-25"),
+		)
 
 		It("should return error when server does not support Streamable HTTP protocol", func() {
 			handler := proxy.StreamableHTTPHandler()
@@ -656,6 +698,11 @@ var _ = Describe("MCPProxy", func() {
 				return false
 			})
 			ctx := context.WithValue(testToolCallContext(), constant.BkGatewayPrivateKey, []byte(nil))
+			ctx = context.WithValue(
+				ctx,
+				constant.MCPProtocolType,
+				constant.MCPServerProtocolTypeStreamableHTTP,
+			)
 			result, err := handler(ctx, &mcp.CallToolRequest{
 				Params: &mcp.CallToolParamsRaw{
 					Name:      "list_items",
@@ -678,6 +725,8 @@ var _ = Describe("MCPProxy", func() {
 				}
 			}
 			Expect(protocolLog).NotTo(BeNil())
+			Expect(protocolLog).To(HaveKeyWithValue("session_id", ""))
+			Expect(protocolLog["protocol_type"]).To(Equal(constant.MCPServerProtocolTypeStreamableHTTP))
 			Expect(protocolLog).To(HaveKeyWithValue("params", expectedParams))
 			Expect(protocolLog).To(HaveKeyWithValue("request_body_size", float64(len(expectedParams))))
 

@@ -96,7 +96,7 @@ var _ = Describe("MCP request body limits", func() {
 			Expect(remaining).To(Equal(int64((50 << 20) + 4096 - len(ping))))
 			for _, length := range []int64{-1, 1} {
 				status, remaining = post((50<<20)+4096, length)
-				Expect(status).To(Equal(http.StatusBadRequest))
+				Expect(status).To(Equal(http.StatusRequestEntityTooLarge))
 				Expect(remaining).To(Equal(int64(4095)))
 			}
 		},

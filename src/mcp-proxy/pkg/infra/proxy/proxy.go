@@ -196,19 +196,24 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 	for _, config := range configs {
 		var mcpServer *MCPServer
 
-		// 创建 MCP Server
+		// The description is set once and changes when the SDK server is recreated.
 		server := mcp.NewServer(&mcp.Implementation{
-			Name:    config.Name,
-			Title:   config.Title,
-			Version: strconv.Itoa(config.ResourceVersionID),
-		}, nil)
+			Name:        config.Name,
+			Title:       config.Title,
+			Version:     strconv.Itoa(config.ResourceVersionID),
+			Description: truncateServerDescription(config.Description),
+		}, &mcp.ServerOptions{
+			// Keep the existing protocol set until we validate the 2026 protocol separately.
+			SupportedProtocolVersions: []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"},
+		})
 
 		if config.ProtocolType == constant.MCPServerProtocolTypeStreamableHTTP {
 			// 创建 Streamable HTTP Handler，启用 Stateless 模式避免 session not found 错误
 			httpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 				return server
 			}, &mcp.StreamableHTTPOptions{
-				Stateless: true,
+				Stateless:           true,
+				MaxRequestBodyBytes: maxRequestBodySize,
 			})
 			mcpServer = NewStreamableHTTPMCPServer(
 				server, httpHandler, config.Name, config.ResourceVersionID, config.RawResponseEnabled,
@@ -217,18 +222,16 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 			getServer := func(_ *http.Request) *mcp.Server {
 				return server
 			}
+			sseOptions := &mcp.SSEOptions{MaxRequestBodyBytes: maxRequestBodySize}
 			mcpServer = NewMCPServer(
 				server,
-				mcp.NewSSEHandler(getServer, nil),
-				mcp.NewSSEHandler(getServer, nil),
+				mcp.NewSSEHandler(getServer, sseOptions),
+				mcp.NewSSEHandler(getServer, sseOptions),
 				config.Name,
 				config.ResourceVersionID,
 				config.RawResponseEnabled,
 			)
 		}
-
-		mcpServer.SetDescription(config.Description)
-		server.AddReceivingMiddleware(mcpServer.withServerDescription)
 
 		// register tool
 		for _, toolConfig := range config.Tools {
@@ -323,7 +326,8 @@ func (m *MCPProxy) sseHandlerWithPrefix(
 		if !limitRequestBody(c, req) {
 			return
 		}
-		handler.ServeHTTP(c.Writer, req)
+		ctx := context.WithValue(req.Context(), constant.MCPProtocolType, mcpServer.GetProtocolType())
+		handler.ServeHTTP(c.Writer, req.WithContext(ctx))
 	}
 }
 
@@ -348,7 +352,8 @@ func (m *MCPProxy) StreamableHTTPHandler() gin.HandlerFunc {
 		if !limitRequestBody(c, c.Request) {
 			return
 		}
-		handler.ServeHTTP(c.Writer, c.Request)
+		ctx := context.WithValue(c.Request.Context(), constant.MCPProtocolType, mcpServer.GetProtocolType())
+		handler.ServeHTTP(c.Writer, c.Request.WithContext(ctx))
 	}
 }
 
@@ -362,7 +367,7 @@ func limitRequestBody(c *gin.Context, req *http.Request) bool {
 		})
 		return false
 	}
-	// The SDK reads POST bodies for both protocols and reports read errors as HTTP 400.
+	// Bound reads even when Content-Length is missing or understated.
 	req.Body = http.MaxBytesReader(c.Writer, req.Body, maxRequestBodySize)
 	return true
 }
@@ -1460,6 +1465,7 @@ func logToolCall(
 		// Trace identifiers
 		zap.String("request_id", ctxInfo.requestID),
 		zap.String("x_request_id", ctxInfo.xRequestID),
+		// Keep the empty SDK session ID for compatibility. Use protocol_type to identify the transport.
 		zap.String("session_id", sessionID),
 		// Gateway info
 		zap.Int("gateway_id", ctxInfo.gatewayID),
@@ -1467,6 +1473,7 @@ func logToolCall(
 		// MCP request info
 		zap.String("mcp_server_name", serverName),
 		zap.Int("mcp_server_id", ctxInfo.mcpServerID),
+		zap.String("protocol_type", util.GetMCPProtocolTypeFromContext(ctx)),
 		zap.String("mcp_method", "tools/call"),
 		// HTTP request info: MCP 协议层不需要展示 HTTP path/method，置空保持字段一致
 		zap.String("method", ""),
@@ -1644,6 +1651,8 @@ func extractToolCallSessionInfo(req *mcp.CallToolRequest, clientID string) (stri
 	}
 	var sessionID string
 	if ss, ok := req.GetSession().(*mcp.ServerSession); ok && ss != nil {
+		// Stateless Streamable HTTP has no session ID. SSE's transport sessionid
+		// is independent of the SDK session ID and is not exposed by ss.ID().
 		sessionID = ss.ID()
 		// Enrich client_id with clientInfo from initialize handshake
 		if initParams := ss.InitializeParams(); initParams != nil && initParams.ClientInfo != nil {
