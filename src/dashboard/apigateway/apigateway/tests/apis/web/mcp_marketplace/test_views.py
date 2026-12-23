@@ -130,6 +130,27 @@ class TestMCPMarketplaceServerListApi:
         assert "is_featured" in mcp_server_data
         assert "oauth2_public_client_enabled" in mcp_server_data
         assert mcp_server_data["oauth2_public_client_enabled"] is False
+        assert "permission_auto_approve_enabled" in mcp_server_data
+        assert mcp_server_data["permission_auto_approve_enabled"] is False
+
+    def test_list_with_permission_auto_approve_enabled(self, request_view, fake_public_mcp_server):
+        """测试列表接口返回 permission_auto_approve_enabled 字段"""
+        fake_public_mcp_server.permission_auto_approve_enabled = True
+        fake_public_mcp_server.save(update_fields=["permission_auto_approve_enabled"])
+
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.list",
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        mcp_server_data = next(
+            (item for item in result["data"]["results"] if item["id"] == fake_public_mcp_server.id),
+            None,
+        )
+        assert mcp_server_data is not None
+        assert mcp_server_data["permission_auto_approve_enabled"] is True
 
     def test_list_with_oauth2_public_client_enabled(self, request_view, fake_public_mcp_server):
         """测试列表接口返回 oauth2_public_client_enabled 字段"""
@@ -501,6 +522,32 @@ class TestMCPMarketplaceServerRetrieveApi:
         # 验证 oauth2_public_client_enabled 字段
         assert "oauth2_public_client_enabled" in result["data"]
         assert result["data"]["oauth2_public_client_enabled"] is False
+        assert "permission_auto_approve_enabled" in result["data"]
+        assert result["data"]["permission_auto_approve_enabled"] is False
+
+    def test_retrieve_with_permission_auto_approve_enabled(self, mocker, request_view, fake_public_mcp_server):
+        """测试详情接口返回 permission_auto_approve_enabled 字段"""
+        mocker.patch(
+            "apigateway.biz.mcp_server.mcp_server.render_to_string",
+            return_value="# Guideline Content",
+        )
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
+            return_value=([], {}),
+        )
+
+        fake_public_mcp_server.permission_auto_approve_enabled = True
+        fake_public_mcp_server.save(update_fields=["permission_auto_approve_enabled"])
+
+        resp = request_view(
+            method="GET",
+            view_name="mcp_marketplace.server.retrieve",
+            path_params={"mcp_server_id": fake_public_mcp_server.id},
+        )
+        result = resp.json()
+
+        assert resp.status_code == 200
+        assert result["data"]["permission_auto_approve_enabled"] is True
 
     def test_retrieve_with_oauth2_public_client_enabled(self, mocker, request_view, fake_public_mcp_server):
         """测试详情接口返回 oauth2_public_client_enabled 字段"""

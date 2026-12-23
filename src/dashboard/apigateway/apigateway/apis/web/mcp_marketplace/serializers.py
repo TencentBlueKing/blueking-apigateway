@@ -156,6 +156,10 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
     oauth2_personal_client_enabled = serializers.BooleanField(
         read_only=True, help_text="是否开启 OAuth2 个人客户端模式"
     )
+    permission_auto_approve_enabled = serializers.BooleanField(
+        read_only=True,
+        help_text="是否开启免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过",
+    )
 
     # 分类信息
     categories = serializers.SerializerMethodField(help_text="MCPServer 分类列表")
