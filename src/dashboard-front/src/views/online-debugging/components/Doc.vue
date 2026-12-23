@@ -67,42 +67,111 @@
                 {{ curDocUpdated || '--' }}
               </div>
             </div>
-            <div class="kv-row">
-              <div>
-                {{ t('应用认证') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+            <template v-if="isResourceAuthV2">
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('调用该网关 API 所需的认证类型，分为用户认证、应用认证和不认证')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('认证类型') }}
+                  </span>：
+                </div>
+                <div>
+                  <BkTag
+                    v-if="authTypeTagTheme"
+                    :theme="authTypeTagTheme"
+                  >
+                    {{ authTypeLabel }}
+                  </BkTag>
+                  <span v-else>{{ authTypeLabel }}</span>
+                </div>
               </div>
-              <div>
-                {{ curComponent.verified_app_required ? t('是') : t('否') }}
+              <div
+                v-if="docAuthConfig.auth_verified_required"
+                class="kv-row"
+              >
+                <div>
+                  <span
+                    v-bk-tooltips="t('该接口支持的用户身份认证方式，可支持个人令牌、公开客户端、OAuth2 授权')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('用户认证方式') }}
+                  </span>：
+                </div>
+                <div
+                  v-if="userAuthMethods.length"
+                  class="flex flex-wrap gap-6px items-center"
+                >
+                  <BkTag
+                    v-for="item in userAuthMethods"
+                    :key="item"
+                  >
+                    {{ item }}
+                  </BkTag>
+                </div>
+                <div v-else>
+                  --
+                </div>
               </div>
-            </div>
-            <div class="kv-row">
-              <div>
-                {{ t('用户认证') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该组件API时，是否需要提供用户认证信息')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+              <div
+                v-if="showV2ResourcePerm"
+                class="kv-row"
+              >
+                <div>
+                  <span
+                    v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('校验应用权限') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ isAppPermRequired ? t('是') : t('否') }}
+                </div>
               </div>
-              <div>
-                {{ curComponent.verified_user_required ? t('是') : t('否') }}
+            </template>
+            <template v-else>
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('应用认证') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ curComponent.verified_app_required ? t('是') : t('否') }}
+                </div>
               </div>
-            </div>
-            <div class="kv-row">
-              <div>
-                {{ t('是否需申请权限') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该网关API前，是否需要在开发者中心申请该网关API权限')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('应用访问该网关API时，是否需要提供用户认证信息')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('用户认证') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ curComponent.verified_user_required ? t('是') : t('否') }}
+                </div>
               </div>
-              <div>
-                {{ curComponent.allow_apply_permission ? t('是') : t('否') }}
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('校验应用权限') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ isAppPermRequired ? t('是') : t('否') }}
+                </div>
               </div>
-            </div>
+            </template>
           </div>
           <!--  调用地址：请求方法 + 完整调用地址  -->
           <section class="call-guide">
@@ -146,6 +215,14 @@
 
 <script setup lang="ts">
 import { useGateway } from '@/stores/useGateway';
+import type { IAuthConfig } from '@/types/resource';
+import {
+  canConfigureResourcePerm,
+  getAuthKind,
+  getAuthTypeLabel,
+  getUserAuthMethodLabels,
+  isAuthConfigEmpty,
+} from '@/utils/auth-config';
 import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
@@ -160,6 +237,9 @@ interface IDocResourceBase {
   method?: string
   verified_user_required?: boolean
   verified_app_required?: boolean
+  resource_perm_required?: boolean
+  oauth2_public_client_enabled?: boolean
+  oauth2_personal_client_enabled?: boolean
   allow_apply_permission?: boolean
 }
 
@@ -177,6 +257,9 @@ interface IDocCom {
   method: string
   verified_user_required: boolean
   verified_app_required: boolean
+  resource_perm_required?: boolean
+  oauth2_public_client_enabled: boolean
+  oauth2_personal_client_enabled: boolean
   allow_apply_permission: boolean
   content: string
   resource_url: string
@@ -201,6 +284,9 @@ const createComponentState = (resource?: IDocResourceBase): IDocCom => ({
   method: resource?.method ?? '',
   verified_user_required: resource?.verified_user_required ?? false,
   verified_app_required: resource?.verified_app_required ?? false,
+  resource_perm_required: resource?.resource_perm_required,
+  oauth2_public_client_enabled: resource?.oauth2_public_client_enabled ?? false,
+  oauth2_personal_client_enabled: resource?.oauth2_personal_client_enabled ?? false,
   allow_apply_permission: resource?.allow_apply_permission ?? false,
   content: '',
   resource_url: '',
@@ -223,6 +309,36 @@ const resolvedResourceId = computed(() => resourceId ?? resource?.id ?? 0);
 
 // 请求方法统一大写，用于调用地址徽标展示
 const curMethod = computed(() => (curComponent.value.method || '').toUpperCase());
+
+// 与文档中心保持一致的蓝鲸认证 V2 展示逻辑
+const isResourceAuthV2 = computed(() => gatewayStore.isResourceAuthV2);
+const docAuthConfig = computed<Partial<IAuthConfig>>(() => ({
+  auth_verified_required: Boolean(curComponent.value.verified_user_required),
+  app_verified_required: Boolean(curComponent.value.verified_app_required),
+  resource_perm_required: Boolean(curComponent.value.resource_perm_required),
+  oauth2_personal_client_enabled: Boolean(curComponent.value.oauth2_personal_client_enabled),
+  oauth2_public_client_enabled: Boolean(curComponent.value.oauth2_public_client_enabled),
+}));
+const authTypeLabel = computed(() => getAuthTypeLabel(docAuthConfig.value, t, isResourceAuthV2.value));
+const authTypeTagTheme = computed<'success' | 'info' | 'warning' | undefined>(() => {
+  if (isAuthConfigEmpty(docAuthConfig.value)) return 'warning';
+  const kind = getAuthKind(docAuthConfig.value);
+  if (kind === 'user') return 'success';
+  if (kind === 'app') return 'info';
+  return undefined;
+});
+const userAuthMethods = computed(() => getUserAuthMethodLabels(docAuthConfig.value, t));
+const showV2ResourcePerm = computed(() => canConfigureResourcePerm(docAuthConfig.value));
+// 优先使用接口返回的 resource_perm_required，兼容历史只传 allow_apply_permission 的调用方
+const isAppPermRequired = computed(() => {
+  if (!curComponent.value.verified_app_required) {
+    return false;
+  }
+  if (curComponent.value.resource_perm_required !== undefined) {
+    return Boolean(curComponent.value.resource_perm_required);
+  }
+  return Boolean(curComponent.value.allow_apply_permission);
+});
 
 // 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开
 const { md } = createMarkdownRenderer();
@@ -349,6 +465,11 @@ h3 {
   :deep(.bk-tab-content) {
     padding-top: 20px;
   }
+}
+
+.doc-meta-label {
+  cursor: default;
+  border-bottom: 1px dashed var(--ag-text-muted);
 }
 
 .component-content {

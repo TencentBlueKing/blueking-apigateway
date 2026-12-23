@@ -237,7 +237,7 @@ const routerViewWrapperClass = computed(() => {
       .content-header.content-header-compact {
         flex-basis: 51px;
         height: 51px;
-        box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
+        box-shadow: var(--ag-shadow-header);
       }
 
       .default-header-view {

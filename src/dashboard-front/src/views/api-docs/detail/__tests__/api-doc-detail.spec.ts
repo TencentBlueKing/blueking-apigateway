@@ -101,7 +101,10 @@ const createDeferred = <T>(): IDeferred<T> => {
   };
 };
 
-const createGatewayDetail = (name = 'demo-gw'): IDocsGatewaysReadResponse => ({
+const createGatewayDetail = (
+  name = 'demo-gw',
+  overrides: Partial<IDocsGatewaysReadResponse> = {},
+): IDocsGatewaysReadResponse => ({
   id: 1,
   name,
   display_name: `展示名-${name}`,
@@ -121,8 +124,10 @@ const createGatewayDetail = (name = 'demo-gw'): IDocsGatewaysReadResponse => ({
   is_plugin_gateway: false,
   is_deprecated: false,
   deprecated_note: '',
+  oauth2_app_enabled: false,
   api_url: null,
   sdks: [],
+  ...overrides,
 });
 
 const createStage = (id: number, name: string): IDocsGatewaysStagesListResponse => ({
@@ -136,6 +141,7 @@ const createGatewayResource = (
   name: string,
   method = 'GET',
   path = `/${name}`,
+  overrides: Partial<IDocsGatewaysResourcesListResponse> = {},
 ): IDocsGatewaysResourcesListResponse => ({
   id,
   name,
@@ -145,10 +151,13 @@ const createGatewayResource = (
   verified_user_required: false,
   verified_app_required: true,
   resource_perm_required: true,
+  oauth2_public_client_enabled: false,
+  oauth2_personal_client_enabled: false,
   allow_apply_permission: true,
   labels: [],
   is_deprecated: false,
   deprecated_note: '',
+  ...overrides,
 });
 
 const createGatewayDoc = ({
@@ -308,8 +317,14 @@ const mountApiDocDetail = async (
             </select>
           `,
         },
+        BkPopover: {
+          template: '<span data-test="bk-popover"><slot /><span data-test="bk-popover-content"><slot name="content" /></span></span>',
+        },
         BkSideslider: { template: '<div><slot /></div>' },
-        BkTag: { template: '<span><slot /></span>' },
+        BkTag: {
+          props: ['theme', 'size'],
+          template: '<span data-test="bk-tag" :data-theme="theme" :data-size="size"><slot /></span>',
+        },
       },
     },
   });
@@ -320,6 +335,18 @@ const mountApiDocDetail = async (
     wrapper,
     router,
     getMainContent: () => wrapper.find('.content-wrap'),
+    getBasicCells: () => wrapper.findAll('.res-basics .basic-cell').map((item) => {
+      const clone = item.element.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('[aria-hidden="true"], [data-test="bk-popover-content"]').forEach(node => node.remove());
+      return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    }),
+    getBasicTags: () => wrapper.findAll('.res-basics [data-test="bk-tag"]')
+      .filter(item => !item.element.closest('[aria-hidden="true"]') && !item.element.closest('[data-test="bk-popover-content"]'))
+      .map(item => ({
+        text: item.text().trim(),
+        theme: item.attributes('data-theme'),
+        size: item.attributes('data-size'),
+      })),
     isDocLoading: () => wrapper.find('.main-content-wrap').attributes('data-loading') === 'true',
     getMethodText: () => wrapper.find('.method-badge').text().trim(),
     getResourceUrlText: () => wrapper.find('.url-text').text().trim(),
@@ -1095,5 +1122,201 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
       body: '卸载后晚到正文',
     }));
     await flushPromises();
+  });
+
+  it('V2 认证网关在文档中心按新版本认证展示认证类型、用户认证方式、校验应用权限与网关认证协议', async () => {
+    vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v2-gw', { oauth2_app_enabled: true }));
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'user_all', 'GET', '/user-all', {
+        verified_user_required: true,
+        verified_app_required: true,
+        resource_perm_required: true,
+        allow_apply_permission: true,
+        oauth2_personal_client_enabled: true,
+        oauth2_public_client_enabled: true,
+      }),
+      createGatewayResource(2, 'user_personal_only', 'GET', '/user-personal', {
+        verified_user_required: true,
+        verified_app_required: false,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+        oauth2_personal_client_enabled: true,
+        oauth2_public_client_enabled: false,
+      }),
+      createGatewayResource(3, 'app_only_no_perm', 'POST', '/app-only', {
+        verified_user_required: false,
+        verified_app_required: true,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+      }),
+      createGatewayResource(4, 'no_auth', 'GET', '/public', {
+        verified_user_required: false,
+        verified_app_required: false,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+      }),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockImplementation(async (_gw, resourceName) => createGatewayDoc({
+      method: 'GET',
+      resourceUrl: `https://api.example.com/v2-gw/prod/${resourceName}`,
+      heading: '描述',
+      body: resourceName,
+    }));
+
+    const page = await mountApiDocDetail('/api-docs/gateway/v2-gw?stage=prod');
+
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 用户认证',
+      '用户认证方式： 个人令牌公开客户端OAuth2 授权',
+      '校验应用权限： 是（允许申请权限）',
+    ]);
+    expect(page.getBasicTags()).toEqual([
+      {
+        text: '用户认证',
+        theme: 'success',
+        size: undefined,
+      },
+      {
+        text: '个人令牌',
+        theme: undefined,
+        size: undefined,
+      },
+      {
+        text: '公开客户端',
+        theme: undefined,
+        size: undefined,
+      },
+      {
+        text: 'OAuth2 授权',
+        theme: undefined,
+        size: undefined,
+      },
+    ]);
+
+    await page.clickResource('user_personal_only');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 用户认证',
+      '用户认证方式： 个人令牌',
+    ]);
+
+    await page.clickResource('app_only_no_perm');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 应用认证',
+      '校验应用权限： 否',
+    ]);
+
+    await page.clickResource('no_auth');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 不认证',
+    ]);
+  });
+
+  it('用户认证方式单行放不下时应以 +N 形式折叠展示并在气泡中列出隐藏项', async () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+        resizeCallbacks.push(callback);
+      }
+
+      observe() {
+      }
+
+      unobserve() {
+      }
+
+      disconnect() {
+      }
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    try {
+      vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v2-gw', { oauth2_app_enabled: true }));
+      vi.mocked(getDocsResourceList).mockResolvedValue([
+        createGatewayResource(1, 'user_all', 'GET', '/user-all', {
+          verified_user_required: true,
+          verified_app_required: true,
+          resource_perm_required: true,
+          allow_apply_permission: true,
+          oauth2_personal_client_enabled: true,
+          oauth2_public_client_enabled: true,
+        }),
+      ]);
+      vi.mocked(getDocsResourceDoc).mockResolvedValue(createGatewayDoc({
+        method: 'GET',
+        resourceUrl: 'https://api.example.com/v2-gw/prod/user_all',
+        heading: '描述',
+        body: 'user_all',
+      }));
+
+      const page = await mountApiDocDetail('/api-docs/gateway/v2-gw?stage=prod');
+      const rootEl = page.wrapper.element as HTMLElement;
+      const container = page.wrapper.get('.auth-method-tags').element as HTMLElement;
+      const measureTags = Array.from(rootEl.querySelectorAll<HTMLElement>('[data-measure-tag]'));
+      const measureMore = rootEl.querySelector<HTMLElement>('[data-measure-more]')!;
+
+      const widths = [68, 80, 96];
+      measureTags.forEach((node, index) => {
+        vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ width: widths[index] } as DOMRect);
+      });
+      vi.spyOn(measureMore, 'getBoundingClientRect').mockReturnValue({ width: 36 } as DOMRect);
+      Object.defineProperty(container, 'clientWidth', {
+        configurable: true,
+        value: 200,
+      });
+
+      resizeCallbacks.forEach(cb => cb([], {} as ResizeObserver));
+      await flushPromises();
+
+      expect(page.getBasicTags().map(tag => tag.text)).toEqual(['用户认证', '个人令牌', '公开客户端', '+1']);
+      expect(page.wrapper.get('[data-test="bk-popover-content"]').text().trim()).toBe('OAuth2 授权');
+
+      // 极窄容器放不下「首项 + +N」时，仅保留 +3 入口，避免裁切隐藏项气泡
+      Object.defineProperty(container, 'clientWidth', {
+        configurable: true,
+        value: 50,
+      });
+      resizeCallbacks.forEach(cb => cb([], {} as ResizeObserver));
+      await flushPromises();
+
+      expect(page.getBasicTags().map(tag => tag.text)).toEqual(['用户认证', '+3']);
+      expect(page.wrapper.get('[data-test="bk-popover-content"]').text().trim()).toBe('个人令牌公开客户端OAuth2 授权');
+    }
+    finally {
+      vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
+    }
+  });
+
+  it('V1 认证网关在文档中心保持展示旧版应用认证与用户认证字段', async () => {
+    vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v1-gw', { oauth2_app_enabled: false }));
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'legacy_api', 'POST', '/legacy', {
+        verified_user_required: false,
+        verified_app_required: true,
+        resource_perm_required: true,
+        allow_apply_permission: false,
+      }),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockResolvedValue(createGatewayDoc({
+      method: 'POST',
+      resourceUrl: 'https://api.example.com/v1-gw/prod/legacy',
+      heading: '描述',
+      body: 'legacy',
+    }));
+
+    const page = await mountApiDocDetail('/api-docs/gateway/v1-gw?stage=prod');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '应用认证： 是',
+      '校验应用权限： 是（只能主动授权）',
+      '用户认证： 否',
+    ]);
+    expect(page.getBasicTags()).toEqual([]);
   });
 });

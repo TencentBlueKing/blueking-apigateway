@@ -290,8 +290,9 @@
                 <BkLoading
                   :loading="isComponentLoading"
                   :opacity="1"
+                  class="h-full"
                 >
-                  <div>
+                  <div class="h-full">
                     <!-- deleted-success 删除成功需要请求一次列表数据 更新详情 -->
                     <component
                       :is="item.component"
@@ -301,7 +302,6 @@
                       :resource-id="resourceId"
                       doc-root-class="doc-tab"
                       class="resource-detail"
-                      :class="{'show-notice': isShowNoticeAlert}"
                       @done="isComponentLoading = false"
                       @fetch="handleSuccess"
                       @deleted-success="handleDeleteSuccess"
@@ -737,7 +737,6 @@ const panels = [
   },
 ];
 
-const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
 const isShowSelection = computed(() => showBatch.value);
 const isProgrammableGateway = computed(() => gatewayStore.isProgrammableGateway);
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
@@ -1825,12 +1824,27 @@ onMounted(() => {
 }
 
 .resource-tab-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+
+  :deep(.bk-tab-header) {
+    flex-shrink: 0;
+  }
+
   :deep(.bk-tab-header-item) {
     padding: 0 24px !important;
   }
 
   :deep(.bk-tab-content) {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
     background: var(--ag-bg-surface);
+  }
+
+  :deep(.bk-tab-panel) {
+    height: 100%;
   }
 }
 
@@ -1860,16 +1874,17 @@ onMounted(() => {
 
 .resource-setting-layout {
   :deep(.bk-resize-layout-aside-content) {
+    height: 100%;
     background-color: var(--ag-bg-surface);
   }
 }
 
-.resource-detail {
-  height: calc(100vh - 165px);
+#resource-setting-aside {
+  height: 100%;
+}
 
-  &.show-notice {
-    height: calc(100vh - 205px);
-  }
+.resource-detail {
+  height: 100%;
 }
 
 .form-item-name {

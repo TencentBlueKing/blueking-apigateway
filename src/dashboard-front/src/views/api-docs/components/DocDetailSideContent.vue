@@ -52,6 +52,12 @@
             <DocDetailField :label="t('网关描述')">
               {{ basics?.description || '--' }}
             </DocDetailField>
+            <DocDetailField
+              v-if="basics?.oauth2_app_enabled !== undefined"
+              :label="t('认证协议')"
+            >
+              {{ basics.oauth2_app_enabled ? t('蓝鲸认证 V2') : t('蓝鲸认证 V1') }}
+            </DocDetailField>
             <template v-if="featureFlagStore.isTenantMode">
               <DocDetailField :label="t('租户模式')">
                 {{ (basics?.tenant_mode && TENANT_MODE_TEXT_MAP[basics.tenant_mode]) || '--' }}

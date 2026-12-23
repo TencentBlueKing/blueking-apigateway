@@ -1075,7 +1075,6 @@ onUnmounted(() => {
   height: 52px;
   padding-inline: 24px;
   background: var(--ag-bg-surface);
-  border-bottom: 1px solid var(--ag-border-color);
   box-shadow: var(--ag-shadow-header);
 
   .header-main {

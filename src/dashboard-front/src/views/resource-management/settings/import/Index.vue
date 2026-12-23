@@ -402,23 +402,21 @@ const applyPublicConfig = (action: ActionType, config: IPublicConfig) => {
 };
 
 // 监听路由离开，提示用户是否要在导入中离开
-onBeforeRouteLeave((to, from, next) => {
+onBeforeRouteLeave(() => {
   // 如果正在导入中...
-  if (importResult.value === 'loading') {
+  if (importResult.value !== 'loading') {
+    return true;
+  }
+  return new Promise<boolean>((resolve) => {
     InfoBox({
       title: t('确认离开当前页？'),
       subTitle: t('离开将会导致未保存信息丢失'),
       confirmText: t('离开'),
       cancelText: t('取消'),
-      onConfirm() {
-        next();
-      },
-      onClose() {
-        return false;
-      },
+      onConfirm: () => resolve(true),
+      onCancel: () => resolve(false),
     });
-  }
-  else next();
+  });
 });
 </script>
 
@@ -440,7 +438,7 @@ onBeforeRouteLeave((to, from, next) => {
     position: sticky;
     top: 0;
     justify-content: center;
-    border-bottom: 1px solid var(--ag-border-color);
+    box-shadow: var(--ag-shadow-header);
 
     .steps-indicator {
       width: 360px;

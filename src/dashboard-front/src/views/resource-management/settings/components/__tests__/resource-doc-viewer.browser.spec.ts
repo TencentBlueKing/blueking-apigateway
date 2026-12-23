@@ -16,10 +16,11 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+/* eslint-disable vue/one-component-per-file -- Browser tests use isolated component hosts. */
 // 按 src/main.ts 的生产级联顺序引入全局样式与重置表，确保真实还原 .ag-markdown-view 标题与间距计算
 import '@/styles/index.scss';
 import '@unocss/reset/tailwind-compat.css';
-import { defineComponent, h, ref } from 'vue';
+import { type Component, defineComponent, h, ref, resolveComponent } from 'vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { renderWithApp } from '@/components/__tests__/browser-render';
@@ -62,7 +63,10 @@ const createViewerHost = (props: Record<string, unknown> = {}) => defineComponen
   name: 'ResourceDocViewerLayoutHost',
 
   setup() {
-    return () => h('div', { style: 'width: 960px; padding: 0; margin: 0;' }, [
+    const containerStyle = props.source === 'side'
+      ? 'width: 960px; padding: 0; margin: 0;'
+      : 'width: 960px; height: 744px; padding: 0; margin: 0;';
+    return () => h('div', { style: containerStyle }, [
       h(ResourceDocViewer, {
         gatewayId: 66,
         resourceId: 300,
@@ -218,6 +222,88 @@ describe('ResourceDocViewer 详情页资源文档样式与布局浏览器回归'
     finally {
       await screen.unmount();
       await page.viewport(1280, 920);
+    }
+  });
+
+  it('在真实 BkTab 分栏（padding: 0 且 height: 100%）中编辑态底栏左、右、下三边均紧贴容器边界', async () => {
+    getResourceDocsMock.mockResolvedValue([
+      {
+        id: 103,
+        language: 'zh',
+        content: '### 分栏底栏贴边验证',
+      },
+    ]);
+
+    const TabHost = defineComponent({
+      name: 'ResourceDocTabPanelHost',
+
+      setup() {
+        const active = ref('resourcesDoc');
+        return () => {
+          const BkTabComp = resolveComponent('BkTab') as Component;
+          const BkTabPanelComp = resolveComponent('BkTabPanel') as Component;
+          return h('div', {
+            'data-test': 'aside-shell',
+            'style': 'width: 900px; height: 760px; display: flex; flex-direction: column;',
+          }, [
+            h(BkTabComp, {
+              'active': active.value,
+              'type': 'card-tab',
+              'style': 'display: flex; flex-direction: column; height: 100%;',
+              'onUpdate:active': (val: string) => {
+                active.value = val;
+              },
+            }, {
+              default: () => h(BkTabPanelComp, {
+                name: 'resourcesDoc',
+                label: '资源文档',
+              }, {
+                default: () => h(ResourceDocViewer, {
+                  gatewayId: 66,
+                  resourceId: 300,
+                  curResource: {
+                    id: 300,
+                    name: 'get_users',
+                    method: 'GET',
+                    path: '/users/',
+                  },
+                  docRootClass: 'doc-tab',
+                }),
+              }),
+            }),
+          ]);
+        };
+      },
+    });
+
+    const { screen } = await renderWithApp(TabHost);
+    // 复现 settings/Index.vue 对 .resource-tab-panel .bk-tab-content 清零 padding 且撑满剩余高度的布局
+    const tabContent = screen.container.querySelector<HTMLElement>('.bk-tab-content')!;
+    const tabPanel = screen.container.querySelector<HTMLElement>('.bk-tab-panel')!;
+    tabContent.style.flex = '1';
+    tabContent.style.minHeight = '0';
+    tabContent.style.padding = '0';
+    tabPanel.style.height = '100%';
+
+    try {
+      await vi.waitFor(() => {
+        expect(findButtonByText(screen.container, '修改')).toBeDefined();
+      });
+
+      findButtonByText(screen.container, '修改')!.click();
+      await vi.waitFor(() => {
+        expect(screen.container.querySelector('.ag-md-editor')).not.toBeNull();
+      });
+
+      const shellRect = screen.container.querySelector<HTMLElement>('[data-test="aside-shell"]')!.getBoundingClientRect();
+      const footerRect = screen.container.querySelector<HTMLElement>('.fixed-doc-btn-wrapper')!.getBoundingClientRect();
+
+      expect(Math.abs(footerRect.left - shellRect.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(footerRect.right - shellRect.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(footerRect.bottom - shellRect.bottom)).toBeLessThanOrEqual(1);
+    }
+    finally {
+      await screen.unmount();
     }
   });
 });

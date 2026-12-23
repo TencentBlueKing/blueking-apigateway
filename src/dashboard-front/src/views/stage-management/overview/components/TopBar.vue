@@ -287,6 +287,7 @@ const handleCreateDone = () => {
 .stage-top-bar {
   position: absolute;
   top: -1px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;

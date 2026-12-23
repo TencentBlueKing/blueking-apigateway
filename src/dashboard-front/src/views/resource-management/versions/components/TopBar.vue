@@ -51,6 +51,8 @@ const handleChange = (key: string) => {
 
 <style lang="scss" scoped>
 .resource-version-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -58,8 +60,7 @@ const handleChange = (key: string) => {
   margin-top: -10px;
   font-size: var(--ag-font-size-xs);
   background-color: var(--ag-bg-surface);
-  border-bottom: 1px solid var(--ag-border-color);
-  box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
+  box-shadow: var(--ag-shadow-header);
 
   :deep(.bk-tab--top .bk-tab-header-item) {
     padding: 0 10px;

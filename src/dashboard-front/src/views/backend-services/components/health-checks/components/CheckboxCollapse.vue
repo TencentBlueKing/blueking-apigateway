@@ -15,30 +15,33 @@
         />
       </div>
       <div
-        class="title"
+        class="header-trigger"
+        :class="{ 'is-disabled': disabled }"
         @click="handleTitleClicked"
       >
-        <div class="name">
-          {{ name }}
+        <div class="title">
+          <div class="name">
+            {{ name }}
+          </div>
+          <div class="desc">
+            <BkOverflowTitle
+              resizeable
+              type="tips"
+            >
+              {{ desc }}
+            </BkOverflowTitle>
+          </div>
         </div>
-        <div class="desc">
-          <BkOverflowTitle
-            resizeable
-            type="tips"
-          >
-            {{ desc }}
-          </BkOverflowTitle>
+        <div
+          class="suffix transition-transform"
+          :class="{ '-rotate-90': collapsed }"
+        >
+          <AgIcon
+            name="down-shape"
+            color="#979BA5"
+            size="10"
+          />
         </div>
-      </div>
-      <div
-        class="suffix transition-transform"
-        :class="{ '-rotate-180': !collapsed }"
-      >
-        <AgIcon
-          name="down-shape"
-          color="#979BA5"
-          size="10"
-        />
       </div>
     </div>
     <div
@@ -112,11 +115,24 @@ const handleTitleClicked = () => {
       padding-right: 8px;
     }
 
+    .header-trigger {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      height: 100%;
+      cursor: pointer;
+
+      &.is-disabled {
+        cursor: not-allowed;
+      }
+    }
+
     .title {
       display: flex;
+      flex: 1;
       align-items: center;
-      width: calc(100% - 50px);
-      cursor: pointer;
+      min-width: 0;
 
       .name {
         flex-shrink: 0;
@@ -128,7 +144,8 @@ const handleTitleClicked = () => {
       }
 
       .desc {
-        width: calc(100% - 68px);
+        flex: 1;
+        min-width: 0;
         font-size: var(--ag-font-size-xs);
         line-height: 20px;
         color: var(--ag-text-secondary);
@@ -137,6 +154,7 @@ const handleTitleClicked = () => {
 
     .suffix {
       display: flex;
+      flex-shrink: 0;
       align-items: center;
       justify-content: center;
       padding: 8px;

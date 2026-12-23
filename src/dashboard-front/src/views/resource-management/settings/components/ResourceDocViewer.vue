@@ -190,7 +190,6 @@ import { useRouteParams } from '@vueuse/router';
 import AiBluekingButton from '@/components/ai/ai-blueking-button/Index.vue';
 import AgMarkdownEditor from '@/components/base/ag-markdown-editor';
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
-import { useStage } from '@/stores/useStage';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
 import { useResourceDoc } from '../../hooks/use-resource-doc';
 import {
@@ -226,21 +225,18 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
-const stageStore = useStage();
 const featureFlagStore = useFeatureFlag();
 const routeGatewayId = useRouteParams('id', 0, { transform: Number });
 
 // --- 面板布局控制开始 ---
 const isFullscreen = shallowRef(false);
 
+// 仅 side 侧栏模式通过内联样式固定视口高度，分栏 Tab 场景由父级容器 height: 100% 驱动贴底
 const resourcesHeight = computed(() => {
   if (source === 'side') {
     return { height: 'calc(100vh - 57px)' };
   }
-  if (stageStore.getNotUpdatedStages?.length) {
-    return { height: 'calc(100vh - 218px)' };
-  }
-  return { height: 'calc(100vh - 176px)' };
+  return undefined;
 });
 
 // 默认详情页内边距为 14px，保持底栏按钮与上方正文/编辑器左边缘对齐；side 模式保留 20px
@@ -310,6 +306,7 @@ watch(
 .resources-doc-container {
   display: flex;
   flex-direction: column;
+  height: 100%;
   overflow: hidden;
 
   .content {

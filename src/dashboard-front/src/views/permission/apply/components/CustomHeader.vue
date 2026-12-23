@@ -54,6 +54,7 @@ const handleNavRecordPage = () => {
 .top-bar {
   position: absolute;
   top: -1px;
+  z-index: 2;
   box-sizing: border-box;
   width: 100%;
   height: 52px;
