@@ -53,11 +53,12 @@ class StageManager(models.Manager):
 
 
 class ResourceVersionManager(models.Manager):
-    def get_latest_version(self, gateway_id: int):
-        """
-        网关最新的版本
-        """
-        return self.filter(gateway_id=gateway_id).last()
+    def get_latest_version(self, gateway_id: int, *, fields: tuple[str, ...] = ()):
+        """按主键获取网关的最新版本，可按需限定加载字段。"""
+        queryset = self.filter(gateway_id=gateway_id)
+        if fields:
+            queryset = queryset.only(*fields)
+        return queryset.last()
 
     @cache_on_arguments(expiration_time=CACHE_TIME_24_HOURS)
     def get_resources(self, gateway_id: int, id: int) -> Dict[int, dict]:

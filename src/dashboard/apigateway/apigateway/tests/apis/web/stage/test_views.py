@@ -18,6 +18,7 @@
 #
 
 import pytest
+from django.db import connection
 from django_dynamic_fixture import G
 
 from apigateway.apis.web.ai_backend import AIBackendWebConfigAdapter
@@ -32,7 +33,7 @@ from apigateway.core.constants import (
     ReleaseStatusEnum,
     StageStatusEnum,
 )
-from apigateway.core.models import Backend, BackendConfig, Stage
+from apigateway.core.models import Backend, BackendConfig, Gateway, Release, ResourceVersion, Stage
 from apigateway.tests.utils.testing import load_required_json, require_value
 
 
@@ -74,11 +75,6 @@ class TestStageApi:
             "apigateway.apis.web.stage.views.ReleaseHandler.batch_get_stage_release_status",
             return_value={fake_stage.id: {"status": release_status}},
         )
-        mocker.patch(
-            "apigateway.apis.web.stage.views.ResourceVersionHandler.get_latest_version_by_gateway",
-            return_value="",
-        )
-
         response = request_view(
             "GET",
             "stage.list-create",
@@ -149,6 +145,7 @@ class TestStageApi:
     ):
         for index in range(3):
             G(Stage, gateway=fake_gateway, name=f"stage-{index}")
+        version = G(ResourceVersion, gateway=fake_gateway, version="1.0.0", _data="[]")
 
         mocker.patch(
             "apigateway.apis.web.stage.views.ReleasedResourceHandler.get_stage_release",
@@ -158,15 +155,10 @@ class TestStageApi:
             "apigateway.apis.web.stage.views.ReleaseHandler.batch_get_stage_release_status",
             return_value={},
         )
-        mocker.patch(
-            "apigateway.apis.web.stage.views.ResourceVersionHandler.get_latest_version_by_gateway",
-            return_value="",
-        )
         mocker.patch("apigateway.apis.web.stage.serializers.PublishValidator.__call__", return_value=None)
 
-        # Gateway membership is now checked through GatewayMember instead of
-        # the legacy maintainers string, adding one exact membership query.
-        with django_assert_num_queries(3):
+        # Includes one latest-version query for the whole gateway.
+        with django_assert_num_queries(4) as queries:
             response = request_view(
                 "GET",
                 "stage.list-create",
@@ -177,6 +169,12 @@ class TestStageApi:
 
         assert response.status_code == 200
         assert len(data["data"]) == 3
+        assert all(stage["new_resource_version"] == version.version for stage in data["data"])
+
+        [version_query] = [query["sql"] for query in queries if ResourceVersion._meta.db_table in query["sql"]]
+        with connection.cursor() as cursor:
+            cursor.execute(version_query)
+            assert [column[0] for column in cursor.description] == ["id", "version"]
 
     def test_create(self, request_view, fake_gateway, fake_default_backend):
         data = {
@@ -226,6 +224,45 @@ class TestStageApi:
         assert response.status_code == 200
         data = response.json()
         assert data["data"]["name"] == fake_stage.name
+
+    @pytest.mark.parametrize("endpoint", ["stage.list-create", "stage.retrieve-update-destroy"])
+    def test_new_resource_version_follows_creation_order(
+        self, request_view, fake_stage, fake_default_backend, endpoint
+    ):
+        gateway = fake_stage.gateway
+        path_params = {"gateway_id": gateway.id}
+        is_list = endpoint == "stage.list-create"
+        if not is_list:
+            path_params["id"] = fake_stage.id
+
+        def stage_versions():
+            response = request_view("GET", endpoint, path_params=path_params, gateway=gateway)
+            assert response.status_code == 200
+            data = response.json()["data"]
+            stage = data[0] if is_list else data
+            return stage["resource_version"]["id"], stage["new_resource_version"]
+
+        G(ResourceVersion, gateway=G(Gateway), version="9.0.0", _data="[]")
+        assert stage_versions() == (0, "")
+
+        G(ResourceVersion, gateway=gateway, version="1.5.1", _data="[]")
+        current = G(ResourceVersion, gateway=gateway, version="1.5.0+20261221150658", _data="[]")
+        assert stage_versions() == (0, current.version)
+
+        release = G(Release, gateway=gateway, stage=fake_stage, resource_version=current)
+        assert stage_versions() == (current.id, "")
+
+        latest = G(ResourceVersion, gateway=gateway, version="1.4.0", _data="[]")
+        G(ResourceVersion, gateway=G(Gateway), version="10.0.0", _data="[]")
+        assert stage_versions() == (current.id, latest.version)
+
+        release.resource_version = latest
+        release.save(update_fields=["resource_version"])
+        assert stage_versions() == (latest.id, "")
+
+        release.resource_version = current
+        release.save(update_fields=["resource_version"])
+        assert stage_versions() == (current.id, latest.version)
 
     def test_update(self, request_view, fake_stage, fake_backend):
         data = {
