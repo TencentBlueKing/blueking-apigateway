@@ -137,11 +137,15 @@ async function unlistOwnedStage(page, fixture) {
     dialog.getByRole('button', { name: /确定|确认/, exact: true }).click(),
   ]);
   expect(response.ok(), await response.text()).toBe(true);
-  // The stage becomes inactive before the unlisting job unlocks the publish button.
+  await waitForUnlisting(page, fixture);
+}
+
+// An inactive stage can still have an unlisting job in progress.
+async function waitForUnlisting(page, fixture) {
   await expect.poll(async () => {
     const stage = unwrapApiData(await pageApiGet(page, stagePath(fixture)));
     return { status: Number(stage.status), release: stage.release?.status };
-  }, { timeout: 60000, message: 'Unlisting must finish before republishing the stage' })
+  }, { timeout: 60000, message: 'Unlisting must finish before republishing or deleting the stage' })
     .toEqual({ status: 0, release: expect.stringMatching(/^(success|unreleased)$/) });
 }
 
@@ -152,7 +156,10 @@ async function disposeOwnedStage(page, fixture) {
     { timeout: 60000 }).not.toBe('doing');
   const current = unwrapApiData(await pageApiGet(page, stagePath(fixture)));
   expect(current.name, 'Only remove the stage created by this test').toBe(fixture.stage.name);
-  if (Number(current.status) !== 0) await pageApiPut(page, `${stagePath(fixture)}status/`, { status: 0 });
+  if (Number(current.status) !== 0) {
+    await pageApiPut(page, `${stagePath(fixture)}status/`, { status: 0 });
+    await waitForUnlisting(page, fixture);
+  }
   await pageApiDelete(page, stagePath(fixture));
   const remaining = await listStages(page, fixture.gatewayId);
   expect(remaining.some(s => s.id === fixture.stage.id)).toBe(false);
