@@ -92,15 +92,11 @@
                 </BkTag>
               </div>
             </div>
-            <div class="header-info-description">
-              <EditDesc
-                field="description"
-                width="100%"
-                :placeholder="t('请输入描述')"
-                :content="basicInfoData.description ?? ''"
-                :mode="canEditBasicInfo ? 'edit' : 'detail'"
-                @on-change="(e:Record<string, string>) => handleInfoChange(e)"
-              />
+            <div
+              class="header-info-description"
+              :title="basicInfoData.description || undefined"
+            >
+              {{ basicInfoData.description || '--' }}
             </div>
           </div>
           <div
@@ -264,15 +260,7 @@
                   {{ `${t('是否公开')}：` }}
                 </div>
                 <div class="value">
-                  <BkSwitcher
-                    v-if="canEditBasicInfo"
-                    v-model="basicInfoData.is_public"
-                    theme="primary"
-                    size="small"
-                    class="min-w-28px"
-                    @change="handleChangePublic"
-                  />
-                  <span v-else>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
+                  <span>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
                 </div>
               </div>
               <div class="info-panel-item">
@@ -326,14 +314,7 @@
                   {{ `${t('管理网关的应用列表')}：` }}
                 </div>
                 <div class="value w-[calc(100%-128px)]">
-                  <EditRelatedAppCodes
-                    field="related_app_codes"
-                    width="100%"
-                    :placeholder="t('请输入应用 ID，以回车键确认')"
-                    :content="basicInfoData.related_app_codes ?? []"
-                    :mode="canEditBasicInfo ? 'edit' : 'detail'"
-                    @on-submit="(e: Record<string, string[]>) => handleRelatedAppCodesChange(e)"
-                  />
+                  <span>{{ basicInfoData.related_app_codes?.join(', ') || '--' }}</span>
                 </div>
               </div>
             </div>
@@ -783,19 +764,16 @@ import {
   getGatewayDetail,
   getGuideDocs,
   patchGateway,
-  updateGateway,
   updateGatewayStatus,
 } from '@/services/source/gateway/gateway';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts';
-import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
 import programmableProcess from '@/images/gateway/programmable-process.webp';
 import EditMember from './components/EditMember.vue';
-import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
@@ -1085,17 +1063,6 @@ const handleDeleteApigw = async () => {
   }
 };
 
-const handleChangePublic = async (value: boolean) => {
-  basicInfoData.value.is_public = value;
-  await patchGateway(apigwId.value, buildUpdatePayload(basicInfoData.value));
-  syncBasicInfo();
-  Message({
-    message: t('更新成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
 const handleChangeApigwStatus = async () => {
   const status = basicInfoData.value.status === 1 ? 0 : 1;
   try {
@@ -1251,36 +1218,6 @@ const handleDownload = () => {
   downloadBlob(new Blob([public_key], { type: 'text/plain' }), `bk_apigw_public_key_${name}.pub`);
 };
 
-const handleInfoChange = async (payload: Record<string, string>) => {
-  const params = {
-    ...basicInfoData.value,
-    ...payload,
-  };
-  await patchGateway(apigwId.value, buildUpdatePayload(params));
-  basicInfoData.value = Object.assign(basicInfoData.value, params);
-  syncBasicInfo();
-  Message({
-    message: t('编辑成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
-const handleRelatedAppCodesChange = async (payload: Record<string, string[]>) => {
-  const params = {
-    ...basicInfoData.value,
-    ...payload,
-  };
-  await updateGateway(apigwId.value, buildUpdatePayload(params));
-  basicInfoData.value = Object.assign(basicInfoData.value, params);
-  syncBasicInfo();
-  Message({
-    message: t('编辑成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
 onUnmounted(() => {
   isUnmounted = true;
 });
@@ -1392,6 +1329,11 @@ onUnmounted(() => {
       .header-info-description {
         margin-top: 12px;
         margin-bottom: 24px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 26px;
+        color: var(--ag-text-primary);
+        white-space: nowrap;
       }
 
       .header-info-button {
@@ -1483,6 +1425,16 @@ onUnmounted(() => {
         &.app-codes {
           max-width: 960px;
           overflow: hidden;
+
+          .value {
+            min-width: 0;
+
+            span {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            }
+          }
         }
 
         .label {

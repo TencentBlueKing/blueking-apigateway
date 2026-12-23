@@ -897,6 +897,7 @@ onMounted(() => {
       font-size: var(--ag-font-size-base);
       color: var(--ag-text-muted);
       cursor: pointer;
+      background: transparent;
 
       &:hover {
         color: var(--ag-color-primary);
