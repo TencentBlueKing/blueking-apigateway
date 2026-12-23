@@ -18,6 +18,7 @@
 #
 
 import pytest
+from django.db import connection
 from django_dynamic_fixture import G
 
 from apigateway.apis.web.ai_backend import AIBackendWebConfigAdapter
@@ -144,6 +145,7 @@ class TestStageApi:
     ):
         for index in range(3):
             G(Stage, gateway=fake_gateway, name=f"stage-{index}")
+        version = G(ResourceVersion, gateway=fake_gateway, version="1.0.0", _data="[]")
 
         mocker.patch(
             "apigateway.apis.web.stage.views.ReleasedResourceHandler.get_stage_release",
@@ -156,7 +158,7 @@ class TestStageApi:
         mocker.patch("apigateway.apis.web.stage.serializers.PublishValidator.__call__", return_value=None)
 
         # Includes one latest-version query for the whole gateway.
-        with django_assert_num_queries(4):
+        with django_assert_num_queries(4) as queries:
             response = request_view(
                 "GET",
                 "stage.list-create",
@@ -167,6 +169,12 @@ class TestStageApi:
 
         assert response.status_code == 200
         assert len(data["data"]) == 3
+        assert all(stage["new_resource_version"] == version.version for stage in data["data"])
+
+        [version_query] = [query["sql"] for query in queries if ResourceVersion._meta.db_table in query["sql"]]
+        with connection.cursor() as cursor:
+            cursor.execute(version_query)
+            assert [column[0] for column in cursor.description] == ["id", "version"]
 
     def test_create(self, request_view, fake_gateway, fake_default_backend):
         data = {

@@ -106,7 +106,9 @@ class StageListCreateApi(StageQuerySetMixin, generics.ListCreateAPIView):
                 )
                 if request.gateway.is_programmable
                 else {},
-                "latest_resource_version": ResourceVersion.objects.get_latest_version(request.gateway.id),
+                "latest_resource_version": ResourceVersion.objects.get_latest_version(
+                    request.gateway.id, fields=("id", "version")
+                ),
             },
         )
 
@@ -188,7 +190,9 @@ class StageRetrieveUpdateDestroyApi(StageQuerySetMixin, generics.RetrieveUpdateD
                 )
                 if request.gateway.is_programmable
                 else {},
-                "latest_resource_version": ResourceVersion.objects.get_latest_version(request.gateway.id),
+                "latest_resource_version": ResourceVersion.objects.get_latest_version(
+                    request.gateway.id, fields=("id", "version")
+                ),
             },
         )
 
