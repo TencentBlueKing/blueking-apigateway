@@ -25,10 +25,12 @@ import type { IMCPServerBatchConfigInput, IMcpClientConfig } from '@/services/ty
 import type {
   IMCPMarketplaceCategoriesGetQuery,
   IMCPMarketplaceServersGetQuery,
+  IMCPMarketplaceStagesGetQuery,
   IMCPServerCategoryOutput,
   IMCPServerConfigListOutput,
   IMCPServerListOutput,
   IMCPServerRetrieveOutput,
+  IMCPServerStageOutput,
   IMCPServerToolDocOutput,
   IMarketplacePermissionApplyInput,
   IMarketplacePermissionApplyOutput,
@@ -63,6 +65,12 @@ export const getMcpServerToolDoc = (mcp_server_id: number, tool_name: string) =>
  */
 export const getMcpMarketplaceCategories = (data: IMCPMarketplaceCategoriesGetQuery) =>
   http.get<IMCPServerCategoryOutput[]>(`${path}/categories/`, data);
+
+/**
+ *  获取 MCP 市场环境列表
+ */
+export const getMcpMarketplaceStages = (data: IMCPMarketplaceStagesGetQuery) =>
+  http.get<IMCPServerStageOutput[]>(`${path}/stages/`, data);
 
 /**
  * 获取 MCP 市场中某个 Server 的配置列表（支持 Cursor、CodeBuddy、Claude、AIDev 等工具的配置）

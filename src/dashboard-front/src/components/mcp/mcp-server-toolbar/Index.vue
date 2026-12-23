@@ -75,6 +75,8 @@
         unique-select
       />
     </div>
+    <!-- 自定义筛选（如 MCP 市场环境筛选） -->
+    <slot name="customFilter" />
     <!-- 发布时间 -->
     <div
       v-if="isShowPublishTime"

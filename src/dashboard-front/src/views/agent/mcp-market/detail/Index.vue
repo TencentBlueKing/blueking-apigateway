@@ -431,7 +431,10 @@ const handleCopy = (str?: string) => {
 };
 
 const goBack = () => {
-  router.push({ name: 'McpMarket' });
+  router.push({
+    name: 'McpMarket',
+    query: route.query,
+  });
 };
 
 const getDetails = async () => {

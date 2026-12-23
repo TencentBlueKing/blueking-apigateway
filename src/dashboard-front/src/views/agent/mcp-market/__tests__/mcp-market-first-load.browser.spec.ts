@@ -10,7 +10,10 @@ import type { IMCPServerListOutput } from '@/services/types/mcp-marketplace';
 const listCalls = vi.hoisted(() => [] as Array<{
   offset: number
   limit: number
+  stage_names?: string
 }>);
+// 模拟服务端返回数量不足一页：大于 0 时只返回前 N 条，用于验证视口未填满会继续补载
+const listPageLimit = vi.hoisted(() => ({ value: 0 }));
 
 const createServer = (index: number): IMCPServerListOutput => ({
   id: index,
@@ -50,17 +53,29 @@ vi.mock('@/services/source/mcp-marketplace', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/source/mcp-marketplace')>();
   return {
     ...original,
-    getMcpMarketplace: vi.fn(async ({ offset = 0, limit = 0 }) => {
+    getMcpMarketplace: vi.fn(async ({ offset = 0, limit = 0, stage_names }: {
+      offset?: number
+      limit?: number
+      stage_names?: string
+    }) => {
       listCalls.push({
         offset,
         limit,
+        stage_names,
       });
+      const size = listPageLimit.value > 0 ? Math.min(limit, listPageLimit.value) : limit;
       return {
-        results: Array.from({ length: limit }, (_, index) => createServer(offset + index)),
+        results: Array.from({ length: size }, (_, index) => createServer(offset + index)),
         count: 500,
       };
     }),
     getMcpMarketplaceCategories: vi.fn(async () => []),
+    getMcpMarketplaceStages: vi.fn(async () => [
+      {
+        name: 'prod',
+        mcp_server_count: 500,
+      },
+    ]),
     getMarketplaceBatchConfigs: vi.fn(async () => ({})),
   };
 });
@@ -109,6 +124,7 @@ const mountMcpMarket = async () => {
 describe('MCP 市场首屏列表请求', () => {
   beforeEach(() => {
     listCalls.length = 0;
+    listPageLimit.value = 0;
   });
 
   it('banner 图片懒加载完成后，不重复请求第一页', async () => {
@@ -142,5 +158,40 @@ describe('MCP 市场首屏列表请求', () => {
     const callsAfterClose = listCalls.slice(beforeClose);
     expect(callsAfterClose).toHaveLength(1);
     expect(callsAfterClose[0].offset).toBe(0);
+  });
+
+  it('切换筛选只重载第一页，不自动补载下一页', async () => {
+    await mountMcpMarket();
+    await new Promise(resolve => setTimeout(resolve, 400));
+
+    const getStageFilterOptions = () => Array.from(document.querySelectorAll<HTMLElement>('.bk-select-option'))
+      .filter(option => option.style.display !== 'none' && option.querySelector('.text-ov'));
+
+    document.querySelector<HTMLButtonElement>('button[aria-pressed]')?.click();
+    await vi.waitFor(() => {
+      expect(getStageFilterOptions()).toHaveLength(2);
+    });
+    getStageFilterOptions()[1]?.click();
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    // 切换筛选只重载第一页，不因列表布局尚未稳定误触发自动补载下一页
+    const callsAfterFilter = listCalls.filter(call => call.stage_names === 'prod');
+    expect(callsAfterFilter).toHaveLength(1);
+    expect(callsAfterFilter[0].offset).toBe(0);
+  });
+
+  it('视口未填满时继续自动补载下一页', async () => {
+    listPageLimit.value = 3;
+    await mountMcpMarket();
+    const firstLimit = listCalls[0]?.limit ?? 0;
+    expect(firstLimit).toBeGreaterThan(3);
+
+    await vi.waitFor(() => {
+      expect(listCalls.length).toBeGreaterThan(1);
+    }, { timeout: 2000 });
+
+    // 首屏返回数量不足以填满视口时，应继续补载下一页（按首屏 limit 偏移），而不是等用户滚动
+    expect(listCalls[0].offset).toBe(0);
+    expect(listCalls.some(call => call.offset === firstLimit)).toBe(true);
   });
 });
