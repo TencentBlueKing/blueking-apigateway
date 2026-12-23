@@ -344,16 +344,13 @@
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
               >
-                <template v-if="item.kind !== 1">
-                  {{ item.resource_count }}
-                <!--                <RouterLink -->
-                <!--                  :to="{ name: 'ResourceSetting', params: { id: item.id } }" -->
-                <!--                  target="_blank" -->
-                <!--                > -->
-                <!--                  <span :style="{ color: item.resource_count === 0 ? '#c4c6cc' : '#3a84ff' }"> -->
-                <!--                    {{ item.resource_count }} -->
-                <!--                  </span> -->
-                <!--                </RouterLink> -->
+                <template v-if="item.kind !== 1 && Number(item.resource_count) > 0">
+                  <span
+                    class="resource-count-link"
+                    @click.stop="() => handleGoPage('ResourceSetting', item)"
+                  >
+                    {{ item.resource_count }}
+                  </span>
                 </template>
                 <template v-else>
                   <span class="is-empty-count">{{ item.resource_count }}</span>
@@ -1198,6 +1195,10 @@ onBeforeUnmount(() => {
   .is-empty-count {
     color: var(--ag-text-disabled);
     cursor: auto;
+  }
+
+  .resource-count-link {
+    cursor: pointer;
   }
 }
 
