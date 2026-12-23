@@ -19,10 +19,10 @@
 <template>
   <div
     class="docs-main"
-    :class="{ 'has-page-tabs': !featureFlagStore.isTenantMode }"
+    :class="{ 'has-page-tabs': featureFlagStore.isEnableEsbApiDoc }"
   >
     <header
-      v-if="!featureFlagStore.isTenantMode"
+      v-if="featureFlagStore.isEnableEsbApiDoc"
       class="page-tabs"
     >
       <nav class="tabs-group">
@@ -539,19 +539,43 @@ const handleClearFilterKey = () => {
   };
 };
 
+// 控制组件系统列表加载状态与请求序号，防止开关异步刷新或卸载后旧响应覆盖状态
+let componentListRequestSeq = 0;
+let isComponentListLoaded = false;
+let isComponentListPending = false;
+
+const invalidateComponentSystemList = () => {
+  componentListRequestSeq += 1;
+  isComponentListLoaded = false;
+  isComponentListPending = false;
+};
+
 const fetchComponentSystemList = async () => {
+  if (isComponentListLoaded || isComponentListPending) {
+    return;
+  }
+  const requestSeq = ++componentListRequestSeq;
+  isComponentListPending = true;
   try {
     const systemList = await getComponentSystemList(board.value);
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     // esb 的 sdk 语言，目前只有 python
     const language = 'python';
     const sdkResponse = await getESBSDKList(board.value, { language });
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     const sdkList = (sdkResponse || []).map(sdk => ({
       ...sdk,
       language,
     }));
+    const nextBoards: IBoard[] = [];
+    const nextNavPanelNames: string[] = [];
     systemList.forEach((system) => {
       // 分类导航 ID 和 SDK 是页面展示数据，不属于接口响应。
-      componentSystemList.value.push({
+      nextBoards.push({
         ...system,
         categories: system.categories.map(category => ({
           ...category,
@@ -559,11 +583,24 @@ const fetchComponentSystemList = async () => {
         })),
         sdk: sdkList.find(sdk => sdk.board_label === system.board_label),
       });
-      navPanelNamesList.value.push(system.board);
+      nextNavPanelNames.push(system.board);
     });
+    componentSystemList.value = nextBoards;
+    navPanelNamesList.value = nextNavPanelNames;
+    isComponentListLoaded = true;
   }
   catch {
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     componentSystemList.value = [];
+    navPanelNamesList.value = [];
+    isComponentListLoaded = false;
+  }
+  finally {
+    if (requestSeq === componentListRequestSeq) {
+      isComponentListPending = false;
+    }
   }
 };
 
@@ -595,22 +632,46 @@ const isActiveNavPanel = (panelName: string) => {
   return navPanelNamesList.value.includes(panelName);
 };
 
-onBeforeMount(() => {
-  const { params } = route;
-  // 如果是多租户模式，直接跳转到网关API文档
-  if (featureFlagStore.isTenantMode) {
-    curTab.value = 'gateway';
-    return;
-  }
-  // 记录返回到此页时选中的 tab
-  curTab.value = params.curTab === 'component' ? 'component' : 'gateway';
-});
+const isApiDocsRoute = computed(() => !route.name || route.name === 'ApiDocs');
 
-onMounted(async () => {
-  // 如果是多租户模式，不需要获取 esb 列表
-  if (!featureFlagStore.isTenantMode) {
-    await fetchComponentSystemList();
-  }
+watch(
+  [isApiDocsRoute, () => featureFlagStore.isEnableEsbApiDoc, () => route.params.curTab],
+  ([inDocsRoute, isEnableEsbApiDoc, routeCurTab]) => {
+    if (!inDocsRoute) {
+      invalidateComponentSystemList();
+      return;
+    }
+
+    // 未启用组件 API 文档时统一展示网关 API 文档、失效在途请求并同步修正旧组件列表链接
+    if (!isEnableEsbApiDoc) {
+      invalidateComponentSystemList();
+      if (curTab.value === 'component') {
+        isSdkDetailDialogShow.value = false;
+      }
+      componentSystemList.value = [];
+      navPanelNamesList.value = [];
+      curCategoryNavId.value = '';
+      isSdkInstructionSliderShow.value = false;
+      curTab.value = 'gateway';
+      if (routeCurTab === 'component') {
+        void router.replace({
+          name: 'ApiDocs',
+          params: { curTab: 'gateway' },
+          query: route.query,
+        });
+      }
+      return;
+    }
+
+    // 记录返回到此页或路由参数切换时选中的 tab，并按需加载组件系统列表和 SDK
+    curTab.value = routeCurTab === 'component' ? 'component' : 'gateway';
+    void fetchComponentSystemList();
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  invalidateComponentSystemList();
 });
 </script>
 

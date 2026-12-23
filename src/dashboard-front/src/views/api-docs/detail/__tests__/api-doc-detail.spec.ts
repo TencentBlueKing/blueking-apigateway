@@ -47,6 +47,7 @@ import type {
   IDocsEsbBoardsSystemsReadResponse,
 } from '@/services/types/docs/esb';
 import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import getAPIDocsRoutes from '../../route';
 import ApiDocDetail from '../Index.vue';
 
@@ -236,12 +237,21 @@ const createBoardSystems = (): IDocsEsbBoardsSystemsListResponse[] => ([{
   }],
 }]);
 
+interface IMountApiDocDetailOptions {
+  enableEsbApiDoc?: boolean
+  isTenantMode?: boolean
+}
+
 const mountApiDocDetail = async (
   initialLocation: Parameters<ReturnType<typeof createRouter>['push']>[0],
+  options: IMountApiDocDetailOptions = {},
 ) => {
   const pinia = createPinia();
   const envStore = useEnv(pinia);
   envStore.env.BK_API_RESOURCE_URL_TMPL = 'https://fallback.example.com/{api_name}/{stage_name}/{resource_path}';
+  const featureFlagStore = useFeatureFlag(pinia);
+  featureFlagStore.flags.MENU_ITEM_ESB_API_DOC = options.enableEsbApiDoc ?? false;
+  featureFlagStore.flags.ENABLE_MULTI_TENANT_MODE = options.isTenantMode ?? false;
 
   const router = createRouter({
     history: createMemoryHistory(),
@@ -334,6 +344,7 @@ const mountApiDocDetail = async (
   return {
     wrapper,
     router,
+    featureFlagStore,
     getMainContent: () => wrapper.find('.content-wrap'),
     getBasicCells: () => wrapper.findAll('.res-basics .basic-cell').map((item) => {
       const clone = item.element.cloneNode(true) as HTMLElement;
@@ -942,7 +953,7 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     });
 
     // 从组件文档首页卡片入口进入（不带 componentName，默认加载首个组件 API）
-    const defaultEntryPage = await mountApiDocDetail('/api-docs/component/default/CC');
+    const defaultEntryPage = await mountApiDocDetail('/api-docs/component/default/CC', { enableEsbApiDoc: true });
     expect(getSystemAPIList).toHaveBeenCalledTimes(1);
     expect(getSystemComponentDoc).toHaveBeenCalledTimes(1);
     expect(getSystemComponentDoc).toHaveBeenCalledWith('default', 'CC', 'search_host');
@@ -953,7 +964,7 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     vi.mocked(getSystemComponentDoc).mockClear();
 
     // 从组件搜索器入口打开 CC 下的 search_host
-    const page = await mountApiDocDetail('/api-docs/component/default/CC/search_host');
+    const page = await mountApiDocDetail('/api-docs/component/default/CC/search_host', { enableEsbApiDoc: true });
 
     expect(getDocsStageList).not.toHaveBeenCalled();
     expect(getDocsResourceList).not.toHaveBeenCalled();
@@ -1318,5 +1329,114 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
       '用户认证： 否',
     ]);
     expect(page.getBasicTags()).toEqual([]);
+  });
+
+  it('未启用组件 API 文档或处于多租户模式时，直链访问组件详情应重定向至网关文档列表且不发起任何请求', async () => {
+    const disabledPage = await mountApiDocDetail('/api-docs/component/default/CC/search_host', {
+      enableEsbApiDoc: false,
+      isTenantMode: false,
+    });
+    expect(disabledPage.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(disabledPage.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+    expect(getDocsGatewayDetail).not.toHaveBeenCalled();
+    expect(getDocsStageList).not.toHaveBeenCalled();
+    expect(getDocsResourceList).not.toHaveBeenCalled();
+    expect(getDocsResourceDoc).not.toHaveBeenCalled();
+    disabledPage.wrapper.unmount();
+
+    // 多租户模式下即使 MENU_ITEM_ESB_API_DOC 为 true 也应拦截
+    const tenantPage = await mountApiDocDetail('/api-docs/component/default/CC', {
+      enableEsbApiDoc: true,
+      isTenantMode: true,
+    });
+    expect(tenantPage.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(tenantPage.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+    expect(getDocsGatewayDetail).not.toHaveBeenCalled();
+  });
+
+  it('未启用组件 API 文档时，从网关详情切换至组件详情应取消在途请求、复位加载态并重定向至网关列表', async () => {
+    const pendingDoc = createDeferred<IDocsGatewaysResourcesDocReadResponse>();
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'prod_api', 'GET', '/prod'),
+      createGatewayResource(2, 'slow_api', 'POST', '/slow'),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockImplementation((_gw, resourceName) => {
+      if (resourceName === 'slow_api') {
+        return pendingDoc.promise;
+      }
+      return Promise.resolve(createGatewayDoc({
+        method: 'GET',
+        resourceUrl: `https://api.example.com/demo-gw/prod/${resourceName}`,
+        heading: `${resourceName} 章节`,
+        body: `${resourceName} 正文`,
+      }));
+    });
+
+    const page = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod', {
+      enableEsbApiDoc: false,
+      isTenantMode: false,
+    });
+    await page.clickResource('slow_api');
+    expect(page.isDocLoading()).toBe(true);
+
+    // 路由参数切换到组件详情：应立即取消旧请求、复位 loading 并跳回网关文档列表
+    await page.router.push('/api-docs/component/default/CC');
+    await flushPromises();
+
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(page.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+
+    // 过期网关响应晚到不得污染状态
+    pendingDoc.resolve(createGatewayDoc({
+      method: 'POST',
+      resourceUrl: 'https://api.example.com/demo-gw/prod/slow-stale',
+      heading: '过期章节',
+      body: '过期正文',
+    }));
+    await flushPromises();
+    expect(page.getMarkdownText()).not.toContain('过期正文');
+  });
+
+  it('组件详情页请求在途时开关由 true 异步刷新为 false，应失效在途请求、复位加载态并重定向至网关列表', async () => {
+    const pendingApiList = createDeferred<IDocsEsbBoardsSystemsComponentsListResponse[]>();
+    vi.mocked(getComponentSystemDetail).mockResolvedValue(createComponentSystemDetail('CC'));
+    vi.mocked(getESBSDKDetail).mockResolvedValue(createEsbSdk());
+    vi.mocked(getComponentSystemList).mockResolvedValue(createBoardSystems());
+    vi.mocked(getSystemAPIList).mockReturnValueOnce(pendingApiList.promise);
+
+    const page = await mountApiDocDetail('/api-docs/component/default/CC', {
+      enableEsbApiDoc: true,
+      isTenantMode: false,
+    });
+    expect(page.isDocLoading()).toBe(true);
+
+    // 模拟异步刷新 flags 关闭 ESB 组件文档
+    page.featureFlagStore.flags.MENU_ITEM_ESB_API_DOC = false;
+    await flushPromises();
+
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(page.router.currentRoute.value.params.curTab).toBe('gateway');
+
+    // 在途组件列表晚到后应被丢弃，不再请求组件文档正文
+    pendingApiList.resolve([createComponentApi(101, 'search_host')]);
+    await flushPromises();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
   });
 });

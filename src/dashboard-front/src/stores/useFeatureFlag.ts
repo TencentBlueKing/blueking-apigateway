@@ -42,6 +42,7 @@ const DEFAULT_FLAGS = {
   ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT: false,
   ENABLE_SKILL: false,
   GATEWAY_APP_BINDING_ENABLED: false,
+  MENU_ITEM_ESB_API_DOC: false,
 };
 
 type FlagType = typeof DEFAULT_FLAGS;
@@ -74,6 +75,8 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     isEnablePathConflictCheck: state => !!state.flags?.ENABLE_RESOURCE_PATH_CONFLICT_CHECK,
     // 是否展示网关 SDK 相关功能
     isEnableGatewaySdk: state => !!state.flags?.ENABLE_GATEWAY_SDK,
+    // 是否展示组件 API 文档
+    isEnableEsbApiDoc: state => !!state.flags?.MENU_ITEM_ESB_API_DOC && !state.flags?.ENABLE_MULTI_TENANT_MODE,
   },
   actions: {
     // 每次都拉取最新开关（App 需要实时状态），但进行中的请求会被复用，避免首屏重复请求

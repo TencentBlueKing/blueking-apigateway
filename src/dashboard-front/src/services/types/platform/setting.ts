@@ -33,6 +33,7 @@ export interface IFeatureFlagsOutput {
   ENABLE_MCP_SERVER_OBSERVABILITY: boolean
   ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT: boolean
   GATEWAY_APP_BINDING_ENABLED: boolean
+  MENU_ITEM_ESB_API_DOC: boolean
 }
 
 // GET /settings/env-vars/
