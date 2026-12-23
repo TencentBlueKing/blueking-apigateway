@@ -17,7 +17,14 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isSafeExternalUrl, openExternalLink } from '@/utils/safe-open';
+import {
+  isSafeDeepLinkUrl,
+  isSafeExternalUrl,
+  openDeepLink,
+  openExternalLink,
+} from '@/utils/safe-open';
+
+const CURSOR_INSTALL_URL = 'cursor://anysphere.cursor-deeplink/mcp/install?name=demo&config=Zm9v';
 
 describe('safe-open', () => {
   afterEach(() => {
@@ -32,6 +39,8 @@ describe('safe-open', () => {
     expect(isSafeExternalUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeExternalUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
     expect(isSafeExternalUrl('vbscript:msgbox(1)')).toBe(false);
+    expect(isSafeExternalUrl(CURSOR_INSTALL_URL)).toBe(false);
+    expect(isSafeExternalUrl('wxwork://message?uin=00000')).toBe(false);
     expect(isSafeExternalUrl('')).toBe(false);
   });
 
@@ -58,5 +67,48 @@ describe('safe-open', () => {
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
     openExternalLink('https://example.com/doc');
     expect(openSpy).toHaveBeenCalledWith('https://example.com/doc', '_blank', 'noopener,noreferrer');
+  });
+
+  it('isSafeDeepLinkUrl 仅放行 Cursor 安装深链，拒绝其他协议与伪造深链', () => {
+    expect(isSafeDeepLinkUrl(CURSOR_INSTALL_URL)).toBe(true);
+    expect(isSafeDeepLinkUrl('cursor://anysphere.cursor-deeplink/mcp/install')).toBe(true);
+    // 协议、host、路径任一不匹配均应拒绝
+    expect(isSafeDeepLinkUrl('cursor://evil.example.com/mcp/install')).toBe(false);
+    expect(isSafeDeepLinkUrl('cursor://anysphere.cursor-deeplink/other')).toBe(false);
+    expect(isSafeDeepLinkUrl('cursor://anysphere.cursor-deeplink/mcp/install/../../other')).toBe(false);
+    expect(isSafeDeepLinkUrl('wxwork://message?uin=00000')).toBe(false);
+    expect(isSafeDeepLinkUrl('https://example.com/doc')).toBe(false);
+    expect(isSafeDeepLinkUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeDeepLinkUrl('/mcp/install')).toBe(false);
+    expect(isSafeDeepLinkUrl('cursor://')).toBe(false);
+    expect(isSafeDeepLinkUrl('')).toBe(false);
+  });
+
+  it('openDeepLink 对合法 Cursor 深链通过临时 a 标签触发，不调用 window.open', () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      // 阻止 jsdom 触发真实导航
+    });
+
+    expect(openDeepLink(CURSOR_INSTALL_URL)).toBe(true);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
+    expect(anchor.href).toBe(CURSOR_INSTALL_URL);
+    expect(anchor.rel).toBe('noopener noreferrer');
+    expect(document.body.contains(anchor)).toBe(false);
+  });
+
+  it('openDeepLink 对非法或不受信任的深链不触发跳转', () => {
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      // 阻止 jsdom 触发真实导航
+    });
+
+    expect(openDeepLink('cursor://evil.example.com/mcp/install')).toBe(false);
+    expect(openDeepLink('cursor://anysphere.cursor-deeplink/other')).toBe(false);
+    expect(openDeepLink('javascript:alert(1)')).toBe(false);
+    expect(openDeepLink('https://example.com/doc')).toBe(false);
+    expect(openDeepLink('')).toBe(false);
+    expect(clickSpy).not.toHaveBeenCalled();
   });
 });
