@@ -18,7 +18,10 @@ test.describe('功能: 在线调试 - API在线调试（模拟上游）', () => 
       expect(JSON.parse(payload.body)).toEqual(JSON.parse(body));
       const response = page.locator('.response-container');
       await expect(response.locator('.response-status')).toContainText('200');
-      await expect(response.locator('.response-content .view-lines')).toContainText('bdd-debug-ok');
+      // Switching tabs unmounts Monaco. Wait for Pretty to finish formatting first.
+      await expect(response.locator('.response-content .view-line')).toHaveText([
+        '{', '"result": "bdd-debug-ok"', '}',
+      ]);
       await response.getByText('Headers', { exact: true }).click();
       await expect(response).toContainText('X-Bdd-Result');
       await expect(response).toContainText('debug-response');

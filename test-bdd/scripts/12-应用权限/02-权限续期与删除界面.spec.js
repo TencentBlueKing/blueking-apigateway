@@ -2,7 +2,7 @@
 const { test, expect } = require('../../runtime/bdd-test');
 const {
   cleanupPermissionsByAppCode, cleanupResourcesByName, createGatewayPermission, createTestIdentifier,
-  getActiveDialog, getGatewayId, listGatewayPermissions, navigateToGatewayPage,
+  getActiveDialog, getGatewayId, listGatewayPermissions, navigateToGatewayPage, waitForBackendRequests,
 } = require('../../runtime/helpers');
 const dayMs = 86400000;
 const keyOf = p => `${p.grant_dimension}:${p.id}`;
@@ -13,7 +13,10 @@ async function ownPermissions(page, app) {
 }
 async function openOwnRows(page, app, count = 2) {
   await navigateToGatewayPage(page, getGatewayId(), '应用权限');
-  await page.locator('.content-view .bk-search-select').click();
+  // Loading application and resource options remounts the search control.
+  await waitForBackendRequests(page);
+  await page.locator('.content-view .bk-search-select [contenteditable]').click();
+  await page.getByText('模糊搜索', { exact: true }).click();
   await page.keyboard.type(app);
   const [response] = await Promise.all([
     page.waitForResponse(r => {

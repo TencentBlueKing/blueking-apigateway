@@ -39,9 +39,10 @@ test.describe('功能: 访问日志 - 流水日志查看', () => {
   test('场景: 查看访问日志', async ({ page }) => {
     await page.locator('.access-log-wrapper .bk-date-picker').click();
     await page.getByText('最近 1 小时', { exact: true }).click();
-    const pending = logsResponse(page);
-    await page.getByRole('button', { name: '确定', exact: true }).click();
-    const response = await pending;
+    const [response] = await Promise.all([
+      logsResponse(page),
+      page.getByRole('link', { name: '确定', exact: true }).click(),
+    ]);
     const params = new URL(response.url()).searchParams;
     expect(Number(params.get('time_start'))).toBeGreaterThan(0);
     expect(Number(params.get('time_end')) - Number(params.get('time_start'))).toBe(3600);

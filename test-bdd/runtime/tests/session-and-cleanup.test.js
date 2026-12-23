@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { getSessionUsername, getFeatureFlags } = require('../helpers');
 const { getCreatedBackend } = require('../test-data');
+const { disposeOwnedStage } = require('../stage-fixture');
 
 function session(...results) {
   return {
@@ -62,4 +63,33 @@ test('failed backend lookup cleans only the exact name and preserves the failure
   };
   await assert.rejects(getCreatedBackend(page, 8, 'bdd-owned'), /list unavailable/);
   assert.deepEqual(deleted, ['/backend/gateways/8/backends/2/']);
+});
+
+test('stage cleanup waits for unlisting to finish even after the stage becomes inactive', async () => {
+  const stage = { id: 2, name: 'bdd-owned' };
+  const path = '/backend/gateways/8/stages/2/';
+  let release = 'success';
+  let unlistChecks = 0;
+  const writes = [];
+  const page = {
+    async evaluate(fn, request) {
+      if (!request) return ''; // CSRF token
+      const { method, requestPath, data } = request;
+      if (method === 'GET') {
+        if (requestPath === '/backend/gateways/8/stages/') return { ok: true, data: [] };
+        assert.equal(requestPath, path);
+        if (release === 'doing' && ++unlistChecks === 2) release = 'unreleased';
+        const status = release === 'success' ? 1 : 0;
+        return { ok: true, data: { ...stage, status, release: { status: release } } };
+      }
+      writes.push([method, requestPath, data, release]);
+      if (method === 'PUT') release = 'doing';
+      return { ok: true, status: 204 };
+    },
+  };
+  await disposeOwnedStage(page, { gatewayId: 8, stage, shared: [] });
+  assert.deepEqual(writes, [
+    ['PUT', `${path}status/`, { status: 0 }, 'success'],
+    ['DELETE', path, undefined, 'unreleased'],
+  ]);
 });

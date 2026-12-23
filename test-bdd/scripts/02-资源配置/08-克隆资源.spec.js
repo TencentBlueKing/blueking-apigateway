@@ -6,6 +6,9 @@ const {
 const { createOwnedResource } = require('../../runtime/test-data');
 
 test.describe('功能: 资源配置 - 克隆资源', () => {
+  const cloneWarning = '请求方法+请求路径在网关下唯一，请至少调整其中一项';
+  test.use({ expectedPageErrors: [cloneWarning] });
+
   test('场景: UI提交克隆副本并保持源资源不变', async ({ page }) => {
     const gatewayId = getGatewayId();
     const root = `/gateways/${gatewayId}/resources/`;
@@ -20,6 +23,7 @@ test.describe('功能: 资源配置 - 克隆资源', () => {
       const name = page.locator('input[placeholder*="字母"]').first();
       await expect(name).toHaveValue(`${source.name}_clone`);
       await expect(page.locator('input[placeholder*="斜线"]').first()).toHaveValue(source.path);
+      await expect(page.getByText(cloneWarning, { exact: true }).first()).toBeVisible();
       await name.fill(cloneName);
       await page.locator('input[placeholder*="斜线"]').first().fill(clonePath);
       const submitted = page.waitForResponse(res => new URL(res.url()).pathname === `/backend${root}`

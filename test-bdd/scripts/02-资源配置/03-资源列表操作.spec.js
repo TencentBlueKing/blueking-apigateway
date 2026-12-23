@@ -149,7 +149,9 @@ test.describe('功能: 资源配置 - 资源列表操作', () => {
 
       const remainingRows = await listResourcesByNames(page, createdNames);
       expect(remainingRows).toHaveLength(0);
-      for (const name of createdNames) await expect(getTableRowByText(page, name)).toHaveCount(0);
+      const table = page.locator('.primary-table-wrapper:visible');
+      await expect(table.getByText('搜索结果为空', { exact: true })).toBeVisible();
+      for (const name of createdNames) await expect(table.getByRole('row').filter({ hasText: name })).toHaveCount(0);
     });
   });
 });

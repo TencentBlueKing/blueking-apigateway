@@ -45,7 +45,7 @@ test.describe('功能: 成员管理 - 角色与路由守卫（模拟响应）', 
       // A full deep link must reject access rather than falling back as a home-page selection.
       await page.goto(`${base}/${gatewayId}/members`);
       await expect(page).toHaveURL(`${base}/${gatewayId}/not-found`);
-      await expect(page.getByText('页面不存在', { exact: true })).toBeVisible();
+      await expect(page.locator('.content-view .bk-exception-title').filter({ hasText: /^页面不存在$/ })).toBeVisible();
       await expect(page.getByRole('button', { name: '新增成员', exact: true })).toHaveCount(0);
       expect(memberReads, 'The denied members page must never mount').toHaveLength(0);
       expect(roleReads).toBeGreaterThanOrEqual(2);
@@ -77,7 +77,7 @@ test.describe('功能: 成员管理 - 角色与路由守卫（模拟响应）', 
       await page.goto(`${base}/${gatewayId}/members`);
       await expect(page).toHaveURL(new RegExp(`/${gatewayId}/load-error\\?`));
       expect(new URL(page.url()).searchParams.get('retry')).toBe(`/${gatewayId}/members`);
-      await expect(page.getByText('网关加载失败', { exact: true })).toBeVisible();
+      await expect(page.locator('.content-view .bk-exception-title').filter({ hasText: /^网关加载失败$/ })).toBeVisible();
       await expect(page.getByRole('button', { name: '新增成员', exact: true })).toHaveCount(0);
       expect(memberReads, 'A failed role query must not mount the members page').toHaveLength(0);
       const beforeRetry = roleReads;

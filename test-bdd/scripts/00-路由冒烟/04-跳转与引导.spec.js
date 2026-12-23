@@ -82,7 +82,7 @@ test.describe('功能: 兼容入口和网关引导', () => {
       const id = getGatewayId();
       const verify = await visitWithSkillDisabled(page, `/${id}/mcp/${path}`, false);
       await expect(page).toHaveURL(url => url.pathname === `/${id}/not-found`);
-      await expect(page.locator('.content-view').getByText('页面不存在', { exact: true })).toBeVisible();
+      await expect(page.locator('.content-view .bk-exception-title').filter({ hasText: /^页面不存在$/ })).toBeVisible();
       verify();
     });
   }

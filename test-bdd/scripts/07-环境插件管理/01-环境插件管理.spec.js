@@ -1,6 +1,6 @@
 // @generated from: test-bdd/cases/07-环境插件管理/01-环境插件管理.md
 const { test, expect } = require('../../runtime/bdd-test');
-const { getActiveSideslider, getActiveDialog, getAvailablePluginSelectionOption, getPluginBindingItemByText, pageApiGet, pageApiPost, unwrapApiData, unwrapApiResults } = require('../../runtime/helpers');
+const { getActiveSideslider, getActiveDialog, getAvailablePluginSelectionOption, getPluginBindingItemByText, pageApiGet, unwrapApiData, unwrapApiResults } = require('../../runtime/helpers');
 const { createOwnedStage, disposeOwnedStage, openOwnedStage } = require('../../runtime/stage-fixture');
 const cors = /CORS|跨域/;
 const origin = 'https://bdd-stage.example.com';
@@ -8,14 +8,31 @@ const pluginPath = f => `/gateways/${f.gatewayId}/plugins/stage/${f.stage.id}/bk
 async function fillCors(page, slider, value) {
   await slider.locator('.bk-form-item').filter({ has: page.getByText('allow_origins', { exact: true }) }).locator('input').fill(value);
 }
-async function seed(page, fixture) {
-  const catalog = unwrapApiResults(await pageApiGet(page, `/gateways/${fixture.gatewayId}/plugins/`, { scope_type: 'stage', scope_id: fixture.stage.id }));
-  const type = catalog.find(p => p.code === 'bk-cors');
-  expect(type, 'The stage plugin catalog must include CORS').toBeTruthy();
-  const result = unwrapApiData(await pageApiPost(page, pluginPath(fixture), { type_id: type.id, yaml: `allow_origins: '${origin}'\n` }));
-  expect(result.id).toBeTruthy();
+async function confirmPlugin(page, slider, fixture, action) {
+  await slider.getByRole('button', { name: '确定', exact: true }).click();
+  const confirm = page.locator('.bk-pop-confirm:visible').filter({ hasText: '跨域资源共享' });
+  await expect(confirm).toContainText(`确认${action}插件`);
+  await expect(confirm).toContainText(`到 ${fixture.stage.name} 环境`);
+  await confirm.getByRole('button', { name: '确定', exact: true }).click();
+}
+async function addStageCors(page, fixture) {
+  await page.getByRole('button', { name: /^(添加插件|立即添加)$/ }).click();
+  await getAvailablePluginSelectionOption(page, cors).click();
+  const slider = getActiveSideslider(page);
+  await slider.getByRole('button', { name: '下一步', exact: true }).click();
+  await fillCors(page, slider, origin);
+  const [response] = await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname.endsWith(pluginPath(fixture)) && r.request().method() === 'POST'),
+    confirmPlugin(page, slider, fixture, '添加'),
+  ]);
+  expect(response.status(), await response.text()).toBe(201);
+  const id = (await response.json()).data.id;
+  expect(id).toBeTruthy();
+  const endpoint = `${pluginPath(fixture)}${id}/`;
+  expect(unwrapApiData(await pageApiGet(page, endpoint)).yaml).toContain(origin);
   await openOwnedStage(page, fixture, '插件管理');
-  return `${pluginPath(fixture)}${result.id}/`;
+  await expect(getPluginBindingItemByText(page, cors)).toBeVisible();
+  return endpoint;
 }
 
 test.describe('功能: 环境插件管理 - 环境插件管理', () => {
@@ -25,31 +42,18 @@ test.describe('功能: 环境插件管理 - 环境插件管理', () => {
   test.afterEach(async ({ page }) => { await disposeOwnedStage(page, fixture); });
 
   test('场景: 添加环境插件', async ({ page }) => {
-    await page.getByRole('button', { name: /^(添加插件|立即添加)$/ }).click();
-    await getAvailablePluginSelectionOption(page, cors).click();
-    const slider = getActiveSideslider(page);
-    await slider.getByRole('button', { name: '下一步', exact: true }).click();
-    await fillCors(page, slider, origin);
-    const [response] = await Promise.all([
-      page.waitForResponse(r => new URL(r.url()).pathname.endsWith(pluginPath(fixture)) && r.request().method() === 'POST'),
-      slider.getByRole('button', { name: '确定', exact: true }).click(),
-    ]);
-    expect(response.status(), await response.text()).toBe(201);
-    const id = (await response.json()).data.id;
-    expect(unwrapApiData(await pageApiGet(page, `${pluginPath(fixture)}${id}/`)).yaml).toContain(origin);
-    await openOwnedStage(page, fixture, '插件管理');
-    await expect(getPluginBindingItemByText(page, cors)).toBeVisible();
+    await addStageCors(page, fixture);
   });
 
   test('场景: 编辑环境插件', async ({ page }) => {
-    const endpoint = await seed(page, fixture);
+    const endpoint = await addStageCors(page, fixture);
     await getPluginBindingItemByText(page, cors).locator('.icon-ag-edit-line').click();
     const slider = getActiveSideslider(page);
     const updated = 'https://bdd-stage-updated.example.com';
     await fillCors(page, slider, updated);
     const [response] = await Promise.all([
       page.waitForResponse(r => new URL(r.url()).pathname.endsWith(endpoint) && r.request().method() === 'PUT'),
-      slider.getByRole('button', { name: '确定', exact: true }).click(),
+      confirmPlugin(page, slider, fixture, '修改'),
     ]);
     expect(response.ok(), await response.text()).toBe(true);
     expect(unwrapApiData(await pageApiGet(page, endpoint)).yaml).toContain(updated);
@@ -59,7 +63,7 @@ test.describe('功能: 环境插件管理 - 环境插件管理', () => {
   });
 
   test('场景: 删除环境插件', async ({ page }) => {
-    const endpoint = await seed(page, fixture);
+    const endpoint = await addStageCors(page, fixture);
     await getPluginBindingItemByText(page, cors).locator('.icon-ag-delet').click();
     const [response] = await Promise.all([
       page.waitForResponse(r => new URL(r.url()).pathname.endsWith(endpoint) && r.request().method() === 'DELETE'),

@@ -9,6 +9,7 @@ const {
   createTestIdentifier,
   getGatewayId,
   navigateToGatewayPage,
+  waitForBackendRequests,
   pageApiDelete,
   pageApiGet,
   pageApiPost,
@@ -95,7 +96,10 @@ test.describe('功能: 应用权限 - 应用权限管理', () => {
     const gatewayId = getGatewayId();
     await navigateToGatewayPage(page, gatewayId, '应用权限', '/permission/app');
     const keyword = `bddmissing${Date.now().toString(36)}`;
-    await page.locator('.content-view .bk-search-select').click();
+    // Loading application and resource options remounts the search control.
+    await waitForBackendRequests(page);
+    await page.locator('.content-view .bk-search-select [contenteditable]').click();
+    await page.getByText('模糊搜索', { exact: true }).click();
     await page.keyboard.type(keyword);
     const [response] = await Promise.all([
       page.waitForResponse(r => {

@@ -60,7 +60,9 @@ async function fillBody(page, body) {
   const editor = page.locator('.request-payload .raw-content .monaco-editor textarea');
   await editor.focus();
   await editor.press('ControlOrMeta+A');
+  await editor.press('Backspace');
   await page.keyboard.insertText(body);
+  await expect(page.locator('.request-payload .raw-content .view-lines')).toHaveText(body);
 }
 
 async function send(page, fixture) {

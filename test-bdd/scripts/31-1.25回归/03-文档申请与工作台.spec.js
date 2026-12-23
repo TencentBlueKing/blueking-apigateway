@@ -2,7 +2,7 @@
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
 const {
-  BASE_URL, getGatewayId, getSessionUsername, pageApiGet, pageApiPut, pageApiPost, pageApiDelete,
+  BASE_URL, getFeatureFlags, getGatewayId, getSessionUsername, pageApiGet, pageApiPut, pageApiPost, pageApiDelete,
   unwrapApiData, unwrapApiResults, createTestVersion, getActiveDialog, getActiveSideslider,
 } = require('../../runtime/helpers');
 const { createOwnedResource } = require('../../runtime/test-data');
@@ -82,27 +82,31 @@ test.describe('功能: 1.25 文档申请与工作台', () => {
       await expect(row).toContainText('已撤销');
       application = findOwnedApplication(await applications());
       expect(application.status).toBe('canceled');
-      // The deployed site supports an ITSM tab and a local detail drawer.
-      // Require one verified outcome; absence of both is a failure.
-      const popup = page.waitForEvent('popup', { timeout: 5000 });
-      const openedDetail = Promise.any([
-        popup.then(async ticket => {
-          expect(application.itsm_ticket_url).toBeTruthy();
-          await expect.poll(() => ticket.url()).toBe(application.itsm_ticket_url);
+      const flags = await getFeatureFlags(page);
+      const detailMode = flags.ENABLE_ITSM4_PERMISSION_APPLY && application.itsm_ticket_url && application.itsm_ticket_id
+        ? 'itsm' : 'local';
+      const showDetail = row.getByRole('button', { name: '详情', exact: true });
+      if (detailMode === 'itsm') {
+        // Chromium reports the complete target before ITSM redirects, including URL fragments.
+        const context = page.context();
+        const session = await context.newCDPSession(page);
+        const targets = [];
+        try {
+          await session.send('Page.enable');
+          session.on('Page.windowOpen', event => targets.push(event.url));
+          const [ticket] = await Promise.all([context.waitForEvent('page'), showDetail.click()]);
           await ticket.close();
-          return 'itsm';
-        }),
-        (async () => {
-          const detail = getActiveSideslider(page);
-          await expect(detail).toBeVisible();
-          await expect(detail).toContainText(app.bk_app_code);
-          await detail.locator('.bk-sideslider-close').click();
-          return 'local';
-        })(),
-      ]);
-      const [, detailMode] = await Promise.all([
-        row.getByRole('button', { name: '详情', exact: true }).click(), openedDetail,
-      ]);
+          expect(targets).toEqual([application.itsm_ticket_url]);
+        } finally {
+          await session.detach();
+        }
+      } else {
+        await showDetail.click();
+        const detail = getActiveSideslider(page);
+        await expect(detail.locator('.approval-detail-slider')).toContainText(app.bk_app_code);
+        await detail.locator('.bk-sideslider-close').click();
+        await expect(detail).toBeHidden();
+      }
       await testInfo.attach('application-detail-mode', { body: detailMode, contentType: 'text/plain' });
       await row.getByRole('button', { name: '删除', exact: true }).click();
       const removed = page.waitForResponse(r => r.url().endsWith(`${appliedPath}${application.id}/`) && r.request().method() === 'DELETE');
