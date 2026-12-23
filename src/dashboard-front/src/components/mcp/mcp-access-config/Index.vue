@@ -36,7 +36,11 @@
         :key="tab.name"
         :label="tab.display_name"
         :name="tab.name"
-      />
+      >
+        <template #label>
+          <span :title="tab.display_name">{{ tab.display_name }}</span>
+        </template>
+      </BkTabPanel>
     </BkTab>
 
     <AgMarkdownViewer
@@ -103,12 +107,16 @@ watch(currentTab, (newTab) => {
 <style lang="scss" scoped>
 :deep(.server-config-tab) {
   .bk-tab-header {
-    padding-right: 24px;
+    padding-right: 16px;
     padding-left: 16px;
 
     &-nav {
       display: flex;
-      gap: 32px;
+      flex: 1;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      overflow: auto hidden;
       scrollbar-color: var(--ag-border-color) transparent;
       scrollbar-width: thin;
 
@@ -120,10 +128,6 @@ watch(currentTab, (newTab) => {
       &::-webkit-scrollbar-thumb {
         background-color: var(--ag-border-color);
         border-radius: 3px;
-
-        &:hover {
-          background-color: #b4bccc;
-        }
       }
 
       &::-webkit-scrollbar-track {
@@ -133,8 +137,9 @@ watch(currentTab, (newTab) => {
     }
 
     &-item {
-      flex-shrink: 0;
-      padding: 0 8px;
+      flex: 1 0 auto;
+      padding: 0 4px;
+      white-space: nowrap;
     }
   }
 

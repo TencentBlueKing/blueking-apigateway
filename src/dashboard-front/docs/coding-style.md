@@ -189,6 +189,7 @@ function getMethodLabel(method: 'personal' | 'oauth', translate: (key: string) =
 - **脚本 / 回调**（文档链接、工单/授权页、`router.resolve(...).href`）：统一调用 `openExternalLink(url, target?)`，勿裸调 `window.open`。
 - **`<BkLink target="_blank">`**（BKUI 3.0 未声明 `rel` prop）：保留 `:href` 与 `target="_blank"`，并加 `@click.prevent="openExternalLink(url)"` 接管。
 - **原生 `<a target="_blank">`** 与 **Markdown 渲染 `<a>`**：显式补 `rel="noopener noreferrer"`（动态链接先经 `isSafeExternalUrl` 校验或改走 `openExternalLink`；Markdown DOM 后处理参考 [ag-markdown-viewer/Index.vue](../src/components/base/ag-markdown-viewer/Index.vue)）。
+- **客户端深链**（如 Cursor 一键安装 `cursor://anysphere.cursor-deeplink/mcp/install`）：走 `isSafeDeepLinkUrl(url)` / `openDeepLink(url)`，通过临时 `<a>` 触发以避免 `window.open` 留下空白标签页；不要将自定义协议加入全局外链白名单。
 - **单测断言**：spy `window.open` 校验 `openExternalLink` 时，预期参数为 `(url, target, 'noopener,noreferrer')`。
 
 ```vue
