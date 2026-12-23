@@ -1,5 +1,8 @@
 <template>
-  <div class="mt-18px">
+  <div
+    ref="rootRef"
+    class="mt-18px"
+  >
     <div
       class="text-14px line-height-22px flex items-center cursor-pointer color-#3a84ff mb-24px"
       @click="visible = !visible"
@@ -54,12 +57,13 @@ const {
 
 const { t } = useI18n();
 
-const visible = ref(false);
+const rootRef = useTemplateRef<HTMLElement>('rootRef');
+const visible = shallowRef(false);
 const activeChecksRef = useTemplateRef('active-checks');
 const passiveChecksRef = useTemplateRef('passive-checks');
 
-const isActiveEnabled = ref(false);
-const isPassiveEnabled = ref(false);
+const isActiveEnabled = shallowRef(false);
+const isPassiveEnabled = shallowRef(false);
 
 const passiveDisabledTips = computed(() => {
   if (disabled) {
@@ -84,7 +88,29 @@ watch(isActiveEnabled, () => {
   }
 }, { deep: true });
 
+const scrollIntoView = () => {
+  rootRef.value?.scrollIntoView?.({
+    behavior: 'smooth',
+    block: 'center',
+  });
+};
+
+const validate = async () => {
+  if (disabled || (!isActiveEnabled.value && !isPassiveEnabled.value)) {
+    return true;
+  }
+  const activeValid = isActiveEnabled.value ? await activeChecksRef.value?.validate() ?? true : true;
+  const passiveValid = isPassiveEnabled.value ? await passiveChecksRef.value?.validate() ?? true : true;
+  const isValid = activeValid && passiveValid;
+  if (!isValid) {
+    visible.value = true;
+  }
+  return isValid;
+};
+
 defineExpose({
+  validate,
+  scrollIntoView,
   getValue: () => {
     const active = isActiveEnabled.value ? activeChecksRef.value?.getValue() : undefined;
     const passive = isPassiveEnabled.value ? passiveChecksRef.value?.getValue() : undefined;

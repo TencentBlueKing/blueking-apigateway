@@ -93,7 +93,8 @@
             @click="stopEvent"
             @change="(v: string, e: Event) => handleChange(option, v, e)"
             @blur="stopEvent"
-            @enter="() => updateOption(option)"
+            @keydown="(v: string, e: KeyboardEvent) => handleEditInputKeydown(option, v, e)"
+            @enter="(v: string, e: KeyboardEvent) => handleEditInputEnter(option, v, e)"
           />
         </div>
       </template>
@@ -110,7 +111,10 @@
             class="w-95%!"
             size="small"
             :placeholder="t('请输入标签，enter保存')"
-            @enter="addOption"
+            @compositionstart="handleCompositionStart"
+            @compositionend="handleCompositionEnd"
+            @keydown="handleAddInputKeydown"
+            @enter="handleAddInputEnter"
           />
         </div>
         <div
@@ -158,7 +162,7 @@ interface IProps {
 }
 
 const {
-  modelValue = [],
+  modelValue = undefined,
   curSelectLabelIds = [],
   // 当前选中的label
   resourceId = 0,
@@ -181,10 +185,12 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
-const curLabelIds = ref<number[]>([...curSelectLabelIds]);
+const curLabelIds = ref<number[]>([...(modelValue !== undefined ? modelValue : curSelectLabelIds)]);
 const curLabelIdsbackUp = ref<number[]>([...curLabelIds.value]);
 const showEdit = ref(false);
 const optionName = ref('');
+const isComposing = shallowRef(false);
+const isAddingOption = shallowRef(false);
 const inputRef = useTemplateRef<IBkInputInstance>('inputRef');
 const selectRef = useTemplateRef<{ showPopover?: () => void }>('selectRef');
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
@@ -194,31 +200,62 @@ const isIconClick = ref(false); // 是否点击了icon
 const _forceFocus = ref(forceFocus);
 const isUpdatingOption = ref(false);
 
+const isSameIdArray = (a: number[], b: number[]) => (
+  a.length === b.length && a.every((id, index) => id === b[index])
+);
+
 // 相同的标签
 const isSameLabels = computed(() => {
-  const curLabelIdsString = JSON.stringify(curLabelIds.value.sort());
-  const curLabelIdsbackUpString = JSON.stringify(curLabelIdsbackUp.value.sort());
+  const curLabelIdsString = JSON.stringify([...curLabelIds.value].sort((a, b) => a - b));
+  const curLabelIdsbackUpString = JSON.stringify([...curLabelIdsbackUp.value].sort((a, b) => a - b));
   return curLabelIdsString === curLabelIdsbackUpString;
 });
 
-// 赋值给select curLabelIds
+// 受控模式（传入 v-model）：同步外部已选标签 ID（含资源详情延迟挂载后的初始值与清空场景）
 watch(
   () => modelValue,
-  () => {
-    if (modelValue.length) {
-      curLabelIds.value = modelValue;
+  (newValue) => {
+    if (newValue === undefined) {
+      return;
+    }
+    if (!isSameIdArray(curLabelIds.value, newValue)) {
+      curLabelIds.value = [...newValue];
     }
   },
+  {
+    immediate: true,
+    deep: true,
+  },
+);
+
+// 非受控内联编辑模式（仅传 curSelectLabelIds）：外部切换标签初始值时同步选中态与对比基线
+watch(
+  () => curSelectLabelIds,
+  (newValue) => {
+    if (modelValue !== undefined) {
+      return;
+    }
+    const nextIds = newValue ?? [];
+    if (!isSameIdArray(curLabelIds.value, nextIds)) {
+      curLabelIds.value = [...nextIds];
+    }
+    if (!isSameIdArray(curLabelIdsbackUp.value, nextIds)) {
+      curLabelIdsbackUp.value = [...nextIds];
+    }
+  },
+  { deep: true },
 );
 
 watch(
   () => curLabelIds.value,
   () => {
-    emit('update:modelValue', curLabelIds.value || []);
+    if (modelValue !== undefined) {
+      emit('update:modelValue', curLabelIds.value || []);
+    }
   },
+  { deep: true },
 );
 
-//
 const handleToggle = async (v: boolean) => {
   if (!v) {
     showEdit.value = false;
@@ -256,10 +293,31 @@ const handleToggle = async (v: boolean) => {
   }, 500);
 };
 
+// 跟踪输入法合成状态，避免 IME 上屏后 BkInput 未同步 modelValue 导致回车读到空串
+const handleCompositionStart = () => {
+  isComposing.value = true;
+};
+
+const handleCompositionEnd = (e: CompositionEvent) => {
+  isComposing.value = false;
+  const target = e.target as HTMLInputElement | null;
+  if (target && typeof target.value === 'string') {
+    optionName.value = target.value;
+  }
+};
+
 // 新增标签
-const addOption = async () => {
-  const optionNameTmp = optionName.value.trim();
-  if (optionNameTmp) {
+const addOption = async (value?: string, e?: KeyboardEvent) => {
+  if (e?.isComposing || isComposing.value || isAddingOption.value) {
+    return;
+  }
+  const rawName = typeof value === 'string' ? value : optionName.value;
+  const optionNameTmp = rawName.trim();
+  if (!optionNameTmp) {
+    return;
+  }
+  isAddingOption.value = true;
+  try {
     const ret = await createLabel(gatewayId.value, { name: optionNameTmp });
     Message({
       message: t('标签新建成功'),
@@ -268,14 +326,49 @@ const addOption = async () => {
     });
     optionName.value = '';
     if (curLabelIds.value.length < 10 && !bathEdit) {
-      curLabelIds.value.push(ret.id);
+      curLabelIds.value = [...curLabelIds.value, ret.id];
       if (!isAdd) {
         await updateResourceLabels(gatewayId.value, resourceId, { label_ids: curLabelIds.value });
       }
     }
     emit('added', ret.id);
+    showEdit.value = false;
   }
-  showEdit.value = false;
+  finally {
+    isAddingOption.value = false;
+  }
+};
+
+const handleAddInputEnter = (value: string, e?: KeyboardEvent) => {
+  addOption(value, e);
+};
+
+// BkInput 内置仅识别主键盘 Enter，补充兼容小键盘 NumpadEnter
+const handleAddInputKeydown = (value: string, e?: KeyboardEvent) => {
+  if (e?.code === 'NumpadEnter' && !e.isComposing && !isComposing.value) {
+    e.preventDefault();
+    addOption(value, e);
+  }
+};
+
+const handleEditInputEnter = (option: ILabelOption, value: string, e?: KeyboardEvent) => {
+  if (e?.isComposing) {
+    return;
+  }
+  if (typeof value === 'string') {
+    option.name = value;
+  }
+  updateOption(option);
+};
+
+const handleEditInputKeydown = (option: ILabelOption, value: string, e?: KeyboardEvent) => {
+  if (e?.code === 'NumpadEnter' && !e.isComposing) {
+    e.preventDefault();
+    if (typeof value === 'string') {
+      option.name = value;
+    }
+    updateOption(option);
+  }
 };
 
 const handleChange = async (option: ILabelOption, v: string, e: Event) => {

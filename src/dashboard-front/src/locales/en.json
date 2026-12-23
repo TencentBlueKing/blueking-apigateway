@@ -943,8 +943,8 @@
   "发布日志详情": "Release log details",
   "暂无下载地址": "No download address available",
   "当前环境已下架，所有内容的更新均不会生效，如需重新启用，需要重新发布": "The current environment has been taken down, and all content updates will not take effect. To re-enable, it needs to be re-released",
-  "修改环境的配置信息（含后端服务配置、插件配置、变量配置）后，会": "After modifying the environment configuration information (including back-end service configuration, plug-in configuration, and variable configuration), the system will",
-  "立即在线上环境生效，请谨慎操作": "The online environment takes effect immediately. Perform this operation with caution",
+  "修改环境的配置信息（含后端服务配置、插件配置、变量配置）后，": "After modifying the environment configuration information (including back-end service configuration, plug-in configuration, and variable configuration), ",
+  "会立即在线上环境生效，请谨慎操作": "the changes will take effect immediately in the online environment. Please proceed with caution",
   "已下架": "Unreleased",
   "删除环境": "Delete environment",
   "自定义超时时间": "Custom timeout",
@@ -1577,7 +1577,7 @@
   "健康检查": "Health Check",
   "健康检查.请求路径": "HTTP Path",
   "间隔时间(s)": "Interval(s)",
-  "HTTP 状态码": "HTTP Status Code",
+  "请输入 HTTP 状态码（200-599），按回车确认": "Enter HTTP status codes (200-599) and press Enter to confirm",
   "成功次数": "Successes",
   "失败次数": "Failures",
   "{code} 不是合法的 HTTP 状态码": "{code} is not a valid HTTP status code",
@@ -2183,5 +2183,11 @@
   "资源文档导入成功": "Resource documentation imported successfully",
   "全部环境": "All Stages",
   "搜索环境": "Search stages",
-  "当前筛选环境不存在，已切换为全部环境": "The selected stage no longer exists. Switched to all stages."
+  "当前筛选环境不存在，已切换为全部环境": "The selected stage no longer exists. Switched to all stages.",
+  "调用该网关 API 所需的认证类型，分为用户认证、应用认证和不认证": "Authentication type required to call this gateway API: user authentication, app authentication, or no authentication",
+  "该接口支持的用户身份认证方式，可支持个人令牌、公开客户端、OAuth2 授权": "User authentication methods supported by this API, including personal token, public client, and OAuth2 authorization",
+  "请至少输入一个状态码": "Please enter at least one status code",
+  "HTTP 状态码须为 200-599 的整数": "HTTP status codes must be integers between 200 and 599",
+  "请输入大于等于 {min} 的整数": "Please enter an integer greater than or equal to {min}",
+  "请输入 {min} 到 {max} 之间的整数": "Please enter an integer between {min} and {max}"
 }

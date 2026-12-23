@@ -86,68 +86,182 @@
               {{ updatedTime ?? '--' }}
             </span>
           </section>
-          <section class="basic-cell">
-            <span>
-              <span
-                v-bk-tooltips="appVerifiedTooltips"
-                class="label"
-              >
-                {{ t('应用认证') }}
-              </span>：
-              {{ api.verified_app_required ? t('是') : t('否') }}
-            </span>
-          </section>
-          <section class="basic-cell">
-            <span v-if="curTab === 'gateway'">
-              <span
-                v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
-                class="label"
-              >
-                {{ t('校验应用权限') }}
-              </span>：
-              <span v-if="api.verified_app_required && api.resource_perm_required">
-                <span>{{ t('是') }}</span>
-                <!-- TODO 待权限申请接口完成后再放开 -->
-                <span
-                  v-if="false"
-                  v-bk-tooltips="t('可点击右上角「申请权限」提交申请，审批通过后方可调用。')"
-                  class="perm-extra is-link"
-                  @click="handleApplyClick"
-                >{{ t('（允许申请权限）') }}</span>
-                <span
-                  v-if="api.allow_apply_permission"
-                >{{ t('（允许申请权限）') }}</span>
-                <span
-                  v-else
-                  v-bk-tooltips="t('本资源仅支持由网关管理员授权，不支持在线申请。')"
-                >{{ t('（只能主动授权）') }}</span>
+          <template v-if="isResourceAuthV2">
+            <section class="basic-cell">
+              <span class="basic-cell-inline">
+                <span class="basic-cell-label-wrap">
+                  <span
+                    v-bk-tooltips="t('调用该网关 API 所需的认证类型，分为用户认证、应用认证和不认证')"
+                    class="label"
+                  >
+                    {{ t('认证类型') }}
+                  </span>：
+                </span>
+                <BkTag
+                  v-if="authTypeTagTheme"
+                  :theme="authTypeTagTheme"
+                  class="shrink-0"
+                >
+                  {{ authTypeLabel }}
+                </BkTag>
+                <span v-else>{{ authTypeLabel }}</span>
               </span>
-              <span v-else>{{ t('否') }}</span>
-            </span>
-            <span v-if="curTab === 'component'">
-              <span
-                v-bk-tooltips="t('应用访问该组件API前，是否需要在开发者中心申请该组件API权限')"
-                class="label"
-              >
-                {{ t('权限申请') }}
-              </span>：
-              {{ api.verified_app_required
-                ? ((api.allow_apply_permission || api.component_permission_required) ? t('是') : t('否'))
-                : t('否')
-              }}
-            </span>
-          </section>
-          <section class="basic-cell">
-            <span>
-              <span
-                v-bk-tooltips="userVerifiedTooltips"
-                class="label"
-              >
-                {{ t('用户认证') }}
-              </span>：
-              {{ api.verified_user_required ? t('是') : t('否') }}
-            </span>
-          </section>
+            </section>
+            <section
+              v-if="docAuthConfig?.auth_verified_required"
+              class="basic-cell"
+            >
+              <span class="basic-cell-inline">
+                <span class="basic-cell-label-wrap">
+                  <span
+                    v-bk-tooltips="t('该接口支持的用户身份认证方式，可支持个人令牌、公开客户端、OAuth2 授权')"
+                    class="label"
+                  >
+                    {{ t('用户认证方式') }}
+                  </span>：
+                </span>
+                <span
+                  v-if="userAuthMethods.length"
+                  ref="authMethodTagsRef"
+                  class="auth-method-tags"
+                >
+                  <BkTag
+                    v-for="item in visibleUserAuthMethods"
+                    :key="item"
+                    class="shrink-0"
+                  >
+                    {{ item }}
+                  </BkTag>
+                  <BkPopover
+                    v-if="hiddenUserAuthMethods.length"
+                    theme="light"
+                    placement="top"
+                    arrow
+                    :popover-delay="0"
+                  >
+                    <BkTag class="shrink-0 cursor-pointer">
+                      +{{ hiddenUserAuthMethods.length }}
+                    </BkTag>
+                    <template #content>
+                      <div class="flex flex-col gap-4px">
+                        <BkTag
+                          v-for="item in hiddenUserAuthMethods"
+                          :key="item"
+                        >
+                          {{ item }}
+                        </BkTag>
+                      </div>
+                    </template>
+                  </BkPopover>
+                  <span
+                    ref="authMethodMeasureRef"
+                    class="auth-method-measure"
+                    aria-hidden="true"
+                  >
+                    <BkTag
+                      v-for="item in userAuthMethods"
+                      :key="`measure-${item}`"
+                      data-measure-tag
+                    >
+                      {{ item }}
+                    </BkTag>
+                    <BkTag data-measure-more>
+                      +{{ userAuthMethods.length }}
+                    </BkTag>
+                  </span>
+                </span>
+                <span v-else>--</span>
+              </span>
+            </section>
+            <section
+              v-if="showV2ResourcePerm"
+              class="basic-cell"
+            >
+              <span>
+                <span
+                  v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                  class="label"
+                >
+                  {{ t('校验应用权限') }}
+                </span>：
+                <span v-if="api.verified_app_required && api.resource_perm_required">
+                  <span>{{ t('是') }}</span>
+                  <span
+                    v-if="api.allow_apply_permission"
+                  >{{ t('（允许申请权限）') }}</span>
+                  <span
+                    v-else
+                    v-bk-tooltips="t('本资源仅支持由网关管理员授权，不支持在线申请。')"
+                  >{{ t('（只能主动授权）') }}</span>
+                </span>
+                <span v-else>{{ t('否') }}</span>
+              </span>
+            </section>
+          </template>
+          <template v-else>
+            <section class="basic-cell">
+              <span>
+                <span
+                  v-bk-tooltips="appVerifiedTooltips"
+                  class="label"
+                >
+                  {{ t('应用认证') }}
+                </span>：
+                {{ api.verified_app_required ? t('是') : t('否') }}
+              </span>
+            </section>
+            <section class="basic-cell">
+              <span v-if="curTab === 'gateway'">
+                <span
+                  v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                  class="label"
+                >
+                  {{ t('校验应用权限') }}
+                </span>：
+                <span v-if="api.verified_app_required && api.resource_perm_required">
+                  <span>{{ t('是') }}</span>
+                  <!-- TODO 待权限申请接口完成后再放开 -->
+                  <span
+                    v-if="false"
+                    v-bk-tooltips="t('可点击右上角「申请权限」提交申请，审批通过后方可调用。')"
+                    class="perm-extra is-link"
+                    @click="handleApplyClick"
+                  >{{ t('（允许申请权限）') }}</span>
+                  <span
+                    v-if="api.allow_apply_permission"
+                  >{{ t('（允许申请权限）') }}</span>
+                  <span
+                    v-else
+                    v-bk-tooltips="t('本资源仅支持由网关管理员授权，不支持在线申请。')"
+                  >{{ t('（只能主动授权）') }}</span>
+                </span>
+                <span v-else>{{ t('否') }}</span>
+              </span>
+              <span v-if="curTab === 'component'">
+                <span
+                  v-bk-tooltips="t('应用访问该组件API前，是否需要在开发者中心申请该组件API权限')"
+                  class="label"
+                >
+                  {{ t('权限申请') }}
+                </span>：
+                {{ api.verified_app_required
+                  ? ((api.allow_apply_permission || api.component_permission_required) ? t('是') : t('否'))
+                  : t('否')
+                }}
+              </span>
+            </section>
+            <section class="basic-cell">
+              <span>
+                <span
+                  v-bk-tooltips="userVerifiedTooltips"
+                  class="label"
+                >
+                  {{ t('用户认证') }}
+                </span>：
+                {{ api.verified_user_required ? t('是') : t('否') }}
+              </span>
+            </section>
+          </template>
         </article>
         <article
           v-if="curTab === 'gateway' || markdownHtml"
@@ -217,14 +331,22 @@ import type {
   IDocsGatewaysResourcesListResponse,
 } from '@/services/types/docs/gateway.ts';
 import type { IDocBasics } from './DocDetailSideContent.vue';
+import type { IAuthConfig } from '@/types/resource';
+import {
+  canConfigureResourcePerm,
+  getAuthKind,
+  getAuthTypeLabel,
+  getUserAuthMethodLabels,
+  isAuthConfigEmpty,
+} from '@/utils/auth-config';
 import { docTabKey } from '../utils/doc-context';
 import { copy } from '@/utils/copy';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
-import { useScroll } from '@vueuse/core';
+import { useResizeObserver, useScroll } from '@vueuse/core';
 
 // 两类 API 的公共字段必填，网关资源或 ESB 组件特有的字段按需提供。
 export interface IDocApi extends Pick<IDocsGatewaysResourcesListResponse, 'id' | 'name' | 'description' | 'verified_app_required' | 'verified_user_required'>,
-  Partial<Pick<IDocsGatewaysResourcesListResponse, 'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'labels' | 'is_deprecated' | 'deprecated_note'>>,
+  Partial<Pick<IDocsGatewaysResourcesListResponse, 'method' | 'path' | 'resource_perm_required' | 'allow_apply_permission' | 'oauth2_public_client_enabled' | 'oauth2_personal_client_enabled' | 'labels' | 'is_deprecated' | 'deprecated_note'>>,
   Partial<Pick<IDocsEsbBoardsSystemsComponentsListResponse, 'component_permission_required'>> {}
 
 export type IDocContent = Omit<IDocsGatewaysResourcesDocReadResponse, 'is_deprecated' | 'deprecated_note'>
@@ -270,6 +392,8 @@ const curTab = inject(docTabKey);
 
 const detailWrapRef = useTemplateRef<HTMLElement>('detailWrapRef');
 const markdownContentRef = useTemplateRef<HTMLElement>('markdownContentRef');
+const authMethodTagsRef = useTemplateRef<HTMLElement>('authMethodTagsRef');
+const authMethodMeasureRef = useTemplateRef<HTMLElement>('authMethodMeasureRef');
 
 useMarkdownTables(markdownContentRef);
 // API 文档大标题元素集合
@@ -319,6 +443,96 @@ const showApplyPermission = computed(() => {
   return curTab?.value === 'gateway'
     && Boolean(api?.verified_app_required && api?.resource_perm_required && api?.allow_apply_permission);
 });
+
+// 蓝鲸认证 V2 网关下，按新版本认证维度展示认证类型、用户认证方式与校验应用权限
+const isResourceAuthV2 = computed(() => curTab?.value === 'gateway' && basics?.oauth2_app_enabled === true);
+
+const docAuthConfig = computed<Partial<IAuthConfig> | null>(() => {
+  if (!api) return null;
+  return {
+    auth_verified_required: Boolean(api.verified_user_required),
+    app_verified_required: Boolean(api.verified_app_required),
+    resource_perm_required: Boolean(api.resource_perm_required),
+    oauth2_personal_client_enabled: Boolean(api.oauth2_personal_client_enabled),
+    oauth2_public_client_enabled: Boolean(api.oauth2_public_client_enabled),
+  };
+});
+
+const authTypeLabel = computed(() => getAuthTypeLabel(docAuthConfig.value, t, isResourceAuthV2.value));
+const isAuthEmpty = computed(() => isAuthConfigEmpty(docAuthConfig.value));
+const authTypeTagTheme = computed<'success' | 'info' | 'warning' | undefined>(() => {
+  if (isAuthEmpty.value) return 'warning';
+  const kind = getAuthKind(docAuthConfig.value);
+  if (kind === 'user') return 'success';
+  if (kind === 'app') return 'info';
+  return undefined;
+});
+const AUTH_METHOD_TAG_GAP = 6;
+const userAuthMethods = computed(() => getUserAuthMethodLabels(docAuthConfig.value, t));
+const visibleMethodCount = shallowRef<number | null>(null);
+const visibleUserAuthMethods = computed(() => {
+  const count = visibleMethodCount.value ?? userAuthMethods.value.length;
+  return userAuthMethods.value.slice(0, count);
+});
+const hiddenUserAuthMethods = computed(() => userAuthMethods.value.slice(visibleUserAuthMethods.value.length));
+const showV2ResourcePerm = computed(() => canConfigureResourcePerm(docAuthConfig.value));
+
+// 测量用户认证方式标签宽度，单行超出时折叠为 +N 气泡
+const updateVisibleMethodCount = () => {
+  const methods = userAuthMethods.value;
+  if (!methods.length) {
+    visibleMethodCount.value = 0;
+    return;
+  }
+  const container = authMethodTagsRef.value;
+  const measureEl = authMethodMeasureRef.value;
+  if (!container || !measureEl) {
+    visibleMethodCount.value = null;
+    return;
+  }
+  const containerWidth = container.clientWidth;
+  if (containerWidth <= 0) {
+    visibleMethodCount.value = null;
+    return;
+  }
+  const tagNodes = Array.from(measureEl.querySelectorAll<HTMLElement>('[data-measure-tag]'));
+  const moreNode = measureEl.querySelector<HTMLElement>('[data-measure-more]');
+  if (tagNodes.length !== methods.length) {
+    visibleMethodCount.value = null;
+    return;
+  }
+  const widths = tagNodes.map(el => Math.ceil(el.getBoundingClientRect().width || el.offsetWidth));
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0) + AUTH_METHOD_TAG_GAP * (widths.length - 1);
+  if (totalWidth <= containerWidth) {
+    visibleMethodCount.value = methods.length;
+    return;
+  }
+  const moreWidth = Math.ceil(moreNode?.getBoundingClientRect().width || moreNode?.offsetWidth || 34);
+  let usedWidth = 0;
+  let fitCount = 0;
+  for (let index = 0; index < widths.length; index++) {
+    const nextWidth = usedWidth + (index > 0 ? AUTH_METHOD_TAG_GAP : 0) + widths[index];
+    if (nextWidth + AUTH_METHOD_TAG_GAP + moreWidth <= containerWidth) {
+      usedWidth = nextWidth;
+      fitCount = index + 1;
+    }
+    else {
+      break;
+    }
+  }
+  // 极窄容器放不下「首项 + +N」时仅展示 +N 入口，避免裁切隐藏项气泡
+  visibleMethodCount.value = fitCount;
+};
+
+useResizeObserver(authMethodTagsRef, updateVisibleMethodCount);
+
+watch(
+  [userAuthMethods, isResourceAuthV2],
+  () => {
+    nextTick(updateVisibleMethodCount);
+  },
+  { immediate: true },
+);
 
 // 弃用状态：网关弃用时覆盖其下所有资源（展示网关的弃用说明），否则取资源自身
 const deprecation = computed(() => {
@@ -471,13 +685,15 @@ const handleApplyClick = () => {
 
       .res-basics {
         display: grid;
-        grid-template-rows: 40px 40px;
         grid-template-columns: 1fr 1fr;
+        grid-auto-rows: 40px;
+        column-gap: 24px;
         margin-bottom: 16px;
 
         .basic-cell {
           display: flex;
           align-items: center;
+          min-width: 0;
           line-height: 22px;
           color: var(--ag-text-primary);
 
@@ -489,6 +705,46 @@ const handleApplyClick = () => {
 
           &:first-of-type .label {
             border: none;
+          }
+        }
+
+        .basic-cell-inline {
+          display: flex;
+          flex: 1;
+          flex-wrap: nowrap;
+          align-items: center;
+          min-width: 0;
+        }
+
+        .basic-cell-label-wrap {
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+
+        .auth-method-tags {
+          position: relative;
+          display: flex;
+          flex: 1;
+          flex-wrap: nowrap;
+          gap: 6px;
+          align-items: center;
+          min-width: 0;
+          overflow: hidden;
+        }
+
+        .auth-method-measure {
+          position: absolute;
+          top: 0;
+          left: 0;
+          display: inline-flex;
+          visibility: hidden;
+          gap: 6px;
+          width: max-content;
+          white-space: nowrap;
+          pointer-events: none;
+
+          :deep(.bk-tag) {
+            flex-shrink: 0;
           }
         }
 

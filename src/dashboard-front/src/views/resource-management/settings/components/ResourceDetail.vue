@@ -1448,7 +1448,7 @@ const handleServiceNameClick = (service: { name: string }) => {
   .detail-container-content {
     flex: 1;
     min-height: 0;
-    padding: 0 14px 16px;
+    padding: 10px 24px 16px;
     overflow-y: auto;
 
     .title {
@@ -1575,9 +1575,6 @@ const handleServiceNameClick = (service: { name: string }) => {
     align-items: center;
     height: 52px;
     padding-left: 24px;
-
-    // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
-    margin-inline: -10px;
     background-color: var(--ag-bg-surface);
     box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }

@@ -739,7 +739,8 @@ onMounted(async () => {
     .category-list {
       width: 1000px;
       height: calc(100vh - 152px);
-      overflow-y: scroll;
+      padding-right: 12px;
+      overflow-y: auto;
 
       &::-webkit-scrollbar {
         width: 6px;
@@ -788,24 +789,7 @@ onMounted(async () => {
         }
 
         .components-wrap {
-          max-height: calc(100vh - 200px);
           padding-bottom: 16px;
-          overflow-y: auto;
-
-          &::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-          }
-
-          &::-webkit-scrollbar-thumb {
-            background-color: var(--ag-border-color);
-            border-radius: 3px;
-          }
-
-          &::-webkit-scrollbar-track {
-            background-color: transparent;
-            border-radius: 3px;
-          }
 
           .component-group {
             margin-bottom: 16px;

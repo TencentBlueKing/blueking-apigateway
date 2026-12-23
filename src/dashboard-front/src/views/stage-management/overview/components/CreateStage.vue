@@ -1392,6 +1392,24 @@ const validateForms = async () => {
     return false;
   }
 
+  if (featureFlagStore.flags.ENABLE_HEALTH_CHECK) {
+    for (let index = 0; index < curStageData.value.backends.length; index++) {
+      const backend = curStageData.value.backends[index];
+      const healthCheckRef = healthCheckRefMap[backend.id];
+      if (healthCheckRef && !await healthCheckRef.validate()) {
+        if (!activeKey.value.includes('stage-config')) {
+          activeKey.value.push('stage-config');
+        }
+        if (!activeIndex.value.includes(index)) {
+          activeIndex.value.push(index);
+        }
+        await nextTick();
+        healthCheckRef.scrollIntoView();
+        return false;
+      }
+    }
+  }
+
   for (let index = 0; index < aiBackendFormRefs.value.length; index++) {
     const form = aiBackendFormRefs.value[index];
     if (form && !await form.validate()) {

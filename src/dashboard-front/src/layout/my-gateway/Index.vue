@@ -988,18 +988,23 @@ onMounted(() => {
           overflow: hidden;
 
           .bk-badge-main {
-            position: relative;
-            top: -6px;
+            display: inline-flex;
             flex-shrink: 0;
-            margin-left: 4px;
+            align-items: center;
+            margin-left: 6px;
+            line-height: 1;
 
             .bk-badge {
-              min-width: 18px;
-              height: 18px;
-              padding: 0 2px;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              min-width: 14px;
+              height: 14px;
+              padding: 0 3px;
               font-size: var(--ag-font-size-xs);
-              line-height: 14px;
+              line-height: 1;
               background-color: var(--ag-color-danger-hover);
+              border: none;
             }
           }
         }

@@ -98,17 +98,12 @@ import type { Component } from 'vue';
 import AgCodeEditor from '@/components/base/ag-code-editor/async';
 
 interface IStep {
-  name?: string
-  description?: string
-  step?: number
   size?: string
   color?: string
   filled?: boolean
   tag?: string
   content?: string
   icon?: typeof Spinner
-  status?: 'doing' | 'success' | 'failure'
-  duration?: number
 }
 
 interface IProps { historyId?: number }
@@ -212,19 +207,20 @@ const getLogsList = async () => {
         tag: eventTemplate.description,
       };
       const currentEvents = events.filter(event => event.step === eventTemplate.step);
+      let status: 'doing' | 'success' | 'failure';
 
       // 根据步骤状态赋予不同的图标样式
       if (currentEvents.some(event => event.status === 'failure')) {
         step.color = 'red';
-        step.status = 'failure';
+        status = 'failure';
       }
       else if (currentEvents.some(event => event.status === 'success')) {
         step.color = 'green';
         step.filled = true;
-        step.status = 'success';
+        status = 'success';
       }
       else {
-        step.status = 'doing';
+        status = 'doing';
         // 整个发布任务在进行中时才处理图标样式
         if (logDetails.value?.status === 'doing') {
           // 给已结束步骤的下一个在 doing 状态的步骤显示加载图标
@@ -242,7 +238,7 @@ const getLogsList = async () => {
       const nextEvents = events.filter(event => event.step === eventTemplate.step + 1);
 
       // 当前步骤未完成，则计算当前步骤已使用的时间
-      if (step.status === 'doing') {
+      if (status === 'doing') {
         duration = dayjs().diff(startTime, 's', true) || 0;
       }
       else {
@@ -261,7 +257,6 @@ const getLogsList = async () => {
       // 步骤展示文本
       const fixedDuration = +duration.toFixed(2);
       step.content = `<span style="font-size: 12px;">${fixedDuration} s</span>`;
-      step.duration = fixedDuration;
       // 计算总耗时
       state.totalDuration += fixedDuration;
 
@@ -323,10 +318,6 @@ defineExpose({ showSideslider });
     overflow-y: auto;
     background-color: var(--ag-bg-page);
 
-    :deep(.bk-timeline .bk-timeline-dot) {
-      padding-bottom: 16px !important;
-    }
-
     :deep(.bk-timeline .bk-timeline-dot .bk-timeline-icon .bk-timeline-icon-inner>:first-child) {
       font-size: var(--ag-font-size-xl) !important;
     }
@@ -343,7 +334,13 @@ defineExpose({ showSideslider });
     }
 
     :deep(.bk-timeline .bk-timeline-dot) {
+      padding-bottom: 16px !important;
       border-left: 1px dashed #d8d8d8;
+
+      &:last-child {
+        padding-bottom: 0 !important;
+        border-left-color: transparent;
+      }
 
       &.bk-timeline-large {
         margin-top: 0;

@@ -23,13 +23,21 @@
       quick-close
       :title="resource.name"
       width="780"
+      ext-cls="resource-doc-slider"
       v-bind="$attrs"
       @shown="handleShown"
       @hidden="handleHidden"
     >
       <template #default>
-        <BkLoading :loading="isLoading || isTranslating">
-          <main class="pt-24px px-24px pb-0 mb-24px">
+        <BkLoading
+          :loading="isLoading || isTranslating"
+          class="resource-doc-slider-loading"
+          :class="{ 'is-editing': isEdited && !isEmpty }"
+        >
+          <main
+            class="resource-doc-slider-main pt-24px px-24px"
+            :class="isEdited && !isEmpty ? 'pb-16px' : 'pb-24px'"
+          >
             <div
               class="ag-markdown-view"
               :class="isEdited ? '' : 'text-center'"
@@ -103,8 +111,11 @@
                 </BkButton>
               </div>
             </div>
-            <div v-show="!isEmpty">
-              <div class="ag-markdown-view">
+            <div
+              v-show="!isEmpty"
+              class="resource-doc-slider-body"
+            >
+              <div class="ag-markdown-view resource-doc-slider-head">
                 <h3> {{ language === 'zh' ? t('请求方法/请求路径') : 'Method/Path' }} </h3>
                 <p class="pb-15px">
                   <span
@@ -121,9 +132,13 @@
                 v-bk-xss-html="markdownHtml"
                 class="ag-markdown-view"
               />
-              <div v-if="isEdited">
+              <div
+                v-if="isEdited"
+                class="resource-doc-slider-editor"
+              >
                 <AgMarkdownEditor
                   v-model="markdownDoc"
+                  class="resource-doc-slider-editor-inner"
                   :subfield="false"
                   :tab-size="4"
                   theme="dark"
@@ -295,3 +310,66 @@ const handleHidden = () => {
 };
 // --- 共享文档操作与抽屉生命周期结束 ---
 </script>
+
+<style lang="scss" scoped>
+:global(.resource-doc-slider .bk-modal-body) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+:global(.resource-doc-slider .bk-modal-header),
+:global(.resource-doc-slider .bk-modal-footer) {
+  flex-shrink: 0;
+}
+
+:global(.resource-doc-slider .bk-modal-content) {
+  flex: 1;
+  height: auto !important;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+:global(.resource-doc-slider .bk-modal-footer) {
+  position: relative;
+  bottom: auto;
+}
+
+:global(.resource-doc-slider .bk-sideslider-footer) {
+  height: 48px;
+  margin-top: 0;
+  background: var(--ag-bg-subtle);
+  border-top: 1px solid var(--ag-border-color);
+}
+
+.resource-doc-slider-loading {
+  min-height: 100%;
+
+  &.is-editing {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    .resource-doc-slider-main,
+    .resource-doc-slider-body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .resource-doc-slider-head {
+      flex-shrink: 0;
+    }
+
+    .resource-doc-slider-editor {
+      flex: 1;
+      min-height: 360px;
+    }
+
+    .resource-doc-slider-editor-inner {
+      height: 100%;
+    }
+  }
+}
+</style>
