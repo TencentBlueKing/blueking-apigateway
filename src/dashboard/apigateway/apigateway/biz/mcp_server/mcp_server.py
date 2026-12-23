@@ -1107,7 +1107,7 @@ class MCPServerHandler:
         name: str, mcp_url: str, oauth2_public_client_enabled: bool = False, user_tenant_id: str = ""
     ) -> str:
         """
-        生成 Cursor 一键配置 URL
+        生成 Grok Build 一键配置 URL，沿用 cursor:// 协议
 
         格式: cursor://anysphere.cursor-deeplink/mcp/install?name=<NAME>&config=<BASE64_CONFIG>
         """
@@ -1183,7 +1183,7 @@ class MCPServerHandler:
 
             content = render_to_string(template_name, context=context)
 
-            # 生成一键配置 URL（目前只有 Cursor 支持）
+            # 生成一键配置 URL（目前只有 Grok Build 支持）
             install_url = ""
             if client["name"] == MCPAgentClientTypeEnum.CURSOR.value:
                 install_url = MCPServerHandler._build_cursor_install_url(
@@ -1314,7 +1314,7 @@ class MCPServerHandler:
 
             server_config["url"] = mcp_url
 
-            # CodeBuddy 需要 transportType
+            # WorkBuddy Code 需要 transportType
             if client_type == MCPAgentClientTypeEnum.CODEBUDDY.value:
                 server_config["transportType"] = transport_type
 

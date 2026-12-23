@@ -113,8 +113,8 @@ class MCPTransportTypeEnum(StructuredEnum):
 class MCPAgentClientTypeEnum(StructuredEnum):
     """MCP Agent 客户端类型"""
 
-    CODEBUDDY = EnumField("codebuddy", label="CodeBuddy")
-    CURSOR = EnumField("cursor", label="Cursor")
+    CODEBUDDY = EnumField("codebuddy", label="WorkBuddy Code")
+    CURSOR = EnumField("cursor", label="Grok Build")
     CLAUDE = EnumField("claude", label="Claude")
     VSCODE = EnumField("vscode", label="VSCode")
     AIDEV = EnumField("aidev", label="AIDev")

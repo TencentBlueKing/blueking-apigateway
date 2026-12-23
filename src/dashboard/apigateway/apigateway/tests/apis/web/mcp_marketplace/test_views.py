@@ -928,10 +928,10 @@ class TestMCPMarketplaceServerConfigListApi:
         assert len(result["data"]["configs"]) >= 3
 
         # 验证配置项名称
-        config_names = [config["name"] for config in result["data"]["configs"]]
-        assert "cursor" in config_names
-        assert "codebuddy" in config_names
-        assert "claude" in config_names
+        config_names = {config["name"]: config["display_name"] for config in result["data"]["configs"]}
+        assert config_names["cursor"] == "Grok Build"
+        assert config_names["codebuddy"] == "WorkBuddy Code"
+        assert config_names["claude"] == "Claude"
 
         # 验证每个配置项都有必要的字段
         for config in result["data"]["configs"]:
@@ -940,7 +940,7 @@ class TestMCPMarketplaceServerConfigListApi:
             assert "content" in config
             assert "install_url" in config
 
-        # 验证 Cursor 有 install_url
+        # 验证 Grok Build 有 install_url
         cursor_config = next((c for c in result["data"]["configs"] if c["name"] == "cursor"), None)
         assert cursor_config is not None
         assert cursor_config["install_url"].startswith("cursor://anysphere.cursor-deeplink/mcp/install")
@@ -1760,13 +1760,13 @@ class TestMCPMarketplaceBatchConfigApi:
 
         assert resp.status_code == 200
         assert result["data"]["client_type"] == "cursor"
-        assert result["data"]["display_name"] == "Cursor"
+        assert result["data"]["display_name"] == "Grok Build"
         assert "config" in result["data"]
         assert "mcpServers" in result["data"]["config"]
         assert fake_public_mcp_server.name in result["data"]["config"]["mcpServers"]
 
     def test_batch_config_codebuddy(self, request_view, fake_public_mcp_server):
-        """测试批量获取 CodeBuddy 配置"""
+        """测试批量获取 WorkBuddy Code 配置"""
         resp = request_view(
             method="POST",
             view_name="mcp_marketplace.batch_configs",
@@ -1779,9 +1779,9 @@ class TestMCPMarketplaceBatchConfigApi:
 
         assert resp.status_code == 200
         assert result["data"]["client_type"] == "codebuddy"
-        assert result["data"]["display_name"] == "CodeBuddy"
+        assert result["data"]["display_name"] == "WorkBuddy Code"
 
-        # CodeBuddy 配置应该包含 transportType
+        # WorkBuddy Code 配置应该包含 transportType
         server_config = result["data"]["config"]["mcpServers"][fake_public_mcp_server.name]
         assert "transportType" in server_config
 
