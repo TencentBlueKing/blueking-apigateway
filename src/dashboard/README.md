@@ -107,3 +107,19 @@ python manage.py runserver
 例外:(当前)
 1. 前端还在使用`api_id`等概念(出参/入参) => 需要统一修改
 2. db以及orm的foreign key还是`api=`以及`api_id=`, 涉及managers.py以及所有 `X.objects.filter(api=gateway)`
+
+## 清理已注销应用的权限
+
+在 `src/dashboard/apigateway` 下执行。先从开发者中心获取已注销超过一年且编码未被复用的应用名单。
+命令不查询开发者中心，也不判断注销时间。默认仅预览去重后的应用数及匹配的两类授权数量。
+
+```shell
+python manage.py cleanup_deleted_app_permissions --app-codes demo-app another-app
+# 批量预览可改用 UTF-8 纯文本文件，每行一个 app_code，无表头
+python manage.py cleanup_deleted_app_permissions --file deleted-apps.txt
+# 核对目标数据库、名单和预览结果后，使用同一份文件执行删除
+python manage.py cleanup_deleted_app_permissions --file deleted-apps.txt --apply
+```
+
+`--apply` 会在同一事务中删除名单内应用在所有网关的网关级和资源级授权，包括有效和永久授权。
+申请单、审批历史和 MCP Server 授权保留。名单包含非法编码、OAuth2 内置应用或 MCP 虚拟应用时，整批拒绝执行。

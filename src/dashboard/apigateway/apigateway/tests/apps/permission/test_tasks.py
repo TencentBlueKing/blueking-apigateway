@@ -488,12 +488,12 @@ class TestDeleteOldAppResourcePermissionRecords:
             (
                 datetime.datetime(2026, 12, 1, 12, tzinfo=datetime.timezone.utc),
                 datetime.datetime(2026, 10, 31, 12, tzinfo=datetime.timezone.utc),
-                datetime.datetime(2023, 11, 30, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2024, 11, 30, 12, tzinfo=datetime.timezone.utc),
             ),
             (
                 datetime.datetime(2024, 2, 29, 12, tzinfo=datetime.timezone.utc),
                 datetime.datetime(2024, 1, 29, 12, tzinfo=datetime.timezone.utc),
-                datetime.datetime(2021, 2, 27, 12, tzinfo=datetime.timezone.utc),
+                datetime.datetime(2022, 2, 27, 12, tzinfo=datetime.timezone.utc),
             ),
         ],
     )
