@@ -2407,7 +2407,7 @@
   "健康检查": "Health Check",
   "健康检查.请求路径": "HTTP Path",
   "间隔时间(s)": "Interval(s)",
-  "HTTP 状态码": "HTTP Status Code",
+  "请输入 HTTP 状态码（200-599），按回车确认": "Enter HTTP status codes (200-599) and press Enter to confirm",
   "成功次数": "Successes",
   "失败次数": "Failures",
   "{code} 不是合法的 HTTP 状态码": "{code} is not a valid HTTP status code",
@@ -2802,5 +2802,9 @@
   "网关超时（HTTP 504），请稍后重试": "Gateway timeout (HTTP 504), please try again later",
   "请求失败（HTTP {status} {statusText}）": "Request failed (HTTP {status} {statusText})",
   "请求失败（HTTP {status}）": "Request failed (HTTP {status})",
-  "返回内容格式异常，请稍后重试": "Unexpected response format, please try again later"
+  "返回内容格式异常，请稍后重试": "Unexpected response format, please try again later",
+  "请至少输入一个状态码": "Please enter at least one status code",
+  "HTTP 状态码须为 200-599 的整数": "HTTP status codes must be integers between 200 and 599",
+  "请输入大于等于 {min} 的整数": "Please enter an integer greater than or equal to {min}",
+  "请输入 {min} 到 {max} 之间的整数": "Please enter an integer between {min} and {max}"
 }

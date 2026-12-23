@@ -698,6 +698,23 @@ const handleConfirm = async () => {
     }
     return;
   }
+  if (featureFlagStore.flags.ENABLE_HEALTH_CHECK) {
+    for (let index = 0; index < stageConfig.value.length; index++) {
+      const healthCheck = healthChecksRef.value?.[index];
+      if (healthCheck && !await healthCheck.validate()) {
+        if (!activeKey.value.includes('stage-config')) {
+          activeKey.value.push('stage-config');
+        }
+        const stageId = stageConfig.value[index]?.id;
+        if (stageId !== undefined && !activeIndex.value.includes(stageId)) {
+          activeIndex.value.push(stageId);
+        }
+        await nextTick();
+        healthCheck.scrollIntoView();
+        return;
+      }
+    }
+  }
   const finalConfigs = stageConfig.value.map((item: ILocalStageConfig, index: number) => {
     // @ts-expect-error stage.id 在编辑模式下存在
     const id = !editId ? item.id : item.configs.stage.id;
