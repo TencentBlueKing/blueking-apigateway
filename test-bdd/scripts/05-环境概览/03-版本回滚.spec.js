@@ -57,7 +57,8 @@ test('场景: 取消回滚保持当前版本，确认回滚恢复旧版资源并
     await submit.click();
     const dialog = getActiveDialog(page);
     await expect(dialog).toContainText(`确认回滚 ${original.version} 版本至 ${stage.name} 环境`);
-    await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    // The confirmation has a close icon. The Cancel button belongs to the release drawer.
+    await dialog.locator('.bk-modal-close').click();
     await expect(page.getByRole('button', { name: '确认回滚', exact: true })).toHaveCount(0);
     const kept = unwrapApiData(await pageApiGet(page, stagePath(fixture)));
     expect(kept.resource_version.id).toBe(next.id);

@@ -1,9 +1,24 @@
 const { test, expect } = require('@playwright/test');
+const { test: bddTest } = require('../bdd-test');
 const {
   getActiveSideslider, selectDropdownOption, closeSlider,
   getAvailablePluginSelectionOption, openFirstResourcePluginPanel,
   clickConfirm,
 } = require('../helpers');
+
+bddTest('release notes are dismissed without closing business dialogs', async ({ page }) => {
+  await page.setContent(`
+    <div role="dialog">
+      <button class="bk-modal-close" onclick="this.parentElement.remove()">Cancel</button>
+      <button onclick="this.textContent='Saved'">Save</button>
+    </div>
+    <div class="bk-release-note-dialog" style="position:fixed;inset:0">
+      <button class="bk-modal-close" onclick="this.parentElement.remove()">Close release notes</button>
+    </div>`);
+  await page.getByRole('button', { name: 'Save' }).click({ timeout: 2000 });
+  await expect(page.getByRole('dialog')).toHaveText(/Saved/);
+  await expect(page.locator('.bk-release-note-dialog')).toHaveCount(0);
+});
 
 test('a visible drawer body is usable when its fixed-position parent has zero height', async ({ page }) => {
   await page.setContent('<div class="bk-sideslider" style="height:0"><div class="bk-modal-wrapper" style="position:fixed;top:0;right:0;width:300px;height:300px"><button>Save</button><button class="bk-sideslider-close" onclick="this.closest(\'.bk-sideslider\').remove()">Close</button></div></div>');

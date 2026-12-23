@@ -23,12 +23,17 @@ async function pageResult(page, prefix, offset, action) {
   return (await response.json()).data;
 }
 
+function resourceRows(page) {
+  return page.locator('.primary-table-wrapper:visible tbody tr')
+    .filter({ has: page.getByRole('button', { name: '编辑', exact: true }) });
+}
+
 async function assertRows(page, expected, checked) {
-  const rows = page.locator('.primary-table-wrapper:visible tbody tr').filter({ has: page.locator('td[data-colkey="name"]') });
+  const rows = resourceRows(page);
   // Check order through the actual data rows, not checkbox totals alone.
   await expect(rows).toHaveCount(expected.length);
   for (let index = 0; index < expected.length; index++) {
-    await expect(rows.nth(index).locator('td[data-colkey="name"]').getByText(expected[index].name, { exact: true })).toBeVisible();
+    await expect(rows.nth(index).getByText(expected[index].name, { exact: true })).toBeVisible();
     const checkbox = rows.nth(index).locator('input[type=checkbox]');
     await expect(checkbox).toHaveCount(1);
     if (checked) await expect(checkbox).toBeChecked();
@@ -178,7 +183,7 @@ test.describe('功能: 资源配置 - 跨页选择与文档绑定', () => {
       await expect(search).toContainText(current.name);
       await expect(getTableRowByText(page, current.name)).toBeVisible();
       await expect(getTableRowByText(page, old.name)).toHaveCount(0);
-      await expect(page.locator('.primary-table-wrapper:visible td[data-colkey="name"]')).toHaveCount(1);
+      await expect(resourceRows(page)).toHaveCount(1);
       expect(events.indexOf('old-request')).toBeLessThan(events.indexOf('new-rendered'));
       expect(events.indexOf('new-rendered')).toBeLessThan(events.indexOf('old-delivered'));
       await testInfo.attach('real-response-delivery-order', { body: JSON.stringify({
@@ -226,8 +231,11 @@ test.describe('功能: 资源配置 - 跨页选择与文档绑定', () => {
       expect(JSON.parse(payload.swagger).paths[target.path].get.operationId).toBe(target.name);
       await expect(page).toHaveURL(new RegExp(`/${getGatewayId()}/resource/setting$`));
       const docs = unwrapApiResults(await pageApiGet(page, `${root()}${target.id}/docs/`));
-      expect(docs).toHaveLength(1);
-      expect(docs[0]).toMatchObject({ language: 'zh', content: expect.stringContaining(marker) });
+      // The editor also returns templates for untranslated languages with a null ID.
+      const saved = docs.filter(doc => doc.id !== null);
+      expect(saved).toEqual([expect.objectContaining({
+        id: expect.any(Number), language: 'zh', content: expect.stringContaining(marker),
+      })]);
       expect(unwrapApiResults(await pageApiGet(page, `${root()}${untouched.id}/docs/`))).toEqual(beforeOther);
       const source = unwrapApiData(await pageApiGet(page, `${root()}${target.id}/`));
       expect(source).toMatchObject({ id: target.id, name: target.name, method: target.method, path: target.path });

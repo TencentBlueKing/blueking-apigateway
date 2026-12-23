@@ -42,6 +42,10 @@ const test = base.test.extend({
   },
   page: async ({ page, expectedPageErrors }, use, testInfo) => {
     const state = attachHardFailureGuard(page, { expectedPageErrors });
+    await page.addLocatorHandler(page.locator('.bk-release-note-dialog .bk-modal-close'), async close => {
+      await close.click();
+      testInfo.annotations.push({ type: 'release-notes', description: '已关闭版本更新日志弹窗' });
+    });
     await use(page);
     await waitForBackendRequests(page);
     if (state.diagnostics.length) await testInfo.attach('expected-validation-events', {

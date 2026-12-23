@@ -25,7 +25,7 @@ async function history(page, testInfo) {
   await page.route(url => url.pathname === `${fixture.prefix}/tests/histories/${record.id}/`,
     route => fulfill(route, record));
   await page.locator('.resource-top-bar .history').click();
-  const slider = page.locator('.request-record-slider');
+  const slider = page.locator('.history-container');
   await expect(slider).toBeVisible();
   await expect(slider.getByRole('button', { name: '请求详情', exact: true })).toHaveCount(2);
   return { ...fixture, record, other, queries, slider };

@@ -1,7 +1,7 @@
 // @generated from: test-bdd/cases/05-环境概览/02-环境生命周期.md
 const { test, expect } = require('../../runtime/bdd-test');
 const { getActiveSideslider, getActiveDialog, pageApiGet, unwrapApiData, listStages } = require('../../runtime/helpers');
-const { createOwnedStage, disposeOwnedStage, openOwnedStage, stagePath } = require('../../runtime/stage-fixture');
+const { createOwnedStage, disposeOwnedStage, openOwnedStage, stageFormAction, stagePath } = require('../../runtime/stage-fixture');
 
 test.describe('功能: 环境概览 - 环境生命周期', () => {
   test('场景: 管理环境本体生命周期', async ({ page }) => {
@@ -18,7 +18,7 @@ test.describe('功能: 环境概览 - 环境生命周期', () => {
       await slider.getByPlaceholder('格式: host:port', { exact: true }).first().fill('example.com');
       const [response] = await Promise.all([
         page.waitForResponse(r => new URL(r.url()).pathname.endsWith(stagePath(fixture)) && r.request().method() === 'PUT'),
-        slider.getByRole('button', { name: '确定', exact: true }).filter({ visible: true }).click(),
+        stageFormAction(slider, '确定'),
       ]);
       expect(response.ok(), await response.text()).toBe(true);
       expect(unwrapApiData(await pageApiGet(page, stagePath(fixture))).description).toBe(description);
@@ -27,7 +27,7 @@ test.describe('功能: 环境概览 - 环境生命周期', () => {
       const reopened = getActiveSideslider(page);
       await expect(reopened.getByPlaceholder('请输入描述', { exact: true })).toHaveValue(description);
       await expect(reopened.getByPlaceholder('格式: host:port', { exact: true }).first()).toHaveValue('example.com');
-      await reopened.getByRole('button', { name: '取消', exact: true }).filter({ visible: true }).click();
+      await stageFormAction(reopened, '取消');
       await page.locator('.more-action-btn').click();
       await page.locator('.stage-more-actions').getByText('删除', { exact: true }).click();
       const [deleted] = await Promise.all([

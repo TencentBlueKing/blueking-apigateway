@@ -66,12 +66,17 @@ test.describe('功能: 全站路由冒烟 - 独立深链接与内容检查', () 
     });
   }
   for (const mode of ['edit', 'clone']) {
-    test(`场景: 资源动态路由 - ${mode}`, async ({ page }) => {
-      await page.goto(BASE_URL);
-      const resources = unwrapApiResults(await pageApiGet(page, `/gateways/${getGatewayId()}/resources/`, { limit: 100 }));
-      expect(resources.length, 'Setup must supply a resource; do not silently omit dynamic routes').toBeGreaterThan(0);
-      await visit(page, `/${getGatewayId()}/resource/${mode}/${resources[0].id}`, '.content-view', '基础信息');
-      await expect(page.locator('input[placeholder*="字母"]').first()).not.toHaveValue('');
+    test.describe(() => {
+      const cloneWarning = '请求方法+请求路径在网关下唯一，请至少调整其中一项';
+      if (mode === 'clone') test.use({ expectedPageErrors: [cloneWarning] });
+      test(`场景: 资源动态路由 - ${mode}`, async ({ page }) => {
+        await page.goto(BASE_URL);
+        const resources = unwrapApiResults(await pageApiGet(page, `/gateways/${getGatewayId()}/resources/`, { limit: 100 }));
+        expect(resources.length, 'Setup must supply a resource; do not silently omit dynamic routes').toBeGreaterThan(0);
+        await visit(page, `/${getGatewayId()}/resource/${mode}/${resources[0].id}`, '.content-view', '基础信息');
+        await expect(page.locator('input[placeholder*="字母"]').first()).not.toHaveValue('');
+        if (mode === 'clone') await expect(page.getByText(cloneWarning, { exact: true }).first()).toBeVisible();
+      });
     });
   }
 });

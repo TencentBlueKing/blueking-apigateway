@@ -1,7 +1,7 @@
 // @generated from: test-bdd/cases/18-MCP服务/04-配置持久化回归.md
 const { test, expect } = require('../../runtime/bdd-test');
 const {
-  BASE_URL, getGatewayId, createTestName, createTestMcpServer,
+  BASE_URL, getActiveSideslider, getGatewayId, createTestName, createTestMcpServer,
   pageApiGet, pageApiPatch, pageApiDelete, unwrapApiData, unwrapApiResults,
 } = require('../../runtime/helpers');
 
@@ -20,9 +20,13 @@ async function removeOwnedServer(page, server, name) {
 
 async function prepareEditor(page, server) {
   await page.goto(detailUrl(server));
-  await page.locator('.server-info').getByRole('button', { name: '编辑', exact: true }).click();
-  const slider = page.locator('.create-mcp-slider:visible');
-  await expect(slider.getByPlaceholder('请输入3-32个字符的服务展示名称', { exact: true })).toBeVisible();
+  // The edit button mounts before the detail request supplies the server ID.
+  const info = page.locator('.server-info');
+  await expect(info.locator('.title')).toContainText(server.name);
+  await info.getByRole('button', { name: '编辑', exact: true }).click();
+  const slider = getActiveSideslider(page);
+  await expect(slider.getByPlaceholder('请输入小写字母、数字、连字符(-)', { exact: true })).toHaveValue(server.name);
+  await expect(slider).toContainText('已选1条');
   return slider;
 }
 
@@ -68,9 +72,13 @@ test.describe('功能: MCP服务 - 配置持久化回归', () => {
         }
         await pageApiPatch(page, serverPath(server), setup);
         before = unwrapApiData(await pageApiGet(page, serverPath(server)));
-        const slider = await prepareEditor(page, server);
+        const slider = await prepareEditor(page, before);
         const description = `BDD saved description ${Date.now()}`;
-        await slider.getByPlaceholder('请输入10-2048个字符的描述', { exact: true }).fill(description);
+        const descriptionInput = slider.getByPlaceholder('请输入10-2048个字符的描述', { exact: true });
+        await expect(descriptionInput).toHaveValue(before.description);
+        await descriptionInput.fill(description);
+        await descriptionInput.blur();
+        await expect(descriptionInput).toHaveValue(description);
         if (mode === 'protocol') {
           expect(before.protocol_type).toBe('sse');
           expect(before.raw_response_enabled).toBe(false);
@@ -80,6 +88,7 @@ test.describe('功能: MCP服务 - 配置持久化回归', () => {
           await expect(slider.locator('.result-preview')).toContainText('regtool');
         }
         const payload = await saveEditor(page, slider, server);
+        expect(payload.description).toBe(description);
         const saved = unwrapApiData(await pageApiGet(page, serverPath(server)));
         expect(saved.description).toBe(description);
         expect(saved.resource_names).toEqual(before.resource_names);
@@ -102,7 +111,7 @@ test.describe('功能: MCP服务 - 配置持久化回归', () => {
         await page.reload();
         await expect(page.locator('.server-info')).toContainText(description);
         if (mode === 'tool-alias') await expect(page.locator('.mcp-tool-wrapper .tool-list')).toContainText('regtool');
-        const reopened = await prepareEditor(page, server);
+        const reopened = await prepareEditor(page, saved);
         await expect(reopened.getByPlaceholder('请输入10-2048个字符的描述', { exact: true })).toHaveValue(description);
         if (mode === 'tool-alias') {
           await expect(reopened.locator('.result-preview')).toContainText('regtool');

@@ -37,9 +37,10 @@ test.describe('功能: 操作记录 - 操作审计记录', () => {
   test('场景: 查看操作记录', async ({ page }) => {
     await page.locator('.audit-log-content .bk-date-picker').click();
     await page.getByText('最近 1 小时', { exact: true }).click();
-    const pending = auditResponse(page);
-    await page.getByRole('button', { name: '确定', exact: true }).click();
-    const response = await pending;
+    const [response] = await Promise.all([
+      auditResponse(page),
+      page.getByRole('link', { name: '确定', exact: true }).click(),
+    ]);
     const params = new URL(response.url()).searchParams;
     const start = Number(params.get('time_start'));
     const end = Number(params.get('time_end'));

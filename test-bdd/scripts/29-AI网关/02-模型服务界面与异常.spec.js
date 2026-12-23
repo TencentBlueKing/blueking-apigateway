@@ -58,15 +58,18 @@ test.describe('功能: AI网关 - 模型服务界面与异常', () => {
     }
   }
 
-  test('场景: 未完成配置和未连接时禁止保存', async ({ page }) => {
-    const form = await openForm(page);
-    await assertSaveBlocked(page, form, form.locator('.bk-form-error').first());
-    await fillInstance(form);
-    await expect(form).toContainText('待测试');
-    await assertSaveBlocked(page, form, page.getByText(blockedMessage, { exact: true }));
-    await modelName(form).fill('invalid_name');
-    await form.getByPlaceholder('请输入描述').click();
-    await assertSaveBlocked(page, form, form.locator('.bk-form-error').first());
+  test.describe('模型服务表单校验', () => {
+    test.use({ expectedPageErrors: ['请输入 1-20 字符的字母、数字、连字符(-)，以字母开头'] });
+    test('场景: 未完成配置和未连接时禁止保存', async ({ page }) => {
+      const form = await openForm(page);
+      await assertSaveBlocked(page, form, form.locator('.bk-form-error').first());
+      await fillInstance(form);
+      await expect(form).toContainText('待测试');
+      await assertSaveBlocked(page, form, page.getByText(blockedMessage, { exact: true }));
+      await modelName(form).fill('invalid_name');
+      await form.getByPlaceholder('请输入描述').click();
+      await assertSaveBlocked(page, form, form.locator('.bk-form-error').first());
+    });
   });
 
   test('场景: 连通测试失败展示原因并禁止保存', async ({ page }) => {

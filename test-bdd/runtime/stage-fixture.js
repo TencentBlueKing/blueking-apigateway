@@ -9,6 +9,13 @@ const {
 const stagePath = f => `/gateways/${f.gatewayId}/stages/${f.stage.id}/`;
 const stateOf = s => ({ id: s.id, status: Number(s.status), version: s.resource_version?.id ?? null });
 
+// A pinned footer overlays the in-flow buttons when the form is taller than the drawer.
+async function stageFormAction(slider, name) {
+  await slider.locator('.footer-btn-wrapper').scrollIntoViewIfNeeded();
+  await slider.locator('.footer-btn-wrapper:not(.is-pinned), .fixed-footer-btn-wrapper:visible')
+    .getByRole('button', { name, exact: true }).click();
+}
+
 async function createOwnedStage(page, { published = false, ui = false } = {}) {
   await navigateToGatewayPage(page, getGatewayId(), '环境概览');
   const gatewayId = getGatewayId();
@@ -27,7 +34,7 @@ async function createOwnedStage(page, { published = false, ui = false } = {}) {
     for (const host of await hosts.all()) await host.fill('httpbin.org');
     const [response] = await Promise.all([
       page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/gateways/${gatewayId}/stages/`) && r.request().method() === 'POST'),
-      slider.getByRole('button', { name: '确定', exact: true }).filter({ visible: true }).click(),
+      stageFormAction(slider, '确定'),
     ]);
     expect(response.status(), await response.text()).toBe(201);
     stage = (await listStages(page, gatewayId)).find(s => s.name === name);
@@ -130,7 +137,12 @@ async function unlistOwnedStage(page, fixture) {
     dialog.getByRole('button', { name: /确定|确认/, exact: true }).click(),
   ]);
   expect(response.ok(), await response.text()).toBe(true);
-  await expect.poll(async () => Number(unwrapApiData(await pageApiGet(page, stagePath(fixture))).status)).toBe(0);
+  // The stage becomes inactive before the unlisting job unlocks the publish button.
+  await expect.poll(async () => {
+    const stage = unwrapApiData(await pageApiGet(page, stagePath(fixture)));
+    return { status: Number(stage.status), release: stage.release?.status };
+  }, { timeout: 60000, message: 'Unlisting must finish before republishing the stage' })
+    .toEqual({ status: 0, release: expect.stringMatching(/^(success|unreleased)$/) });
 }
 
 async function disposeOwnedStage(page, fixture) {
@@ -151,5 +163,5 @@ async function disposeOwnedStage(page, fixture) {
 
 module.exports = {
   createOwnedStage, disposeOwnedStage, openOwnedStage, publishOwnedStage, unlistOwnedStage,
-  previewOwnedRelease, confirmOwnedRelease, stagePath,
+  previewOwnedRelease, confirmOwnedRelease, stageFormAction, stagePath,
 };
