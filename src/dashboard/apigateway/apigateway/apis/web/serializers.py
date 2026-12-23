@@ -20,6 +20,7 @@ from rest_framework import serializers
 
 from apigateway.apis.validators import UpstreamValidator
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
+from apigateway.common.fields import HealthCheckHTTPStatusesField
 from apigateway.common.security import is_forbidden_host
 from apigateway.core.constants import HOST_WITHOUT_SCHEME_PATTERN, HashOnTypeEnum, LoadBalanceTypeEnum
 
@@ -39,12 +40,7 @@ class HostSLZ(serializers.Serializer):
 class BaseHealthySLZ(serializers.Serializer):
     """Base serializer for healthy configurations"""
 
-    http_statuses = serializers.ListField(
-        child=serializers.IntegerField(min_value=100, max_value=599),
-        required=False,
-        allow_null=True,
-        help_text="HTTP状态码列表",
-    )
+    http_statuses = HealthCheckHTTPStatusesField()
     successes = serializers.IntegerField(
         min_value=1, max_value=254, required=False, allow_null=True, help_text="成功次数"
     )
@@ -69,12 +65,7 @@ class ActiveHealthySLZ(BaseHealthySLZ):
 class BaseUnhealthySLZ(serializers.Serializer):
     """Base serializer for unhealthy configurations"""
 
-    http_statuses = serializers.ListField(
-        child=serializers.IntegerField(min_value=100, max_value=599),
-        required=False,
-        allow_null=True,
-        help_text="HTTP状态码列表",
-    )
+    http_statuses = HealthCheckHTTPStatusesField()
     http_failures = serializers.IntegerField(
         min_value=1, max_value=254, required=False, allow_null=True, help_text="HTTP失败次数"
     )

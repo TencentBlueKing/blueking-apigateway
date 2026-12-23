@@ -135,6 +135,13 @@ add('POST', s + 'stages/', 'Reject a loopback backend on a stage', (v, e) => {
   body.backends[0].config.hosts[0].host = 'http://localhost:8080';
   return { path: gateway(v, 'release'), body, status: 400 };
 }, { name: 'Loopback backend rejected on stage' });
+for (const statuses of [[], [199], [200, 200]]) {
+  add('POST', s + 'stages/', 'Reject health check HTTP statuses ' + JSON.stringify(statuses), (v, e) => {
+    const body = stageBody('test', e);
+    body.backends[0].config.checks = { active: { healthy: { http_statuses: statuses } } };
+    return { path: gateway(v, 'release'), body, status: 400 };
+  }, { name: 'Invalid health check HTTP statuses rejected on stage' });
+}
 add('POST', s + 'stages/', 'Reject a resource-only plugin on a stage', (v, e) => ({
   path: gateway(v, 'release'),
   body: { ...stageBody('test', e), plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }] },

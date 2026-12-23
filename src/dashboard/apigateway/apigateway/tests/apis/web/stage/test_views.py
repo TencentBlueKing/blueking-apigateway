@@ -261,6 +261,28 @@ class TestStageApi:
             "hosts": [{"scheme": "http", "host": "www.test.com", "weight": 1}],
         }
 
+    def test_update_rejects_empty_health_check_statuses(self, request_view, fake_stage, fake_backend):
+        config = {
+            "timeout": 30,
+            "loadbalance": "roundrobin",
+            "hosts": [{"scheme": "https", "host": "a.example.com"}, {"scheme": "https", "host": "b.example.com"}],
+            "checks": {"active": {"type": "https", "healthy": {"http_statuses": []}}},
+        }
+        response = request_view(
+            "PUT",
+            "stage.retrieve-update-destroy",
+            path_params={"gateway_id": fake_stage.gateway.id, "id": fake_stage.id},
+            gateway=fake_stage.gateway,
+            data={
+                "name": fake_stage.name,
+                "description": "test",
+                "backends": [{"id": fake_backend.id, "config": config}],
+            },
+        )
+
+        assert response.status_code == 400
+        assert "http_statuses" in response.json()["error"]["message"]
+
     def test_update_restores_masked_ai_backend_header(self, request_view, fake_stage, fake_backend):
         fake_stage.gateway.kind = GatewayKindEnum.AI.value
         fake_stage.gateway.save()
