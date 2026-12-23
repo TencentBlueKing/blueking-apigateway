@@ -208,7 +208,29 @@ class TestStageSyncViewSet:
         assert result["code"] == 0
         assert stage.status == 0
 
-    def test_sync_with_empty_backends_returns_error(self, mocker, unique_gateway_name, request_factory):
+    @pytest.mark.parametrize(
+        ("backends", "error_field"),
+        [
+            ([], "backends"),
+            (
+                [
+                    {
+                        "name": "default",
+                        "config": {
+                            "timeout": 30,
+                            "loadbalance": "roundrobin",
+                            "hosts": [{"host": "http://example.com"}],
+                            "checks": {"active": {"healthy": {"http_statuses": []}}},
+                        },
+                    }
+                ],
+                "http_statuses",
+            ),
+        ],
+    )
+    def test_sync_with_invalid_backends_returns_error(
+        self, mocker, unique_gateway_name, request_factory, backends, error_field
+    ):
         mocker.patch(
             "apigateway.apis.open.stage.views.OpenAPIGatewayRelatedAppPermission.has_permission",
             return_value=True,
@@ -221,7 +243,7 @@ class TestStageSyncViewSet:
                 "name": "prod",
                 "description": "desc",
                 "vars": {},
-                "backends": [],
+                "backends": backends,
             },
         )
         request.gateway = gateway
@@ -231,7 +253,7 @@ class TestStageSyncViewSet:
         result = get_response_json(response)
 
         assert response.status_code == 400
-        assert "backends" in str(result)
+        assert error_field in str(result)
 
     def test_sync_backends(self, fake_plugin_type_bk_header_rewrite, mocker, unique_gateway_name, request_factory):
         mocker.patch(

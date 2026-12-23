@@ -19,13 +19,14 @@
 
 import pytest
 
+from apigateway.apis.open.stage import serializers as open_serializers
 from apigateway.apis.v2.sync import serializers as sync_serializers
 from apigateway.apis.web import serializers as web_serializers
 
 pytestmark = pytest.mark.no_meta_schema
 
 
-@pytest.fixture(params=[web_serializers, sync_serializers], ids=["web", "v2-sync"])
+@pytest.fixture(params=[web_serializers, open_serializers, sync_serializers], ids=["web", "open", "v2-sync"])
 def serializers(request):
     return request.param
 
@@ -171,6 +172,22 @@ class TestPassiveCheckSLZ:
 
 
 class TestCheckSLZ:
+    @pytest.mark.parametrize("statuses", [[], [199], [600], [200, 200]])
+    def test_invalid_http_statuses(self, serializers, statuses):
+        check = {"healthy": {"http_statuses": statuses}, "unhealthy": {"http_statuses": statuses}}
+        slz = serializers.CheckSLZ(data={"active": check, "passive": check})
+
+        assert not slz.is_valid()
+        for mode in ("active", "passive"):
+            for state in ("healthy", "unhealthy"):
+                assert "http_statuses" in slz.errors[mode][state]
+
+    @pytest.mark.parametrize("statuses", [None, [200], [200, 599]])
+    def test_valid_http_statuses(self, serializers, statuses):
+        slz = serializers.CheckSLZ(data={"active": {"healthy": {"http_statuses": statuses}}})
+        assert slz.is_valid(), slz.errors
+        assert slz.validated_data["active"]["healthy"]["http_statuses"] == statuses
+
     def test_active_only(self, serializers):
         data = {"active": {"type": "http", "http_path": "/health"}}
         slz = serializers.CheckSLZ(data=data)

@@ -60,7 +60,7 @@ from apigateway.common.constants import (
     GatewayAPIDocMaintainerTypeEnum,
 )
 from apigateway.common.django.validators import FileSizeValidator, NameValidator
-from apigateway.common.fields import CurrentGatewayDefault
+from apigateway.common.fields import CurrentGatewayDefault, HealthCheckHTTPStatusesField
 from apigateway.common.i18n.field import SerializerTranslatedField
 from apigateway.common.mixins.serializers import ExtensibleFieldMixin
 from apigateway.core.constants import (
@@ -281,12 +281,7 @@ class HostSLZ(serializers.Serializer):
 class BaseHealthySLZ(serializers.Serializer):
     """Base serializer for healthy configurations"""
 
-    http_statuses = serializers.ListField(
-        child=serializers.IntegerField(min_value=100, max_value=599),
-        required=False,
-        allow_null=True,
-        help_text="HTTP状态码列表",
-    )
+    http_statuses = HealthCheckHTTPStatusesField()
     successes = serializers.IntegerField(
         min_value=1, max_value=254, required=False, allow_null=True, help_text="成功次数"
     )
@@ -311,12 +306,7 @@ class ActiveHealthySLZ(BaseHealthySLZ):
 class BaseUnhealthySLZ(serializers.Serializer):
     """Base serializer for unhealthy configurations"""
 
-    http_statuses = serializers.ListField(
-        child=serializers.IntegerField(min_value=100, max_value=599),
-        required=False,
-        allow_null=True,
-        help_text="HTTP状态码列表",
-    )
+    http_statuses = HealthCheckHTTPStatusesField()
     http_failures = serializers.IntegerField(
         min_value=1, max_value=254, required=False, allow_null=True, help_text="HTTP失败次数"
     )
