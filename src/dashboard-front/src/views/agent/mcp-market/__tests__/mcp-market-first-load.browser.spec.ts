@@ -180,6 +180,35 @@ describe('MCP 市场首屏列表请求', () => {
     expect(callsAfterFilter[0].offset).toBe(0);
   });
 
+  it('切换来源筛选重载后，已勾选卡片的勾选框与高亮保持一致', async () => {
+    await mountMcpMarket();
+
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-mcp-card-wrapper').length).toBeGreaterThan(0);
+    });
+    const firstCard = document.querySelector<HTMLElement>('.ag-mcp-card-wrapper')!;
+    const checkbox = firstCard.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    checkbox.click();
+    await vi.waitFor(() => {
+      expect(firstCard.classList.contains('is-checked')).toBe(true);
+      expect(checkbox.checked).toBe(true);
+    });
+
+    // 切换到「官方」来源 tab 触发列表重载，新挂载的卡片应回填选中态
+    const officialTab = Array.from(document.querySelectorAll<HTMLElement>('.mcp-server-tab-item'))
+      .find(tab => tab.textContent?.includes('官方'));
+    officialTab?.click();
+    await vi.waitFor(() => {
+      expect(document.querySelectorAll('.ag-mcp-card-wrapper')).toHaveLength(0);
+    });
+
+    await vi.waitFor(() => {
+      const cardAfterReload = document.querySelector<HTMLElement>('.ag-mcp-card-wrapper');
+      expect(cardAfterReload?.classList.contains('is-checked')).toBe(true);
+      expect(cardAfterReload?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+    });
+  });
+
   it('视口未填满时继续自动补载下一页', async () => {
     listPageLimit.value = 3;
     await mountMcpMarket();
