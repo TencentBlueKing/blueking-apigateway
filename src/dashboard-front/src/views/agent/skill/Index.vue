@@ -36,7 +36,9 @@
         :src="bannerImg"
         :alt="t('让网关接口，成为 Agent 可用的 Skill。平台和网关把接口按业务场景编排为标准 Agent Skill，可在市场浏览，也可通过 bk-cli 获取最新版本')"
         class="banner"
-        loading="lazy"
+        width="5248"
+        height="640"
+        decoding="async"
       >
     </template>
 
@@ -162,8 +164,8 @@ import {
   SKILL_MARKET_SOURCE_TAB_LIST,
 } from '@/constants';
 import { skillToServerCard } from '@/types/skill';
-import skillBanner from '@/images/skill-banner.jpg';
-import skillBannerEn from '@/images/skill-banner-en.jpg';
+import skillBannerZh from '@/images/agent/skill-banner-zh.webp';
+import skillBannerEn from '@/images/agent/skill-banner-en.webp';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
 import SkillInstallDialog from '@/views/agent/components/SkillInstallDialog.vue';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
@@ -188,7 +190,7 @@ const router = useRouter();
 const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
 
 const bannerVisible = ref(true);
-const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBanner : skillBannerEn));
+const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBannerZh : skillBannerEn));
 // 左侧分类面板的搜索只在本地过滤分类，不影响列表结果，因此不写入 URL
 const tagKeyword = ref('');
 const activeTag = ref('all');

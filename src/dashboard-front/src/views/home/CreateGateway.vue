@@ -500,10 +500,10 @@ import { toGatewayFormData, toGatewayUpdatePayload } from '@/utils/gateway-form'
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 import UserSelector from '@/components/user/user-selector/Index.vue';
 import GatewayAuthProtocol from '@/components/gateway-auth-protocol/Index.vue';
-import bareGit from '@/images/bare_git.png';
-import apiIcon from '@/images/api.png';
-import aiIcon from '@/images/ai.png';
-import programmableIcon from '@/images/programmable.png';
+import bareGit from '@/images/gateway/repo-bare-git.png';
+import apiIcon from '@/images/gateway/type-api.png';
+import aiIcon from '@/images/gateway/type-ai.png';
+import programmableIcon from '@/images/gateway/type-programmable.png';
 import type { Component } from 'vue';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
 

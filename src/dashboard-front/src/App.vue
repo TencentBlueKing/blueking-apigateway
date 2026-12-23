@@ -114,7 +114,7 @@ import { openExternalLink } from '@/utils/safe-open';
 import LanguageToggle from '@/layout/app-header/LanguageToggle.vue';
 import HelpMenu from '@/layout/app-header/HelpMenu.vue';
 import UserMenu from '@/layout/app-header/UserMenu.vue';
-import DefaultAppLogo from '@/images/APIgateway-logo.png';
+import defaultAppLogo from '@/images/apigateway-logo.svg';
 import En from '../node_modules/bkui-vue/dist/locale/en.esm.js';
 import ZhCn from '../node_modules/bkui-vue/dist/locale/zh-cn.esm.js';
 import NoticeComponent from '@blueking/notice-component';
@@ -216,7 +216,7 @@ const menuList = computed<IHeaderNav[]>(() => [
 
 const appLogo = computed(() => {
   const configuredLogo = platformConfigStore.config?.appLogo?.trim();
-  return configuredLogo && configuredLogo !== failedLogoUrl.value ? configuredLogo : DefaultAppLogo;
+  return configuredLogo && configuredLogo !== failedLogoUrl.value ? configuredLogo : defaultAppLogo;
 });
 
 const productName = computed(() => platformConfigStore.config?.i18n?.productName?.trim() || t('蓝鲸 API 网关'));
@@ -357,7 +357,7 @@ const handleNavClick = (url: string, index: number, link: string = '') => {
 
 const handleLogoError = (event: Event) => {
   const src = (event.currentTarget as HTMLImageElement).getAttribute('src');
-  if (src && src !== DefaultAppLogo) {
+  if (src && src !== defaultAppLogo) {
     failedLogoUrl.value = src;
   }
 };

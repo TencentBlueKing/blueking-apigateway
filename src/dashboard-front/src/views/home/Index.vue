@@ -434,8 +434,8 @@ import { getGatewayList } from '@/services/source/gateway/gateway';
 import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import GatewayEmpty from '@/images/gateway-empty.webp';
-import GatewayEmpty2 from '@/images/gateway-empty2.webp';
+import emptyGuideTe from '@/images/gateway/empty-guide-te.webp';
+import emptyGuideDefault from '@/images/gateway/empty-guide-default.webp';
 import type { IExtractListApiResults } from '@/services/types/utils.ts';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
@@ -629,9 +629,9 @@ const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
 
 const progressImg = computed(() => {
   if (envStore.env.EDITION === 'te') {
-    return GatewayEmpty;
+    return emptyGuideTe;
   }
-  return GatewayEmpty2;
+  return emptyGuideDefault;
 });
 
 const enableGatewayOperationStatus = computed(() => {

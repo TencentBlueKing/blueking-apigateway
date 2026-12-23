@@ -68,18 +68,28 @@ describe('scripts/check-conventions', () => {
         'src/components/base/plain-card/Index.vue': '<template><div /></template>',
         'src/views/404.vue': '<template><div /></template>',
         'src/views/demo-page/DetailPanel.vue': '<template><div /></template>',
+        'src/images/apigateway-logo.svg': '<svg />',
+        'src/images/agent/mcp-banner-zh.webp': 'webp',
+        'src/images/gateway/empty-guide-default.webp': 'webp',
+        'src/images/README.md': '# images',
       });
 
       expect(checkDirectoryConventions(rootDir)).toEqual([]);
     });
 
-    it('拦截桶文件、非 kebab-case 目录、非 PascalCase Vue 文件与越界 ag- 前缀', () => {
+    it('拦截桶文件、非 kebab-case 目录、非 PascalCase Vue 文件、越界 ag- 前缀与不规范静态图片命名', () => {
       const rootDir = createFixtureProject({
         'src/hooks/index.ts': 'export {};',
         'src/hooks/badHelper.ts': 'export {};',
         'src/stores/bad-store.ts': 'export {};',
         'src/components/user/ag-illegal/Index.vue': '<template><div /></template>',
         'src/views/BadDir/bad_name.vue': '<template><div /></template>',
+        'src/images/APIgateway-logo.svg': '<svg />',
+        'src/images/gateway/bare_git.png': 'png',
+        'src/images/agent/banner.PNG': 'png',
+        'src/images/bad--name.webp': 'webp',
+        'src/images/bad-.png': 'png',
+        'src/images/BadDir/ok-icon.png': 'png',
       });
 
       const errors = checkDirectoryConventions(rootDir);
@@ -90,6 +100,12 @@ describe('scripts/check-conventions', () => {
         expect.stringContaining('src/components/user/ag-illegal 使用了 "ag-" 前缀'),
         expect.stringContaining('src/views/BadDir 目录名必须使用 kebab-case'),
         expect.stringContaining('src/views/BadDir/bad_name.vue 文件名必须使用 PascalCase'),
+        expect.stringContaining('src/images/APIgateway-logo.svg 静态图片文件名必须使用小写 kebab-case'),
+        expect.stringContaining('src/images/gateway/bare_git.png 静态图片文件名必须使用小写 kebab-case'),
+        expect.stringContaining('src/images/agent/banner.PNG 静态图片文件名必须使用小写 kebab-case'),
+        expect.stringContaining('src/images/bad--name.webp 静态图片文件名必须使用小写 kebab-case'),
+        expect.stringContaining('src/images/bad-.png 静态图片文件名必须使用小写 kebab-case'),
+        expect.stringContaining('src/images/BadDir 目录名必须使用 kebab-case'),
       ]));
     });
   });
