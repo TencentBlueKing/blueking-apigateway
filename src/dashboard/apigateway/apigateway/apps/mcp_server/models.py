@@ -307,11 +307,6 @@ class MCPServerAppPermissionApply(TimestampedModelMixin, OperatorModelMixin):
     comment = models.CharField(max_length=512, blank=True, default="")
     status = models.CharField(max_length=16, choices=MCPServerAppPermissionApplyStatusEnum.get_choices())
     is_deleted = models.BooleanField(default=False)
-    is_auto_approve = models.BooleanField(
-        default=False,
-        db_default=False,
-        help_text=_("是否按免审批自动通过路径提交"),
-    )
     itsm_ticket_id = models.CharField(max_length=64, blank=True, default="", help_text=_("关联的 ITSM 工单 ID"))
     itsm_callback_token = models.CharField(max_length=128, blank=True, default="", help_text=_("ITSM 回调校验 token"))
     objects: ClassVar[managers.MCPServerAppPermissionApplyManager] = managers.MCPServerAppPermissionApplyManager()

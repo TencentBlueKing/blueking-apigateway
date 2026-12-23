@@ -34,13 +34,4 @@ class Migration(migrations.Migration):
                 help_text="是否开启权限申请免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过",
             ),
         ),
-        migrations.AddField(
-            model_name="mcpserverapppermissionapply",
-            name="is_auto_approve",
-            field=models.BooleanField(
-                db_default=False,
-                default=False,
-                help_text="是否按免审批自动通过路径提交",
-            ),
-        ),
     ]

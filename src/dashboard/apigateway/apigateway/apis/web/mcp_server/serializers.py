@@ -89,42 +89,6 @@ def _validate_mcp_tool_resource_names(
             )
 
 
-def _validate_permission_auto_approve_enabled(
-    permission_auto_approve_enabled: bool,
-    is_public: bool,
-    gateway_id: int,
-    stage_id: int,
-    resource_names: List[str],
-    tool_name_map: Dict[str, str],
-) -> None:
-    if not permission_auto_approve_enabled:
-        return
-
-    if not is_public:
-        raise serializers.ValidationError(
-            {"permission_auto_approve_enabled": _("仅公开的 MCPServer 支持开启免审批。")}
-        )
-
-    app_verified_tools = MCPServerHandler.get_app_verified_resource_names(
-        gateway_id=gateway_id,
-        stage_id=stage_id,
-        resource_names=resource_names,
-        tool_name_map=tool_name_map,
-    )
-    if app_verified_tools is None:
-        raise serializers.ValidationError(
-            {"permission_auto_approve_enabled": _("当前环境未发布有效版本，无法开启免审批。")}
-        )
-    if app_verified_tools:
-        raise serializers.ValidationError(
-            {
-                "permission_auto_approve_enabled": _("包含需要应用认证的工具（{tools}），不支持开启免审批。").format(
-                    tools=", ".join(app_verified_tools)
-                )
-            }
-        )
-
-
 class MCPServerCategoryOutputSLZ(serializers.Serializer):
     """MCPServer 分类输出序列化器"""
 
@@ -369,26 +333,6 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
         """验证分类 ID 列表"""
         return validate_category_ids_common(category_ids)
 
-    def validate(self, attrs):
-        permission_auto_approve_enabled = bool(attrs.get("permission_auto_approve_enabled", False))
-        if permission_auto_approve_enabled:
-            resource_names = attrs.get("resource_names", [])
-            tool_names = attrs.get("tool_names", [])
-            tool_name_map = (
-                dict(zip(resource_names, tool_names))
-                if len(tool_names) == len(resource_names)
-                else {name: name for name in resource_names}
-            )
-            _validate_permission_auto_approve_enabled(
-                permission_auto_approve_enabled=True,
-                is_public=bool(attrs.get("is_public", False)),
-                gateway_id=self.context["gateway"].id,
-                stage_id=attrs["stage_id"],
-                resource_names=resource_names,
-                tool_name_map=tool_name_map,
-            )
-        return attrs
-
     def create(self, validated_data):
         prompts = _resolve_prompts(validated_data.pop("prompts", []), self.context.get("user_credentials"))
         resource_names = validated_data.pop("resource_names")
@@ -611,30 +555,6 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
     def validate_category_ids(self, category_ids):
         """验证分类 ID 列表"""
         return validate_category_ids_common(category_ids)
-
-    def validate(self, attrs):
-        instance = cast("MCPServer", self.instance)
-        effective_auto_approve = bool(
-            attrs.get("permission_auto_approve_enabled", instance.permission_auto_approve_enabled)
-        )
-        if effective_auto_approve:
-            effective_is_public = bool(attrs.get("is_public", instance.is_public))
-            effective_resource_names = attrs.get("resource_names", instance.resource_names)
-            effective_tool_names = attrs.get("tool_names", instance.tool_names)
-            tool_name_map = (
-                dict(zip(effective_resource_names, effective_tool_names))
-                if len(effective_tool_names) == len(effective_resource_names)
-                else {name: name for name in effective_resource_names}
-            )
-            _validate_permission_auto_approve_enabled(
-                permission_auto_approve_enabled=True,
-                is_public=effective_is_public,
-                gateway_id=instance.gateway_id,
-                stage_id=instance.stage_id,
-                resource_names=effective_resource_names,
-                tool_name_map=tool_name_map,
-            )
-        return attrs
 
     class Meta:
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerUpdateInputSLZ"

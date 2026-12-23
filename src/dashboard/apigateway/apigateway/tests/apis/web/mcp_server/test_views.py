@@ -661,6 +661,7 @@ class TestMCPServerListCreateApi:
         mcp_server = MCPServer.objects.get(id=result["data"]["id"])
         assert mcp_server.name == data["name"]
         assert mcp_server.description == data["description"]
+        assert mcp_server.permission_auto_approve_enabled is False
 
     @pytest.mark.parametrize("prompt_available", [True, False])
     def test_create_with_prompts(
@@ -4111,36 +4112,18 @@ class TestGatewayMCPServerAppPermissionExportApi:
 
 
 class TestMCPServerAutoApproveEnabled:
-    @staticmethod
-    def _create_release(gateway, stage, resources):
-        data = [
-            {
-                "id": idx + 1,
-                "name": res["name"],
-                "contexts": {
-                    "resource_auth": {
-                        "config": json.dumps(
-                            {
-                                "app_verified_required": res.get("app_verified_required", False),
-                                "auth_verified_required": res.get("auth_verified_required", True),
-                            }
-                        )
-                    }
-                },
-            }
-            for idx, res in enumerate(resources)
-        ]
-        rv = G(ResourceVersion, gateway=gateway, _data=json.dumps(data))
-        return G(Release, gateway=gateway, stage=stage, resource_version=rv)
+    @pytest.fixture(autouse=True)
+    def release_with_app_verified_tool(self, fake_gateway, fake_stage):
+        resource = {
+            "id": 1,
+            "name": "resource1",
+            "contexts": {"resource_auth": {"config": json.dumps({"app_verified_required": True})}},
+        }
+        rv = G(ResourceVersion, gateway=fake_gateway, _data=json.dumps([resource]))
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
 
-    def test_create_with_permission_auto_approve_enabled(self, request_view, mocker, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "resource1", "app_verified_required": False}])
-        mocker.patch(
-            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
-            return_value={"resource1"},
-        )
-        mocker.patch("apigateway.biz.mcp_server.MCPServerHandler.sync_permissions")
-
+    @pytest.mark.parametrize("is_public", [False, True])
+    def test_create_with_auto_approve_and_app_verified_tool(self, request_view, fake_gateway, fake_stage, is_public):
         resp = request_view(
             method="POST",
             view_name="mcp_server.list_create",
@@ -4150,7 +4133,7 @@ class TestMCPServerAutoApproveEnabled:
                 "name": "auto-approve-mcp",
                 "description": "auto approve test",
                 "stage_id": fake_stage.id,
-                "is_public": True,
+                "is_public": is_public,
                 "permission_auto_approve_enabled": True,
                 "resource_names": ["resource1"],
                 "tool_names": ["resource1"],
@@ -4158,75 +4141,17 @@ class TestMCPServerAutoApproveEnabled:
         )
         assert resp.status_code == 201
         mcp_server = MCPServer.objects.get(id=resp.json()["data"]["id"])
+        assert mcp_server.is_public is is_public
         assert mcp_server.permission_auto_approve_enabled is True
 
-    def test_create_rejects_auto_approve_when_private_or_app_verified(
-        self, request_view, mocker, fake_gateway, fake_stage
-    ):
-        self._create_release(
-            fake_gateway,
-            fake_stage,
-            [
-                {"name": "res_user", "app_verified_required": False},
-                {"name": "res_app", "app_verified_required": True},
-            ],
-        )
-        mocker.patch(
-            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
-            return_value={"res_user", "res_app"},
-        )
-
-        resp_private = request_view(
-            method="POST",
-            view_name="mcp_server.list_create",
-            path_params={"gateway_id": fake_gateway.id},
-            gateway=fake_gateway,
-            data={
-                "name": "auto-approve-private-mcp",
-                "description": "private",
-                "stage_id": fake_stage.id,
-                "is_public": False,
-                "permission_auto_approve_enabled": True,
-                "resource_names": ["res_user"],
-                "tool_names": ["res_user"],
-            },
-        )
-        assert resp_private.status_code == 400
-
-        resp_app = request_view(
-            method="POST",
-            view_name="mcp_server.list_create",
-            path_params={"gateway_id": fake_gateway.id},
-            gateway=fake_gateway,
-            data={
-                "name": "auto-approve-app-mcp",
-                "description": "app verified",
-                "stage_id": fake_stage.id,
-                "is_public": True,
-                "permission_auto_approve_enabled": True,
-                "resource_names": ["res_app"],
-                "tool_names": ["res_app"],
-            },
-        )
-        assert resp_app.status_code == 400
-
-    def test_patch_and_list_retrieve_permission_auto_approve_enabled(
-        self, request_view, mocker, fake_gateway, fake_stage
-    ):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
-        mocker.patch(
-            "apigateway.biz.mcp_server.MCPServerHandler.get_valid_resource_names",
-            return_value={"res_user"},
-        )
-        mocker.patch("apigateway.biz.mcp_server.MCPServerHandler.sync_permissions")
-
+    def test_patch_and_list_retrieve_permission_auto_approve_enabled(self, request_view, fake_gateway, fake_stage):
         mcp_server = G(
             MCPServer,
             gateway=fake_gateway,
             stage=fake_stage,
-            is_public=True,
+            is_public=False,
             permission_auto_approve_enabled=False,
-            _resource_names="res_user",
+            _resource_names="resource1",
         )
 
         patch_resp = request_view(

@@ -648,6 +648,37 @@ version('mcp', '1.1.0');
 publish('mcp', '1.1.0', ['prod']);
 mcpCall('mcp', 'admin', 'v2', true);
 rpc('mcp', 'unknown tool', 'tools/call', 'v2', 'admin', null, { tool: 'missing_tool' });
+
+// Use an independent server so the manual approval above cannot satisfy the grant check
+syncMcp('mcp', 'auto', () => ({ target_app_codes: [] }));
+const autoServer = v => server(v, 'mcp', 'auto');
+const mcpDetail = '/backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/';
+const autoDetail = v => ({ path: { gateway_id: v.gateways.mcp, mcp_server_id: autoServer(v).id }, web: true });
+function checkAutoApproval(expected) {
+  get(mcpDetail, 'MCP auto-approval setting is ' + expected, autoDetail,
+    { name: "MCP auto-approval setting", context: { expected, server: autoServer } });
+}
+function toggleAutoApproval(enabled) {
+  add('PATCH', mcpDetail, (enabled ? 'Enable' : 'Disable') + ' MCP auto-approval', v => ({
+    ...autoDetail(v), status: 204, body: { permission_auto_approve_enabled: enabled },
+  }));
+  checkAutoApproval(enabled);
+}
+checkAutoApproval(false);
+toggleAutoApproval(true);
+add('POST', openMcp + 'permissions/apply/', 'Apply for MCP access without manual approval', (v, e) => ({
+  body: { bk_app_code: requiredApp(e), mcp_server_ids: [autoServer(v).id],
+    applied_by: e('v2_second_maintainer'), reason: autoServer(v).name },
+}), { name: "MCP Open application on http expects 200", context: { requiredApp, server: autoServer } },
+(data, v) => { v.autoMcpApply = data[0].record_id; });
+get(openMcp + 'permissions/apply-records/-/lookup/', 'MCP application is automatically approved', (v, e) => ({
+  query: { bk_app_code: requiredApp(e), ids: v.autoMcpApply },
+}), { name: "MCP auto-approval records the reason", context: { autoServer } },
+undefined, r => r.status !== 200 || r.data.data?.[0]?.status !== 'pending');
+get(openMcp + '{mcp_server_id}/permissions/', 'Auto-approval grants the applying app MCP access', v => ({
+  path: { mcp_server_id: autoServer(v).id }, query: { limit: 100 },
+}), { name: "MCP grant also visible from server permissions", context: { requiredApp } });
+toggleAutoApproval(false);
 cleanup('mcp');
 
 configure('mcpr', 'v1', mcpDoc);

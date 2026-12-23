@@ -23,9 +23,7 @@ from typing import Any, Dict, Optional
 
 from celery import signature
 from django.db import transaction
-from django.utils.translation import gettext_lazy as _
 
-from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
@@ -38,14 +36,11 @@ from apigateway.apps.permission.constants import (
     FormattedGrantDimensionEnum,
 )
 from apigateway.apps.permission.models import AppPermissionApply
-from apigateway.biz.audit import Auditor
 from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
-from apigateway.biz.mcp_server.permission import MCP_SERVER_AUTO_APPROVE_HANDLER
 from apigateway.biz.permission import PermissionDimensionManager
 from apigateway.common.error_codes import error_codes
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.crypto import secrets_match
-from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
 
 logger = logging.getLogger(__name__)
@@ -333,35 +328,6 @@ class ItsmCallbackResultHandler:
             return
 
         approved = result.outcome == ItsmApprovalOutcome.APPROVED
-        verified_resource_version = None
-        if approved and apply.is_auto_approve:
-            verified_resource_version = MCPServerHandler.get_auto_approve_resource_version(apply.mcp_server_id)
-            if verified_resource_version is None:
-                data_before = get_model_dict(apply)
-                apply.status = MCPServerAppPermissionApplyStatusEnum.REJECTED.value
-                apply.handled_by = MCP_SERVER_AUTO_APPROVE_HANDLER
-                apply.handled_time = now_datetime()
-                apply.comment = str(_("免审批资格已失效，请重新提交申请"))
-                apply.save(update_fields=["status", "handled_by", "handled_time", "comment"])
-                Auditor.record_mcp_server_permission_op_success(
-                    op_type=OpTypeEnum.MODIFY,
-                    username=MCP_SERVER_AUTO_APPROVE_HANDLER,
-                    gateway_id=apply.mcp_server.gateway_id,
-                    instance_id=apply.id,
-                    instance_name=apply.bk_app_code,
-                    data_before=data_before,
-                    data_after=get_model_dict(apply),
-                    comment="免审批资格已失效，拒绝 MCP Server 权限申请",
-                )
-                logger.warning(
-                    "Reject ITSM auto-approve mcp server apply because eligibility is no longer valid: "
-                    "apply_id=%s, mcp_server_id=%s, ticket_id=%s",
-                    apply_record_id,
-                    apply.mcp_server_id,
-                    ticket_id,
-                )
-                return
-
         status_value = (
             MCPServerAppPermissionApplyStatusEnum.APPROVED.value
             if approved
@@ -379,13 +345,7 @@ class ItsmCallbackResultHandler:
                 grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
                 expire_days=None,
             )
-            if verified_resource_version is not None:
-                MCPServerHandler.sync_permissions(
-                    apply.mcp_server_id,
-                    resource_version=verified_resource_version,
-                )
-            else:
-                MCPServerHandler.sync_permissions(apply.mcp_server_id)
+            MCPServerHandler.sync_permissions(apply.mcp_server_id)
 
         self._enqueue_approver_backfill_task(
             signature(MCP_BACKFILL_TASK_NAME),

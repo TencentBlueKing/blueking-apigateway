@@ -16,7 +16,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -46,7 +45,7 @@ from apigateway.apps.mcp_server.models import (
 )
 from apigateway.common.constants import CallSourceTypeEnum, LanguageCodeEnum
 from apigateway.core.constants import ResourceKindEnum
-from apigateway.core.models import Release, ResourceVersion
+from apigateway.core.models import Release
 
 pytestmark = pytest.mark.django_db
 
@@ -288,6 +287,25 @@ class TestMCPServerCreateInputSLZ:
 
 class TestMCPServerUpdateInputSLZ:
     """测试 MCPServerUpdateInputSLZ 序列化器"""
+
+    @pytest.mark.parametrize("fields, expected", [({}, True), ({"permission_auto_approve_enabled": False}, False)])
+    def test_update_auto_approve_only_when_supplied(self, fake_gateway, fake_stage, fields, expected):
+        instance = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+        )
+        slz = MCPServerUpdateInputSLZ(
+            instance=instance,
+            data={"description": "updated", "is_public": False, **fields},
+        )
+        assert slz.is_valid(), slz.errors
+        slz.save()
+        instance.refresh_from_db()
+        assert instance.is_public is False
+        assert instance.permission_auto_approve_enabled is expected
 
     def test_validate_resource_names_empty(self, fake_gateway, fake_stage):
         """测试空资源名称列表"""
@@ -860,200 +878,3 @@ class TestGatewayMCPServerAppPermissionExportInputSLZ:
         assert slz.is_valid(), slz.errors
         assert slz.validated_data["mcp_server_id"] == 1
         assert slz.validated_data["bk_app_code"] == "test"
-
-
-class TestMCPServerAutoApproveSLZ:
-    @staticmethod
-    def _create_release(gateway, stage, resources):
-        data = [
-            {
-                "id": idx + 1,
-                "name": res["name"],
-                "kind": ResourceKindEnum.STANDARD.value,
-                "contexts": {
-                    "resource_auth": {
-                        "config": json.dumps(
-                            {
-                                "app_verified_required": res.get("app_verified_required", False),
-                                "auth_verified_required": res.get("auth_verified_required", True),
-                            }
-                        )
-                    }
-                },
-            }
-            for idx, res in enumerate(resources)
-        ]
-        rv = G(ResourceVersion, gateway=gateway, _data=json.dumps(data))
-        return G(Release, gateway=gateway, stage=stage, resource_version=rv)
-
-    def _create_context(self, fake_gateway, valid_resource_names):
-        return {
-            "gateway": fake_gateway,
-            "source": CallSourceTypeEnum.Web,
-            "valid_resource_names": set(valid_resource_names),
-            "created_by": "admin",
-            "status": MCPServerStatusEnum.ACTIVE.value,
-        }
-
-    def test_create_defaults_auto_approve_disabled(self, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res1", "app_verified_required": True}])
-        slz = MCPServerCreateInputSLZ(
-            data={
-                "name": "auto-approve-default",
-                "description": "default test",
-                "stage_id": fake_stage.id,
-                "resource_names": ["res1"],
-                "tool_names": ["res1"],
-            },
-            context=self._create_context(fake_gateway, ["res1"]),
-        )
-        assert slz.is_valid(), slz.errors
-        instance = slz.save()
-        assert instance.permission_auto_approve_enabled is False
-
-    def test_create_allows_auto_approve_for_public_non_app_verified_tools(self, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
-        slz = MCPServerCreateInputSLZ(
-            data={
-                "name": "auto-approve-valid",
-                "description": "valid test",
-                "stage_id": fake_stage.id,
-                "is_public": True,
-                "permission_auto_approve_enabled": True,
-                "resource_names": ["res_user"],
-                "tool_names": ["res_user"],
-            },
-            context=self._create_context(fake_gateway, ["res_user"]),
-        )
-        assert slz.is_valid(), slz.errors
-        instance = slz.save()
-        assert instance.permission_auto_approve_enabled is True
-
-    def test_create_rejects_auto_approve_when_private(self, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
-        slz = MCPServerCreateInputSLZ(
-            data={
-                "name": "auto-approve-private",
-                "description": "private test",
-                "stage_id": fake_stage.id,
-                "is_public": False,
-                "permission_auto_approve_enabled": True,
-                "resource_names": ["res_user"],
-                "tool_names": ["res_user"],
-            },
-            context=self._create_context(fake_gateway, ["res_user"]),
-        )
-        assert not slz.is_valid()
-        assert "permission_auto_approve_enabled" in slz.errors
-
-    def test_create_rejects_auto_approve_with_app_verified_tool(self, fake_gateway, fake_stage):
-        self._create_release(
-            fake_gateway,
-            fake_stage,
-            [
-                {"name": "res_user", "app_verified_required": False},
-                {"name": "res_app", "app_verified_required": True},
-            ],
-        )
-        slz = MCPServerCreateInputSLZ(
-            data={
-                "name": "auto-approve-app-tool",
-                "description": "app tool test",
-                "stage_id": fake_stage.id,
-                "is_public": True,
-                "permission_auto_approve_enabled": True,
-                "resource_names": ["res_user", "res_app"],
-                "tool_names": ["alias_user", "alias_app"],
-            },
-            context=self._create_context(fake_gateway, ["res_user", "res_app"]),
-        )
-        assert not slz.is_valid()
-        assert "permission_auto_approve_enabled" in slz.errors
-        assert "alias_app" in str(slz.errors["permission_auto_approve_enabled"])
-
-    def test_update_rejects_auto_approve_when_stage_not_released(self, fake_gateway, fake_stage):
-        instance = G(
-            MCPServer,
-            gateway=fake_gateway,
-            stage=fake_stage,
-            is_public=True,
-            permission_auto_approve_enabled=False,
-            _resource_names="res_user",
-        )
-        slz = MCPServerUpdateInputSLZ(
-            instance=instance,
-            data={"permission_auto_approve_enabled": True},
-            partial=True,
-            context={"valid_resource_names": {"res_user"}},
-        )
-        assert not slz.is_valid()
-        assert "permission_auto_approve_enabled" in slz.errors
-
-    def test_update_rejects_making_private_while_permission_auto_approve_enabled(self, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
-        instance = G(
-            MCPServer,
-            gateway=fake_gateway,
-            stage=fake_stage,
-            is_public=True,
-            permission_auto_approve_enabled=True,
-            _resource_names="res_user",
-        )
-        slz = MCPServerUpdateInputSLZ(
-            instance=instance,
-            data={"is_public": False},
-            partial=True,
-            context={"valid_resource_names": {"res_user"}},
-        )
-        assert not slz.is_valid()
-        assert "permission_auto_approve_enabled" in slz.errors
-
-    def test_update_allows_making_private_when_disabling_auto_approve(self, fake_gateway, fake_stage):
-        self._create_release(fake_gateway, fake_stage, [{"name": "res_user", "app_verified_required": False}])
-        instance = G(
-            MCPServer,
-            gateway=fake_gateway,
-            stage=fake_stage,
-            is_public=True,
-            permission_auto_approve_enabled=True,
-            _resource_names="res_user",
-        )
-        slz = MCPServerUpdateInputSLZ(
-            instance=instance,
-            data={"is_public": False, "permission_auto_approve_enabled": False},
-            partial=True,
-            context={"valid_resource_names": {"res_user"}},
-        )
-        assert slz.is_valid(), slz.errors
-        slz.save()
-        instance.refresh_from_db()
-        assert instance.is_public is False
-        assert instance.permission_auto_approve_enabled is False
-
-    def test_update_rejects_adding_app_verified_tool_while_permission_auto_approve_enabled(
-        self, fake_gateway, fake_stage
-    ):
-        self._create_release(
-            fake_gateway,
-            fake_stage,
-            [
-                {"name": "res_user", "app_verified_required": False},
-                {"name": "res_app", "app_verified_required": True},
-            ],
-        )
-        instance = G(
-            MCPServer,
-            gateway=fake_gateway,
-            stage=fake_stage,
-            is_public=True,
-            permission_auto_approve_enabled=True,
-            _resource_names="res_user",
-        )
-        slz = MCPServerUpdateInputSLZ(
-            instance=instance,
-            data={"resource_names": ["res_user", "res_app"], "tool_names": ["res_user", "res_app"]},
-            partial=True,
-            context={"valid_resource_names": {"res_user", "res_app"}},
-        )
-        assert not slz.is_valid()
-        assert "permission_auto_approve_enabled" in slz.errors

@@ -74,7 +74,7 @@ class ItsmPermissionApplyHelper:
                 )
         return self._config
 
-    def is_ready(self, grant_dimension: Optional[str] = None) -> bool:
+    def is_ready(self) -> bool:
         """检查 ITSM 集成是否已就绪"""
         try:
             if self._config is None:
@@ -83,25 +83,16 @@ class ItsmPermissionApplyHelper:
             workflow_key_map = cfg.workflow_key_map or {}
             gateway_workflow_configured = bool(workflow_key_map.get("gateway"))
             resource_workflow_configured = bool(workflow_key_map.get("resource"))
-            dimension_workflow_configured = bool(self._get_workflow_key(grant_dimension)) if grant_dimension else True
-            ready = (
-                cfg.is_registered
-                and gateway_workflow_configured
-                and resource_workflow_configured
-                and dimension_workflow_configured
-            )
+            ready = cfg.is_registered and gateway_workflow_configured and resource_workflow_configured
             if not ready:
                 logger.warning(
                     "ITSM integration is not ready: system_code=%s, is_registered=%s, "
-                    "gateway_workflow_configured=%s, resource_workflow_configured=%s, "
-                    "grant_dimension=%s, dimension_workflow_configured=%s; "
+                    "gateway_workflow_configured=%s, resource_workflow_configured=%s; "
                     "run register_to_itsm and check workflow mappings",
                     self.system_code,
                     cfg.is_registered,
                     gateway_workflow_configured,
                     resource_workflow_configured,
-                    grant_dimension or "",
-                    dimension_workflow_configured,
                 )
             return ready
         except ItsmSystemConfig.DoesNotExist:
@@ -132,6 +123,7 @@ class ItsmPermissionApplyHelper:
         apply_reason: str = "",
         approvers: Optional[List[str]] = None,
         callback_token: str = "",
+        is_auto_approve: bool = False,
     ) -> Dict[str, Any]:
         """
         创建网关权限申请 ITSM 工单
@@ -144,6 +136,7 @@ class ItsmPermissionApplyHelper:
         :param apply_record_id: 权限申请记录 ID
         :param apply_reason: 权限申请理由
         :param approvers: 审批人列表（必填且不能为空）
+        :param is_auto_approve: MCP Server 是否按免审批路径提单
         :return: ITSM 工单创建响应
         """
         if not self.is_ready():
@@ -167,6 +160,8 @@ class ItsmPermissionApplyHelper:
         )
 
         title = self._build_ticket_title(grant_dimension, gateway_name, bk_app_code, apply_resources)
+        if grant_dimension == FormattedGrantDimensionEnum.MCP_SERVER.value and is_auto_approve:
+            title = f"【免审批】{title}"
         form_data = {
             "ticket__title": title,
             "gateway_name": gateway_name,

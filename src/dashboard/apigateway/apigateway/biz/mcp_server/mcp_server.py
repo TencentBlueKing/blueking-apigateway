@@ -496,119 +496,6 @@ class MCPServerHandler:
         return {(r.gateway_id, r.stage_id): r for r in releases}
 
     @staticmethod
-    def _parse_release_app_verified_map(release: Release) -> Dict[str, bool]:
-        """解析发布版本快照中各资源的 app_verified_required 配置。"""
-        app_verified_map: Dict[str, bool] = {}
-        for resource in release.resource_version.data:
-            auth_config = json.loads(resource.get("contexts", {}).get("resource_auth", {}).get("config", "{}"))
-            app_verified_map[resource["name"]] = bool(auth_config.get("app_verified_required", True))
-        return app_verified_map
-
-    @staticmethod
-    def get_app_verified_resource_names(
-        gateway_id: int,
-        stage_id: int,
-        resource_names: Sequence[str],
-        tool_name_map: Optional[Dict[str, str]] = None,
-    ) -> Optional[List[str]]:
-        """获取所选资源中需要应用认证（app_verified_required=True）的工具/资源名称列表。
-
-        若目标环境尚未发布版本，返回 None（无法确认非应用态，不允许开启免审批）。
-        若某资源在发布快照中缺失，按保守原则视为需要应用认证。
-        """
-        release = (
-            Release.objects.filter(gateway_id=gateway_id, stage_id=stage_id).select_related("resource_version").first()
-        )
-        if not release:
-            return None
-
-        app_verified_map = MCPServerHandler._parse_release_app_verified_map(release)
-        name_map = tool_name_map or {}
-        return [
-            name_map.get(resource_name, resource_name)
-            for resource_name in resource_names
-            if app_verified_map.get(resource_name, True)
-        ]
-
-    @staticmethod
-    def _is_auto_approve_candidate(mcp_server: MCPServer) -> bool:
-        return mcp_server.permission_auto_approve_enabled and mcp_server.is_public and bool(mcp_server.resource_names)
-
-    @staticmethod
-    def _has_app_verified_tool(mcp_server: MCPServer, app_verified_map: Dict[str, bool]) -> bool:
-        return any(app_verified_map.get(name, True) for name in mcp_server.resource_names)
-
-    @staticmethod
-    def get_permission_auto_approve_map(
-        mcp_servers: Sequence[MCPServer],
-        releases: Optional[Dict[Tuple[int, int], Release]] = None,
-    ) -> Dict[int, bool]:
-        """批量判断 MCPServer 当前是否满足免审批自动过单资格。
-
-        必须同时满足：
-        1. 已开启 permission_auto_approve_enabled 且为公开 MCP（is_public=True）；
-        2. 存在已配置工具且目标环境有对应已发布版本；
-        3. 当前已发布版本中所有工具均不需要应用认证（app_verified_required=False）。
-        """
-        result: Dict[int, bool] = {mcp_server.id: False for mcp_server in mcp_servers}
-        candidates = [
-            mcp_server for mcp_server in mcp_servers if MCPServerHandler._is_auto_approve_candidate(mcp_server)
-        ]
-        if not candidates:
-            return result
-
-        if releases is None:
-            releases = MCPServerHandler._get_releases_for_mcp_servers(candidates)
-
-        release_app_verified_map = {
-            key: MCPServerHandler._parse_release_app_verified_map(release) for key, release in releases.items()
-        }
-
-        for mcp_server in candidates:
-            app_verified_map = release_app_verified_map.get((mcp_server.gateway_id, mcp_server.stage_id))
-            if app_verified_map is None:
-                continue
-            result[mcp_server.id] = not MCPServerHandler._has_app_verified_tool(mcp_server, app_verified_map)
-
-        return result
-
-    @staticmethod
-    def get_auto_approve_resource_version(mcp_server_id: int) -> Optional[ResourceVersion]:
-        """在事务内仅锁定 MCPServer 行并复核当前免审批资格，通过时返回对应的已发布资源版本。
-
-        必须同时满足：
-        1. MCPServer、所属网关与所属环境均处于启用状态；
-        2. 已开启 permission_auto_approve_enabled、为公开 MCP（is_public=True）且存在已配置工具；
-        3. 当前环境已发布版本中所有工具均不需要应用认证（app_verified_required=False）。
-        """
-        mcp_server = MCPServer.objects.select_for_update().filter(id=mcp_server_id).first()
-        if (
-            not mcp_server
-            or mcp_server.status != MCPServerStatusEnum.ACTIVE.value
-            or not MCPServerHandler._is_auto_approve_candidate(mcp_server)
-        ):
-            return None
-
-        release = (
-            Release.objects.filter(
-                gateway_id=mcp_server.gateway_id,
-                stage_id=mcp_server.stage_id,
-                gateway__status=GatewayStatusEnum.ACTIVE.value,
-                stage__status=StageStatusEnum.ACTIVE.value,
-            )
-            .select_related("resource_version")
-            .first()
-        )
-        if not release:
-            return None
-
-        app_verified_map = MCPServerHandler._parse_release_app_verified_map(release)
-        if MCPServerHandler._has_app_verified_tool(mcp_server, app_verified_map):
-            return None
-
-        return release.resource_version
-
-    @staticmethod
     def get_app_permission_risks(
         mcp_servers: Sequence,
         releases: Optional[Dict[Tuple[int, int], Release]] = None,
@@ -634,9 +521,13 @@ class MCPServerHandler:
         if releases is None:
             releases = MCPServerHandler._get_releases_for_mcp_servers(risk_mcp_servers)
 
-        release_resource_auth = {
-            key: MCPServerHandler._parse_release_app_verified_map(release) for key, release in releases.items()
-        }
+        release_resource_auth: Dict[Tuple[int, int], Dict[str, bool]] = {}
+        for key, release in releases.items():
+            resource_auth: Dict[str, bool] = {}
+            for resource in release.resource_version.data:
+                auth_config = json.loads(resource.get("contexts", {}).get("resource_auth", {}).get("config", "{}"))
+                resource_auth[resource["name"]] = bool(auth_config.get("app_verified_required", True))
+            release_resource_auth[key] = resource_auth
 
         risks: Dict[int, List[str]] = {}
         for mcp_server in risk_mcp_servers:
