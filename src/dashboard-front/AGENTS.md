@@ -46,4 +46,4 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 
 - [架构与模块](docs/architecture.md)、[编码示例](docs/coding-style.md)、[前端字段加密](docs/frontend-encrypt.md)、[Skill 管理与市场](docs/architecture.md#skill-管理与市场)
 - [AgTable](src/components/base/ag-table/README.md)、[插件管理](src/components/plugin/plugin-manage/README.md)
-- [设计稿还原](.agents/skills/bkui-builder/SKILL.md)、[BKUI 组件速查](.agents/skills/bkui-cheatsheet/SKILL.md)、[翻译同步](.agents/skills/i18n-maintainer/SKILL.md)
+- [设计稿还原](.agents/skills/bkui-builder/SKILL.md)、[BKUI 组件速查](.agents/skills/bkui-cheatsheet/SKILL.md)、[依赖变更与双锁](.agents/skills/frontend-deps-upgrade/SKILL.md)、[合入前自查](.agents/skills/frontend-review-checklist/SKILL.md)、[Vitest 测试编写](.agents/skills/frontend-vitest-authoring/SKILL.md)
