@@ -458,7 +458,7 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 
-const ordering = ref('updated_time');
+const ordering = ref<NonNullable<IGatewaysListQuery['order_by']>>('-updated_time');
 const filterData = ref({
   keyword: '',
   kind: 'all',
@@ -572,11 +572,11 @@ const gatewayTypes = [
 
 const orderingOptions = [
   {
-    value: 'updated_time',
+    value: '-updated_time',
     label: t('更新时间'),
   },
   {
-    value: 'created_time',
+    value: '-created_time',
     label: t('创建时间'),
   },
   {
@@ -718,7 +718,7 @@ const fetchGatewayList = async () => {
       params.kind = filterData.value.kind;
     }
     if (ordering.value) {
-      params.ordering = ordering.value;
+      params.order_by = ordering.value;
     }
 
     const response = await getGatewayList(params);
