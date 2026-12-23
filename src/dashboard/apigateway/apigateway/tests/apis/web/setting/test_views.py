@@ -25,11 +25,13 @@ from apigateway.tests.utils.testing import get_response_json
 
 
 class TestFeatureFlagListApi:
-    def test_list(self, settings, request_factory, mocker):
+    @pytest.mark.parametrize("esb_enabled", [True, False])
+    def test_list(self, settings, request_factory, mocker, esb_enabled):
+        settings.ESB_ENABLED = esb_enabled
         settings.DEFAULT_FEATURE_FLAG = {"ENABLE_MONITOR": True, "ENABLE_RUN_DATA": False}
         mocker.patch(
             "apigateway.apis.web.setting.views.UserFeatureFlag.objects.get_feature_flags",
-            return_value={"ENABLE_MONITOR": False, "CUSTOM_FLAG": True},
+            return_value={"ENABLE_MONITOR": False, "CUSTOM_FLAG": True, "MENU_ITEM_ESB_API_DOC": not esb_enabled},
         )
 
         response = FeatureFlagListApi.as_view()(request_factory.get(""))
@@ -38,6 +40,7 @@ class TestFeatureFlagListApi:
             "ENABLE_MONITOR": False,
             "ENABLE_RUN_DATA": False,
             "CUSTOM_FLAG": True,
+            "MENU_ITEM_ESB_API_DOC": esb_enabled,
         }
         assert settings.DEFAULT_FEATURE_FLAG == {"ENABLE_MONITOR": True, "ENABLE_RUN_DATA": False}
 
