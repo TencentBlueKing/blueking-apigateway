@@ -455,7 +455,9 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 
-const ordering = ref('updated_time');
+type GatewayOrderBy = NonNullable<IGatewaysListQuery['order_by']>;
+
+const ordering = ref<GatewayOrderBy>('-updated_time');
 const filterData = ref({
   keyword: '',
   kind: 'all',
@@ -567,13 +569,16 @@ const gatewayTypes = [
   },
 ];
 
-const orderingOptions = [
+const orderingOptions: {
+  value: GatewayOrderBy
+  label: string
+}[] = [
   {
-    value: 'updated_time',
+    value: '-updated_time',
     label: t('更新时间'),
   },
   {
-    value: 'created_time',
+    value: '-created_time',
     label: t('创建时间'),
   },
   {
@@ -691,6 +696,8 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
   });
 };
 
+let listRequestVersion = 0;
+
 // 加载更多数据
 const fetchGatewayList = async () => {
   const { hasNoMore, current, limit } = pagination.value;
@@ -699,12 +706,14 @@ const fetchGatewayList = async () => {
     return;
   }
 
+  const requestVersion = listRequestVersion;
   loading.value = true;
 
   try {
     const params: IGatewaysListQuery = {
       limit,
       offset: limit * (current - 1),
+      order_by: ordering.value,
     };
 
     // 添加筛选参数
@@ -714,11 +723,11 @@ const fetchGatewayList = async () => {
     if (filterData.value.kind !== 'all') {
       params.kind = filterData.value.kind;
     }
-    if (ordering.value) {
-      params.ordering = ordering.value;
-    }
 
     const response = await getGatewayList(params);
+    if (requestVersion !== listRequestVersion) {
+      return;
+    }
     const convertedData = convertGatewaysList(response.results || []);
 
     // 追加数据
@@ -739,12 +748,19 @@ const fetchGatewayList = async () => {
     hasInitialized.value = true;
   }
   catch {
+    if (requestVersion !== listRequestVersion) {
+      return;
+    }
     emptyType.value = 'error';
   }
   finally {
-    setTimeout(() => {
-      loading.value = false;
-    }, 100);
+    if (requestVersion === listRequestVersion) {
+      setTimeout(() => {
+        if (requestVersion === listRequestVersion) {
+          loading.value = false;
+        }
+      }, 100);
+    }
   }
 };
 
@@ -756,6 +772,7 @@ const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
 
 // 重置并重新加载
 const resetAndReload = () => {
+  listRequestVersion += 1;
   pagination.value.current = 1;
   pagination.value.count = 0;
   pagination.value.hasNoMore = false;
